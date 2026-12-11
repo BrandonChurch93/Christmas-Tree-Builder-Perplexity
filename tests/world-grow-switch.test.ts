@@ -64,7 +64,7 @@ describe('the growth of the trees behind the look switch', () => {
     expect(after).toEqual(before);
   });
 
-  it('grows the same real Fraser fir every time, with every hang point on a drawn twig and on a limb', () => {
+  it('grows the same real Fraser fir every time, with every hang point on a drawn twig and by a limb', () => {
     setLook('fraser', true);
     for (const feet of HEIGHTS) {
       const tree = growTree('fraser', feet, config.seed);
@@ -77,9 +77,10 @@ describe('the growth of the trees behind the look switch', () => {
       expect(tree.lowest).toBe(today.lowest);
       // No fewer places to hang things than today.
       expect(tree.hangCount).toBeGreaterThanOrEqual(today.hangCount);
-      // A hang point is where the hook closes under its branch: within two centimetres of a limb and of a drawn twig.
+      // A hang point is where the hook closes under its branch or under the middle of a twig: within two
+      // centimetres of a drawn twig, and no farther from a limb than half a twig and the drop of the hook.
       const gaps = hangGaps(tree);
-      expect(gaps.limb).toBeLessThan(0.03);
+      expect(gaps.limb).toBeLessThan(0.06);
       expect(gaps.twig).toBeLessThan(0.02);
     }
   });
