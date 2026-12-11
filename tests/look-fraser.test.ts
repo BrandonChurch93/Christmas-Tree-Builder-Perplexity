@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
-import { drawnTwigs, sortTwigs, twigLevel, buildFraserTwigs } from '../src/world/tree/fraser';
-import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
+import { drawnTwigs, limbTips, sortTwigs, twigLevel, buildFraserTwigs } from '../src/world/tree/fraser';
+import { growTree, reachAt, TWIG_FLOATS } from '../src/world/tree/grow';
 import { buildTree } from '../src/world/tree/build';
 import { buildStandInTree } from '../src/world/tree/standin';
 import { KIND_BUD, KIND_FLAT_NEEDLE, KIND_NEEDLE, KIND_STEM, makeTwig } from '../src/world/tree/twig';
@@ -106,47 +106,100 @@ describe('the Fraser fir twigs on a tree', () => {
   it('sorts twigs by the size of a needle on screen, the same way every time, inside its limits', () => {
     expect(twigLevel(F.fullAbovePx)).toBe(0);
     expect(twigLevel(F.midAbovePx)).toBe(1);
-    expect(twigLevel(F.midAbovePx * 0.99)).toBe(2);
+    expect(twigLevel(F.midAbovePx * 0.99)).toBe(3);
+    // A card only where a needle is finer than about a pixel.
+    expect(twigLevel(F.cardBelowPx)).toBe(3);
+    expect(twigLevel(F.cardBelowPx * 0.99)).toBe(2);
+    expect(F.cardBelowPx).toBeLessThan(1.5);
     const near = sortTwigs(twigs, count, [0.2, 1.2, 0.7], 2000, new Uint8Array(count));
     const again = sortTwigs(twigs, count, [0.2, 1.2, 0.7], 2000, new Uint8Array(count));
     expect(Array.from(again)).toEqual(Array.from(near));
-    const tally = [0, 0, 0];
+    const tally = [0, 0, 0, 0, 0];
     for (const l of near) tally[l]! += 1;
     expect(tally[0]).toBeGreaterThan(0);
     expect(tally[0]).toBeLessThanOrEqual(F.fullMost);
     expect(tally[0]! + tally[1]!).toBeLessThanOrEqual(F.midMost);
+    expect(tally[3]).toBeLessThanOrEqual(F.thinMost);
     const far = sortTwigs(twigs, count, [0, 1.2, 9], 1000, new Uint8Array(count));
     expect(far.every((l) => l === 2)).toBe(true);
   });
 
-  it('caps the close levels by distance and by the detail a quality level asks', () => {
+  it('draws real needles near the lens, nearest first, and a card only past the caps', () => {
     // A huge needle on screen, as a long lens gives: size alone would make every twig full.
     const eye: [number, number, number] = [0.2, 1.2, 0.7];
     const long = sortTwigs(twigs, count, eye, 1e6, new Uint8Array(count));
+    const far = (i: number): number => {
+      const half = twigs[i * 7 + 6]! / 2;
+      return Math.hypot(twigs[i * 7]! + twigs[i * 7 + 3]! * half - eye[0], twigs[i * 7 + 1]! + twigs[i * 7 + 4]! * half - eye[1], twigs[i * 7 + 2]! + twigs[i * 7 + 5]! * half - eye[2]);
+    };
+    // No card is nearer the lens than a twig of real needles, and no thin twig nearer than a full one.
+    let nearestCard = Infinity;
+    let farthestNeedles = 0;
     for (let i = 0; i < count; i += 1) {
-      const d = Math.hypot(twigs[i * 7]! - eye[0], twigs[i * 7 + 1]! - eye[1], twigs[i * 7 + 2]! - eye[2]);
-      if (d > F.midWithin) expect(long[i]).toBe(2);
-      else if (d > F.fullWithin) expect(long[i]).toBeGreaterThanOrEqual(1);
+      if (long[i] === 2) nearestCard = Math.min(nearestCard, far(i));
+      else farthestNeedles = Math.max(farthestNeedles, far(i));
     }
+    expect(nearestCard).toBeGreaterThanOrEqual(farthestNeedles);
     const tallyOf = (levels: Uint8Array) => {
-      const t = [0, 0, 0];
+      const t = [0, 0, 0, 0, 0];
       for (const l of levels) t[l]! += 1;
       return t;
     };
     const best = tallyOf(long);
+    expect(best[0]).toBe(F.fullMost);
+    expect(best[0]! + best[1]!).toBe(F.midMost);
+    expect(best[3]).toBe(F.thinMost);
     const least = tallyOf(sortTwigs(twigs, count, eye, 1e6, new Uint8Array(count), 0));
     expect(least[0]).toBeLessThanOrEqual(Math.round(F.fullMost * F.detailLeast));
     expect(least[0]! + least[1]!).toBeLessThanOrEqual(Math.round(F.midMost * F.detailLeast));
+    expect(least[3]).toBeLessThanOrEqual(Math.round(F.thinMost * F.detailLeast));
     expect(least[0]! + least[1]!).toBeLessThan(best[0]! + best[1]!);
+  });
+
+  it('leaves out twigs outside the picture and makes cards of twigs deep behind the crown', () => {
+    // A camera at the tree's side looking at one place on it, with a narrow view.
+    const eye: [number, number, number] = [0, 1.1, 1.1];
+    const f = 8;
+    // Projection times view for a camera at `eye` looking down -z: columns first.
+    const clip = [f, 0, 0, 0, 0, f, 0, 0, 0, 0, -1, -1, -f * eye[0], -f * eye[1], eye[2] - 0.02, eye[2]];
+    const depthOf = (x: number, y: number, z: number): number => Math.hypot(x, z) / Math.max(0.08, reachAt(tree, y));
+    const seen = sortTwigs(twigs, count, eye, 1e6, new Uint8Array(count), 1, { clip, depthOf });
+    let none = 0;
+    let behind = 0;
+    for (let i = 0; i < count; i += 1) {
+      const y = twigs[i * 7 + 1]!;
+      if (seen[i] === 4) none += 1;
+      // A twig far above or below the narrow view is never drawn.
+      if (Math.abs(y - eye[1]) > 0.6) expect(seen[i]).toBe(4);
+      // A twig straight behind the trunk is a card or not drawn.
+      if (twigs[i * 7 + 2]! < -0.3 && Math.abs(twigs[i * 7]!) < 0.15) {
+        expect(seen[i] === 2 || seen[i] === 4).toBe(true);
+        behind += 1;
+      }
+    }
+    expect(none).toBeGreaterThan(count / 2);
+    expect(behind).toBeGreaterThan(0);
+    expect(seen.some((l) => l < 2 || l === 3)).toBe(true);
+  });
+
+  it('puts buds at the tips of limbs only', () => {
+    const tips = limbTips(tree, twigs);
+    let n = 0;
+    for (let i = 0; i < tree.twigCount; i += 1) n += tips[i]!;
+    expect(n).toBeGreaterThan(40);
+    expect(n).toBeLessThan(tree.twigCount / 3);
   });
 
   it('keeps the tree inside every quality level when all its twigs are far, and a close frame near three wide ones', () => {
     const built = buildFraserTwigs(tree, F.modelSeed);
     expect(built.trianglesFar).toBeLessThan(config.levels.low.maxTriangles * 0.7);
-    const most = F.fullMost * built.perTwig[0] + (F.midMost - F.fullMost) * built.perTwig[1] + (count - F.midMost) * built.perTwig[2];
+    // The needles of the closest frame there can be: every cap full.
+    const needles = F.fullMost * built.perTwig[0] + (F.midMost - F.fullMost) * built.perTwig[1] + F.thinMost * built.perTwigThin;
+    const most = needles + (count - F.midMost - F.thinMost) * built.perTwig[2];
     expect(most).toBeLessThan(config.levels.high.maxTriangles * 0.85);
-    // The cost of the closest frame there can be, beside the whole tree far away.
-    expect(most / built.trianglesFar).toBeLessThan(3.2);
+    // Beside the whole tree far away. A close frame leaves most of the far twigs out of the picture.
+    expect(needles / built.trianglesFar).toBeLessThan(3);
+    expect(most / built.trianglesFar).toBeLessThan(3.8);
     built.dispose();
   });
 });
