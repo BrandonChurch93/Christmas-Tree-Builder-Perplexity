@@ -56,6 +56,15 @@ export interface SpeciesRule {
   parts?: number;
   /** True for a leader that is bare but for short needles close to it. */
   bareLeader?: boolean;
+  /**
+   * Only hang points this far out are offered: the distance from the trunk line as a share of the outline's reach
+   * at that height (reachAt). A ball must hang where a visitor sees it.
+   */
+  hangOutside?: number;
+  /** Short upright shoots that stand round the foot of the leader, above the top whorl. */
+  leaderShoots?: number;
+  /** True: a hang point may also sit under the middle of a twig, wherever no hang point of a branch is too near. */
+  hangOnTwigs?: boolean;
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -123,6 +132,8 @@ class Lists {
   readonly twigs: number[] = [];
   /** Hang point candidates: x, y, z. */
   readonly hooks: number[] = [];
+  /** More candidates, under the middle of each twig: x, y, z. Offered only by a rule that asks for them. */
+  readonly twigHooks: number[] = [];
 
   limb(a: readonly number[], b: readonly number[], ra: number, rb: number): void {
     this.limbs.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, ra, rb);
@@ -205,6 +216,9 @@ function growBranch(
     const lean = straight ? 70 * RAD : (55 + rule.jitter * rng.range(-10, 10)) * RAD;
     const dir: Vec = [t[0] * exact.cos(lean) + across[0] * side * exact.sin(lean), t[1] * exact.cos(lean) + (straight ? rng.range(-0.6, 0.6) : (rule.twigUp ?? 0.22)), t[2] * exact.cos(lean) + across[2] * side * exact.sin(lean)];
     lists.twig(at(s), dir, rule.twigLen * (1 + rule.jitter * rng.range(-0.25, 0.25)));
+    const q = lists.twigs.length - TWIG_FLOATS;
+    const half = lists.twigs[q + 6]! / 2;
+    lists.twigHooks.push(lists.twigs[q]! + lists.twigs[q + 3]! * half, lists.twigs[q + 1]! + lists.twigs[q + 4]! * half - HANG_DROP, lists.twigs[q + 2]! + lists.twigs[q + 5]! * half);
   }
   // The twig at the tip carries the branch on.
   lists.twig(at(1), tangentAt(1), rule.twigLen);
@@ -336,7 +350,31 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     else lists.twig([0, y, 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
   }
 
-  const hangs = spaceOut(lists.hooks, HANG_MIN_GAP);
+  // Short upright shoots round the foot of the leader, each two twigs long, as a fir's top has them.
+  for (let j = 0; j < (rule.leaderShoots ?? 0); j += 1) {
+    const angle = 1 + j * GOLDEN;
+    const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
+    const foot: Vec = [out[0] * 0.015, highest + 0.012 * j, out[2] * 0.015];
+    const first = unit([out[0] * 0.55, 1, out[2] * 0.55]);
+    lists.twig(foot, first, rule.twigLen * 0.9);
+    lists.twig(add(foot, first, rule.twigLen * 0.72), [out[0] * 0.3, 1, out[2] * 0.3], rule.twigLen * 0.8);
+  }
+
+  // With a real tree's growth only the hang points out where a visitor sees them are offered.
+  // The hang points of branches come first, so a twig's is kept only where none of theirs is near.
+  let hooks: readonly number[] = rule.hangOnTwigs ? lists.hooks.concat(lists.twigHooks) : lists.hooks;
+  if (rule.hangOutside !== undefined) {
+    const shape = { species: known, height, reach, lowest };
+    const outer: number[] = [];
+    for (let i = 0; i < hooks.length; i += 3) {
+      const x = hooks[i]!;
+      const y = hooks[i + 1]!;
+      const z = hooks[i + 2]!;
+      if (exact.hypot(x, z) >= rule.hangOutside * reachAt(shape, y)) outer.push(x, y, z);
+    }
+    hooks = outer;
+  }
+  const hangs = spaceOut(hooks, HANG_MIN_GAP);
   return {
     species: known,
     heightFt,

@@ -99,7 +99,9 @@ describe('the Fraser fir twigs on a tree', () => {
     for (let i = 0; i < count; i += 1) {
       const o = i * TWIG_FLOATS;
       expect(Math.hypot(twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!)).toBeCloseTo(1, 4);
-      expect(twigs[o + 6]!).toBeGreaterThan(0.008);
+      // A spray deep inside the crown has no length: a fir is bare inside, and such a spray is never drawn.
+      if (twigs[o + 6]! !== 0) expect(twigs[o + 6]!).toBeGreaterThan(0.008);
+      else expect(sortTwigs(twigs, count, [0, 1, 3], 2000, new Uint8Array(count))[i]).toBe(4);
     }
   });
 
@@ -121,7 +123,8 @@ describe('the Fraser fir twigs on a tree', () => {
     expect(tally[0]! + tally[1]!).toBeLessThanOrEqual(F.midMost);
     expect(tally[3]).toBeLessThanOrEqual(F.thinMost);
     const far = sortTwigs(twigs, count, [0, 1.2, 9], 1000, new Uint8Array(count));
-    expect(far.every((l) => l === 2)).toBe(true);
+    // Far away every twig is a card, but for the sprays of no length, which are never drawn.
+    expect(far.every((l, i) => (twigs[i * 7 + 6]! === 0 ? l === 4 : l === 2))).toBe(true);
   });
 
   it('draws real needles near the lens, nearest first, and a card only past the caps', () => {
@@ -137,7 +140,7 @@ describe('the Fraser fir twigs on a tree', () => {
     let farthestNeedles = 0;
     for (let i = 0; i < count; i += 1) {
       if (long[i] === 2) nearestCard = Math.min(nearestCard, far(i));
-      else farthestNeedles = Math.max(farthestNeedles, far(i));
+      else if (long[i] !== 4) farthestNeedles = Math.max(farthestNeedles, far(i));
     }
     expect(nearestCard).toBeGreaterThanOrEqual(farthestNeedles);
     const tallyOf = (levels: Uint8Array) => {
