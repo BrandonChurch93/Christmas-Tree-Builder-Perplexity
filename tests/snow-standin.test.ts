@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type * as THREE from 'three';
 import config from '../config/showcase.json';
-import { growTree, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
+import { growTree, reachAt, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
 import {
   buildStandInSnow, SNOW_CAP_CORNERS, SNOW_CAP_TRIANGLES, SNOW_HOLD_LEAST, SNOW_RIM_ABOVE, snowGeometry, snowTwigs, STANDIN_SNOW, STANDIN_SNOW_COLOUR,
 } from '../src/world/tree/snow-standin';
@@ -137,6 +137,55 @@ describe('the stand-in snow', () => {
         expect(shade).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it('lays no snow on a twig that stands on end', () => {
+    for (const tree of trees()) {
+      const name = `${tree.species} ${tree.heightFt}`;
+      const capped = snowTwigs(tree, 'heavy');
+      for (const i of [capped[0]!, capped[capped.length >> 1]!, capped[capped.length - 1]!]) {
+        // The same twig stood straight up under its own tip, and nothing else changed: its tip is as open to the sky as before.
+        const o = i * TWIG_FLOATS;
+        const len = tree.twigs[o + 6]!;
+        const tip: V3 = [tree.twigs[o]! + tree.twigs[o + 3]! * len, tree.twigs[o + 1]! + tree.twigs[o + 4]! * len, tree.twigs[o + 2]! + tree.twigs[o + 5]! * len];
+        const twigs = tree.twigs.slice();
+        twigs[o] = tip[0];
+        twigs[o + 1] = tip[1] - len;
+        twigs[o + 2] = tip[2];
+        twigs[o + 3] = 0;
+        twigs[o + 4] = 1;
+        twigs[o + 5] = 0;
+        const stood = { ...tree, twigs } as GrownTree;
+        const after = snowTwigs(stood, 'heavy');
+        expect(after.includes(i), `${name} twig ${i}`).toBe(false);
+        expect(after.length, `${name} twig ${i}`).toBe(capped.length - 1);
+      }
+    }
+  });
+
+  it('leaves the twigs deep in the crown bare', () => {
+    let deepAndBare = 0;
+    for (const tree of trees()) {
+      for (const level of ['light', 'heavy']) {
+        const rule = STANDIN_SNOW[level]!;
+        const capped = new Set(snowTwigs(tree, level));
+        // How far out the tip of a twig lies, as a share of the outline's reach at its height: the least of the capped ones.
+        let least = Infinity;
+        for (let i = 0; i < tree.twigCount; i += 1) {
+          const o = i * TWIG_FLOATS;
+          const len = tree.twigs[o + 6]!;
+          const x = tree.twigs[o]! + tree.twigs[o + 3]! * len;
+          const y = tree.twigs[o + 1]! + tree.twigs[o + 4]! * len;
+          const z = tree.twigs[o + 2]! + tree.twigs[o + 5]! * len;
+          const out = Math.sqrt(x * x + z * z) / Math.max(0.08, reachAt(tree, y));
+          if (capped.has(i)) least = Math.min(least, out);
+          else if (out < rule.open) deepAndBare += 1;
+        }
+        expect(least, `${tree.species} ${tree.heightFt} ${level}`).toBeGreaterThanOrEqual(rule.open);
+      }
+    }
+    // The rule has something to leave bare: there are twigs that deep.
+    expect(deepAndBare).toBeGreaterThan(0);
   });
 
   it('lays the same snow twice, and takes the level it is drawn at', () => {
