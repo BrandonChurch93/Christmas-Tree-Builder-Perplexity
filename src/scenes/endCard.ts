@@ -1,6 +1,7 @@
 // The end card's title: the words of `film.endTitle` on a clear sheet that stands square before the lens in the plane
 // of focus, so the title is the sharp thing and the room behind it is blur (cut/SHOTS.md, S21). STAND-IN: plain
 // letters in the page's own type; the real card comes with the look.
+import * as exact from '../core/exact';
 import * as THREE from 'three';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -19,7 +20,7 @@ export interface EndCard {
 
 /** The size of the title's sheet in metres, `ahead` metres before a lens of a field of view and a frame shape. */
 export function cardSize(fovDeg: number, aspect: number, ahead: number): { width: number; height: number } {
-  const width = 2 * ahead * Math.tan((fovDeg * Math.PI) / 360) * aspect * CARD_WIDTH;
+  const width = 2 * ahead * exact.tan((fovDeg * Math.PI) / 360) * aspect * CARD_WIDTH;
   return { width, height: width / CARD_SHAPE };
 }
 

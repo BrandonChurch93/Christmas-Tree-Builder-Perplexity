@@ -29,7 +29,11 @@ mkdirSync(join(root, 'out', 'work'), { recursive: true });
 if (asked.includes('--framing')) {
   const { lines, verdict } = await withModules(async (load) => {
     const m = await load('/src/scenes/framingChecks.ts');
-    const list = m.framingChecks(cfg);
+    // The film's shots, so the checks that speak of the film's cameras are measured on them.
+    const { buildTimeline } = await load('/src/film/timeline.ts');
+    const { loadConfig } = await load('/src/core/config.ts');
+    const config = loadConfig();
+    const list = m.framingChecks(config, undefined, buildTimeline(read(cfg.film.shotsFile), config));
     return { lines: list, verdict: m.framingVerdict(list) };
   });
   for (const c of lines) console.log(`${c.ok === null ? 'wait' : c.ok ? 'ok  ' : 'FAIL'}  ${c.name.padEnd(16)} ${c.detail}`);

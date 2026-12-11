@@ -5,7 +5,7 @@
 import type { Config } from '../core/config';
 import type { Design, Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
-import { type FilmCamera, type FilmSubjects, type V3, frameOfTime, shotCamera } from '../film/cameras';
+import { type FilmCamera, type FilmSubjects, type V3, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
 import { type InterfaceState, shotInterface } from '../film/interfaceCues';
 import { type FilmLook, shotLook } from '../film/looks';
 import { type Timeline, shotAtFrame } from '../film/timeline';
@@ -27,6 +27,10 @@ export interface FilmFrame {
   look: FilmLook;
   /** What the interface shows in an interface shot; null in a clean one. */
   ui: InterfaceState | null;
+  /** The design the frame shows whole, before the look takes ornaments or strands away. */
+  design: Design;
+  /** The thing a macro shot keeps sharp, in metres; null in any other shot. */
+  subject: V3 | null;
 }
 
 export type FilmDriver = (seconds: number) => FilmFrame;
@@ -141,6 +145,6 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
     const view: View = ui ? { ...view0, step: ui.step ?? view0.step, photo: ui.photo } : view0;
     const held = look.heldAt;
     // The camera of S20 stops on the photo by itself, and S21 keeps its place, so the camera is asked at the film's own time.
-    return { time: held ?? seconds, moment, view, camera: shotCamera(timeline, shot, local, s), look, ui };
+    return { time: held ?? seconds, moment, view, camera: shotCamera(timeline, shot, local, s), look, ui, design, subject: macroSubject(shot.code, s) };
   };
 }

@@ -10,6 +10,11 @@ import { baseEdge, baseProfile, topperBox } from '../world/trim/standin';
 import { freeArea, pickLayout } from '../ui/layout';
 import { frameTree, placeInFrame, type Framed } from './framing';
 import { treeOf } from './trees';
+import { MACRO_SUBJECTS, placeInFilmFrame } from '../film/cameras';
+import { SHOT_STEPS } from '../film/interfaceCues';
+import { centredCrop, LOOP_ASPECT, loopFrame, loopOf } from '../film/loop';
+import type { Timeline } from '../film/timeline';
+import { createFilmDriver } from './filmDriver';
 
 /** Hero wide: the tree's height as a share of the frame's height, the least and the most (the kit's numbers). */
 export const HERO_SHARE = [0.62, 0.78] as const;
@@ -83,7 +88,7 @@ function screensOf(config: Config): { name: string; w: number; h: number; layout
  * the tree clear of the panel wherever a panel stands, and the whole tree above the sheet wherever a sheet lies. Three
  * wait for the film's cameras and say so.
  */
-export function framingChecks(config: Config, frame: Framer = frameTree): FramingLine[] {
+export function framingChecks(config: Config, frame: Framer = frameTree, timeline: Timeline | null = null): FramingLine[] {
   const cat = config.catalogue;
   const trees = cat.species.flatMap((s) => cat.heightsFt.map((h) => treeOf(s.id, h, config.seed)));
   const shapes = new Map(trees.map((t) => [t, dressedShape(t, cat.toppers, cat.topperSizes, cat.bases)]));
@@ -161,10 +166,104 @@ export function framingChecks(config: Config, frame: Framer = frameTree): Framin
     lines.push({ name: 'sheet', ok, detail: none ?? `${parts.join('; ')} (asked: the whole tree from topper to base in the frame above the sheet at rest)` });
   }
 
-  // 4 to 6. What waits for the film's cameras.
-  lines.push({ name: 'interface shots', ok: null, detail: 'not measured yet: no part of the tree under the panel in the film\'s interface shots; the film\'s cameras are not built' });
-  lines.push({ name: 'macro shots', ok: null, detail: `not measured yet: the focused subject at least ${pc(MACRO_EDGE)} percent of the frame's width from every edge; the film's cameras are not built` });
-  lines.push({ name: 'card', ok: null, detail: `not measured yet: the tree inside the centred ${config.card.crops.join(' and ')} crops for every frame of the loop; the loop is not built` });
+  // 4 and 5. The film's own cameras, on every frame of the shots they speak of. Without the film's timeline they wait.
+  if (!timeline) {
+    lines.push({ name: 'interface shots', ok: null, detail: 'not measured yet: no part of the tree under the panel in the film\'s interface shots; the film\'s timeline was not handed in' });
+    lines.push({ name: 'macro shots', ok: null, detail: `not measured yet: the focused subject at least ${pc(MACRO_EDGE)} percent of the frame's width from every edge; the film's timeline was not handed in` });
+  } else {
+    const film = createFilmDriver(config, timeline);
+    const { width, height } = config.formats.hd;
+    const aspect = width / height;
+    const free = freeArea(width, height);
+    const fps = timeline.grid.fps;
+    const filmShapes = new Map<string, P[]>();
+    const panelParts: string[] = [];
+    const macroParts: string[] = [];
+    let panelOk = true, macroOk = true, panelShots = 0, macroShots = 0;
+    for (const shot of timeline.shots) {
+      const step = SHOT_STEPS[shot.code];
+      const isMacro = shot.code in MACRO_SUBJECTS;
+      if (!step && !isMacro) continue;
+      let least = Infinity, edge = Infinity, behind = 0;
+      for (let f = shot.startFrame; f < shot.endFrame; f++) {
+        const fr = film(f / fps);
+        if (step) {
+          const key = `${fr.design.species}|${fr.design.heightFt}`;
+          let shape = filmShapes.get(key);
+          if (!shape) { shape = dressedShape(treeOf(fr.design.species, fr.design.heightFt, config.seed), cat.toppers, cat.topperSizes, cat.bases); filmShapes.set(key, shape); }
+          for (const p of shape) {
+            const at = placeInFilmFrame(fr.camera, aspect, [p[0], p[1], p[2]]);
+            if (!at) { behind += 1; continue; }
+            // A point above or below the frame is not in the picture, so it is under nothing.
+            if (at.y < 0 || at.y > 1) continue;
+            least = Math.min(least, at.x);
+          }
+        }
+        if (isMacro) {
+          const at = fr.subject ? placeInFilmFrame(fr.camera, aspect, [fr.subject[0], fr.subject[1], fr.subject[2]]) : null;
+          if (!at) { behind += 1; continue; }
+          edge = Math.min(edge, at.x, 1 - at.x, at.y / aspect, (1 - at.y) / aspect);
+        }
+      }
+      if (step) {
+        panelShots += 1;
+        if (!(least >= free.left - EPS)) panelOk = false;
+        panelParts.push(`${shot.code} (${step}): nearest ${pc(least)}`);
+      }
+      if (isMacro) {
+        macroShots += 1;
+        if (!(edge >= MACRO_EDGE - EPS) || behind > 0) macroOk = false;
+        macroParts.push(`${shot.code} (${MACRO_SUBJECTS[shot.code]}): ${behind > 0 ? `behind the lens on ${behind} frames` : pc(edge)}`);
+      }
+    }
+    lines.push({
+      name: 'interface shots',
+      ok: panelShots > 0 && panelOk,
+      detail: panelShots === 0 ? 'no shot of the film shows a panel, so nothing was measured' : `${width} by ${height}, every frame of the ${panelShots} shots that show a panel; the panel ends at ${pc(free.left)} percent of the width, and the nearest of the tree as a percent of the width: ${panelParts.join('; ')} (asked: no part of the tree, its topper or its base under the panel; the shots with a switch or a button and no panel, S19 and S20, are not in this check)`,
+    });
+    lines.push({
+      name: 'macro shots',
+      ok: macroShots > 0 && macroOk,
+      detail: macroShots === 0 ? 'no shot of the film is a macro, so nothing was measured' : `${width} by ${height}, every frame of the ${macroShots} macro shots; the least distance of the focused subject from an edge, as a percent of the width: ${macroParts.join('; ')} (asked: at least ${pc(MACRO_EDGE)} percent; the subject is the stand-in's point, not a modelled twig)`,
+    });
+  }
+  // 6. The card: every tree of the catalogue, turned as the loop turns it, on every frame of the loop. The loop is
+  // the film's, so it waits with the film's other checks until the timeline is handed in.
+  if (!timeline) {
+    lines.push({ name: 'card', ok: null, detail: `not measured yet: the tree inside the centred ${config.card.crops.join(' and ')} crops for every frame of the loop; the film's timeline was not handed in` });
+  } else {
+    const loop = loopOf(config);
+    const crops = config.card.crops.map((c) => ({ shape: c, box: centredCrop(c, LOOP_ASPECT) }));
+    if (!loop || !trees.length || !crops.length || crops.some((c) => !c.box)) {
+      lines.push({ name: 'card', ok: false, detail: !loop ? 'no whole number of the film\'s bars fits the seconds of `card.seconds`, so there is no loop and nothing was measured' : 'the catalogue names no tree or the config no crop of the card that can be read, so nothing was measured' });
+    } else {
+      let ok = true;
+      const parts: string[] = [];
+      for (const c of crops) {
+        const box = c.box!;
+        let room = Infinity;
+        for (const t of trees) {
+          const pts = shapes.get(t)!;
+          for (let f = 0; f < loop.frames; f++) {
+            const at = loopFrame(loop, f, t.height);
+            const a = (at.turn * Math.PI) / 180;
+            const co = exact.cos(a), si = exact.sin(a);
+            for (const p of pts) {
+              const q = placeInFilmFrame(at.camera, LOOP_ASPECT, [p[0] * co + p[2] * si, p[1], p[2] * co - p[0] * si]);
+              if (!q) { room = -Infinity; continue; }
+              room = Math.min(room, q.x - box.x0, box.x1 - q.x, (q.y - box.y0) / LOOP_ASPECT, (box.y1 - q.y) / LOOP_ASPECT);
+            }
+          }
+        }
+        if (!(room >= -EPS)) ok = false;
+        parts.push(`${c.shape}: the least room between any tree and the crop's edge is ${pc(room)} percent of the frame's width`);
+      }
+      const again = loopFrame(loop, loop.frames, 1), first = loopFrame(loop, 0, 1);
+      const closed = again.turn === first.turn && again.frame === first.frame;
+      if (!closed) ok = false;
+      lines.push({ name: 'card', ok, detail: `a loop of ${loop.bars} bars, ${loop.seconds} s, ${loop.frames} frames, ${trees.length} trees with the tallest and the widest topper and the widest base, every frame; ${parts.join('; ')}; the frame after the last ${closed ? 'is' : 'IS NOT'} the first (asked: the tree inside the centred ${config.card.crops.join(' and ')} crops for every frame of the loop; the loop's path is measured here, and no command draws it yet)` });
+    }
+  }
   return lines;
 }
 

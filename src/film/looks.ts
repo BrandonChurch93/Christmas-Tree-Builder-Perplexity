@@ -2,6 +2,7 @@
 // (cut/cues.json through the timeline). When a cue lands is always read from the timeline; nothing here types a frame
 // or a time of the cut. What a cue does is read from its place in its shot and, where the cue names a thing of the
 // catalogue (a colour set, a bulb, a theme, a tree), from its words.
+import * as exact from '../core/exact';
 import type { Config } from '../core/config';
 import { frameOfTime } from './cameras';
 import { type TimedCue, type TimedShot, type Timeline, shotAtFrame } from './timeline';
@@ -54,9 +55,9 @@ export interface FilmLook {
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 - 2 * k); };
-const easeOut = (x: number): number => 1 - Math.pow(1 - clamp01(x), 3);
+const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
-const decay = (age: number, rate: number): number => { const v = age >= 0 ? Math.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
+const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
 
 /**
  * The catalogue entry a cue names: the one whose whole name the cue's words hold, the longest when several do. With
