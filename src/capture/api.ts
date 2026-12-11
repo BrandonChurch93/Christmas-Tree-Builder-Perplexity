@@ -83,6 +83,10 @@ export interface CtbApi {
   /** Marks of everything that decides a place (trees, strands, themes, moves, the exact maths), for comparing one machine with another. */
   places(): PlaceMarks;
   filmState(frame: number): Record<string, unknown>;
+  /** Where hang point `at` is in the window the scene frames for, in CSS pixels, with its ornament's radius; null when it cannot be shown. */
+  place(at: number): { x: number; y: number; r: number } | null;
+  /** The hang point under a point of that window, in CSS pixels, or null when the point is not on the tree. */
+  pick(x: number, y: number): number | null;
   /** The canvas as a PNG data address. */
   png(): string;
 }
@@ -204,6 +208,9 @@ export function installApi(parts: ApiParts): CtbApi {
         view: scene.view ?? view,
         // The window the scene frames its tree for, in CSS pixels; null is the first view's frame.
         window: scene.window ?? null,
+        // The room lamps as the scene draws them now, from 0 (out) to 1 (full): the setting of the design, or on its
+        // way to or from 0 while they fade after the Lights out switch. Null for a scene without lamps.
+        lampLevel: scene.lamps === undefined ? null : Math.min(1, Math.max(0, scene.lamps / 100)),
       };
     },
     setFormat(format) {
@@ -302,6 +309,12 @@ export function installApi(parts: ApiParts): CtbApi {
     },
     places() {
       return placeMarks(config.catalogue, config.defaults, config.seed);
+    },
+    place(at) {
+      return scene.place?.(at) ?? null;
+    },
+    pick(x, y) {
+      return scene.pick?.(x, y) ?? null;
     },
     filmState(frame) {
       const moment = momentAt(timeline, frame);

@@ -126,8 +126,8 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "84f371a3cbae256ac875aca3da422693e037d8f95fd7e88871259b7dddd151b8",
-   "note": "setView is not real yet and the film cameras are the test move."
+   "standInHash": "7fedbbede294ea95be0e1da8e2fafcc00b95a75c9627bd282ae6ec76317d828f",
+   "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
    "id": "fraser-skeleton",
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "1c2141f82cce223462c50bd86992cff0666bd9251cd6bc508469f047d9638db5",
+   "standInHash": "72fe384cf6790137832faed62bd17889959f4ce409064952e464b7b6718f00cf",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1398,10 +1398,11 @@
    "unit": "film",
    "state": "stand-in",
    "files": [
-    "src/film/cameras.ts"
+    "src/film/cameras.ts",
+    "src/scenes/walls.ts"
    ],
-   "standInHash": "60d2904448c2f3df17f77d82523409c1243e764ee02dacb8c3aa116a30812105",
-   "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs, and stand outside the stand-in rooms."
+   "standInHash": "7f094d8dbcbce81dc2e6508612cb41aaeec7cafff91ed791a952957c6d72bd17",
+   "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
    "id": "film-light-cues",

@@ -22,11 +22,14 @@ import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
+import { pickAt, placeOf, type Sight } from './pointing';
+import { openedFor } from './walls';
 import type { FilmDriver, FilmFrame } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
 
+const NO_WALLS: readonly string[] = [];
 export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts', 'dip', 'flash', 'title'] as const;
 
 // The first view is the hero framing of the framing rule, and its numbers are stated there, once (src/scenes/framing.ts).
@@ -422,6 +425,32 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     return m.fade !== null && m.fade < 0.5 ? { ...wholeMoment(p.from), fade: m.fade } : m;
   };
 
+  // The pieces of the room taken out for the film's camera in the frame drawn last. A switch of the room hides its
+  // own things; a piece taken out stays out whatever its switch says, and comes back when the lens is inside again.
+  let wallsOpen = false;
+  const openWalls = (names: readonly string[]): void => {
+    if (!room || (!names.length && !wallsOpen)) return;
+    for (const child of room.group.children) child.visible = true;
+    room.setSwitches(moment.room.switches);
+    for (const n of names) {
+      const piece = room.group.getObjectByName(`${n} (stand-in)`);
+      // A wall is cut into several pieces of one name round its openings: every one of them goes.
+      if (piece) for (const child of room.group.children) if (child.name === piece.name) child.visible = false;
+    }
+    wallsOpen = names.length > 0;
+  };
+  // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
+  const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
+  const sightNow = (): Sight | null => {
+    if (!frameFor) return null;
+    return {
+      tree,
+      ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
+      turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
+      camera: viewCamera(tree.height, view, frameFor),
+      window: frameFor,
+    };
+  };
   const api: BlockoutScene = {
     scene,
     camera,
@@ -450,6 +479,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     get window() {
       return frameFor;
+    },
+    place(at: number) {
+      const sight = sightNow();
+      return sight ? placeOf(sight, at) : null;
+    },
+    pick(x: number, y: number) {
+      const sight = sightNow();
+      return sight ? pickAt(sight, x, y, pickReach) : null;
     },
     setWindow(size: WindowSize | null) {
       frameFor = size ? { width: size.width, height: size.height } : null;
@@ -524,6 +561,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       camera.getWorldDirection(ahead);
       dip.position.copy(camera.position).addScaledVector(ahead, DIP_AHEAD);
       dip.quaternion.copy(camera.quaternion);
+      // In the film a wall the lens stands behind is not drawn in that frame (walls.ts). Outside the film all is drawn.
+      openWalls(f ? openedFor(roomPlan(moment.room.room), f.camera.position) : NO_WALLS);
       // The end title stands in the plane of focus while the film shows it.
       const shown = f ? f.look.card : 0;
       if (shown > 0) {

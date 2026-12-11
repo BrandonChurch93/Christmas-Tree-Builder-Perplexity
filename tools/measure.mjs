@@ -27,18 +27,22 @@ let code = 0;
 mkdirSync(join(root, 'out', 'work'), { recursive: true });
 
 if (asked.includes('--framing')) {
-  const { lines, verdict } = await withModules(async (load) => {
+  const { lines, verdict, walls, wallWords } = await withModules(async (load) => {
     const m = await load('/src/scenes/framingChecks.ts');
     // The film's shots, so the checks that speak of the film's cameras are measured on them.
     const { buildTimeline } = await load('/src/film/timeline.ts');
     const { loadConfig } = await load('/src/core/config.ts');
     const config = loadConfig();
     const list = m.framingChecks(config, undefined, buildTimeline(read(cfg.film.shotsFile), config));
-    return { lines: list, verdict: m.framingVerdict(list) };
+    const walls = m.wallChecks(config, buildTimeline(read(cfg.film.shotsFile), config));
+    return { lines: list, verdict: m.framingVerdict(list), walls, wallWords: walls.map(m.wallWords) };
   });
   for (const c of lines) console.log(`${c.ok === null ? 'wait' : c.ok ? 'ok  ' : 'FAIL'}  ${c.name.padEnd(16)} ${c.detail}`);
+  // The walls and the film's cameras: a report, shot by shot. The blockout does not draw a wall the lens stands behind.
+  console.log(`walls            ${wallWords.length ? `${wallWords.length} shots of the film have something to say (a wall the lens stands behind is not drawn in that frame):` : 'in no shot of the film does the lens stand behind a wall, and nothing of a room lies between the lens and what it looks at'}`);
+  for (const w of wallWords) console.log(`                 ${w}`);
   const { code: framingCode, summary, ...counts } = verdict;
-  writeFileSync(join(root, 'out', 'work', 'measure-framing.json'), `${JSON.stringify({ at: new Date().toISOString(), ...counts, checks: lines }, null, 1)}\n`);
+  writeFileSync(join(root, 'out', 'work', 'measure-framing.json'), `${JSON.stringify({ at: new Date().toISOString(), ...counts, checks: lines, walls }, null, 1)}\n`);
   (framingCode === 1 ? console.error : console.log)(`${summary} Record: out/work/measure-framing.json`);
   code = Math.max(code, framingCode);
 }

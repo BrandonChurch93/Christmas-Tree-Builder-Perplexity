@@ -50,6 +50,13 @@ export interface AppScene extends FrameSource {
   playView?(view: View, at?: number): void;
   /** Reduced motion on or off. Whatever plays ends at once. */
   setReduced?(reduced: boolean): void;
+  /**
+   * Where hang point `at` is in the window, in CSS pixels, with the radius its ornament is drawn at; null when it is
+   * on the far side of the tree, outside the window, or no window is set (src/scenes/pointing.ts).
+   */
+  place?(at: number): { x: number; y: number; r: number } | null;
+  /** The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree (src/scenes/pointing.ts). */
+  pick?(x: number, y: number): number | null;
   /** The film's driver: while it is set and no still's camera is, the scene draws the film at its time. Scenes that cannot draw the film leave it out. */
   film?: FilmDriver | null;
   /** The film frame drawn last, or null when the scene drew its own picture. */
