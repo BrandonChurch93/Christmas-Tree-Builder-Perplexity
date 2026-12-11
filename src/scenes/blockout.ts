@@ -3,7 +3,7 @@
 // It draws the tree and the snow on it, the strand's bulbs, the room, the ornaments a design carries, the garland, the
 // topper, the base and the gifts. Each is rebuilt only when what it is made from changes. A change of design that is handed in to be
 // played is drawn moment by moment, as src/scenes/playing.ts says: the scene is built from a moment, not from a design.
-import { LEVEL_ORDER } from './levels';
+import { LEVEL_ORDER, levelAsk } from './levels';
 import * as THREE from 'three';
 import type { Config, LevelName } from '../core/config';
 import { colourHex, familyOf, type Design, type Ornament } from '../app/design';
@@ -11,8 +11,7 @@ import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
-import { buildTree } from '../world/tree/build';
-import type { StandInTree } from '../world/tree/standin';
+import { buildTree, type BuiltTree } from '../world/tree/build';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
 import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
@@ -178,7 +177,7 @@ export interface BlockoutScene extends AppScene {
   playView(next: View, at?: number): void;
   /** Reduced motion on or off. Whatever plays ends at once, on the newest design asked for. */
   setReduced(reduced: boolean): void;
-  /** The quality level asked for. The blockout keeps and reports it; its stand-in shapes are drawn alike at every level. */
+  /** The quality level asked for. The blockout keeps and reports it and tells the tree its ask; its stand-in shapes are drawn alike at every level. */
   readonly level: LevelName;
   setLevel(level: LevelName): void;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
@@ -235,7 +234,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   turned.name = 'turned with the tree';
   scene.add(turned);
   let tree: GrownTree = treeFor(first.species, first.heightFt);
-  let treeMesh: StandInTree | null = null;
+  let treeMesh: BuiltTree | null = null;
   let treeMeshes = 0;
   // The strands drawn, by what each is made from: one at rest, two while a new one climbs past an old one.
   const strands = new Map<string, { bulbs: StandInBulbs; motion: string }>();
@@ -334,6 +333,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       }
       tree = treeFor(m.tree.species, m.tree.heightFt);
       treeMesh = buildTree(tree);
+      // A tree built anew is told the detail of the quality level that stands, as a change of level tells the tree that stands.
+      treeMesh.setDetail(levelAsk(config.levels, levelNow).detail);
       turned.add(treeMesh.group);
       // The tree's meshes are counted on the group the tree part hands back, as its triangles are the part's own
       // number: a tree with real needles is then counted right, whatever its meshes are named.
@@ -466,7 +467,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       tree,
       ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
-      camera: viewCamera(tree.height, view, frameFor, photoFor),
+      // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
+      camera: api.film && filmFrame ? filmFrame.camera : viewCamera(tree.height, view, frameFor, photoFor),
       window: frameFor,
     };
   };
@@ -538,9 +540,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       return levelNow;
     },
     setLevel(level: LevelName) {
-      // STAND-IN: the stand-in shapes have nothing to shed, so the level is kept and reported and the picture stays.
-      // The look's scene sheds needles far from the camera, reflections and glow by `levelAsk` (src/scenes/levels.ts).
-      if (LEVEL_ORDER.includes(level)) levelNow = level;
+      // STAND-IN: the stand-in shapes have nothing to shed, so the level is kept and reported and their picture stays.
+      // The tree is told the level's ask (`levelAsk`, src/scenes/levels.ts): a tree with real needles keeps fewer close
+      // twigs at a lower level; the stand-in tree does nothing with it, so with the look switch off nothing changes.
+      if (!LEVEL_ORDER.includes(level)) return;
+      levelNow = level;
+      treeMesh?.setDetail(levelAsk(config.levels, level).detail);
     },
     setReduced(reduced: boolean) {
       const p = advance(play, time, cat);

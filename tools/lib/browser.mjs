@@ -4,12 +4,28 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { root } from './load-ts.mjs';
 
 export { root };
 // CTB_DIST names another copy of the built site, so a long job keeps drawing the same build while dist/ is built again.
 export const dist = process.env.CTB_DIST ? resolve(process.env.CTB_DIST) : join(root, 'dist');
+
+/**
+ * Which revision the built site that is drawn was built from, for the record of a drawn shot. A copy of dist/ does not
+ * know: CTB_DIST_REVISION says it for the copy CTB_DIST names, and without it the revision of a copy is unknown. For
+ * dist/ itself the checkout's own head is given, with whether a file the build reads has changed since that commit.
+ */
+export function distRevision() {
+  if (process.env.CTB_DIST_REVISION) return { hash: process.env.CTB_DIST_REVISION, said: 'stated for the copy of dist/ the job was given (CTB_DIST_REVISION)' };
+  if (process.env.CTB_DIST) return { hash: null, said: 'unknown: a copy of dist/ was drawn and CTB_DIST_REVISION did not say what it was built from' };
+  const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  const head = git('rev-parse', '--short', 'HEAD');
+  if (head.status !== 0) return { hash: null, said: 'unknown: no git here' };
+  const changed = git('status', '--porcelain', '--', 'src', 'cut', 'config', 'index.html', 'public').stdout.trim() !== '';
+  return { hash: head.stdout.trim(), said: 'the head of the checkout when the shot was drawn; dist/ is taken to be built from it', changedSince: changed };
+}
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',

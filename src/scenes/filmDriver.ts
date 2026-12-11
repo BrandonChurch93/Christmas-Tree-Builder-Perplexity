@@ -3,13 +3,16 @@
 // cameras, the light cues and the interface cues (src/film/) to a design, so the film is drawn from the same scene
 // the app shows. A pure function of the time: any frame alone, in any order, the same on every run.
 import type { Config } from '../core/config';
-import type { Design, Ornament } from '../app/design';
+import { familyOf, type Catalogue, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
 import { type FilmCamera, type FilmSubjects, type V3, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
 import { type InterfaceState, shotInterface } from '../film/interfaceCues';
 import { type FilmLook, shotLook } from '../film/looks';
 import { type Timeline, shotAtFrame } from '../film/timeline';
+import { STANDIN_BULB_WIDTH } from '../world/lights/standin';
 import { BULB_FLOATS } from '../world/lights/strand';
+import { ROOM_SIZE, inWorld, roomPlan } from '../world/rooms/plan';
+import { ornamentCentre } from '../world/ornaments/standin';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { firstViewCamera } from './blockout';
 import { editDesign, type Edit } from './edits';
@@ -35,6 +38,36 @@ export interface FilmFrame {
 
 export type FilmDriver = (seconds: number) => FilmFrame;
 
+/**
+ * The design as one frame shows it: what hangs and shines at that frame, not the whole design the shot is going
+ * toward. The interface over a film frame is set from this, so its counts and its chosen colour agree with the picture
+ * under it: the ornaments are those that hang, the lights are the share of the strand that is lit, the strand's colour
+ * is the one coming in, and the garland is there when it is drawn. The lamps keep the design's own setting: lights out
+ * is a switch of the view (`ui.lightsOut`), as in the app, where the design keeps its lamps for when they come back on.
+ */
+export function shownDesign(frame: Pick<FilmFrame, 'design' | 'moment'>): Design {
+  const { design, moment } = frame;
+  let lit = 0;
+  for (const s of moment.strands) lit += Math.max(0, s.to - s.from);
+  const lights = lit >= 1 ? design.lights : Math.round(design.lights * Math.max(0, lit));
+  const newest = moment.strands[0]?.of ?? null;
+  const same =
+    moment.ornaments === design.ornaments &&
+    lights === design.lights &&
+    (newest === null || newest.lightColour === design.lightColour) &&
+    (moment.garland !== null || design.garland === null) &&
+    (moment.topper === null || moment.topper.topperGlow === design.topperGlow);
+  if (same) return design;
+  return {
+    ...design,
+    ornaments: moment.ornaments,
+    lights,
+    lightColour: newest ? newest.lightColour : design.lightColour,
+    garland: moment.garland ? design.garland : null,
+    topperGlow: moment.topper ? moment.topper.topperGlow : design.topperGlow,
+  };
+}
+
 const ALL_ON = { lights: 1, ornaments: 1, garland: 1, topper: 1, base: 1 } as const;
 
 /** The point of a list that reaches farthest toward the open side of the room, inside a band of heights. */
@@ -47,8 +80,62 @@ export function nearestToLens(points: readonly V3[], low: number, high: number):
   return best;
 }
 
+/**
+ * A ball of the film is found by what it is, never by its place in the design's list: an ornament of this family
+ * (the glass balls), in the colour asked for, and in the finish asked for where one is. One function finds both: the
+ * first ornament (S06 hangs it, S07 puts its tag on it, S19 pulls back from it) and the ball S10 pushes in on.
+ */
+export const BALL_FAMILY = 'glass';
+/** The ball of S10: gold, mirror by choice. */
+export const BALL_COLOUR = 'Gold';
+export const BALL_FINISH = 'Mirror';
+/** The first ornament: by the cut "a red glass ball", in any finish. */
+export const FIRST_COLOUR = 'Red';
+
+/** What `pickBall` is asked for: a colour, a finish where one matters, and the band of heights it is looked for in first. */
+export interface BallAsk {
+  colour: string;
+  finish?: string;
+  low: number;
+  high: number;
+  /** An ornament that is taken already and is left out. */
+  not?: Ornament | null;
+}
+
+/**
+ * The ornaments of a design that may be the ball asked for, best choice first: the balls in that colour and finish,
+ * then in that colour, then any ball. Empty when the design hangs no ball.
+ */
+export function ballsOf(design: Design, cat: Catalogue, colour: string = BALL_COLOUR, finish: string | null = BALL_FINISH, not: Ornament | null = null): Ornament[] {
+  const balls = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY);
+  const coloured = balls.filter((o) => o.colour === colour);
+  const finished = finish === null ? [] : coloured.filter((o) => o.finish === finish);
+  return finished.length ? finished : coloured.length ? coloured : balls;
+}
+
+/** The ornament of a list that hangs farthest toward the open side of the room, inside a band of heights. */
+export function nearestOrnament(list: readonly Ornament[], tree: GrownTree, low: number, high: number): Ornament | null {
+  let best: Ornament | null = null;
+  let bestZ = 0;
+  for (const o of list) {
+    const p = hangPoint(tree, o.at);
+    if (p.y < low || p.y > high) continue;
+    if (!best || p.z > bestZ) { best = o; bestZ = p.z; }
+  }
+  return best;
+}
+
+/** The ball asked for on a design's tree: the nearest to the lens in the band of heights, then the nearest at any height; null when the design hangs no ball. */
+export function pickBall(design: Design, cat: Catalogue, tree: GrownTree, ask: BallAsk): Ornament | null {
+  const balls = ballsOf(design, cat, ask.colour, ask.finish ?? null, ask.not ?? null);
+  return nearestOrnament(balls, tree, ask.low, ask.high) ?? nearestOrnament(balls, tree, 0, tree.height);
+}
+
+/** The interface shot that picks an ornament of the tree: the interface puts its tag on it. */
+export const PICKING_SHOT = 'S07';
+
 /** What the cameras look at on the tree a design stands on. */
-export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'formats'>): FilmSubjects {
+export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'formats' | 'catalogue'>): FilmSubjects {
   const tree: GrownTree = treeOf(design.species, design.heightFt, config.seed);
   const h = tree.height;
   const hangs: V3[] = [];
@@ -62,8 +149,16 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   }
   const fallback: V3 = [0, h * 0.5, tree.reach * 0.5];
   const twig = nearestToLens(hangs, h * 0.45, h * 0.6) ?? fallback;
-  const ornament = nearestToLens(hung, h * 0.4, h * 0.62) ?? twig;
-  const ball = nearestToLens(hung.filter((p) => p !== ornament), h * 0.3, h * 0.55) ?? ornament;
+  // The first ornament: a red glass ball, the nearest to the lens in its band of heights. Only a design with no ball
+  // at all takes the nearest other ornament there. The lens looks at its middle, which hangs below its hang point.
+  const first = pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 }) ?? nearestOrnament(design.ornaments, tree, h * 0.4, h * 0.62);
+  const ornament = first ? ornamentCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), size: first.size }) : twig;
+  // The ball of S10: gold and mirror by choice, never the first ornament. The lens looks at the middle of the ball,
+  // which hangs below its hang point (where the ornaments part puts it).
+  const gold = pickBall(design, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first });
+  const ball = gold
+    ? ornamentCentre(tree, { at: gold.at, family: BALL_FAMILY, size: gold.size })
+    : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
   const hero = firstViewCamera(h);
   // The interface shots are framed for the wide layout at the film's full size.
@@ -75,7 +170,12 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     twig,
     bulb,
     ornament,
+    ornamentAt: first ? first.at : null,
     ball,
+    treeReach: tree.reach,
+    // The width the lights part draws a bulb of this style at: the stand-in's today.
+    bulbWidth: STANDIN_BULB_WIDTH[design.bulb] ?? STANDIN_BULB_WIDTH.micro!,
+    leftEnd: inWorld(roomPlan(design.room), [0, 0, ROOM_SIZE.depth]),
   };
 }
 
@@ -119,7 +219,7 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
       let list = lists.get(listKey);
       if (!list) {
         // The first ornament hung is the one the macro of S06 looks at; the rest follow from the bottom up.
-        const first = all.find((o) => { const p = hangPoint(treeOf(design.species, design.heightFt, config.seed), o.at); return p.x === s!.ornament[0] && p.y === s!.ornament[1] && p.z === s!.ornament[2]; });
+        const first = all.find((o) => o.at === s!.ornamentAt);
         const rest = all.filter((o) => o !== first);
         const picked = new Set<Ornament>(first ? [first, ...rest.slice(0, count - 1)] : rest.slice(0, count));
         list = all.filter((o) => picked.has(o));
@@ -141,7 +241,10 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
       dark: look.dark,
       fade: null,
     };
-    const ui = shotInterface(timeline, shot, local, cat);
+    const cued = shotInterface(timeline, shot, local, cat);
+    // The ornament S07 picks is the first ornament, the one the macro of S06 hung, once it hangs in the frame.
+    const tagged = shot.code === PICKING_SHOT && cued?.picked ? ornaments.find((o) => o.at === s!.ornamentAt) : undefined;
+    const ui = cued && cued.picked && tagged ? { ...cued, picked: { ...cued.picked, at: tagged.at } } : cued;
     // Where the interface is driven: the open step, lights out and photo mode go to the view. The lamps themselves
     // are drawn from the look, so the view's lights out stays off here and the room is not darkened twice.
     const view: View = ui ? { ...view0, step: ui.step ?? view0.step, photo: ui.photo } : view0;
