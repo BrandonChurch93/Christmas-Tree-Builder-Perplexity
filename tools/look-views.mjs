@@ -27,8 +27,9 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
 };
 
 // The close cameras (t1c, m1, m2, close) aim at a twig and at hang points of the real Fraser fir, grown with the switch on.
-// m1 looks at the hook of a red glass ball of the default design: hang point 359 of the real Fraser fir at 7.5 ft
-// (0.374, 1.234, 0.231), read from the design and the grown tree, and aimed a little below it at the cap.
+// m1 and close look at a place under a twig on the lamp side of the real Fraser fir at 7.5 ft. The picture set beside
+// M1 for a report is the film's own frame of the first ornament, drawn by the stills tool with the look switched on:
+// npm run still -- --scene blockout --frame 540 --tier preview --look fraser --out out/work/look/views/m1.png
 const M1_AT = [0.374, 1.212, 0.231];
 /** The fixed views: the approved picture each is set beside, the size of the picture, the design, and the camera. */
 export const VIEWS = [
