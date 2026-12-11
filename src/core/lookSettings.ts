@@ -168,7 +168,7 @@ export const lookSettings = {
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
     midMost: 100,
     /** No more twigs than this are thin needles, nearest first; only past it does a twig with visible needles become a card. */
-    thinMost: 430,
+    thinMost: 380,
     /** The share of those three counts kept when a quality level asks for no detail at all. */
     detailLeast: 0.25,
     /** A twig is not drawn when it is outside the picture by more than its own length and this many metres. */
