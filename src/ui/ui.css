@@ -510,3 +510,21 @@ label.tile{display:block;position:relative}
   radial-gradient(ellipse 18% 30% at 62% 46%,rgba(60,84,48,.5),rgba(60,84,48,0)),
   radial-gradient(ellipse 16% 34% at 86% 38%,rgba(24,52,92,.5),rgba(24,52,92,0)),
   radial-gradient(ellipse 30% 22% at 20% 22%,rgba(150,104,60,.3),rgba(150,104,60,0)),#120E0A}
+
+/* Start over on the layouts whose rail has no room for it: the last row of the Themes step. */
+.over-row{display:none;justify-content:center;padding:.75rem 0 .25rem}
+[data-layout="compact"] .over-row,[data-layout="sheet"] .over-row{display:flex}
+.over-row button.quiet{display:flex;align-items:center;gap:.6rem;height:var(--touch,2.75rem);padding:0 1.1rem;border-radius:999px;border:1px solid var(--line);color:var(--ink-2);font-size:.875rem;letter-spacing:.02em}
+.over-row button.quiet:hover{color:var(--ink);background:rgba(244,236,221,.06)}
+.over-row button.quiet svg{width:1.0625rem;height:1.0625rem}
+
+/* The film (src/ui/film.ts). The interface is laid out in its own window and scaled to the capture; nothing moves by
+   itself, and what the shot is not about is not drawn. --film-press and --film-tag are set from the frame. */
+#app.film{inset:auto;left:0;top:0;transform-origin:0 0}
+#app.film,#app.film *,#app.film *::before,#app.film *::after{transition:none !important;animation:none !important;caret-color:transparent}
+#app.film #hint,#app.film #toast,#app.film #menu,#app.film #ask,#app.film #photo,#app.film #flash,#app.film #shade,#app.film #loader{display:none !important}
+#app.film #marker.show{opacity:var(--film-tag,1)}
+#app[data-film="lightsOut"] #panel,#app[data-film="lightsOut"] #marker,#app[data-film="lightsOut"] #hud-tl,#app[data-film="lightsOut"] #hud-bl,#app[data-film="lightsOut"] #hud-br,#app[data-film="lightsOut"] #hud-tr>:not(#btn-out){display:none}
+#app[data-film="photoButton"] #panel,#app[data-film="photoButton"] #marker,#app[data-film="photoButton"] #hud-tl,#app[data-film="photoButton"] #hud-bl,#app[data-film="photoButton"] #hud-br,#app[data-film="photoButton"] #hud-tr>:not(:last-child),#app[data-film="photoButton"] #hud-tr>:last-child>:not([data-a="photo"]){display:none}
+#app[data-film="photoButton"] #hud-tr [data-a="photo"]{transform:scale(calc(1 - .12*var(--film-press,0)));background:rgba(240,206,147,calc(.3*var(--film-press,0)));box-shadow:0 0 0 calc(.1875rem*var(--film-press,0)) rgba(240,206,147,.35)}
+

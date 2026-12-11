@@ -2,9 +2,9 @@
 // They do no sums of their own: each event is handed to the rule with the view shown now, and the view that comes back
 // is shown. Only the live page installs them; a still, a film frame and the probe never do. The live page shows it through
 // the glide and the drift (src/app/easing.ts), and every event is told to them as a hand on the tree.
-// Not here yet: a drag that starts on an ornament moves the ornament, and a drag on the sheet scrolls the sheet
-// (kit/02-SUBJECT.md, Layout and controls). Both come with the interface (item 8).
-import { NO_GESTURE, keyed, pointerDown, pointerMoved, pointerUp, wheeled, type Gesture, type Span, type Stance } from './gestures';
+// A click on the picture, and a drag that starts on something the host can take hold of (an ornament), are told to
+// the host; what they do is the interface's (src/ui/mount.ts).
+import { CLICK_SLOP, NO_GESTURE, isClick, keyed, pointerDown, pointerMoved, pointerUp, wheeled, type Gesture, type Span, type Stance } from './gestures';
 import type { View } from './view';
 
 export interface GestureHost {
@@ -16,11 +16,21 @@ export interface GestureHost {
   size(): Span;
   /** A hand moved on the tree, whether or not the view changed: the drift waits for it to rest (src/app/easing.ts). */
   touch?(): void;
+  /** A pointer lifted where it went down, at a point of the window in CSS pixels: a click or a tap on the picture. */
+  click?(x: number, y: number): void;
+  /** A pointer went down at a point. True when it took hold of something there: its drag then carries that, not the tree. */
+  grab?(x: number, y: number): boolean;
+  /** The pointer that took hold has moved past the click slop and is at this point. */
+  carry?(x: number, y: number): void;
+  /** The pointer that took hold lifted here after carrying, or was lost (no point). */
+  drop?(x: number | null, y: number | null): void;
 }
 
 /** Listens on the canvas for pointers, the wheel and the keys. What comes back takes the listeners off again. */
 export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, label: string): () => void {
   let gesture: Gesture = NO_GESTURE;
+  // The pointer that took hold of something on the tree, where it went down and whether it has carried it yet.
+  let held: { id: number; x: number; y: number; carried: boolean } | null = null;
   const show = (s: Stance | null): void => {
     const v = host.view();
     if (s && v) host.show({ ...v, ...s });
@@ -29,6 +39,16 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
     host.touch?.();
     const v = host.view();
     if (!v || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // The only pointer down, on something that can be carried: the drag is that thing's, the tree stays as it is.
+    if (!held && gesture.fingers.length === 0 && host.grab?.(e.clientX, e.clientY)) {
+      held = { id: e.pointerId, x: e.clientX, y: e.clientY, carried: false };
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* not held */
+      }
+      return;
+    }
     gesture = pointerDown(gesture, v, e.pointerId, e.clientX, e.clientY);
     // The pointer stays with the tree until it lifts, also when it leaves the window. A pointer the browser has
     // already let go of cannot be held, and that is no fault.
@@ -40,6 +60,13 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
   };
   const move = (e: PointerEvent): void => {
     host.touch?.();
+    if (held && e.pointerId === held.id) {
+      const dx = e.clientX - held.x;
+      const dy = e.clientY - held.y;
+      if (!held.carried && dx * dx + dy * dy > CLICK_SLOP * CLICK_SLOP) held.carried = true;
+      if (held.carried) host.carry?.(e.clientX, e.clientY);
+      return;
+    }
     const v = host.view();
     if (!v) return;
     const moved = pointerMoved(gesture, v, e.pointerId, e.clientX, e.clientY, host.size());
@@ -48,7 +75,17 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
   };
   const up = (e: PointerEvent): void => {
     host.touch?.();
+    const lost = e.type === 'pointercancel';
+    if (held && e.pointerId === held.id) {
+      const h = held;
+      held = null;
+      if (h.carried) host.drop?.(lost ? null : e.clientX, lost ? null : e.clientY);
+      else if (!lost) host.click?.(e.clientX, e.clientY);
+      return;
+    }
+    const click = !lost && isClick(gesture, e.pointerId);
     gesture = pointerUp(gesture, e.pointerId);
+    if (click) host.click?.(e.clientX, e.clientY);
   };
   const wheel = (e: WheelEvent): void => {
     host.touch?.();
