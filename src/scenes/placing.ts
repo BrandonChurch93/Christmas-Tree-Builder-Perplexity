@@ -204,19 +204,30 @@ export function fillCount(tree: GrownTree, ornaments: readonly Ornament[], cat: 
 /**
  * Hangs up to `count` more ornaments, spread evenly over the tree: each goes to the free hang point farthest from
  * every ornament already there, so a second fill lands between the first. The kinds take turns, so each is spread
- * over the whole tree. Sizes are graded by height. None touches another or lies in the way of what stands round the tree. Returns
- * the new ornaments only, fewer than asked when the tree has no room left.
+ * over the whole tree. Sizes are graded by height. None touches another or lies in the way of what stands round the tree.
+ *
+ * The press first runs with every ornament at its graded size, and a hang point that refuses its ornament is closed for
+ * that pass. Only when the pass ends short of the batch, the points it closed without hanging are opened again and the
+ * press goes on with the size capped one step lower, then one more: a tight tree is finished in smaller sizes before
+ * it is left short. A press that hangs its whole batch in the first pass is not changed by this.
+ *
+ * Returns the new ornaments only, fewer than asked when the tree has no room left even for the smallest size.
  */
 export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], kinds: readonly Kind[], count: number, seed: number): Ornament[] {
   const n = tree.hangCount;
   const out: Ornament[] = [];
   if (n === 0 || kinds.length === 0 || count <= 0) return out;
+  const sizes = cat.ornamentSizes;
   const spaces: OrnamentSpace[] = [];
+  /** Hang points that carry an ornament. */
+  const taken = new Uint8Array(n);
+  /** Hang points closed for the pass in hand: taken, or tried in this pass and refused. */
   const blocked = new Uint8Array(n);
   const near = new Float64Array(n).fill(Infinity);
   const settle = (o: Ornament): void => {
     const p = hangPoint(tree, o.at);
     spaces.push(spaceOf(tree, o, cat));
+    taken[o.at] = 1;
     blocked[o.at] = 1;
     for (let i = 0; i < n; i += 1) {
       const q = hangPoint(tree, i);
@@ -227,22 +238,27 @@ export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, orname
   for (const o of ornaments) if (o.at >= 0 && o.at < n) settle(o);
   const most = Math.min(count, cat.ornamentMax - ornaments.length);
   const first = Math.floor(hash01(seed, ornaments.length, n) * n);
-  while (out.length < most) {
-    // The free hang point farthest from everything hung so far. On a bare tree, the seed picks where to begin.
-    let best = -1;
-    for (let k = 0; k < n; k += 1) {
-      const i = (first + k) % n;
-      if (blocked[i]) continue;
-      if (best < 0 || near[i]! > near[best]!) best = i;
+  // `cap` is the largest size a pass may hang, as a place in `sizes`. The first pass caps nothing.
+  for (let cap = sizes.length - 1; cap >= 0 && out.length < most; cap -= 1) {
+    if (cap < sizes.length - 1) blocked.set(taken);
+    while (out.length < most) {
+      // The free hang point farthest from everything hung so far. On a bare tree, the seed picks where to begin.
+      let best = -1;
+      for (let k = 0; k < n; k += 1) {
+        const i = (first + k) % n;
+        if (blocked[i]) continue;
+        if (best < 0 || near[i]! > near[best]!) best = i;
+      }
+      if (best < 0) break;
+      const kind = kinds[out.length % kinds.length]!;
+      const graded = gradedSize(tree, best, kind.size, sizes);
+      const o: Ornament = { ...kind, at: best, size: sizes.indexOf(graded) > cap ? sizes[cap]! : graded };
+      const space = spaceOf(tree, o, cat);
+      blocked[best] = 1;
+      if (inTheWay(tree, around, cat, o) || spaces.some((s) => touching(space, s))) continue;
+      settle(o);
+      out.push(o);
     }
-    if (best < 0) break;
-    const kind = kinds[out.length % kinds.length]!;
-    const o: Ornament = { ...kind, at: best, size: gradedSize(tree, best, kind.size, cat.ornamentSizes) };
-    const space = spaceOf(tree, o, cat);
-    blocked[best] = 1;
-    if (inTheWay(tree, around, cat, o) || spaces.some((s) => touching(space, s))) continue;
-    settle(o);
-    out.push(o);
   }
   return out.sort((a, b) => a.at - b.at);
 }
