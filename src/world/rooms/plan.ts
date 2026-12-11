@@ -51,6 +51,8 @@ export interface RoomPlan {
   boxes: RoomBox[];
   /** What each of the room's two switches does to the stand-in, in words. */
   switches: [string, string];
+  /** How much each switch, while on, lifts the unlit tree: the stand-in for the fire, the stove or the wheel lighting it. */
+  treeLift: [number, number];
   standIn: boolean;
 }
 
@@ -76,9 +78,10 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
       { name: 'bookshelf right', size: [0.45, 2.5, 0.38], at: [2.625, 1.25, 0.19], colour: 0x3a3835 },
       { name: 'armchair', size: [0.95, 0.85, 0.9], at: [4.975, 0.425, 2.15], colour: 0x5d4b3f },
       { name: 'rug', size: [2.6, 0.012, 1.7], at: [3.7, 0.006, 2.3], colour: 0x6b5852, flat: true },
-      { name: 'snowfall', size: [0.9, 1.45, 0.02], at: [4.825, 1.55, -0.2], colour: 0x9fb6de, glow: 0.6, onSwitch: 1 },
+      { name: 'snowfall', size: [0.9, 1.45, 0.02], at: [4.825, 1.55, -0.2], colour: 0x9fb6de, glow: 0.22, onSwitch: 1 },
     ],
     switches: ['the fire glows in the firebox', 'a pale sheet stands outside the window'],
+    treeLift: [0.06, 0],
     standIn: true,
   },
   // S3: pine walls, a wood stove with its flue at the left, the tree in front of a big window on a snowy forest,
@@ -101,18 +104,19 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
       { name: 'hearth pad', size: [1.3, 0.03, 1.2], at: [1.25, 0.015, 0.75], colour: 0x2a2928, flat: true },
       { name: 'shelf', size: [0.9, 0.04, 0.2], at: [0.5, 1.15, 0.1], colour: 0x8f887c },
       { name: 'bench', size: [0.9, 0.45, 0.4], at: [4.95, 0.225, 2.3], colour: 0x8f887c },
-      { name: 'snowfall', size: [1.9, 2.1, 0.02], at: [3.75, 1.4, -0.2], colour: 0xa9bfe6, glow: 0.6, onSwitch: 1 },
+      { name: 'snowfall', size: [1.9, 2.1, 0.02], at: [3.75, 1.4, -0.2], colour: 0xa9bfe6, glow: 0.22, onSwitch: 1 },
     ],
     switches: ['the fire glows in the stove', 'a pale sheet stands outside the forest window'],
+    treeLift: [0.05, 0],
     standIn: true,
   },
   // S4: a black stage with a glossy floor and a turning colour wheel on a stand, left of the tree.
   studio: {
     id: 'studio',
     tree: [3.3, 1.9],
-    floor: 0x1f1f21,
-    walls: 0x29292c,
-    ceiling: 0x232326,
+    floor: 0x4a4a50,
+    walls: 0x303036,
+    ceiling: 0x2a2a30,
     openings: [],
     boxes: [
       { name: 'colour wheel foot', size: [0.3, 0.02, 0.3], at: [2.0, 0.01, 1.75], colour: 0x6f7378, flat: true },
@@ -121,6 +125,7 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
       { name: 'colour wheel light', size: [0.26, 0.26, 0.02], at: [2.0, 1.25, 1.79], colour: 0xff5fb0, glow: 4, onSwitch: 0 },
     ],
     switches: ['the colour wheel lamp glows', 'nothing yet: floor reflections arrive with the real floor'],
+    treeLift: [0.5, 0],
     standIn: true,
   },
 };

@@ -14,6 +14,8 @@ describe('the room plans', () => {
       expect(plan.id).toBe(r.id);
       expect(plan.standIn).toBe(true);
       expect(plan.switches).toHaveLength(r.switches.length);
+      expect(plan.treeLift).toHaveLength(r.switches.length);
+      for (const lift of plan.treeLift) expect(lift >= 0 && lift <= 1).toBe(true);
     }
     expect(roomPlan('no such room').id).toBe(config.defaults.room);
   });

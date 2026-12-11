@@ -68,7 +68,7 @@ export interface BlockoutScene extends AppScene {
 /** How bright the unlit room is drawn for a lamp setting from 0 to 100. Never fully dark. */
 export function roomLevel(lamps: number): number {
   const share = Math.min(1, Math.max(0, lamps / 100));
-  return 0.05 + 0.95 * Math.pow(share, 1.4);
+  return 0.12 + 0.88 * Math.pow(share, 1.4);
 }
 
 /** Bulbs the scene draws for a design. The Aluminum 1965 tree carries no strand (kit/02-SUBJECT.md): the colour wheel lights it. */
@@ -112,8 +112,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const level = roomLevel(design.lamps);
     room?.setLevel(level);
     room?.setSwitches(design.switches);
-    // The unlit tree takes the room's level, and a little more while its own bulbs are on.
-    treeMesh?.setLevel(Math.min(1, level * 0.9 + (bulbs && bulbs.count > 0 ? 0.22 : 0.04)));
+    // The unlit tree takes the room's level, a little more while its own bulbs are on, and what the room's
+    // fire, stove or colour wheel throws on it while that switch is on.
+    const lift = roomPlan(design.room).treeLift;
+    const thrown = (design.switches[0] ? lift[0] : 0) + (design.switches[1] ? lift[1] : 0);
+    treeMesh?.setLevel(Math.min(1, level * 0.9 + (bulbs && bulbs.count > 0 ? 0.22 : 0.04) + thrown));
     bulbs?.setTime(time, design.motion);
   };
 

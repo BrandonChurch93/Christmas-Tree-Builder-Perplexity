@@ -65,7 +65,7 @@ export function buildStandInBulbs(strand: Strand, bulb: string, colours: readonl
   mesh.userData = { standIn: true, part: 'bulbs', bulb };
   mesh.frustumCulled = false;
   // A small bulb is drawn brighter than a large one, so each gives about the same glow.
-  const glow = Math.min(26, Math.max(5, 26 * (0.012 / width)));
+  const glow = Math.min(9, Math.max(2.5, 9 * (0.012 / width)));
   const set = colours.length ? colours : [new THREE.Color(0xffb469)];
   const m = new THREE.Matrix4();
   const c = new THREE.Color();

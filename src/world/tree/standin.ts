@@ -17,8 +17,8 @@ export const STANDIN_TREE_COLOURS: Readonly<Record<string, { twig: number; limb:
 
 const LIMB_SIDES = 5;
 /** A twig blade is this wide for its length, and its cross blade this wide. */
-const BLADE_WIDE = 0.34;
-const BLADE_THIN = 0.14;
+const BLADE_WIDE = 0.56;
+const BLADE_THIN = 0.2;
 /** The blade is widest this far along the twig. */
 const BLADE_BELLY = 0.42;
 
