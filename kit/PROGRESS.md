@@ -5,7 +5,7 @@ The Builder's memory. Read it at the start of every task and after every compact
 ## Status
 
 - Build: in progress
-- Phase: 1 (Screen flow and rough cut). Phase 0 gate closed Dec 10, 2026, 6:57 PM MT
+- Phase: 2 (Engine and blockout). Phase 0 gate closed Dec 10, 2026, 6:57 PM MT. Phase 1 gate closed Dec 10, 2026, 7:15 PM MT
 - Review: none asked for
 - Quality check: not reached
 - Extensions: 0
@@ -17,6 +17,7 @@ The Builder's memory. Read it at the start of every task and after every compact
 - Partner chat: https://www.perplexity.ai/computer/tasks/bdbb2938-8540-483e-906c-8485c8c301e1
 - Wake-up: automation `cc73179e-e642-4118-b06e-7f1e5a06e74d`, "Christmas Tree Builder build wake-up". Every 15 minutes (96 runs a day), delivered into the build chat, first run Dec 10, 2026, 6:15 PM MT, stops Dec 12, 2026, 6:00 PM MT. Running longer needs Brandon's word.
 - Phase 0 steps done: all ten. Gate: push succeeded; `kit/shared/` at 165d26f; workspace, tool and Blender records below; `refs`, `check:config`, `test`, `build` green; budget below; deployed.
+- Phase 1 gate (MEASURED Dec 10, 2026, 7:15 PM MT, `npm run gate -- --phase 1`): `npm run measure -- --cut` green, 14 of 14 checks; `npm run check:config` green. Also green: `npm test` (40 tests in 5 files), `typecheck`, `build`, `refs`. The catalogue in the config equals the approved mock on all 14 lists (designs, finishes, bulbs, light colours, garlands, toppers, bases, snow, trees, themes, rooms, colours, papers, steps).
 
 ## Latest pictures
 
@@ -46,8 +47,8 @@ Quality check: not reached. Last status: Thu, Dec 10, 6:55 PM MT.
 | Phase | Plain summary (one line) | Brandon receives | Status |
 | --- | --- | --- | --- |
 | 0 | Ground truth: repo, rules, tools, a heavy test scene, the measured render budget, the first live preview | The master plan, the live preview address, the measured budget | done Dec 10, 2026 |
-| 1 | Screen flow and rough cut: port the approved interface wording, catalogue and Film Draft 02 into working files | Nothing new: he has the rough cut and the screens | in progress |
-| 2 | Engine and blockout: the whole app and film working end to end on plain stand-in shapes | Live address with the real interface, screenshots, a blockout preview of the film | pending |
+| 1 | Screen flow and rough cut: port the approved interface wording, catalogue and Film Draft 02 into working files | Nothing new: he has the rough cut and the screens | done Dec 10, 2026 |
+| 2 | Engine and blockout: the whole app and film working end to end on plain stand-in shapes | Live address with the real interface, screenshots, a blockout preview of the film | in progress |
 | 3 | Look sample: the real Fraser fir, lights, glass ornaments and living room, taken to the bar | The sample beside his approved pictures, a short clip, a probe page for his Mac and phone | pending |
 | 4 | Remaining units: three more trees, all bulbs, all 40 ornaments, trimmings, two more rooms, the finished interface | Each unit beside its approved pictures as it lands | pending |
 | 5 | Whole product and silent film: one finished app, all 21 shots cut to the grid, the portfolio loop, then freeze | The live address and a preview of the whole silent film | pending |
@@ -73,6 +74,22 @@ Parts not built yet, with state and why.
 
 All. `parts/PARTS.json` is created in Phase 2.
 
+## Screen flow
+
+What a visitor meets, in order (Phase 1; from the approved mock and Review 02):
+
+1. Preloader (option A, the string-light tree): the name, the title, a strand of bulbs that light as the percentage climbs, five status lines, one tip. It ends on "Ready" and fades into the room.
+2. First view: the Classic Red and Gold tree (Fraser fir, 7.5 ft, Fireside Living Room) with the panel open on Themes. Wide screens (shape at least 1.2, at least 1600 by 820) get the glass panel at the left with the step list beside it; smaller landscape screens get the same panel with the steps as icons over labels; upright tablets and phones (shape under 1.2) get a sheet at the bottom with the steps along its lower edge.
+3. Eight steps in one panel, each ending in "Next": Themes, Tree, Lights, Ornaments, Garland, Topper, Base, Room. Any step opens from the step list at any time. "Surprise me" sits on every step; Ornaments has "Fill tree" in its place.
+4. Ornaments: choose a design, a finish, a colour and a size, then click a branch to hang it. A hung ornament can be picked, then moved, duplicated or removed. "Fill tree" hangs a full set at once.
+5. Always on screen: undo and redo, the Lights out switch, the camera button, share, full screen (wide screens), the hint, the ornament and light counts, zoom.
+6. Lights out: the room lamps fade and the tree glows. It works in every step and in photo mode.
+7. Photo mode, from the camera button or "Take a photo" at the end of Room: the panel steps aside; frame guides Wide, Square and Tall; the shutter; save image; copy link; "Decorate" goes back.
+8. A shared link carries the whole design. Opening it shows the preloader, then that tree.
+9. Start over asks first, then clears the tree back to the first view. Undo brings it back.
+
+Wording: `src/ui/copy.ts`. The film's shots: `cut/SHOTS.md`.
+
 ## Sound
 
 - ElevenLabs budget: 0. Brandon, Dec 10, 2026, 3:57 PM MT: "Also hold off before spending any 11 lab credits please." Dec 10, 2026, 5:23 PM MT: "we will create the music at a later stage."
@@ -90,6 +107,7 @@ Re-measured Dec 10, 2026, 6:20 PM MT (Phase 0, step 6):
 - MEASURED: `npm install` needs `--legacy-peer-deps` and `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` (the cached Chromium is used).
 - MEASURED, hand-off ways and the largest file each carried: a delivered chat message carried pictures up to 3840 px wide and a 57 MB video (planning, Dec 10, 2026); the hosted app deploy carried the review page and the 0.6 MB scaffold; the repo carries files up to its 45 MB cap (largest today 4.6 MB).
 - UNKNOWN: frame rate on a real graphics card (needs Brandon's probe; `?mode=probe` on the live address prints it as copyable text).
+- MEASURED Dec 10, 2026, 7:14 PM MT: on Node 20.20.2 the test runner (vitest 5.1.2) crashed while printing a failed test, because Node 20 has no `Map.groupBy`. `npm test` now loads `tools/lib/node20.mjs` first; a test failed on purpose then printed its own failure and exit code 1. Always run tests through `npm test`.
 
 ### Blender record (Phase 0, step 7)
 
@@ -172,6 +190,13 @@ none
 - Dec 10, 2026. Draw counts in every report are those of a frame's first sample, shadow pass included (what one live frame costs). The test scene holds 2,384,210 triangles and draws 4,584,410 with its shadow pass, in 15 draw calls.
 - Dec 10, 2026. The light baker is headless Blender 4.5.17 LTS, Cycles on the processor.
 - Dec 10, 2026. Status pictures are kept in `out/status/` as JPEG at 1600 px on the long edge (`limits.statusPictureLongEdge`), named by the house file rule.
+- Dec 10, 2026 (Phase 1). The working `cut/shots.json` carries a camera plan per shot (`lens`: focal length, f-stop, rig, move, framing, focus). `cut/SHOTS.md` is written from it by `npm run cut` and is never edited by hand. Everything not open to tuning (shot order, names, positions, rooms, cues) is compared with Film Draft 02 by `npm run measure -- --cut` on every run.
+- Dec 10, 2026 (Phase 1). Focal lengths are stated for a 36 mm wide sensor (`src/film/lens.ts`). Macro shots are 100 mm (S06 85 mm, S10 60 mm), interface shots 35 mm, hero wides 28 mm, the low and high wides 20 to 24 mm, the end card 85 mm at f/1.4. A wide shot has no distance written down: the camera stands where the framing rule puts it (tree 62 to 78 percent of frame height, trunk line 55 to 68 percent of frame width). These are starting numbers, open to tuning.
+- Dec 10, 2026 (Phase 1). Every orbit travels the same way, the camera moving to its right, so S07 into S08 keeps its direction by construction.
+- Dec 10, 2026 (Phase 1). A cue takes the frame on its hit, or the frame before when the hit falls between two frames, never the frame after (the cue sheet's cutting rule). MEASURED: 3 of the 60 cues fall between frames at 30 frames a second (12.4+, 24.4+, 26.4+).
+- Dec 10, 2026 (Phase 1). The one beat of black before the drop is checked as a `quiet` cue one beat ahead of `film.landmarks.dropFrame` (frame 945), so no new number went into the config.
+- Dec 10, 2026 (Phase 1). Interface wording: every line on the approved screens is in `src/ui/copy.ts` word for word; catalogue names stay in the config. Thirteen lines that no approved screen shows were written in the same voice, in the `added` block: "Tap a branch to hang", "Pinch to zoom", "Link copied", "Copy this link to share your tree", "Photo saved", "The tree is full. Take one off to hang another.", "Start over", "This clears your tree. Undo brings it back.", "Start over" (button), "Keep decorating", "Close", "This browser cannot draw the tree", "Open this page in a current browser to decorate your tree." `tests/copy.test.ts` reads every line against the copy rules.
+- Dec 10, 2026 (Phase 1). `npm run cut` exists from Phase 1 and writes the shot sheet; it gains the cut list and `cut/CUES.md` when a track is locked. `npm run gate -- --phase N` runs a phase's machine lines and lists the lines that need evidence by hand; it never marks those passed.
 
 ## Notes from Brandon
 

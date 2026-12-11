@@ -13,10 +13,10 @@
   },
   "build": {
     "startedAt": "2026-12-11T00:48:23.537Z",
-    "phase": 1,
+    "phase": 2,
     "phaseHours": {
       "0": 0.67,
-      "1": 0
+      "1": 0.18
     }
   },
   "reading": {
@@ -24,7 +24,7 @@
     "lowest": null,
     "note": "builder's own reading, not reviewed"
   },
-  "lastTickAt": "2026-12-11T01:55:16.414Z",
+  "lastTickAt": "2026-12-11T02:15:52.997Z",
   "lastStatusAt": "2026-12-11T01:55:16.414Z",
   "log": [
     {
@@ -42,6 +42,14 @@
     {
       "at": "2026-12-11T01:55:16.309Z",
       "note": "phase 1"
+    },
+    {
+      "at": "2026-12-11T02:05:05.769Z",
+      "note": "task start"
+    },
+    {
+      "at": "2026-12-11T02:15:52.997Z",
+      "note": "phase 2"
     }
   ]
 }
