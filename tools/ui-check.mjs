@@ -21,7 +21,23 @@ const facts = () =>
     design: window.__CTB.info().design,
     view: window.__CTB.info().view,
   }));
-const settle = (ms = 250) => page.waitForTimeout(ms);
+// A wait is never a guess at how fast the machine draws: after the time asked for, the page has drawn this many
+// frames more (its own loop runs before this count in every frame). On a machine busy with another job a frame can
+// take a third of a second or more, so the limit is generous.
+const drawn = (frames = 2) =>
+  page.evaluate(
+    (n) =>
+      new Promise((ok) => {
+        let k = 0;
+        const tick = () => (++k > n ? ok(k) : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      }),
+    frames,
+  );
+const settle = async (ms = 250) => {
+  await page.waitForTimeout(ms);
+  await drawn(2);
+};
 // node tools/ui-check.mjs --pointing runs only the walk on the tree: hang, select, move, copy, remove.
 const ONLY = process.argv.includes('--pointing');
 
@@ -283,6 +299,21 @@ try {
   check('the backquote key opens the review menu', /\d/.test(menu) && menu.length > 40, menu.slice(0, 160));
   await page.keyboard.press('`');
 
+  // On the compact layout the rail has no room for Start over: it is the last row of the Themes step, and it can be reached.
+  await page.click('#rail [data-v="Themes"]');
+  await settle();
+  const row = page.locator('#content .over-row [data-a="startOver"]');
+  await row.scrollIntoViewIfNeeded();
+  const reach = await page.evaluate(() => {
+    const b = document.querySelector('#content .over-row [data-a="startOver"]');
+    const r = b.getBoundingClientRect();
+    const rail = document.querySelector('#rail [data-a="startOver"]');
+    return { layout: document.getElementById('app').dataset.layout, railShown: rail.getClientRects().length > 0, h: Math.round(r.height), hit: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-a]')?.dataset.a, last: b.closest('.over-row').nextElementSibling === null };
+  });
+  await row.click();
+  const asked = await page.evaluate(() => !document.getElementById('ask').hidden);
+  check('Start over is the last row of Themes where the rail has no room for it, and it asks first', reach.layout === 'compact' && !reach.railShown && reach.hit === 'startOver' && reach.h >= 44 && reach.last && asked, JSON.stringify(reach));
+  await page.click('#ask [data-a="askNo"]');
   await page.evaluate(() => document.querySelector('#rail [data-a="startOver"]').click());
   const ask = await page.evaluate(() => ({ shown: !document.getElementById('ask').hidden, focus: document.activeElement?.dataset?.a }));
   check('Start over asks first, with the focus on the way back', ask.shown && ask.focus === 'askNo', JSON.stringify(ask));
@@ -310,7 +341,9 @@ try {
   await settle(8500);
   const free1 = (await facts()).view.turn;
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The switch is read by the next frame the page draws, so the first number is read only after frames were drawn.
   await settle(400);
+  await drawn(3);
   const calm = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('toast')).transitionDuration) + parseFloat(getComputedStyle(document.querySelector('#rail button')).transitionDuration));
   const turn0 = (await facts()).view.turn;
   await settle(8500);

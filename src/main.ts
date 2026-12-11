@@ -14,6 +14,8 @@ import { startingDesign } from './app/design';
 import { createDesignStore, type DesignStore } from './app/history';
 import { changeView } from './app/view';
 import { hangLookup } from './scenes/trees';
+import { createFilmInterface, type FilmShow } from './ui/film';
+import { fontsReady } from './ui/fonts';
 import { mountUi, showCannotDraw, type Ui } from './ui/mount';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
@@ -93,11 +95,25 @@ function start(): void {
   }
 
   const api = installApi({ config, canvas, renderer, scene, mode, level });
+  // Every page that takes frames waits for the typefaces before its first one (the capture tools await
+  // window.__CTB.ready), so letters drawn on a canvas, like the film's end title, are never in a fallback face.
+  api.ready = Promise.all([api.ready, fontsReady()]).then(() => undefined);
 
   if (mode === 'capture') {
     const f = params.get('format');
     api.setFormat(f && f in config.formats ? (f as FormatName) : 'preview');
     say('');
+    // The film's interface shots draw the real interface over the picture (src/ui/film.ts). The film asks for it
+    // frame by frame through its hook, where the frame interface has one; tools/ui-film.mjs calls it by hand.
+    const show = createFilmInterface({
+      config,
+      place: (at) => scene.place?.(at) ?? null,
+      selected: () => scene.view?.selected ?? null,
+      page: () => canvas.getBoundingClientRect(),
+    });
+    const hook = (api as unknown as { setFilmInterface?: (show: FilmShow | null) => void }).setFilmInterface;
+    if (typeof hook === 'function') hook.call(api, show);
+    (window as unknown as { __CTB_FILM_UI?: FilmShow }).__CTB_FILM_UI = show;
     return;
   }
 
@@ -172,8 +188,8 @@ function start(): void {
       pick: (x, y) => scene.pick?.(x, y) ?? null,
     });
     ui.progress(40);
-    const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
-    const lettered = fonts ? fonts.ready.catch(() => undefined) : Promise.resolve();
+    // The app opens once every face is in. A face that cannot be had does not keep a visitor out: the fallback shows.
+    const lettered = fontsReady().catch(() => undefined);
     if (params.get('loader') === null) void lettered.then(() => ui?.progress(70));
     // The preloader goes once the letters are in and the tree has been drawn.
     const opened = (): void => {

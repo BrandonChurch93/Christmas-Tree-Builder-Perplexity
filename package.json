@@ -28,7 +28,8 @@
     "parts": "node tools/parts.mjs",
     "fonts": "node tools/fonts.mjs",
     "uishots": "node tools/ui-shots.mjs",
-    "uicheck": "node tools/ui-check.mjs"
+    "uicheck": "node tools/ui-check.mjs",
+    "uifilm": "node tools/ui-film.mjs"
   },
   "engines": {
     "node": ">=20"

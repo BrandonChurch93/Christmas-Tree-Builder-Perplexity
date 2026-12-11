@@ -59,6 +59,11 @@ export interface UiHost {
   place?(at: number): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
   pick?(x: number, y: number): number | null;
+  /**
+   * The film (src/ui/film.ts): the interface is laid out for a window of this size whatever the page's, opens with no
+   * preloader, listens to no key and no resize, and runs no timer, transition or animation.
+   */
+  film?: { width: number; height: number };
 }
 
 export interface Ui {
@@ -69,6 +74,8 @@ export interface Ui {
   open(): void;
   /** Once a frame: what the view changed without a control (a gesture, a fade) is drawn. */
   frame(): void;
+  /** Everything drawn again from the host's design and view, at once. `tag`: the words on the selection tag, for the film. */
+  redraw(tag?: string | null): void;
   /** A click or a tap on the picture, in CSS pixels: hangs, selects, moves or hangs a copy, or lets the selection go. */
   click(x: number, y: number): void;
   /** A pointer went down on the picture. True when an ornament hangs there: the drag then moves it. */
@@ -149,8 +156,12 @@ export function mountUi(host: UiHost): Ui {
   const menu = $('#menu');
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-  let layout: Layout = pickLayout(innerWidth, innerHeight);
+  /** The window the interface is laid out in: the page's, or the film's own. */
+  const win = (): { width: number; height: number } => host.film ?? { width: innerWidth, height: innerHeight };
+  let layout: Layout = pickLayout(win().width, win().height);
   let loading = true;
+  // The words the film puts on the selection tag in place of the ornament's own.
+  let filmTag: string | null = null;
   let percent = 0;
   let cause: Cause = 'edit';
   let turn = 0;
@@ -172,7 +183,7 @@ export function mountUi(host: UiHost): Ui {
 
   // ---------- layout ----------
   function setLayout(): void {
-    layout = pickLayout(innerWidth, innerHeight);
+    layout = pickLayout(win().width, win().height);
     document.documentElement.style.fontSize = `${layout.remPx}px`;
     document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
     app.dataset.layout = layout.layout;
@@ -315,7 +326,7 @@ export function mountUi(host: UiHost): Ui {
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     // The hint stands under the tree: in the middle of what the panel leaves free.
-    const free = freeArea(innerWidth, innerHeight);
+    const free = freeArea(win().width, win().height);
     $('#hint').style.left = `${((free.left + free.right) / 2) * 100}%`;
     // Photo mode.
     const theme = themeOf(d, ctx);
@@ -323,7 +334,7 @@ export function mountUi(host: UiHost): Ui {
     const n = countsOf(d);
     $('#cap-s').textContent =
       n.unit === 'colourWheel' ? copy.added.captionWheel(species, n.ornaments) : n.unit === 'candles' ? copy.added.captionCandles(species, n.ornaments, n.lights) : copy.photo.caption(species, n.ornaments, n.lights);
-    const tall = innerWidth / innerHeight < 1;
+    const tall = win().width / win().height < 1;
     const icons = { Wide: 'wide', Square: 'square', Tall: 'tall' } as const;
     $('#frames').innerHTML = cat.photoFrames
       .map((n) => `<button type="button" class="${n === v.photoFrame ? 'on' : ''}" aria-pressed="${n === v.photoFrame}" aria-label="${esc(copy.photo.frameLabel(n))}" data-a="frame" data-v="${esc(n)}">${icon(icons[n as keyof typeof icons] ?? 'square')}<span>${esc(n)}</span></button>`)
@@ -349,7 +360,7 @@ export function mountUi(host: UiHost): Ui {
     const tag = $('.mk-tag');
     tag.style.left = `${p.x}px`;
     tag.style.top = `${p.y + r + 0.55 * rem}px`;
-    tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
+    tag.innerHTML = filmTag !== null ? esc(filmTag) : `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
     marker.hidden = false;
     marker.classList.add('show');
   }
@@ -782,12 +793,23 @@ export function mountUi(host: UiHost): Ui {
   app.addEventListener('click', onClick);
   app.addEventListener('input', onInput);
   app.addEventListener('change', onChange);
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('resize', onResize);
+  if (!host.film) {
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+  }
 
   setLayout();
-  buildStrand($('#strand'), layout);
-  showProgress(app, 0);
+  if (host.film) {
+    // The film: no preloader, the film's own window, and nothing that moves by itself (src/ui/ui.css, .film).
+    loading = false;
+    $('#loader').remove();
+    app.classList.add('film');
+    app.style.width = `${host.film.width}px`;
+    app.style.height = `${host.film.height}px`;
+  } else {
+    buildStrand($('#strand'), layout);
+    showProgress(app, 0);
+  }
   void panel;
 
   return {
@@ -808,6 +830,11 @@ export function mountUi(host: UiHost): Ui {
     frame() {
       if (!loading) drawView();
       if (!menu.hidden) drawMenu();
+    },
+    redraw(tag = null) {
+      filmTag = tag;
+      drawn = '';
+      drawView(true);
     },
     click: onTree,
     grab(x, y) {
