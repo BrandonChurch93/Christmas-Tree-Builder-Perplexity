@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import type { Config, FormatName, TierName } from '../core/config';
 import type { FrameStats, Renderer } from '../core/renderer';
-import type { TestScene } from '../scenes/testScene';
-import { TEST_SCENE_STANDINS } from '../scenes/testScene';
+import type { AppScene } from '../scenes/scene';
+import { repairDesign } from '../app/design';
 import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
@@ -53,7 +53,7 @@ export interface ApiParts {
   config: Config;
   canvas: HTMLCanvasElement;
   renderer: Renderer;
-  scene: TestScene;
+  scene: AppScene;
   mode: string;
   level: string;
 }
@@ -114,7 +114,7 @@ export function installApi(parts: ApiParts): CtbApi {
         maxSamples: ctx.getParameter(ctx.MAX_SAMPLES),
         halfFloatTargets: !!ctx.getExtension('EXT_color_buffer_half_float') || !!ctx.getExtension('EXT_color_buffer_float'),
         floatTargets: !!ctx.getExtension('EXT_color_buffer_float'),
-        standins: TEST_SCENE_STANDINS,
+        standins: scene.standIns,
         counts: scene.counts,
         look: renderer.look,
         design,
@@ -134,7 +134,12 @@ export function installApi(parts: ApiParts): CtbApi {
       renderer.view = v === 'scene' ? 1 : v === 'glow' ? 2 : 0;
     },
     setDesign(d) {
-      design = d; // The design to scene builder arrives with the blockout (Phase 2).
+      // A scene built from a design shows it, repaired first (bad input is never refused). The test scene only keeps it.
+      if (scene.setDesign) {
+        const fixed = repairDesign(d, config.catalogue, config.defaults);
+        scene.setDesign(fixed);
+        design = fixed;
+      } else design = d;
     },
     setView(v) {
       view = v;

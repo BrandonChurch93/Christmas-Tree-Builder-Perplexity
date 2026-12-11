@@ -1,0 +1,24 @@
+// What every scene gives the frame interface, so the test scene and the blockout stand behind the same door.
+import type { FrameSource } from '../core/renderer';
+import type { Design } from '../app/design';
+
+/** A camera for a still: where it stands, what it looks at, its lens. */
+export interface StillCamera {
+  position: [number, number, number];
+  target: [number, number, number];
+  /** Vertical field of view in degrees. */
+  fov: number;
+  aperture: number;
+  focus?: number;
+}
+
+export interface AppScene extends FrameSource {
+  counts: { triangles: number };
+  /** The parts of this scene that are stand-ins, by name. */
+  standIns: readonly string[];
+  /** Camera for stills. Null follows the scene's own camera. */
+  fixedCamera: StillCamera | null;
+  /** Shows a design. Scenes that are not built from a design leave it out. */
+  setDesign?(design: Design): void;
+  dispose(): void;
+}

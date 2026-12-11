@@ -18,6 +18,8 @@ export interface TestSceneCounts {
 
 export interface TestScene extends FrameSource {
   counts: TestSceneCounts;
+  /** The parts of this scene that are stand-ins, by name. */
+  standIns: readonly string[];
   /** Camera for stills: where it stands, what it looks at, lens. Null follows the test move. */
   fixedCamera: { position: [number, number, number]; target: [number, number, number]; fov: number; aperture: number; focus?: number } | null;
   dispose(): void;
@@ -416,6 +418,7 @@ export function createTestScene(renderer: THREE.WebGLRenderer, seed: number): Te
     scene,
     camera,
     counts: { twigs: [twigCounts[0]!, twigCounts[1]!, twigCounts[2]!], bulbs: BULBS, ornaments: ORNAMENTS, triangles, meshes },
+    standIns: TEST_SCENE_STANDINS,
     fixedCamera: null,
     setTime(t: number) {
       const fc = api.fixedCamera;

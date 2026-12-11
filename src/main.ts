@@ -1,7 +1,11 @@
-// Entry. Phase 0: the heavy test scene behind the frame interface, in the four modes.
+// Entry. The frame interface in the four modes, over one of two scenes: the Phase 0 heavy test scene
+// (the default until the blockout is whole) or, with ?scene=blockout, the scene built from a design on stand-ins.
 import { loadConfig, type Config, type FormatName, type LevelName } from './core/config';
 import { Renderer } from './core/renderer';
 import { createTestScene } from './scenes/testScene';
+import { createBlockout } from './scenes/blockout';
+import type { AppScene } from './scenes/scene';
+import { firstDesign } from './app/design';
 import { installApi } from './capture/api';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
@@ -39,11 +43,12 @@ function start(): void {
   const level = mode === 'capture' ? 'high' : pickLevel(config);
 
   const renderer = new Renderer(canvas, { keepBuffer: mode === 'capture' });
-  const scene = createTestScene(renderer.gl, config.seed);
+  const blockout = params.get('scene') === 'blockout';
+  const scene: AppScene = blockout ? createBlockout(config, firstDesign(config.catalogue, config.defaults)) : createTestScene(renderer.gl, config.seed);
 
-  // The stand-in sheds twigs on lighter devices, in step with the triangle budgets in the config.
+  // The test scene sheds twigs on lighter devices, in step with the triangle budgets in the config.
   const share = config.levels[level].maxTriangles / config.levels.high.maxTriangles;
-  if (share < 1) {
+  if (!blockout && share < 1) {
     scene.scene.traverse((o) => {
       const m = o as import('three').InstancedMesh;
       if (m.isInstancedMesh && m.count > 1000) m.count = Math.floor(m.count * share);
@@ -70,7 +75,7 @@ function start(): void {
   fit();
   window.addEventListener('resize', fit);
 
-  const label = 'Test scene. Stand-in shapes for measuring, not the look.';
+  const label = blockout ? 'Blockout. Stand-in shapes, not the look.' : 'Test scene. Stand-in shapes for measuring, not the look.';
   say(label);
   let first = -1;
   let frames = 0;
