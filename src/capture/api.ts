@@ -5,6 +5,9 @@ import type { Config, FormatName, TierName } from '../core/config';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { TestScene } from '../scenes/testScene';
 import { TEST_SCENE_STANDINS } from '../scenes/testScene';
+import shotsFile from '../../cut/shots.json';
+import type { ShotsFile } from '../film/cut';
+import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
 
 export interface StillSpec {
   /** Samples come from this tier unless `samples` is given. Default: final. */
@@ -74,6 +77,8 @@ function pixelHash(gl: THREE.WebGLRenderer): string {
 export function installApi(parts: ApiParts): CtbApi {
   const { config, canvas, renderer, scene, mode, level } = parts;
   const film = config.film;
+  // The cut, on the grid. A cut that does not fit the film fails here, at startup, not in a render.
+  const timeline = buildTimeline(shotsFile as unknown as ShotsFile, config);
   let formatName: string = 'preview';
   let design: unknown = null;
   let view: unknown = null;
@@ -149,24 +154,32 @@ export function installApi(parts: ApiParts): CtbApi {
       return draw(index / film.fps, shutter, config.tiers[tier].samples, index);
     },
     film() {
-      return {
-        fps: film.fps,
-        frames: film.frames,
-        seconds: film.seconds,
-        shots: [{ code: 'TEST', name: 'Test move (stand-in)', startFrame: 0, endFrame: film.frames }],
-        keyFrames: film.landmarks,
-      };
+      // Shots, sections and cue frames are the real cut. The camera each shot will use arrives with the blockout.
+      return { ...filmOutline(timeline), cameras: 'stand-in: the test move, not the 21 film cameras' };
     },
     filmState(frame) {
+      const moment = momentAt(timeline, frame);
       scene.fixedCamera = null;
       scene.setTime(frame / film.fps);
       const cam = scene.camera;
       return {
         frame,
-        time: frame / film.fps,
-        shot: 'TEST',
-        camera: { position: cam.position.toArray(), quaternion: cam.quaternion.toArray(), fov: cam.fov, lens: scene.lens() },
-        cues: [],
+        time: moment.seconds,
+        bar: moment.bar,
+        beat: moment.beat,
+        beatPhase: moment.beatPhase,
+        shot: moment.shot.code,
+        shotName: moment.shot.name,
+        shotKind: moment.shot.kind,
+        room: moment.shot.room,
+        section: moment.section,
+        shotFrame: moment.shotFrame,
+        shotProgress: moment.shotProgress,
+        lens: moment.shot.lens,
+        // Stand-in: the test scene's own move. The film cameras replace it in the blockout.
+        camera: { standIn: true, position: cam.position.toArray(), quaternion: cam.quaternion.toArray(), fov: cam.fov, lens: scene.lens() },
+        cues: moment.fired.map((f) => ({ at: f.cue.at, frame: f.cue.frame, do: f.cue.do, expect: f.cue.expect, ageFrames: f.ageFrames })),
+        nextCue: moment.next ? { at: moment.next.cue.at, frame: moment.next.cue.frame, do: moment.next.cue.do, inFrames: moment.next.inFrames } : null,
         interface: null,
       };
     },
