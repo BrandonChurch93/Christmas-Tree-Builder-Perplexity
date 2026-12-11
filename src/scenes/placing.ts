@@ -10,7 +10,7 @@ import { familyOf, hangOrnament, removeOrnament, type Catalogue, type Design, ty
 import * as exact from '../core/exact';
 import { hash01 } from '../core/random';
 import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
-import { hangPoint, reachAt, type GrownTree } from '../world/tree/grow';
+import { hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
 
 /** What is hung, without where. */
@@ -67,10 +67,37 @@ export function wireCrossings(tree: GrownTree, strand: Strand | null, cat: Catal
   return out;
 }
 
+/**
+ * Whether an ornament at its hang point would stand in the trunk: its room nearer than `ORNAMENT_GAP` to the
+ * trunk's skin, as the tree's own `trunkNear` measures it. A place that is not on the tree is not in the trunk.
+ */
+export function onTrunk(tree: GrownTree, cat: Catalogue, o: Pick<Ornament, 'at' | 'design' | 'size'>): boolean {
+  if (!Number.isInteger(o.at) || o.at < 0 || o.at >= tree.hangCount) return false;
+  return trunkNear(tree, spaceOf(tree, o, cat), ORNAMENT_GAP);
+}
+
+/** The ornaments of a set that stand in the trunk, by their place in the list. Empty on a well hung tree. */
+export function trunkCrossings(tree: GrownTree, cat: Catalogue, ornaments: readonly Ornament[]): number[] {
+  const out: number[] = [];
+  ornaments.forEach((o, i) => {
+    if (onTrunk(tree, cat, o)) out.push(i);
+  });
+  return out;
+}
+
+/**
+ * Whether something that is not another ornament stands where this one would hang: the wire of the strand the
+ * design carries, or the trunk. Every function below that decides a place asks this one question, so a new
+ * thing to keep clear of is added here once.
+ */
+export function inTheWay(tree: GrownTree, strand: Strand | null, cat: Catalogue, o: Pick<Ornament, 'at' | 'design' | 'size'>): boolean {
+  return onWire(tree, strand, cat, o) || onTrunk(tree, cat, o);
+}
+
 /** True when the ornament can hang where it says: on the tree, on a free hang point, clear of the wire, touching nothing. `skip` is a hang point to leave out (the ornament being moved). */
 export function fitsAt(tree: GrownTree, strand: Strand | null, cat: Catalogue, ornaments: readonly Ornament[], o: Ornament, skip = -1): boolean {
   if (!Number.isInteger(o.at) || o.at < 0 || o.at >= tree.hangCount) return false;
-  if (onWire(tree, strand, cat, o)) return false;
+  if (inTheWay(tree, strand, cat, o)) return false;
   const space = spaceOf(tree, o, cat);
   for (const other of ornaments) {
     if (other.at === skip) continue;
@@ -152,7 +179,7 @@ export function fillTree(tree: GrownTree, strand: Strand | null, cat: Catalogue,
     const o: Ornament = { ...kind, at: best, size: gradedSize(tree, best, kind.size, cat.ornamentSizes) };
     const space = spaceOf(tree, o, cat);
     blocked[best] = 1;
-    if (onWire(tree, strand, cat, o) || spaces.some((s) => touching(space, s))) continue;
+    if (inTheWay(tree, strand, cat, o) || spaces.some((s) => touching(space, s))) continue;
     settle(o);
     out.push(o);
   }
@@ -258,7 +285,7 @@ export function hangAll(tree: GrownTree, strand: Strand | null, cat: Catalogue, 
       for (const size of tries) {
         const kind: Kind = { ...wish.kind, size };
         const fits = (i: number): OrnamentSpace | null => {
-          if (taken[i] || onWire(tree, strand, cat, { ...kind, at: i })) return null;
+          if (taken[i] || inTheWay(tree, strand, cat, { ...kind, at: i })) return null;
           const space = spaceOf(tree, { ...kind, at: i }, cat);
           return spaces.some((s) => touching(space, s)) ? null : space;
         };

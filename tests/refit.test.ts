@@ -137,7 +137,13 @@ describe('a set of ornaments passed through the rule', () => {
     expect(name(smallest)).toBe('aluminum 6 ft');
     expect(tight.left).toBe(0);
     expect(tight.shrunk).toBeGreaterThan(0);
-    expect(tight.design.ornaments.every((o) => sizes.indexOf(o.size) < sizes.indexOf('Large'))).toBe(true);
+    // The set is whole: some of it smaller than it came, none of it larger, and nothing touches. (Before the
+    // rule kept ornaments clear of the trunk the whole set came out one size smaller; now the first try leaves
+    // none off, so only those with no room are made smaller.)
+    expect(tight.design.ornaments.length).toBe(cat.ornamentMax);
+    expect(tight.design.ornaments.filter((o) => o.size !== 'Large').length).toBe(tight.shrunk);
+    expect(tight.design.ornaments.every((o) => sizes.indexOf(o.size) >= 0 && sizes.indexOf(o.size) <= sizes.indexOf('Large'))).toBe(true);
+    expect(touchingPairs(smallest, cat, tight.design.ornaments)).toEqual([]);
     // A small ornament is never made larger, and a set that fits is never made smaller.
     const small = settleDesign(on(smallest, row(60, { ...ball, size: 'Small' })), smallest, null, cat);
     expect(small.shrunk).toBe(0);

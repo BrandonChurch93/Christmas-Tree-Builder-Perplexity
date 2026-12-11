@@ -15,6 +15,7 @@ import {
   hangAll,
   moveOrnament,
   nearestFit,
+  onTrunk,
   onWire,
   ORNAMENT_GAP,
   placeOrnament,
@@ -54,6 +55,8 @@ const everyAmount = [...new Set([...sliderAmounts, ...themeAmounts])].sort((a, b
 /** Judged afresh from the strand's own measure, not through the answers the placing rule keeps. */
 const inWiresWay = (tree: GrownTree, strand: Parameters<typeof wireNear>[0], o: Pick<Ornament, 'at' | 'design' | 'size'>): boolean =>
   wireNear(strand, ornamentSpace(tree, { at: o.at, family: familyOf(o.design, cat), size: o.size }), WIRE_CLEAR);
+/** A place where the trunk, not the wire, refuses a Large ball: the placing rule keeps clear of both (tests/trunk-rule.test.ts). */
+const inTrunk = (tree: GrownTree, at: number): boolean => onTrunk(tree, cat, { ...largeBall, at });
 const blockedPlaces = (tree: GrownTree, strand: Parameters<typeof wireNear>[0], kind: Kind): number[] => {
   const out: number[] = [];
   for (let at = 0; at < tree.hangCount; at += 1) if (inWiresWay(tree, strand, { ...kind, at })) out.push(at);
@@ -151,9 +154,9 @@ describe('ornaments keep clear of the wire', () => {
   it('refuses a place in the way of the wire and takes the nearest one that is clear', () => {
     const blocked = blockedPlaces(fraser, strand400, largeBall);
     for (const at of blocked) {
-      expect(fitsAt(fraser, null, cat, [], { ...largeBall, at }), String(at)).toBe(true);
+      expect(fitsAt(fraser, null, cat, [], { ...largeBall, at }), String(at)).toBe(!inTrunk(fraser, at));
       expect(fitsAt(fraser, strand400, cat, [], { ...largeBall, at }), String(at)).toBe(false);
-      expect(nearestFit(fraser, null, cat, [], at, largeBall), String(at)).toBe(at);
+      if (!inTrunk(fraser, at)) expect(nearestFit(fraser, null, cat, [], at, largeBall), String(at)).toBe(at);
       const near = nearestFit(fraser, strand400, cat, [], at, largeBall);
       expect(near, String(at)).toBeGreaterThanOrEqual(0);
       expect(blocked.includes(near), String(at)).toBe(false);
@@ -169,8 +172,8 @@ describe('ornaments keep clear of the wire', () => {
       const placed = placeOrnament(bare, fraser, strand400, cat, at, largeBall);
       expect(placed.design.ornaments.map((o) => o.at), String(at)).toEqual([placed.at]);
       expect(blocked.has(placed.at), String(at)).toBe(false);
-      expect(placed.at === at, String(at)).toBe(!blocked.has(at));
-      expect(placeOrnament(bare, fraser, null, cat, at, largeBall).at, String(at)).toBe(at);
+      expect(placed.at === at, String(at)).toBe(!blocked.has(at) && !inTrunk(fraser, at));
+      if (!inTrunk(fraser, at)) expect(placeOrnament(bare, fraser, null, cat, at, largeBall).at, String(at)).toBe(at);
     }
     const clear = [...Array(fraser.hangCount).keys()].filter((at) => !blocked.has(at));
     const one = placeOrnament(bare, fraser, strand400, cat, clear[0]!, largeBall).design;
@@ -178,7 +181,7 @@ describe('ornaments keep clear of the wire', () => {
       const moved = moveOrnament(one, fraser, strand400, cat, clear[0]!, to);
       expect(moved.design.ornaments.map((o) => o.at), String(to)).toEqual([moved.at]);
       expect(blocked.has(moved.at), String(to)).toBe(false);
-      expect(moveOrnament(one, fraser, null, cat, clear[0]!, to).at, String(to)).toBe(to);
+      if (!inTrunk(fraser, to)) expect(moveOrnament(one, fraser, null, cat, clear[0]!, to).at, String(to)).toBe(to);
     }
     // An ornament that an older design left on the wire moves off it even when it is moved to its own place.
     const onIt: Design = { ...bare, ornaments: [{ ...largeBall, at: [...blocked][0]! }] };
