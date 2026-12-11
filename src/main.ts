@@ -166,7 +166,7 @@ function start(): void {
     ui.progress(40);
     const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
     const lettered = fonts ? fonts.ready.catch(() => undefined) : Promise.resolve();
-    void lettered.then(() => ui?.progress(70));
+    if (params.get('loader') === null) void lettered.then(() => ui?.progress(70));
     // The preloader goes once the letters are in and the tree has been drawn.
     const opened = (): void => {
       if (frames < 2) {
@@ -176,7 +176,12 @@ function start(): void {
       ui?.progress(100);
       window.setTimeout(() => ui?.open(), calm?.matches ? 0 : 350);
     };
-    void lettered.then(() => requestAnimationFrame(opened));
+    // For review: ?loader=62 holds the preloader at that share, so it can be pictured beside the approved one.
+    const held = params.get('loader');
+    if (held !== null && Number.isFinite(Number(held))) {
+      const share = Math.min(100, Math.max(0, Number(held)));
+      void lettered.then(() => ui?.progress(share));
+    } else void lettered.then(() => requestAnimationFrame(opened));
     const reduce = (): void => scene.setReduced?.(calm?.matches ?? false);
     reduce();
     calm?.addEventListener?.('change', reduce);

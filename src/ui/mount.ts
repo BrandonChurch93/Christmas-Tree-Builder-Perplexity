@@ -577,9 +577,61 @@ export function mountUi(host: UiHost): Ui {
   }
 
   // ---------- listeners ----------
+  /**
+   * The control a touch at a point of the window presses. A control drawn smaller than the least touch size
+   * (config, screens.minTouchPx) takes touches over a box of that size round its middle; where two such boxes meet,
+   * the control whose drawn edge is nearer takes the touch, so neighbours share the gap between them by halves.
+   * The look check measures touch targets by asking this (tools/ui-shots.mjs).
+   */
+  function controlAt(x: number, y: number): HTMLElement | null {
+    const top = document.elementFromPoint(x, y) as HTMLElement | null;
+    if (!top || !app.contains(top)) return null;
+    const direct = top.closest<HTMLElement>('button, input, [role="switch"]');
+    if (direct) return direct;
+    const group = top.closest<HTMLElement>('#content, #rail, .hud, #photo, #ask');
+    if (!group) return null;
+    const half = config.screens.minTouchPx / 2;
+    let best: HTMLElement | null = null;
+    let near = Infinity;
+    for (const el of $$<HTMLElement>('button, input', group)) {
+      if ((el as HTMLButtonElement).disabled) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      if (Math.abs(x - cx) > Math.max(r.width / 2, half) || Math.abs(y - cy) > Math.max(r.height / 2, half)) continue;
+      const dx = Math.max(r.left - x, 0, x - r.right);
+      const dy = Math.max(r.top - y, 0, y - r.bottom);
+      const d = dx * dx + dy * dy;
+      if (d >= near) continue;
+      // A control scrolled out of sight takes no touch.
+      const seen = document.elementFromPoint(Math.min(Math.max(cx, r.left + 1), r.right - 1), cy);
+      const shown = !!seen && (seen === el || el.contains(seen));
+      const part = shown || [r.left + 2, r.right - 2].some((px) => { const t = document.elementFromPoint(px, cy); return !!t && (t === el || el.contains(t)); });
+      if (!part) continue;
+      best = el;
+      near = d;
+    }
+    return best;
+  }
+  (app as HTMLElement & { controlAt?: typeof controlAt }).controlAt = controlAt;
+
   const onClick = (e: MouseEvent): void => {
-    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-a]');
-    if (!el || !app.contains(el) || el instanceof HTMLInputElement) return;
+    const target = e.target as HTMLElement | null;
+    if (!target || !app.contains(target)) return;
+    let el = target.closest<HTMLElement>('[data-a]');
+    // A touch beside a small control presses it. A key press on a control has no point and is the control's own.
+    if (!el && !target.closest('button, input, label') && (e.clientX !== 0 || e.clientY !== 0)) {
+      const near = controlAt(e.clientX, e.clientY);
+      if (near instanceof HTMLInputElement) {
+        // A colour well opens as if it was touched; a slider is the browser's own and is given its size in the style sheet.
+        if (near.type === 'color') near.click();
+        return;
+      }
+      el = near?.closest<HTMLElement>('[data-a]') ?? null;
+      if (el && !(el as HTMLButtonElement).disabled) el.focus({ preventScroll: true });
+    }
+    if (!el || el instanceof HTMLInputElement) return;
     if ((el as HTMLButtonElement).disabled) return;
     host.touch();
     act(el);
