@@ -11,7 +11,7 @@ const GATES = {
   1: { machine: [['measure', '--cut'], ['check:config']], byHand: [] },
   2: { machine: [['test'], ['build'], ['determinism'], ['parts'], ['measure', '--cut']], byHand: ['the blockout plays from the deployed address at the five sizes', 'the judged list is written'] },
   3: { machine: [['measure', '--budget']], byHand: ['comparison images committed for every look key', 'Look lock written', 'reading and faults in kit/FAULTS.md'] },
-  5: { machine: [['test'], ['build'], ['hostcheck'], ['determinism'], ['parts'], ['measure', '--cut']], byHand: ['the visitor pass recorded at five sizes', 'freeze logged', 'the app opens from the deployed address'] },
+  5: { machine: [['test'], ['build'], ['hostcheck'], ['determinism'], ['parts', '--units', 'all'], ['measure', '--cut']], byHand: ['the visitor pass recorded at five sizes', 'freeze logged', 'the app opens from the deployed address'] },
 };
 
 const at = process.argv.indexOf('--phase');

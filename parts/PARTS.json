@@ -1,0 +1,1441 @@
+{
+ "about": "The parts register (kit/03-METHOD.md). Every part, its unit, its state (stand-in, built or fallback), its files and the hash of its stand-in files. Nothing is ever removed from it. A part with no files has no stand-in yet. Checked by npm run parts; hashes are written by npm run parts -- --write.",
+ "groups": [
+  {
+   "id": "renderer",
+   "name": "Renderer, post, sampler, frame interface",
+   "unit": "look",
+   "method": "The renderer"
+  },
+  {
+   "id": "fraser-fir",
+   "name": "Fraser fir skeleton, twigs, needles, bark, trunk, stand",
+   "unit": "look",
+   "method": "The tree"
+  },
+  {
+   "id": "micro-lights",
+   "name": "Micro strand, wire, glow volume, room glow",
+   "unit": "look",
+   "method": "The lights"
+  },
+  {
+   "id": "glass-ornaments",
+   "name": "Glass balls, cap, hook, mirror, satin and glitter finishes",
+   "unit": "look",
+   "method": "The ornaments"
+  },
+  {
+   "id": "look-trimmings",
+   "name": "Crystal beads, gold star, linen skirt, gifts",
+   "unit": "look",
+   "method": "The trimmings"
+  },
+  {
+   "id": "living-room",
+   "name": "Fireside Living Room, fire, window snow, lamps, light layers",
+   "unit": "look",
+   "method": "The rooms"
+  },
+  {
+   "id": "more-trees",
+   "name": "Noble fir, blue spruce, aluminum tree, heights, snow",
+   "unit": "trees",
+   "method": "The tree"
+  },
+  {
+   "id": "more-lights",
+   "name": "Five more bulbs, colour sets, motions, amount",
+   "unit": "lights",
+   "method": "The lights"
+  },
+  {
+   "id": "more-ornaments",
+   "name": "34 more designs, five more finishes, colours, sizes",
+   "unit": "ornaments",
+   "method": "The ornaments"
+  },
+  {
+   "id": "more-trimmings",
+   "name": "Five more garlands, drapes, seven more toppers, five more bases, papers, themes",
+   "unit": "trimmings",
+   "method": "The trimmings"
+  },
+  {
+   "id": "more-rooms",
+   "name": "Blue Hour Cabin, Dark Studio, colour wheel, switches",
+   "unit": "rooms",
+   "method": "The rooms"
+  },
+  {
+   "id": "interface",
+   "name": "Preloader, panel, sheet, pills, selection, photo mode, share link",
+   "unit": "interface",
+   "method": "The interface"
+  },
+  {
+   "id": "film",
+   "name": "Timeline, cameras, light cues, interface cues, end card, loop",
+   "unit": "film",
+   "method": "The film"
+  }
+ ],
+ "parts": [
+  {
+   "id": "renderer",
+   "name": "Renderer",
+   "group": "renderer",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/core/renderer.ts"
+   ],
+   "standInHash": "7c24a09c6e41e545ed3cf69b96e439044628877c6c7adf075a2676c02f879054",
+   "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
+  },
+  {
+   "id": "post",
+   "name": "Post",
+   "group": "renderer",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/core/renderer.ts"
+   ],
+   "standInHash": "7c24a09c6e41e545ed3cf69b96e439044628877c6c7adf075a2676c02f879054",
+   "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
+  },
+  {
+   "id": "sampler",
+   "name": "Sampler",
+   "group": "renderer",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/core/sampler.ts"
+   ],
+   "standInHash": "10477be2f721049925c0d0575b1c3a84a8d5376d148c1fbb6f0697124b6e584e",
+   "note": "Pixel, lens and shutter samples as first written in Phase 0."
+  },
+  {
+   "id": "frame-interface",
+   "name": "Frame interface",
+   "group": "renderer",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/capture/api.ts"
+   ],
+   "standInHash": "c2932df460db4eb7e04420705a2f3c04560c4923d7ced40f68aa2ed85fe04c89",
+   "note": "setView is not real yet and the film cameras are the test move."
+  },
+  {
+   "id": "fraser-skeleton",
+   "name": "Fraser fir skeleton",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/grow.ts"
+   ],
+   "standInHash": "0276007ffffe3121f17b1c092ed566ae0bc6a4020b9e08080385ff3d3308b3ac",
+   "note": "Grown from first numbers read off the approved pictures."
+  },
+  {
+   "id": "fraser-twigs",
+   "name": "Twigs",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/grow.ts",
+    "src/world/tree/standin.ts"
+   ],
+   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e",
+   "note": "Two crossed flat blades a twig."
+  },
+  {
+   "id": "fraser-needles",
+   "name": "Needles",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/standin.ts"
+   ],
+   "standInHash": "9e8de17fecdc10bb1442bfbaf9ce7ec4d2e69d63ff619516384a480ae7f31ca3",
+   "note": "Not drawn: the blades stand in for them."
+  },
+  {
+   "id": "fraser-bark",
+   "name": "Bark",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/standin.ts"
+   ],
+   "standInHash": "9e8de17fecdc10bb1442bfbaf9ce7ec4d2e69d63ff619516384a480ae7f31ca3",
+   "note": "Not drawn: limbs are one flat colour."
+  },
+  {
+   "id": "fraser-trunk",
+   "name": "Trunk",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/grow.ts",
+    "src/world/tree/standin.ts"
+   ],
+   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e",
+   "note": "A plain tapered tube."
+  },
+  {
+   "id": "tree-stand",
+   "name": "Stand",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "note": "Not drawn: only its size is used, so a base can hide it."
+  },
+  {
+   "id": "micro-strand",
+   "name": "Micro strand",
+   "group": "micro-lights",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/strand.ts",
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "5d3b26e43d3b20998ac5a34796c78c7ee350568db0c401e3665e1dbd37fc7b48",
+   "note": "One small unlit shape a bulb on a path wound round the outline."
+  },
+  {
+   "id": "strand-wire",
+   "name": "Wire",
+   "group": "micro-lights",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/strand.ts"
+   ],
+   "standInHash": "a3b84c874a1a8422501d2bc02653d6279f275aebd2195ee8f501771b064efaab",
+   "note": "Not drawn: the path exists, the wire does not."
+  },
+  {
+   "id": "glow-volume",
+   "name": "Glow volume",
+   "group": "micro-lights",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a",
+   "note": "Not drawn: a bulb lights nothing near it."
+  },
+  {
+   "id": "room-glow",
+   "name": "Room glow",
+   "group": "micro-lights",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "7e308ef061c64c1cfe1977c649ad86504e957c7ca9b9db16a1b79b5977d74b50",
+   "note": "Not drawn: the tree does not light the room."
+  },
+  {
+   "id": "glass-balls",
+   "name": "Glass balls",
+   "group": "glass-ornaments",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "A plain sphere for each of the six glass designs."
+  },
+  {
+   "id": "ornament-cap",
+   "name": "Cap",
+   "group": "glass-ornaments",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn."
+  },
+  {
+   "id": "ornament-hook",
+   "name": "Hook",
+   "group": "glass-ornaments",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "A plain pin."
+  },
+  {
+   "id": "finish-mirror",
+   "name": "Mirror finish",
+   "group": "glass-ornaments",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn: a flat colour."
+  },
+  {
+   "id": "finish-satin",
+   "name": "Satin finish",
+   "group": "glass-ornaments",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn: a flat colour."
+  },
+  {
+   "id": "finish-glitter",
+   "name": "Glitter finish",
+   "group": "glass-ornaments",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn: a flat colour."
+  },
+  {
+   "id": "garland-crystal-beads",
+   "name": "Crystal beads",
+   "group": "look-trimmings",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "note": "Plain pieces along the outline."
+  },
+  {
+   "id": "topper-gold-star",
+   "name": "Gold star",
+   "group": "look-trimmings",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "note": "A plain shape at the right size."
+  },
+  {
+   "id": "base-linen-skirt",
+   "name": "Linen skirt",
+   "group": "look-trimmings",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "note": "A plain turned profile."
+  },
+  {
+   "id": "gifts",
+   "name": "Gifts",
+   "group": "look-trimmings",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "note": "Plain boxes packed round the base."
+  },
+  {
+   "id": "room-living",
+   "name": "Fireside Living Room",
+   "group": "living-room",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/plan.ts",
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438",
+   "note": "Plain boxes at the right size with the right openings."
+  },
+  {
+   "id": "room-fire",
+   "name": "Fire",
+   "group": "living-room",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/plan.ts",
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438",
+   "note": "A plain box shown while its switch is on."
+  },
+  {
+   "id": "window-snow",
+   "name": "Window snow",
+   "group": "living-room",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/plan.ts",
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438",
+   "note": "A plain box shown while its switch is on; nothing falls."
+  },
+  {
+   "id": "room-lamps",
+   "name": "Lamps",
+   "group": "living-room",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/scenes/blockout.ts"
+   ],
+   "standInHash": "9fe4dab4157ccad52dbadc78e8acea18dc4f37e4647c42a2587d1c04fc8fe693",
+   "note": "One level that scales the unlit room and tree."
+  },
+  {
+   "id": "light-layers",
+   "name": "Light layers",
+   "group": "living-room",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "7e308ef061c64c1cfe1977c649ad86504e957c7ca9b9db16a1b79b5977d74b50",
+   "note": "Not drawn: the room is unlit."
+  },
+  {
+   "id": "tree-noble",
+   "name": "Noble fir",
+   "group": "more-trees",
+   "unit": "trees",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/grow.ts",
+    "src/world/tree/standin.ts"
+   ],
+   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e"
+  },
+  {
+   "id": "tree-spruce",
+   "name": "Blue spruce",
+   "group": "more-trees",
+   "unit": "trees",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/grow.ts",
+    "src/world/tree/standin.ts"
+   ],
+   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e"
+  },
+  {
+   "id": "tree-aluminum",
+   "name": "Aluminum tree",
+   "group": "more-trees",
+   "unit": "trees",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/grow.ts",
+    "src/world/tree/standin.ts"
+   ],
+   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e"
+  },
+  {
+   "id": "tree-heights",
+   "name": "Heights",
+   "group": "more-trees",
+   "unit": "trees",
+   "state": "stand-in",
+   "files": [
+    "src/world/tree/grow.ts",
+    "src/world/tree/standin.ts"
+   ],
+   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e"
+  },
+  {
+   "id": "tree-snow",
+   "name": "Snow",
+   "group": "more-trees",
+   "unit": "trees",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "The stand-in tree does not show the snow level yet."
+  },
+  {
+   "id": "bulb-c9",
+   "name": "Classic C9 bulb",
+   "group": "more-lights",
+   "unit": "lights",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+  },
+  {
+   "id": "bulb-globe",
+   "name": "Globe bulb",
+   "group": "more-lights",
+   "unit": "lights",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+  },
+  {
+   "id": "bulb-bubble",
+   "name": "Bubble bulb",
+   "group": "more-lights",
+   "unit": "lights",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+  },
+  {
+   "id": "bulb-icicle",
+   "name": "Icicle bulb",
+   "group": "more-lights",
+   "unit": "lights",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+  },
+  {
+   "id": "bulb-candle",
+   "name": "Candle bulb",
+   "group": "more-lights",
+   "unit": "lights",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+  },
+  {
+   "id": "light-colour-sets",
+   "name": "Colour sets",
+   "group": "more-lights",
+   "unit": "lights",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+  },
+  {
+   "id": "light-motions",
+   "name": "Motions",
+   "group": "more-lights",
+   "unit": "lights",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/standin.ts"
+   ],
+   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+  },
+  {
+   "id": "light-amount",
+   "name": "Amount",
+   "group": "more-lights",
+   "unit": "lights",
+   "state": "stand-in",
+   "files": [
+    "src/world/lights/strand.ts"
+   ],
+   "standInHash": "a3b84c874a1a8422501d2bc02653d6279f275aebd2195ee8f501771b064efaab"
+  },
+  {
+   "id": "design-teardrop",
+   "name": "Teardrop (Shaped)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-spire",
+   "name": "Spire (Shaped)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-onion",
+   "name": "Onion (Shaped)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-icicle",
+   "name": "Icicle (Shaped)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-bell",
+   "name": "Bell (Shaped)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-acorn",
+   "name": "Acorn (Shaped)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-star",
+   "name": "Star (Shaped)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-heart",
+   "name": "Heart (Shaped)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-nutcracker",
+   "name": "Nutcracker (Figures)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-reindeer",
+   "name": "Reindeer (Figures)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-gingerbread",
+   "name": "Gingerbread (Figures)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-santa",
+   "name": "Santa (Figures)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-snowman",
+   "name": "Snowman (Figures)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-angel",
+   "name": "Angel (Figures)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-rocking-horse",
+   "name": "Rocking Horse (Figures)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-robin",
+   "name": "Robin (Figures)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-pine-cone",
+   "name": "Pine Cone (Natural)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-orange-slice",
+   "name": "Orange Slice (Natural)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-cinnamon",
+   "name": "Cinnamon (Natural)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-berries",
+   "name": "Berries (Natural)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-wood-star",
+   "name": "Wood Star (Natural)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-straw-star",
+   "name": "Straw Star (Natural)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-reflector",
+   "name": "Reflector (Vintage)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-stencil",
+   "name": "Stencil (Vintage)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-starburst",
+   "name": "Starburst (Vintage)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-clip-bird",
+   "name": "Clip Bird (Vintage)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-striped-top",
+   "name": "Striped Top (Vintage)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-glass-cone",
+   "name": "Glass Cone (Vintage)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-photo-frame",
+   "name": "Photo Frame (Personal)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-year",
+   "name": "Year (Personal)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-first-christmas",
+   "name": "First Christmas (Personal)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-tiny-globe",
+   "name": "Tiny Globe (Personal)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-handprint",
+   "name": "Handprint (Personal)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "design-monogram",
+   "name": "Monogram (Personal)",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "finish-mercury",
+   "name": "Mercury finish",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn: a flat colour."
+  },
+  {
+   "id": "finish-crackle",
+   "name": "Crackle finish",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn: a flat colour."
+  },
+  {
+   "id": "finish-frosted",
+   "name": "Frosted finish",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn: a flat colour."
+  },
+  {
+   "id": "finish-pearl",
+   "name": "Pearl finish",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn: a flat colour."
+  },
+  {
+   "id": "finish-clear",
+   "name": "Clear finish",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "note": "Not drawn: a flat colour."
+  },
+  {
+   "id": "ornament-colours",
+   "name": "Colours",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "ornament-sizes",
+   "name": "Sizes",
+   "group": "more-ornaments",
+   "unit": "ornaments",
+   "state": "stand-in",
+   "files": [
+    "src/world/ornaments/standin.ts"
+   ],
+   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+  },
+  {
+   "id": "garland-wood-beads",
+   "name": "Wood Beads garland",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "garland-popcorn",
+   "name": "Popcorn garland",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "garland-tinsel",
+   "name": "Tinsel garland",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "garland-velvet-ribbon",
+   "name": "Velvet Ribbon garland",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "garland-plaid-ribbon",
+   "name": "Plaid Ribbon garland",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "garland-drapes",
+   "name": "Drapes",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "topper-lit-star",
+   "name": "Lit Star topper",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "topper-angel",
+   "name": "Angel topper",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "topper-velvet-bow",
+   "name": "Velvet Bow topper",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "topper-snowflake",
+   "name": "Snowflake topper",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "topper-glass-spire",
+   "name": "Glass Spire topper",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "topper-punched-star",
+   "name": "Punched Star topper",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "topper-starburst",
+   "name": "Starburst topper",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "base-velvet-skirt",
+   "name": "Velvet Skirt base",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "base-basket-collar",
+   "name": "Basket Collar base",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "base-zinc-collar",
+   "name": "Zinc Collar base",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "base-wood-crate",
+   "name": "Wood Crate base",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "base-fur-and-gifts",
+   "name": "Fur and Gifts base",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "gift-papers",
+   "name": "Papers",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [
+    "src/world/trim/standin.ts"
+   ],
+   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+  },
+  {
+   "id": "themes",
+   "name": "Themes",
+   "group": "more-trimmings",
+   "unit": "trimmings",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "A theme sets the design, and its ornaments are not hung until the fill rule exists."
+  },
+  {
+   "id": "room-cabin",
+   "name": "Blue Hour Cabin",
+   "group": "more-rooms",
+   "unit": "rooms",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/plan.ts",
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438"
+  },
+  {
+   "id": "room-studio",
+   "name": "Dark Studio",
+   "group": "more-rooms",
+   "unit": "rooms",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/plan.ts",
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438"
+  },
+  {
+   "id": "colour-wheel",
+   "name": "Colour wheel",
+   "group": "more-rooms",
+   "unit": "rooms",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/plan.ts",
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438",
+   "note": "A plain box shown while its switch is on; it does not turn."
+  },
+  {
+   "id": "room-switches",
+   "name": "Switches",
+   "group": "more-rooms",
+   "unit": "rooms",
+   "state": "stand-in",
+   "files": [
+    "src/world/rooms/plan.ts",
+    "src/world/rooms/standin.ts"
+   ],
+   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438"
+  },
+  {
+   "id": "ui-preloader",
+   "name": "Preloader",
+   "group": "interface",
+   "unit": "interface",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "ui-panel",
+   "name": "Panel",
+   "group": "interface",
+   "unit": "interface",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "ui-sheet",
+   "name": "Sheet",
+   "group": "interface",
+   "unit": "interface",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "ui-pills",
+   "name": "Pills",
+   "group": "interface",
+   "unit": "interface",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "ui-selection",
+   "name": "Selection",
+   "group": "interface",
+   "unit": "interface",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "ui-photo-mode",
+   "name": "Photo mode",
+   "group": "interface",
+   "unit": "interface",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "ui-share-link",
+   "name": "Share link",
+   "group": "interface",
+   "unit": "interface",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "The share code is written (src/app/design.ts); its control is not."
+  },
+  {
+   "id": "film-timeline",
+   "name": "Timeline",
+   "group": "film",
+   "unit": "film",
+   "state": "stand-in",
+   "files": [
+    "src/film/timeline.ts"
+   ],
+   "standInHash": "bc8f546959ae3f8c7e2d5f679c059889500a27fb5da0d28053114a38f7585ab1",
+   "note": "On the grid of Film Draft 02 until a track exists."
+  },
+  {
+   "id": "film-cameras",
+   "name": "Cameras",
+   "group": "film",
+   "unit": "film",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "The 21 cameras are planned in cut/shots.json and not written yet."
+  },
+  {
+   "id": "film-light-cues",
+   "name": "Light cues",
+   "group": "film",
+   "unit": "film",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "film-interface-cues",
+   "name": "Interface cues",
+   "group": "film",
+   "unit": "film",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "film-end-card",
+   "name": "End card",
+   "group": "film",
+   "unit": "film",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  },
+  {
+   "id": "film-loop",
+   "name": "Loop",
+   "group": "film",
+   "unit": "film",
+   "state": "stand-in",
+   "files": [],
+   "standInHash": null,
+   "note": "Not written yet."
+  }
+ ]
+}

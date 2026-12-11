@@ -23,7 +23,8 @@
     "livecheck": "node tools/livecheck.mjs",
     "measure": "node tools/measure.mjs",
     "cut": "node tools/cut.mjs",
-    "gate": "node tools/gate.mjs"
+    "gate": "node tools/gate.mjs",
+    "parts": "node tools/parts.mjs"
   },
   "engines": {
     "node": ">=20"
