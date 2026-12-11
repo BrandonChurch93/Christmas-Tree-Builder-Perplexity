@@ -12,6 +12,55 @@ const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: 
 // slowed by the frame times its loop is handed, set here and not by the machine: a probe's worth of quick frames,
 // then slow ones, below levels.stepDownBelowFps. The scene's code is as built. Read from the page: the level the
 // scene reports and the size the picture is drawn at, before and after.
+// node tools/ui-check.mjs --labels runs only this. No name is cut: at each of the five sizes, on every step, every
+// piece of text in the panel (or the sheet) and in the bars lies inside its own box, across and down.
+const SIZES = { desktop: [1920, 1080], laptop: [1440, 900], 'tablet-landscape': [1194, 834], 'tablet-portrait': [834, 1194], phone: [390, 844] };
+async function labels() {
+  const steps = JSON.parse(readFileSync('config/showcase.json', 'utf8')).catalogue.steps;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1920, height: 1080 }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+    const cut = [];
+    let read = 0;
+    for (const [size, [width, height]] of Object.entries(SIZES)) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(400);
+      for (const step of steps) {
+        await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+        await page.mouse.move(width / 2, 2);
+        await page.waitForTimeout(250);
+        const found = await page.evaluate(() => {
+          const out = [];
+          let n = 0;
+          for (const el of document.querySelectorAll('#panel *, #hud-tl *, #hud-tr *, #hud-bl *, #hud-br *')) {
+            if (!el.getClientRects().length || el.closest('.vh') || el.closest('svg')) continue;
+            if (![...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+            let box = el;
+            while (getComputedStyle(box).display === 'inline' && box.parentElement) box = box.parentElement;
+            if (getComputedStyle(box).visibility === 'hidden') continue;
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const t = range.getBoundingClientRect();
+            const b = box.getBoundingClientRect();
+            n += 1;
+            const across = box.scrollWidth > box.clientWidth + 1 || t.left < b.left - 1 || t.right > b.right + 1;
+            const down = getComputedStyle(box).overflowY !== 'visible' && getComputedStyle(box).overflowY !== 'auto' && box.scrollHeight > box.clientHeight + 1;
+            if (across || down) out.push(`"${el.textContent.trim().slice(0, 40)}" (${across ? 'across' : 'down'}: text ${Math.round(t.width)} wide in a box of ${Math.round(b.width)})`);
+          }
+          return { out, n };
+        });
+        read += found.n;
+        for (const f of found.out) cut.push(`${size}, ${step}: ${f}`);
+      }
+    }
+    check('no name is cut: every piece of text lies inside its box at the five sizes, on every step', cut.length === 0, cut.length ? `${cut.length} cut: ${cut.slice(0, 12).join('; ')}` : `${read} pieces of text read on ${steps.length} steps at ${Object.keys(SIZES).length} sizes`);
+    check('the page of the label check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } finally {
+    await cap.close();
+  }
+}
+
 async function levelStep() {
   const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
   const n = levels.probeFrames;
@@ -74,6 +123,10 @@ function finish() {
 }
 if (process.argv.includes('--level')) {
   await levelStep();
+  finish();
+}
+if (process.argv.includes('--labels')) {
+  await labels();
   finish();
 }
 
@@ -572,5 +625,13 @@ try {
   check('the walk ran to its end', false, String(err).split('\n')[0]);
 } finally {
   await cap.close();
+}
+// The whole check ends on the labels, in a window of their own.
+if (WHOLE) {
+  try {
+    await labels();
+  } catch (err) {
+    check('the label check ran to its end', false, String(err).split('\n')[0]);
+  }
 }
 finish();
