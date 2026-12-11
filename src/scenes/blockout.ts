@@ -11,7 +11,8 @@ import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
-import { buildStandInTree, type StandInTree } from '../world/tree/standin';
+import { buildTree } from '../world/tree/build';
+import type { StandInTree } from '../world/tree/standin';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
 import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
@@ -235,6 +236,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   scene.add(turned);
   let tree: GrownTree = treeFor(first.species, first.heightFt);
   let treeMesh: StandInTree | null = null;
+  let treeMeshes = 0;
   // The strands drawn, by what each is made from: one at rest, two while a new one climbs past an old one.
   const strands = new Map<string, { bulbs: StandInBulbs; motion: string }>();
   let room: StandInRoom | null = null;
@@ -331,8 +333,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         treeMesh.dispose();
       }
       tree = treeFor(m.tree.species, m.tree.heightFt);
-      treeMesh = buildStandInTree(tree);
+      treeMesh = buildTree(tree);
       turned.add(treeMesh.group);
+      // The tree's meshes are counted on the group the tree part hands back, as its triangles are the part's own
+      // number: a tree with real needles is then counted right, whatever its meshes are named.
+      treeMeshes = 0;
+      treeMesh.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) treeMeshes += 1; });
       treeKey = nextTree;
     }
     // The snow of the tree that stands: it comes and goes with its tree, and a change of level alone lays it anew.
@@ -414,7 +420,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       bulbTriangles += s.bulbs.count > 0 ? (s.bulbs.triangles / s.bulbs.count) * s.bulbs.shown : 0;
     }
     counts.triangles = (treeMesh?.triangles ?? 0) + bulbTriangles + (room?.triangles ?? 0) + dressing.reduce((sum, q) => sum + (q?.triangles ?? 0), 0);
-    counts.meshes = 2 + strands.size + (dip.parent !== null ? 1 : 0) + (room?.group.children.length ?? 0) + dressing.reduce((sum, q) => sum + (q?.meshes ?? 0), 0);
+    counts.meshes = treeMeshes + strands.size + (dip.parent !== null ? 1 : 0) + (room?.group.children.length ?? 0) + dressing.reduce((sum, q) => sum + (q?.meshes ?? 0), 0);
     counts.limbs = tree.limbCount;
     counts.twigs = tree.twigCount;
     counts.hangs = tree.hangCount;

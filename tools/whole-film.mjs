@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// npm run film:check -- [--tier look] [--format preview] [--only S03,S04]
+// npm run film:check -- [--tier look] [--format preview] [--only S03,S04] [--sheet]
 // The whole film drawn once as a check, not as a preview: one shot for each hold of the browser lock, so another
 // browser job gets its turn between two shots. Each shot is drawn by tools/animatic.mjs to out/work/animatic/; the
-// shots are then joined, with no sound, and one frame for each second of the film goes on a contact sheet at
-// out/work/film/whole-film-sheet.jpg. A shot that fails is named and the rest is still drawn.
+// shots are then joined, with no sound, and three pictures of each shot (a quarter, a half and three quarters of the
+// way through, with the shot's name and the film frame) go on a contact sheet at out/work/film/whole-film-sheet.jpg.
+// A picture that falls inside a flash says so. Each flash of the film is measured: how long its white sheet is drawn
+// and how long it covers the picture. A shot that fails is named and the rest is still drawn.
 // Run `npm run build` first, or set CTB_DIST to a copy of dist/ so that a later build does not change the film half way.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
 
@@ -17,14 +19,26 @@ const arg = (name, fallback) => {
 const tier = arg('tier', 'look');
 const format = arg('format', 'preview');
 const only = arg('only', null)?.split(',') ?? null;
+// --sheet makes the sheet and the measures again from the film that is already drawn, with no browser.
+const sheetOnly = process.argv.includes('--sheet');
 const LOCK = '/tmp/ctb-browser.lock';
 
 const cfg = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
-const { shots, fps, frames } = await withModules(async (load) => {
+// The shots on the grid, and what the film's own rule says of the white sheet of a flash at every frame.
+const { shots, fps, frames, sheetAt } = await withModules(async (load) => {
   const { loadConfig } = await load('/src/core/config.ts');
   const { buildTimeline } = await load('/src/film/timeline.ts');
-  const tl = buildTimeline(JSON.parse(readFileSync(join(root, cfg.film.shotsFile), 'utf8')), loadConfig());
-  return { shots: tl.shots.map((s) => ({ code: s.code, from: s.startFrame, to: s.endFrame - 1 })), fps: tl.grid.fps, frames: tl.frames ?? tl.shots[tl.shots.length - 1].endFrame };
+  const { createFilmDriver } = await load('/src/scenes/filmDriver.ts');
+  const config = loadConfig();
+  const tl = buildTimeline(JSON.parse(readFileSync(join(root, cfg.film.shotsFile), 'utf8')), config);
+  const total = tl.frames ?? tl.shots[tl.shots.length - 1].endFrame;
+  const driver = createFilmDriver(config, tl);
+  const sheetAt = [];
+  for (let f = 0; f < total; f += 1) {
+    const at = driver(f / tl.grid.fps);
+    sheetAt.push(at.moment.dark > 0 ? 0 : Math.min(1, Math.max(0, at.look.flash)));
+  }
+  return { shots: tl.shots.map((s) => ({ code: s.code, name: s.name, from: s.startFrame, to: s.endFrame - 1 })), fps: tl.grid.fps, frames: total, sheetAt };
 });
 
 const pad = (n) => String(n).padStart(4, '0');
@@ -35,6 +49,7 @@ const failed = [];
 for (const s of shots) {
   if (only && !only.includes(s.code)) continue;
   const t0 = Date.now();
+  if (sheetOnly) { const kept = join(dir, `animatic-${pad(s.from)}-${pad(s.to)}.mp4`); (existsSync(kept) ? done : failed).push({ ...s, file: kept }); continue; }
   // One hold of the lock for one shot.
   const r = spawnSync('flock', ['-w', '1500', LOCK, 'node', join(root, 'tools', 'animatic.mjs'), '--from', String(s.from), '--to', String(s.to), '--tier', tier, '--format', format], { cwd: root, encoding: 'utf8' });
   const file = join(dir, `animatic-${pad(s.from)}-${pad(s.to)}.mp4`);
@@ -43,29 +58,95 @@ for (const s of shots) {
   (ok ? done : failed).push({ ...s, file });
 }
 
+const CELL = { width: 384, height: 216 };
+const SHOTS_A_ROW = 3;
+const SHARES = [0.25, 0.5, 0.75];
+const plain = (t) => t.replace(/[^A-Za-z0-9 .,-]/g, '');
+
+/** The sheet: three pictures a shot (a quarter, a half and three quarters of the way through), each with the shot's name and its film frame. */
+function makeSheet(film, file) {
+  const work = join(root, 'out', 'work', 'film', 'sheet');
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  const picks = [];
+  for (const s of done) for (const share of SHARES) picks.push({ ...s, frame: s.from + Math.round((s.to + 1 - s.from) * share) });
+  const select = picks.map((p) => `eq(n\\,${p.frame})`).join('+');
+  const x = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', film, '-vf', `select='${select}',scale=${CELL.width}:${CELL.height}`, '-fps_mode', 'passthrough', join(work, 'p%03d.png')], { encoding: 'utf8' });
+  if (x.status !== 0) return { error: x.stderr };
+  const inputs = picks.flatMap((_, i) => ['-i', join(work, `p${String(i + 1).padStart(3, '0')}.png`)]);
+  const cols = SHOTS_A_ROW * SHARES.length;
+  const rows = Math.ceil(picks.length / cols);
+  const tile = `concat=n=${picks.length}:v=1:a=0,tile=${cols}x${rows}`;
+  const labelled = picks.map((p, i) => `[${i}:v]drawtext=text='${plain(`${p.code} ${p.name}  ${p.frame}${sheetAt[p.frame] > 0 ? '  flash' : ''}`)}':x=6:y=6:fontsize=16:fontcolor=white:box=1:boxcolor=black@0.65[v${i}]`).join(';') + ';' + picks.map((_, i) => `[v${i}]`).join('') + tile;
+  let k = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', labelled, '-frames:v', '1', '-q:v', '3', file], { encoding: 'utf8' });
+  let named = true;
+  if (k.status !== 0) {
+    // Without a typeface for the names the sheet is made bare; the list of its pictures is in the record.
+    named = false;
+    k = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...inputs, '-filter_complex', picks.map((_, i) => `[${i}:v]`).join('') + tile, '-frames:v', '1', '-q:v', '3', file], { encoding: 'utf8' });
+    if (k.status !== 0) return { error: k.stderr };
+  }
+  return { pictures: picks.map((p) => ({ shot: p.code, name: p.name, frame: p.frame, flash: sheetAt[p.frame] })), columns: cols, rows, named };
+}
+
+/** How bright a picture counts as white, of 255, and the small picture each frame is measured on. */
+const WHITE = 200;
+const SMALL = { width: 96, height: 54 };
+
+/**
+ * Each flash of the film: by the rule, the frames its white sheet is drawn and those it hides more than half of what
+ * is under it (opacity over one half); by the picture, the frames more than half of the pixels are white.
+ */
+function measureFlashes(film) {
+  const g = spawnSync('ffmpeg', ['-loglevel', 'error', '-i', film, '-vf', `scale=${SMALL.width}:${SMALL.height},format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 28 });
+  const per = SMALL.width * SMALL.height;
+  const drawn = g.status === 0 ? Math.floor(g.stdout.length / per) : 0;
+  const white = (f) => {
+    if (f >= drawn) return null;
+    let n = 0;
+    for (let i = f * per; i < (f + 1) * per; i += 1) if (g.stdout[i] >= WHITE) n += 1;
+    return n / per;
+  };
+  const flashes = [];
+  for (let f = 0; f < sheetAt.length; f += 1) {
+    if (sheetAt[f] <= 0 || (f > 0 && sheetAt[f - 1] > 0)) continue;
+    let end = f;
+    while (end + 1 < sheetAt.length && sheetAt[end + 1] > 0) end += 1;
+    let peak = 0, overHalf = 0, whiteFrames = 0, whitest = 0;
+    for (let i = f; i <= end; i += 1) {
+      peak = Math.max(peak, sheetAt[i]);
+      if (sheetAt[i] > 0.5) overHalf += 1;
+      const w = white(i);
+      if (w !== null) { whitest = Math.max(whitest, w); if (w > 0.5) whiteFrames += 1; }
+    }
+    const shot = shots.find((s) => f >= s.from && f <= s.to);
+    flashes.push({ shot: shot?.code ?? null, from: f, to: end, frames: end - f + 1, peakOpacity: Number(peak.toFixed(3)), framesOpacityOverHalf: overHalf, framesMoreThanHalfWhite: drawn ? whiteFrames : null, whitestShare: drawn ? Number(whitest.toFixed(3)) : null });
+  }
+  return flashes;
+}
+
 let out = null;
 let sheet = null;
+let pictures = null;
+let flashes = null;
 if (done.length) {
   const list = join(dir, 'whole-film.txt');
-  writeFileSync(list, done.map((d) => `file '${d.file}'`).join('\n') + '\n');
   out = join(dir, only ? `whole-film-${only.join('-')}.mp4` : 'whole-film.mp4');
-  const j = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-r', String(fps), out], { encoding: 'utf8' });
-  if (j.status !== 0) { console.error(`joining the shots failed: ${j.stderr}`); out = null; }
+  if (!sheetOnly) {
+    writeFileSync(list, done.map((d) => `file '${d.file}'`).join('\n') + '\n');
+    const j = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-r', String(fps), out], { encoding: 'utf8' });
+    if (j.status !== 0) { console.error(`joining the shots failed: ${j.stderr}`); out = null; }
+  } else if (!existsSync(out)) { console.error(`no film at ${out}: draw it first, without --sheet`); out = null; }
   if (out && !only && !failed.length) {
-    // One picture for each second of the film, in rows of ten, each with the number of its film frame.
     mkdirSync(join(root, 'out', 'work', 'film'), { recursive: true });
     sheet = join(root, 'out', 'work', 'film', 'whole-film-sheet.jpg');
-    const rows = Math.ceil(Math.ceil(frames / fps) / 10);
-    const vf = `select='not(mod(n\\,${fps}))',scale=384:216,drawtext=text='%{eif\\:n*${fps}\\:d}':x=6:y=6:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=10x${rows}`;
-    let k = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, '-vf', vf, '-frames:v', '1', '-q:v', '3', sheet], { encoding: 'utf8' });
-    if (k.status !== 0) {
-      // Without a typeface for the numbers the sheet is made bare; the frame of a picture is its place times the rate.
-      k = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, '-vf', `select='not(mod(n\\,${fps}))',scale=384:216,tile=10x${rows}`, '-frames:v', '1', '-q:v', '3', sheet], { encoding: 'utf8' });
-      if (k.status !== 0) { console.error(`the contact sheet failed: ${k.stderr}`); sheet = null; }
-    }
+    const made = makeSheet(out, sheet);
+    if (made.error) { console.error(`the contact sheet failed: ${made.error}`); sheet = null; } else pictures = made;
+    flashes = measureFlashes(out);
+    for (const f of flashes) console.log(`flash ${f.shot} frames ${f.from} to ${f.to} (${f.frames}): sheet opacity at most ${f.peakOpacity}, over one half on ${f.framesOpacityOverHalf} frames; more than half of the picture white (${WHITE} of 255 or more) on ${f.framesMoreThanHalfWhite} frames, whitest ${f.whitestShare}`);
   }
 }
-const record = { at: new Date().toISOString(), tier, format, fps, frames, shots: done.map((d) => d.code), failed: failed.map((d) => d.code), out, sheet, seconds: (Date.now() - began) / 1000, sound: 'none' };
+const record = { at: new Date().toISOString(), tier, format, fps, frames, shots: done.map((d) => d.code), failed: failed.map((d) => d.code), out, sheet, pictures, flashes, seconds: (Date.now() - began) / 1000, sound: 'none', ...(sheetOnly ? { sheetOnly: true } : {}) };
 writeFileSync(join(dir, 'whole-film.json'), JSON.stringify(record, null, 2) + '\n');
 console.log(`film:check: ${done.length} shots drawn${failed.length ? `, ${failed.length} failed (${failed.map((d) => d.code).join(', ')})` : ''}, no sound, in ${record.seconds.toFixed(0)} s${out ? `: ${out}` : ''}${sheet ? `; sheet ${sheet}` : ''}`);
 process.exit(failed.length ? 1 : 0);

@@ -24,7 +24,7 @@ const tier = arg('tier', 'preview');
 const format = arg('format', 'preview');
 
 async function pagePlaces() {
-  const cap = await openCapture({ query: `format=${format}` });
+  const cap = await openCapture({ query: `scene=test&format=${format}` });
   try {
     const places = await cap.page.evaluate(() => window.__CTB.places());
     const engine = await cap.page.evaluate(() => navigator.userAgent.match(/Chrome\/[\d.]+|Firefox\/[\d.]+|Version\/[\d.]+ Safari/)?.[0] ?? navigator.userAgent);
@@ -36,7 +36,7 @@ async function pagePlaces() {
 }
 
 async function session(frames) {
-  const cap = await openCapture({ query: `format=${format}` });
+  const cap = await openCapture({ query: `scene=test&format=${format}` });
   try {
     const hashes = [];
     for (const f of frames) hashes.push((await cap.page.evaluate(({ f, tier }) => window.__CTB.frame(f, tier), { f, tier })).hash);
