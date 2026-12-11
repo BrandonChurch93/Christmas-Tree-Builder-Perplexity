@@ -1330,8 +1330,8 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "bc28cb76a7e6e500d62448551772b0de2f0a2b06538e1fb6d99359698891db1d",
-   "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles and the 8 finish swatches show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts), with no file and no call, until the tiles are drawn from the real models."
+   "standInHash": "a5da4981139dbf513c34954b99544ec18f909966fae90c52f53d488462e3a26c",
+   "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
    "id": "ui-sheet",
@@ -1342,8 +1342,8 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "bc28cb76a7e6e500d62448551772b0de2f0a2b06538e1fb6d99359698891db1d",
-   "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles and the 8 finish swatches show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts), with no file and no call, until the tiles are drawn from the real models."
+   "standInHash": "a5da4981139dbf513c34954b99544ec18f909966fae90c52f53d488462e3a26c",
+   "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
    "id": "ui-pills",

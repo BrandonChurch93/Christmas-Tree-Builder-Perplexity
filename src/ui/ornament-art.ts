@@ -3,6 +3,8 @@
 // each finish is drawn on one ball so that an eye can tell it from the next. No file is read and nothing is fetched:
 // a picture is a few shapes written out. Named as stand-ins in parts/PARTS.json (ui-panel, ui-sheet).
 
+import { cos, sin } from '../core/exact';
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const GROUND = '#1B1713';
 const BRASS = '#B9A77C';
@@ -21,7 +23,7 @@ const star = (cx: number, cy: number, outer: number, inner: number, points = 5):
   for (let i = 0; i < points * 2; i += 1) {
     const a = (Math.PI * i) / points - Math.PI / 2;
     const r = i % 2 === 0 ? outer : inner;
-    out.push(`${n1(cx + r * Math.cos(a))},${n1(cy + r * Math.sin(a))}`);
+    out.push(`${n1(cx + r * cos(a))},${n1(cy + r * sin(a))}`);
   }
   return out.join(' ');
 };
@@ -30,7 +32,7 @@ const rays = (cx: number, cy: number, count: number, from: number, long: number,
   for (let i = 0; i < count; i += 1) {
     const a = (2 * Math.PI * i) / count - Math.PI / 2;
     const r = i % 2 === 0 ? long : short;
-    out.push(`M${n1(cx + from * Math.cos(a))},${n1(cy + from * Math.sin(a))} L${n1(cx + r * Math.cos(a))},${n1(cy + r * Math.sin(a))}`);
+    out.push(`M${n1(cx + from * cos(a))},${n1(cy + from * sin(a))} L${n1(cx + r * cos(a))},${n1(cy + r * sin(a))}`);
   }
   return out.join(' ');
 };
@@ -40,9 +42,9 @@ const chords = (r: number, deg: number, offsets: readonly number[]): string => {
   return offsets
     .map((d) => {
       const half = Math.sqrt(Math.max(0, r * r - d * d));
-      const mx = 20 - d * Math.sin(a);
-      const my = 23 + d * Math.cos(a);
-      return `M${n1(mx - half * Math.cos(a))},${n1(my - half * Math.sin(a))} L${n1(mx + half * Math.cos(a))},${n1(my + half * Math.sin(a))}`;
+      const mx = 20 - d * sin(a);
+      const my = 23 + d * cos(a);
+      return `M${n1(mx - half * cos(a))},${n1(my - half * sin(a))} L${n1(mx + half * cos(a))},${n1(my + half * sin(a))}`;
     })
     .join(' ');
 };
