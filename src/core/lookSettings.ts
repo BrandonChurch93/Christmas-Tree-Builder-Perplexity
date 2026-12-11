@@ -1,0 +1,129 @@
+// The look settings (quality side). Every tuning value of the look lives here, in one place, so a round of
+// tuning changes this file and nothing else. Numbers the kit sets (levels, tiers, sizes of the catalogue)
+// stay in config/showcase.json and are read from there.
+// Lengths are in metres, colours are linear light (not screen values), angles are in degrees.
+
+export type Rgb = readonly [number, number, number];
+
+export interface TwigLevelRule {
+  /** Needles for each metre of shoot. */
+  density: number;
+  /** A needle is drawn this many times its real width, so far needles hold a pixel. */
+  widen: number;
+}
+
+/** The real parts that can be switched on while the page draws stand-ins by default. */
+export type LookPart = 'fraser';
+const LOOK_PARTS: readonly LookPart[] = ['fraser'];
+const switchedOn = new Set<LookPart>();
+
+/** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
+export function setLook(part: LookPart, on: boolean): void {
+  if (on) switchedOn.add(part);
+  else switchedOn.delete(part);
+}
+
+/** Reads the switches from a page address: ?look=fraser, a comma list, or ?look=all. */
+export function lookFromAddress(search: string): void {
+  const asked = new URLSearchParams(search).get('look');
+  if (!asked) return;
+  const names = asked.split(',').map((n) => n.trim());
+  for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
+}
+
+// In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
+if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(location.search);
+
+export const lookSettings = {
+  fraser: {
+    /** True: Fraser twigs are drawn as real needles. False, the default: the stand-in blades. Set by ?look=fraser. */
+    get real(): boolean {
+      return switchedOn.has('fraser');
+    },
+    /** Twig models made by rule; a twig takes one of them by its number. The seed picks which twigs the rule makes. */
+    variants: 3,
+    modelSeed: 1,
+    /** The length of the main shoot the twig model is made for. A grown twig scales the model to its own length. */
+    shootLength: 0.085,
+    /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
+    sideShoots: [
+      { at: 0.36, angle: 44, length: 0.66 },
+      { at: 0.5, angle: -40, length: 0.58 },
+    ],
+    /** Needle sizes (kit/02-SUBJECT.md: 12 to 25 mm long, flat, blunt notched tips). */
+    needleLength: [0.013, 0.023],
+    needleWidth: 0.0019,
+    needleThick: 0.00055,
+    /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */
+    sweep: [58, 30],
+    /** How much a needle bows upward along its length, as a share of its length. */
+    bow: [0.04, 0.2],
+    /** Share of needles that are missing. */
+    missing: 0.04,
+    stemRadius: [0.0016, 0.001],
+    budRadius: 0.0017,
+    /** The three levels of detail: full needles, lighter needles, far needles. */
+    levels: [
+      { density: 900, widen: 1 },
+      { density: 520, widen: 1.35 },
+      { density: 120, widen: 3.2 },
+    ] as readonly TwigLevelRule[],
+    /** A twig is drawn in full when a needle is this many pixels wide, and lighter above the second number. */
+    fullAbovePx: 5,
+    midAbovePx: 0.9,
+    /** No more twigs than this are ever drawn in full, nearest first. */
+    fullMost: 110,
+    /** No more twigs than this are drawn at the lighter level or above it, nearest first. */
+    midMost: 1500,
+    /**
+     * Sprays added beside every grown twig, so the crown is as full as the approved tree (T1): each turns away from
+     * its twig by the first angle (degrees, to the side) and the second (up), and is this share of its length.
+     * They fill the picture only: hang points and the strand still follow the grown twigs.
+     */
+    fill: [
+      { turn: 52, lift: 6, length: 0.95 },
+      { turn: -48, lift: -8, length: 0.9 },
+      { turn: -20, lift: 56, length: 1 },
+      { turn: 18, lift: -40, length: 1.05 },
+      { turn: 34, lift: 30, length: 1 },
+    ],
+    colour: {
+      top: [0.013, 0.055, 0.021] as Rgb,
+      topYoung: [0.02, 0.078, 0.03] as Rgb,
+      under: [0.03, 0.075, 0.04] as Rgb,
+      band: [0.2, 0.27, 0.25] as Rgb,
+      through: [0.045, 0.12, 0.03] as Rgb,
+      stem: [0.2, 0.115, 0.06] as Rgb,
+      stemDark: [0.07, 0.045, 0.03] as Rgb,
+      bud: [0.3, 0.12, 0.04] as Rgb,
+    },
+    /** The glossy stripe along the top of a needle, and the plain highlight. */
+    stripe: 0.03,
+    stripePower: 70,
+    gloss: 0.1,
+    glossPower: 48,
+    /** How much of the light behind a needle comes through it. */
+    throughShare: 0.45,
+    /** How dark the crown is at the trunk, as a share of the light at the outline. */
+    innerShade: 0.16,
+  },
+  /**
+   * The light the tree takes from each room until the rooms carry baked probes (kit/03-METHOD.md, The rooms).
+   * Places are in metres from the foot of the tree, y up, the first view's camera on the +z side.
+   * A light's colour is what arrives at one metre.
+   */
+  roomLight: {
+    living: {
+      skyUp: [0.62, 0.54, 0.45] as Rgb,
+      skyDown: [0.07, 0.065, 0.07] as Rgb,
+      lights: [
+        { name: 'fire', at: [-1.9, 0.4, -0.55], colour: [4.2, 1.6, 0.45] as Rgb },
+        { name: 'lamps', at: [-1.2, 2.2, 2.6], colour: [4.6, 4.0, 3.2] as Rgb },
+        { name: 'window', at: [1.3, 1.6, -1.15], colour: [0.75, 1.15, 2.4] as Rgb },
+        { name: 'lamp right', at: [2.2, 1.5, 1.6], colour: [1.5, 1.15, 0.75] as Rgb },
+      ],
+    },
+  },
+} as const;
+
+export type LookSettings = typeof lookSettings;
