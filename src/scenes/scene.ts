@@ -1,4 +1,5 @@
 // What every scene gives the frame interface, so the test scene and the blockout stand behind the same door.
+import type { LevelName } from '../core/config';
 import type { FrameSource } from '../core/renderer';
 import type { Design } from '../app/design';
 import type { View } from '../app/view';
@@ -57,6 +58,13 @@ export interface AppScene extends FrameSource {
   playView?(view: View, at?: number): void;
   /** Reduced motion on or off. Whatever plays ends at once. */
   setReduced?(reduced: boolean): void;
+  /** The quality level the scene draws at (src/scenes/levels.ts). Left out: the scene knows no levels. */
+  readonly level?: LevelName;
+  /**
+   * Sets the quality level. A scene sheds only what `levelAsk` names (detail far from the camera, reflections, glow):
+   * never the design, an ornament, a light or what a share link shows.
+   */
+  setLevel?(level: LevelName): void;
   /**
    * Where hang point `at` is in the window, in CSS pixels, with the radius its ornament is drawn at; null when it is
    * on the far side of the tree, outside the window, or no window is set (src/scenes/pointing.ts).

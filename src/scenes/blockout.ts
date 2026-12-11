@@ -3,8 +3,9 @@
 // It draws the tree and the snow on it, the strand's bulbs, the room, the ornaments a design carries, the garland, the
 // topper, the base and the gifts. Each is rebuilt only when what it is made from changes. A change of design that is handed in to be
 // played is drawn moment by moment, as src/scenes/playing.ts says: the scene is built from a moment, not from a design.
+import { LEVEL_ORDER } from './levels';
 import * as THREE from 'three';
-import type { Config } from '../core/config';
+import type { Config, LevelName } from '../core/config';
 import { colourHex, familyOf, type Design, type Ornament } from '../app/design';
 import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
@@ -176,6 +177,9 @@ export interface BlockoutScene extends AppScene {
   playView(next: View, at?: number): void;
   /** Reduced motion on or off. Whatever plays ends at once, on the newest design asked for. */
   setReduced(reduced: boolean): void;
+  /** The quality level asked for. The blockout keeps and reports it; its stand-in shapes are drawn alike at every level. */
+  readonly level: LevelName;
+  setLevel(level: LevelName): void;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
   film: FilmDriver | null;
   /** The film frame drawn last, or null when the scene drew the app's own picture. */
@@ -219,6 +223,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let view: View = openingView(cat);
   /** The window the tree is framed for. Null is the first view's frame, which a still and the film start from. */
   let frameFor: WindowSize | null = null;
+  // The quality level asked for; the blockout draws every level alike.
+  let levelNow: LevelName = 'high';
   // The rectangle of photo mode's guide inside that window; null outside photo mode.
   let photoFor: PhotoRect | null = null;
   // While the room lamps fade after the Lights out switch: the setting they left, and when on the app clock.
@@ -521,6 +527,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       }
       view = next;
       draw(moment);
+    },
+    get level() {
+      return levelNow;
+    },
+    setLevel(level: LevelName) {
+      // STAND-IN: the stand-in shapes have nothing to shed, so the level is kept and reported and the picture stays.
+      // The look's scene sheds needles far from the camera, reflections and glow by `levelAsk` (src/scenes/levels.ts).
+      if (LEVEL_ORDER.includes(level)) levelNow = level;
     },
     setReduced(reduced: boolean) {
       const p = advance(play, time, cat);

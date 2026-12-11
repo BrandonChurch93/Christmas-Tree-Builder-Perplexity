@@ -1,7 +1,8 @@
 // The frame interface: one object on window, __CTB (kit/05-ARCHITECTURE.md, The frame interface).
 // Every helper command and the final render drive the app through it, in capture mode.
 import * as THREE from 'three';
-import type { Config, FormatName, TierName } from '../core/config';
+import type { Config, FormatName, LevelName, TierName } from '../core/config';
+import { LEVEL_ORDER, levelAsk, type LevelAsk } from '../scenes/levels';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
 import { repairDesign, type Design } from '../app/design';
@@ -63,6 +64,11 @@ export interface CtbApi {
    * frames it for the first view, which is what a still and the film start from.
    */
   setWindow(size: unknown): void;
+  /**
+   * Sets the quality level ('high', 'medium' or 'low') and hands back what it asks (src/scenes/levels.ts). The scene
+   * sheds what it can; the page sizes its canvas by `pixelRatioMax`. The design and the share link never change.
+   */
+  setLevel(level: unknown): LevelAsk;
   /**
    * Photo mode's framing: the tree framed for a rectangle inside the window, in CSS pixels from its top left, with no
    * panel and no sheet over the picture (src/scenes/framing.ts, `framePhoto`; the rectangle is `photoGuide`'s). Null,
@@ -207,6 +213,7 @@ export function installApi(parts: ApiParts): CtbApi {
     return { ...stats, ms, hash: pixelHash(renderer.gl) };
   };
 
+  let levelNow: LevelName = (LEVEL_ORDER as readonly string[]).includes(level) ? (level as LevelName) : 'high';
   // The function that shows the interface over a film frame; null until the page's interface hands one in.
   let showInterface: FilmInterface | null = null;
 
@@ -217,7 +224,9 @@ export function installApi(parts: ApiParts): CtbApi {
       return {
         name: config.name,
         mode,
-        level,
+        // The quality level: the scene's own once it has been set, the one the page started with before that.
+        level: scene.level ?? levelNow,
+        levelAsk: levelAsk(config.levels, scene.level ?? levelNow),
         format: formatName,
         size: renderer.size,
         fps: film.fps,
@@ -343,6 +352,12 @@ export function installApi(parts: ApiParts): CtbApi {
         scene.setWindow(before.window);
         scene.setPhotoFrame(before.photo);
       }
+    },
+    setLevel(l) {
+      if (!(LEVEL_ORDER as readonly unknown[]).includes(l)) throw new Error(`unknown level: ${String(l)}`);
+      levelNow = l as LevelName;
+      scene.setLevel?.(levelNow);
+      return levelAsk(config.levels, levelNow);
     },
     setReduced(reduced) {
       scene.setReduced?.(reduced === true);

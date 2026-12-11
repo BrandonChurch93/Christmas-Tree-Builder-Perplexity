@@ -26,6 +26,7 @@
     "measure": "node tools/measure.mjs",
     "cut": "node tools/cut.mjs",
     "gate": "node tools/gate.mjs",
+    "status": "node tools/status.mjs",
     "parts": "node tools/parts.mjs",
     "fonts": "node tools/fonts.mjs",
     "uishots": "node tools/ui-shots.mjs",
