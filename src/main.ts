@@ -10,6 +10,11 @@ import { installApi } from './capture/api';
 import { createEaser, type Easer } from './app/easing';
 import { installGestures } from './app/input';
 import { copy } from './ui/copy';
+import { startingDesign } from './app/design';
+import { createDesignStore, type DesignStore } from './app/history';
+import { changeView } from './app/view';
+import { hangLookup } from './scenes/trees';
+import { mountUi, showCannotDraw, type Ui } from './ui/mount';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
 
@@ -45,9 +50,38 @@ function start(): void {
   document.body.dataset.mode = mode;
   const level = mode === 'capture' ? 'high' : pickLevel(config);
 
-  const renderer = new Renderer(canvas, { keepBuffer: mode === 'capture' });
   const blockout = params.get('scene') === 'blockout';
-  const scene: AppScene = blockout ? createBlockout(config, firstView(config.catalogue, config.defaults, config.seed)) : createTestScene(renderer.gl, config.seed);
+  // The interface is mounted on the live page of the scene built from a design. Every other page stays as it was.
+  const withUi = blockout && mode === 'live';
+  let renderer: Renderer;
+  try {
+    if (withUi && !document.createElement('canvas').getContext('webgl2')) throw new Error('no WebGL2');
+    renderer = new Renderer(canvas, { keepBuffer: mode === 'capture' });
+  } catch (err) {
+    if (!withUi) throw err;
+    canvas.remove();
+    showCannotDraw();
+    return;
+  }
+
+  // The design a visitor starts from: the link's, then the one kept in this browser, then the first view.
+  const cat = config.catalogue;
+  let store: DesignStore | null = null;
+  let firstDesign = firstView(cat, config.defaults, config.seed);
+  if (withUi) {
+    const hang = hangLookup(config.seed);
+    let storage: Storage | null = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      storage = null;
+    }
+    const from = startingDesign({ hash: location.hash, storage }, cat, config.defaults, hang);
+    if (from.source !== 'first') firstDesign = from.design;
+    store = createDesignStore(firstDesign, { catalogue: cat, defaults: config.defaults, hang, storage });
+    firstDesign = store.get();
+  }
+  const scene: AppScene = blockout ? createBlockout(config, firstDesign) : createTestScene(renderer.gl, config.seed);
 
   // The test scene sheds twigs on lighter devices, in step with the triangle budgets in the config.
   const share = config.levels[level].maxTriangles / config.levels.high.maxTriangles;
@@ -101,17 +135,81 @@ function start(): void {
   }
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
+  let ui: Ui | null = null;
+  let fps = 0;
+  let clock = 0;
+  let shots = 0;
+  if (withUi && store && easer && scene.view) {
+    const e = easer;
+    const s = store;
+    const start = scene.view;
+    ui = mountUi({
+      config,
+      store: s,
+      view: () => e.view() ?? start,
+      // The stance glides to its aim; the step, the selection, lights out and photo mode are played, so the lamps fade.
+      changeView: (change) => {
+        const next = changeView(e.view() ?? start, change, cat, s.get());
+        e.show(next);
+        api.playView({ ...next, turn: scene.view?.turn ?? next.turn, tilt: scene.view?.tilt ?? next.tilt, closer: scene.view?.closer ?? next.closer });
+      },
+      play: (design, cause) => api.play(design, cause),
+      touch: () => e.touch(),
+      photo: () => {
+        // The picture is drawn again in this task, since the browser clears the canvas after it shows a frame.
+        renderer.render(scene, { time: clock, shutter: 0, samples: 1, frameIndex: shots++ });
+        const size = renderer.size;
+        return { url: api.png(), width: size.width, height: size.height };
+      },
+      stats: () => ({ fps, level, triangles: scene.counts.triangles }),
+    });
+    ui.progress(40);
+    const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
+    const lettered = fonts ? fonts.ready.catch(() => undefined) : Promise.resolve();
+    if (params.get('loader') === null) void lettered.then(() => ui?.progress(70));
+    // The preloader goes once the letters are in and the tree has been drawn.
+    const opened = (): void => {
+      if (frames < 2) {
+        requestAnimationFrame(opened);
+        return;
+      }
+      ui?.progress(100);
+      window.setTimeout(() => ui?.open(), calm?.matches ? 0 : 350);
+    };
+    // For review: ?loader=62 holds the preloader at that share, so it can be pictured beside the approved one.
+    const held = params.get('loader');
+    if (held !== null && Number.isFinite(Number(held))) {
+      const share = Math.min(100, Math.max(0, Number(held)));
+      void lettered.then(() => ui?.progress(share));
+    } else void lettered.then(() => requestAnimationFrame(opened));
+    const reduce = (): void => scene.setReduced?.(calm?.matches ?? false);
+    reduce();
+    calm?.addEventListener?.('change', reduce);
+  }
+
   const label = blockout ? 'Blockout. Stand-in shapes, not the look.' : 'Test scene. Stand-in shapes for measuring, not the look.';
-  say(label);
+  say(ui ? '' : label);
   let first = -1;
+  let mark = -1;
   let frames = 0;
+  let counted = 0;
   let windowStart = -1;
   const loop = (now: number) => {
     if (first < 0) first = now;
     const t = (now - first) / 1000;
     easer?.frame(t, calm?.matches ?? false);
+    clock = t;
     renderer.render(scene, { time: t, shutter: 0, samples: 1, frameIndex: frames });
     frames++;
+    if (ui) {
+      if (mark < 0) mark = now;
+      else if (now - mark >= 500) {
+        fps = ((frames - counted) * 1000) / (now - mark);
+        counted = frames;
+        mark = now;
+      }
+      ui.frame();
+    }
     if (mode === 'probe') {
       if (windowStart < 0) windowStart = now;
       if (frames % config.levels.probeFrames === 0) {

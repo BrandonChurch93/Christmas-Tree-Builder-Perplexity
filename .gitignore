@@ -10,3 +10,4 @@ deliver/*.mov
 .env
 .env.*
 .vercel
+public/fonts/*.woff2

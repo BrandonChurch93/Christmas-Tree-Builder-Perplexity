@@ -1,0 +1,746 @@
+// The interface on the page: the panel or the sheet with its eight steps, the pills round the picture, the hint, the
+// counts, the selection tag, photo mode, the preloader, the review menu and the question before starting over.
+// The markup and the class names are the approved mock's, laid out by ./ui.css; the words are ./copy; what a control
+// does is ./actions. The design lives in the store (src/app/history.ts) and the view with the scene: this file draws
+// both and hands changes on, and holds nothing of its own but what a visitor is about to hang.
+import './ui.css';
+import { defaultOrnament, familyOf, hashFromCode, type Design } from '../app/design';
+import { PINCH_DOUBLINGS, keyed } from '../app/gestures';
+import type { DesignStore } from '../app/history';
+import type { View } from '../app/view';
+import type { Config } from '../core/config';
+import { pow } from '../core/exact';
+import type { Kind } from '../scenes/placing';
+import {
+  applyDuplicate,
+  applyEdit,
+  applyFill,
+  applyRemove,
+  applyRestyle,
+  applyRoom,
+  applyStartOver,
+  applySurprise,
+  applyTheme,
+  countsOf,
+  themeOf,
+  type Cause,
+  type Ctx,
+  type Outcome,
+} from './actions';
+import { copy } from './copy';
+import { icon } from './icons';
+import { freeArea, layoutLabel, pickLayout, type Layout } from './layout';
+import { buildStrand, loaderHtml, showProgress } from './loader';
+import { colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
+
+// The selection tag waits for the scene to say where an ornament is in the window, and a click on a branch for the
+// scene to say which hang point it met. The photo frames are named and not yet cropped.
+// The pills and the share link have no stand-in drawn in them; they keep the flag until the finished interface of Phase 4.
+export const STAND_IN_FOR = ['ui-pills', 'ui-selection', 'ui-photo-mode', 'ui-share-link'] as const;
+
+export interface UiHost {
+  config: Config;
+  store: DesignStore;
+  /** The view the scene shows, with the stance a gesture aims at. */
+  view(): View;
+  /** A change of the view, played: the lamps fade when it switches them. */
+  changeView(change: Partial<View>): void;
+  /** A change of design, played by the scene with what caused it. */
+  play(design: Design, cause: Cause): void;
+  /** A hand on the interface counts as a hand on the tree: the drift waits. */
+  touch(): void;
+  /** The picture as it is now: a PNG data address and its size in pixels. */
+  photo(): { url: string; width: number; height: number };
+  /** For the review menu. */
+  stats(): { fps: number; level: string; triangles: number };
+  /** Where the selected ornament is in the window, in CSS pixels, or null when the scene cannot say. */
+  place?(at: number): { x: number; y: number; r: number } | null;
+}
+
+export interface Ui {
+  root: HTMLElement;
+  /** A share of the loading, from 0 to 100. */
+  progress(percent: number): void;
+  /** Loading is over: the preloader fades and the interface opens. */
+  open(): void;
+  /** Once a frame: what the view changed without a control (a gesture, a fade) is drawn. */
+  frame(): void;
+  dispose(): void;
+}
+
+const EDIT_NAMES = ['species', 'snow', 'bulb', 'lightColour', 'motion', 'drape', 'topper', 'topperSize', 'base', 'paper'] as const;
+const SLIDERS = ['lights', 'rows', 'lamps'] as const;
+
+function shell(): string {
+  const lo = (id: string, label: string, on: boolean): string =>
+    `<button class="pill lo${on ? ' on' : ''}" id="${id}" type="button" role="switch" aria-checked="${on}" aria-label="${esc(copy.added.lightsOutSwitch)}" title="${esc(label)}" data-a="lightsOut">` +
+    `<span class="ib">${icon('moon')}</span><span class="txt">${esc(copy.bar.lightsOut)}</span><span class="switch${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
+  const undo = `<div class="pill"><button class="ib" type="button" aria-label="${esc(copy.bar.undo)}" title="${esc(copy.bar.undo)}" data-a="undo">${icon('undo')}</button><button class="ib" type="button" aria-label="${esc(copy.bar.redo)}" title="${esc(copy.bar.redo)}" data-a="redo">${icon('redo')}</button></div>`;
+  return (
+    `<div id="shade" aria-hidden="true"></div>` +
+    `<div id="marker" hidden><div class="ring"></div><div class="mk-bar" role="toolbar" aria-label="${esc(copy.ornaments.selected)}">` +
+    `<button class="ib" type="button" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
+    `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
+    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><div class="grab" aria-hidden="true"></div><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
+    `<nav id="rail" aria-label="${esc(copy.panel.railLabel)}"></nav><section id="content"></section></aside>` +
+    `<div class="hud" id="hud-tl">${undo}</div>` +
+    `<div class="hud" id="hud-tr">${undo.replace('class="pill"', 'class="pill only-land"')}${lo('btn-out', copy.bar.lightsOutTurnOff, false)}` +
+    `<div class="pill"><button class="ib" type="button" aria-label="${esc(copy.bar.photo)}" title="${esc(copy.bar.photo)}" data-a="photo">${icon('camera')}</button>` +
+    `<button class="ib only-land" type="button" aria-label="${esc(copy.bar.share)}" title="${esc(copy.bar.share)}" data-a="share">${icon('share')}</button>` +
+    `<button class="ib only-wide" type="button" aria-label="${esc(copy.bar.fullScreen)}" title="${esc(copy.bar.fullScreen)}" data-a="full">${icon('maximize')}</button></div></div>` +
+    `<div id="hint" aria-hidden="true"><span class="c"></span><span class="t" id="hint-t"></span></div>` +
+    `<div class="hud" id="hud-bl"><div class="pill stats" id="stats" role="status"></div></div>` +
+    `<div class="hud" id="hud-br"><div class="pill zoom"><button class="ib" type="button" aria-label="${esc(copy.bar.zoomOut)}" title="${esc(copy.bar.zoomOut)}" data-a="zoom" data-v="-">${icon('minus')}</button>` +
+    `<span class="zv" id="zv"></span><button class="ib" type="button" aria-label="${esc(copy.bar.zoomIn)}" title="${esc(copy.bar.zoomIn)}" data-a="zoom" data-v="+">${icon('plus')}</button></div></div>` +
+    `<div id="photo"><div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>` +
+    `<button class="pill back" id="btn-back" type="button" aria-label="${esc(copy.photo.backLabel)}" data-a="back"><span class="ib">${icon('back')}</span><span class="txt">${esc(copy.photo.back)}</span></button>` +
+    lo('btn-on', copy.bar.lightsOutTurnOn, true) +
+    `<div class="cap"><b id="cap-b"></b><span id="cap-s"></span></div><div class="bar"><div class="seg frame" id="frames" role="group" aria-label="${esc(copy.photo.frame)}"></div>` +
+    `<button class="shutter" type="button" aria-label="${esc(copy.photo.shutter)}" title="${esc(copy.photo.shutter)}" data-a="save"><i></i></button>` +
+    `<div class="bar-r"><button class="ib lg" type="button" aria-label="${esc(copy.photo.save)}" title="${esc(copy.photo.save)}" data-a="save">${icon('download')}</button>` +
+    `<button class="ib lg" type="button" aria-label="${esc(copy.photo.copyLink)}" title="${esc(copy.photo.copyLink)}" data-a="share">${icon('link')}</button></div></div></div>` +
+    `<div id="flash" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div>` +
+    `<div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-h" hidden><h2 id="ask-h">${esc(copy.added.startOverTitle)}</h2><p>${esc(copy.added.startOverBody)}</p>` +
+    `<div class="acts"><button class="btn sec" type="button" data-a="askNo">${esc(copy.added.startOverCancel)}</button><button class="btn pri" type="button" data-a="askYes">${esc(copy.added.startOverConfirm)}</button></div></div>` +
+    `<div id="menu" hidden></div>` +
+    loaderHtml()
+  );
+}
+
+/** The page for a browser that cannot draw the tree. */
+export function showCannotDraw(doc: Document = document): void {
+  const el = doc.createElement('div');
+  el.id = 'app';
+  el.dataset.layout = 'compact';
+  el.innerHTML = `<div id="nogl" role="alert"><h1>${esc(copy.added.cannotDrawTitle)}</h1><p>${esc(copy.added.cannotDrawBody)}</p></div>`;
+  doc.body.appendChild(el);
+}
+
+export function mountUi(host: UiHost): Ui {
+  const { config, store } = host;
+  const cat = config.catalogue;
+  const ctx: Ctx = { cat, defaults: config.defaults, seed: config.seed };
+  const app = document.createElement('div');
+  app.id = 'app';
+  app.dataset.state = 'loading';
+  app.innerHTML = shell();
+  document.body.appendChild(app);
+  const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => app.querySelector<T>(sel)!;
+  const $$ = <T extends HTMLElement = HTMLElement>(sel: string, el: ParentNode = app): T[] => [...el.querySelectorAll<T>(sel)];
+  const panel = $('#panel');
+  const rail = $('#rail');
+  const content = $('#content');
+  const marker = $('#marker');
+  const toast = $('#toast');
+  const ask = $('#ask');
+  const menu = $('#menu');
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+  let layout: Layout = pickLayout(innerWidth, innerHeight);
+  let loading = true;
+  let percent = 0;
+  let cause: Cause = 'edit';
+  let turn = 0;
+  let brush: Kind = defaultOrnament(cat);
+  let family = familyOf(brush.design, cat);
+  let drawn = '';
+  let drawnStep = '';
+  let toastTimer = 0;
+  let askFrom: HTMLElement | null = null;
+
+  const state = (): PanelState => {
+    const v = host.view();
+    return { design: store.get(), step: v.step, family, brush, selected: v.selected };
+  };
+
+  // ---------- layout ----------
+  function setLayout(): void {
+    layout = pickLayout(innerWidth, innerHeight);
+    document.documentElement.style.fontSize = `${layout.remPx}px`;
+    document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
+    app.dataset.layout = layout.layout;
+    app.dataset.size = layout.size;
+  }
+
+  /** The mock's own fitting: the fade and the bar of a list that scrolls, and the picture rows of a sheet sized to fill it. */
+  function fit(): void {
+    const sheet = layout.layout === 'sheet';
+    for (const w of $$('.scroll-wrap', content)) {
+      const s = w.querySelector<HTMLElement>('.scroll');
+      if (!s) continue;
+      const over = !sheet && s.scrollHeight > s.clientHeight + 6;
+      w.classList.toggle('fade', over);
+      const th = w.querySelector<HTMLElement>('.sb i');
+      if (over && th) {
+        const upd = (): void => {
+          th.style.height = `${(s.clientHeight / s.scrollHeight) * 100}%`;
+          th.style.top = `${(s.scrollTop / s.scrollHeight) * 100}%`;
+        };
+        upd();
+        s.onscroll = upd;
+      }
+    }
+    fitSheet();
+    content.classList.toggle('more', sheet && content.scrollHeight > content.clientHeight + 4);
+    if (sheet) {
+      for (const t of $$('.tiles', content)) {
+        const on = t.querySelector<HTMLElement>('.tile.on');
+        if (!on) {
+          t.scrollLeft = 0;
+          continue;
+        }
+        const a = on.getBoundingClientRect();
+        const b = t.getBoundingClientRect();
+        const x0 = a.left - b.left + t.scrollLeft;
+        const x1 = x0 + a.width;
+        t.scrollLeft = x1 <= t.clientWidth - 0.4 * layout.remPx ? 0 : Math.max(0, x0 - (t.clientWidth - a.width) / 2);
+      }
+      const on = rail.querySelector<HTMLElement>('button.on');
+      if (on) rail.scrollLeft = Math.max(0, on.offsetLeft - rail.clientWidth / 2 + on.offsetWidth / 2);
+    }
+  }
+
+  function fitSheet(): void {
+    content.style.removeProperty('--k');
+    if (layout.layout !== 'sheet') return;
+    const flat = (el: Element): Element[] => [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flat(c) : [c])).filter((c) => c.getClientRects().length);
+    const rows = $$('.tiles', content).filter((t) => !t.classList.contains('mini') && t.getClientRects().length && getComputedStyle(t).display !== 'grid');
+    if (!rows.length) return;
+    content.scrollTop = 0;
+    content.style.justifyContent = 'flex-start';
+    const room = (): number => {
+      const cr = content.getBoundingClientRect();
+      const pb = parseFloat(getComputedStyle(content).paddingBottom);
+      const bottom = Math.max(...flat(content).map((c) => c.getBoundingClientRect().bottom));
+      return cr.bottom - pb - bottom;
+    };
+    const P = rows.reduce((a, r) => a + (r.querySelector('.ph')?.getBoundingClientRect().height ?? 0), 0);
+    if (P <= 0) return;
+    const solo = !$$('.grp', content).some((g) => !g.classList.contains('bleed') && g.getClientRects().length);
+    let k = Math.max(0.82, Math.min(solo ? 2.1 : 1.5, (P + room()) / P));
+    const r0 = rows[0]!;
+    const n = r0.children.length;
+    const cs = getComputedStyle(r0);
+    const tw = r0.querySelector('.tile')?.getBoundingClientRect().width ?? 0;
+    const kFit = tw > 0 ? (r0.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - (parseFloat(cs.columnGap) || 0) * (n - 1)) / (n * tw) : k;
+    if (kFit < k && kFit >= k * 0.88) k = kFit - 0.002;
+    content.style.setProperty('--k', k.toFixed(4));
+    content.style.justifyContent = '';
+  }
+
+  // ---------- drawing ----------
+  function drawContent(force = false): void {
+    const s = state();
+    const html = stepHtml(s, ctx);
+    if (!force && html === drawn) return;
+    const active = document.activeElement as HTMLElement | null;
+    const key = active && content.contains(active) ? { a: active.dataset.a, v: active.dataset.v, label: active.getAttribute('aria-label') } : null;
+    const same = s.step === drawnStep;
+    const top = same ? (content.querySelector('.scroll')?.scrollTop ?? 0) : 0;
+    const sheetTop = same ? content.scrollTop : 0;
+    content.innerHTML = html;
+    drawn = html;
+    drawnStep = s.step;
+    fit();
+    const scroll = content.querySelector('.scroll');
+    if (scroll && layout.layout !== 'sheet') scroll.scrollTop = top;
+    if (layout.layout === 'sheet') content.scrollTop = sheetTop;
+    if (key?.a) {
+      const again = $$('[data-a]', content).find((el) => el.dataset.a === key.a && el.dataset.v === key.v && el.getAttribute('aria-label') === key.label);
+      if (again && !(again as HTMLButtonElement).disabled) again.focus({ preventScroll: true });
+      else content.querySelector<HTMLElement>(`[data-a="${key.a}"]:not(:disabled)`)?.focus({ preventScroll: true });
+    }
+  }
+
+  /** While a slider is dragged only its words change: the step is not drawn again, so the drag keeps its thumb. */
+  function drawSoft(input: HTMLInputElement): void {
+    const min = Number(input.min);
+    const max = Number(input.max);
+    input.style.setProperty('--pct', `${max > min ? ((Number(input.value) - min) / (max - min)) * 100 : 0}%`);
+    const text = liveText(state(), ctx);
+    for (const el of $$('[data-em]', content)) {
+      const t = text[el.dataset.em ?? ''];
+      if (t !== undefined) el.textContent = t;
+    }
+    drawn = '';
+  }
+
+  function drawRail(): void {
+    const step = host.view().step;
+    if (!rail.firstChild) rail.innerHTML = railHtml(cat, step);
+    for (const b of $$<HTMLButtonElement>('button[data-a="step"]', rail)) {
+      const on = b.dataset.v === step;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-current', on ? 'page' : 'false');
+    }
+  }
+
+  function drawBars(): void {
+    const d = store.get();
+    const v = host.view();
+    const species = cat.species.find((x) => x.id === d.species)?.name ?? '';
+    const room = cat.rooms.find((r) => r.id === d.room)?.name ?? '';
+    $('#meta').textContent = copy.panel.meta(species, d.heightFt, room);
+    $('#stats').innerHTML = statsHtml(d);
+    for (const b of $$<HTMLButtonElement>('[data-a="undo"]')) b.disabled = !store.canUndo();
+    for (const b of $$<HTMLButtonElement>('[data-a="redo"]')) b.disabled = !store.canRedo();
+    for (const b of $$('[data-a="lightsOut"]')) {
+      b.classList.toggle('on', v.lightsOut);
+      b.setAttribute('aria-checked', String(v.lightsOut));
+      b.title = v.lightsOut ? copy.bar.lightsOutTurnOn : copy.bar.lightsOutTurnOff;
+      b.querySelector('.switch')?.classList.toggle('on', v.lightsOut);
+    }
+    $('#zv').textContent = copy.bar.zoom(pow(2, v.closer * PINCH_DOUBLINGS));
+    const hang = v.step === 'Ornaments';
+    $('#hint-t').textContent = hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate;
+    $('#hint .c').innerHTML = icon(hang ? 'click' : 'rotate');
+    // The hint stands under the tree: in the middle of what the panel leaves free.
+    const free = freeArea(innerWidth, innerHeight);
+    $('#hint').style.left = `${((free.left + free.right) / 2) * 100}%`;
+    // Photo mode.
+    const theme = themeOf(d, ctx);
+    $('#cap-b').textContent = (theme && cat.themes.find((t) => t.id === theme)?.name) || copy.product.title;
+    const n = countsOf(d);
+    $('#cap-s').textContent =
+      n.unit === 'colourWheel' ? copy.added.captionWheel(species, n.ornaments) : n.unit === 'candles' ? copy.added.captionCandles(species, n.ornaments, n.lights) : copy.photo.caption(species, n.ornaments, n.lights);
+    const tall = innerWidth / innerHeight < 1;
+    const icons = { Wide: 'wide', Square: 'square', Tall: 'tall' } as const;
+    $('#frames').innerHTML = cat.photoFrames
+      .map((n) => `<button type="button" class="${n === v.photoFrame ? 'on' : ''}" aria-pressed="${n === v.photoFrame}" aria-label="${esc(copy.photo.frameLabel(n))}" data-a="frame" data-v="${esc(n)}">${icon(icons[n as keyof typeof icons] ?? 'square')}<span>${esc(n)}</span></button>`)
+      .join('');
+    void tall;
+  }
+
+  function drawMarker(): void {
+    const v = host.view();
+    const o = v.selected === null || v.photo ? undefined : store.get().ornaments.find((x) => x.at === v.selected);
+    const p = o && host.place ? host.place(o.at) : null;
+    if (!o || !p) {
+      marker.classList.remove('show');
+      marker.hidden = true;
+      return;
+    }
+    const rem = layout.remPx;
+    const r = Math.max(p.r * 1.4, 0.7 * rem);
+    $('.ring').style.cssText = `left:${p.x - r}px;top:${p.y - r}px;width:${2 * r}px;height:${2 * r}px`;
+    const bar = $('.mk-bar');
+    bar.style.left = `${p.x}px`;
+    bar.style.top = `${p.y - r - 0.8 * rem}px`;
+    const tag = $('.mk-tag');
+    tag.style.left = `${p.x}px`;
+    tag.style.top = `${p.y + r + 0.55 * rem}px`;
+    tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
+    marker.hidden = false;
+    marker.classList.add('show');
+  }
+
+  let seen = '';
+  function drawView(force = false): void {
+    const v = host.view();
+    const mark = `${v.step}|${v.selected}|${v.lightsOut}|${v.photo}|${v.photoFrame}|${v.closer.toFixed(3)}`;
+    if (v.selected !== null && host.place) drawMarker();
+    if (!force && mark === seen) return;
+    seen = mark;
+    if (!loading) app.dataset.state = v.photo ? 'photo' : v.step.toLowerCase();
+    drawRail();
+    drawBars();
+    drawContent();
+    drawMarker();
+  }
+
+  function say(text: string, link = ''): void {
+    toast.innerHTML = esc(text) + (link ? `<input type="text" readonly value="${esc(link)}" aria-label="${esc(text)}">` : '');
+    toast.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toast.classList.remove('show'), link ? 12000 : 3200);
+  }
+
+  // ---------- changes ----------
+  function commit(o: Outcome, merge?: string): boolean {
+    cause = o.cause;
+    const changed = store.change(o.design, merge ? { merge } : undefined);
+    cause = 'edit';
+    if (o.left > 0) say(copy.added.leftOff(o.left));
+    else if (o.shrunk > 0) say(copy.added.madeSmaller(o.shrunk));
+    return changed;
+  }
+
+  const stop = store.subscribe((design, kind) => {
+    host.play(design, kind === 'change' ? cause : kind === 'reset' ? 'theme' : 'edit');
+    const active = document.activeElement as HTMLInputElement | null;
+    if (active && active.type === 'range' && content.contains(active) && kind === 'change') drawSoft(active);
+    else drawContent();
+    drawBars();
+    drawMarker();
+  });
+
+  function setStep(step: string): void {
+    host.changeView({ step, photo: false });
+    drawView();
+  }
+
+  async function share(): Promise<void> {
+    const url = `${location.origin}${location.pathname}${location.search}${hashFromCode(store.code())}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      say(copy.added.linkCopied);
+    } catch {
+      say(copy.added.linkShown, url);
+      toast.querySelector('input')?.select();
+    }
+  }
+
+  function save(): void {
+    const shot = host.photo();
+    const a = document.createElement('a');
+    a.href = shot.url;
+    a.download = copy.added.photoFile(copy.product.name, shot.width, shot.height);
+    a.click();
+    const flash = $('#flash');
+    flash.classList.remove('go');
+    void flash.offsetWidth;
+    flash.classList.add('go');
+    say(copy.added.photoSaved);
+  }
+
+  function openAsk(from: HTMLElement | null): void {
+    askFrom = from;
+    ask.hidden = false;
+    ask.querySelector<HTMLElement>('[data-a="askNo"]')?.focus();
+  }
+  function closeAsk(): void {
+    ask.hidden = true;
+    askFrom?.focus();
+    askFrom = null;
+  }
+
+  function drawMenu(): void {
+    const s = host.stats();
+    const d = store.get();
+    const r = copy.added.review;
+    const depth = store.depth();
+    const rows: [string, string][] = [
+      [r.frameRate, s.fps.toFixed(1)],
+      [r.level, s.level],
+      [r.layout, `${layoutLabel(layout)} ${innerWidth}x${innerHeight}`],
+      [r.triangles, s.triangles.toLocaleString('en-US')],
+      [r.ornaments, String(d.ornaments.length)],
+      [r.lights, String(d.lights)],
+      [r.undo, `${depth.undo} / ${depth.redo}`],
+    ];
+    menu.innerHTML = `<h2>${esc(r.title)}</h2><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p style="margin-top:.6rem">${esc(r.shots)}</p>`;
+  }
+
+  function act(el: HTMLElement): void {
+    const a = el.dataset.a ?? '';
+    const v = el.dataset.v ?? '';
+    const d = store.get();
+    const view = host.view();
+    if ((EDIT_NAMES as readonly string[]).includes(a)) {
+      commit(applyEdit(d, { [a]: v }, ctx));
+      return;
+    }
+    switch (a) {
+      case 'step':
+        setStep(v);
+        break;
+      case 'theme':
+        commit(applyTheme(v, ctx));
+        break;
+      case 'heightFt':
+        commit(applyEdit(d, { heightFt: Number(v) }, ctx));
+        break;
+      case 'garland':
+        commit(applyEdit(d, { garland: v === d.garland ? null : v }, ctx));
+        break;
+      case 'topperGlow':
+        commit(applyEdit(d, { topperGlow: !d.topperGlow }, ctx));
+        break;
+      case 'switch': {
+        const next: [boolean, boolean] = [d.switches[0], d.switches[1]];
+        const i = Number(v) === 1 ? 1 : 0;
+        next[i] = !next[i];
+        commit(applyEdit(d, { switches: next }, ctx));
+        break;
+      }
+      case 'gifts':
+        commit(applyEdit(d, { gifts: d.gifts + Number(v) }, ctx));
+        break;
+      case 'room':
+        commit(applyRoom(d, v, ctx));
+        break;
+      case 'family': {
+        family = v;
+        drawContent();
+        const first = content.querySelector<HTMLElement>(`[data-family="${v}"] .tile`);
+        if (layout.layout !== 'sheet') first?.scrollIntoView({ block: 'nearest' });
+        break;
+      }
+      case 'brush-design':
+      case 'brush-finish':
+      case 'brush-colour':
+      case 'brush-size': {
+        const field = a.slice(6) as keyof Kind;
+        const change = { [field]: v } as Partial<Kind>;
+        if (view.selected !== null && d.ornaments.some((o) => o.at === view.selected)) commit(applyRestyle(d, view.selected, change, ctx));
+        else {
+          brush = { ...brush, ...change };
+          if (field === 'design') family = familyOf(brush.design, cat);
+          drawContent();
+        }
+        break;
+      }
+      case 'fill': {
+        const o = applyFill(d, shownKind(state()), ctx);
+        commit(o);
+        say(o.added > 0 ? copy.added.fillAdded(o.added) : copy.added.treeFull);
+        break;
+      }
+      case 'surprise':
+        turn += 1;
+        commit(applySurprise(d, view.step, turn, ctx));
+        break;
+      case 'next': {
+        const next = cat.steps[cat.steps.indexOf(view.step) + 1];
+        if (next) setStep(next);
+        else host.changeView({ photo: true, selected: null });
+        drawView();
+        if (next) content.querySelector<HTMLElement>('[data-a="next"]')?.focus({ preventScroll: true });
+        else $('#btn-back').focus();
+        break;
+      }
+      case 'undo':
+        store.undo();
+        break;
+      case 'redo':
+        store.redo();
+        break;
+      case 'lightsOut':
+        host.changeView({ lightsOut: !view.lightsOut });
+        drawView();
+        break;
+      case 'photo':
+        host.changeView({ photo: true, selected: null });
+        drawView();
+        $('#btn-back').focus();
+        break;
+      case 'back':
+        host.changeView({ photo: false });
+        drawView();
+        app.querySelector<HTMLElement>('#hud-tr [data-a="photo"]')?.focus();
+        break;
+      case 'frame':
+        host.changeView({ photoFrame: v });
+        drawView();
+        app.querySelector<HTMLElement>(`#frames [data-v="${v}"]`)?.focus();
+        break;
+      case 'share':
+        void share();
+        break;
+      case 'save':
+        save();
+        break;
+      case 'full':
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+        break;
+      case 'zoom': {
+        const next = keyed(view, v);
+        if (next) host.changeView(next);
+        drawView();
+        break;
+      }
+      case 'startOver':
+        openAsk(el);
+        break;
+      case 'askNo':
+        closeAsk();
+        break;
+      case 'askYes':
+        closeAsk();
+        commit(applyStartOver(ctx));
+        setStep(cat.steps[1] ?? cat.steps[0]!);
+        break;
+      case 'sel-remove':
+        if (view.selected !== null) commit(applyRemove(d, view.selected));
+        break;
+      case 'sel-copy':
+        if (view.selected !== null) {
+          const o = applyDuplicate(d, view.selected, ctx);
+          if (commit(o) && o.at >= 0) host.changeView({ selected: o.at });
+          else if (o.at < 0) say(copy.added.treeFull);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ---------- listeners ----------
+  /**
+   * The control a touch at a point of the window presses. A control drawn smaller than the least touch size
+   * (config, screens.minTouchPx) takes touches over a box of that size round its middle; where two such boxes meet,
+   * the control whose drawn edge is nearer takes the touch, so neighbours share the gap between them by halves.
+   * The look check measures touch targets by asking this (tools/ui-shots.mjs).
+   */
+  function controlAt(x: number, y: number): HTMLElement | null {
+    const top = document.elementFromPoint(x, y) as HTMLElement | null;
+    if (!top || !app.contains(top)) return null;
+    const direct = top.closest<HTMLElement>('button, input, [role="switch"]');
+    if (direct) return direct;
+    const group = top.closest<HTMLElement>('#ask, #photo, #panel, .hud');
+    if (!group) return null;
+    const half = config.screens.minTouchPx / 2;
+    let best: HTMLElement | null = null;
+    let near = Infinity;
+    for (const el of $$<HTMLElement>('button, input', group)) {
+      if ((el as HTMLButtonElement).disabled) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      // What shows of the control: its box cut by every box it scrolls in. A part scrolled out of sight takes no touch.
+      let left = r.left;
+      let top = r.top;
+      let right = r.right;
+      let bottom = r.bottom;
+      for (let p = el.parentElement; p && p !== app; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (cs.display === 'contents' || (cs.overflowX === 'visible' && cs.overflowY === 'visible')) continue;
+        const c = p.getBoundingClientRect();
+        left = Math.max(left, c.left);
+        top = Math.max(top, c.top);
+        right = Math.min(right, c.right);
+        bottom = Math.min(bottom, c.bottom);
+      }
+      if (right - left < 1 || bottom - top < 1) continue;
+      const cx = (left + right) / 2;
+      const cy = (top + bottom) / 2;
+      if (Math.abs(x - cx) > Math.max((right - left) / 2, half) || Math.abs(y - cy) > Math.max((bottom - top) / 2, half)) continue;
+      const dx = Math.max(left - x, 0, x - right);
+      const dy = Math.max(top - y, 0, y - bottom);
+      const d = dx * dx + dy * dy;
+      if (d >= near) continue;
+      best = el;
+      near = d;
+    }
+    return best;
+  }
+  (app as HTMLElement & { controlAt?: typeof controlAt }).controlAt = controlAt;
+
+  const onClick = (e: MouseEvent): void => {
+    const target = e.target as HTMLElement | null;
+    if (!target || !app.contains(target)) return;
+    let el = target.closest<HTMLElement>('[data-a]');
+    // A touch beside a small control presses it. A key press on a control has no point and is the control's own.
+    if (!el && !target.closest('button, input, label') && (e.clientX !== 0 || e.clientY !== 0)) {
+      const near = controlAt(e.clientX, e.clientY);
+      if (near instanceof HTMLInputElement) {
+        // A colour well opens as if it was touched; a slider is the browser's own and is given its size in the style sheet.
+        if (near.type === 'color') near.click();
+        return;
+      }
+      el = near?.closest<HTMLElement>('[data-a]') ?? null;
+      if (el && !(el as HTMLButtonElement).disabled) el.focus({ preventScroll: true });
+    }
+    if (!el || el instanceof HTMLInputElement) return;
+    if ((el as HTMLButtonElement).disabled) return;
+    host.touch();
+    act(el);
+  };
+  const onInput = (e: Event): void => {
+    const el = e.target as HTMLInputElement | null;
+    if (!el || !el.dataset.a) return;
+    host.touch();
+    const a = el.dataset.a;
+    const d = store.get();
+    if ((SLIDERS as readonly string[]).includes(a)) commit(applyEdit(d, { [a]: Number(el.value) }, ctx), a);
+    else if (a === 'customLight') commit(applyEdit(d, { lightColour: 'custom', customLight: el.value.toUpperCase() }, ctx), a);
+    else if (a === 'brush-custom') {
+      const colour = el.value.toUpperCase();
+      const view = host.view();
+      if (view.selected !== null && d.ornaments.some((o) => o.at === view.selected)) commit(applyRestyle(d, view.selected, { colour }, ctx), a);
+      else brush = { ...brush, colour };
+    }
+  };
+  const onChange = (e: Event): void => {
+    const el = e.target as HTMLInputElement | null;
+    if (!el || !el.dataset.a) return;
+    store.commit();
+    if (el.type === 'color') drawContent(true);
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (loading) return;
+    const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
+    if (e.key === 'Escape') {
+      if (!ask.hidden) closeAsk();
+      else if (!menu.hidden) menu.hidden = true;
+      else if (host.view().photo) act($('#btn-back'));
+      else if (host.view().selected !== null) host.changeView({ selected: null });
+      return;
+    }
+    if (typing) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) store.redo();
+      else store.undo();
+      return;
+    }
+    // The review menu opens with a key, never by a control in the tab order.
+    if (e.key === '`' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      menu.hidden = !menu.hidden;
+      if (!menu.hidden) drawMenu();
+    }
+  };
+  let resizeTimer = 0;
+  const onResize = (): void => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      setLayout();
+      if (loading) {
+        buildStrand($('#strand'), layout);
+        showProgress(app, percent);
+      }
+      drawn = '';
+      drawView(true);
+    }, 60);
+  };
+  app.addEventListener('click', onClick);
+  app.addEventListener('input', onInput);
+  app.addEventListener('change', onChange);
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('resize', onResize);
+
+  setLayout();
+  buildStrand($('#strand'), layout);
+  showProgress(app, 0);
+  void panel;
+
+  return {
+    root: app,
+    progress(p) {
+      percent = p;
+      showProgress(app, p);
+    },
+    open() {
+      if (!loading) return;
+      loading = false;
+      const loader = $('#loader');
+      loader.style.display = 'grid';
+      drawView(true);
+      loader.classList.add('out');
+      window.setTimeout(() => loader.remove(), 950);
+    },
+    frame() {
+      if (!loading) drawView();
+      if (!menu.hidden) drawMenu();
+    },
+    dispose() {
+      stop();
+      app.removeEventListener('click', onClick);
+      app.removeEventListener('input', onInput);
+      app.removeEventListener('change', onChange);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      app.remove();
+    },
+  };
+}

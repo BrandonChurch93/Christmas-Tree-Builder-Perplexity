@@ -1315,9 +1315,11 @@
    "group": "interface",
    "unit": "interface",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/ui/loader.ts"
+   ],
+   "standInHash": "efe8daf4ebe7e6f74e50aea6b737fc7208d7335ef237392a9c96eb94610d1e91",
+   "note": "Preloader A is written; the room behind the strand is drawn with gradients, not the picture of the room."
   },
   {
    "id": "ui-panel",
@@ -1325,9 +1327,11 @@
    "group": "interface",
    "unit": "interface",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/ui/steps.ts"
+   ],
+   "standInHash": "0e0e43b8ac86d7d1e3c11ef98571d3a4f586fc1c93e78906734c7dde3cc61519",
+   "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours."
   },
   {
    "id": "ui-sheet",
@@ -1335,9 +1339,11 @@
    "group": "interface",
    "unit": "interface",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/ui/steps.ts"
+   ],
+   "standInHash": "0e0e43b8ac86d7d1e3c11ef98571d3a4f586fc1c93e78906734c7dde3cc61519",
+   "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours."
   },
   {
    "id": "ui-pills",
@@ -1345,9 +1351,11 @@
    "group": "interface",
    "unit": "interface",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/ui/mount.ts"
+   ],
+   "standInHash": "64c25a9e5024d2f33f149ae6b94f9b8a31f175df8646a1371a15fd62597ae1ef",
+   "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
    "id": "ui-selection",
@@ -1355,9 +1363,11 @@
    "group": "interface",
    "unit": "interface",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/ui/mount.ts"
+   ],
+   "standInHash": "64c25a9e5024d2f33f149ae6b94f9b8a31f175df8646a1371a15fd62597ae1ef",
+   "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
    "id": "ui-photo-mode",
@@ -1365,9 +1375,11 @@
    "group": "interface",
    "unit": "interface",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/ui/mount.ts"
+   ],
+   "standInHash": "64c25a9e5024d2f33f149ae6b94f9b8a31f175df8646a1371a15fd62597ae1ef",
+   "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
    "id": "ui-share-link",
@@ -1375,9 +1387,11 @@
    "group": "interface",
    "unit": "interface",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "The share code is written (src/app/design.ts); its control is not."
+   "files": [
+    "src/ui/mount.ts"
+   ],
+   "standInHash": "64c25a9e5024d2f33f149ae6b94f9b8a31f175df8646a1371a15fd62597ae1ef",
+   "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
    "id": "film-timeline",
