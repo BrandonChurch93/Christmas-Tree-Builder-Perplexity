@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run film:check -- [--tier look] [--format preview] [--only S03,S04] [--kept [--since 2026-12-11T21:00:00Z]] [--sheet]
+// npm run film:check -- [--tier look] [--format preview] [--only S03,S04] [--kept [--since 2026-12-11T21:00:00Z] [--kept-revision 7fa0fb3]] [--sheet]
 // The whole film drawn once as a check, not as a preview: one shot for each hold of the browser lock, so another
 // browser job gets its turn between two shots. Each shot is drawn by tools/animatic.mjs to out/work/animatic/; the
 // shots are then joined, with no sound, and three pictures of each shot (a quarter, a half and three quarters of the
@@ -9,7 +9,9 @@
 // --kept cuts the whole film from the shots drawn now (those of --only; none without it) and the shots drawn before,
 // each kept as its own file in out/work/animatic/: a shot whose picture has not changed is not drawn again. The record
 // says of every shot whether it was drawn now or kept, and when the kept file was written; with --since a kept file
-// older than that time is a failure, so a shot of an older build cannot slip in.
+// older than that time is a failure, so a shot of an older build cannot slip in. Each shot's record carries the
+// revision its build was made from (tools/animatic.mjs writes it); for a kept shot drawn before that was written,
+// --kept-revision states it, and the record says that it is stated.
 // Run `npm run build` first, or set CTB_DIST to a copy of dist/ so that a later build does not change the film half way.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -29,6 +31,7 @@ const sheetOnly = process.argv.includes('--sheet');
 const kept = process.argv.includes('--kept');
 const since = arg('since', null);
 const sinceMs = since ? Date.parse(since) : null;
+const keptRevision = arg('kept-revision', null);
 if (since && Number.isNaN(sinceMs)) { console.error(`--since takes a time such as 2026-12-11T21:00:00Z, not "${since}"`); process.exit(2); }
 const LOCK = '/tmp/ctb-browser.lock';
 
@@ -169,7 +172,14 @@ if (done.length) {
     for (const f of flashes) console.log(`flash ${f.shot} frames ${f.from} to ${f.to} (${f.frames}): sheet opacity at most ${f.peakOpacity}, over one half on ${f.framesOpacityOverHalf} frames; more than half of the picture white (${WHITE} of 255 or more) on ${f.framesMoreThanHalfWhite} frames, whitest ${f.whitestShare}`);
   }
 }
-const record = { at: new Date().toISOString(), tier, format, fps, frames, shots: done.map((d) => d.code), ...(kept ? { drawnNow: done.filter((d) => !d.keptFrom).map((d) => d.code), kept: done.filter((d) => d.keptFrom).map((d) => ({ shot: d.code, drawnAt: d.keptFrom })), since } : {}), failed: failed.map((d) => d.code), out, sheet, pictures, flashes, seconds: (Date.now() - began) / 1000, sound: 'none', ...(sheetOnly ? { sheetOnly: true } : {}) };
+// Which revision each shot was drawn from: its own record says, or --kept-revision for a kept shot whose record is older than that field.
+const drawnFrom = done.map((d) => {
+  let own = null;
+  try { own = JSON.parse(readFileSync(d.file.replace(/\.mp4$/, '.json'), 'utf8')); } catch { /* no record beside the shot */ }
+  const revision = own?.revision?.hash ? own.revision : (d.keptFrom && keptRevision ? { hash: keptRevision, said: 'stated on the command line (--kept-revision): the shot was drawn before its record carried the revision' } : { hash: null, said: own?.revision?.said ?? 'unknown' });
+  return { shot: d.code, drawn: d.keptFrom ? 'before' : 'now', at: own?.at ?? d.keptFrom ?? null, revision: revision.hash, revisionSaid: revision.said, ...(revision.changedSince ? { changedSince: true } : {}), interfaceFrames: own?.interfaceFrames ?? null, interface: own?.interface ?? null };
+});
+const record = { at: new Date().toISOString(), tier, format, fps, frames, shots: done.map((d) => d.code), ...(kept ? { drawnNow: done.filter((d) => !d.keptFrom).map((d) => d.code), kept: done.filter((d) => d.keptFrom).map((d) => ({ shot: d.code, drawnAt: d.keptFrom })), since } : {}), drawnFrom, failed: failed.map((d) => d.code), out, sheet, pictures, flashes, seconds: (Date.now() - began) / 1000, sound: 'none', ...(sheetOnly ? { sheetOnly: true } : {}) };
 writeFileSync(join(dir, 'whole-film.json'), JSON.stringify(record, null, 2) + '\n');
 console.log(`film:check: ${kept ? `${done.filter((d) => !d.keptFrom).length} shots drawn, ${done.filter((d) => d.keptFrom).length} kept` : `${done.length} shots drawn`}${failed.length ? `, ${failed.length} failed (${failed.map((d) => d.code).join(', ')})` : ''}, no sound, in ${record.seconds.toFixed(0)} s${out ? `: ${out}` : ''}${sheet ? `; sheet ${sheet}` : ''}`);
 process.exit(failed.length ? 1 : 0);
