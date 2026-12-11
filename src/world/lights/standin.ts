@@ -58,6 +58,13 @@ export interface StandInBulbs {
   triangles: number;
   /** Sets every bulb's brightness for a time and a motion. `level` scales the whole strand (0 is off). */
   setTime(t: number, motion: string, level?: number): void;
+  /** How many bulbs are drawn: all of them until `setShown` says otherwise. */
+  readonly shown: number;
+  /**
+   * Draws only the bulbs from share `from` of the way up the strand up to, but not, share `to`; 0 to 1 is the whole
+   * strand. A bulb that is not drawn is not there at all: it is no dark point on the tree.
+   */
+  setShown(from: number, to: number): void;
   dispose(): void;
 }
 
@@ -82,9 +89,31 @@ export function buildStandInBulbs(strand: Strand, bulb: string, colours: readonl
     mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(glow));
   }
   mesh.instanceMatrix.needsUpdate = true;
+  let shown = strand.count;
+  let shownFrom = 0;
+  let shownTo = 1;
   return {
     mesh,
     count: strand.count,
+    get shown() {
+      return shown;
+    },
+    setShown(from, to) {
+      if (from === shownFrom && to === shownTo) return;
+      shown = 0;
+      for (let i = 0; i < strand.count; i += 1) {
+        const o = i * BULB_FLOATS;
+        const along = strand.bulbs[o + 3]!;
+        if (along >= from && along < to) {
+          m.makeTranslation(strand.bulbs[o]!, strand.bulbs[o + 1]!, strand.bulbs[o + 2]!);
+          shown += 1;
+        } else m.makeScale(0, 0, 0);
+        mesh.setMatrixAt(i, m);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      shownFrom = from;
+      shownTo = to;
+    },
     triangles: (geometry.index!.count / 3) * strand.count,
     setTime(t, motion, level = 1) {
       for (let i = 0; i < strand.count; i += 1) {

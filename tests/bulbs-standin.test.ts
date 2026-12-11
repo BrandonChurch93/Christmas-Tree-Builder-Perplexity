@@ -63,4 +63,43 @@ describe('the stand-in bulbs', () => {
     expect(Array.from(bulbs.mesh.instanceColor!.array).every((v) => v === 0)).toBe(true);
     bulbs.dispose();
   });
+
+  it('draws a share of the strand, and leaves no point where a bulb is not drawn', () => {
+    const strand = windStrand(growTree('fraser', 7.5, config.seed), 400, config.seed);
+    const bulbs = buildStandInBulbs(strand, 'micro', setColours('warm', '#C9A24B'));
+    const m = bulbs.mesh.instanceMatrix.array;
+    const there = (i: number): boolean => m[i * 16] === 1 && m[i * 16 + 5] === 1 && m[i * 16 + 10] === 1;
+    const gone = (i: number): boolean => m[i * 16] === 0 && m[i * 16 + 5] === 0 && m[i * 16 + 10] === 0;
+    const along = (i: number): number => strand.bulbs[i * 4 + 3]!;
+    expect(bulbs.shown).toBe(400);
+    for (const line of [0.25, 0.5, 0.8125]) {
+      // From the bottom up to the line: every bulb below it at its place, every bulb above it gone.
+      bulbs.setShown(0, line);
+      const below = Array.from({ length: 400 }, (_, i) => i).filter((i) => along(i) < line);
+      expect(below.length).toBeGreaterThan(0);
+      expect(below.length).toBeLessThan(400);
+      expect(bulbs.shown).toBe(below.length);
+      for (let i = 0; i < 400; i += 1) {
+        if (along(i) < line) {
+          expect(there(i), `bulb ${i} below ${line}`).toBe(true);
+          expect(m[i * 16 + 13]).toBeCloseTo(strand.bulbs[i * 4 + 1]!, 6);
+        } else expect(gone(i), `bulb ${i} above ${line}`).toBe(true);
+      }
+      // From the line to the top: the other bulbs, so the two shares are the whole strand and share no bulb.
+      bulbs.setShown(line, 1);
+      expect(bulbs.shown).toBe(400 - below.length);
+      for (let i = 0; i < 400; i += 1) expect(there(i), `bulb ${i} from ${line} up`).toBe(along(i) >= line);
+    }
+    // Nothing of it, and then the whole strand again, every bulb back where the strand puts it.
+    bulbs.setShown(0, 0);
+    expect(bulbs.shown).toBe(0);
+    bulbs.setShown(0, 1);
+    expect(bulbs.shown).toBe(400);
+    for (const i of [0, 137, 399]) {
+      expect(there(i)).toBe(true);
+      expect(m[i * 16 + 12]).toBeCloseTo(strand.bulbs[i * 4]!, 6);
+      expect(m[i * 16 + 14]).toBeCloseTo(strand.bulbs[i * 4 + 2]!, 6);
+    }
+    bulbs.dispose();
+  });
 });

@@ -213,7 +213,7 @@
     "src/world/lights/strand.ts",
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "3ed2dbc8d173160e0408e8d13063a3362c4d62fd340c47d4b8e90b3ea4252d83",
+   "standInHash": "6a178f24891aea2c99656586279f85f5a290adc96a370f47b3821a1a2ef0707f",
    "note": "One small unlit shape a bulb on a path wound round the outline."
   },
   {
@@ -237,7 +237,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a",
+   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e",
    "note": "Not drawn: a bulb lights nothing near it."
   },
   {
@@ -502,7 +502,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
   },
   {
    "id": "bulb-globe",
@@ -513,7 +513,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
   },
   {
    "id": "bulb-bubble",
@@ -524,7 +524,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
   },
   {
    "id": "bulb-icicle",
@@ -535,7 +535,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
   },
   {
    "id": "bulb-candle",
@@ -546,7 +546,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
   },
   {
    "id": "light-colour-sets",
@@ -557,7 +557,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
   },
   {
    "id": "light-motions",
@@ -568,7 +568,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "9aa61e459df621f6a42f5c666270f520218445a227c5c2468af6e8dc32508e3a"
+   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
   },
   {
    "id": "light-amount",
