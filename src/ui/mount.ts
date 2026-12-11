@@ -597,18 +597,28 @@ export function mountUi(host: UiHost): Ui {
       if ((el as HTMLButtonElement).disabled) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      if (Math.abs(x - cx) > Math.max(r.width / 2, half) || Math.abs(y - cy) > Math.max(r.height / 2, half)) continue;
-      const dx = Math.max(r.left - x, 0, x - r.right);
-      const dy = Math.max(r.top - y, 0, y - r.bottom);
+      // What shows of the control: its box cut by every box it scrolls in. A part scrolled out of sight takes no touch.
+      let left = r.left;
+      let top = r.top;
+      let right = r.right;
+      let bottom = r.bottom;
+      for (let p = el.parentElement; p && p !== app; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (cs.display === 'contents' || (cs.overflowX === 'visible' && cs.overflowY === 'visible')) continue;
+        const c = p.getBoundingClientRect();
+        left = Math.max(left, c.left);
+        top = Math.max(top, c.top);
+        right = Math.min(right, c.right);
+        bottom = Math.min(bottom, c.bottom);
+      }
+      if (right - left < 1 || bottom - top < 1) continue;
+      const cx = (left + right) / 2;
+      const cy = (top + bottom) / 2;
+      if (Math.abs(x - cx) > Math.max((right - left) / 2, half) || Math.abs(y - cy) > Math.max((bottom - top) / 2, half)) continue;
+      const dx = Math.max(left - x, 0, x - right);
+      const dy = Math.max(top - y, 0, y - bottom);
       const d = dx * dx + dy * dy;
       if (d >= near) continue;
-      // A control scrolled out of sight takes no touch.
-      const seen = document.elementFromPoint(Math.min(Math.max(cx, r.left + 1), r.right - 1), cy);
-      const shown = !!seen && (seen === el || el.contains(seen));
-      const part = shown || [r.left + 2, r.right - 2].some((px) => { const t = document.elementFromPoint(px, cy); return !!t && (t === el || el.contains(t)); });
-      if (!part) continue;
       best = el;
       near = d;
     }

@@ -67,6 +67,8 @@ for (const name of sizes) {
       const cap = await openCapture({ query: `scene=blockout&loader=${share}`, viewport: { width, height }, mode: 'live' });
       try {
         await cap.page.waitForFunction((s) => document.getElementById('pct')?.textContent === String(s), share, { timeout: 120000 });
+        // The page's own fades crawl while the scene is drawn without a graphics card; the picture shows where they end.
+        await cap.page.addStyleTag({ content: '#loader *{transition:none !important}' });
         await cap.page.waitForTimeout(900);
         await cap.page.screenshot({ path: join(out, `${name}-loader-${share}.jpg`), type: 'jpeg', quality: 82 });
         report.push({ name, loader: share, errors: cap.errors.slice(0, 3) });
@@ -83,6 +85,8 @@ for (const name of sizes) {
     for (const step of steps) {
       if (step === 'Photo') await page.click('#hud-tr [data-a="photo"]');
       else await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+      // The pointer leaves the rail, so no neighbour of the step is pictured as hovered.
+      await page.mouse.move(width / 2, 2);
       await page.waitForTimeout(600);
       if (!flag('--no-pictures')) await page.screenshot({ path: join(out, `${name}-${step.toLowerCase()}.jpg`), type: 'jpeg', quality: 82 });
       const facts = await page.evaluate(() => {

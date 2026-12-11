@@ -440,10 +440,10 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 #panel,.hud .pill,#photo .pill,#photo .bar,#marker .mk-bar,#loader,#menu,#ask,#toast,#nogl{pointer-events:auto}
 #app[data-state="photo"] #marker{display:none}
 
-/* Touch targets: a control drawn smaller than the least size takes touches over that size (--touch, set from the config). */
+/* Touch targets: a control drawn smaller than the least size (config, screens.minTouchPx) takes touches over that
+   size. The page does it (controlAt in mount.ts), not a wider box here: a wider box of one control would lie over
+   the drawn face of its neighbour, and the neighbours must share the gap between them by halves. */
 .ib,.chip,.seg button,.step button,.btn,.tg,.sec-act,.shutter,.fin button,.sw button{position:relative}
-button.ib::before,.chip::before,.seg button::before,.step button::before,.sec-act::before,.fin button::before,.sw button:not(.any)::before{
-  content:"";position:absolute;left:50%;top:50%;width:max(100%,var(--touch,0px));height:max(100%,var(--touch,0px));transform:translate(-50%,-50%)}
 .sw.paper button::before{display:none}
 button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}
 button.ib:disabled:hover{background:none}
