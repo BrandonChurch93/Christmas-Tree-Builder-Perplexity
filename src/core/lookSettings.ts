@@ -238,7 +238,7 @@ export const lookSettings = {
       under: [0.036, 0.062, 0.038] as Rgb,
       band: [0.19, 0.23, 0.2] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.16, 0.145, 0.07] as Rgb,
+      stem: [0.175, 0.128, 0.066] as Rgb,
       stemDark: [0.085, 0.07, 0.058] as Rgb,
       bud: [0.17, 0.08, 0.03] as Rgb,
     },
