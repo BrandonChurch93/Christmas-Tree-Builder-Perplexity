@@ -222,8 +222,13 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 #photo .corners i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}
 #photo .corners i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
 #photo .cap{position:absolute;left:calc(var(--gx,5.5rem) + 1.5rem);bottom:calc(100% - var(--gy,5.5rem) - var(--gh,0px) + 1.25rem);max-width:calc(var(--gw,100%) - 3rem);display:flex;flex-direction:column;gap:.3rem;text-shadow:0 1px .75rem rgba(0,0,0,.8)}
-#photo .cap b{font-family:var(--font-display);font-weight:400;font-size:2rem;line-height:1.1;letter-spacing:.005em;color:var(--ink)}
-#photo .cap span{font-size:.75rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2)}
+/* The name keeps clear of the tree and its base: it takes the left third of the guide and shrinks with a small guide.
+   In a square or tall guide the base fills the foot, so the name stands at the head, beside the tip (mount.ts, drawGuide). */
+#app #photo .cap{max-width:calc(var(--gw,100%) * .36)}
+#app #photo[data-cap="head"] .cap{bottom:auto;top:calc(var(--gy,5.5rem) + 1.25rem)}
+#app[data-layout="sheet"] #photo[data-cap="head"] .cap{top:calc(var(--gy,4.75rem) + .9rem)}
+#photo .cap b{font-family:var(--font-display);font-weight:400;font-size:min(2rem,max(1rem,calc(var(--gw,100vw) * .052)));line-height:1.1;letter-spacing:.005em;color:var(--ink)}
+#photo .cap span{font-size:min(.75rem,max(.5625rem,calc(var(--gw,100vw) * .026)));font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2)}
 #photo .bar{position:absolute;left:50%;bottom:1.75rem;transform:translateX(-50%);display:flex;align-items:center;gap:1.75rem;height:4.75rem;padding:0 1.25rem;border-radius:999px;
   background:rgba(18,15,12,.56);border:1px solid var(--line);-webkit-backdrop-filter:blur(1.75rem) saturate(1.25);backdrop-filter:blur(1.75rem) saturate(1.25);box-shadow:0 .75rem 2rem rgba(0,0,0,.4)}
 #photo .seg.frame{border-radius:999px;min-width:15.5rem}
@@ -310,7 +315,7 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 [data-layout="compact"] .grp{margin-top:.85rem}
 [data-layout="compact"] #photo .pill.lo .txt{display:block}
 [data-layout="compact"] #photo .cap{left:calc(var(--gx,4rem) + 1.25rem)}
-[data-layout="compact"] #photo .cap b{font-size:1.625rem}
+[data-layout="compact"] #photo .cap b{font-size:min(1.625rem,max(1rem,calc(var(--gw,100vw) * .052)))}
 [data-layout="compact"] .ld h1{font-size:4.5rem}
 
 /* =====================================================
@@ -389,7 +394,7 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 [data-layout="sheet"] #photo .pill.back .txt{display:block}
 [data-layout="sheet"] #photo .corners i{width:1.25rem;height:1.25rem}
 [data-layout="sheet"] #photo .cap{left:calc(var(--gx,1.25rem) + .75rem);bottom:calc(100% - var(--gy,4.75rem) - var(--gh,0px) + .9rem);max-width:calc(var(--gw,100%) - 1.5rem)}
-[data-layout="sheet"] #photo .cap b{font-size:1.625rem}
+[data-layout="sheet"] #photo .cap b{font-size:min(1.625rem,max(1rem,calc(var(--gw,100vw) * .052)))}
 [data-layout="sheet"] #photo .bar{left:.75rem;right:.75rem;bottom:1.25rem;transform:none;justify-content:space-between;gap:.5rem;padding:0 .75rem;height:5rem;border-radius:1.5rem}
 [data-layout="sheet"] #photo .seg.frame{min-width:0}
 [data-layout="sheet"] #photo .seg.frame button{width:2.5rem;height:2.25rem;padding:0;flex:none}
@@ -493,6 +498,9 @@ button.ib:disabled:hover{background:none}
 #menu h2{font-size:.75rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem}
 #menu dl{display:grid;grid-template-columns:auto 1fr;gap:.3rem 1rem}
 #menu dd{color:var(--ink);text-align:right}
+#menu h2.sh{margin-top:.8rem}
+#menu ol{list-style:none;margin:0;padding:0;max-height:min(14rem,32vh);overflow-y:auto;display:grid;gap:.2rem;font-variant-numeric:tabular-nums}
+#menu ol+p{margin-top:.5rem;color:var(--ink-3,var(--ink-2));font-size:.75rem}
 #nogl{left:50%;top:50%;transform:translate(-50%,-50%);width:min(30rem,calc(100% - 2rem));padding:2rem 1.75rem;text-align:center}
 #nogl p{margin-bottom:0}
 #flash{position:absolute;inset:0;z-index:35;background:#fff;opacity:0;pointer-events:none}

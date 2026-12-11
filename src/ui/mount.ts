@@ -32,7 +32,7 @@ import {
 import { copy } from './copy';
 import { guideOf } from './photo';
 import { icon } from './icons';
-import { freeArea, layoutLabel, pickLayout, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type Layout } from './layout';
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -449,6 +449,10 @@ export function mountUi(host: UiHost): Ui {
     photo.style.setProperty('--gy', `${g.y}px`);
     photo.style.setProperty('--gw', `${g.width}px`);
     photo.style.setProperty('--gh', `${g.height}px`);
+    // Where the look's name stands, clear of the tree and its base (the framing rule of src/scenes/framing.ts,
+    // `framePhoto`): in a wide guide the tree stands right of the middle and the name keeps to the left of the foot;
+    // in a square or tall guide the tree fills the middle and its base the foot, so the name stands at the head.
+    photo.dataset.cap = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
     host.photoFrame?.(g);
   }
 
@@ -518,6 +522,27 @@ export function mountUi(host: UiHost): Ui {
     askFrom = null;
   }
 
+  interface FilmShot {
+    code: string;
+    name: string;
+    startFrame: number;
+    endFrame: number;
+  }
+  let shotList: FilmShot[] | null = null;
+  function filmShots(): FilmShot[] {
+    if (shotList) return shotList;
+    const page = (window as unknown as { __CTB?: { film?: () => { shots?: unknown } } }).__CTB;
+    let found: unknown;
+    try {
+      found = page?.film?.().shots;
+    } catch {
+      found = null;
+    }
+    shotList = Array.isArray(found)
+      ? found.filter((x): x is FilmShot => !!x && typeof x.code === 'string' && typeof x.name === 'string' && Number.isFinite(x.startFrame) && Number.isFinite(x.endFrame))
+      : [];
+    return shotList;
+  }
   function drawMenu(): void {
     const s = host.stats();
     const d = store.get();
@@ -532,7 +557,18 @@ export function mountUi(host: UiHost): Ui {
       [r.lights, String(d.lights)],
       [r.undo, `${depth.undo} / ${depth.redo}`],
     ];
-    menu.innerHTML = `<h2>${esc(r.title)}</h2><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p style="margin-top:.6rem">${esc(r.shots)}</p>`;
+    // The film's shots, read from the page's own outline of the cut. The jump to a shot is not built: the live page
+    // has no way to hold its loop on a film frame, and that lies outside this folder (a row of kit/REQUESTS.md).
+    const shots = filmShots();
+    const list = shots.length
+      ? `<ol id="menu-shots">${shots.map((x) => `<li data-shot="${esc(x.code)}">${esc(r.shotRow(x.code, x.name, x.startFrame, x.endFrame))}</li>`).join('')}</ol><p>${esc(r.jumpWaits)}</p>`
+      : `<p>${esc(r.noShots)}</p>`;
+    const head = `<h2>${esc(r.title)}</h2><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><h2 class="sh">${esc(r.shots)}</h2>`;
+    // The numbers are drawn again each half second; the list keeps its place while it is read.
+    const at = menu.querySelector('#menu-shots')?.scrollTop ?? 0;
+    menu.innerHTML = head + list;
+    const ol = menu.querySelector('#menu-shots');
+    if (ol) ol.scrollTop = at;
   }
 
   function act(el: HTMLElement): void {

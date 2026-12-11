@@ -198,7 +198,11 @@ export const copy = {
       ornaments: 'Ornaments',
       lights: 'Lights',
       undo: 'Undo steps',
-      shots: 'Film shots are not built yet',
+      shots: 'Film shots',
+      /** One shot of the film in the review menu: "S05 Lights, frames 420 to 539". */
+      shotRow: (code: string, name: string, from: number, to: number): string => `${code} ${name}, frames ${from} to ${to}`,
+      noShots: 'This page holds no film',
+      jumpWaits: 'A press does not jump to a shot yet',
     },
   },
 } as const;
