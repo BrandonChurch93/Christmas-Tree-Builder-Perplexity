@@ -30,7 +30,7 @@ export interface SnowRule {
 /** The snow levels by the catalogue's ids; null lays no snow. First numbers, open to tuning. */
 export const STANDIN_SNOW: Readonly<Record<string, SnowRule | null>> = {
   none: null,
-  light: { share: 0.6, open: 0.6, from: 0.4, wide: 0.34, deep: 0.07 },
+  light: { share: 0.6, open: 0.6, from: 0.3, wide: 0.5, deep: 0.09 },
   heavy: { share: 1, open: 0.35, from: 0.1, wide: 0.66, deep: 0.16 },
 };
 

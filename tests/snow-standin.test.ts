@@ -111,8 +111,9 @@ describe('the stand-in snow', () => {
       const thin = light.get(twig);
       if (!thin) continue;
       compared += 1;
-      expect(far(corners[1]!, corners[2]!)).toBeGreaterThan(far(thin[1]!, thin[2]!) * 1.5);
-      expect(far(corners[0]!, corners[3]!)).toBeGreaterThan(far(thin[0]!, thin[3]!) * 1.3);
+      // Wider and longer by at least a quarter, and its ridge at least half as high again.
+      expect(far(corners[1]!, corners[2]!)).toBeGreaterThan(far(thin[1]!, thin[2]!) * 1.25);
+      expect(far(corners[0]!, corners[3]!)).toBeGreaterThan(far(thin[0]!, thin[3]!) * 1.25);
       expect(fromTwig(tree, twig, corners[4]!).off[1]).toBeGreaterThan(fromTwig(tree, twig, thin[4]!).off[1] * 1.5);
     }
     expect(compared).toBe(light.size);
