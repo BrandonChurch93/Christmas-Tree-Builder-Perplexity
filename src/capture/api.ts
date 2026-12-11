@@ -16,7 +16,7 @@ import { aroundFor, hangLookup, treeOf } from '../scenes/trees';
 import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
-import { createFilmDriver } from '../scenes/filmDriver';
+import { createFilmDriver, shownDesign } from '../scenes/filmDriver';
 import type { InterfaceState } from '../film/interfaceCues';
 import { loopFrame, loopOf } from '../film/loop';
 
@@ -44,7 +44,8 @@ export interface DrawResult extends FrameStats {
 
 /**
  * What `setFilmInterface` takes: a function that sets the interface to the state of one film frame. `ui` is null in a
- * clean frame, and the function then hides the interface's root; `design` is the design the frame shows whole.
+ * clean frame, and the function then hides the interface's root; `design` is the design as the frame shows it, what
+ * hangs and shines at that frame and not the whole design the shot is going toward (`shownDesign`).
  */
 export type FilmInterface = (frame: { ui: InterfaceState | null; design: Design | null; seconds: number }) => void | Promise<void>;
 
@@ -415,7 +416,7 @@ export function installApi(parts: ApiParts): CtbApi {
       // null, and the function hides the interface then.
       const at = driver ? driver(seconds) : null;
       const ui = at?.ui ?? null;
-      if (showInterface) await showInterface({ ui, design: at?.design ?? scene.design ?? null, seconds });
+      if (showInterface) await showInterface({ ui, design: at ? shownDesign(at) : scene.design ?? null, seconds });
       return { ...out, interface: showInterface !== null && ui !== null };
     },
     setFilmInterface(show) {

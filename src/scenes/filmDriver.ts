@@ -38,6 +38,36 @@ export interface FilmFrame {
 
 export type FilmDriver = (seconds: number) => FilmFrame;
 
+/**
+ * The design as one frame shows it: what hangs and shines at that frame, not the whole design the shot is going
+ * toward. The interface over a film frame is set from this, so its counts and its chosen colour agree with the picture
+ * under it: the ornaments are those that hang, the lights are the share of the strand that is lit, the strand's colour
+ * is the one coming in, and the garland is there when it is drawn. The lamps keep the design's own setting: lights out
+ * is a switch of the view (`ui.lightsOut`), as in the app, where the design keeps its lamps for when they come back on.
+ */
+export function shownDesign(frame: Pick<FilmFrame, 'design' | 'moment'>): Design {
+  const { design, moment } = frame;
+  let lit = 0;
+  for (const s of moment.strands) lit += Math.max(0, s.to - s.from);
+  const lights = lit >= 1 ? design.lights : Math.round(design.lights * Math.max(0, lit));
+  const newest = moment.strands[0]?.of ?? null;
+  const same =
+    moment.ornaments === design.ornaments &&
+    lights === design.lights &&
+    (newest === null || newest.lightColour === design.lightColour) &&
+    (moment.garland !== null || design.garland === null) &&
+    (moment.topper === null || moment.topper.topperGlow === design.topperGlow);
+  if (same) return design;
+  return {
+    ...design,
+    ornaments: moment.ornaments,
+    lights,
+    lightColour: newest ? newest.lightColour : design.lightColour,
+    garland: moment.garland ? design.garland : null,
+    topperGlow: moment.topper ? moment.topper.topperGlow : design.topperGlow,
+  };
+}
+
 const ALL_ON = { lights: 1, ornaments: 1, garland: 1, topper: 1, base: 1 } as const;
 
 /** The point of a list that reaches farthest toward the open side of the room, inside a band of heights. */

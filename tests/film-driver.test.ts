@@ -8,7 +8,7 @@ import { createBlockout } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, STAR_FROM_TOP, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall } from '../src/scenes/filmDriver';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre } from '../src/world/ornaments/standin';
@@ -265,5 +265,88 @@ describe('the film on the scene', () => {
     const noBall = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => familyOf(o.design, cat) !== BALL_FAMILY) };
     expect(noBall.ornaments.some((o) => o.at === filmSubjects(noBall, config).ornamentAt)).toBe(true);
     expect(filmSubjects({ ...fr.design, ornaments: [] }, config).ornamentAt).toBeNull();
+  });
+});
+
+describe('the design the interface is handed in a film frame', () => {
+  const framesOf = (code: string): number[] => {
+    const s = shot(code);
+    return Array.from({ length: s.endFrame - s.startFrame }, (_, i) => s.startFrame + i);
+  };
+
+  it('S05: the lights are counted and no ornament is, because none hangs yet, and the colour is the one in the picture', () => {
+    const colours = new Set<string>();
+    for (const f of framesOf('S05')) {
+      const at = driver(f / fps);
+      const shown = shownDesign(at);
+      // The whole design has ornaments; the picture has none, so the interface is told of none.
+      expect(at.design.ornaments.length, `frame ${f}`).toBeGreaterThan(0);
+      expect(at.moment.ornaments.length, `frame ${f}`).toBe(0);
+      expect(shown.ornaments.length, `frame ${f}`).toBe(0);
+      // The strand is lit whole in every frame of the shot: every bulb is counted.
+      expect(shown.lights, `frame ${f}`).toBe(at.design.lights);
+      expect(shown.lights, `frame ${f}`).toBeGreaterThan(0);
+      // No garland is drawn yet, so none is named.
+      expect(at.moment.garland, `frame ${f}`).toBeNull();
+      expect(shown.garland, `frame ${f}`).toBeNull();
+      // The colour is that of the strand coming in from the bottom, the newest in the picture.
+      expect(shown.lightColour, `frame ${f}`).toBe(at.moment.strands[0]!.of.lightColour);
+      colours.add(shown.lightColour);
+    }
+    // The shot goes through its four colours and the interface is told of each.
+    expect(colours.size).toBe(4);
+  });
+
+  it('S07: the ornaments counted are the ones that hang at that frame, from few to all, with the picked one among them', () => {
+    let before = 0;
+    const counts = new Set<number>();
+    for (const f of framesOf('S07')) {
+      const at = driver(f / fps);
+      const shown = shownDesign(at);
+      expect(shown.ornaments, `frame ${f}`).toBe(at.moment.ornaments);
+      expect(shown.ornaments.length, `frame ${f}`).toBeGreaterThanOrEqual(before);
+      expect(shown.ornaments.length, `frame ${f}`).toBeLessThanOrEqual(at.design.ornaments.length);
+      // The ornament the tag stands on hangs in the design the interface is handed.
+      const picked = at.ui?.picked?.at ?? null;
+      if (picked !== null) expect(shown.ornaments.some((o) => o.at === picked), `frame ${f}`).toBe(true);
+      // The lights are on and whole all through.
+      expect(shown.lights, `frame ${f}`).toBe(at.design.lights);
+      before = shown.ornaments.length;
+      counts.add(before);
+    }
+    const s07 = shot('S07');
+    expect(shownDesign(driver(s07.startFrame / fps)).ornaments.length).toBeLessThan(driver(0).design.ornaments.length / 2);
+    expect(shownDesign(driver((s07.endFrame - 1) / fps)).ornaments.length).toBe(driver((s07.endFrame - 1) / fps).design.ornaments.length);
+    expect(counts.size).toBeGreaterThan(5);
+  });
+
+  it('is the whole design itself, the same object, where the picture shows all of it, and never changes the lamps', () => {
+    const s19 = shot('S19');
+    const at = driver((s19.startFrame + 10) / fps);
+    expect(shownDesign(at)).toBe(at.design);
+    for (const s of tl.shots) {
+      if (s.kind !== 'interface') continue;
+      for (const f of [s.startFrame, Math.floor((s.startFrame + s.endFrame) / 2), s.endFrame - 1]) {
+        const frame = driver(f / fps);
+        const shown = shownDesign(frame);
+        // Lights out is a switch of the view; the design keeps its lamps, as in the app.
+        expect(shown.lamps, `${s.code} frame ${f}`).toBe(frame.design.lamps);
+        expect(shown.species).toBe(frame.design.species);
+        expect(shown.lights).toBeLessThanOrEqual(frame.design.lights);
+      }
+    }
+  });
+
+  it('counts the share of the strand that is lit while a new strand comes on', () => {
+    const base = driver(shot('S19').startFrame / fps);
+    const half = shownDesign({ design: base.design, moment: { ...base.moment, strands: [{ of: base.design, from: 0, to: 0.5 }] } });
+    expect(half.lights).toBe(Math.round(base.design.lights * 0.5));
+    const none = shownDesign({ design: base.design, moment: { ...base.moment, strands: [] } });
+    expect(none.lights).toBe(0);
+    // Two strands that share the tree between them, the new below and the old above: every bulb is lit.
+    const other = { ...base.design, lightColour: 'cool' };
+    const two = shownDesign({ design: base.design, moment: { ...base.moment, strands: [{ of: other, from: 0, to: 0.3 }, { of: base.design, from: 0.3, to: 1 }] } });
+    expect(two.lights).toBe(base.design.lights);
+    expect(two.lightColour).toBe('cool');
   });
 });

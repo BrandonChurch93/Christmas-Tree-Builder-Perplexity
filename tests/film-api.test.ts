@@ -11,6 +11,7 @@ import type { ShotsFile } from '../src/film/cut';
 import { loopOf } from '../src/film/loop';
 import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
+import { createFilmDriver, shownDesign } from '../src/scenes/filmDriver';
 import { photoGuide } from '../src/scenes/framing';
 import { LEVEL_ORDER, levelAsk } from '../src/scenes/levels';
 import { firstView } from '../src/scenes/themes';
@@ -156,6 +157,10 @@ describe('the interface of the film through the frame interface', () => {
     expect(seen[0]!.ui).not.toBeNull();
     expect(seen[0]!.seconds).toBe(interfaceFrame / config.film.fps);
     expect(seen[0]!.design).not.toBeNull();
+    // The design handed over is the frame's own: what hangs and shines at that frame, not the whole design.
+    expect(seen[0]!.design).toEqual(shownDesign(createFilmDriver(config, tl)(interfaceFrame / config.film.fps)));
+    expect((seen[0]!.design as { ornaments: unknown[] }).ornaments.length).toBe(0);
+    expect((seen[0]!.design as { lights: number }).lights).toBeGreaterThan(0);
     // A clean frame is told so with a null, so the function can hide the interface, and is reported clean.
     const clean = await api.frame(cleanFrame, 'look');
     expect(waited).toBe(2);
