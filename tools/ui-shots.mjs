@@ -3,7 +3,7 @@
 // pictures, and a measure of the touch target of every control on each.
 // Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-shots.mjs [size ...] [--steps Themes,Lights,Photo] [--loader] [--no-pictures]
-// Sizes: desktop, laptop, tablet-landscape, tablet-portrait, phone (all five when none is named).
+// Sizes: desktop, laptop, tablet-landscape, tablet-portrait, phone (all five when none is named), or a window as 1356x848.
 // --loader pictures the preloader held at a share (the page's ?loader= address) in place of the steps.
 // Pictures and touch.json go to out/work/ui/, which is not kept in the repo.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -23,6 +23,8 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const names = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--steps');
+// A window of any size may be named as 1356x848.
+for (const n of names) if (/^\d+x\d+$/.test(n)) SIZES[n] = n.split('x').map(Number);
 for (const n of names) if (!SIZES[n]) { console.error(`uishots: no size is called ${n}`); process.exit(1); }
 const sizes = names.length ? names : Object.keys(SIZES);
 const steps = (value('--steps') ?? [...config.catalogue.steps, 'Photo'].join(',')).split(',');

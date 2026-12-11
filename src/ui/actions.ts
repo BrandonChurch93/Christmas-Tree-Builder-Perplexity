@@ -3,6 +3,7 @@
 // goes through the placing rule (src/scenes/placing.ts); a theme comes in whole. Nothing here reads the page: the
 // functions are pure, and tests/ui-actions.test.ts holds every control to them.
 import { lightStops } from './amount';
+import { copy } from './copy';
 import { designFromTheme, firstDesign, removeOrnament, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
@@ -57,6 +58,14 @@ export function applyHang(design: Design, at: number, kind: Kind, ctx: Ctx): Out
   const tree = treeOf(design.species, design.heightFt, ctx.seed);
   const placed = placeOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at, kind);
   return outcome(placed.design, 'edit', { added: placed.at >= 0 ? 1 : 0, at: placed.at });
+}
+
+/**
+ * The words for a hang, a move or a copy that found no place: the tree carries all it may, or no free hang point is
+ * left where this piece fits. Nothing was hung either way.
+ */
+export function noRoomWords(design: Design, cat: Catalogue): string {
+  return design.ornaments.length >= cat.ornamentMax ? copy.added.treeFull : copy.added.noRoom;
 }
 
 /** The ornament on a hang point given another design, finish, colour or size. One that no longer fits there is left as it was. */
