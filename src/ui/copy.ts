@@ -166,6 +166,26 @@ export const copy = {
     close: 'Close',
     cannotDrawTitle: 'This browser cannot draw the tree',
     cannotDrawBody: 'Open this page in a current browser to decorate your tree.',
+    /** Fill tree hung fewer than a full batch, or an edit moved what hangs. */
+    fillAdded: (n: number): string => `${plural(n, 'ornament', 'ornaments')} added`,
+    madeSmaller: (n: number): string => `${plural(n, 'ornament', 'ornaments')} made smaller to fit`,
+    leftOff: (n: number): string => `${plural(n, 'ornament', 'ornaments')} left off. Undo brings them back.`,
+    /** The Lights step on a tree that carries no strand. */
+    noStrand: 'This tree carries no strand. The color wheel lights it.',
+    noGarland: 'None',
+    lightsOutSwitch: 'Room lights out',
+    photoFile: (name: string, width: number, height: number): string => `${name} - Photo - ${width}x${height}.png`,
+    review: {
+      title: 'Review',
+      frameRate: 'Frames a second',
+      level: 'Quality level',
+      layout: 'Layout',
+      triangles: 'Triangles',
+      ornaments: 'Ornaments',
+      lights: 'Lights',
+      undo: 'Undo steps',
+      shots: 'Film shots are not built yet',
+    },
   },
 } as const;
 
