@@ -9,6 +9,9 @@
 import { openCapture } from './lib/browser.mjs';
 import { withModules } from './lib/load-ts.mjs';
 import { deep, nodePlays } from './lib/plays.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { root } from './lib/load-ts.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -41,6 +44,58 @@ async function session(frames) {
   } finally {
     await cap.close();
   }
+}
+
+/**
+ * The film in the blockout, on three shots: a frame of each drawn in one sitting, and each drawn again on a load of
+ * its own with nothing before it. A frame of the film is a function of its number alone, so the two must be equal;
+ * and the three shots are three pictures. `frames` are film frames; the page says which shot each one is.
+ */
+async function filmShots(frames) {
+  const sitting = async (list) => {
+    const cap = await openCapture({ query: `scene=blockout&format=${format}` });
+    try {
+      const out = [];
+      for (const f of list) {
+        const hash = (await cap.page.evaluate(({ f, tier }) => window.__CTB.frame(f, tier), { f, tier })).hash;
+        const state = await cap.page.evaluate((f) => { const s = window.__CTB.filmState(f); return { shot: s.shot, standIn: s.camera.standIn }; }, f);
+        out.push({ frame: f, hash, ...state });
+      }
+      if (cap.errors.length) throw new Error(cap.errors.join('\n'));
+      return out;
+    } finally {
+      await cap.close();
+    }
+  };
+  // Forward and back in one sitting, so every frame is drawn after an earlier and after a later one.
+  const together = await sitting([...frames, ...[...frames].reverse()]);
+  const alone = [];
+  for (const f of frames) alone.push((await sitting([f]))[0]);
+  const n = frames.length;
+  const alike = frames.every((_, i) => together[i].hash === alone[i].hash && together[2 * n - 1 - i].hash === alone[i].hash);
+  const apart = new Set(alone.map((a) => a.hash)).size === n && new Set(alone.map((a) => a.shot)).size === n;
+  const filmed = alone.every((a) => a.standIn === false);
+  return {
+    what: `the film draws a frame the same on a fresh load, after an earlier frame and after a later one, on ${n} shots (${alone.map((a) => `${a.shot} frame ${a.frame} ${a.hash}`).join(', ')}), each from the film's own camera and each a picture of its own`,
+    pass: alike && apart && filmed,
+    alike, apart, filmed,
+  };
+}
+/** Three frames of the film for the check: the middle of the first shot after the first bulb, of the drop's shot and of the end card. */
+function filmFrames() {
+  const cfg = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
+  const given = arg('film-frames', null);
+  if (given) return given.split(',').map(Number);
+  const { landmarks, frames, fps } = cfg.film;
+  return [landmarks.firstBulbFrame + fps, landmarks.dropFrame + fps, Math.round((landmarks.endCardFrame + frames) / 2)];
+}
+// `--film` runs the film's line alone: the rest of this command is long, and the film is checked often.
+if (process.argv.includes('--film')) {
+  const film = await filmShots(filmFrames());
+  console.log(`${film.pass ? 'PASS' : 'FAIL'}  ${film.what}`);
+  if (!film.pass) console.log(`the film: drawn alike ${film.alike}, pictures and shots apart ${film.apart}, from the film's cameras ${film.filmed}`);
+  console.log(`determinism of the film (${format}, ${tier} tier): ${film.pass ? 'green' : 'RED'}`);
+  process.exit(film.pass ? 0 : 1);
 }
 
 /** What the blockout shows after it is handed a design: the design as the page repaired and settled it. */
@@ -270,6 +325,10 @@ const groups = ['maths', 'trees', 'strands', 'themes', 'moves'];
 const strays = apart.filter((d) => !groups.some((g) => d.startsWith(`${g}.`)));
 if (strays.length) lines.push([`the page and Node carry the same kinds of mark (not so: ${strays.join(', ')})`, false]);
 if (apart.length) console.log(`differ between the page and Node: ${apart.join(', ')}`);
+// The film's own frames, on three shots.
+const film = await filmShots(filmFrames());
+lines.push([film.what, film.pass]);
+if (!film.pass) console.log(`the film: drawn alike ${film.alike}, pictures and shots apart ${film.apart}, from the film's cameras ${film.filmed}`);
 let ok = true;
 for (const [what, pass] of lines) {
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${what}`);
