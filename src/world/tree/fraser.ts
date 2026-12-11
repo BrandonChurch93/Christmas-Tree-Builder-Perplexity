@@ -9,7 +9,7 @@ import { lookSettings, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { reachAt, TWIG_FLOATS, type GrownTree } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
-import { makeTwig, type TwigModel } from './twig';
+import { makeTwig, shootPicture, type TwigModel } from './twig';
 
 /** Twigs in a row of the twig texture and of a list texture. */
 const ROW = 64;
@@ -94,9 +94,9 @@ uniform vec2 uInner; // the light left where no sky is seen, and where a light i
 uniform vec2 uSheen; // the broad shine from a light, and how much sky the upper side mirrors
 uniform float uLevel;
 uniform float uShine;
-uniform vec4 uCard;
+uniform vec4 uCard; // a far shoot: how much its cover is raised, and how much of the stem's colour it shows
+uniform sampler2D tShoot; // the picture of one shoot of the spray
 uniform float uCut;
-uniform vec3 uCardLine;
 uniform vec3 uCardTip;
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
 uniform vec3 uCardShade; // a far shoot among its neighbours: the darkest, the brightest, and how much stronger than near
@@ -123,41 +123,32 @@ void main() {
   bool needle = vKind < 1.5;
   float cardLine = 0.0;
   float cardTone = 1.0;
+  float cardTop = 0.5;
+  float cardRim = 1.0;
   float alpha = 1.0;
 #ifdef CARD
   // Only the far cards cut pixels away. The needles' own drawing has no cut in it, so a needle hidden behind
   // nearer ones costs nothing.
   bool card = vKind > 3.5;
   if (card) {
-    // A far shoot is a card. The feather is drawn here: needles leave the centre line and lean forward, close
-    // together at the line and apart at their tips. Where a needle is finer than a pixel the comb gives way to an
-    // even edge, so nothing flickers.
-    float au = abs(vNeedle.x);
-    float v = vNeedle.y;
-    // The shoot keeps its width to a blunt end, as a fir's comb does; it is a little narrower at its foot.
-    float env = (0.8 + 0.2 * smoothstep(0.0, 0.3, v)) * smoothstep(0.0, 0.05, v) * sqrt(max(1.0 - smoothstep(0.86, 1.0, v), 0.0));
-    float start = v - au * uCard.y;
-    // Where the needles would be finer than a pixel the comb is drawn coarser, by halves, so a far shoot keeps a
-    // fringe with dark between its teeth and is never a solid blade.
-    float q0 = start * uCard.x;
-    float coarse = exp2(ceil(log2(max(fwidth(q0) * 2.6, 1.0))));
-    float q = q0 / coarse + vNeedle.w * 9.0;
-    float tooth = abs(fract(q) - 0.5) * 2.0;
-    // The dark between the needles reaches nearly to the stem.
-    float duty = mix(1.0, uCard.z, smoothstep(0.1, 0.55, au / max(env, 0.05)));
-    float fine = clamp(fwidth(q) * 1.4 - 0.6, 0.0, 1.0);
-    // How much of the pixel the feather covers, so that an edge is smooth where the picture keeps several
-    // samples a pixel (the live look) and a plain cut where it does not.
-    float wide = max(fwidth(au), 1e-5);
-    float comb = clamp((duty - tooth) / max(fwidth(tooth), 1e-5) + 0.5, 0.0, 1.0);
-    float even = clamp((env * 0.5 - au) / wide + 0.5, 0.0, 1.0);
-    float cover = mix(comb, even, fine) * clamp((env - au) / wide + 0.5, 0.0, 1.0) * step(0.0, start);
+    // A far shoot is the near spray seen small. Its picture was worked out once from the spray's own needles at
+    // their true number: seen from above on the flat card, from the side on the upright one. The smaller sizes
+    // of the picture are means of the larger, so with distance the brush softens and nothing glitters.
+    bool upright = vNeedle.z > 0.5;
+    // One shoot shows the picture as it is, the next mirrored.
+    float turn = (!upright && fract(vNeedle.w * 7.31) > 0.5) ? -1.0 : 1.0;
+    vec2 uv = vec2(vNeedle.y, (upright ? 0.5 : 0.0) + 0.5 * clamp(0.5 + 0.5 * vNeedle.x * turn, 0.02, 0.98));
+    vec4 px = texture2D(tShoot, uv, uCard.z);
+    float cover = clamp(px.a * uCard.x, 0.0, 1.0);
     if (cover < uCut) discard;
     alpha = uCut > 0.25 ? 1.0 : cover;
-    // The stem stays about a pixel wide however far the shoot is.
-    cardLine = 1.0 - smoothstep(0.03, max(0.11, wide), au);
-    // One needle is darker than the next, and all are darker at the foot than at the tip.
-    cardTone = (0.62 + 0.6 * fract(sin(floor(q) * 12.9898) * 43758.5453)) * (0.55 + 0.6 * smoothstep(0.1, 0.9, au));
+    float share = 1.0 / max(px.a, 0.004);
+    cardTone = min(px.r * share, 1.0) * 1.25;
+    cardLine = min(px.g * share, 1.0);
+    cardTop = min(px.b * share, 1.0);
+    // Where the picture is cut and not given as cover, the thin rim of the brush is drawn dimmer: the dark
+    // behind shows through it.
+    cardRim = uCut > 0.25 ? mix(uCard.y, 1.0, smoothstep(uCut / uCard.x, 0.85, px.a)) : 1.0;
     needle = true;
   }
 #else
@@ -182,21 +173,26 @@ void main() {
     // The outer shoots, which see the sky, are the pale ones: far away their silver undersides and their shine
     // read as one pale green, strongest toward the tip.
     float outer = smoothstep(0.1, 0.55, vOpen.x);
-    float young = card ? clamp(0.3 * vTwig.y + 0.7 * along + uPale.x * outer - 0.6, 0.0, 1.0) : clamp(vOpen.y * vOpen.y * (0.6 + 0.4 * vTwig.x) + 0.3 * vTwig.y + 0.2 * vNeedle.w - 0.25 + uPale.y * (1.0 - uShine) * outer, 0.0, 1.0);
-    vec3 top = mix(uTop, card ? uCardTip : mix(uTopYoung, uCardTip, (1.0 - uShine) * outer), young);
+    // How much paler an outer shoot is drawn than its own colours: little or nothing on a far card, whose picture
+    // brings its tone by itself.
+    float paler = card ? 0.0 : uPale.y * (1.0 - uShine) * outer;
+    float young = clamp(vOpen.y * vOpen.y * (0.6 + 0.4 * vTwig.x) + 0.3 * vTwig.y + 0.2 * (card ? 0.5 : vNeedle.w) - 0.25 + paler, 0.0, 1.0);
+    vec3 top = mix(uTop, uTopYoung, young);
     float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
-    vec3 under = mix(uUnder, uBand, bands * (card ? 0.55 : 0.9));
-    float isTop = smoothstep(-0.35, 0.35, side);
+    vec3 under = mix(uUnder, uBand, card ? 0.4 : bands * 0.9);
+    // A far card knows from its picture how much of a place shows upper sides; seen from behind it is the rest.
+    float isTop = card ? (side > 0.0 ? cardTop : 1.0 - cardTop) : smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);
     // The pale foot of the needle, where it joins the twig.
-    albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
+    if (!card) albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
     gloss = uGloss.z * uShine * mix(0.35, 1.0, isTop);
     // The shine is a thin line down the middle of the upper side, as on T1c.
-    stripe = uGloss.x * uShine * isTop * (1.0 - smoothstep(0.1, 0.38, across));
+    stripe = card ? 0.0 : uGloss.x * uShine * isTop * (1.0 - smoothstep(0.1, 0.38, across));
     through = uThroughShare;
     sheen = isTop;
-    // The pale centre line of a far shoot: its stem and the pale feet of its needles.
-    if (card) albedo = mix(albedo * cardTone, uCardLine, cardLine * uCard.w * mix(0.5, 1.0, isTop));
+    // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
+    // Its needles' shine lines and pale bands are too fine to see one by one: their mean is added to the green.
+    if (card) albedo = mix(albedo * cardTone + uCardTip * isTop, uStem * 0.9, cardLine * uCard.w) * cardRim;
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
     // Woody and grey brown at the foot of the twig, yellow green on its young shoots, with the small dark scars
@@ -209,7 +205,7 @@ void main() {
     gloss = 0.5;
   }
   // Shade under the brush of a twig.
-  float shade = needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7;
+  float shade = card ? 1.0 : needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7;
   // One twig stands in the shade of its neighbours more than the next.
   // Far away the difference is wider: a few shoots stand bright against many dark ones, as on T1.
   shade *= mix(1.0, card ? mix(uCardShade.x, uCardShade.y, vTwig.z * vTwig.z * sqrt(vTwig.z)) : mix(0.3, 1.0, vTwig.z * vTwig.z), card ? min(uCrown.y * uCardShade.z, 1.0) : uCrown.y);
@@ -440,6 +436,8 @@ export interface FraserTwigs {
   setLevel(level: number): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
+  /** Every twig as a far shoot, whatever its distance: for the study that sets a far shoot beside its spray. */
+  setAllFar(on: boolean): void;
   dispose(): void;
 }
 
@@ -543,6 +541,16 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   twigTex.needsUpdate = true;
   const shade = shadeTextures(shadow);
 
+  // The far shoot's picture, with its smaller sizes worked out here so they are the same on every machine.
+  const picture = shootPicture(seed);
+  const shootTex = new THREE.DataTexture(picture[0]!.data, picture[0]!.width, picture[0]!.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+  shootTex.mipmaps = picture.map((l) => ({ data: l.data, width: l.width, height: l.height })) as unknown as typeof shootTex.mipmaps;
+  shootTex.generateMipmaps = false;
+  shootTex.minFilter = THREE.LinearMipmapLinearFilter;
+  shootTex.magFilter = THREE.LinearFilter;
+  shootTex.unpackAlignment = 1;
+  shootTex.needsUpdate = true;
+
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
@@ -561,8 +569,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uEdgeOn: { value: F.edgeOn },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
     uLevel: { value: 1 },
-    uCard: { value: new THREE.Vector4(F.card.teeth, F.card.lean, F.card.duty, F.card.line) },
-    uCardLine: { value: v3(F.card.lineColour) },
+    uCard: { value: new THREE.Vector4(F.card.picture.cover, F.card.picture.rim, F.card.picture.soften, F.card.line) },
+    tShoot: { value: shootTex },
     uCardTip: { value: v3(F.card.tip) },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
     uCardWrap: { value: F.card.wrap },
@@ -611,6 +619,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   }
 
   // The lists are made again whenever the camera, the picture's height or the tree's own place has changed.
+  let allFar = false;
   const levels = new Uint8Array(count);
   const far = new Float32Array(count);
   const byNear = new Uint32Array(count);
@@ -631,10 +640,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // Several samples a pixel (the live look): a card's edge is coverage. One sample: a plain cut.
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     shared.uCut.value = many ? 0.06 : 0.5;
-    const now = `${clip.elements.join(',')},${px},${detail}`;
+    const now = `${clip.elements.join(',')},${px},${detail},${allFar}`;
     if (now === key) return;
     key = now;
     sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail, view);
+    // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
+    if (allFar) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_CARD;
     for (const b of batches) b.n = 0;
     // Nearest first, so that what is hidden behind nearer needles is thrown away before it is lit.
     let drawn = 0;
@@ -710,6 +721,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     setLevel(level) {
       shared.uLevel.value = level;
     },
+    setAllFar(on) {
+      allFar = on;
+    },
     setDetail(next) {
       detail = next;
     },
@@ -720,6 +734,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         b.tex.dispose();
       }
       twigTex.dispose();
+      shootTex.dispose();
       shade.lit.dispose();
       shade.sky.dispose();
       drawerGeometry.dispose();

@@ -156,22 +156,29 @@ export const lookSettings = {
       past: 0.012,
       under: 0.25,
       over: 0.7,
-      teeth: 30,
-      lean: 0.12,
-      duty: 0.58,
-      line: 0.9,
-      lineColour: [0.31, 0.295, 0.19] as Rgb,
-      /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
-      tip: [0.178, 0.238, 0.198] as Rgb,
+      /** How much of the stem's own colour a far shoot shows where its picture has stem. */
+      line: 0.6,
+      /**
+       * The picture a far shoot is drawn from, worked out once from the spray's own needles: its size along the
+       * shoot and across each of its two views (places), how many fine places each is counted from on a side,
+       * needles to the metre of shoot, how much the cover is raised before the cut, and how dim the thin rim of the
+       * brush is drawn where the picture is cut, and by how many sizes a smaller copy is taken than the distance asks.
+       */
+      picture: { along: 256, across: 64, fine: 3, density: 1000, cover: 1.7, rim: 0.3, soften: 0.7 },
+      /**
+       * What a far shoot's upper side gains over its green: the mean of its needles' shine lines and pale bands,
+       * too fine to see one by one. Set so the spray drawn as far shoots has the spray's own mean colour.
+       */
+      tip: [0.0145, 0.0125, 0.0115] as Rgb,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
-      pale: [1.05, 1.0],
+      pale: [0, 1.0],
       /** A far shoot is a brush of needles facing many ways: this share of its light does not follow its facing. */
       wrap: 0.35,
       /**
        * Far away a few shoots stand bright against many dark ones, as on T1: the light of the darkest shoot and of
        * the brightest among its neighbours, and how many times stronger this difference is than close up.
        */
-      among: [0.3, 2.2, 2.5],
+      among: [0.3, 1, 1],
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
     thin: { density: 460, widen: 1.5 } as TwigLevelRule,

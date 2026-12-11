@@ -9,7 +9,7 @@ import { buildTwigs } from '../tree/fraser';
 import { growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
 
-export type StudyOf = 'spray' | 'tree';
+export type StudyOf = 'spray' | 'tree' | 'far';
 
 interface StudyCamera {
   position: [number, number, number];
@@ -23,6 +23,7 @@ interface StudyCamera {
 const CAMERAS: Record<StudyOf, StudyCamera> = {
   // As T1c is framed: the picture is about nine needle lengths wide, the stem comes in from the left.
   spray: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
+  far: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
   tree: { position: [0, 1.25, 6.0], target: [0, 1.0, 0], fov: 30, aperture: 0 },
 };
 
@@ -51,7 +52,7 @@ export interface StudyScene {
 }
 
 export function createStudy(seed: number, asked: string | null): StudyScene {
-  const of: StudyOf = asked === 'tree' ? 'tree' : 'spray';
+  const of: StudyOf = asked === 'tree' ? 'tree' : asked === 'far' ? 'far' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
@@ -59,13 +60,15 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   let triangles = 0;
   let standIns: readonly string[] = [];
 
-  if (of === 'spray') {
+  if (of !== 'tree') {
     const twigs = new Float32Array(SPRAY.length * TWIG_FLOATS);
     SPRAY.forEach((t, i) => {
       const n = Math.sqrt(t[3] * t[3] + t[4] * t[4] + t[5] * t[5]);
       twigs.set([t[0], t[1], t[2], t[3] / n, t[4] / n, t[5] / n, t[6]], i * TWIG_FLOATS);
     });
     const spray = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, lookSettings.roomLight.study, false);
+    // The far study: the same spray under the same light, every twig drawn as a far shoot.
+    spray.setAllFar(of === 'far');
     scene.add(spray.mesh);
     disposables.push(spray);
     triangles = Math.round(spray.perTwig[0] * SPRAY.length);
