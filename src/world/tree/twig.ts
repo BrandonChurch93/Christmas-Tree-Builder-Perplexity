@@ -131,18 +131,22 @@ const SECTION: readonly (readonly [number, number, number, number, number])[] = 
   [-0.5, 1, 1, 0.22, 1],
   [0.5, 1, 1, -0.22, 1],
   [1, 0, 0, 1, 0],
-  [0.45, -1, -1, 0.5, -1],
-  [-0.45, -1, -1, -0.5, -1],
+  [0.7, -1, -1, 0.4, -1],
+  [-0.7, -1, -1, -0.4, -1],
 ];
 /** Where the rings of a closed needle sit along it, and how wide the needle is there. */
 // A needle leaves the twig from a narrow foot, is widest a third of the way along, and narrows a little to a blunt tip.
-const RINGS: readonly (readonly [number, number])[] = [[0, 0.28], [0.07, 0.6], [0.32, 1], [0.78, 0.88], [1, 0.58]];
+const rings = (): readonly (readonly [number, number])[] => {
+  const S = lookSettings.fraser.needleShape;
+  return [[0, S.foot], [0.07, 0.5 + 0.5 * S.foot], [0.3, 1], [0.8, 0.5 + 0.5 * S.tip], [1, S.tip]];
+};
 
 function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
   const F = lookSettings.fraser;
   const rule = level === 3 ? F.thin : F.levels[level]!;
   const count = Math.max(4, Math.round(s.length * rule.density));
   const turn = rng.next() * Math.PI * 2;
+  const RINGS = rings();
   let made = 0;
   for (let i = 0; i < count; i += 1) {
     const r1 = rng.next();
@@ -211,7 +215,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
       for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), tip);
     } else if (level === 1) {
       const first = m.count;
-      const rows: readonly (readonly [number, number])[] = [[0, 0.36], [0.4, 1], [1, 0.56]];
+      const rows: readonly (readonly [number, number])[] = [[0, F.needleShape.foot], [0.35, 1], [1, F.needleShape.tip]];
       for (const [u, wide] of rows) {
         const f = frame(u);
         // A flat needle's third number is half its width there, in metres: the drawing gives it thickness edge on.
@@ -224,11 +228,12 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
         m.tri(a, a + 3, a + 2);
       }
     } else {
+      // A thin needle is one triangle: a point at the foot and a blunt end, as a needle is, not a spike.
       const f0 = frame(0);
       const f1 = frame(1);
-      const a = m.corner(add(f0.c, f0.w, -half), f0.n, f0.a, -1, 0, half, seed, KIND_FLAT_NEEDLE);
-      const b = m.corner(add(f0.c, f0.w, half), f0.n, f0.a, 1, 0, half, seed, KIND_FLAT_NEEDLE);
-      const c = m.corner(f1.c, f1.n, f1.a, 0, 1, 0, seed, KIND_FLAT_NEEDLE);
+      const a = m.corner(f0.c, f0.n, f0.a, 0, 0, half * 0.3, seed, KIND_FLAT_NEEDLE);
+      const b = m.corner(add(f1.c, f1.w, -half), f1.n, f1.a, -1, 1, half, seed, KIND_FLAT_NEEDLE);
+      const c = m.corner(add(f1.c, f1.w, half), f1.n, f1.a, 1, 1, half, seed, KIND_FLAT_NEEDLE);
       m.tri(a, b, c);
     }
     made += 1;

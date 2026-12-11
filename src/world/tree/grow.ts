@@ -65,6 +65,10 @@ export interface SpeciesRule {
   leaderShoots?: number;
   /** True: a hang point may also sit under the middle of a twig, wherever no hang point of a branch is too near. */
   hangOnTwigs?: boolean;
+  /** The shorter branches between whorls grow only below this share of the way up the crown: a fir's top is open. */
+  betweenBelow?: number;
+  /** How far the upright shoots at the leader's foot lean out, as run over rise. */
+  leaderSplay?: number;
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -329,7 +333,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
       growBranch(lists, rng, rule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0);
     }
     // Shorter branches between this whorl and the next, as a fir grows them.
-    if (rule.between && k < tiers - 1) {
+    if (rule.between && k < tiers - 1 && t < (rule.betweenBelow ?? 2)) {
       for (let b = 0; b < rule.between; b += 1) {
         const yb = y + gap * rng.range(0.3, 0.7);
         const angle = rng.range(0, Math.PI * 2);
@@ -342,11 +346,12 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     }
   }
   // The leader carries twigs of its own.
-  const leaderTwigs = Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
+  // A bare leader is a spike of short needles: many short twigs that lie close along it.
+  const leaderTwigs = rule.bareLeader ? Math.max(2, Math.round((height - highest) / (rule.twigLen * 0.3))) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
   for (let i = 0; i < leaderTwigs; i += 1) {
     const y = lerp(highest, height, (i + 0.5) / leaderTwigs);
     const angle = i * GOLDEN;
-    if (rule.bareLeader) lists.twig([0, y, 0], [exact.cos(angle), 2.6, exact.sin(angle)], rule.twigLen * 0.45);
+    if (rule.bareLeader) lists.twig([0, y, 0], [exact.cos(angle), 3.4, exact.sin(angle)], rule.twigLen * 0.5);
     else lists.twig([0, y, 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
   }
 
@@ -355,9 +360,10 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     const angle = 1 + j * GOLDEN;
     const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
     const foot: Vec = [out[0] * 0.015, highest + 0.012 * j, out[2] * 0.015];
-    const first = unit([out[0] * 0.55, 1, out[2] * 0.55]);
+    const splay = rule.leaderSplay ?? 0.55;
+    const first = unit([out[0] * splay, 1, out[2] * splay]);
     lists.twig(foot, first, rule.twigLen * 0.9);
-    lists.twig(add(foot, first, rule.twigLen * 0.72), [out[0] * 0.3, 1, out[2] * 0.3], rule.twigLen * 0.8);
+    lists.twig(add(foot, first, rule.twigLen * 0.72), unit([out[0] * splay * 0.7, 1, out[2] * splay * 0.7]), rule.twigLen * 0.8);
   }
 
   // With a real tree's growth only the hang points out where a visitor sees them are offered.

@@ -308,7 +308,7 @@ export function drawnTwigs(tree: GrownTree): Float32Array {
       const outAt = exact.hypot(tree.twigs[o]!, tree.twigs[o + 2]!);
       // And here and there a patch of the crown is open short of its tips, so the dark inside and its limbs show.
       const outShare = outAt / Math.max(0.08, reachAt(tree, tree.twigs[o + 1]!));
-      const bare = outShare < F.bareInside || (patch < F.gapShare && outShare < F.gapInside);
+      const bare = outShare < F.bareInside || (patch < F.gapShare && outShare < F.gapInside) || tree.twigs[o + 1]! > F.openTop * tree.height;
       const len = bare ? 0 : tree.twigs[o + 6]! * f.length * reach * Math.min(1, F.fillNarrow[0] + outAt / F.fillNarrow[1]);
       // A spray leaves the grown twig a little way along it, or an earlier spray of the same twig near its end,
       // so that sprays climb one from another toward the tier above.

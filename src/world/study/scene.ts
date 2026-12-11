@@ -21,7 +21,8 @@ interface StudyCamera {
 
 /** The camera of each study: where it stands, what it looks at, its lens. */
 const CAMERAS: Record<StudyOf, StudyCamera> = {
-  spray: { position: [-0.06, 0.35, 0.08], target: [-0.06, 0, -0.005], fov: 30, aperture: 0 },
+  // As T1c is framed: the picture is about nine needle lengths wide, the stem comes in from the left.
+  spray: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
   tree: { position: [0, 1.25, 6.0], target: [0, 1.0, 0], fov: 30, aperture: 0 },
 };
 
@@ -30,17 +31,12 @@ const GROUND = new THREE.Color(0.028, 0.03, 0.034);
 const FLOOR = new THREE.Color(0.02, 0.022, 0.025);
 
 /**
- * The spray: a branch end that comes in from the left and parts into three shoots, flat as a fir spray is.
- * Each line is one twig: where it starts (metres), the way it points, its length.
+ * The spray: a stem that comes in from the left and its end twig, which parts into three shoots, flat as a fir
+ * spray is. Each line is one twig: where it starts (metres), the way it points, its length.
  */
 const SPRAY: readonly (readonly [number, number, number, number, number, number, number])[] = [
-  [-0.3, 0, 0.012, 1, 0.02, -0.03, 0.09],
-  [-0.215, 0.002, 0.009, 1, 0.01, -0.05, 0.09],
-  [-0.13, 0.003, 0.005, 1, 0, -0.04, 0.09],
-  [-0.045, 0.003, 0.001, 1, 0.03, 0.02, 0.1],
-  [-0.05, 0.003, 0, 0.74, 0.05, -0.67, 0.105],
-  [-0.045, 0.003, 0.002, 0.72, 0.02, 0.69, 0.1],
-  [0.05, 0.006, 0.003, 1, 0.02, 0.1, 0.085],
+  [-0.23, 0, 0.002, 1, 0.01, -0.02, 0.115],
+  [-0.115, 0.001, 0, 1, 0.02, 0.03, 0.115],
 ];
 
 export interface StudyScene {
