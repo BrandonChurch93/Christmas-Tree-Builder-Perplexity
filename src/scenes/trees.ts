@@ -4,7 +4,7 @@
 // draws is the strand the placing rule keeps ornaments clear of.
 import type { Design, HangLookup } from '../app/design';
 import { windStrand, type Strand } from '../world/lights/strand';
-import { growTree, nearestFreeHang, type GrownTree } from '../world/tree/grow';
+import { growTree, hangPoint, nearestFreeHang, type GrownTree } from '../world/tree/grow';
 import { baseEdge, baseProfile, garlandPiece, layNamedGarland, packGifts } from '../world/trim/standin';
 import type { Around } from './placing';
 
@@ -98,4 +98,18 @@ export function aroundFor(
     arounds.set(key, around);
   }
   return around;
+}
+
+/**
+ * How high a hang point sits on a design's tree: 0 at the foot of its crown, 1 at its top. What a change that climbs
+ * the tree is measured against (src/scenes/playing.ts). A hang point the tree does not have counts as the top.
+ */
+export function hangRise(seed: number): (design: Pick<Design, 'species' | 'heightFt'>, at: number) => number {
+  return (design, at) => {
+    const tree = treeOf(design.species, design.heightFt, seed);
+    if (!Number.isInteger(at) || at < 0 || at >= tree.hangCount) return 1;
+    const y = hangPoint(tree, at).y;
+    const span = tree.highest - tree.lowest;
+    return span > 0 ? Math.min(1, Math.max(0, (y - tree.lowest) / span)) : 1;
+  };
 }
