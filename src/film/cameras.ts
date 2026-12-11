@@ -1,0 +1,279 @@
+// The film cameras: for any moment of the film, where the camera of its shot stands, what it looks at, its lens and
+// its focus (cut/SHOTS.md). A pure function of the time and of the things the shot looks at, so any frame can be asked
+// for alone, in any order, and comes out the same on every run. The lens of each shot is read from the timeline
+// (cut/shots.json); the moves follow the shot sheet and Film Draft 02.
+import { apertureDiameterMm, verticalFovDeg } from './lens';
+import { type TimedShot, type Timeline, shotAtFrame } from './timeline';
+
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = ['film-cameras'] as const;
+
+export type V3 = [number, number, number];
+
+export interface FilmCamera {
+  position: V3;
+  target: V3;
+  /** Vertical field of view in degrees, from the shot's focal length at 16:9. */
+  fov: number;
+  /** Lens opening radius in metres. */
+  aperture: number;
+  /** The distance in sharp focus, in metres. */
+  focus: number;
+  /** How far the lens's picture is moved in the frame (src/core/shift.ts). [0, 0] is no shift. */
+  shift: [number, number];
+}
+
+/** A framing handed in by the scene: where a camera stands for it and how its picture is moved. */
+export interface FilmFraming {
+  position: V3;
+  target: V3;
+  shift: [number, number];
+}
+
+/** What the cameras look at. The scene works these out from the tree that stands in the shot. */
+export interface FilmSubjects {
+  /** Floor to the tip of the tree, in metres. */
+  treeHeight: number;
+  /** The hero wide of the framing rule: the first view. */
+  hero: FilmFraming;
+  /** The interface framing at the wide layout: the panel at the left, the tree right of centre. */
+  panel: FilmFraming;
+  /** A twig tip near the lens side of the tree, for the needle and foil macros. */
+  twig: V3;
+  /** A bulb of the strand, for the bulb macros. */
+  bulb: V3;
+  /** The first ornament hung, for S06 and the start of S19. */
+  ornament: V3;
+  /** The ball S10 pushes in on. */
+  ball: V3;
+}
+
+const ASPECT = 16 / 9;
+const RAD = Math.PI / 180;
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 - 2 * k); };
+const easeOut = (x: number): number => 1 - Math.pow(1 - clamp01(x), 3);
+const dist = (a: V3, b: V3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** The level direction from the trunk out through a point, and the level direction to its right as seen from outside. */
+function outOf(p: V3): { out: V3; right: V3 } {
+  const n = Math.hypot(p[0], p[2]) || 1;
+  const out: V3 = [p[0] / n, 0, p[2] / n];
+  return { out, right: [out[2], 0, -out[0]] };
+}
+const along = (p: V3, d: V3, k: number): V3 => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
+
+/** A camera on a circle round the trunk. A larger angle is a camera farther to its own right. */
+function orbit(angleDeg: number, radius: number, height: number, aim: number): { position: V3; target: V3 } {
+  const a = angleDeg * RAD;
+  return { position: [Math.sin(a) * radius, height, Math.cos(a) * radius], target: [0, aim, 0] };
+}
+
+/** A framing turned round the trunk by an angle, the camera going to its right for a larger one. */
+function turned(f: FilmFraming, angleDeg: number): { position: V3; target: V3 } {
+  const a = angleDeg * RAD;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const turn = (p: V3): V3 => [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+  return { position: turn(f.position), target: turn(f.target) };
+}
+
+/** The point looked at, swung round the camera by an angle: below 0 the camera looks to its left. */
+function panned(position: V3, target: V3, yawDeg: number): V3 {
+  const a = -yawDeg * RAD;
+  const dx = target[0] - position[0];
+  const dz = target[2] - position[2];
+  return [position[0] + dx * Math.cos(a) + dz * Math.sin(a), target[1], position[2] - dx * Math.sin(a) + dz * Math.cos(a)];
+}
+
+/** The end card focuses this near, in metres, so nothing of the room is sharp; the title stands in that plane. */
+export const CARD_FOCUS = 0.3;
+
+/** The whip pans start this far off the tree, in degrees, and land inside this share of a beat. */
+export const WHIP_FROM_DEG = -70;
+export const WHIP_BEATS = 0.8;
+
+/** The distance at which a tree of a height fills a share of the frame's height through a lens. */
+function distanceFor(treeHeight: number, share: number, fov: number): number {
+  return treeHeight / share / (2 * Math.tan((fov * RAD) / 2));
+}
+
+/** The time of a cue of a shot, in seconds from the start of the shot; the shot's length when it has no such cue. */
+function cueAt(shot: TimedShot, index: number, fps: number): number {
+  const cue = shot.cues[index];
+  return cue ? (cue.frame - shot.startFrame) / fps : shot.frames / fps;
+}
+
+/**
+ * The camera of one shot, `local` seconds into it. `beat` is the length of a beat in seconds. S20 holds still from
+ * its photo cue on, and S21 keeps that place: `timeline` gives both their shots.
+ */
+export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmSubjects): FilmCamera {
+  const fps = timeline.grid.fps;
+  const beat = 60 / timeline.grid.bpm;
+  const length = shot.frames / fps;
+  const u = clamp01(local / length);
+  const fov = shot.lens.verticalFovDeg;
+  const aperture = apertureDiameterMm(shot.lens.focalMm, shot.lens.fStop) / 2000;
+  const h = s.treeHeight;
+  const make = (position: V3, target: V3, focus: number = dist(position, target), shift: [number, number] = [0, 0]): FilmCamera => ({ position, target, fov, aperture, focus: Math.max(0.03, focus), shift });
+  /** A macro: the lens `away` metres out from a point, slid `slide` metres to its right, looking `aside` metres to the right of it. */
+  const macro = (p: V3, away: number, slide: number, aside: number, lift = 0): FilmCamera => {
+    const { out, right } = outOf(p);
+    const eye = along(along(p, out, away), right, slide);
+    return make([eye[0], eye[1] + lift, eye[2]], along(p, right, slide + aside), away);
+  };
+  /** How wide the frame is at a distance, in metres. */
+  const frameWidth = (away: number): number => 2 * away * Math.tan((fov * RAD) / 2) * ASPECT;
+
+  switch (shot.code) {
+    case 'S01': {
+      // Slider along the twig, about 6 cm, 12 cm from the needles. The focus racks in from far behind and lands on cue 2.
+      const away = 0.12;
+      const cam = macro(s.twig, away, lerp(-0.03, 0.03, smooth(u)), 0);
+      const landed = smooth(local / Math.max(1e-6, cueAt(shot, 1, fps)));
+      return { ...cam, focus: lerp(3, away, landed) };
+    }
+    case 'S02': {
+      // Crane: from 0.35 m up at the stand to the hero framing, settled by 4.3 (three beats before the end of the shot).
+      const e = smooth(local / Math.max(1e-6, length - 2 * beat));
+      const low: V3 = [s.hero.position[0] - 0.6, 0.35, s.hero.position[2] * 0.72];
+      return make(mix(low, s.hero.position, e), mix([0, h * 0.3, 0], s.hero.target, e), undefined, [lerp(0, s.hero.shift[0], e), lerp(0, s.hero.shift[1], e)]);
+    }
+    case 'S03': {
+      // Rising orbit: a quarter turn to the camera's right, lifting from 1.0 m to 1.6 m, a little looser than the hero wide.
+      const e = smooth(u);
+      const o = orbit(lerp(-45, 45, e), distanceFor(h, 0.62, fov), lerp(1.0, 1.6, e), h / 2);
+      return make(o.position, o.target);
+    }
+    case 'S04': {
+      // Four locked set-ups, one a beat: the bulb on the left third, the right third, the left, the right.
+      const i = Math.min(3, Math.floor(local / beat + 1e-6));
+      const away = [0.09, 0.2, 0.15, 0.3][i]!;
+      return macro(s.bulb, away, 0, (i % 2 === 0 ? 1 : -1) * (frameWidth(away) / 6));
+    }
+    case 'S05': {
+      // Dolly: a slow push toward the tree, about a hand's width a beat, from the interface framing.
+      const push = (0.1 * local) / beat;
+      const d = dist(s.panel.position, s.panel.target);
+      return make(mix(s.panel.position, s.panel.target, push / d), s.panel.target, d - push, s.panel.shift);
+    }
+    case 'S06': {
+      // A slow arc of about 20 degrees round the ornament with a push from 45 cm to 38 cm.
+      const e = smooth(u);
+      const away = lerp(0.45, 0.38, e);
+      const a = lerp(-10, 10, e) * RAD;
+      const { out, right } = outOf(s.ornament);
+      const eye = along(along(s.ornament, out, away * Math.cos(a)), right, away * Math.sin(a));
+      // The ball sits just right of centre: the lens looks a little to the left of it.
+      return make(eye, along(s.ornament, right, -frameWidth(away) * 0.06), away);
+    }
+    case 'S07': {
+      // Orbit at chest height through about 40 degrees, from the interface framing.
+      const o = turned(s.panel, lerp(-20, 20, smooth(u)));
+      return make([o.position[0], 1.25, o.position[2]], o.target, undefined, s.panel.shift);
+    }
+    case 'S08': {
+      // High spiral: from above the top, about 120 degrees round the tree to the camera's right, sinking as it goes.
+      const e = smooth(u);
+      const o = orbit(lerp(-60, 60, e), lerp(2.75, 2.35, e), lerp(h + 0.25, h * 0.74, e), lerp(h * 0.62, h * 0.42, e));
+      return make(o.position, o.target);
+    }
+    case 'S09': {
+      // Locked on the floor by the skirt, 0.2 m up, looking up the tree. A small settle as the star seats on its cue.
+      const since = local - cueAt(shot, 1, fps);
+      const settle = since >= 0 ? 0.02 * Math.exp(-since * 8) : 0;
+      const eye: V3 = [0.62, 0.2 - settle, 1.75];
+      const top: V3 = [0, h, 0];
+      return make(eye, [0, h * 0.86, 0], dist(eye, top));
+    }
+    case 'S10': {
+      // Dolly: one long push straight at the ball, from 1.2 m to 10 cm, slowing as it arrives at the beat of black.
+      const arrive = cueAt(shot, 2, fps);
+      const away = lerp(1.2, 0.1, easeOut(local / Math.max(1e-6, arrive)));
+      const cam = macro(s.ball, away, 0, 0);
+      // The focus stays on the ball for the push, then goes to the room in its reflection.
+      const pull = smooth((local - cueAt(shot, 1, fps)) / Math.max(1e-6, arrive - cueAt(shot, 1, fps)));
+      return { ...cam, focus: lerp(away, away + 2.5, pull * pull) };
+    }
+    case 'S11': {
+      // Dolly: a slow push in on the hero wide.
+      const k = lerp(-0.08, 0.05, 0.85 * easeOut(u) + 0.15 * u);
+      const eye = mix(s.hero.position, s.hero.target, k);
+      return make(eye, s.hero.target, undefined, s.hero.shift);
+    }
+    case 'S12': {
+      // Low orbit, 0.3 m above the floor, through about 50 degrees to the camera's right.
+      const o = orbit(lerp(-25, 25, 0.6 * smooth(u) + 0.4 * u), 3.0, 0.3, h * 0.55);
+      return make(o.position, o.target, dist(o.position, [0, h / 3, 0]));
+    }
+    case 'S13':
+    case 'S14':
+      // Locked, at the interface framing. In S14 the tree turns, not the camera.
+      return make(s.panel.position, s.panel.target, undefined, s.panel.shift);
+    case 'S15': {
+      // Whip pan to the right that lands on the tree inside the first beat, then a slow orbit of about 10 degrees.
+      const o = orbit(lerp(-5, 5, u), distanceFor(h, 0.66, fov), 1.3, h / 2);
+      const off = WHIP_FROM_DEG * (1 - easeOut(local / (WHIP_BEATS * beat)));
+      return make(o.position, panned(o.position, o.target, off), dist(o.position, o.target));
+    }
+    case 'S16':
+      // Slider: about 5 cm across the foil tips.
+      return macro(s.twig, 0.16, lerp(-0.025, 0.025, smooth(u)), 0);
+    case 'S17': {
+      // Whip pan to the right that lands in the cabin inside the first beat, then a sideways dolly of about 0.4 m.
+      const back = distanceFor(h, 0.66, fov);
+      const eye: V3 = [lerp(-0.6, -0.2, u), 1.3, back];
+      const aim: V3 = [0, h / 2, 0];
+      const off = WHIP_FROM_DEG * (1 - easeOut(local / (WHIP_BEATS * beat)));
+      return make(eye, panned(eye, aim, off), dist(eye, aim));
+    }
+    case 'S18':
+      // Locked on the twig.
+      return macro(s.twig, 0.25, 0, 0);
+    case 'S19':
+    case 'S20':
+    case 'S21': {
+      // S19 and S20 are one pull back: from 0.5 m off a branch, straight back out of the tree, rising to a high wide.
+      // It stops dead on the photo cue of S20 and holds. S21 keeps that place behind the title, with nothing sharp.
+      const s19 = timeline.shots.find((x) => x.code === 'S19') ?? shot;
+      const s20 = timeline.shots.find((x) => x.code === 'S20') ?? shot;
+      const snap = s20.cues.length ? s20.cues[s20.cues.length - 1]!.frame : s20.endFrame;
+      const whole = Math.max(1, snap - s19.startFrame) / fps;
+      const now = shot.code === 'S21' ? whole : Math.min(whole, (shot.startFrame - s19.startFrame) / fps + local);
+      const k = smooth(now / whole);
+      const { out } = outOf(s.ornament);
+      const near = along(s.ornament, out, 0.5);
+      const wide = s.panel.position;
+      const high: V3 = [wide[0] * 1.25, wide[1] + 0.75, wide[2] * 1.25];
+      // One curve through the three places, so the pull back has no corner at the cut from S19 to S20.
+      const eye = mix(mix(near, wide, k), mix(wide, high, k), k);
+      const aim = mix(s.ornament, [s.panel.target[0], h * 0.46, 0], smooth(k * 1.6));
+      const shift: [number, number] = [s.panel.shift[0] * k, s.panel.shift[1] * k];
+      // The title stands in the plane of focus, in the middle of the frame, so the card's picture is not moved.
+      if (shot.code === 'S21') return make(eye, aim, CARD_FOCUS, [0, 0]);
+      // The focus holds on the branch's ornament for the first bar, then follows back to the whole tree.
+      const follow = smooth((now - length / 2) / (length / 2));
+      return make(eye, aim, lerp(dist(eye, s.ornament), dist(eye, [0, h / 2, 0]), shot.code === 'S19' ? follow : 1), shift);
+    }
+    default:
+      // A shot the sheet has no move for stands at the hero wide, so a longer cut still draws.
+      return make(s.hero.position, s.hero.target, undefined, s.hero.shift);
+  }
+}
+
+/** The frame a time falls in, kept inside the film. A time inside a frame's open shutter belongs to that frame. */
+export function frameOfTime(timeline: Timeline, seconds: number): number {
+  return Math.min(timeline.frames - 1, Math.max(0, Math.floor(seconds * timeline.grid.fps + 1e-6)));
+}
+
+/** The film's camera at a time in seconds. The shot is the one the time's frame belongs to. */
+export function filmCameraAt(timeline: Timeline, seconds: number, subjects: FilmSubjects): FilmCamera {
+  const shot = shotAtFrame(timeline, frameOfTime(timeline, seconds));
+  return shotCamera(timeline, shot, Math.max(0, seconds - shot.startFrame / timeline.grid.fps), subjects);
+}
+
+/** The vertical field of view of a focal length at the film's frame shape, for a caller that has no timeline. */
+export const filmFov = (focalMm: number): number => verticalFovDeg(focalMm, ASPECT);

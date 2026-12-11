@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import raw from '../config/showcase.json';
+import shots from '../cut/shots.json';
+import type { Config } from '../src/core/config';
+import type { ShotsFile } from '../src/film/cut';
+import { filmInterfaceAt } from '../src/film/interfaceCues';
+import { filmLookAt, namedIn } from '../src/film/looks';
+import { buildTimeline } from '../src/film/timeline';
+
+const config = raw as unknown as Config;
+const cat = config.catalogue;
+const tl = buildTimeline(shots as unknown as ShotsFile, config);
+const fps = config.film.fps;
+const marks = config.film.landmarks;
+const lookAt = (frame: number) => filmLookAt(tl, frame / fps, config);
+const shot = (code: string) => tl.shots.find((s) => s.code === code)!;
+
+describe('the light cues, read from the timeline', () => {
+  it('fade the picture in from black and out to black', () => {
+    expect(lookAt(0).dark).toBe(1);
+    expect(lookAt(shot('S01').cues[1]!.frame).dark).toBe(0);
+    expect(lookAt(tl.frames - 1).dark).toBeCloseTo(1, 6);
+    expect(lookAt(shot('S21').cues[1]!.frame - 1).dark).toBe(0);
+  });
+
+  it('light the first bulb on its landmark and reach the top on the next cue', () => {
+    expect(lookAt(marks.firstBulbFrame - 1).strands).toEqual([]);
+    const first = lookAt(marks.firstBulbFrame).strands;
+    expect(first.length).toBe(1);
+    expect(first[0]!.to).toBeGreaterThan(0);
+    expect(first[0]!.to).toBeLessThan(0.05);
+    const top = shot('S03').cues[1]!.frame;
+    expect(lookAt(top - 1).strands[0]!.to).toBeLessThan(1);
+    expect(lookAt(top).strands[0]!.to).toBe(1);
+    expect(lookAt(top).lift).toBeGreaterThan(0.5);
+  });
+
+  it('show the bulb, the colour set, the theme and the tree each cue names', () => {
+    const ids = (code: string, read: (frame: number) => string | null): (string | null)[] => shot(code).cues.map((c) => read(c.frame + 14));
+    expect(ids('S04', (f) => lookAt(f).bulb)).toEqual(['micro', 'c9', 'globe', 'bubble']);
+    expect(ids('S05', (f) => lookAt(f).strands[0]!.colour)).toEqual(['warm', 'cool', 'multi', 'candy']);
+    expect(ids('S13', (f) => lookAt(f).theme)).toEqual(['classic', 'white', 'rustic', 'retro']);
+    expect(ids('S14', (f) => lookAt(f).species).slice(0, 4)).toEqual(['fraser', 'noble', 'spruce', 'aluminum']);
+    expect(ids('S18', (f) => lookAt(f).snow)).toEqual(['none', 'light', 'heavy', 'heavy']);
+  });
+
+  it('race a new colour up the string from the bottom, the old one still lit above it', () => {
+    const cue = shot('S05').cues[1]!;
+    const racing = lookAt(cue.frame + 3).strands;
+    expect(racing.length).toBe(2);
+    expect(racing[0]).toMatchObject({ colour: 'cool', from: 0 });
+    expect(racing[1]).toMatchObject({ colour: 'warm', to: 1 });
+    expect(racing[0]!.to).toBe(racing[1]!.from);
+  });
+
+  it('hang the ornaments in step with the cues of S07 and never take one down', () => {
+    const s = shot('S07');
+    let before = 0;
+    for (let f = s.startFrame; f < s.endFrame; f += 1) {
+      const share = lookAt(f).ornaments;
+      expect(share).toBeGreaterThanOrEqual(before);
+      before = share;
+    }
+    expect(lookAt(s.startFrame).ornaments).toBeGreaterThan(0);
+    expect(lookAt(s.cues[2]!.frame).ornaments).toBe(1);
+  });
+
+  it('go black for one beat before the drop, and flash on it', () => {
+    const beat = (60 / config.film.bpm) * fps;
+    for (let f = marks.dropFrame - beat; f < marks.dropFrame; f += 1) {
+      expect(lookAt(f).dark).toBe(1);
+      expect(lookAt(f).strands).toEqual([]);
+    }
+    expect(lookAt(marks.dropFrame - beat - 1).dark).toBe(0);
+    expect(lookAt(marks.dropFrame).dark).toBe(0);
+    expect(lookAt(marks.dropFrame).flash).toBeGreaterThan(0.8);
+    expect(lookAt(marks.dropFrame).strands).toEqual([{ colour: null, from: 0, to: 1 }]);
+  });
+
+  it('fade the room lamps down from the lights-out landmark and keep them out', () => {
+    expect(lookAt(marks.lightsOutFrame).lamps).toBe(1);
+    expect(lookAt(shot('S19').cues[1]!.frame).lamps).toBe(0);
+    expect(lookAt(marks.lightsOutFrame + 30).lamps).toBeLessThan(1);
+    expect(lookAt(shot('S20').startFrame + 5).lamps).toBe(0);
+  });
+
+  it('take the photo on its landmark, hold the picture from there and land the title on the end card', () => {
+    expect(lookAt(marks.photoSnapFrame - 1).flash).toBe(0);
+    expect(lookAt(marks.photoSnapFrame - 1).heldAt).toBeNull();
+    expect(lookAt(marks.photoSnapFrame).flash).toBe(1);
+    expect(lookAt(marks.photoSnapFrame + 20).heldAt).toBe(marks.photoSnapFrame / fps);
+    expect(lookAt(marks.endCardFrame - 1).card).toBe(0);
+    expect(lookAt(marks.endCardFrame + 29).card).toBeGreaterThan(0.9);
+    expect(lookAt(marks.endCardFrame + 60).heldAt).toBe(marks.photoSnapFrame / fps);
+  });
+
+  it('keep every number of a look in its range on every frame', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const l = lookAt(f);
+      for (const v of [l.dark, l.flash, l.lamps, l.ornaments, l.card]) {
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+      }
+      expect(l.lift).toBeGreaterThanOrEqual(0);
+      for (const s of l.strands) expect(s.to).toBeGreaterThan(s.from);
+      expect(cat.rooms.some((r) => r.id === l.room)).toBe(true);
+      expect(cat.themes.some((t) => t.id === l.theme)).toBe(true);
+    }
+  });
+
+  it('find the catalogue entry a cue names', () => {
+    expect(namedIn('C9 bulb flares on', cat.bulbs, true)?.id).toBe('c9');
+    expect(namedIn('Cool White races up the string', cat.lightColours)?.id).toBe('cool');
+    expect(namedIn('Whoosh starts into the room change', cat.species)).toBeNull();
+  });
+});
+
+describe('the interface cues, read from the timeline', () => {
+  it('say nothing in a clean shot and name the open step in an interface shot', () => {
+    expect(filmInterfaceAt(tl, shot('S03').startFrame / fps, cat)).toBeNull();
+    const steps = (code: string) => filmInterfaceAt(tl, (shot(code).startFrame + 1) / fps, cat)!.step;
+    expect(steps('S05')).toBe('Lights');
+    expect(steps('S07')).toBe('Ornaments');
+    expect(steps('S13')).toBe('Themes');
+    expect(steps('S14')).toBe('Tree');
+  });
+
+  it('pick one choice a cue, flip Lights Out in S19 and press the camera button on the photo landmark', () => {
+    const s13 = shot('S13');
+    expect(s13.cues.map((c) => filmInterfaceAt(tl, (c.frame + 2) / fps, cat)!.picked!.id)).toEqual(['classic', 'white', 'rustic', 'retro']);
+    expect(filmInterfaceAt(tl, marks.lightsOutFrame / fps, cat)!.lightsOut).toBe(true);
+    expect(filmInterfaceAt(tl, (marks.photoSnapFrame - 1) / fps, cat)!.photo).toBe(false);
+    expect(filmInterfaceAt(tl, marks.photoSnapFrame / fps, cat)!.photo).toBe(true);
+  });
+});
