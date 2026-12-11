@@ -8,7 +8,7 @@ import { createBlockout } from '../src/scenes/blockout';
 import { createFilmDriver } from '../src/scenes/filmDriver';
 import { wallChecks, wallWords } from '../src/scenes/framingChecks';
 import { firstView } from '../src/scenes/themes';
-import { between, openedFor, pastFront, runs, sidesBehind } from '../src/scenes/walls';
+import { between, hiddenFor, openedFor, pastFront, runs, sidesBehind } from '../src/scenes/walls';
 import { ROOM_SIZE, roomPlan, wallPieces } from '../src/world/rooms/plan';
 
 const config = raw as unknown as Config;
@@ -86,5 +86,26 @@ describe('the walls and the lens', () => {
     scene.setTime(0);
     expect(shown('right wall').every((v) => v)).toBe(true);
     scene.dispose();
+  });
+
+  it('leaves out a thing of the room that stands between the lens and the subject of a macro shot, and only there', () => {
+    const film = createFilmDriver(config, tl);
+    const lines = wallChecks(config, tl);
+    const s10 = lines.find((l) => l.shot === 'S10')!;
+    expect(s10.macro.map((m) => m.name)).toEqual(['armchair']);
+    expect(s10.left.find((l) => l.name === 'armchair')).toBeUndefined();
+    expect(wallWords(s10)).toContain('not drawn, between the lens and the subject of the macro: armchair');
+    const [from, to] = s10.macro[0]!.frames[0]!;
+    const during = film(from / config.film.fps);
+    expect(during.subject).not.toBeNull();
+    expect(hiddenFor(roomPlan(during.moment.room.room), during.camera.position, during.camera.target, during.subject)).toContain('armchair');
+    // After those frames the lens has passed it, and it is drawn again.
+    const after = film((to + 1) / config.film.fps);
+    expect(hiddenFor(roomPlan(after.moment.room.room), after.camera.position, after.camera.target, after.subject)).not.toContain('armchair');
+    // A shot that is no macro never loses a thing of the room this way, and a wall is never taken out by this rule.
+    for (const l of lines) {
+      if (l.shot !== 'S10') expect(l.macro, l.shot).toEqual([]);
+      for (const m of l.macro) expect(m.name).not.toMatch(/wall|floor|ceiling/);
+    }
   });
 });

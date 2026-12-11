@@ -289,7 +289,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Way in: Whip pan to the right, room changes inside the blur.
 - Lens: 35 mm at f/2.8 (32.3 degrees tall, lens opening 12.5 mm).
 - Move: Whip pan to the right that lands in the cabin inside the first beat, then a sideways dolly of about 0.4 m past the window.
-- Framing: The noble fir right of centre, the window and the blue dusk at the left. A window post passes in the foreground.
+- Framing: The blue spruce right of centre, the window and the blue dusk at the left. A window post passes in the foreground.
 - Focus: On the tree. The pan itself is blur.
 - Shows: A snow-dusted blue spruce in the cabin, snow falling outside the big window.
 - Light: Blue moonlight in shafts through the big window, the stove glows, cool white lights twinkle.
