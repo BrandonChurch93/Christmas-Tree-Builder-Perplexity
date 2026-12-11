@@ -4,9 +4,10 @@
 // Red and Gold theme in the Fireside Living Room, and fixed cameras that match the framing of the approved pictures.
 // The cameras are in metres, the tree at the origin, y up. They do not follow the film's shots.
 // One browser, one view after the other. Writes a PNG a view and views.json beside them.
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCapture, savePng, root } from './lib/browser.mjs';
+import { withModules } from './lib/load-ts.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -26,17 +27,75 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
   return cam([at[0] + Math.sin(a) * Math.cos(l) * distance, at[1] + Math.sin(l) * distance, at[2] + Math.cos(a) * Math.cos(l) * distance], at, fov, aperture);
 };
 
-// The close cameras (t1c, m1, m2, close) aim at a twig and at hang points of the real Fraser fir, grown with the switch on.
-// m1 and close look at a place under a twig on the lamp side of the real Fraser fir at 7.5 ft. The picture set beside
-// M1 for a report is the film's own frame of the first ornament, drawn by the stills tool with the look switched on:
-// npm run still -- --scene blockout --frame 540 --tier preview --look fraser --out out/work/look/views/m1.png
-const M1_AT = [0.374, 1.212, 0.231];
+// The close cameras (t1c, m2) aim at a twig and at a hang point of the real Fraser fir, grown with the switch on.
+// m1 and close find their place by what hangs there (firstBallCamera below), not by a number.
+/**
+ * The camera of m1: it finds the first red glass ball of the design the page shows, as the film finds its first
+ * ornament (src/scenes/filmDriver.ts), but among the red glass balls it takes one whose hang point is under a drawn
+ * twig, the farthest out from the trunk on the first view's side in the film's band of heights. It frames as M1 does: the twig across the upper part
+ * of the picture, in focus, the hook under it, and the upper half of the ball.
+ */
+async function firstBallCamera(look) {
+  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
+  let design;
+  try {
+    design = await cap.page.evaluate(() => {
+      const api = window.__CTB;
+      api.setTheme('classic');
+      return api.info().design;
+    });
+  } finally {
+    await cap.close();
+  }
+  const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
+  return withModules(async (load) => {
+    const { setLook } = await load('/src/core/lookSettings.ts');
+    const on = look === 'fraser';
+    setLook('fraser', on);
+    const { growTree, hangPoint, reachAt, TWIG_FLOATS } = await load('/src/world/tree/grow.ts');
+    const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
+    const { ballsOf, pickBall, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
+    const { ornamentCentre } = await load('/src/world/ornaments/standin.ts');
+    const tree = growTree(design.species, design.heightFt, config.seed);
+    const h = tree.height;
+    const twigs = on && design.species === 'fraser' ? drawnTwigs(tree) : tree.twigs;
+    // How far a place is from the nearest drawn twig, along the twig's own line.
+    const twigGap = (p) => {
+      let best = Infinity;
+      for (let o = 0; o < twigs.length; o += TWIG_FLOATS) {
+        const len = twigs[o + 6];
+        if (!(len > 0)) continue;
+        const rx = p.x - twigs[o], ry = p.y - twigs[o + 1], rz = p.z - twigs[o + 2];
+        const t = Math.min(len, Math.max(0, rx * twigs[o + 3] + ry * twigs[o + 4] + rz * twigs[o + 5]));
+        best = Math.min(best, Math.hypot(rx - twigs[o + 3] * t, ry - twigs[o + 4] * t, rz - twigs[o + 5] * t));
+      }
+      return best;
+    };
+    const red = ballsOf(design, config.catalogue, FIRST_COLOUR, null).filter((o) => o.colour === FIRST_COLOUR);
+    const under = red
+      .map((o) => ({ o, p: hangPoint(tree, o.at) }))
+      .map((x) => ({ ...x, out: Math.hypot(x.p.x, x.p.z) / reachAt(tree, x.p.y) }))
+      // On the side of the first view, in the film's band of heights, under a drawn twig; the farthest out first,
+      // so the least of the crown stands between it and the lens.
+      .filter((x) => x.p.z > 0 && x.p.y >= h * 0.4 && x.p.y <= h * 0.62 && twigGap(x.p) <= 0.016)
+      .sort((a, b) => b.out - a.out);
+    const ball = under[0]?.o ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 });
+    setLook('fraser', false);
+    if (!ball) throw new Error('look:views: the design hangs no ball for m1 to find');
+    const p = hangPoint(tree, ball.at);
+    const centre = ornamentCentre(tree, { at: ball.at, family: 'glass', size: ball.size });
+    // The hang point sits a third of the way down the picture: the twig above it, the top of the ball below.
+    const at = [p.x, p.y - 0.012, p.z];
+    const camera = outside(at, 0.15, 24, 0.002, 22, -5);
+    return { camera, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: twigGap(p), outShare: under[0]?.out ?? null, underTwig: under.length > 0, redBalls: red.length } };
+  });
+}
 /** The fixed views: the approved picture each is set beside, the size of the picture, the design, and the camera. */
 export const VIEWS = [
   { id: 'hero', key: 'S1e', size: [1600, 893], note: 'the hero wide, the first view of the scene' },
   { id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30), note: 'the whole Fraser fir' },
   { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.414, 0.736, 0.449], 0.3, 34, 0.003, 20, 48), note: 'the close branch' },
-  { id: 'm1', key: 'M1', size: [1600, 893], camera: outside(M1_AT, 0.2, 24, 0.006, 40, 4), note: 'a hook on a twig' },
+  { id: 'm1', key: 'M1', size: [1600, 893], find: 'ball', note: 'the first red glass ball on its twig' },
   { id: 'm2', key: 'M2', size: [1600, 893], camera: outside([0.228, 0.79, 0.327], 0.24, 30, 0.006, 10, 4), note: 'the room in a gold ball' },
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only' },
   { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room' },
@@ -45,7 +104,7 @@ export const VIEWS = [
   { id: 'spray', key: 'T1c', size: [1600, 893], study: 'spray', note: 'one spray on a dark ground' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([-0.035, -0.085, 0.095], [-0.065, 0.012, 0.0], 24, 0.002), note: 'a twig of the spray from below, as M1 sees its twig' },
   { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: 'the whole bare Fraser fir on a dark ground' },
-  { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', camera: outside(M1_AT, 0.2, 24, 0.006, 40, 4), note: 'the hook camera of m1 on the bare tree in the study' },
+  { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
 ];
 
 /** The newest source file that is newer than the build in dist/, or null when the build is current. */
@@ -79,6 +138,11 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   const record = [];
   const errors = [];
   const wanted = VIEWS.filter((v) => !only || only.includes(v.id));
+  if (wanted.some((v) => v.find)) {
+    const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
+    for (const v of wanted) if (v.find) v.camera = camera;
+    console.log(`m1 finds ${JSON.stringify(found)}`);
+  }
   // One page for the designed scene and one for each study, opened one after the other.
   const pages = [...new Set(wanted.map((v) => v.study ?? ''))];
   for (const study of pages) {
