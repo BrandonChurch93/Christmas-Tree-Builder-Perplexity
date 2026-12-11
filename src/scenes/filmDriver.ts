@@ -119,11 +119,10 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   }
   const fallback: V3 = [0, h * 0.5, tree.reach * 0.5];
   const twig = nearestToLens(hangs, h * 0.45, h * 0.6) ?? fallback;
-  const at = (o: Ornament): V3 => { const p = hangPoint(tree, o.at); return [p.x, p.y, p.z]; };
   // The first ornament: a red glass ball, the nearest to the lens in its band of heights. Only a design with no ball
-  // at all takes the nearest other ornament there. The lens of S06 is framed on its hang point.
+  // at all takes the nearest other ornament there. The lens looks at its middle, which hangs below its hang point.
   const first = pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 }) ?? nearestOrnament(design.ornaments, tree, h * 0.4, h * 0.62);
-  const ornament = first ? at(first) : twig;
+  const ornament = first ? ornamentCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), size: first.size }) : twig;
   // The ball of S10: gold and mirror by choice, never the first ornament. The lens looks at the middle of the ball,
   // which hangs below its hang point (where the ornaments part puts it).
   const gold = pickBall(design, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first });

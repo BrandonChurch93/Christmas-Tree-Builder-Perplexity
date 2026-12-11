@@ -212,8 +212,7 @@ describe('the film on the scene', () => {
       // It is an ornament of the frame's own design, drawn in this frame, and the one S06 hung first.
       expect(fr.design.ornaments.some((o) => o.at === at), `frame ${f}`).toBe(true);
       expect(fr.moment.ornaments.some((o) => o.at === at), `frame ${f}`).toBe(true);
-      const p = hangPoint(treeOf(fr.design.species, fr.design.heightFt, config.seed), at);
-      expect([p.x, p.y, p.z]).toEqual(filmSubjects(fr.design, config).ornament);
+      expect(at).toBe(filmSubjects(fr.design, config).ornamentAt);
     }
     expect(named).toBe(s07.endFrame - s07.startFrame);
     for (const s of tl.shots) {
@@ -233,9 +232,12 @@ describe('the film on the scene', () => {
     expect(first.colour).toBe(FIRST_COLOUR);
     expect(first).toBe(pickBall(fr.design, cat, tree, { colour: FIRST_COLOUR, low: tree.height * 0.4, high: tree.height * 0.62 }));
     // It hangs toward the lens side of the tree, and it is the one ornament S06 shows.
-    const p = hangPoint(tree, first.at);
-    expect(p.z).toBeGreaterThan(0);
-    expect(subjects.ornament).toEqual([p.x, p.y, p.z]);
+    expect(hangPoint(tree, first.at).z).toBeGreaterThan(0);
+    // The lens looks at its middle, below its hang point.
+    const middle = ornamentCentre(tree, { at: first.at, family: BALL_FAMILY, size: first.size });
+    const p = { x: middle[0], y: middle[1], z: middle[2] };
+    expect(subjects.ornament).toEqual(middle);
+    expect(middle[1]).toBeLessThan(hangPoint(tree, first.at).y);
     expect(fr.moment.ornaments.map((o) => o.at)).toEqual([first.at]);
     expect(fr.subject).toEqual(subjects.ornament);
     // S07 puts its tag on it, on every frame.
