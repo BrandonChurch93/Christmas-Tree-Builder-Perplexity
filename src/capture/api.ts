@@ -5,9 +5,10 @@ import type { Config, FormatName, TierName } from '../core/config';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
 import { repairDesign, type Design } from '../app/design';
-import { repairView } from '../app/view';
+import { repairView, sameView } from '../app/view';
 import { placeMarks, type PlaceMarks } from '../scenes/fingerprint';
 import { settleDesign } from '../scenes/placing';
+import { momentReport, type MomentReport } from '../scenes/playing';
 import { themeDesign } from '../scenes/themes';
 import { aroundFor, hangLookup, treeOf } from '../scenes/trees';
 import shotsFile from '../../cut/shots.json';
@@ -46,6 +47,21 @@ export interface CtbApi {
   setTheme(id: string): void;
   /** Shows a view: the tree's turn, the camera's tilt and closeness, the open step, the selection, lights out, photo mode. Bad input is repaired, never refused. */
   setView(view: unknown): void;
+  /**
+   * A change of design that is played, where `setDesign` switches at once: the design is repaired and settled as
+   * `setDesign` does it, then handed to the scene with what caused it ('theme', or 'edit' for anything else) and when it
+   * was asked for, in seconds on the app clock (left out: the time of the frame drawn last). A frame drawn after it
+   * shows the moment of the change at that frame's time. Changes are handed in in order of time.
+   */
+  play(design: unknown, cause?: string, at?: number): void;
+  /** A theme that is played, where `setTheme` switches at once. */
+  playTheme(id: string, at?: number): void;
+  /** A view that is played, where `setView` switches at once: the room lamps fade when it switches the lights out or on. */
+  playView(view: unknown, at?: number): void;
+  /** Reduced motion on or off: with it every played change is one cross-fade. Whatever plays ends at once. */
+  setReduced(reduced: boolean): void;
+  /** What the scene draws at the time of the frame drawn last, in a plain shape, with the lamp setting. Null for a scene that is not built from a design. */
+  moment(): (MomentReport & { lamps: number | null }) | null;
   still(spec?: StillSpec): Promise<DrawResult>;
   frame(index: number, tier?: TierName): Promise<DrawResult>;
   film(): Record<string, unknown>;
@@ -101,6 +117,36 @@ export function installApi(parts: ApiParts): CtbApi {
     if (scene.setView && scene.view) scene.setView(repairView(scene.view, config.catalogue, d));
   };
 
+  // As `setDesign` and `play` both hand a design on: repaired first (bad input is never refused), then its ornaments
+  // passed through the placing rule on the design's own tree and what stands round it, so none can touch another or
+  // hang in the way of the wire, the trunk, the base, the gifts or the garland.
+  const settled = (d: unknown): Design => {
+    const cat = config.catalogue;
+    const read = repairDesign(d, cat, config.defaults, hangLookup(config.seed));
+    return settleDesign(read, treeOf(read.species, read.heightFt, config.seed), aroundFor(read, config.seed), cat).design;
+  };
+  // A time on the app clock as it was handed in; anything that is no number leaves it to the scene's own time.
+  const clock = (at: unknown): number | undefined => (typeof at === 'number' && Number.isFinite(at) ? at : undefined);
+  // After a played design the view is repaired again too, without ending a lamp fade: it is handed on only when the
+  // repair changed it (a selection whose ornament went), and then as a played view.
+  const rePlayView = (d: Design, at: number | undefined): void => {
+    if (!scene.view) return;
+    const next = repairView(scene.view, config.catalogue, d);
+    if (sameView(next, scene.view)) return;
+    if (scene.playView) scene.playView(next, at);
+    else scene.setView?.(next);
+  };
+  const playDesign = (next: Design, cause: 'theme' | 'edit', at: number | undefined): void => {
+    if (scene.play) {
+      scene.play(next, cause, at);
+      rePlayView(next, at);
+    } else if (scene.setDesign) {
+      scene.setDesign(next);
+      reView(next);
+    }
+    design = next;
+  };
+
   const draw = (time: number, shutter: number, samples: number, frameIndex: number): DrawResult => {
     const t0 = performance.now();
     const stats = renderer.render(scene, { time, shutter, samples, frameIndex });
@@ -154,13 +200,9 @@ export function installApi(parts: ApiParts): CtbApi {
       renderer.view = v === 'scene' ? 1 : v === 'glow' ? 2 : 0;
     },
     setDesign(d) {
-      // A scene built from a design shows it, repaired first (bad input is never refused). The test scene only keeps it.
-      // Its ornaments are then passed through the placing rule on the design's own tree and what stands round it, so none can
-      // touch another or hang in the way of the wire, the trunk, the base, the gifts or the garland.
+      // A scene built from a design shows it, repaired and settled. The test scene only keeps it.
       if (scene.setDesign) {
-        const cat = config.catalogue;
-        const read = repairDesign(d, cat, config.defaults, hangLookup(config.seed));
-        const fixed = settleDesign(read, treeOf(read.species, read.heightFt, config.seed), aroundFor(read, config.seed), cat).design;
+        const fixed = settled(d);
         scene.setDesign(fixed);
         reView(fixed);
         design = fixed;
@@ -182,6 +224,28 @@ export function installApi(parts: ApiParts): CtbApi {
         scene.setView(shown);
         view = shown;
       } else view = v;
+    },
+    play(d, cause, at) {
+      // A scene that is not built from a design only keeps what it is given, as `setDesign` does.
+      if (scene.setDesign) playDesign(settled(d), cause === 'theme' ? 'theme' : 'edit', clock(at));
+      else design = d;
+    },
+    playTheme(id, at) {
+      playDesign(themeDesign(id, config.catalogue, config.defaults, config.seed), 'theme', clock(at));
+    },
+    playView(v, at) {
+      if (scene.setView) {
+        const shown = repairView(v, config.catalogue, scene.design);
+        if (scene.playView) scene.playView(shown, clock(at));
+        else scene.setView(shown);
+        view = shown;
+      } else view = v;
+    },
+    setReduced(reduced) {
+      scene.setReduced?.(reduced === true);
+    },
+    moment() {
+      return scene.moment ? { ...momentReport(scene.moment), lamps: scene.lamps ?? null } : null;
     },
     async still(spec = {}) {
       const samples = spec.samples ?? config.tiers[spec.tier ?? 'final'].samples;

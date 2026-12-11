@@ -4,7 +4,7 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import type { Design } from '../src/app/design';
 import { changeTree } from '../src/scenes/placing';
-import { advance, ask, momentAt, partsAt, settledOn, wholeMoment, type Moment } from '../src/scenes/playing';
+import { advance, ask, momentAt, momentReport, partsAt, settledOn, wholeMoment, type Moment } from '../src/scenes/playing';
 import { themeDesign } from '../src/scenes/themes';
 import { COLOUR_RACE_S, TREE_TURN_S, changeBetween, changeLength, showing, type ChangeCause } from '../src/scenes/transitions';
 import { aroundFor, hangRise, treeOf } from '../src/scenes/trees';
@@ -267,5 +267,68 @@ describe('a change asked for while another plays', () => {
     expect(m.fade).toBeLessThan(1);
     expect(advance(p, 1 + changeLength(p.change, true), cat)).toEqual(settledOn(noble, true));
     expect(ask(settledOn(classic, true), dimmer, 'edit', 1, cat).reduced).toBe(true);
+  });
+});
+
+describe('a moment in a plain shape', () => {
+  it('names every part by what it is made from, and tells a part that is not there from a design that has none', () => {
+    const a = themeDesign('classic', cat, config.defaults, seed);
+    const b = themeDesign('scandi', cat, config.defaults, seed);
+    const [o1, o2] = [a.ornaments[0]!, b.ornaments[1]!];
+    const m: Moment = {
+      tree: a,
+      room: b,
+      strands: [
+        { of: b, from: 0, to: 0.25 },
+        { of: a, from: 0.25, to: 1 },
+      ],
+      ornaments: [o1, o2],
+      garland: null,
+      topper: a,
+      base: b,
+      come: { lights: 1, ornaments: 0.5, garland: 0.25, topper: 0.125, base: 0 },
+      turn: 0.375,
+      dark: 0.75,
+      fade: 0.0625,
+    };
+    expect(momentReport(m)).toEqual({
+      tree: `${a.species}|${a.heightFt}|${a.snow}`,
+      room: `${b.room}|${b.switches[0]},${b.switches[1]}|${b.lamps}`,
+      strands: [
+        { of: `${b.species}|${b.heightFt}|${b.bulb}|${b.lightColour}|${b.customLight}|${b.lights}|${b.motion}`, from: 0, to: 0.25 },
+        { of: `${a.species}|${a.heightFt}|${a.bulb}|${a.lightColour}|${a.customLight}|${a.lights}|${a.motion}`, from: 0.25, to: 1 },
+      ],
+      ornaments: [`${o1.at}|${o1.design}|${o1.finish}|${o1.colour}|${o1.size}`, `${o2.at}|${o2.design}|${o2.finish}|${o2.colour}|${o2.size}`],
+      garland: null,
+      topper: `${a.topper}|${a.topperSize}|${a.topperGlow}`,
+      base: `${b.base}|${b.gifts}|${b.paper}`,
+      come: { lights: 1, ornaments: 0.5, garland: 0.25, topper: 0.125, base: 0 },
+      turn: 0.375,
+      dark: 0.75,
+      fade: 0.0625,
+    });
+    // A garland that is drawn, one that is not there yet, and a design that has none.
+    expect(a.garland).not.toBeNull();
+    expect(momentReport({ ...m, garland: a }).garland).toBe(`${a.garland}|${a.drape}|${a.rows}`);
+    expect(momentReport({ ...m, garland: { ...a, garland: null } }).garland).toBe('none');
+    expect(momentReport({ ...m, topper: null, base: null, fade: null })).toMatchObject({ topper: null, base: null, fade: null });
+    // Every field a part is made from shows in its line, so two moments that differ in one never read the same.
+    const whole = momentReport(wholeMoment(a));
+    const other: Partial<Record<keyof Design, unknown>> = {
+      species: 'noble', heightFt: 6, snow: 'heavy', bulb: 'globe', lightColour: 'cool', customLight: '#123456', lights: 150, motion: 'chase',
+      garland: 'none of these', drape: 'x', rows: 99, topper: 'x', topperSize: 'x', topperGlow: !a.topperGlow, base: 'x', gifts: 99, paper: 'x',
+      room: 'studio', switches: [!a.switches[0], a.switches[1]], lamps: 1,
+    };
+    for (const [key, value] of Object.entries(other)) {
+      expect(JSON.stringify(momentReport(wholeMoment({ ...a, [key]: value }))), key).not.toBe(JSON.stringify(whole));
+    }
+    for (const key of ['at', 'design', 'finish', 'colour', 'size'] as const) {
+      const changed = { ...a, ornaments: [{ ...o1, [key]: key === 'at' ? o1.at + 1000 : 'x' }, ...a.ornaments.slice(1)] };
+      expect(JSON.stringify(momentReport(wholeMoment(changed))), key).not.toBe(JSON.stringify(whole));
+    }
+    // The report is a copy: changing it changes nothing in the moment.
+    const report = momentReport(m);
+    report.come.lights = 0;
+    expect(m.come.lights).toBe(1);
   });
 });

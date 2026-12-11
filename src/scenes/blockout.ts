@@ -107,6 +107,8 @@ export interface BlockoutScene extends AppScene {
   setView(view: View): void;
   /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
   readonly moment: Moment;
+  /** The lamp setting the room is drawn at now, from 0 to 100: the one asked for, or on its way there while the lamps fade. */
+  readonly lamps: number;
   /**
    * A change of design, handed in with what caused it and when it was asked for on the app clock (the scene's own time
    * when left out). It is played by the transition rules. Changes are handed in in order of time.
@@ -374,6 +376,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     get moment() {
       return moment;
+    },
+    get lamps() {
+      return lampsNow();
     },
     play(next: Design, cause: ChangeCause, at: number = time) {
       play = ask(play, next, cause, at, cat);

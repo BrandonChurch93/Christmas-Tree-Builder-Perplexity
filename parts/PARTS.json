@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "cffb470aad46e86e6912c05ef4a89f98a8af0bde1a4a3af331e7254f2a3d1e5b",
+   "standInHash": "054de50610b70a7ef7b305393274452b40d42e2cf9af642802e15be84770daae",
    "note": "setView is not real yet and the film cameras are the test move."
   },
   {
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "0f81b6c49e61b2f0dcc59c00f0d5640313a87e9e74ab6cf41611c173f26b3c97",
+   "standInHash": "220adccaa535ed4ff7a68414a9b4c74d9c00c5c1678a04f6c36ec8699b082da8",
    "note": "One level that scales the unlit room and tree."
   },
   {

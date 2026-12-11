@@ -7,6 +7,12 @@
 //                                                  after --theme it changes that theme's design
 //                  [--show '{"lightsOut":true,"turn":120}']   a view, whole or in part (blockout only): the tree's turn in degrees,
 //                                                  the camera's tilt in degrees and closeness from 0 to 1, lights out
+//                  [--play '{"lightColour":"multi"}']   a change of design, whole or in part, played from the design shown (blockout only):
+//                                                  the still at --time shows the moment of the change, which began at --play-at
+//                  [--play-theme scandi]   a theme, played the same way
+//                  [--play-show '{"lightsOut":true}']   a view, whole or in part, played the same way: the room lamps fade
+//                  [--play-at 0]   when the played change was asked for, in seconds on the app clock
+//                  [--reduced]   reduced motion: a played change is one cross-fade
 // Draws one frame in capture mode and saves it to out/work/.
 import { join } from 'node:path';
 import { openCapture, savePng, root } from './lib/browser.mjs';
@@ -28,6 +34,13 @@ const design = designArg ? JSON.parse(designArg) : null;
 const theme = arg('theme', null);
 const showArg = arg('show', null);
 const show = showArg ? JSON.parse(showArg) : null;
+const playArg = arg('play', null);
+const play = playArg ? JSON.parse(playArg) : null;
+const playTheme = arg('play-theme', null);
+const playShowArg = arg('play-show', null);
+const playShow = playShowArg ? JSON.parse(playShowArg) : null;
+const playAt = Number(arg('play-at', '0'));
+const reduced = process.argv.includes('--reduced');
 let camera = null;
 if (cameraArg) {
   const [pos, tgt, fov, focus, aperture] = cameraArg.split(';');
@@ -38,17 +51,25 @@ const out = arg('out', join(root, 'out', 'work', 'stills', `still-${sceneName ? 
 
 const cap = await openCapture({ query: `format=${format}${sceneName ? '&scene=' + encodeURIComponent(sceneName) : ''}` });
 try {
-  const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design, theme, show }) => {
+  const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced }) => {
     window.__CTB.setDiagnostic(view);
     if (theme) window.__CTB.setTheme(theme);
     if (design) window.__CTB.setDesign(theme ? { ...window.__CTB.info().design, ...design } : design);
     if (show) window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), ...show });
+    // What is played comes after what is shown at once: reduced motion first, since switching it ends what plays.
+    if (reduced) window.__CTB.setReduced(true);
+    if (playTheme) window.__CTB.playTheme(playTheme, playAt);
+    if (play) window.__CTB.play({ ...window.__CTB.info().design, ...play }, 'edit', playAt);
+    if (playShow) window.__CTB.playView({ ...(window.__CTB.info().view ?? {}), ...playShow }, playAt);
     const spec = { tier, time, ...(camera ? { camera } : {}), ...(samples ? { samples: Number(samples) } : {}) };
     return frame === null ? window.__CTB.still(spec) : window.__CTB.frame(Number(frame), tier);
-  }, { tier, frame, time, view, camera, samples, design, theme, show });
+  }, { tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced });
   await savePng(cap.page, out);
   const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { standins: i.standins, counts: i.counts, shown: i.view }; });
-  console.log(JSON.stringify({ out, ...result, ...counts, errors: cap.errors }, null, 1));
+  // The moment the still shows, when something was played: the ornaments as a count, the rest as the page reports it.
+  const played = play || playTheme || playShow || reduced;
+  const moment = played ? await cap.page.evaluate(() => { const m = window.__CTB.moment(); return m ? { ...m, ornaments: m.ornaments.length } : null; }) : undefined;
+  console.log(JSON.stringify({ out, ...result, ...counts, ...(played ? { moment } : {}), errors: cap.errors }, null, 1));
 } finally {
   await cap.close();
 }

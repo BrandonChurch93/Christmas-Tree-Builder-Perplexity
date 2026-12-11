@@ -2,6 +2,8 @@
 import type { FrameSource } from '../core/renderer';
 import type { Design } from '../app/design';
 import type { View } from '../app/view';
+import type { Moment } from './playing';
+import type { ChangeCause } from './transitions';
 
 /** A camera for a still: where it stands, what it looks at, its lens. */
 export interface StillCamera {
@@ -27,5 +29,15 @@ export interface AppScene extends FrameSource {
   readonly view?: View;
   /** Shows a view: the tree's turn, the camera, lights out. Scenes that are not built from a design leave it out. */
   setView?(view: View): void;
+  /** What the scene draws at its time: a design whole, or the parts of a change in play. */
+  readonly moment?: Moment;
+  /** The lamp setting the room is drawn at, from 0 to 100: on its way while the lamps fade. */
+  readonly lamps?: number;
+  /** A change of design played by the transition rules, with what caused it and when it was asked for on the app clock. */
+  play?(design: Design, cause: ChangeCause, at?: number): void;
+  /** A view handed in with its time on the app clock: the room lamps fade when it switches the lights out or on. */
+  playView?(view: View, at?: number): void;
+  /** Reduced motion on or off. Whatever plays ends at once. */
+  setReduced?(reduced: boolean): void;
   dispose(): void;
 }

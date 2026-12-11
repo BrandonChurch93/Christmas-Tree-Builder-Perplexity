@@ -36,6 +36,48 @@ export interface Moment {
   readonly fade: number | null;
 }
 
+/**
+ * A moment in a plain shape, for the frame interface's report and for holding one machine to another: every part by
+ * what it is made from, in place of the whole designs.
+ */
+export interface MomentReport {
+  /** Species, height and snow of the tree that stands. */
+  tree: string;
+  /** The room drawn, its two switches and its lamp setting. */
+  room: string;
+  strands: { of: string; from: number; to: number }[];
+  /** Each ornament drawn: hang point, design, finish, colour and size. */
+  ornaments: string[];
+  /** Null while the tree carries none of that part; 'none' for a design that has no garland. */
+  garland: string | null;
+  topper: string | null;
+  base: string | null;
+  come: Record<Dressing, number>;
+  turn: number;
+  dark: number;
+  fade: number | null;
+}
+
+export function momentReport(m: Moment): MomentReport {
+  return {
+    tree: `${m.tree.species}|${m.tree.heightFt}|${m.tree.snow}`,
+    room: `${m.room.room}|${m.room.switches.join(',')}|${m.room.lamps}`,
+    strands: m.strands.map((s) => ({
+      of: `${s.of.species}|${s.of.heightFt}|${s.of.bulb}|${s.of.lightColour}|${s.of.customLight}|${s.of.lights}|${s.of.motion}`,
+      from: s.from,
+      to: s.to,
+    })),
+    ornaments: m.ornaments.map((o) => `${o.at}|${o.design}|${o.finish}|${o.colour}|${o.size}`),
+    garland: m.garland === null ? null : m.garland.garland === null ? 'none' : `${m.garland.garland}|${m.garland.drape}|${m.garland.rows}`,
+    topper: m.topper === null ? null : `${m.topper.topper}|${m.topper.topperSize}|${m.topper.topperGlow}`,
+    base: m.base === null ? null : `${m.base.base}|${m.base.gifts}|${m.base.paper}`,
+    come: { ...m.come },
+    turn: m.turn,
+    dark: m.dark,
+    fade: m.fade,
+  };
+}
+
 /** How high a hang point sits on a design's tree: 0 at the foot of its crown, 1 at its top. */
 export type Rise = (tree: Design, at: number) => number;
 
