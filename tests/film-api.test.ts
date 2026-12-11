@@ -3,17 +3,22 @@
 // the renderer here only keeps its size and notes each frame it is asked for.
 import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
+import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { FrameRequest, FrameSource, Renderer } from '../src/core/renderer';
 import { installApi, type CtbApi, type FilmInterface } from '../src/capture/api';
+import type { ShotsFile } from '../src/film/cut';
 import { loopOf } from '../src/film/loop';
+import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
+import { createFilmDriver, shownDesign } from '../src/scenes/filmDriver';
 import { photoGuide } from '../src/scenes/framing';
 import { LEVEL_ORDER, levelAsk } from '../src/scenes/levels';
 import { firstView } from '../src/scenes/themes';
 
 const config = raw as unknown as Config;
 const first = firstView(config.catalogue, config.defaults, config.seed);
+const tl = buildTimeline(shots as unknown as ShotsFile, config);
 type Scene = ReturnType<typeof createBlockout>;
 
 interface Drawn { size: { width: number; height: number }; time: number; frameIndex: number; samples: number; aspect: number; turn: number; position: number[]; window: unknown; photo: unknown }
@@ -152,6 +157,10 @@ describe('the interface of the film through the frame interface', () => {
     expect(seen[0]!.ui).not.toBeNull();
     expect(seen[0]!.seconds).toBe(interfaceFrame / config.film.fps);
     expect(seen[0]!.design).not.toBeNull();
+    // The design handed over is the frame's own: what hangs and shines at that frame, not the whole design.
+    expect(seen[0]!.design).toEqual(shownDesign(createFilmDriver(config, tl)(interfaceFrame / config.film.fps)));
+    expect((seen[0]!.design as { ornaments: unknown[] }).ornaments.length).toBe(0);
+    expect((seen[0]!.design as { lights: number }).lights).toBeGreaterThan(0);
     // A clean frame is told so with a null, so the function can hide the interface, and is reported clean.
     const clean = await api.frame(cleanFrame, 'look');
     expect(waited).toBe(2);
@@ -161,6 +170,52 @@ describe('the interface of the film through the frame interface', () => {
     api.setFilmInterface(null);
     expect((await api.frame(interfaceFrame, 'look')).interface).toBe(false);
     expect(waited).toBe(2);
+  });
+
+  it('tells the scene the size of the picture in CSS pixels before the interface of an interface frame is drawn, so an ornament can be placed in it, and puts the window back after', async () => {
+    const { api, scene } = open();
+    const s07 = tl.shots.find((x) => x.code === 'S07')!;
+    const clean = tl.shots.find((x) => x.kind !== 'interface')!;
+    const seen: { window: unknown; at: number | null; place: unknown }[] = [];
+    api.setFilmInterface(({ ui }) => {
+      const at = ui?.picked?.at ?? null;
+      seen.push({ window: scene.window, at, place: at === null ? null : scene.place?.(at) ?? null });
+    });
+    expect(scene.window).toBeNull();
+    // Half way through S07 its ornament hangs: the window is the canvas's CSS size and the ornament has a place in it.
+    const frame = s07.startFrame + Math.floor((s07.endFrame - s07.startFrame) / 2);
+    await api.frame(frame);
+    expect(seen[0]!.window).toEqual({ width: 480, height: 270 });
+    expect(seen[0]!.at).not.toBeNull();
+    const place = seen[0]!.place as { x: number; y: number } | null;
+    expect(place).not.toBeNull();
+    expect(place!.x).toBeGreaterThan(0);
+    expect(place!.x).toBeLessThan(480);
+    expect(place!.y).toBeGreaterThan(0);
+    expect(place!.y).toBeLessThan(270);
+    // The place is counted in the film camera's picture: it moves as the camera of S07 goes round the tree.
+    await api.frame(s07.endFrame - 1);
+    const later = seen[1]!.place as { x: number; y: number } | null;
+    expect(later).not.toBeNull();
+    expect(Math.abs(later!.x - place!.x)).toBeGreaterThan(1);
+    // A clean frame after it: the window is as it was before, and a window set by hand is kept.
+    await api.frame(clean.startFrame);
+    expect(seen[2]!.window).toBeNull();
+    expect(scene.window).toBeNull();
+    api.setWindow({ width: 800, height: 600 });
+    await api.frame(frame);
+    expect(seen[3]!.window).toEqual({ width: 480, height: 270 });
+    await api.still({});
+    expect(scene.window).toEqual({ width: 800, height: 600 });
+  });
+
+  it('says whether a function is set', () => {
+    const { api } = open();
+    expect(api.info().filmInterface).toBe(false);
+    api.setFilmInterface(() => undefined);
+    expect(api.info().filmInterface).toBe(true);
+    api.setFilmInterface(null);
+    expect(api.info().filmInterface).toBe(false);
   });
 
   it('refuses what is neither a function nor null, and keeps the function it had', async () => {

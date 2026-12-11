@@ -121,5 +121,5 @@ describe('the film cameras', () => {
 function driverSubjects() {
   const c = cameraAt(shot('S11').startFrame);
   const place = { position: c.position, target: c.target, shift: c.shift };
-  return { treeHeight: 2.286, hero: place, panel: place, twig: [0, 1, 0.6] as [number, number, number], bulb: [0, 1, 0.6] as [number, number, number], ornament: [0, 1, 0.6] as [number, number, number], ball: [0, 1, 0.6] as [number, number, number] };
+  return { treeHeight: 2.286, hero: place, panel: place, twig: [0, 1, 0.6] as [number, number, number], bulb: [0, 1, 0.6] as [number, number, number], ornament: [0, 1, 0.6] as [number, number, number], ornamentAt: null, ball: [0, 1, 0.6] as [number, number, number], treeReach: 0.8, bulbWidth: 0.012, leftEnd: null };
 }
