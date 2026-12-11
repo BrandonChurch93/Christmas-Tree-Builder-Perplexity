@@ -4,6 +4,7 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { firstDesign, type Design } from '../src/app/design';
 import {
+  COLOUR_RACE_S,
   CROSS_FADE_S,
   DRESSING,
   LAMPS_FADE_S,
@@ -35,7 +36,8 @@ const THEMES: Change[] = [
   { kind: 'theme', tree: false, room: true },
   { kind: 'theme', tree: true, room: true },
 ];
-const PLAYED: Change[] = [TREE, ROOM, ...THEMES];
+const COLOUR: Change = { kind: 'colour', tree: false, room: false };
+const PLAYED: Change[] = [COLOUR, TREE, ROOM, ...THEMES];
 /** Every 240th of a second from the start of a change to a little past its end. */
 const moments = (change: Change, reduced = false): number[] => {
   const n = Math.round(changeLength(change, reduced) * 240);
@@ -55,6 +57,17 @@ describe('the kind of a change', () => {
     expect(changeBetween(first, { ...first, room }, 'edit', cat)).toEqual({ kind: 'room', tree: false, room: true });
     expect(changeBetween(first, { ...first, lamps: first.lamps === 40 ? 41 : 40 }, 'edit', cat)).toEqual({ kind: 'plain', tree: false, room: false });
     expect(changeBetween(first, { ...first, topperGlow: !first.topperGlow }, 'edit', cat).kind).toBe('plain');
+    const colour = cat.lightColours.find((c) => c.id !== first.lightColour && c.id !== 'custom')!.id;
+    expect(first.lights).toBeGreaterThan(0);
+    expect(changeBetween(first, { ...first, lightColour: colour }, 'edit', cat)).toEqual({ kind: 'colour', tree: false, room: false });
+    expect(changeBetween(first, { ...first, lightColour: 'custom' }, 'edit', cat).kind).toBe('colour');
+    // The custom colour's own value shows at once, and so does a colour set on a tree with no lights.
+    expect(changeBetween({ ...first, lightColour: 'custom' }, { ...first, lightColour: 'custom', customLight: '#123456' }, 'edit', cat).kind).toBe('plain');
+    expect(changeBetween(first, { ...first, customLight: '#123456' }, 'edit', cat).kind).toBe('plain');
+    expect(changeBetween({ ...first, lights: 0 }, { ...first, lights: 0, lightColour: colour }, 'edit', cat).kind).toBe('plain');
+    // The tree's turn and the room's dip come before the race.
+    expect(changeBetween(first, { ...first, species, lightColour: colour }, 'edit', cat).kind).toBe('tree');
+    expect(changeBetween(first, { ...first, room, lightColour: colour }, 'edit', cat).kind).toBe('room');
   });
 
   it('plays a theme part by part, and a change of tree and room together as a theme', () => {
@@ -81,11 +94,12 @@ describe('a change on the app clock', () => {
     for (const change of PLAYED) {
       const start = showing(change, 0, false);
       expect(start.done).toBe(false);
-      // A theme in the same room swaps its tree at the first moment; every other change begins on the old picture.
-      const atOnce = change.kind === 'theme' && !change.room;
+      // A theme in the same room swaps its tree at the first moment and a colour race keeps its tree; every other change
+      // begins on the old picture.
+      const atOnce = (change.kind === 'theme' && !change.room) || change.kind === 'colour';
       expect([start.tree, start.room, start.old]).toEqual(atOnce ? ['new', 'new', !change.tree] : ['old', 'old', true]);
       expect([start.turn, start.dark, start.fade]).toEqual([0, 0, null]);
-      expect(Object.values(start.come)).toEqual([0, 0, 0, 0, 0]);
+      expect(Object.values(start.come)).toEqual(change.kind === 'colour' ? [0, 1, 1, 1, 1] : [0, 0, 0, 0, 0]);
       expect(showing(change, -3, false)).toEqual(start);
       const length = changeLength(change, false);
       for (const t of [length, length + 0.001, length + 60, Infinity, NaN]) expect(showing(change, t, false)).toEqual(SETTLED);
@@ -118,6 +132,23 @@ describe('a change on the app clock', () => {
         expect(s.dark).toBeGreaterThanOrEqual(0);
         expect(s.dark).toBeLessThanOrEqual(1);
       }
+  });
+});
+
+describe('a change of colour set', () => {
+  it('sends the new colours racing up the strand from the bottom, the old ones lit above them', () => {
+    expect(changeLength(COLOUR, false)).toBe(COLOUR_RACE_S);
+    expect(COLOUR_RACE_S).toBeLessThanOrEqual(1);
+    const all = moments(COLOUR).filter((t) => t < COLOUR_RACE_S).map((t) => showing(COLOUR, t, false));
+    expect(rises(all.map((s) => s.come.lights))).toBe(true);
+    expect(all[0]!.come.lights).toBe(0);
+    expect(all[all.length - 1]!.come.lights).toBeGreaterThan(0.99);
+    // A race: the same speed all the way up the strand.
+    expect(showing(COLOUR, COLOUR_RACE_S / 4, false).come.lights).toBeCloseTo(0.25, 9);
+    expect(showing(COLOUR, COLOUR_RACE_S / 2, false).come.lights).toBeCloseTo(0.5, 9);
+    // Nothing else moves: the same tree in the same room, all that hangs on it in place, no turn, no dip, no fade.
+    for (const s of all) expect({ ...s, come: { ...s.come, lights: 1 }, old: false, done: true }).toEqual(SETTLED);
+    expect(all.every((s) => s.old && !s.done)).toBe(true);
   });
 });
 

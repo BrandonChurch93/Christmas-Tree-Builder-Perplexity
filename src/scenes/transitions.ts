@@ -1,13 +1,14 @@
 // How a change of design is played: the transition rules (kit/02-SUBJECT.md, States and how they change).
 // A species or height change turns the tree once and swaps at the moment it faces away, lights racing back up the new
 // tree. A room change is a short dip through dark. A theme change runs its parts in order over under a second: tree,
-// lights, ornaments, garland, topper, base. With reduced motion nothing turns, races or pops: the change cross-fades.
+// lights, ornaments, garland, topper, base. Another colour set races up the strand from the bottom (the same file, The
+// lights). With reduced motion nothing turns, races or pops: the change cross-fades.
 // Everything here is a pure function of the two designs and the time since the change began on the app clock, so any
 // moment of a change can be drawn alone and in any order, and the film can replay it exactly. Nothing here draws.
 import { sameDesign, type Catalogue, type Design } from '../app/design';
 
-/** How a change is played: not at all, at once, by the tree's turn, by the room's dip, or part by part. */
-export type ChangeKind = 'none' | 'plain' | 'tree' | 'room' | 'theme';
+/** How a change is played: not at all, at once, by a race up the strand, by the tree's turn, by the room's dip, or part by part. */
+export type ChangeKind = 'none' | 'plain' | 'colour' | 'tree' | 'room' | 'theme';
 
 /** What made the change: a theme applied whole (undoing one is a theme again), or one control. */
 export type ChangeCause = 'theme' | 'edit';
@@ -22,8 +23,10 @@ export interface Change {
 
 /**
  * What kind of change leads from one design to another. A theme is played part by part. One control that changes the
- * species or the height turns the tree; one that changes the room dips through dark; anything else shows at once.
- * A change of tree and room together is no single control, so it is played as a theme is.
+ * species or the height turns the tree; one that changes the room dips through dark; one that picks another colour set
+ * sends the new colours racing up the strand; anything else shows at once. The custom colour's own value is among what
+ * shows at once (a drag on a colour picker must not start a race at every step), as is a colour set on a tree that
+ * carries no lights. A change of tree and room together is no single control, so it is played as a theme is.
  */
 export function changeBetween(from: Design, to: Design, cause: ChangeCause, cat: Catalogue): Change {
   if (sameDesign(from, to, cat)) return { kind: 'none', tree: false, room: false };
@@ -32,6 +35,7 @@ export function changeBetween(from: Design, to: Design, cause: ChangeCause, cat:
   if (cause === 'theme' || (tree && room)) return { kind: 'theme', tree, room };
   if (tree) return { kind: 'tree', tree, room };
   if (room) return { kind: 'room', tree, room };
+  if (from.lightColour !== to.lightColour && to.lights > 0) return { kind: 'colour', tree, room };
   return { kind: 'plain', tree, room };
 }
 
@@ -40,6 +44,8 @@ export function changeBetween(from: Design, to: Design, cause: ChangeCause, cat:
 export const TREE_TURN_S = 1.5;
 /** A room change: down to dark in the first half, the swap at the darkest, back up in the second. */
 export const ROOM_DIP_S = 0.5;
+/** Another colour set races up the strand from the bottom in this time. */
+export const COLOUR_RACE_S = 0.75;
 /** What a tree is dressed in, in the order a theme brings it on after the tree itself. */
 export const DRESSING = ['lights', 'ornaments', 'garland', 'topper', 'base'] as const;
 export type Dressing = (typeof DRESSING)[number];
@@ -88,6 +94,7 @@ const settled = (): Showing => ({ done: true, tree: 'new', room: 'new', come: al
 export function changeLength(change: Change, reduced: boolean): number {
   if (change.kind === 'none' || change.kind === 'plain') return 0;
   if (reduced) return CROSS_FADE_S;
+  if (change.kind === 'colour') return COLOUR_RACE_S;
   if (change.kind === 'tree') return TREE_TURN_S;
   if (change.kind === 'room') return ROOM_DIP_S;
   return (change.room ? THEME_LEAD_S : 0) + THEME_S;
@@ -104,6 +111,8 @@ export function showing(change: Change, elapsed: number, reduced: boolean): Show
   if (t >= length) return settled();
   // Reduced motion: the new design whole, with the old picture fading off it. No turn, no race, no dip.
   if (reduced) return { ...settled(), done: false, fade: smooth(t / CROSS_FADE_S) };
+  // Another colour set: the tree and all that hangs on it stay; the new colours climb the strand, the old still lit above them.
+  if (change.kind === 'colour') return { ...settled(), done: false, come: { ...all(1), lights: clamp01(t / COLOUR_RACE_S) }, old: true };
   if (change.kind === 'tree') {
     const half = TREE_TURN_S / 2;
     const turn = (360 * smooth(t / TREE_TURN_S)) % 360;
