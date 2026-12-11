@@ -45,6 +45,8 @@ const REQUIRED: string[] = [
   'defaults.species', 'defaults.heightFt', 'defaults.snow', 'defaults.room', 'defaults.theme', 'defaults.preloader',
   'catalogue.species', 'catalogue.heightsFt', 'catalogue.snow', 'catalogue.bulbs', 'catalogue.lightColours',
   'catalogue.lightAmount.min', 'catalogue.lightAmount.max', 'catalogue.lightAmount.step', 'catalogue.lightAmount.default',
+  'catalogue.candleAmount.min', 'catalogue.candleAmount.max', 'catalogue.candleAmount.step', 'catalogue.candleAmount.default',
+  'typefaces.display', 'typefaces.interface',
   'catalogue.lightMotions', 'catalogue.ornamentFamilies', 'catalogue.finishes', 'catalogue.colours',
   'catalogue.ornamentSizes', 'catalogue.ornamentMax', 'catalogue.garlands', 'catalogue.garlandDrapes',
   'catalogue.garlandRows', 'catalogue.toppers', 'catalogue.topperSizes', 'catalogue.bases', 'catalogue.gifts',
@@ -196,6 +198,20 @@ export function validateConfig(input: unknown, opts: ValidateOptions = {}): stri
 
   const la = cat.lightAmount;
   if (!(la.min <= la.default && la.default <= la.max) || (la.default - la.min) % la.step !== 0) problems.push('catalogue.lightAmount.default is off its own range or step');
+  // The amount slider's stops (src/ui/amount.ts): 0, which is no lights, then lightAmount for a strand bulb; candleAmount
+  // for the Candle bulb. Every theme's amount sits on a stop of its own bulb, so the slider can show it.
+  const ca = cat.candleAmount;
+  if (!(ca.step > 0) || !(ca.min <= ca.default && ca.default <= ca.max) || (ca.default - ca.min) % ca.step !== 0 || (ca.max - ca.min) % ca.step !== 0) {
+    problems.push('catalogue.candleAmount.default is off its own range or step');
+  }
+  const onStop = (n: number, r: { min: number; max: number; step: number }): boolean => r.step > 0 && n >= r.min && n <= r.max && (n - r.min) % r.step === 0;
+  for (const t of cat.themes) {
+    const ok = t.bulb === 'candle' ? onStop(t.lights, ca) : t.lights === 0 || onStop(t.lights, la);
+    if (!ok) problems.push(`theme ${t.id}: ${t.lights} lights is not a stop of the amount slider for the ${t.bulb} bulb`);
+  }
+  for (const face of ['display', 'interface'] as const) {
+    if (!isStr(c.typefaces[face]) || /['";]/.test(c.typefaces[face])) problems.push(`typefaces.${face} is not the plain name of a typeface`);
+  }
 
   for (const t of cat.themes) {
     const w = `theme ${t.id}`;

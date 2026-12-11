@@ -33,7 +33,8 @@ import { guideOf } from './photo';
 import { icon } from './icons';
 import { freeArea, layoutLabel, pickLayout, type Layout } from './layout';
 import { buildStrand, loaderHtml, showProgress } from './loader';
-import { colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
+import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
+import { amountForBulb, lightStops } from './amount';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -539,7 +540,8 @@ export function mountUi(host: UiHost): Ui {
     const d = store.get();
     const view = host.view();
     if ((EDIT_NAMES as readonly string[]).includes(a)) {
-      commit(applyEdit(d, { [a]: v }, ctx));
+      // A change between a strand bulb and candles keeps the amount's place between Sparse and Lavish.
+      commit(applyEdit(d, a === 'bulb' ? { bulb: v, lights: amountForBulb(cat, d.bulb, v, d.lights) } : { [a]: v }, ctx));
       return;
     }
     switch (a) {
@@ -768,7 +770,13 @@ export function mountUi(host: UiHost): Ui {
     host.touch();
     const a = el.dataset.a;
     const d = store.get();
-    if ((SLIDERS as readonly string[]).includes(a)) commit(applyEdit(d, { [a]: Number(el.value) }, ctx), a);
+    // The amount slider runs over its stops by their place (src/ui/amount.ts); the two others over their own numbers.
+    if (a === 'lights') {
+      const stops = lightStops(cat, d.bulb);
+      const lights = stops[Math.min(stops.length - 1, Math.max(0, Math.round(Number(el.value))))]!;
+      el.setAttribute('aria-valuetext', amountText({ bulb: d.bulb, lights }));
+      commit(applyEdit(d, { lights }, ctx), a);
+    } else if ((SLIDERS as readonly string[]).includes(a)) commit(applyEdit(d, { [a]: Number(el.value) }, ctx), a);
     else if (a === 'customLight') commit(applyEdit(d, { lightColour: 'custom', customLight: el.value.toUpperCase() }, ctx), a);
     else if (a === 'brush-custom') {
       const colour = el.value.toUpperCase();

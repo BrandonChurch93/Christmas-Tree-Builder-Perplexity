@@ -2,6 +2,7 @@
 // `editDesign` (src/scenes/edits.ts), so what hangs on the tree is hung by the rule after every edit; a single ornament
 // goes through the placing rule (src/scenes/placing.ts); a theme comes in whole. Nothing here reads the page: the
 // functions are pure, and tests/ui-actions.test.ts holds every control to them.
+import { lightStops } from './amount';
 import { designFromTheme, firstDesign, removeOrnament, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
@@ -117,17 +118,20 @@ export function applySurprise(design: Design, step: string, turn: number, ctx: C
       return applyTheme(p(cat.themes.map((t) => t.id), 1, themeOf(design, ctx)), ctx);
     case 'Tree':
       return applyEdit(design, { species: p(cat.species.map((s) => s.id), 2, design.species), heightFt: p(cat.heightsFt, 3), snow: p(cat.snow.map((s) => s.id), 4) }, ctx);
-    case 'Lights':
+    case 'Lights': {
+      // The amount is a stop of the slider for the bulb that came up, and never the stop that is no lights.
+      const bulb = p(cat.bulbs.map((b) => b.id), 5, design.bulb);
       return applyEdit(
         design,
         {
-          bulb: p(cat.bulbs.map((b) => b.id), 5, design.bulb),
+          bulb,
           lightColour: p(cat.lightColours.map((c) => c.id).filter((id) => id !== 'custom'), 6),
-          lights: amount(cat.lightAmount, 7),
+          lights: p(lightStops(cat, bulb).filter((n) => n > 0), 7),
           motion: p(cat.lightMotions.map((m) => m.id), 8),
         },
         ctx,
       );
+    }
     case 'Garland':
       return applyEdit(design, { garland: p(cat.garlands, 9, design.garland ?? undefined), drape: p(cat.garlandDrapes, 10), rows: amount(cat.garlandRows, 11) }, ctx);
     case 'Topper':
