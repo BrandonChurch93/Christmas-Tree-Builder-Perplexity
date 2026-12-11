@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // npm run gate -- --phase N. Runs the machine lines of a phase's gate (kit/08-BUILD-ORDER.md) and prints
 // pass or fail for each. Lines that need a person's evidence are listed, never marked passed by this script.
+// --lock: on a machine where browser jobs take turns, each line that opens a browser waits for the browser lock by
+// itself and lets it go when it is done, so the tests and the build do not hold it. Do not run the whole gate under
+// that lock as well: the line would wait for its own caller.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,6 +24,9 @@ if (!gate) {
   console.error(`gate: say --phase N. Phases with machine lines: ${Object.keys(GATES).join(', ')}. Phases 4, 6 and 7 are met by evidence in kit/PROGRESS.md.`);
   process.exit(2);
 }
+const BROWSER_LINES = ['determinism', 'hostcheck'];
+const BROWSER_LOCK = '/tmp/ctb-browser.lock';
+const lock = process.argv.includes('--lock');
 const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
 const results = [];
 for (const [name, ...args] of gate.machine) {
@@ -29,7 +35,9 @@ for (const [name, ...args] of gate.machine) {
     results.push({ line: label, ok: false, says: 'not built yet' });
     continue;
   }
-  const run = spawnSync('npm', ['run', '-s', name, ...(args.length ? ['--', ...args] : [])], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const npmArgs = ['run', '-s', name, ...(args.length ? ['--', ...args] : [])];
+  const held = lock && BROWSER_LINES.includes(name);
+  const run = spawnSync(held ? 'flock' : 'npm', held ? ['-w', '1500', BROWSER_LOCK, 'npm', ...npmArgs] : npmArgs, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const lines = `${run.stdout || ''}\n${run.stderr || ''}`.replace(/\u001b\[[0-9;]*m/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
   const says = name === 'test' ? lines.filter((l) => /^Tests\s/.test(l)).pop() ?? lines.pop() ?? '' : lines.pop() ?? '';
   results.push({ line: label, ok: run.status === 0, says });
