@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "56546924758e33df77fea5d50298a0c05e24124ec81a57375729d1de158c0102",
+   "standInHash": "e321b6acb2dc5daca7fe83c3af85f1f750ebb17d1646b4ad3956c63f6f641a3f",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "17e584280a89f3a32677fc096c86fe891c441191460821b4010b540052ac66a8",
+   "standInHash": "d2ee8f361f1aded7b94b4dc1f29f6169d48ffa082ec7193ab9acd28b23c0accf",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/interfaceCues.ts"
    ],
-   "standInHash": "dfebd0d6c157790577f4629446e12af2836b4216bcaf1285a35f2a3c74683605",
+   "standInHash": "a71d5aea2c54c9f40af30f3257696cda07dbd9296c3f60c36dd3dd8cbf359df6",
    "note": "The cues are read into what the interface should show at each frame; the interface itself is not drawn in the film yet."
   },
   {

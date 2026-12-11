@@ -466,7 +466,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       tree,
       ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
-      camera: viewCamera(tree.height, view, frameFor, photoFor),
+      // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
+      camera: api.film && filmFrame ? filmFrame.camera : viewCamera(tree.height, view, frameFor, photoFor),
       window: frameFor,
     };
   };

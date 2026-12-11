@@ -15,7 +15,11 @@ export interface InterfaceState {
   /** The open step of the panel, by the catalogue's name for it; null when the shot shows no panel. */
   step: string | null;
   /** The choice the newest cue picked: its place among the shot's cues, and the catalogue id it names when it names one. */
-  picked: { index: number; id: string | null; words: string; ageSeconds: number } | null;
+  /**
+   * `at` is the hang point of the ornament the shot picks, for the shot that picks one (S07), so the interface can
+   * put its tag on it; null where the shot picks no ornament. The scene fills it in: it knows the design.
+   */
+  picked: { index: number; id: string | null; words: string; ageSeconds: number; at: number | null } | null;
   lightsOut: boolean;
   /** Photo mode, from the camera button's press on. */
   photo: boolean;
@@ -45,7 +49,7 @@ export function shotInterface(timeline: Timeline, shot: TimedShot, local: number
     const lists = [cat.lightColours, cat.themes, cat.species] as readonly (readonly { id: string; name: string }[])[];
     let id: string | null = null;
     for (const list of lists) id = id ?? namedIn(cue.do, list)?.id ?? null;
-    picked = { index: cue.index, id, words: cue.do, ageSeconds: local - at };
+    picked = { index: cue.index, id, words: cue.do, ageSeconds: local - at, at: null };
   }
   const word = SHOT_STEPS[shot.code];
   const lightsOut = shot.code === 'S19' || shot.code === 'S20';

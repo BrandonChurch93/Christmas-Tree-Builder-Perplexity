@@ -66,6 +66,9 @@ export function ballsOf(design: Design, cat: Catalogue): Ornament[] {
   return mirror.length ? mirror : gold.length ? gold : balls;
 }
 
+/** The interface shot that picks an ornament of the tree: the interface puts its tag on it. */
+export const PICKING_SHOT = 'S07';
+
 /** What the cameras look at on the tree a design stands on. */
 export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'formats' | 'catalogue'>): FilmSubjects {
   const tree: GrownTree = treeOf(design.species, design.heightFt, config.seed);
@@ -174,7 +177,10 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
       dark: look.dark,
       fade: null,
     };
-    const ui = shotInterface(timeline, shot, local, cat);
+    const cued = shotInterface(timeline, shot, local, cat);
+    // The ornament S07 picks is the one the macro of S06 hung first, by its hang point, once it hangs in the frame.
+    const tagged = shot.code === PICKING_SHOT && cued?.picked ? ornaments.find((o) => { const p = hangPoint(treeOf(design.species, design.heightFt, config.seed), o.at); return p.x === s!.ornament[0] && p.y === s!.ornament[1] && p.z === s!.ornament[2]; }) : undefined;
+    const ui = cued && cued.picked && tagged ? { ...cued, picked: { ...cued.picked, at: tagged.at } } : cued;
     // Where the interface is driven: the open step, lights out and photo mode go to the view. The lamps themselves
     // are drawn from the look, so the view's lights out stays off here and the room is not darkened twice.
     const view: View = ui ? { ...view0, step: ui.step ?? view0.step, photo: ui.photo } : view0;

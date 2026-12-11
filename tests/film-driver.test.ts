@@ -12,6 +12,7 @@ import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, ballsOf, createFilmDriver, filmS
 import { treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre } from '../src/world/ornaments/standin';
+import { hangPoint } from '../src/world/tree/grow';
 import { ROOM_SIZE, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
 import { firstView } from '../src/scenes/themes';
@@ -194,5 +195,25 @@ describe('the film on the scene', () => {
     const landed = driver(s17.startFrame / fps + 60 / config.film.bpm);
     expect(landed.camera.target[0]).toBeCloseTo(0, 6);
     expect(WHIP_FROM_DEG).toBeLessThan(0);
+  });
+  it('names the ornament S07 picks by its hang point, once it hangs, and no ornament in any other shot', () => {
+    const s07 = shot('S07');
+    let named = 0;
+    for (let f = s07.startFrame; f < s07.endFrame; f += 1) {
+      const fr = driver(f / fps);
+      const at = fr.ui?.picked?.at ?? null;
+      if (at === null) continue;
+      named += 1;
+      // It is an ornament of the frame's own design, drawn in this frame, and the one S06 hung first.
+      expect(fr.design.ornaments.some((o) => o.at === at), `frame ${f}`).toBe(true);
+      expect(fr.moment.ornaments.some((o) => o.at === at), `frame ${f}`).toBe(true);
+      const p = hangPoint(treeOf(fr.design.species, fr.design.heightFt, config.seed), at);
+      expect([p.x, p.y, p.z]).toEqual(filmSubjects(fr.design, config).ornament);
+    }
+    expect(named).toBe(s07.endFrame - s07.startFrame);
+    for (const s of tl.shots) {
+      if (s.code === 'S07') continue;
+      for (const f of [s.startFrame, s.endFrame - 1]) expect(driver(f / fps).ui?.picked?.at ?? null, s.code).toBeNull();
+    }
   });
 });
