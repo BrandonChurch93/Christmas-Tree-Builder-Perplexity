@@ -29,6 +29,18 @@ describe('config', () => {
     expect(broken((c) => (c.catalogue.themes[0].lights = 425)).join('\n')).toContain('425 lights');
     expect(broken((c) => (c.catalogue.themes[0].heightFt = 9)).join('\n')).toContain('height 9');
   });
+  it('fails when the candle amounts are off their step, or a theme sits on no stop of the amount slider', () => {
+    expect(broken((c) => delete c.catalogue.candleAmount).join('\n')).toContain('missing key: catalogue.candleAmount.min');
+    expect(broken((c) => (c.catalogue.candleAmount.default = 25)).join('\n')).toContain('catalogue.candleAmount.default');
+    expect(broken((c) => (c.catalogue.candleAmount.max = 50)).join('\n')).toContain('catalogue.candleAmount.default');
+    const candle = (c: Any): Any => c.catalogue.themes.find((t: Any) => t.bulb === 'candle');
+    expect(broken((c) => (candle(c).lights = 26)).join('\n')).toContain('26 lights is not a stop');
+    expect(broken((c) => (c.catalogue.themes.find((t: Any) => t.bulb !== 'candle').lights = 25)).join('\n')).toContain('25 lights is not a stop');
+  });
+  it('fails on a typeface with no plain name', () => {
+    expect(broken((c) => delete c.typefaces.display).join('\n')).toContain('missing key: typefaces.display');
+    expect(broken((c) => (c.typefaces.interface = "Satoshi', serif")).join('\n')).toContain('typefaces.interface');
+  });
   it('fails on defaults that do not exist', () => {
     expect(broken((c) => (c.defaults.species = 'palm')).join('\n')).toContain('defaults.species');
     expect(broken((c) => (c.defaults.room = 'garage')).join('\n')).toContain('defaults.room');

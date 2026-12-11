@@ -3,10 +3,12 @@
 // DISPLAY_FAMILY from here so it is lettered in the display face of the interface.
 // fontsReady is the promise a page awaits before its first frame, so nothing is drawn in a fallback face.
 
-/** The face of the controls and the text. */
-export const UI_FAMILY = 'Satoshi';
-/** The display face: the title of the preloader, the caption of photo mode, the film's end title. */
-export const DISPLAY_FAMILY = 'Boska';
+import raw from '../../config/showcase.json';
+
+/** The face of the controls and the text, as the config names it (`typefaces.interface`). */
+export const UI_FAMILY: string = raw.typefaces.interface;
+/** The display face (`typefaces.display`): the title of the preloader, the caption of photo mode, the film's end title. */
+export const DISPLAY_FAMILY: string = raw.typefaces.display;
 /** What stands in when the display face cannot be had, in the order the style sheet names them. */
 export const DISPLAY_FALLBACK = "Georgia, 'Times New Roman', serif";
 

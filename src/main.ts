@@ -6,6 +6,8 @@ import { createTestScene } from './scenes/testScene';
 import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
 import { firstView } from './scenes/themes';
+import { createLevelMeter, pixelRatioFor } from './scenes/levels';
+import { frameFormat } from './ui/photo';
 import { installApi } from './capture/api';
 import { createEaser, type Easer } from './app/easing';
 import { installGestures } from './app/input';
@@ -50,7 +52,7 @@ function start(): void {
   const asked = params.get('mode');
   const mode: Mode = asked === 'capture' || asked === 'autopilot' || asked === 'probe' ? asked : 'live';
   document.body.dataset.mode = mode;
-  const level = mode === 'capture' ? 'high' : pickLevel(config);
+  let level: LevelName = mode === 'capture' ? 'high' : pickLevel(config);
 
   // The designed scene opens unless the page names the test scene.
   const blockout = params.get('scene') !== 'test';
@@ -84,7 +86,7 @@ function start(): void {
     store = createDesignStore(firstDesign, { catalogue: cat, defaults: config.defaults, hang, storage });
     firstDesign = store.get();
   }
-  const scene: AppScene = blockout ? createBlockout(config, firstDesign) : createTestScene(renderer.gl, config.seed);
+  const scene: AppScene = createStudy ? createStudy(config.seed, params.get('study')) : blockout ? createBlockout(config, firstDesign) : createTestScene(renderer.gl, config.seed);
 
   // The test scene sheds twigs on lighter devices, in step with the triangle budgets in the config.
   const share = config.levels[level].maxTriangles / config.levels.high.maxTriangles;
@@ -119,7 +121,7 @@ function start(): void {
   }
 
   const fit = () => {
-    const ratio = Math.min(window.devicePixelRatio || 1, config.levels[level].pixelRatioMax);
+    const ratio = pixelRatioFor(config.levels, level, window.devicePixelRatio || 1);
     const w = Math.max(2, Math.floor(window.innerWidth * ratio));
     const h = Math.max(2, Math.floor(window.innerHeight * ratio));
     renderer.setSize(w, h);
@@ -160,7 +162,6 @@ function start(): void {
   let ui: Ui | null = null;
   let fps = 0;
   let clock = 0;
-  let shots = 0;
   if (withUi && store && easer && scene.view) {
     const e = easer;
     const s = store;
@@ -177,12 +178,12 @@ function start(): void {
       },
       play: (design, cause) => api.play(design, cause),
       touch: () => e.touch(),
-      photo: () => {
-        // The picture is drawn again in this task, since the browser clears the canvas after it shows a frame.
-        renderer.render(scene, { time: clock, shutter: 0, samples: 1, frameIndex: shots++ });
-        const size = renderer.size;
-        return { url: api.png(), width: size.width, height: size.height };
+      // Save image: the guide alone, at the size of the frame's format, as the scene shows it at this moment.
+      photo: async (frame) => {
+        const shot = await api.photo(frameFormat(frame), 'look', clock);
+        return { url: shot.png, width: shot.width, height: shot.height };
       },
+      photoFrame: (rect) => api.setPhotoFrame(rect),
       stats: () => ({ fps, level, triangles: scene.counts.triangles }),
       // Where a hang point is in the window, and which one is under a point of it (src/scenes/pointing.ts).
       place: (at) => scene.place?.(at) ?? null,
@@ -219,8 +220,21 @@ function start(): void {
   let frames = 0;
   let counted = 0;
   let windowStart = -1;
+  // The visit is watched (src/scenes/levels.ts): the meter is fed the time of every frame and says when the page has
+  // to step to a lighter level. A level named in the address stays as named, and so does every page that is not live.
+  const meter = mode === 'live' && params.get('level') === null ? createLevelMeter(config.levels, level) : null;
+  let lastFrame = -1;
   const loop = (now: number) => {
     if (first < 0) first = now;
+    if (meter && lastFrame >= 0) {
+      const next = meter.push(now - lastFrame);
+      if (next !== null && next !== level) {
+        level = next;
+        api.setLevel(level);
+        fit();
+      }
+    }
+    lastFrame = now;
     const t = (now - first) / 1000;
     easer?.frame(t, calm?.matches ?? false);
     clock = t;
@@ -252,4 +266,11 @@ function start(): void {
   requestAnimationFrame(loop);
 }
 
-start();
+// The study scene (?scene=study, src/world/study): one part alone on a dark ground. Loaded only when asked for.
+let createStudy: typeof import('./world/study/scene').createStudy | null = null;
+if (params.get('scene') === 'study') {
+  void import('./world/study/scene').then((m) => {
+    createStudy = m.createStudy;
+    start();
+  });
+} else start();
