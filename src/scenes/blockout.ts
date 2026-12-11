@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { Config } from '../core/config';
 import { colourHex, familyOf, type Design, type Ornament } from '../app/design';
-import { openingView, type View } from '../app/view';
+import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
@@ -16,7 +16,7 @@ import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
-import { EYE_ABOVE_MIDDLE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, frameTree, type FramedCamera } from './framing';
+import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameTree, type FramedCamera } from './framing';
 import type { AppScene, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
@@ -48,27 +48,63 @@ export function firstViewCamera(treeHeight: number): StillCamera {
   return { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back };
 }
 
-/** The nearest the camera comes to the trunk line, in metres. A first number: the camera's limits are settled with the camera (item 7). */
+/** The nearest the camera comes to the trunk line, in metres, when it looks at the height the first view looks at or above it. */
 export const VIEW_NEAREST = 0.9;
+/** The lowest height a close view looks at, in metres above the floor: the foot of the tree, where the base and the gifts are. */
+export const VIEW_AIM_LOW = 0;
+
+function aimFrom(eye: number, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): number {
+  const top = treeHeight + TOPPER_ROOM / 2;
+  const reach = view.tilt < 0 ? (view.tilt / TILT_MIN) * (top - eye) : (view.tilt / TILT_MAX) * (VIEW_AIM_LOW - eye);
+  return eye + view.closer * reach;
+}
+
+function nearestFrom(eye: number, treeHeight: number, aim: number): number {
+  return VIEW_NEAREST + (Math.max(0, eye - aim) * FLOOR_RADIUS) / treeHeight;
+}
+
+/**
+ * The height a view looks at, in metres above the floor. From afar it is the first view's, a little above the middle of
+ * the tree, at every tilt. As the camera comes closer the tilt carries the point looked at along the tree, the way a
+ * person standing near a tree looks up at its topper and down at its gifts: looking up as far as the tilt goes, the
+ * closest view looks at the middle of the room kept for a topper; looking down as far as it goes, at VIEW_AIM_LOW.
+ * So the topper and the base can be reached at every closeness, and the camera nears neither the ceiling nor the floor.
+ */
+export function viewAim(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): number {
+  return aimFrom(treeHeight / 2 + FIRST_VIEW_ABOVE_MIDDLE, treeHeight, view);
+}
+
+/**
+ * The nearest the camera comes to the trunk line when it looks at a height. At the first view's height and above it
+ * that is VIEW_NEAREST. Below it the tree, its base and its gifts reach farther out, so the camera keeps the distance it
+ * has there from the cone that runs from the edge of the floor disc (FLOOR_RADIUS) to the tip of the tree.
+ */
+export function viewNearest(treeHeight: number, aim: number): number {
+  return nearestFrom(treeHeight / 2 + FIRST_VIEW_ABOVE_MIDDLE, treeHeight, aim);
+}
 
 /**
  * Where the camera stands for a view: the first view's camera, lifted on an arc by the view's tilt and brought closer.
- * Coming closer it also turns from the first view's framing (the trunk right of centre) to the trunk itself, so the
- * closest view looks at the tree and not past it. The view's turn does not move the camera: it turns the tree.
+ * Coming closer, the point it looks at follows the tilt along the tree (viewAim), the nearest distance follows the
+ * height of that point (viewNearest), and the trunk line keeps its place across the picture, so a close view looks at
+ * the tree where the interface leaves it free and not past it. The view's turn does not move the camera: it turns the tree.
  *
  * With a window it starts from the camera the framing rule gives that window (src/scenes/framing.ts) in place of the
  * first view's, and keeps that frame's lens and its shift at every tilt and closeness, so the point looked at stays
- * in the middle of the part of the window the interface leaves free. With no window it starts from the first view.
+ * in the middle of the part of the window the interface leaves free. Above a sheet that part shows about as much of
+ * the tree as the first view's lens shows on a desktop (tests/view.test.ts), so a close view there needs no narrower
+ * lens. With no window it starts from the first view.
  */
 export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null): FramedCamera {
   const first: FramedCamera = size ? frameTree(size.width, size.height, treeHeight).camera : { ...firstViewCamera(treeHeight), shift: [0, 0] };
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
-  const across = first.target[0] * (1 - view.closer);
   const eye = first.target[1];
-  const dist = back + (VIEW_NEAREST - back) * view.closer;
+  const aim = aimFrom(eye, treeHeight, view);
+  const dist = back + (nearestFrom(eye, treeHeight, aim) - back) * view.closer;
+  const across = first.target[0] * (dist / back);
   const tilt = (view.tilt * Math.PI) / 180;
-  return { position: [across, eye + dist * Math.sin(tilt), dist * Math.cos(tilt)], target: [across, eye, 0], fov: first.fov, aperture: 0, focus: dist, shift: first.shift };
+  return { position: [across, aim + dist * Math.sin(tilt), dist * Math.cos(tilt)], target: [across, aim, 0], fov: first.fov, aperture: 0, focus: dist, shift: first.shift };
 }
 
 /** The tree's turn for a view, in radians about the up axis: above 0 the near side of the tree goes to the right. */

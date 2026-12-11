@@ -5,11 +5,12 @@ import type { Config } from '../src/core/config';
 import { firstDesign, hangOrnament, defaultOrnament, type Design } from '../src/app/design';
 import { TILT_MAX, TILT_MIN, changeView, openingView, repairView, sameView, viewFor, wrapTurn, type View } from '../src/app/view';
 import type * as THREE from 'three';
-import { VIEW_NEAREST, createBlockout, firstViewCamera, inFrame, lampsShown, roomLevel, viewCamera, viewTurn } from '../src/scenes/blockout';
-import { frameTree } from '../src/scenes/framing';
+import { VIEW_AIM_LOW, VIEW_NEAREST, createBlockout, firstViewCamera, inFrame, lampsShown, roomLevel, viewAim, viewCamera, viewNearest, viewTurn } from '../src/scenes/blockout';
+import { FLOOR_RADIUS, HERO_TRUNK_AT, TOPPER_ROOM, frameTree, placeInFrame, type FramedCamera } from '../src/scenes/framing';
 import { firstView } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
 import { ROOM_SIZE } from '../src/world/rooms/plan';
+import { reachAt } from '../src/world/tree/grow';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -111,9 +112,11 @@ describe('the view in the blockout', () => {
     for (const h of heights) expect(viewCamera(h, repairView({ turn: 123 }, cat))).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
   });
 
-  it('comes closer along a straight line to the trunk, ends at the nearest distance and looks at the trunk there', () => {
+  it('comes closer along a straight line to the trunk line, ends at the nearest distance and keeps the trunk where the first view has it', () => {
     for (const h of heights) {
       const first = firstViewCamera(h);
+      const at = inFrame(first, 16 / 9, [0, h / 2, 0]).x;
+      expect(at).toBeCloseTo(HERO_TRUNK_AT, 9);
       let last = first.position[2];
       for (const closer of [0.1, 0.25, 0.5, 0.75, 0.9, 1]) {
         const c = viewCamera(h, { tilt: 0, closer });
@@ -124,32 +127,87 @@ describe('the view in the blockout', () => {
         expect(c.position[0]).toBe(c.target[0]);
         expect(c.fov).toBe(first.fov);
         expect(c.focus).toBeCloseTo(c.position[2], 12);
+        // The trunk line keeps its place across the picture at every closeness: the camera looks at the tree, not past it.
+        expect(inFrame(c, 16 / 9, [0, h / 2, 0]).x).toBeCloseTo(at, 9);
       }
       const near = viewCamera(h, { tilt: 0, closer: 1 });
       expect(near.position[2]).toBeCloseTo(VIEW_NEAREST, 12);
-      expect(Math.abs(near.target[0])).toBe(0);
-      // The trunk line, which the first view holds right of centre, is in the middle of the closest view.
-      expect(inFrame(first, 16 / 9, [0, h / 2, 0]).x).toBeGreaterThan(0.55);
-      expect(inFrame(near, 16 / 9, [0, h / 2, 0]).x).toBeCloseTo(0.5, 9);
+      expect(near.target[0]).toBeCloseTo((first.target[0] * VIEW_NEAREST) / first.position[2], 12);
+      expect(Math.abs(near.target[0])).toBeGreaterThan(0.05);
     }
   });
 
-  it('tilts on an arc over the point it looks at, and stays under the ceiling and over the floor at every tilt', () => {
+  it('looks up at the topper and down at the foot of the tree as it comes closer, and from afar looks where the first view looks', () => {
+    for (const h of heights) {
+      const eye = firstViewCamera(h).target[1];
+      for (const tilt of [TILT_MIN, -5, 0, 5, TILT_MAX]) expect(viewAim(h, { tilt, closer: 0 })).toBe(eye);
+      for (const closer of [0, 0.3, 1]) expect(viewAim(h, { tilt: 0, closer })).toBe(eye);
+      expect(viewAim(h, { tilt: TILT_MIN, closer: 1 })).toBeCloseTo(h + TOPPER_ROOM / 2, 12);
+      expect(viewAim(h, { tilt: TILT_MAX, closer: 1 })).toBeCloseTo(VIEW_AIM_LOW, 12);
+      // Higher the more it looks up, lower the more it looks down, and farther from the first view's height the closer it comes.
+      for (const closer of [0.25, 0.5, 1]) {
+        let last = Infinity;
+        for (let tilt = TILT_MIN; tilt <= TILT_MAX; tilt += 1) {
+          const a = viewAim(h, { tilt, closer });
+          expect(a).toBeLessThan(last);
+          last = a;
+        }
+        expect(viewAim(h, { tilt: TILT_MIN, closer }) - eye).toBeCloseTo(closer * (h + TOPPER_ROOM / 2 - eye), 12);
+        expect(eye - viewAim(h, { tilt: TILT_MAX, closer })).toBeCloseTo(closer * (eye - VIEW_AIM_LOW), 12);
+      }
+      // The nearest distance: VIEW_NEAREST at the first view's height and above it; below it more, by the cone from the floor disc's edge to the tip.
+      expect(viewNearest(h, eye)).toBe(VIEW_NEAREST);
+      expect(viewNearest(h, h + TOPPER_ROOM)).toBe(VIEW_NEAREST);
+      expect(viewNearest(h, 0)).toBeCloseTo(VIEW_NEAREST + (eye * FLOOR_RADIUS) / h, 12);
+      expect(viewNearest(h, eye / 2)).toBeCloseTo((VIEW_NEAREST + viewNearest(h, 0)) / 2, 12);
+    }
+  });
+
+  it('tilts on an arc over the point it looks at, and stays under the ceiling and over the floor at every tilt and closeness', () => {
     for (const h of heights) {
       const first = firstViewCamera(h);
-      for (const closer of [0, 0.5, 1]) {
+      for (const closer of [0, 0.25, 0.5, 0.75, 1]) {
         const level = viewCamera(h, { tilt: 0, closer });
         for (const tilt of [TILT_MIN, -5, 5, TILT_MAX]) {
           const c = viewCamera(h, { tilt, closer });
           const d = Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]);
-          expect(d).toBeCloseTo(level.position[2], 9);
-          expect(c.target).toEqual(level.target);
-          expect(Math.sign(c.position[1] - first.position[1])).toBe(Math.sign(tilt));
+          // It looks down by the tilt, from the distance its closeness and the height it looks at give it.
+          expect((Math.asin((c.position[1] - c.target[1]) / d) * 180) / Math.PI).toBeCloseTo(tilt, 9);
+          expect(c.position[0]).toBe(c.target[0]);
+          expect(c.target[2]).toBe(0);
+          expect(c.target[1]).toBeCloseTo(viewAim(h, { tilt, closer }), 12);
+          expect(d).toBeCloseTo(first.position[2] + (viewNearest(h, c.target[1]) - first.position[2]) * closer, 9);
+          expect(c.focus).toBeCloseTo(d, 12);
+          expect(c.fov).toBe(first.fov);
           expect(c.position[1]).toBeLessThan(ROOM_SIZE.height - 0.1);
           expect(c.position[1]).toBeGreaterThan(0.1);
+          if (closer === 0) {
+            // From afar the tilt is an arc over the point the first view looks at.
+            expect(d).toBeCloseTo(level.position[2], 9);
+            expect(c.target).toEqual(level.target);
+            expect(Math.sign(c.position[1] - first.position[1])).toBe(Math.sign(tilt));
+          }
         }
       }
     }
+  });
+
+  it('keeps clear of every tree at the closest view, at every tilt', () => {
+    let least = Infinity;
+    for (const sp of cat.species) {
+      for (const ft of cat.heightsFt) {
+        const tree = treeOf(sp.id, ft, config.seed);
+        for (let tilt = TILT_MIN; tilt <= TILT_MAX; tilt += 0.5) {
+          const c = viewCamera(tree.height, { tilt, closer: 1 });
+          const from = Math.hypot(c.position[0], c.position[2]);
+          // Clear of the tree's own outline at the camera's height, and of the cone from the floor disc's edge to the tip.
+          least = Math.min(least, from - reachAt(tree, c.position[1]));
+          expect(from - FLOOR_RADIUS * Math.max(0, 1 - c.position[1] / tree.height)).toBeGreaterThan(0.3);
+        }
+      }
+    }
+    expect(least).toBeGreaterThan(0.3);
+    expect(least).toBeLessThan(VIEW_NEAREST);
   });
 
   it('draws the room at its darkest with the lights out and leaves the design its lamps', () => {
@@ -244,15 +302,71 @@ describe('the view framed for a window', () => {
     for (const h of heights) {
       for (const [width, height] of windows) {
         const framed = frameTree(width, height, h).camera;
-        for (const v of [{ tilt: 0, closer: 0.5 }, { tilt: 12, closer: 0 }, { tilt: -5, closer: 1 }]) {
+        for (const v of [{ tilt: 0, closer: 0.5 }, { tilt: 12, closer: 0 }, { tilt: -5, closer: 1 }, { tilt: 15, closer: 1 }]) {
           const c = viewCamera(h, v, { width, height });
           expect(c.fov).toBe(framed.fov);
           expect(c.shift).toEqual(framed.shift);
-          expect(c.target[1]).toBe(framed.target[1]);
-          // It comes closer from where that frame's camera stands, to the same nearest distance.
+          // It looks at the first view's height until it is both tilted and closer, then where the tilt carries it.
+          if (v.tilt === 0 || v.closer === 0) expect(c.target[1]).toBe(framed.target[1]);
+          expect(c.target[1]).toBeCloseTo(viewAim(h, v), 12);
+          // It comes closer from where that frame's camera stands, to the nearest distance of the height it looks at.
           const dist = Math.hypot(c.position[1] - c.target[1], c.position[2]);
-          expect(dist).toBeCloseTo(framed.position[2] + (VIEW_NEAREST - framed.position[2]) * v.closer, 9);
+          expect(dist).toBeCloseTo(framed.position[2] + (viewNearest(h, c.target[1]) - framed.position[2]) * v.closer, 9);
         }
+      }
+    }
+  });
+
+  it('keeps the topper in the picture when it looks up and the base when it looks down, at every closeness and in every window', () => {
+    const place = (c: FramedCamera, aspect: number, p: readonly [number, number, number]): { x: number; y: number } => {
+      const q = inFrame(c, aspect, p);
+      return { x: q.x + c.shift[0], y: q.y + c.shift[1] };
+    };
+    for (const h of heights) {
+      for (const [width, height] of windows) {
+        const aspect = width / height;
+        const framed = frameTree(width, height, h);
+        // A point's place through a tilted camera is measured as the framing rule measures it through a level one.
+        const rest = place(framed.camera, aspect, [0, h, 0]);
+        expect(rest.x).toBeCloseTo(placeInFrame(framed.camera, aspect, [0, h, 0]).x, 9);
+        expect(rest.y).toBeCloseTo(placeInFrame(framed.camera, aspect, [0, h, 0]).y, 9);
+        for (const closer of [0, 0.25, 0.5, 0.75, 1]) {
+          for (const tilt of [TILT_MIN, -4, 0, 6, TILT_MAX]) {
+            // The trunk line, at the height looked at, keeps its place across the picture.
+            const c = viewCamera(h, { tilt, closer }, { width, height });
+            expect(place(c, aspect, [0, c.target[1], 0]).x).toBeCloseTo(rest.x, 9);
+          }
+          // Looking up as far as it goes: the tip of the tree and the top of the room kept for a topper.
+          const up = viewCamera(h, { tilt: TILT_MIN, closer }, { width, height });
+          for (const y of [h, h + TOPPER_ROOM]) {
+            const at = place(up, aspect, [0, y, 0]);
+            expect(at.y).toBeGreaterThan(0);
+            expect(at.y).toBeLessThan(framed.free.bottom);
+          }
+          // Looking down as far as it goes: the foot of the tree, and the front edge of the widest base, 0.6 m before the trunk.
+          const down = viewCamera(h, { tilt: TILT_MAX, closer }, { width, height });
+          for (const z of [0, 0.6]) {
+            const at = place(down, aspect, [0, 0, z]);
+            expect(at.y).toBeGreaterThan(0);
+            expect(at.y).toBeLessThan(framed.free.bottom);
+            expect(at.x).toBeGreaterThan(framed.free.left);
+            expect(at.x).toBeLessThan(framed.free.right);
+          }
+        }
+      }
+    }
+  });
+
+  it('shows above a sheet about as much of the tree as the first view shows on a desktop, so a close view keeps the lens of its frame', () => {
+    const hero = Math.tan((frameTree(1920, 1080, 2.286).camera.fov * Math.PI) / 360);
+    for (const h of heights) {
+      for (const [width, height] of [[834, 1194], [390, 844]] as const) {
+        const framed = frameTree(width, height, h);
+        expect(framed.layout).toBe('sheet');
+        // At one distance: the height of the picture from the top of the window down to the sheet, against the first view's whole frame.
+        const share = (framed.free.bottom * Math.tan((framed.camera.fov * Math.PI) / 360)) / hero;
+        expect(share).toBeGreaterThan(0.95);
+        expect(share).toBeLessThan(1.1);
       }
     }
   });
