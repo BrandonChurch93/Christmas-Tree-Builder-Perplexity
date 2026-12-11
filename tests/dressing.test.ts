@@ -8,7 +8,7 @@ import { ROOM_SIZE, TREE_CLEARANCE } from '../src/world/rooms/plan';
 import { buildStandInOrnaments, ornamentCentre, ornamentShape, ORNAMENT_HOOK, ORNAMENT_SHAPES, ORNAMENT_WIDTH, type OrnamentSpec } from '../src/world/ornaments/standin';
 import {
   baseEdge, baseHeightAt, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, cascadeStrands,
-  GARLAND_FLOATS, GARLAND_OUT, GARLAND_PIECES, GIFT_GAP, layNamedGarland, packGifts, STAND, TOPPER_HEIGHT, TOPPER_SEAT, TOPPER_SHAPES, topperBox,
+  CASCADE_APART, GARLAND_FLOATS, GARLAND_OUT, GARLAND_PIECES, GIFT_GAP, layNamedGarland, packGifts, STAND, TOPPER_HEIGHT, TOPPER_SEAT, TOPPER_SHAPES, topperBox,
   type Gift,
 } from '../src/world/trim/standin';
 
@@ -60,6 +60,26 @@ describe('the stand-in ornaments', () => {
       const family = mesh.userData.family as string;
       if (family === 'pin') {
         expect(mesh.count).toBe(tall.hangCount);
+        // Each pin runs from one hang point straight down to the top of the ornament below it, and every hang point has one.
+        const pinned = new Set<number>();
+        for (let i = 0; i < mesh.count; i += 1) {
+          const box = instanceBox(mesh, i);
+          const top = new THREE.Vector3((box.max.x + box.min.x) / 2, box.max.y, (box.max.z + box.min.z) / 2);
+          let nearest = Infinity;
+          let which = -1;
+          for (const s of specs) {
+            const d = top.distanceTo(hangPoint(tall, s.at) as unknown as THREE.Vector3);
+            if (d < nearest) {
+              nearest = d;
+              which = s.at;
+            }
+          }
+          expect(nearest, `pin ${i}`).toBeLessThan(1e-5);
+          expect(box.max.y - box.min.y, `pin ${i}`).toBeCloseTo(ORNAMENT_HOOK, 5);
+          expect(box.max.x - box.min.x, `pin ${i}`).toBeLessThan(0.005);
+          pinned.add(which);
+        }
+        expect(pinned.size).toBe(tall.hangCount);
         continue;
       }
       const mine = specs.filter((s) => s.family === family);
@@ -172,6 +192,26 @@ describe('the stand-in garland', () => {
       }
       expect(turned / (2 * Math.PI), `${rows} rows`).toBeGreaterThan(rows - 0.1);
       expect(turned / (2 * Math.PI), `${rows} rows`).toBeLessThan(rows + 0.02);
+    }
+  });
+
+  it('starts the strands of a cascade where the tree is wide enough to hold them side by side', () => {
+    for (const tree of trees) {
+      for (let rows = cat.garlandRows.min; rows <= cat.garlandRows.max; rows += 1) {
+        const run = layNamedGarland(tree, 'Tinsel', 'Cascade', rows);
+        if (run.count === 0) continue;
+        expect(run.runs).toBe(cascadeStrands(rows));
+        let top = -Infinity;
+        let r = 0;
+        for (let i = 0; i < run.count; i += 1) {
+          const y = run.pieces[i * GARLAND_FLOATS + 1]!;
+          if (y > top) {
+            top = y;
+            r = Math.hypot(run.pieces[i * GARLAND_FLOATS]!, run.pieces[i * GARLAND_FLOATS + 2]!);
+          }
+        }
+        expect((2 * Math.PI * r) / cascadeStrands(rows), `${label(tree)}, ${rows} rows`).toBeGreaterThanOrEqual(CASCADE_APART - 1e-6);
+      }
     }
   });
 
@@ -349,6 +389,8 @@ describe('the stand-in gifts', () => {
             for (const [x, z] of corners(g)) expect(Math.hypot(x, z), `${what}, gift ${i}`).toBeLessThanOrEqual(TREE_CLEARANCE);
             expect(g.height, `${what}, gift ${i}`).toBeLessThanOrEqual(tree.lowest - SKIRT_DROP);
             expect(Math.min(g.width, g.depth, g.height)).toBeGreaterThan(0.05);
+            // After the first, they go to its right and to its left in turn.
+            if (i > 0) expect(Math.sign(g.x), `${what}, gift ${i}`).toBe(i % 2 === 1 ? 1 : -1);
             for (let j = i + 1; j < gifts.length; j += 1) {
               // Grown by half the gap each, they still do not overlap: so they stand at least the gap apart.
               expect(overlap(corners(g, GIFT_GAP / 2), corners(gifts[j]!, GIFT_GAP / 2)), `${what}, gifts ${i} and ${j}`).toBe(false);
@@ -389,6 +431,12 @@ describe('the stand-in gifts', () => {
       expect(box.max.x).toBeCloseTo(Math.max(...xs), 5);
       expect(box.min.z).toBeCloseTo(Math.min(...zs), 5);
       expect(box.max.z).toBeCloseTo(Math.max(...zs), 5);
+      // The box is turned the way the rule turned it: one named corner is where the test's own sums put it.
+      const placed = new THREE.Matrix4();
+      boxes!.getMatrixAt(i, placed);
+      const corner = new THREE.Vector3(0.5, 0, 0.5).applyMatrix4(placed);
+      expect(corner.x).toBeCloseTo(corners(g)[2]![0], 5);
+      expect(corner.z).toBeCloseTo(corners(g)[2]![1], 5);
       boxes!.getColorAt(i, colour);
       expect(`#${colour.getHexString().toUpperCase()}`).toBe(paper[1].toUpperCase());
       ribbons!.getColorAt(i * 2 + 1, colour);

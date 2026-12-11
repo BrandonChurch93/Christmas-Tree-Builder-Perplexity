@@ -168,6 +168,14 @@ describe('the blockout, dressed', () => {
       [cat.ornamentFamilies[4]!.id, 1],
       ['pin', 4],
     ]);
+    // A new colour or a new size alone redraws the ornaments, and nothing else.
+    before = now();
+    show({ ornaments: b.design.ornaments.map((o, i) => (i === 0 ? { ...o, colour: cat.colours[5]![0]! } : o)) });
+    expect(changed(before)).toEqual(['ornaments']);
+    before = now();
+    show({ ornaments: b.design.ornaments.map((o, i) => (i === 1 ? { ...o, size: o.size === 'Large' ? 'Small' : 'Large' } : o)) });
+    expect(changed(before)).toEqual(['ornaments']);
+    expect(b.counts.ornaments).toBe(4);
 
     before = now();
     show({ garland: cat.garlands[4], drape: 'Spiral', rows: cat.garlandRows.max });
@@ -189,6 +197,20 @@ describe('the blockout, dressed', () => {
     before = now();
     show({ topperGlow: !b.design.topperGlow });
     expect(changed(before)).toEqual([]);
+    // In a dark room with no bulbs, a topper with its glow on is still drawn bright, and one with it off is not.
+    const level = (part: string): number => ((one(b, part).children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.r;
+    const lampsBefore = { lamps: b.design.lamps, lights: b.design.lights, switches: b.design.switches };
+    const baseBright = (show({ lamps: 100 }), level('base'));
+    show({ lamps: 5, lights: 0, switches: [false, false], topperGlow: true });
+    expect(level('topper')).toBeGreaterThanOrEqual(0.95);
+    show({ topperGlow: false });
+    expect(level('topper')).toBeLessThan(0.6);
+    expect(level('topper')).toBeGreaterThan(0);
+    expect(level('topper')).toBeCloseTo(level('ornaments'), 9);
+    // What stands on the floor dims with the lamps.
+    expect(level('base')).toBeLessThan(baseBright * 0.5);
+    expect(level('gifts')).toBeCloseTo(level('base'), 9);
+    show(lampsBefore);
 
     before = now();
     show({ paper: cat.papers[2]![0] });
