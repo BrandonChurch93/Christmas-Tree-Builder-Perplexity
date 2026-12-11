@@ -26,13 +26,14 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
   return cam([at[0] + Math.sin(a) * Math.cos(l) * distance, at[1] + Math.sin(l) * distance, at[2] + Math.cos(a) * Math.cos(l) * distance], at, fov, aperture);
 };
 
+// The close cameras (t1c, m1, m2, close) aim at a twig and at hang points of the real Fraser fir, grown with the switch on.
 /** The fixed views: the approved picture each is set beside, the size of the picture, the design, and the camera. */
 export const VIEWS = [
   { id: 'hero', key: 'S1e', size: [1600, 893], note: 'the hero wide, the first view of the scene' },
   { id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30), note: 'the whole Fraser fir' },
-  { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.42, 0.62, 0.52], 0.3, 34, 0.003, 20, 48), note: 'the close branch' },
-  { id: 'm1', key: 'M1', size: [1600, 893], camera: outside([-0.325, 0.981, 0.347], 0.2, 24, 0.006, -14, 6), note: 'a hook on a twig' },
-  { id: 'm2', key: 'M2', size: [1600, 893], camera: outside([0.282, 0.72, 0.347], 0.24, 30, 0.006, 10, 4), note: 'the room in a gold ball' },
+  { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.414, 0.736, 0.449], 0.3, 34, 0.003, 20, 48), note: 'the close branch' },
+  { id: 'm1', key: 'M1', size: [1600, 893], camera: outside([-0.336, 1.05, 0.274], 0.2, 24, 0.006, -14, 6), note: 'a hook on a twig' },
+  { id: 'm2', key: 'M2', size: [1600, 893], camera: outside([0.228, 0.79, 0.327], 0.24, 30, 0.006, 10, 4), note: 'the room in a gold ball' },
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only' },
   { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', size: [1600, 893], show: { lightsOut: true }, note: 'lights out' },
@@ -40,7 +41,7 @@ export const VIEWS = [
   { id: 'spray', key: 'T1c', size: [1600, 893], study: 'spray', note: 'one spray on a dark ground' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([0.03, -0.035, 0.17], [0.0, 0.004, 0.0], 24, 0.002), note: 'a twig of the spray from the side and a little below' },
   { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: 'the whole bare Fraser fir on a dark ground' },
-  { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', camera: outside([-0.325, 0.981, 0.347], 0.2, 24, 0.006, -14, 6), note: 'the hook camera of m1 on the bare tree in the study' },
+  { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', camera: outside([-0.336, 1.05, 0.274], 0.2, 24, 0.006, -14, 6), note: 'the hook camera of m1 on the bare tree in the study' },
 ];
 
 /** The newest source file that is newer than the build in dist/, or null when the build is current. */

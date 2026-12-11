@@ -178,7 +178,7 @@ export const lookSettings = {
     gloss: 0.2,
     glossPower: 26,
     /** How much of the stripe and the highlight each level of detail keeps: small far needles would sparkle. */
-    shine: [1, 0.3, 0.05],
+    shine: [1, 0.3, 0.16],
     /** How much of the light behind a needle comes through it. */
     throughShare: 0.45,
     /** How dark the crown is at the trunk, as a share of the light at the outline. */
@@ -194,13 +194,13 @@ export const lookSettings = {
    */
   roomLight: {
     living: {
-      skyUp: [0.62, 0.54, 0.45] as Rgb,
-      skyDown: [0.07, 0.065, 0.07] as Rgb,
+      skyUp: [1.1, 0.96, 0.8] as Rgb,
+      skyDown: [0.14, 0.13, 0.14] as Rgb,
       lights: [
-        { name: 'fire', at: [-1.9, 0.4, -0.55], colour: [4.2, 1.6, 0.45] as Rgb },
-        { name: 'lamps', at: [-1.2, 2.2, 2.6], colour: [4.6, 4.0, 3.2] as Rgb },
+        { name: 'fire', at: [-1.9, 0.4, -0.55], colour: [6.5, 2.5, 0.7] as Rgb },
+        { name: 'lamps', at: [-1.2, 2.2, 2.6], colour: [11, 9.6, 7.6] as Rgb },
         { name: 'window', at: [1.3, 1.6, -1.15], colour: [0.75, 1.15, 2.4] as Rgb },
-        { name: 'lamp right', at: [2.2, 1.5, 1.6], colour: [1.5, 1.15, 0.75] as Rgb },
+        { name: 'lamp right', at: [2.2, 1.5, 1.6], colour: [3.6, 2.8, 1.8] as Rgb },
       ],
     },
     /** The study scene (src/world/study): a soft key from the upper left, a cool fill, a light from behind. */
@@ -208,7 +208,7 @@ export const lookSettings = {
       skyUp: [0.4, 0.4, 0.4] as Rgb,
       skyDown: [0.08, 0.08, 0.085] as Rgb,
       lights: [
-        { name: 'key', at: [-2.6, 3.6, 3.4], colour: [30, 29, 27] as Rgb },
+        { name: 'key', at: [-2.6, 3.6, 3.4], colour: [44, 42, 38] as Rgb },
         { name: 'fill', at: [3.2, 1.6, 3.0], colour: [4.6, 4.7, 4.9] as Rgb },
         { name: 'behind', at: [0.6, 3.2, -3.2], colour: [7, 7, 7] as Rgb },
         { name: 'none', at: [0, 9, 0], colour: [0, 0, 0] as Rgb },
