@@ -5,8 +5,10 @@
 // and powers differ in the last digit; everything that decides a place uses src/core/exact.ts instead.
 // Last, a design handed to the page (as a share link or a saved copy hands one in) must come out settled as Node
 // settles it on what stands round its tree: clear of the wire, the trunk, the base, the gifts and the garland.
+// And a change that is played must show, frame for frame, the moment the rules give in Node (tools/lib/plays.mjs).
 import { openCapture } from './lib/browser.mjs';
 import { withModules } from './lib/load-ts.mjs';
+import { deep, nodePlays } from './lib/plays.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -103,6 +105,34 @@ async function pageViewFresh(view) {
     await cap.close();
   }
 }
+/** What the blockout reports and draws while changes play: after each still, the moment, the counts and a hash of the picture. */
+async function pagePlays(steps) {
+  const cap = await openCapture({ query: `scene=blockout&format=${format}` });
+  try {
+    const out = await cap.page.evaluate(async ({ steps, tier }) => {
+      const ctb = window.__CTB;
+      const seen = [];
+      for (const s of steps) {
+        if (s.do === 'design') ctb.setDesign(s.design);
+        else if (s.do === 'reduced') ctb.setReduced(s.on);
+        else if (s.do === 'play') ctb.play(s.design, s.cause, s.at);
+        else if (s.do === 'theme') ctb.playTheme(s.id, s.at);
+        else if (s.do === 'show') ctb.playView(s.view, s.at);
+        else if (s.do === 'still') {
+          const hash = (await ctb.still({ tier, time: s.time })).hash;
+          const c = ctb.info().counts;
+          seen.push({ moment: ctb.moment(), counts: { ornaments: c.ornaments, species: c.species, heightFt: c.heightFt }, hash });
+        }
+      }
+      return seen;
+    }, { steps, tier });
+    if (cap.errors.length) throw new Error(cap.errors.join('\n'));
+    return out;
+  } finally {
+    await cap.close();
+  }
+}
+
 const plain = (v) => JSON.stringify(v, v && typeof v === 'object' ? Object.keys(v).sort() : undefined);
 const hung = (design) => (design?.ornaments ?? []).map((o) => `${o.at}|${o.design}|${o.finish}|${o.colour}|${o.size}`).sort().join(' ');
 
@@ -214,6 +244,26 @@ lines.push([
   looks.changed && repairedAlike && selectionFollows && drawnAlike && drawnApart,
 ]);
 if (!(repairedAlike && selectionFollows && drawnAlike && drawnApart)) console.log(`the view: repaired alike ${repairedAlike}, selection follows ${selectionFollows}, drawn alike ${drawnAlike}, drawn apart ${drawnApart}`);
+// A change that is played: the page must report, frame for frame, the moment the rules give in Node for the same
+// changes asked for at the same times, and draw a moment the same whatever was drawn before it.
+const plays = await nodePlays();
+const played = await pagePlays(plays.long);
+const again = await pagePlays(plays.short);
+const told = Object.values(plays.tells).every(Boolean);
+const framesAlike = (got, want) => got.length === want.length && got.every((g, i) => deep(g.moment) === deep(want[i].moment) && deep(g.counts) === deep(want[i].counts));
+const playedAlike = framesAlike(played, plays.expect) && framesAlike(again, plays.expectShort);
+const mk = plays.marks;
+const sameAlone = again.length === 2 && played.length > mk.raced && again[1].hash === played[mk.race].hash;
+const ownPicture = played.length > mk.raced && new Set([played[mk.rest].hash, played[mk.race].hash, played[mk.raced].hash, again[0]?.hash]).size === 4;
+lines.push([
+  `the page reports a change that is played as the rules give it in Node, frame for frame (${plays.expect.length} frames in one sitting: a colour race, a change of tree asked for while a race plays, a change of room, a theme, the lamps switched off and back on half way, and a theme with reduced motion), draws a moment of the race the same on a fresh load after a later moment, and draws that moment as a picture of its own`,
+  told && playedAlike && sameAlone && ownPicture,
+]);
+if (!(told && playedAlike && sameAlone && ownPicture)) {
+  const miss = played.findIndex((g, i) => !plays.expect[i] || deep(g.moment) !== deep(plays.expect[i].moment) || deep(g.counts) !== deep(plays.expect[i].counts));
+  const brief = (f) => deep({ ...f?.moment, ornaments: f?.moment?.ornaments?.length, counts: f?.counts }).slice(0, 420);
+  console.log(`played changes: every kind shows ${told} (not: ${Object.entries(plays.tells).filter(([, v]) => !v).map(([k]) => k).join(', ') || 'none'}), frames alike ${playedAlike}, the same alone ${sameAlone}, a picture of its own ${ownPicture}${miss >= 0 ? `; first frame apart ${miss}: page ${brief(played[miss])} | Node ${brief(plays.expect[miss])}` : ''}`);
+}
 // A mark that only one side carries (a page built from other code) is a difference too.
 const groups = ['maths', 'trees', 'strands', 'themes', 'moves'];
 const strays = apart.filter((d) => !groups.some((g) => d.startsWith(`${g}.`)));
