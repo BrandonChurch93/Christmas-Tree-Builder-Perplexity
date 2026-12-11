@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The interface in the film, proven by hand until the film's hook is on main: opens the capture page, draws a still,
+// The interface in the film, by hand and through the film's own hook (--hook runs that part alone): opens the capture page, draws a still,
 // calls the film's show (src/ui/film.ts) with a state written here for each of the six interface shots, and pictures
 // the page. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-film.mjs
@@ -8,7 +8,8 @@
 // same layout scaled.
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { openCapture } from './lib/browser.mjs';
+import { readFileSync } from 'node:fs';
+import { openCapture, openFilm } from './lib/browser.mjs';
 
 const OUT = 'out/work/ui/film';
 const results = [];
@@ -118,11 +119,61 @@ async function run(viewport, format, save) {
   }
 }
 
+// The film's own hook: the page hands the real show to the film (src/main.ts), and a frame asked through
+// __CTB.frame draws the interface for the shot it falls in. One frame of the first interface shot after the first
+// bulb and one of the clean shot before it, as npm run determinism picks them, at the preview format.
+// Not solved yet: asked again after the clean frame, the page differed in 2 runs of 5 (495 pixels inside the panel,
+// 2 levels of 255 at most, the same wrong picture both times). The check says so when it happens.
+async function hook() {
+  const cfg = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+  const shots = JSON.parse(readFileSync(cfg.film.shotsFile, 'utf8')).shots ?? [];
+  const i = shots.findIndex((x, n) => n > 0 && !!x.ui && !shots[n - 1].ui && x.f0 >= cfg.film.landmarks.firstBulbFrame);
+  const mid = (x) => Math.floor((x.f0 + x.f1) / 2);
+  const shown = mid(shots[i]);
+  const clean = mid(shots[i - 1]);
+  const sitting = async (list) => {
+    const cap = await openFilm({ format: 'preview', size: cfg.formats.preview, query: 'scene=blockout' });
+    try {
+      const out = [];
+      for (const f of list) {
+        const res = await cap.page.evaluate((f) => window.__CTB.frame(f, 'preview'), f);
+        const seen = await cap.page.evaluate(() => {
+          const app = document.getElementById('app');
+          const panel = document.getElementById('panel');
+          return { root: getComputedStyle(app).display, panel: !!panel && panel.getClientRects().length > 0, step: document.querySelector('#rail [aria-current="true"], #rail .on')?.textContent?.trim() ?? null };
+        });
+        const shot = await cap.page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide', scale: 'device' });
+        out.push({ frame: f, hash: res.hash, shown: res.interface, ...seen, page: createHash('sha256').update(shot).digest('hex').slice(0, 16), shot });
+      }
+      return { out, errors: cap.errors.slice() };
+    } finally {
+      await cap.close();
+    }
+  };
+  try {
+    const a = await sitting([shown, clean, shown]);
+    const b = await sitting([shown]);
+    const [first, between, again] = a.out;
+    const alone = b.out[0];
+    await writeFile(`${OUT}/hook-${shots[i].code ?? shown}.png`, alone.shot);
+    if (again.page !== alone.page) await writeFile(`${OUT}/hook-${shots[i].code ?? shown}-again.png`, again.shot);
+    check(`through the film's hook, frame ${shown} (${shots[i].code ?? 'an interface shot'}): the film asks for the interface and the real panel is drawn`, first.shown === true && first.root !== 'none' && first.panel && alone.panel, `interface ${first.shown}; root ${first.root}; panel ${first.panel}; step ${first.step}`);
+    check(`through the film's hook, frame ${shown}: the page is the same picture on a fresh load and after other frames`, first.page === alone.page && again.page === alone.page && first.hash === alone.hash, `page picture ${alone.page}, then ${first.page} and ${again.page}; the scene under it ${alone.hash}`);
+    check(`through the film's hook, frame ${clean} (a clean shot): the root is hidden`, between.shown === false && between.root === 'none', `interface ${between.shown}; root ${between.root}`);
+    check('through the film\'s hook the page raised no error', a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the run through the film\'s hook reached its end', false, String(err).split('\n')[0]);
+  }
+}
+
 await mkdir(OUT, { recursive: true });
 // The film's own size is the run. --half adds the capture at half size (three of the shots): there the layout is the
 // same scaled, but a frame asked again differs by a few levels across the panel, which is not solved yet.
-await run({ width: 1920, height: 1080 }, 'hd', true);
-if (process.argv.includes('--half')) await run({ width: 960, height: 540 }, 'preview', false);
+if (!process.argv.includes('--hook')) {
+  await run({ width: 1920, height: 1080 }, 'hd', true);
+  if (process.argv.includes('--half')) await run({ width: 960, height: 540 }, 'preview', false);
+}
+await hook();
 for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
 const failed = results.filter((r) => !r.ok).length;
 console.log(`uifilm: ${results.length - failed} of ${results.length} checks hold`);
