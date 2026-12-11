@@ -63,9 +63,9 @@ export interface FrameStats {
   width: number;
   height: number;
   samples: number;
-  /** Draw calls of one sample's scene pass, without the shadow pass. */
+  /** Draw calls of the first sample: its scene pass and the frame's one shadow pass. What a live frame costs. */
   drawCalls: number;
-  /** Triangles drawn by one sample's scene pass, after culling, without the shadow pass. */
+  /** Triangles drawn by the first sample, after culling: its scene pass and the shadow pass. */
   trianglesDrawn: number;
 }
 
@@ -255,6 +255,13 @@ export class Renderer {
   private readonly right = new THREE.Vector3();
   private readonly upv = new THREE.Vector3();
 
+  /** The graphics layer's own name for itself. */
+  readonly graphics: string;
+  /** True when frames are drawn by the processor, with no graphics card. */
+  readonly software: boolean;
+  /** Smooth a one-sample frame with 4x multisampling. More samples smooth themselves. */
+  smoothOne: boolean;
+
   constructor(canvas: HTMLCanvasElement, opts: { keepBuffer: boolean }) {
     this.gl = new THREE.WebGLRenderer({
       canvas,
@@ -266,6 +273,12 @@ export class Renderer {
       preserveDrawingBuffer: opts.keepBuffer,
     });
     const gl = this.gl;
+    const ctx = gl.getContext();
+    const dbg = ctx.getExtension('WEBGL_debug_renderer_info');
+    this.graphics = dbg ? String(ctx.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'unknown';
+    this.software = /swiftshader|llvmpipe|softpipe|software/i.test(this.graphics);
+    // Multisampling costs a software renderer four times the work, so a lone sample goes unsmoothed there.
+    this.smoothOne = !this.software;
     gl.setPixelRatio(1);
     gl.toneMapping = THREE.NoToneMapping;
     gl.shadowMap.enabled = true;
@@ -356,8 +369,8 @@ export class Renderer {
     const gl = this.gl;
     const { width, height } = this;
     const n = Math.max(1, Math.floor(req.samples));
-    // A single sample has nothing to average over, so it is smoothed by the graphics card instead.
-    const sceneRT = this.sceneTarget(n === 1 ? 4 : 0);
+    // A single sample has nothing to average over, so a graphics card smooths it instead.
+    const sceneRT = this.sceneTarget(n === 1 && this.smoothOne ? 4 : 0);
     const stats: FrameStats = { width, height, samples: n, drawCalls: 0, trianglesDrawn: 0 };
     const cam = this.cam;
 
@@ -399,7 +412,8 @@ export class Renderer {
       gl.setRenderTarget(sceneRT);
       gl.autoClear = true;
       gl.render(src.scene, cam);
-      if (i === Math.min(1, n - 1)) {
+      if (i === 0) {
+        // The first sample carries the shadow pass too, so this is what one live frame costs.
         stats.drawCalls = gl.info.render.calls;
         stats.trianglesDrawn = gl.info.render.triangles;
       }

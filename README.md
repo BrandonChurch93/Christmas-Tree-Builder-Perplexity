@@ -21,16 +21,27 @@ Status: in build. Phase and progress are in `kit/PROGRESS.md`.
 
 ## Addresses
 
-- Live preview: not deployed yet
+- Live preview: https://www.perplexity.ai/computer/a/christmas-tree-builder-VNt8RHxHR6qYhUdR640vKA (private to Brandon until he shares it; today it shows the Phase 0 test scene, a stand-in)
 - Public review page: made at the end
 
 ## Commands
 
 ```
-npm run refs     check the approved pictures against their manifest
-npm run clock    the quality clock
-npm run sizes    no committed file over the cap
+npm run refs          check the approved pictures against their manifest
+npm run clock         the quality clock
+npm run sizes         no committed file over the cap
+npm run check:config  validate config/showcase.json
+npm test              unit tests
+npm run build         type check, then the static site into dist/
+npm run still         draw one frame in capture mode (format, tier, frame or time, camera)
+npm run caps          what the graphics layer of this machine supports
+npm run budget        seconds per frame at each tier and format, and a whole film
+npm run determinism   the same frame gives the same pixels, fresh or after another frame
+npm run hostcheck     the built site against the host's size limits
+npm run look          a counted tuning still for one part
 ```
+
+Page modes: `?mode=live` (default), `?mode=capture` (frames drawn on request through `window.__CTB`), `?mode=probe` (frame rate as copyable text), with `?level=high|medium|low`.
 
 More are added as the build reaches them (`kit/05-ARCHITECTURE.md`, The helper commands).
 

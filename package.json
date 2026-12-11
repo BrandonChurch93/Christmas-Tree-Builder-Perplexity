@@ -16,9 +16,11 @@
     "caps": "node tools/caps.mjs",
     "still": "node tools/still.mjs",
     "look": "node tools/look.mjs",
+    "keep": "node tools/keep.mjs",
     "budget": "node tools/budget.mjs",
     "determinism": "node tools/determinism.mjs",
-    "hostcheck": "node tools/hostcheck.mjs"
+    "hostcheck": "node tools/hostcheck.mjs",
+    "livecheck": "node tools/livecheck.mjs"
   },
   "engines": {
     "node": ">=20"

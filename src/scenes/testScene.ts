@@ -245,7 +245,7 @@ export function createTestScene(renderer: THREE.WebGLRenderer, seed: number): Te
   left.rotation.y = Math.PI / 2;
   left.position.set(-3.2, 1.6, 0);
   left.receiveShadow = true;
-  const fireMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 3.2, 0.7) });
+  const fireMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.0, 0.18) });
   const fire = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6), fireMat);
   fire.rotation.y = Math.PI / 2;
   fire.position.set(-3.19, 0.45, 0.6);
@@ -295,7 +295,7 @@ export function createTestScene(renderer: THREE.WebGLRenderer, seed: number): Te
   disposables.push(envRT);
 
   // ---- Light. One shadowed key from the fire side, a dim fill from the window. ----
-  const key = new THREE.SpotLight(new THREE.Color(1.0, 0.56, 0.26), 15, 12, 0.5, 0.6, 1.6);
+  const key = new THREE.SpotLight(new THREE.Color(1.0, 0.56, 0.26), 9, 12, 0.5, 0.6, 1.6);
   key.position.set(-3.0, 1.1, 1.4);
   key.target.position.set(0, 1.0, 0);
   key.castShadow = true;
@@ -320,7 +320,7 @@ export function createTestScene(renderer: THREE.WebGLRenderer, seed: number): Te
   disposables.push(trunk.geometry, trunkMat);
 
   const needleMat = litByBulbs(
-    new THREE.MeshStandardMaterial({ color: new THREE.Color(0.1, 0.2, 0.11), roughness: 0.5, metalness: 0, vertexColors: true, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: new THREE.Color(0.045, 0.085, 0.05), roughness: 0.5, metalness: 0, vertexColors: true, side: THREE.DoubleSide }),
   );
   disposables.push(needleMat);
   const levels: { needles: number; tris: 4 | 2 | 1; sides: number; count: number; inner: number; outer: number }[] = [

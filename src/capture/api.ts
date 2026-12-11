@@ -90,7 +90,6 @@ export function installApi(parts: ApiParts): CtbApi {
     ready: Promise.resolve(),
     info() {
       const ctx = renderer.gl.getContext() as WebGL2RenderingContext;
-      const dbg = ctx.getExtension('WEBGL_debug_renderer_info');
       return {
         name: config.name,
         mode,
@@ -102,7 +101,9 @@ export function installApi(parts: ApiParts): CtbApi {
         tiers: config.tiers,
         seed: config.seed,
         three: THREE.REVISION,
-        graphics: dbg ? ctx.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unknown',
+        graphics: renderer.graphics,
+        software: renderer.software,
+        smoothOne: renderer.smoothOne,
         maxTextureSize: ctx.getParameter(ctx.MAX_TEXTURE_SIZE),
         max3dTextureSize: ctx.getParameter(ctx.MAX_3D_TEXTURE_SIZE),
         maxSamples: ctx.getParameter(ctx.MAX_SAMPLES),

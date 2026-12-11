@@ -41,9 +41,10 @@ export async function serveDist() {
 /**
  * Opens the app in capture mode and waits for the frame interface.
  * Returns { page, close, errors }. `query` adds to the address, for example 'format=hd'.
+ * `url` opens a deployed copy instead of the local dist/ (the address of its index.html).
  */
-export async function openCapture({ query = '', viewport = { width: 1280, height: 720 }, mode = 'capture' } = {}) {
-  const site = await serveDist();
+export async function openCapture({ query = '', viewport = { width: 1280, height: 720 }, mode = 'capture', url = null } = {}) {
+  const site = url ? { url, close: async () => {} } : await serveDist();
   const browser = await chromium.launch({
     channel: 'chromium',
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
@@ -52,7 +53,7 @@ export async function openCapture({ query = '', viewport = { width: 1280, height
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${site.url}?mode=${mode}${query ? '&' + query : ''}`, { waitUntil: 'load' });
+  await page.goto(`${site.url}${site.url.includes('?') ? '&' : '?'}mode=${mode}${query ? '&' + query : ''}`, { waitUntil: 'load' });
   try {
     await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
     await page.evaluate(() => window.__CTB.ready);
