@@ -1,5 +1,5 @@
-// Entry. The frame interface in the four modes, over one of two scenes: the Phase 0 heavy test scene
-// (the default until the blockout is whole) or, with ?scene=blockout, the scene built from a design on stand-ins.
+// Entry. The frame interface in the four modes, over one of two scenes: the scene built from a design
+// (the default, also with ?scene=blockout) or, with ?scene=test, the Phase 0 heavy test scene.
 import { loadConfig, type Config, type FormatName, type LevelName } from './core/config';
 import { Renderer } from './core/renderer';
 import { createTestScene } from './scenes/testScene';
@@ -52,7 +52,8 @@ function start(): void {
   document.body.dataset.mode = mode;
   const level = mode === 'capture' ? 'high' : pickLevel(config);
 
-  const blockout = params.get('scene') === 'blockout';
+  // The designed scene opens unless the page names the test scene.
+  const blockout = params.get('scene') !== 'test';
   // The interface is mounted on the live page of the scene built from a design. Every other page stays as it was.
   const withUi = blockout && mode === 'live';
   let renderer: Renderer;

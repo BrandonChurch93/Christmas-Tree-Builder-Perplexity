@@ -252,13 +252,24 @@ try {
   check('undo and redo by the keys', undone.design.ornaments.length === before.design.ornaments.length && undone.redo && redone.design.ornaments.length === fill.design.ornaments.length && !redone.redo, `${fill.design.ornaments.length}, ${undone.design.ornaments.length}, ${redone.design.ornaments.length}`);
 
   // Lights out: the switch says so and the room lamps fade over more than one frame.
-  const lampsAt = () => page.evaluate(() => window.__CTB.moment?.()?.lamps ?? window.__CTB.info().lamps ?? null);
-  const lamps = [await lampsAt()];
-  await page.click('#btn-out');
-  for (let i = 0; i < 6; i++) {
-    await settle(350);
-    lamps.push(await lampsAt());
-  }
+  // The level is read at every frame the page draws from the press on, in the page itself, so a slow machine reads
+  // fewer steps of the fade but never misses it for a wait that was too long.
+  const lamps = await page.evaluate(
+    () =>
+      new Promise((ok) => {
+        const read = () => window.__CTB.moment?.()?.lamps ?? window.__CTB.info().lamps ?? null;
+        const got = [read()];
+        document.getElementById('btn-out').click();
+        let n = 0;
+        const tick = () => {
+          got.push(read());
+          if (++n >= 90 || (got.length > 3 && got[got.length - 1] === got[got.length - 2] && got[got.length - 1] !== got[0])) ok(got);
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  await settle();
   const out = await page.evaluate(() => ({ checked: document.getElementById('btn-out').getAttribute('aria-checked'), view: window.__CTB.info().view.lightsOut }));
   check('lights out switches the view and the switch says so', out.checked === 'true' && out.view === true, JSON.stringify(out));
   const known = lamps.filter((v) => typeof v === 'number');
