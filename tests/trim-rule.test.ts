@@ -109,6 +109,27 @@ describe('ornaments keep clear of the base, the gifts and the garland', () => {
     }
   });
 
+  it('a copy never lands on a place the trimmings close, even where that is the nearest free place', () => {
+    let found = 0;
+    for (const { tree, design, around } of cases) {
+      const wireOnly = strandOnly(around.strand);
+      for (let a = 0; a < tree.hangCount; a += 1) {
+        if (inTheWay(tree, around, cat, { ...large, at: a })) continue;
+        const one = placeOrnament(design, tree, around, cat, a, large);
+        // Where the copy would go with only the wire asked: looked for is a place the trimmings close.
+        const unasked = nearestFit(tree, wireOnly, cat, one.design.ornaments, a, large);
+        if (unasked < 0 || !onTrim(tree, around, cat, { ...large, at: unasked })) continue;
+        const copy = copyOrnament(one.design, tree, around, cat, a);
+        expect(copy.at, `${name(tree)}, place ${a}`).not.toBe(unasked);
+        expect(copy.at, `${name(tree)}, place ${a}`).toBe(nearestFit(tree, around, cat, one.design.ornaments, a, large));
+        clear(tree, around, copy.design.ornaments, `${name(tree)}, place ${a}`);
+        found += 1;
+        break;
+      }
+    }
+    expect(found).toBe(cases.length);
+  });
+
   it('a set hung with the trimmings unasked is settled clear of them, and a well hung design comes back as it is', () => {
     let moved = 0;
     for (const { tree, design, around } of cases) {
