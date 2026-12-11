@@ -170,7 +170,7 @@ export const lookSettings = {
       through: [0.045, 0.12, 0.03] as Rgb,
       stem: [0.17, 0.105, 0.055] as Rgb,
       stemDark: [0.07, 0.042, 0.026] as Rgb,
-      bud: [0.3, 0.13, 0.035] as Rgb,
+      bud: [0.17, 0.08, 0.03] as Rgb,
     },
     /** The glossy stripe along the top of a needle, and the plain highlight. */
     stripe: 0.05,

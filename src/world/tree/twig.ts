@@ -284,9 +284,9 @@ export function makeTwig(level: 0 | 1 | 2, variant: number, seed: number): TwigM
     if (level < 2) stem(m, s, level === 0 ? 8 : 4, level === 0 ? 5 : 2);
     if (level === 2) made += card(m, s, (variant * 7 + k * 3) / 23);
     else made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`));
-    if (level < 2) {
+    if (level < 2 && k === 0) {
       const tip = shootPoint(s, 1);
-      // One bud at the tip of each shoot, about two needles across.
+      // One bud to a twig, at the tip of its main shoot, about two needles across.
       const r = F.budRadius * s.size;
       const around = level === 0 ? 7 : 4;
       const rings = level === 0 ? 5 : 3;
