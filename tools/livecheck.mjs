@@ -17,7 +17,7 @@ const frame = Number(arg('frame', '120'));
 const out = arg('out', join(root, 'out', 'work', 'stills', `live-frame-${frame}.png`));
 
 const draw = async (target) => {
-  const cap = await openCapture({ query: 'format=preview', ...(target ? { url: target } : {}) });
+  const cap = await openCapture({ query: 'scene=test&format=preview', ...(target ? { url: target } : {}) });
   try {
     const r = await cap.page.evaluate((frame) => window.__CTB.frame(frame, 'look'), frame);
     if (target) await savePng(cap.page, out);
