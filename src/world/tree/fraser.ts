@@ -95,10 +95,13 @@ void main() {
   float side = vNeedle.z;
   bool flatNeedle = vKind > 0.5 && vKind < 1.5;
   bool needle = vKind < 1.5;
-  bool card = vKind > 3.5;
   float cardLine = 0.0;
   float cardTone = 1.0;
   float alpha = 1.0;
+#ifdef CARD
+  // Only the far cards cut pixels away. The needles' own drawing has no cut in it, so a needle hidden behind
+  // nearer ones costs nothing.
+  bool card = vKind > 3.5;
   if (card) {
     // A far shoot is a card. The feather is drawn here: needles leave the centre line and lean forward, close
     // together at the line and apart at their tips. Where a needle is finer than a pixel the comb gives way to an
@@ -123,6 +126,9 @@ void main() {
     cardTone = 0.82 + 0.36 * fract(sin(floor(q) * 12.9898) * 43758.5453);
     needle = true;
   }
+#else
+  const bool card = false;
+#endif
   if (flatNeedle || card) {
     // A flat needle carries the normal of its top: seen from above it is the top, from below the underside.
     side = dot(N, V) >= 0.0 ? 1.0 : -1.0;
@@ -136,7 +142,8 @@ void main() {
   float through = 0.0;
   if (needle) {
     // Colour by age: a twig is a little younger or older than the next, and so is a needle; young growth is at the tip.
-    float young = clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + 0.25 * along - 0.3, 0.0, 1.0);
+    // On a far card along runs along the shoot, so the tip of a spray is its palest part, as on T1.
+    float young = clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + (card ? 0.9 : 0.25) * along - 0.3, 0.0, 1.0);
     vec3 top = mix(uTop, uTopYoung, young);
     float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
     vec3 under = mix(uUnder, uBand, bands * (card ? 0.3 : 0.85));
@@ -152,7 +159,7 @@ void main() {
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
     float ring = 0.5 + 0.5 * sin(along * 420.0 + vNeedle.x * 12.566);
-    albedo = mix(uStemDark, uStem, 0.35 + 0.65 * ring * ring);
+    albedo = mix(uStemDark, uStem, 0.6 + 0.4 * ring * ring);
     gloss = 0.04;
   } else {
     albedo = uBud * (0.7 + 0.6 * vNeedle.w);
@@ -381,12 +388,11 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
 
 /**
  * Which drawn twigs stand at the tip of a limb, and so carry buds: a grown twig with no other grown twig starting
- * a little farther out from the trunk close by, and the sprays added beside it.
+ * a little farther out from the trunk close by. The sprays added beside it carry none.
  */
 export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
   const F = lookSettings.fraser;
   const n = tree.twigCount;
-  const per = F.fill.length;
   const tips = new Uint8Array(twigs.length / TWIG_FLOATS);
   const within = F.tipWithin * F.tipWithin;
   for (let i = 0; i < n; i += 1) {
@@ -405,7 +411,6 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
       if (dx * dx + dy * dy + dz * dz < within && (dx * x + dz * z) / r > F.tipAhead) last = 0;
     }
     tips[i] = last;
-    for (let k = 0; k < per; k += 1) tips[n + i * per + k] = last;
   }
   return tips;
 }
@@ -481,6 +486,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
+        defines: level === LEVEL_CARD ? { CARD: '' } : {},
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -494,6 +500,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
 
   // The lists are made again whenever the camera, the picture's height or the tree's own place has changed.
   const levels = new Uint8Array(count);
+  const far = new Float32Array(count);
+  const byNear = new Uint32Array(count);
   const eye = new THREE.Vector3();
   const inverse = new THREE.Matrix4();
   const clip = new THREE.Matrix4();
@@ -516,8 +524,21 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     key = now;
     sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail, view);
     for (const b of batches) b.n = 0;
+    // Nearest first, so that what is hidden behind nearer needles is thrown away before it is lit.
+    let drawn = 0;
     for (let i = 0; i < count; i += 1) {
       if (levels[i] === LEVEL_NONE) continue;
+      const o = i * TWIG_FLOATS;
+      const x = twigs[o]! - eye.x;
+      const y = twigs[o + 1]! - eye.y;
+      const z = twigs[o + 2]! - eye.z;
+      far[i] = x * x + y * y + z * z;
+      byNear[drawn] = i;
+      drawn += 1;
+    }
+    const nearFirst = byNear.subarray(0, drawn).sort((a, b) => far[a]! - far[b]! || a - b);
+    for (let k = 0; k < drawn; k += 1) {
+      const i = nearFirst[k]!;
       const b = batches[placeOf[levels[i]!]! * F.variants + variantOf[i]!]!;
       b.list[b.n] = i;
       b.n += 1;

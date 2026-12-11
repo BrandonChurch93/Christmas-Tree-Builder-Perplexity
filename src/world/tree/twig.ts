@@ -135,7 +135,8 @@ const SECTION: readonly (readonly [number, number, number, number, number])[] = 
   [-0.45, -1, -1, -0.5, -1],
 ];
 /** Where the rings of a closed needle sit along it, and how wide the needle is there. */
-const RINGS: readonly (readonly [number, number])[] = [[0, 0.34], [0.1, 0.92], [0.5, 1], [0.9, 0.96], [1, 0.7]];
+// A needle leaves the twig from a narrow foot, is widest a third of the way along, and narrows a little to a blunt tip.
+const RINGS: readonly (readonly [number, number])[] = [[0, 0.28], [0.07, 0.6], [0.32, 1], [0.78, 0.88], [1, 0.58]];
 
 function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
   const F = lookSettings.fraser;
@@ -154,16 +155,20 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
     const phi = turn + i * GOLDEN + (r2 - 0.5) * 0.5;
     const cs = exact.cos(phi);
     const sn = exact.sin(phi);
-    // Needles that start under the shoot turn out to the sides, and every needle lifts: the top of the twig is a brush.
-    const outSide = cs * (sn < 0 ? 1.25 : 1);
-    const outUp = (sn > 0 ? sn : sn * 0.22) + 0.34;
+    // Needles that start under the shoot turn out to the sides, into a flat comb; those on top stand up less than
+    // they would and are shorter, so the top of the twig is a low brush.
+    const onTop = Math.max(sn, 0);
+    const outSide = cs * (sn < 0 ? 1.3 : 1);
+    const outUp = (sn > 0 ? sn * F.combLift : sn * 0.15) + F.combUp;
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
-    const sweep = (lerp(F.sweep[0], F.sweep[1], t * t) + (r3 - 0.5) * 16) * RAD;
+    const sweep = (lerp(F.sweep[0], F.sweep[1], t * t) + (r3 - 0.5) * 12) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
     // Shorter at the base and at the tip of the shoot.
     const shape = 0.72 + 0.28 * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
-    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size);
+    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop);
     const bow = lerp(F.bow[0], F.bow[1], r1) * length;
+    // It leaves the twig steeply and bends forward, toward the tip of the shoot.
+    const curl = lerp(F.curl[0], F.curl[1], r2) * length;
     const half = (F.needleWidth * rule.widen * (0.9 + 0.2 * r2)) / 2;
     const thick = F.needleThick / 2;
     const stemAt = shootPoint(s, t);
@@ -173,8 +178,8 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
     // Each needle is also twisted about its own length by its own amount, so from any side some show their breadth.
     const face = unit(add(add(add(scale(s.up, 0.7), out, 0.45), s.along, 0.35), s.side, (r3 - 0.5) * F.twist));
     const frame = (u: number): { c: V3; a: V3; w: V3; n: V3 } => {
-      const c = add(add(base, dir, length * u), s.up, bow * u * u);
-      const a = unit(add(scale(dir, length), s.up, 2 * bow * u));
+      const c = add(add(add(base, dir, length * u), s.up, bow * u * u), s.along, curl * u * u);
+      const a = unit(add(add(scale(dir, length), s.up, 2 * bow * u), s.along, 2 * curl * u));
       const w = unit(cross(a, face));
       return { c, a, w, n: cross(w, a) };
     };
@@ -206,7 +211,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
       for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), tip);
     } else if (level === 1) {
       const first = m.count;
-      const rows: readonly (readonly [number, number])[] = [[0, 0.5], [0.5, 1], [1, 0.62]];
+      const rows: readonly (readonly [number, number])[] = [[0, 0.36], [0.4, 1], [1, 0.56]];
       for (const [u, wide] of rows) {
         const f = frame(u);
         m.corner(add(f.c, f.w, -half * wide), f.n, f.a, -1, u, 0, seed, KIND_FLAT_NEEDLE);
