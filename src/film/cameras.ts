@@ -43,8 +43,10 @@ export interface FilmSubjects {
   twig: V3;
   /** A bulb of the strand, for the bulb macros. */
   bulb: V3;
-  /** The first ornament hung, for S06 and the start of S19. */
+  /** The first ornament hung, for S06 and the start of S19: its hang point. */
   ornament: V3;
+  /** Which hang point of the tree that is, so the film hangs it first and S07 puts its tag on it; null when the design hangs no ornament. */
+  ornamentAt: number | null;
   /** The ball S10 pushes in on. */
   ball: V3;
   /** How far the tree reaches from its trunk at its widest, in metres: where its skirt ends. */

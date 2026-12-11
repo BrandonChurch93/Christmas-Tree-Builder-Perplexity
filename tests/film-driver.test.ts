@@ -8,7 +8,7 @@ import { createBlockout } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, ballsOf, createFilmDriver, filmSubjects } from '../src/scenes/filmDriver';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall } from '../src/scenes/filmDriver';
 import { treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre } from '../src/world/ornaments/standin';
@@ -215,5 +215,48 @@ describe('the film on the scene', () => {
       if (s.code === 'S07') continue;
       for (const f of [s.startFrame, s.endFrame - 1]) expect(driver(f / fps).ui?.picked?.at ?? null, s.code).toBeNull();
     }
+  });
+  it('finds the first ornament by what it is, a red glass ball, and S06, the tag of S07 and the pull back of S19 take the same one', () => {
+    const cat = config.catalogue;
+    const s06 = shot('S06');
+    const fr = driver((s06.endFrame - 1) / fps);
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const subjects = filmSubjects(fr.design, config);
+    const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt)!;
+    expect(first).toBeDefined();
+    expect(familyOf(first.design, cat)).toBe(BALL_FAMILY);
+    expect(first.colour).toBe(FIRST_COLOUR);
+    expect(first).toBe(pickBall(fr.design, cat, tree, { colour: FIRST_COLOUR, low: tree.height * 0.4, high: tree.height * 0.62 }));
+    // It hangs toward the lens side of the tree, and it is the one ornament S06 shows.
+    const p = hangPoint(tree, first.at);
+    expect(p.z).toBeGreaterThan(0);
+    expect(subjects.ornament).toEqual([p.x, p.y, p.z]);
+    expect(fr.moment.ornaments.map((o) => o.at)).toEqual([first.at]);
+    expect(fr.subject).toEqual(subjects.ornament);
+    // S07 puts its tag on it, on every frame.
+    const s07 = shot('S07');
+    for (const f of [s07.startFrame, s07.startFrame + 45, s07.endFrame - 1]) expect(driver(f / fps).ui?.picked?.at, `frame ${f}`).toBe(first.at);
+    // S19 pulls back from it: its first frame looks at the same hang point, from half a metre.
+    const s19 = shot('S19');
+    const back = driver(s19.startFrame / fps);
+    expect(filmSubjects(back.design, config).ornamentAt).toBe(first.at);
+    expect(back.camera.target).toEqual(subjects.ornament);
+    expect(Math.hypot(back.camera.position[0] - p.x, back.camera.position[1] - p.y, back.camera.position[2] - p.z)).toBeCloseTo(0.5, 6);
+    // The same design with its ornaments in another order: the same ornament, and the ball of S10 is another one.
+    const turned = { ...fr.design, ornaments: [...fr.design.ornaments].reverse() };
+    const rotated = { ...fr.design, ornaments: [...fr.design.ornaments.slice(17), ...fr.design.ornaments.slice(0, 17)] };
+    for (const other of [turned, rotated]) {
+      expect(filmSubjects(other, config).ornamentAt).toBe(first.at);
+      expect(filmSubjects(other, config).ornament).toEqual(subjects.ornament);
+      expect(filmSubjects(other, config).ball).toEqual(subjects.ball);
+    }
+    expect(subjects.ball).not.toEqual(subjects.ornament);
+    // A design with no red ball takes a ball of another colour; with no ball at all, the nearest other ornament; with none, no hang point.
+    const noRed = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => o.colour !== FIRST_COLOUR) };
+    const other = noRed.ornaments.find((o) => o.at === filmSubjects(noRed, config).ornamentAt)!;
+    expect(familyOf(other.design, cat)).toBe(BALL_FAMILY);
+    const noBall = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => familyOf(o.design, cat) !== BALL_FAMILY) };
+    expect(noBall.ornaments.some((o) => o.at === filmSubjects(noBall, config).ornamentAt)).toBe(true);
+    expect(filmSubjects({ ...fr.design, ornaments: [] }, config).ornamentAt).toBeNull();
   });
 });
