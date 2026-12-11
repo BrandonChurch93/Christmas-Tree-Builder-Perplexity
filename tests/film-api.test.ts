@@ -1,0 +1,228 @@
+// The frame interface's ways in that brief 3 added (src/capture/api.ts), held in Node: the photo of photo mode, the
+// quality level, the film's interface hook and the loop of the card. The blockout is the real one. Nothing is drawn:
+// the renderer here only keeps its size and notes each frame it is asked for.
+import { describe, expect, it } from 'vitest';
+import raw from '../config/showcase.json';
+import type { Config } from '../src/core/config';
+import type { FrameRequest, FrameSource, Renderer } from '../src/core/renderer';
+import { installApi, type CtbApi, type FilmInterface } from '../src/capture/api';
+import { loopOf } from '../src/film/loop';
+import { createBlockout } from '../src/scenes/blockout';
+import { photoGuide } from '../src/scenes/framing';
+import { LEVEL_ORDER, levelAsk } from '../src/scenes/levels';
+import { firstView } from '../src/scenes/themes';
+
+const config = raw as unknown as Config;
+const first = firstView(config.catalogue, config.defaults, config.seed);
+type Scene = ReturnType<typeof createBlockout>;
+
+interface Drawn { size: { width: number; height: number }; time: number; frameIndex: number; samples: number; aspect: number; turn: number; position: number[]; window: unknown; photo: unknown }
+
+function open(): { api: CtbApi; scene: Scene; drawn: Drawn[]; renderer: Renderer; canvas: HTMLCanvasElement } {
+  const scene = createBlockout(config, first);
+  const drawn: Drawn[] = [];
+  let width = 960, height = 540;
+  const ctx = { drawingBufferWidth: 1, drawingBufferHeight: 1, RGBA: 0, UNSIGNED_BYTE: 0, readPixels: () => undefined, getParameter: () => 0, getExtension: () => null };
+  const renderer = {
+    gl: { getContext: () => ctx, setRenderTarget: () => undefined },
+    get size() { return { width, height }; },
+    setSize(w: number, h: number) { width = w; height = h; },
+    render(src: FrameSource, req: FrameRequest) {
+      src.setTime(req.time);
+      drawn.push({ size: { width, height }, time: req.time, frameIndex: req.frameIndex, samples: req.samples, aspect: src.camera.aspect, turn: scene.view.turn, position: src.camera.position.toArray(), window: scene.window, photo: scene.photoFrame });
+      return { width, height, samples: req.samples };
+    },
+    finish() { /* nothing waits */ },
+    graphics: 'none',
+    software: true,
+    smoothOne: false,
+  } as unknown as Renderer;
+  const canvas = { style: { width: '480px', height: '270px' }, toDataURL: () => 'data:image/png;base64,' } as unknown as HTMLCanvasElement;
+  (globalThis as { window?: unknown }).window = { devicePixelRatio: 1 };
+  const api = installApi({ config, canvas, renderer, scene, mode: 'capture', level: 'high' });
+  return { api, scene, drawn, renderer, canvas };
+}
+
+describe('the photo of photo mode', () => {
+  it('is drawn at the size of each of the three frames, for the guide alone', async () => {
+    const { api, drawn } = open();
+    api.setWindow({ width: 1440, height: 900 });
+    for (const name of ['hd', 'square', 'tall'] as const) {
+      const f = config.formats[name];
+      const shot = await api.photo(name);
+      expect([shot.width, shot.height], name).toEqual([f.width, f.height]);
+      const at = drawn[drawn.length - 1]!;
+      expect(at.size, name).toEqual({ width: f.width, height: f.height });
+      expect(at.window, name).toEqual({ width: f.width, height: f.height });
+      expect(at.photo, name).toEqual({ x: 0, y: 0, width: f.width, height: f.height });
+      expect(at.samples).toBe(config.tiers.look.samples);
+      expect(shot.png.startsWith('data:image/png')).toBe(true);
+    }
+    const own = await api.photo({ width: 800, height: 600 }, 'preview');
+    expect([own.width, own.height]).toEqual([800, 600]);
+    expect(drawn[drawn.length - 1]!.samples).toBe(config.tiers.preview.samples);
+  });
+
+  it('puts the size, the window, the guide and the canvas back after it', async () => {
+    const { api, scene, renderer, canvas } = open();
+    const window = { width: 1440, height: 900 };
+    const guide = photoGuide(window, 1);
+    api.setWindow(window);
+    api.setPhotoFrame(guide);
+    scene.setTime(0);
+    const before = scene.camera.position.toArray();
+    await api.photo('tall');
+    expect(renderer.size).toEqual({ width: 960, height: 540 });
+    expect(scene.window).toEqual(window);
+    expect(scene.photoFrame).toEqual(guide);
+    expect([canvas.style.width, canvas.style.height]).toEqual(['480px', '270px']);
+    scene.setTime(0);
+    expect(scene.camera.position.toArray()).toEqual(before);
+    // With no guide on the screen the scene goes back to none.
+    api.setPhotoFrame(null);
+    await api.photo('square');
+    expect(scene.photoFrame).toBeNull();
+    expect(scene.window).toEqual(window);
+  });
+
+  it('refuses a frame it does not know and still leaves the scene as it was', async () => {
+    const { api, scene, renderer } = open();
+    api.setWindow({ width: 1280, height: 720 });
+    await expect(api.photo('poster' as 'hd')).rejects.toThrow('unknown photo frame');
+    await expect(api.photo({ width: 0, height: 10 })).rejects.toThrow('unknown photo frame');
+    expect(renderer.size).toEqual({ width: 960, height: 540 });
+    expect(scene.window).toEqual({ width: 1280, height: 720 });
+    // A guide that is no rectangle is no guide.
+    api.setPhotoFrame({ x: 0, y: 0, width: 'wide', height: 10 });
+    expect(scene.photoFrame).toBeNull();
+  });
+});
+
+describe('the quality level through the frame interface', () => {
+  it('sets each level on the scene and hands back what the config asks of it', () => {
+    const { api, scene } = open();
+    expect(api.info().level).toBe('high');
+    const design = api.info().design;
+    for (const level of LEVEL_ORDER) {
+      const ask = api.setLevel(level);
+      expect(ask).toEqual(levelAsk(config.levels, level));
+      expect(ask.level).toBe(level);
+      expect(ask.pixelRatioMax).toBe(config.levels[level].pixelRatioMax);
+      expect(scene.level).toBe(level);
+      expect(api.info().level).toBe(level);
+      expect(api.info().levelAsk).toEqual(ask);
+    }
+    // The level changes how much is drawn, never what the design is.
+    expect(api.info().design).toEqual(design);
+  });
+
+  it('refuses a level the config does not have and keeps the one it had', () => {
+    const { api, scene } = open();
+    api.setLevel('low');
+    for (const bad of ['ultra', '', null, 2, undefined]) expect(() => api.setLevel(bad), String(bad)).toThrow('unknown level');
+    expect(scene.level).toBe('low');
+    expect(api.info().level).toBe('low');
+  });
+});
+
+describe('the interface of the film through the frame interface', () => {
+  const interfaceFrame = 450; // S05, an interface shot
+  const cleanFrame = 390; // S04, a clean shot
+
+  it('draws every frame clean while no function is set', async () => {
+    const { api } = open();
+    expect((await api.frame(interfaceFrame, 'look')).interface).toBe(false);
+    expect((await api.frame(cleanFrame, 'look')).interface).toBe(false);
+  });
+
+  it('hands a function the state of each frame, waits for it, and says which frames carry the interface', async () => {
+    const { api } = open();
+    const seen: { ui: unknown; seconds: number; design: unknown }[] = [];
+    let waited = 0;
+    const show: FilmInterface = async (frame) => {
+      seen.push(frame);
+      await new Promise((done) => setTimeout(done, 5));
+      waited += 1;
+    };
+    api.setFilmInterface(show);
+    const shown = await api.frame(interfaceFrame, 'look');
+    expect(waited).toBe(1);
+    expect(shown.interface).toBe(true);
+    expect(seen[0]!.ui).toEqual((api.filmState(interfaceFrame) as { interface: unknown }).interface);
+    expect(seen[0]!.ui).not.toBeNull();
+    expect(seen[0]!.seconds).toBe(interfaceFrame / config.film.fps);
+    expect(seen[0]!.design).not.toBeNull();
+    // A clean frame is told so with a null, so the function can hide the interface, and is reported clean.
+    const clean = await api.frame(cleanFrame, 'look');
+    expect(waited).toBe(2);
+    expect(clean.interface).toBe(false);
+    expect(seen[1]!.ui).toBeNull();
+    // Taken away again, nothing is called.
+    api.setFilmInterface(null);
+    expect((await api.frame(interfaceFrame, 'look')).interface).toBe(false);
+    expect(waited).toBe(2);
+  });
+
+  it('refuses what is neither a function nor null, and keeps the function it had', async () => {
+    const { api } = open();
+    let calls = 0;
+    api.setFilmInterface(() => { calls += 1; });
+    for (const bad of ['show', 1, {}, undefined, true]) expect(() => api.setFilmInterface(bad as unknown as FilmInterface), String(bad)).toThrow('setFilmInterface takes a function or null');
+    expect((await api.frame(interfaceFrame, 'look')).interface).toBe(true);
+    expect(calls).toBe(1);
+  });
+
+  it('refuses a frame outside the film', async () => {
+    const { api } = open();
+    await expect(api.frame(config.film.frames, 'look')).rejects.toThrow('outside 0 to');
+    await expect(api.frame(-1, 'look')).rejects.toThrow('outside 0 to');
+    await expect(api.frame(1.5, 'look')).rejects.toThrow('outside 0 to');
+  });
+});
+
+describe('the loop of the card through the frame interface', () => {
+  const loop = loopOf(config)!;
+
+  it('takes its length from the config and reports it', () => {
+    const { api } = open();
+    const told = (api.film() as { loop: { frames: number; seconds: number; bars: number } }).loop;
+    const bar = (config.film.beatsPerBar * 60) / config.film.bpm;
+    expect(told).toEqual(loop);
+    expect(told.seconds).toBe(told.bars * bar);
+    expect(told.frames).toBe(told.seconds * config.card.fps);
+    expect(told.seconds).toBeGreaterThanOrEqual(config.card.seconds[0]);
+    expect(told.seconds).toBeLessThanOrEqual(config.card.seconds[1]);
+  });
+
+  it('draws the frame after the last as the first: the same turn, the same camera, the same time', async () => {
+    const { api, drawn } = open();
+    const a = await api.loop(0, 'look');
+    const first = drawn[drawn.length - 1]!;
+    const b = await api.loop(loop.frames, 'look');
+    const again = drawn[drawn.length - 1]!;
+    expect([b.frame, b.turn]).toEqual([a.frame, a.turn]);
+    expect(again).toEqual(first);
+    const last = await api.loop(loop.frames - 1, 'look');
+    const before = await api.loop(-1, 'look');
+    expect([before.frame, before.turn]).toEqual([last.frame, last.turn]);
+    expect(last.frame).toBe(loop.frames - 1);
+    // One step of the turn lies between the last frame and the first, as between any two.
+    const step = 360 / loop.frames;
+    expect((a.turn - last.turn + 360) % 360).toBeCloseTo(step, 9);
+    const second = await api.loop(1, 'look');
+    expect((second.turn - a.turn + 360) % 360).toBeCloseTo(step, 9);
+    // Every frame is drawn at the scene's time 0 from one still camera.
+    expect(drawn.every((d) => d.time === 0)).toBe(true);
+    expect(drawn.every((d) => JSON.stringify(d.position) === JSON.stringify(first.position))).toBe(true);
+  });
+
+  it('leaves the view as it was and refuses a frame that is no whole number', async () => {
+    const { api, scene } = open();
+    api.setView({ ...scene.view, turn: 40 });
+    const view = scene.view;
+    await api.loop(17, 'look');
+    expect(scene.view).toEqual(view);
+    expect(scene.fixedCamera).toBeNull();
+    await expect(api.loop(0.5, 'look')).rejects.toThrow('not a whole number');
+  });
+});
