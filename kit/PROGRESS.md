@@ -11,13 +11,14 @@ The Builder's memory. Read it at the start of every task and after every compact
 - Extensions: 0
 - Shared rules: `kit/shared/` copied from `studio-workflow` at commit: 165d26f
 - Review page: working review page (planning): https://www.perplexity.ai/computer/a/christmas-tree-builder-review-sUZL4Q1sT32PW1PJyXau1Q ; public review page: not made yet (made new in Phase 7)
-- Live address: https://www.perplexity.ai/computer/a/christmas-tree-builder-VNt8RHxHR6qYhUdR640vKA (first deployed Dec 10, 2026, 6:37 PM MT from `dist/`; private to Brandon until he shares it; today it shows the Phase 0 test scene, a stand-in). Deploy again from the same folder to update it.
+- Live address: https://www.perplexity.ai/computer/a/christmas-tree-builder-VNt8RHxHR6qYhUdR640vKA (first deployed Dec 10, 2026, 6:37 PM MT from `dist/`; private to Brandon until he shares it; today it shows the Phase 0 test scene, a stand-in). Deploy again from the same folder to update it. Not redeployed on Dec 10, 2026, 7:24 PM MT: nothing a visitor sees has changed since Phase 0; the next deploy comes with the blockout.
 - Repo is private: no. Public while the build runs, by the house rule (Repos)
 - Build chat: https://www.perplexity.ai/computer/tasks/be8cdfa9-69b8-4e88-9612-57d3b5750a2f (the planning chat; High mode, no team)
 - Partner chat: https://www.perplexity.ai/computer/tasks/bdbb2938-8540-483e-906c-8485c8c301e1
 - Wake-up: automation `cc73179e-e642-4118-b06e-7f1e5a06e74d`, "Christmas Tree Builder build wake-up". Every 15 minutes (96 runs a day), delivered into the build chat, first run Dec 10, 2026, 6:15 PM MT, stops Dec 12, 2026, 6:00 PM MT. Running longer needs Brandon's word.
 - Phase 0 steps done: all ten. Gate: push succeeded; `kit/shared/` at 165d26f; workspace, tool and Blender records below; `refs`, `check:config`, `test`, `build` green; budget below; deployed.
 - Phase 1 gate (MEASURED Dec 10, 2026, 7:15 PM MT, `npm run gate -- --phase 1`): `npm run measure -- --cut` green, 14 of 14 checks; `npm run check:config` green. Also green: `npm test` (40 tests in 5 files), `typecheck`, `build`, `refs`. The catalogue in the config equals the approved mock on all 14 lists (designs, finishes, bulbs, light colours, garlands, toppers, bases, snow, trees, themes, rooms, colours, papers, steps).
+- Phase 2 so far (MEASURED Dec 10, 2026, 7:21 PM MT): the film timeline and the layout rule are built, tested and pushed (items 1 and 2 of the Phase 2 work list). `npm test` 53 tests in 7 files, `typecheck` and `build` green. In the built page under software WebGL: `__CTB.film()` gives 21 shots, 2,040 frames and 60 cue frames; `filmState` names the right shot, bar and beat at 12 checked frames (0, 239, 240, 479, 480, 945, 959, 960, 1680, 1890, 1920, 2039) and refuses frame 2040; frame 960 drawn twice gives the same picture; no page errors. The cameras are still the test scene's own move (a stand-in), and `film()` says so.
 
 ## Latest pictures
 
@@ -34,12 +35,12 @@ From planning: Review 02 Sheets 01 to 11 (`references/approved/sheets/`), Previe
 Last tick of `npm run clock`.
 
 ```
-Clock at Thu, Dec 10, 6:55 PM MT
-Build phase: 1. Build time so far (a measurement, not a limit): 0.67 h (phase 0: 0.67 h, phase 1: 0 h)
+Clock at Thu, Dec 10, 7:24 PM MT
+Build phase: 2. Build time so far (a measurement, not a limit): 1 h (phase 0: 0.67 h, phase 1: 0.18 h, phase 2: 0.15 h)
 Quality hours: 0 used. The limit is not picked yet (Brandon picks 12, 24 or 36).
 Quality work running: no (not started: a placeholder is still in every unit)
 Project reading: none yet (builder's own reading, not reviewed)
-Quality check: not reached. Last status: Thu, Dec 10, 6:55 PM MT.
+Quality check: not reached. Last status: Thu, Dec 10, 7:24 PM MT.
 ```
 
 ## Phases
@@ -89,6 +90,23 @@ What a visitor meets, in order (Phase 1; from the approved mock and Review 02):
 9. Start over asks first, then clears the tree back to the first view. Undo brings it back.
 
 Wording: `src/ui/copy.ts`. The film's shots: `cut/SHOTS.md`.
+
+## Phase 2 work list
+
+In order. An item is done only when its tests are green and it is pushed. Read first, still to do before item 5: reload the website skill and read its game notes (`game/game.md`, `game/game-testing.md`), and look at the approved `UI-*` and `PL-*` pictures. Read on Dec 10, 2026: `kit/02-SUBJECT.md`, `kit/05-ARCHITECTURE.md`, `kit/03-METHOD.md`.
+
+1. Done (`7ba4d0d`). Film timeline, `src/film/timeline.ts`: for any frame, its shot, its place on the grid, the cues that have landed and the next one. `__CTB.film()` and `filmState()` read it. 8 tests.
+2. Done (`dadbf56`). Layout rule, `src/ui/layout.ts`: wide, compact, sheet (tablet or phone) and the interface scale, ported from the mock. 5 tests.
+3. Design state, `src/app/design.ts`: the design object (`kit/05-ARCHITECTURE.md`, The state), the first-visit design from the default theme, repair of bad or old input, the share code after `#d=`. Tests: a design survives share code, save and reload unchanged; bad codes are repaired; every theme names only catalogue items. Note: finishes, garlands, toppers, bases, sizes and papers are plain names in the catalogue, so a name is its own id; a theme gives an ornament count, not a list, so the theme's ornaments are placed by the fill rule once hang points exist (item 5).
+4. History, `src/app/history.ts`: one change function that records undo and redo and saves to the browser (storage calls wrapped). Tests: undo and redo return to the same design.
+5. Stand-in world, `src/world/`: a rule-grown tree skeleton with plain twigs and hang points for each species and height (same bytes twice), bulbs as glowing points on a wound strand, ornaments as plain shapes at the right sizes, garland, topper, base and gifts, three rooms as grey boxes at the right size with the right openings. Each flags itself as a stand-in. `parts/PARTS.json` with every part as `stand-in`, and `npm run parts`.
+6. Design to scene, `src/scenes/`: build the scene from a design; place, move, copy, remove and fill (test: no two ornaments in a filled tree overlap); `setDesign` and `setView` made real; theme, species, height and room changes with their transition rules on the app clock.
+7. Camera: rotate, move closer, limits, the framing rule for each layout, reduced motion.
+8. Interface, `src/ui/`: tokens, fonts and icons from the mock (record the font licence before they ship); the panel and the sheet with all eight steps and every control at the five sizes; top bar, hints, counts, selection tag; photo mode with save and copy link; the preloader; the review menu; the page for no WebGL.
+9. Quality levels: probe at start, step down.
+10. Film: the 21 cameras from `cut/shots.json`, light and interface cues read from the timeline, the end card, the loop; `npm run animatic`.
+11. Remaining helper commands: `status`, `parts`, `review`, `determinism` on three shots, the framing checks in `measure`.
+12. Judged list written; `npm run gate -- --phase 2` green; deploy; the blockout plays from the deployed address at the five sizes; screenshots at desktop and phone size kept; Preview 03 (the blockout film, 960x540).
 
 ## Sound
 
@@ -197,6 +215,10 @@ none
 - Dec 10, 2026 (Phase 1). The one beat of black before the drop is checked as a `quiet` cue one beat ahead of `film.landmarks.dropFrame` (frame 945), so no new number went into the config.
 - Dec 10, 2026 (Phase 1). Interface wording: every line on the approved screens is in `src/ui/copy.ts` word for word; catalogue names stay in the config. Thirteen lines that no approved screen shows were written in the same voice, in the `added` block: "Tap a branch to hang", "Pinch to zoom", "Link copied", "Copy this link to share your tree", "Photo saved", "The tree is full. Take one off to hang another.", "Start over", "This clears your tree. Undo brings it back.", "Start over" (button), "Keep decorating", "Close", "This browser cannot draw the tree", "Open this page in a current browser to decorate your tree." `tests/copy.test.ts` reads every line against the copy rules.
 - Dec 10, 2026 (Phase 1). `npm run cut` exists from Phase 1 and writes the shot sheet; it gains the cut list and `cut/CUES.md` when a track is locked. `npm run gate -- --phase N` runs a phase's machine lines and lists the lines that need evidence by hand; it never marks those passed.
+- Dec 10, 2026 (Phase 2). The app carries its own cut: `cut/shots.json` is bundled and the timeline is built from it once at startup, so a cut that does not fit the film stops the page at startup, not in the middle of a render. Until the 21 film cameras exist, `filmState` marks its camera `standIn: true` and `film()` says so in words.
+- Dec 10, 2026 (Phase 2). The layout rule's numbers (shape 1.2, 1600 by 820, sheet width 600, and the limits of the interface scale) are named constants in `src/ui/layout.ts`, taken from `setLayout` in the approved mock. The config has no slot for them and its keys change only on Brandon's word. The five sizes the rule is tested at come from `screens` in the config.
+- Dec 10, 2026 (Phase 2). The live preview is redeployed when what a visitor sees changes. It was not redeployed for the timeline and the layout rule.
+- Dec 10, 2026 (Phase 2). The phase is worked in the order of the Phase 2 work list, so each wake-up run takes the next item without planning it again.
 
 ## Notes from Brandon
 
@@ -257,17 +279,23 @@ none
 
 ## Last report block
 
-Status, Dec 10, 2026, 6:57 PM MT: Phase 0 complete (Ground truth). Scaffold pushed and deployed as the live preview (test scene, a stand-in); `refs`, `check:config`, `test` (22), `build`, `determinism`, `hostcheck`, `livecheck` green; render budget measured (a finished-quality frame takes 81 s at 960x540, 156 s at 1080p and about 389 s at 4K here, so the final film needs a real graphics card); headless Blender runs here. Said: the rule 37 scale test cannot run. Decisions still open: quality clock (12, 24 or 36), team or one builder, the wake-up's end date. Attached: Screenshots 01 to 03 and the live preview. Renders 0, ElevenLabs 0 credits.
+Status, Dec 10, 2026, 7:24 PM MT: Phase 1 complete (Screen flow and rough cut). MEASURED: `measure -- --cut` 14 of 14 checks green on the 21-shot, 2,040-frame cut, every landmark on its frame, equal to Film Draft 02 on order, names, positions, rooms and cues; `check:config` green; the catalogue equals the approved mock on all 14 lists; 53 tests green. Phase 2 opened: the film timeline and the layout rule built, tested and pushed. Attached: the shot sheet (`cut/SHOTS.md`, shared as "Christmas Tree Builder - Shot Sheet"). No new pictures or video, said in one line. Said again: the rule 37 scale test cannot run; the final film needs a real graphics card; frame rate on real graphics cards is UNKNOWN until the probe page. Reading: none yet, no unit scored; quality hours 0 used, limit not picked. Finish estimate given: one to two weeks with one builder (estimate). Decisions still open: quality clock (12, 24 or 36), team or one builder, the wake-up's end date. Renders 0, ElevenLabs 0 credits.
 
 ## Push log
 
 - Dec 10, 2026, 5:49 PM MT. `78cff70` to `origin/main`. Repo created public: https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity (MEASURED: `gh repo view` shows PUBLIC, branch main).
 - Dec 10, 2026, 5:53 PM MT. `f77b6d2` and `1a09f89` (readable master plan, wake-up and first push recorded).
 - Dec 10, 2026, 6:36 PM MT. `3f119c8` (Phase 0 scaffold).
-- Dec 10, 2026, 6:57 PM MT. Phase 0 records, budget, status pictures and the live address (this commit).
+- Dec 10, 2026, 6:57 PM MT. `f1f017d` (Phase 0 records, budget, status pictures and the live address).
+- Dec 10, 2026, 7:15 PM MT. `aedbf4a` (Phase 1: the cut on the grid, the shot sheet, the interface wording).
+- Dec 10, 2026, 7:16 PM MT. `8f10d52` (Phase 1 gate closed; screen flow and decisions recorded).
+- Dec 10, 2026, 7:20 PM MT. `7ba4d0d` (Phase 2: the film timeline behind the frame interface).
+- Dec 10, 2026, 7:21 PM MT. `dadbf56` (Phase 2: the layout rule).
+- Dec 10, 2026, 7:24 PM MT. Run records, the Phase 2 work list and the Phase 1 status (this commit).
 
 ## Session log
 
 - Dec 10, 2026, 5:23 PM MT. Brandon asked for the master plan and the build. Kit written from the approved planning record; repo seeded with the shared rules (165d26f), the 85 approved pictures and 11 sheets (pinned), the mock and Film Draft 02.
 - Dec 10, 2026, 5:49 PM MT. First commit pushed (78cff70). Readable master plan written to `docs/`. Partner told in one line (mail 90f5ad5d). Wake-up created. First build status delivered with the plan. Next: Phase 0, steps 4 to 10 (the `look` command, workspace record, `npm run caps`, the Blender test, the scaffold with the heavy test scene, the measured render budget, the first live preview).
 - Dec 10, 2026, 6:19 PM MT (wake-up run). Rules re-read. Workspace re-measured. Blender 4.5.17 LTS installed outside the repo and self-tested. Scaffold written: one render path, the frame interface with capture mode, the heavy test scene, seeded random, the sampler, the config validator, 22 tests, and the commands `build`, `still`, `caps`, `budget`, `determinism`, `check:config`, `hostcheck`, `look`, `keep`. `caps`, `determinism` and `budget` run; scaffold deployed as the live preview; image tool terms logged in `ASSETS.md`. Phase 0 gate closed; Phase 1 opened. Next: Phase 1 (write `cut/SHOTS.md`, `src/ui/copy.ts`, the screen flow list, `npm run measure -- --cut`), then Phase 2 (read the website skill's game notes first).
+- Dec 10, 2026, 7:04 PM MT (wake-up run). Rules and records re-read. Phase 1 built: the grid, lens and cut modules in `src/film/`; a camera plan for each of the 21 shots in `cut/shots.json`; `cut/SHOTS.md` written by `npm run cut`; `npm run measure -- --cut` (14 checks) and `npm run gate`; `src/ui/copy.ts` with every line of the approved screens; the screen flow list. A failing test crashed the test runner's own report on Node 20 (`Map.groupBy is not a function`); fixed by loading `tools/lib/node20.mjs` first and proven with a test failed on purpose. Phase 1 gate closed 7:15 PM MT. Phase 2 opened: its three kit files read; the film timeline built and put behind the frame interface; the layout rule ported from the mock; 53 tests green; the built page checked under software WebGL. Not redeployed: nothing a visitor sees changed. Status "Phase 1 complete" delivered 7:24 PM MT with the shot sheet attached; no new pictures. Working tree clean at the end of the run. Next: the Phase 2 work list from item 3 (the design state), then 4; before item 5 reload the website skill, read its game notes and look at the approved `UI-*` and `PL-*` pictures.
