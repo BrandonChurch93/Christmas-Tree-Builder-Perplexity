@@ -12,7 +12,8 @@ import type { Config } from '../core/config';
 import { pow } from '../core/exact';
 import type { Kind } from '../scenes/placing';
 import {
-  applyDuplicate,
+  applyHang,
+  applyMove,
   applyEdit,
   applyFill,
   applyRemove,
@@ -33,8 +34,9 @@ import { freeArea, layoutLabel, pickLayout, type Layout } from './layout';
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 
-// The selection tag waits for the scene to say where an ornament is in the window, and a click on a branch for the
-// scene to say which hang point it met. The photo frames are named and not yet cropped.
+// The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
+// scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
+// plain ones of the stand-in. The photo frames are named and not yet cropped.
 // The pills and the share link have no stand-in drawn in them; they keep the flag until the finished interface of Phase 4.
 export const STAND_IN_FOR = ['ui-pills', 'ui-selection', 'ui-photo-mode', 'ui-share-link'] as const;
 
@@ -55,6 +57,13 @@ export interface UiHost {
   stats(): { fps: number; level: string; triangles: number };
   /** Where the selected ornament is in the window, in CSS pixels, or null when the scene cannot say. */
   place?(at: number): { x: number; y: number; r: number } | null;
+  /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
+  pick?(x: number, y: number): number | null;
+  /**
+   * The film (src/ui/film.ts): the interface is laid out for a window of this size whatever the page's, opens with no
+   * preloader, listens to no key and no resize, and runs no timer, transition or animation.
+   */
+  film?: { width: number; height: number };
 }
 
 export interface Ui {
@@ -65,6 +74,16 @@ export interface Ui {
   open(): void;
   /** Once a frame: what the view changed without a control (a gesture, a fade) is drawn. */
   frame(): void;
+  /** Everything drawn again from the host's design and view, at once. `tag`: the words on the selection tag, for the film. */
+  redraw(tag?: string | null): void;
+  /** A click or a tap on the picture, in CSS pixels: hangs, selects, moves or hangs a copy, or lets the selection go. */
+  click(x: number, y: number): void;
+  /** A pointer went down on the picture. True when an ornament hangs there: the drag then moves it. */
+  grab(x: number, y: number): boolean;
+  /** The ornament taken hold of is carried to the hang point under this point. Nothing is kept until it is dropped. */
+  carry(x: number, y: number): void;
+  /** The carried ornament is let go: it stays where it was last carried, as one undo step. No point: it goes back. */
+  drop(x: number | null, y: number | null): void;
   dispose(): void;
 }
 
@@ -79,7 +98,8 @@ function shell(): string {
   return (
     `<div id="shade" aria-hidden="true"></div>` +
     `<div id="marker" hidden><div class="ring"></div><div class="mk-bar" role="toolbar" aria-label="${esc(copy.ornaments.selected)}">` +
-    `<button class="ib" type="button" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
+    `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.move)}" title="${esc(copy.ornaments.move)}" data-a="sel-move">${icon('move')}</button>` +
+    `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
     `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
     `<aside id="panel" aria-label="${esc(copy.panel.label)}"><div class="grab" aria-hidden="true"></div><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
     `<nav id="rail" aria-label="${esc(copy.panel.railLabel)}"></nav><section id="content"></section></aside>` +
@@ -136,11 +156,19 @@ export function mountUi(host: UiHost): Ui {
   const menu = $('#menu');
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-  let layout: Layout = pickLayout(innerWidth, innerHeight);
+  /** The window the interface is laid out in: the page's, or the film's own. */
+  const win = (): { width: number; height: number } => host.film ?? { width: innerWidth, height: innerHeight };
+  let layout: Layout = pickLayout(win().width, win().height);
   let loading = true;
+  // The words the film puts on the selection tag in place of the ornament's own.
+  let filmTag: string | null = null;
   let percent = 0;
   let cause: Cause = 'edit';
   let turn = 0;
+  // Move or Copy pressed on the tag: the next click on the tree moves that ornament there, or hangs one like it.
+  let armed: { kind: 'move'; from: number } | { kind: 'copy'; like: Kind } | null = null;
+  // The ornament a pointer has taken hold of, and where the drag has carried it so far (not kept until it is dropped).
+  let carried: { from: number; to: number; design: Design } | null = null;
   let brush: Kind = defaultOrnament(cat);
   let family = familyOf(brush.design, cat);
   let drawn = '';
@@ -155,7 +183,7 @@ export function mountUi(host: UiHost): Ui {
 
   // ---------- layout ----------
   function setLayout(): void {
-    layout = pickLayout(innerWidth, innerHeight);
+    layout = pickLayout(win().width, win().height);
     document.documentElement.style.fontSize = `${layout.remPx}px`;
     document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
     app.dataset.layout = layout.layout;
@@ -291,11 +319,14 @@ export function mountUi(host: UiHost): Ui {
       b.querySelector('.switch')?.classList.toggle('on', v.lightsOut);
     }
     $('#zv').textContent = copy.bar.zoom(pow(2, v.closer * PINCH_DOUBLINGS));
-    const hang = v.step === 'Ornaments';
-    $('#hint-t').textContent = hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate;
+    const hang = v.step === 'Ornaments' || armed !== null;
+    const waits = armed?.kind === 'move' ? (coarse ? copy.added.moveArmedTouch : copy.added.moveArmed) : armed ? (coarse ? copy.added.copyArmedTouch : copy.added.copyArmed) : null;
+    $('#hint-t').textContent = waits ?? (hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate);
     $('#hint .c').innerHTML = icon(hang ? 'click' : 'rotate');
+    for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
+    for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     // The hint stands under the tree: in the middle of what the panel leaves free.
-    const free = freeArea(innerWidth, innerHeight);
+    const free = freeArea(win().width, win().height);
     $('#hint').style.left = `${((free.left + free.right) / 2) * 100}%`;
     // Photo mode.
     const theme = themeOf(d, ctx);
@@ -303,7 +334,7 @@ export function mountUi(host: UiHost): Ui {
     const n = countsOf(d);
     $('#cap-s').textContent =
       n.unit === 'colourWheel' ? copy.added.captionWheel(species, n.ornaments) : n.unit === 'candles' ? copy.added.captionCandles(species, n.ornaments, n.lights) : copy.photo.caption(species, n.ornaments, n.lights);
-    const tall = innerWidth / innerHeight < 1;
+    const tall = win().width / win().height < 1;
     const icons = { Wide: 'wide', Square: 'square', Tall: 'tall' } as const;
     $('#frames').innerHTML = cat.photoFrames
       .map((n) => `<button type="button" class="${n === v.photoFrame ? 'on' : ''}" aria-pressed="${n === v.photoFrame}" aria-label="${esc(copy.photo.frameLabel(n))}" data-a="frame" data-v="${esc(n)}">${icon(icons[n as keyof typeof icons] ?? 'square')}<span>${esc(n)}</span></button>`)
@@ -329,9 +360,48 @@ export function mountUi(host: UiHost): Ui {
     const tag = $('.mk-tag');
     tag.style.left = `${p.x}px`;
     tag.style.top = `${p.y + r + 0.55 * rem}px`;
-    tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
+    tag.innerHTML = filmTag !== null ? esc(filmTag) : `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
     marker.hidden = false;
     marker.classList.add('show');
+  }
+
+  /** The picture takes clicks and drags only when nothing covers it and no question is open. */
+  const clear = (): boolean => !loading && !host.view().photo && ask.hidden === true;
+  const outcomeOfMove = (design: Design): Outcome => ({ design, cause: 'edit', moved: 0, left: 0, shrunk: 0, added: 0, at: -1 });
+
+  /** A click or a tap on the picture of the tree. Every change it makes is one undo step. */
+  function onTree(x: number, y: number): void {
+    if (!clear()) return;
+    const view = host.view();
+    const d = store.get();
+    const at = host.pick?.(x, y) ?? null;
+    if (at === null) {
+      // Beside the tree: Move or Copy lets go first, then the selection.
+      if (armed) armed = null;
+      else if (view.selected !== null) host.changeView({ selected: null });
+      drawBars();
+      return;
+    }
+    const taken = d.ornaments.some((o) => o.at === at);
+    if (taken) {
+      // On an ornament: it is selected, and its tag sits on it.
+      armed = null;
+      host.changeView({ selected: at });
+      drawBars();
+      return;
+    }
+    if (armed?.kind === 'move') {
+      const o = applyMove(d, armed.from, at, ctx);
+      armed = null;
+      if (o.at >= 0 && commit(o)) host.changeView({ selected: o.at });
+      else if (o.at < 0) say(copy.added.noRoomThere);
+    } else if (armed || view.step === 'Ornaments') {
+      const o = applyHang(d, at, armed ? armed.like : brush, ctx);
+      armed = null;
+      if (o.at >= 0 && commit(o)) host.changeView({ selected: o.at });
+      else if (o.at < 0) say(d.ornaments.length >= cat.ornamentMax ? copy.added.treeFull : copy.added.noRoomThere);
+    } else if (view.selected !== null) host.changeView({ selected: null });
+    drawBars();
   }
 
   let seen = '';
@@ -562,15 +632,29 @@ export function mountUi(host: UiHost): Ui {
         setStep(cat.steps[1] ?? cat.steps[0]!);
         break;
       case 'sel-remove':
-        if (view.selected !== null) commit(applyRemove(d, view.selected));
-        break;
-      case 'sel-copy':
+        armed = null;
         if (view.selected !== null) {
-          const o = applyDuplicate(d, view.selected, ctx);
-          if (commit(o) && o.at >= 0) host.changeView({ selected: o.at });
-          else if (o.at < 0) say(copy.added.treeFull);
+          commit(applyRemove(d, view.selected));
+          host.changeView({ selected: null });
         }
+        drawBars();
         break;
+      case 'sel-move':
+        // Move waits for the next click on the tree; pressed again it lets go.
+        armed = armed?.kind === 'move' || view.selected === null ? null : { kind: 'move', from: view.selected };
+        drawBars();
+        break;
+      case 'sel-copy': {
+        // Copy arms the next click on the tree with an ornament like this one; pressed again it lets go.
+        const now = view.selected === null ? undefined : d.ornaments.find((o) => o.at === view.selected);
+        if (armed?.kind === 'copy' || !now) armed = null;
+        else {
+          const { at: _at, ...like } = now;
+          armed = { kind: 'copy', like };
+        }
+        drawBars();
+        break;
+      }
       default:
         break;
     }
@@ -674,7 +758,10 @@ export function mountUi(host: UiHost): Ui {
       if (!ask.hidden) closeAsk();
       else if (!menu.hidden) menu.hidden = true;
       else if (host.view().photo) act($('#btn-back'));
-      else if (host.view().selected !== null) host.changeView({ selected: null });
+      else if (armed) {
+        armed = null;
+        drawBars();
+      } else if (host.view().selected !== null) host.changeView({ selected: null });
       return;
     }
     if (typing) return;
@@ -706,12 +793,23 @@ export function mountUi(host: UiHost): Ui {
   app.addEventListener('click', onClick);
   app.addEventListener('input', onInput);
   app.addEventListener('change', onChange);
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('resize', onResize);
+  if (!host.film) {
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+  }
 
   setLayout();
-  buildStrand($('#strand'), layout);
-  showProgress(app, 0);
+  if (host.film) {
+    // The film: no preloader, the film's own window, and nothing that moves by itself (src/ui/ui.css, .film).
+    loading = false;
+    $('#loader').remove();
+    app.classList.add('film');
+    app.style.width = `${host.film.width}px`;
+    app.style.height = `${host.film.height}px`;
+  } else {
+    buildStrand($('#strand'), layout);
+    showProgress(app, 0);
+  }
   void panel;
 
   return {
@@ -732,6 +830,47 @@ export function mountUi(host: UiHost): Ui {
     frame() {
       if (!loading) drawView();
       if (!menu.hidden) drawMenu();
+    },
+    redraw(tag = null) {
+      filmTag = tag;
+      drawn = '';
+      drawView(true);
+    },
+    click: onTree,
+    grab(x, y) {
+      if (!clear()) return false;
+      const at = host.pick?.(x, y) ?? null;
+      if (at === null || !store.get().ornaments.some((o) => o.at === at)) return false;
+      carried = { from: at, to: at, design: store.get() };
+      return true;
+    },
+    carry(x, y) {
+      if (!carried) return;
+      const at = host.pick?.(x, y) ?? null;
+      if (at === null || at === carried.to) return;
+      // Carried over another ornament it stays where it is; over a free hang point it goes there.
+      const d = store.get();
+      if (at !== carried.from && d.ornaments.some((o) => o.at === at)) return;
+      const o = applyMove(d, carried.from, at, ctx);
+      if (o.at < 0) return;
+      carried = { from: carried.from, to: o.at, design: o.design };
+      if (host.view().selected !== null) host.changeView({ selected: null });
+      host.play(o.design, 'edit');
+    },
+    drop(x, y) {
+      const c = carried;
+      carried = null;
+      if (!c) return;
+      if (x === null || y === null || c.to === c.from) {
+        // Lost, or back where it began: nothing is kept, and the tree is shown as it is.
+        host.play(store.get(), 'edit');
+        host.changeView({ selected: c.from });
+        return;
+      }
+      armed = null;
+      commit(outcomeOfMove(c.design));
+      host.changeView({ selected: c.to });
+      drawBars();
     },
     dispose() {
       stop();

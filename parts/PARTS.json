@@ -1330,7 +1330,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "0e0e43b8ac86d7d1e3c11ef98571d3a4f586fc1c93e78906734c7dde3cc61519",
+   "standInHash": "b2ed352b8c7cd574002ccff002aa00b28a2b09c242483e33adadaef404ffbabb",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours."
   },
   {
@@ -1342,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "0e0e43b8ac86d7d1e3c11ef98571d3a4f586fc1c93e78906734c7dde3cc61519",
+   "standInHash": "b2ed352b8c7cd574002ccff002aa00b28a2b09c242483e33adadaef404ffbabb",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours."
   },
   {
@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "64c25a9e5024d2f33f149ae6b94f9b8a31f175df8646a1371a15fd62597ae1ef",
+   "standInHash": "d006881c78d4a808b00dbf5bc618cad207e14014dc7293c186af504f50004a2b",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "64c25a9e5024d2f33f149ae6b94f9b8a31f175df8646a1371a15fd62597ae1ef",
+   "standInHash": "d006881c78d4a808b00dbf5bc618cad207e14014dc7293c186af504f50004a2b",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "64c25a9e5024d2f33f149ae6b94f9b8a31f175df8646a1371a15fd62597ae1ef",
+   "standInHash": "d006881c78d4a808b00dbf5bc618cad207e14014dc7293c186af504f50004a2b",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "64c25a9e5024d2f33f149ae6b94f9b8a31f175df8646a1371a15fd62597ae1ef",
+   "standInHash": "d006881c78d4a808b00dbf5bc618cad207e14014dc7293c186af504f50004a2b",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {

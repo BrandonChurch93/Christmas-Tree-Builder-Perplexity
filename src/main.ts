@@ -1,5 +1,5 @@
-// Entry. The frame interface in the four modes, over one of two scenes: the Phase 0 heavy test scene
-// (the default until the blockout is whole) or, with ?scene=blockout, the scene built from a design on stand-ins.
+// Entry. The frame interface in the four modes, over one of two scenes: the scene built from a design
+// (the default, also with ?scene=blockout) or, with ?scene=test, the Phase 0 heavy test scene.
 import { loadConfig, type Config, type FormatName, type LevelName } from './core/config';
 import { Renderer } from './core/renderer';
 import { createTestScene } from './scenes/testScene';
@@ -14,6 +14,8 @@ import { startingDesign } from './app/design';
 import { createDesignStore, type DesignStore } from './app/history';
 import { changeView } from './app/view';
 import { hangLookup } from './scenes/trees';
+import { createFilmInterface, type FilmShow } from './ui/film';
+import { fontsReady } from './ui/fonts';
 import { mountUi, showCannotDraw, type Ui } from './ui/mount';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
@@ -50,7 +52,8 @@ function start(): void {
   document.body.dataset.mode = mode;
   const level = mode === 'capture' ? 'high' : pickLevel(config);
 
-  const blockout = params.get('scene') === 'blockout';
+  // The designed scene opens unless the page names the test scene.
+  const blockout = params.get('scene') !== 'test';
   // The interface is mounted on the live page of the scene built from a design. Every other page stays as it was.
   const withUi = blockout && mode === 'live';
   let renderer: Renderer;
@@ -93,11 +96,25 @@ function start(): void {
   }
 
   const api = installApi({ config, canvas, renderer, scene, mode, level });
+  // Every page that takes frames waits for the typefaces before its first one (the capture tools await
+  // window.__CTB.ready), so letters drawn on a canvas, like the film's end title, are never in a fallback face.
+  api.ready = Promise.all([api.ready, fontsReady()]).then(() => undefined);
 
   if (mode === 'capture') {
     const f = params.get('format');
     api.setFormat(f && f in config.formats ? (f as FormatName) : 'preview');
     say('');
+    // The film's interface shots draw the real interface over the picture (src/ui/film.ts). The film asks for it
+    // frame by frame through its hook, where the frame interface has one; tools/ui-film.mjs calls it by hand.
+    const show = createFilmInterface({
+      config,
+      place: (at) => scene.place?.(at) ?? null,
+      selected: () => scene.view?.selected ?? null,
+      page: () => canvas.getBoundingClientRect(),
+    });
+    const hook = (api as unknown as { setFilmInterface?: (show: FilmShow | null) => void }).setFilmInterface;
+    if (typeof hook === 'function') hook.call(api, show);
+    (window as unknown as { __CTB_FILM_UI?: FilmShow }).__CTB_FILM_UI = show;
     return;
   }
 
@@ -129,6 +146,11 @@ function start(): void {
         show: (v) => e.show(v),
         touch: () => e.touch(),
         size: () => ({ width: window.innerWidth, height: window.innerHeight }),
+        // A click on the tree, and a drag that starts on an ornament, are the interface's (src/ui/mount.ts).
+        click: (x, y) => ui?.click(x, y),
+        grab: (x, y) => ui?.grab(x, y) ?? false,
+        carry: (x, y) => ui?.carry(x, y),
+        drop: (x, y) => ui?.drop(x, y),
       },
       copy.added.treeLabel,
     );
@@ -162,10 +184,13 @@ function start(): void {
         return { url: api.png(), width: size.width, height: size.height };
       },
       stats: () => ({ fps, level, triangles: scene.counts.triangles }),
+      // Where a hang point is in the window, and which one is under a point of it (src/scenes/pointing.ts).
+      place: (at) => scene.place?.(at) ?? null,
+      pick: (x, y) => scene.pick?.(x, y) ?? null,
     });
     ui.progress(40);
-    const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;
-    const lettered = fonts ? fonts.ready.catch(() => undefined) : Promise.resolve();
+    // The app opens once every face is in. A face that cannot be had does not keep a visitor out: the fallback shows.
+    const lettered = fontsReady().catch(() => undefined);
     if (params.get('loader') === null) void lettered.then(() => ui?.progress(70));
     // The preloader goes once the letters are in and the tree has been drawn.
     const opened = (): void => {

@@ -2,6 +2,7 @@
 // npm run uicheck. A walk through the controls of the built interface, as checks: one line for each, and exit 1
 // when any fails. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
+import { readFileSync } from 'node:fs';
 import { openCapture } from './lib/browser.mjs';
 
 const results = [];
@@ -21,12 +22,240 @@ const facts = () =>
     design: window.__CTB.info().design,
     view: window.__CTB.info().view,
   }));
-const settle = (ms = 250) => page.waitForTimeout(ms);
+// A wait is never a guess at how fast the machine draws: after the time asked for, the page has drawn this many
+// frames more (its own loop runs before this count in every frame). On a machine busy with another job a frame can
+// take a third of a second or more, so the limit is generous.
+const drawn = (frames = 2) =>
+  page.evaluate(
+    (n) =>
+      new Promise((ok) => {
+        let k = 0;
+        const tick = () => (++k > n ? ok(k) : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      }),
+    frames,
+  );
+const settle = async (ms = 250) => {
+  await page.waitForTimeout(ms);
+  await drawn(2);
+};
+// node tools/ui-check.mjs --pointing runs only the walk on the tree: hang, select, move, copy, remove.
+const ONLY = process.argv.includes('--pointing');
+
+// node tools/ui-check.mjs --lamps runs only the lights out switch.
+const LAMPS = process.argv.includes('--lamps');
+const WHOLE = !ONLY && !LAMPS;
+
+// Lights out: the lamps are played, not switched at once. The fade runs on the app's clock, which is the time of each
+// frame the page draws, so on a slow machine the whole fade can fall between two frames. The check does not hang on
+// the frame rate. It makes three statements, all read inside the page, in step with the frames it draws:
+//   1. right after the press, before a frame is drawn, the level reads what it read before the press;
+//   2. once settled (the fade's length is up on the app's clock and two more frames are drawn) it reads 0, and the
+//      switch says so;
+//   3. every level read at a drawn frame in between lies between the two and none rises; where a frame fell inside
+//      the fade a middle value is seen; where none did the line says so, with the widest gap between two frames.
+async function lampFade() {
+  const FADE_S = Number(/LAMPS_FADE_S\s*=\s*([\d.]+)/.exec(readFileSync(new URL('../src/scenes/transitions.ts', import.meta.url), 'utf8'))?.[1]);
+  const read = await page.evaluate(
+    (fadeS) =>
+      new Promise((ok) => {
+        const level = () => window.__CTB.moment?.()?.lamps ?? window.__CTB.info().lamps ?? null;
+        requestAnimationFrame((ts0) => {
+          // The page has drawn this frame. The press is made inside it, so no frame is drawn between the two reads.
+          const before = level();
+          document.getElementById('btn-out').click();
+          const after = level();
+          const frames = [];
+          let last = ts0;
+          let gap = 0;
+          const tick = (ts) => {
+            gap = Math.max(gap, ts - last);
+            last = ts;
+            frames.push({ e: (ts - ts0) / 1000, v: level() });
+            if (frames.filter((f) => f.e > fadeS).length >= 2 || frames.length >= 900) ok({ before, after, frames, gap: gap / 1000 });
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+      }),
+    FADE_S,
+  );
+  const out = await page.evaluate(() => ({ checked: document.getElementById('btn-out').getAttribute('aria-checked'), view: window.__CTB.info().view.lightsOut }));
+  const num = (v) => (typeof v === 'number' ? Number(v.toFixed(1)) : String(v));
+  const { before, after, frames, gap } = read;
+  const end = frames[frames.length - 1];
+  const one = typeof before === 'number' && before > 0 && after === before;
+  check('lights out, 1: right after the press, before a frame is drawn, the lamps read as before it', one, `${num(before)} before the press, ${num(after)} right after it`);
+  const two = end && end.e > FADE_S && end.v === 0 && out.checked === 'true' && out.view === true;
+  check('lights out, 2: once settled the lamps read 0 and the switch says so', two, `${num(end?.v)} at ${end?.e.toFixed(2)} s after the press, a fade of ${FADE_S} s; ${JSON.stringify(out)}`);
+  const inside = frames.filter((f) => f.e > 0 && f.e < FADE_S);
+  const between = frames.every((f, i) => typeof f.v === 'number' && f.v >= 0 && f.v <= before && (i === 0 || f.v <= frames[i - 1].v));
+  const middle = inside.some((f) => f.v > 0 && f.v < before);
+  const told = frames.map((f) => `${f.e.toFixed(2)} s ${num(f.v)}`).join(', ');
+  check(
+    'lights out, 3: every level read at a drawn frame lies between the two and none rises, with a middle value where a frame fell inside the fade',
+    between && (inside.length > 0 ? middle : one && two),
+    `${inside.length > 0 ? `${inside.length} of ${frames.length} frames fell inside the fade` : `no frame fell inside the fade: the page drew its frames up to ${gap.toFixed(2)} s apart and the fade is ${FADE_S} s, so this holds on 1 and 2`}; read ${told}; widest gap ${gap.toFixed(2)} s`,
+  );
+}
+
+// Hang, select, move, copy and remove on the picture of the tree, each undone by one press of undo. The points come
+// from the scene's own numbers (window.__CTB.place and pick), never from the picture.
+async function pointing() {
+  const ats = () => page.evaluate(() => window.__CTB.info().design.ornaments.map((o) => o.at));
+  // Free hang points in sight, clear of the controls, each one the pick of its own middle, far from one another.
+  const freeSpots = (n) =>
+    page.evaluate((want) => {
+      const taken = new Set(window.__CTB.info().design.ornaments.map((o) => o.at));
+      const out = [];
+      for (let at = 0; at < 4000 && out.length < want; at++) {
+        if (taken.has(at)) continue;
+        const p = window.__CTB.place(at);
+        if (!p) continue;
+        if (window.__CTB.pick(p.x, p.y) !== at) continue;
+        if (document.elementFromPoint(p.x, p.y)?.id !== 'view') continue;
+        // The first is the one the walk selects: the others keep clear of its tag and its buttons.
+        if (out.some((q, i) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < (i === 0 ? 130 * 130 : 50 * 50))) continue;
+        let near = false;
+        for (const t of taken) {
+          const q = window.__CTB.place(t);
+          if (q && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 34 * 34) near = true;
+        }
+        if (!near) out.push({ at, x: p.x, y: p.y });
+      }
+      return out;
+    }, n);
+  const placeOf = (at) => page.evaluate((a) => window.__CTB.place(a), at);
+  const marker = () =>
+    page.evaluate(() => {
+      const m = document.getElementById('marker');
+      const ring = m.querySelector('.ring').getBoundingClientRect();
+      const tag = m.querySelector('.mk-tag');
+      return { shown: m.classList.contains('show'), x: ring.left + ring.width / 2, y: ring.top + ring.height / 2, tag: tag.textContent, selected: window.__CTB.info().view.selected };
+    });
+  // How far, in CSS pixels, a hang point is from a point of the window. Out of sight counts as far.
+  const NEAR = 80;
+  const gap = async (at, p) => {
+    const q = at === undefined ? null : await placeOf(at);
+    return q ? Math.sqrt((q.x - p.x) ** 2 + (q.y - p.y) ** 2) : 9999;
+  };
+  const undo = async () => {
+    await page.keyboard.press('Control+z');
+    await settle();
+  };
+
+  const d0 = await ats();
+  const spots = await freeSpots(4);
+  check('the scene gives free hang points in sight to click on', spots.length === 4, `${spots.length} found; ${d0.length} ornaments on the tree`);
+  if (spots.length < 4) return;
+  const [a, b, c, e] = spots;
+
+  // Hang: a click on a free hang point hangs the current choice there, and one undo takes it off.
+  await page.mouse.click(a.x, a.y);
+  await settle();
+  const d1 = await ats();
+  const hungAt = d1.find((x) => !d0.includes(x));
+  const offHang = await gap(hungAt, a);
+  check('a click on a free hang point hangs the current choice there, or on the nearest where it fits', d1.length === d0.length + 1 && offHang < NEAR, `clicked hang point ${a.at}; hung on ${hungAt}, ${offHang.toFixed(0)} px from the click; ${d0.length} to ${d1.length}`);
+  a.at = hungAt;
+  await undo();
+  check('the hang is one undo step', (await ats()).length === d0.length, `${(await ats()).length} after undo`);
+  await page.keyboard.press('Control+Shift+z');
+  await settle();
+
+  // Select: a click on the ornament selects it; the tag sits on it and follows it as the tree turns.
+  await page.keyboard.press('Escape');
+  await settle();
+  const pa = await placeOf(a.at);
+  await page.mouse.click(pa.x, pa.y);
+  await settle(900);
+  const m1 = await marker();
+  const p1 = await placeOf(a.at);
+  check('a click on an ornament selects it and the tag sits on it', m1.selected === a.at && m1.shown && m1.tag.length > 3 && Math.abs(m1.x - p1.x) < 3 && Math.abs(m1.y - p1.y) < 3, `selected ${m1.selected}; tag "${m1.tag}"; ring ${m1.x.toFixed(1)},${m1.y.toFixed(1)}; ornament ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`);
+  await page.locator('#view').focus();
+  await page.keyboard.press('ArrowRight');
+  await settle(1500);
+  const m2 = await marker();
+  const p2 = await placeOf(a.at);
+  check('the tag follows the ornament as the tree turns', p2 && Math.abs(p2.x - p1.x) > 4 && Math.abs(m2.x - p2.x) < 3 && Math.abs(m2.y - p2.y) < 3, `ornament moved ${p2 ? (p2.x - p1.x).toFixed(1) : 'out of sight'} px; ring ${m2.x.toFixed(1)},${m2.y.toFixed(1)}; ornament ${p2 ? `${p2.x.toFixed(1)},${p2.y.toFixed(1)}` : ''}`);
+  await page.keyboard.press('ArrowLeft');
+  await settle(1500);
+
+  // Move by a drag: the ornament goes to the hang point under the pointer, the tree does not turn, one undo step.
+  const turn0 = (await facts()).view.turn;
+  const from = await placeOf(a.at);
+  const to = await placeOf(b.at);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) {
+    await page.mouse.move(from.x + ((to.x - from.x) * i) / 6, from.y + ((to.y - from.y) * i) / 6);
+    await settle(60);
+  }
+  await page.mouse.up();
+  await settle();
+  const d2 = await ats();
+  const turn1 = (await facts()).view.turn;
+  // The placing rule hangs it on the hang point under the pointer, or on the nearest one to it where it fits.
+  const landed = d2.find((x) => !d0.includes(x));
+  const off = await gap(landed, to);
+  check('a drag moves an ornament to the hang point under the pointer, or the nearest where it fits, and does not turn the tree', landed !== undefined && landed !== a.at && d2.length === d1.length && off < NEAR && turn0 === turn1, `dragged from hang point ${a.at} to ${b.at}; it hangs on ${landed}, ${off.toFixed(0)} px from where it was let go; turn ${turn0} then ${turn1}`);
+  await undo();
+  const d2u = await ats();
+  check('the move is one undo step', d2u.includes(a.at) && d2u.length === d1.length && !d2u.includes(landed), `after undo on ${d2u.filter((x) => !d0.includes(x)).join(', ')}`);
+
+  // Move by the button: Move, then a click on a free hang point.
+  const pa2 = await placeOf(a.at);
+  await page.mouse.click(pa2.x, pa2.y);
+  await settle(700);
+  await page.click('#marker [data-a="sel-move"]');
+  const moveHint = (await facts()).hint;
+  const pe = await placeOf(e.at);
+  await page.mouse.click(pe.x, pe.y);
+  await settle();
+  const d2b = await ats();
+  const movedTo = d2b.find((x) => !d0.includes(x));
+  const offMove = await gap(movedTo, pe);
+  check('Move arms the next click, which moves the ornament there', /move/i.test(moveHint) && movedTo !== undefined && movedTo !== a.at && offMove < NEAR && d2b.length === d1.length, `hint "${moveHint}"; clicked hang point ${e.at}; it hangs on ${movedTo}, ${offMove.toFixed(0)} px from the click`);
+  await undo();
+
+  // Copy: arms the next click with the same ornament.
+  const pa3 = await placeOf(a.at);
+  await page.mouse.click(pa3.x, pa3.y);
+  await settle(700);
+  await page.click('#marker [data-a="sel-copy"]');
+  const copyHint = (await facts()).hint;
+  const d3a = await ats();
+  const pc = await placeOf(c.at);
+  await page.mouse.click(pc.x, pc.y);
+  await settle();
+  const all = (await facts()).design.ornaments;
+  const src = all.find((o) => o.at === a.at);
+  const dup = all.find((o) => !d1.includes(o.at));
+  const offCopy = await gap(dup?.at, pc);
+  const same = src && dup && Object.keys(src).every((k) => k === 'at' || JSON.stringify(src[k]) === JSON.stringify(dup[k]));
+  check('Copy arms the next click with the same ornament', /copy/i.test(copyHint) && d3a.length === d1.length && all.length === d1.length + 1 && same && offCopy < NEAR, `hint "${copyHint}"; nothing hung on the press (${d3a.length}); then ${all.length}; the copy ${JSON.stringify(dup)} hangs ${offCopy.toFixed(0)} px from the click; the one copied ${JSON.stringify(src)}`);
+  await undo();
+  check('the copy is one undo step', (await ats()).length === d1.length, `${(await ats()).length} after undo`);
+
+  // Remove: takes the selected ornament off.
+  const pa4 = await placeOf(a.at);
+  await page.mouse.click(pa4.x, pa4.y);
+  await settle(700);
+  await page.click('#marker [data-a="sel-remove"]');
+  await settle();
+  const d4 = await ats();
+  check('Remove takes the selected ornament off', !d4.includes(a.at) && d4.length === d1.length - 1, `${d1.length} to ${d4.length}`);
+  await undo();
+  check('the removal is one undo step', (await ats()).includes(a.at), `${(await ats()).length} after undo`);
+  await undo();
+  check('undo once more leaves the tree as it was before the walk', JSON.stringify(await ats()) === JSON.stringify(d0), `${(await ats()).length} ornaments, ${d0.length} before`);
+}
 try {
   await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
   const start = await facts();
   check('the first view opens on Themes with nothing to undo', start.state === 'themes' && !start.undo && !start.redo, JSON.stringify(start.stats));
 
+  if (WHOLE) {
   await page.click('#content [data-a="theme"][data-v="scandi"]');
   await settle();
   const theme = await facts();
@@ -61,9 +290,15 @@ try {
   const back = await facts();
   check('a drag of the amount slider is one undo step', dragged.design.lights !== keyed.design.lights && back.design.lights === keyed.design.lights, `${keyed.design.lights}, dragged to ${dragged.design.lights}, one undo gives ${back.design.lights}`);
 
+  }
   await page.click('#rail [data-v="Ornaments"]');
   const before = await facts();
-  check('the hint on Ornaments says how to hang', /branch/i.test(before.hint), before.hint);
+  if (LAMPS) await lampFade();
+  else {
+    check('the hint on Ornaments says how to hang', /branch/i.test(before.hint), before.hint);
+    await pointing();
+  }
+  if (WHOLE) {
   await page.click('#content [data-a="fill"]:visible');
   await settle();
   const fill = await facts();
@@ -77,18 +312,7 @@ try {
   const redone = await facts();
   check('undo and redo by the keys', undone.design.ornaments.length === before.design.ornaments.length && undone.redo && redone.design.ornaments.length === fill.design.ornaments.length && !redone.redo, `${fill.design.ornaments.length}, ${undone.design.ornaments.length}, ${redone.design.ornaments.length}`);
 
-  // Lights out: the switch says so and the room lamps fade over more than one frame.
-  const lampsAt = () => page.evaluate(() => window.__CTB.moment?.()?.lamps ?? window.__CTB.info().lamps ?? null);
-  const lamps = [await lampsAt()];
-  await page.click('#btn-out');
-  for (let i = 0; i < 6; i++) {
-    await settle(350);
-    lamps.push(await lampsAt());
-  }
-  const out = await page.evaluate(() => ({ checked: document.getElementById('btn-out').getAttribute('aria-checked'), view: window.__CTB.info().view.lightsOut }));
-  check('lights out switches the view and the switch says so', out.checked === 'true' && out.view === true, JSON.stringify(out));
-  const known = lamps.filter((v) => typeof v === 'number');
-  check('the room lamps fade when the lights go out', known.length > 1 && known[known.length - 1] < known[0] && new Set(known).size > 2, `lamp levels read: ${lamps.join(', ')}`);
+  await lampFade();
   await page.click('#btn-out');
 
   await page.locator('#view').focus();
@@ -125,6 +349,21 @@ try {
   check('the backquote key opens the review menu', /\d/.test(menu) && menu.length > 40, menu.slice(0, 160));
   await page.keyboard.press('`');
 
+  // On the compact layout the rail has no room for Start over: it is the last row of the Themes step, and it can be reached.
+  await page.click('#rail [data-v="Themes"]');
+  await settle();
+  const row = page.locator('#content .over-row [data-a="startOver"]');
+  await row.scrollIntoViewIfNeeded();
+  const reach = await page.evaluate(() => {
+    const b = document.querySelector('#content .over-row [data-a="startOver"]');
+    const r = b.getBoundingClientRect();
+    const rail = document.querySelector('#rail [data-a="startOver"]');
+    return { layout: document.getElementById('app').dataset.layout, railShown: rail.getClientRects().length > 0, h: Math.round(r.height), hit: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-a]')?.dataset.a, last: b.closest('.over-row').nextElementSibling === null };
+  });
+  await row.click();
+  const asked = await page.evaluate(() => !document.getElementById('ask').hidden);
+  check('Start over is the last row of Themes where the rail has no room for it, and it asks first', reach.layout === 'compact' && !reach.railShown && reach.hit === 'startOver' && reach.h >= 44 && reach.last && asked, JSON.stringify(reach));
+  await page.click('#ask [data-a="askNo"]');
   await page.evaluate(() => document.querySelector('#rail [data-a="startOver"]').click());
   const ask = await page.evaluate(() => ({ shown: !document.getElementById('ask').hidden, focus: document.activeElement?.dataset?.a }));
   check('Start over asks first, with the focus on the way back', ask.shown && ask.focus === 'askNo', JSON.stringify(ask));
@@ -152,7 +391,9 @@ try {
   await settle(8500);
   const free1 = (await facts()).view.turn;
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The switch is read by the next frame the page draws, so the first number is read only after frames were drawn.
   await settle(400);
+  await drawn(3);
   const calm = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('toast')).transitionDuration) + parseFloat(getComputedStyle(document.querySelector('#rail button')).transitionDuration));
   const turn0 = (await facts()).view.turn;
   await settle(8500);
@@ -164,6 +405,7 @@ try {
   await page.waitForFunction(() => !document.getElementById('loader') && document.getElementById('meta')?.textContent, null, { timeout: 120000 });
   const again = await facts();
   check('a reload starts from the design that was kept', again.meta === over.meta && again.design.ornaments.length === 0, again.meta);
+  }
   check('the page raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('the walk ran to its end', false, String(err).split('\n')[0]);
