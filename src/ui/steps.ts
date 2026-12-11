@@ -1,0 +1,286 @@
+// The eight steps of the panel and the sheet, as markup. The structure and the class names are the approved mock's
+// (references/drafts/mock/mock.js, VIEW), so its style sheet lays them out as on the approved screens; the names come
+// from the catalogue and the words from ./copy. A control says what it does in `data-a` (the action) and `data-v` (the
+// value); ./mount hands those to ./actions. Pure: nothing here reads the page, and tests/ui-steps.test.ts reads the markup.
+import { colourHex, lampName, type Catalogue, type Design } from '../app/design';
+import type { Kind } from '../scenes/placing';
+import { countsOf, noStrand, themeOf, type Ctx } from './actions';
+import { copy } from './copy';
+import { icon, type IconName } from './icons';
+
+// The pictures on the tiles are drawn from colours until the units that make the real ones exist; the finishes all
+// show one ball. Until then the panel and the sheet stand in for the approved ones in that respect.
+export const STAND_IN_FOR = ['ui-panel', 'ui-sheet'] as const;
+
+export interface PanelState {
+  design: Design;
+  /** The open step, by its catalogue name. */
+  step: string;
+  /** The ornament family whose designs a sheet shows. */
+  family: string;
+  /** The ornament a visitor hangs next. */
+  brush: Kind;
+  /** The hang point of the selected ornament, or null. */
+  selected: number | null;
+}
+
+export const STEP_ICONS: readonly IconName[] = ['themes', 'tree', 'lights', 'ornaments', 'garland', 'topper', 'base', 'room'];
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+export function esc(text: string | number): string {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+interface TileOptions {
+  a: string;
+  v: string | number;
+  cap?: boolean;
+  desc?: string;
+  cls?: string;
+  art?: string;
+}
+
+function tile(name: string, on: boolean, o: TileOptions): string {
+  const art = `<span class="art${o.art?.startsWith('band') ? ' band' : ''}"${o.art ? ` style="${esc(o.art.replace(/^band;/, ''))}"` : ''}></span>`;
+  const cap = o.cap ? `<span class="cp"><b>${esc(name)}</b>${o.desc ? `<small>${esc(o.desc)}</small>` : ''}</span>` : '';
+  return (
+    `<button class="tile${on ? ' on' : ''}${o.cls ? ` ${o.cls}` : ''}" type="button" aria-pressed="${on}" data-a="${esc(o.a)}" data-v="${esc(o.v)}">` +
+    `<span class="ph">${art}${cap}<span class="ck">${icon('check')}</span></span>${o.cap ? '' : `<span class="nm">${esc(name)}</span>`}</button>`
+  );
+}
+
+const tiles = (inner: string, cls = '', cols = 3): string => `<div class="tiles ${cls}" style="--cols:${cols}">${inner}</div>`;
+const sub = (text: string, em = '', cls = '', key = ''): string =>
+  `<p class="sub ${cls}">${esc(text)}${em || key ? `<em${key ? ` data-em="${key}"` : ''}>${esc(em)}</em>` : ''}</p>`;
+const seg = (a: string, label: string, items: readonly { v: string | number; name: string }[], sel: string | number): string =>
+  `<div class="seg" role="group" aria-label="${esc(label)}">${items
+    .map((i) => `<button type="button" class="${i.v === sel ? 'on' : ''}" aria-pressed="${i.v === sel}" data-a="${a}" data-v="${esc(i.v)}">${esc(i.name)}</button>`)
+    .join('')}</div>`;
+const slider = (a: string, label: string, value: number, min: number, max: number, step: number, low: string, high: string): string => {
+  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  return `<div class="sld"><span>${esc(low)}</span><input type="range" data-a="${a}" aria-label="${esc(label)}" min="${min}" max="${max}" step="${step}" value="${value}" style="--pct:${pct.toFixed(2)}%"><span>${esc(high)}</span></div>`;
+};
+const toggle = (a: string, v: string | number, text: string, on: boolean): string =>
+  `<button class="tg" type="button" role="switch" aria-checked="${on}" data-a="${a}" data-v="${esc(v)}"><span>${esc(text)}</span><span class="switch${on ? ' on' : ''}"></span></button>`;
+const acts = (label: string, a: string, next: string): string =>
+  `<div class="acts"><button class="btn sec" type="button" data-a="${a}">${esc(label)}</button><button class="btn pri" type="button" data-a="next">${esc(next)}</button></div>`;
+const head = (title: string, right: string, act?: { label: string; a: string }): string =>
+  `<div class="sec-h"><h2>${esc(title)}</h2>${right ? `<span class="sec-r" data-em="head">${esc(right)}</span>` : ''}${act ? `<button class="sec-act" type="button" data-a="${act.a}">${esc(act.label)}</button>` : ''}</div>`;
+const wrap = (body: string, fixed: string, actions: string): string =>
+  `<div class="scroll-wrap"><div class="scroll">${body}</div><div class="sb"><i></i></div></div><div class="fixed">${fixed}</div>${actions}`;
+
+const SURPRISE = { label: copy.panel.surprise, a: 'surprise' } as const;
+
+/** Tile pictures are made with the units (Phases 3 and 4). Until then a strand colour is drawn from these. */
+const STRAND_ART: Readonly<Record<string, string>> = {
+  warm: 'band;--a:#FFD9A0',
+  cool: 'band;--a:#DCEBFF',
+  multi: 'band;--a:#E0342B;--b:#2E9D52;--c:#2F6FD8;--d:#F0A630',
+  candy: 'band;--a:#E0342B;--b:#FFF3E0;--c:#E0342B;--d:#FFF3E0',
+  frost: 'band;--a:#BFE3FF;--b:#EAF6FF',
+};
+
+/** The name of an ornament colour as a visitor reads it: the catalogue's name, or Custom. */
+export function colourName(colour: string, cat: Catalogue): string {
+  return cat.colours.some((c) => c[0] === colour) ? colour : copy.ornaments.custom;
+}
+
+/** What the open step says at the right of its heading. */
+export function headRight(s: PanelState, ctx: Ctx): string {
+  const { cat } = ctx;
+  const d = s.design;
+  switch (s.step) {
+    case 'Themes':
+      return copy.themes.note;
+    case 'Tree':
+      return cat.species.find((x) => x.id === d.species)?.name ?? '';
+    case 'Lights':
+      return noStrand(d) ? copy.stats.colourWheel : copy.lights.count(d.lights);
+    case 'Ornaments':
+      return copy.ornaments.count(d.ornaments.length);
+    case 'Garland':
+      return d.garland ?? copy.added.noGarland;
+    case 'Topper':
+      return d.topper;
+    case 'Base':
+      return d.base;
+    case 'Room':
+      return cat.rooms.find((r) => r.id === d.room)?.name ?? '';
+    default:
+      return '';
+  }
+}
+
+/** The words a drag of a slider changes without the step being drawn again, by the name of their place in the markup. */
+export function liveText(s: PanelState, ctx: Ctx): Record<string, string> {
+  const d = s.design;
+  return { head: headRight(s, ctx), lights: copy.lights.count(d.lights), rows: copy.garland.rowsCount(d.rows), lamps: lampName(d.lamps) };
+}
+
+/** The ornament the Ornaments step shows as chosen: the selected one on the tree, or the one to hang next. */
+export function shownKind(s: PanelState): Kind {
+  const o = s.selected === null ? undefined : s.design.ornaments.find((x) => x.at === s.selected);
+  if (!o) return s.brush;
+  const { at: _at, ...kind } = o;
+  return kind;
+}
+
+/** The label of the main button at the foot of a step: the next step, or the photo after the last. */
+export function nextLabel(step: string, cat: Catalogue): string {
+  const i = cat.steps.indexOf(step);
+  const next = cat.steps[i + 1];
+  return next ? copy.panel.next(next) : copy.room.takePhoto;
+}
+
+export function stepHtml(s: PanelState, ctx: Ctx): string {
+  const { cat } = ctx;
+  const d = s.design;
+  const next = nextLabel(s.step, cat);
+  const right = headRight(s, ctx);
+  switch (s.step) {
+    case 'Themes': {
+      const worn = themeOf(d, ctx);
+      return (
+        head(s.step, right, SURPRISE) +
+        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true })).join(''), 'portrait looks', 2), '', acts(SURPRISE.label, SURPRISE.a, next))
+      );
+    }
+    case 'Tree':
+      return (
+        head(s.step, right, SURPRISE) +
+        wrap(
+          tiles(cat.species.map((t) => tile(t.name, t.id === d.species, { a: 'species', v: t.id, cap: true, desc: t.blurb })).join(''), 'portrait', 2) +
+            `<div class="pair"><div class="grp">${sub(copy.tree.height)}${seg('heightFt', copy.tree.height, cat.heightsFt.map((h) => ({ v: h, name: copy.panel.height(h) })), d.heightFt)}</div>` +
+            `<div class="grp">${sub(copy.tree.snow, cat.snow.find((x) => x.id === d.snow)?.name ?? '')}${tiles(cat.snow.map((x) => tile(x.name, x.id === d.snow, { a: 'snow', v: x.id, cap: true })).join(''), 'mini', 3)}</div></div>`,
+          '',
+          acts(SURPRISE.label, SURPRISE.a, next),
+        )
+      );
+    case 'Lights': {
+      const colours = cat.lightColours.filter((c) => c.id !== 'custom');
+      const custom = cat.lightColours.find((c) => c.id === 'custom');
+      const bulbName = cat.bulbs.find((b) => b.id === d.bulb)?.name ?? '';
+      const colourNameNow = cat.lightColours.find((c) => c.id === d.lightColour)?.name ?? '';
+      return (
+        head(s.step, right, SURPRISE) +
+        wrap(
+          (noStrand(d) ? `<p class="note">${esc(copy.added.noStrand)}</p>` : '') +
+            sub(copy.lights.bulb, bulbName, 'no-sheet') +
+            tiles(cat.bulbs.map((b) => tile(b.name, b.id === d.bulb, { a: 'bulb', v: b.id })).join('')) +
+            `<div class="grp bleed">${sub(copy.lights.colour, colourNameNow)}${tiles(
+              colours.map((c) => tile(c.name, c.id === d.lightColour, { a: 'lightColour', v: c.id, cap: true, art: STRAND_ART[c.id] ?? '' })).join('') +
+                (custom
+                  ? `<label class="tile custom${d.lightColour === 'custom' ? ' on' : ''}"><span class="ph">${icon('palette')}<span>${esc(copy.lights.custom)}</span><span class="ck">${icon('check')}</span></span><input class="pick" type="color" data-a="customLight" value="${esc(d.customLight.toLowerCase())}" aria-label="${esc(`${copy.lights.custom} ${copy.lights.colour}`)}"></label>`
+                  : ''),
+              'strip',
+              2,
+            )}</div>`,
+          `<div class="grp">${sub(copy.lights.amount, copy.lights.count(d.lights), '', 'lights')}${slider('lights', copy.lights.amount, d.lights, cat.lightAmount.min, cat.lightAmount.max, cat.lightAmount.step, copy.lights.amountLow, copy.lights.amountHigh)}</div>` +
+            `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion)}</div>`,
+          acts(SURPRISE.label, SURPRISE.a, next),
+        )
+      );
+    }
+    case 'Ornaments': {
+      const k = shownKind(s);
+      const hex = colourHex(k.colour, cat);
+      const fill = { label: copy.ornaments.fill, a: 'fill' };
+      const customOn = !cat.colours.some((c) => c[0] === k.colour);
+      return (
+        head(s.step, right, fill) +
+        `<div class="chips" role="group" aria-label="${esc(copy.panel.railLabel)}">${cat.ornamentFamilies
+          .map((f) => `<button type="button" class="chip${f.id === s.family ? ' on' : ''}" aria-pressed="${f.id === s.family}" data-a="family" data-v="${esc(f.id)}">${esc(f.name)}</button>`)
+          .join('')}</div>` +
+        wrap(
+          cat.ornamentFamilies
+            .map((f, i) => {
+              const shown = f.id === s.family ? '' : 'no-sheet';
+              return (
+                (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66` })).join(''))}</div>`
+              );
+            })
+            .join(''),
+          `<div class="grp">${sub(copy.ornaments.finish, k.finish)}<div class="fin" role="group" aria-label="${esc(copy.ornaments.finish)}">${cat.finishes
+            .map((n, i) => `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}"><span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span></button>`)
+            .join('')}</div></div>` +
+            `<div class="grp">${sub(copy.ornaments.colour, colourName(k.colour, cat))}<div class="sw" role="group" aria-label="${esc(copy.ornaments.colour)}">${cat.colours
+              .map(([n, c]) => `<button type="button" class="${n === k.colour ? 'on' : ''}" aria-pressed="${n === k.colour}" style="--c:${esc(c ?? '')}" aria-label="${esc(n ?? '')}" title="${esc(n ?? '')}" data-a="brush-colour" data-v="${esc(n ?? '')}"></button>`)
+              .join('')}<label class="any${customOn ? ' on' : ''}" title="${esc(copy.ornaments.customColour)}"><input class="pick" type="color" data-a="brush-custom" value="${esc((HEX.test(k.colour) ? k.colour : hex).toLowerCase())}" aria-label="${esc(copy.ornaments.customColour)}"></label></div></div>` +
+            `<div class="grp no-sheet tab-ok">${sub(copy.ornaments.size)}${seg('brush-size', copy.ornaments.size, cat.ornamentSizes.map((n) => ({ v: n, name: n })), k.size)}</div>`,
+          acts(fill.label, fill.a, next),
+        )
+      );
+    }
+    case 'Garland':
+      return (
+        head(s.step, right, SURPRISE) +
+        wrap(
+          tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n })).join('')) +
+            `<div class="grp">${sub(copy.garland.drape)}${seg('drape', copy.garland.drape, cat.garlandDrapes.map((n) => ({ v: n, name: n })), d.drape)}</div>` +
+            `<div class="grp">${sub(copy.garland.rows, copy.garland.rowsCount(d.rows), '', 'rows')}${slider('rows', copy.garland.rows, d.rows, cat.garlandRows.min, cat.garlandRows.max, 1, copy.garland.rowsLow, copy.garland.rowsHigh)}</div>`,
+          '',
+          acts(SURPRISE.label, SURPRISE.a, next),
+        )
+      );
+    case 'Topper':
+      return (
+        head(s.step, right, SURPRISE) +
+        wrap(
+          tiles(cat.toppers.map((n) => tile(n, n === d.topper, { a: 'topper', v: n })).join('')) +
+            `<div class="grp">${sub(copy.topper.size)}${seg('topperSize', copy.topper.size, cat.topperSizes.map((n) => ({ v: n, name: n })), d.topperSize)}</div>` +
+            `<div class="grp no-sheet"><div class="tgs">${toggle('topperGlow', '', copy.topper.glow, d.topperGlow)}</div></div>`,
+          '',
+          acts(SURPRISE.label, SURPRISE.a, next),
+        )
+      );
+    case 'Base':
+      return (
+        head(s.step, right, SURPRISE) +
+        wrap(
+          tiles(cat.bases.map((n) => tile(n, n === d.base, { a: 'base', v: n })).join('')) +
+            `<div class="row2"><div class="grp">${sub(copy.base.gifts)}<div class="step" role="group" aria-label="${esc(copy.base.gifts)}"><button type="button" aria-label="${esc(copy.base.fewer)}" data-a="gifts" data-v="-1"${d.gifts <= cat.gifts.min ? ' disabled' : ''}>${icon('minus')}</button><span aria-live="polite">${d.gifts}</span><button type="button" aria-label="${esc(copy.base.more)}" data-a="gifts" data-v="1"${d.gifts >= cat.gifts.max ? ' disabled' : ''}>${icon('plus')}</button></div></div>` +
+            `<div class="grp">${sub(copy.base.paper)}<div class="sw paper" role="group" aria-label="${esc(copy.base.paper)}">${cat.papers
+              .map(([n, c, r], i) => `<button type="button" class="${n === d.paper ? 'on' : ''}" aria-pressed="${n === d.paper}" style="--c:${esc(c ?? '')};--r:${esc(r ?? '')}" aria-label="${esc(copy.base.wrapping(i + 1))}" title="${esc(n ?? '')}" data-a="paper" data-v="${esc(n ?? '')}"><i></i><b></b></button>`)
+              .join('')}</div></div></div>`,
+          '',
+          acts(SURPRISE.label, SURPRISE.a, next),
+        )
+      );
+    case 'Room': {
+      const room = cat.rooms.find((r) => r.id === d.room) ?? cat.rooms[0]!;
+      return (
+        head(s.step, right) +
+        wrap(
+          tiles(cat.rooms.map((r) => tile(r.name, r.id === d.room, { a: 'room', v: r.id, cap: true, desc: r.blurb })).join(''), 'room', 1) +
+            `<div class="grp">${sub(copy.room.lamps, lampName(d.lamps), '', 'lamps')}${slider('lamps', copy.room.lamps, d.lamps, 0, 100, 1, copy.room.lampsLow, copy.room.lampsHigh)}</div>` +
+            `<div class="grp"><div class="tgs">${room.switches.map((name, i) => toggle('switch', i, name, d.switches[i] ?? true)).join('')}</div></div>`,
+          '',
+          acts(SURPRISE.label, SURPRISE.a, next),
+        )
+      );
+    }
+    default:
+      return '';
+  }
+}
+
+/** The steps along the rail (or along the foot of a sheet), and Start over. */
+export function railHtml(cat: Catalogue, open: string): string {
+  return (
+    cat.steps
+      .map((name, i) => {
+        const on = name === open;
+        return `<button type="button" class="${on ? 'on' : ''}" data-a="step" data-v="${esc(name)}" aria-current="${on ? 'page' : 'false'}">${icon(STEP_ICONS[i] ?? 'themes')}<span>${esc(name)}</span></button>`;
+      })
+      .join('') + `<span class="sp"></span><button type="button" class="quiet" data-a="startOver">${icon('startOver')}<span>${esc(copy.panel.startOver)}</span></button>`
+  );
+}
+
+/** The counts pill: ornaments, then the lights by what they are on this tree. */
+export function statsHtml(design: Design): string {
+  const c = countsOf(design);
+  const unit = c.unit === 'candles' ? copy.stats.candles : c.unit === 'colourWheel' ? copy.stats.colourWheel : copy.stats.lights;
+  return `${icon('ornaments')}<span><b>${c.ornaments}</b><span class="lb"> ${esc(copy.stats.ornaments)}</span></span><span class="dv"></span>${icon('lights')}<span><b>${c.lights}</b><span class="lb"> ${esc(unit)}</span></span>`;
+}

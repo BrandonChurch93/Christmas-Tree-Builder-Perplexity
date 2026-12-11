@@ -1,0 +1,163 @@
+// What a control of the interface does to the design. Every change of anything but a single ornament is handed to
+// `editDesign` (src/scenes/edits.ts), so what hangs on the tree is hung by the rule after every edit; a single ornament
+// goes through the placing rule (src/scenes/placing.ts); a theme comes in whole. Nothing here reads the page: the
+// functions are pure, and tests/ui-actions.test.ts holds every control to them.
+import { designFromTheme, firstDesign, removeOrnament, type Catalogue, type Defaults, type Design } from '../app/design';
+import { hash01 } from '../core/random';
+import { editDesign, type Edit } from '../scenes/edits';
+import { copyOrnament, fillDesign, placeOrnament, type Kind } from '../scenes/placing';
+import { themeDesign } from '../scenes/themes';
+import { aroundFor, strandBulbs, treeOf } from '../scenes/trees';
+
+export interface Ctx {
+  cat: Catalogue;
+  defaults: Defaults;
+  seed: number;
+}
+
+/** What the scene is told caused a change: a theme plays one way, anything else another (src/scenes/transitions.ts). */
+export type Cause = 'theme' | 'edit';
+
+export interface Outcome {
+  design: Design;
+  cause: Cause;
+  /** Ornaments the placing rule moved, made a size smaller, or left off. */
+  moved: number;
+  shrunk: number;
+  left: number;
+  /** Ornaments this change hung. */
+  added: number;
+  /** The hang point of the ornament a change hung or copied, or -1. */
+  at: number;
+}
+
+const outcome = (design: Design, cause: Cause, more: Partial<Outcome> = {}): Outcome => ({ design, cause, moved: 0, shrunk: 0, left: 0, added: 0, at: -1, ...more });
+
+/** Any field of a design but its ornaments, set by a control. */
+export function applyEdit(design: Design, edit: Edit, ctx: Ctx): Outcome {
+  const { design: next, moved, shrunk, left } = editDesign(design, edit, ctx.cat, ctx.defaults, ctx.seed);
+  return outcome(next, 'edit', { moved, shrunk, left });
+}
+
+/** A theme: every part set and the tree filled by rule with the theme's ornaments. */
+export function applyTheme(id: string, ctx: Ctx): Outcome {
+  return outcome(themeDesign(id, ctx.cat, ctx.defaults, ctx.seed), 'theme');
+}
+
+/** Fill tree: one batch more of the chosen ornament, hung by the fill rule. */
+export function applyFill(design: Design, kind: Kind, ctx: Ctx): Outcome {
+  const tree = treeOf(design.species, design.heightFt, ctx.seed);
+  const next = fillDesign(design, tree, aroundFor(design, ctx.seed), ctx.cat, kind, ctx.seed);
+  return outcome(next, 'edit', { added: next.ornaments.length - design.ornaments.length });
+}
+
+/** One ornament hung on the hang point nearest to `at` where it fits. */
+export function applyHang(design: Design, at: number, kind: Kind, ctx: Ctx): Outcome {
+  const tree = treeOf(design.species, design.heightFt, ctx.seed);
+  const placed = placeOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at, kind);
+  return outcome(placed.design, 'edit', { added: placed.at >= 0 ? 1 : 0, at: placed.at });
+}
+
+/** The ornament on a hang point given another design, finish, colour or size. One that no longer fits there is left as it was. */
+export function applyRestyle(design: Design, at: number, change: Partial<Kind>, ctx: Ctx): Outcome {
+  const now = design.ornaments.find((o) => o.at === at);
+  if (!now) return outcome(design, 'edit');
+  const { at: _at, ...kind } = now;
+  const without = removeOrnament(design, at);
+  const tree = treeOf(design.species, design.heightFt, ctx.seed);
+  const placed = placeOrnament(without, tree, aroundFor(design, ctx.seed), ctx.cat, at, { ...kind, ...change });
+  return placed.at === at ? outcome(placed.design, 'edit', { at }) : outcome(design, 'edit', { at });
+}
+
+export function applyRemove(design: Design, at: number): Outcome {
+  return outcome(removeOrnament(design, at), 'edit');
+}
+
+/** A copy of the ornament on a hang point, hung as near to it as it fits. */
+export function applyDuplicate(design: Design, at: number, ctx: Ctx): Outcome {
+  const tree = treeOf(design.species, design.heightFt, ctx.seed);
+  const placed = copyOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at);
+  return outcome(placed.design, 'edit', { added: placed.at >= 0 ? 1 : 0, at: placed.at });
+}
+
+/** Start over: the first view's tree, lights, trimmings and room, with nothing hung. */
+export function applyStartOver(ctx: Ctx): Outcome {
+  return outcome(firstDesign(ctx.cat, ctx.defaults), 'theme');
+}
+
+const pickOf = <T>(list: readonly T[], seed: number, turn: number, salt: number, not?: T): T => {
+  const others = list.length > 1 && not !== undefined ? list.filter((x) => x !== not) : list;
+  return others[Math.min(others.length - 1, Math.floor(hash01(seed, turn, salt) * others.length))]!;
+};
+
+/**
+ * Surprise me, for the open step: another pick of that step's parts. `turn` counts the presses, so the same press on
+ * the same page gives the same pick and nothing depends on the clock.
+ */
+export function applySurprise(design: Design, step: string, turn: number, ctx: Ctx): Outcome {
+  const { cat, seed } = ctx;
+  const p = <T>(list: readonly T[], salt: number, not?: T): T => pickOf(list, seed, turn, salt, not);
+  const amount = (range: { min: number; max: number; step?: number }, salt: number): number => {
+    const step = range.step ?? 1;
+    const steps = Math.floor((range.max - range.min) / step);
+    return range.min + step * Math.min(steps, Math.floor(hash01(seed, turn, salt) * (steps + 1)));
+  };
+  switch (step) {
+    case 'Themes':
+      return applyTheme(p(cat.themes.map((t) => t.id), 1, themeOf(design, ctx)), ctx);
+    case 'Tree':
+      return applyEdit(design, { species: p(cat.species.map((s) => s.id), 2, design.species), heightFt: p(cat.heightsFt, 3), snow: p(cat.snow.map((s) => s.id), 4) }, ctx);
+    case 'Lights':
+      return applyEdit(
+        design,
+        {
+          bulb: p(cat.bulbs.map((b) => b.id), 5, design.bulb),
+          lightColour: p(cat.lightColours.map((c) => c.id).filter((id) => id !== 'custom'), 6),
+          lights: amount(cat.lightAmount, 7),
+          motion: p(cat.lightMotions.map((m) => m.id), 8),
+        },
+        ctx,
+      );
+    case 'Garland':
+      return applyEdit(design, { garland: p(cat.garlands, 9, design.garland ?? undefined), drape: p(cat.garlandDrapes, 10), rows: amount(cat.garlandRows, 11) }, ctx);
+    case 'Topper':
+      return applyEdit(design, { topper: p(cat.toppers, 12, design.topper), topperSize: p(cat.topperSizes, 13) }, ctx);
+    case 'Base':
+      return applyEdit(design, { base: p(cat.bases, 14, design.base), gifts: amount(cat.gifts, 15), paper: p(cat.papers.map((x) => x[0]!), 16) }, ctx);
+    case 'Room':
+      return applyRoom(design, p(cat.rooms.map((r) => r.id), 17, design.room), ctx);
+    default:
+      return outcome(design, 'edit');
+  }
+}
+
+/** Another room: its own lamp level comes with it, and both of its switches on. */
+export function applyRoom(design: Design, roomId: string, ctx: Ctx): Outcome {
+  const themed = designFromTheme(ctx.cat.themes.find((t) => t.room === roomId)?.id ?? ctx.defaults.theme, ctx.cat, ctx.defaults);
+  const known = ctx.cat.rooms.some((r) => r.id === roomId);
+  return applyEdit(design, known && themed.room === roomId ? { room: roomId, lamps: themed.lamps, switches: [true, true] } : { room: roomId }, ctx);
+}
+
+const THEME_FIELDS = ['species', 'heightFt', 'snow', 'bulb', 'lightColour', 'lights', 'motion', 'garland', 'topper', 'base', 'room'] as const;
+
+/** The theme a design still wears: the one whose tree, lights, trimmings and room it has. Undefined once any of them was changed. */
+export function themeOf(design: Design, ctx: Ctx): string | undefined {
+  for (const t of ctx.cat.themes) {
+    const d = designFromTheme(t.id, ctx.cat, ctx.defaults);
+    if (THEME_FIELDS.every((f) => d[f] === design[f])) return t.id;
+  }
+  return undefined;
+}
+
+/** What the counts at the foot of the picture say: the ornaments, and the lights by what they are on this tree. */
+export function countsOf(design: Design): { ornaments: number; lights: number; unit: 'lights' | 'candles' | 'colourWheel' } {
+  const bulbs = strandBulbs(design);
+  // A tree that carries no strand whatever its light count is lit by the color wheel, as the approved studio screen says.
+  if (noStrand(design)) return { ornaments: design.ornaments.length, lights: 1, unit: 'colourWheel' };
+  return { ornaments: design.ornaments.length, lights: bulbs, unit: design.bulb === 'candle' ? 'candles' : 'lights' };
+}
+
+/** True on a tree that carries no strand, however many lights the design asks for. */
+export function noStrand(design: Pick<Design, 'species'>): boolean {
+  return strandBulbs({ species: design.species, lights: 1 }) === 0;
+}
