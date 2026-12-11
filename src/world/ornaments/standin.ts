@@ -67,6 +67,25 @@ export function ornamentCentre(tree: GrownTree, o: Pick<OrnamentSpec, 'at' | 'fa
   return [p.x, p.y - ORNAMENT_HOOK - tall / 2, p.z];
 }
 
+/** The room one ornament takes: an upright cylinder from its hang point down to its lowest point. */
+export interface OrnamentSpace {
+  x: number;
+  z: number;
+  top: number;
+  bottom: number;
+  radius: number;
+}
+
+/**
+ * The room an ornament takes on the tree, hook and all, so the placing rule can keep two apart.
+ * No shape is wider than its ornament's width however it is turned, so the radius is half that width.
+ */
+export function ornamentSpace(tree: GrownTree, o: Pick<OrnamentSpec, 'at' | 'family' | 'size'>): OrnamentSpace {
+  const p = hangPoint(tree, o.at);
+  const wide = ornamentWidth(o.size);
+  return { x: p.x, z: p.z, top: p.y, bottom: p.y - ORNAMENT_HOOK - wide * ornamentShape(o.family).size[1], radius: wide / 2 };
+}
+
 export interface StandInOrnaments {
   group: THREE.Group;
   /** Ornaments drawn: those whose hang point exists on this tree. */

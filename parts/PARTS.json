@@ -261,7 +261,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "A plain sphere for each of the six glass designs."
   },
   {
@@ -273,7 +273,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn."
   },
   {
@@ -285,7 +285,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "A plain pin."
   },
   {
@@ -297,7 +297,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn: a flat colour."
   },
   {
@@ -309,7 +309,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn: a flat colour."
   },
   {
@@ -321,7 +321,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn: a flat colour."
   },
   {
@@ -590,7 +590,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-spire",
@@ -601,7 +601,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-onion",
@@ -612,7 +612,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-icicle",
@@ -623,7 +623,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-bell",
@@ -634,7 +634,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-acorn",
@@ -645,7 +645,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-star",
@@ -656,7 +656,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-heart",
@@ -667,7 +667,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-nutcracker",
@@ -678,7 +678,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-reindeer",
@@ -689,7 +689,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-gingerbread",
@@ -700,7 +700,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-santa",
@@ -711,7 +711,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-snowman",
@@ -722,7 +722,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-angel",
@@ -733,7 +733,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-rocking-horse",
@@ -744,7 +744,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-robin",
@@ -755,7 +755,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-pine-cone",
@@ -766,7 +766,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-orange-slice",
@@ -777,7 +777,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-cinnamon",
@@ -788,7 +788,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-berries",
@@ -799,7 +799,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-wood-star",
@@ -810,7 +810,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-straw-star",
@@ -821,7 +821,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-reflector",
@@ -832,7 +832,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-stencil",
@@ -843,7 +843,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-starburst",
@@ -854,7 +854,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-clip-bird",
@@ -865,7 +865,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-striped-top",
@@ -876,7 +876,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-glass-cone",
@@ -887,7 +887,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-photo-frame",
@@ -898,7 +898,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-year",
@@ -909,7 +909,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-first-christmas",
@@ -920,7 +920,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-tiny-globe",
@@ -931,7 +931,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-handprint",
@@ -942,7 +942,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "design-monogram",
@@ -953,7 +953,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "finish-mercury",
@@ -964,7 +964,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn: a flat colour."
   },
   {
@@ -976,7 +976,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn: a flat colour."
   },
   {
@@ -988,7 +988,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn: a flat colour."
   },
   {
@@ -1000,7 +1000,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn: a flat colour."
   },
   {
@@ -1012,7 +1012,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0",
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e",
    "note": "Not drawn: a flat colour."
   },
   {
@@ -1024,7 +1024,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "ornament-sizes",
@@ -1035,7 +1035,7 @@
    "files": [
     "src/world/ornaments/standin.ts"
    ],
-   "standInHash": "f0256a65f04af30c2658ae82d0ad3ae6e56b211559df79fe172e42063dd218f0"
+   "standInHash": "d05f160b960607cda15ba605c0e3b1759d54278a36c8a5f0dfef6a90d3718d3e"
   },
   {
    "id": "garland-wood-beads",
