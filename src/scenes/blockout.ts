@@ -16,6 +16,9 @@ import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
 import type { AppScene, StillCamera } from './scene';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = ['room-lamps'] as const;
+
 export const BLOCKOUT_STANDINS = ['tree', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts'] as const;
 
 /** The first view's lens: a 28 mm, the hero wide of the cut (cut/shots.json). */

@@ -9,6 +9,9 @@ import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = ['frame-interface'] as const;
+
 export interface StillSpec {
   /** Samples come from this tier unless `samples` is given. Default: final. */
   tier?: TierName;

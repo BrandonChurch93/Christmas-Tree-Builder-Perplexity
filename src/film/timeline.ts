@@ -6,6 +6,9 @@ import { type CutShot, type ShotsFile, gridOf } from './cut';
 import { type Grid, framesPerBeat, parsePosition, positionAtFrame, positionFrame, positionSeconds } from './grid';
 import { verticalFovDeg } from './lens';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = ['film-timeline'] as const;
+
 export interface TimedCue {
   /** Place in the shot's own list, from 0. */
   index: number;
