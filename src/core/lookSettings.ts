@@ -34,6 +34,15 @@ export function lookFromAddress(search: string): void {
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
 if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(location.search);
 
+/** A spray added beside a grown twig: its turn to the side and its lift (degrees), its share of the twig's length. */
+export interface FillSpray {
+  turn: number;
+  lift: number;
+  length: number;
+  /** Left out: the spray leaves the grown twig. A number: it leaves the spray of that place in the list, near its end. */
+  on?: number;
+}
+
 export const lookSettings = {
   fraser: {
     /** True: Fraser twigs are drawn as real needles. False, the default: the stand-in blades. Set by ?look=fraser. */
@@ -50,62 +59,133 @@ export const lookSettings = {
       { at: 0.36, angle: 44, length: 0.66 },
       { at: 0.5, angle: -40, length: 0.58 },
     ],
+    /**
+     * How the real Fraser fir grows (the fields of a species rule in src/world/tree/grow.ts), read off T1: whorls of
+     * limbs that sweep up at the tip, shorter limbs between the whorls, the widest whorl low on the tree, uneven
+     * limb lengths, a bare leader. Used by the grower only while the switch is on.
+     */
+    growth: {
+      across: [0.64, 0.328],
+      tiers: 12,
+      perTier: [6, 5],
+      lift: [0, 46],
+      taper: 1.12,
+      skirt: 0.13,
+      leader: 0.13,
+      jitter: 0.7,
+      sag: 0.07,
+      upturn: 0.17,
+      sides: 15,
+      twigGap: 0.028,
+      twigLen: 0.085,
+      between: 4,
+      betweenReach: 0.68,
+      widest: [0.14, 0.8],
+      reachJitter: [-0.24, 0.1],
+      twigUp: 0.4,
+      parts: 6,
+      bareLeader: true,
+    },
+    /** The bark of the limbs and the trunk: its two browns, how dark it is deep in the crown, how rough it is. */
+    bark: {
+      colour: [0.14, 0.085, 0.05] as Rgb,
+      dark: [0.035, 0.022, 0.015] as Rgb,
+      innerShade: 0.22,
+      rough: 0.9,
+    },
     /** Needle sizes (kit/02-SUBJECT.md: 12 to 25 mm long, flat, blunt notched tips). */
-    needleLength: [0.013, 0.023],
-    needleWidth: 0.0019,
-    needleThick: 0.00055,
+    needleLength: [0.014, 0.024],
+    needleWidth: 0.0023,
+    needleThick: 0.0009,
+    /** How far a needle is turned about its own length, either way; 0 is every flat top looking the same way. */
+    twist: 1.5,
     /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */
-    sweep: [58, 30],
+    sweep: [62, 44],
     /** How much a needle bows upward along its length, as a share of its length. */
     bow: [0.04, 0.2],
     /** Share of needles that are missing. */
     missing: 0.04,
     stemRadius: [0.0016, 0.001],
-    budRadius: 0.0017,
+    budRadius: 0.0023,
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
-      { density: 900, widen: 1 },
-      { density: 520, widen: 1.35 },
-      { density: 120, widen: 3.2 },
+      { density: 1050, widen: 1 },
+      { density: 560, widen: 1.3 },
+      { density: 110, widen: 5.5 },
     ] as readonly TwigLevelRule[],
+    /**
+     * The far level: each shoot is two crossed cards and the feather is drawn on them (no texture, so nothing to
+     * load and the same on every machine). Half the width of the flat card and how far it runs past the shoot's tip,
+     * in metres; how far the upright card reaches under and over the shoot, as shares of that half width; needles
+     * along one side; how far they lean forward; how much of a needle's pitch a needle fills at its tip; how strong
+     * the pale centre line is, and its colour.
+     */
+    card: {
+      half: 0.017,
+      past: 0.012,
+      under: 0.25,
+      over: 0.7,
+      teeth: 20,
+      lean: 0.34,
+      duty: 0.55,
+      line: 0.75,
+      lineColour: [0.1, 0.105, 0.06] as Rgb,
+    },
     /** A twig is drawn in full when a needle is this many pixels wide, and lighter above the second number. */
     fullAbovePx: 5,
-    midAbovePx: 0.9,
+    midAbovePx: 1.4,
     /** No more twigs than this are ever drawn in full, nearest first. */
-    fullMost: 110,
+    fullMost: 16,
     /** No more twigs than this are drawn at the lighter level or above it, nearest first. */
-    midMost: 1500,
+    midMost: 240,
+    /** Past these distances from the camera, in metres, no twig is drawn in full, and none at the lighter level. */
+    fullWithin: 0.5,
+    midWithin: 2.6,
+    /** The share of those two counts kept when a quality level asks for no detail at all. */
+    detailLeast: 0.25,
     /**
      * Sprays added beside every grown twig, so the crown is as full as the approved tree (T1): each turns away from
      * its twig by the first angle (degrees, to the side) and the second (up), and is this share of its length.
      * They fill the picture only: hang points and the strand still follow the grown twigs.
      */
     fill: [
-      { turn: 52, lift: 6, length: 0.95 },
-      { turn: -48, lift: -8, length: 0.9 },
-      { turn: -20, lift: 56, length: 1 },
-      { turn: 18, lift: -40, length: 1.05 },
-      { turn: 34, lift: 30, length: 1 },
-    ],
+      { turn: 46, lift: 4, length: 0.95 },
+      { turn: -44, lift: 10, length: 0.9 },
+      { turn: 6, lift: 34, length: 1 },
+    ] as readonly FillSpray[],
+    /** A fill spray is shorter near the trunk line: this share of its length at the trunk, whole at this many metres out. */
+    fillNarrow: [0.3, 0.42],
+    /**
+     * Limbs differ: a patch of the crown (an eighth of the way round, this many metres of height) has all its fill
+     * sprays this much shorter or longer, and swept this many degrees more or less upward, than the next patch.
+     */
+    patchHeight: 0.24,
+    patchReach: [0.8, 1.2],
+    patchLift: 14,
     colour: {
-      top: [0.013, 0.055, 0.021] as Rgb,
-      topYoung: [0.02, 0.078, 0.03] as Rgb,
-      under: [0.03, 0.075, 0.04] as Rgb,
-      band: [0.2, 0.27, 0.25] as Rgb,
+      top: [0.019, 0.043, 0.017] as Rgb,
+      topYoung: [0.03, 0.062, 0.024] as Rgb,
+      under: [0.028, 0.058, 0.036] as Rgb,
+      band: [0.17, 0.22, 0.2] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.2, 0.115, 0.06] as Rgb,
-      stemDark: [0.07, 0.045, 0.03] as Rgb,
-      bud: [0.3, 0.12, 0.04] as Rgb,
+      stem: [0.17, 0.105, 0.055] as Rgb,
+      stemDark: [0.07, 0.042, 0.026] as Rgb,
+      bud: [0.17, 0.08, 0.03] as Rgb,
     },
     /** The glossy stripe along the top of a needle, and the plain highlight. */
-    stripe: 0.03,
+    stripe: 0.05,
     stripePower: 70,
-    gloss: 0.1,
-    glossPower: 48,
+    gloss: 0.2,
+    glossPower: 26,
+    /** How much of the stripe and the highlight each level of detail keeps: small far needles would sparkle. */
+    shine: [1, 0.3, 0.16],
     /** How much of the light behind a needle comes through it. */
     throughShare: 0.45,
     /** How dark the crown is at the trunk, as a share of the light at the outline. */
-    innerShade: 0.16,
+    innerShade: 0.2,
+    /** How much the crown shades its far side from each light (0 none, 1 all), and how much one twig is darker than the next. */
+    crownShade: 1,
+    twigShade: 0.65,
   },
   /**
    * The light the tree takes from each room until the rooms carry baked probes (kit/03-METHOD.md, The rooms).
@@ -114,13 +194,24 @@ export const lookSettings = {
    */
   roomLight: {
     living: {
-      skyUp: [0.62, 0.54, 0.45] as Rgb,
-      skyDown: [0.07, 0.065, 0.07] as Rgb,
+      skyUp: [1.1, 0.96, 0.8] as Rgb,
+      skyDown: [0.14, 0.13, 0.14] as Rgb,
       lights: [
-        { name: 'fire', at: [-1.9, 0.4, -0.55], colour: [4.2, 1.6, 0.45] as Rgb },
-        { name: 'lamps', at: [-1.2, 2.2, 2.6], colour: [4.6, 4.0, 3.2] as Rgb },
+        { name: 'fire', at: [-1.9, 0.4, -0.55], colour: [6.5, 2.5, 0.7] as Rgb },
+        { name: 'lamps', at: [-1.2, 2.2, 2.6], colour: [11, 9.6, 7.6] as Rgb },
         { name: 'window', at: [1.3, 1.6, -1.15], colour: [0.75, 1.15, 2.4] as Rgb },
-        { name: 'lamp right', at: [2.2, 1.5, 1.6], colour: [1.5, 1.15, 0.75] as Rgb },
+        { name: 'lamp right', at: [2.2, 1.5, 1.6], colour: [3.6, 2.8, 1.8] as Rgb },
+      ],
+    },
+    /** The study scene (src/world/study): a soft key from the upper left, a cool fill, a light from behind. */
+    study: {
+      skyUp: [0.4, 0.4, 0.4] as Rgb,
+      skyDown: [0.08, 0.08, 0.085] as Rgb,
+      lights: [
+        { name: 'key', at: [-2.6, 3.6, 3.4], colour: [44, 42, 38] as Rgb },
+        { name: 'fill', at: [3.2, 1.6, 3.0], colour: [4.6, 4.7, 4.9] as Rgb },
+        { name: 'behind', at: [0.6, 3.2, -3.2], colour: [7, 7, 7] as Rgb },
+        { name: 'none', at: [0, 9, 0], colour: [0, 0, 0] as Rgb },
       ],
     },
   },

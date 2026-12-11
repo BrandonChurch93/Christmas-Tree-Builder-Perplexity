@@ -1,34 +1,51 @@
 // The tree a scene draws. One call for every species and every state of the build: the stand-in tree, with each real
 // part taking its stand-in's place as the look settings switch it on (src/core/lookSettings.ts).
-// Today the one real part is the Fraser fir's twigs (./fraser.ts), off by default.
+// Today the real parts are the Fraser fir's twigs (./fraser.ts) and the bark of its limbs (./limbs.ts), off by default.
 import type * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildFraserTwigs } from './fraser';
+import { buildFraserTwigs, type NeedleLight } from './fraser';
 import type { GrownTree } from './grow';
+import { barkFor } from './limbs';
 import { buildStandInTree, type StandInTree } from './standin';
 
+/** The tree a scene holds: the stand-in's shape, and the detail a quality level asks of it. */
+export interface BuiltTree extends StandInTree {
+  /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts, levelAsk): less detail keeps fewer close twigs. */
+  setDetail(detail: number): void;
+}
+
 /**
- * The whole tree, behind the same shape the stand-in has. With every switch off it is the stand-in itself, untouched.
- * With the Fraser fir switched on, the stand-in's blades give way to real needles; the limbs are still the stand-in's,
- * so the group stays flagged as a stand-in.
+ * The whole tree, behind the same shape the stand-in has. With every switch off it is the stand-in itself, and
+ * setDetail does nothing. With the Fraser fir switched on, the stand-in's blades give way to real needles and its
+ * limbs are drawn with bark in the room's light. `light` is the light the tree stands in: the living room's unless said.
  */
-export function buildTree(tree: GrownTree): StandInTree {
+export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roomLight.living): BuiltTree {
   const standIn = buildStandInTree(tree);
-  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return standIn;
+  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return Object.assign(standIn, { setDetail() {} });
   const blades = standIn.group.getObjectByName('tree twigs (stand-in)') as THREE.Mesh | undefined;
   const bladeTriangles = blades ? (blades.geometry.index?.count ?? 0) / 3 : 0;
   if (blades) standIn.group.remove(blades);
-  const real = buildFraserTwigs(tree, lookSettings.fraser.modelSeed);
+  const real = buildFraserTwigs(tree, lookSettings.fraser.modelSeed, light);
   standIn.group.add(real.mesh);
+  const bark = barkFor(tree, light);
+  const limbs = standIn.group.getObjectByName('tree limbs (stand-in)') as THREE.Mesh | undefined;
+  if (limbs) {
+    limbs.material = bark.material;
+    limbs.name = 'tree limbs';
+  }
   return {
     group: standIn.group,
     triangles: standIn.triangles - bladeTriangles + real.trianglesFar,
     setLevel(level) {
-      standIn.setLevel(level);
+      bark.setLevel(level);
       real.setLevel(level);
+    },
+    setDetail(detail) {
+      real.setDetail(detail);
     },
     dispose() {
       standIn.dispose();
+      bark.dispose();
       real.dispose();
     },
   };
