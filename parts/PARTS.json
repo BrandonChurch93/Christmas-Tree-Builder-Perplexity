@@ -164,7 +164,7 @@
     "src/world/tree/standin.ts"
    ],
    "standInHash": "9e8de17fecdc10bb1442bfbaf9ce7ec4d2e69d63ff619516384a480ae7f31ca3",
-   "note": "Not drawn: the blades stand in for them."
+   "note": "Not drawn by default: the blades stand in for them. The real needles (src/world/tree/twig.ts, fraser.ts) sit behind the switch ?look=fraser, off by default; first version, not judged."
   },
   {
    "id": "fraser-bark",
