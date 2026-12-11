@@ -3,8 +3,9 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { EXACT } from '../src/core/exact';
 import { MARK_BULBS, markBytes, markNumbers, marksApart, markText, mathsMarks, placeMarks, strandMark, type PlaceMarks } from '../src/scenes/fingerprint';
+import { changeTree, wireCrossings } from '../src/scenes/placing';
 import { themeDesign } from '../src/scenes/themes';
-import { treeOf } from '../src/scenes/trees';
+import { strandFor, treeOf } from '../src/scenes/trees';
 import { windStrand } from '../src/world/lights/strand';
 import { treeBytes } from '../src/world/tree/grow';
 import { baseEdge, baseProfile, layNamedGarland, packGifts } from '../src/world/trim/standin';
@@ -111,6 +112,42 @@ describe('the marks of everything that decides a place', () => {
       expect(at.length, n).toBe(first.ornaments.length);
       expect(new Set(at).size, n).toBe(at.length);
       for (const p of at) expect(p >= 0 && p < marks.trees[n]!.hangs, `${n} ${p}`).toBe(true);
+    }
+  });
+
+  it('move the first view with the wire of its strand on each tree asked, so no ornament lands on it', () => {
+    const first = themeDesign(defaults.theme, cat, defaults, seed);
+    const from = treeOf(first.species, first.heightFt, seed);
+    let apartFromNoWire = 0;
+    for (const s of cat.species) {
+      for (const h of cat.heightsFt) {
+        if (s.id === first.species && h === first.heightFt) continue;
+        const tree = treeOf(s.id, h, seed);
+        const strand = strandFor({ ...first, species: s.id, heightFt: h }, seed);
+        const moved = changeTree(first, from, tree, strand, cat).design.ornaments;
+        expect(marks.moves[`${s.id}-${h}`], `${s.id} ${h}`).toEqual(moved.map((o) => o.at));
+        expect(wireCrossings(tree, strand, cat, moved), `${s.id} ${h}`).toEqual([]);
+        if (changeTree(first, from, tree, null, cat).design.ornaments.some((o, i) => o.at !== moved[i]?.at)) apartFromNoWire += 1;
+      }
+    }
+    // The wire is asked: on some tree the move lands elsewhere than it would with no wire in the way.
+    expect(apartFromNoWire).toBeGreaterThan(0);
+  });
+
+  it("cover the whole of a strand's wire and every bulb: one number changed anywhere changes the mark", () => {
+    const strand = windStrand(treeOf('fraser', 7.5, seed), MARK_BULBS, seed);
+    const mark = strandMark(strand);
+    expect(strandMark({ bulbs: strand.bulbs, wire: strand.wire })).toBe(mark);
+    expect(strand.wire.length).toBeGreaterThan(4);
+    for (const i of [0, 1, 2, 3, strand.wire.length - 2, strand.wire.length - 1]) {
+      const wire = strand.wire.slice();
+      wire[i] = wire[i]! + 1;
+      expect(strandMark({ bulbs: strand.bulbs, wire }), `wire number ${i}`).not.toBe(mark);
+    }
+    for (const i of [0, strand.bulbs.length - 1]) {
+      const bulbs = strand.bulbs.slice();
+      bulbs[i] = bulbs[i]! + 1;
+      expect(strandMark({ bulbs, wire: strand.wire }), `bulb number ${i}`).not.toBe(mark);
     }
   });
 

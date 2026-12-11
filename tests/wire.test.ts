@@ -254,6 +254,10 @@ describe('ornaments keep clear of the wire', () => {
     const many: Design = { ...bare, species: 'noble', heightFt: 6, lights: 800, ornaments: [...Array(cat.ornamentMax).keys()].map((at) => ({ ...teardrop, at })) };
     const settled = settleDesign(many, noble, strand, cat);
     expect(settled.shrunk).toBeGreaterThan(0);
+    // The wire is asked for the size that is tried, not the size that was wished: a smaller ornament may hang where
+    // the wire leaves a Large one no room.
+    const whereLargeCannot = settled.design.ornaments.filter((o) => o.size !== 'Large' && inWiresWay(noble, strand, { ...o, size: 'Large' }));
+    expect(whereLargeCannot.length).toBeGreaterThan(0);
     expect(settled.design.ornaments.length + settled.left).toBe(cat.ornamentMax);
     expect(settled.design.ornaments.filter((o) => inWiresWay(noble, strand, o))).toEqual([]);
     expect(touchingPairs(noble, cat, settled.design.ornaments)).toEqual([]);
