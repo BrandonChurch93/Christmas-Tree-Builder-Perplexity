@@ -1,9 +1,10 @@
 // The blockout: the scene built from a design, on stand-ins (kit/08-BUILD-ORDER.md, Phase 2).
 // Every part it draws is a stand-in from src/world/ and is named in `standIns`. Nothing here is the look.
-// So far it draws the tree, the strand's bulbs and the room. Ornaments, garland, topper, base and gifts follow.
+// It draws the tree, the strand's bulbs, the room, the ornaments a design carries, the garland, the topper, the base
+// and the gifts. Each is rebuilt only when what it is made from changes.
 import * as THREE from 'three';
 import type { Config } from '../core/config';
-import type { Design } from '../app/design';
+import { colourHex, familyOf, type Design } from '../app/design';
 import { verticalFovDeg } from '../film/lens';
 import { growTree, type GrownTree } from '../world/tree/grow';
 import { buildStandInTree, type StandInTree } from '../world/tree/standin';
@@ -11,9 +12,11 @@ import { windStrand } from '../world/lights/strand';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
 import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
+import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
+import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
 import type { AppScene, StillCamera } from './scene';
 
-export const BLOCKOUT_STANDINS = ['tree', 'bulbs', 'room'] as const;
+export const BLOCKOUT_STANDINS = ['tree', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts'] as const;
 
 /** The first view's lens: a 28 mm, the hero wide of the cut (cut/shots.json). */
 export const FIRST_VIEW_FOCAL_MM = 28;
@@ -54,6 +57,9 @@ export interface BlockoutCounts {
   hangs: number;
   bulbs: number;
   ornaments: number;
+  /** Pieces of garland drawn: beads, or lengths of ribbon or tinsel. */
+  garland: number;
+  gifts: number;
   species: string;
   heightFt: number;
   room: string;
@@ -64,6 +70,10 @@ export interface BlockoutScene extends AppScene {
   design: Design;
   setDesign(design: Design): void;
 }
+
+/** What hangs on the tree is drawn this much brighter than the twigs; a topper with its glow on is drawn at least this bright. Blockout tuning. */
+export const DRESSED_LIFT = 0.12;
+export const TOPPER_GLOW_LEVEL = 0.95;
 
 /** How bright the unlit room is drawn for a lamp setting from 0 to 100. Never fully dark. */
 export function roomLevel(lamps: number): number {
@@ -99,6 +109,27 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let treeMesh: StandInTree | null = null;
   let bulbs: StandInBulbs | null = null;
   let room: StandInRoom | null = null;
+  // A part that hangs on the tree or stands by it: what it was made from, and the stand-in drawn for it.
+  interface Slot<T extends StandInPart> {
+    key: string;
+    part: T | null;
+  }
+  const slot = <T extends StandInPart>(): Slot<T> => ({ key: '', part: null });
+  const ornaments = slot<StandInOrnaments>();
+  const garland = slot<StandInPart & { count: number }>();
+  const topper = slot<StandInPart>();
+  const base = slot<StandInPart>();
+  const gifts = slot<StandInPart & { count: number }>();
+  const swap = <T extends StandInPart>(s: Slot<T>, key: string, make: () => T | null): void => {
+    if (s.key === key) return;
+    if (s.part) {
+      scene.remove(s.part.group);
+      s.part.dispose();
+    }
+    s.part = make();
+    if (s.part) scene.add(s.part.group);
+    s.key = key;
+  };
   let treeKey = '';
   let bulbKey = '';
   let roomKey = '';
@@ -106,7 +137,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const target = new THREE.Vector3();
   let focus = 4;
 
-  const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, bulbs: 0, ornaments: 0, species: '', heightFt: 0, room: '' };
+  const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, bulbs: 0, ornaments: 0, garland: 0, gifts: 0, species: '', heightFt: 0, room: '' };
 
   const light = (): void => {
     const level = roomLevel(design.lamps);
@@ -116,7 +147,18 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     // fire, stove or colour wheel throws on it while that switch is on.
     const lift = roomPlan(design.room).treeLift;
     const thrown = (design.switches[0] ? lift[0] : 0) + (design.switches[1] ? lift[1] : 0);
-    treeMesh?.setLevel(Math.min(1, level * 0.9 + (bulbs && bulbs.count > 0 ? 0.22 : 0.04) + thrown));
+    const lit = bulbs !== null && bulbs.count > 0;
+    const treeLevel = Math.min(1, level * 0.9 + (lit ? 0.22 : 0.04) + thrown);
+    treeMesh?.setLevel(treeLevel);
+    // What hangs on the tree is drawn a little brighter than the twigs, so it reads against them.
+    const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
+    ornaments.part?.setLevel(dressed);
+    garland.part?.setLevel(dressed);
+    topper.part?.setLevel(design.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) : dressed);
+    // What stands on the floor takes the room's level, and a little from the tree while its bulbs are on.
+    const floor = Math.min(1, level + (lit ? 0.1 : 0) + thrown);
+    base.part?.setLevel(floor);
+    gifts.part?.setLevel(floor);
     bulbs?.setTime(time, design.motion);
   };
 
@@ -155,14 +197,36 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       scene.add(room.group);
       roomKey = design.room;
     }
+    const cat = config.catalogue;
+    swap(ornaments, `${treeKey}|${design.ornaments.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}`).join(',')}`, () =>
+      design.ornaments.length === 0
+        ? null
+        : buildStandInOrnaments(
+            tree,
+            design.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat) })),
+          ),
+    );
+    swap(garland, `${treeKey}|${design.garland ?? ''}|${design.drape}|${design.rows}`, () =>
+      design.garland === null ? null : buildStandInGarland(tree, design.garland, design.drape, design.rows),
+    );
+    swap(topper, `${treeKey}|${design.topper}|${design.topperSize}`, () => buildStandInTopper(tree, design.topper, design.topperSize));
+    swap(base, `${treeKey}|${design.base}`, () => buildStandInBase(tree, design.base));
+    swap(gifts, `${treeKey}|${design.base}|${design.gifts}|${design.paper}`, () => {
+      if (design.gifts <= 0) return null;
+      const paper = cat.papers.find((p) => p[0] === design.paper) ?? cat.papers[0]!;
+      return buildStandInGifts(packGifts(tree, baseEdge(baseProfile(design.base, tree)), design.gifts, config.seed), [paper[1], paper[2]]);
+    });
     light();
-    counts.triangles = (treeMesh?.triangles ?? 0) + (bulbs?.triangles ?? 0) + (room?.triangles ?? 0);
-    counts.meshes = 2 + (bulbs ? 1 : 0) + (room?.group.children.length ?? 0);
+    const dressing = [ornaments.part, garland.part, topper.part, base.part, gifts.part];
+    counts.triangles = (treeMesh?.triangles ?? 0) + (bulbs?.triangles ?? 0) + (room?.triangles ?? 0) + dressing.reduce((sum, p) => sum + (p?.triangles ?? 0), 0);
+    counts.meshes = 2 + (bulbs ? 1 : 0) + (room?.group.children.length ?? 0) + dressing.reduce((sum, p) => sum + (p?.meshes ?? 0), 0);
     counts.limbs = tree.limbCount;
     counts.twigs = tree.twigCount;
     counts.hangs = tree.hangCount;
     counts.bulbs = bulbs?.count ?? 0;
-    counts.ornaments = 0;
+    counts.ornaments = ornaments.part?.count ?? 0;
+    counts.garland = garland.part?.count ?? 0;
+    counts.gifts = gifts.part?.count ?? 0;
     counts.species = design.species;
     counts.heightFt = design.heightFt;
     counts.room = design.room;
@@ -198,6 +262,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       treeMesh?.dispose();
       bulbs?.dispose();
       room?.dispose();
+      for (const s of [ornaments, garland, topper, base, gifts]) s.part?.dispose();
     },
   };
   build();

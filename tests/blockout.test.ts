@@ -5,6 +5,7 @@ import type { Config } from '../src/core/config';
 import { firstDesign, repairDesign } from '../src/app/design';
 import { growTree } from '../src/world/tree/grow';
 import { BLOCKOUT_STANDINS, bulbsDrawn, createBlockout, FIRST_VIEW_ASPECT, firstViewCamera, inFrame, roomLevel } from '../src/scenes/blockout';
+import { layNamedGarland, topperBox } from '../src/world/trim/standin';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -110,3 +111,122 @@ describe('the blockout', () => {
     b.dispose();
   });
 });
+
+describe('the blockout, dressed', () => {
+  const partsOf = (b: ReturnType<typeof createBlockout>, part: string): THREE.Object3D[] => b.scene.children.filter((o) => o.userData.part === part);
+  const one = (b: ReturnType<typeof createBlockout>, part: string): THREE.Object3D => {
+    expect(partsOf(b, part), part).toHaveLength(1);
+    return partsOf(b, part)[0]!;
+  };
+  const ornament = (at: number, family = 0): { at: number; design: string; finish: string; colour: string; size: string } => ({
+    at,
+    design: cat.ornamentFamilies[family]!.designs[0]!,
+    finish: cat.finishes[0]!,
+    colour: cat.colours[at % cat.colours.length]![0]!,
+    size: cat.ornamentSizes[at % cat.ornamentSizes.length]!,
+  });
+
+  it('draws the garland, the topper, the base and the gifts of the first design, and no ornaments before any is hung', () => {
+    const b = createBlockout(config, first);
+    const tree = growTree(first.species, first.heightFt, config.seed);
+    expect(first.ornaments).toHaveLength(0);
+    expect(partsOf(b, 'ornaments')).toHaveLength(0);
+    expect(b.counts.ornaments).toBe(0);
+    expect(one(b, 'garland').userData).toMatchObject({ standIn: true, garland: first.garland, drape: first.drape, rows: first.rows });
+    expect(b.counts.garland).toBe(layNamedGarland(tree, first.garland!, first.drape, first.rows).count);
+    expect(one(b, 'topper').userData).toMatchObject({ standIn: true, topper: first.topper, size: first.topperSize });
+    expect(one(b, 'base').userData).toMatchObject({ standIn: true, base: first.base });
+    expect(one(b, 'gifts').userData).toMatchObject({ standIn: true, gifts: first.gifts });
+    expect(b.counts.gifts).toBe(first.gifts);
+    expect(b.counts.triangles).toBeLessThan(config.levels.low.maxTriangles);
+    b.dispose();
+  });
+
+  it('keeps the tallest topper inside the first view, at both heights', () => {
+    for (const h of cat.heightsFt) {
+      const tree = growTree(first.species, h, config.seed);
+      for (const t of cat.toppers) {
+        const top = inFrame(firstViewCamera(tree.height), FIRST_VIEW_ASPECT, [0, topperBox(tree, t, 'Large').top, 0]);
+        expect(top.y, `${t}, ${h} ft`).toBeGreaterThan(0.03);
+      }
+    }
+  });
+
+  it('follows the design, and rebuilds only the part that changed', () => {
+    const b = createBlockout(config, first);
+    const show = (change: Record<string, unknown>): void => b.setDesign(repairDesign({ ...b.design, ...change }, cat, config.defaults));
+    const now = (): Record<string, THREE.Object3D | undefined> => Object.fromEntries(['tree', 'ornaments', 'garland', 'topper', 'base', 'gifts'].map((p) => [p, partsOf(b, p)[0]]));
+    const changed = (before: Record<string, THREE.Object3D | undefined>): string[] => Object.keys(before).filter((p) => now()[p] !== before[p]);
+
+    let before = now();
+    show({ ornaments: [ornament(3), ornament(40, 1), ornament(41, 1), ornament(200, 4)] });
+    expect(changed(before)).toEqual(['ornaments']);
+    expect(b.counts.ornaments).toBe(4);
+    expect((one(b, 'ornaments').children as THREE.InstancedMesh[]).map((m) => [m.userData.family, m.count])).toEqual([
+      [cat.ornamentFamilies[0]!.id, 1],
+      [cat.ornamentFamilies[1]!.id, 2],
+      [cat.ornamentFamilies[4]!.id, 1],
+      ['pin', 4],
+    ]);
+
+    before = now();
+    show({ garland: cat.garlands[4], drape: 'Spiral', rows: cat.garlandRows.max });
+    expect(changed(before)).toEqual(['garland']);
+    expect(one(b, 'garland').userData).toMatchObject({ garland: cat.garlands[4], drape: 'Spiral', rows: cat.garlandRows.max });
+    const full = b.counts.garland;
+    show({ rows: cat.garlandRows.min });
+    expect(b.counts.garland).toBeLessThan(full / 2);
+    before = now();
+    show({ garland: null });
+    expect(changed(before)).toEqual(['garland']);
+    expect(partsOf(b, 'garland')).toHaveLength(0);
+    expect(b.counts.garland).toBe(0);
+
+    before = now();
+    show({ topper: cat.toppers[2], topperSize: 'Large' });
+    expect(changed(before)).toEqual(['topper']);
+    expect(one(b, 'topper').userData).toMatchObject({ topper: cat.toppers[2], size: 'Large' });
+    before = now();
+    show({ topperGlow: !b.design.topperGlow });
+    expect(changed(before)).toEqual([]);
+
+    before = now();
+    show({ paper: cat.papers[2]![0] });
+    expect(changed(before)).toEqual(['gifts']);
+    before = now();
+    show({ gifts: cat.gifts.max });
+    expect(changed(before)).toEqual(['gifts']);
+    expect(b.counts.gifts).toBe(cat.gifts.max);
+    before = now();
+    show({ base: cat.bases[3] });
+    expect(changed(before)).toEqual(['base', 'gifts']);
+    expect(one(b, 'base').userData.base).toBe(cat.bases[3]);
+    show({ gifts: 0 });
+    expect(partsOf(b, 'gifts')).toHaveLength(0);
+    expect(b.counts.gifts).toBe(0);
+
+    before = now();
+    show({ lamps: 5, switches: [false, false], room: cat.rooms[1]!.id, lights: 150, motion: 'twinkle' });
+    expect(changed(before)).toEqual([]);
+
+    // A new tree takes everything that hangs on it or is fitted to it with it.
+    show({ garland: cat.garlands[0], gifts: 3 });
+    before = now();
+    show({ heightFt: 6 });
+    expect(changed(before)).toEqual(['tree', 'ornaments', 'garland', 'topper', 'base', 'gifts']);
+    expect(b.counts.ornaments).toBe(4);
+
+    // Every mesh is still a flagged stand-in, and the counts are those of what is drawn.
+    let meshes = 0;
+    b.scene.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      meshes += 1;
+      let flagged = false;
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.userData.standIn === true) flagged = true;
+      expect(flagged, o.name).toBe(true);
+    });
+    expect(meshes).toBe(b.counts.meshes);
+    b.dispose();
+  });
+});
+
