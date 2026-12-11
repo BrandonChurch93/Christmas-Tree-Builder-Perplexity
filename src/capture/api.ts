@@ -2,6 +2,7 @@
 // Every helper command and the final render drive the app through it, in capture mode.
 import * as THREE from 'three';
 import type { Config, FormatName, LevelName, TierName } from '../core/config';
+import { lookSettings } from '../core/lookSettings';
 import { LEVEL_ORDER, levelAsk, type LevelAsk } from '../scenes/levels';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
@@ -262,6 +263,10 @@ export function installApi(parts: ApiParts): CtbApi {
         standins: scene.standIns,
         counts: scene.counts,
         look: renderer.look,
+        // The look switch (?look=fraser, src/core/lookSettings.ts): the real parts that are on, and the digest of
+        // the shade the real tree hands out, which determinism holds against Node's. A PLACE KEPT: the digest is
+        // null until the look builder's function from src/world/tree is on main (row 24 of kit/REQUESTS.md).
+        lookSwitch: { fraser: lookSettings.fraser.real, shade: null as string | null },
         // What the scene shows, from the first frame on: a scene built from a design opens on one before any is set.
         design: scene.design ?? design,
         // The view the scene shows, repaired; a scene that is not built from a design only keeps what it was given.

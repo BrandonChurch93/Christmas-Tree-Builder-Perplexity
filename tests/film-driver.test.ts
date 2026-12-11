@@ -289,12 +289,50 @@ describe('the design the interface is handed in a film frame', () => {
       // No garland is drawn yet, so none is named.
       expect(at.moment.garland, `frame ${f}`).toBeNull();
       expect(shown.garland, `frame ${f}`).toBeNull();
-      // The colour is that of the strand coming in from the bottom, the newest in the picture.
-      expect(shown.lightColour, `frame ${f}`).toBe(at.moment.strands[0]!.of.lightColour);
       colours.add(shown.lightColour);
     }
     // The shot goes through its four colours and the interface is told of each.
     expect(colours.size).toBe(4);
+  });
+
+  it('S05: a colour shows as chosen on its cue\'s own frame, though the strand shows it only later', () => {
+    const s05 = shot('S05');
+    let later = 0;
+    for (const cue of s05.cues) {
+      const at = driver(cue.frame / fps);
+      const shown = shownDesign(at);
+      // The cue names a colour of the catalogue, and the interface is told of it on the very frame of the press.
+      expect(at.ui?.picked?.index, cue.do).toBe(cue.index);
+      expect(at.ui?.picked?.id, cue.do).not.toBeNull();
+      expect(shown.lightColour, cue.do).toBe(at.ui!.picked!.id);
+      // And it stays chosen until the next cue.
+      const next = s05.cues[cue.index + 1]?.frame ?? s05.endFrame;
+      for (let f = cue.frame; f < next; f += 1) expect(shownDesign(driver(f / fps)).lightColour, `frame ${f}`).toBe(at.ui!.picked!.id);
+      // The picture's strand is the effect: on the frame of a swap it is still lit in the colour before.
+      if (cue.index > 0 && at.moment.strands[0]!.of.lightColour !== shown.lightColour) later += 1;
+    }
+    expect(later).toBeGreaterThan(0);
+  });
+
+  it('never counts a share of a strand: from the cue\'s own frame the lights are the whole count of the design the cue sets', () => {
+    let running = 0;
+    for (const code of ['S13', 'S14']) {
+      const s = shot(code);
+      for (let f = s.startFrame; f < s.endFrame; f += 1) {
+        const at = driver(f / fps);
+        const shown = shownDesign(at);
+        expect(at.moment.strands.length, `${code} frame ${f}`).toBeGreaterThan(0);
+        expect(shown.lights, `${code} frame ${f}`).toBe(at.design.lights);
+        // The picture's strand runs up under it: frames where less than the whole strand is lit.
+        if (at.moment.strands.reduce((sum, x) => sum + (x.to - x.from), 0) < 0.999) running += 1;
+      }
+      // On the frame of each cue the count is already that of the design the cue sets.
+      for (const cue of s.cues) expect(shownDesign(driver(cue.frame / fps)).lights, `${code} ${cue.do}`).toBe(driver(cue.frame / fps).design.lights);
+    }
+    expect(running).toBeGreaterThan(10);
+    // The themes of S13 do not all carry the same count, so the line does change, at once, on a cue.
+    const counts = new Set(shot('S13').cues.map((cue) => shownDesign(driver(cue.frame / fps)).lights));
+    expect(counts.size).toBeGreaterThan(1);
   });
 
   it('S07: the ornaments counted are the ones that hang at that frame, from few to all, with the picked one among them', () => {
@@ -337,16 +375,18 @@ describe('the design the interface is handed in a film frame', () => {
     }
   });
 
-  it('counts the share of the strand that is lit while a new strand comes on', () => {
+  it('counts every light as soon as one bulb is on and none while no bulb is on, and takes the colour from the look, not the strand', () => {
     const base = driver(shot('S19').startFrame / fps);
-    const half = shownDesign({ design: base.design, moment: { ...base.moment, strands: [{ of: base.design, from: 0, to: 0.5 }] } });
-    expect(half.lights).toBe(Math.round(base.design.lights * 0.5));
-    const none = shownDesign({ design: base.design, moment: { ...base.moment, strands: [] } });
+    const half = shownDesign({ design: base.design, look: base.look, moment: { ...base.moment, strands: [{ of: base.design, from: 0, to: 0.5 }] } });
+    expect(half.lights).toBe(base.design.lights);
+    const first = shownDesign({ design: base.design, look: base.look, moment: { ...base.moment, strands: [{ of: base.design, from: 0, to: 0.0025 }] } });
+    expect(first.lights).toBe(base.design.lights);
+    const none = shownDesign({ design: base.design, look: base.look, moment: { ...base.moment, strands: [] } });
     expect(none.lights).toBe(0);
-    // Two strands that share the tree between them, the new below and the old above: every bulb is lit.
-    const other = { ...base.design, lightColour: 'cool' };
-    const two = shownDesign({ design: base.design, moment: { ...base.moment, strands: [{ of: other, from: 0, to: 0.3 }, { of: base.design, from: 0.3, to: 1 }] } });
-    expect(two.lights).toBe(base.design.lights);
-    expect(two.lightColour).toBe('cool');
+    // The strand is still lit whole in the colour before; the look says another is chosen: that one is handed over.
+    const chosen = shownDesign({ design: base.design, look: { ...base.look, lightColour: 'cool' }, moment: base.moment });
+    expect(base.design.lightColour).not.toBe('cool');
+    expect(chosen.lightColour).toBe('cool');
+    expect(chosen.lights).toBe(base.design.lights);
   });
 });

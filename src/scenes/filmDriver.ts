@@ -39,22 +39,24 @@ export interface FilmFrame {
 export type FilmDriver = (seconds: number) => FilmFrame;
 
 /**
- * The design as one frame shows it: what hangs and shines at that frame, not the whole design the shot is going
- * toward. The interface over a film frame is set from this, so its counts and its chosen colour agree with the picture
- * under it: the ornaments are those that hang, the lights are the share of the strand that is lit, the strand's colour
- * is the one coming in, and the garland is there when it is drawn. The lamps keep the design's own setting: lights out
- * is a switch of the view (`ui.lightsOut`), as in the app, where the design keeps its lamps for when they come back on.
+ * The design the interface over a film frame is set from: what hangs at that frame and what has been chosen by it,
+ * not the whole design the shot is going toward. It holds still as the app does on a press:
+ *  - the ornaments are those that hang, one by one, since each hang is its own cue;
+ *  - the lights are the whole count of the design from the first frame any bulb is on, never a share of a strand,
+ *    while the picture's strand may still be running up under it; with no bulb on, none are counted;
+ *  - the light colour is the one the newest cue chose, from that cue's own frame, though the strand shows it later;
+ *  - the garland is named when it is drawn.
+ * The lamps keep the design's own setting: lights out is a switch of the view (`ui.lightsOut`), as in the app, where
+ * the design keeps its lamps for when they come back on.
  */
-export function shownDesign(frame: Pick<FilmFrame, 'design' | 'moment'>): Design {
-  const { design, moment } = frame;
-  let lit = 0;
-  for (const s of moment.strands) lit += Math.max(0, s.to - s.from);
-  const lights = lit >= 1 ? design.lights : Math.round(design.lights * Math.max(0, lit));
-  const newest = moment.strands[0]?.of ?? null;
+export function shownDesign(frame: Pick<FilmFrame, 'design' | 'moment' | 'look'>): Design {
+  const { design, moment, look } = frame;
+  const lights = moment.strands.length > 0 ? design.lights : 0;
+  const lightColour = look.lightColour ?? design.lightColour;
   const same =
     moment.ornaments === design.ornaments &&
     lights === design.lights &&
-    (newest === null || newest.lightColour === design.lightColour) &&
+    lightColour === design.lightColour &&
     (moment.garland !== null || design.garland === null) &&
     (moment.topper === null || moment.topper.topperGlow === design.topperGlow);
   if (same) return design;
@@ -62,7 +64,7 @@ export function shownDesign(frame: Pick<FilmFrame, 'design' | 'moment'>): Design
     ...design,
     ornaments: moment.ornaments,
     lights,
-    lightColour: newest ? newest.lightColour : design.lightColour,
+    lightColour,
     garland: moment.garland ? design.garland : null,
     topperGlow: moment.topper ? moment.topper.topperGlow : design.topperGlow,
   };
