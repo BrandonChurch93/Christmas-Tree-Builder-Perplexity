@@ -467,3 +467,92 @@ export function buildStandInGifts(gifts: readonly Gift[], paper: readonly [THREE
   }
   return { ...finish(group, material, [geometry], trianglesOf(geometry) * gifts.length * 3), count: gifts.length };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// How near the trimmings come to an ornament. The placing rule asks; nothing here decides a place by itself.
+
+/** The room an ornament takes: an upright cylinder (`ornamentSpace` in `../ornaments/standin`). */
+type HangRoom = { x: number; z: number; top: number; bottom: number; radius: number };
+
+/**
+ * Whether a base comes within `clear` of an ornament's room. Measured as the wire is (`wireNear`): the room is widened
+ * by `clear` on every side, and the base, taken as solid from the floor up, may not reach into it.
+ */
+export function baseNear(p: BaseProfile, room: HangRoom, clear: number): boolean {
+  if (!(p.height > 0)) return false;
+  const low = Math.max(room.bottom - clear, 0);
+  const high = Math.min(room.top + clear, p.height);
+  if (low > high) return false;
+  const reach = room.radius + clear;
+  if (p.kind === 'box') {
+    return exact.hypot(Math.max(Math.abs(room.x) - p.bottom, 0), Math.max(Math.abs(room.z) - p.bottom, 0)) < reach;
+  }
+  // A round base is widest, over the heights it shares with the room, at one end of them.
+  const wide = (y: number): number => p.bottom + ((p.top - p.bottom) * y) / p.height;
+  return exact.hypot(room.x, room.z) < reach + Math.max(wide(low), wide(high));
+}
+
+/** The same for one gift: a box on the floor, turned about the upright, with its ribbon standing proud of it. */
+export function giftNear(g: Gift, room: HangRoom, clear: number): boolean {
+  if (room.bottom - clear > g.height + RIBBON_PROUD || room.top + clear < 0) return false;
+  const dx = room.x - g.x;
+  const dz = room.z - g.z;
+  const c = exact.cos(g.turn);
+  const s = exact.sin(g.turn);
+  // Into the gift's own frame: the stand-in turns it by `turn` about the upright.
+  const across = dx * c - dz * s;
+  const deep = dx * s + dz * c;
+  const out = exact.hypot(Math.max(Math.abs(across) - g.width / 2 - RIBBON_PROUD, 0), Math.max(Math.abs(deep) - g.depth / 2 - RIBBON_PROUD, 0));
+  return out < room.radius + clear;
+}
+
+/** Whether any gift of a packed set comes within `clear` of the room. */
+export function giftsNear(gifts: readonly Gift[], room: HangRoom, clear: number): boolean {
+  for (const g of gifts) if (giftNear(g, room, clear)) return true;
+  return false;
+}
+
+/**
+ * The same for a garland. Each piece is taken as the smallest capsule along the garland's run that holds its declared
+ * size, so the answer stays true when real pieces replace the stand-in ones, as long as they keep to that size.
+ */
+export function garlandNear(
+  run: Pick<GarlandRun, 'pieces' | 'count'>,
+  piece: Pick<GarlandPiece, 'shape' | 'size'>,
+  room: HangRoom,
+  clear: number,
+): boolean {
+  const [along, up, through] = piece.size;
+  const thick = piece.shape === 'bead' ? Math.max(up, through) / 2 : exact.hypot(up, through) / 2;
+  const half = piece.shape === 'bead' ? Math.max(along / 2 - thick, 0) : along / 2;
+  const low = room.bottom - clear - thick;
+  const high = room.top + clear + thick;
+  const reach = room.radius + clear + thick;
+  const p = run.pieces;
+  for (let i = 0; i < run.count; i += 1) {
+    const o = i * GARLAND_FLOATS;
+    const ay = p[o + 1]! - p[o + 4]! * half;
+    const by = p[o + 1]! + p[o + 4]! * half;
+    if ((ay < low && by < low) || (ay > high && by > high)) continue;
+    // The part of the piece's middle line that is level with the room.
+    let from = 0;
+    let to = 1;
+    const rise = by - ay;
+    if (rise !== 0) {
+      const a = (low - ay) / rise;
+      const b = (high - ay) / rise;
+      from = Math.max(0, Math.min(a, b));
+      to = Math.min(1, Math.max(a, b));
+    }
+    if (from > to) continue;
+    // Seen from above: the nearest point of that part to the room's upright line.
+    const ax = p[o]! - p[o + 3]! * half - room.x;
+    const az = p[o + 2]! - p[o + 5]! * half - room.z;
+    const bx = p[o + 3]! * half * 2;
+    const bz = p[o + 5]! * half * 2;
+    const len = bx * bx + bz * bz;
+    const t = Math.max(from, Math.min(to, len > 0 ? -(ax * bx + az * bz) / len : from));
+    if (exact.hypot(ax + bx * t, az + bz * t) < reach) return true;
+  }
+  return false;
+}
