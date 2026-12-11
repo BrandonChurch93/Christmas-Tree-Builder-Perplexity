@@ -21,6 +21,7 @@ import {
   applyStartOver,
   applySurprise,
   applyTheme,
+  countsOf,
   themeOf,
   type Cause,
   type Ctx,
@@ -34,7 +35,8 @@ import { colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, ty
 
 // The selection tag waits for the scene to say where an ornament is in the window, and a click on a branch for the
 // scene to say which hang point it met. The photo frames are named and not yet cropped.
-// The flags for the parts ui-selection and ui-photo-mode are added once the register lists this file (asked of the lead).
+// The pills and the share link have no stand-in drawn in them; they keep the flag until the finished interface of Phase 4.
+export const STAND_IN_FOR = ['ui-pills', 'ui-selection', 'ui-photo-mode', 'ui-share-link'] as const;
 
 export interface UiHost {
   config: Config;
@@ -298,7 +300,9 @@ export function mountUi(host: UiHost): Ui {
     // Photo mode.
     const theme = themeOf(d, ctx);
     $('#cap-b').textContent = (theme && cat.themes.find((t) => t.id === theme)?.name) || copy.product.title;
-    $('#cap-s').textContent = copy.photo.caption(species, d.ornaments.length, Number($('#stats').querySelectorAll('b')[1]?.textContent ?? 0));
+    const n = countsOf(d);
+    $('#cap-s').textContent =
+      n.unit === 'colourWheel' ? copy.added.captionWheel(species, n.ornaments) : n.unit === 'candles' ? copy.added.captionCandles(species, n.ornaments, n.lights) : copy.photo.caption(species, n.ornaments, n.lights);
     const tall = innerWidth / innerHeight < 1;
     const icons = { Wide: 'wide', Square: 'square', Tall: 'tall' } as const;
     $('#frames').innerHTML = cat.photoFrames

@@ -175,6 +175,11 @@ export const copy = {
     noGarland: 'None',
     lightsOutSwitch: 'Room lights out',
     photoFile: (name: string, width: number, height: number): string => `${name} - Photo - ${width}x${height}.png`,
+    /** The photo caption on a tree lit by candles: "Noble Fir, 38 ornaments, 24 candles". */
+    captionCandles: (species: string, ornaments: number, candles: number): string =>
+      `${species}, ${plural(ornaments, 'ornament', 'ornaments')}, ${plural(candles, 'candle', 'candles')}`,
+    /** The photo caption on a tree that carries no strand: "Aluminum 1965, 67 ornaments, color wheel". */
+    captionWheel: (species: string, ornaments: number): string => `${species}, ${plural(ornaments, 'ornament', 'ornaments')}, color wheel`,
     review: {
       title: 'Review',
       frameRate: 'Frames a second',

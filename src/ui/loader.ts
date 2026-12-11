@@ -5,7 +5,7 @@ import { copy } from './copy';
 import type { Layout } from './layout';
 
 // The room behind the strand is drawn with gradients until the picture of the room exists.
-// The flag for the part ui-preloader is added once the register lists this file (asked of the lead).
+export const STAND_IN_FOR = ['ui-preloader'] as const;
 
 const STAR = 'M12 1.6l3.1 6.6 7.2 .9-5.3 5 1.4 7.1-6.4-3.5-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z';
 

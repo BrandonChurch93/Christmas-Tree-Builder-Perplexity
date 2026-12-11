@@ -10,7 +10,7 @@ import { icon, type IconName } from './icons';
 
 // The pictures on the tiles are drawn from colours until the units that make the real ones exist; the finishes all
 // show one ball. Until then the panel and the sheet stand in for the approved ones in that respect.
-// The flag for the parts ui-panel and ui-sheet is added once the register lists this file (asked of the lead).
+export const STAND_IN_FOR = ['ui-panel', 'ui-sheet'] as const;
 
 export interface PanelState {
   design: Design;
