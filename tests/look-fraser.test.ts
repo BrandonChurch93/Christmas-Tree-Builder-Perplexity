@@ -86,7 +86,10 @@ describe('the Fraser fir twig model', () => {
 });
 
 describe('the Fraser fir twigs on a tree', () => {
+  // The real fir: grown with the switch on, as the page grows it when the real twigs are drawn.
+  setLook('fraser', true);
   const tree = growTree('fraser', 7.5, config.seed);
+  setLook('fraser', false);
   const twigs = drawnTwigs(tree);
   const count = twigs.length / TWIG_FLOATS;
 
@@ -96,7 +99,7 @@ describe('the Fraser fir twigs on a tree', () => {
     for (let i = 0; i < count; i += 1) {
       const o = i * TWIG_FLOATS;
       expect(Math.hypot(twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!)).toBeCloseTo(1, 4);
-      expect(twigs[o + 6]!).toBeGreaterThan(0.015);
+      expect(twigs[o + 6]!).toBeGreaterThan(0.008);
     }
   });
 

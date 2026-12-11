@@ -6,6 +6,7 @@
 // STAND-IN: the numbers below are first values read off the approved tree pictures (T1 to T4) and
 // kit/02-SUBJECT.md. Phase 3 tunes them against the pictures, and bakes the grown tree at build time.
 import * as exact from '../../core/exact';
+import { lookSettings } from '../../core/lookSettings';
 import { stream, type Rng } from '../../core/random';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -18,13 +19,13 @@ export interface SpeciesRule {
    * Width of the outline at the height of the lowest whorl, in metres: across[0] + across[1] * tree height.
    * Branches that point upward end higher, where the outline is narrower, so such a tree measures less than this.
    */
-  across: [number, number];
+  across: readonly [number, number];
   /** Whorls of main branches on a 7.5 ft tree. A shorter tree has fewer, at the same spacing. */
   tiers: number;
   /** Main branches in a whorl, at the bottom and at the top. */
-  perTier: [number, number];
+  perTier: readonly [number, number];
   /** How far a branch points above level, in degrees, at the bottom and at the top. */
-  lift: [number, number];
+  lift: readonly [number, number];
   /** Shape of the outline: 1 is a straight cone, less than 1 is fuller. */
   taper: number;
   /** Height of the lowest whorl, as a share of the tree's height. */
@@ -41,6 +42,20 @@ export interface SpeciesRule {
   /** Metres between twigs along a branch, and the length of a twig. */
   twigGap: number;
   twigLen: number;
+  // The rest is set only by a real tree's growth (src/core/lookSettings.ts). Left out, a tree grows as it always has.
+  /** Branches between one whorl and the next, and their reach as a share of a whorl branch's. */
+  between?: number;
+  betweenReach?: number;
+  /** The widest whorl: its place between the lowest whorl (0) and the tip (1), and the reach of the lowest as a share of it. */
+  widest?: readonly [number, number];
+  /** How much shorter and longer than the outline a main branch may be, as shares, times the jitter. */
+  reachJitter?: readonly [number, number];
+  /** How much a twig points above its branch (0.22 when left out). */
+  twigUp?: number;
+  /** Straight pieces a main branch is drawn in (4 when left out). */
+  parts?: number;
+  /** True for a leader that is bare but for short needles close to it. */
+  bareLeader?: boolean;
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -156,7 +171,7 @@ function growBranch(
   const upturn = depth === 0 ? rule.upturn : rule.upturn * 0.5;
   const at = (s: number): Vec => onBranch(from, out, reach, rise, sag, upturn, s);
   const length = exact.hypot(reach, rise);
-  const parts = straight ? 1 : depth === 0 ? 4 : 2;
+  const parts = straight ? 1 : depth === 0 ? (rule.parts ?? 4) : rule.parts ? 3 : 2;
   for (let i = 0; i < parts; i += 1) {
     const s0 = i / parts;
     const s1 = (i + 1) / parts;
@@ -188,7 +203,7 @@ function growBranch(
     const side = i % 2 === 0 ? 1 : -1;
     const t = tangentAt(s);
     const lean = straight ? 70 * RAD : (55 + rule.jitter * rng.range(-10, 10)) * RAD;
-    const dir: Vec = [t[0] * exact.cos(lean) + across[0] * side * exact.sin(lean), t[1] * exact.cos(lean) + (straight ? rng.range(-0.6, 0.6) : 0.22), t[2] * exact.cos(lean) + across[2] * side * exact.sin(lean)];
+    const dir: Vec = [t[0] * exact.cos(lean) + across[0] * side * exact.sin(lean), t[1] * exact.cos(lean) + (straight ? rng.range(-0.6, 0.6) : (rule.twigUp ?? 0.22)), t[2] * exact.cos(lean) + across[2] * side * exact.sin(lean)];
     lists.twig(at(s), dir, rule.twigLen * (1 + rule.jitter * rng.range(-0.25, 0.25)));
   }
   // The twig at the tip carries the branch on.
@@ -256,7 +271,8 @@ function spaceOut(hooks: readonly number[], gap: number): Float32Array {
 /** Grows the tree of a species and height. The same inputs always give the same tree. */
 export function growTree(species: string, heightFt: number, seed: number): GrownTree {
   const known = species in SPECIES_RULES ? species : 'fraser';
-  const rule = SPECIES_RULES[known]!;
+  // The look switch chooses the Fraser fir's growth, here and nowhere else, so Node and the page grow the same tree.
+  const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? lookSettings.fraser.growth : SPECIES_RULES[known]!;
   const rng = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
   const reach = (rule.across[0] + rule.across[1] * height) / 2;
@@ -270,7 +286,15 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
   lists.limb([0, 0, 0], [0, height, 0], trunk, trunk * 0.18);
 
   // The outline while growing: a skirt that hangs straight down below the lowest whorl, never less than a hand's width.
-  const outline = (y: number): number => Math.max(0.05, reach * exact.pow(1 - Math.min(1, Math.max(0, (y - lowest) / (height - lowest))), rule.taper));
+  const widest = rule.widest;
+  const outline = (y: number): number => {
+    const t = Math.min(1, Math.max(0, (y - lowest) / (height - lowest)));
+    const cone = Math.max(0.05, reach * exact.pow(1 - t, rule.taper));
+    // Below its widest whorl a real tree draws in a little toward the foot.
+    if (!widest) return cone;
+    // A real tree is widest a little way up and draws in toward the foot below that.
+    return t < widest[0] ? reach * lerp(widest[1], 1, t / widest[0]) : Math.max(0.05, reach * exact.pow((1 - t) / (1 - widest[0]), rule.taper));
+  };
   const gap = (highest - lowest) / (tiers - 1);
   for (let k = 0; k < tiers; k += 1) {
     const t = k / (tiers - 1);
@@ -285,10 +309,22 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
       // outline is narrower up there, so the reach is found in a few passes.
       let tipReach = outline(y);
       for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + exact.tan(lift) * tipReach);
-      tipReach *= 1 + rule.jitter * rng.range(-0.12, 0.08);
+      tipReach *= 1 + rule.jitter * (rule.reachJitter ? rng.range(rule.reachJitter[0], rule.reachJitter[1]) : rng.range(-0.12, 0.08));
       const rise = exact.tan(lift) * tipReach;
       const thick = lerp(0.011, 0.004, t) * (known === 'aluminum' ? 0.35 : 1);
       growBranch(lists, rng, rule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0);
+    }
+    // Shorter branches between this whorl and the next, as a fir grows them.
+    if (rule.between && k < tiers - 1) {
+      for (let b = 0; b < rule.between; b += 1) {
+        const yb = y + gap * rng.range(0.3, 0.7);
+        const angle = rng.range(0, Math.PI * 2);
+        const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
+        let tipReach = outline(yb);
+        for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yb + exact.tan(lift) * tipReach);
+        tipReach *= (rule.betweenReach ?? 0.6) * (1 + rule.jitter * rng.range(-0.25, 0.25));
+        growBranch(lists, rng, rule, add([0, yb, 0], out, trunk * 0.5), out, tipReach, exact.tan(lift) * tipReach, lerp(0.007, 0.003, t), 0);
+      }
     }
   }
   // The leader carries twigs of its own.
@@ -296,7 +332,8 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
   for (let i = 0; i < leaderTwigs; i += 1) {
     const y = lerp(highest, height, (i + 0.5) / leaderTwigs);
     const angle = i * GOLDEN;
-    lists.twig([0, y, 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
+    if (rule.bareLeader) lists.twig([0, y, 0], [exact.cos(angle), 2.6, exact.sin(angle)], rule.twigLen * 0.45);
+    else lists.twig([0, y, 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
   }
 
   const hangs = spaceOut(lists.hooks, HANG_MIN_GAP);

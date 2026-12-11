@@ -68,6 +68,8 @@ uniform float uThroughShare;
 uniform float uInner;
 uniform float uLevel;
 uniform float uShine;
+uniform vec4 uCard;
+uniform vec3 uCardLine;
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 uLightAt[4];
@@ -88,7 +90,28 @@ void main() {
   float side = vNeedle.z;
   bool flatNeedle = vKind > 0.5 && vKind < 1.5;
   bool needle = vKind < 1.5;
-  if (flatNeedle) {
+  bool card = vKind > 3.5;
+  float cardLine = 0.0;
+  float cardTone = 1.0;
+  if (card) {
+    // A far shoot is a card. The feather is drawn here: needles leave the centre line and lean forward, close
+    // together at the line and apart at their tips. Where a needle is finer than a pixel the comb gives way to an
+    // even edge, so nothing flickers.
+    float au = abs(vNeedle.x);
+    float v = vNeedle.y;
+    float env = smoothstep(0.0, 0.07, v) * sqrt(max(1.0 - smoothstep(0.62, 1.0, v), 0.0));
+    float start = v - au * uCard.y;
+    float q = start * uCard.x + vNeedle.w * 9.0;
+    float tooth = abs(fract(q) - 0.5) * 2.0;
+    float duty = mix(1.0, uCard.z, smoothstep(0.3, 1.0, au / max(env, 0.05)));
+    float fine = clamp(fwidth(q) * 1.4 - 0.2, 0.0, 1.0);
+    float cover = mix(step(tooth, duty), step(au, env * 0.82), fine);
+    if (au > env || start < 0.0 || cover < 0.5) discard;
+    cardLine = 1.0 - smoothstep(0.03, 0.11, au);
+    cardTone = 0.82 + 0.36 * fract(sin(floor(q) * 12.9898) * 43758.5453);
+    needle = true;
+  }
+  if (flatNeedle || card) {
     // A flat needle carries the normal of its top: seen from above it is the top, from below the underside.
     side = dot(N, V) >= 0.0 ? 1.0 : -1.0;
     if (side < 0.0) N = -N;
@@ -104,7 +127,7 @@ void main() {
     float young = clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + 0.25 * along - 0.3, 0.0, 1.0);
     vec3 top = mix(uTop, uTopYoung, young);
     float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
-    vec3 under = mix(uUnder, uBand, bands * 0.85);
+    vec3 under = mix(uUnder, uBand, bands * (card ? 0.3 : 0.85));
     float isTop = smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);
     // The pale foot of the needle, where it joins the twig.
@@ -112,6 +135,8 @@ void main() {
     gloss = uGloss.z * uShine * mix(0.35, 1.0, isTop);
     stripe = uGloss.x * uShine * isTop * (1.0 - smoothstep(0.25, 0.8, across));
     through = uThroughShare;
+    // The pale centre line of a far shoot: its stem and the pale feet of its needles.
+    if (card) albedo = mix(albedo * cardTone, uCardLine, cardLine * uCard.w * mix(0.5, 1.0, isTop));
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
     float ring = 0.5 + 0.5 * sin(along * 420.0 + vNeedle.x * 12.566);
@@ -122,7 +147,7 @@ void main() {
     gloss = 0.5;
   }
   // Shade inside the crown, and under the brush of a twig.
-  float depth = mix(uInner, 1.0, vTwig.x);
+  float depth = mix(uInner, 1.0, vTwig.x * sqrt(vTwig.x));
   float shade = depth * (needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7);
   // One twig stands in the shade of its neighbours more than the next.
   shade *= mix(1.0, mix(0.3, 1.0, vTwig.z * vTwig.z), uCrown.y);
@@ -326,6 +351,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uInner: { value: F.innerShade },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
     uLevel: { value: 1 },
+    uCard: { value: new THREE.Vector4(F.card.teeth, F.card.lean, F.card.duty, F.card.line) },
+    uCardLine: { value: v3(F.card.lineColour) },
     uSkyUp: { value: v3(room.skyUp) },
     uSkyDown: { value: v3(room.skyDown) },
     uLightAt: { value: room.lights.map((l) => new THREE.Vector3(l.at[0], l.at[1], l.at[2])) },

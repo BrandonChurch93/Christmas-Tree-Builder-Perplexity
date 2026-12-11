@@ -1,7 +1,7 @@
 // The Fraser fir twig, made by rule (kit/03-METHOD.md, The tree): a main shoot with two side shoots, each a stem
 // with bark, buds at its tip, and every needle as real geometry. Three levels of detail are three makes of the
 // same twig: full needles (a closed blade with a top, an underside, two edges and a notched tip), lighter
-// needles (a flat two-sided blade), far needles (one wide triangle each).
+// needles (a flat two-sided blade), far shoots (two crossed cards each, filled with a feather of needles when drawn).
 // The twig lies in its own space, in metres: y runs along the main shoot, z is up, x is to the side.
 // Pure numbers, no drawing: the same level, variant and seed always give the same arrays.
 import * as exact from '../../core/exact';
@@ -26,6 +26,8 @@ export const KIND_NEEDLE = 0;
 export const KIND_FLAT_NEEDLE = 1;
 export const KIND_STEM = 2;
 export const KIND_BUD = 3;
+/** A far shoot: one flat card (and one upright) that the drawing fills with a feather of needles. */
+export const KIND_CARD = 4;
 
 type V3 = [number, number, number];
 const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -228,6 +230,30 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
   return made;
 }
 
+/**
+ * A far shoot as two crossed cards: one flat in the plane the needles spread in, one upright and narrower for the
+ * brush of needles on top. The drawing fills them with the feather: a pale centre line and a comb of needles.
+ * Across runs from -1 to 1 over the card, along from 0 at its base to 1 past the tip of the shoot.
+ */
+function card(m: Mesh, s: Shoot, seed: number): number {
+  const F = lookSettings.fraser;
+  const half = F.card.half * s.size;
+  const length = s.length + F.card.past * s.size;
+  const end = add(s.from, s.along, length);
+  const quad = (wide: V3, lo: number, hi: number, n: V3): void => {
+    const a = m.corner(add(s.from, wide, half * lo), n, s.along, lo, 0, 0, seed, KIND_CARD);
+    const b = m.corner(add(s.from, wide, half * hi), n, s.along, hi, 0, 0, seed, KIND_CARD);
+    const c = m.corner(add(end, wide, half * hi), n, s.along, hi, 1, 0, seed, KIND_CARD);
+    const d = m.corner(add(end, wide, half * lo), n, s.along, lo, 1, 0, seed, KIND_CARD);
+    m.tri(a, b, c);
+    m.tri(a, c, d);
+  };
+  quad(s.side, -1, 1, s.up);
+  quad(s.up, -F.card.under, F.card.over, s.side);
+  // As many needles as the far level's density would give, for the counts a reader keeps.
+  return Math.round(s.length * (F.levels[2]?.density ?? 0));
+}
+
 /** The shoots of a twig: the main one along y, and its side shoots. */
 function shoots(rng: Rng): Shoot[] {
   const F = lookSettings.fraser;
@@ -256,17 +282,15 @@ export function makeTwig(level: 0 | 1 | 2, variant: number, seed: number): TwigM
   list.forEach((s, k) => {
     // Far away no shoot keeps a stem; the needles hide it.
     if (level < 2) stem(m, s, level === 0 ? 8 : 4, level === 0 ? 5 : 2);
-    made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`));
+    if (level === 2) made += card(m, s, (variant * 7 + k * 3) / 23);
+    else made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`));
     if (level < 2) {
       const tip = shootPoint(s, 1);
+      // One bud at the tip of each shoot, about two needles across.
       const r = F.budRadius * s.size;
       const around = level === 0 ? 7 : 4;
       const rings = level === 0 ? 5 : 3;
       bud(m, tip, s.along, r, around, rings, 0.5);
-      if (level === 0 || k === 0) {
-        bud(m, add(tip, s.side, r * 0.9), unit(add(scale(s.along, 0.8), s.side, 0.6)), r * 0.8, around, rings, 0.2);
-        bud(m, add(tip, s.side, -r * 0.9), unit(add(scale(s.along, 0.8), s.side, -0.6)), r * 0.8, around, rings, 0.8);
-      }
     }
   });
   return {
