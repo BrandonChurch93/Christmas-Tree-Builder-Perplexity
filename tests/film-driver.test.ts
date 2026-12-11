@@ -7,7 +7,7 @@ import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
-import { BULB_SHARE, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
+import { BULB_SHARE, STAR_FROM_TOP, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
 import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall } from '../src/scenes/filmDriver';
 import { treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
@@ -170,7 +170,7 @@ describe('the film on the scene', () => {
     expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
   });
 
-  it('puts the lens of S09 beside the skirt, with the star in the upper middle of the frame', () => {
+  it('puts the lens of S09 beside the skirt, with the star near the top of the frame and the tree filling it', () => {
     const s09 = shot('S09');
     const fr = driver(s09.startFrame / fps);
     const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
@@ -179,8 +179,13 @@ describe('the film on the scene', () => {
     expect(y).toBeCloseTo(0.2, 9);
     const star = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height, 0])!;
     expect(star.x).toBeCloseTo(0.5, 9);
-    expect(star.y).toBeGreaterThan(0.08);
-    expect(star.y).toBeLessThan(0.5);
+    expect(star.y).toBeCloseTo(STAR_FROM_TOP, 6);
+    // The aim is on the trunk, and low enough that the bottom edge of the frame meets the trunk under the middle of the tree.
+    expect(fr.camera.target[0]).toBe(0);
+    expect(fr.camera.target[2]).toBe(0);
+    expect(fr.camera.target[1]).toBeLessThan(tree.height * 0.6);
+    const foot = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height * 0.25, 0])!;
+    expect(foot.y).toBeGreaterThan(0.9);
   });
 
   it('starts the whip of S17 on the room: the left edge of its first frame is on the left wall, not past its front end', () => {

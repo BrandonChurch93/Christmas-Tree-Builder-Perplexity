@@ -111,6 +111,8 @@ export const BULB_NEAREST = 0.06;
 /** The lens of S09 stands this far outside the skirt, in metres, and this high off the floor. */
 export const STAR_LENS_OUTSIDE = 0.5;
 export const STAR_LENS_UP = 0.2;
+/** Where the star stands in the frame of S09: this share of the frame's height below the top edge. */
+export const STAR_FROM_TOP = 0.15;
 
 /** How far a whip may start off its aim, in degrees below 0: no farther than where the left edge of the frame meets a point of the room. */
 function whipFrom(eye: V3, aim: V3, end: V3 | null, fov: number): number {
@@ -224,7 +226,10 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       const side = exact.hypot(0.62, 1.75);
       const eye: V3 = [(0.62 / side) * out, STAR_LENS_UP - settle, (1.75 / side) * out];
       const top: V3 = [0, h, 0];
-      return make(eye, [0, h * 0.86, 0], dist(eye, top));
+      // The aim is on the trunk, so far below the star that the star stands STAR_FROM_TOP of the frame's height
+      // under the top edge: the tree then fills the frame from its lower branches to its star.
+      const up = exact.atan2(h - eye[1], out) - exact.atan((1 - 2 * STAR_FROM_TOP) * exact.tan((fov * RAD) / 2));
+      return make(eye, [0, eye[1] + out * exact.tan(up), 0], dist(eye, top));
     }
     case 'S10': {
       // Dolly: one long push straight at the ball, from 1.2 m to 10 cm, slowing as it arrives at the beat of black.
