@@ -29,6 +29,7 @@ import {
   type Outcome,
 } from './actions';
 import { copy } from './copy';
+import { guideOf } from './photo';
 import { icon } from './icons';
 import { freeArea, layoutLabel, pickLayout, type Layout } from './layout';
 import { buildStrand, loaderHtml, showProgress } from './loader';
@@ -36,7 +37,7 @@ import { colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, ty
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
-// plain ones of the stand-in. The photo frames are named and not yet cropped.
+// plain ones of the stand-in.
 // The pills and the share link have no stand-in drawn in them; they keep the flag until the finished interface of Phase 4.
 export const STAND_IN_FOR = ['ui-pills', 'ui-selection', 'ui-photo-mode', 'ui-share-link'] as const;
 
@@ -51,8 +52,10 @@ export interface UiHost {
   play(design: Design, cause: Cause): void;
   /** A hand on the interface counts as a hand on the tree: the drift waits. */
   touch(): void;
-  /** The picture as it is now: a PNG data address and its size in pixels. */
-  photo(): { url: string; width: number; height: number };
+  /** The picture Save image saves: the guide of the frame alone, at the frame's own size in pixels, as a PNG data address. */
+  photo(frame: string): Promise<{ url: string; width: number; height: number }>;
+  /** Photo mode's guide, in CSS pixels from the window's top left: the scene frames the tree for it. Null ends it. */
+  photoFrame?(rect: { x: number; y: number; width: number; height: number } | null): void;
   /** For the review menu. */
   stats(): { fps: number; level: string; triangles: number };
   /** Where the selected ornament is in the window, in CSS pixels, or null when the scene cannot say. */
@@ -416,6 +419,35 @@ export function mountUi(host: UiHost): Ui {
     drawBars();
     drawContent();
     drawMarker();
+    drawGuide();
+  }
+
+  // Photo mode's guide: the largest rectangle of the chosen frame's shape in what the controls of photo mode leave
+  // free (the row of pills above, the bar below, the layout's own inset at the sides), centred there. The four corner
+  // marks stand on it and the scene frames the tree for it. Out of photo mode the layout's own framing comes back.
+  let guided = '';
+  function drawGuide(): void {
+    if (host.film) return;
+    const v = host.view();
+    if (!v.photo || loading) {
+      if (guided) host.photoFrame?.(null);
+      guided = '';
+      return;
+    }
+    const w = win();
+    const back = $('#btn-back').getBoundingClientRect();
+    const bar = $('#photo .bar').getBoundingClientRect();
+    const edge = Math.max(0, back.left);
+    const g = guideOf(config, v.photoFrame, w, { top: back.bottom + edge, right: edge, bottom: w.height - bar.top + edge, left: edge });
+    const mark = [g.x, g.y, g.width, g.height].map((n) => n.toFixed(2)).join('|');
+    if (mark === guided) return;
+    guided = mark;
+    const photo = $('#photo');
+    photo.style.setProperty('--gx', `${g.x}px`);
+    photo.style.setProperty('--gy', `${g.y}px`);
+    photo.style.setProperty('--gw', `${g.width}px`);
+    photo.style.setProperty('--gh', `${g.height}px`);
+    host.photoFrame?.(g);
   }
 
   function say(text: string, link = ''): void {
@@ -460,8 +492,8 @@ export function mountUi(host: UiHost): Ui {
     }
   }
 
-  function save(): void {
-    const shot = host.photo();
+  async function save(): Promise<void> {
+    const shot = await host.photo(host.view().photoFrame);
     const a = document.createElement('a');
     a.href = shot.url;
     a.download = copy.added.photoFile(copy.product.name, shot.width, shot.height);
@@ -608,7 +640,7 @@ export function mountUi(host: UiHost): Ui {
         void share();
         break;
       case 'save':
-        save();
+        void save();
         break;
       case 'full':
         if (document.fullscreenElement) void document.exitFullscreen();

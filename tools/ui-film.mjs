@@ -55,13 +55,11 @@ async function run(viewport, format, save) {
       return ui;
     }, { shot, viewport });
     const png = await page.screenshot({ type: 'png' });
-    // The two layers apart: the picture as the canvas holds it, and the interface alone with the picture hidden.
+    // The picture as the canvas holds it is read beside the page's, to tell a change of the scene from one of the
+    // interface. Nothing on the page is touched between frames: no layer is hidden to picture the other alone.
     const picture = await page.evaluate(() => window.__CTB.png());
-    await page.evaluate(() => { document.getElementById('view').style.visibility = 'hidden'; });
-    const alone = await page.screenshot({ type: 'png' });
-    await page.evaluate(() => { document.getElementById('view').style.visibility = ''; });
     const sha = (v) => createHash('sha256').update(v).digest('hex');
-    return { ui, png, hash: sha(png), picture: sha(picture), alone: sha(alone) };
+    return { ui, png, hash: sha(png), picture: sha(picture) };
   };
   try {
     for (const shot of SHOTS.filter((s) => save || ['S05', 'S07', 'S20'].includes(s.code))) {
@@ -101,8 +99,7 @@ async function run(viewport, format, save) {
       const twice = await draw(shot);
       const was = hashes[code];
       const cut = (h) => h.slice(0, 10);
-      check(`${code} at ${viewport.width} by ${viewport.height}: asked again after other frames, and twice in a row, the interface is the same to the last byte`, once.alone === was.alone && twice.alone === was.alone, `interface alone ${cut(was.alone)} then ${cut(once.alone)} and ${cut(twice.alone)}`);
-      check(`${code} at ${viewport.width} by ${viewport.height}: and so is the whole page, picture and interface`, once.hash === was.hash && twice.hash === was.hash, `page ${cut(was.hash)} then ${cut(once.hash)} and ${cut(twice.hash)}; the picture under it (the scene's, not the interface's) ${cut(was.picture)} then ${cut(once.picture)} and ${cut(twice.picture)}`);
+      check(`${code} at ${viewport.width} by ${viewport.height}: asked again after other frames, and twice in a row, the page is the same to the last byte, picture and interface`, once.hash === was.hash && twice.hash === was.hash, `page ${cut(was.hash)} then ${cut(once.hash)} and ${cut(twice.hash)}; the picture under it (the scene's, not the interface's) ${cut(was.picture)} then ${cut(once.picture)} and ${cut(twice.picture)}`);
     }
     // No state: the root is hidden and takes no pixel.
     const none = await page.evaluate(async () => {

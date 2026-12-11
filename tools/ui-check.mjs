@@ -333,9 +333,38 @@ try {
   await settle();
   const caption = await page.evaluate(() => document.getElementById('cap-s').textContent);
   check('the photo caption on Aluminum names the color wheel', /color wheel/i.test(caption) && !/\b1 light\b/.test(caption), caption);
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#photo .shutter')]);
-  const photo = await facts();
-  check('the shutter saves a PNG named for the app and its size', /^Christmas Tree Builder - Photo - \d+x\d+\.png$/.test(download.suggestedFilename()) && photo.state === 'photo', download.suggestedFilename());
+  // The three frames are formats of the config: the guide has the format's shape and stands clear of the controls,
+  // nothing else covers the picture, and Save image saves the guide at the format's own size in pixels.
+  const formats = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).formats;
+  for (const [frame, format] of Object.entries({ Wide: 'hd', Square: 'square', Tall: 'tall' })) {
+    await page.click(`#frames [data-v="${frame}"]`);
+    await settle();
+    const g = await page.evaluate(() => {
+      const box = (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom };
+      };
+      return {
+        guide: box(document.querySelector('#photo .corners')),
+        back: box(document.getElementById('btn-back')),
+        bar: box(document.querySelector('#photo .bar')),
+        over: [...document.querySelectorAll('#panel, .hud, #hint')].filter((el) => el.getClientRects().length > 0).length,
+        win: { w: innerWidth, h: innerHeight },
+      };
+    });
+    const want = formats[format];
+    const clear = g.guide.y >= g.back.b && g.guide.b <= g.bar.y && g.guide.x >= 0 && g.guide.r <= g.win.w;
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#photo .shutter')]);
+    const file = readFileSync(await download.path());
+    const png = file.subarray(1, 4).toString() === 'PNG';
+    const size = { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
+    const photo = await facts();
+    check(
+      `photo mode, ${frame}: the guide has the shape of formats.${format}, clear of the controls, and Save image saves it at ${want.width} by ${want.height}`,
+      Math.abs(g.guide.w / g.guide.h - want.width / want.height) < 0.005 && clear && g.over === 0 && png && size.width === want.width && size.height === want.height && download.suggestedFilename() === `Christmas Tree Builder - Photo - ${want.width}x${want.height}.png` && photo.state === 'photo',
+      `guide ${g.guide.w.toFixed(1)} by ${g.guide.h.toFixed(1)} at ${g.guide.x.toFixed(1)}, ${g.guide.y.toFixed(1)} in ${g.win.w} by ${g.win.h}, the pills end at ${g.back.b.toFixed(0)} and the bar begins at ${g.bar.y.toFixed(0)}; ${g.over} other parts over the picture; file "${download.suggestedFilename()}", ${size.width} by ${size.height} px inside`,
+    );
+  }
   await page.click('#photo [data-a="share"]');
   await settle();
   const share = await page.evaluate(() => ({ toast: document.getElementById('toast').textContent, link: document.querySelector('#toast input')?.value ?? '' }));
