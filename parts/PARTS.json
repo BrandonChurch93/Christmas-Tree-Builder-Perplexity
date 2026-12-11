@@ -1330,8 +1330,8 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "ed2ec135d38111db82290ed8045a86da9e8e40d3deb86e399f26703c57675c88",
-   "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours."
+   "standInHash": "c3a0bdaf93fb01d310388d308f677f9ce3f9640edb1397961b71658f6e8446e8",
+   "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards and the six bulb tiles show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts), with no file and no call, until the catalogue pictures are made."
   },
   {
    "id": "ui-sheet",
@@ -1342,8 +1342,8 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "ed2ec135d38111db82290ed8045a86da9e8e40d3deb86e399f26703c57675c88",
-   "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours."
+   "standInHash": "c3a0bdaf93fb01d310388d308f677f9ce3f9640edb1397961b71658f6e8446e8",
+   "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards and the six bulb tiles show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts), with no file and no call, until the catalogue pictures are made."
   },
   {
    "id": "ui-pills",
