@@ -10,6 +10,11 @@ import { layNamedGarland, topperBox } from '../src/world/trim/standin';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
+/** Every part the blockout draws: what stands in the room, and what turns with the tree (the tree and all that hangs on it). */
+const drawn = (b: ReturnType<typeof createBlockout>): THREE.Object3D[] => [
+  ...b.scene.children,
+  ...(b.scene.children.find((o) => o.name === 'turned with the tree')?.children ?? []),
+];
 const first = firstDesign(cat, config.defaults);
 
 describe('the blockout', () => {
@@ -56,13 +61,13 @@ describe('the blockout', () => {
 
   it('follows the design: tree, bulbs and room change with it, and only what changed is rebuilt', () => {
     const b = createBlockout(config, first);
-    const treeBefore = b.scene.children.find((o) => o.userData.part === 'tree');
+    const treeBefore = drawn(b).find((o) => o.userData.part === 'tree');
     for (const room of cat.rooms) {
       b.setDesign(repairDesign({ ...first, room: room.id }, cat, config.defaults));
       expect(b.counts.room).toBe(room.id);
-      expect(b.scene.children.filter((o) => o.userData.part === 'room')).toHaveLength(1);
-      expect(b.scene.children.find((o) => o.userData.part === 'room')!.userData.room).toBe(room.id);
-      expect(b.scene.children.find((o) => o.userData.part === 'tree')).toBe(treeBefore);
+      expect(drawn(b).filter((o) => o.userData.part === 'room')).toHaveLength(1);
+      expect(drawn(b).find((o) => o.userData.part === 'room')!.userData.room).toBe(room.id);
+      expect(drawn(b).find((o) => o.userData.part === 'tree')).toBe(treeBefore);
     }
     for (const s of cat.species) {
       for (const h of cat.heightsFt) {
@@ -71,10 +76,10 @@ describe('the blockout', () => {
         const tree = growTree(s.id, h, config.seed);
         expect(b.counts.twigs).toBe(tree.twigCount);
         expect(b.counts.bulbs).toBe(s.id === 'aluminum' ? 0 : 250);
-        expect(b.scene.children.filter((o) => o.userData.part === 'tree')).toHaveLength(1);
-        const drawnTree = b.scene.children.find((o) => o.userData.part === 'tree')!;
+        expect(drawn(b).filter((o) => o.userData.part === 'tree')).toHaveLength(1);
+        const drawnTree = drawn(b).find((o) => o.userData.part === 'tree')!;
         expect([drawnTree.userData.species, drawnTree.userData.heightFt]).toEqual([s.id, h]);
-        const drawnBulbs = b.scene.children.filter((o) => o.userData.part === 'bulbs') as THREE.InstancedMesh[];
+        const drawnBulbs = drawn(b).filter((o) => o.userData.part === 'bulbs') as THREE.InstancedMesh[];
         expect(drawnBulbs).toHaveLength(s.id === 'aluminum' ? 0 : 1);
         if (drawnBulbs[0]) expect(drawnBulbs[0].count).toBe(250);
       }
@@ -114,7 +119,7 @@ describe('the blockout', () => {
 });
 
 describe('the blockout, dressed', () => {
-  const partsOf = (b: ReturnType<typeof createBlockout>, part: string): THREE.Object3D[] => b.scene.children.filter((o) => o.userData.part === part);
+  const partsOf = (b: ReturnType<typeof createBlockout>, part: string): THREE.Object3D[] => drawn(b).filter((o) => o.userData.part === part);
   const one = (b: ReturnType<typeof createBlockout>, part: string): THREE.Object3D => {
     expect(partsOf(b, part), part).toHaveLength(1);
     return partsOf(b, part)[0]!;

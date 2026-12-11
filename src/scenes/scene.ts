@@ -1,6 +1,7 @@
 // What every scene gives the frame interface, so the test scene and the blockout stand behind the same door.
 import type { FrameSource } from '../core/renderer';
 import type { Design } from '../app/design';
+import type { View } from '../app/view';
 
 /** A camera for a still: where it stands, what it looks at, its lens. */
 export interface StillCamera {
@@ -22,5 +23,9 @@ export interface AppScene extends FrameSource {
   readonly design?: Design;
   /** Shows a design. Scenes that are not built from a design leave it out. */
   setDesign?(design: Design): void;
+  /** The view the scene shows. Scenes that are not built from a design leave it out. */
+  readonly view?: View;
+  /** Shows a view: the tree's turn, the camera, lights out. Scenes that are not built from a design leave it out. */
+  setView?(view: View): void;
   dispose(): void;
 }

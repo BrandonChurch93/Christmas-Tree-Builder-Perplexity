@@ -1,0 +1,225 @@
+// The view: the part of the screen's state that is not the design (src/app/view.ts), and what the blockout makes of it.
+import { describe, expect, it } from 'vitest';
+import raw from '../config/showcase.json';
+import type { Config } from '../src/core/config';
+import { firstDesign, hangOrnament, defaultOrnament, type Design } from '../src/app/design';
+import { TILT_MAX, TILT_MIN, changeView, openingView, repairView, sameView, viewFor, wrapTurn, type View } from '../src/app/view';
+import type * as THREE from 'three';
+import { VIEW_NEAREST, createBlockout, firstViewCamera, inFrame, lampsShown, roomLevel, viewCamera, viewTurn } from '../src/scenes/blockout';
+import { firstView } from '../src/scenes/themes';
+import { treeOf } from '../src/scenes/trees';
+import { ROOM_SIZE } from '../src/world/rooms/plan';
+
+const config = raw as unknown as Config;
+const cat = config.catalogue;
+const bare: Design = firstDesign(cat, config.defaults);
+const hung: Design = hangOrnament(hangOrnament(bare, { ...defaultOrnament(cat), at: 7 }, cat), { ...defaultOrnament(cat), at: 40 }, cat);
+
+describe('the view', () => {
+  it('opens on the first step with nothing selected, the lamps on and the tree as the first view has it', () => {
+    const v = openingView(cat);
+    expect(v).toEqual({ step: cat.steps[0], selected: null, lightsOut: false, photo: false, photoFrame: cat.photoFrames[0], turn: 0, tilt: 0, closer: 0 });
+    expect(Object.keys(v).sort()).toEqual(['closer', 'lightsOut', 'photo', 'photoFrame', 'selected', 'step', 'tilt', 'turn']);
+  });
+
+  it('repairs anything it is given and never refuses', () => {
+    const open = openingView(cat);
+    for (const bad of [undefined, null, 7, 'Tree', [], [1, 2], true, () => 1]) expect(repairView(bad, cat)).toEqual(open);
+    expect(repairView({}, cat)).toEqual(open);
+    const odd = repairView({ step: 'Baubles', photoFrame: 'Round', lightsOut: 'yes', photo: 1, turn: 'far', tilt: NaN, closer: Infinity, selected: 2.5, extra: 1 }, cat);
+    expect(odd).toEqual(open);
+    expect('extra' in odd).toBe(false);
+  });
+
+  it('keeps every good value as it came, and a repaired view is repaired already', () => {
+    for (const step of cat.steps) expect(repairView({ step }, cat).step).toBe(step);
+    for (const photoFrame of cat.photoFrames) expect(repairView({ photoFrame }, cat).photoFrame).toBe(photoFrame);
+    expect(repairView({ step: 'ornaments', photoFrame: ' TALL ' }, cat)).toMatchObject({ step: 'Ornaments', photoFrame: 'Tall' });
+    const good: View = { step: 'Room', selected: 40, lightsOut: true, photo: false, photoFrame: 'Square', turn: 212.5, tilt: -4, closer: 0.35 };
+    expect(repairView(good, cat, hung)).toEqual(good);
+    const once = repairView({ step: 'x', turn: 1000, tilt: 90, closer: -3, selected: 7, photo: true }, cat, hung);
+    expect(repairView(once, cat, hung)).toEqual(once);
+    expect(sameView(once, repairView(once, cat, hung))).toBe(true);
+  });
+
+  it('brings a turn into one round and holds tilt and closeness inside their limits', () => {
+    expect(wrapTurn(0)).toBe(0);
+    expect(wrapTurn(360)).toBe(0);
+    expect(wrapTurn(370)).toBe(10);
+    expect(wrapTurn(-10)).toBe(350);
+    expect(wrapTurn(-720)).toBe(0);
+    expect(wrapTurn(725.5)).toBe(5.5);
+    expect(Object.is(wrapTurn(-0), 0)).toBe(true);
+    expect(wrapTurn(-1e-20)).toBe(0);
+    for (const t of [-1e9, -359.999, -0.001, 0.001, 179, 359.999, 1e9, 12345.678]) {
+      const w = repairView({ turn: t }, cat).turn;
+      expect(w).toBeGreaterThanOrEqual(0);
+      expect(w).toBeLessThan(360);
+    }
+    expect(repairView({ tilt: 400 }, cat).tilt).toBe(TILT_MAX);
+    expect(repairView({ tilt: -400 }, cat).tilt).toBe(TILT_MIN);
+    expect(repairView({ tilt: 3.25 }, cat).tilt).toBe(3.25);
+    expect(repairView({ closer: 2 }, cat).closer).toBe(1);
+    expect(repairView({ closer: -2 }, cat).closer).toBe(0);
+    expect(Object.is(repairView({ closer: -0, tilt: -0 }, cat).closer, 0)).toBe(true);
+    expect(Object.is(repairView({ closer: -0, tilt: -0 }, cat).tilt, 0)).toBe(true);
+    expect(TILT_MIN).toBeLessThan(0);
+    expect(TILT_MAX).toBeGreaterThan(0);
+  });
+
+  it('keeps a selection only on an ornament the design carries, and never in photo mode', () => {
+    expect(repairView({ selected: 7 }, cat, hung).selected).toBe(7);
+    expect(repairView({ selected: 40 }, cat, hung).selected).toBe(40);
+    expect(repairView({ selected: 8 }, cat, hung).selected).toBe(null);
+    expect(repairView({ selected: 7 }, cat, bare).selected).toBe(null);
+    expect(repairView({ selected: -1 }, cat).selected).toBe(null);
+    expect(repairView({ selected: 1e9 }, cat).selected).toBe(null);
+    expect(repairView({ selected: 7 }, cat).selected).toBe(7);
+    expect(repairView({ selected: 7, photo: true }, cat, hung)).toMatchObject({ selected: null, photo: true });
+    // Taking the ornament off the tree drops the selection; everything else stays.
+    const v = repairView({ selected: 7, step: 'Ornaments', lightsOut: true, turn: 90 }, cat, hung);
+    expect(viewFor(v, bare, cat)).toEqual({ ...v, selected: null });
+    expect(viewFor(v, hung, cat)).toEqual(v);
+  });
+
+  it('changes a view without touching the one it came from', () => {
+    const a = openingView(cat);
+    const b = changeView(a, { lightsOut: true, turn: -90 }, cat);
+    expect(a).toEqual(openingView(cat));
+    expect(b).toEqual({ ...a, lightsOut: true, turn: 270 });
+    expect(sameView(a, b)).toBe(false);
+    expect(sameView(changeView(b, { lightsOut: false, turn: 0 }, cat), a)).toBe(true);
+    expect(changeView(b, { photo: true, selected: 7 }, cat, hung).selected).toBe(null);
+  });
+});
+
+describe('the view in the blockout', () => {
+  const heights = [1.8288, 2.286];
+
+  it('stands where the first view stands until the camera is tilted or brought closer', () => {
+    for (const h of heights) {
+      expect(viewCamera(h, openingView(cat))).toEqual(firstViewCamera(h));
+      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual(firstViewCamera(h));
+    }
+  });
+
+  it('turns the tree and not the camera', () => {
+    expect(viewTurn({ turn: 0 })).toBe(0);
+    expect(viewTurn({ turn: 90 })).toBeCloseTo(Math.PI / 2, 12);
+    expect(viewTurn({ turn: 270 })).toBeCloseTo((3 * Math.PI) / 2, 12);
+    for (const h of heights) expect(viewCamera(h, repairView({ turn: 123 }, cat))).toEqual(firstViewCamera(h));
+  });
+
+  it('comes closer along a straight line to the trunk, ends at the nearest distance and looks at the trunk there', () => {
+    for (const h of heights) {
+      const first = firstViewCamera(h);
+      let last = first.position[2];
+      for (const closer of [0.1, 0.25, 0.5, 0.75, 0.9, 1]) {
+        const c = viewCamera(h, { tilt: 0, closer });
+        expect(c.position[2]).toBeLessThan(last);
+        last = c.position[2];
+        expect(c.position[1]).toBe(first.position[1]);
+        expect(c.target[1]).toBe(first.target[1]);
+        expect(c.position[0]).toBe(c.target[0]);
+        expect(c.fov).toBe(first.fov);
+        expect(c.focus).toBeCloseTo(c.position[2], 12);
+      }
+      const near = viewCamera(h, { tilt: 0, closer: 1 });
+      expect(near.position[2]).toBeCloseTo(VIEW_NEAREST, 12);
+      expect(Math.abs(near.target[0])).toBe(0);
+      // The trunk line, which the first view holds right of centre, is in the middle of the closest view.
+      expect(inFrame(first, 16 / 9, [0, h / 2, 0]).x).toBeGreaterThan(0.55);
+      expect(inFrame(near, 16 / 9, [0, h / 2, 0]).x).toBeCloseTo(0.5, 9);
+    }
+  });
+
+  it('tilts on an arc over the point it looks at, and stays under the ceiling and over the floor at every tilt', () => {
+    for (const h of heights) {
+      const first = firstViewCamera(h);
+      for (const closer of [0, 0.5, 1]) {
+        const level = viewCamera(h, { tilt: 0, closer });
+        for (const tilt of [TILT_MIN, -5, 5, TILT_MAX]) {
+          const c = viewCamera(h, { tilt, closer });
+          const d = Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]);
+          expect(d).toBeCloseTo(level.position[2], 9);
+          expect(c.target).toEqual(level.target);
+          expect(Math.sign(c.position[1] - first.position[1])).toBe(Math.sign(tilt));
+          expect(c.position[1]).toBeLessThan(ROOM_SIZE.height - 0.1);
+          expect(c.position[1]).toBeGreaterThan(0.1);
+        }
+      }
+    }
+  });
+
+  it('draws the room at its darkest with the lights out and leaves the design its lamps', () => {
+    for (const lamps of [0, 8, 62, 100]) {
+      const d = { ...bare, lamps };
+      expect(lampsShown(d, { lightsOut: false })).toBe(lamps);
+      expect(lampsShown(d, { lightsOut: true })).toBe(0);
+      expect(d.lamps).toBe(lamps);
+    }
+    expect(roomLevel(lampsShown({ lamps: 62 }, { lightsOut: true }))).toBe(roomLevel(0));
+    expect(roomLevel(lampsShown({ lamps: 62 }, { lightsOut: true }))).toBeLessThan(roomLevel(62));
+    expect(roomLevel(0)).toBeGreaterThan(0);
+  });
+
+  it('shows a view in the scene: the tree and all that hangs on it turn, the room, the base and the gifts stay', () => {
+    const b = createBlockout(config, firstView(cat, config.defaults, config.seed));
+    const turned = b.scene.children.find((o) => o.name === 'turned with the tree')!;
+    const partsUnder = (o: THREE.Object3D): string[] => o.children.map((c) => String(c.userData.part)).filter((p) => p !== 'undefined').sort();
+    expect(sameView(b.view, openingView(cat))).toBe(true);
+    expect(turned.rotation.y).toBe(0);
+    expect(partsUnder(turned)).toEqual(['bulbs', 'garland', 'ornaments', 'topper', 'tree']);
+    expect(partsUnder(b.scene)).toEqual(['base', 'gifts', 'room']);
+    const v = repairView({ turn: 90, tilt: 5, closer: 0.5, lightsOut: true, selected: b.design.ornaments[3]!.at, step: 'Ornaments' }, cat, b.design);
+    b.setView(v);
+    expect(b.view).toBe(v);
+    expect(turned.rotation.y).toBeCloseTo(Math.PI / 2, 12);
+    // A point on the near side of the tree goes to the right of the picture: the turn carries +z to +x.
+    turned.updateMatrixWorld(true);
+    const near = turned.localToWorld(new (turned.position.constructor as typeof THREE.Vector3)(0, 1, 1));
+    expect(near.x).toBeCloseTo(1, 9);
+    expect(near.z).toBeCloseTo(0, 9);
+    for (const part of ['base', 'gifts', 'room']) expect(b.scene.children.find((o) => o.userData.part === part)!.rotation.y).toBe(0);
+    // The camera follows the view's tilt and closeness, and a still's own camera still wins.
+    b.setTime(0);
+    const want = viewCamera(treeOf(b.design.species, b.design.heightFt, config.seed).height, v);
+    expect(want.position[2]).toBeLessThan(firstViewCamera(2.286).position[2]);
+    expect(b.camera.position.z).toBeCloseTo(want.position[2], 6);
+    expect(b.camera.position.y).toBeCloseTo(want.position[1], 6);
+    b.fixedCamera = { position: [1, 1, 3], target: [0, 1, 0], fov: 30, aperture: 0 };
+    b.setTime(0);
+    expect(b.camera.position.toArray()).toEqual([1, 1, 3]);
+    b.fixedCamera = null;
+    // A new design keeps the turn: the rebuilt tree stays under the group that turns.
+    b.setDesign({ ...b.design, species: cat.species[1]!.id });
+    expect(partsUnder(turned)).toEqual(['bulbs', 'garland', 'ornaments', 'topper', 'tree']);
+    expect(turned.rotation.y).toBeCloseTo(Math.PI / 2, 12);
+    b.setView(openingView(cat));
+    expect(turned.rotation.y).toBe(0);
+    b.dispose();
+  });
+
+  it('dims the room, the base and the gifts with the lights out, keeps the lit tree brighter than the room, and gives it all back', () => {
+    const b = createBlockout(config, firstView(cat, config.defaults, config.seed));
+    const all = (): THREE.Object3D[] => [...b.scene.children, ...b.scene.children.find((o) => o.name === 'turned with the tree')!.children];
+    const level = (part: string): number => ((all().find((o) => o.userData.part === part)!.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.r;
+    const on = { base: level('base'), gifts: level('gifts'), ornaments: level('ornaments') };
+    const lamps = b.design.lamps;
+    b.setView(changeView(b.view, { lightsOut: true }, cat, b.design));
+    expect(b.design.lamps).toBe(lamps);
+    expect(level('base')).toBeLessThan(on.base);
+    expect(level('gifts')).toBeLessThan(on.gifts);
+    expect(level('ornaments')).toBeLessThan(on.ornaments);
+    expect(level('ornaments')).toBeGreaterThan(level('base'));
+    // The same picture as the design with its lamps all the way down.
+    const out = { base: level('base'), ornaments: level('ornaments') };
+    b.setView(changeView(b.view, { lightsOut: false }, cat, b.design));
+    expect(level('base')).toBe(on.base);
+    expect(level('ornaments')).toBe(on.ornaments);
+    b.setDesign({ ...b.design, lamps: 0 });
+    expect(level('base')).toBe(out.base);
+    expect(level('ornaments')).toBe(out.ornaments);
+    b.dispose();
+  });
+});

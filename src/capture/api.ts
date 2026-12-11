@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Config, FormatName, TierName } from '../core/config';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
-import { repairDesign } from '../app/design';
+import { repairDesign, type Design } from '../app/design';
+import { repairView } from '../app/view';
 import { placeMarks, type PlaceMarks } from '../scenes/fingerprint';
 import { settleDesign } from '../scenes/placing';
 import { themeDesign } from '../scenes/themes';
@@ -43,6 +44,7 @@ export interface CtbApi {
   setDesign(design: unknown): void;
   /** Shows one of the catalogue's themes, dressed by the fill rule. An id the catalogue does not list shows the default theme. */
   setTheme(id: string): void;
+  /** Shows a view: the tree's turn, the camera's tilt and closeness, the open step, the selection, lights out, photo mode. Bad input is repaired, never refused. */
   setView(view: unknown): void;
   still(spec?: StillSpec): Promise<DrawResult>;
   frame(index: number, tier?: TierName): Promise<DrawResult>;
@@ -94,6 +96,11 @@ export function installApi(parts: ApiParts): CtbApi {
   let design: unknown = null;
   let view: unknown = null;
 
+  // A selection stays only while the design on the tree carries that ornament, so the view is repaired again after a new design.
+  const reView = (d: Design): void => {
+    if (scene.setView && scene.view) scene.setView(repairView(scene.view, config.catalogue, d));
+  };
+
   const draw = (time: number, shutter: number, samples: number, frameIndex: number): DrawResult => {
     const t0 = performance.now();
     const stats = renderer.render(scene, { time, shutter, samples, frameIndex });
@@ -130,7 +137,8 @@ export function installApi(parts: ApiParts): CtbApi {
         look: renderer.look,
         // What the scene shows, from the first frame on: a scene built from a design opens on one before any is set.
         design: scene.design ?? design,
-        view,
+        // The view the scene shows, repaired; a scene that is not built from a design only keeps what it was given.
+        view: scene.view ?? view,
       };
     },
     setFormat(format) {
@@ -154,16 +162,26 @@ export function installApi(parts: ApiParts): CtbApi {
         const read = repairDesign(d, cat, config.defaults, hangLookup(config.seed));
         const fixed = settleDesign(read, treeOf(read.species, read.heightFt, config.seed), aroundFor(read, config.seed), cat).design;
         scene.setDesign(fixed);
+        reView(fixed);
         design = fixed;
       } else design = d;
     },
     setTheme(id) {
       const themed = themeDesign(id, config.catalogue, config.defaults, config.seed);
-      if (scene.setDesign) scene.setDesign(themed);
+      if (scene.setDesign) {
+        scene.setDesign(themed);
+        reView(themed);
+      }
       design = themed;
     },
     setView(v) {
-      view = v;
+      // A scene built from a design shows the view, repaired against the design it shows, so a selection can only
+      // name an ornament that is on the tree. The test scene only keeps it.
+      if (scene.setView) {
+        const shown = repairView(v, config.catalogue, scene.design);
+        scene.setView(shown);
+        view = shown;
+      } else view = v;
     },
     async still(spec = {}) {
       const samples = spec.samples ?? config.tiers[spec.tier ?? 'final'].samples;

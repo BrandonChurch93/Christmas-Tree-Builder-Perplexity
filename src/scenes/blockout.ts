@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Config } from '../core/config';
 import { colourHex, familyOf, type Design } from '../app/design';
+import { openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInTree, type StandInTree } from '../world/tree/standin';
@@ -41,6 +42,30 @@ export function firstViewCamera(treeHeight: number): StillCamera {
   return { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back };
 }
 
+/** The nearest the camera comes to the trunk line, in metres. A first number: the camera's limits are settled with the camera (item 7). */
+export const VIEW_NEAREST = 0.9;
+
+/**
+ * Where the camera stands for a view: the first view's camera, lifted on an arc by the view's tilt and brought closer.
+ * Coming closer it also turns from the first view's framing (the trunk right of centre) to the trunk itself, so the
+ * closest view looks at the tree and not past it. The view's turn does not move the camera: it turns the tree.
+ */
+export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): StillCamera {
+  const first = firstViewCamera(treeHeight);
+  if (view.tilt === 0 && view.closer === 0) return first;
+  const back = first.position[2];
+  const across = first.target[0] * (1 - view.closer);
+  const eye = first.target[1];
+  const dist = back + (VIEW_NEAREST - back) * view.closer;
+  const tilt = (view.tilt * Math.PI) / 180;
+  return { position: [across, eye + dist * Math.sin(tilt), dist * Math.cos(tilt)], target: [across, eye, 0], fov: first.fov, aperture: 0, focus: dist };
+}
+
+/** The tree's turn for a view, in radians about the up axis: above 0 the near side of the tree goes to the right. */
+export function viewTurn(view: Pick<View, 'turn'>): number {
+  return (view.turn * Math.PI) / 180;
+}
+
 /** Where a point of the world lands in a camera's frame, as shares of its width and height from the top left. */
 export function inFrame(camera: StillCamera, aspect: number, point: readonly [number, number, number]): { x: number; y: number } {
   const cam = new THREE.PerspectiveCamera(camera.fov, aspect, 0.05, 60);
@@ -72,11 +97,18 @@ export interface BlockoutScene extends AppScene {
   counts: BlockoutCounts;
   design: Design;
   setDesign(design: Design): void;
+  view: View;
+  setView(view: View): void;
 }
 
 /** What hangs on the tree is drawn this much brighter than the twigs; a topper with its glow on is drawn at least this bright. Blockout tuning. */
 export const DRESSED_LIFT = 0.12;
 export const TOPPER_GLOW_LEVEL = 0.95;
+
+/** The lamp setting the room is drawn at: the design's own, or 0 while the view has the lights out. The design keeps its setting. */
+export function lampsShown(design: Pick<Design, 'lamps'>, view: Pick<View, 'lightsOut'>): number {
+  return view.lightsOut ? 0 : design.lamps;
+}
 
 /** How bright the unlit room is drawn for a lamp setting from 0 to 100. Never fully dark. */
 export function roomLevel(lamps: number): number {
@@ -94,6 +126,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const treeFor = (species: string, heightFt: number): GrownTree => treeOf(species, heightFt, config.seed);
 
   let design = first;
+  let view: View = openingView(config.catalogue);
+  // The tree and everything that hangs on it turn together on the stand. The room, the base and the gifts stay.
+  const turned = new THREE.Group();
+  turned.name = 'turned with the tree';
+  scene.add(turned);
   let tree: GrownTree = treeFor(design.species, design.heightFt);
   let treeMesh: StandInTree | null = null;
   let bulbs: StandInBulbs | null = null;
@@ -102,21 +139,23 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   interface Slot<T extends StandInPart> {
     key: string;
     part: T | null;
+    /** What the part is drawn under: the group that turns with the tree, or the scene, which does not. */
+    on: THREE.Object3D;
   }
-  const slot = <T extends StandInPart>(): Slot<T> => ({ key: '', part: null });
-  const ornaments = slot<StandInOrnaments>();
-  const garland = slot<StandInPart & { count: number }>();
-  const topper = slot<StandInPart>();
-  const base = slot<StandInPart>();
-  const gifts = slot<StandInPart & { count: number }>();
+  const slot = <T extends StandInPart>(on: THREE.Object3D): Slot<T> => ({ key: '', part: null, on });
+  const ornaments = slot<StandInOrnaments>(turned);
+  const garland = slot<StandInPart & { count: number }>(turned);
+  const topper = slot<StandInPart>(turned);
+  const base = slot<StandInPart>(scene);
+  const gifts = slot<StandInPart & { count: number }>(scene);
   const swap = <T extends StandInPart>(s: Slot<T>, key: string, make: () => T | null): void => {
     if (s.key === key) return;
     if (s.part) {
-      scene.remove(s.part.group);
+      s.on.remove(s.part.group);
       s.part.dispose();
     }
     s.part = make();
-    if (s.part) scene.add(s.part.group);
+    if (s.part) s.on.add(s.part.group);
     s.key = key;
   };
   let treeKey = '';
@@ -129,7 +168,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, bulbs: 0, ornaments: 0, garland: 0, gifts: 0, species: '', heightFt: 0, room: '' };
 
   const light = (): void => {
-    const level = roomLevel(design.lamps);
+    const level = roomLevel(lampsShown(design, view));
     room?.setLevel(level);
     room?.setSwitches(design.switches);
     // The unlit tree takes the room's level, a little more while its own bulbs are on, and what the room's
@@ -155,12 +194,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const nextTree = `${design.species}:${design.heightFt}`;
     if (nextTree !== treeKey) {
       if (treeMesh) {
-        scene.remove(treeMesh.group);
+        turned.remove(treeMesh.group);
         treeMesh.dispose();
       }
       tree = treeFor(design.species, design.heightFt);
       treeMesh = buildStandInTree(tree);
-      scene.add(treeMesh.group);
+      turned.add(treeMesh.group);
       treeKey = nextTree;
     }
     // The bulbs of the strand the design carries: the same kept strand the placing rule keeps ornaments clear of.
@@ -168,13 +207,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const nextBulbs = `${treeKey}:${drawn}:${design.bulb}:${design.lightColour}:${design.customLight}`;
     if (nextBulbs !== bulbKey) {
       if (bulbs) {
-        scene.remove(bulbs.mesh);
+        turned.remove(bulbs.mesh);
         bulbs.dispose();
         bulbs = null;
       }
       if (drawn > 0) {
         bulbs = buildStandInBulbs(strandOf(design.species, design.heightFt, drawn, config.seed), design.bulb, setColours(design.lightColour, design.customLight));
-        scene.add(bulbs.mesh);
+        turned.add(bulbs.mesh);
       }
       bulbKey = nextBulbs;
     }
@@ -235,9 +274,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       design = next;
       build();
     },
+    get view() {
+      return view;
+    },
+    setView(next: View) {
+      view = next;
+      turned.rotation.y = viewTurn(view);
+      light();
+    },
     setTime(t: number) {
       time = t;
-      const fc = api.fixedCamera ?? firstViewCamera(tree.height);
+      const fc = api.fixedCamera ?? viewCamera(tree.height, view);
       camera.position.set(...fc.position);
       target.set(...fc.target);
       camera.fov = fc.fov;
