@@ -3,7 +3,7 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { firstDesign, repairDesign, type Design, type Ornament } from '../src/app/design';
 import { growTree, hangPoint, nearestFreeHang, treeBytes, type GrownTree } from '../src/world/tree/grow';
-import { bearingOf, changeTree, fillCount, fillTree, hangAll, hangNear, settleDesign, touchingPairs, type Kind } from '../src/scenes/placing';
+import { bearingOf, changeTree, fillCount, fillTree, hangAll, hangNear, settleDesign, touchingPairs, type Kind, strandOnly } from '../src/scenes/placing';
 import { themeDesign } from '../src/scenes/themes';
 import { hangLookup, treeOf } from '../src/scenes/trees';
 
@@ -26,7 +26,7 @@ const on = (tree: GrownTree, ornaments: readonly Ornament[]): Design => ({ ...fi
 const full = (tree: GrownTree, kinds: readonly Kind[]): Ornament[] => {
   let hung: Ornament[] = [];
   for (let press = 0; press < 20; press += 1) {
-    const more = fillTree(tree, null, cat, hung, kinds, fillCount(tree, hung, cat), seed);
+    const more = fillTree(tree, strandOnly(null), cat, hung, kinds, fillCount(tree, hung, cat), seed);
     if (!more.length) break;
     hung = [...hung, ...more];
   }
@@ -70,7 +70,7 @@ describe('a set of ornaments passed through the rule', () => {
   it('leaves a well hung design exactly as it is, on every tree', () => {
     for (const tree of trees) {
       const d = on(tree, full(tree, mixed));
-      const settled = settleDesign(d, tree, null, cat);
+      const settled = settleDesign(d, tree, strandOnly(null), cat);
       expect(settled.design, name(tree)).toBe(d);
       expect([settled.moved, settled.shrunk, settled.left], name(tree)).toEqual([0, 0, 0]);
     }
@@ -88,7 +88,7 @@ describe('a set of ornaments passed through the rule', () => {
     const [a, b] = pair!;
     const far = fraser.hangCount - 1;
     const d = on(fraser, [{ ...mixed[0]!, at: a }, { ...mixed[0]!, at: b }, { ...mixed[2]!, at: far }]);
-    const settled = settleDesign(d, fraser, null, cat);
+    const settled = settleDesign(d, fraser, strandOnly(null), cat);
     expect([settled.moved, settled.shrunk, settled.left]).toEqual([1, 0, 0]);
     expect(settled.design.ornaments.length).toBe(3);
     expect(touchingPairs(fraser, cat, settled.design.ornaments)).toEqual([]);
@@ -112,7 +112,7 @@ describe('a set of ornaments passed through the rule', () => {
     for (const tree of trees) {
       for (const kind of mixed) {
         const crowd = row(cat.ornamentMax, { ...kind, size: 'Large' });
-        const settled = settleDesign(on(tree, crowd), tree, null, cat);
+        const settled = settleDesign(on(tree, crowd), tree, strandOnly(null), cat);
         const label = `${name(tree)} ${kind.design}`;
         expect(settled.left, label).toBe(0);
         expect(settled.design.ornaments.length, label).toBe(cat.ornamentMax);
@@ -130,10 +130,10 @@ describe('a set of ornaments passed through the rule', () => {
   it('takes a size down only where the set does not fit as it came', () => {
     // 160 large balls fit the tall Fraser as they are; the 6 ft Aluminum tree has no room for them at that size.
     const ball: Kind = { design: 'Mercury', finish: 'Mirror', colour: 'Red', size: 'Large' };
-    const roomy = settleDesign(on(fraser, row(cat.ornamentMax, ball)), fraser, null, cat);
+    const roomy = settleDesign(on(fraser, row(cat.ornamentMax, ball)), fraser, strandOnly(null), cat);
     expect(roomy.shrunk).toBe(0);
     expect(roomy.design.ornaments.every((o) => o.size === 'Large')).toBe(true);
-    const tight = settleDesign(on(smallest, row(cat.ornamentMax, ball)), smallest, null, cat);
+    const tight = settleDesign(on(smallest, row(cat.ornamentMax, ball)), smallest, strandOnly(null), cat);
     expect(name(smallest)).toBe('aluminum 6 ft');
     expect(tight.left).toBe(0);
     expect(tight.shrunk).toBeGreaterThan(0);
@@ -145,7 +145,7 @@ describe('a set of ornaments passed through the rule', () => {
     expect(tight.design.ornaments.every((o) => sizes.indexOf(o.size) >= 0 && sizes.indexOf(o.size) <= sizes.indexOf('Large'))).toBe(true);
     expect(touchingPairs(smallest, cat, tight.design.ornaments)).toEqual([]);
     // A small ornament is never made larger, and a set that fits is never made smaller.
-    const small = settleDesign(on(smallest, row(60, { ...ball, size: 'Small' })), smallest, null, cat);
+    const small = settleDesign(on(smallest, row(60, { ...ball, size: 'Small' })), smallest, strandOnly(null), cat);
     expect(small.shrunk).toBe(0);
     expect(small.design.ornaments.every((o) => o.size === 'Small')).toBe(true);
   });
@@ -154,7 +154,7 @@ describe('a set of ornaments passed through the rule', () => {
     // 160 large teardrops on the tall Aluminum tree: most keep their size, and only those with no room go a size down.
     const tall = treeOf('aluminum', 7.5, seed);
     const drop: Kind = { design: 'Teardrop', finish: 'Glitter', colour: 'Silver', size: 'Large' };
-    const hung = settleDesign(on(tall, row(cat.ornamentMax, drop)), tall, null, cat);
+    const hung = settleDesign(on(tall, row(cat.ornamentMax, drop)), tall, strandOnly(null), cat);
     expect(hung.left).toBe(0);
     expect(hung.design.ornaments.length).toBe(cat.ornamentMax);
     const large = hung.design.ornaments.filter((o) => o.size === 'Large').length;
@@ -167,17 +167,17 @@ describe('a set of ornaments passed through the rule', () => {
   it('counts what finds no room and hangs the rest, never touching', () => {
     // More ornaments than the tree has hang points: the rule hangs what it can and says how many it left off.
     const wishes = Array.from({ length: smallest.hangCount + 25 }, (_, i) => ({ kind: { ...mixed[1]! }, at: i % smallest.hangCount }));
-    const hung = hangAll(smallest, null, cat, wishes);
+    const hung = hangAll(smallest, strandOnly(null), cat, wishes);
     expect(hung.ornaments.length + hung.left).toBe(wishes.length);
     expect(hung.left).toBeGreaterThanOrEqual(25);
     expect(touchingPairs(smallest, cat, hung.ornaments)).toEqual([]);
-    expect(hangAll(smallest, null, cat, [])).toEqual({ ornaments: [], moved: 0, shrunk: 0, left: 0 });
+    expect(hangAll(smallest, strandOnly(null), cat, [])).toEqual({ ornaments: [], moved: 0, shrunk: 0, left: 0 });
   });
 
   it('keeps no more than a tree may carry, and puts an ornament from outside the tree on it', () => {
     const over = on(fraser, row(cat.ornamentMax + 12, { ...mixed[1]! }));
-    expect(settleDesign(over, fraser, null, cat).design.ornaments.length).toBe(cat.ornamentMax);
-    const outside = settleDesign(on(smallest, [{ ...mixed[1]!, at: smallest.hangCount + 500 }]), smallest, null, cat);
+    expect(settleDesign(over, fraser, strandOnly(null), cat).design.ornaments.length).toBe(cat.ornamentMax);
+    const outside = settleDesign(on(smallest, [{ ...mixed[1]!, at: smallest.hangCount + 500 }]), smallest, strandOnly(null), cat);
     expect(outside.design.ornaments.map((o) => o.at)).toEqual([smallest.hangCount - 1]);
   });
 });
@@ -191,7 +191,7 @@ describe('a design moved to another tree', () => {
 
   it('hands back the design it was given when the tree does not change', () => {
     const d = themeDesign('classic', cat, defaults, seed);
-    const same = changeTree(d, fraser, fraser, null, cat);
+    const same = changeTree(d, fraser, fraser, strandOnly(null), cat);
     expect(same.design).toBe(d);
     expect([same.moved, same.shrunk, same.left]).toEqual([0, 0, 0]);
   });
@@ -203,7 +203,7 @@ describe('a design moved to another tree', () => {
       for (const to of trees) {
         if (to === from) continue;
         const label = `${name(from)} to ${name(to)}`;
-        const moved = changeTree(d, from, to, null, cat);
+        const moved = changeTree(d, from, to, strandOnly(null), cat);
         expect(moved.design.species, label).toBe(to.species);
         expect(moved.design.heightFt, label).toBe(to.heightFt);
         expect(moved.left, label).toBe(0);
@@ -241,7 +241,7 @@ describe('a design moved to another tree', () => {
       expect(turn / n, name(to)).toBeLessThan(0.5);
       expect(out / n, name(to)).toBeLessThan(0.2);
       // And the set as hung by the rule stays a tree dressed all over: low ornaments low, high ones high.
-      const moved = changeTree(d, fraser, to, null, cat);
+      const moved = changeTree(d, fraser, to, strandOnly(null), cat);
       expect(moved.design.ornaments.length, name(to)).toBe(n);
       const share = (tree: GrownTree, list: readonly Ornament[], lo: number, hi: number): number =>
         list.filter((o) => {
@@ -259,13 +259,13 @@ describe('a design moved to another tree', () => {
     const spruce = treeOf('spruce', 7.5, seed);
     const top = on(spruce, [{ ...mixed[1]!, at: spruce.hangCount - 1 }]);
     const low = on(spruce, [{ ...mixed[1]!, at: 0 }]);
-    expect(bearingOf(smallest, changeTree(top, spruce, smallest, null, cat).design.ornaments[0]!.at).up).toBeGreaterThan(0.9);
-    expect(bearingOf(smallest, changeTree(low, spruce, smallest, null, cat).design.ornaments[0]!.at).up).toBeLessThan(0.1);
+    expect(bearingOf(smallest, changeTree(top, spruce, smallest, strandOnly(null), cat).design.ornaments[0]!.at).up).toBeGreaterThan(0.9);
+    expect(bearingOf(smallest, changeTree(low, spruce, smallest, strandOnly(null), cat).design.ornaments[0]!.at).up).toBeLessThan(0.1);
   });
 
   it('is the same every time', () => {
     const spruce = treeOf('spruce', 7.5, seed);
     const d = on(spruce, full(spruce, mixed));
-    expect(changeTree(d, spruce, smallest, null, cat)).toEqual(changeTree(d, spruce, smallest, null, cat));
+    expect(changeTree(d, spruce, smallest, strandOnly(null), cat)).toEqual(changeTree(d, spruce, smallest, strandOnly(null), cat));
   });
 });

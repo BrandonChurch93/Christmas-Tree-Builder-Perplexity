@@ -3,9 +3,9 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { EXACT } from '../src/core/exact';
 import { MARK_BULBS, markBytes, markNumbers, marksApart, markText, mathsMarks, placeMarks, strandMark, type PlaceMarks } from '../src/scenes/fingerprint';
-import { changeTree, wireCrossings } from '../src/scenes/placing';
+import { changeTree, strandOnly, trimCrossings, wireCrossings } from '../src/scenes/placing';
 import { themeDesign } from '../src/scenes/themes';
-import { strandFor, treeOf } from '../src/scenes/trees';
+import { aroundFor, treeOf } from '../src/scenes/trees';
 import { windStrand } from '../src/world/lights/strand';
 import { treeBytes } from '../src/world/tree/grow';
 import { baseEdge, baseProfile, layNamedGarland, packGifts } from '../src/world/trim/standin';
@@ -115,23 +115,29 @@ describe('the marks of everything that decides a place', () => {
     }
   });
 
-  it('move the first view with the wire of its strand on each tree asked, so no ornament lands on it', () => {
+  it('move the first view with what stands round each tree asked, so no ornament lands on its wire or its trimmings', () => {
     const first = themeDesign(defaults.theme, cat, defaults, seed);
     const from = treeOf(first.species, first.heightFt, seed);
     let apartFromNoWire = 0;
+    let apartFromNoTrim = 0;
     for (const s of cat.species) {
       for (const h of cat.heightsFt) {
         if (s.id === first.species && h === first.heightFt) continue;
         const tree = treeOf(s.id, h, seed);
-        const strand = strandFor({ ...first, species: s.id, heightFt: h }, seed);
-        const moved = changeTree(first, from, tree, strand, cat).design.ornaments;
+        const around = aroundFor({ ...first, species: s.id, heightFt: h }, seed);
+        const strand = around.strand;
+        const moved = changeTree(first, from, tree, around, cat).design.ornaments;
         expect(marks.moves[`${s.id}-${h}`], `${s.id} ${h}`).toEqual(moved.map((o) => o.at));
         expect(wireCrossings(tree, strand, cat, moved), `${s.id} ${h}`).toEqual([]);
-        if (changeTree(first, from, tree, null, cat).design.ornaments.some((o, i) => o.at !== moved[i]?.at)) apartFromNoWire += 1;
+        expect(trimCrossings(tree, around, cat, moved), `${s.id} ${h}`).toEqual([]);
+        if (changeTree(first, from, tree, { ...around, strand: null }, cat).design.ornaments.some((o, i) => o.at !== moved[i]?.at)) apartFromNoWire += 1;
+        if (changeTree(first, from, tree, strandOnly(strand), cat).design.ornaments.some((o, i) => o.at !== moved[i]?.at)) apartFromNoTrim += 1;
       }
     }
     // The wire is asked: on some tree the move lands elsewhere than it would with no wire in the way.
     expect(apartFromNoWire).toBeGreaterThan(0);
+    // So are the base, the gifts and the garland.
+    expect(apartFromNoTrim).toBeGreaterThan(0);
   });
 
   it("cover the whole of a strand's wire and every bulb: one number changed anywhere changes the mark", () => {

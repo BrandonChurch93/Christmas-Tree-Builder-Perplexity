@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "172b45e87f762d7df46e77670b490c55a4b43ac765bf19b8c5c0d00e282cafeb",
+   "standInHash": "8e93cad51259c323048c392b0f86d2044b6dc45834e3f992a1ff17b5eb6db3d9",
    "note": "setView is not real yet and the film cameras are the test move."
   },
   {
@@ -1255,7 +1255,7 @@
    "files": [
     "src/scenes/themes.ts"
    ],
-   "standInHash": "2f18997503269800b5113259ed856fdc1542661459b1bae85fdf5be0e3bd7110",
+   "standInHash": "e1f81b2d928fd683509637e5a5617303ad21b6f83e46a7060f85c9caf851615d",
    "note": "A theme sets the design and hangs its own ornaments by the fill rule. The kinds each theme is made of are first values read off the approved theme pictures at a small size."
   },
   {

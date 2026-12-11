@@ -4,21 +4,7 @@ import type { Config } from '../src/core/config';
 import { familyOf, firstDesign, type Design, type Ornament } from '../src/app/design';
 import { trunkNear, type GrownTree } from '../src/world/tree/grow';
 import { ornamentSpace } from '../src/world/ornaments/standin';
-import {
-  fillTree,
-  fitsAt,
-  hangAll,
-  inTheWay,
-  nearestFit,
-  onTrunk,
-  onWire,
-  ORNAMENT_GAP,
-  settleDesign,
-  touchingPairs,
-  trunkCrossings,
-  wireCrossings,
-  type Kind,
-} from '../src/scenes/placing';
+import { fillTree, fitsAt, hangAll, inTheWay, nearestFit, onTrunk, onWire, ORNAMENT_GAP, settleDesign, touchingPairs, trunkCrossings, wireCrossings, type Kind, strandOnly } from '../src/scenes/placing';
 import { themeDesign } from '../src/scenes/themes';
 import { strandFor, treeOf } from '../src/scenes/trees';
 
@@ -67,25 +53,25 @@ describe('ornaments keep clear of the trunk', () => {
       const strand = strandFor(bareOn(t), seed);
       for (let at = 0; at < t.hangCount; at += 1) {
         const o = { ...large, at };
-        expect(inTheWay(t, strand, cat, o), `${name(t)} ${at}`).toBe(onWire(t, strand, cat, o) || inTrunk(t, o));
+        expect(inTheWay(t, strandOnly(strand), cat, o), `${name(t)} ${at}`).toBe(onWire(t, strand, cat, o) || inTrunk(t, o));
       }
       // The trunk is in the way with no strand as well.
-      expect(inTheWay(t, null, cat, { ...large, at: blocked(t, large)[0] }), name(t)).toBe(true);
+      expect(inTheWay(t, strandOnly(null), cat, { ...large, at: blocked(t, large)[0] }), name(t)).toBe(true);
     }
   });
 
   it('a place in the trunk is refused, and the nearest place that is clear is taken in its stead', () => {
     for (const t of treesWithBlocked) {
       for (const at of blocked(t, large)) {
-        expect(fitsAt(t, null, cat, [], { ...large, at }), `${name(t)} ${at}`).toBe(false);
-        const to = nearestFit(t, null, cat, [], at, large);
+        expect(fitsAt(t, strandOnly(null), cat, [], { ...large, at }), `${name(t)} ${at}`).toBe(false);
+        const to = nearestFit(t, strandOnly(null), cat, [], at, large);
         expect(to, `${name(t)} ${at}`).toBeGreaterThanOrEqual(0);
         expect(to).not.toBe(at);
         expect(inTrunk(t, { ...large, at: to }), `${name(t)} ${at} to ${to}`).toBe(false);
         // A smaller ornament that is clear of the trunk there may hang there.
         const small = ball('Small');
         expect(inTrunk(t, { ...small, at })).toBe(false);
-        expect(fitsAt(t, null, cat, [], { ...small, at }), `${name(t)} ${at} small`).toBe(true);
+        expect(fitsAt(t, strandOnly(null), cat, [], { ...small, at }), `${name(t)} ${at} small`).toBe(true);
       }
     }
   });
@@ -93,7 +79,7 @@ describe('ornaments keep clear of the trunk', () => {
   it('a set wished into the trunk is hung clear of it, with every ornament accounted for', () => {
     for (const t of treesWithBlocked) {
       const wishes = blocked(t, large).map((at) => ({ kind: large, at }));
-      const hung = hangAll(t, null, cat, wishes);
+      const hung = hangAll(t, strandOnly(null), cat, wishes);
       expect(hung.ornaments.length + hung.left, name(t)).toBe(wishes.length);
       expect(hung.left, name(t)).toBe(0);
       expect(hung.moved + hung.shrunk, name(t)).toBe(wishes.length);
@@ -102,7 +88,7 @@ describe('ornaments keep clear of the trunk', () => {
       // The design's own settle does the same and says how many it moved or made smaller.
       const design: Design = { ...bareOn(t), ornaments: wishes.map((w) => ({ ...w.kind, at: w.at })) };
       expect(trunkCrossings(t, cat, design.ornaments), name(t)).toEqual(design.ornaments.map((_, i) => i));
-      const settled = settleDesign(design, t, strandFor(design, seed), cat);
+      const settled = settleDesign(design, t, strandOnly(strandFor(design, seed)), cat);
       expect(settled.design.ornaments.length, name(t)).toBe(wishes.length);
       expect(settled.moved + settled.shrunk, name(t)).toBe(wishes.length);
       expect(trunkCrossings(t, cat, settled.design.ornaments), name(t)).toEqual([]);
@@ -112,7 +98,7 @@ describe('ornaments keep clear of the trunk', () => {
   it('Fill tree in the largest size, to the most a tree may carry, puts nothing in the trunk on any tree', () => {
     for (const t of trees) {
       const strand = strandFor(bareOn(t), seed);
-      const filled = fillTree(t, strand, cat, [], [large], cat.ornamentMax, seed);
+      const filled = fillTree(t, strandOnly(strand), cat, [], [large], cat.ornamentMax, seed);
       expect(filled.length, name(t)).toBeGreaterThan(100);
       for (const o of filled) expect(inTrunk(t, o), `${name(t)} ${o.at}`).toBe(false);
       expect(trunkCrossings(t, cat, filled), name(t)).toEqual([]);
@@ -127,11 +113,11 @@ describe('ornaments keep clear of the trunk', () => {
     const fat: GrownTree = { ...real, limbs };
     const closed = blocked(fat, large);
     expect(closed.length).toBeGreaterThan(real.hangCount / 5);
-    const filled = fillTree(fat, null, cat, [], [large], 80, seed);
+    const filled = fillTree(fat, strandOnly(null), cat, [], [large], 80, seed);
     expect(filled.length).toBe(80);
     for (const o of filled) expect(inTrunk(fat, o), String(o.at)).toBe(false);
     // The same fill on the tree as grown takes some of those places, so the thick trunk is what kept them free.
-    const plain = fillTree(real, null, cat, [], [large], 80, seed);
+    const plain = fillTree(real, strandOnly(null), cat, [], [large], 80, seed);
     expect(plain.some((o) => closed.includes(o.at))).toBe(true);
   });
 

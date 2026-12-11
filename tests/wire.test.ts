@@ -5,26 +5,7 @@ import { familyOf, firstDesign, type Design, type Ornament } from '../src/app/de
 import { hangPoint, type GrownTree } from '../src/world/tree/grow';
 import { wireNear, windStrand, WIRE_WIDTH } from '../src/world/lights/strand';
 import { ornamentSpace } from '../src/world/ornaments/standin';
-import {
-  changeTree,
-  copyOrnament,
-  fillCount,
-  fillDesign,
-  fillTree,
-  fitsAt,
-  hangAll,
-  moveOrnament,
-  nearestFit,
-  onTrunk,
-  onWire,
-  ORNAMENT_GAP,
-  placeOrnament,
-  settleDesign,
-  touchingPairs,
-  WIRE_CLEAR,
-  wireCrossings,
-  type Kind,
-} from '../src/scenes/placing';
+import { changeTree, copyOrnament, fillCount, fillDesign, fillTree, fitsAt, hangAll, moveOrnament, nearestFit, onTrunk, onWire, ORNAMENT_GAP, placeOrnament, settleDesign, touchingPairs, WIRE_CLEAR, wireCrossings, type Kind, strandOnly } from '../src/scenes/placing';
 import { themeDesign } from '../src/scenes/themes';
 import { STRANDS_KEPT, strandBulbs, strandFor, strandOf, treeOf } from '../src/scenes/trees';
 
@@ -154,10 +135,10 @@ describe('ornaments keep clear of the wire', () => {
   it('refuses a place in the way of the wire and takes the nearest one that is clear', () => {
     const blocked = blockedPlaces(fraser, strand400, largeBall);
     for (const at of blocked) {
-      expect(fitsAt(fraser, null, cat, [], { ...largeBall, at }), String(at)).toBe(!inTrunk(fraser, at));
-      expect(fitsAt(fraser, strand400, cat, [], { ...largeBall, at }), String(at)).toBe(false);
-      if (!inTrunk(fraser, at)) expect(nearestFit(fraser, null, cat, [], at, largeBall), String(at)).toBe(at);
-      const near = nearestFit(fraser, strand400, cat, [], at, largeBall);
+      expect(fitsAt(fraser, strandOnly(null), cat, [], { ...largeBall, at }), String(at)).toBe(!inTrunk(fraser, at));
+      expect(fitsAt(fraser, strandOnly(strand400), cat, [], { ...largeBall, at }), String(at)).toBe(false);
+      if (!inTrunk(fraser, at)) expect(nearestFit(fraser, strandOnly(null), cat, [], at, largeBall), String(at)).toBe(at);
+      const near = nearestFit(fraser, strandOnly(strand400), cat, [], at, largeBall);
       expect(near, String(at)).toBeGreaterThanOrEqual(0);
       expect(blocked.includes(near), String(at)).toBe(false);
       for (let i = 0; i < fraser.hangCount; i += 1) {
@@ -169,32 +150,32 @@ describe('ornaments keep clear of the wire', () => {
   it('places, moves and copies an ornament clear of the wire, and leaves it where it was asked when that is clear', () => {
     const blocked = new Set(blockedPlaces(fraser, strand400, largeBall));
     for (let at = 0; at < fraser.hangCount; at += 1) {
-      const placed = placeOrnament(bare, fraser, strand400, cat, at, largeBall);
+      const placed = placeOrnament(bare, fraser, strandOnly(strand400), cat, at, largeBall);
       expect(placed.design.ornaments.map((o) => o.at), String(at)).toEqual([placed.at]);
       expect(blocked.has(placed.at), String(at)).toBe(false);
       expect(placed.at === at, String(at)).toBe(!blocked.has(at) && !inTrunk(fraser, at));
-      if (!inTrunk(fraser, at)) expect(placeOrnament(bare, fraser, null, cat, at, largeBall).at, String(at)).toBe(at);
+      if (!inTrunk(fraser, at)) expect(placeOrnament(bare, fraser, strandOnly(null), cat, at, largeBall).at, String(at)).toBe(at);
     }
     const clear = [...Array(fraser.hangCount).keys()].filter((at) => !blocked.has(at));
-    const one = placeOrnament(bare, fraser, strand400, cat, clear[0]!, largeBall).design;
+    const one = placeOrnament(bare, fraser, strandOnly(strand400), cat, clear[0]!, largeBall).design;
     for (const to of blocked) {
-      const moved = moveOrnament(one, fraser, strand400, cat, clear[0]!, to);
+      const moved = moveOrnament(one, fraser, strandOnly(strand400), cat, clear[0]!, to);
       expect(moved.design.ornaments.map((o) => o.at), String(to)).toEqual([moved.at]);
       expect(blocked.has(moved.at), String(to)).toBe(false);
-      if (!inTrunk(fraser, to)) expect(moveOrnament(one, fraser, null, cat, clear[0]!, to).at, String(to)).toBe(to);
+      if (!inTrunk(fraser, to)) expect(moveOrnament(one, fraser, strandOnly(null), cat, clear[0]!, to).at, String(to)).toBe(to);
     }
     // An ornament that an older design left on the wire moves off it even when it is moved to its own place.
     const onIt: Design = { ...bare, ornaments: [{ ...largeBall, at: [...blocked][0]! }] };
-    const off = moveOrnament(onIt, fraser, strand400, cat, onIt.ornaments[0]!.at, onIt.ornaments[0]!.at);
+    const off = moveOrnament(onIt, fraser, strandOnly(strand400), cat, onIt.ornaments[0]!.at, onIt.ornaments[0]!.at);
     expect(off.at).toBeGreaterThanOrEqual(0);
     expect(blocked.has(off.at)).toBe(false);
     // A copy: taken from every clear place whose copy would land on the wire if the wire were not asked.
     let tried = 0;
     for (const at of clear) {
       const design: Design = { ...bare, ornaments: [{ ...largeBall, at }] };
-      if (!blocked.has(copyOrnament(design, fraser, null, cat, at).at)) continue;
+      if (!blocked.has(copyOrnament(design, fraser, strandOnly(null), cat, at).at)) continue;
       tried += 1;
-      const copied = copyOrnament(design, fraser, strand400, cat, at);
+      const copied = copyOrnament(design, fraser, strandOnly(strand400), cat, at);
       expect(copied.design.ornaments.length, String(at)).toBe(2);
       expect(blocked.has(copied.at), String(at)).toBe(false);
       expect(touchingPairs(fraser, cat, copied.design.ornaments), String(at)).toEqual([]);
@@ -210,13 +191,13 @@ describe('ornaments keep clear of the wire', () => {
       const batch = fillCount(tree, [], cat);
       for (const bulbs of everyAmount) {
         const strand = strandOf(tree.species, tree.heightFt, bulbs, seed);
-        const hung = fillTree(tree, strand, cat, [], mixed, batch, seed);
+        const hung = fillTree(tree, strandOnly(strand), cat, [], mixed, batch, seed);
         expect(hung.length, name(tree, bulbs)).toBe(batch);
         expect(hung.filter((o) => inWiresWay(tree, strand, o)), name(tree, bulbs)).toEqual([]);
         expect(wireCrossings(tree, strand, cat, hung), name(tree, bulbs)).toEqual([]);
         expect(touchingPairs(tree, cat, hung), name(tree, bulbs)).toEqual([]);
         // The same fill with no wire asked: where it would have hung something on the wire, the rule made a difference.
-        saved += fillTree(tree, null, cat, [], mixed, batch, seed).filter((o) => inWiresWay(tree, strand, o)).length;
+        saved += fillTree(tree, strandOnly(null), cat, [], mixed, batch, seed).filter((o) => inWiresWay(tree, strand, o)).length;
       }
     }
     expect(saved).toBeGreaterThan(greenTrees.length * everyAmount.length);
@@ -224,22 +205,22 @@ describe('ornaments keep clear of the wire', () => {
 
   it('fills press after press clear of the wire, on the design itself', () => {
     let design = bare;
-    for (let press = 0; press < 4; press += 1) design = fillDesign(design, fraser, strand400, cat, largeBall, seed);
+    for (let press = 0; press < 4; press += 1) design = fillDesign(design, fraser, strandOnly(strand400), cat, largeBall, seed);
     expect(design.ornaments.length).toBeGreaterThan(fillCount(fraser, [], cat));
     expect(design.ornaments.filter((o) => inWiresWay(fraser, strand400, o))).toEqual([]);
     expect(touchingPairs(fraser, cat, design.ornaments)).toEqual([]);
     let loose = bare;
-    for (let press = 0; press < 4; press += 1) loose = fillDesign(loose, fraser, null, cat, largeBall, seed);
+    for (let press = 0; press < 4; press += 1) loose = fillDesign(loose, fraser, strandOnly(null), cat, largeBall, seed);
     expect(loose.ornaments.filter((o) => inWiresWay(fraser, strand400, o)).length).toBeGreaterThan(0);
   });
 
   it('settles a design off the wire by moving it, and keeps every ornament and its size while there is room', () => {
     const blocked = blockedPlaces(fraser, strand400, largeBall);
-    const onIt = hangAll(fraser, null, cat, blocked.slice(0, 40).map((at) => ({ kind: largeBall, at }))).ornaments.filter((o) => blocked.includes(o.at));
+    const onIt = hangAll(fraser, strandOnly(null), cat, blocked.slice(0, 40).map((at) => ({ kind: largeBall, at }))).ornaments.filter((o) => blocked.includes(o.at));
     expect(onIt.length).toBeGreaterThan(15);
     const design: Design = { ...bare, ornaments: onIt };
-    expect(settleDesign(design, fraser, null, cat).design).toBe(design);
-    const settled = settleDesign(design, fraser, strand400, cat);
+    expect(settleDesign(design, fraser, strandOnly(null), cat).design).toBe(design);
+    const settled = settleDesign(design, fraser, strandOnly(strand400), cat);
     expect(settled.design).not.toBe(design);
     expect([settled.moved, settled.shrunk, settled.left]).toEqual([onIt.length, 0, 0]);
     expect(settled.design.ornaments.length).toBe(onIt.length);
@@ -247,7 +228,7 @@ describe('ornaments keep clear of the wire', () => {
     expect(settled.design.ornaments.filter((o) => inWiresWay(fraser, strand400, o))).toEqual([]);
     expect(touchingPairs(fraser, cat, settled.design.ornaments)).toEqual([]);
     // Settled once, it is well hung: asked again it comes back as it is.
-    expect(settleDesign(settled.design, fraser, strand400, cat).design).toBe(settled.design);
+    expect(settleDesign(settled.design, fraser, strandOnly(strand400), cat).design).toBe(settled.design);
   });
 
   it('makes an ornament smaller when the wire leaves its size no room, and counts what finds none at all', () => {
@@ -255,7 +236,7 @@ describe('ornaments keep clear of the wire', () => {
     const strand = strandOf('noble', 6, 800, seed);
     // More large ornaments than the wire leaves large places for: some go a size down, none is hung on the wire.
     const many: Design = { ...bare, species: 'noble', heightFt: 6, lights: 800, ornaments: [...Array(cat.ornamentMax).keys()].map((at) => ({ ...teardrop, at })) };
-    const settled = settleDesign(many, noble, strand, cat);
+    const settled = settleDesign(many, noble, strandOnly(strand), cat);
     expect(settled.shrunk).toBeGreaterThan(0);
     // The wire is asked for the size that is tried, not the size that was wished: a smaller ornament may hang where
     // the wire leaves a Large one no room.
@@ -268,11 +249,11 @@ describe('ornaments keep clear of the wire', () => {
     // wire's way stay empty and their ornaments are counted as left off.
     const small = ball('Small');
     const wishes = [...Array(noble.hangCount).keys()].map((at) => ({ kind: small, at }));
-    const free = hangAll(noble, null, cat, wishes);
+    const free = hangAll(noble, strandOnly(null), cat, wishes);
     expect([free.ornaments.length, free.moved, free.shrunk, free.left]).toEqual([noble.hangCount, 0, 0, 0]);
     const blocked = blockedPlaces(noble, strand, small);
     expect(blocked.length).toBeGreaterThan(0);
-    const hung = hangAll(noble, strand, cat, wishes);
+    const hung = hangAll(noble, strandOnly(strand), cat, wishes);
     expect(hung.left).toBe(blocked.length);
     expect(hung.ornaments.length).toBe(noble.hangCount - blocked.length);
     expect(hung.ornaments.filter((o) => blocked.includes(o.at))).toEqual([]);
@@ -282,9 +263,9 @@ describe('ornaments keep clear of the wire', () => {
   it('settles a design again when its amount of lights changes, and leaves it alone when no wire is in its way', () => {
     const classic = themeDesign('classic', cat, defaults, seed);
     expect(classic.lights).toBe(400);
-    expect(settleDesign(classic, fraser, strandFor(classic, seed), cat).design).toBe(classic);
+    expect(settleDesign(classic, fraser, strandOnly(strandFor(classic, seed)), cat).design).toBe(classic);
     const dark: Design = { ...classic, lights: 0 };
-    expect(settleDesign(dark, fraser, strandFor(dark, seed), cat).design).toBe(dark);
+    expect(settleDesign(dark, fraser, strandOnly(strandFor(dark, seed)), cat).design).toBe(dark);
     let met = 0;
     for (const lights of sliderAmounts) {
       if (lights === classic.lights) continue;
@@ -292,7 +273,7 @@ describe('ornaments keep clear of the wire', () => {
       const strand = strandFor(next, seed)!;
       const inWay = next.ornaments.filter((o) => inWiresWay(fraser, strand, o)).length;
       met += inWay;
-      const settled = settleDesign(next, fraser, strand, cat);
+      const settled = settleDesign(next, fraser, strandOnly(strand), cat);
       expect(settled.design === next, String(lights)).toBe(inWay === 0);
       expect(settled.moved + settled.shrunk + settled.left, String(lights)).toBeGreaterThanOrEqual(inWay);
       expect(settled.design.ornaments.length + settled.left, String(lights)).toBe(classic.ornaments.length);
@@ -313,13 +294,13 @@ describe('ornaments keep clear of the wire', () => {
         const to = treeOf(s.id, h, seed);
         const strand = strandFor({ ...first, species: s.id, heightFt: h }, seed);
         expect(strand === null, `${s.id} ${h}`).toBe(s.id === NO_STRAND);
-        const moved = changeTree(first, from, to, strand, cat);
+        const moved = changeTree(first, from, to, strandOnly(strand), cat);
         expect([moved.design.species, moved.design.heightFt, moved.design.lights], `${s.id} ${h}`).toEqual([s.id, h, first.lights]);
         expect(moved.design.ornaments.length + moved.left, `${s.id} ${h}`).toBe(first.ornaments.length);
         expect(touchingPairs(to, cat, moved.design.ornaments), `${s.id} ${h}`).toEqual([]);
         if (!strand) continue;
         expect(moved.design.ornaments.filter((o) => inWiresWay(to, strand, o)), `${s.id} ${h}`).toEqual([]);
-        saved += changeTree(first, from, to, null, cat).design.ornaments.filter((o) => inWiresWay(to, strand, o)).length;
+        saved += changeTree(first, from, to, strandOnly(null), cat).design.ornaments.filter((o) => inWiresWay(to, strand, o)).length;
       }
     }
     expect(saved).toBeGreaterThan(0);

@@ -3,9 +3,9 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { decodeDesign, designFromTheme, encodeDesign, listsOf, repairDesign, sameDesign } from '../src/app/design';
 import { hangPoint } from '../src/world/tree/grow';
-import { fillTree, settleDesign, touchingPairs, wireCrossings } from '../src/scenes/placing';
+import { fillTree, settleDesign, strandOnly, touchingPairs, trimCrossings, wireCrossings } from '../src/scenes/placing';
 import { firstView, THEME_KINDS, themeDesign, themeKinds } from '../src/scenes/themes';
-import { hangLookup, strandFor, treeOf } from '../src/scenes/trees';
+import { aroundFor, hangLookup, strandFor, treeOf } from '../src/scenes/trees';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -92,8 +92,25 @@ describe('a theme as a whole design', () => {
     for (const theme of cat.themes) {
       const design = themeDesign(theme.id, cat, defaults, seed);
       const tree = treeOf(design.species, design.heightFt, seed);
-      expect(design.ornaments, theme.id).toEqual(fillTree(tree, strandFor(design, seed), cat, [], themeKinds(theme.id, defaults), theme.ornaments, seed));
+      expect(design.ornaments, theme.id).toEqual(fillTree(tree, aroundFor(design, seed), cat, [], themeKinds(theme.id, defaults), theme.ornaments, seed));
     }
+  });
+
+  it('hangs every theme to its count clear of its own base, gifts and garland, and some theme elsewhere than with them unasked', () => {
+    const apart: string[] = [];
+    for (const theme of cat.themes) {
+      const design = themeDesign(theme.id, cat, defaults, seed);
+      const tree = treeOf(design.species, design.heightFt, seed);
+      const around = aroundFor(design, seed);
+      expect(design.ornaments.length, theme.id).toBe(theme.ornaments);
+      expect(trimCrossings(tree, around, cat, design.ornaments), theme.id).toEqual([]);
+      expect(wireCrossings(tree, around.strand, cat, design.ornaments), theme.id).toEqual([]);
+      expect(touchingPairs(tree, cat, design.ornaments), theme.id).toEqual([]);
+      // The same fill with only the wire asked: where it would hang something on the trimmings, the rule changed the theme.
+      const unasked = fillTree(tree, strandOnly(around.strand), cat, [], themeKinds(theme.id, defaults), theme.ornaments, seed);
+      if (trimCrossings(tree, around, cat, unasked).length > 0) apart.push(theme.id);
+    }
+    expect(apart.length).toBeGreaterThan(0);
   });
 
   it('survives its share code, its repair and the placing rule unchanged', () => {
@@ -104,7 +121,7 @@ describe('a theme as a whole design', () => {
       expect(back, theme.id).not.toBeNull();
       expect(sameDesign(back!, d, cat), theme.id).toBe(true);
       expect(repairDesign(d, cat, defaults, hang), theme.id).toEqual(d);
-      const settled = settleDesign(d, treeOf(d.species, d.heightFt, seed), strandFor(d, seed), cat);
+      const settled = settleDesign(d, treeOf(d.species, d.heightFt, seed), aroundFor(d, seed), cat);
       expect(settled.design, theme.id).toBe(d);
       expect([settled.moved, settled.shrunk, settled.left], theme.id).toEqual([0, 0, 0]);
     }

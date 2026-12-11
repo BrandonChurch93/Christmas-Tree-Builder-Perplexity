@@ -1,11 +1,13 @@
 // Where ornaments may hang (kit/08-BUILD-ORDER.md, Phase 2, item 6; kit/03-METHOD.md, The ornaments).
-// An ornament hangs from a hang point, never touches another and keeps clear of the wire of the strand of lights
-// (kit/02-SUBJECT.md, Fit rules). Placing one puts it on the nearest hang point where it fits; "Fill tree" spreads
-// the current choice over free hang points evenly, larger ones lower, none touching. Everything here is a function
-// of the tree, the strand it carries, the design and a seed, so the film can replay it.
+// An ornament hangs from a hang point, never touches another and keeps clear of the wire of the strand of lights,
+// of the trunk, and of the base, the gifts and the garland of its own design (kit/02-SUBJECT.md, Fit rules and the
+// world's one rule: nothing passes through anything). Placing one puts it on the nearest hang point where it fits;
+// "Fill tree" spreads the current choice over free hang points evenly, larger ones lower, none touching. Everything
+// here is a function of the tree, what stands round it, the design and a seed, so the film can replay it.
 //
-// Every function that decides a place takes the strand right after the tree: the strand the design carries
-// (`strandFor` in ./trees), or null when the tree carries none. It is never left out, so no caller can forget the wire.
+// Every function that decides a place takes, right after the tree, what stands round it (`Around`): the bundle of
+// the design as shown (`aroundFor` in ./trees), or `strandOnly(strand)` for a caller that asks about the wire
+// alone. It is never left out, so no caller can forget the wire, the base, the gifts or the garland.
 import { familyOf, hangOrnament, removeOrnament, type Catalogue, type Design, type Ornament } from '../app/design';
 import * as exact from '../core/exact';
 import { hash01 } from '../core/random';
@@ -146,17 +148,17 @@ export function trimCrossings(tree: GrownTree, around: Around, cat: Catalogue, o
 
 /**
  * Whether something that is not another ornament stands where this one would hang: the wire of the strand the
- * design carries, or the trunk. Every function below that decides a place asks this one question, so a new
+ * design carries, the trunk, or the design's base, gifts or garland. Every function below that decides a place asks this one question, so a new
  * thing to keep clear of is added here once.
  */
-export function inTheWay(tree: GrownTree, strand: Strand | null, cat: Catalogue, o: Pick<Ornament, 'at' | 'design' | 'size'>): boolean {
-  return onWire(tree, strand, cat, o) || onTrunk(tree, cat, o);
+export function inTheWay(tree: GrownTree, around: Around, cat: Catalogue, o: Pick<Ornament, 'at' | 'design' | 'size'>): boolean {
+  return onWire(tree, around.strand, cat, o) || onTrunk(tree, cat, o) || onTrim(tree, around, cat, o);
 }
 
 /** True when the ornament can hang where it says: on the tree, on a free hang point, clear of the wire, touching nothing. `skip` is a hang point to leave out (the ornament being moved). */
-export function fitsAt(tree: GrownTree, strand: Strand | null, cat: Catalogue, ornaments: readonly Ornament[], o: Ornament, skip = -1): boolean {
+export function fitsAt(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], o: Ornament, skip = -1): boolean {
   if (!Number.isInteger(o.at) || o.at < 0 || o.at >= tree.hangCount) return false;
-  if (inTheWay(tree, strand, cat, o)) return false;
+  if (inTheWay(tree, around, cat, o)) return false;
   const space = spaceOf(tree, o, cat);
   for (const other of ornaments) {
     if (other.at === skip) continue;
@@ -168,7 +170,7 @@ export function fitsAt(tree: GrownTree, strand: Strand | null, cat: Catalogue, o
 }
 
 /** The hang point nearest in space to `at` where this kind of ornament fits, or -1 when it fits nowhere. */
-export function nearestFit(tree: GrownTree, strand: Strand | null, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1): number {
+export function nearestFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1): number {
   if (tree.hangCount === 0) return -1;
   const from = hangPoint(tree, Math.min(Math.max(0, Math.round(at)), tree.hangCount - 1));
   const order: { i: number; d: number }[] = [];
@@ -177,7 +179,7 @@ export function nearestFit(tree: GrownTree, strand: Strand | null, cat: Catalogu
     order.push({ i, d: exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z) });
   }
   order.sort((a, b) => a.d - b.d || a.i - b.i);
-  for (const { i } of order) if (fitsAt(tree, strand, cat, ornaments, { ...kind, at: i }, skip)) return i;
+  for (const { i } of order) if (fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) return i;
   return -1;
 }
 
@@ -202,10 +204,10 @@ export function fillCount(tree: GrownTree, ornaments: readonly Ornament[], cat: 
 /**
  * Hangs up to `count` more ornaments, spread evenly over the tree: each goes to the free hang point farthest from
  * every ornament already there, so a second fill lands between the first. The kinds take turns, so each is spread
- * over the whole tree. Sizes are graded by height. None touches another or lies in the way of the wire. Returns
+ * over the whole tree. Sizes are graded by height. None touches another or lies in the way of what stands round the tree. Returns
  * the new ornaments only, fewer than asked when the tree has no room left.
  */
-export function fillTree(tree: GrownTree, strand: Strand | null, cat: Catalogue, ornaments: readonly Ornament[], kinds: readonly Kind[], count: number, seed: number): Ornament[] {
+export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], kinds: readonly Kind[], count: number, seed: number): Ornament[] {
   const n = tree.hangCount;
   const out: Ornament[] = [];
   if (n === 0 || kinds.length === 0 || count <= 0) return out;
@@ -238,7 +240,7 @@ export function fillTree(tree: GrownTree, strand: Strand | null, cat: Catalogue,
     const o: Ornament = { ...kind, at: best, size: gradedSize(tree, best, kind.size, cat.ornamentSizes) };
     const space = spaceOf(tree, o, cat);
     blocked[best] = 1;
-    if (inTheWay(tree, strand, cat, o) || spaces.some((s) => touching(space, s))) continue;
+    if (inTheWay(tree, around, cat, o) || spaces.some((s) => touching(space, s))) continue;
     settle(o);
     out.push(o);
   }
@@ -266,29 +268,29 @@ export interface Placed {
 }
 
 /** Hangs one ornament on the hang point nearest to `at` where it fits. */
-export function placeOrnament(design: Design, tree: GrownTree, strand: Strand | null, cat: Catalogue, at: number, kind: Kind): Placed {
+export function placeOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, at: number, kind: Kind): Placed {
   if (design.ornaments.length >= cat.ornamentMax) return { design, at: -1 };
-  const to = nearestFit(tree, strand, cat, design.ornaments, at, kind);
+  const to = nearestFit(tree, around, cat, design.ornaments, at, kind);
   return to < 0 ? { design, at: -1 } : { design: hangOrnament(design, { ...kind, at: to }, cat), at: to };
 }
 
 /** Moves the ornament on `from` to the hang point nearest to `to` where it fits. Its own place counts as free. */
-export function moveOrnament(design: Design, tree: GrownTree, strand: Strand | null, cat: Catalogue, from: number, to: number): Placed {
+export function moveOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, from: number, to: number): Placed {
   const o = design.ornaments.find((x) => x.at === from);
   if (!o) return { design, at: -1 };
   const { at: _was, ...kind } = o;
-  const where = nearestFit(tree, strand, cat, design.ornaments, to, kind, from);
+  const where = nearestFit(tree, around, cat, design.ornaments, to, kind, from);
   if (where < 0) return { design, at: -1 };
   if (where === from) return { design, at: from };
   return { design: hangOrnament(removeOrnament(design, from), { ...kind, at: where }, cat), at: where };
 }
 
 /** Hangs a copy of the ornament on `at` on the nearest hang point where it fits. */
-export function copyOrnament(design: Design, tree: GrownTree, strand: Strand | null, cat: Catalogue, at: number): Placed {
+export function copyOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, at: number): Placed {
   const o = design.ornaments.find((x) => x.at === at);
   if (!o) return { design, at: -1 };
   const { at: _was, ...kind } = o;
-  return placeOrnament(design, tree, strand, cat, at, kind);
+  return placeOrnament(design, tree, around, cat, at, kind);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -315,13 +317,13 @@ export interface Hung {
 }
 
 /**
- * Hangs every wish on the tree, none touching, none in the way of the wire. Each ornament takes the hang point it asks for when it fits there,
+ * Hangs every wish on the tree, none touching, none in the way of what stands round it. Each ornament takes the hang point it asks for when it fits there,
  * else the nearest one where it fits, else the nearest one where it fits a size smaller. Larger ornaments choose
  * first, since they are the hardest to find room for. If some still find no room, the whole set is hung again with
  * its largest size taken one step down, and so on down to the smallest. What finds no room even then is counted in
  * `left` and is not hung: nothing is ever hung touching. A first rule, open to tuning.
  */
-export function hangAll(tree: GrownTree, strand: Strand | null, cat: Catalogue, wishes: readonly Wish[]): Hung {
+export function hangAll(tree: GrownTree, around: Around, cat: Catalogue, wishes: readonly Wish[]): Hung {
   const sizes = cat.ornamentSizes;
   const n = tree.hangCount;
   const sizeOf = wishes.map((w) => sizes.indexOf(w.kind.size));
@@ -344,7 +346,7 @@ export function hangAll(tree: GrownTree, strand: Strand | null, cat: Catalogue, 
       for (const size of tries) {
         const kind: Kind = { ...wish.kind, size };
         const fits = (i: number): OrnamentSpace | null => {
-          if (taken[i] || inTheWay(tree, strand, cat, { ...kind, at: i })) return null;
+          if (taken[i] || inTheWay(tree, around, cat, { ...kind, at: i })) return null;
           const space = spaceOf(tree, { ...kind, at: i }, cat);
           return spaces.some((s) => touching(space, s)) ? null : space;
         };
@@ -391,13 +393,13 @@ export interface Settled extends Omit<Hung, 'ornaments'> {
 }
 
 /**
- * Passes a design's ornaments through the rule on its own tree and strand, so a design that came from a link, a
- * saved copy or a hand, or one whose amount of lights has just changed, can never show two ornaments touching or
- * one in the way of the wire. A design that is already well hung comes back as it is.
+ * Passes a design's ornaments through the rule on its own tree and what stands round it, so a design that came from a link, a
+ * saved copy or a hand, or one whose lights, base, gifts or garland have just changed, can never show two ornaments touching or
+ * one in the way of the wire, the trunk, the base, the gifts or the garland. A design that is already well hung comes back as it is.
  */
-export function settleDesign(design: Design, tree: GrownTree, strand: Strand | null, cat: Catalogue): Settled {
+export function settleDesign(design: Design, tree: GrownTree, around: Around, cat: Catalogue): Settled {
   const all = design.ornaments.slice(0, cat.ornamentMax);
-  const hung = hangAll(tree, strand, cat, all.map(({ at, ...kind }) => ({ kind, at })));
+  const hung = hangAll(tree, around, cat, all.map(({ at, ...kind }) => ({ kind, at })));
   const { ornaments, ...counts } = hung;
   const same = all.length === design.ornaments.length && counts.moved === 0 && counts.shrunk === 0 && counts.left === 0;
   return { design: same ? design : { ...design, ornaments }, ...counts };
@@ -470,9 +472,9 @@ export function hangNear(tree: GrownTree, b: Bearing): number {
  * A design moved to another tree: another species, another height, or both. Each ornament goes to the place on
  * the new tree that matches where it hung on the old one (how high, which way round, how far out), never by its
  * hang point's number, which is another place on another tree. Then the set is hung by the rule, clear of the
- * wire of `strand`: the strand the design carries on the new tree, or null when it carries none there.
+ * wire, the base, the gifts and the garland of `around`: the bundle the design carries on the new tree.
  */
-export function changeTree(design: Design, from: GrownTree, to: GrownTree, strand: Strand | null, cat: Catalogue): Settled {
+export function changeTree(design: Design, from: GrownTree, to: GrownTree, around: Around, cat: Catalogue): Settled {
   const moved: Design = { ...design, species: to.species, heightFt: to.heightFt };
   if (from === to || (from.species === to.species && from.heightFt === to.heightFt)) return { design, moved: 0, shrunk: 0, left: 0 };
   const wishes: Wish[] = [];
@@ -480,13 +482,13 @@ export function changeTree(design: Design, from: GrownTree, to: GrownTree, stran
     if (at < 0 || at >= from.hangCount) continue;
     wishes.push({ kind, at: hangNear(to, bearingOf(from, at)) });
   }
-  const { ornaments, ...counts } = hangAll(to, strand, cat, wishes);
+  const { ornaments, ...counts } = hangAll(to, around, cat, wishes);
   return { design: { ...moved, ornaments }, ...counts, left: counts.left + (design.ornaments.length - wishes.length) };
 }
 
 /** One press of "Fill tree": the current choice, spread over the tree. */
-export function fillDesign(design: Design, tree: GrownTree, strand: Strand | null, cat: Catalogue, kind: Kind, seed: number): Design {
-  const more = fillTree(tree, strand, cat, design.ornaments, [kind], fillCount(tree, design.ornaments, cat), seed);
+export function fillDesign(design: Design, tree: GrownTree, around: Around, cat: Catalogue, kind: Kind, seed: number): Design {
+  const more = fillTree(tree, around, cat, design.ornaments, [kind], fillCount(tree, design.ornaments, cat), seed);
   if (!more.length) return design;
   return { ...design, ornaments: [...design.ornaments, ...more].sort((a, b) => a.at - b.at) };
 }

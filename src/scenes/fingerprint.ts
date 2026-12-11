@@ -9,7 +9,7 @@ import { treeBytes } from '../world/tree/grow';
 import { baseEdge, baseProfile, layNamedGarland, packGifts } from '../world/trim/standin';
 import { changeTree } from './placing';
 import { themeDesign } from './themes';
-import { strandFor, treeOf } from './trees';
+import { aroundFor, treeOf } from './trees';
 
 /** Inputs each exact function is marked over. */
 export const MATHS_INPUTS = 2000;
@@ -179,7 +179,7 @@ export function placeMarks(cat: Catalogue, defaults: Defaults, seed: number): Pl
     for (const h of cat.heightsFt) {
       if (s.id === first.species && h === first.heightFt) continue;
       const there = { ...first, species: s.id, heightFt: h };
-      moves[treeName(s.id, h)] = changeTree(first, from, treeOf(s.id, h, seed), strandFor(there, seed), cat).design.ornaments.map((o) => o.at);
+      moves[treeName(s.id, h)] = changeTree(first, from, treeOf(s.id, h, seed), aroundFor(there, seed), cat).design.ornaments.map((o) => o.at);
     }
   }
   return { maths: mathsMarks(), trees, strands, themes, moves };
