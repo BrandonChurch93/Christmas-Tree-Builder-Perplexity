@@ -1,6 +1,7 @@
 // The framing rule for each layout (kit/02-SUBJECT.md, Framing checks; Phase 2 work list, item 7).
 // Where the camera stands and what its lens is, so that the tree is whole and clear of the interface in any window:
-// right of the panel on a wide or a compact window, between the pills and the sheet on an upright tablet or a phone.
+// right of the panel on a wide or a compact window, above the sheet on an upright tablet or a phone, where the tree
+// stands under the pills and its topper rises between them.
 // A pure function of the window's size and the tree's height. Nothing here reads the page or draws.
 //
 // The camera always stands level and square to the back wall, at the same height and, where the window lets it, at the
@@ -22,6 +23,8 @@ export const HERO_TRUNK_AT = 0.6;
 export const EYE_ABOVE_MIDDLE = 0.107;
 /** Room kept above the tip of the leader for the tallest topper in its largest size, in metres (the stand-in Glass Spire stands 0.335 m above it). */
 export const TOPPER_ROOM = 0.34;
+/** The widest topper in its largest size reaches this far to either side of the leader, in metres (the stand-in Velvet Bow is 0.30 m wide). */
+export const TOPPER_HALF = 0.15;
 /** The floor round the trunk that must show with the tree: its base and its gifts (the rooms keep this much clear, `TREE_CLEARANCE`). */
 export const FLOOR_RADIUS = 1.0;
 /** The air kept between the tree and the edge of the free part of the window, as a share of the frame's width or height. */
@@ -63,8 +66,10 @@ export function placeInFrame(camera: FramedCamera, aspect: number, point: readon
  *
  * Panel at the left (wide, compact): the hero framing, with the trunk moved to the right just as far as it takes to
  * keep the floor round the tree clear of the panel, and the tree made smaller only when the window is too narrow.
- * Sheet: the trunk in the middle of the free part, the tree as large as fits between the pills and the sheet with
- * its topper and the floor round it in view.
+ * Sheet: the trunk in the middle of the free part, the tree as large as fits above the sheet with its topper and the
+ * floor round it in view. Where the widest topper passes between the pills (`free.between`), the room kept for a
+ * topper rises between them to the top of the frame and the tip of the tree itself stays under them, as the approved
+ * phone and upright tablet screens show it. Where it does not pass, the topper's room stays under the pills too.
  */
 export function frameTree(width: number, height: number, treeHeight: number, free: FreeArea = freeArea(width, height)): Framed {
   const { layout } = pickLayout(width, height);
@@ -117,15 +122,32 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
 
   // A sheet: the camera stands where the hero's does, in the middle, and the lens is as long as fits the tree in.
   const back = treeHeight / HERO_TREE_SHARE / (2 * half);
+  // How far above and below the horizon the frame must reach, as slopes from the lens: to the top of the topper's room,
+  // to the tip of the tree, and down to the nearest of the floor round it. And how far to each side.
   const up = (treeHeight + TOPPER_ROOM - eye) / back;
+  const tip = (treeHeight - eye) / back;
   const down = eye / Math.max(0.1, back - FLOOR_RADIUS);
   const side = FLOOR_RADIUS / Math.sqrt(Math.max(0.01, back * back - FLOOR_RADIUS * FLOOR_RADIUS));
-  const tall = Math.max(0.05, free.bottom - free.top - 2 * FRAME_MARGIN);
   const wide = Math.max(0.05, free.right - free.left - 2 * FRAME_MARGIN);
-  const lens = Math.max((up + down) / (2 * tall), side / (aspect * wide));
-  const topAt = free.top + FRAME_MARGIN + (tall - (up + down) / (2 * lens)) / 2;
-  const horizon = topAt + up / (2 * lens);
   const middle = (free.left + free.right) / 2;
+  const floorAt = free.bottom - FRAME_MARGIN;
+  const span = (top: number): number => Math.max(0.05, floorAt - top);
+  // The lens each limit asks for; a longer lens (a smaller number) makes the tree larger.
+  // Sides: the floor round the tree inside the free part's width.
+  // Under: the topper's room under the pills. Risen: the topper's room up to the top of the frame, the tip of the tree
+  // under the pills. Passing: the widest topper just passes between the pills, with the margin at its side.
+  const lensSides = side / (aspect * wide);
+  const lensUnder = (up + down) / (2 * span(free.top + FRAME_MARGIN));
+  const lensRisen = Math.max((up + down) / (2 * span(FRAME_MARGIN)), (tip + down) / (2 * span(free.top)));
+  const open = free.between ? Math.min(middle - free.between[0], free.between[1] - middle) - FRAME_MARGIN : 0;
+  const lensPassing = open > 0 ? TOPPER_HALF / (2 * aspect * back * open) : Infinity;
+  const lens = Math.max(lensSides, lensRisen, Math.min(lensPassing, lensUnder));
+  const rises = lens >= lensPassing;
+  // The horizon stands between the highest and the lowest place its limits leave it: they are one place where the
+  // limits above and below stop the tree, and where the sides or the pills stop it the tree stands in the middle.
+  const highest = rises ? Math.max(FRAME_MARGIN + up / (2 * lens), free.top + tip / (2 * lens)) : free.top + FRAME_MARGIN + up / (2 * lens);
+  const lowest = floorAt - down / (2 * lens);
+  const horizon = (highest + lowest) / 2;
   return {
     layout,
     free,

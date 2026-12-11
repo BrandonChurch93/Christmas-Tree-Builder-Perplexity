@@ -3,12 +3,13 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { growTree, reachAt, SKIRT_DROP, type GrownTree } from '../src/world/tree/grow';
 import { TREE_CLEARANCE } from '../src/world/rooms/plan';
-import { topperBox } from '../src/world/trim/standin';
+import { GIFT_SIZES, baseEdge, baseProfile, packGifts, topperBox } from '../src/world/trim/standin';
 import {
   FIRST_VIEW_ABOVE_MIDDLE, FIRST_VIEW_ASPECT, FIRST_VIEW_FOCAL_MM, FIRST_VIEW_TREE_SHARE, FIRST_VIEW_TRUNK_AT, firstViewCamera, inFrame,
 } from '../src/scenes/blockout';
 import {
-  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameTree, placeInFrame,
+  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_HALF, TOPPER_ROOM, frameTree, placeInFrame,
+  type Framed,
 } from '../src/scenes/framing';
 import { freeArea, pickLayout, PANEL_MAX_SHARE, SHEET_MAX_SHARE } from '../src/ui/layout';
 
@@ -53,6 +54,23 @@ function extent(t: GrownTree, w: number, h: number, free?: Parameters<typeof fra
   const f = extentOf(floor, t, w, h, free);
   return { x0: Math.min(tree.x0, f.x0), x1: Math.max(tree.x1, f.x1), y0: Math.min(tree.y0, f.y0), y1: Math.max(tree.y1, f.y1), tree };
 }
+/**
+ * How a frame holds the top of a tree: where the room kept for its topper begins (`zone`), where its tip stands, how
+ * far that room reaches to each side, whether it passes between the pills there, and the air left above the tree
+ * (0 where a limit above stops it): to the top of the frame and the pills' lower edge where the topper passes between
+ * the pills, to the pills' lower edge where it does not.
+ */
+function above(f: Framed, w: number, h: number, t: GrownTree): { zone: number; tip: number; left: number; right: number; passes: boolean; air: number } {
+  const at = (p: P): { x: number; y: number } => placeInFrame(f.camera, w / h, p);
+  const zone = at([0, t.height + TOPPER_ROOM, 0]).y;
+  const tip = at([0, t.height, 0]).y;
+  const left = at([-TOPPER_HALF, t.height, 0]).x;
+  const right = at([TOPPER_HALF, t.height, 0]).x;
+  const b = f.free.between;
+  const passes = !!b && left >= b[0] + FRAME_MARGIN - 1e-9 && right <= b[1] - FRAME_MARGIN + 1e-9;
+  const air = passes ? Math.min(zone - FRAME_MARGIN, tip - f.free.top) : zone - (f.free.top + FRAME_MARGIN);
+  return { zone, tip, left, right, passes, air };
+}
 
 describe('the part of the window left to the tree', () => {
   it('is what the mock leaves at the five screens', () => {
@@ -65,6 +83,11 @@ describe('the part of the window left to the tree', () => {
       tabletPortrait: [0, (3.5 * 16 * upright) / 1194, 1, 1 - (28 * 16 * upright) / 1194],
       phone: [0, (3.5 * 16) / 844, 1, 1 - (25.5 * 16) / 844],
     };
+    // Between the pills of a sheet layout: 0.75 rem of gap and 5.25 rem of pill at the left, 0.75 and 9.5 at the right.
+    const between: Record<string, [number, number]> = {
+      tabletPortrait: [(6 * 16 * upright) / 834, 1 - (10.25 * 16 * upright) / 834],
+      phone: [(6 * 16) / 390, 1 - (10.25 * 16) / 390],
+    };
     for (const [name, [l, t, r, b]] of Object.entries(want)) {
       const [w, h] = screens[name]!;
       const f = freeArea(w, h);
@@ -72,6 +95,10 @@ describe('the part of the window left to the tree', () => {
       expect(f.top, name).toBeCloseTo(t, 12);
       expect(f.right, name).toBeCloseTo(r, 12);
       expect(f.bottom, name).toBeCloseTo(b, 12);
+      if (between[name]) {
+        expect(f.between![0], name).toBeCloseTo(between[name]![0], 12);
+        expect(f.between![1], name).toBeCloseTo(between[name]![1], 12);
+      } else expect(f.between, name).toBeUndefined();
     }
   });
 
@@ -109,7 +136,25 @@ describe('the framing rule', () => {
     for (const t of trees) {
       expect(topperTop(t), `${t.species} ${t.heightFt} ft`).toBeLessThanOrEqual(t.height + TOPPER_ROOM);
       expect(t.reach, `${t.species} ${t.heightFt} ft`).toBeLessThan(FLOOR_RADIUS);
+      // The widest topper in its largest size, as it stands at turn 0, keeps inside the room kept at each side of the leader.
+      expect(Math.max(...cat.toppers.map((name) => topperBox(t, name, 'Large').width)) / 2, `${t.species} ${t.heightFt} ft`).toBeLessThanOrEqual(TOPPER_HALF + EPS);
     }
+  });
+
+  it('shows the floor as far as any base and any gift can reach, and not much farther', () => {
+    let farthest = 0;
+    for (const t of trees) {
+      for (const base of cat.bases) {
+        const edge = baseEdge(baseProfile(base, t));
+        farthest = Math.max(farthest, edge);
+        // A gift reaches no farther than its middle plus half its diagonal, at any turn.
+        for (let seed = 1; seed <= 60; seed++) {
+          for (const g of packGifts(t, edge, GIFT_SIZES, seed)) farthest = Math.max(farthest, Math.hypot(g.x, g.z) + Math.hypot(g.width, g.depth) / 2);
+        }
+      }
+    }
+    expect(farthest).toBeLessThanOrEqual(FLOOR_RADIUS);
+    expect(farthest).toBeGreaterThan(FLOOR_RADIUS - 0.15);
   });
 
   it('places a point as the scene camera does, and a shift moves the whole picture', () => {
@@ -177,25 +222,44 @@ describe('the framing rule', () => {
     expect(n).toBeGreaterThan(80);
   });
 
-  it('shows the whole tree from topper to base between the pills and the sheet, in any upright window', () => {
+  it('shows the whole tree from topper to base above the sheet and clear of the pills, in any upright window', () => {
     const windows: [number, number][] = [screens.tabletPortrait!, screens.phone!];
     for (const shapeOf of [0.45, 0.5, 0.5625, 0.62, 0.75, 1, 1.19]) for (let w = 320; w <= 1300; w += 140) windows.push([w, Math.round(w / shapeOf)]);
+    // And windows so narrow that the pills leave no way through at the trunk's place: there the topper stays under them.
+    windows.push([240, 520], [256, 480], [220, 300]);
     let n = 0;
+    let rose = 0;
+    let stayed = 0;
     for (const [w, h] of windows) {
       if (pickLayout(w, h).layout !== 'sheet') continue;
       n++;
       const free = freeArea(w, h);
       for (const t of trees) {
         const e = extent(t, w, h);
-        expect(e.y0, label(t, w, h)).toBeGreaterThanOrEqual(free.top + FRAME_MARGIN - 1e-6);
+        const f = frameTree(w, h, t.height);
+        const a = above(f, w, h, t);
+        // Nothing stands under the sheet, past the sides or over the top of the frame.
+        expect(e.y0, label(t, w, h)).toBeGreaterThanOrEqual(FRAME_MARGIN - 1e-6);
         expect(e.y1, label(t, w, h)).toBeLessThanOrEqual(free.bottom - FRAME_MARGIN + 1e-6);
         expect(e.x0, label(t, w, h)).toBeGreaterThanOrEqual(FRAME_MARGIN - 1e-6);
         expect(e.x1, label(t, w, h)).toBeLessThanOrEqual(1 - FRAME_MARGIN + 1e-6);
-        // As large as the free part lets it be: the room kept for it reaches the margin above and below, or at both sides.
-        const f = frameTree(w, h, t.height);
-        const top = placeInFrame(f.camera, w / h, [0, t.height + TOPPER_ROOM, 0]).y;
-        const tight = (Math.abs(top - (free.top + FRAME_MARGIN)) < 1e-6 && Math.abs(e.y1 - (free.bottom - FRAME_MARGIN)) < 1e-6)
-          || (Math.abs(e.x0 - FRAME_MARGIN) < 1e-4 && Math.abs(e.x1 - (1 - FRAME_MARGIN)) < 1e-4);
+        // Nothing stands under a pill. The tree itself stays under their lower edge; only the room kept for a topper
+        // rises above it, and only where the widest topper passes between the pills with the margin at each side.
+        expect(a.air, label(t, w, h)).toBeGreaterThanOrEqual(-1e-6);
+        expect(a.tip, label(t, w, h)).toBeGreaterThanOrEqual(free.top - 1e-6);
+        if (a.zone < free.top + FRAME_MARGIN - 1e-6) expect(a.passes, label(t, w, h)).toBe(true);
+        for (const p of shapes.get(t)!) {
+          const at = placeInFrame(f.camera, w / h, p);
+          if (at.y >= free.top - 1e-6) continue;
+          expect(at.x, label(t, w, h)).toBeGreaterThanOrEqual(free.between![0] + FRAME_MARGIN - 1e-6);
+          expect(at.x, label(t, w, h)).toBeLessThanOrEqual(free.between![1] - FRAME_MARGIN + 1e-6);
+        }
+        if (a.passes) rose++;
+        else stayed++;
+        // As large as the free part lets it be: stopped above and below, or at both sides, or by the pills at the topper's side.
+        const tight = (Math.abs(a.air) < 1e-6 && Math.abs(e.y1 - (free.bottom - FRAME_MARGIN)) < 1e-6)
+          || (Math.abs(e.x0 - FRAME_MARGIN) < 1e-4 && Math.abs(e.x1 - (1 - FRAME_MARGIN)) < 1e-4)
+          || (a.passes && (Math.abs(a.left - (free.between![0] + FRAME_MARGIN)) < 1e-6 || Math.abs(a.right - (free.between![1] - FRAME_MARGIN)) < 1e-6));
         expect(tight, label(t, w, h)).toBe(true);
         // The trunk stands in the middle, upright.
         expect(placeInFrame(f.camera, w / h, [0, 0, 0]).x).toBeCloseTo(0.5, 12);
@@ -203,6 +267,31 @@ describe('the framing rule', () => {
       }
     }
     expect(n).toBeGreaterThan(40);
+    expect(rose).toBeGreaterThan(400);
+    expect(stayed).toBeGreaterThanOrEqual(24);
+  });
+
+  it('lets the topper rise between the pills on the phone and the upright tablet, with the tree larger for it', () => {
+    for (const name of ['tabletPortrait', 'phone']) {
+      const [w, h] = screens[name]!;
+      const free = freeArea(w, h);
+      for (const t of trees) {
+        const f = frameTree(w, h, t.height);
+        const a = above(f, w, h, t);
+        const foot = placeInFrame(f.camera, w / h, [0, 0, 0]).y;
+        expect(a.passes, label(t, w, h)).toBe(true);
+        // The room kept for a topper begins above the pills' lower edge, and the tip of the tree stands under it.
+        expect(a.zone, label(t, w, h)).toBeLessThan(free.top);
+        expect(a.tip, label(t, w, h)).toBeGreaterThan(free.top);
+        // Larger than with the topper's room held under the pills (the same window, with no gap between the pills handed in).
+        const under = frameTree(w, h, t.height, { left: free.left, top: free.top, right: free.right, bottom: free.bottom });
+        const share = foot - a.tip;
+        const before = placeInFrame(under.camera, w / h, [0, 0, 0]).y - placeInFrame(under.camera, w / h, [0, t.height, 0]).y;
+        expect(share, label(t, w, h)).toBeGreaterThan(before * 1.1);
+        // Measured: 0.335 and 0.365 of the height on the phone (6 ft and 7.5 ft), 0.392 and 0.420 on the upright tablet.
+        expect(share, label(t, w, h)).toBeGreaterThan(name === 'phone' ? 0.33 : 0.39);
+      }
+    }
   });
 
   it('sees the tree from the same place on every screen: level, square to the back wall, at the hero\'s height', () => {
@@ -237,19 +326,19 @@ describe('the framing rule', () => {
       for (const t of trees) {
         const a = extent(t, w, h);
         const b = extent(t, w, h, down);
-        expect(b.y1 - b.y0, label(t, w, h)).toBeGreaterThan((a.y1 - a.y0) * 1.2);
+        // The least is a 6 ft tree on the phone, where the floor round the tree reaches the sides at 1.16 times the size at rest.
+        expect(b.y1 - b.y0, label(t, w, h)).toBeGreaterThan((a.y1 - a.y0) * 1.15);
         expect(b.y1, label(t, w, h)).toBeLessThanOrEqual(down.bottom - FRAME_MARGIN + 1e-6);
-        expect(b.y0, label(t, w, h)).toBeGreaterThanOrEqual(down.top + FRAME_MARGIN - 1e-6);
+        expect(b.y0, label(t, w, h)).toBeGreaterThanOrEqual(FRAME_MARGIN - 1e-6);
         expect(b.x0, label(t, w, h)).toBeGreaterThanOrEqual(FRAME_MARGIN - 1e-6);
         expect(b.x1, label(t, w, h)).toBeLessThanOrEqual(1 - FRAME_MARGIN + 1e-6);
         // Where the sides are what stops it, the tree stands in the middle of the free part, as much air above as below.
         if (Math.abs(b.x0 - FRAME_MARGIN) < 1e-4) {
           sidesStop++;
-          const top = placeInFrame(frameTree(w, h, t.height, down).camera, w / h, [0, t.height + TOPPER_ROOM, 0]).y;
-          const above = top - (down.top + FRAME_MARGIN);
-          expect(above, label(t, w, h)).toBeGreaterThan(0);
-          expect(above, label(t, w, h)).toBeCloseTo(down.bottom - FRAME_MARGIN - b.y1, 6);
-          if (above > 0.01) clearlyStopped++;
+          const air = above(frameTree(w, h, t.height, down), w, h, t).air;
+          expect(air, label(t, w, h)).toBeGreaterThan(0);
+          expect(air, label(t, w, h)).toBeCloseTo(down.bottom - FRAME_MARGIN - b.y1, 6);
+          if (air > 0.01) clearlyStopped++;
         }
       }
     }

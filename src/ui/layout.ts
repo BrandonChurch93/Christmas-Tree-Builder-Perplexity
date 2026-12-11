@@ -63,6 +63,13 @@ export const PANEL_REM: Readonly<Record<'wide' | 'compact', number>> = { wide: 3
 export const SHEET_REM: Readonly<Record<'tablet' | 'phone', number>> = { tablet: 28, phone: 25.5 };
 export const SHEET_BAR_REM = 2.75;
 /**
+ * How wide the pills along the top of a sheet layout are, by the mock's markup and measures. At the left one pill of two
+ * buttons (undo, redo). At the right the lights out pill (its mark and its switch) and a pill of one button (the
+ * camera), 0.625 rem apart. A button is 2.25 rem, a pill is padded 0.3125 rem at each end with a 1 px line round it, and
+ * the switch is 2.25 rem with 0.6 rem beside it: 5.125 rem and 9.225 rem before the lines, taken up to the next quarter rem.
+ */
+export const SHEET_PILLS_REM: Readonly<Record<'left' | 'right', number>> = { left: 5.25, right: 9.5 };
+/**
  * In a window too small for the mock's measures the panel never takes more than this share of the width and the sheet
  * at rest never more than this share of the height, so the tree always keeps room. Not from the mock: a rule of the build.
  */
@@ -75,11 +82,16 @@ export interface FreeArea {
   top: number;
   right: number;
   bottom: number;
+  /**
+   * With pills along the top: the part of the width that stays open between them, from its left edge to its right one.
+   * What is narrow enough to pass between the pills, a topper, may rise there above `top`. Left out: nothing may.
+   */
+  between?: readonly [number, number];
 }
 
 /**
  * The part of a window the interface at rest leaves to the tree. With the panel at the left: everything right of the
- * panel. With a sheet: everything between the pills along the top and the sheet.
+ * panel. With a sheet: everything between the pills along the top and the sheet, and the gap between the pills.
  */
 export function freeArea(width: number, height: number): FreeArea {
   const w = px(width);
@@ -88,7 +100,9 @@ export function freeArea(width: number, height: number): FreeArea {
   if (l.layout === 'sheet') {
     const sheet = Math.min(SHEET_MAX_SHARE, (SHEET_REM[l.size === 'tablet' ? 'tablet' : 'phone'] * l.remPx) / h);
     const top = Math.min(((INSET_REM.sheet + SHEET_BAR_REM) * l.remPx) / h, (1 - sheet) / 2);
-    return { left: 0, top, right: 1, bottom: 1 - sheet };
+    const inset = INSET_REM.sheet * l.remPx;
+    const between: [number, number] = [(inset + SHEET_PILLS_REM.left * l.remPx) / w, 1 - (inset + SHEET_PILLS_REM.right * l.remPx) / w];
+    return { left: 0, top, right: 1, bottom: 1 - sheet, between };
   }
   const left = Math.min(PANEL_MAX_SHARE, ((INSET_REM[l.layout] + PANEL_REM[l.layout]) * l.remPx) / w);
   return { left, top: 0, right: 1, bottom: 1 };
