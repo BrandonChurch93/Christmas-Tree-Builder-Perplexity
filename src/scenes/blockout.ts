@@ -1,10 +1,11 @@
 // The blockout: the scene built from a design, on stand-ins (kit/08-BUILD-ORDER.md, Phase 2).
 // Every part it draws is a stand-in from src/world/ and is named in `standIns`. Nothing here is the look.
 // It draws the tree, the strand's bulbs, the room, the ornaments a design carries, the garland, the topper, the base
-// and the gifts. Each is rebuilt only when what it is made from changes.
+// and the gifts. Each is rebuilt only when what it is made from changes. A change of design that is handed in to be
+// played is drawn moment by moment, as src/scenes/playing.ts says: the scene is built from a moment, not from a design.
 import * as THREE from 'three';
 import type { Config } from '../core/config';
-import { colourHex, familyOf, type Design } from '../app/design';
+import { colourHex, familyOf, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
@@ -15,12 +16,14 @@ import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
 import type { AppScene, StillCamera } from './scene';
-import { strandBulbs, strandOf, treeOf } from './trees';
+import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
+import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
+import { lampsBetween, showing, type ChangeCause } from './transitions';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
 
-export const BLOCKOUT_STANDINS = ['tree', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts'] as const;
+export const BLOCKOUT_STANDINS = ['tree', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts', 'dip'] as const;
 
 /** The first view's lens: a 28 mm, the hero wide of the cut (cut/shots.json). */
 export const FIRST_VIEW_FOCAL_MM = 28;
@@ -95,10 +98,24 @@ export interface BlockoutCounts {
 
 export interface BlockoutScene extends AppScene {
   counts: BlockoutCounts;
+  /** The design the scene shows or is on its way to: the newest one it was handed. */
   design: Design;
+  /** Shows a design at once, with nothing played: what a still needs. */
   setDesign(design: Design): void;
   view: View;
+  /** Shows a view at once: the room lamps do not fade. */
   setView(view: View): void;
+  /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
+  readonly moment: Moment;
+  /**
+   * A change of design, handed in with what caused it and when it was asked for on the app clock (the scene's own time
+   * when left out). It is played by the transition rules. Changes are handed in in order of time.
+   */
+  play(next: Design, cause: ChangeCause, at?: number): void;
+  /** A view handed in with its time on the app clock: when it switches the lights out or on, the room lamps fade from where they stand. */
+  playView(next: View, at?: number): void;
+  /** Reduced motion on or off. Whatever plays ends at once, on the newest design asked for. */
+  setReduced(reduced: boolean): void;
 }
 
 /** What hangs on the tree is drawn this much brighter than the twigs; a topper with its glow on is drawn at least this bright. Blockout tuning. */
@@ -116,25 +133,43 @@ export function roomLevel(lamps: number): number {
   return 0.12 + 0.88 * Math.pow(share, 1.4);
 }
 
+/** The sheet that draws the dip stands this far before the lens, in metres. */
+const DIP_AHEAD = 0.1;
+
 export function createBlockout(config: Config, first: Design): BlockoutScene {
   const scene = new THREE.Scene();
   scene.name = 'blockout (stand-in)';
   scene.background = new THREE.Color(0x050608);
   const camera = new THREE.PerspectiveCamera(verticalFovDeg(FIRST_VIEW_FOCAL_MM, FIRST_VIEW_ASPECT), FIRST_VIEW_ASPECT, 0.05, 60);
+  const cat = config.catalogue;
 
   // A tree is grown once for its species and height, then kept: the same tree the placing rule hangs ornaments on.
   const treeFor = (species: string, heightFt: number): GrownTree => treeOf(species, heightFt, config.seed);
+  const rise = hangRise(config.seed);
 
-  let design = first;
-  let view: View = openingView(config.catalogue);
+  // The changes of design the scene was handed, and what it draws of them now.
+  let play: Play = settledOn(first);
+  let moment: Moment = wholeMoment(first);
+  let view: View = openingView(cat);
+  // While the room lamps fade after the Lights out switch: the setting they left, and when on the app clock.
+  let lampsFrom: { level: number; at: number } | null = null;
   // The tree and everything that hangs on it turn together on the stand. The room, the base and the gifts stay.
   const turned = new THREE.Group();
   turned.name = 'turned with the tree';
   scene.add(turned);
-  let tree: GrownTree = treeFor(design.species, design.heightFt);
+  let tree: GrownTree = treeFor(first.species, first.heightFt);
   let treeMesh: StandInTree | null = null;
-  let bulbs: StandInBulbs | null = null;
+  // The strands drawn, by what each is made from: one at rest, two while a new one climbs past an old one.
+  const strands = new Map<string, { bulbs: StandInBulbs; motion: string }>();
   let room: StandInRoom | null = null;
+  // The dip through dark of a change of room: one black sheet before the lens, as dark as the moment says, in the scene
+  // only while the picture is darkened. STAND-IN.
+  const dipMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+  const dip = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dipMaterial);
+  dip.name = 'the dip (stand-in)';
+  dip.userData = { standIn: true, part: 'dip' };
+  dip.renderOrder = 999;
+  dip.frustumCulled = false;
   // A part that hangs on the tree or stands by it: what it was made from, and the stand-in drawn for it.
   interface Slot<T extends StandInPart> {
     key: string;
@@ -159,106 +194,160 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     s.key = key;
   };
   let treeKey = '';
-  let bulbKey = '';
   let roomKey = '';
+  // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
+  let hung: readonly Ornament[] | null = null;
+  let hungOn = '';
   let time = 0;
   const target = new THREE.Vector3();
+  const ahead = new THREE.Vector3();
   let focus = 4;
 
   const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, bulbs: 0, ornaments: 0, garland: 0, gifts: 0, species: '', heightFt: 0, room: '' };
 
+  // The lamp setting drawn now: the one the room and the view ask for, or on its way there after the switch.
+  const lampsNow = (): number => {
+    const to = lampsShown(moment.room, view);
+    return lampsFrom === null ? to : lampsBetween(lampsFrom.level, to, time - lampsFrom.at);
+  };
+
   const light = (): void => {
-    const level = roomLevel(lampsShown(design, view));
+    const r = moment.room;
+    const level = roomLevel(lampsNow());
     room?.setLevel(level);
-    room?.setSwitches(design.switches);
+    room?.setSwitches(r.switches);
     // The unlit tree takes the room's level, a little more while its own bulbs are on, and what the room's
     // fire, stove or colour wheel throws on it while that switch is on.
-    const lift = roomPlan(design.room).treeLift;
-    const thrown = (design.switches[0] ? lift[0] : 0) + (design.switches[1] ? lift[1] : 0);
-    const lit = bulbs !== null && bulbs.count > 0;
+    const lift = roomPlan(r.room).treeLift;
+    const thrown = (r.switches[0] ? lift[0] : 0) + (r.switches[1] ? lift[1] : 0);
+    let lit = false;
+    for (const s of strands.values()) if (s.bulbs.shown > 0) lit = true;
     const treeLevel = Math.min(1, level * 0.9 + (lit ? 0.22 : 0.04) + thrown);
     treeMesh?.setLevel(treeLevel);
     // What hangs on the tree is drawn a little brighter than the twigs, so it reads against them.
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
     ornaments.part?.setLevel(dressed);
     garland.part?.setLevel(dressed);
-    topper.part?.setLevel(design.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) : dressed);
+    topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) : dressed);
     // What stands on the floor takes the room's level, and a little from the tree while its bulbs are on.
     const floor = Math.min(1, level + (lit ? 0.1 : 0) + thrown);
     base.part?.setLevel(floor);
     gifts.part?.setLevel(floor);
-    bulbs?.setTime(time, design.motion);
+    for (const s of strands.values()) s.bulbs.setTime(time, s.motion);
   };
 
-  const build = (): void => {
-    const nextTree = `${design.species}:${design.heightFt}`;
+  // Builds what a moment draws. Each part is rebuilt only when what it is made from changes.
+  const draw = (m: Moment): void => {
+    moment = m;
+    const nextTree = `${m.tree.species}:${m.tree.heightFt}`;
     if (nextTree !== treeKey) {
       if (treeMesh) {
         turned.remove(treeMesh.group);
         treeMesh.dispose();
       }
-      tree = treeFor(design.species, design.heightFt);
+      tree = treeFor(m.tree.species, m.tree.heightFt);
       treeMesh = buildStandInTree(tree);
       turned.add(treeMesh.group);
       treeKey = nextTree;
     }
-    // The bulbs of the strand the design carries: the same kept strand the placing rule keeps ornaments clear of.
-    const drawn = strandBulbs(design);
-    const nextBulbs = `${treeKey}:${drawn}:${design.bulb}:${design.lightColour}:${design.customLight}`;
-    if (nextBulbs !== bulbKey) {
-      if (bulbs) {
-        turned.remove(bulbs.mesh);
-        bulbs.dispose();
-        bulbs = null;
-      }
-      if (drawn > 0) {
-        bulbs = buildStandInBulbs(strandOf(design.species, design.heightFt, drawn, config.seed), design.bulb, setColours(design.lightColour, design.customLight));
-        turned.add(bulbs.mesh);
-      }
-      bulbKey = nextBulbs;
+    // The bulbs of each strand the moment draws, cut at its line: the same kept strands the placing rule keeps
+    // ornaments clear of. Two shares of one and the same strand are drawn as one.
+    const wanted = new Map<string, { of: Design; bulbs: number; from: number; to: number }>();
+    for (const s of m.strands) {
+      const n = strandBulbs(s.of);
+      if (n <= 0) continue;
+      const key = `${s.of.species}:${s.of.heightFt}:${n}:${s.of.bulb}:${s.of.lightColour}:${s.of.customLight}`;
+      const had = wanted.get(key);
+      if (had) {
+        had.from = Math.min(had.from, s.from);
+        had.to = Math.max(had.to, s.to);
+      } else wanted.set(key, { of: s.of, bulbs: n, from: s.from, to: s.to });
     }
-    if (design.room !== roomKey) {
+    for (const [key, s] of strands) {
+      if (wanted.has(key)) continue;
+      turned.remove(s.bulbs.mesh);
+      s.bulbs.dispose();
+      strands.delete(key);
+    }
+    for (const [key, w] of wanted) {
+      let s = strands.get(key);
+      if (!s) {
+        s = { bulbs: buildStandInBulbs(strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, setColours(w.of.lightColour, w.of.customLight)), motion: w.of.motion };
+        turned.add(s.bulbs.mesh);
+        strands.set(key, s);
+      }
+      s.motion = w.of.motion;
+      s.bulbs.setShown(w.from, w.to);
+    }
+    if (m.room.room !== roomKey) {
       if (room) {
         scene.remove(room.group);
         room.dispose();
       }
-      room = buildStandInRoom(roomPlan(design.room));
+      room = buildStandInRoom(roomPlan(m.room.room));
       scene.add(room.group);
-      roomKey = design.room;
+      roomKey = m.room.room;
     }
-    const cat = config.catalogue;
-    swap(ornaments, `${treeKey}|${design.ornaments.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}`).join(',')}`, () =>
-      design.ornaments.length === 0
-        ? null
-        : buildStandInOrnaments(
-            tree,
-            design.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat) })),
-          ),
-    );
-    swap(garland, `${treeKey}|${design.garland ?? ''}|${design.drape}|${design.rows}`, () =>
-      design.garland === null ? null : buildStandInGarland(tree, design.garland, design.drape, design.rows),
-    );
-    swap(topper, `${treeKey}|${design.topper}|${design.topperSize}`, () => buildStandInTopper(tree, design.topper, design.topperSize));
-    swap(base, `${treeKey}|${design.base}`, () => buildStandInBase(tree, design.base));
-    swap(gifts, `${treeKey}|${design.base}|${design.gifts}|${design.paper}`, () => {
-      if (design.gifts <= 0) return null;
-      const paper = cat.papers.find((p) => p[0] === design.paper) ?? cat.papers[0]!;
-      return buildStandInGifts(packGifts(tree, baseEdge(baseProfile(design.base, tree)), design.gifts, config.seed), [paper[1], paper[2]]);
+    if (m.ornaments !== hung || treeKey !== hungOn) {
+      const list = m.ornaments;
+      swap(ornaments, `${treeKey}|${list.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}`).join(',')}`, () =>
+        list.length === 0
+          ? null
+          : buildStandInOrnaments(
+              tree,
+              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat) })),
+            ),
+      );
+      hung = list;
+      hungOn = treeKey;
+    }
+    // A part that is one piece is one design's or nobody's: the tree stands without it until its turn comes.
+    const g = m.garland;
+    swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildStandInGarland(tree, g.garland, g.drape, g.rows)));
+    const tp = m.topper;
+    swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildStandInTopper(tree, tp.topper, tp.topperSize)));
+    const bs = m.base;
+    swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildStandInBase(tree, bs.base)));
+    swap(gifts, `${treeKey}|${bs ? `${bs.base}|${bs.gifts}|${bs.paper}` : 'none'}`, () => {
+      if (bs === null || bs.gifts <= 0) return null;
+      const paper = cat.papers.find((q) => q[0] === bs.paper) ?? cat.papers[0]!;
+      return buildStandInGifts(packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed), [paper[1], paper[2]]);
     });
+    // The tree's own turn while it changes is added to the view's.
+    turned.rotation.y = viewTurn(view) + (m.turn * Math.PI) / 180;
+    dipMaterial.opacity = Math.min(1, Math.max(0, m.dark));
+    if (dipMaterial.opacity > 0 && dip.parent === null) scene.add(dip);
+    if (dipMaterial.opacity <= 0 && dip.parent !== null) scene.remove(dip);
     light();
     const dressing = [ornaments.part, garland.part, topper.part, base.part, gifts.part];
-    counts.triangles = (treeMesh?.triangles ?? 0) + (bulbs?.triangles ?? 0) + (room?.triangles ?? 0) + dressing.reduce((sum, p) => sum + (p?.triangles ?? 0), 0);
-    counts.meshes = 2 + (bulbs ? 1 : 0) + (room?.group.children.length ?? 0) + dressing.reduce((sum, p) => sum + (p?.meshes ?? 0), 0);
+    let bulbCount = 0;
+    let bulbTriangles = 0;
+    for (const s of strands.values()) {
+      bulbCount += s.bulbs.shown;
+      bulbTriangles += s.bulbs.count > 0 ? (s.bulbs.triangles / s.bulbs.count) * s.bulbs.shown : 0;
+    }
+    counts.triangles = (treeMesh?.triangles ?? 0) + bulbTriangles + (room?.triangles ?? 0) + dressing.reduce((sum, q) => sum + (q?.triangles ?? 0), 0);
+    counts.meshes = 2 + strands.size + (dip.parent !== null ? 1 : 0) + (room?.group.children.length ?? 0) + dressing.reduce((sum, q) => sum + (q?.meshes ?? 0), 0);
     counts.limbs = tree.limbCount;
     counts.twigs = tree.twigCount;
     counts.hangs = tree.hangCount;
-    counts.bulbs = bulbs?.count ?? 0;
+    counts.bulbs = bulbCount;
     counts.ornaments = ornaments.part?.count ?? 0;
     counts.garland = garland.part?.count ?? 0;
     counts.gifts = gifts.part?.count ?? 0;
-    counts.species = design.species;
-    counts.heightFt = design.heightFt;
-    counts.room = design.room;
+    counts.species = m.tree.species;
+    counts.heightFt = m.tree.heightFt;
+    counts.room = m.room.room;
+  };
+
+  // What the rules say is drawn at the scene's time. With reduced motion a change is one cross-fade of two pictures,
+  // and one scene cannot draw two pictures at once: the blockout shows the old design up to the half of the fade and
+  // the new one after it. STAND-IN for the cross-fade; the moment still carries how far the fade has come.
+  const momentNow = (): Moment => {
+    const p = advance(play, time, cat);
+    if (p.from === null) return wholeMoment(p.to);
+    const m = partsAt(p.from, p.to, showing(p.change, time - p.at, p.reduced), rise);
+    return m.fade !== null && m.fade < 0.5 ? { ...wholeMoment(p.from), fade: m.fade } : m;
   };
 
   const api: BlockoutScene = {
@@ -268,41 +357,69 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     standIns: BLOCKOUT_STANDINS,
     fixedCamera: null,
     get design() {
-      return design;
+      const p = advance(play, time, cat);
+      return p.next ? p.next.design : p.to;
     },
     setDesign(next: Design) {
-      design = next;
-      build();
+      play = settledOn(next, play.reduced);
+      draw(wholeMoment(next));
     },
     get view() {
       return view;
     },
     setView(next: View) {
+      lampsFrom = null;
       view = next;
-      turned.rotation.y = viewTurn(view);
-      light();
+      draw(moment);
+    },
+    get moment() {
+      return moment;
+    },
+    play(next: Design, cause: ChangeCause, at: number = time) {
+      play = ask(play, next, cause, at, cat);
+      draw(momentNow());
+    },
+    playView(next: View, at: number = time) {
+      if (next.lightsOut !== view.lightsOut) {
+        const to = lampsShown(moment.room, view);
+        lampsFrom = { level: lampsFrom === null ? to : lampsBetween(lampsFrom.level, to, at - lampsFrom.at), at };
+      }
+      view = next;
+      draw(moment);
+    },
+    setReduced(reduced: boolean) {
+      const p = advance(play, time, cat);
+      play = settledOn(p.next ? p.next.design : p.to, reduced);
+      draw(momentNow());
     },
     setTime(t: number) {
       time = t;
+      draw(momentNow());
       const fc = api.fixedCamera ?? viewCamera(tree.height, view);
       camera.position.set(...fc.position);
       target.set(...fc.target);
       camera.fov = fc.fov;
       camera.lookAt(target);
       focus = fc.focus ?? Math.max(0.2, camera.position.distanceTo(target));
-      bulbs?.setTime(t, design.motion);
+      // The dip's sheet stands square before the lens, wherever the camera is.
+      camera.getWorldDirection(ahead);
+      dip.position.copy(camera.position).addScaledVector(ahead, DIP_AHEAD);
+      dip.quaternion.copy(camera.quaternion);
     },
     lens() {
       return { aperture: api.fixedCamera ? api.fixedCamera.aperture : 0, focus };
     },
     dispose() {
       treeMesh?.dispose();
-      bulbs?.dispose();
+      for (const s of strands.values()) s.bulbs.dispose();
+      strands.clear();
       room?.dispose();
       for (const s of [ornaments, garland, topper, base, gifts]) s.part?.dispose();
+      dip.geometry.dispose();
+      dipMaterial.dispose();
     },
   };
-  build();
+  draw(moment);
   api.setTime(0);
   return api;
 }
