@@ -47,6 +47,12 @@ export interface FilmSubjects {
   ornament: V3;
   /** The ball S10 pushes in on. */
   ball: V3;
+  /** How far the tree reaches from its trunk at its widest, in metres: where its skirt ends. */
+  treeReach: number;
+  /** How wide the bulb of the bulb macros is drawn, in metres. */
+  bulbWidth: number;
+  /** The front end of the room's left wall, in metres from the trunk; null where the room has none. */
+  leftEnd: V3 | null;
 }
 
 const ASPECT = 16 / 9;
@@ -95,6 +101,27 @@ export const CARD_FOCUS = 0.3;
 /** The whip pans start this far off the tree, in degrees, and land inside this share of a beat. */
 export const WHIP_FROM_DEG = -70;
 export const WHIP_BEATS = 0.8;
+
+/** A bulb of the bulb macros takes this share of the frame's height, whatever its size, and the lens comes no nearer than this, in metres. */
+export const BULB_SHARE = 0.45;
+export const BULB_NEAREST = 0.06;
+
+/** The lens of S09 stands this far outside the skirt, in metres, and this high off the floor. */
+export const STAR_LENS_OUTSIDE = 0.15;
+export const STAR_LENS_UP = 0.2;
+
+/** How far a whip may start off its aim, in degrees below 0: no farther than where the left edge of the frame meets a point of the room. */
+function whipFrom(eye: V3, aim: V3, end: V3 | null, fov: number): number {
+  if (!end) return WHIP_FROM_DEG;
+  const ax = aim[0] - eye[0], az = aim[2] - eye[2];
+  const ex = end[0] - eye[0], ez = end[2] - eye[2];
+  // The angle from the aim round to the point, to the lens's left, in the level plane.
+  const toEnd = exact.atan2(ax * ez - az * ex, ax * ex + az * ez) / RAD;
+  const halfWide = exact.atan(exact.tan((fov * RAD) / 2) * ASPECT) / RAD;
+  // The point lies to the right of the aim, or behind the lens: nothing limits the whip.
+  if (!(toEnd < 0)) return WHIP_FROM_DEG;
+  return Math.max(WHIP_FROM_DEG, Math.min(0, toEnd + halfWide));
+}
 
 /** The distance at which a tree of a height fills a share of the frame's height through a lens. */
 function distanceFor(treeHeight: number, share: number, fov: number): number {
@@ -154,8 +181,9 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
     }
     case 'S04': {
       // Four locked set-ups, one a beat: the bulb on the left third, the right third, the left, the right.
+      // The lens stands where the bulb takes one share of the frame's height, so a large bulb is not a wall of light.
       const i = Math.min(3, Math.floor(local / beat + 1e-6));
-      const away = [0.09, 0.2, 0.15, 0.3][i]!;
+      const away = Math.max(BULB_NEAREST, s.bulbWidth / BULB_SHARE / (2 * exact.tan((fov * RAD) / 2)));
       return macro(s.bulb, away, 0, (i % 2 === 0 ? 1 : -1) * (frameWidth(away) / 6));
     }
     case 'S05': {
@@ -189,7 +217,10 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       // Locked on the floor by the skirt, 0.2 m up, looking up the tree. A small settle as the star seats on its cue.
       const since = local - cueAt(shot, 1, fps);
       const settle = since >= 0 ? 0.02 * exact.exp(-since * 8) : 0;
-      const eye: V3 = [0.62, 0.2 - settle, 1.75];
+      // Beside the skirt: just outside the tree's widest reach, on the line the lens stood on before.
+      const out = s.treeReach + STAR_LENS_OUTSIDE;
+      const side = exact.hypot(0.62, 1.75);
+      const eye: V3 = [(0.62 / side) * out, STAR_LENS_UP - settle, (1.75 / side) * out];
       const top: V3 = [0, h, 0];
       return make(eye, [0, h * 0.86, 0], dist(eye, top));
     }
@@ -233,7 +264,8 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       const back = distanceFor(h, 0.66, fov);
       const eye: V3 = [lerp(-0.6, -0.2, u), 1.3, back];
       const aim: V3 = [0, h / 2, 0];
-      const off = WHIP_FROM_DEG * (1 - easeOut(local / (WHIP_BEATS * beat)));
+      // The whip starts on the room: the left edge of its first frame is no farther left than the front end of the left wall.
+      const off = whipFrom(eye, aim, s.leftEnd, fov) * (1 - easeOut(local / (WHIP_BEATS * beat)));
       return make(eye, panned(eye, aim, off), dist(eye, aim));
     }
     case 'S18':

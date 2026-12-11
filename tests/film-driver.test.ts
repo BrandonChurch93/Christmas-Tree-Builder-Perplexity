@@ -6,7 +6,13 @@ import type { ShotsFile } from '../src/film/cut';
 import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
-import { createFilmDriver } from '../src/scenes/filmDriver';
+import { familyOf } from '../src/app/design';
+import { BULB_SHARE, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, ballsOf, createFilmDriver, filmSubjects } from '../src/scenes/filmDriver';
+import { treeOf } from '../src/scenes/trees';
+import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
+import { ornamentCentre } from '../src/world/ornaments/standin';
+import { ROOM_SIZE, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
 import { firstView } from '../src/scenes/themes';
 
@@ -119,5 +125,74 @@ describe('the film on the scene', () => {
     const seen = new Set<string>();
     for (let f = s18.startFrame; f < s18.endFrame; f++) seen.add(driver(f / fps).design.snow);
     expect([...seen]).toEqual(['none', 'light', 'heavy']);
+  });
+  it('finds the ball of S10 by what it is, so it holds when the order of the design changes', () => {
+    const cat = config.catalogue;
+    const s10 = shot('S10');
+    const fr = driver((s10.startFrame + 30) / fps);
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const hangs = (o: { at: number; size: string }) => ornamentCentre(tree, { at: o.at, family: BALL_FAMILY, size: o.size });
+    const ball = fr.design.ornaments.find((o) => JSON.stringify(hangs(o)) === JSON.stringify(fr.subject))!;
+    expect(ball).toBeDefined();
+    expect(familyOf(ball.design, cat)).toBe(BALL_FAMILY);
+    expect(ball.colour).toBe(BALL_COLOUR);
+    expect(ball.finish).toBe(BALL_FINISH);
+    // The same design with its ornaments in another order, and with other ornaments put before them: the same ball.
+    const subjects = filmSubjects(fr.design, config);
+    expect(subjects.ball).toEqual(fr.subject);
+    const turned = { ...fr.design, ornaments: [...fr.design.ornaments].reverse() };
+    expect(filmSubjects(turned, config).ball).toEqual(subjects.ball);
+    const rotated = { ...fr.design, ornaments: [...fr.design.ornaments.slice(17), ...fr.design.ornaments.slice(0, 17)] };
+    expect(filmSubjects(rotated, config).ball).toEqual(subjects.ball);
+    // A design with no gold ball takes a ball of another colour before anything that is no ball.
+    const noGold = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => o.colour !== BALL_COLOUR) };
+    expect(ballsOf(noGold, cat).length).toBeGreaterThan(0);
+    expect(ballsOf(noGold, cat).every((o) => familyOf(o.design, cat) === BALL_FAMILY)).toBe(true);
+    expect(ballsOf(noGold, cat).map(hangs)).toContainEqual(filmSubjects(noGold, config).ball);
+    // With no ball at all there is still a subject.
+    const none = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => familyOf(o.design, cat) !== BALL_FAMILY) };
+    expect(ballsOf(none, cat)).toEqual([]);
+    expect(filmSubjects(none, config).ball).toHaveLength(3);
+  });
+
+  it('frames each bulb of S04 at one share of the frame height, whatever its size', () => {
+    const s04 = shot('S04');
+    const beat = 60 / config.film.bpm;
+    const tan = Math.tan((s04.lens.verticalFovDeg * Math.PI) / 360);
+    const styles: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const fr = driver(s04.startFrame / fps + i * beat + 0.1);
+      styles.push(fr.design.bulb);
+      const width = STANDIN_BULB_WIDTH[fr.design.bulb]!;
+      expect(width / (2 * fr.camera.focus * tan), fr.design.bulb).toBeCloseTo(BULB_SHARE, 9);
+    }
+    expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
+  });
+
+  it('puts the lens of S09 beside the skirt, with the star in the upper middle of the frame', () => {
+    const s09 = shot('S09');
+    const fr = driver(s09.startFrame / fps);
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const [x, y, z] = fr.camera.position;
+    expect(Math.hypot(x, z)).toBeCloseTo(tree.reach + STAR_LENS_OUTSIDE, 9);
+    expect(y).toBeCloseTo(0.2, 9);
+    const star = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height, 0])!;
+    expect(star.x).toBeCloseTo(0.5, 9);
+    expect(star.y).toBeGreaterThan(0.08);
+    expect(star.y).toBeLessThan(0.5);
+  });
+
+  it('starts the whip of S17 on the room: the left edge of its first frame is on the left wall, not past its front end', () => {
+    const s17 = shot('S17');
+    const fr = driver(s17.startFrame / fps);
+    const end = inWorld(roomPlan('cabin'), [0, 0, ROOM_SIZE.depth]);
+    const at = placeInFilmFrame(fr.camera, 16 / 9, [end[0], fr.camera.position[1], end[2]])!;
+    // The front end of the left wall stands at the left edge of the frame, or outside it.
+    expect(at.x).toBeLessThanOrEqual(1e-6);
+    expect(at.x).toBeGreaterThan(-0.05);
+    // The whip still lands on the framing of the shot inside its first beat.
+    const landed = driver(s17.startFrame / fps + 60 / config.film.bpm);
+    expect(landed.camera.target[0]).toBeCloseTo(0, 6);
+    expect(WHIP_FROM_DEG).toBeLessThan(0);
   });
 });

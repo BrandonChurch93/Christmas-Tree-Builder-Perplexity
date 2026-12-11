@@ -3,13 +3,16 @@
 // cameras, the light cues and the interface cues (src/film/) to a design, so the film is drawn from the same scene
 // the app shows. A pure function of the time: any frame alone, in any order, the same on every run.
 import type { Config } from '../core/config';
-import type { Design, Ornament } from '../app/design';
+import { familyOf, type Catalogue, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
 import { type FilmCamera, type FilmSubjects, type V3, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
 import { type InterfaceState, shotInterface } from '../film/interfaceCues';
 import { type FilmLook, shotLook } from '../film/looks';
 import { type Timeline, shotAtFrame } from '../film/timeline';
+import { STANDIN_BULB_WIDTH } from '../world/lights/standin';
 import { BULB_FLOATS } from '../world/lights/strand';
+import { ROOM_SIZE, inWorld, roomPlan } from '../world/rooms/plan';
+import { ornamentCentre } from '../world/ornaments/standin';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { firstViewCamera } from './blockout';
 import { editDesign, type Edit } from './edits';
@@ -47,8 +50,24 @@ export function nearestToLens(points: readonly V3[], low: number, high: number):
   return best;
 }
 
+/**
+ * The ball S10 pushes in on is found by what it is, never by its place in the design's list: an ornament of this
+ * family (the glass balls), in this colour and this finish by choice, then in this colour, then any of the family.
+ */
+export const BALL_FAMILY = 'glass';
+export const BALL_COLOUR = 'Gold';
+export const BALL_FINISH = 'Mirror';
+
+/** The ornaments of a design that may be the ball of S10, best choice first; empty when the design hangs no ball. */
+export function ballsOf(design: Design, cat: Catalogue): Ornament[] {
+  const balls = design.ornaments.filter((o) => familyOf(o.design, cat) === BALL_FAMILY);
+  const gold = balls.filter((o) => o.colour === BALL_COLOUR);
+  const mirror = gold.filter((o) => o.finish === BALL_FINISH);
+  return mirror.length ? mirror : gold.length ? gold : balls;
+}
+
 /** What the cameras look at on the tree a design stands on. */
-export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'formats'>): FilmSubjects {
+export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'formats' | 'catalogue'>): FilmSubjects {
   const tree: GrownTree = treeOf(design.species, design.heightFt, config.seed);
   const h = tree.height;
   const hangs: V3[] = [];
@@ -63,7 +82,17 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const fallback: V3 = [0, h * 0.5, tree.reach * 0.5];
   const twig = nearestToLens(hangs, h * 0.45, h * 0.6) ?? fallback;
   const ornament = nearestToLens(hung, h * 0.4, h * 0.62) ?? twig;
-  const ball = nearestToLens(hung.filter((p) => p !== ornament), h * 0.3, h * 0.55) ?? ornament;
+  // The ball: a ball by its family, the one nearest the lens in its band of heights, then the nearest ball at any
+  // height. Only a design with no ball at all falls back to the nearest other ornament.
+  const at = (o: Ornament): V3 => { const p = hangPoint(tree, o.at); return [p.x, p.y, p.z]; };
+  const found = ballsOf(design, config.catalogue).map((o) => ({ o, p: at(o) })).filter(({ p }) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]);
+  const balls = found.map(({ p }) => p);
+  const hangsAt = nearestToLens(balls, h * 0.3, h * 0.55) ?? nearestToLens(balls, 0, h);
+  const hit = found.find(({ p }) => p === hangsAt);
+  // The lens looks at the middle of the ball, which hangs below its hang point (where the ornaments part puts it).
+  const ball = hit
+    ? ornamentCentre(tree, { at: hit.o.at, family: BALL_FAMILY, size: hit.o.size })
+    : nearestToLens(hung.filter((p) => p !== ornament), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
   const hero = firstViewCamera(h);
   // The interface shots are framed for the wide layout at the film's full size.
@@ -76,6 +105,10 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     bulb,
     ornament,
     ball,
+    treeReach: tree.reach,
+    // The width the lights part draws a bulb of this style at: the stand-in's today.
+    bulbWidth: STANDIN_BULB_WIDTH[design.bulb] ?? STANDIN_BULB_WIDTH.micro!,
+    leftEnd: inWorld(roomPlan(design.room), [0, 0, ROOM_SIZE.depth]),
   };
 }
 
