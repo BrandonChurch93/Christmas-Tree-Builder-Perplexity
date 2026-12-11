@@ -52,11 +52,11 @@ if (done.length) {
   const j = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-r', String(fps), out], { encoding: 'utf8' });
   if (j.status !== 0) { console.error(`joining the shots failed: ${j.stderr}`); out = null; }
   if (out && !only && !failed.length) {
-    // One picture for each second of the film, in rows of ten, each with its frame number.
+    // One picture for each second of the film, in rows of ten, each with the number of its film frame.
     mkdirSync(join(root, 'out', 'work', 'film'), { recursive: true });
     sheet = join(root, 'out', 'work', 'film', 'whole-film-sheet.jpg');
     const rows = Math.ceil(Math.ceil(frames / fps) / 10);
-    const vf = `select='not(mod(n\\,${fps}))',scale=384:216,drawtext=text='%{n}':x=6:y=6:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=10x${rows}`;
+    const vf = `select='not(mod(n\\,${fps}))',scale=384:216,drawtext=text='%{eif\\:n*${fps}\\:d}':x=6:y=6:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=10x${rows}`;
     let k = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, '-vf', vf, '-frames:v', '1', '-q:v', '3', sheet], { encoding: 'utf8' });
     if (k.status !== 0) {
       // Without a typeface for the numbers the sheet is made bare; the frame of a picture is its place times the rate.
