@@ -109,3 +109,13 @@ describe('the typefaces by name', () => {
     await expect(fontsReady({ fonts: none })).rejects.toThrow(/not loaded: Satoshi 300/);
   });
 });
+
+describe('the panel in a film frame', () => {
+  it('draws no border on the blurred ground, and draws its line by a layer of its own, so a frame repeats', () => {
+    // The fault and its count are in tools/ui-film.mjs --hook: the border of the blurred ground did not repeat.
+    const ui = readFileSync(new URL('../src/ui/ui.css', import.meta.url), 'utf8');
+    expect(ui).toContain('#app.film #panel{border-color:transparent}');
+    expect(ui).toMatch(/#app\.film #panel::after\{[^}]*border:1px solid var\(--line\)/);
+    expect(ui).toMatch(/#app\.film,#app\.film \*[^{]*\{transition:none !important;animation:none !important/);
+  });
+});

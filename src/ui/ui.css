@@ -519,6 +519,12 @@ label.tile{display:block;position:relative}
 #app.film{inset:auto;left:0;top:0;transform-origin:0 0}
 #app.film,#app.film *,#app.film *::before,#app.film *::after{transition:none !important;animation:none !important;caret-color:transparent}
 #app.film #hint,#app.film #toast,#app.film #menu,#app.film #ask,#app.film #photo,#app.film #flash,#app.film #shade,#app.film #loader{display:none !important}
+/* A film frame is the same picture however it is reached. The panel's hairline, drawn as the border of the blurred
+   ground, came out a level or two apart from one drawing to the next along the panel's outer ring of pixels (counted by
+   tools/ui-film.mjs --hook). In a film frame the border keeps its room and draws nothing, and the same line is drawn
+   just inside it by a layer of its own, over the ground and not as its edge. */
+#app.film #panel{border-color:transparent}
+#app.film #panel::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border:1px solid var(--line);border-radius:calc(.875rem - 1px)}
 #app.film #marker.show{opacity:var(--film-tag,1)}
 #app[data-film="lightsOut"] #panel,#app[data-film="lightsOut"] #marker,#app[data-film="lightsOut"] #hud-tl,#app[data-film="lightsOut"] #hud-bl,#app[data-film="lightsOut"] #hud-br{display:none}
 /* A control drawn alone keeps its own place in the full bar: the others keep their room and are not drawn. */

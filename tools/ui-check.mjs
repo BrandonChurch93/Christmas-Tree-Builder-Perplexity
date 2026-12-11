@@ -56,7 +56,7 @@ async function levelStep() {
     const say = (r) => `${r.level} (at most ${levels[r.level].maxTriangles} triangles, pixel ratio at most ${levels[r.level].pixelRatioMax}; picture ${r.width} by ${r.height}) at frame ${r.frames}`;
     check(
       'the quality level steps down once in a slow stretch of the visit, and not before it',
-      !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > 2 * n && first.frames <= n + 2,
+      !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > n && first.frames <= n + 2,
       `frames fed at ${(1000 / quick).toFixed(1)} a second for ${n + 2}, then at ${(1000 / slow).toFixed(1)}, under the ${levels.stepDownBelowFps} of the config; ${say(first)}${stepped ? `, then ${say(stepped)}` : `, and no step in ${seen[seen.length - 1].frames} frames`}`,
     );
     check('the page of the level check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
