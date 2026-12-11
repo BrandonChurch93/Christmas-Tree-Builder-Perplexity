@@ -8,14 +8,13 @@ import { colourHex, familyOf, type Design } from '../app/design';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInTree, type StandInTree } from '../world/tree/standin';
-import { windStrand } from '../world/lights/strand';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
 import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
 import type { AppScene, StillCamera } from './scene';
-import { treeOf } from './trees';
+import { strandBulbs, strandOf, treeOf } from './trees';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
@@ -83,11 +82,6 @@ export const TOPPER_GLOW_LEVEL = 0.95;
 export function roomLevel(lamps: number): number {
   const share = Math.min(1, Math.max(0, lamps / 100));
   return 0.12 + 0.88 * Math.pow(share, 1.4);
-}
-
-/** Bulbs the scene draws for a design. The Aluminum 1965 tree carries no strand (kit/02-SUBJECT.md): the colour wheel lights it. */
-export function bulbsDrawn(design: Design): number {
-  return design.species === 'aluminum' ? 0 : design.lights;
 }
 
 export function createBlockout(config: Config, first: Design): BlockoutScene {
@@ -169,7 +163,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       scene.add(treeMesh.group);
       treeKey = nextTree;
     }
-    const drawn = bulbsDrawn(design);
+    // The bulbs of the strand the design carries: the same kept strand the placing rule keeps ornaments clear of.
+    const drawn = strandBulbs(design);
     const nextBulbs = `${treeKey}:${drawn}:${design.bulb}:${design.lightColour}:${design.customLight}`;
     if (nextBulbs !== bulbKey) {
       if (bulbs) {
@@ -178,7 +173,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         bulbs = null;
       }
       if (drawn > 0) {
-        bulbs = buildStandInBulbs(windStrand(tree, drawn, config.seed), design.bulb, setColours(design.lightColour, design.customLight));
+        bulbs = buildStandInBulbs(strandOf(design.species, design.heightFt, drawn, config.seed), design.bulb, setColours(design.lightColour, design.customLight));
         scene.add(bulbs.mesh);
       }
       bulbKey = nextBulbs;

@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "90e9e66912c17cc10d6021b4c95f2dbeed05e16901e50483173bfe3c9c95f9ba",
+   "standInHash": "172b45e87f762d7df46e77670b490c55a4b43ac765bf19b8c5c0d00e282cafeb",
    "note": "setView is not real yet and the film cameras are the test move."
   },
   {
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "8fb3642068b34cc433d4338bdbe4ab53b2584c69537105e30110819f8c000329",
+   "standInHash": "5a4bde54b927ff05c7c5be17ceac5440e1483981772b5353450a4fc064102f0a",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1255,7 +1255,7 @@
    "files": [
     "src/scenes/themes.ts"
    ],
-   "standInHash": "b4516fd724d8e92b00a8b9c9347761c4f38a4ced30cb467db3ae2f16f3aa6400",
+   "standInHash": "2f18997503269800b5113259ed856fdc1542661459b1bae85fdf5be0e3bd7110",
    "note": "A theme sets the design and hangs its own ornaments by the fill rule. The kinds each theme is made of are first values read off the approved theme pictures at a small size."
   },
   {

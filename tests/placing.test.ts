@@ -82,7 +82,7 @@ describe('filling a tree', () => {
     for (const tree of trees) {
       const count = fillCount(tree, [], cat);
       expect(count, name(tree)).toBe(Math.round(tree.hangCount * FILL_SHARE));
-      const hung = fillTree(tree, cat, [], [ball], count, seed);
+      const hung = fillTree(tree, null, cat, [], [ball], count, seed);
       expect(hung, name(tree)).toHaveLength(count);
       expect(new Set(hung.map((o) => o.at)).size, name(tree)).toBe(count);
       expect(touchingPairs(tree, cat, hung), name(tree)).toEqual([]);
@@ -95,7 +95,7 @@ describe('filling a tree', () => {
     for (const tree of trees) {
       let hung: Ornament[] = [];
       for (let press = 0; press < 12; press += 1) {
-        const more = fillTree(tree, cat, hung, mixed, fillCount(tree, hung, cat), seed);
+        const more = fillTree(tree, null, cat, hung, mixed, fillCount(tree, hung, cat), seed);
         if (!more.length) break;
         // A new ornament never takes a place that was taken.
         for (const o of more) expect(hung.some((x) => x.at === o.at), name(tree)).toBe(false);
@@ -113,7 +113,7 @@ describe('filling a tree', () => {
 
   it('spreads a fill evenly: nothing bunched, every side of the tree dressed', () => {
     for (const tree of trees) {
-      const hung = fillTree(tree, cat, [], [ball], fillCount(tree, [], cat), seed);
+      const hung = fillTree(tree, null, cat, [], [ball], fillCount(tree, [], cat), seed);
       let closest = Infinity;
       for (let i = 0; i < hung.length; i += 1) for (let j = i + 1; j < hung.length; j += 1) closest = Math.min(closest, apart(tree, hung[i]!.at, hung[j]!.at));
       // Hang points are 85 mm apart at the least; an even fill leaves more than twice that between any two.
@@ -147,7 +147,7 @@ describe('filling a tree', () => {
     expect(gradedSize(fraser, last, 'Small', sizes)).toBe('Small');
     expect(gradedSize(fraser, 0, 'Huge', sizes)).toBe('Huge');
     for (const tree of trees) {
-      const hung = fillTree(tree, cat, [], [ball], fillCount(tree, [], cat), seed);
+      const hung = fillTree(tree, null, cat, [], [ball], fillCount(tree, [], cat), seed);
       const height = (size: string): number => {
         const of = hung.filter((o) => o.size === size);
         expect(of.length, `${name(tree)} ${size}`).toBeGreaterThan(hung.length * 0.15);
@@ -160,7 +160,7 @@ describe('filling a tree', () => {
   });
 
   it('gives each kind its turn, each spread over the whole tree', () => {
-    const hung = fillTree(fraser, cat, [], mixed, 48, seed);
+    const hung = fillTree(fraser, null, cat, [], mixed, 48, seed);
     expect(hung).toHaveLength(48);
     for (const kind of mixed) {
       const of = hung.filter((o) => o.design === kind.design);
@@ -172,19 +172,19 @@ describe('filling a tree', () => {
   });
 
   it('lands a second fill between the first, and is the same every time', () => {
-    const first = fillTree(fraser, cat, [], [ball], 49, seed);
-    const second = fillTree(fraser, cat, first, [mixed[0]!], 49, seed);
+    const first = fillTree(fraser, null, cat, [], [ball], 49, seed);
+    const second = fillTree(fraser, null, cat, first, [mixed[0]!], 49, seed);
     expect(second).toHaveLength(49);
     for (const o of second) for (const x of first) expect(apart(fraser, o.at, x.at)).toBeGreaterThan(HANG_MIN_GAP * 1.2);
-    expect(fillTree(fraser, cat, [], [ball], 49, seed)).toEqual(first);
-    expect(fillTree(fraser, cat, first, [mixed[0]!], 49, seed)).toEqual(second);
+    expect(fillTree(fraser, null, cat, [], [ball], 49, seed)).toEqual(first);
+    expect(fillTree(fraser, null, cat, first, [mixed[0]!], 49, seed)).toEqual(second);
     // Another seed begins somewhere else on a bare tree.
-    expect(fillTree(fraser, cat, [], [ball], 49, seed + 1).map((o) => o.at)).not.toEqual(first.map((o) => o.at));
+    expect(fillTree(fraser, null, cat, [], [ball], 49, seed + 1).map((o) => o.at)).not.toEqual(first.map((o) => o.at));
     // Nothing to do, nothing done.
-    expect(fillTree(fraser, cat, [], [], 10, seed)).toEqual([]);
-    expect(fillTree(fraser, cat, [], [ball], 0, seed)).toEqual([]);
+    expect(fillTree(fraser, null, cat, [], [], 10, seed)).toEqual([]);
+    expect(fillTree(fraser, null, cat, [], [ball], 0, seed)).toEqual([]);
     // Never past the most a tree may carry.
-    expect(fillTree(fraser, cat, first, [ball], 500, seed).length).toBeLessThanOrEqual(cat.ornamentMax - first.length);
+    expect(fillTree(fraser, null, cat, first, [ball], 500, seed).length).toBeLessThanOrEqual(cat.ornamentMax - first.length);
   });
 });
 
@@ -202,21 +202,21 @@ describe('placing, moving and copying one ornament', () => {
   const large: Kind = { ...ball, size: 'Large' };
 
   it('hangs on the hang point asked for when it fits there', () => {
-    const { design, at } = placeOrnament(bare(), fraser, cat, 120, ball);
+    const { design, at } = placeOrnament(bare(), fraser, null, cat, 120, ball);
     expect(at).toBe(120);
     expect(design.ornaments).toEqual([{ ...ball, at: 120 }]);
-    expect(nearestFit(fraser, cat, [], -5, ball)).toBe(0);
-    expect(nearestFit(fraser, cat, [], 99999, ball)).toBe(fraser.hangCount - 1);
+    expect(nearestFit(fraser, null, cat, [], -5, ball)).toBe(0);
+    expect(nearestFit(fraser, null, cat, [], 99999, ball)).toBe(fraser.hangCount - 1);
   });
 
   it('moves to the nearest hang point where it touches nothing', () => {
     expect(nearest).toBeLessThan(0.1);
     const [a, b] = near;
-    const one = placeOrnament(bare(), fraser, cat, a, large);
+    const one = placeOrnament(bare(), fraser, null, cat, a, large);
     expect(one.at).toBe(a);
     // A taken hang point, and one where it would touch, are both passed over.
     for (const ask of [a, b]) {
-      const two = placeOrnament(one.design, fraser, cat, ask, large);
+      const two = placeOrnament(one.design, fraser, null, cat, ask, large);
       expect(two.at).not.toBe(a);
       expect(two.at).not.toBe(b);
       expect(two.at).toBeGreaterThanOrEqual(0);
@@ -224,34 +224,34 @@ describe('placing, moving and copying one ornament', () => {
       expect(touchingPairs(fraser, cat, two.design.ornaments)).toEqual([]);
       // No nearer hang point would have done.
       for (let i = 0; i < fraser.hangCount; i += 1) {
-        if (apart(fraser, ask, i) < apart(fraser, ask, two.at) - 1e-9) expect(fitsAt(fraser, cat, one.design.ornaments, { ...large, at: i }), `hang point ${i}`).toBe(false);
+        if (apart(fraser, ask, i) < apart(fraser, ask, two.at) - 1e-9) expect(fitsAt(fraser, null, cat, one.design.ornaments, { ...large, at: i }), `hang point ${i}`).toBe(false);
       }
     }
     // A small one fits where a large one does not.
-    expect(fitsAt(fraser, cat, one.design.ornaments, { ...large, at: b })).toBe(false);
-    expect(fitsAt(fraser, cat, one.design.ornaments, { ...ball, size: 'Small', at: b })).toBe(true);
-    expect(fitsAt(fraser, cat, one.design.ornaments, { ...ball, at: -1 })).toBe(false);
-    expect(fitsAt(fraser, cat, one.design.ornaments, { ...ball, at: fraser.hangCount })).toBe(false);
-    expect(fitsAt(fraser, cat, one.design.ornaments, { ...ball, at: 1.5 })).toBe(false);
+    expect(fitsAt(fraser, null, cat, one.design.ornaments, { ...large, at: b })).toBe(false);
+    expect(fitsAt(fraser, null, cat, one.design.ornaments, { ...ball, size: 'Small', at: b })).toBe(true);
+    expect(fitsAt(fraser, null, cat, one.design.ornaments, { ...ball, at: -1 })).toBe(false);
+    expect(fitsAt(fraser, null, cat, one.design.ornaments, { ...ball, at: fraser.hangCount })).toBe(false);
+    expect(fitsAt(fraser, null, cat, one.design.ornaments, { ...ball, at: 1.5 })).toBe(false);
   });
 
   it('moves an ornament, counting its own place as free', () => {
     const [a, b] = near;
-    const start = placeOrnament(bare(), fraser, cat, a, large).design;
+    const start = placeOrnament(bare(), fraser, null, cat, a, large).design;
     // To the hang point next to its own, which only its old self was in the way of.
-    const moved = moveOrnament(start, fraser, cat, a, b);
+    const moved = moveOrnament(start, fraser, null, cat, a, b);
     expect(moved.at).toBe(b);
     expect(moved.design.ornaments).toEqual([{ ...large, at: b }]);
     expect(start.ornaments).toEqual([{ ...large, at: a }]);
     // Onto itself: nothing changes.
-    const same = moveOrnament(start, fraser, cat, a, a);
+    const same = moveOrnament(start, fraser, null, cat, a, a);
     expect(same.at).toBe(a);
     expect(same.design).toBe(start);
     // Nothing hangs there: nothing moves.
-    expect(moveOrnament(start, fraser, cat, a + 1, 5)).toEqual({ design: start, at: -1 });
+    expect(moveOrnament(start, fraser, null, cat, a + 1, 5)).toEqual({ design: start, at: -1 });
     // Across the tree, among others, it lands touching nothing.
-    const dressed = fillDesign(start, fraser, cat, ball, seed);
-    const far = moveOrnament(dressed, fraser, cat, a, fraser.hangCount - 1);
+    const dressed = fillDesign(start, fraser, null, cat, ball, seed);
+    const far = moveOrnament(dressed, fraser, null, cat, a, fraser.hangCount - 1);
     expect(far.at).toBeGreaterThanOrEqual(0);
     expect(far.design.ornaments).toHaveLength(dressed.ornaments.length);
     expect(far.design.ornaments.some((o) => o.at === a)).toBe(false);
@@ -259,31 +259,31 @@ describe('placing, moving and copying one ornament', () => {
   });
 
   it('copies an ornament to the nearest place that takes it', () => {
-    const start = placeOrnament(bare(), fraser, cat, 200, large).design;
-    const copy = copyOrnament(start, fraser, cat, 200);
+    const start = placeOrnament(bare(), fraser, null, cat, 200, large).design;
+    const copy = copyOrnament(start, fraser, null, cat, 200);
     expect(copy.at).not.toBe(200);
     expect(copy.design.ornaments).toHaveLength(2);
     expect(copy.design.ornaments.find((o) => o.at === copy.at)).toEqual({ ...large, at: copy.at });
     expect(touchingPairs(fraser, cat, copy.design.ornaments)).toEqual([]);
     expect(apart(fraser, 200, copy.at)).toBeLessThan(0.3);
-    expect(copyOrnament(start, fraser, cat, 201)).toEqual({ design: start, at: -1 });
+    expect(copyOrnament(start, fraser, null, cat, 201)).toEqual({ design: start, at: -1 });
   });
 
   it('fills a design without changing the one it was given, and refuses a full tree', () => {
     const start = bare();
-    const filled = fillDesign(start, fraser, cat, ball, seed);
+    const filled = fillDesign(start, fraser, null, cat, ball, seed);
     expect(start.ornaments).toEqual([]);
     expect(filled.ornaments).toHaveLength(Math.round(fraser.hangCount * FILL_SHARE));
     expect(filled.ornaments.map((o) => o.at)).toEqual([...filled.ornaments.map((o) => o.at)].sort((x, y) => x - y));
     expect({ ...filled, ornaments: [] }).toEqual(start);
     let full = filled;
-    for (let i = 0; i < 12; i += 1) full = fillDesign(full, fraser, cat, mixed[i % 3]!, seed);
+    for (let i = 0; i < 12; i += 1) full = fillDesign(full, fraser, null, cat, mixed[i % 3]!, seed);
     expect(full.ornaments).toHaveLength(cat.ornamentMax);
     // Later fills land between the earlier ones, and the design still lists its ornaments from the bottom up.
     expect(full.ornaments.map((o) => o.at)).toEqual([...full.ornaments.map((o) => o.at)].sort((x, y) => x - y));
     expect(touchingPairs(fraser, cat, full.ornaments)).toEqual([]);
-    expect(fillDesign(full, fraser, cat, ball, seed)).toBe(full);
-    expect(placeOrnament(full, fraser, cat, 10, ball)).toEqual({ design: full, at: -1 });
-    expect(copyOrnament(full, fraser, cat, full.ornaments[0]!.at)).toEqual({ design: full, at: -1 });
+    expect(fillDesign(full, fraser, null, cat, ball, seed)).toBe(full);
+    expect(placeOrnament(full, fraser, null, cat, 10, ball)).toEqual({ design: full, at: -1 });
+    expect(copyOrnament(full, fraser, null, cat, full.ornaments[0]!.at)).toEqual({ design: full, at: -1 });
   });
 });

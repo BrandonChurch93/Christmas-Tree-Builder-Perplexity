@@ -3,9 +3,9 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { decodeDesign, designFromTheme, encodeDesign, listsOf, repairDesign, sameDesign } from '../src/app/design';
 import { hangPoint } from '../src/world/tree/grow';
-import { fillTree, settleDesign, touchingPairs } from '../src/scenes/placing';
+import { fillTree, settleDesign, touchingPairs, wireCrossings } from '../src/scenes/placing';
 import { firstView, THEME_KINDS, themeDesign, themeKinds } from '../src/scenes/themes';
-import { hangLookup, treeOf } from '../src/scenes/trees';
+import { hangLookup, strandFor, treeOf } from '../src/scenes/trees';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -36,13 +36,14 @@ describe("a theme's own ornaments", () => {
 });
 
 describe('a theme as a whole design', () => {
-  it("hangs exactly the theme's count on the theme's own tree, none touching, in order of hang point", () => {
+  it("hangs exactly the theme's count on the theme's own tree, none touching, none in the way of its wire, in order of hang point", () => {
     for (const theme of cat.themes) {
       const d = themeDesign(theme.id, cat, defaults, seed);
       const tree = treeOf(theme.species, theme.heightFt, seed);
       expect({ ...d, ornaments: [] }, theme.id).toEqual(designFromTheme(theme.id, cat, defaults));
       expect(d.ornaments.length, theme.id).toBe(theme.ornaments);
       expect(touchingPairs(tree, cat, d.ornaments), theme.id).toEqual([]);
+      expect(wireCrossings(tree, strandFor(d, seed), cat, d.ornaments), theme.id).toEqual([]);
       const places = d.ornaments.map((o) => o.at);
       expect(places, theme.id).toEqual([...places].sort((a, b) => a - b));
       expect(new Set(places).size, theme.id).toBe(places.length);
@@ -91,7 +92,7 @@ describe('a theme as a whole design', () => {
     for (const theme of cat.themes) {
       const design = themeDesign(theme.id, cat, defaults, seed);
       const tree = treeOf(design.species, design.heightFt, seed);
-      expect(design.ornaments, theme.id).toEqual(fillTree(tree, cat, [], themeKinds(theme.id, defaults), theme.ornaments, seed));
+      expect(design.ornaments, theme.id).toEqual(fillTree(tree, strandFor(design, seed), cat, [], themeKinds(theme.id, defaults), theme.ornaments, seed));
     }
   });
 
@@ -103,7 +104,7 @@ describe('a theme as a whole design', () => {
       expect(back, theme.id).not.toBeNull();
       expect(sameDesign(back!, d, cat), theme.id).toBe(true);
       expect(repairDesign(d, cat, defaults, hang), theme.id).toEqual(d);
-      const settled = settleDesign(d, treeOf(d.species, d.heightFt, seed), cat);
+      const settled = settleDesign(d, treeOf(d.species, d.heightFt, seed), strandFor(d, seed), cat);
       expect(settled.design, theme.id).toBe(d);
       expect([settled.moved, settled.shrunk, settled.left], theme.id).toEqual([0, 0, 0]);
     }

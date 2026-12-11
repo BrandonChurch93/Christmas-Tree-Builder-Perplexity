@@ -4,7 +4,8 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { firstDesign, repairDesign } from '../src/app/design';
 import { growTree } from '../src/world/tree/grow';
-import { BLOCKOUT_STANDINS, bulbsDrawn, createBlockout, FIRST_VIEW_ASPECT, firstViewCamera, inFrame, roomLevel } from '../src/scenes/blockout';
+import { BLOCKOUT_STANDINS, createBlockout, FIRST_VIEW_ASPECT, firstViewCamera, inFrame, roomLevel } from '../src/scenes/blockout';
+import { strandBulbs } from '../src/scenes/trees';
 import { layNamedGarland, topperBox } from '../src/world/trim/standin';
 
 const config = raw as unknown as Config;
@@ -86,8 +87,8 @@ describe('the blockout', () => {
   it('draws no strand on the aluminum tree and keeps the design its light count', () => {
     const d = repairDesign({ ...first, species: 'aluminum', lights: 300 }, cat, config.defaults);
     expect(d.lights).toBe(300);
-    expect(bulbsDrawn(d)).toBe(0);
-    expect(bulbsDrawn(first)).toBe(first.lights);
+    expect(strandBulbs(d)).toBe(0);
+    expect(strandBulbs(first)).toBe(first.lights);
   });
 
   it('never draws the room fully dark, and draws it brighter as the lamps go up', () => {

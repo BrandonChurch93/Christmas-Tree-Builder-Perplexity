@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { EXACT } from '../src/core/exact';
-import { MARK_BULBS, markBytes, markNumbers, marksApart, markText, mathsMarks, placeMarks, type PlaceMarks } from '../src/scenes/fingerprint';
+import { MARK_BULBS, markBytes, markNumbers, marksApart, markText, mathsMarks, placeMarks, strandMark, type PlaceMarks } from '../src/scenes/fingerprint';
 import { themeDesign } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
 import { windStrand } from '../src/world/lights/strand';
@@ -62,7 +62,7 @@ describe('the marks of everything that decides a place', () => {
         expect(marks.trees[`${s.id}-${h}`]!.hangs, `${s.id} ${h}`).toBe(tree.hangCount);
         // The marks are of the whole tree and of a whole strand of MARK_BULBS bulbs on that tree, not of a part.
         expect(marks.trees[`${s.id}-${h}`]!.mark, `${s.id} ${h}`).toBe(markBytes(treeBytes(tree)));
-        expect(marks.strands[`${s.id}-${h}`], `${s.id} ${h}`).toBe(markNumbers(windStrand(tree, MARK_BULBS, seed).bulbs));
+        expect(marks.strands[`${s.id}-${h}`], `${s.id} ${h}`).toBe(strandMark(windStrand(tree, MARK_BULBS, seed)));
       }
     }
     // Eight different trees, eight different strands.

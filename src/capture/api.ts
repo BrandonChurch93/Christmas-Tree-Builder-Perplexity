@@ -8,7 +8,7 @@ import { repairDesign } from '../app/design';
 import { placeMarks, type PlaceMarks } from '../scenes/fingerprint';
 import { settleDesign } from '../scenes/placing';
 import { themeDesign } from '../scenes/themes';
-import { hangLookup, treeOf } from '../scenes/trees';
+import { hangLookup, strandFor, treeOf } from '../scenes/trees';
 import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
@@ -147,11 +147,12 @@ export function installApi(parts: ApiParts): CtbApi {
     },
     setDesign(d) {
       // A scene built from a design shows it, repaired first (bad input is never refused). The test scene only keeps it.
-      // Its ornaments are then passed through the placing rule on the design's own tree, so none can touch.
+      // Its ornaments are then passed through the placing rule on the design's own tree and strand, so none can
+      // touch another or hang in the way of the wire.
       if (scene.setDesign) {
         const cat = config.catalogue;
         const read = repairDesign(d, cat, config.defaults, hangLookup(config.seed));
-        const fixed = settleDesign(read, treeOf(read.species, read.heightFt, config.seed), cat).design;
+        const fixed = settleDesign(read, treeOf(read.species, read.heightFt, config.seed), strandFor(read, config.seed), cat).design;
         scene.setDesign(fixed);
         design = fixed;
       } else design = d;

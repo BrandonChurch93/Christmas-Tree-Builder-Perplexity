@@ -4,12 +4,12 @@
 import type { Catalogue, Defaults } from '../app/design';
 import { EXACT } from '../core/exact';
 import { hash01 } from '../core/random';
-import { windStrand } from '../world/lights/strand';
+import { windStrand, type Strand } from '../world/lights/strand';
 import { treeBytes } from '../world/tree/grow';
 import { baseEdge, baseProfile, layNamedGarland, packGifts } from '../world/trim/standin';
 import { changeTree } from './placing';
 import { themeDesign } from './themes';
-import { treeOf } from './trees';
+import { strandFor, treeOf } from './trees';
 
 /** Inputs each exact function is marked over. */
 export const MATHS_INPUTS = 2000;
@@ -138,6 +138,14 @@ export function marksApart(a: PlaceMarks, b: PlaceMarks): string[] {
   return out.sort();
 }
 
+/** A strand's mark: every bulb, then every point of the line its wire follows, since ornaments keep clear of that line. */
+export function strandMark(strand: Pick<Strand, 'bulbs' | 'wire'>): string {
+  const m = new Mark();
+  for (let i = 0; i < strand.bulbs.length; i++) m.number(strand.bulbs[i]!);
+  for (let i = 0; i < strand.wire.length; i++) m.number(strand.wire[i]!);
+  return m.done();
+}
+
 /** Everything that decides a place, as marks. Two machines that give the same marks hang the same tree. */
 export function placeMarks(cat: Catalogue, defaults: Defaults, seed: number): PlaceMarks {
   const trees: PlaceMarks['trees'] = {};
@@ -146,7 +154,7 @@ export function placeMarks(cat: Catalogue, defaults: Defaults, seed: number): Pl
     for (const h of cat.heightsFt) {
       const tree = treeOf(s.id, h, seed);
       trees[treeName(s.id, h)] = { hangs: tree.hangCount, mark: markBytes(treeBytes(tree)) };
-      strands[treeName(s.id, h)] = markNumbers(windStrand(tree, MARK_BULBS, seed).bulbs);
+      strands[treeName(s.id, h)] = strandMark(windStrand(tree, MARK_BULBS, seed));
     }
   }
 
@@ -170,7 +178,8 @@ export function placeMarks(cat: Catalogue, defaults: Defaults, seed: number): Pl
   for (const s of cat.species) {
     for (const h of cat.heightsFt) {
       if (s.id === first.species && h === first.heightFt) continue;
-      moves[treeName(s.id, h)] = changeTree(first, from, treeOf(s.id, h, seed), cat).design.ornaments.map((o) => o.at);
+      const there = { ...first, species: s.id, heightFt: h };
+      moves[treeName(s.id, h)] = changeTree(first, from, treeOf(s.id, h, seed), strandFor(there, seed), cat).design.ornaments.map((o) => o.at);
     }
   }
   return { maths: mathsMarks(), trees, strands, themes, moves };

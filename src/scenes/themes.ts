@@ -5,7 +5,7 @@
 // (S1e, S3, S4, S1-W, S1-R, S1-M). They are set against the full-size pictures when the unit is built (Phase 4).
 import { designFromTheme, themeOrnamentCount, type Catalogue, type Defaults, type Design } from '../app/design';
 import { fillTree, type Kind } from './placing';
-import { treeOf } from './trees';
+import { strandFor, treeOf } from './trees';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['themes'] as const;
@@ -70,13 +70,14 @@ export function themeKinds(themeId: string, defaults: Defaults): readonly Kind[]
 
 /**
  * A theme as a whole design: its tree, lights, trimmings and room from the config, and its ornaments hung by the
- * fill rule to the theme's count. The same theme and seed give the same design every time.
+ * fill rule to the theme's count, clear of the wire of the theme's own strand. The same theme and seed give the
+ * same design every time.
  */
 export function themeDesign(themeId: string, cat: Catalogue, defaults: Defaults, seed: number): Design {
   const design = designFromTheme(themeId, cat, defaults);
   const tree = treeOf(design.species, design.heightFt, seed);
   const id = cat.themes.some((t) => t.id === themeId) ? themeId : defaults.theme;
-  const ornaments = fillTree(tree, cat, [], themeKinds(id, defaults), themeOrnamentCount(id, cat), seed);
+  const ornaments = fillTree(tree, strandFor(design, seed), cat, [], themeKinds(id, defaults), themeOrnamentCount(id, cat), seed);
   return { ...design, ornaments };
 }
 
