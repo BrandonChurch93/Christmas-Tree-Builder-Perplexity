@@ -131,18 +131,37 @@ export const lookSettings = {
       line: 0.75,
       lineColour: [0.1, 0.105, 0.06] as Rgb,
     },
-    /** A twig is drawn in full when a needle is this many pixels wide, and lighter above the second number. */
-    fullAbovePx: 5,
-    midAbovePx: 1.4,
-    /** No more twigs than this are ever drawn in full, nearest first. */
-    fullMost: 16,
-    /** No more twigs than this are drawn at the lighter level or above it, nearest first. */
-    midMost: 240,
-    /** Past these distances from the camera, in metres, no twig is drawn in full, and none at the lighter level. */
-    fullWithin: 0.5,
-    midWithin: 2.6,
-    /** The share of those two counts kept when a quality level asks for no detail at all. */
+    /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
+    thin: { density: 420, widen: 1.6 } as TwigLevelRule,
+    /**
+     * A twig is drawn in full when a needle is this many pixels wide, lighter above the second number, and as thin
+     * needles above the third. Only below the third, where a needle is finer than about a pixel, is it a card.
+     */
+    fullAbovePx: 9,
+    midAbovePx: 3.4,
+    cardBelowPx: 1.25,
+    /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
+    fullMost: 6,
+    /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
+    midMost: 220,
+    /** No more twigs than this are thin needles, nearest first; only past it does a twig with visible needles become a card. */
+    thinMost: 1100,
+    /** The share of those three counts kept when a quality level asks for no detail at all. */
     detailLeast: 0.25,
+    /** A twig is not drawn when it is outside the picture by more than its own length and this many metres. */
+    viewMargin: 0.04,
+    /**
+     * A twig with more than the second number of metres of crown between it and the camera is a card: its needles
+     * cannot be seen. A place counts as crown when it is nearer the trunk than this share of the outline.
+     */
+    hiddenInside: 0.92,
+    hiddenPast: 0.45,
+    /**
+     * A grown twig stands at a limb's tip, and carries buds, when no other grown twig starts within the first
+     * distance of it and more than the second distance farther from the trunk (metres).
+     */
+    tipWithin: 0.05,
+    tipAhead: 0.008,
     /**
      * Sprays added beside every grown twig, so the crown is as full as the approved tree (T1): each turns away from
      * its twig by the first angle (degrees, to the side) and the second (up), and is this share of its length.

@@ -139,7 +139,7 @@ const RINGS: readonly (readonly [number, number])[] = [[0, 0.34], [0.1, 0.92], [
 
 function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
   const F = lookSettings.fraser;
-  const rule = F.levels[level]!;
+  const rule = level === 3 ? F.thin : F.levels[level]!;
   const count = Math.max(4, Math.round(s.length * rule.density));
   const turn = rng.next() * Math.PI * 2;
   let made = 0;
@@ -272,8 +272,8 @@ function shoots(rng: Rng): Shoot[] {
   return list;
 }
 
-/** One twig model at a level of detail (0 full, 1 lighter, 2 far). `variant` picks one of the handful of twigs. */
-export function makeTwig(level: 0 | 1 | 2, variant: number, seed: number): TwigModel {
+/** One twig model at a level of detail (0 full, 1 lighter, 2 a far card, 3 thin needles of one triangle each). `variant` picks one of the handful of twigs. */
+export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): TwigModel {
   const F = lookSettings.fraser;
   const m = new Mesh();
   // The shoots come from their own stream, so the three levels of one variant are the same twig.
@@ -282,11 +282,12 @@ export function makeTwig(level: 0 | 1 | 2, variant: number, seed: number): TwigM
   list.forEach((s, k) => {
     // Far away no shoot keeps a stem; the needles hide it.
     if (level < 2) stem(m, s, level === 0 ? 8 : 4, level === 0 ? 5 : 2);
+    if (level === 3) stem(m, s, 3, 1);
     if (level === 2) made += card(m, s, (variant * 7 + k * 3) / 23);
     else made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`));
-    if (level < 2 && k === 0) {
+    if (level < 2) {
       const tip = shootPoint(s, 1);
-      // One bud to a twig, at the tip of its main shoot, about two needles across.
+      // A bud at the tip of each shoot, about two needles across. Only a twig at a limb's tip shows its buds.
       const r = F.budRadius * s.size;
       const around = level === 0 ? 7 : 4;
       const rings = level === 0 ? 5 : 3;
