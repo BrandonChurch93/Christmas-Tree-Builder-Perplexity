@@ -51,6 +51,8 @@ export const lookSettings = {
     },
     /** Twig models made by rule; a twig takes one of them by its number. The seed picks which twigs the rule makes. */
     variants: 3,
+    /** Twig models of one shoot alone, with no side shoots: the long single shoots of the open top. */
+    plainVariants: 2,
     modelSeed: 1,
     /** The length of the main shoot the twig model is made for. A grown twig scales the model to its own length. */
     shootLength: 0.115,
@@ -88,6 +90,8 @@ export const lookSettings = {
       leaderShoots: 5,
       leaderSplay: 0.8,
       betweenBelow: 0.62,
+      shootsAbove: 0.6,
+      shootGap: 2.2,
       hangOutside: 0.59,
       hangOnTwigs: true,
     },
@@ -144,15 +148,15 @@ export const lookSettings = {
      * the pale centre line is, and its colour.
      */
     card: {
-      half: 0.016,
+      half: 0.018,
       past: 0.012,
       under: 0.25,
       over: 0.7,
       teeth: 30,
-      lean: 0.34,
-      duty: 0.62,
-      line: 0.75,
-      lineColour: [0.26, 0.23, 0.13] as Rgb,
+      lean: 0.12,
+      duty: 0.55,
+      line: 0.7,
+      lineColour: [0.21, 0.2, 0.125] as Rgb,
       /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
       tip: [0.06, 0.088, 0.046] as Rgb,
     },

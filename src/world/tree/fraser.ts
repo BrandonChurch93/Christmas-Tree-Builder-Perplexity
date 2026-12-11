@@ -131,21 +131,27 @@ void main() {
     // even edge, so nothing flickers.
     float au = abs(vNeedle.x);
     float v = vNeedle.y;
-    float env = smoothstep(0.0, 0.07, v) * sqrt(max(1.0 - smoothstep(0.62, 1.0, v), 0.0));
+    // The shoot keeps its width to a blunt end, as a fir's comb does; it is a little narrower at its foot.
+    float env = (0.8 + 0.2 * smoothstep(0.0, 0.3, v)) * smoothstep(0.0, 0.05, v) * sqrt(max(1.0 - smoothstep(0.86, 1.0, v), 0.0));
     float start = v - au * uCard.y;
-    float q = start * uCard.x + vNeedle.w * 9.0;
+    // Where the needles would be finer than a pixel the comb is drawn coarser, by halves, so a far shoot keeps a
+    // fringe with dark between its teeth and is never a solid blade.
+    float q0 = start * uCard.x;
+    float coarse = exp2(ceil(log2(max(fwidth(q0) * 2.6, 1.0))));
+    float q = q0 / coarse + vNeedle.w * 9.0;
     float tooth = abs(fract(q) - 0.5) * 2.0;
     float duty = mix(1.0, uCard.z, smoothstep(0.3, 1.0, au / max(env, 0.05)));
-    float fine = clamp(fwidth(q) * 1.4 - 0.2, 0.0, 1.0);
+    float fine = clamp(fwidth(q) * 1.4 - 0.6, 0.0, 1.0);
     // How much of the pixel the feather covers, so that an edge is smooth where the picture keeps several
     // samples a pixel (the live look) and a plain cut where it does not.
     float wide = max(fwidth(au), 1e-5);
     float comb = clamp((duty - tooth) / max(fwidth(tooth), 1e-5) + 0.5, 0.0, 1.0);
-    float even = clamp((env * 0.82 - au) / wide + 0.5, 0.0, 1.0);
+    float even = clamp((env * 0.5 - au) / wide + 0.5, 0.0, 1.0);
     float cover = mix(comb, even, fine) * clamp((env - au) / wide + 0.5, 0.0, 1.0) * step(0.0, start);
     if (cover < uCut) discard;
     alpha = uCut > 0.25 ? 1.0 : cover;
-    cardLine = 1.0 - smoothstep(0.03, 0.11, au);
+    // The stem stays about a pixel wide however far the shoot is.
+    cardLine = 1.0 - smoothstep(0.03, max(0.11, wide), au);
     cardTone = 0.82 + 0.36 * fract(sin(floor(q) * 12.9898) * 43758.5453);
     needle = true;
   }
@@ -454,7 +460,7 @@ export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSetti
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living): FraserTwigs {
   const twigs = drawnTwigs(tree);
-  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs));
+  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height);
 }
 
 /**
@@ -492,8 +498,10 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
  * each other. `tips` says which twigs carry buds; left out, every twig does.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity): FraserTwigs {
   const F = lookSettings.fraser;
+  // The spray models first, then the models of one shoot alone.
+  const models = F.variants + F.plainVariants;
   const room = light;
   const count = twigs.length / TWIG_FLOATS;
   const rows = Math.max(1, Math.ceil(count / ROW));
@@ -514,7 +522,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       data.set(at(0.6).lit, i * 16 + 8);
       data.set([at(0.1).sky, at(1).sky, 0, 0], i * 16 + 12);
     } else data.set([1, 1, 1, 1, 1, 1, 0, 0], i * 16 + 8);
-    variantOf[i] = mix32(i + 1) % F.variants;
+    // Above `plainAbove` a twig is one shoot alone, as the open top of a fir has them.
+    variantOf[i] = y > plainAbove && F.plainVariants > 0 ? F.variants + (mix32(i + 1) % F.plainVariants) : mix32(i + 1) % F.variants;
   }
   const twigTex = new THREE.DataTexture(data, ROW * 4, rows, THREE.RGBAFormat, THREE.FloatType);
   twigTex.needsUpdate = true;
@@ -556,10 +565,13 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const order: readonly (0 | 1 | 2 | 3)[] = [LEVEL_FULL, LEVEL_MID, LEVEL_THIN, LEVEL_CARD];
   const placeOf = [0, 1, 3, 2];
   for (const level of order) {
-    for (let variant = 0; variant < F.variants; variant += 1) {
+    for (let variant = 0; variant < models; variant += 1) {
       const model = makeTwig(level, variant, seed);
-      if (level === LEVEL_THIN) perTwigThin += model.triangles / F.variants;
-      else perTwig[level] += model.triangles / F.variants;
+      // The counts a reader keeps are of the spray models.
+      if (variant < F.variants) {
+        if (level === LEVEL_THIN) perTwigThin += model.triangles / F.variants;
+        else perTwig[level] += model.triangles / F.variants;
+      }
       const geometry = twigGeometryOf(model);
       const list = new Float32Array(ROW * rows);
       const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
@@ -622,7 +634,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const nearFirst = byNear.subarray(0, drawn).sort((a, b) => far[a]! - far[b]! || a - b);
     for (let k = 0; k < drawn; k += 1) {
       const i = nearFirst[k]!;
-      const b = batches[placeOf[levels[i]!]! * F.variants + variantOf[i]!]!;
+      const b = batches[placeOf[levels[i]!]! * models + variantOf[i]!]!;
       b.list[b.n] = i;
       b.n += 1;
     }

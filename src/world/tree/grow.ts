@@ -69,6 +69,9 @@ export interface SpeciesRule {
   betweenBelow?: number;
   /** How far the upright shoots at the leader's foot lean out, as run over rise. */
   leaderSplay?: number;
+  /** Above this share of the height a limb is a long shoot: needles along it, and side twigs this many gaps apart. */
+  shootsAbove?: number;
+  shootGap?: number;
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -180,6 +183,7 @@ function growBranch(
   rise: number,
   thick: number,
   depth: 0 | 1,
+  shoot = false,
 ): void {
   const straight = rule.sides === 0;
   const sag = depth === 0 ? rule.sag : rule.sag * 0.5;
@@ -206,13 +210,24 @@ function growBranch(
       const t = tangentAt(s);
       const level = unit([t[0] * exact.cos(angle) + across[0] * side * exact.sin(angle), 0, t[2] * exact.cos(angle) + across[2] * side * exact.sin(angle)]);
       const sideReach = Math.max(0.07, (1 - s) * length * 0.55 + 0.05) * (1 + rule.jitter * rng.range(-0.2, 0.2));
-      growBranch(lists, rng, rule, at(s), level, sideReach, t[1] * sideReach * 0.6, thick * 0.45, 1);
+      growBranch(lists, rng, rule, at(s), level, sideReach, t[1] * sideReach * 0.6, thick * 0.45, 1, shoot);
     }
   }
 
   // Twigs along the branch, left and right in turn, leaning forward and a little up.
   const first = depth === 0 ? 0.3 : 0.25;
-  const twigs = Math.max(1, Math.floor((length * (1 - first)) / rule.twigGap));
+  const twigs = Math.max(1, Math.floor((length * (1 - first)) / (rule.twigGap * (shoot ? (rule.shootGap ?? 1) : 1))));
+  // A long shoot carries its needles along its own length: twigs laid end to end from near its foot to its tip.
+  if (shoot) {
+    const along = Math.max(1, Math.round((length * 0.85) / rule.twigLen));
+    for (let i = 0; i < along; i += 1) {
+      const s0 = lerp(0.15, 1, i / along);
+      const s1 = lerp(0.15, 1, (i + 1) / along);
+      const a = at(s0);
+      const b = at(s1);
+      lists.twig(a, unit(sub(b, a)), exact.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+    }
+  }
   for (let i = 0; i < twigs; i += 1) {
     const s = lerp(first, 0.97, (i + 0.5) / twigs);
     const side = i % 2 === 0 ? 1 : -1;
@@ -330,7 +345,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
       tipReach *= 1 + rule.jitter * (rule.reachJitter ? rng.range(rule.reachJitter[0], rule.reachJitter[1]) : rng.range(-0.12, 0.08));
       const rise = exact.tan(lift) * tipReach;
       const thick = lerp(0.011, 0.004, t) * (known === 'aluminum' ? 0.35 : 1);
-      growBranch(lists, rng, rule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0);
+      growBranch(lists, rng, rule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0, rule.shootsAbove !== undefined && y > rule.shootsAbove * height);
     }
     // Shorter branches between this whorl and the next, as a fir grows them.
     if (rule.between && k < tiers - 1 && t < (rule.betweenBelow ?? 2)) {
@@ -341,7 +356,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
         let tipReach = outline(yb);
         for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yb + exact.tan(lift) * tipReach);
         tipReach *= (rule.betweenReach ?? 0.6) * (1 + rule.jitter * rng.range(-0.25, 0.25));
-        growBranch(lists, rng, rule, add([0, yb, 0], out, trunk * 0.5), out, tipReach, exact.tan(lift) * tipReach, lerp(0.007, 0.003, t), 0);
+        growBranch(lists, rng, rule, add([0, yb, 0], out, trunk * 0.5), out, tipReach, exact.tan(lift) * tipReach, lerp(0.007, 0.003, t), 0, rule.shootsAbove !== undefined && yb > rule.shootsAbove * height);
       }
     }
   }

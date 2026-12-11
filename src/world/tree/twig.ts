@@ -266,11 +266,11 @@ function card(m: Mesh, s: Shoot, seed: number): number {
 }
 
 /** The shoots of a twig: the main one along y, and its side shoots. */
-function shoots(rng: Rng): Shoot[] {
+function shoots(rng: Rng, plain: boolean): Shoot[] {
   const F = lookSettings.fraser;
   const main: Shoot = { from: [0, 0, 0], along: [0, 1, 0], side: [1, 0, 0], up: [0, 0, 1], length: F.shootLength, size: 1 };
   const list = [main];
-  for (const rule of F.sideShoots) {
+  for (const rule of plain ? [] : F.sideShoots) {
     const at = rule.at + (rng.next() - 0.5) * 0.1;
     const angle = (rule.angle + (rng.next() - 0.5) * 12) * RAD;
     const lift = (rng.next() - 0.5) * 14 * RAD;
@@ -288,7 +288,8 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): T
   const F = lookSettings.fraser;
   const m = new Mesh();
   // The shoots come from their own stream, so the three levels of one variant are the same twig.
-  const list = shoots(stream(seed, `fraser twig ${variant} shoots`));
+  // Past the sprays come the twigs of one shoot alone.
+  const list = shoots(stream(seed, `fraser twig ${variant} shoots`), variant >= F.variants);
   let made = 0;
   list.forEach((s, k) => {
     // Far away no shoot keeps a stem; the needles hide it.
