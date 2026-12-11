@@ -117,6 +117,7 @@ async function pagePlays(steps) {
         else if (s.do === 'reduced') ctb.setReduced(s.on);
         else if (s.do === 'play') ctb.play(s.design, s.cause, s.at);
         else if (s.do === 'theme') ctb.playTheme(s.id, s.at);
+        else if (s.do === 'edit') ctb.playEdit(s.edit, s.at);
         else if (s.do === 'show') ctb.playView(s.view, s.at);
         else if (s.do === 'still') {
           const hash = (await ctb.still({ tier, time: s.time })).hash;

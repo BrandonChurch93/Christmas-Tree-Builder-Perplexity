@@ -71,16 +71,21 @@ export const AROUNDS_KEPT = 24;
 
 const arounds = new Map<string, Around>();
 
+/** The fields of a design that decide what stands round its tree. */
+export type AroundOf = Pick<Design, 'species' | 'heightFt' | 'lights' | 'base' | 'gifts' | 'garland' | 'drape' | 'rows'>;
+
+/** One name for one bundle: two designs with the same name have the same things standing round the same tree. */
+export function aroundKey(design: AroundOf, seed: number): string {
+  return [design.species, design.heightFt, seed, strandBulbs(design), design.base, design.gifts, design.garland ?? '', design.drape, design.rows].join('|');
+}
+
 /**
  * What stands round a design's tree for the placing rule: the strand it carries, its base, its gifts and its garland,
  * each made by the same call the scene draws it with (./blockout), once for a design and kept. Two designs that
  * differ only in what is hung, or in colours, share one bundle, so what the rule has measured is kept between them.
  */
-export function aroundFor(
-  design: Pick<Design, 'species' | 'heightFt' | 'lights' | 'base' | 'gifts' | 'garland' | 'drape' | 'rows'>,
-  seed: number,
-): Around {
-  const key = [design.species, design.heightFt, seed, strandBulbs(design), design.base, design.gifts, design.garland ?? '', design.drape, design.rows].join('|');
+export function aroundFor(design: AroundOf, seed: number): Around {
+  const key = aroundKey(design, seed);
   let around = arounds.get(key);
   if (!around) {
     const tree = treeOf(design.species, design.heightFt, seed);

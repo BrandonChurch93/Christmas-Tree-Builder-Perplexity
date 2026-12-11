@@ -8,11 +8,12 @@ import { installApi, type CtbApi } from '../src/capture/api';
 import { repairDesign, type Design } from '../src/app/design';
 import { openingView } from '../src/app/view';
 import { createBlockout } from '../src/scenes/blockout';
+import { editDesign } from '../src/scenes/edits';
 import { settleDesign } from '../src/scenes/placing';
 import { ask, momentAt, momentReport, settledOn, type Play } from '../src/scenes/playing';
 import type { AppScene } from '../src/scenes/scene';
 import { firstView, themeDesign } from '../src/scenes/themes';
-import { changeBetween, COLOUR_RACE_S, CROSS_FADE_S, LAMPS_FADE_S, lampsBetween, THEME_S, type ChangeCause } from '../src/scenes/transitions';
+import { changeBetween, COLOUR_RACE_S, CROSS_FADE_S, LAMPS_FADE_S, lampsBetween, THEME_S, TREE_TURN_S, type ChangeCause } from '../src/scenes/transitions';
 import { aroundFor, hangLookup, hangRise, treeOf } from '../src/scenes/trees';
 
 const config = raw as unknown as Config;
@@ -222,5 +223,48 @@ describe('the frame interface playing a change', () => {
     // A theme is a design of the catalogue, so it is kept as one.
     api.playTheme('scandi', 2);
     expect(api.info().design).toEqual(themeDesign('scandi', cat, config.defaults, config.seed));
+  });
+});
+
+describe('the frame interface playing an edit', () => {
+  const edited = (d: Design, edit: Partial<Design>) => editDesign(d, edit, cat, config.defaults, config.seed);
+
+  it("plays a change of tree as the app's own: each ornament where it hung, not by its hang point's number", () => {
+    const { api, scene } = open();
+    const want = edited(first, { species: 'noble' });
+    expect(api.playEdit({ species: 'noble' }, 1)).toEqual({ moved: want.moved, shrunk: want.shrunk, left: want.left });
+    expect(api.info().design).toEqual(want.design);
+    expect(want.design.ornaments.length + want.left).toBe(first.ornaments.length);
+    expect(want.design.ornaments.map((o) => o.at)).not.toEqual(settle({ ...first, species: 'noble' }).ornaments.map((o) => o.at));
+    for (const t of [1.2, 1 + TREE_TURN_S / 2 + 0.1, 1 + TREE_TURN_S, 30]) {
+      scene.setTime(t);
+      expect(api.moment(), `at ${t}`).toEqual(rules(asked(want.design, 'edit', 1), t));
+    }
+    expect((api.moment() as { tree: string }).tree.startsWith('noble')).toBe(true);
+  });
+
+  it('edits the design a playing change is on its way to, and waits its turn behind it', () => {
+    const { api, scene } = open();
+    const cool = settle({ ...first, lightColour: 'cool' });
+    api.play(cool, 'edit', 1);
+    const want = edited(cool, { heightFt: 6 }).design;
+    api.playEdit({ heightFt: 6 }, 1.2);
+    expect(api.info().design).toEqual(want);
+    expect(want).toMatchObject({ lightColour: 'cool', heightFt: 6 });
+    const p = ask(asked(cool, 'edit', 1), want, 'edit', 1.2, cat);
+    for (const t of [1.3, 1 + COLOUR_RACE_S + 0.2, 1 + COLOUR_RACE_S + TREE_TURN_S - 0.1, 20]) {
+      scene.setTime(t);
+      expect(api.moment(), `at ${t}`).toEqual(rules(p, t));
+    }
+  });
+
+  it('leaves the ornaments as they hang for an edit of the room, and plays nothing when no fields are handed in', () => {
+    const { api } = open();
+    expect(api.playEdit({ room: 'cabin' }, 1)).toEqual({ moved: 0, shrunk: 0, left: 0 });
+    const shown = api.info().design as Design;
+    expect(shown.room).toBe('cabin');
+    expect(shown.ornaments).toEqual(first.ornaments);
+    for (const none of [null, undefined, 'noble', 7, ['species']]) expect(api.playEdit(none, 2), String(none)).toBeNull();
+    expect(api.info().design).toEqual(shown);
   });
 });

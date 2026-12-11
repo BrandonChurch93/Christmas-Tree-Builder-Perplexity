@@ -13,6 +13,7 @@ export async function nodePlays() {
     const { repairDesign } = await load('/src/app/design.ts');
     const { openingView, repairView } = await load('/src/app/view.ts');
     const { settleDesign } = await load('/src/scenes/placing.ts');
+    const { editDesign } = await load('/src/scenes/edits.ts');
     const { aroundFor, hangLookup, hangRise, treeOf } = await load('/src/scenes/trees.ts');
     const { firstView, themeDesign } = await load('/src/scenes/themes.ts');
     const { advance, ask, momentAt, momentReport, settledOn, wholeMoment } = await load('/src/scenes/playing.ts');
@@ -52,6 +53,8 @@ export async function nodePlays() {
         } else if (s.do === 'reduced') play = settledOn(target(), s.on === true);
         else if (s.do === 'play') play = ask(play, settled(s.design), s.cause === 'theme' ? 'theme' : 'edit', s.at, cat);
         else if (s.do === 'theme') play = ask(play, themeDesign(s.id, cat, config.defaults, config.seed), 'theme', s.at, cat);
+        // An edit as a control of the app makes it: laid over the design the scene shows or is on its way to.
+        else if (s.do === 'edit') play = ask(play, editDesign(target(), s.edit, cat, config.defaults, config.seed).design, 'edit', s.at, cat);
         else if (s.do === 'show') {
           const next = repairView(s.view, cat, target());
           if (next.lightsOut !== view.lightsOut) {
@@ -75,8 +78,10 @@ export async function nodePlays() {
 
     const race = { ...first, lightColour: 'multi' };
     const candy = { ...first, lightColour: 'candy' };
-    const noble = { ...candy, species: 'noble' };
-    const cabin = { ...noble, room: 'cabin' };
+    // The change of tree is the app's own: each ornament goes to where it hung, not to its old hang point's number.
+    const byPlace = editDesign(settled(candy), { species: 'noble' }, cat, config.defaults, config.seed).design;
+    const byNumber = settled({ ...candy, species: 'noble' });
+    const hung = (d) => deep(momentReport(wholeMoment(d)).ornaments);
     // One sitting. The comment on a still is its place in the list of frames.
     const long = [
       { do: 'design', design: first },
@@ -85,12 +90,12 @@ export async function nodePlays() {
       { do: 'still', time: 1.35 }, // 1 a colour race part way up
       { do: 'still', time: 2 }, // 2 the race over
       { do: 'play', design: candy, cause: 'edit', at: 3 },
-      { do: 'play', design: noble, cause: 'edit', at: 3.2 }, // asked for while the race plays: it waits
+      { do: 'edit', edit: { species: 'noble' }, at: 3.2 }, // asked for while the race plays: it waits
       { do: 'still', time: 3.4 }, // 3 still the race
       { do: 'still', time: 4.1 }, // 4 the tree turning, the old tree
       { do: 'still', time: 4.9 }, // 5 the tree turning, the new tree
       { do: 'still', time: 5.5 }, // 6 the new tree at rest
-      { do: 'play', design: cabin, cause: 'edit', at: 6 },
+      { do: 'edit', edit: { room: 'cabin' }, at: 6 },
       { do: 'still', time: 6.15 }, // 7 the dip, the old room
       { do: 'still', time: 6.4 }, // 8 the dip, the new room
       { do: 'still', time: 7 }, // 9 the new room at rest
@@ -123,6 +128,7 @@ export async function nodePlays() {
       race: split(at(1)) && !split(at(2)),
       waits: split(at(3)) && at(3).turn === 0 && at(3).tree.startsWith('fraser'),
       tree: at(4).turn !== 0 && at(4).tree.startsWith('fraser') && at(5).turn !== 0 && at(5).tree.startsWith('noble') && at(6).turn === 0,
+      refit: hung(byPlace) !== hung(byNumber) && deep(at(6).ornaments) === hung(byPlace) && deep(at(9).ornaments) === hung(byPlace),
       room: at(7).dark > 0 && at(7).room.startsWith('living') && at(8).dark > 0 && at(8).room.startsWith('cabin') && at(9).dark === 0,
       theme: deep(at(10)) !== deep(at(9)) && deep(at(10)) !== deep(at(11)),
       lamps: at(12).lamps < at(11).lamps && at(13).lamps < at(11).lamps && at(13).lamps !== at(12).lamps && deep(at(14)) === deep(at(11)),

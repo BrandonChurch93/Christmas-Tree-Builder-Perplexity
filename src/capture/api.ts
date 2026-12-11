@@ -6,6 +6,7 @@ import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
 import { repairDesign, type Design } from '../app/design';
 import { repairView, sameView } from '../app/view';
+import { editDesign, type Edit } from '../scenes/edits';
 import { placeMarks, type PlaceMarks } from '../scenes/fingerprint';
 import { settleDesign } from '../scenes/placing';
 import { momentReport, type MomentReport } from '../scenes/playing';
@@ -56,6 +57,13 @@ export interface CtbApi {
   play(design: unknown, cause?: string, at?: number): void;
   /** A theme that is played, where `setTheme` switches at once. */
   playTheme(id: string, at?: number): void;
+  /**
+   * An edit as a control of the app makes it (src/scenes/edits.ts), played: the fields handed in are laid over the
+   * design the scene shows or is on its way to, and its ornaments are hung by the rule. On another tree (species,
+   * height or both) each goes to where it hung, where `play` reads a whole design's hang points as the new tree's.
+   * Reports what became of the ornaments; null when nothing was played (no design to edit, or no fields handed in).
+   */
+  playEdit(edit: unknown, at?: number): { moved: number; shrunk: number; left: number } | null;
   /** A view that is played, where `setView` switches at once: the room lamps fade when it switches the lights out or on. */
   playView(view: unknown, at?: number): void;
   /** Reduced motion on or off: with it every played change is one cross-fade. Whatever plays ends at once. */
@@ -232,6 +240,13 @@ export function installApi(parts: ApiParts): CtbApi {
     },
     playTheme(id, at) {
       playDesign(themeDesign(id, config.catalogue, config.defaults, config.seed), 'theme', clock(at));
+    },
+    playEdit(e, at) {
+      const now = scene.design;
+      if (!scene.setDesign || !now || !e || typeof e !== 'object' || Array.isArray(e)) return null;
+      const { design: next, ...counts } = editDesign(now, e as Edit, config.catalogue, config.defaults, config.seed);
+      playDesign(next, 'edit', clock(at));
+      return counts;
     },
     playView(v, at) {
       if (scene.setView) {

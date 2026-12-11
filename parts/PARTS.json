@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "054de50610b70a7ef7b305393274452b40d42e2cf9af642802e15be84770daae",
+   "standInHash": "80cbc9fb098fe66701e79d37a5d2315b382c227b923ab4b8efeae608d45538fe",
    "note": "setView is not real yet and the film cameras are the test move."
   },
   {
