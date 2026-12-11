@@ -105,7 +105,8 @@ const blockedStorage: DesignStorage = {
   },
 };
 
-// Share codes written by version 1 on the day it was made. The first was checked bit by bit by hand against the format.
+// Share codes written by version 1 on the day it was made. The first was read back field by field by a separate
+// reader that shares no code with the app (Dec 10, 2026): all 23 fields hold what the first design holds.
 const GOLDEN_FIRST = 'AQgAGQyaJLJUGCAb4AA';
 const GOLDEN_TWO = 'AQgAGQyaJLJUGCAb4CABgAQAqiqvGis8';
 
