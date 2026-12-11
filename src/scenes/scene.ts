@@ -18,6 +18,8 @@ export interface AppScene extends FrameSource {
   standIns: readonly string[];
   /** Camera for stills. Null follows the scene's own camera. */
   fixedCamera: StillCamera | null;
+  /** The design the scene shows. Scenes that are not built from a design leave it out. */
+  readonly design?: Design;
   /** Shows a design. Scenes that are not built from a design leave it out. */
   setDesign?(design: Design): void;
   dispose(): void;

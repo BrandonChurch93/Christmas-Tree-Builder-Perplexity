@@ -2,7 +2,9 @@
 // npm run still -- [--format preview] [--tier final | --samples N] [--time 0] [--frame N] [--view final|scene|glow] [--out file.png]
 //                  [--camera "x,y,z;tx,ty,tz;fov;focus;aperture"]   a fixed camera in metres and degrees (not with --frame)
 //                  [--scene blockout]   the scene built from a design (the test scene is the default)
-//                  [--design '{"room":"cabin"}']   a design, whole or in part, shown before the still (blockout only)
+//                  [--theme scandi]   one of the catalogue's themes, dressed by the fill rule (blockout only)
+//                  [--design '{"room":"cabin"}']   a design, whole or in part, shown before the still (blockout only);
+//                                                  after --theme it changes that theme's design
 // Draws one frame in capture mode and saves it to out/work/.
 import { join } from 'node:path';
 import { openCapture, savePng, root } from './lib/browser.mjs';
@@ -21,6 +23,7 @@ const cameraArg = arg('camera', null);
 const sceneName = arg('scene', null);
 const designArg = arg('design', null);
 const design = designArg ? JSON.parse(designArg) : null;
+const theme = arg('theme', null);
 let camera = null;
 if (cameraArg) {
   const [pos, tgt, fov, focus, aperture] = cameraArg.split(';');
@@ -31,12 +34,13 @@ const out = arg('out', join(root, 'out', 'work', 'stills', `still-${sceneName ? 
 
 const cap = await openCapture({ query: `format=${format}${sceneName ? '&scene=' + encodeURIComponent(sceneName) : ''}` });
 try {
-  const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design }) => {
+  const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design, theme }) => {
     window.__CTB.setDiagnostic(view);
-    if (design) window.__CTB.setDesign(design);
+    if (theme) window.__CTB.setTheme(theme);
+    if (design) window.__CTB.setDesign(theme ? { ...window.__CTB.info().design, ...design } : design);
     const spec = { tier, time, ...(camera ? { camera } : {}), ...(samples ? { samples: Number(samples) } : {}) };
     return frame === null ? window.__CTB.still(spec) : window.__CTB.frame(Number(frame), tier);
-  }, { tier, frame, time, view, camera, samples, design });
+  }, { tier, frame, time, view, camera, samples, design, theme });
   await savePng(cap.page, out);
   const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { standins: i.standins, counts: i.counts }; });
   console.log(JSON.stringify({ out, ...result, ...counts, errors: cap.errors }, null, 1));

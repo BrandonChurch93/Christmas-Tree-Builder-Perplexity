@@ -5,6 +5,9 @@ import type { Config, FormatName, TierName } from '../core/config';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
 import { repairDesign } from '../app/design';
+import { settleDesign } from '../scenes/placing';
+import { themeDesign } from '../scenes/themes';
+import { hangLookup, treeOf } from '../scenes/trees';
 import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
@@ -37,6 +40,8 @@ export interface CtbApi {
   setFormat(format: FormatName | { width: number; height: number }): { width: number; height: number };
   setDiagnostic(view: 'final' | 'scene' | 'glow'): void;
   setDesign(design: unknown): void;
+  /** Shows one of the catalogue's themes, dressed by the fill rule. An id the catalogue does not list shows the default theme. */
+  setTheme(id: string): void;
   setView(view: unknown): void;
   still(spec?: StillSpec): Promise<DrawResult>;
   frame(index: number, tier?: TierName): Promise<DrawResult>;
@@ -120,7 +125,8 @@ export function installApi(parts: ApiParts): CtbApi {
         standins: scene.standIns,
         counts: scene.counts,
         look: renderer.look,
-        design,
+        // What the scene shows, from the first frame on: a scene built from a design opens on one before any is set.
+        design: scene.design ?? design,
         view,
       };
     },
@@ -138,11 +144,19 @@ export function installApi(parts: ApiParts): CtbApi {
     },
     setDesign(d) {
       // A scene built from a design shows it, repaired first (bad input is never refused). The test scene only keeps it.
+      // Its ornaments are then passed through the placing rule on the design's own tree, so none can touch.
       if (scene.setDesign) {
-        const fixed = repairDesign(d, config.catalogue, config.defaults);
+        const cat = config.catalogue;
+        const read = repairDesign(d, cat, config.defaults, hangLookup(config.seed));
+        const fixed = settleDesign(read, treeOf(read.species, read.heightFt, config.seed), cat).design;
         scene.setDesign(fixed);
         design = fixed;
       } else design = d;
+    },
+    setTheme(id) {
+      const themed = themeDesign(id, config.catalogue, config.defaults, config.seed);
+      if (scene.setDesign) scene.setDesign(themed);
+      design = themed;
     },
     setView(v) {
       view = v;

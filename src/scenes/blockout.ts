@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Config } from '../core/config';
 import { colourHex, familyOf, type Design } from '../app/design';
 import { verticalFovDeg } from '../film/lens';
-import { growTree, type GrownTree } from '../world/tree/grow';
+import type { GrownTree } from '../world/tree/grow';
 import { buildStandInTree, type StandInTree } from '../world/tree/standin';
 import { windStrand } from '../world/lights/strand';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
@@ -15,6 +15,7 @@ import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
 import type { AppScene, StillCamera } from './scene';
+import { treeOf } from './trees';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
@@ -95,17 +96,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   scene.background = new THREE.Color(0x050608);
   const camera = new THREE.PerspectiveCamera(verticalFovDeg(FIRST_VIEW_FOCAL_MM, FIRST_VIEW_ASPECT), FIRST_VIEW_ASPECT, 0.05, 60);
 
-  // A tree is grown once for its species and height, then kept.
-  const grown = new Map<string, GrownTree>();
-  const treeFor = (species: string, heightFt: number): GrownTree => {
-    const key = `${species}:${heightFt}`;
-    let tree = grown.get(key);
-    if (!tree) {
-      tree = growTree(species, heightFt, config.seed);
-      grown.set(key, tree);
-    }
-    return tree;
-  };
+  // A tree is grown once for its species and height, then kept: the same tree the placing rule hangs ornaments on.
+  const treeFor = (species: string, heightFt: number): GrownTree => treeOf(species, heightFt, config.seed);
 
   let design = first;
   let tree: GrownTree = treeFor(design.species, design.heightFt);

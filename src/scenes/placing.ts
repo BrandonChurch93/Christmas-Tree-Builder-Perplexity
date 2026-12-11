@@ -4,7 +4,7 @@
 // touching. Everything here is a function of the tree, the design and a seed, so the film can replay it.
 import { familyOf, hangOrnament, removeOrnament, type Catalogue, type Design, type Ornament } from '../app/design';
 import { hash01 } from '../core/random';
-import { hangPoint, type GrownTree } from '../world/tree/grow';
+import { hangPoint, reachAt, type GrownTree } from '../world/tree/grow';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
 
 /** What is hung, without where. */
@@ -161,6 +161,196 @@ export function copyOrnament(design: Design, tree: GrownTree, cat: Catalogue, at
   if (!o) return { design, at: -1 };
   const { at: _was, ...kind } = o;
   return placeOrnament(design, tree, cat, at, kind);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A whole set of ornaments passed through the rule: a design that came from a link or a saved copy, and a design
+// that moves to another tree. Nothing is ever hung touching, and nothing is left off without it being counted.
+
+/** One ornament and the hang point it would like. */
+export interface Wish {
+  kind: Kind;
+  at: number;
+}
+
+/** What became of a set of ornaments that was passed through the rule. */
+export interface Hung {
+  /** The ornaments as hung, in order of hang point. None touches another. */
+  ornaments: Ornament[];
+  /** How many hang on another hang point than they asked for. */
+  moved: number;
+  /** How many hang a size smaller than they came, because nothing larger had room. */
+  shrunk: number;
+  /** How many found no room at any size and were left off. The caller has to say so. */
+  left: number;
+}
+
+/**
+ * Hangs every wish on the tree, none touching. Each ornament takes the hang point it asks for when it fits there,
+ * else the nearest one where it fits, else the nearest one where it fits a size smaller. Larger ornaments choose
+ * first, since they are the hardest to find room for. If some still find no room, the whole set is hung again with
+ * its largest size taken one step down, and so on down to the smallest. What finds no room even then is counted in
+ * `left` and is not hung: nothing is ever hung touching. A first rule, open to tuning.
+ */
+export function hangAll(tree: GrownTree, cat: Catalogue, wishes: readonly Wish[]): Hung {
+  const sizes = cat.ornamentSizes;
+  const n = tree.hangCount;
+  const sizeOf = wishes.map((w) => sizes.indexOf(w.kind.size));
+  const wanted = wishes.map((w) => Math.min(Math.max(0, Math.round(Number.isFinite(w.at) ? w.at : 0)), Math.max(0, n - 1)));
+  let last: Hung = { ornaments: [], moved: 0, shrunk: 0, left: wishes.length };
+  if (n === 0) return last;
+  for (let cap = sizes.length - 1; cap >= 0; cap -= 1) {
+    const taken = new Uint8Array(n);
+    const spaces: OrnamentSpace[] = [];
+    const hung: Hung = { ornaments: [], moved: 0, shrunk: 0, left: 0 };
+    const order = wishes.map((_, i) => i).sort((a, b) => Math.min(sizeOf[b]!, cap) - Math.min(sizeOf[a]!, cap) || wanted[a]! - wanted[b]! || a - b);
+    for (const w of order) {
+      const wish = wishes[w]!;
+      const own = sizeOf[w]!;
+      // The sizes to try, largest first. A size the catalogue does not list is tried as it is.
+      const tries = own < 0 ? [wish.kind.size] : sizes.slice(0, Math.min(own, cap) + 1).reverse();
+      const from = hangPoint(tree, wanted[w]!);
+      let near: number[] | null = null;
+      let placed = false;
+      for (const size of tries) {
+        const kind: Kind = { ...wish.kind, size };
+        const fits = (i: number): OrnamentSpace | null => {
+          if (taken[i]) return null;
+          const space = spaceOf(tree, { ...kind, at: i }, cat);
+          return spaces.some((s) => touching(space, s)) ? null : space;
+        };
+        let at = wanted[w]!;
+        let space = fits(at);
+        if (!space) {
+          if (!near) {
+            const far = new Float64Array(n);
+            for (let i = 0; i < n; i += 1) {
+              const p = hangPoint(tree, i);
+              far[i] = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
+            }
+            near = Array.from({ length: n }, (_, i) => i).sort((a, b) => far[a]! - far[b]! || a - b);
+          }
+          for (const i of near) {
+            space = fits(i);
+            if (space) {
+              at = i;
+              break;
+            }
+          }
+        }
+        if (!space) continue;
+        taken[at] = 1;
+        spaces.push(space);
+        hung.ornaments.push({ ...kind, at });
+        if (at !== wish.at) hung.moved += 1;
+        if (size !== wish.kind.size) hung.shrunk += 1;
+        placed = true;
+        break;
+      }
+      if (!placed) hung.left += 1;
+    }
+    hung.ornaments.sort((a, b) => a.at - b.at);
+    last = hung;
+    if (hung.left === 0) break;
+  }
+  return last;
+}
+
+/** A design and what became of its ornaments. */
+export interface Settled extends Omit<Hung, 'ornaments'> {
+  design: Design;
+}
+
+/**
+ * Passes a design's ornaments through the rule on its own tree, so a design that came from a link, a saved copy
+ * or a hand can never show two ornaments touching. A design that is already well hung comes back as it is.
+ */
+export function settleDesign(design: Design, tree: GrownTree, cat: Catalogue): Settled {
+  const all = design.ornaments.slice(0, cat.ornamentMax);
+  const hung = hangAll(tree, cat, all.map(({ at, ...kind }) => ({ kind, at })));
+  const { ornaments, ...counts } = hung;
+  const same = all.length === design.ornaments.length && counts.moved === 0 && counts.shrunk === 0 && counts.left === 0;
+  return { design: same ? design : { ...design, ornaments }, ...counts };
+}
+
+/** Where a hang point sits on its tree, in words any tree understands. */
+export interface Bearing {
+  /** How high: 0 at the tree's lowest hang point, 1 at its highest. */
+  up: number;
+  /** Which way round the trunk, in radians. */
+  turn: number;
+  /** How far out: its distance from the trunk as a share of the tree's outline at that height. */
+  out: number;
+}
+
+/** For a bearing the tree is never taken as narrower than this, in metres: a hand's width, as the grower's own outline has it. */
+const BEARING_MIN_REACH = 0.05;
+
+/**
+ * The tree's outline at a height, as a bearing measures it: the skirt hangs straight down below the lowest whorl
+ * and the tip keeps a hand's width, so every hang point, the lowest and the highest too, has a width to be a share of.
+ */
+function outlineAt(tree: GrownTree, y: number): number {
+  return Math.max(BEARING_MIN_REACH, reachAt(tree, Math.min(Math.max(y, tree.lowest), tree.height)));
+}
+
+function hangSpan(tree: GrownTree): { low: number; high: number } {
+  let low = Infinity;
+  let high = -Infinity;
+  for (let i = 0; i < tree.hangCount; i += 1) {
+    const y = hangPoint(tree, i).y;
+    if (y < low) low = y;
+    if (y > high) high = y;
+  }
+  return { low, high };
+}
+
+/** Where hang point `at` sits on its tree. */
+export function bearingOf(tree: GrownTree, at: number): Bearing {
+  const p = hangPoint(tree, Math.min(Math.max(0, at), tree.hangCount - 1));
+  const { low, high } = hangSpan(tree);
+  return {
+    up: high > low ? (p.y - low) / (high - low) : 0,
+    turn: Math.atan2(p.z, p.x),
+    out: Math.hypot(p.x, p.z) / outlineAt(tree, p.y),
+  };
+}
+
+/** The hang point of a tree nearest to a bearing. */
+export function hangNear(tree: GrownTree, b: Bearing): number {
+  const { low, high } = hangSpan(tree);
+  const y = low + Math.min(1, Math.max(0, b.up)) * (high - low);
+  const r = b.out * outlineAt(tree, y);
+  const x = r * Math.cos(b.turn);
+  const z = r * Math.sin(b.turn);
+  let best = -1;
+  let bestDistance = Infinity;
+  for (let i = 0; i < tree.hangCount; i += 1) {
+    const p = hangPoint(tree, i);
+    const d = Math.hypot(p.x - x, p.y - y, p.z - z);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/**
+ * A design moved to another tree: another species, another height, or both. Each ornament goes to the place on
+ * the new tree that matches where it hung on the old one (how high, which way round, how far out), never by its
+ * hang point's number, which is another place on another tree. Then the set is hung by the rule.
+ */
+export function changeTree(design: Design, from: GrownTree, to: GrownTree, cat: Catalogue): Settled {
+  const moved: Design = { ...design, species: to.species, heightFt: to.heightFt };
+  if (from === to || (from.species === to.species && from.heightFt === to.heightFt)) return { design, moved: 0, shrunk: 0, left: 0 };
+  const wishes: Wish[] = [];
+  for (const { at, ...kind } of design.ornaments.slice(0, cat.ornamentMax)) {
+    if (at < 0 || at >= from.hangCount) continue;
+    wishes.push({ kind, at: hangNear(to, bearingOf(from, at)) });
+  }
+  const { ornaments, ...counts } = hangAll(to, cat, wishes);
+  return { design: { ...moved, ornaments }, ...counts, left: counts.left + (design.ornaments.length - wishes.length) };
 }
 
 /** One press of "Fill tree": the current choice, spread over the tree. */

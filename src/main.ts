@@ -5,7 +5,7 @@ import { Renderer } from './core/renderer';
 import { createTestScene } from './scenes/testScene';
 import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
-import { firstDesign } from './app/design';
+import { firstView } from './scenes/themes';
 import { installApi } from './capture/api';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
@@ -44,7 +44,7 @@ function start(): void {
 
   const renderer = new Renderer(canvas, { keepBuffer: mode === 'capture' });
   const blockout = params.get('scene') === 'blockout';
-  const scene: AppScene = blockout ? createBlockout(config, firstDesign(config.catalogue, config.defaults)) : createTestScene(renderer.gl, config.seed);
+  const scene: AppScene = blockout ? createBlockout(config, firstView(config.catalogue, config.defaults, config.seed)) : createTestScene(renderer.gl, config.seed);
 
   // The test scene sheds twigs on lighter devices, in step with the triangle budgets in the config.
   const share = config.levels[level].maxTriangles / config.levels.high.maxTriangles;

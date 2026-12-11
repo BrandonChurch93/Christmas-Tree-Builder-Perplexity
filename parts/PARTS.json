@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "c2932df460db4eb7e04420705a2f3c04560c4923d7ced40f68aa2ed85fe04c89",
+   "standInHash": "c4fa0642c27926b239f362ced34b507fc58cb07289cbdea4c7b082895892dd84",
    "note": "setView is not real yet and the film cameras are the test move."
   },
   {
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "9fe4dab4157ccad52dbadc78e8acea18dc4f37e4647c42a2587d1c04fc8fe693",
+   "standInHash": "8fb3642068b34cc433d4338bdbe4ab53b2584c69537105e30110819f8c000329",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1252,9 +1252,11 @@
    "group": "more-trimmings",
    "unit": "trimmings",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "A theme sets the design, and its ornaments are not hung until the fill rule exists."
+   "files": [
+    "src/scenes/themes.ts"
+   ],
+   "standInHash": "b4516fd724d8e92b00a8b9c9347761c4f38a4ced30cb467db3ae2f16f3aa6400",
+   "note": "A theme sets the design and hangs its own ornaments by the fill rule. The kinds each theme is made of are first values read off the approved theme pictures at a small size."
   },
   {
    "id": "room-cabin",
