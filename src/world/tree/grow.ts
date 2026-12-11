@@ -76,8 +76,6 @@ export interface SpeciesRule {
   shootSides?: number;
   /** How many places along each stretch of a long shoot something can hang: their count is not tied to the shoots'. */
   hangAlong?: number;
-  /** The whole crown above the lowest limbs is this share of the outline's width: a slimmer tree with a wide foot. */
-  slim?: number;
   /**
    * The lowest limbs hang: below this share of the crown's height a limb points down by up to this many degrees
    * more, each by its own share, and ends short by up to the last share, so the foot of the crown is ragged.
@@ -348,7 +346,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     // Below its widest whorl a real tree draws in a little toward the foot.
     if (!widest) return cone;
     // A real tree is widest a little way up and draws in toward the foot below that.
-    return t < widest[0] ? reach * lerp(widest[1], 1, t / widest[0]) : Math.max(0.05, reach * (rule.slim ?? 1) * exact.pow((1 - t) / (1 - widest[0]), rule.taper));
+    return t < widest[0] ? reach * lerp(widest[1], 1, t / widest[0]) : Math.max(0.05, reach * exact.pow((1 - t) / (1 - widest[0]), rule.taper));
   };
   const gap = (highest - lowest) / (tiers - 1);
   for (let k = 0; k < tiers; k += 1) {

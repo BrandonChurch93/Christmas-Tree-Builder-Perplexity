@@ -94,6 +94,7 @@ uniform vec2 uInner; // the light left where no sky is seen, and where a light i
 uniform vec2 uSheen; // the broad shine from a light, and how much sky the upper side mirrors
 uniform float uLevel;
 uniform float uShine;
+uniform float uCardCore;
 uniform vec4 uCard; // a far shoot: how much its cover is raised, and how much of the stem's colour it shows
 uniform sampler2D tShoot; // the picture of one shoot of the spray
 uniform float uCut;
@@ -139,7 +140,10 @@ void main() {
     float turn = (!upright && fract(vNeedle.w * 7.31) > 0.5) ? -1.0 : 1.0;
     vec2 uv = vec2(vNeedle.y, (upright ? 0.5 : 0.0) + 0.5 * clamp(0.5 + 0.5 * vNeedle.x * turn, 0.02, 0.98));
     vec4 px = texture2D(tShoot, uv, uCard.z);
-    float cover = clamp(px.a * uCard.x, 0.0, 1.0);
+    // The rim of a far brush follows the mean of its needles round about, so no group of needles shows as a tooth.
+    // A much smaller copy says how thick the brush is here: thickest over the stem, thinning to the rim.
+    float thick = texture2D(tShoot, uv, 3.0).a;
+    float cover = clamp(mix(px.a, thick, 0.35) * uCard.x, 0.0, 1.0);
     if (cover < uCut) discard;
     alpha = uCut > 0.25 ? 1.0 : cover;
     float share = 1.0 / max(px.a, 0.004);
@@ -148,7 +152,9 @@ void main() {
     cardTop = min(px.b * share, 1.0);
     // Where the picture is cut and not given as cover, the thin rim of the brush is drawn dimmer: the dark
     // behind shows through it.
-    cardRim = uCut > 0.25 ? mix(uCard.y, 1.0, smoothstep(uCut / uCard.x, 0.85, px.a)) : 1.0;
+    cardRim = uCut > 0.25 ? mix(uCard.y, 1.0, smoothstep(uCut / uCard.x, 0.7, thick)) : 1.0;
+    // Along the stem the needles lie over each other and shade each other: the brush is darker there.
+    cardTone *= mix(1.0, uCardCore, smoothstep(0.5, 0.9, thick));
     needle = true;
   }
 #else
@@ -189,7 +195,10 @@ void main() {
     // The shine is a thin line down the middle of the upper side, as on T1c.
     stripe = card ? 0.0 : uGloss.x * uShine * isTop * (1.0 - smoothstep(0.1, 0.38, across));
     through = uThroughShare;
-    sheen = isTop;
+    // No needle shines over its whole breadth: the shine keeps to the middle of the upper side.
+    float middle = card ? 1.0 : mix(0.3, 1.0, 1.0 - smoothstep(0.1, 0.38, across));
+    gloss *= middle;
+    sheen = isTop * middle;
     // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
     // Its needles' shine lines and pale bands are too fine to see one by one: their mean is added to the green.
     if (card) albedo = mix(albedo * cardTone + uCardTip * isTop, uStem * 0.9, cardLine * uCard.w) * cardRim;
@@ -569,6 +578,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uEdgeOn: { value: F.edgeOn },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
     uLevel: { value: 1 },
+    uCardCore: { value: F.card.picture.core },
     uCard: { value: new THREE.Vector4(F.card.picture.cover, F.card.picture.rim, F.card.picture.soften, F.card.line) },
     tShoot: { value: shootTex },
     uCardTip: { value: v3(F.card.tip) },

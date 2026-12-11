@@ -159,14 +159,16 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const r4 = rng.next();
     const r5 = rng.next();
     if (r5 < F.missing) continue;
-    const t = lerp(0.03, 0.985, (i + r1 * 0.8) / count);
+    // More needles stand at the foot of a shoot than at its tip.
+    const t = lerp(0.03, 0.985, exact.pow((i + r1 * 0.8) / count, F.footDense));
     const phi = turn + i * GOLDEN + (r2 - 0.5) * 0.5;
     const cs = exact.cos(phi);
     const sn = exact.sin(phi);
     // Needles that start under the shoot turn out to the sides, into a flat comb; those on top stand up less than
     // they would and are shorter, so the top of the twig is a low brush.
     const onTop = Math.max(sn, 0);
-    const outSide = cs * (sn < 0 ? 1.3 : 1);
+    // A needle on top keeps over the stem and half hides it.
+    const outSide = cs * (sn < 0 ? 1.3 : 1 - F.topOver * onTop);
     // No two needles leave in quite the same plane.
     const outUp = (sn > 0 ? sn * F.combLift : sn * 0.15) + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));

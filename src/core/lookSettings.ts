@@ -71,7 +71,7 @@ export const lookSettings = {
       tiers: 12,
       perTier: [6, 5],
       lift: [-9, 46],
-      taper: 1.12,
+      taper: 1,
       skirt: 0.13,
       leader: 0.19,
       jitter: 0.7,
@@ -80,9 +80,9 @@ export const lookSettings = {
       sides: 15,
       twigGap: 0.046,
       twigLen: 0.115,
-      between: 5,
-      betweenReach: 0.8,
-      widest: [0.2, 0.72],
+      between: 4,
+      betweenReach: 0.9,
+      widest: [0.06, 0.85],
       reachJitter: [-0.3, 0.12],
       twigUp: 0.4,
       parts: 6,
@@ -92,10 +92,9 @@ export const lookSettings = {
       betweenBelow: 0.62,
       shootsAbove: 0.6,
       shootGap: 3.5,
-      shootSides: 0.65,
+      shootSides: 0.5,
       hangAlong: 2,
-      slim: 1,
-      droop: [0.22, 18, 0.3],
+      droop: [0.3, 11, 0.3],
       hangOutside: 0.59,
       hangOnTwigs: true,
     },
@@ -126,7 +125,7 @@ export const lookSettings = {
     /** How much one needle's lean differs from the next, in degrees, and how far it leaves the comb's plane. */
     sweepJitter: [18, 0.2],
     /** How much less a needle on top of the shoot leans away from it: it lies along the stem. */
-    topAlong: 0.4,
+    topAlong: 0.6,
     /** How much a needle bows upward along its length, as a share of its length. */
     bow: [0.03, 0.14],
     /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
@@ -137,7 +136,11 @@ export const lookSettings = {
      */
     combLift: 0.62,
     combUp: 0.16,
-    topShort: 0.38,
+    topShort: 0.25,
+    /** How much a needle on top of the shoot keeps over the stem instead of spreading to the side: it half hides the stem. */
+    topOver: 0.6,
+    /** How much denser the needles stand at the foot of a shoot than at its tip: 1 is even. */
+    footDense: 1.25,
     /** Share of needles that are missing. */
     missing: 0.04,
     stemRadius: [0.0017, 0.0014],
@@ -168,12 +171,12 @@ export const lookSettings = {
        * needles to the metre of shoot, how much the cover is raised before the cut, and how dim the thin rim of the
        * brush is drawn where the picture is cut, and by how many sizes a smaller copy is taken than the distance asks.
        */
-      picture: { along: 256, across: 64, fine: 3, density: 1000, cover: 1.7, rim: 0.3, soften: 0.7 },
+      picture: { along: 256, across: 64, fine: 3, density: 1000, cover: 2.4, rim: 0.4, soften: 0, core: 0.6 },
       /**
        * What a far shoot's upper side gains over its green: the mean of its needles' shine lines and pale bands,
        * too fine to see one by one. Set so the spray drawn as far shoots has the spray's own mean colour.
        */
-      tip: [0.0145, 0.0125, 0.0115] as Rgb,
+      tip: [0.0175, 0.021, 0.0145] as Rgb,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
       pale: [0, 1.0],
       /** A far shoot is a brush of needles facing many ways: this share of its light does not follow its facing. */
@@ -314,7 +317,7 @@ export const lookSettings = {
    * The whole tree study is exposed this much more than the spray study, as the photograph T1 is exposed
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
    */
-  studyTreeGain: 1.7,
+  studyTreeGain: 1.35,
 } as const;
 
 export type LookSettings = typeof lookSettings;
