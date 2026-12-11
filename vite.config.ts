@@ -13,5 +13,9 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // Several builders share one small machine, so a heavy test may wait for a processor.
+    // The default of 5 seconds failed one under that load; the tests themselves are unchanged.
+    testTimeout: 30000,
+    hookTimeout: 30000,
   },
 });
