@@ -2,6 +2,7 @@
 // npm run uicheck. A walk through the controls of the built interface, as checks: one line for each, and exit 1
 // when any fails. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
+import { readFileSync } from 'node:fs';
 import { openCapture } from './lib/browser.mjs';
 
 const results = [];
@@ -40,6 +41,63 @@ const settle = async (ms = 250) => {
 };
 // node tools/ui-check.mjs --pointing runs only the walk on the tree: hang, select, move, copy, remove.
 const ONLY = process.argv.includes('--pointing');
+
+// node tools/ui-check.mjs --lamps runs only the lights out switch.
+const LAMPS = process.argv.includes('--lamps');
+const WHOLE = !ONLY && !LAMPS;
+
+// Lights out: the lamps are played, not switched at once. The fade runs on the app's clock, which is the time of each
+// frame the page draws, so on a slow machine the whole fade can fall between two frames. The check does not hang on
+// the frame rate. It makes three statements, all read inside the page, in step with the frames it draws:
+//   1. right after the press, before a frame is drawn, the level reads what it read before the press;
+//   2. once settled (the fade's length is up on the app's clock and two more frames are drawn) it reads 0, and the
+//      switch says so;
+//   3. every level read at a drawn frame in between lies between the two and none rises; where a frame fell inside
+//      the fade a middle value is seen; where none did the line says so, with the widest gap between two frames.
+async function lampFade() {
+  const FADE_S = Number(/LAMPS_FADE_S\s*=\s*([\d.]+)/.exec(readFileSync(new URL('../src/scenes/transitions.ts', import.meta.url), 'utf8'))?.[1]);
+  const read = await page.evaluate(
+    (fadeS) =>
+      new Promise((ok) => {
+        const level = () => window.__CTB.moment?.()?.lamps ?? window.__CTB.info().lamps ?? null;
+        requestAnimationFrame((ts0) => {
+          // The page has drawn this frame. The press is made inside it, so no frame is drawn between the two reads.
+          const before = level();
+          document.getElementById('btn-out').click();
+          const after = level();
+          const frames = [];
+          let last = ts0;
+          let gap = 0;
+          const tick = (ts) => {
+            gap = Math.max(gap, ts - last);
+            last = ts;
+            frames.push({ e: (ts - ts0) / 1000, v: level() });
+            if (frames.filter((f) => f.e > fadeS).length >= 2 || frames.length >= 900) ok({ before, after, frames, gap: gap / 1000 });
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+      }),
+    FADE_S,
+  );
+  const out = await page.evaluate(() => ({ checked: document.getElementById('btn-out').getAttribute('aria-checked'), view: window.__CTB.info().view.lightsOut }));
+  const num = (v) => (typeof v === 'number' ? Number(v.toFixed(1)) : String(v));
+  const { before, after, frames, gap } = read;
+  const end = frames[frames.length - 1];
+  const one = typeof before === 'number' && before > 0 && after === before;
+  check('lights out, 1: right after the press, before a frame is drawn, the lamps read as before it', one, `${num(before)} before the press, ${num(after)} right after it`);
+  const two = end && end.e > FADE_S && end.v === 0 && out.checked === 'true' && out.view === true;
+  check('lights out, 2: once settled the lamps read 0 and the switch says so', two, `${num(end?.v)} at ${end?.e.toFixed(2)} s after the press, a fade of ${FADE_S} s; ${JSON.stringify(out)}`);
+  const inside = frames.filter((f) => f.e > 0 && f.e < FADE_S);
+  const between = frames.every((f, i) => typeof f.v === 'number' && f.v >= 0 && f.v <= before && (i === 0 || f.v <= frames[i - 1].v));
+  const middle = inside.some((f) => f.v > 0 && f.v < before);
+  const told = frames.map((f) => `${f.e.toFixed(2)} s ${num(f.v)}`).join(', ');
+  check(
+    'lights out, 3: every level read at a drawn frame lies between the two and none rises, with a middle value where a frame fell inside the fade',
+    between && (inside.length > 0 ? middle : one && two),
+    `${inside.length > 0 ? `${inside.length} of ${frames.length} frames fell inside the fade` : `no frame fell inside the fade: the page drew its frames up to ${gap.toFixed(2)} s apart and the fade is ${FADE_S} s, so this holds on 1 and 2`}; read ${told}; widest gap ${gap.toFixed(2)} s`,
+  );
+}
 
 // Hang, select, move, copy and remove on the picture of the tree, each undone by one press of undo. The points come
 // from the scene's own numbers (window.__CTB.place and pick), never from the picture.
@@ -197,7 +255,7 @@ try {
   const start = await facts();
   check('the first view opens on Themes with nothing to undo', start.state === 'themes' && !start.undo && !start.redo, JSON.stringify(start.stats));
 
-  if (!ONLY) {
+  if (WHOLE) {
   await page.click('#content [data-a="theme"][data-v="scandi"]');
   await settle();
   const theme = await facts();
@@ -235,9 +293,12 @@ try {
   }
   await page.click('#rail [data-v="Ornaments"]');
   const before = await facts();
-  check('the hint on Ornaments says how to hang', /branch/i.test(before.hint), before.hint);
-  await pointing();
-  if (!ONLY) {
+  if (LAMPS) await lampFade();
+  else {
+    check('the hint on Ornaments says how to hang', /branch/i.test(before.hint), before.hint);
+    await pointing();
+  }
+  if (WHOLE) {
   await page.click('#content [data-a="fill"]:visible');
   await settle();
   const fill = await facts();
@@ -251,29 +312,7 @@ try {
   const redone = await facts();
   check('undo and redo by the keys', undone.design.ornaments.length === before.design.ornaments.length && undone.redo && redone.design.ornaments.length === fill.design.ornaments.length && !redone.redo, `${fill.design.ornaments.length}, ${undone.design.ornaments.length}, ${redone.design.ornaments.length}`);
 
-  // Lights out: the switch says so and the room lamps fade over more than one frame.
-  // The level is read at every frame the page draws from the press on, in the page itself, so a slow machine reads
-  // fewer steps of the fade but never misses it for a wait that was too long.
-  const lamps = await page.evaluate(
-    () =>
-      new Promise((ok) => {
-        const read = () => window.__CTB.moment?.()?.lamps ?? window.__CTB.info().lamps ?? null;
-        const got = [read()];
-        document.getElementById('btn-out').click();
-        let n = 0;
-        const tick = () => {
-          got.push(read());
-          if (++n >= 90 || (got.length > 3 && got[got.length - 1] === got[got.length - 2] && got[got.length - 1] !== got[0])) ok(got);
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }),
-  );
-  await settle();
-  const out = await page.evaluate(() => ({ checked: document.getElementById('btn-out').getAttribute('aria-checked'), view: window.__CTB.info().view.lightsOut }));
-  check('lights out switches the view and the switch says so', out.checked === 'true' && out.view === true, JSON.stringify(out));
-  const known = lamps.filter((v) => typeof v === 'number');
-  check('the room lamps fade when the lights go out', known.length > 1 && known[known.length - 1] < known[0] && new Set(known).size > 2, `lamp levels read: ${lamps.join(', ')}`);
+  await lampFade();
   await page.click('#btn-out');
 
   await page.locator('#view').focus();
