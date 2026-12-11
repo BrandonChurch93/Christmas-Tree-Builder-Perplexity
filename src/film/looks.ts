@@ -37,6 +37,11 @@ export interface FilmLook {
   edit: Readonly<Record<string, string | number>> | null;
   /** The strand as it is lit. Empty: no bulb is on. A null colour is the theme's own. */
   strands: LookStrand[];
+  /**
+   * The light colour chosen at this time: the newest cue's, from that cue's own frame, however little of the strand
+   * shows it yet. The press is the cause and the strand the effect. Null is the theme's own.
+   */
+  lightColour: string | null;
   /** The share of the theme's ornaments that hang, from the bottom up. */
   ornaments: number;
   garland: boolean;
@@ -113,6 +118,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     motion: null,
     edit: null,
     strands: [{ colour: null, from: 0, to: 1 }],
+    lightColour: null,
     ornaments: 1,
     garland: true,
     topper: true,
@@ -130,6 +136,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
   /** The newest colour racing up the strand from the bottom, the one before it still lit above the line. */
   const race = (now: string | null, before: string | null, share: number): void => {
     const k = clamp01(share);
+    look.lightColour = now;
     look.strands = k >= 1 || before === now ? [{ colour: now, from: 0, to: 1 }] : k <= 0 ? [{ colour: before, from: 0, to: 1 }] : [{ colour: now, from: 0, to: k }, { colour: before, from: k, to: 1 }];
   };
   /** A room's own theme: the first of the catalogue set in that room. */

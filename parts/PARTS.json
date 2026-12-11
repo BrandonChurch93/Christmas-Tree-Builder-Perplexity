@@ -1427,7 +1427,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "c217bf5e1251f170228e4ae7057725d7e0a861b043c6bab1524d5af93c48af88",
+   "standInHash": "77f47140a791d43c16332ea5a665e37bb4a949cf058faa9bed10a5a4bc84246d",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {
