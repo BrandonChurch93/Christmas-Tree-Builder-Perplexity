@@ -314,6 +314,51 @@ describe('the design the interface is handed in a film frame', () => {
     expect(later).toBeGreaterThan(0);
   });
 
+  it('a bulb shows as chosen on its cue\'s own frame, and the one before it on the frame before', () => {
+    // S04 is the shot that picks bulbs, one a beat; the themes of S13 change the bulb too.
+    const bulbs = config.catalogue.bulbs;
+    const seen = new Set<string>();
+    for (const cue of shot('S04').cues) {
+      const named = bulbs.find((b) => cue.do.toLowerCase().startsWith(b.id) || cue.do.toLowerCase().startsWith(b.name.toLowerCase().split(' ').pop()!));
+      expect(named, cue.do).toBeDefined();
+      const shown = shownDesign(driver(cue.frame / fps));
+      expect(shown.bulb, cue.do).toBe(named!.id);
+      if (cue.index > 0) expect(shownDesign(driver((cue.frame - 1) / fps)).bulb, `the frame before ${cue.do}`).not.toBe(named!.id);
+      seen.add(shown.bulb);
+    }
+    expect(seen.size).toBe(shot('S04').cues.length);
+    let changed = 0;
+    for (const cue of shot('S13').cues) {
+      const at = driver(cue.frame / fps);
+      const theme = config.catalogue.themes.find((t) => t.id === at.ui?.picked?.id)!;
+      expect(shownDesign(at).bulb, cue.do).toBe(theme.bulb);
+      if (cue.index > 0 && shownDesign(driver((cue.frame - 1) / fps)).bulb !== theme.bulb) changed += 1;
+    }
+    expect(changed).toBeGreaterThan(0);
+  });
+
+  it('S13: a theme shows as chosen on its cue\'s own frame: its tree, bulb, colour, count, topper and base, and the theme before it on the frame before', () => {
+    const s13 = shot('S13');
+    const line = (d: ReturnType<typeof shownDesign>) => [d.species, d.heightFt, d.bulb, d.lightColour, d.lights, d.motion, d.topper, d.base].join('|');
+    const lines = new Set<string>();
+    for (const cue of s13.cues) {
+      const at = driver(cue.frame / fps);
+      const theme = config.catalogue.themes.find((t) => t.id === at.ui?.picked?.id);
+      // The cue names a theme of the catalogue, and the interface is told of it on the very frame of the press.
+      expect(theme, cue.do).toBeDefined();
+      expect(theme!.name, cue.do).toBe(cue.do);
+      const shown = shownDesign(at);
+      const want = [theme!.species, theme!.heightFt, theme!.bulb, theme!.colour, theme!.lights, theme!.motion, theme!.topper, theme!.base].join('|');
+      expect(line(shown), cue.do).toBe(want);
+      // It stays chosen until the next cue, and the frame before the press still shows the theme before.
+      const next = s13.cues[cue.index + 1]?.frame ?? s13.endFrame;
+      for (let f = cue.frame; f < next; f += 1) expect(line(shownDesign(driver(f / fps))), `frame ${f}`).toBe(want);
+      if (cue.index > 0) expect(line(shownDesign(driver((cue.frame - 1) / fps))), `the frame before ${cue.do}`).not.toBe(want);
+      lines.add(want);
+    }
+    expect(lines.size).toBe(s13.cues.length);
+  });
+
   it('never counts a share of a strand: from the cue\'s own frame the lights are the whole count of the design the cue sets', () => {
     let running = 0;
     for (const code of ['S13', 'S14']) {
