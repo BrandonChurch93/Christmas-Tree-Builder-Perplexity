@@ -12,6 +12,7 @@ import { hash01 } from '../core/random';
 import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
 import { hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
+import { baseNear, garlandNear, giftsNear, type BaseProfile, type GarlandPiece, type GarlandRun, type Gift } from '../world/trim/standin';
 
 /** What is hung, without where. */
 export type Kind = Omit<Ornament, 'at'>;
@@ -81,6 +82,64 @@ export function trunkCrossings(tree: GrownTree, cat: Catalogue, ornaments: reado
   const out: number[] = [];
   ornaments.forEach((o, i) => {
     if (onTrunk(tree, cat, o)) out.push(i);
+  });
+  return out;
+}
+
+/**
+ * What stands round a design's tree and is not an ornament: the strand it carries, its base, its gifts and its
+ * garland, each as the scene draws it. Null says the design carries none; no gifts is an empty list. Built once for
+ * a design by `aroundFor` in ./trees, so the rule asks about the very things the scene shows.
+ */
+export interface Around {
+  readonly strand: Strand | null;
+  readonly base: BaseProfile | null;
+  readonly gifts: readonly Gift[];
+  readonly garland: { readonly run: GarlandRun; readonly piece: GarlandPiece } | null;
+}
+
+/** Nothing round the tree but the strand, or nothing at all: for a caller that asks about the wire alone. */
+export function strandOnly(strand: Strand | null): Around {
+  return { strand, base: null, gifts: [], garland: null };
+}
+
+// What the base, the gifts and the garland leave free, kept for each bundle and tree as the wire's answers are:
+// one list a family and size, a hang point 0 while not yet measured, 1 when clear and 2 when one of them is in the way.
+const trimKept = new WeakMap<Around, WeakMap<GrownTree, Map<string, Uint8Array>>>();
+
+/**
+ * True when an ornament hung where it says would stand in the base, a gift or the garland: its room comes within
+ * `ORNAMENT_GAP` of one of them, as each measures itself (`baseNear`, `giftsNear`, `garlandNear`). Where none of the
+ * three is there, and at a place that is not on the tree, nothing is in the way.
+ */
+export function onTrim(tree: GrownTree, around: Around, cat: Catalogue, o: Pick<Ornament, 'at' | 'design' | 'size'>): boolean {
+  const { base, gifts, garland } = around;
+  if (!base && gifts.length === 0 && !garland) return false;
+  if (!Number.isInteger(o.at) || o.at < 0 || o.at >= tree.hangCount) return false;
+  const family = familyOf(o.design, cat);
+  let byTree = trimKept.get(around);
+  if (!byTree) trimKept.set(around, (byTree = new WeakMap()));
+  let byKind = byTree.get(tree);
+  if (!byKind) byTree.set(tree, (byKind = new Map()));
+  const key = `${family}|${o.size}`;
+  let states = byKind.get(key);
+  if (!states) byKind.set(key, (states = new Uint8Array(tree.hangCount)));
+  if (states[o.at] === 0) {
+    const room = ornamentSpace(tree, { at: o.at, family, size: o.size });
+    const near =
+      (base !== null && baseNear(base, room, ORNAMENT_GAP)) ||
+      giftsNear(gifts, room, ORNAMENT_GAP) ||
+      (garland !== null && garlandNear(garland.run, garland.piece, room, ORNAMENT_GAP));
+    states[o.at] = near ? 2 : 1;
+  }
+  return states[o.at] === 2;
+}
+
+/** The ornaments of a set that stand in the base, a gift or the garland, by their place in the list. */
+export function trimCrossings(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[]): number[] {
+  const out: number[] = [];
+  ornaments.forEach((o, i) => {
+    if (onTrim(tree, around, cat, o)) out.push(i);
   });
   return out;
 }

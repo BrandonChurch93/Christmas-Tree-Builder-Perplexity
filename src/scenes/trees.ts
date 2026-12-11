@@ -5,6 +5,8 @@
 import type { Design, HangLookup } from '../app/design';
 import { windStrand, type Strand } from '../world/lights/strand';
 import { growTree, nearestFreeHang, type GrownTree } from '../world/tree/grow';
+import { baseEdge, baseProfile, garlandPiece, layNamedGarland, packGifts } from '../world/trim/standin';
+import type { Around } from './placing';
 
 const kept = new Map<string, GrownTree>();
 
@@ -62,4 +64,38 @@ export function strandOf(species: string, heightFt: number, bulbs: number, seed:
 export function strandFor(design: Pick<Design, 'species' | 'heightFt' | 'lights'>, seed: number): Strand | null {
   const bulbs = strandBulbs(design);
   return bulbs > 0 ? strandOf(design.species, design.heightFt, bulbs, seed) : null;
+}
+
+/** Bundles kept at once, as the strands are. A drag of a slider asks for many; the oldest is let go. */
+export const AROUNDS_KEPT = 24;
+
+const arounds = new Map<string, Around>();
+
+/**
+ * What stands round a design's tree for the placing rule: the strand it carries, its base, its gifts and its garland,
+ * each made by the same call the scene draws it with (./blockout), once for a design and kept. Two designs that
+ * differ only in what is hung, or in colours, share one bundle, so what the rule has measured is kept between them.
+ */
+export function aroundFor(
+  design: Pick<Design, 'species' | 'heightFt' | 'lights' | 'base' | 'gifts' | 'garland' | 'drape' | 'rows'>,
+  seed: number,
+): Around {
+  const key = [design.species, design.heightFt, seed, strandBulbs(design), design.base, design.gifts, design.garland ?? '', design.drape, design.rows].join('|');
+  let around = arounds.get(key);
+  if (!around) {
+    const tree = treeOf(design.species, design.heightFt, seed);
+    const base = baseProfile(design.base, tree);
+    around = {
+      strand: strandFor(design, seed),
+      base,
+      gifts: packGifts(tree, baseEdge(base), design.gifts, seed),
+      garland:
+        design.garland === null
+          ? null
+          : { run: layNamedGarland(tree, design.garland, design.drape, design.rows), piece: garlandPiece(design.garland) },
+    };
+    if (arounds.size >= AROUNDS_KEPT) arounds.delete(arounds.keys().next().value as string);
+    arounds.set(key, around);
+  }
+  return around;
 }
