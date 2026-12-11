@@ -6,6 +6,7 @@ import { colourHex, lampName, type Catalogue, type Design } from '../app/design'
 import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
 import { CANDLE, lightStops, stopOf } from './amount';
+import { bulbArt, strandArt, themeArt } from './art';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -46,10 +47,12 @@ interface TileOptions {
   desc?: string;
   cls?: string;
   art?: string;
+  /** A stand-in picture, drawn by src/ui/art.ts, in place of the plain glow. */
+  pic?: string;
 }
 
 function tile(name: string, on: boolean, o: TileOptions): string {
-  const art = `<span class="art${o.art?.startsWith('band') ? ' band' : ''}"${o.art ? ` style="${esc(o.art.replace(/^band;/, ''))}"` : ''}></span>`;
+  const art = o.pic || `<span class="art${o.art?.startsWith('band') ? ' band' : ''}"${o.art ? ` style="${esc(o.art.replace(/^band;/, ''))}"` : ''}></span>`;
   const cap = o.cap ? `<span class="cp"><b>${esc(name)}</b>${o.desc ? `<small>${esc(o.desc)}</small>` : ''}</span>` : '';
   return (
     `<button class="tile${on ? ' on' : ''}${o.cls ? ` ${o.cls}` : ''}" type="button" aria-pressed="${on}" data-a="${esc(o.a)}" data-v="${esc(o.v)}">` +
@@ -80,15 +83,6 @@ const wrap = (body: string, fixed: string, actions: string): string =>
   `<div class="scroll-wrap"><div class="scroll">${body}</div><div class="sb"><i></i></div></div><div class="fixed">${fixed}</div>${actions}`;
 
 const SURPRISE = { label: copy.panel.surprise, a: 'surprise' } as const;
-
-/** Tile pictures are made with the units (Phases 3 and 4). Until then a strand colour is drawn from these. */
-const STRAND_ART: Readonly<Record<string, string>> = {
-  warm: 'band;--a:#FFD9A0',
-  cool: 'band;--a:#DCEBFF',
-  multi: 'band;--a:#E0342B;--b:#2E9D52;--c:#2F6FD8;--d:#F0A630',
-  candy: 'band;--a:#E0342B;--b:#FFF3E0;--c:#E0342B;--d:#FFF3E0',
-  frost: 'band;--a:#BFE3FF;--b:#EAF6FF',
-};
 
 /** The name of an ornament colour as a visitor reads it: the catalogue's name, or Custom. */
 export function colourName(colour: string, cat: Catalogue): string {
@@ -152,7 +146,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
       const worn = themeOf(d, ctx);
       return (
         head(s.step, right, SURPRISE) +
-        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true })).join(''), 'portrait looks', 2) + START_OVER_ROW, '', acts(SURPRISE.label, SURPRISE.a, next))
+        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true, pic: themeArt(t) })).join(''), 'portrait looks', 2) + START_OVER_ROW, '', acts(SURPRISE.label, SURPRISE.a, next))
       );
     }
     case 'Tree':
@@ -176,9 +170,9 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
         wrap(
           (noStrand(d) ? `<p class="note">${esc(copy.added.noStrand)}</p>` : '') +
             sub(copy.lights.bulb, bulbName, 'no-sheet') +
-            tiles(cat.bulbs.map((b) => tile(b.name, b.id === d.bulb, { a: 'bulb', v: b.id })).join('')) +
+            tiles(cat.bulbs.map((b) => tile(b.name, b.id === d.bulb, { a: 'bulb', v: b.id, pic: bulbArt(b.id) })).join('')) +
             `<div class="grp bleed">${sub(copy.lights.colour, colourNameNow)}${tiles(
-              colours.map((c) => tile(c.name, c.id === d.lightColour, { a: 'lightColour', v: c.id, cap: true, art: STRAND_ART[c.id] ?? '' })).join('') +
+              colours.map((c) => tile(c.name, c.id === d.lightColour, { a: 'lightColour', v: c.id, cap: true, art: strandArt(c.id) })).join('') +
                 (custom
                   ? `<label class="tile custom${d.lightColour === 'custom' ? ' on' : ''}"><span class="ph">${icon('palette')}<span>${esc(copy.lights.custom)}</span><span class="ck">${icon('check')}</span></span><input class="pick" type="color" data-a="customLight" value="${esc(d.customLight.toLowerCase())}" aria-label="${esc(`${copy.lights.custom} ${copy.lights.colour}`)}"></label>`
                   : ''),
