@@ -226,10 +226,15 @@ function growBranch(
       const a = at(s0);
       const b = at(s1);
       lists.twig(a, unit(sub(b, a)), exact.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+      // Something can hang under the middle of each stretch of a long shoot.
+      lists.twigHooks.push((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - HANG_DROP, (a[2] + b[2]) / 2);
     }
   }
-  for (let i = 0; i < twigs; i += 1) {
+  const feet: number[] = [];
+  // A side shoot of a long shoot is one shoot alone.
+  for (let i = 0; i < (shoot && depth === 1 ? 0 : twigs); i += 1) {
     const s = lerp(first, 0.97, (i + 0.5) / twigs);
+    feet.push(s);
     const side = i % 2 === 0 ? 1 : -1;
     const t = tangentAt(s);
     const lean = straight ? 70 * RAD : (55 + rule.jitter * rng.range(-10, 10)) * RAD;
@@ -244,7 +249,9 @@ function growBranch(
 
   // Where a person would hang something: under the branch near its end, and along a long main branch.
   const spots = depth === 0 ? [0.34, 0.5, 0.64, 0.78, 0.94] : length >= 0.12 ? [0.55, 0.9] : [0.9];
-  for (const s of spots) if (length * s > 0.06) lists.hook(at(s));
+  // With a real tree's growth a place on a limb is where a twig leaves it, so the hook closes under needles.
+  const under = (s: number): number => (rule.hangOnTwigs && !shoot && feet.length > 0 ? feet.reduce((best, f) => (Math.abs(f - s) < Math.abs(best - s) ? f : best), feet[0]!) : s);
+  for (const s of spots) if (length * s > 0.06) lists.hook(at(under(s)));
 }
 
 /** Thins hang point candidates so none is closer than the gap to one kept before it, and adds each one's clear radius. */

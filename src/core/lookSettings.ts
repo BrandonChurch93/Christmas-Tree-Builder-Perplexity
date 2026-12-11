@@ -70,7 +70,7 @@ export const lookSettings = {
       across: [0.64, 0.328],
       tiers: 12,
       perTier: [6, 5],
-      lift: [0, 46],
+      lift: [-9, 46],
       taper: 1.12,
       skirt: 0.13,
       leader: 0.19,
@@ -82,8 +82,8 @@ export const lookSettings = {
       twigLen: 0.115,
       between: 4,
       betweenReach: 0.68,
-      widest: [0.14, 0.8],
-      reachJitter: [-0.24, 0.1],
+      widest: [0.2, 0.72],
+      reachJitter: [-0.3, 0.12],
       twigUp: 0.4,
       parts: 6,
       bareLeader: true,
@@ -91,7 +91,7 @@ export const lookSettings = {
       leaderSplay: 0.8,
       betweenBelow: 0.62,
       shootsAbove: 0.6,
-      shootGap: 2.2,
+      shootGap: 3.5,
       hangOutside: 0.59,
       hangOnTwigs: true,
     },
@@ -154,11 +154,13 @@ export const lookSettings = {
       over: 0.7,
       teeth: 30,
       lean: 0.12,
-      duty: 0.55,
+      duty: 0.58,
       line: 0.7,
       lineColour: [0.21, 0.2, 0.125] as Rgb,
       /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
-      tip: [0.06, 0.088, 0.046] as Rgb,
+      tip: [0.14, 0.17, 0.127] as Rgb,
+      /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
+      pale: [1.2, 1.0],
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
     thin: { density: 500, widen: 1.5 } as TwigLevelRule,
@@ -254,7 +256,7 @@ export const lookSettings = {
      * The sheen on the glossy upper side of a needle: how strong the broad shine from a light is, and how much of
      * the sky above the upper side mirrors at a low angle.
      */
-    sheen: { light: 0.03, sky: 0.025 },
+    sheen: { light: 0.13, sky: 0.05 },
     /** A flat needle seen edge on still shows this share of its width: its thickness. */
     edgeOn: 0.45,
   },

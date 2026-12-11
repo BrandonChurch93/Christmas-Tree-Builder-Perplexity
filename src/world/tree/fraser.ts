@@ -98,6 +98,7 @@ uniform vec4 uCard;
 uniform float uCut;
 uniform vec3 uCardLine;
 uniform vec3 uCardTip;
+uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 uLightAt[4];
@@ -140,7 +141,8 @@ void main() {
     float coarse = exp2(ceil(log2(max(fwidth(q0) * 2.6, 1.0))));
     float q = q0 / coarse + vNeedle.w * 9.0;
     float tooth = abs(fract(q) - 0.5) * 2.0;
-    float duty = mix(1.0, uCard.z, smoothstep(0.3, 1.0, au / max(env, 0.05)));
+    // The dark between the needles reaches nearly to the stem.
+    float duty = mix(1.0, uCard.z, smoothstep(0.1, 0.55, au / max(env, 0.05)));
     float fine = clamp(fwidth(q) * 1.4 - 0.6, 0.0, 1.0);
     // How much of the pixel the feather covers, so that an edge is smooth where the picture keeps several
     // samples a pixel (the live look) and a plain cut where it does not.
@@ -152,7 +154,8 @@ void main() {
     alpha = uCut > 0.25 ? 1.0 : cover;
     // The stem stays about a pixel wide however far the shoot is.
     cardLine = 1.0 - smoothstep(0.03, max(0.11, wide), au);
-    cardTone = 0.82 + 0.36 * fract(sin(floor(q) * 12.9898) * 43758.5453);
+    // One needle is darker than the next, and all are darker at the foot than at the tip.
+    cardTone = (0.62 + 0.6 * fract(sin(floor(q) * 12.9898) * 43758.5453)) * (0.7 + 0.45 * smoothstep(0.1, 0.9, au));
     needle = true;
   }
 #else
@@ -174,8 +177,11 @@ void main() {
     // Colour by age: a twig is a little younger or older than the next, and so is a needle; young growth is at the tip.
     // On a far card along runs along the shoot, so the tip of a spray is its palest part, as on T1.
     // On real needles the youngest are those toward the tip of their shoot, most of all on a twig at a limb's tip.
-    float young = card ? clamp(0.3 * vTwig.y + 1.1 * along - 0.5, 0.0, 1.0) : clamp(vOpen.y * vOpen.y * (0.6 + 0.4 * vTwig.x) + 0.3 * vTwig.y + 0.2 * vNeedle.w - 0.25, 0.0, 1.0);
-    vec3 top = mix(uTop, card ? uCardTip : uTopYoung, young);
+    // The outer shoots, which see the sky, are the pale ones: far away their silver undersides and their shine
+    // read as one pale green, strongest toward the tip.
+    float outer = smoothstep(0.1, 0.55, vOpen.x);
+    float young = card ? clamp(0.3 * vTwig.y + 0.7 * along + uPale.x * outer - 0.6, 0.0, 1.0) : clamp(vOpen.y * vOpen.y * (0.6 + 0.4 * vTwig.x) + 0.3 * vTwig.y + 0.2 * vNeedle.w - 0.25 + uPale.y * (1.0 - uShine) * outer, 0.0, 1.0);
+    vec3 top = mix(uTop, card ? uCardTip : mix(uTopYoung, uCardTip, (1.0 - uShine) * outer), young);
     float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
     vec3 under = mix(uUnder, uBand, bands * (card ? 0.55 : 0.9));
     float isTop = smoothstep(-0.35, 0.35, side);
@@ -550,6 +556,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uCard: { value: new THREE.Vector4(F.card.teeth, F.card.lean, F.card.duty, F.card.line) },
     uCardLine: { value: v3(F.card.lineColour) },
     uCardTip: { value: v3(F.card.tip) },
+    uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
     uCut: { value: 0.5 },
     uSkyUp: { value: v3(room.skyUp) },
     uSkyDown: { value: v3(room.skyDown) },
