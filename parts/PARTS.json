@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "c4fa0642c27926b239f362ced34b507fc58cb07289cbdea4c7b082895892dd84",
+   "standInHash": "90e9e66912c17cc10d6021b4c95f2dbeed05e16901e50483173bfe3c9c95f9ba",
    "note": "setView is not real yet and the film cameras are the test move."
   },
   {
@@ -138,7 +138,7 @@
    "files": [
     "src/world/tree/grow.ts"
    ],
-   "standInHash": "0276007ffffe3121f17b1c092ed566ae0bc6a4020b9e08080385ff3d3308b3ac",
+   "standInHash": "4de1b997168ce18abf36d2c820b18da043c9c7164ff0096330d1882b42a70303",
    "note": "Grown from first numbers read off the approved pictures."
   },
   {
@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e",
+   "standInHash": "4b8dacfd4c2a25adade23c1a918c04bf77219471bc6294454ea61bb89f8dac77",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e",
+   "standInHash": "4b8dacfd4c2a25adade23c1a918c04bf77219471bc6294454ea61bb89f8dac77",
    "note": "A plain tapered tube."
   },
   {
@@ -200,7 +200,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86",
    "note": "Not drawn: only its size is used, so a base can hide it."
   },
   {
@@ -213,7 +213,7 @@
     "src/world/lights/strand.ts",
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "5d3b26e43d3b20998ac5a34796c78c7ee350568db0c401e3665e1dbd37fc7b48",
+   "standInHash": "1bf4ecda3bbc8bdf743001c2fadf14c4ea4ee6d132dacfe92d959050f04c281e",
    "note": "One small unlit shape a bulb on a path wound round the outline."
   },
   {
@@ -225,7 +225,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "a3b84c874a1a8422501d2bc02653d6279f275aebd2195ee8f501771b064efaab",
+   "standInHash": "9f5fb995bf76f22fd6e4dbafa7cc29b8a7ac601450a8d90f34fb0fadcd3e62c9",
    "note": "Not drawn: the path exists, the wire does not."
   },
   {
@@ -333,7 +333,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86",
    "note": "Plain pieces along the outline."
   },
   {
@@ -345,7 +345,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86",
    "note": "A plain shape at the right size."
   },
   {
@@ -357,7 +357,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86",
    "note": "A plain turned profile."
   },
   {
@@ -369,7 +369,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d",
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86",
    "note": "Plain boxes packed round the base."
   },
   {
@@ -445,7 +445,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e"
+   "standInHash": "4b8dacfd4c2a25adade23c1a918c04bf77219471bc6294454ea61bb89f8dac77"
   },
   {
    "id": "tree-spruce",
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e"
+   "standInHash": "4b8dacfd4c2a25adade23c1a918c04bf77219471bc6294454ea61bb89f8dac77"
   },
   {
    "id": "tree-aluminum",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e"
+   "standInHash": "4b8dacfd4c2a25adade23c1a918c04bf77219471bc6294454ea61bb89f8dac77"
   },
   {
    "id": "tree-heights",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "6e61fecbfa914985aa4eb1453855b0489fd52f2f00992d67ecf70f58df1f3f6e"
+   "standInHash": "4b8dacfd4c2a25adade23c1a918c04bf77219471bc6294454ea61bb89f8dac77"
   },
   {
    "id": "tree-snow",
@@ -579,7 +579,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "a3b84c874a1a8422501d2bc02653d6279f275aebd2195ee8f501771b064efaab"
+   "standInHash": "9f5fb995bf76f22fd6e4dbafa7cc29b8a7ac601450a8d90f34fb0fadcd3e62c9"
   },
   {
    "id": "design-teardrop",
@@ -1046,7 +1046,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "garland-popcorn",
@@ -1057,7 +1057,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "garland-tinsel",
@@ -1068,7 +1068,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "garland-velvet-ribbon",
@@ -1079,7 +1079,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "garland-plaid-ribbon",
@@ -1090,7 +1090,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "garland-drapes",
@@ -1101,7 +1101,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "topper-lit-star",
@@ -1112,7 +1112,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "topper-angel",
@@ -1123,7 +1123,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "topper-velvet-bow",
@@ -1134,7 +1134,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "topper-snowflake",
@@ -1145,7 +1145,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "topper-glass-spire",
@@ -1156,7 +1156,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "topper-punched-star",
@@ -1167,7 +1167,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "topper-starburst",
@@ -1178,7 +1178,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "base-velvet-skirt",
@@ -1189,7 +1189,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "base-basket-collar",
@@ -1200,7 +1200,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "base-zinc-collar",
@@ -1211,7 +1211,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "base-wood-crate",
@@ -1222,7 +1222,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "base-fur-and-gifts",
@@ -1233,7 +1233,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "gift-papers",
@@ -1244,7 +1244,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "3110a5057554cf2b1e2b6975357c5e9591528dafdd29725332dfa2d39032072d"
+   "standInHash": "bec472517fc6f7c418c8debd22581d128b56ede510cef42cbca411ac3c287a86"
   },
   {
    "id": "themes",

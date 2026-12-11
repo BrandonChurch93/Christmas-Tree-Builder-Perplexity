@@ -3,6 +3,7 @@
 //
 // STAND-IN: the wire follows the outline of the tree, not its branches. Phase 3 rests it on the grown branches
 // and lets it dip between them (kit/03-METHOD.md, The lights).
+import * as exact from '../../core/exact';
 import { stream } from '../../core/random';
 import { reachAt, type GrownTree } from '../tree/grow';
 
@@ -58,7 +59,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   let before = strandReach(tree, bottom);
   for (let i = 1; i <= STEPS; i += 1) {
     const r = strandReach(tree, bottom + dy * i);
-    area += Math.PI * (r + before) * Math.hypot(dy, r - before);
+    area += Math.PI * (r + before) * exact.hypot(dy, r - before);
     before = r;
   }
   const spacing = Math.sqrt(area / n);
@@ -69,10 +70,10 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   before = strandReach(tree, bottom);
   for (let i = 1; i <= STEPS; i += 1) {
     const r = strandReach(tree, bottom + dy * i);
-    const slope = Math.hypot(dy, r - before);
+    const slope = exact.hypot(dy, r - before);
     const turn = (slope / spacing) * Math.PI * 2;
     angle[i] = angle[i - 1]! + turn;
-    wire[i] = wire[i - 1]! + Math.hypot(slope, ((r + before) / 2) * turn);
+    wire[i] = wire[i - 1]! + exact.hypot(slope, ((r + before) / 2) * turn);
     before = r;
   }
   const length = wire[STEPS]!;
@@ -91,7 +92,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
     const y = bottom + dy * (step + f);
     const a = start + angle[step]! + (angle[step + 1]! - angle[step]!) * f;
     const r = Math.max(NEAREST_TRUNK, strandReach(tree, y) + rng.range(-WOBBLE_OUT, WOBBLE_OUT));
-    bulbs.set([Math.cos(a) * r, y + rng.range(-WOBBLE_UP, WOBBLE_UP), Math.sin(a) * r, along], b * BULB_FLOATS);
+    bulbs.set([exact.cos(a) * r, y + rng.range(-WOBBLE_UP, WOBBLE_UP), exact.sin(a) * r, along], b * BULB_FLOATS);
   }
   return { bulbs, count: n, spacing, length, turns: angle[STEPS]! / (Math.PI * 2), standIn: true };
 }

@@ -5,6 +5,7 @@
 //
 // STAND-IN: the numbers below are first values read off the approved tree pictures (T1 to T4) and
 // kit/02-SUBJECT.md. Phase 3 tunes them against the pictures, and bakes the grown tree at build time.
+import * as exact from '../../core/exact';
 import { stream, type Rng } from '../../core/random';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -99,7 +100,7 @@ export function reachAt(tree: Pick<GrownTree, 'species' | 'height' | 'reach' | '
   const rule = SPECIES_RULES[tree.species] ?? SPECIES_RULES.fraser!;
   if (y < tree.lowest - SKIRT_DROP || y > tree.height) return 0;
   const t = Math.max(0, (y - tree.lowest) / (tree.height - tree.lowest));
-  return tree.reach * Math.pow(1 - t, rule.taper);
+  return tree.reach * exact.pow(1 - t, rule.taper);
 }
 
 class Lists {
@@ -113,7 +114,7 @@ class Lists {
   }
 
   twig(base: readonly number[], dir: readonly number[], length: number): void {
-    const n = Math.hypot(dir[0]!, dir[1]!, dir[2]!) || 1;
+    const n = exact.hypot(dir[0]!, dir[1]!, dir[2]!) || 1;
     this.twigs.push(base[0]!, base[1]!, base[2]!, dir[0]! / n, dir[1]! / n, dir[2]! / n, length);
   }
 
@@ -126,7 +127,7 @@ type Vec = [number, number, number];
 const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const unit = (a: Vec): Vec => {
-  const n = Math.hypot(a[0], a[1], a[2]) || 1;
+  const n = exact.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / n, a[1] / n, a[2] / n];
 };
 
@@ -154,7 +155,7 @@ function growBranch(
   const sag = depth === 0 ? rule.sag : rule.sag * 0.5;
   const upturn = depth === 0 ? rule.upturn : rule.upturn * 0.5;
   const at = (s: number): Vec => onBranch(from, out, reach, rise, sag, upturn, s);
-  const length = Math.hypot(reach, rise);
+  const length = exact.hypot(reach, rise);
   const parts = straight ? 1 : depth === 0 ? 4 : 2;
   for (let i = 0; i < parts; i += 1) {
     const s0 = i / parts;
@@ -173,7 +174,7 @@ function growBranch(
       const side = i % 2 === 0 ? 1 : -1;
       const angle = (48 + rule.jitter * rng.range(-12, 12)) * RAD;
       const t = tangentAt(s);
-      const level = unit([t[0] * Math.cos(angle) + across[0] * side * Math.sin(angle), 0, t[2] * Math.cos(angle) + across[2] * side * Math.sin(angle)]);
+      const level = unit([t[0] * exact.cos(angle) + across[0] * side * exact.sin(angle), 0, t[2] * exact.cos(angle) + across[2] * side * exact.sin(angle)]);
       const sideReach = Math.max(0.07, (1 - s) * length * 0.55 + 0.05) * (1 + rule.jitter * rng.range(-0.2, 0.2));
       growBranch(lists, rng, rule, at(s), level, sideReach, t[1] * sideReach * 0.6, thick * 0.45, 1);
     }
@@ -187,7 +188,7 @@ function growBranch(
     const side = i % 2 === 0 ? 1 : -1;
     const t = tangentAt(s);
     const lean = straight ? 70 * RAD : (55 + rule.jitter * rng.range(-10, 10)) * RAD;
-    const dir: Vec = [t[0] * Math.cos(lean) + across[0] * side * Math.sin(lean), t[1] * Math.cos(lean) + (straight ? rng.range(-0.6, 0.6) : 0.22), t[2] * Math.cos(lean) + across[2] * side * Math.sin(lean)];
+    const dir: Vec = [t[0] * exact.cos(lean) + across[0] * side * exact.sin(lean), t[1] * exact.cos(lean) + (straight ? rng.range(-0.6, 0.6) : 0.22), t[2] * exact.cos(lean) + across[2] * side * exact.sin(lean)];
     lists.twig(at(s), dir, rule.twigLen * (1 + rule.jitter * rng.range(-0.25, 0.25)));
   }
   // The twig at the tip carries the branch on.
@@ -215,7 +216,7 @@ function spaceOut(hooks: readonly number[], gap: number): Float32Array {
           const near = grid.get(key(x + dx * cell, y + dy * cell, z + dz * cell));
           if (!near) continue;
           for (const k of near) {
-            if (Math.hypot(kept[k]! - x, kept[k + 1]! - y, kept[k + 2]! - z) < gap) {
+            if (exact.hypot(kept[k]! - x, kept[k + 1]! - y, kept[k + 2]! - z) < gap) {
               free = false;
               break;
             }
@@ -235,8 +236,8 @@ function spaceOut(hooks: readonly number[], gap: number): Float32Array {
     const ba = Math.floor(kept[a + 1]! / band);
     const bb = Math.floor(kept[b + 1]! / band);
     if (ba !== bb) return ba - bb;
-    const aa = Math.atan2(kept[a + 2]!, kept[a]!);
-    const ab = Math.atan2(kept[b + 2]!, kept[b]!);
+    const aa = exact.atan2(kept[a + 2]!, kept[a]!);
+    const ab = exact.atan2(kept[b + 2]!, kept[b]!);
     return aa !== ab ? aa - ab : a - b;
   });
   const out = new Float32Array(order.length * HANG_FLOATS);
@@ -244,7 +245,7 @@ function spaceOut(hooks: readonly number[], gap: number): Float32Array {
     let nearest = Infinity;
     for (const j of order) {
       if (j === k) continue;
-      const d = Math.hypot(kept[j]! - kept[k]!, kept[j + 1]! - kept[k + 1]!, kept[j + 2]! - kept[k + 2]!);
+      const d = exact.hypot(kept[j]! - kept[k]!, kept[j + 1]! - kept[k + 1]!, kept[j + 2]! - kept[k + 2]!);
       if (d < nearest) nearest = d;
     }
     out.set([kept[k]!, kept[k + 1]!, kept[k + 2]!, Math.min(0.12, nearest / 2)], i * HANG_FLOATS);
@@ -269,23 +270,23 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
   lists.limb([0, 0, 0], [0, height, 0], trunk, trunk * 0.18);
 
   // The outline while growing: a skirt that hangs straight down below the lowest whorl, never less than a hand's width.
-  const outline = (y: number): number => Math.max(0.05, reach * Math.pow(1 - Math.min(1, Math.max(0, (y - lowest) / (height - lowest))), rule.taper));
+  const outline = (y: number): number => Math.max(0.05, reach * exact.pow(1 - Math.min(1, Math.max(0, (y - lowest) / (height - lowest))), rule.taper));
   const gap = (highest - lowest) / (tiers - 1);
   for (let k = 0; k < tiers; k += 1) {
     const t = k / (tiers - 1);
     const y = lowest + gap * k + (k > 0 && k < tiers - 1 ? rule.jitter * rng.range(-0.15, 0.15) * gap : 0);
     const count = Math.round(lerp(rule.perTier[0], rule.perTier[1], t));
     const turn = k * GOLDEN + rule.jitter * rng.range(-0.2, 0.2);
-    const lift = lerp(rule.lift[0], rule.lift[1], Math.pow(t, 1.3)) * RAD;
+    const lift = lerp(rule.lift[0], rule.lift[1], exact.pow(t, 1.3)) * RAD;
     for (let b = 0; b < count; b += 1) {
       const angle = turn + (b / count) * Math.PI * 2 + rule.jitter * rng.range(-0.12, 0.12);
-      const out: Vec = [Math.cos(angle), 0, Math.sin(angle)];
+      const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
       // The branch ends on the outline of the tree. Its tip is higher than its start by its rise, and the
       // outline is narrower up there, so the reach is found in a few passes.
       let tipReach = outline(y);
-      for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + Math.tan(lift) * tipReach);
+      for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + exact.tan(lift) * tipReach);
       tipReach *= 1 + rule.jitter * rng.range(-0.12, 0.08);
-      const rise = Math.tan(lift) * tipReach;
+      const rise = exact.tan(lift) * tipReach;
       const thick = lerp(0.011, 0.004, t) * (known === 'aluminum' ? 0.35 : 1);
       growBranch(lists, rng, rule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0);
     }
@@ -295,7 +296,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
   for (let i = 0; i < leaderTwigs; i += 1) {
     const y = lerp(highest, height, (i + 0.5) / leaderTwigs);
     const angle = i * GOLDEN;
-    lists.twig([0, y, 0], [Math.cos(angle), 0.9, Math.sin(angle)], rule.twigLen * 0.8);
+    lists.twig([0, y, 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
   }
 
   const hangs = spaceOut(lists.hooks, HANG_MIN_GAP);
@@ -343,7 +344,7 @@ export function nearestFreeHang(tree: GrownTree, at: number, taken: ReadonlySet<
   for (let i = 0; i < tree.hangCount; i += 1) {
     if (taken.has(i)) continue;
     const p = hangPoint(tree, i);
-    const d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
+    const d = exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
     if (d < bestDistance) {
       bestDistance = d;
       best = i;

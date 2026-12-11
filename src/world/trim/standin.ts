@@ -4,6 +4,7 @@
 // Every size, colour and path number below is a first value, flagged STAND-IN. The real trimmings replace these in
 // Phases 3 and 4. The garland does not yet keep clear of ornaments: that is settled with the placing rule.
 import * as THREE from 'three';
+import * as exact from '../../core/exact';
 import { stream } from '../../core/random';
 import { reachAt, SKIRT_DROP, type GrownTree } from '../tree/grow';
 import { shadedStandIn, trianglesOf } from '../standinShade';
@@ -105,7 +106,7 @@ function lengthOf(sample: (u: number) => [number, number, number], steps: number
   let run = 0;
   for (let i = 1; i <= steps; i += 1) {
     const p = sample(i / steps);
-    run += Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
+    run += exact.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
     prev = p;
   }
   return run;
@@ -128,7 +129,7 @@ function walk(sample: (u: number) => [number, number, number], steps: number, sp
     const dx = p[0] - prev[0];
     const dy = p[1] - prev[1];
     const dz = p[2] - prev[2];
-    const seg = Math.hypot(dx, dy, dz);
+    const seg = exact.hypot(dx, dy, dz);
     while (seg > 0 && placed < pieces && next <= run + seg) {
       const t = (next - run) / seg;
       out.push(prev[0] + dx * t, prev[1] + dy * t, prev[2] + dz * t, dx / seg, dy / seg, dz / seg);
@@ -156,7 +157,7 @@ export function layGarland(tree: Outline, drape: string, rows: number, spacing: 
   const at = (angle: number, y: number): [number, number, number] => {
     const yy = Math.min(head, Math.max(foot, y));
     const r = reachAt(tree, yy) + GARLAND_OUT;
-    return [Math.sin(angle) * r, yy, Math.cos(angle) * r];
+    return [exact.sin(angle) * r, yy, exact.cos(angle) * r];
   };
   const out: number[] = [];
   let length = 0;
@@ -171,7 +172,7 @@ export function layGarland(tree: Outline, drape: string, rows: number, spacing: 
       length += walk(
         (u) => {
           // A smooth dip between two points, level where it rests on them, so no piece is bent round a corner.
-          const dip = Math.sin(Math.PI * u * pins);
+          const dip = exact.sin(Math.PI * u * pins);
           return at(phase + u * 2 * Math.PI, y - SWAG_DIP * dip * dip);
         },
         Math.max(48, Math.ceil(round / 0.004)),
@@ -414,9 +415,9 @@ export function packGifts(tree: Pick<GrownTree, 'lowest'>, edge: number, count: 
     const depth = rng.range(0.12, 0.2);
     const height = rng.range(0.07, tallest);
     const turn = rng.range(-0.5, 0.5);
-    const half = Math.hypot(width, depth) / 2;
+    const half = exact.hypot(width, depth) / 2;
     const r = inner + half;
-    const wedge = 2 * Math.asin(Math.min(1, (half + GIFT_GAP / 2) / r));
+    const wedge = 2 * exact.asin(Math.min(1, (half + GIFT_GAP / 2) / r));
     let angle = 0;
     if (i === 0) {
       right = wedge / 2;
@@ -428,7 +429,7 @@ export function packGifts(tree: Pick<GrownTree, 'lowest'>, edge: number, count: 
       angle = left - wedge / 2;
       left -= wedge;
     }
-    gifts.push({ x: Math.sin(angle) * r, z: Math.cos(angle) * r, turn: turn + angle, width, depth, height });
+    gifts.push({ x: exact.sin(angle) * r, z: exact.cos(angle) * r, turn: turn + angle, width, depth, height });
   }
   return gifts;
 }

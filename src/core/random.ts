@@ -1,5 +1,6 @@
 // Seeded random. Nothing that reaches a pixel may use Math.random (kit/05-ARCHITECTURE.md, Determinism).
 // One generator per named stream, so adding a system never shifts another system's numbers.
+import * as exact from './exact';
 
 /** 32-bit FNV-1a hash of a string. */
 export function hashString(s: string): number {
@@ -71,7 +72,7 @@ export class Rng {
   gauss(): number {
     const u = Math.max(this.next(), 1e-12);
     const v = this.next();
-    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    return Math.sqrt(-2 * exact.log(u)) * exact.cos(2 * Math.PI * v);
   }
 }
 
