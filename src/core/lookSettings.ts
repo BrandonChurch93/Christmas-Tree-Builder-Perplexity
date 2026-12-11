@@ -60,6 +60,8 @@ export const lookSettings = {
       { turn: 52, lift: 6, length: 0.95 },
       { turn: -48, lift: -8, length: 0.9 },
       { turn: -20, lift: 56, length: 1 },
+      { turn: 18, lift: -40, length: 1.05 },
+      { turn: 34, lift: 30, length: 1 },
     ],
     colour: {
       top: [0.013, 0.055, 0.021] as Rgb,
