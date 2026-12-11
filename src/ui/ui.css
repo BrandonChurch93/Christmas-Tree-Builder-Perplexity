@@ -452,6 +452,8 @@ button.ib:disabled:hover{background:none}
 .tile .ph .art.band{background:linear-gradient(90deg,var(--a,#FFD9A0),var(--b,var(--a,#FFD9A0)),var(--c,var(--a,#FFD9A0)),var(--d,var(--a,#FFD9A0)));opacity:.5;-webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 50%,#000,rgba(0,0,0,0));mask-image:radial-gradient(ellipse 80% 60% at 50% 50%,#000,rgba(0,0,0,0))}
 /* A stand-in picture drawn in shapes (src/ui/art.ts) fills the tile, a little dimmed so the name over it reads. */
 .tile .ph svg.art{width:100%;height:100%;background:none;opacity:.88}
+/* A phone's theme cards are wider than they are tall: the picture is drawn larger than the card and cut at its foot, so the top of the tree shows whole above the name. */
+[data-layout="sheet"][data-size="phone"] .tiles.looks .ph svg.art{height:160%}
 .fin button .art{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 36% 30%,rgba(255,255,255,var(--g,.7)) 0,rgba(255,255,255,0) 34%),radial-gradient(circle at 50% 50%,var(--c) 0,color-mix(in srgb,var(--c) 55%,#000) 100%)}
 .tile.custom{cursor:pointer}
 .pick{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}

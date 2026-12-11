@@ -1,4 +1,4 @@
-// Stand-in pictures on the tiles. The real pictures of the catalogue are made with the units (Phases 3 and 4). Until
+// Stand-in pictures on the tiles. The real pictures of the catalogue are made with the units. Until
 // then a card is drawn here from its own row of the catalogue, in plain shapes and flat colours, so that a visitor can
 // tell one choice from another. No file is read and nothing is fetched: each picture is a few shapes written out.
 // The colours below are stand-ins too, and are named as such in parts/PARTS.json (ui-panel, ui-sheet).
@@ -65,7 +65,8 @@ export interface ThemeRow {
 const DOTS: readonly (readonly [number, number])[] = [
   [30, 22], [26, 31], [34, 33], [23, 41], [31, 43], [37, 42], [20, 51], [28, 53], [35, 52], [41, 53],
 ];
-const svg = (box: string, inner: string): string => `<svg class="art pic" viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${inner}</svg>`;
+/** A picture fills its tile: 'slice' cuts what does not fit, 'meet' keeps the whole picture and lets its ground run on past its box. */
+const svg = (box: string, inner: string, fit: 'slice' | 'meet' = 'slice'): string => `<svg class="art pic" viewBox="${box}" preserveAspectRatio="xMidYMid ${fit}" aria-hidden="true">${inner}</svg>`;
 
 /**
  * A theme's card: the room's colour as the ground, a plain tree in the species' colour (white where it is aluminum
@@ -77,8 +78,9 @@ export function themeArt(t: ThemeRow): string {
   const tree = t.snow === 'heavy' ? SNOW : (SPECIES[t.species] ?? SPECIES.fraser);
   const base = BASE[t.base] ?? PLAIN;
   const parts: string[] = [
-    `<rect width="60" height="80" fill="${wall}"/>`,
-    `<rect y="62" width="60" height="18" fill="${floor}"/>`,
+    // The wall and the floor run on past the picture's box, so a tile of another shape is filled with the room.
+    `<rect x="-90" y="-60" width="240" height="200" fill="${wall}"/>`,
+    `<rect x="-90" y="62" width="240" height="78" fill="${floor}"/>`,
     /Skirt|Fur/.test(t.base) ? `<ellipse cx="30" cy="64" rx="15" ry="3.2" fill="${base}"/>` : `<rect x="23" y="60" width="14" height="6" rx="1" fill="${base}"/>`,
     `<rect x="28.6" y="56" width="2.8" height="6" fill="#4A3423"/>`,
     `<polygon points="30,13 13,60 47,60" fill="${tree}"/>`,
@@ -103,7 +105,7 @@ export function themeArt(t: ThemeRow): string {
   }
   const top = TOPPER[t.topper] ?? PLAIN;
   parts.push(`<polygon points="30,6 31.6,10.4 36,12 31.6,13.6 30,18 28.4,13.6 24,12 28.4,10.4" fill="${top}"/>`);
-  return svg('0 0 60 80', parts.join(''));
+  return svg('0 0 60 80', parts.join(''), 'meet');
 }
 
 const LAMP = '#FFD9A0';
