@@ -9,14 +9,18 @@ import {
   baseEdge,
   baseNear,
   baseProfile,
+  baseSwept,
   buildStandInBase,
   buildStandInGifts,
   garlandNear,
   garlandPiece,
   giftNear,
+  giftSwept,
   giftsNear,
+  giftsSwept,
   layNamedGarland,
   packGifts,
+  ringOf,
   type GarlandRun,
   type Gift,
 } from '../src/world/trim/standin';
@@ -115,6 +119,104 @@ describe('how near the gifts come to an ornament', () => {
     }
     expect(giftsNear(gifts, room(0, -2, 0, 1, 0.045), C)).toBe(false);
     expect(giftsNear([], room(0, 0, 0, 1, 0.045), C)).toBe(false);
+  });
+});
+
+describe('how near the base and the gifts come at any turn of the tree', () => {
+  type Room = ReturnType<typeof room>;
+  /** A room after the tree has turned on its stand, as the scene turns what hangs on it: a turn about the upright. */
+  const turnedBy = (r: Room, turn: number): Room => {
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    return { ...r, x: r.x * c + r.z * s, z: r.z * c - r.x * s };
+  };
+  /** How far a gift's ribbon stands proud of it. */
+  const PROUD = 0.004;
+  const reach = 0.045 + C;
+
+  it('takes a round base as it is at one turn, and a crate out to its corners', () => {
+    for (const base of cat.bases) {
+      const p = baseProfile(base, tree);
+      if (p.kind === 'box') continue;
+      for (let at = 0; at < tree.hangCount; at += 1) {
+        const r = ornamentSpace(tree, { at, family: 'glass', size: 'Large' });
+        expect(baseSwept(p, r, C), `${base}, place ${at}`).toBe(baseNear(p, r, C));
+      }
+    }
+    const p = baseProfile('Wood Crate', tree);
+    expect(p.kind).toBe('box');
+    const corner = p.bottom * Math.SQRT2;
+    // Straight out from a face and 20 mm clear of it: clear as the tree stands, and in the crate an eighth of a turn on.
+    const face = room(p.bottom + reach + 0.02, 0, 0.01, 0.1, 0.045);
+    expect(baseNear(p, face, C)).toBe(false);
+    expect(baseNear(p, turnedBy(face, Math.PI / 4), C)).toBe(true);
+    expect(baseSwept(p, face, C)).toBe(true);
+    for (const turn of [0, 0.3, 1.7, 4]) {
+      expect(baseSwept(p, turnedBy(room(corner + reach - E, 0, 0.01, 0.1, 0.045), turn), C), `inside, turn ${turn}`).toBe(true);
+      expect(baseSwept(p, turnedBy(room(corner + reach + E, 0, 0.01, 0.1, 0.045), turn), C), `outside, turn ${turn}`).toBe(false);
+    }
+    // Above the crate it asks for the gap as the crate does at one turn.
+    expect(baseSwept(p, room(0.1, 0.1, p.height + C - E, 1, 0.045), C)).toBe(true);
+    expect(baseSwept(p, room(0.1, 0.1, p.height + C + E, 1, 0.045), C)).toBe(false);
+    expect(baseSwept({ ...p, height: 0 }, room(0, 0, 0, 1, 0.045), C)).toBe(false);
+  });
+
+  it('finds a gift in the way of a room on the far side of the tree, and knows the ring the gift takes', () => {
+    const g: Gift = { x: 0, z: 0.7, turn: 0, width: 0.3, depth: 0.2, height: 0.25 };
+    const nearest = 0.6 - PROUD;
+    const farthest = Math.hypot(0.15 + PROUD, 0.8 + PROUD);
+    const behind = room(0, -0.7, 0.05, 0.15, 0.045);
+    expect(ringOf(behind)).toBeCloseTo(0.7, 12);
+    expect(giftNear(g, behind, C)).toBe(false);
+    expect(giftNear(g, turnedBy(behind, Math.PI), C)).toBe(true);
+    expect(giftSwept(g, behind, C)).toBe(true);
+    expect(giftsSwept([g], behind, C)).toBe(true);
+    expect(giftsSwept([], behind, C)).toBe(false);
+    // The same gift set anywhere round the tree, facing the trunk the same way, takes the same ring.
+    const round: Gift = { ...g, x: 0.7 * Math.sin(1.1), z: 0.7 * Math.cos(1.1), turn: 1.1 };
+    for (const gift of [g, round]) for (const turn of [0, 0.3, 1.7, 4]) {
+      const at = (out: number): Room => turnedBy(room(out, 0, 0.05, 0.15, 0.045), turn);
+      // Nearer the trunk than the gift's near face, and farther out than its far corners.
+      expect(giftSwept(gift, at(nearest - reach + E), C), `inner edge, turn ${turn}`).toBe(true);
+      expect(giftSwept(gift, at(nearest - reach - E), C), `inside it, turn ${turn}`).toBe(false);
+      expect(giftSwept(gift, at(farthest + reach - E), C), `outer edge, turn ${turn}`).toBe(true);
+      expect(giftSwept(gift, at(farthest + reach + E), C), `outside it, turn ${turn}`).toBe(false);
+    }
+    // The ribbon on top counts, as at one turn.
+    expect(giftSwept(g, room(0, -0.7, 0.25 + PROUD + C - E, 0.5, 0.045), C)).toBe(true);
+    expect(giftSwept(g, room(0, -0.7, 0.25 + PROUD + C + E, 0.5, 0.045), C)).toBe(false);
+  });
+
+  it('agrees with a walk round the tree, turn by turn, from every hang point', () => {
+    const gifts: Gift[] = [
+      ...packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), cat.gifts.max, config.seed),
+      { x: 0.9, z: 0.2, turn: 0.6, width: 0.4, depth: 0.1, height: 0.2 },
+    ];
+    const crate = baseProfile('Wood Crate', tree);
+    const STEPS = 720;
+    let giftOnlyTurned = 0;
+    let crateOnlyTurned = 0;
+    for (const size of cat.ornamentSizes) for (let at = 0; at < tree.hangCount; at += 1) {
+      const r = ornamentSpace(tree, { at, family: 'glass', size });
+      let gift = false;
+      let base = false;
+      for (let k = 0; k < STEPS && !(gift && base); k += 1) {
+        const t = turnedBy(r, (k * 2 * Math.PI) / STEPS);
+        if (!gift && giftsNear(gifts, t, C)) gift = true;
+        if (!base && baseNear(crate, t, C)) base = true;
+      }
+      // What the walk finds, the closed form finds: it misses no turn.
+      if (gift) expect(giftsSwept(gifts, r, C), `gifts, ${size} at ${at}`).toBe(true);
+      if (base) expect(baseSwept(crate, r, C), `crate, ${size} at ${at}`).toBe(true);
+      // And it closes no more than the walk would: the turn that brings a room nearest lies less than `arc` from a step.
+      const arc = (ringOf(r) * Math.PI) / STEPS + 1e-9;
+      if (giftsSwept(gifts, r, C - arc)) expect(gift, `gifts, ${size} at ${at}, with a step to spare`).toBe(true);
+      if (baseSwept(crate, r, C - arc)) expect(base, `crate, ${size} at ${at}, with a step to spare`).toBe(true);
+      if (gift && !giftsNear(gifts, r, C)) giftOnlyTurned += 1;
+      if (base && !baseNear(crate, r, C)) crateOnlyTurned += 1;
+    }
+    expect(giftOnlyTurned).toBeGreaterThan(0);
+    expect(crateOnlyTurned).toBeGreaterThan(0);
   });
 });
 

@@ -512,6 +512,56 @@ export function giftsNear(gifts: readonly Gift[], room: HangRoom, clear: number)
   return false;
 }
 
+// The same at every turn of the tree. The tree turns on its stand with all that hangs on it, and the base and the
+// gifts stay where they are in the room. So as the tree turns, the middle of an ornament's room goes round the trunk
+// line on a ring, at its own height. These ask whether the room comes near at any place on that ring, in closed
+// form: no turn is stepped through, so no turn is missed.
+
+/** How far from the trunk line the middle of a room hangs: the radius of the ring it goes round as the tree turns. */
+export function ringOf(room: Pick<HangRoom, 'x' | 'z'>): number {
+  return exact.hypot(room.x, room.z);
+}
+
+/**
+ * Whether a base comes within `clear` of an ornament's room at any turn of the tree. A round base is the same at
+ * every turn. A crate comes nearest the ring with its corners, so it is taken as round out to them.
+ */
+export function baseSwept(p: BaseProfile, room: HangRoom, clear: number): boolean {
+  if (p.kind !== 'box') return baseNear(p, room, clear);
+  if (!(p.height > 0)) return false;
+  const low = Math.max(room.bottom - clear, 0);
+  const high = Math.min(room.top + clear, p.height);
+  if (low > high) return false;
+  return ringOf(room) < room.radius + clear + p.bottom * Math.SQRT2;
+}
+
+/**
+ * Whether a gift comes within `clear` of an ornament's room at any turn of the tree. The gift's footprint, with its
+ * ribbon, lies between the nearest and the farthest it reaches from the trunk line, and reaches every distance
+ * between the two. So the ring misses it only by passing inside the one or outside the other.
+ */
+export function giftSwept(g: Gift, room: HangRoom, clear: number): boolean {
+  if (room.bottom - clear > g.height + RIBBON_PROUD || room.top + clear < 0) return false;
+  const c = exact.cos(g.turn);
+  const s = exact.sin(g.turn);
+  // The trunk line in the gift's own frame, as `giftNear` takes the room's middle into it.
+  const across = Math.abs(g.z * s - g.x * c);
+  const deep = Math.abs(g.x * s + g.z * c);
+  const halfWidth = g.width / 2 + RIBBON_PROUD;
+  const halfDepth = g.depth / 2 + RIBBON_PROUD;
+  const nearest = exact.hypot(Math.max(across - halfWidth, 0), Math.max(deep - halfDepth, 0));
+  const farthest = exact.hypot(across + halfWidth, deep + halfDepth);
+  const ring = ringOf(room);
+  const out = ring < nearest ? nearest - ring : ring > farthest ? ring - farthest : 0;
+  return out < room.radius + clear;
+}
+
+/** Whether any gift of a packed set comes within `clear` of the room at any turn of the tree. */
+export function giftsSwept(gifts: readonly Gift[], room: HangRoom, clear: number): boolean {
+  for (const g of gifts) if (giftSwept(g, room, clear)) return true;
+  return false;
+}
+
 /**
  * The same for a garland. Each piece is taken as the smallest capsule along the garland's run that holds its declared
  * size, so the answer stays true when real pieces replace the stand-in ones, as long as they keep to that size.

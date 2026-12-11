@@ -200,7 +200,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7",
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153",
    "note": "Not drawn: only its size is used, so a base can hide it."
   },
   {
@@ -333,7 +333,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7",
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153",
    "note": "Plain pieces along the outline."
   },
   {
@@ -345,7 +345,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7",
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153",
    "note": "A plain shape at the right size."
   },
   {
@@ -357,7 +357,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7",
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153",
    "note": "A plain turned profile."
   },
   {
@@ -369,7 +369,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7",
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153",
    "note": "Plain boxes packed round the base."
   },
   {
@@ -1048,7 +1048,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "garland-popcorn",
@@ -1059,7 +1059,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "garland-tinsel",
@@ -1070,7 +1070,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "garland-velvet-ribbon",
@@ -1081,7 +1081,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "garland-plaid-ribbon",
@@ -1092,7 +1092,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "garland-drapes",
@@ -1103,7 +1103,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "topper-lit-star",
@@ -1114,7 +1114,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "topper-angel",
@@ -1125,7 +1125,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "topper-velvet-bow",
@@ -1136,7 +1136,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "topper-snowflake",
@@ -1147,7 +1147,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "topper-glass-spire",
@@ -1158,7 +1158,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "topper-punched-star",
@@ -1169,7 +1169,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "topper-starburst",
@@ -1180,7 +1180,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "base-velvet-skirt",
@@ -1191,7 +1191,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "base-basket-collar",
@@ -1202,7 +1202,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "base-zinc-collar",
@@ -1213,7 +1213,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "base-wood-crate",
@@ -1224,7 +1224,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "base-fur-and-gifts",
@@ -1235,7 +1235,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "gift-papers",
@@ -1246,7 +1246,7 @@
    "files": [
     "src/world/trim/standin.ts"
    ],
-   "standInHash": "d5d94f46480a5735bff1f03f11a80cb0b2d24d01a0081f3c684918f1a93ce0b7"
+   "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153"
   },
   {
    "id": "themes",
