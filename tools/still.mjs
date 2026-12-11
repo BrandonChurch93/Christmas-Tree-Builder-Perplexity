@@ -15,6 +15,8 @@
 //                  [--window 390x844] [--ratio 2]   the tree framed for a window of that size in CSS pixels (blockout only), by the
 //                                                  framing rule for each layout; the picture is the window's size times the ratio
 //                  [--reduced]   reduced motion: a played change is one cross-fade
+//                  [--look fraser]   the look switches the page is opened with (?look=fraser, a comma list, or all): a part's
+//                                                  real look in place of its stand-in, in a still or a film frame; without it nothing changes
 // Draws one frame in capture mode and saves it to out/work/.
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -58,14 +60,16 @@ if (cameraArg) {
   const v3 = (t) => t.split(',').map(Number);
   camera = { position: v3(pos), target: v3(tgt), fov: Number(fov ?? 32), focus: Number(focus ?? 1), aperture: Number(aperture ?? 0) };
 }
-const out = arg('out', join(root, 'out', 'work', 'stills', `still-${sceneName ? sceneName + '-' : ''}${win ? 'window' + win.width + 'x' + win.height : format}-${tier}-${frame ?? 't' + time}-${view}.png`));
+// The look switches the page is opened with; null leaves every part as the page's default has it.
+const look = arg('look', null);
+const out = arg('out', join(root, 'out', 'work', 'stills', `still-${sceneName ? sceneName + '-' : ''}${look ? 'look-' + look.replace(/[^a-z0-9]+/gi, '-') + '-' : ''}${win ? 'window' + win.width + 'x' + win.height : format}-${tier}-${frame ?? 't' + time}-${view}.png`));
 
 // A frame of the film is taken as the film is: in the film's one window, with the interface over it where the page
 // (or, with --stub, a plain box) shows one. Every other still is the canvas alone.
 const fmt = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).formats[format];
 const asFilm = frame !== null && !win && !!fmt && Math.abs(fmt.width / fmt.height - FILM_WINDOW.width / FILM_WINDOW.height) < 1e-6;
 // The scene is always named: the Phase 0 test scene when no --scene is given, whatever the page's own default is.
-const sceneQuery = 'scene=' + encodeURIComponent(sceneName ?? 'test');
+const sceneQuery = 'scene=' + encodeURIComponent(sceneName ?? 'test') + (look ? '&look=' + encodeURIComponent(look) : '');
 const cap = asFilm ? await openFilm({ format, size: fmt, query: sceneQuery }) : await openCapture({ query: `format=${format}${sceneQuery ? '&' + sceneQuery : ''}` });
 try {
   if (asFilm && process.argv.includes('--stub')) await installStubInterface(cap.page);

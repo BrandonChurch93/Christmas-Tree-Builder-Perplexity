@@ -95,14 +95,23 @@ export const lookSettings = {
     },
     /** Needle sizes (kit/02-SUBJECT.md: 12 to 25 mm long, flat, blunt notched tips). */
     needleLength: [0.014, 0.024],
-    needleWidth: 0.0023,
+    needleWidth: 0.0021,
     needleThick: 0.0009,
     /** How far a needle is turned about its own length, either way; 0 is every flat top looking the same way. */
-    twist: 1.5,
+    twist: 0.8,
     /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */
-    sweep: [62, 44],
+    sweep: [74, 54],
     /** How much a needle bows upward along its length, as a share of its length. */
-    bow: [0.04, 0.2],
+    bow: [0.05, 0.2],
+    /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
+    curl: [0.18, 0.4],
+    /**
+     * How the needles stand round a shoot (T1c, M1): a flat comb to the sides and shorter needles on top. How much
+     * of its upward lean a needle on top keeps, the lift every needle has, and how much shorter a needle on top is.
+     */
+    combLift: 0.62,
+    combUp: 0.16,
+    topShort: 0.38,
     /** Share of needles that are missing. */
     missing: 0.04,
     stemRadius: [0.0016, 0.001],
@@ -110,7 +119,7 @@ export const lookSettings = {
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 1050, widen: 1 },
-      { density: 560, widen: 1.3 },
+      { density: 800, widen: 1.1 },
       { density: 110, widen: 5.5 },
     ] as readonly TwigLevelRule[],
     /**
@@ -121,7 +130,7 @@ export const lookSettings = {
      * the pale centre line is, and its colour.
      */
     card: {
-      half: 0.017,
+      half: 0.0145,
       past: 0.012,
       under: 0.25,
       over: 0.7,
@@ -130,19 +139,40 @@ export const lookSettings = {
       duty: 0.55,
       line: 0.75,
       lineColour: [0.1, 0.105, 0.06] as Rgb,
+      /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
+      tip: [0.085, 0.115, 0.085] as Rgb,
     },
-    /** A twig is drawn in full when a needle is this many pixels wide, and lighter above the second number. */
-    fullAbovePx: 5,
-    midAbovePx: 1.4,
-    /** No more twigs than this are ever drawn in full, nearest first. */
-    fullMost: 16,
-    /** No more twigs than this are drawn at the lighter level or above it, nearest first. */
-    midMost: 240,
-    /** Past these distances from the camera, in metres, no twig is drawn in full, and none at the lighter level. */
-    fullWithin: 0.5,
-    midWithin: 2.6,
-    /** The share of those two counts kept when a quality level asks for no detail at all. */
+    /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
+    thin: { density: 420, widen: 1.6 } as TwigLevelRule,
+    /**
+     * A twig is drawn in full when a needle is this many pixels wide, lighter above the second number, and as thin
+     * needles above the third. Only below the third, where a needle is finer than about a pixel, is it a card.
+     */
+    fullAbovePx: 9,
+    midAbovePx: 3.4,
+    cardBelowPx: 1.25,
+    /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
+    fullMost: 6,
+    /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
+    midMost: 180,
+    /** No more twigs than this are thin needles, nearest first; only past it does a twig with visible needles become a card. */
+    thinMost: 800,
+    /** The share of those three counts kept when a quality level asks for no detail at all. */
     detailLeast: 0.25,
+    /** A twig is not drawn when it is outside the picture by more than its own length and this many metres. */
+    viewMargin: 0.04,
+    /**
+     * A twig with more than the second number of metres of crown between it and the camera is a card: its needles
+     * cannot be seen. A place counts as crown when it is nearer the trunk than this share of the outline.
+     */
+    hiddenInside: 0.92,
+    hiddenPast: 0.45,
+    /**
+     * A grown twig stands at a limb's tip, and carries buds, when no other grown twig starts within the first
+     * distance of it and more than the second distance farther from the trunk (metres).
+     */
+    tipWithin: 0.05,
+    tipAhead: 0.008,
     /**
      * Sprays added beside every grown twig, so the crown is as full as the approved tree (T1): each turns away from
      * its twig by the first angle (degrees, to the side) and the second (up), and is this share of its length.
@@ -151,7 +181,6 @@ export const lookSettings = {
     fill: [
       { turn: 46, lift: 4, length: 0.95 },
       { turn: -44, lift: 10, length: 0.9 },
-      { turn: 6, lift: 34, length: 1 },
     ] as readonly FillSpray[],
     /** A fill spray is shorter near the trunk line: this share of its length at the trunk, whole at this many metres out. */
     fillNarrow: [0.3, 0.42],
@@ -164,12 +193,12 @@ export const lookSettings = {
     patchLift: 14,
     colour: {
       top: [0.019, 0.043, 0.017] as Rgb,
-      topYoung: [0.03, 0.062, 0.024] as Rgb,
+      topYoung: [0.036, 0.07, 0.032] as Rgb,
       under: [0.028, 0.058, 0.036] as Rgb,
-      band: [0.17, 0.22, 0.2] as Rgb,
+      band: [0.105, 0.14, 0.125] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.17, 0.105, 0.055] as Rgb,
-      stemDark: [0.07, 0.042, 0.026] as Rgb,
+      stem: [0.105, 0.064, 0.036] as Rgb,
+      stemDark: [0.05, 0.03, 0.02] as Rgb,
       bud: [0.17, 0.08, 0.03] as Rgb,
     },
     /** The glossy stripe along the top of a needle, and the plain highlight. */
@@ -182,7 +211,7 @@ export const lookSettings = {
     /** How much of the light behind a needle comes through it. */
     throughShare: 0.45,
     /** How dark the crown is at the trunk, as a share of the light at the outline. */
-    innerShade: 0.2,
+    innerShade: 0.1,
     /** How much the crown shades its far side from each light (0 none, 1 all), and how much one twig is darker than the next. */
     crownShade: 1,
     twigShade: 0.65,

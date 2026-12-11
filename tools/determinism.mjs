@@ -89,10 +89,13 @@ async function filmShots(frames) {
  */
 async function filmInterface(shown, clean) {
   const fmt = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).formats[format];
+  let own = false;
   const sitting = async (list, stub) => {
     const cap = await openFilm({ format, size: fmt, query: 'scene=blockout' });
     try {
-      if (stub) await installStubInterface(cap.page);
+      // The page's own interface is used when the page has handed one in; the plain box stands in only until then.
+      own = await cap.page.evaluate(() => window.__CTB.info().filmInterface === true);
+      if (stub && !own) await installStubInterface(cap.page);
       const out = [];
       for (const f of list) {
         const res = await cap.page.evaluate(({ f, tier }) => window.__CTB.frame(f, tier), { f, tier });
@@ -112,7 +115,7 @@ async function filmInterface(shown, clean) {
   const over = together[0].interface === true && alone.interface === true;
   const cleanStays = together[1].interface === false && together[1].page === bare.page && together[1].hash === bare.hash;
   return {
-    what: `a film frame with the interface over it (frame ${shown}, page picture ${alone.page}; a stand-in box until the real interface is on the page) is the same picture of the page on a fresh load and after other frames, and a clean frame (frame ${clean}) holds no pixel of it`,
+    what: `a film frame with the interface over it (frame ${shown}, page picture ${alone.page}; ${own ? 'the interface the page hands in' : 'a stand-in box until the real interface is on the page'}) is the same picture of the page on a fresh load and after other frames, and a clean frame (frame ${clean}) holds no pixel of it`,
     pass: alike && over && cleanStays,
     alike, over, cleanStays,
   };

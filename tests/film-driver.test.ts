@@ -6,7 +6,14 @@ import type { ShotsFile } from '../src/film/cut';
 import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
-import { createFilmDriver } from '../src/scenes/filmDriver';
+import { familyOf } from '../src/app/design';
+import { BULB_SHARE, STAR_FROM_TOP, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall, shownDesign } from '../src/scenes/filmDriver';
+import { treeOf } from '../src/scenes/trees';
+import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
+import { ornamentCentre } from '../src/world/ornaments/standin';
+import { hangPoint } from '../src/world/tree/grow';
+import { ROOM_SIZE, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
 import { firstView } from '../src/scenes/themes';
 
@@ -119,5 +126,227 @@ describe('the film on the scene', () => {
     const seen = new Set<string>();
     for (let f = s18.startFrame; f < s18.endFrame; f++) seen.add(driver(f / fps).design.snow);
     expect([...seen]).toEqual(['none', 'light', 'heavy']);
+  });
+  it('finds the ball of S10 by what it is, so it holds when the order of the design changes', () => {
+    const cat = config.catalogue;
+    const s10 = shot('S10');
+    const fr = driver((s10.startFrame + 30) / fps);
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const hangs = (o: { at: number; size: string }) => ornamentCentre(tree, { at: o.at, family: BALL_FAMILY, size: o.size });
+    const ball = fr.design.ornaments.find((o) => JSON.stringify(hangs(o)) === JSON.stringify(fr.subject))!;
+    expect(ball).toBeDefined();
+    expect(familyOf(ball.design, cat)).toBe(BALL_FAMILY);
+    expect(ball.colour).toBe(BALL_COLOUR);
+    expect(ball.finish).toBe(BALL_FINISH);
+    // The same design with its ornaments in another order, and with other ornaments put before them: the same ball.
+    const subjects = filmSubjects(fr.design, config);
+    expect(subjects.ball).toEqual(fr.subject);
+    const turned = { ...fr.design, ornaments: [...fr.design.ornaments].reverse() };
+    expect(filmSubjects(turned, config).ball).toEqual(subjects.ball);
+    const rotated = { ...fr.design, ornaments: [...fr.design.ornaments.slice(17), ...fr.design.ornaments.slice(0, 17)] };
+    expect(filmSubjects(rotated, config).ball).toEqual(subjects.ball);
+    // A design with no gold ball takes a ball of another colour before anything that is no ball.
+    const noGold = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => o.colour !== BALL_COLOUR) };
+    expect(ballsOf(noGold, cat).length).toBeGreaterThan(0);
+    expect(ballsOf(noGold, cat).every((o) => familyOf(o.design, cat) === BALL_FAMILY)).toBe(true);
+    expect(ballsOf(noGold, cat).map(hangs)).toContainEqual(filmSubjects(noGold, config).ball);
+    // With no ball at all there is still a subject.
+    const none = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => familyOf(o.design, cat) !== BALL_FAMILY) };
+    expect(ballsOf(none, cat)).toEqual([]);
+    expect(filmSubjects(none, config).ball).toHaveLength(3);
+  });
+
+  it('frames each bulb of S04 at one share of the frame height, whatever its size', () => {
+    const s04 = shot('S04');
+    const beat = 60 / config.film.bpm;
+    const tan = Math.tan((s04.lens.verticalFovDeg * Math.PI) / 360);
+    const styles: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const fr = driver(s04.startFrame / fps + i * beat + 0.1);
+      styles.push(fr.design.bulb);
+      const width = STANDIN_BULB_WIDTH[fr.design.bulb]!;
+      expect(width / (2 * fr.camera.focus * tan), fr.design.bulb).toBeCloseTo(BULB_SHARE, 9);
+    }
+    expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
+  });
+
+  it('puts the lens of S09 beside the skirt, with the star near the top of the frame and the tree filling it', () => {
+    const s09 = shot('S09');
+    const fr = driver(s09.startFrame / fps);
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const [x, y, z] = fr.camera.position;
+    expect(Math.hypot(x, z)).toBeCloseTo(tree.reach + STAR_LENS_OUTSIDE, 9);
+    expect(y).toBeCloseTo(0.2, 9);
+    const star = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height, 0])!;
+    expect(star.x).toBeCloseTo(0.5, 9);
+    expect(star.y).toBeCloseTo(STAR_FROM_TOP, 6);
+    // The aim is on the trunk, and low enough that the bottom edge of the frame meets the trunk under the middle of the tree.
+    expect(fr.camera.target[0]).toBe(0);
+    expect(fr.camera.target[2]).toBe(0);
+    expect(fr.camera.target[1]).toBeLessThan(tree.height * 0.6);
+    const foot = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height * 0.25, 0])!;
+    expect(foot.y).toBeGreaterThan(0.9);
+  });
+
+  it('starts the whip of S17 on the room: the left edge of its first frame is on the left wall, not past its front end', () => {
+    const s17 = shot('S17');
+    const fr = driver(s17.startFrame / fps);
+    const end = inWorld(roomPlan('cabin'), [0, 0, ROOM_SIZE.depth]);
+    const at = placeInFilmFrame(fr.camera, 16 / 9, [end[0], fr.camera.position[1], end[2]])!;
+    // The front end of the left wall stands at the left edge of the frame, or outside it.
+    expect(at.x).toBeLessThanOrEqual(1e-6);
+    expect(at.x).toBeGreaterThan(-0.05);
+    // The whip still lands on the framing of the shot inside its first beat.
+    const landed = driver(s17.startFrame / fps + 60 / config.film.bpm);
+    expect(landed.camera.target[0]).toBeCloseTo(0, 6);
+    expect(WHIP_FROM_DEG).toBeLessThan(0);
+  });
+  it('names the ornament S07 picks by its hang point, once it hangs, and no ornament in any other shot', () => {
+    const s07 = shot('S07');
+    let named = 0;
+    for (let f = s07.startFrame; f < s07.endFrame; f += 1) {
+      const fr = driver(f / fps);
+      const at = fr.ui?.picked?.at ?? null;
+      if (at === null) continue;
+      named += 1;
+      // It is an ornament of the frame's own design, drawn in this frame, and the one S06 hung first.
+      expect(fr.design.ornaments.some((o) => o.at === at), `frame ${f}`).toBe(true);
+      expect(fr.moment.ornaments.some((o) => o.at === at), `frame ${f}`).toBe(true);
+      expect(at).toBe(filmSubjects(fr.design, config).ornamentAt);
+    }
+    expect(named).toBe(s07.endFrame - s07.startFrame);
+    for (const s of tl.shots) {
+      if (s.code === 'S07') continue;
+      for (const f of [s.startFrame, s.endFrame - 1]) expect(driver(f / fps).ui?.picked?.at ?? null, s.code).toBeNull();
+    }
+  });
+  it('finds the first ornament by what it is, a red glass ball, and S06, the tag of S07 and the pull back of S19 take the same one', () => {
+    const cat = config.catalogue;
+    const s06 = shot('S06');
+    const fr = driver((s06.endFrame - 1) / fps);
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const subjects = filmSubjects(fr.design, config);
+    const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt)!;
+    expect(first).toBeDefined();
+    expect(familyOf(first.design, cat)).toBe(BALL_FAMILY);
+    expect(first.colour).toBe(FIRST_COLOUR);
+    expect(first).toBe(pickBall(fr.design, cat, tree, { colour: FIRST_COLOUR, low: tree.height * 0.4, high: tree.height * 0.62 }));
+    // It hangs toward the lens side of the tree, and it is the one ornament S06 shows.
+    expect(hangPoint(tree, first.at).z).toBeGreaterThan(0);
+    // The lens looks at its middle, below its hang point.
+    const middle = ornamentCentre(tree, { at: first.at, family: BALL_FAMILY, size: first.size });
+    const p = { x: middle[0], y: middle[1], z: middle[2] };
+    expect(subjects.ornament).toEqual(middle);
+    expect(middle[1]).toBeLessThan(hangPoint(tree, first.at).y);
+    expect(fr.moment.ornaments.map((o) => o.at)).toEqual([first.at]);
+    expect(fr.subject).toEqual(subjects.ornament);
+    // S07 puts its tag on it, on every frame.
+    const s07 = shot('S07');
+    for (const f of [s07.startFrame, s07.startFrame + 45, s07.endFrame - 1]) expect(driver(f / fps).ui?.picked?.at, `frame ${f}`).toBe(first.at);
+    // S19 pulls back from it: its first frame looks at the same hang point, from half a metre.
+    const s19 = shot('S19');
+    const back = driver(s19.startFrame / fps);
+    expect(filmSubjects(back.design, config).ornamentAt).toBe(first.at);
+    expect(back.camera.target).toEqual(subjects.ornament);
+    expect(Math.hypot(back.camera.position[0] - p.x, back.camera.position[1] - p.y, back.camera.position[2] - p.z)).toBeCloseTo(0.5, 6);
+    // The same design with its ornaments in another order: the same ornament, and the ball of S10 is another one.
+    const turned = { ...fr.design, ornaments: [...fr.design.ornaments].reverse() };
+    const rotated = { ...fr.design, ornaments: [...fr.design.ornaments.slice(17), ...fr.design.ornaments.slice(0, 17)] };
+    for (const other of [turned, rotated]) {
+      expect(filmSubjects(other, config).ornamentAt).toBe(first.at);
+      expect(filmSubjects(other, config).ornament).toEqual(subjects.ornament);
+      expect(filmSubjects(other, config).ball).toEqual(subjects.ball);
+    }
+    expect(subjects.ball).not.toEqual(subjects.ornament);
+    // A design with no red ball takes a ball of another colour; with no ball at all, the nearest other ornament; with none, no hang point.
+    const noRed = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => o.colour !== FIRST_COLOUR) };
+    const other = noRed.ornaments.find((o) => o.at === filmSubjects(noRed, config).ornamentAt)!;
+    expect(familyOf(other.design, cat)).toBe(BALL_FAMILY);
+    const noBall = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => familyOf(o.design, cat) !== BALL_FAMILY) };
+    expect(noBall.ornaments.some((o) => o.at === filmSubjects(noBall, config).ornamentAt)).toBe(true);
+    expect(filmSubjects({ ...fr.design, ornaments: [] }, config).ornamentAt).toBeNull();
+  });
+});
+
+describe('the design the interface is handed in a film frame', () => {
+  const framesOf = (code: string): number[] => {
+    const s = shot(code);
+    return Array.from({ length: s.endFrame - s.startFrame }, (_, i) => s.startFrame + i);
+  };
+
+  it('S05: the lights are counted and no ornament is, because none hangs yet, and the colour is the one in the picture', () => {
+    const colours = new Set<string>();
+    for (const f of framesOf('S05')) {
+      const at = driver(f / fps);
+      const shown = shownDesign(at);
+      // The whole design has ornaments; the picture has none, so the interface is told of none.
+      expect(at.design.ornaments.length, `frame ${f}`).toBeGreaterThan(0);
+      expect(at.moment.ornaments.length, `frame ${f}`).toBe(0);
+      expect(shown.ornaments.length, `frame ${f}`).toBe(0);
+      // The strand is lit whole in every frame of the shot: every bulb is counted.
+      expect(shown.lights, `frame ${f}`).toBe(at.design.lights);
+      expect(shown.lights, `frame ${f}`).toBeGreaterThan(0);
+      // No garland is drawn yet, so none is named.
+      expect(at.moment.garland, `frame ${f}`).toBeNull();
+      expect(shown.garland, `frame ${f}`).toBeNull();
+      // The colour is that of the strand coming in from the bottom, the newest in the picture.
+      expect(shown.lightColour, `frame ${f}`).toBe(at.moment.strands[0]!.of.lightColour);
+      colours.add(shown.lightColour);
+    }
+    // The shot goes through its four colours and the interface is told of each.
+    expect(colours.size).toBe(4);
+  });
+
+  it('S07: the ornaments counted are the ones that hang at that frame, from few to all, with the picked one among them', () => {
+    let before = 0;
+    const counts = new Set<number>();
+    for (const f of framesOf('S07')) {
+      const at = driver(f / fps);
+      const shown = shownDesign(at);
+      expect(shown.ornaments, `frame ${f}`).toBe(at.moment.ornaments);
+      expect(shown.ornaments.length, `frame ${f}`).toBeGreaterThanOrEqual(before);
+      expect(shown.ornaments.length, `frame ${f}`).toBeLessThanOrEqual(at.design.ornaments.length);
+      // The ornament the tag stands on hangs in the design the interface is handed.
+      const picked = at.ui?.picked?.at ?? null;
+      if (picked !== null) expect(shown.ornaments.some((o) => o.at === picked), `frame ${f}`).toBe(true);
+      // The lights are on and whole all through.
+      expect(shown.lights, `frame ${f}`).toBe(at.design.lights);
+      before = shown.ornaments.length;
+      counts.add(before);
+    }
+    const s07 = shot('S07');
+    expect(shownDesign(driver(s07.startFrame / fps)).ornaments.length).toBeLessThan(driver(0).design.ornaments.length / 2);
+    expect(shownDesign(driver((s07.endFrame - 1) / fps)).ornaments.length).toBe(driver((s07.endFrame - 1) / fps).design.ornaments.length);
+    expect(counts.size).toBeGreaterThan(5);
+  });
+
+  it('is the whole design itself, the same object, where the picture shows all of it, and never changes the lamps', () => {
+    const s19 = shot('S19');
+    const at = driver((s19.startFrame + 10) / fps);
+    expect(shownDesign(at)).toBe(at.design);
+    for (const s of tl.shots) {
+      if (s.kind !== 'interface') continue;
+      for (const f of [s.startFrame, Math.floor((s.startFrame + s.endFrame) / 2), s.endFrame - 1]) {
+        const frame = driver(f / fps);
+        const shown = shownDesign(frame);
+        // Lights out is a switch of the view; the design keeps its lamps, as in the app.
+        expect(shown.lamps, `${s.code} frame ${f}`).toBe(frame.design.lamps);
+        expect(shown.species).toBe(frame.design.species);
+        expect(shown.lights).toBeLessThanOrEqual(frame.design.lights);
+      }
+    }
+  });
+
+  it('counts the share of the strand that is lit while a new strand comes on', () => {
+    const base = driver(shot('S19').startFrame / fps);
+    const half = shownDesign({ design: base.design, moment: { ...base.moment, strands: [{ of: base.design, from: 0, to: 0.5 }] } });
+    expect(half.lights).toBe(Math.round(base.design.lights * 0.5));
+    const none = shownDesign({ design: base.design, moment: { ...base.moment, strands: [] } });
+    expect(none.lights).toBe(0);
+    // Two strands that share the tree between them, the new below and the old above: every bulb is lit.
+    const other = { ...base.design, lightColour: 'cool' };
+    const two = shownDesign({ design: base.design, moment: { ...base.moment, strands: [{ of: other, from: 0, to: 0.3 }, { of: base.design, from: 0.3, to: 1 }] } });
+    expect(two.lights).toBe(base.design.lights);
+    expect(two.lightColour).toBe('cool');
   });
 });

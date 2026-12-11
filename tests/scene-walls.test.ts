@@ -9,7 +9,7 @@ import { createFilmDriver } from '../src/scenes/filmDriver';
 import { wallChecks, wallWords } from '../src/scenes/framingChecks';
 import { firstView } from '../src/scenes/themes';
 import { between, hiddenFor, openedFor, pastFront, runs, sidesBehind } from '../src/scenes/walls';
-import { ROOM_SIZE, roomPlan, wallPieces } from '../src/world/rooms/plan';
+import { ROOM_SIZE, inWorld, roomPlan, wallPieces } from '../src/world/rooms/plan';
 
 const config = raw as unknown as Config;
 const tl = buildTimeline(shots as unknown as ShotsFile, config);
@@ -89,23 +89,35 @@ describe('the walls and the lens', () => {
   });
 
   it('leaves out a thing of the room that stands between the lens and the subject of a macro shot, and only there', () => {
+    // The rule itself, on the armchair of the living room: a lens on one side of it, the subject on the other.
+    const chair = plan.boxes.find((x) => x.name === 'armchair')!;
+    const c = inWorld(plan, chair.at);
+    const lens: [number, number, number] = [c[0], c[1], c[2] + chair.size[2] / 2 + 0.5];
+    const subject: [number, number, number] = [c[0], c[1], c[2] - chair.size[2] / 2 - 0.5];
+    expect(hiddenFor(plan, lens, subject, subject)).toContain('armchair');
+    // A shot that is no macro has no subject, and keeps the armchair.
+    expect(hiddenFor(plan, lens, subject, null)).not.toContain('armchair');
+    // Once the lens has passed it, it is drawn again.
+    const past: [number, number, number] = [c[0], c[1], c[2] - chair.size[2] / 2 - 0.1];
+    expect(hiddenFor(plan, past, subject, subject)).not.toContain('armchair');
+    // In the film: whatever the rule takes out of a macro shot lies on the line from its lens to its subject in each
+    // of the frames named, a shot that is no macro never loses a thing this way, and a wall is never taken out by it.
     const film = createFilmDriver(config, tl);
     const lines = wallChecks(config, tl);
-    const s10 = lines.find((l) => l.shot === 'S10')!;
-    expect(s10.macro.map((m) => m.name)).toEqual(['armchair']);
-    expect(s10.left.find((l) => l.name === 'armchair')).toBeUndefined();
-    expect(wallWords(s10)).toContain('not drawn, between the lens and the subject of the macro: armchair');
-    const [from, to] = s10.macro[0]!.frames[0]!;
-    const during = film(from / config.film.fps);
-    expect(during.subject).not.toBeNull();
-    expect(hiddenFor(roomPlan(during.moment.room.room), during.camera.position, during.camera.target, during.subject)).toContain('armchair');
-    // After those frames the lens has passed it, and it is drawn again.
-    const after = film((to + 1) / config.film.fps);
-    expect(hiddenFor(roomPlan(after.moment.room.room), after.camera.position, after.camera.target, after.subject)).not.toContain('armchair');
-    // A shot that is no macro never loses a thing of the room this way, and a wall is never taken out by this rule.
     for (const l of lines) {
-      if (l.shot !== 'S10') expect(l.macro, l.shot).toEqual([]);
-      for (const m of l.macro) expect(m.name).not.toMatch(/wall|floor|ceiling/);
+      for (const m of l.macro) {
+        expect(m.name).not.toMatch(/wall|floor|ceiling/);
+        expect(l.left.find((x) => x.name === m.name), l.shot).toBeUndefined();
+        expect(wallWords(l)).toContain(`not drawn, between the lens and the subject of the macro: ${m.name}`);
+        for (const [from, to] of m.frames) {
+          for (const f of [from, to]) {
+            const at = film(f / config.film.fps);
+            expect(at.subject, `${l.shot} frame ${f}`).not.toBeNull();
+            expect(hiddenFor(roomPlan(at.moment.room.room), at.camera.position, at.camera.target, at.subject), `${l.shot} frame ${f}`).toContain(m.name);
+          }
+        }
+      }
+      if (film(tl.shots.find((x) => x.code === l.shot)!.startFrame / config.film.fps).subject === null) expect(l.macro, l.shot).toEqual([]);
     }
   });
 });
