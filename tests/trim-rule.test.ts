@@ -6,10 +6,12 @@ import type { Config } from '../src/core/config';
 import { firstDesign, type Design, type Ornament } from '../src/app/design';
 import type { GrownTree } from '../src/world/tree/grow';
 import {
-  changeTree, copyOrnament, fillCount, fillDesign, fillTree, fitsAt, hangAll, inTheWay, moveOrnament, nearestFit, onTrim, onTrunk, onWire,
-  placeOrnament, settleDesign, strandOnly, touchingPairs, trimCrossings, trunkCrossings, wireCrossings, type Around, type Kind,
+  ORNAMENT_GAP, changeTree, copyOrnament, fillCount, fillDesign, fillTree, fitsAt, hangAll, inTheWay, moveOrnament, nearestFit, onTrim, onTrunk,
+  onWire, placeOrnament, settleDesign, spaceOf, strandOnly, touchingPairs, trimCrossings, trunkCrossings, wireCrossings, type Around, type Kind,
 } from '../src/scenes/placing';
+import { themeDesign } from '../src/scenes/themes';
 import { aroundFor, treeOf } from '../src/scenes/trees';
+import { baseNear, giftsNear } from '../src/world/trim/standin';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -50,6 +52,28 @@ const clear = (tree: GrownTree, around: Around, ornaments: readonly Ornament[], 
   expect(wireCrossings(tree, around.strand, cat, ornaments), `${what}: wire`).toEqual([]);
   expect(trunkCrossings(tree, cat, ornaments), `${what}: trunk`).toEqual([]);
   expect(touchingPairs(tree, cat, ornaments), `${what}: touching`).toEqual([]);
+};
+
+/**
+ * The places of a set whose ornament comes near the base or a gift at some turn of the tree, walked turn by turn with
+ * the measures of one turn: the tree turns on its stand with what hangs on it, and the base and the gifts stay.
+ */
+const nearAtSomeTurn = (tree: GrownTree, around: Around, ornaments: readonly Ornament[], steps = 720): number[] => {
+  const out: number[] = [];
+  for (const o of ornaments) {
+    const room = spaceOf(tree, o, cat);
+    for (let k = 0; k < steps; k += 1) {
+      const turn = (k * 2 * Math.PI) / steps;
+      const c = Math.cos(turn);
+      const s = Math.sin(turn);
+      const turned = { ...room, x: room.x * c + room.z * s, z: room.z * c - room.x * s };
+      if ((around.base !== null && baseNear(around.base, turned, ORNAMENT_GAP)) || giftsNear(around.gifts, turned, ORNAMENT_GAP)) {
+        out.push(o.at);
+        break;
+      }
+    }
+  }
+  return out;
 };
 
 describe('ornaments keep clear of the base, the gifts and the garland', () => {
@@ -164,6 +188,27 @@ describe('ornaments keep clear of the base, the gifts and the garland', () => {
       const moved = changeTree(full, from, to, there, cat);
       expect(moved.design.ornaments.length + moved.left, name(to)).toBe(full.ornaments.length);
       clear(to, there, moved.design.ornaments, name(to));
+    }
+  });
+
+  it('a fill keeps clear of the base and the gifts at every turn of the tree, where the same fill with the trimmings unasked would not', () => {
+    let unasked = 0;
+    for (const { tree, around } of cases) {
+      const count = fillCount(tree, [], cat);
+      const hung = fillTree(tree, around, cat, [], [large], count, seed);
+      expect(hung.length, name(tree)).toBeGreaterThan(0);
+      expect(nearAtSomeTurn(tree, around, hung), name(tree)).toEqual([]);
+      unasked += nearAtSomeTurn(tree, around, fillTree(tree, strandOnly(around.strand), cat, [], [large], count, seed)).length;
+    }
+    expect(unasked).toBeGreaterThan(0);
+  });
+
+  it('every theme keeps clear of its base and its gifts at every turn of the tree', () => {
+    for (const theme of cat.themes) {
+      const design = themeDesign(theme.id, cat, defaults, seed);
+      const tree = treeOf(design.species, design.heightFt, seed);
+      expect(design.ornaments.length, theme.id).toBeGreaterThan(0);
+      expect(nearAtSomeTurn(tree, aroundFor(design, seed), design.ornaments), theme.id).toEqual([]);
     }
   });
 

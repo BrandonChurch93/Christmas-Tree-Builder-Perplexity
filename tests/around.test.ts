@@ -4,7 +4,9 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { familyOf, type Ornament } from '../src/app/design';
 import { ornamentSpace, type OrnamentSpace } from '../src/world/ornaments/standin';
-import { baseEdge, baseNear, baseProfile, garlandNear, garlandPiece, giftsNear, layNamedGarland, packGifts } from '../src/world/trim/standin';
+import {
+  baseEdge, baseNear, baseProfile, baseSwept, garlandNear, garlandPiece, giftsNear, giftsSwept, layNamedGarland, packGifts,
+} from '../src/world/trim/standin';
 import { onTrim, ORNAMENT_GAP, strandOnly, trimCrossings, type Around } from '../src/scenes/placing';
 import { themeDesign } from '../src/scenes/themes';
 import { aroundFor, strandFor, treeOf } from '../src/scenes/trees';
@@ -40,8 +42,8 @@ describe("what stands round a design's tree", () => {
     const asked = all.filter((at) => {
       const room = roomAt(at);
       return (
-        baseNear(around.base!, room, ORNAMENT_GAP) ||
-        giftsNear(around.gifts, room, ORNAMENT_GAP) ||
+        baseSwept(around.base!, room, ORNAMENT_GAP) ||
+        giftsSwept(around.gifts, room, ORNAMENT_GAP) ||
         garlandNear(around.garland!.run, around.garland!.piece, room, ORNAMENT_GAP)
       );
     });
@@ -56,8 +58,8 @@ describe("what stands round a design's tree", () => {
     const byBase = closedBy({ ...none, base: around.base });
     const byGifts = closedBy({ ...none, gifts });
     const byGarland = closedBy({ ...none, garland: around.garland });
-    expect(byBase).toEqual(all.filter((at) => baseNear(around.base!, roomAt(at), ORNAMENT_GAP)));
-    expect(byGifts).toEqual(all.filter((at) => giftsNear(gifts, roomAt(at), ORNAMENT_GAP)));
+    expect(byBase).toEqual(all.filter((at) => baseSwept(around.base!, roomAt(at), ORNAMENT_GAP)));
+    expect(byGifts).toEqual(all.filter((at) => giftsSwept(gifts, roomAt(at), ORNAMENT_GAP)));
     expect(byGarland).toEqual(all.filter((at) => garlandNear(around.garland!.run, around.garland!.piece, roomAt(at), ORNAMENT_GAP)));
     for (const list of [byBase, byGifts, byGarland]) expect(list.length).toBeGreaterThan(0);
     expect(new Set([byBase.join(), byGifts.join(), byGarland.join()]).size).toBe(3);
@@ -74,7 +76,7 @@ describe("what stands round a design's tree", () => {
         for (const size of cat.ornamentSizes) {
           for (let at = 0; at < t.hangCount; at += 1) {
             const room = ornamentSpace(t, { at, family, size });
-            if (baseNear(base, room, 0) || !baseNear(base, room, ORNAMENT_GAP)) continue;
+            if (baseSwept(base, room, 0) || !baseSwept(base, room, ORNAMENT_GAP)) continue;
             edges += 1;
             expect(onTrim(t, only, cat, { ...kind, size, at })).toBe(true);
           }
@@ -82,6 +84,21 @@ describe("what stands round a design's tree", () => {
       }
     }
     expect(edges).toBeGreaterThan(0);
+  });
+
+  it('closes a place whose ornament would come near a gift or the crate at another turn of the tree, though it is clear as the tree stands', () => {
+    // The tree turns on its stand with what hangs on it; the base and the gifts stay where they are in the room.
+    const none = strandOnly(null);
+    const gifts = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 8, seed);
+    const crate = baseProfile('Wood Crate', tree);
+    const big = { ...kind, design: 'Mercury', size: 'Large' };
+    const bigRoom = (at: number): OrnamentSpace => ornamentSpace(tree, { at, family: familyOf(big.design, cat), size: big.size });
+    const byTurn = all.filter((at) => !giftsNear(gifts, bigRoom(at), ORNAMENT_GAP) && giftsSwept(gifts, bigRoom(at), ORNAMENT_GAP));
+    const byCorner = all.filter((at) => !baseNear(crate, bigRoom(at), ORNAMENT_GAP) && baseSwept(crate, bigRoom(at), ORNAMENT_GAP));
+    expect(byTurn.length).toBeGreaterThan(0);
+    expect(byCorner.length).toBeGreaterThan(0);
+    for (const at of byTurn) expect(onTrim(tree, { ...none, gifts }, cat, { ...big, at }), `gifts, place ${at}`).toBe(true);
+    for (const at of byCorner) expect(onTrim(tree, { ...none, base: crate }, cat, { ...big, at }), `crate, place ${at}`).toBe(true);
   });
 
   it('finds nothing in the way where nothing stands, or at a place that is not on the tree', () => {

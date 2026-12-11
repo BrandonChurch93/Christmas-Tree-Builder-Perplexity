@@ -14,7 +14,7 @@ import { hash01 } from '../core/random';
 import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
 import { hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
-import { baseNear, garlandNear, giftsNear, type BaseProfile, type GarlandPiece, type GarlandRun, type Gift } from '../world/trim/standin';
+import { baseSwept, garlandNear, giftsSwept, type BaseProfile, type GarlandPiece, type GarlandRun, type Gift } from '../world/trim/standin';
 
 /** What is hung, without where. */
 export type Kind = Omit<Ornament, 'at'>;
@@ -111,8 +111,11 @@ const trimKept = new WeakMap<Around, WeakMap<GrownTree, Map<string, Uint8Array>>
 
 /**
  * True when an ornament hung where it says would stand in the base, a gift or the garland: its room comes within
- * `ORNAMENT_GAP` of one of them, as each measures itself (`baseNear`, `giftsNear`, `garlandNear`). Where none of the
- * three is there, and at a place that is not on the tree, nothing is in the way.
+ * `ORNAMENT_GAP` of one of them, as each measures itself. The garland turns with the tree, so it is asked where it
+ * lies (`garlandNear`). The base and the gifts stay in the room while the tree turns on its stand, so they are asked
+ * for every turn at once (`baseSwept`, `giftsSwept`): a place is closed when its ornament would come near one of them
+ * at any turn, not only as the tree stands in the first view. Where none of the three is there, and at a place that
+ * is not on the tree, nothing is in the way.
  */
 export function onTrim(tree: GrownTree, around: Around, cat: Catalogue, o: Pick<Ornament, 'at' | 'design' | 'size'>): boolean {
   const { base, gifts, garland } = around;
@@ -129,8 +132,8 @@ export function onTrim(tree: GrownTree, around: Around, cat: Catalogue, o: Pick<
   if (states[o.at] === 0) {
     const room = ornamentSpace(tree, { at: o.at, family, size: o.size });
     const near =
-      (base !== null && baseNear(base, room, ORNAMENT_GAP)) ||
-      giftsNear(gifts, room, ORNAMENT_GAP) ||
+      (base !== null && baseSwept(base, room, ORNAMENT_GAP)) ||
+      giftsSwept(gifts, room, ORNAMENT_GAP) ||
       (garland !== null && garlandNear(garland.run, garland.piece, room, ORNAMENT_GAP));
     states[o.at] = near ? 2 : 1;
   }
