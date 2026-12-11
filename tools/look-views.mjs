@@ -36,6 +36,10 @@ export const VIEWS = [
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only' },
   { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', size: [1600, 893], show: { lightsOut: true }, note: 'lights out' },
+  // The study scene (src/world/study): a part alone on a dark ground, its camera and light fixed in that file.
+  { id: 'spray', key: 'T1c', size: [1600, 893], study: 'spray', note: 'one spray on a dark ground' },
+  { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([0.03, -0.035, 0.17], [0.0, 0.004, 0.0], 24, 0.002), note: 'a twig of the spray from the side and a little below' },
+  { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: 'the whole bare Fraser fir on a dark ground' },
 ];
 
 /** The newest source file that is newer than the build in dist/, or null when the build is current. */
@@ -66,32 +70,40 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
     console.error(`look:views: dist/ is older than ${stale}. It would draw the last build, not the code as it is. Run npm run build first.`);
     process.exit(1);
   }
-  const cap = await openCapture({ query: `format=preview&scene=${arg('scene', 'blockout')}&look=${arg('look', 'fraser')}` });
   const record = [];
-  try {
-    for (const v of VIEWS) {
-      if (only && !only.includes(v.id)) continue;
-      const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
-      const started = Date.now();
-      const result = await cap.page.evaluate(({ v, size, tier }) => {
-        const api = window.__CTB;
-        api.setFormat(size);
-        api.setDiagnostic('final');
-        api.setTheme('classic');
-        if (v.design) api.setDesign({ ...api.info().design, ...v.design });
-        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
-        return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
-      }, { v, size, tier });
-      const file = join(dir, `${v.id}.png`);
-      await savePng(cap.page, file);
-      const seconds = (Date.now() - started) / 1000;
-      record.push({ id: v.id, key: v.key, note: v.note, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn, hash: result.hash });
-      console.log(`${v.id.padEnd(7)} beside ${v.key.padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
+  const errors = [];
+  const wanted = VIEWS.filter((v) => !only || only.includes(v.id));
+  // One page for the designed scene and one for each study, opened one after the other.
+  const pages = [...new Set(wanted.map((v) => v.study ?? ''))];
+  for (const study of pages) {
+    const cap = await openCapture({ query: `format=preview&scene=${study ? `study&study=${study}` : 'blockout'}&look=${arg('look', 'fraser')}` });
+    try {
+      for (const v of wanted.filter((x) => (x.study ?? '') === study)) {
+        const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
+        const started = Date.now();
+        const result = await cap.page.evaluate(({ v, size, tier }) => {
+          const api = window.__CTB;
+          api.setFormat(size);
+          api.setDiagnostic('final');
+          if (!v.study) {
+            api.setTheme('classic');
+            if (v.design) api.setDesign({ ...api.info().design, ...v.design });
+            api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
+          }
+          return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+        }, { v, size, tier });
+        const file = join(dir, `${v.id}.png`);
+        await savePng(cap.page, file);
+        const seconds = (Date.now() - started) / 1000;
+        record.push({ id: v.id, key: v.key, note: v.note, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn });
+        console.log(`${v.id.padEnd(7)} beside ${v.key.padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
+      }
+      errors.push(...cap.errors);
+    } finally {
+      await cap.close();
     }
-    if (cap.errors.length) console.log('errors on the page:\n' + cap.errors.join('\n'));
-  } finally {
-    await cap.close();
   }
+  if (errors.length) console.log('errors on the page:\n' + errors.join('\n'));
   writeFileSync(join(dir, 'views.json'), JSON.stringify(record, null, 1) + '\n');
-  if (cap.errors.length) process.exit(1);
+  if (errors.length) process.exit(1);
 }

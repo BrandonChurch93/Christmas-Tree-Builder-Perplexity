@@ -26,6 +26,7 @@ varying vec3 vAxis;
 varying vec4 vNeedle;
 varying float vKind;
 varying vec3 vTwig;
+varying vec3 vCrown;
 float hash(uint x) {
   x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
   return float(x >> 8) / 16777216.0;
@@ -48,6 +49,8 @@ void main() {
   vNeedle = aNeedle;
   vKind = aKind;
   vTwig = vec3(b.w, hash(uint(id)), hash(uint(id) + 977u));
+  // The way out of the crown at this twig: away from the trunk and a little up.
+  vCrown = turn * vec3(a.x, 0.3 * length(a.xz), a.z);
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
@@ -64,6 +67,7 @@ uniform vec4 uGloss; // stripe, stripe power, gloss, gloss power
 uniform float uThroughShare;
 uniform float uInner;
 uniform float uLevel;
+uniform float uShine;
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 uLightAt[4];
@@ -74,16 +78,20 @@ varying vec3 vAxis;
 varying vec4 vNeedle;
 varying float vKind;
 varying vec3 vTwig;
+varying vec3 vCrown;
+uniform vec2 uCrown; // how much the far side of the crown is shaded from a light, and how much twigs differ
 void main() {
   vec3 N = normalize(vNormal);
+  vec3 C = normalize(vCrown + vec3(0.0, 1e-4, 0.0));
   vec3 T = normalize(vAxis);
   vec3 V = normalize(cameraPosition - vWorld);
   float side = vNeedle.z;
   bool flatNeedle = vKind > 0.5 && vKind < 1.5;
   bool needle = vKind < 1.5;
   if (flatNeedle) {
-    side = gl_FrontFacing ? 1.0 : -1.0;
-    if (!gl_FrontFacing) N = -N;
+    // A flat needle carries the normal of its top: seen from above it is the top, from below the underside.
+    side = dot(N, V) >= 0.0 ? 1.0 : -1.0;
+    if (side < 0.0) N = -N;
   }
   float across = abs(vNeedle.x);
   float along = vNeedle.y;
@@ -95,14 +103,14 @@ void main() {
     // Colour by age: a twig is a little younger or older than the next, and so is a needle; young growth is at the tip.
     float young = clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + 0.25 * along - 0.3, 0.0, 1.0);
     vec3 top = mix(uTop, uTopYoung, young);
-    float bands = smoothstep(0.16, 0.3, across) * (1.0 - smoothstep(0.74, 0.92, across)) * smoothstep(0.04, 0.14, along);
+    float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
     vec3 under = mix(uUnder, uBand, bands * 0.85);
     float isTop = smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);
     // The pale foot of the needle, where it joins the twig.
     albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
-    gloss = uGloss.z * mix(0.35, 1.0, isTop);
-    stripe = uGloss.x * isTop * (1.0 - smoothstep(0.25, 0.8, across));
+    gloss = uGloss.z * uShine * mix(0.35, 1.0, isTop);
+    stripe = uGloss.x * uShine * isTop * (1.0 - smoothstep(0.25, 0.8, across));
     through = uThroughShare;
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
@@ -116,12 +124,15 @@ void main() {
   // Shade inside the crown, and under the brush of a twig.
   float depth = mix(uInner, 1.0, vTwig.x);
   float shade = depth * (needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7);
+  // One twig stands in the shade of its neighbours more than the next.
+  shade *= mix(1.0, mix(0.3, 1.0, vTwig.z * vTwig.z), uCrown.y);
   vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y) * albedo;
   for (int i = 0; i < 4; i += 1) {
     vec3 toLight = uLightAt[i] - vWorld;
     float far = max(dot(toLight, toLight), 0.09);
     vec3 L = toLight * inversesqrt(dot(toLight, toLight));
-    vec3 E = uLightColour[i] / far;
+    // The crown shades its own far side from a light: a twig is lit by the lights its side of the tree looks at.
+    vec3 E = uLightColour[i] / far * mix(1.0, smoothstep(-0.3, 0.6, dot(C, L)), uCrown.x);
     float facing = dot(N, L);
     vec3 H = normalize(L + V);
     float lit = max(facing * 0.8 + 0.2, 0.0);
@@ -160,7 +171,8 @@ export function twigLevel(needlePx: number): 0 | 1 | 2 {
  * Same layout as a grown tree's twigs (TWIG_FLOATS a twig). The grown twigs come first, in their own order.
  */
 export function drawnTwigs(tree: GrownTree): Float32Array {
-  const fill = lookSettings.fraser.fill;
+  const F = lookSettings.fraser;
+  const fill = F.fill;
   const n = tree.twigCount;
   const out = new Float32Array(n * (1 + fill.length) * TWIG_FLOATS);
   out.set(tree.twigs.subarray(0, n * TWIG_FLOATS));
@@ -186,12 +198,17 @@ export function drawnTwigs(tree: GrownTree): Float32Array {
       const st = exact.sin(turn) * exact.cos(lift);
       const sl = exact.sin(lift);
       const q = (n + i * fill.length + k) * TWIG_FLOATS;
-      const len = tree.twigs[o + 6]! * f.length;
-      // A spray starts a little way back along its twig, so the three do not leave one point.
-      const back = tree.twigs[o + 6]! * 0.25 * hash01(i, k, 91);
-      out[q] = tree.twigs[o]! + dx * back;
-      out[q + 1] = tree.twigs[o + 1]! + dy * back;
-      out[q + 2] = tree.twigs[o + 2]! + dz * back;
+      // Near the leader the crown is narrow, and its sprays are short with it.
+      const len = tree.twigs[o + 6]! * f.length * Math.min(1, F.fillNarrow[0] + exact.hypot(tree.twigs[o]!, tree.twigs[o + 2]!) / F.fillNarrow[1]);
+      // A spray leaves the grown twig a little way along it, or an earlier spray of the same twig near its end,
+      // so that sprays climb one from another toward the tier above.
+      const parent = f.on === undefined ? o : (n + i * fill.length + f.on) * TWIG_FLOATS;
+      const from = f.on === undefined ? tree.twigs : out;
+      const share = f.on === undefined ? 0.25 * hash01(i, k, 91) : 0.7 + 0.25 * hash01(i, k, 91);
+      const back = from[parent + 6]! * share;
+      out[q] = from[parent]! + from[parent + 3]! * back;
+      out[q + 1] = from[parent + 1]! + from[parent + 4]! * back;
+      out[q + 2] = from[parent + 2]! + from[parent + 5]! * back;
       out[q + 3] = dx * ct + sx * st + ux * sl;
       out[q + 4] = dy * ct + uy * sl;
       out[q + 5] = dz * ct + sz * st + uz * sl;
@@ -245,11 +262,22 @@ export interface FraserTwigs {
   dispose(): void;
 }
 
+/** The light a needle is drawn in: a sky above and below, and four lights with their places. */
+export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSettings.roomLight];
+
 /** Every twig of a grown Fraser fir, as real needles. */
-export function buildFraserTwigs(tree: GrownTree, seed: number): FraserTwigs {
+export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living): FraserTwigs {
+  return buildTwigs(drawnTwigs(tree), (x, y, z) => Math.min(1, exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y))), seed, light);
+}
+
+/**
+ * Twigs from a plain list (TWIG_FLOATS a twig), as real needles. `depthOf` says how far out in the crown a place is,
+ * from 0 at the trunk to 1 at the outside; `light` is the light they stand in; `crown` is false for twigs that are
+ * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other.
+ */
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true): FraserTwigs {
   const F = lookSettings.fraser;
-  const room = lookSettings.roomLight.living;
-  const twigs = drawnTwigs(tree);
+  const room = light;
   const count = twigs.length / TWIG_FLOATS;
   const rows = Math.max(1, Math.ceil(count / ROW));
   const data = new Float32Array(ROW * 2 * rows * 4);
@@ -259,7 +287,7 @@ export function buildFraserTwigs(tree: GrownTree, seed: number): FraserTwigs {
     const x = twigs[o]!;
     const y = twigs[o + 1]!;
     const z = twigs[o + 2]!;
-    const depth = Math.min(1, exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)));
+    const depth = depthOf(x, y, z);
     data.set([x, y, z, twigs[o + 6]!, twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!, exact.pow(depth, 1.6)], i * 8);
     variantOf[i] = mix32(i + 1) % F.variants;
   }
@@ -280,6 +308,7 @@ export function buildFraserTwigs(tree: GrownTree, seed: number): FraserTwigs {
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
     uInner: { value: F.innerShade },
+    uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
     uLevel: { value: 1 },
     uSkyUp: { value: v3(room.skyUp) },
     uSkyDown: { value: v3(room.skyDown) },
@@ -301,7 +330,7 @@ export function buildFraserTwigs(tree: GrownTree, seed: number): FraserTwigs {
       const material = new THREE.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
-        uniforms: { ...shared, tList: { value: tex } },
+        uniforms: { ...shared, tList: { value: tex }, uShine: { value: F.shine[level]! } },
         side: THREE.DoubleSide,
       });
       const mesh = new THREE.Mesh(geometry, material);

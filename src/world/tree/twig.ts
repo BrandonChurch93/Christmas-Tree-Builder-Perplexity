@@ -167,8 +167,9 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
     const stemAt = shootPoint(s, t);
     const radial = unit(add(scale(s.side, cs), s.up, sn));
     const base = add(stemAt, radial, lerp(F.stemRadius[0], F.stemRadius[1], t) * s.size * 0.8);
-    // The flat top of the needle looks up and away from the shoot, turned a little about its own length.
-    const face = unit(add(add(scale(s.up, 0.85), out, 0.5), s.side, (r3 - 0.5) * 0.7));
+    // The flat top of the needle looks up, forward along the shoot and away from it.
+    // Each needle is also twisted about its own length by its own amount, so from any side some show their breadth.
+    const face = unit(add(add(add(scale(s.up, 0.7), out, 0.45), s.along, 0.35), s.side, (r3 - 0.5) * F.twist));
     const frame = (u: number): { c: V3; a: V3; w: V3; n: V3 } => {
       const c = add(add(base, dir, length * u), s.up, bow * u * u);
       const a = unit(add(scale(dir, length), s.up, 2 * bow * u));
@@ -253,8 +254,8 @@ export function makeTwig(level: 0 | 1 | 2, variant: number, seed: number): TwigM
   const list = shoots(stream(seed, `fraser twig ${variant} shoots`));
   let made = 0;
   list.forEach((s, k) => {
-    // Far away only the main shoot keeps a stem; the needles hide the rest.
-    if (level < 2 || k === 0) stem(m, s, level === 0 ? 8 : level === 1 ? 4 : 3, level === 0 ? 5 : level === 1 ? 2 : 1);
+    // Far away no shoot keeps a stem; the needles hide it.
+    if (level < 2) stem(m, s, level === 0 ? 8 : 4, level === 0 ? 5 : 2);
     made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`));
     if (level < 2) {
       const tip = shootPoint(s, 1);

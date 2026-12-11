@@ -81,7 +81,7 @@ function start(): void {
     store = createDesignStore(firstDesign, { catalogue: cat, defaults: config.defaults, hang, storage });
     firstDesign = store.get();
   }
-  const scene: AppScene = blockout ? createBlockout(config, firstDesign) : createTestScene(renderer.gl, config.seed);
+  const scene: AppScene = createStudy ? createStudy(config.seed, params.get('study')) : blockout ? createBlockout(config, firstDesign) : createTestScene(renderer.gl, config.seed);
 
   // The test scene sheds twigs on lighter devices, in step with the triangle budgets in the config.
   const share = config.levels[level].maxTriangles / config.levels.high.maxTriangles;
@@ -227,4 +227,11 @@ function start(): void {
   requestAnimationFrame(loop);
 }
 
-start();
+// The study scene (?scene=study, src/world/study): one part alone on a dark ground. Loaded only when asked for.
+let createStudy: typeof import('./world/study/scene').createStudy | null = null;
+if (params.get('scene') === 'study') {
+  void import('./world/study/scene').then((m) => {
+    createStudy = m.createStudy;
+    start();
+  });
+} else start();

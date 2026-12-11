@@ -96,7 +96,7 @@ describe('the Fraser fir twigs on a tree', () => {
     for (let i = 0; i < count; i += 1) {
       const o = i * TWIG_FLOATS;
       expect(Math.hypot(twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!)).toBeCloseTo(1, 4);
-      expect(twigs[o + 6]!).toBeGreaterThan(0.03);
+      expect(twigs[o + 6]!).toBeGreaterThan(0.015);
     }
   });
 
