@@ -10,7 +10,7 @@
 // sheet it cannot step down to the floor, so the lens's picture is moved up in the frame instead (`shift`), the way a
 // view camera's lens is shifted: the horizon stays level and upright lines stay upright.
 import { verticalFovDeg } from '../film/lens';
-import { freeArea, pickLayout, type FreeArea, type LayoutName } from '../ui/layout';
+import { freeArea, pickLayout, LANDSCAPE_MIN_ASPECT, type FreeArea, type LayoutName } from '../ui/layout';
 import type { StillCamera } from './scene';
 
 /** The hero wide of the cut and the first view of the app: a 28 mm lens on a 16 by 9 frame (cut/shots.json). */
@@ -160,4 +160,75 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
       shift: [middle - 0.5, horizon - 0.5],
     },
   };
+}
+
+// ---------------------------------------------------------------------------------------------- photo mode
+
+/** A rectangle inside a window, in CSS pixels from the window's top left. */
+export interface PhotoRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What a window keeps clear at its edges (notches, bars), in CSS pixels. */
+export interface SafeInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * The guide of photo mode: the largest rectangle of a frame's shape (its width over its height, from the config's
+ * formats) that fits inside the window's safe area, centred in it.
+ */
+export function photoGuide(window: { width: number; height: number }, shape: number, safe: SafeInsets = { top: 0, right: 0, bottom: 0, left: 0 }): PhotoRect {
+  const w = Math.max(1, px(window.width) - Math.max(0, safe.left) - Math.max(0, safe.right));
+  const h = Math.max(1, px(window.height) - Math.max(0, safe.top) - Math.max(0, safe.bottom));
+  const s = Number.isFinite(shape) && shape > 0 ? shape : 1;
+  const width = Math.min(w, h * s);
+  const height = width / s;
+  return { x: Math.max(0, safe.left) + (w - width) / 2, y: Math.max(0, safe.top) + (h - height) / 2, width, height };
+}
+
+/**
+ * The camera of photo mode: the tree framed for a rectangle inside the window, with no panel and no sheet over the
+ * picture. In a rectangle at least as wide as the shape where the panel layouts begin, the hero's framing: the tree at
+ * HERO_TREE_SHARE of the rectangle's height and its trunk at HERO_TRUNK_AT of its width. In a narrower one, the whole
+ * tree, from the room kept for a topper down to the floor round it, in the middle of the rectangle and as large as
+ * fits. The window shows more of the room round the rectangle through the same lens: the camera stands where the
+ * rectangle's own camera stands, so a picture of the rectangle alone (`framePhoto` for a window that is the
+ * rectangle) is the same picture.
+ */
+export function framePhoto(window: { width: number; height: number }, rect: PhotoRect, treeHeight: number): FramedCamera {
+  const W = px(window.width);
+  const H = px(window.height);
+  const rw = Math.min(W, Math.max(1, rect.width));
+  const rh = Math.min(H, Math.max(1, rect.height));
+  const shape = rw / rh;
+  const eye = treeHeight / 2 + EYE_ABOVE_MIDDLE;
+  const heroHalf = Math.tan((verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT) * Math.PI) / 360);
+  const back = treeHeight / HERO_TREE_SHARE / (2 * heroHalf);
+  // The camera for the rectangle alone: where it stands across, half its lens, and its shift inside the rectangle.
+  let across = 0;
+  let half = heroHalf;
+  let down = 0;
+  if (shape >= LANDSCAPE_MIN_ASPECT) {
+    across = (HERO_TRUNK_AT - 0.5) * 2 * back * heroHalf * shape;
+  } else {
+    const up = (treeHeight + TOPPER_ROOM - eye) / back;
+    const under = eye / Math.max(0.1, back - FLOOR_RADIUS);
+    const side = FLOOR_RADIUS / Math.sqrt(Math.max(0.01, back * back - FLOOR_RADIUS * FLOOR_RADIUS));
+    const room = 1 - 2 * FRAME_MARGIN;
+    half = Math.max((up + under) / (2 * room), side / (shape * room));
+    // The horizon stands where the topper's room above it and the floor below it leave equal margins.
+    down = (up - under) / (4 * half);
+  }
+  // The same camera for the whole window: a wider lens by the heights, and the rectangle's middle as the shift.
+  const fov = (2 * Math.atan(half * (H / rh)) * 180) / Math.PI;
+  const shiftX = (rect.x + rw / 2) / W - 0.5;
+  const shiftY = (rect.y + rh / 2 + down * rh) / H - 0.5;
+  return { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back, shift: [shiftX, shiftY] };
 }

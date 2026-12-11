@@ -16,6 +16,7 @@ import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
 import { createFilmDriver } from '../scenes/filmDriver';
+import type { InterfaceState } from '../film/interfaceCues';
 import { loopFrame, loopOf } from '../film/loop';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -40,6 +41,12 @@ export interface DrawResult extends FrameStats {
   hash: string;
 }
 
+/**
+ * What `setFilmInterface` takes: a function that sets the interface to the state of one film frame. `ui` is null in a
+ * clean frame, and the function then hides the interface's root; `design` is the design the frame shows whole.
+ */
+export type FilmInterface = (frame: { ui: InterfaceState | null; design: Design | null; seconds: number }) => void | Promise<void>;
+
 export interface CtbApi {
   ready: Promise<void>;
   info(): Record<string, unknown>;
@@ -56,6 +63,17 @@ export interface CtbApi {
    * frames it for the first view, which is what a still and the film start from.
    */
   setWindow(size: unknown): void;
+  /**
+   * Photo mode's framing: the tree framed for a rectangle inside the window, in CSS pixels from its top left, with no
+   * panel and no sheet over the picture (src/scenes/framing.ts, `framePhoto`; the rectangle is `photoGuide`'s). Null,
+   * or anything that is not four numbers, goes back to the layout's own framing. Needs `setWindow` first.
+   */
+  setPhotoFrame(rect: unknown): void;
+  /**
+   * The picture Save image saves: the guide alone, at the frame's own size in pixels (a format of the config by name,
+   * or a size), at a time on the app clock. `png` is the picture as a data address. What the page shows is put back.
+   */
+  photo(format: FormatName | { width: number; height: number }, tier?: TierName, time?: number): Promise<DrawResult & { width: number; height: number; png: string }>;
   /**
    * A change of design that is played, where `setDesign` switches at once: the design is repaired and settled as
    * `setDesign` does it, then handed to the scene with what caused it ('theme', or 'edit' for anything else) and when it
@@ -79,12 +97,19 @@ export interface CtbApi {
   /** What the scene draws at the time of the frame drawn last, in a plain shape, with the lamp setting. Null for a scene that is not built from a design. */
   moment(): (MomentReport & { lamps: number | null }) | null;
   still(spec?: StillSpec): Promise<DrawResult>;
-  frame(index: number, tier?: TierName): Promise<DrawResult>;
+  /** One frame of the film. `interface` says whether the interface is shown over it (see `setFilmInterface`). */
+  frame(index: number, tier?: TierName): Promise<DrawResult & { interface: boolean }>;
   /**
    * One frame of the card's loop (src/film/loop.ts): the design shown, its tree turned as the loop turns it, before
    * the loop's still camera. Any whole number wraps round: frame `frames` is frame 0 again.
    */
   loop(index: number, tier?: TierName): Promise<DrawResult & { frame: number; turn: number }>;
+  /**
+   * Hands in the function that shows the interface in the film's interface shots, or null to take it away. `frame`
+   * calls it after the picture is drawn and awaits it; a frame whose result says `interface: true` is taken as a
+   * picture of the page (the canvas with the interface over it), any other from the canvas.
+   */
+  setFilmInterface(show: FilmInterface | null): void;
   film(): Record<string, unknown>;
   /** Marks of everything that decides a place (trees, strands, themes, moves, the exact maths), for comparing one machine with another. */
   places(): PlaceMarks;
@@ -182,6 +207,9 @@ export function installApi(parts: ApiParts): CtbApi {
     return { ...stats, ms, hash: pixelHash(renderer.gl) };
   };
 
+  // The function that shows the interface over a film frame; null until the page's interface hands one in.
+  let showInterface: FilmInterface | null = null;
+
   const api: CtbApi = {
     ready: Promise.resolve(),
     info() {
@@ -224,8 +252,11 @@ export function installApi(parts: ApiParts): CtbApi {
       if (!size) throw new Error(`unknown format: ${String(format)}`);
       formatName = typeof format === 'string' ? format : `${size.width}x${size.height}`;
       renderer.setSize(size.width, size.height);
-      canvas.style.width = `${size.width}px`;
-      canvas.style.height = `${size.height}px`;
+      // The canvas covers its own pixels one for one in the window: where the window's pixel ratio is not 1 (the film's
+      // page is laid out at one size for every format), its size in CSS pixels is its pixels over that ratio.
+      const ratio = window.devicePixelRatio || 1;
+      canvas.style.width = `${size.width / ratio}px`;
+      canvas.style.height = `${size.height / ratio}px`;
       return { width: size.width, height: size.height };
     },
     setDiagnostic(v) {
@@ -285,6 +316,34 @@ export function installApi(parts: ApiParts): CtbApi {
       const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1;
       scene.setWindow?.(ok(s.width) && ok(s.height) ? { width: s.width, height: s.height } : null);
     },
+    setPhotoFrame(rect) {
+      const r = (typeof rect === 'object' && rect !== null ? rect : {}) as { x?: unknown; y?: unknown; width?: unknown; height?: unknown };
+      const n = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+      scene.setPhotoFrame?.(n(r.x) && n(r.y) && n(r.width) && n(r.height) && r.width >= 1 && r.height >= 1 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null);
+    },
+    async photo(format, tier = 'look', time = 0) {
+      const size = typeof format === 'string' ? config.formats[format] : format;
+      if (!size || !(size.width >= 1 && size.height >= 1)) throw new Error(`unknown photo frame: ${String(format)}`);
+      if (!scene.setWindow || !scene.setPhotoFrame) throw new Error('this scene cannot frame a photo');
+      // The picture is the guide alone, at the frame's own size: the scene is framed for a window that is the frame,
+      // which is the camera the guide shows on the screen. The window, the guide and the size are put back after it.
+      const before = { size: renderer.size, window: scene.window ?? null, photo: scene.photoFrame ?? null, css: [canvas.style.width, canvas.style.height] as const };
+      renderer.setSize(size.width, size.height);
+      scene.setWindow({ width: size.width, height: size.height });
+      scene.setPhotoFrame({ x: 0, y: 0, width: size.width, height: size.height });
+      scene.fixedCamera = null;
+      if (driver) scene.film = null;
+      try {
+        const out = draw(clock(time) ?? 0, 0, config.tiers[tier].samples, 0);
+        return { ...out, width: size.width, height: size.height, png: canvas.toDataURL('image/png') };
+      } finally {
+        renderer.setSize(before.size.width, before.size.height);
+        canvas.style.width = before.css[0];
+        canvas.style.height = before.css[1];
+        scene.setWindow(before.window);
+        scene.setPhotoFrame(before.photo);
+      }
+    },
     setReduced(reduced) {
       scene.setReduced?.(reduced === true);
     },
@@ -307,7 +366,19 @@ export function installApi(parts: ApiParts): CtbApi {
       // A frame of the film: the scene draws what the film says of this time, with the camera of its shot.
       if (driver) scene.film = driver;
       const shutter = film.shutterDegrees / 360 / film.fps;
-      return draw(index / film.fps, shutter, config.tiers[tier].samples, index);
+      const seconds = index / film.fps;
+      const out = draw(seconds, shutter, config.tiers[tier].samples, index);
+      // The interface of an interface shot is set from the film's own state of this frame, after the picture is drawn
+      // and before the frame is handed back, so nothing of it waits on a timer. A clean frame is told so too, with a
+      // null, and the function hides the interface then.
+      const at = driver ? driver(seconds) : null;
+      const ui = at?.ui ?? null;
+      if (showInterface) await showInterface({ ui, design: at?.design ?? scene.design ?? null, seconds });
+      return { ...out, interface: showInterface !== null && ui !== null };
+    },
+    setFilmInterface(show) {
+      if (show !== null && typeof show !== 'function') throw new Error('setFilmInterface takes a function or null');
+      showInterface = show;
     },
     async loop(index, tier = 'preview') {
       const loop = loopOf(config);
