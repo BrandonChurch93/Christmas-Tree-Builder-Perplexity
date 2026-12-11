@@ -1,0 +1,100 @@
+// Entry. Phase 0: the heavy test scene behind the frame interface, in the four modes.
+import { loadConfig, type Config, type FormatName, type LevelName } from './core/config';
+import { Renderer } from './core/renderer';
+import { createTestScene } from './scenes/testScene';
+import { installApi } from './capture/api';
+
+type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
+
+const params = new URLSearchParams(location.search);
+const note = document.getElementById('note') as HTMLDivElement;
+const canvas = document.getElementById('view') as HTMLCanvasElement;
+
+function say(text: string): void {
+  note.textContent = text;
+}
+
+function pickLevel(config: Config): LevelName {
+  const asked = params.get('level');
+  if (asked === 'high' || asked === 'medium' || asked === 'low') return asked;
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const small = Math.min(screen.width, screen.height) < 600;
+  void config;
+  return coarse ? (small ? 'low' : 'medium') : 'high';
+}
+
+function start(): void {
+  let config: Config;
+  try {
+    config = loadConfig();
+  } catch (err) {
+    say(String(err instanceof Error ? err.message : err));
+    throw err;
+  }
+  document.title = config.pageTitle;
+
+  const asked = params.get('mode');
+  const mode: Mode = asked === 'capture' || asked === 'autopilot' || asked === 'probe' ? asked : 'live';
+  document.body.dataset.mode = mode;
+  const level = mode === 'capture' ? 'high' : pickLevel(config);
+
+  const renderer = new Renderer(canvas, { keepBuffer: mode === 'capture' });
+  const scene = createTestScene(renderer.gl, config.seed);
+
+  // The stand-in sheds twigs on lighter devices, in step with the triangle budgets in the config.
+  const share = config.levels[level].maxTriangles / config.levels.high.maxTriangles;
+  if (share < 1) {
+    scene.scene.traverse((o) => {
+      const m = o as import('three').InstancedMesh;
+      if (m.isInstancedMesh && m.count > 1000) m.count = Math.floor(m.count * share);
+    });
+  }
+
+  const api = installApi({ config, canvas, renderer, scene, mode, level });
+
+  if (mode === 'capture') {
+    const f = params.get('format');
+    api.setFormat(f && f in config.formats ? (f as FormatName) : 'preview');
+    say('');
+    return;
+  }
+
+  const fit = () => {
+    const ratio = Math.min(window.devicePixelRatio || 1, config.levels[level].pixelRatioMax);
+    const w = Math.max(2, Math.floor(window.innerWidth * ratio));
+    const h = Math.max(2, Math.floor(window.innerHeight * ratio));
+    renderer.setSize(w, h);
+    canvas.style.width = `${window.innerWidth}px`;
+    canvas.style.height = `${window.innerHeight}px`;
+  };
+  fit();
+  window.addEventListener('resize', fit);
+
+  const label = 'Test scene. Stand-in shapes for measuring, not the look.';
+  say(label);
+  let first = -1;
+  let frames = 0;
+  let windowStart = -1;
+  const loop = (now: number) => {
+    if (first < 0) first = now;
+    const t = (now - first) / 1000;
+    renderer.render(scene, { time: t, shutter: 0, samples: 1, frameIndex: frames });
+    frames++;
+    if (mode === 'probe') {
+      if (windowStart < 0) windowStart = now;
+      if (frames % config.levels.probeFrames === 0) {
+        const fps = (config.levels.probeFrames * 1000) / (now - windowStart);
+        windowStart = now;
+        const info = api.info();
+        note.style.pointerEvents = 'auto';
+        note.style.userSelect = 'all';
+        const size = renderer.size;
+        say(`Christmas Tree Builder probe | ${String(info.graphics)} | ${size.width}x${size.height} | level ${level} | ${scene.counts.triangles.toLocaleString('en-US')} triangles at high | ${fps.toFixed(1)} frames a second`);
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+start();

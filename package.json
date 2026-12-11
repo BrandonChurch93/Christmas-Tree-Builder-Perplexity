@@ -5,11 +5,32 @@
   "type": "module",
   "description": "Christmas Tree Builder: an interactive Christmas tree decorator in the browser, and its showcase film.",
   "scripts": {
+    "dev": "vite",
+    "build": "node tools/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "clock": "node tools/clock.mjs",
     "refs": "node tools/refs.mjs",
-    "sizes": "node tools/sizes.mjs"
+    "sizes": "node tools/sizes.mjs",
+    "check:config": "node tools/check-config.mjs",
+    "caps": "node tools/caps.mjs",
+    "still": "node tools/still.mjs",
+    "look": "node tools/look.mjs",
+    "budget": "node tools/budget.mjs",
+    "determinism": "node tools/determinism.mjs",
+    "hostcheck": "node tools/hostcheck.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright": "1.65.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
   }
 }

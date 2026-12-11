@@ -1,0 +1,459 @@
+// The one render path (kit/05-ARCHITECTURE.md). Every mode draws through here; modes differ only in
+// who asks for a frame and how many samples it averages.
+//
+// One frame = N samples. Each sample moves the world to its own moment inside the open shutter, shifts the
+// picture by a fraction of a pixel, and looks through its own point on the lens. Samples are averaged in
+// linear light in a half-float buffer. The glow, tone curve, grade and grain run once, after the average.
+import * as THREE from 'three';
+import { lensSample, pixelJitter, shutterSample } from './sampler';
+
+/** Look settings (quality side). Phase 3 tunes these against the approved pictures and locks them. */
+export interface Look {
+  /** Exposure in stops, applied before the tone curve. */
+  exposure: number;
+  /** Share of the picture replaced by its own soft glow, 0 to 1. */
+  glow: number;
+  /** Extra glow added on top for the brightest things (bulbs, fire), 0 and up. */
+  glowAdd: number;
+  /** Contrast around mid grey, 1 is neutral. */
+  contrast: number;
+  /** Colour saturation, 1 is neutral. */
+  saturation: number;
+  /** Warm (above 0) or cool (below 0) balance. */
+  warmth: number;
+  /** Darkening toward the corners, 0 is none. */
+  vignette: number;
+  /** Film grain strength, 0 is none. */
+  grain: number;
+}
+
+export const defaultLook: Look = {
+  exposure: 0,
+  glow: 0.06,
+  glowAdd: 0.35,
+  contrast: 1.06,
+  saturation: 1.04,
+  warmth: 0.04,
+  vignette: 0.22,
+  grain: 0.012,
+};
+
+/** What the renderer needs from a scene. */
+export interface FrameSource {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  /** Put the whole world, camera included, at this time in seconds. Must be a pure function of time. */
+  setTime(seconds: number): void;
+  /** Lens opening radius in metres (0 is a pinhole) and the distance in sharp focus, in metres. */
+  lens(): { aperture: number; focus: number };
+}
+
+export interface FrameRequest {
+  /** Time at which the shutter opens, in seconds. */
+  time: number;
+  /** How long the shutter stays open, in seconds. 0 for a still. */
+  shutter: number;
+  /** Samples to average. */
+  samples: number;
+  /** Seeds the grain, so a frame has the same grain whenever it is drawn. */
+  frameIndex: number;
+}
+
+export interface FrameStats {
+  width: number;
+  height: number;
+  samples: number;
+  /** Draw calls of one sample's scene pass, without the shadow pass. */
+  drawCalls: number;
+  /** Triangles drawn by one sample's scene pass, after culling, without the shadow pass. */
+  trianglesDrawn: number;
+}
+
+const FULLSCREEN_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+const COPY_FRAG = /* glsl */ `
+uniform sampler2D tMap;
+varying vec2 vUv;
+void main() { gl_FragColor = texture2D(tMap, vUv); }`;
+
+// First step of the glow: 13 taps, with each group of four weighted down by its own brightness so one
+// very bright pixel (a bulb seen at one sample) cannot flicker the whole glow.
+const GLOW_DOWN_FRAG = /* glsl */ `
+uniform sampler2D tMap;
+uniform vec2 uTexel;
+uniform float uFirst;
+varying vec2 vUv;
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 group(vec3 a, vec3 b, vec3 c, vec3 d) {
+  if (uFirst < 0.5) return (a + b + c + d) * 0.25;
+  float wa = 1.0 / (1.0 + luma(a));
+  float wb = 1.0 / (1.0 + luma(b));
+  float wc = 1.0 / (1.0 + luma(c));
+  float wd = 1.0 / (1.0 + luma(d));
+  return (a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd);
+}
+void main() {
+  vec2 t = uTexel;
+  vec3 a = texture2D(tMap, vUv + t * vec2(-2.0,  2.0)).rgb;
+  vec3 b = texture2D(tMap, vUv + t * vec2( 0.0,  2.0)).rgb;
+  vec3 c = texture2D(tMap, vUv + t * vec2( 2.0,  2.0)).rgb;
+  vec3 d = texture2D(tMap, vUv + t * vec2(-2.0,  0.0)).rgb;
+  vec3 e = texture2D(tMap, vUv).rgb;
+  vec3 f = texture2D(tMap, vUv + t * vec2( 2.0,  0.0)).rgb;
+  vec3 g = texture2D(tMap, vUv + t * vec2(-2.0, -2.0)).rgb;
+  vec3 h = texture2D(tMap, vUv + t * vec2( 0.0, -2.0)).rgb;
+  vec3 i = texture2D(tMap, vUv + t * vec2( 2.0, -2.0)).rgb;
+  vec3 j = texture2D(tMap, vUv + t * vec2(-1.0,  1.0)).rgb;
+  vec3 k = texture2D(tMap, vUv + t * vec2( 1.0,  1.0)).rgb;
+  vec3 l = texture2D(tMap, vUv + t * vec2(-1.0, -1.0)).rgb;
+  vec3 m = texture2D(tMap, vUv + t * vec2( 1.0, -1.0)).rgb;
+  vec3 col = group(j, k, l, m) * 0.5
+    + group(a, b, d, e) * 0.125 + group(b, c, e, f) * 0.125
+    + group(d, e, g, h) * 0.125 + group(e, f, h, i) * 0.125;
+  gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+}`;
+
+// Going back up: a 3 by 3 tent of the smaller level, added to the level beside it.
+const GLOW_UP_FRAG = /* glsl */ `
+uniform sampler2D tMap;
+uniform sampler2D tAdd;
+uniform vec2 uTexel;
+uniform float uSpread;
+varying vec2 vUv;
+void main() {
+  vec2 t = uTexel;
+  vec3 s = texture2D(tMap, vUv + t * vec2(-1.0,  1.0)).rgb
+    + texture2D(tMap, vUv + t * vec2( 0.0,  1.0)).rgb * 2.0
+    + texture2D(tMap, vUv + t * vec2( 1.0,  1.0)).rgb
+    + texture2D(tMap, vUv + t * vec2(-1.0,  0.0)).rgb * 2.0
+    + texture2D(tMap, vUv).rgb * 4.0
+    + texture2D(tMap, vUv + t * vec2( 1.0,  0.0)).rgb * 2.0
+    + texture2D(tMap, vUv + t * vec2(-1.0, -1.0)).rgb
+    + texture2D(tMap, vUv + t * vec2( 0.0, -1.0)).rgb * 2.0
+    + texture2D(tMap, vUv + t * vec2( 1.0, -1.0)).rgb;
+  vec3 add = texture2D(tAdd, vUv).rgb;
+  gl_FragColor = vec4(mix(add, s / 16.0, uSpread), 1.0);
+}`;
+
+// The finish: glow, exposure, balance, tone curve, grade, vignette, grain, display encoding, dither.
+const FINISH_FRAG = /* glsl */ `
+uniform sampler2D tScene;
+uniform sampler2D tGlow;
+uniform vec2 uSize;
+uniform float uExposure;
+uniform float uGlow;
+uniform float uGlowAdd;
+uniform float uContrast;
+uniform float uSaturation;
+uniform float uWarmth;
+uniform float uVignette;
+uniform float uGrain;
+uniform float uFrame;
+uniform int uView;
+varying vec2 vUv;
+
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+// Whole-number hash, the same on every graphics card.
+uint pcg(uint v) {
+  uint s = v * 747796405u + 2891336453u;
+  uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+  return (w >> 22u) ^ w;
+}
+float rnd(uvec2 p, uint k) {
+  return float(pcg(p.x + pcg(p.y + pcg(k)))) / 4294967296.0;
+}
+
+// A filmic curve: a gentle toe, a long shoulder. Values are scene-linear in, display-linear out.
+vec3 curve(vec3 x) {
+  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+vec3 toneMap(vec3 col) {
+  // Part of the curve is applied to brightness alone, so strong colours keep their hue as they get bright.
+  vec3 perChannel = curve(col);
+  float l = luma(col);
+  vec3 byLuma = col * (curve(vec3(l)).r / max(l, 1e-5));
+  byLuma = mix(byLuma, vec3(curve(vec3(l)).r), smoothstep(0.8, 6.0, l));
+  return mix(perChannel, clamp(byLuma, 0.0, 1.0), 0.35);
+}
+vec3 toDisplay(vec3 c) {
+  vec3 lo = c * 12.92;
+  vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+  return mix(lo, hi, step(vec3(0.0031308), c));
+}
+
+void main() {
+  vec3 scene = texture2D(tScene, vUv).rgb;
+  vec3 glow = texture2D(tGlow, vUv).rgb;
+  if (uView == 1) { gl_FragColor = vec4(toDisplay(clamp(scene, 0.0, 1.0)), 1.0); return; }
+  if (uView == 2) { gl_FragColor = vec4(toDisplay(curve(glow)), 1.0); return; }
+
+  vec3 col = mix(scene, glow, uGlow) + glow * uGlowAdd * smoothstep(0.6, 4.0, luma(glow));
+  col *= exp2(uExposure);
+  col *= vec3(1.0 + uWarmth, 1.0, 1.0 - uWarmth);
+
+  vec2 q = vUv - 0.5;
+  q.x *= uSize.x / uSize.y;
+  float fall = 1.0 - uVignette * smoothstep(0.25, 1.05, length(q));
+  col *= fall;
+
+  col = toneMap(col);
+
+  float l = luma(col);
+  col = mix(vec3(l), col, uSaturation);
+  col = pow(max(col, vec3(0.0)), vec3(uContrast)) * pow(0.18, 1.0 - uContrast);
+  col = clamp(col, 0.0, 1.0);
+
+  col = toDisplay(col);
+
+  uvec2 p = uvec2(gl_FragCoord.xy);
+  uint f = uint(uFrame);
+  float g = rnd(p, f * 3u + 1u) + rnd(p, f * 3u + 2u) - 1.0;
+  float mid = 1.0 - abs(2.0 * luma(col) - 1.0);
+  col += g * uGrain * (0.35 + 0.65 * mid);
+  float dth = rnd(p, f * 3u + 3u) + rnd(p, f * 3u + 4u) - 1.0;
+  col += dth / 255.0;
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+const GLOW_LEVELS = 6;
+
+export class Renderer {
+  readonly gl: THREE.WebGLRenderer;
+  look: Look = { ...defaultLook };
+  /** 0 the finished picture, 1 the scene before post, 2 the glow alone. */
+  view = 0;
+
+  private width = 0;
+  private height = 0;
+  private sceneRT: THREE.WebGLRenderTarget | null = null;
+  private sceneMsaa = -1;
+  private accumRT!: THREE.WebGLRenderTarget;
+  private down: THREE.WebGLRenderTarget[] = [];
+  private up: THREE.WebGLRenderTarget[] = [];
+
+  private readonly quadScene = new THREE.Scene();
+  private readonly quadCam = new THREE.Camera();
+  private readonly quad: THREE.Mesh;
+  private readonly accumMat: THREE.ShaderMaterial;
+  private readonly copyMat: THREE.ShaderMaterial;
+  private readonly downMat: THREE.ShaderMaterial;
+  private readonly upMat: THREE.ShaderMaterial;
+  private readonly finishMat: THREE.ShaderMaterial;
+
+  private readonly cam = new THREE.PerspectiveCamera();
+  private readonly pos = new THREE.Vector3();
+  private readonly quat = new THREE.Quaternion();
+  private readonly scl = new THREE.Vector3();
+  private readonly right = new THREE.Vector3();
+  private readonly upv = new THREE.Vector3();
+
+  constructor(canvas: HTMLCanvasElement, opts: { keepBuffer: boolean }) {
+    this.gl = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: opts.keepBuffer,
+    });
+    const gl = this.gl;
+    gl.setPixelRatio(1);
+    gl.toneMapping = THREE.NoToneMapping;
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = THREE.PCFShadowMap;
+    gl.shadowMap.autoUpdate = false;
+    gl.info.autoReset = false;
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    const pass = (frag: string, uniforms: Record<string, THREE.IUniform>) =>
+      new THREE.ShaderMaterial({ vertexShader: FULLSCREEN_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
+
+    this.copyMat = pass(COPY_FRAG, { tMap: { value: null } });
+    this.accumMat = pass(COPY_FRAG, { tMap: { value: null } });
+    this.accumMat.blending = THREE.CustomBlending;
+    this.accumMat.blendEquation = THREE.AddEquation;
+    this.accumMat.blendSrc = THREE.ConstantAlphaFactor;
+    this.accumMat.blendDst = THREE.OneMinusConstantAlphaFactor;
+    this.accumMat.blendSrcAlpha = THREE.ConstantAlphaFactor;
+    this.accumMat.blendDstAlpha = THREE.OneMinusConstantAlphaFactor;
+    this.downMat = pass(GLOW_DOWN_FRAG, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+    this.upMat = pass(GLOW_UP_FRAG, { tMap: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE.Vector2() }, uSpread: { value: 0.6 } });
+    this.finishMat = pass(FINISH_FRAG, {
+      tScene: { value: null }, tGlow: { value: null }, uSize: { value: new THREE.Vector2(1, 1) },
+      uExposure: { value: 0 }, uGlow: { value: 0 }, uGlowAdd: { value: 0 }, uContrast: { value: 1 },
+      uSaturation: { value: 1 }, uWarmth: { value: 0 }, uVignette: { value: 0 }, uGrain: { value: 0 },
+      uFrame: { value: 0 }, uView: { value: 0 },
+    });
+
+    this.quad = new THREE.Mesh(geo, this.copyMat);
+    this.quad.frustumCulled = false;
+    this.quadScene.add(this.quad);
+  }
+
+  get size(): { width: number; height: number } {
+    return { width: this.width, height: this.height };
+  }
+
+  /** Sets the picture size in real pixels. */
+  setSize(width: number, height: number): void {
+    if (width === this.width && height === this.height) return;
+    this.width = width;
+    this.height = height;
+    this.gl.setSize(width, height, false);
+    this.sceneRT?.dispose();
+    this.sceneRT = null;
+    this.sceneMsaa = -1;
+    this.accumRT?.dispose();
+    for (const t of [...this.down, ...this.up]) t.dispose();
+    const make = (w: number, h: number) =>
+      new THREE.WebGLRenderTarget(w, h, {
+        type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+      });
+    this.accumRT = make(width, height);
+    this.down = [];
+    this.up = [];
+    let w = width;
+    let h = height;
+    for (let i = 0; i < GLOW_LEVELS; i++) {
+      w = Math.max(2, Math.round(w / 2));
+      h = Math.max(2, Math.round(h / 2));
+      this.down.push(make(w, h));
+      this.up.push(make(w, h));
+    }
+  }
+
+  private sceneTarget(msaa: number): THREE.WebGLRenderTarget {
+    if (this.sceneRT && this.sceneMsaa === msaa) return this.sceneRT;
+    this.sceneRT?.dispose();
+    this.sceneRT = new THREE.WebGLRenderTarget(this.width, this.height, {
+      type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true, samples: msaa,
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+    });
+    this.sceneMsaa = msaa;
+    return this.sceneRT;
+  }
+
+  private blit(mat: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null): void {
+    this.quad.material = mat;
+    this.gl.setRenderTarget(target);
+    this.gl.render(this.quadScene, this.quadCam);
+  }
+
+  /** Draws one frame to the canvas. */
+  render(src: FrameSource, req: FrameRequest): FrameStats {
+    const gl = this.gl;
+    const { width, height } = this;
+    const n = Math.max(1, Math.floor(req.samples));
+    // A single sample has nothing to average over, so it is smoothed by the graphics card instead.
+    const sceneRT = this.sceneTarget(n === 1 ? 4 : 0);
+    const stats: FrameStats = { width, height, samples: n, drawCalls: 0, trianglesDrawn: 0 };
+    const cam = this.cam;
+
+    for (let i = 0; i < n; i++) {
+      src.setTime(req.time + req.shutter * shutterSample(i, n));
+      const sc = src.camera;
+      sc.updateMatrixWorld(true);
+      sc.matrixWorld.decompose(this.pos, this.quat, this.scl);
+      cam.fov = sc.fov;
+      cam.near = sc.near;
+      cam.far = sc.far;
+      cam.aspect = width / height;
+      cam.zoom = sc.zoom;
+
+      const [jx, jy] = pixelJitter(i, n);
+      cam.setViewOffset(width, height, jx, jy, width, height);
+
+      const { aperture, focus } = src.lens();
+      const [lx, ly] = lensSample(i, n);
+      const dx = lx * aperture;
+      const dy = ly * aperture;
+      if (dx !== 0 || dy !== 0) {
+        // Move the eye across the lens and shear the view so the plane in focus stays where it was.
+        this.right.set(1, 0, 0).applyQuaternion(this.quat);
+        this.upv.set(0, 1, 0).applyQuaternion(this.quat);
+        this.pos.addScaledVector(this.right, dx).addScaledVector(this.upv, dy);
+        const e = cam.projectionMatrix.elements;
+        e[8] = (e[8] as number) - (dx * (e[0] as number)) / focus;
+        e[9] = (e[9] as number) - (dy * (e[5] as number)) / focus;
+        cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+      }
+      cam.position.copy(this.pos);
+      cam.quaternion.copy(this.quat);
+      cam.updateMatrixWorld(true);
+
+      // Shadows are drawn once per frame, at the first sample.
+      gl.shadowMap.needsUpdate = i === 0;
+      gl.info.reset();
+      gl.setRenderTarget(sceneRT);
+      gl.autoClear = true;
+      gl.render(src.scene, cam);
+      if (i === Math.min(1, n - 1)) {
+        stats.drawCalls = gl.info.render.calls;
+        stats.trianglesDrawn = gl.info.render.triangles;
+      }
+
+      gl.autoClear = false;
+      this.accumMat.uniforms.tMap!.value = sceneRT.texture;
+      this.accumMat.blendAlpha = 1 / (i + 1);
+      this.blit(this.accumMat, this.accumRT);
+    }
+
+    // The glow: down six halvings, then back up.
+    gl.autoClear = false;
+    let from: THREE.WebGLRenderTarget = this.accumRT;
+    for (let i = 0; i < GLOW_LEVELS; i++) {
+      const to = this.down[i]!;
+      this.downMat.uniforms.tMap!.value = from.texture;
+      (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(1 / from.width, 1 / from.height);
+      this.downMat.uniforms.uFirst!.value = i === 0 ? 1 : 0;
+      this.blit(this.downMat, to);
+      from = to;
+    }
+    let small: THREE.WebGLRenderTarget = this.down[GLOW_LEVELS - 1]!;
+    for (let i = GLOW_LEVELS - 2; i >= 0; i--) {
+      const to = this.up[i]!;
+      this.upMat.uniforms.tMap!.value = small.texture;
+      this.upMat.uniforms.tAdd!.value = this.down[i]!.texture;
+      (this.upMat.uniforms.uTexel!.value as THREE.Vector2).set(1 / small.width, 1 / small.height);
+      this.blit(this.upMat, to);
+      small = to;
+    }
+
+    const u = this.finishMat.uniforms;
+    const look = this.look;
+    u.tScene!.value = this.accumRT.texture;
+    u.tGlow!.value = small.texture;
+    (u.uSize!.value as THREE.Vector2).set(width, height);
+    u.uExposure!.value = look.exposure;
+    u.uGlow!.value = look.glow;
+    u.uGlowAdd!.value = look.glowAdd;
+    u.uContrast!.value = look.contrast;
+    u.uSaturation!.value = look.saturation;
+    u.uWarmth!.value = look.warmth;
+    u.uVignette!.value = look.vignette;
+    u.uGrain!.value = look.grain;
+    u.uFrame!.value = req.frameIndex;
+    u.uView!.value = this.view;
+    this.blit(this.finishMat, null);
+    return stats;
+  }
+
+  /** Waits for the graphics card to finish, so a timing covers the real work. */
+  finish(): void {
+    const ctx = this.gl.getContext();
+    const px = new Uint8Array(4);
+    ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, px);
+  }
+}
