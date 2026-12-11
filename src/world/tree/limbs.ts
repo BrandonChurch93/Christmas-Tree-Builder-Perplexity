@@ -98,7 +98,7 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uLightColour: { value: light.lights.map((l) => v3(l.colour)) },
       uShape: { value: new THREE.Vector4(tree.reach, tree.lowest, tree.height, tree.highest) },
       uInner: { value: B.innerShade },
-      uInnerLit: { value: new THREE.Vector2(B.innerShade, lookSettings.fraser.innerLit) },
+      uInnerLit: { value: new THREE.Vector2(B.innerShade, B.innerLit) },
       tLit: { value: shadow.lit },
       tSky: { value: shadow.sky },
       uShadeMin: { value: shadow.min },

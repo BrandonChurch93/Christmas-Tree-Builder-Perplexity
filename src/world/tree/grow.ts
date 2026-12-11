@@ -61,6 +61,8 @@ export interface SpeciesRule {
    * at that height (reachAt). A ball must hang where a visitor sees it.
    */
   hangOutside?: number;
+  /** Short upright shoots that stand round the foot of the leader, above the top whorl. */
+  leaderShoots?: number;
   /** True: a hang point may also sit under the middle of a twig, wherever no hang point of a branch is too near. */
   hangOnTwigs?: boolean;
 }
@@ -346,6 +348,16 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     const angle = i * GOLDEN;
     if (rule.bareLeader) lists.twig([0, y, 0], [exact.cos(angle), 2.6, exact.sin(angle)], rule.twigLen * 0.45);
     else lists.twig([0, y, 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
+  }
+
+  // Short upright shoots round the foot of the leader, each two twigs long, as a fir's top has them.
+  for (let j = 0; j < (rule.leaderShoots ?? 0); j += 1) {
+    const angle = 1 + j * GOLDEN;
+    const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
+    const foot: Vec = [out[0] * 0.015, highest + 0.012 * j, out[2] * 0.015];
+    const first = unit([out[0] * 0.55, 1, out[2] * 0.55]);
+    lists.twig(foot, first, rule.twigLen * 0.9);
+    lists.twig(add(foot, first, rule.twigLen * 0.72), [out[0] * 0.3, 1, out[2] * 0.3], rule.twigLen * 0.8);
   }
 
   // With a real tree's growth only the hang points out where a visitor sees them are offered.

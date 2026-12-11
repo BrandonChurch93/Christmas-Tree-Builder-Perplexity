@@ -85,6 +85,7 @@ export const lookSettings = {
       twigUp: 0.4,
       parts: 6,
       bareLeader: true,
+      leaderShoots: 5,
       hangOutside: 0.59,
       hangOnTwigs: true,
     },
@@ -92,7 +93,9 @@ export const lookSettings = {
     bark: {
       colour: [0.14, 0.085, 0.05] as Rgb,
       dark: [0.035, 0.022, 0.015] as Rgb,
-      innerShade: 0.22,
+      innerShade: 0.3,
+      /** The share of a light that still reaches a limb where the crown hides the light, so a limb shows in a dark gap. */
+      innerLit: 0.14,
       rough: 0.9,
     },
     /** Needle sizes (kit/02-SUBJECT.md: 12 to 25 mm long, flat, blunt notched tips). */
@@ -187,7 +190,13 @@ export const lookSettings = {
     /** A fill spray is shorter near the trunk line: this share of its length at the trunk, whole at this many metres out. */
     fillNarrow: [0.3, 0.42],
     /** A grown twig nearer the trunk line than this share of the outline at its height has no sprays beside it: a fir is bare inside. */
-    bareInside: 0.42,
+    bareInside: 0.45,
+    /**
+     * Gaps: this share of the patches of the crown have no sprays beside their grown twigs nearer the trunk line
+     * than the second number, a share of the outline. The dark inside and the limbs show through them.
+     */
+    gapShare: 0.34,
+    gapInside: 0.82,
     /**
      * Limbs differ: a patch of the crown (an eighth of the way round, this many metres of height) has all its fill
      * sprays this much shorter or longer, and swept this many degrees more or less upward, than the next patch.
@@ -215,8 +224,8 @@ export const lookSettings = {
     /** How much of the light behind a needle comes through it. */
     throughShare: 0.45,
     /** The light left where no sky is seen at all, as a share of the open sky's, and the same for a light. */
-    innerShade: 0.06,
-    innerLit: 0.03,
+    innerShade: 0.08,
+    innerLit: 0.06,
     /** How much of the crown's own shade is used (0 none, 1 all), and how much one twig is darker than the next. */
     crownShade: 1,
     twigShade: 0.3,
@@ -225,7 +234,7 @@ export const lookSettings = {
      * box blocks, how many boxes a line skips before it counts twigs (a twig does not shade itself), and the
      * blocking past which a line is taken as dark.
      */
-    shade: { cell: 0.05, block: 9, clear: 1, deep: 6 },
+    shade: { cell: 0.05, block: 13, clear: 1, deep: 6 },
     /**
      * The sheen on the glossy upper side of a needle: how strong the broad shine from a light is, and how much of
      * the sky above the upper side mirrors at a low angle.
