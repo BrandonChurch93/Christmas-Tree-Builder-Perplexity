@@ -5,6 +5,12 @@ import * as THREE from 'three';
 import { hash01 } from '../../core/random';
 import { BULB_FLOATS, type Strand } from './strand';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = [
+  'micro-strand', 'glow-volume', 'bulb-c9', 'bulb-globe', 'bulb-bubble', 'bulb-icicle', 'bulb-candle',
+  'light-colour-sets', 'light-motions',
+] as const;
+
 /** How wide a stand-in bulb is drawn, in metres. Not below 12 mm, so a far bulb is still a point. */
 export const STANDIN_BULB_WIDTH: Readonly<Record<string, number>> = {
   micro: 0.012,

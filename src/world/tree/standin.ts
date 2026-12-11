@@ -7,6 +7,12 @@ import * as THREE from 'three';
 import { hash01 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree } from './grow';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = [
+  'fraser-twigs', 'fraser-needles', 'fraser-bark', 'fraser-trunk', 'tree-noble', 'tree-spruce', 'tree-aluminum',
+  'tree-heights',
+] as const;
+
 /** Flat colours a species is drawn in while it is a stand-in. */
 export const STANDIN_TREE_COLOURS: Readonly<Record<string, { twig: number; limb: number }>> = {
   fraser: { twig: 0x2d5a38, limb: 0x4b3b2d },

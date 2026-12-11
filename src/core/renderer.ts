@@ -7,6 +7,9 @@
 import * as THREE from 'three';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = ['renderer', 'post'] as const;
+
 /** Look settings (quality side). Phase 3 tunes these against the approved pictures and locks them. */
 export interface Look {
   /** Exposure in stops, applied before the tone curve. */

@@ -5,6 +5,19 @@ import * as THREE from 'three';
 import { hangPoint, type GrownTree } from '../tree/grow';
 import { shadedStandIn, trianglesOf } from '../standinShade';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = [
+  'glass-balls', 'ornament-cap', 'ornament-hook', 'finish-mirror', 'finish-satin', 'finish-glitter',
+  'design-teardrop', 'design-spire', 'design-onion', 'design-icicle', 'design-bell', 'design-acorn', 'design-star',
+  'design-heart', 'design-nutcracker', 'design-reindeer', 'design-gingerbread', 'design-santa', 'design-snowman',
+  'design-angel', 'design-rocking-horse', 'design-robin', 'design-pine-cone', 'design-orange-slice',
+  'design-cinnamon', 'design-berries', 'design-wood-star', 'design-straw-star', 'design-reflector',
+  'design-stencil', 'design-starburst', 'design-clip-bird', 'design-striped-top', 'design-glass-cone',
+  'design-photo-frame', 'design-year', 'design-first-christmas', 'design-tiny-globe', 'design-handprint',
+  'design-monogram', 'finish-mercury', 'finish-crackle', 'finish-frosted', 'finish-pearl', 'finish-clear',
+  'ornament-colours', 'ornament-sizes',
+] as const;
+
 /** How wide an ornament of each size is, in metres (kit/02-SUBJECT.md, Scale: small 50 mm, medium 67 mm, large 90 mm). */
 export const ORNAMENT_WIDTH: Readonly<Record<string, number>> = { Small: 0.05, Medium: 0.067, Large: 0.09 };
 /** From the hang point down to the top of the ornament: where the hook and the cap will be. */

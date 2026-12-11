@@ -6,6 +6,9 @@
 import { stream } from '../../core/random';
 import { reachAt, type GrownTree } from '../tree/grow';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = ['micro-strand', 'strand-wire', 'light-amount'] as const;
+
 /** Floats per bulb: x y z, then its place along the wire from 0 (the plug end, at the bottom) to 1 (the top). */
 export const BULB_FLOATS = 4;
 

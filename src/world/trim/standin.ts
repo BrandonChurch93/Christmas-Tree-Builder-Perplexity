@@ -8,6 +8,15 @@ import { stream } from '../../core/random';
 import { reachAt, SKIRT_DROP, type GrownTree } from '../tree/grow';
 import { shadedStandIn, trianglesOf } from '../standinShade';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = [
+  'tree-stand', 'garland-crystal-beads', 'topper-gold-star', 'base-linen-skirt', 'gifts', 'garland-wood-beads',
+  'garland-popcorn', 'garland-tinsel', 'garland-velvet-ribbon', 'garland-plaid-ribbon', 'garland-drapes',
+  'topper-lit-star', 'topper-angel', 'topper-velvet-bow', 'topper-snowflake', 'topper-glass-spire',
+  'topper-punched-star', 'topper-starburst', 'base-velvet-skirt', 'base-basket-collar', 'base-zinc-collar',
+  'base-wood-crate', 'base-fur-and-gifts', 'gift-papers',
+] as const;
+
 type Outline = Pick<GrownTree, 'species' | 'height' | 'reach' | 'lowest' | 'highest'>;
 
 /** One stand-in part of the trimmings, as the scene holds it. */

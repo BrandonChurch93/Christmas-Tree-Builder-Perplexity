@@ -5,6 +5,12 @@
 import * as THREE from 'three';
 import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = [
+  'room-glow', 'room-living', 'room-fire', 'window-snow', 'light-layers', 'room-cabin', 'room-studio',
+  'colour-wheel', 'room-switches',
+] as const;
+
 export interface StandInRoom {
   group: THREE.Group;
   triangles: number;

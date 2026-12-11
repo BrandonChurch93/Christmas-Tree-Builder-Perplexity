@@ -5,6 +5,11 @@
 // STAND-IN: sizes and places are read off the approved room pictures (S1e, S3, S4) by eye. Phase 3 and 4 build
 // the real sets on these plans and may move things to match the pictures.
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = [
+  'room-living', 'room-fire', 'window-snow', 'room-cabin', 'room-studio', 'colour-wheel', 'room-switches',
+] as const;
+
 /** Every room is about this big (kit/02-SUBJECT.md, Scale). */
 export const ROOM_SIZE = { width: 5.5, depth: 4.5, height: 2.7 } as const;
 /** Nothing that stands on the floor may come closer to the trunk than this: the widest tree, its base and its gifts. */

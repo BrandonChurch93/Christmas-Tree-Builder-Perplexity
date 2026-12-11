@@ -7,6 +7,11 @@
 // kit/02-SUBJECT.md. Phase 3 tunes them against the pictures, and bakes the grown tree at build time.
 import { stream, type Rng } from '../../core/random';
 
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = [
+  'fraser-skeleton', 'fraser-twigs', 'fraser-trunk', 'tree-noble', 'tree-spruce', 'tree-aluminum', 'tree-heights',
+] as const;
+
 export interface SpeciesRule {
   /**
    * Width of the outline at the height of the lowest whorl, in metres: across[0] + across[1] * tree height.
