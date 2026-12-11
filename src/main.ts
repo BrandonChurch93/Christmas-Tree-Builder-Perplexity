@@ -71,6 +71,8 @@ function start(): void {
     renderer.setSize(w, h);
     canvas.style.width = `${window.innerWidth}px`;
     canvas.style.height = `${window.innerHeight}px`;
+    // The live page frames its tree for the window it is shown in. Every other mode keeps the first view's frame.
+    if (mode === 'live') scene.setWindow?.({ width: window.innerWidth, height: window.innerHeight });
   };
   fit();
   window.addEventListener('resize', fit);

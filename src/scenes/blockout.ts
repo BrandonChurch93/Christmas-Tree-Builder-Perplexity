@@ -16,7 +16,8 @@ import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
-import type { AppScene, StillCamera } from './scene';
+import { EYE_ABOVE_MIDDLE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, frameTree, type FramedCamera } from './framing';
+import type { AppScene, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
@@ -26,15 +27,16 @@ export const STAND_IN_FOR = ['room-lamps'] as const;
 
 export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts', 'dip'] as const;
 
+// The first view is the hero framing of the framing rule, and its numbers are stated there, once (src/scenes/framing.ts).
 /** The first view's lens: a 28 mm, the hero wide of the cut (cut/shots.json). */
-export const FIRST_VIEW_FOCAL_MM = 28;
+export const FIRST_VIEW_FOCAL_MM = HERO_FOCAL_MM;
 /** The first view is framed for this shape of picture. */
-export const FIRST_VIEW_ASPECT = 16 / 9;
+export const FIRST_VIEW_ASPECT = HERO_ASPECT;
 /** The tree fills this share of the frame height, and its trunk stands this far across the frame (kit/02-SUBJECT.md, Framing checks). */
-export const FIRST_VIEW_TREE_SHARE = 0.7;
-export const FIRST_VIEW_TRUNK_AT = 0.6;
+export const FIRST_VIEW_TREE_SHARE = HERO_TREE_SHARE;
+export const FIRST_VIEW_TRUNK_AT = HERO_TRUNK_AT;
 /** The camera stands this far above the middle of the tree, so the tree sits a little low and a topper has room above it. */
-export const FIRST_VIEW_ABOVE_MIDDLE = 0.107;
+export const FIRST_VIEW_ABOVE_MIDDLE = EYE_ABOVE_MIDDLE;
 
 /** Where the first view's camera stands for a tree of a height: level, square to the back wall, the trunk right of centre. */
 export function firstViewCamera(treeHeight: number): StillCamera {
@@ -53,16 +55,20 @@ export const VIEW_NEAREST = 0.9;
  * Where the camera stands for a view: the first view's camera, lifted on an arc by the view's tilt and brought closer.
  * Coming closer it also turns from the first view's framing (the trunk right of centre) to the trunk itself, so the
  * closest view looks at the tree and not past it. The view's turn does not move the camera: it turns the tree.
+ *
+ * With a window it starts from the camera the framing rule gives that window (src/scenes/framing.ts) in place of the
+ * first view's, and keeps that frame's lens and its shift at every tilt and closeness, so the point looked at stays
+ * in the middle of the part of the window the interface leaves free. With no window it starts from the first view.
  */
-export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): StillCamera {
-  const first = firstViewCamera(treeHeight);
+export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null): FramedCamera {
+  const first: FramedCamera = size ? frameTree(size.width, size.height, treeHeight).camera : { ...firstViewCamera(treeHeight), shift: [0, 0] };
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
   const across = first.target[0] * (1 - view.closer);
   const eye = first.target[1];
   const dist = back + (VIEW_NEAREST - back) * view.closer;
   const tilt = (view.tilt * Math.PI) / 180;
-  return { position: [across, eye + dist * Math.sin(tilt), dist * Math.cos(tilt)], target: [across, eye, 0], fov: first.fov, aperture: 0, focus: dist };
+  return { position: [across, eye + dist * Math.sin(tilt), dist * Math.cos(tilt)], target: [across, eye, 0], fov: first.fov, aperture: 0, focus: dist, shift: first.shift };
 }
 
 /** The tree's turn for a view, in radians about the up axis: above 0 the near side of the tree goes to the right. */
@@ -108,6 +114,9 @@ export interface BlockoutScene extends AppScene {
   view: View;
   /** Shows a view at once: the room lamps do not fade. */
   setView(view: View): void;
+  window: WindowSize | null;
+  /** Frames the tree for a window in CSS pixels, by the framing rule for each layout; null frames it for the first view. */
+  setWindow(size: WindowSize | null): void;
   /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
   readonly moment: Moment;
   /** The lamp setting the room is drawn at now, from 0 to 100: the one asked for, or on its way there while the lamps fade. */
@@ -141,6 +150,8 @@ export function roomLevel(lamps: number): number {
 /** The sheet that draws the dip stands this far before the lens, in metres. */
 const DIP_AHEAD = 0.1;
 
+const NO_SHIFT: readonly [number, number] = [0, 0];
+
 export function createBlockout(config: Config, first: Design): BlockoutScene {
   const scene = new THREE.Scene();
   scene.name = 'blockout (stand-in)';
@@ -156,6 +167,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let play: Play = settledOn(first);
   let moment: Moment = wholeMoment(first);
   let view: View = openingView(cat);
+  /** The window the tree is framed for. Null is the first view's frame, which a still and the film start from. */
+  let frameFor: WindowSize | null = null;
   // While the room lamps fade after the Lights out switch: the setting they left, and when on the app clock.
   let lampsFrom: { level: number; at: number } | null = null;
   // The tree and everything that hangs on it turn together on the stand. The room, the base and the gifts stay.
@@ -209,6 +222,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const target = new THREE.Vector3();
   const ahead = new THREE.Vector3();
   let focus = 4;
+  let shift: readonly [number, number] = NO_SHIFT;
 
   const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, snow: 0, bulbs: 0, ornaments: 0, garland: 0, gifts: 0, species: '', heightFt: 0, room: '' };
 
@@ -383,6 +397,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       view = next;
       draw(moment);
     },
+    get window() {
+      return frameFor;
+    },
+    setWindow(size: WindowSize | null) {
+      frameFor = size ? { width: size.width, height: size.height } : null;
+    },
     get moment() {
       return moment;
     },
@@ -409,7 +429,16 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     setTime(t: number) {
       time = t;
       draw(momentNow());
-      const fc = api.fixedCamera ?? viewCamera(tree.height, view);
+      // A still's own camera is drawn as it is given. The scene's own camera is the view's, framed for the window.
+      let fc: StillCamera;
+      if (api.fixedCamera) {
+        fc = api.fixedCamera;
+        shift = NO_SHIFT;
+      } else {
+        const own = viewCamera(tree.height, view, frameFor);
+        fc = own;
+        shift = own.shift;
+      }
       camera.position.set(...fc.position);
       target.set(...fc.target);
       camera.fov = fc.fov;
@@ -421,7 +450,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       dip.quaternion.copy(camera.quaternion);
     },
     lens() {
-      return { aperture: api.fixedCamera ? api.fixedCamera.aperture : 0, focus };
+      return { aperture: api.fixedCamera ? api.fixedCamera.aperture : 0, focus, shift };
     },
     dispose() {
       treeMesh?.dispose();

@@ -15,6 +15,12 @@ export interface StillCamera {
   focus?: number;
 }
 
+/** The size of a window, in CSS pixels. */
+export interface WindowSize {
+  width: number;
+  height: number;
+}
+
 export interface AppScene extends FrameSource {
   counts: { triangles: number };
   /** The parts of this scene that are stand-ins, by name. */
@@ -29,6 +35,10 @@ export interface AppScene extends FrameSource {
   readonly view?: View;
   /** Shows a view: the tree's turn, the camera, lights out. Scenes that are not built from a design leave it out. */
   setView?(view: View): void;
+  /** The window the scene frames its tree for; null is the first view's frame. Scenes that are not built from a design leave it out. */
+  readonly window?: WindowSize | null;
+  /** Frames the tree for a window by the framing rule for each layout (src/scenes/framing.ts), or for the first view with null. */
+  setWindow?(size: WindowSize | null): void;
   /** What the scene draws at its time: a design whole, or the parts of a change in play. */
   readonly moment?: Moment;
   /** The lamp setting the room is drawn at, from 0 to 100: on its way while the lamps fade. */

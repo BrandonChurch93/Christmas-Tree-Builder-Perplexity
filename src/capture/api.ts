@@ -49,6 +49,12 @@ export interface CtbApi {
   /** Shows a view: the tree's turn, the camera's tilt and closeness, the open step, the selection, lights out, photo mode. Bad input is repaired, never refused. */
   setView(view: unknown): void;
   /**
+   * Frames the tree for a window of a size in CSS pixels, by the framing rule for each layout (src/scenes/framing.ts):
+   * right of the panel, or between the pills and the sheet. Null, or anything that is not two numbers of 1 or more,
+   * frames it for the first view, which is what a still and the film start from.
+   */
+  setWindow(size: unknown): void;
+  /**
    * A change of design that is played, where `setDesign` switches at once: the design is repaired and settled as
    * `setDesign` does it, then handed to the scene with what caused it ('theme', or 'edit' for anything else) and when it
    * was asked for, in seconds on the app clock (left out: the time of the frame drawn last). A frame drawn after it
@@ -193,6 +199,8 @@ export function installApi(parts: ApiParts): CtbApi {
         design: scene.design ?? design,
         // The view the scene shows, repaired; a scene that is not built from a design only keeps what it was given.
         view: scene.view ?? view,
+        // The window the scene frames its tree for, in CSS pixels; null is the first view's frame.
+        window: scene.window ?? null,
       };
     },
     setFormat(format) {
@@ -255,6 +263,11 @@ export function installApi(parts: ApiParts): CtbApi {
         else scene.setView(shown);
         view = shown;
       } else view = v;
+    },
+    setWindow(size) {
+      const s = (typeof size === 'object' && size !== null ? size : {}) as { width?: unknown; height?: unknown };
+      const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1;
+      scene.setWindow?.(ok(s.width) && ok(s.height) ? { width: s.width, height: s.height } : null);
     },
     setReduced(reduced) {
       scene.setReduced?.(reduced === true);

@@ -6,6 +6,7 @@ import { firstDesign, hangOrnament, defaultOrnament, type Design } from '../src/
 import { TILT_MAX, TILT_MIN, changeView, openingView, repairView, sameView, viewFor, wrapTurn, type View } from '../src/app/view';
 import type * as THREE from 'three';
 import { VIEW_NEAREST, createBlockout, firstViewCamera, inFrame, lampsShown, roomLevel, viewCamera, viewTurn } from '../src/scenes/blockout';
+import { frameTree } from '../src/scenes/framing';
 import { firstView } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
 import { ROOM_SIZE } from '../src/world/rooms/plan';
@@ -98,8 +99,8 @@ describe('the view in the blockout', () => {
 
   it('stands where the first view stands until the camera is tilted or brought closer', () => {
     for (const h of heights) {
-      expect(viewCamera(h, openingView(cat))).toEqual(firstViewCamera(h));
-      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual(firstViewCamera(h));
+      expect(viewCamera(h, openingView(cat))).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
+      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
     }
   });
 
@@ -107,7 +108,7 @@ describe('the view in the blockout', () => {
     expect(viewTurn({ turn: 0 })).toBe(0);
     expect(viewTurn({ turn: 90 })).toBeCloseTo(Math.PI / 2, 12);
     expect(viewTurn({ turn: 270 })).toBeCloseTo((3 * Math.PI) / 2, 12);
-    for (const h of heights) expect(viewCamera(h, repairView({ turn: 123 }, cat))).toEqual(firstViewCamera(h));
+    for (const h of heights) expect(viewCamera(h, repairView({ turn: 123 }, cat))).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
   });
 
   it('comes closer along a straight line to the trunk, ends at the nearest distance and looks at the trunk there', () => {
@@ -220,6 +221,72 @@ describe('the view in the blockout', () => {
     b.setDesign({ ...b.design, lamps: 0 });
     expect(level('base')).toBe(out.base);
     expect(level('ornaments')).toBe(out.ornaments);
+    b.dispose();
+  });
+});
+
+describe('the view framed for a window', () => {
+  const heights = [1.8288, 2.286];
+  const windows: [number, number][] = [[1920, 1080], [1440, 900], [1194, 834], [834, 1194], [390, 844]];
+
+  it('stands where the framing rule puts the camera for that window, until it is tilted or brought closer', () => {
+    const s = config.screens;
+    expect(windows).toEqual([s.desktop, s.laptop, s.tabletLandscape, s.tabletPortrait, s.phone]);
+    for (const h of heights) {
+      for (const [width, height] of windows) expect(viewCamera(h, { tilt: 0, closer: 0 }, { width, height })).toEqual(frameTree(width, height, h).camera);
+      // No window is the first view's frame, which is the framing rule's own on the desktop screen.
+      expect(viewCamera(h, { tilt: 0, closer: 0 }, null)).toEqual(viewCamera(h, { tilt: 0, closer: 0 }));
+      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual(frameTree(1920, 1080, h).camera);
+    }
+  });
+
+  it('keeps the lens and the shift of the frame when the camera is tilted or brought closer', () => {
+    for (const h of heights) {
+      for (const [width, height] of windows) {
+        const framed = frameTree(width, height, h).camera;
+        for (const v of [{ tilt: 0, closer: 0.5 }, { tilt: 12, closer: 0 }, { tilt: -5, closer: 1 }]) {
+          const c = viewCamera(h, v, { width, height });
+          expect(c.fov).toBe(framed.fov);
+          expect(c.shift).toEqual(framed.shift);
+          expect(c.target[1]).toBe(framed.target[1]);
+          // It comes closer from where that frame's camera stands, to the same nearest distance.
+          const dist = Math.hypot(c.position[1] - c.target[1], c.position[2]);
+          expect(dist).toBeCloseTo(framed.position[2] + (VIEW_NEAREST - framed.position[2]) * v.closer, 9);
+        }
+      }
+    }
+  });
+
+  it('frames the scene for the window it is given, and a still keeps its own camera unshifted', () => {
+    const b = createBlockout(config, firstView(cat, config.defaults, config.seed));
+    const h = treeOf(b.design.species, b.design.heightFt, config.seed).height;
+    expect(b.window).toBeNull();
+    b.setTime(0);
+    expect(b.lens().shift).toEqual([0, 0]);
+    expect(b.camera.fov).toBe(firstViewCamera(h).fov);
+    for (const [width, height] of windows) {
+      const framed = frameTree(width, height, h).camera;
+      b.setWindow({ width, height });
+      expect(b.window).toEqual({ width, height });
+      b.setTime(0);
+      expect(b.camera.position.toArray()).toEqual(framed.position);
+      expect(b.camera.fov).toBe(framed.fov);
+      expect(b.lens().shift).toEqual(framed.shift);
+    }
+    // On a phone the picture is moved up, so the lens looks at a point above the frame's middle.
+    b.setWindow({ width: 390, height: 844 });
+    b.setTime(0);
+    expect((b.lens().shift ?? [0, 0])[1]).toBeLessThan(-0.1);
+    // A still's own camera is drawn as it is given, with no shift.
+    b.fixedCamera = { position: [1, 1, 3], target: [0, 1, 0], fov: 30, aperture: 0 };
+    b.setTime(0);
+    expect(b.lens().shift).toEqual([0, 0]);
+    b.fixedCamera = null;
+    b.setWindow(null);
+    b.setTime(0);
+    expect(b.window).toBeNull();
+    expect(b.lens().shift).toEqual([0, 0]);
+    expect(b.camera.position.toArray()).toEqual(firstViewCamera(h).position);
     b.dispose();
   });
 });

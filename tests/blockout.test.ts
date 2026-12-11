@@ -109,7 +109,8 @@ describe('the blockout', () => {
     b.setTime(0);
     expect(b.camera.position.toArray()).toEqual([1, 1.5, 2]);
     expect(b.camera.fov).toBe(20);
-    expect(b.lens()).toEqual({ aperture: 0.01, focus: 2 });
+    // A still's own camera is drawn as it is given: its lens opening and focus, and no shift of the picture.
+    expect(b.lens()).toEqual({ aperture: 0.01, focus: 2, shift: [0, 0] });
     b.fixedCamera = null;
     b.setTime(0);
     expect(b.camera.position.toArray()).toEqual(home);

@@ -12,6 +12,8 @@
 //                  [--play-theme scandi]   a theme, played the same way
 //                  [--play-show '{"lightsOut":true}']   a view, whole or in part, played the same way: the room lamps fade
 //                  [--play-at 0]   when the played change was asked for, in seconds on the app clock
+//                  [--window 390x844] [--ratio 2]   the tree framed for a window of that size in CSS pixels (blockout only), by the
+//                                                  framing rule for each layout; the picture is the window's size times the ratio
 //                  [--reduced]   reduced motion: a played change is one cross-fade
 // Draws one frame in capture mode and saves it to out/work/.
 import { join } from 'node:path';
@@ -41,17 +43,29 @@ const playShowArg = arg('play-show', null);
 const playShow = playShowArg ? JSON.parse(playShowArg) : null;
 const playAt = Number(arg('play-at', '0'));
 const reduced = process.argv.includes('--reduced');
+const windowArg = arg('window', null);
+let win = null;
+if (windowArg) {
+  const [w, h] = windowArg.split('x').map(Number);
+  const ratio = Number(arg('ratio', '2'));
+  if (!(w >= 1 && h >= 1 && ratio > 0)) throw new Error('--window takes a size like 390x844, and --ratio a number above 0');
+  win = { width: w, height: h, ratio };
+}
 let camera = null;
 if (cameraArg) {
   const [pos, tgt, fov, focus, aperture] = cameraArg.split(';');
   const v3 = (t) => t.split(',').map(Number);
   camera = { position: v3(pos), target: v3(tgt), fov: Number(fov ?? 32), focus: Number(focus ?? 1), aperture: Number(aperture ?? 0) };
 }
-const out = arg('out', join(root, 'out', 'work', 'stills', `still-${sceneName ? sceneName + '-' : ''}${format}-${tier}-${frame ?? 't' + time}-${view}.png`));
+const out = arg('out', join(root, 'out', 'work', 'stills', `still-${sceneName ? sceneName + '-' : ''}${win ? 'window' + win.width + 'x' + win.height : format}-${tier}-${frame ?? 't' + time}-${view}.png`));
 
 const cap = await openCapture({ query: `format=${format}${sceneName ? '&scene=' + encodeURIComponent(sceneName) : ''}` });
 try {
-  const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced }) => {
+  const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win }) => {
+    if (win) {
+      window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
+      window.__CTB.setWindow({ width: win.width, height: win.height });
+    }
     window.__CTB.setDiagnostic(view);
     if (theme) window.__CTB.setTheme(theme);
     if (design) window.__CTB.setDesign(theme ? { ...window.__CTB.info().design, ...design } : design);
@@ -63,9 +77,9 @@ try {
     if (playShow) window.__CTB.playView({ ...(window.__CTB.info().view ?? {}), ...playShow }, playAt);
     const spec = { tier, time, ...(camera ? { camera } : {}), ...(samples ? { samples: Number(samples) } : {}) };
     return frame === null ? window.__CTB.still(spec) : window.__CTB.frame(Number(frame), tier);
-  }, { tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced });
+  }, { tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win });
   await savePng(cap.page, out);
-  const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { standins: i.standins, counts: i.counts, shown: i.view }; });
+  const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { standins: i.standins, counts: i.counts, shown: i.view, window: i.window }; });
   // The moment the still shows, when something was played: the ornaments as a count, the rest as the page reports it.
   const played = play || playTheme || playShow || reduced;
   const moment = played ? await cap.page.evaluate(() => { const m = window.__CTB.moment(); return m ? { ...m, ornaments: m.ornaments.length } : null; }) : undefined;

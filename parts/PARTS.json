@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "7c24a09c6e41e545ed3cf69b96e439044628877c6c7adf075a2676c02f879054",
+   "standInHash": "c1e37c78eb77669d81f51034eca1af08206c047dc68652d2f55ca4409dbb921f",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "7c24a09c6e41e545ed3cf69b96e439044628877c6c7adf075a2676c02f879054",
+   "standInHash": "c1e37c78eb77669d81f51034eca1af08206c047dc68652d2f55ca4409dbb921f",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "80cbc9fb098fe66701e79d37a5d2315b382c227b923ab4b8efeae608d45538fe",
+   "standInHash": "030f722186eb2243cc7182a9f76789a9917c6b89fee7d0a62d9f46aade550fd8",
    "note": "setView is not real yet and the film cameras are the test move."
   },
   {
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "8b08cd1066169a769cb16255430c523632bc1b8d7bf079b5d0c34e83b1f1cf0b",
+   "standInHash": "44bc650e67eaeca6496f74df71ff9c6e374b15fee7a7fd01fcee6d8984656e09",
    "note": "One level that scales the unlit room and tree."
   },
   {
