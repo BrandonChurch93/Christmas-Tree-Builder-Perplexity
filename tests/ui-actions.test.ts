@@ -4,8 +4,12 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { defaultOrnament, sameDesign } from '../src/app/design';
 import { editDesign } from '../src/scenes/edits';
+import { frameTree } from '../src/scenes/framing';
+import { pickAt, placeOf, type Sight } from '../src/scenes/pointing';
 import { firstView, themeDesign } from '../src/scenes/themes';
-import { applyDuplicate, applyEdit, applyFill, applyHang, applyMove, applyRemove, applyRestyle, applyStartOver, applySurprise, applyTheme, countsOf, noStrand, themeOf, type Ctx } from '../src/ui/actions';
+import { treeOf } from '../src/scenes/trees';
+import { copy } from '../src/ui/copy';
+import { applyDuplicate, applyEdit, applyFill, applyHang, applyMove, applyRemove, applyRestyle, applyStartOver, applySurprise, applyTheme, countsOf, noRoomWords, noStrand, themeOf, type Ctx } from '../src/ui/actions';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -77,6 +81,67 @@ describe('what a control does to the design', () => {
     const none = applyMove(bare, spots[0]!, spots[1]!, ctx);
     expect(none.at).toBe(-1);
     expect(none.design).toBe(bare);
+  });
+
+  it('hangs nothing where no free hang point is left for the piece, and says so', () => {
+    // A tree filled until a fill adds none, then every free point that still takes the piece taken one by one.
+    let d = applyStartOver(ctx).design;
+    const kind = { ...defaultOrnament(cat), size: cat.ornamentSizes[cat.ornamentSizes.length - 1]! };
+    for (let i = 0; i < 40; i++) {
+      const o = applyFill(d, kind, ctx);
+      if (o.added === 0) break;
+      d = o.design;
+    }
+    let last = applyHang(d, 0, kind, ctx);
+    for (let i = 0; i < cat.ornamentMax + 1 && last.at >= 0; i++) {
+      d = last.design;
+      last = applyHang(d, 0, kind, ctx);
+    }
+    // No place: the same design comes back, nothing is added, and the words say which of the two it is.
+    expect(last.at).toBe(-1);
+    expect(last.added).toBe(0);
+    expect(last.design).toBe(d);
+    const full = d.ornaments.length >= cat.ornamentMax;
+    expect(noRoomWords(d, cat)).toBe(full ? copy.added.treeFull : copy.added.noRoom);
+    expect(noRoomWords(applyStartOver(ctx).design, cat)).toBe(copy.added.noRoom);
+    expect(copy.added.noRoom).not.toBe(copy.added.treeFull);
+    // A move on that tree to a taken place finds none either, and leaves the design as it was.
+    const from = d.ornaments[0]!.at;
+    const moved = applyMove(d, from, d.ornaments[d.ornaments.length - 1]!.at, ctx);
+    expect(moved.design.ornaments.length).toBe(d.ornaments.length);
+  });
+
+  it('picks no hang point for a press off the tree, more than a finger\'s width outside its outline, so nothing is hung', () => {
+    // The scene's pick decides (src/scenes/pointing.ts), with the reach the designed scene gives it: half of
+    // screens.minTouchPx. The interface hangs only on what the pick returns.
+    const reach = config.screens.minTouchPx / 2;
+    const finger = 24;
+    expect(reach).toBeLessThanOrEqual(finger);
+    const tree = treeOf(first.species, first.heightFt, config.seed);
+    const win = { width: 1440, height: 900 };
+    const sight: Sight = { tree, ornaments: [], turn: 0, camera: frameTree(win.width, win.height, tree.height).camera, window: win };
+    const places: { x: number; y: number }[] = [];
+    for (let i = 0; i < tree.hangCount; i++) {
+      const p = placeOf(sight, i);
+      if (p) places.push(p);
+    }
+    expect(places.length).toBeGreaterThan(20);
+    // The outline taken as the box round every hang point in sight; presses on a ring just over a finger outside it.
+    const x0 = Math.min(...places.map((p) => p.x)), x1 = Math.max(...places.map((p) => p.x));
+    const y0 = Math.min(...places.map((p) => p.y)), y1 = Math.max(...places.map((p) => p.y));
+    const out = finger + 0.5;
+    let asked = 0;
+    for (let t = 0; t <= 20; t++) {
+      const x = x0 - out + ((x1 - x0 + 2 * out) * t) / 20;
+      const y = y0 - out + ((y1 - y0 + 2 * out) * t) / 20;
+      for (const [px, py] of [[x, y0 - out], [x, y1 + out], [x0 - out, y], [x1 + out, y]] as const) {
+        expect(pickAt(sight, px, py, reach)).toBe(null);
+        asked += 1;
+      }
+    }
+    expect(asked).toBe(84);
+    // And a press on a hang point in sight is a pick, so the ring is not empty by accident.
+    expect(pickAt(sight, places[0]!.x, places[0]!.y, reach)).not.toBe(null);
   });
 
   it('says how many a fill added, down to none on a full tree', () => {

@@ -23,6 +23,7 @@ import {
   applySurprise,
   applyTheme,
   countsOf,
+  noRoomWords,
   themeOf,
   type Cause,
   type Ctx,
@@ -398,12 +399,12 @@ export function mountUi(host: UiHost): Ui {
       const o = applyMove(d, armed.from, at, ctx);
       armed = null;
       if (o.at >= 0 && commit(o)) host.changeView({ selected: o.at });
-      else if (o.at < 0) say(copy.added.noRoomThere);
+      else if (o.at < 0) say(copy.added.noRoom);
     } else if (armed || view.step === 'Ornaments') {
       const o = applyHang(d, at, armed ? armed.like : brush, ctx);
       armed = null;
       if (o.at >= 0 && commit(o)) host.changeView({ selected: o.at });
-      else if (o.at < 0) say(d.ornaments.length >= cat.ornamentMax ? copy.added.treeFull : copy.added.noRoomThere);
+      else if (o.at < 0) say(noRoomWords(d, cat));
     } else if (view.selected !== null) host.changeView({ selected: null });
     drawBars();
   }

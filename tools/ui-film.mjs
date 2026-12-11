@@ -121,26 +121,39 @@ async function run(viewport, format, save) {
 
 // The film's own hook: the page hands the real show to the film (src/main.ts), and a frame asked through
 // __CTB.frame draws the interface for the shot it falls in. One frame of the first interface shot after the first
-// bulb and one of the clean shot before it, as npm run determinism picks them, at the preview format.
-// Not solved yet: asked again after the clean frame, the page differed in 2 runs of 4 (495 pixels inside the panel,
-// 2 levels of 255 at most, the same wrong picture both times). The check says so when it happens.
-async function hook() {
+// bulb and one of the clean shot before it, as npm run determinism picks them. A run is a fresh load that asks for
+// the interface frame, then the clean frame and the interface frame again (--cycles times); every picture of the
+// interface frame in every run must be the same to the last byte.
+//   node tools/ui-film.mjs --hook                      one run at the preview format and one at hd
+//   node tools/ui-film.mjs --hook --runs 10            ten runs at each
+//   --formats preview  --cycles 3  --css "<rules>"     for looking into a fault (the rules are added to the page)
+const argOf = (name, fallback) => {
+  const at = process.argv.indexOf(`--${name}`);
+  return at > 0 && process.argv[at + 1] ? process.argv[at + 1] : fallback;
+};
+async function hook(format, runs, cycles, css) {
   const cfg = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
   const shots = JSON.parse(readFileSync(cfg.film.shotsFile, 'utf8')).shots ?? [];
   const i = shots.findIndex((x, n) => n > 0 && !!x.ui && !shots[n - 1].ui && x.f0 >= cfg.film.landmarks.firstBulbFrame);
   const mid = (x) => Math.floor((x.f0 + x.f1) / 2);
-  const shown = mid(shots[i]);
-  const clean = mid(shots[i - 1]);
-  const sitting = async (list) => {
-    const cap = await openFilm({ format: 'preview', size: cfg.formats.preview, query: 'scene=blockout' });
+  // --frames 660,390 names another interface frame and clean frame.
+  const given = argOf('frames', '').split(',').filter(Boolean).map(Number);
+  const shown = given[0] ?? mid(shots[i]);
+  const clean = given[1] ?? mid(shots[i - 1]);
+  const code = shots.find((x) => x.f0 <= shown && shown <= x.f1)?.code ?? String(shown);
+  const list = [shown];
+  for (let n = 0; n < cycles; n += 1) list.push(clean, shown);
+  const sitting = async () => {
+    const cap = await openFilm({ format, size: cfg.formats[format], query: 'scene=blockout' });
     try {
+      if (css) await cap.page.addStyleTag({ content: css });
       const out = [];
       for (const f of list) {
-        const res = await cap.page.evaluate((f) => window.__CTB.frame(f, 'preview'), f);
+        const res = await cap.page.evaluate(({ f }) => window.__CTB.frame(f, 'preview'), { f });
         const seen = await cap.page.evaluate(() => {
           const app = document.getElementById('app');
           const panel = document.getElementById('panel');
-          return { root: getComputedStyle(app).display, panel: !!panel && panel.getClientRects().length > 0, step: document.querySelector('#rail [aria-current="true"], #rail .on')?.textContent?.trim() ?? null };
+          return { root: getComputedStyle(app).display, panel: !!panel && panel.getClientRects().length > 0, step: document.querySelector('#rail .on')?.textContent?.trim() ?? null };
         });
         const shot = await cap.page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide', scale: 'device' });
         out.push({ frame: f, hash: res.hash, shown: res.interface, ...seen, page: createHash('sha256').update(shot).digest('hex').slice(0, 16), shot });
@@ -150,19 +163,33 @@ async function hook() {
       await cap.close();
     }
   };
+  const at = `through the film's hook at ${format}, frame ${shown} (${code})`;
   try {
-    const a = await sitting([shown, clean, shown]);
-    const b = await sitting([shown]);
-    const [first, between, again] = a.out;
-    const alone = b.out[0];
-    await writeFile(`${OUT}/hook-${shots[i].code ?? shown}.png`, alone.shot);
-    if (again.page !== alone.page) await writeFile(`${OUT}/hook-${shots[i].code ?? shown}-again.png`, again.shot);
-    check(`through the film's hook, frame ${shown} (${shots[i].code ?? 'an interface shot'}): the film asks for the interface and the real panel is drawn`, first.shown === true && first.root !== 'none' && first.panel && alone.panel, `interface ${first.shown}; root ${first.root}; panel ${first.panel}; step ${first.step}`);
-    check(`through the film's hook, frame ${shown}: the page is the same picture on a fresh load and after other frames`, first.page === alone.page && again.page === alone.page && first.hash === alone.hash, `page picture ${alone.page}, then ${first.page} and ${again.page}; the scene under it ${alone.hash}`);
-    check(`through the film's hook, frame ${clean} (a clean shot): the root is hidden`, between.shown === false && between.root === 'none', `interface ${between.shown}; root ${between.root}`);
-    check('through the film\'s hook the page raised no error', a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].slice(0, 3).join(' | '));
+    const all = [];
+    for (let n = 0; n < runs; n += 1) all.push(await sitting());
+    const first = all[0].out[0];
+    const want = first.page;
+    const seen = new Map();
+    let good = 0;
+    let saved = false;
+    for (const run of all) {
+      const mine = run.out.filter((x) => x.frame === shown);
+      const ok = mine.every((x) => x.page === want && x.hash === first.hash);
+      if (ok) good += 1;
+      for (const x of mine) {
+        seen.set(x.page, (seen.get(x.page) ?? 0) + 1);
+        if (x.page !== want && !saved) { await writeFile(`${OUT}/hook-${code}-${format}-other.png`, x.shot); saved = true; }
+      }
+    }
+    await writeFile(`${OUT}/hook-${code}-${format}.png`, first.shot);
+    const cleans = all.flatMap((run) => run.out.filter((x) => x.frame === clean));
+    const errors = all.flatMap((run) => run.errors);
+    check(`${at}: the film asks for the interface and the real panel is drawn`, first.shown === true && first.root !== 'none' && first.panel, `interface ${first.shown}; root ${first.root}; panel ${first.panel}; step ${first.step}`);
+    check(`${at}: the page is the same picture on every fresh load and asked again after a clean frame`, good === runs, `${good} of ${runs} runs repeat (${cycles} time${cycles === 1 ? '' : 's'} asked again in each); page pictures seen: ${[...seen].map(([h, n]) => `${h} ${n} times`).join(', ')}; the scene under it ${first.hash}${css ? `; with the rules ${css}` : ''}`);
+    check(`${at.replace(`frame ${shown} (${code})`, `frame ${clean} (a clean shot)`)}: the root is hidden`, cleans.every((x) => x.shown === false && x.root === 'none'), `${cleans.length} asked`);
+    check(`${at}: the page raised no error`, errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (err) {
-    check('the run through the film\'s hook reached its end', false, String(err).split('\n')[0]);
+    check(`the run ${at} reached its end`, false, String(err).split('\n')[0]);
   }
 }
 
@@ -173,7 +200,7 @@ if (!process.argv.includes('--hook')) {
   await run({ width: 1920, height: 1080 }, 'hd', true);
   if (process.argv.includes('--half')) await run({ width: 960, height: 540 }, 'preview', false);
 }
-await hook();
+for (const format of argOf('formats', 'preview,hd').split(',')) await hook(format, Number(argOf('runs', '1')), Number(argOf('cycles', '1')), argOf('css', ''));
 for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
 const failed = results.filter((r) => !r.ok).length;
 console.log(`uifilm: ${results.length - failed} of ${results.length} checks hold`);

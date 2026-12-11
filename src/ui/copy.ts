@@ -166,7 +166,8 @@ export const copy = {
     moveArmedTouch: 'Tap a branch to move it there',
     copyArmed: 'Click a branch to hang a copy',
     copyArmedTouch: 'Tap a branch to hang a copy',
-    noRoomThere: 'No room on that branch. Try another.',
+    /** No free hang point is left where this piece fits, anywhere on the tree. */
+    noRoom: 'No room left for this one. Take one off, or pick a smaller size.',
     startOverTitle: 'Start over',
     startOverBody: 'This clears your tree. Undo brings it back.',
     startOverConfirm: 'Start over',
