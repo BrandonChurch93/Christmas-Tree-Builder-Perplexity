@@ -15,6 +15,8 @@ The Builder's memory. Read it at the start of every task and after every compact
 - Repo is private: no. Public while the build runs, by the house rule (Repos)
 - Build chat: https://www.perplexity.ai/computer/tasks/be8cdfa9-69b8-4e88-9612-57d3b5750a2f (the planning chat; High mode, no team)
 - Partner chat: https://www.perplexity.ai/computer/tasks/bdbb2938-8540-483e-906c-8485c8c301e1
+- Wake-up: automation `cc73179e-e642-4118-b06e-7f1e5a06e74d`, "Christmas Tree Builder build wake-up". Every 15 minutes (96 runs a day), delivered into the build chat, first run Dec 10, 2026, 6:15 PM MT, stops Dec 12, 2026, 6:00 PM MT. Running longer needs Brandon's word.
+- Phase 0 steps done: 1 (Partner told, Dec 10, 5:52 PM MT), 2, 3 (first push 78cff70). Step 4 in part: `clock`, `refs`, `sizes` built; `look` not yet. Steps 5 to 10 open.
 
 ## Latest pictures
 
@@ -164,12 +166,13 @@ none
 
 ## Last report block
 
-none
+Status, Dec 10, 2026, about 5:58 PM MT: master plan delivered (`docs/Christmas Tree Builder - Master Plan.md`), repo pushed, wake-up set. Decisions asked: quality clock (12, 24 or 36), team or one builder, the wake-up's end date. Attached: the master plan, S1e, M1, M2.
 
 ## Push log
 
-none
+- Dec 10, 2026, 5:49 PM MT. `78cff70` to `origin/main`. Repo created public: https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity (MEASURED: `gh repo view` shows PUBLIC, branch main).
 
 ## Session log
 
 - Dec 10, 2026, 5:23 PM MT. Brandon asked for the master plan and the build. Kit written from the approved planning record; repo seeded with the shared rules (165d26f), the 85 approved pictures and 11 sheets (pinned), the mock and Film Draft 02.
+- Dec 10, 2026, 5:49 PM MT. First commit pushed (78cff70). Readable master plan written to `docs/`. Partner told in one line (mail 90f5ad5d). Wake-up created. First build status delivered with the plan. Next: Phase 0, steps 4 to 10 (the `look` command, workspace record, `npm run caps`, the Blender test, the scaffold with the heavy test scene, the measured render budget, the first live preview).
