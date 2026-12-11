@@ -56,7 +56,9 @@ export const copy = {
   },
 
   lights: {
-    count: (n: number): string => plural(n, 'light', 'lights'),
+    /** The amount beside the slider. Its first stop is 0. */
+    count: (n: number): string => (n === 0 ? 'No lights' : plural(n, 'light', 'lights')),
+    candleCount: (n: number): string => plural(n, 'candle', 'candles'),
     bulb: 'Bulb',
     colour: 'Color',
     custom: 'Custom',

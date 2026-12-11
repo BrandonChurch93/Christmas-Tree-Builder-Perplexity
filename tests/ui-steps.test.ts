@@ -51,8 +51,9 @@ describe('the steps', () => {
     expect(controls(lights, 'bulb')).toEqual(cat.bulbs.map((b) => b.id));
     expect(controls(lights, 'motion')).toEqual(cat.lightMotions.map((m) => m.id));
     expect(controls(lights, 'lights').length).toBe(1);
-    expect(lights).toContain(`min="${cat.lightAmount.min}"`);
-    expect(lights).toContain(`max="${cat.lightAmount.max}"`);
+    // The amount slider runs over its stops by their place: 0 and the light amounts for a strand bulb.
+    expect(lights).toContain('min="0"');
+    expect(lights).toContain(`max="${1 + (cat.lightAmount.max - cat.lightAmount.min) / cat.lightAmount.step}"`);
     const orn = stepHtml(at('Ornaments'), ctx);
     expect(controls(orn, 'family')).toEqual(cat.ornamentFamilies.map((f) => f.id));
     expect(controls(orn, 'brush-finish')).toEqual([...cat.finishes]);
