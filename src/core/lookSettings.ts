@@ -95,6 +95,8 @@ export const lookSettings = {
     bark: {
       colour: [0.14, 0.085, 0.05] as Rgb,
       dark: [0.035, 0.022, 0.015] as Rgb,
+      /** The young bark of the leader above the top whorl: a pale straw green, as T1's leader is. */
+      leader: [0.36, 0.33, 0.19] as Rgb,
       innerShade: 0.3,
       /** The share of a light that still reaches a limb where the crown hides the light, so a limb shows in a dark gap. */
       innerLit: 0.14,
@@ -150,7 +152,7 @@ export const lookSettings = {
       lean: 0.34,
       duty: 0.62,
       line: 0.75,
-      lineColour: [0.1, 0.105, 0.06] as Rgb,
+      lineColour: [0.26, 0.23, 0.13] as Rgb,
       /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
       tip: [0.06, 0.088, 0.046] as Rgb,
     },
@@ -219,7 +221,7 @@ export const lookSettings = {
       under: [0.036, 0.062, 0.038] as Rgb,
       band: [0.19, 0.23, 0.2] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.085, 0.064, 0.042] as Rgb,
+      stem: [0.15, 0.118, 0.07] as Rgb,
       stemDark: [0.032, 0.025, 0.02] as Rgb,
       bud: [0.17, 0.08, 0.03] as Rgb,
     },

@@ -32,7 +32,8 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
 /**
  * The camera of m1: it finds the first red glass ball of the design the page shows, as the film finds its first
  * ornament (src/scenes/filmDriver.ts), but among the red glass balls it takes one whose hang point is under a drawn
- * twig, the farthest out from the trunk on the first view's side in the film's band of heights. It frames as M1 does: the twig across the upper part
+ * twig between the skirt and the open top, the one with the clearest sight line (the farthest
+ * out among equals). It frames as M1 does: the twig across the upper part
  * of the picture, in focus, the hook under it, and the upper half of the ball.
  */
 async function firstBallCamera(look) {
@@ -72,22 +73,39 @@ async function firstBallCamera(look) {
       return best;
     };
     const red = ballsOf(design, config.catalogue, FIRST_COLOUR, null).filter((o) => o.colour === FIRST_COLOUR);
+    // The camera for a hang point: the point sits a third of the way down the picture, the twig above it, the top
+    // of the ball below. It looks in from outside, turned a little to one side.
+    const TURNS = [22, -22, 48, -48];
+    const frame = (p, turn) => outside([p.x, p.y - 0.012, p.z], 0.15, 24, 0.002, turn, -5);
+    // How much of the crown stands in the way: the share of the sight line that passes close to a drawn twig.
+    const inTheWay = (camera) => {
+      let n = 0;
+      for (let i = 1; i <= 10; i++) {
+        const t = i / 13;
+        const q = { x: camera.position[0] + (camera.target[0] - camera.position[0]) * t, y: camera.position[1] + (camera.target[1] - camera.position[1]) * t, z: camera.position[2] + (camera.target[2] - camera.position[2]) * t };
+        if (twigGap(q) < 0.03) n++;
+      }
+      return n / 10;
+    };
     const under = red
       .map((o) => ({ o, p: hangPoint(tree, o.at) }))
       .map((x) => ({ ...x, out: Math.hypot(x.p.x, x.p.z) / reachAt(tree, x.p.y) }))
-      // On the side of the first view, in the film's band of heights, under a drawn twig; the farthest out first,
-      // so the least of the crown stands between it and the lens.
-      .filter((x) => x.p.z > 0 && x.p.y >= h * 0.4 && x.p.y <= h * 0.62 && twigGap(x.p) <= 0.016)
-      .sort((a, b) => b.out - a.out);
+      // Under a drawn twig, between the skirt and the open top, on any side of the tree.
+      .filter((x) => x.p.y >= h * 0.3 && x.p.y <= h * 0.7 && twigGap(x.p) <= 0.016)
+      // Each with its clearest side; then the clearest sight line first, and the farthest out among equals.
+      .map((x) => {
+        const sides = TURNS.map((turn) => ({ turn, blocked: inTheWay(frame(x.p, turn)) })).sort((a, b) => a.blocked - b.blocked);
+        return { ...x, ...sides[0] };
+      })
+      .sort((a, b) => a.blocked - b.blocked || b.out - a.out);
     const ball = under[0]?.o ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 });
-    setLook('fraser', false);
-    if (!ball) throw new Error('look:views: the design hangs no ball for m1 to find');
+    if (!ball) { setLook('fraser', false); throw new Error('look:views: the design hangs no ball for m1 to find'); }
     const p = hangPoint(tree, ball.at);
     const centre = ornamentCentre(tree, { at: ball.at, family: 'glass', size: ball.size });
-    // The hang point sits a third of the way down the picture: the twig above it, the top of the ball below.
-    const at = [p.x, p.y - 0.012, p.z];
-    const camera = outside(at, 0.15, 24, 0.002, 22, -5);
-    return { camera, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: twigGap(p), outShare: under[0]?.out ?? null, underTwig: under.length > 0, redBalls: red.length } };
+    const camera = frame(p, under[0]?.turn ?? TURNS[0]);
+    const gap = twigGap(p);
+    setLook('fraser', false);
+    return { camera, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: gap, outShare: under[0]?.out ?? null, turn: under[0]?.turn ?? null, inTheWay: under[0]?.blocked ?? null, candidates: under.length, underTwig: under.length > 0, redBalls: red.length } };
   });
 }
 /** The fixed views: the approved picture each is set beside, the size of the picture, the design, and the camera. */
