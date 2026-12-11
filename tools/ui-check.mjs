@@ -7,6 +7,76 @@ import { openCapture } from './lib/browser.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
+
+// node tools/ui-check.mjs --level runs only this: the step down of the quality level, seen in the page. The page is
+// slowed by the frame times its loop is handed, set here and not by the machine: a probe's worth of quick frames,
+// then slow ones, below levels.stepDownBelowFps. The scene's code is as built. Read from the page: the level the
+// scene reports and the size the picture is drawn at, before and after.
+async function levelStep() {
+  const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
+  const n = levels.probeFrames;
+  const quick = 1000 / (levels.stepDownBelowFps * 1.5);
+  const slow = 1000 / (levels.stepDownBelowFps * 0.6);
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 320, height: 240 }, mode: 'live' });
+  try {
+    await cap.page.addInitScript(({ n, quick, slow }) => {
+      const real = window.requestAnimationFrame.bind(window);
+      let frames = 0;
+      let now = 0;
+      let last = -1;
+      window.__UICHECK_FRAMES = () => frames;
+      window.requestAnimationFrame = (fn) =>
+        real((at) => {
+          if (at !== last) {
+            last = at;
+            frames += 1;
+            now += frames <= n + 2 ? quick : slow;
+          }
+          fn(now);
+        });
+    }, { n, quick, slow });
+    await cap.page.reload();
+    await cap.page.waitForFunction(() => window.__CTB && typeof window.__UICHECK_FRAMES === 'function' && window.__UICHECK_FRAMES() > 2, null, { timeout: 120000 });
+    const read = () =>
+      cap.page.evaluate(() => {
+        const c = document.querySelector('canvas');
+        return { frames: window.__UICHECK_FRAMES(), level: window.__CTB.info().level, width: c.width, height: c.height };
+      });
+    const seen = [await read()];
+    const until = Date.now() + 150000;
+    while (Date.now() < until) {
+      await cap.page.waitForTimeout(250);
+      const r = await read();
+      if (r.level !== seen[seen.length - 1].level) seen.push(r);
+      if (r.frames > 3 * n + 12 || seen.length >= 3) { seen.push(r); break; }
+    }
+    const first = seen[0];
+    const stepped = seen.find((r) => r.level !== first.level);
+    const order = ['high', 'medium', 'low'];
+    const say = (r) => `${r.level} (at most ${levels[r.level].maxTriangles} triangles, pixel ratio at most ${levels[r.level].pixelRatioMax}; picture ${r.width} by ${r.height}) at frame ${r.frames}`;
+    check(
+      'the quality level steps down once in a slow stretch of the visit, and not before it',
+      !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > 2 * n && first.frames <= n + 2,
+      `frames fed at ${(1000 / quick).toFixed(1)} a second for ${n + 2}, then at ${(1000 / slow).toFixed(1)}, under the ${levels.stepDownBelowFps} of the config; ${say(first)}${stepped ? `, then ${say(stepped)}` : `, and no step in ${seen[seen.length - 1].frames} frames`}`,
+    );
+    check('the page of the level check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the level check ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+function finish() {
+  for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`uicheck: ${results.length - failed} of ${results.length} checks hold`);
+  process.exit(failed ? 1 : 0);
+}
+if (process.argv.includes('--level')) {
+  await levelStep();
+  finish();
+}
+
 const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1194, height: 834 }, mode: 'live' });
 const page = cap.page;
 const facts = () =>
@@ -149,6 +219,31 @@ async function pointing() {
   check('the scene gives free hang points in sight to click on', spots.length === 4, `${spots.length} found; ${d0.length} ornaments on the tree`);
   if (spots.length < 4) return;
   const [a, b, c, e] = spots;
+
+  // A press off the tree: outside the box round every hang point in sight by more than a finger's width (24 CSS
+  // pixels), on the picture and clear of the controls. Nothing is hung and nothing is selected.
+  const beside = await page.evaluate(() => {
+    const places = [];
+    for (let at = 0; at < 4000; at++) {
+      const p = window.__CTB.place(at);
+      if (p) places.push(p);
+    }
+    const x0 = Math.min(...places.map((p) => p.x)), x1 = Math.max(...places.map((p) => p.x));
+    const y0 = Math.min(...places.map((p) => p.y)), y1 = Math.max(...places.map((p) => p.y));
+    const mid = (y0 + y1) / 2;
+    for (const [x, y] of [[x1 + 25, mid], [x1 + 40, mid], [x0 - 25, mid], [x1 + 25, y1 - 40], [x1 + 60, mid]]) {
+      if (x < 0 || x >= innerWidth || document.elementFromPoint(x, y)?.id !== 'view') continue;
+      return { x, y, pick: window.__CTB.pick(x, y), box: [x0, y0, x1, y1].map(Math.round) };
+    }
+    return null;
+  });
+  if (beside) {
+    await page.mouse.click(beside.x, beside.y);
+    await settle();
+    const after = await ats();
+    const sel = await page.evaluate(() => window.__CTB.info().view.selected);
+    check('a press off the tree, a finger\'s width outside its hang points, hangs nothing', beside.pick === null && after.length === d0.length && sel === null, `pressed ${beside.x.toFixed(0)}, ${beside.y.toFixed(0)}, outside the box ${beside.box.join(', ')} of the hang points in sight; pick ${beside.pick}; ${d0.length} to ${after.length} ornaments; selected ${sel}`);
+  } else check('a press off the tree, a finger\'s width outside its hang points, hangs nothing', false, 'no free place beside the tree was found to press');
 
   // Hang: a click on a free hang point hangs the current choice there, and one undo takes it off.
   await page.mouse.click(a.x, a.y);
@@ -478,7 +573,4 @@ try {
 } finally {
   await cap.close();
 }
-for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
-const failed = results.filter((r) => !r.ok).length;
-console.log(`uicheck: ${results.length - failed} of ${results.length} checks hold`);
-process.exit(failed ? 1 : 0);
+finish();
