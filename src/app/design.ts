@@ -4,6 +4,7 @@
 // and an ornament whose hang point is gone or taken moves to the nearest free one.
 // Every name here is a catalogue name or id; the catalogue itself lives only in config/showcase.json.
 import type { Config } from '../core/config';
+import { pow } from '../core/exact';
 
 export type Catalogue = Config['catalogue'];
 export type Defaults = Config['defaults'];
@@ -350,7 +351,7 @@ export const WIDTHS = {
 export function shareCodeFits(cat: Catalogue): string[] {
   const L = listsOf(cat);
   const problems: string[] = [];
-  const most = (bits: number): number => 2 ** bits;
+  const most = (bits: number): number => pow(2, bits);
   const list = (name: string, length: number, bits: number, spare = 0): void => {
     if (length > most(bits) - spare) problems.push(`${name}: ${length} items, a share code holds ${most(bits) - spare}`);
   };
@@ -388,9 +389,9 @@ class BitWriter {
   private filled = 0;
 
   write(value: number, bits: number): void {
-    const v = Math.max(0, Math.min(Math.floor(value), 2 ** bits - 1));
+    const v = Math.max(0, Math.min(Math.floor(value), pow(2, bits) - 1));
     for (let i = bits - 1; i >= 0; i -= 1) {
-      this.acc = (this.acc << 1) | (Math.floor(v / 2 ** i) & 1);
+      this.acc = (this.acc << 1) | (Math.floor(v / pow(2, i)) & 1);
       this.filled += 1;
       if (this.filled === 8) {
         this.bytes.push(this.acc);
@@ -496,7 +497,7 @@ export function encodeDesign(design: Design, cat: Catalogue): string {
   w.write(design.switches[0] ? 1 : 0, W.flag);
   w.write(design.switches[1] ? 1 : 0, W.flag);
   w.write(design.lamps, W.lamps);
-  const ornaments = design.ornaments.slice(0, 2 ** W.count - 1);
+  const ornaments = design.ornaments.slice(0, pow(2, W.count) - 1);
   w.write(ornaments.length, W.count);
   for (const o of ornaments) {
     w.write(o.at, W.at);

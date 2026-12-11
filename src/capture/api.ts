@@ -5,6 +5,7 @@ import type { Config, FormatName, TierName } from '../core/config';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
 import { repairDesign } from '../app/design';
+import { placeMarks, type PlaceMarks } from '../scenes/fingerprint';
 import { settleDesign } from '../scenes/placing';
 import { themeDesign } from '../scenes/themes';
 import { hangLookup, treeOf } from '../scenes/trees';
@@ -46,6 +47,8 @@ export interface CtbApi {
   still(spec?: StillSpec): Promise<DrawResult>;
   frame(index: number, tier?: TierName): Promise<DrawResult>;
   film(): Record<string, unknown>;
+  /** Marks of everything that decides a place (trees, strands, themes, moves, the exact maths), for comparing one machine with another. */
+  places(): PlaceMarks;
   filmState(frame: number): Record<string, unknown>;
   /** The canvas as a PNG data address. */
   png(): string;
@@ -178,6 +181,9 @@ export function installApi(parts: ApiParts): CtbApi {
     film() {
       // Shots, sections and cue frames are the real cut. The camera each shot will use arrives with the blockout.
       return { ...filmOutline(timeline), cameras: 'stand-in: the test move, not the 21 film cameras' };
+    },
+    places() {
+      return placeMarks(config.catalogue, config.defaults, config.seed);
     },
     filmState(frame) {
       const moment = momentAt(timeline, frame);

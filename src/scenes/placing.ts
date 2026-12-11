@@ -3,6 +3,7 @@
 // where it fits; "Fill tree" spreads the current choice over free hang points evenly, larger ones lower, none
 // touching. Everything here is a function of the tree, the design and a seed, so the film can replay it.
 import { familyOf, hangOrnament, removeOrnament, type Catalogue, type Design, type Ornament } from '../app/design';
+import * as exact from '../core/exact';
 import { hash01 } from '../core/random';
 import { hangPoint, reachAt, type GrownTree } from '../world/tree/grow';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
@@ -22,7 +23,7 @@ export function spaceOf(tree: GrownTree, o: Pick<Ornament, 'at' | 'design' | 'si
 
 /** True when two ornaments are closer than the gap: side by side within their widths, and level with each other. */
 export function touching(a: OrnamentSpace, b: OrnamentSpace, gap = ORNAMENT_GAP): boolean {
-  if (Math.hypot(a.x - b.x, a.z - b.z) >= a.radius + b.radius + gap) return false;
+  if (exact.hypot(a.x - b.x, a.z - b.z) >= a.radius + b.radius + gap) return false;
   return a.top + gap > b.bottom && b.top + gap > a.bottom;
 }
 
@@ -46,7 +47,7 @@ export function nearestFit(tree: GrownTree, cat: Catalogue, ornaments: readonly 
   const order: { i: number; d: number }[] = [];
   for (let i = 0; i < tree.hangCount; i += 1) {
     const p = hangPoint(tree, i);
-    order.push({ i, d: Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) });
+    order.push({ i, d: exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z) });
   }
   order.sort((a, b) => a.d - b.d || a.i - b.i);
   for (const { i } of order) if (fitsAt(tree, cat, ornaments, { ...kind, at: i }, skip)) return i;
@@ -90,7 +91,7 @@ export function fillTree(tree: GrownTree, cat: Catalogue, ornaments: readonly Or
     blocked[o.at] = 1;
     for (let i = 0; i < n; i += 1) {
       const q = hangPoint(tree, i);
-      const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z);
+      const d = exact.hypot(q.x - p.x, q.y - p.y, q.z - p.z);
       if (d < near[i]!) near[i] = d;
     }
   };
@@ -226,7 +227,7 @@ export function hangAll(tree: GrownTree, cat: Catalogue, wishes: readonly Wish[]
             const far = new Float64Array(n);
             for (let i = 0; i < n; i += 1) {
               const p = hangPoint(tree, i);
-              far[i] = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
+              far[i] = exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
             }
             near = Array.from({ length: n }, (_, i) => i).sort((a, b) => far[a]! - far[b]! || a - b);
           }
@@ -311,8 +312,8 @@ export function bearingOf(tree: GrownTree, at: number): Bearing {
   const { low, high } = hangSpan(tree);
   return {
     up: high > low ? (p.y - low) / (high - low) : 0,
-    turn: Math.atan2(p.z, p.x),
-    out: Math.hypot(p.x, p.z) / outlineAt(tree, p.y),
+    turn: exact.atan2(p.z, p.x),
+    out: exact.hypot(p.x, p.z) / outlineAt(tree, p.y),
   };
 }
 
@@ -321,13 +322,13 @@ export function hangNear(tree: GrownTree, b: Bearing): number {
   const { low, high } = hangSpan(tree);
   const y = low + Math.min(1, Math.max(0, b.up)) * (high - low);
   const r = b.out * outlineAt(tree, y);
-  const x = r * Math.cos(b.turn);
-  const z = r * Math.sin(b.turn);
+  const x = r * exact.cos(b.turn);
+  const z = r * exact.sin(b.turn);
   let best = -1;
   let bestDistance = Infinity;
   for (let i = 0; i < tree.hangCount; i += 1) {
     const p = hangPoint(tree, i);
-    const d = Math.hypot(p.x - x, p.y - y, p.z - z);
+    const d = exact.hypot(p.x - x, p.y - y, p.z - z);
     if (d < bestDistance) {
       bestDistance = d;
       best = i;
