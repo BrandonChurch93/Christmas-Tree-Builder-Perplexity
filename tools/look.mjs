@@ -37,7 +37,8 @@ if (n > cap) console.warn(`look: this is look ${n} of ${part} in round ${round};
 const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const file = join(dir, part, `r${round}-${String(n).padStart(2, '0')}-${slug}.png`);
 mkdirSync(join(dir, part), { recursive: true });
-const page = await openCapture({ query: `format=${format}` });
+// The scene is named: the Phase 0 test scene unless --scene says another.
+const page = await openCapture({ query: `format=${format}&scene=${encodeURIComponent(arg('scene', 'test'))}` });
 try {
   const result = await page.page.evaluate(({ tier, frame, time }) => (frame === null ? window.__CTB.still({ tier, time }) : window.__CTB.frame(Number(frame), tier)), { tier, frame, time });
   await savePng(page.page, file);

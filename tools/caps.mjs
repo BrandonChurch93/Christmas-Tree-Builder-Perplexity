@@ -4,7 +4,8 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCapture, root } from './lib/browser.mjs';
 
-const cap = await openCapture();
+// The Phase 0 test scene, by name: the page's own default is the designed scene.
+const cap = await openCapture({ query: 'scene=test' });
 try {
   const info = await cap.page.evaluate(() => window.__CTB.info());
   const more = await cap.page.evaluate(() => {

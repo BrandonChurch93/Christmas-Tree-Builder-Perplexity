@@ -63,7 +63,7 @@ if (fromLog) {
 
 for (const format of formats) {
   const t0 = Date.now();
-  const cap = await openCapture({ query: `format=${format}` });
+  const cap = await openCapture({ query: `scene=test&format=${format}` });
   try {
     const info = await cap.page.evaluate(() => window.__CTB.info());
     graphics = info.graphics;

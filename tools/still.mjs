@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npm run still -- [--format preview] [--tier final | --samples N] [--time 0] [--frame N] [--view final|scene|glow] [--out file.png]
 //                  [--camera "x,y,z;tx,ty,tz;fov;focus;aperture"]   a fixed camera in metres and degrees (not with --frame)
-//                  [--scene blockout]   the scene built from a design (the test scene is the default)
+//                  [--scene blockout]   the scene built from a design (without it the tool asks for the test scene by name)
 //                  [--theme scandi]   one of the catalogue's themes, dressed by the fill rule (blockout only)
 //                  [--design '{"room":"cabin"}']   a design, whole or in part, shown before the still (blockout only);
 //                                                  after --theme it changes that theme's design
@@ -64,7 +64,8 @@ const out = arg('out', join(root, 'out', 'work', 'stills', `still-${sceneName ? 
 // (or, with --stub, a plain box) shows one. Every other still is the canvas alone.
 const fmt = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).formats[format];
 const asFilm = frame !== null && !win && !!fmt && Math.abs(fmt.width / fmt.height - FILM_WINDOW.width / FILM_WINDOW.height) < 1e-6;
-const sceneQuery = sceneName ? 'scene=' + encodeURIComponent(sceneName) : '';
+// The scene is always named: the Phase 0 test scene when no --scene is given, whatever the page's own default is.
+const sceneQuery = 'scene=' + encodeURIComponent(sceneName ?? 'test');
 const cap = asFilm ? await openFilm({ format, size: fmt, query: sceneQuery }) : await openCapture({ query: `format=${format}${sceneQuery ? '&' + sceneQuery : ''}` });
 try {
   if (asFilm && process.argv.includes('--stub')) await installStubInterface(cap.page);
