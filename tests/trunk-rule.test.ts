@@ -119,6 +119,22 @@ describe('ornaments keep clear of the trunk', () => {
     }
   });
 
+  it('Fill tree keeps clear of a trunk as thick as a barrel, where an even fill would land on it', () => {
+    const real = treeOf('fraser', 7.5, seed);
+    const limbs = real.limbs.slice();
+    limbs[6] = 0.3;
+    limbs[7] = 0.3;
+    const fat: GrownTree = { ...real, limbs };
+    const closed = blocked(fat, large);
+    expect(closed.length).toBeGreaterThan(real.hangCount / 5);
+    const filled = fillTree(fat, null, cat, [], [large], 80, seed);
+    expect(filled.length).toBe(80);
+    for (const o of filled) expect(inTrunk(fat, o), String(o.at)).toBe(false);
+    // The same fill on the tree as grown takes some of those places, so the thick trunk is what kept them free.
+    const plain = fillTree(real, null, cat, [], [large], 80, seed);
+    expect(plain.some((o) => closed.includes(o.at))).toBe(true);
+  });
+
   it('every theme still hangs every ornament it asks for: none in the trunk, none on the wire, none touching', () => {
     for (const theme of cat.themes) {
       const d = themeDesign(theme.id, cat, defaults, seed);
