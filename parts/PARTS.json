@@ -489,9 +489,11 @@
    "group": "more-trees",
    "unit": "trees",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "The stand-in tree does not show the snow level yet."
+   "files": [
+    "src/world/tree/snow-standin.ts"
+   ],
+   "standInHash": "9c3b6ae9633a48f1bc076ae57e80637ecd6ebb6569495545c24d4c0685a560a3",
+   "note": "One plain white cap on the upper side of a twig: fewer and smaller for Light, more and fuller for Heavy."
   },
   {
    "id": "bulb-c9",
