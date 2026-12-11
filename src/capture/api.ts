@@ -16,7 +16,7 @@ import { aroundFor, hangLookup, treeOf } from '../scenes/trees';
 import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
-import { createFilmDriver } from '../scenes/filmDriver';
+import { createFilmDriver, shownDesign } from '../scenes/filmDriver';
 import type { InterfaceState } from '../film/interfaceCues';
 import { loopFrame, loopOf } from '../film/loop';
 
@@ -44,7 +44,8 @@ export interface DrawResult extends FrameStats {
 
 /**
  * What `setFilmInterface` takes: a function that sets the interface to the state of one film frame. `ui` is null in a
- * clean frame, and the function then hides the interface's root; `design` is the design the frame shows whole.
+ * clean frame, and the function then hides the interface's root; `design` is the design as the frame shows it, what
+ * hangs and shines at that frame and not the whole design the shot is going toward (`shownDesign`).
  */
 export type FilmInterface = (frame: { ui: InterfaceState | null; design: Design | null; seconds: number }) => void | Promise<void>;
 
@@ -167,6 +168,20 @@ export function installApi(parts: ApiParts): CtbApi {
   // The film on the scene, for a scene that can draw it (the blockout). The test scene keeps its own move.
   const driver = 'film' in scene ? createFilmDriver(config, timeline) : null;
   let formatName: string = 'preview';
+  // The window an interface frame of the film set on the scene, with what it was before; null when none is set.
+  let filmWindow: { before: { width: number; height: number } | null } | null = null;
+  const endFilmWindow = (): void => {
+    if (!filmWindow) return;
+    scene.setWindow?.(filmWindow.before);
+    filmWindow = null;
+  };
+  // The picture's size in CSS pixels: the canvas as the page lays it out, or the drawn size where there is no layout.
+  const pictureSize = (): { width: number; height: number } => {
+    const px = (v: unknown): number => (typeof v === 'string' ? parseFloat(v) : NaN);
+    const w = canvas.clientWidth || px(canvas.style?.width);
+    const h = canvas.clientHeight || px(canvas.style?.height);
+    return w >= 1 && h >= 1 ? { width: w, height: h } : { width: renderer.size.width, height: renderer.size.height };
+  };
   let design: unknown = null;
   let view: unknown = null;
 
@@ -228,6 +243,8 @@ export function installApi(parts: ApiParts): CtbApi {
         level: scene.level ?? levelNow,
         levelAsk: levelAsk(config.levels, scene.level ?? levelNow),
         format: formatName,
+        // Whether a function that shows the interface over the film's interface frames is set (`setFilmInterface`).
+        filmInterface: showInterface !== null,
         size: renderer.size,
         fps: film.fps,
         frames: film.frames,
@@ -321,6 +338,7 @@ export function installApi(parts: ApiParts): CtbApi {
       } else view = v;
     },
     setWindow(size) {
+      endFilmWindow();
       const s = (typeof size === 'object' && size !== null ? size : {}) as { width?: unknown; height?: unknown };
       const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1;
       scene.setWindow?.(ok(s.width) && ok(s.height) ? { width: s.width, height: s.height } : null);
@@ -331,6 +349,7 @@ export function installApi(parts: ApiParts): CtbApi {
       scene.setPhotoFrame?.(n(r.x) && n(r.y) && n(r.width) && n(r.height) && r.width >= 1 && r.height >= 1 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null);
     },
     async photo(format, tier = 'look', time = 0) {
+      endFilmWindow();
       const size = typeof format === 'string' ? config.formats[format] : format;
       if (!size || !(size.width >= 1 && size.height >= 1)) throw new Error(`unknown photo frame: ${String(format)}`);
       if (!scene.setWindow || !scene.setPhotoFrame) throw new Error('this scene cannot frame a photo');
@@ -366,6 +385,7 @@ export function installApi(parts: ApiParts): CtbApi {
       return scene.moment ? { ...momentReport(scene.moment), lamps: scene.lamps ?? null } : null;
     },
     async still(spec = {}) {
+      endFilmWindow();
       const samples = spec.samples ?? config.tiers[spec.tier ?? 'final'].samples;
       const c = spec.camera;
       scene.fixedCamera = c ? { position: c.position, target: c.target, fov: c.fov ?? 32, aperture: c.aperture ?? 0, focus: c.focus } : null;
@@ -383,12 +403,20 @@ export function installApi(parts: ApiParts): CtbApi {
       const shutter = film.shutterDegrees / 360 / film.fps;
       const seconds = index / film.fps;
       const out = draw(seconds, shutter, config.tiers[tier].samples, index);
+      // In an interface shot the scene is told the size of the picture in CSS pixels before the interface is drawn, so
+      // the interface can ask where an ornament stands in it (`place`). The window of before comes back with the next
+      // clean frame, still, loop frame or photo.
+      endFilmWindow();
+      if (showInterface && driver?.(seconds).ui && scene.setWindow) {
+        filmWindow = { before: scene.window ?? null };
+        scene.setWindow(pictureSize());
+      }
       // The interface of an interface shot is set from the film's own state of this frame, after the picture is drawn
       // and before the frame is handed back, so nothing of it waits on a timer. A clean frame is told so too, with a
       // null, and the function hides the interface then.
       const at = driver ? driver(seconds) : null;
       const ui = at?.ui ?? null;
-      if (showInterface) await showInterface({ ui, design: at?.design ?? scene.design ?? null, seconds });
+      if (showInterface) await showInterface({ ui, design: at ? shownDesign(at) : scene.design ?? null, seconds });
       return { ...out, interface: showInterface !== null && ui !== null };
     },
     setFilmInterface(show) {
@@ -396,6 +424,7 @@ export function installApi(parts: ApiParts): CtbApi {
       showInterface = show;
     },
     async loop(index, tier = 'preview') {
+      endFilmWindow();
       const loop = loopOf(config);
       if (!loop) throw new Error('no whole number of bars fits the seconds of the card, so there is no loop');
       if (!Number.isInteger(index)) throw new Error(`loop frame ${index} is not a whole number`);

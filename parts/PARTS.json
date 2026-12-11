@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "56546924758e33df77fea5d50298a0c05e24124ec81a57375729d1de158c0102",
+   "standInHash": "b4ac3d75e883321dbf17a1fb5eaada0f9447b7ac2483a2dd196fac0851e81a62",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "17e584280a89f3a32677fc096c86fe891c441191460821b4010b540052ac66a8",
+   "standInHash": "6504cce212b23e0a56e15cd7c4c6316b9a3ff492f8d7d11963ffe5d6c667945c",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1415,7 +1415,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "b231218226bacba5d17ebd0a6562b2c6b76928ff011476b4271e89987230e1b0",
+   "standInHash": "5a05dd3edbd893d28cba2977a056ec470914528638d783e4d74554bdbe5c1b66",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/interfaceCues.ts"
    ],
-   "standInHash": "dfebd0d6c157790577f4629446e12af2836b4216bcaf1285a35f2a3c74683605",
+   "standInHash": "a71d5aea2c54c9f40af30f3257696cda07dbd9296c3f60c36dd3dd8cbf359df6",
    "note": "The cues are read into what the interface should show at each frame; the interface itself is not drawn in the film yet."
   },
   {

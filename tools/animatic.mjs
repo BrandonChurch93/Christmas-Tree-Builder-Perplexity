@@ -13,7 +13,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FILM_WINDOW, installStubInterface, openCapture, openFilm, saveFrame, root } from './lib/browser.mjs';
+import { FILM_WINDOW, distRevision, installStubInterface, openCapture, openFilm, saveFrame, root } from './lib/browser.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -96,6 +96,6 @@ if (ff.status !== 0) {
   process.exit(1);
 }
 if (!keep) rmSync(framesDir, { recursive: true, force: true });
-const record = { at: new Date().toISOString(), interfaceFrames: shownOn, interface: stub ? 'a stand-in box' : 'what the page hands in, if anything', what: isLoop ? 'the loop of the card' : 'the film', out, from, to, every, tier, format, fps: rate, sound: 'none', seconds: (Date.now() - began) / 1000, frames: drawn };
+const record = { at: new Date().toISOString(), revision: distRevision(), interfaceFrames: shownOn, interface: stub ? 'a stand-in box' : 'what the page hands in, if anything', what: isLoop ? 'the loop of the card' : 'the film', out, from, to, every, tier, format, fps: rate, sound: 'none', seconds: (Date.now() - began) / 1000, frames: drawn };
 writeFileSync(join(dir, `${name}.json`), `${JSON.stringify(record, null, 1)}\n`);
 console.log(`animatic: ${isLoop ? 'the loop, ' : ''}${drawn.length} frames (${from} to ${to}${every > 1 ? `, one in ${every}` : ''}) at ${config.formats[format].width} x ${config.formats[format].height}, ${tier} tier, no sound, in ${record.seconds.toFixed(0)} s: ${out}`);
