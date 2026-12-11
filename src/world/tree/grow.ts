@@ -352,3 +352,26 @@ export function nearestFreeHang(tree: GrownTree, at: number, taken: ReadonlySet<
   }
   return best;
 }
+
+/**
+ * Whether the trunk comes nearer than `clear` to an upright room (an ornament's room: its place, its top and
+ * bottom, its radius). The trunk is the first limb, a pole on the y axis that thins toward the tip, so it is
+ * widest at the lowest height it shares with the room, give or take `clear`; there the two are measured level,
+ * from the trunk's skin to the room's side. The placing rule decides how much air `clear` asks for; this only
+ * measures. A tree with no limbs has no trunk.
+ */
+export function trunkNear(
+  tree: Pick<GrownTree, 'limbs' | 'limbCount'>,
+  room: { x: number; z: number; top: number; bottom: number; radius: number },
+  clear: number,
+): boolean {
+  if (tree.limbCount < 1) return false;
+  const l = tree.limbs;
+  const foot = l[1];
+  const tip = l[4];
+  const low = Math.max(room.bottom - clear, foot);
+  const high = Math.min(room.top + clear, tip);
+  if (!(low <= high)) return false;
+  const thick = tip > foot ? l[6] + ((l[7] - l[6]) * (low - foot)) / (tip - foot) : l[6];
+  return exact.hypot(room.x - l[0], room.z - l[2]) < thick + room.radius + clear;
+}
