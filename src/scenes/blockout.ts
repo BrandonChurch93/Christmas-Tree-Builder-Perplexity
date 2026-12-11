@@ -1,7 +1,7 @@
 // The blockout: the scene built from a design, on stand-ins (kit/08-BUILD-ORDER.md, Phase 2).
 // Every part it draws is a stand-in from src/world/ and is named in `standIns`. Nothing here is the look.
-// It draws the tree, the strand's bulbs, the room, the ornaments a design carries, the garland, the topper, the base
-// and the gifts. Each is rebuilt only when what it is made from changes. A change of design that is handed in to be
+// It draws the tree and the snow on it, the strand's bulbs, the room, the ornaments a design carries, the garland, the
+// topper, the base and the gifts. Each is rebuilt only when what it is made from changes. A change of design that is handed in to be
 // played is drawn moment by moment, as src/scenes/playing.ts says: the scene is built from a moment, not from a design.
 import * as THREE from 'three';
 import type { Config } from '../core/config';
@@ -9,6 +9,7 @@ import { colourHex, familyOf, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
+import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
 import { buildStandInTree, type StandInTree } from '../world/tree/standin';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
 import { roomPlan } from '../world/rooms/plan';
@@ -23,7 +24,7 @@ import { lampsBetween, showing, type ChangeCause } from './transitions';
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
 
-export const BLOCKOUT_STANDINS = ['tree', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts', 'dip'] as const;
+export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts', 'dip'] as const;
 
 /** The first view's lens: a 28 mm, the hero wide of the cut (cut/shots.json). */
 export const FIRST_VIEW_FOCAL_MM = 28;
@@ -86,6 +87,8 @@ export interface BlockoutCounts {
   limbs: number;
   twigs: number;
   hangs: number;
+  /** Twigs that carry a cap of snow. */
+  snow: number;
   bulbs: number;
   ornaments: number;
   /** Pieces of garland drawn: beads, or lengths of ribbon or tinsel. */
@@ -180,6 +183,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     on: THREE.Object3D;
   }
   const slot = <T extends StandInPart>(on: THREE.Object3D): Slot<T> => ({ key: '', part: null, on });
+  // The snow lies on the tree that stands, so it turns with it.
+  const snow = slot<StandInSnow>(turned);
   const ornaments = slot<StandInOrnaments>(turned);
   const garland = slot<StandInPart & { count: number }>(turned);
   const topper = slot<StandInPart>(turned);
@@ -205,7 +210,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const ahead = new THREE.Vector3();
   let focus = 4;
 
-  const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, bulbs: 0, ornaments: 0, garland: 0, gifts: 0, species: '', heightFt: 0, room: '' };
+  const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, snow: 0, bulbs: 0, ornaments: 0, garland: 0, gifts: 0, species: '', heightFt: 0, room: '' };
 
   // The lamp setting drawn now: the one the room and the view ask for, or on its way there after the switch.
   const lampsNow = (): number => {
@@ -228,6 +233,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     treeMesh?.setLevel(treeLevel);
     // What hangs on the tree is drawn a little brighter than the twigs, so it reads against them.
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
+    snow.part?.setLevel(dressed);
     ornaments.part?.setLevel(dressed);
     garland.part?.setLevel(dressed);
     topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) : dressed);
@@ -252,6 +258,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       turned.add(treeMesh.group);
       treeKey = nextTree;
     }
+    // The snow of the tree that stands: it comes and goes with its tree, and a change of level alone lays it anew.
+    swap(snow, `${treeKey}|${m.tree.snow}`, () => buildStandInSnow(tree, m.tree.snow));
     // The bulbs of each strand the moment draws, cut at its line: the same kept strands the placing rule keeps
     // ornaments clear of. Two shares of one and the same strand are drawn as one.
     const wanted = new Map<string, { of: Design; bulbs: number; from: number; to: number }>();
@@ -321,7 +329,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     if (dipMaterial.opacity > 0 && dip.parent === null) scene.add(dip);
     if (dipMaterial.opacity <= 0 && dip.parent !== null) scene.remove(dip);
     light();
-    const dressing = [ornaments.part, garland.part, topper.part, base.part, gifts.part];
+    const dressing = [snow.part, ornaments.part, garland.part, topper.part, base.part, gifts.part];
     let bulbCount = 0;
     let bulbTriangles = 0;
     for (const s of strands.values()) {
@@ -333,6 +341,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     counts.limbs = tree.limbCount;
     counts.twigs = tree.twigCount;
     counts.hangs = tree.hangCount;
+    counts.snow = snow.part?.count ?? 0;
     counts.bulbs = bulbCount;
     counts.ornaments = ornaments.part?.count ?? 0;
     counts.garland = garland.part?.count ?? 0;
@@ -419,7 +428,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       for (const s of strands.values()) s.bulbs.dispose();
       strands.clear();
       room?.dispose();
-      for (const s of [ornaments, garland, topper, base, gifts]) s.part?.dispose();
+      for (const s of [snow, ornaments, garland, topper, base, gifts]) s.part?.dispose();
       dip.geometry.dispose();
       dipMaterial.dispose();
     },
