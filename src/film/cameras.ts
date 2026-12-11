@@ -114,17 +114,29 @@ export const STAR_LENS_UP = 0.2;
 /** Where the star stands in the frame of S09: this share of the frame's height below the top edge. */
 export const STAR_FROM_TOP = 0.15;
 
-/** How far a whip may start off its aim, in degrees below 0: no farther than where the left edge of the frame meets a point of the room. */
-function whipFrom(eye: V3, aim: V3, end: V3 | null, fov: number): number {
-  if (!end) return WHIP_FROM_DEG;
+/** The tree is whole in the first frame of a whip: its near side stands this far inside the frame's edge, in degrees. */
+export const WHIP_TREE_INSIDE_DEG = 1.5;
+
+/**
+ * How far a whip may start off its aim, in degrees below 0. No farther than where the whole tree is still in the frame,
+ * so the shot's first frame is already on its path and no frame of it is a wall alone; and no farther than where the
+ * left edge of the frame meets a point of the room (`end`), where the room has one.
+ */
+function whipFrom(eye: V3, aim: V3, end: V3 | null, fov: number, reach: number): number {
   const ax = aim[0] - eye[0], az = aim[2] - eye[2];
-  const ex = end[0] - eye[0], ez = end[2] - eye[2];
-  // The angle from the aim round to the point, to the lens's left, in the level plane.
-  const toEnd = exact.atan2(ax * ez - az * ex, ax * ex + az * ez) / RAD;
   const halfWide = exact.atan(exact.tan((fov * RAD) / 2) * ASPECT) / RAD;
-  // The point lies to the right of the aim, or behind the lens: nothing limits the whip.
-  if (!(toEnd < 0)) return WHIP_FROM_DEG;
-  return Math.max(WHIP_FROM_DEG, Math.min(0, toEnd + halfWide));
+  // The tree: half as wide, seen from the lens, as its reach at the aim's distance.
+  const treeHalf = exact.atan(reach / (exact.hypot(ax, az) || 1)) / RAD;
+  const tree = Math.min(0, -(halfWide - treeHalf - WHIP_TREE_INSIDE_DEG));
+  let from = Math.max(WHIP_FROM_DEG, tree);
+  if (end) {
+    const ex = end[0] - eye[0], ez = end[2] - eye[2];
+    // The angle from the aim round to the point, to the lens's left, in the level plane.
+    const toEnd = exact.atan2(ax * ez - az * ex, ax * ex + az * ez) / RAD;
+    // A point to the right of the aim, or behind the lens, limits nothing.
+    if (toEnd < 0) from = Math.max(from, Math.min(0, toEnd + halfWide));
+  }
+  return from;
 }
 
 /** The distance at which a tree of a height fills a share of the frame's height through a lens. */
@@ -258,7 +270,8 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
     case 'S15': {
       // Whip pan to the right that lands on the tree inside the first beat, then a slow orbit of about 10 degrees.
       const o = orbit(lerp(-5, 5, u), distanceFor(h, 0.66, fov), 1.3, h / 2);
-      const off = WHIP_FROM_DEG * (1 - easeOut(local / (WHIP_BEATS * beat)));
+      // The whip starts with the whole tree in the frame: the studio's wall alone is never the picture.
+      const off = whipFrom(o.position, o.target, null, fov, s.treeReach) * (1 - easeOut(local / (WHIP_BEATS * beat)));
       return make(o.position, panned(o.position, o.target, off), dist(o.position, o.target));
     }
     case 'S16': {
@@ -271,8 +284,9 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       const back = distanceFor(h, 0.66, fov);
       const eye: V3 = [lerp(-0.6, -0.2, u), 1.3, back];
       const aim: V3 = [0, h / 2, 0];
-      // The whip starts on the room: the left edge of its first frame is no farther left than the front end of the left wall.
-      const off = whipFrom(eye, aim, s.leftEnd, fov) * (1 - easeOut(local / (WHIP_BEATS * beat)));
+      // The whip starts on the room and on the tree: the left edge of its first frame is no farther left than the front
+      // end of the left wall, and the whole tree is in it.
+      const off = whipFrom(eye, aim, s.leftEnd, fov, s.treeReach) * (1 - easeOut(local / (WHIP_BEATS * beat)));
       return make(eye, panned(eye, aim, off), dist(eye, aim));
     }
     case 'S18':
