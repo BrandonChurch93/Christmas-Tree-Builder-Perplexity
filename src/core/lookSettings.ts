@@ -83,9 +83,14 @@ export const lookSettings = {
     fullAbovePx: 5,
     midAbovePx: 1.4,
     /** No more twigs than this are ever drawn in full, nearest first. */
-    fullMost: 70,
+    fullMost: 30,
     /** No more twigs than this are drawn at the lighter level or above it, nearest first. */
-    midMost: 1500,
+    midMost: 500,
+    /** Past these distances from the camera, in metres, no twig is drawn in full, and none at the lighter level. */
+    fullWithin: 0.5,
+    midWithin: 2.6,
+    /** The share of those two counts kept when a quality level asks for no detail at all. */
+    detailLeast: 0.25,
     /**
      * Sprays added beside every grown twig, so the crown is as full as the approved tree (T1): each turns away from
      * its twig by the first angle (degrees, to the side) and the second (up), and is this share of its length.
@@ -103,20 +108,20 @@ export const lookSettings = {
     /** A fill spray is shorter near the trunk line: this share of its length at the trunk, whole at this many metres out. */
     fillNarrow: [0.3, 0.42],
     colour: {
-      top: [0.013, 0.055, 0.021] as Rgb,
-      topYoung: [0.02, 0.078, 0.03] as Rgb,
-      under: [0.03, 0.075, 0.04] as Rgb,
+      top: [0.013, 0.043, 0.02] as Rgb,
+      topYoung: [0.02, 0.06, 0.027] as Rgb,
+      under: [0.028, 0.058, 0.036] as Rgb,
       band: [0.17, 0.22, 0.2] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.2, 0.145, 0.085] as Rgb,
-      stemDark: [0.05, 0.036, 0.026] as Rgb,
+      stem: [0.17, 0.105, 0.055] as Rgb,
+      stemDark: [0.07, 0.042, 0.026] as Rgb,
       bud: [0.24, 0.12, 0.05] as Rgb,
     },
     /** The glossy stripe along the top of a needle, and the plain highlight. */
-    stripe: 0.03,
+    stripe: 0.05,
     stripePower: 70,
-    gloss: 0.1,
-    glossPower: 48,
+    gloss: 0.2,
+    glossPower: 26,
     /** How much of the stripe and the highlight each level of detail keeps: small far needles would sparkle. */
     shine: [1, 0.3, 0.15],
     /** How much of the light behind a needle comes through it. */

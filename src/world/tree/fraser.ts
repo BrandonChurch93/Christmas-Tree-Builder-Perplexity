@@ -114,7 +114,7 @@ void main() {
     through = uThroughShare;
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
-    float ring = 0.5 + 0.5 * sin(along * 190.0 + vNeedle.x * 12.566);
+    float ring = 0.5 + 0.5 * sin(along * 420.0 + vNeedle.x * 12.566);
     albedo = mix(uStemDark, uStem, 0.35 + 0.65 * ring * ring);
     gloss = 0.04;
   } else {
@@ -222,10 +222,14 @@ export function drawnTwigs(tree: GrownTree): Float32Array {
  * Sorts twigs into levels of detail for a camera. `eye` is the camera in the tree's own space,
  * `pxPerMetreAtOne` is how many pixels a metre covers at a distance of one metre.
  * Writes the level of each twig. No more than `fullMost` twigs are full and no more than `midMost` are lighter
- * or full, nearest first.
+ * or full, nearest first, and none past the distances the look settings give. `detail` is the level's ask, 0 to 1.
  */
-export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array): Uint8Array {
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1): Uint8Array {
   const F = lookSettings.fraser;
+  // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, fewer are lighter.
+  const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
+  const fullMost = Math.round(F.fullMost * keep);
+  const midMost = Math.round(F.midMost * keep);
   const near: { i: number; d: number }[] = [];
   for (let i = 0; i < count; i += 1) {
     const o = i * TWIG_FLOATS;
@@ -234,7 +238,9 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
     const y = twigs[o + 1]! + twigs[o + 4]! * half - eye[1];
     const z = twigs[o + 2]! + twigs[o + 5]! * half - eye[2];
     const d = Math.max(0.02, Math.sqrt(x * x + y * y + z * z));
-    const level = twigLevel((F.needleWidth * pxPerMetreAtOne) / d);
+    // Size on screen picks the level, and distance caps it: past these distances no twig is full, or lighter.
+    const bySize = twigLevel((F.needleWidth * pxPerMetreAtOne) / d);
+    const level = d > F.midWithin ? 2 : d > F.fullWithin && bySize === 0 ? 1 : bySize;
     out[i] = level;
     if (level < 2) near.push({ i, d });
   }
@@ -242,9 +248,9 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   let full = 0;
   for (let k = 0; k < near.length; k += 1) {
     const i = near[k]!.i;
-    if (k >= F.midMost) out[i] = 2;
+    if (k >= midMost) out[i] = 2;
     else if (out[i] === 0) {
-      if (full >= F.fullMost) out[i] = 1;
+      if (full >= fullMost) out[i] = 1;
       full += 1;
     }
   }
@@ -259,6 +265,8 @@ export interface FraserTwigs {
   /** Triangles of one twig at each level, averaged over the variants. */
   perTwig: [number, number, number];
   setLevel(level: number): void;
+  /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
+  setDetail(detail: number): void;
   dispose(): void;
 }
 
@@ -347,16 +355,17 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const inverse = new THREE.Matrix4();
   const size = new THREE.Vector2();
   let key = '';
+  let detail = 1;
   const sort = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
     inverse.copy(drawer.matrixWorld).invert();
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
     const px = (height * camera.projectionMatrix.elements[5]!) / 2;
-    const now = `${eye.x},${eye.y},${eye.z},${px}`;
+    const now = `${eye.x},${eye.y},${eye.z},${px},${detail}`;
     if (now === key) return;
     key = now;
-    sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels);
+    sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail);
     for (const b of batches) b.n = 0;
     for (let i = 0; i < count; i += 1) {
       const b = batches[levels[i]! * F.variants + variantOf[i]!]!;
@@ -415,6 +424,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     perTwig,
     setLevel(level) {
       shared.uLevel.value = level;
+    },
+    setDetail(next) {
+      detail = next;
     },
     dispose() {
       for (const b of batches) {

@@ -40,6 +40,7 @@ export const VIEWS = [
   { id: 'spray', key: 'T1c', size: [1600, 893], study: 'spray', note: 'one spray on a dark ground' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([0.03, -0.035, 0.17], [0.0, 0.004, 0.0], 24, 0.002), note: 'a twig of the spray from the side and a little below' },
   { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: 'the whole bare Fraser fir on a dark ground' },
+  { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', camera: outside([-0.325, 0.981, 0.347], 0.2, 24, 0.006, -14, 6), note: 'the hook camera of m1 on the bare tree in the study' },
 ];
 
 /** The newest source file that is newer than the build in dist/, or null when the build is current. */

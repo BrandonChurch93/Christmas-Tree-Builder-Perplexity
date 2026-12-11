@@ -116,11 +116,34 @@ describe('the Fraser fir twigs on a tree', () => {
     expect(far.every((l) => l === 2)).toBe(true);
   });
 
-  it('keeps the tree inside every quality level when all its twigs are far, and inside the high level at its most', () => {
+  it('caps the close levels by distance and by the detail a quality level asks', () => {
+    // A huge needle on screen, as a long lens gives: size alone would make every twig full.
+    const eye: [number, number, number] = [0.2, 1.2, 0.7];
+    const long = sortTwigs(twigs, count, eye, 1e6, new Uint8Array(count));
+    for (let i = 0; i < count; i += 1) {
+      const d = Math.hypot(twigs[i * 7]! - eye[0], twigs[i * 7 + 1]! - eye[1], twigs[i * 7 + 2]! - eye[2]);
+      if (d > F.midWithin) expect(long[i]).toBe(2);
+      else if (d > F.fullWithin) expect(long[i]).toBeGreaterThanOrEqual(1);
+    }
+    const tallyOf = (levels: Uint8Array) => {
+      const t = [0, 0, 0];
+      for (const l of levels) t[l]! += 1;
+      return t;
+    };
+    const best = tallyOf(long);
+    const least = tallyOf(sortTwigs(twigs, count, eye, 1e6, new Uint8Array(count), 0));
+    expect(least[0]).toBeLessThanOrEqual(Math.round(F.fullMost * F.detailLeast));
+    expect(least[0]! + least[1]!).toBeLessThanOrEqual(Math.round(F.midMost * F.detailLeast));
+    expect(least[0]! + least[1]!).toBeLessThan(best[0]! + best[1]!);
+  });
+
+  it('keeps the tree inside every quality level when all its twigs are far, and a close frame near three wide ones', () => {
     const built = buildFraserTwigs(tree, F.modelSeed);
     expect(built.trianglesFar).toBeLessThan(config.levels.low.maxTriangles * 0.7);
     const most = F.fullMost * built.perTwig[0] + (F.midMost - F.fullMost) * built.perTwig[1] + (count - F.midMost) * built.perTwig[2];
     expect(most).toBeLessThan(config.levels.high.maxTriangles * 0.85);
+    // The cost of the closest frame there can be, beside the whole tree far away.
+    expect(most / built.trianglesFar).toBeLessThan(3.2);
     built.dispose();
   });
 });
