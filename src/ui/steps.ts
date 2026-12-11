@@ -5,6 +5,7 @@
 import { colourHex, lampName, type Catalogue, type Design } from '../app/design';
 import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
+import { CANDLE, lightStops, stopOf } from './amount';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -63,10 +64,12 @@ const seg = (a: string, label: string, items: readonly { v: string | number; nam
   `<div class="seg" role="group" aria-label="${esc(label)}">${items
     .map((i) => `<button type="button" class="${i.v === sel ? 'on' : ''}" aria-pressed="${i.v === sel}" data-a="${a}" data-v="${esc(i.v)}">${esc(i.name)}</button>`)
     .join('')}</div>`;
-const slider = (a: string, label: string, value: number, min: number, max: number, step: number, low: string, high: string): string => {
+const slider = (a: string, label: string, value: number, min: number, max: number, step: number, low: string, high: string, says?: string): string => {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
-  return `<div class="sld"><span>${esc(low)}</span><input type="range" data-a="${a}" aria-label="${esc(label)}" min="${min}" max="${max}" step="${step}" value="${value}" style="--pct:${pct.toFixed(2)}%"><span>${esc(high)}</span></div>`;
+  return `<div class="sld"><span>${esc(low)}</span><input type="range" data-a="${a}" aria-label="${esc(label)}"${says === undefined ? '' : ` aria-valuetext="${esc(says)}"`} min="${min}" max="${max}" step="${step}" value="${value}" style="--pct:${pct.toFixed(2)}%"><span>${esc(high)}</span></div>`;
 };
+/** The amount in words: the lights, the candles, or that there are none. The slider on the Lights step runs over the stops of src/ui/amount.ts by their place. */
+export const amountText = (d: Pick<Design, 'bulb' | 'lights'>): string => (d.bulb === CANDLE ? copy.lights.candleCount(d.lights) : copy.lights.count(d.lights));
 const toggle = (a: string, v: string | number, text: string, on: boolean): string =>
   `<button class="tg" type="button" role="switch" aria-checked="${on}" data-a="${a}" data-v="${esc(v)}"><span>${esc(text)}</span><span class="switch${on ? ' on' : ''}"></span></button>`;
 const acts = (label: string, a: string, next: string): string =>
@@ -102,7 +105,7 @@ export function headRight(s: PanelState, ctx: Ctx): string {
     case 'Tree':
       return cat.species.find((x) => x.id === d.species)?.name ?? '';
     case 'Lights':
-      return noStrand(d) ? copy.stats.colourWheel : copy.lights.count(d.lights);
+      return noStrand(d) ? copy.stats.colourWheel : amountText(d);
     case 'Ornaments':
       return copy.ornaments.count(d.ornaments.length);
     case 'Garland':
@@ -121,7 +124,7 @@ export function headRight(s: PanelState, ctx: Ctx): string {
 /** The words a drag of a slider changes without the step being drawn again, by the name of their place in the markup. */
 export function liveText(s: PanelState, ctx: Ctx): Record<string, string> {
   const d = s.design;
-  return { head: headRight(s, ctx), lights: copy.lights.count(d.lights), rows: copy.garland.rowsCount(d.rows), lamps: lampName(d.lamps) };
+  return { head: headRight(s, ctx), lights: amountText(d), rows: copy.garland.rowsCount(d.rows), lamps: lampName(d.lamps) };
 }
 
 /** The ornament the Ornaments step shows as chosen: the selected one on the tree, or the one to hang next. */
@@ -182,7 +185,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
               'strip',
               2,
             )}</div>`,
-          `<div class="grp">${sub(copy.lights.amount, copy.lights.count(d.lights), '', 'lights')}${slider('lights', copy.lights.amount, d.lights, cat.lightAmount.min, cat.lightAmount.max, cat.lightAmount.step, copy.lights.amountLow, copy.lights.amountHigh)}</div>` +
+          `<div class="grp">${sub(copy.lights.amount, amountText(d), '', 'lights')}${slider('lights', copy.lights.amount, stopOf(lightStops(cat, d.bulb), d.lights), 0, lightStops(cat, d.bulb).length - 1, 1, copy.lights.amountLow, copy.lights.amountHigh, amountText(d))}</div>` +
             `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion)}</div>`,
           acts(SURPRISE.label, SURPRISE.a, next),
         )

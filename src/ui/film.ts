@@ -137,7 +137,7 @@ export function createFilmInterface(host: FilmHost): FilmShow {
       changeView: () => undefined,
       play: () => undefined,
       touch: () => undefined,
-      photo: () => ({ url: '', width: 0, height: 0 }),
+      photo: () => Promise.resolve({ url: '', width: 0, height: 0 }),
       stats: () => ({ fps: 0, level: '', triangles: 0 }),
       // The scene answers in the page's pixels; the interface is laid out in its own window and scaled to the page.
       place: (at) => {

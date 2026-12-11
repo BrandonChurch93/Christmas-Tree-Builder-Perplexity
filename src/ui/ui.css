@@ -213,12 +213,14 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 #photo{position:absolute;inset:0;z-index:30;display:none}
 #photo .pill.back{position:absolute;top:var(--inset);left:var(--inset);padding-right:.5rem}
 #photo .pill.lo{position:absolute;top:var(--inset);right:var(--inset)}
+/* The guide: the four corner marks stand on the rectangle the page works out (--gx, --gy, --gw, --gh; src/ui/mount.ts). */
+#photo .corners{position:absolute;left:var(--gx,5.5rem);top:var(--gy,5.5rem);width:var(--gw,calc(100% - 11rem));height:var(--gh,calc(100% - 13.25rem))}
 #photo .corners i{position:absolute;width:1.75rem;height:1.75rem;border:1.5px solid rgba(244,236,221,.6)}
-#photo .corners i:nth-child(1){left:5.5rem;top:5.5rem;border-right:0;border-bottom:0}
-#photo .corners i:nth-child(2){right:5.5rem;top:5.5rem;border-left:0;border-bottom:0}
-#photo .corners i:nth-child(3){left:5.5rem;bottom:7.75rem;border-right:0;border-top:0}
-#photo .corners i:nth-child(4){right:5.5rem;bottom:7.75rem;border-left:0;border-top:0}
-#photo .cap{position:absolute;left:7rem;bottom:9rem;display:flex;flex-direction:column;gap:.3rem;text-shadow:0 1px .75rem rgba(0,0,0,.8)}
+#photo .corners i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}
+#photo .corners i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+#photo .corners i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}
+#photo .corners i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+#photo .cap{position:absolute;left:calc(var(--gx,5.5rem) + 1.5rem);bottom:calc(100% - var(--gy,5.5rem) - var(--gh,0px) + 1.25rem);max-width:calc(var(--gw,100%) - 3rem);display:flex;flex-direction:column;gap:.3rem;text-shadow:0 1px .75rem rgba(0,0,0,.8)}
 #photo .cap b{font-family:var(--font-display);font-weight:400;font-size:2rem;line-height:1.1;letter-spacing:.005em;color:var(--ink)}
 #photo .cap span{font-size:.75rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2)}
 #photo .bar{position:absolute;left:50%;bottom:1.75rem;transform:translateX(-50%);display:flex;align-items:center;gap:1.75rem;height:4.75rem;padding:0 1.25rem;border-radius:999px;
@@ -306,9 +308,7 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 [data-layout="compact"] .pill.stats{padding:0 .9rem 0 .8rem;gap:.45rem;font-size:.8125rem;letter-spacing:.06em}
 [data-layout="compact"] .grp{margin-top:.85rem}
 [data-layout="compact"] #photo .pill.lo .txt{display:block}
-[data-layout="compact"] #photo .corners i:nth-child(1),[data-layout="compact"] #photo .corners i:nth-child(3){left:4rem}
-[data-layout="compact"] #photo .corners i:nth-child(2),[data-layout="compact"] #photo .corners i:nth-child(4){right:4rem}
-[data-layout="compact"] #photo .cap{left:5.25rem;bottom:8.6rem}
+[data-layout="compact"] #photo .cap{left:calc(var(--gx,4rem) + 1.25rem)}
 [data-layout="compact"] #photo .cap b{font-size:1.625rem}
 [data-layout="compact"] .ld h1{font-size:4.5rem}
 
@@ -387,11 +387,7 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 [data-layout="sheet"] #photo .pill.lo .txt{display:none}
 [data-layout="sheet"] #photo .pill.back .txt{display:block}
 [data-layout="sheet"] #photo .corners i{width:1.25rem;height:1.25rem}
-[data-layout="sheet"] #photo .corners i:nth-child(1){left:1.25rem;top:4.75rem}
-[data-layout="sheet"] #photo .corners i:nth-child(2){right:1.25rem;top:4.75rem}
-[data-layout="sheet"] #photo .corners i:nth-child(3){left:1.25rem;bottom:8.5rem}
-[data-layout="sheet"] #photo .corners i:nth-child(4){right:1.25rem;bottom:8.5rem}
-[data-layout="sheet"] #photo .cap{left:2rem;right:2rem;bottom:9.4rem}
+[data-layout="sheet"] #photo .cap{left:calc(var(--gx,1.25rem) + .75rem);bottom:calc(100% - var(--gy,4.75rem) - var(--gh,0px) + .9rem);max-width:calc(var(--gw,100%) - 1.5rem)}
 [data-layout="sheet"] #photo .cap b{font-size:1.625rem}
 [data-layout="sheet"] #photo .bar{left:.75rem;right:.75rem;bottom:1.25rem;transform:none;justify-content:space-between;gap:.5rem;padding:0 .75rem;height:5rem;border-radius:1.5rem}
 [data-layout="sheet"] #photo .seg.frame{min-width:0}
@@ -524,7 +520,11 @@ label.tile{display:block;position:relative}
 #app.film,#app.film *,#app.film *::before,#app.film *::after{transition:none !important;animation:none !important;caret-color:transparent}
 #app.film #hint,#app.film #toast,#app.film #menu,#app.film #ask,#app.film #photo,#app.film #flash,#app.film #shade,#app.film #loader{display:none !important}
 #app.film #marker.show{opacity:var(--film-tag,1)}
-#app[data-film="lightsOut"] #panel,#app[data-film="lightsOut"] #marker,#app[data-film="lightsOut"] #hud-tl,#app[data-film="lightsOut"] #hud-bl,#app[data-film="lightsOut"] #hud-br,#app[data-film="lightsOut"] #hud-tr>:not(#btn-out){display:none}
-#app[data-film="photoButton"] #panel,#app[data-film="photoButton"] #marker,#app[data-film="photoButton"] #hud-tl,#app[data-film="photoButton"] #hud-bl,#app[data-film="photoButton"] #hud-br,#app[data-film="photoButton"] #hud-tr>:not(:last-child),#app[data-film="photoButton"] #hud-tr>:last-child>:not([data-a="photo"]){display:none}
+#app[data-film="lightsOut"] #panel,#app[data-film="lightsOut"] #marker,#app[data-film="lightsOut"] #hud-tl,#app[data-film="lightsOut"] #hud-bl,#app[data-film="lightsOut"] #hud-br{display:none}
+/* A control drawn alone keeps its own place in the full bar: the others keep their room and are not drawn. */
+#app[data-film="lightsOut"] #hud-tr>:not(#btn-out),#app[data-film="photoButton"] #hud-tr>:not(:last-child){visibility:hidden}
+#app[data-film="photoButton"] #panel,#app[data-film="photoButton"] #marker,#app[data-film="photoButton"] #hud-tl,#app[data-film="photoButton"] #hud-bl,#app[data-film="photoButton"] #hud-br,#app[data-film="photoButton"] #hud-tr>:last-child>:not([data-a="photo"]){display:none}
+/* The pill closes round the camera button alone; the two buttons beside it in the full bar (2.25rem each) keep their room. */
+#app[data-film="photoButton"] #hud-tr>:last-child{margin-right:4.5rem}
 #app[data-film="photoButton"] #hud-tr [data-a="photo"]{transform:scale(calc(1 - .12*var(--film-press,0)));background:rgba(240,206,147,calc(.3*var(--film-press,0)));box-shadow:0 0 0 calc(.1875rem*var(--film-press,0)) rgba(240,206,147,.35)}
 

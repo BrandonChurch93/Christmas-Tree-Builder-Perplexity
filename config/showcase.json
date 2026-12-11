@@ -87,6 +87,10 @@
     ],
     "minTouchPx": 44
   },
+  "typefaces": {
+    "display": "Boska",
+    "interface": "Satoshi"
+  },
   "formats": {
     "preview": {
       "width": 960,
@@ -210,7 +214,7 @@
       "screenshot": "Christmas Tree Builder - Screenshot NN - <plain description> - <Resolution>"
     },
     "nextPreview": 3,
-    "nextScreenshot": 42
+    "nextScreenshot": 47
   },
   "defaults": {
     "species": "fraser",
@@ -334,6 +338,12 @@
       "max": 800,
       "step": 50,
       "default": 400
+    },
+    "candleAmount": {
+      "min": 12,
+      "max": 48,
+      "step": 4,
+      "default": 24
     },
     "lightMotions": [
       {

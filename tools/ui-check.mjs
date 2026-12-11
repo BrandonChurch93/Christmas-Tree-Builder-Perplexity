@@ -290,6 +290,43 @@ try {
   const back = await facts();
   check('a drag of the amount slider is one undo step', dragged.design.lights !== keyed.design.lights && back.design.lights === keyed.design.lights, `${keyed.design.lights}, dragged to ${dragged.design.lights}, one undo gives ${back.design.lights}`);
 
+  // The stops come from the config: 0, which reads as no lights, then catalogue.lightAmount for a strand bulb, and
+  // catalogue.candleAmount for the Candle bulb. A change between the two keeps the slider's place and the count follows.
+  const amounts = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).catalogue;
+  const amountSays = () => page.evaluate(() => ({ text: document.querySelector('#content [data-em="lights"]')?.textContent ?? '', at: Number(document.querySelector('#content input[data-a="lights"]').value), max: Number(document.querySelector('#content input[data-a="lights"]').max), says: document.querySelector('#content input[data-a="lights"]').getAttribute('aria-valuetext') }));
+  const strand = amounts.bulbs.find((b) => b.id !== 'candle').id;
+  await page.click(`#content [data-a="bulb"][data-v="${strand}"]`);
+  await settle();
+  await page.locator('#content input[data-a="lights"]').focus();
+  await page.keyboard.press('Home');
+  await settle();
+  const none = { ...(await amountSays()), design: (await facts()).design };
+  await page.click('#content [data-a="bulb"][data-v="candle"]');
+  await settle();
+  const fewest = { ...(await amountSays()), design: (await facts()).design };
+  await page.locator('#content input[data-a="lights"]').focus();
+  await page.keyboard.press('End');
+  await settle();
+  const most = { ...(await amountSays()), design: (await facts()).design };
+  await page.click(`#content [data-a="bulb"][data-v="${strand}"]`);
+  await settle();
+  const lavish = { ...(await amountSays()), design: (await facts()).design };
+  check(
+    'the amount slider stands on the stops of the config: 0 reads as no lights, candles have their own, and a change of bulb keeps its place',
+    none.design.lights === 0 && /no lights/i.test(none.text) && none.at === 0 && none.max === 1 + (amounts.lightAmount.max - amounts.lightAmount.min) / amounts.lightAmount.step &&
+      fewest.design.lights === amounts.candleAmount.min && fewest.at === 0 && fewest.max === (amounts.candleAmount.max - amounts.candleAmount.min) / amounts.candleAmount.step && /candle/i.test(fewest.text) &&
+      most.design.lights === amounts.candleAmount.max && most.at === most.max &&
+      lavish.design.lights === amounts.lightAmount.max && lavish.at === lavish.max,
+    `"${none.text}" at stop ${none.at} of ${none.max}; candles "${fewest.text}" at stop ${fewest.at} of ${fewest.max}; at the end "${most.text}"; back on ${strand} "${lavish.text}" at stop ${lavish.at} of ${lavish.max}`,
+  );
+  // Back to where the slider stood, by undo.
+  for (let i = 0; i < 8 && ((await facts()).design.lights !== back.design.lights || (await facts()).design.bulb !== back.design.bulb); i++) {
+    await page.keyboard.press('Control+z');
+    await settle(120);
+  }
+  const restored = await facts();
+  check('undo brings the amount and the bulb back', restored.design.lights === back.design.lights && restored.design.bulb === back.design.bulb, `${restored.design.lights} ${restored.design.bulb}`);
+
   }
   await page.click('#rail [data-v="Ornaments"]');
   const before = await facts();
@@ -333,9 +370,38 @@ try {
   await settle();
   const caption = await page.evaluate(() => document.getElementById('cap-s').textContent);
   check('the photo caption on Aluminum names the color wheel', /color wheel/i.test(caption) && !/\b1 light\b/.test(caption), caption);
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#photo .shutter')]);
-  const photo = await facts();
-  check('the shutter saves a PNG named for the app and its size', /^Christmas Tree Builder - Photo - \d+x\d+\.png$/.test(download.suggestedFilename()) && photo.state === 'photo', download.suggestedFilename());
+  // The three frames are formats of the config: the guide has the format's shape and stands clear of the controls,
+  // nothing else covers the picture, and Save image saves the guide at the format's own size in pixels.
+  const formats = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).formats;
+  for (const [frame, format] of Object.entries({ Wide: 'hd', Square: 'square', Tall: 'tall' })) {
+    await page.click(`#frames [data-v="${frame}"]`);
+    await settle();
+    const g = await page.evaluate(() => {
+      const box = (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom };
+      };
+      return {
+        guide: box(document.querySelector('#photo .corners')),
+        back: box(document.getElementById('btn-back')),
+        bar: box(document.querySelector('#photo .bar')),
+        over: [...document.querySelectorAll('#panel, .hud, #hint')].filter((el) => el.getClientRects().length > 0).length,
+        win: { w: innerWidth, h: innerHeight },
+      };
+    });
+    const want = formats[format];
+    const clear = g.guide.y >= g.back.b && g.guide.b <= g.bar.y && g.guide.x >= 0 && g.guide.r <= g.win.w;
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#photo .shutter')]);
+    const file = readFileSync(await download.path());
+    const png = file.subarray(1, 4).toString() === 'PNG';
+    const size = { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
+    const photo = await facts();
+    check(
+      `photo mode, ${frame}: the guide has the shape of formats.${format}, clear of the controls, and Save image saves it at ${want.width} by ${want.height}`,
+      Math.abs(g.guide.w / g.guide.h - want.width / want.height) < 0.005 && clear && g.over === 0 && png && size.width === want.width && size.height === want.height && download.suggestedFilename() === `Christmas Tree Builder - Photo - ${want.width}x${want.height}.png` && photo.state === 'photo',
+      `guide ${g.guide.w.toFixed(1)} by ${g.guide.h.toFixed(1)} at ${g.guide.x.toFixed(1)}, ${g.guide.y.toFixed(1)} in ${g.win.w} by ${g.win.h}, the pills end at ${g.back.b.toFixed(0)} and the bar begins at ${g.bar.y.toFixed(0)}; ${g.over} other parts over the picture; file "${download.suggestedFilename()}", ${size.width} by ${size.height} px inside`,
+    );
+  }
   await page.click('#photo [data-a="share"]');
   await settle();
   const share = await page.evaluate(() => ({ toast: document.getElementById('toast').textContent, link: document.querySelector('#toast input')?.value ?? '' }));

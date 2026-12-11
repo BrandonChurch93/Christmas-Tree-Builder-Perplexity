@@ -78,7 +78,7 @@ Use neutral file names, consistent formatting and full-detail crops where they s
 
 See `kit/shared/quality-bar.md`, rules 28 to 37.
 
-What is missing, stated plainly: the comparison sets (`anchors/` with Delivered and Sent back pictures, and `anchors/SENT-BACK.md`) do not exist in `studio-workflow` at commit `sharedRules.commit`, and this chat runs without agents until Brandon says otherwise, so there are no fresh reviewers. By rule 37, until that is fixed the build uses rule 35 and Brandon's eye:
+What is missing, stated plainly: the comparison sets (`anchors/` with Delivered and Sent back pictures, and `anchors/SENT-BACK.md`) do not exist in `studio-workflow` at commit `sharedRules.commit`, and, though Brandon said yes to a team on Dec 11, 2026, no agent has been set to review yet, so there are no fresh reviewers so far. By rule 37, until that is fixed the build uses rule 35 and Brandon's eye:
 
 - A placeholder anywhere in a unit holds its score at 4 or less. An open severe fault holds it at 6 or less.
 - Above that, the builder gives its own reading against the approved picture and marks it "builder's own reading, not reviewed". It is never reported as a reviewed score.
@@ -135,7 +135,7 @@ The portfolio screenshot is the hero wide of the Classic Red and Gold tree at S1
 
 See `kit/shared/quality-bar.md`, rules 1 to 5 and 11 to 15, and `kit/shared/HOUSE-RULES.md`, Seeing the work. Use the exact QUALITY CHECK in shared rules 18 to 27.
 
-Quality hours: not picked. Brandon picks 12, 24 or 36 [HOUSE-RULES 3]. He was asked on Dec 10, 2026. Until he answers, the clock counts quality time and no limit is stated as his.
+Quality hours: 36, taken by Brandon on Dec 11, 2026, 10:38 AM MT from the choice of 12, 24 or 36 [HOUSE-RULES 3]. He was asked on Dec 10, 2026; his words, and Partner's reading of them, are in `kit/PROGRESS.md` under Notes from Brandon. The clock starts when the first scene has no placeholder left.
 
 ## What to do with a critic's issues
 

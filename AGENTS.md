@@ -34,7 +34,7 @@ Everything else is yours. When two readings are possible, take the one that make
 ## Memory
 
 - You have no memory between tasks or after a compaction. `kit/PROGRESS.md` is your memory.
-- At the start of every task and after every compaction, read from disk: `kit/PROGRESS.md`, every file in `kit/addenda/`, `kit/shared/HOUSE-RULES.md`, `kit/shared/quality-bar.md`, then the "Read first" files of the current phase. A loaded skill is dropped at compaction; load it again.
+- At the start of every task and after every compaction, read from disk: `kit/PROGRESS.md`, every file in `kit/addenda/`, `kit/shared/HOUSE-RULES.md`, `kit/shared/quality-bar.md`, then the "Read first" files of the current phase. A loaded skill is dropped at compaction; load it again. Since Dec 11, 2026, on Brandon's yes, a compaction inside a task is handled this way: the lead first reads its short state file (`out/work/state_run_*.txt`, written as the task goes), then the Status and the newest Session log entry of `kit/PROGRESS.md`, then only the kit sections the step in hand needs, and it records what was read, when, and what came first. The read at the start of every task is unchanged.
 - Every number the kit sets lives in `config/showcase.json` and is read from there. Kit files name the key, not the value. Never trust a number you remember.
 - Log what you tried, measured and decided, and why. Label claims MEASURED, STATED or UNKNOWN [HOUSE-RULES.md rule 18].
 - If it matters, commit and push it.
@@ -66,7 +66,7 @@ The final film needs its music. Music is a later stage that opens on Brandon's w
 
 ### The clock
 
-- The only clock is the quality clock: `quality.hours`. Brandon has not picked it yet. He was asked on the date in `quality.hoursAskedOn`. Until he picks, the clock measures quality time and states no limit; no status may present a limit as his. Its rules are `kit/shared/quality-bar.md`, rules 6 to 10: it runs only while quality work is being done, starts when the first scene has no placeholder left, holds back half of its hours for the finished film [HOUSE-RULES.md rule 3], and never stops the build work.
+- The only clock is the quality clock: `quality.hours`. Brandon took the recommended 36 hours on Dec 11, 2026, 10:38 AM MT (he was asked on the date in `quality.hoursAskedOn`; his words, and Partner's reading of them, are in `kit/PROGRESS.md` under Notes from Brandon). Its rules are `kit/shared/quality-bar.md`, rules 6 to 10: it runs only while quality work is being done, starts when the first scene has no placeholder left, holds back half of its hours for the finished film [HOUSE-RULES.md rule 3], and never stops the build work.
 - `npm run clock` keeps `kit/CLOCK.json` and prints, in plain words, quality hours used and left, the project's score and the lowest scene.
 - Only the lead ticks it, at every status.
 
@@ -81,7 +81,7 @@ The final film needs its music. Music is a later stage that opens on Brandon's w
 Nothing waits without a limit, and waiting is polling. While you wait, tick the clock and post every status that falls due.
 
 - Jobs: log every long job under "Running jobs" with its expected time. Past `limits.jobOverrunFactor` times that, stop it, log it, and start it once more in smaller chunks. After a second overrun it becomes an open item and the best output that exists is used.
-- Agents: this chat runs without a team until Brandon says to use one (`kit/PROGRESS.md`, "For Brandon to decide"). When agents are in use, every agent goes under "Running agents" when it starts. Its brief states its time limit (`limits.agentWaitMinutes`) and tells it to return what it has at the limit. A build agent pushes its work and its newest looks to its own branch at least every `limits.agentHeartbeatMinutes` minutes. A silent agent is replaced once, starting from what it pushed; then you do the work yourself or drop it and log it.
+- Agents: a team is in use since Dec 11, 2026, on Brandon's yes (`kit/PROGRESS.md`, Notes from Brandon; `kit/shared/quality-bar.md`, rules 46 to 54). The lead builds nothing: it merges the teams' work, runs the checks, keeps the clock and sends the statuses, and only the lead writes to main. No more than `limits.agentsAtOnce` agents run at once. Every agent goes under "Running agents" when it starts. Its brief states its time limit (`limits.agentWaitMinutes`) and tells it to return what it has at the limit. A build agent pushes its work and its newest looks to its own branch at least every `limits.agentHeartbeatMinutes` minutes. A silent agent is replaced once, starting from what it pushed; then you do the work yourself or drop it and log it.
 - Agents do not survive a task. A new task fetches their branches and restarts what is left.
 - A failing tool call gets `limits.toolRetries` tries, then a substitute or an open item. A failed push or publish after Phase 0 is logged and retried at the next commit.
 - When you need something only Brandon can give, follow `kit/shared/HOUSE-RULES.md`, Waiting on Brandon, rules 22 and 23: ask in this chat, send Partner one line, keep working on whatever is not blocked.
