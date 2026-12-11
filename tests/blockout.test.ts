@@ -59,6 +59,7 @@ describe('the blockout', () => {
       b.setDesign(repairDesign({ ...first, room: room.id }, cat, config.defaults));
       expect(b.counts.room).toBe(room.id);
       expect(b.scene.children.filter((o) => o.userData.part === 'room')).toHaveLength(1);
+      expect(b.scene.children.find((o) => o.userData.part === 'room')!.userData.room).toBe(room.id);
       expect(b.scene.children.find((o) => o.userData.part === 'tree')).toBe(treeBefore);
     }
     for (const s of cat.species) {
@@ -69,7 +70,11 @@ describe('the blockout', () => {
         expect(b.counts.twigs).toBe(tree.twigCount);
         expect(b.counts.bulbs).toBe(s.id === 'aluminum' ? 0 : 250);
         expect(b.scene.children.filter((o) => o.userData.part === 'tree')).toHaveLength(1);
-        expect(b.scene.children.filter((o) => o.userData.part === 'bulbs')).toHaveLength(s.id === 'aluminum' ? 0 : 1);
+        const drawnTree = b.scene.children.find((o) => o.userData.part === 'tree')!;
+        expect([drawnTree.userData.species, drawnTree.userData.heightFt]).toEqual([s.id, h]);
+        const drawnBulbs = b.scene.children.filter((o) => o.userData.part === 'bulbs') as THREE.InstancedMesh[];
+        expect(drawnBulbs).toHaveLength(s.id === 'aluminum' ? 0 : 1);
+        if (drawnBulbs[0]) expect(drawnBulbs[0].count).toBe(250);
       }
     }
     b.setDesign(repairDesign({ ...first, lights: 0 }, cat, config.defaults));

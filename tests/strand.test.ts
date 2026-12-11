@@ -42,6 +42,9 @@ describe('the strand of lights', () => {
   });
 
   it('keeps every bulb inside the tips of the branches, between the lowest and the highest whorl', () => {
+    // Pushed a little way into the tree: more than a bulb's width, less than a hand's.
+    expect(STRAND_INSET).toBeGreaterThanOrEqual(0.02);
+    expect(STRAND_INSET).toBeLessThanOrEqual(0.1);
     for (const tree of trees) {
       const strand = windStrand(tree, cat.lightAmount.max, SEED);
       for (let i = 0; i < strand.count; i += 1) {
@@ -51,6 +54,8 @@ describe('the strand of lights', () => {
         expect(p.y, `${tree.species} ${tree.heightFt} #${i}`).toBeLessThanOrEqual(tree.highest + 0.01);
         // Inside the outline at its own height, by about the inset. Near the tip the wire hugs the leader.
         expect(from, `${tree.species} ${tree.heightFt} #${i}`).toBeLessThanOrEqual(Math.max(0.045, reachAt(tree, p.y - 0.01) - STRAND_INSET + 0.02));
+        // And inside the outline itself, whatever the inset is set to.
+        expect(from, `${tree.species} ${tree.heightFt} #${i}`).toBeLessThanOrEqual(Math.max(0.045, reachAt(tree, p.y - 0.01) - 0.01));
         expect(from).toBeGreaterThan(0.015);
       }
     }
