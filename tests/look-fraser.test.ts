@@ -1,11 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { lookSettings } from '../src/core/lookSettings';
+import { lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
 import { drawnTwigs, sortTwigs, twigLevel, buildFraserTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
+import { buildTree } from '../src/world/tree/build';
+import { buildStandInTree } from '../src/world/tree/standin';
 import { KIND_BUD, KIND_FLAT_NEEDLE, KIND_NEEDLE, KIND_STEM, makeTwig } from '../src/world/tree/twig';
 
 const F = lookSettings.fraser;
+
+describe('the switch for the real Fraser fir', () => {
+  it('is off until it is asked for, and the address of the page asks for it by name, in a list, or with all', () => {
+    expect(F.real).toBe(false);
+    lookFromAddress('?scene=blockout');
+    expect(F.real).toBe(false);
+    lookFromAddress('?look=other');
+    expect(F.real).toBe(false);
+    lookFromAddress('?look=other,fraser');
+    expect(F.real).toBe(true);
+    setLook('fraser', false);
+    lookFromAddress('?look=all');
+    expect(F.real).toBe(true);
+    setLook('fraser', false);
+    expect(F.real).toBe(false);
+  });
+
+  it('draws the stand-in blades while off and the real needles while on, behind the same call', () => {
+    const tree = growTree('fraser', 7.5, config.seed);
+    const off = buildTree(tree);
+    const plain = buildStandInTree(tree);
+    expect(off.triangles).toBe(plain.triangles);
+    plain.dispose();
+    setLook('fraser', true);
+    const on = buildTree(tree);
+    setLook('fraser', false);
+    expect(off.group.getObjectByName('fraser twigs')).toBeUndefined();
+    expect(on.group.getObjectByName('fraser twigs')).toBeDefined();
+    expect(on.triangles).toBeGreaterThan(off.triangles);
+    expect(on.group.children.length).toBe(off.group.children.length);
+    off.dispose();
+    on.dispose();
+  });
+});
 
 describe('the Fraser fir twig model', () => {
   it('makes the same twig twice, and a different twig for each variant', () => {

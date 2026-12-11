@@ -4,7 +4,7 @@
 // Red and Gold theme in the Fireside Living Room, and fixed cameras that match the framing of the approved pictures.
 // The cameras are in metres, the tree at the origin, y up. They do not follow the film's shots.
 // One browser, one view after the other. Writes a PNG a view and views.json beside them.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCapture, savePng, root } from './lib/browser.mjs';
 
@@ -38,13 +38,35 @@ export const VIEWS = [
   { id: 'out', key: 'S1-out', size: [1600, 893], show: { lightsOut: true }, note: 'lights out' },
 ];
 
+/** The newest source file that is newer than the build in dist/, or null when the build is current. */
+export function staleDist() {
+  const built = join(root, 'dist', 'index.html');
+  if (!existsSync(built)) return 'nothing: there is no build';
+  const at = statSync(built).mtimeMs;
+  let newest = null;
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const f = join(dir, e.name);
+      if (e.isDirectory()) walk(f);
+      else if (statSync(f).mtimeMs > at && (!newest || statSync(f).mtimeMs > statSync(newest).mtimeMs)) newest = f;
+    }
+  };
+  for (const d of ['src', 'config']) walk(join(root, d));
+  return newest ? newest.slice(root.length + 1) : null;
+}
+
 if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   const only = arg('only', null)?.split(',');
   const tier = arg('tier', 'preview');
   const scale = Number(arg('scale', '1'));
   const dir = arg('out', join(root, 'out', 'work', 'look', 'views'));
   mkdirSync(dir, { recursive: true });
-  const cap = await openCapture({ query: 'format=preview&scene=blockout' });
+  const stale = staleDist();
+  if (stale) {
+    console.error(`look:views: dist/ is older than ${stale}. It would draw the last build, not the code as it is. Run npm run build first.`);
+    process.exit(1);
+  }
+  const cap = await openCapture({ query: `format=preview&scene=${arg('scene', 'blockout')}&look=${arg('look', 'fraser')}` });
   const record = [];
   try {
     for (const v of VIEWS) {

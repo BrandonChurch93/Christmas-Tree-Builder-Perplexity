@@ -12,10 +12,34 @@ export interface TwigLevelRule {
   widen: number;
 }
 
+/** The real parts that can be switched on while the page draws stand-ins by default. */
+export type LookPart = 'fraser';
+const LOOK_PARTS: readonly LookPart[] = ['fraser'];
+const switchedOn = new Set<LookPart>();
+
+/** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
+export function setLook(part: LookPart, on: boolean): void {
+  if (on) switchedOn.add(part);
+  else switchedOn.delete(part);
+}
+
+/** Reads the switches from a page address: ?look=fraser, a comma list, or ?look=all. */
+export function lookFromAddress(search: string): void {
+  const asked = new URLSearchParams(search).get('look');
+  if (!asked) return;
+  const names = asked.split(',').map((n) => n.trim());
+  for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
+}
+
+// In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
+if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(location.search);
+
 export const lookSettings = {
   fraser: {
-    /** True: Fraser twigs are drawn as real needles. False: the stand-in blades. */
-    real: true,
+    /** True: Fraser twigs are drawn as real needles. False, the default: the stand-in blades. Set by ?look=fraser. */
+    get real(): boolean {
+      return switchedOn.has('fraser');
+    },
     /** Twig models made by rule; a twig takes one of them by its number. The seed picks which twigs the rule makes. */
     variants: 3,
     modelSeed: 1,
