@@ -97,21 +97,27 @@ describe('the film on the scene', () => {
     expect(width).toBeCloseTo(2 * 0.3 * Math.tan((20 * Math.PI) / 180) * (16 / 9) * CARD_WIDTH, 12);
   });
 
-  it('shows the cabin with the cool white twinkle the cut asks for, through the edit rule, on the strand of the default theme', () => {
+  it('shows the cabin as the cut asks: the Winter White theme with its blue spruce and cool white strand, edited into the cabin with a dusting of snow and Twinkle', () => {
     const cat = config.catalogue;
-    const classic = cat.themes.find((t) => t.id === config.defaults.theme)!;
+    const white = cat.themes.find((t) => t.name === 'Winter White')!;
     for (const code of ['S17', 'S18']) {
       const s = shot(code);
       for (const f of [s.startFrame, s.startFrame + 20, s.endFrame - 1]) {
         const fr = driver(f / fps);
         expect(fr.moment.room.room, code).toBe('cabin');
+        expect(fr.design.species, code).toBe('spruce');
         expect(fr.design.lightColour, code).toBe('cool');
         expect(fr.design.motion, code).toBe('twinkle');
-        expect(fr.design.lights, code).toBe(classic.lights);
-        expect(fr.design.bulb, code).toBe(classic.bulb);
-        // The theme's own tree and trimmings stay.
-        expect(fr.design.species, code).toBe(cat.themes.find((t) => t.room === 'cabin')!.species);
+        expect(fr.design.lights, code).toBe(white.lights);
+        expect(fr.design.bulb, code).toBe(white.bulb);
       }
     }
+    const s17 = shot('S17');
+    expect(driver(s17.startFrame / fps).design.snow).toBe('light');
+    // S18 steps the snow on its cues: none, a dusting, heavy.
+    const s18 = shot('S18');
+    const seen = new Set<string>();
+    for (let f = s18.startFrame; f < s18.endFrame; f++) seen.add(driver(f / fps).design.snow);
+    expect([...seen]).toEqual(['none', 'light', 'heavy']);
   });
 });

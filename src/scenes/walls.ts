@@ -98,6 +98,22 @@ export function between(plan: RoomPlan, eye: V3, aim: V3, switches: readonly [bo
   return out;
 }
 
+/**
+ * Everything of the room the film leaves out of a frame: what `openedFor` gives for the lens, and, in a shot that looks
+ * at one small thing from close by, each thing of the plan (not a wall, the floor or the ceiling) that lies on the line
+ * from the lens to that thing or to the point the lens looks at. `subject` is null in any other shot. STAND-IN rule,
+ * as the walls: the real room settles where its things stand.
+ */
+export function hiddenFor(plan: RoomPlan, eye: V3, aim: V3, subject: V3 | null, switches: readonly [boolean, boolean] = [true, true]): string[] {
+  const out = openedFor(plan, eye);
+  if (!subject) return out;
+  const things = new Set(plan.boxes.map((x) => x.name));
+  for (const n of [...between(plan, eye, subject, switches), ...between(plan, eye, aim, switches)]) {
+    if (things.has(n) && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
 export interface WallLine {
   shot: string;
   room: string;
@@ -107,6 +123,8 @@ export interface WallLine {
   front: [number, number][];
   /** What the rule takes out, in any frame of the shot. */
   opened: string[];
+  /** Things of the room taken out because they stand between the lens and the subject of a macro shot, with the frames. */
+  macro: { name: string; frames: [number, number][] }[];
   /** What lies between the lens and the point the shot looks at and is not taken out, with its frames. */
   left: { name: string; frames: [number, number][] }[];
 }

@@ -6,13 +6,14 @@
 //   --from, --to   the first and the last frame, both drawn; the whole film when neither is given
 //   --every N      one frame in N, each held for N frames, for a quick look at a long range
 //   --keep         keep the pictures of the frames beside the film
+//   --stub         a plain box in the place of the interface in the interface shots, to try the capture route
 //   --loop         the card's loop instead of the film: the tree of the first view (or of --theme) turning once
 //                  before a still camera, to out/work/animatic/loop-<from>-<to>.mp4; the range is in loop frames
 // Writes out/work/animatic/animatic-<from>-<to>.mp4 and a record beside it.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openCapture, savePng, root } from './lib/browser.mjs';
+import { FILM_WINDOW, installStubInterface, openCapture, openFilm, saveFrame, root } from './lib/browser.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -30,6 +31,7 @@ const format = arg('format', 'preview');
 const keep = process.argv.includes('--keep');
 // --loop draws the card's loop instead of the film: the tree turning once before a still camera (src/film/loop.ts).
 const isLoop = process.argv.includes('--loop');
+const stub = process.argv.includes('--stub');
 const theme = arg('theme', null);
 if (!(Number.isInteger(every) && every >= 1)) {
   console.error('animatic: --every is a whole number of frames, 1 or more');
@@ -42,7 +44,12 @@ if (!config.formats[format]) {
 
 const began = Date.now();
 const drawn = [];
-const cap = await openCapture({ query: `format=${format}&scene=blockout` });
+// The film's page is one window for every format, so the interface is laid out alike at each size; a format of
+// another shape (the square and tall ones are for stills) is drawn in a window of its own size, with no interface.
+const size = config.formats[format];
+const filmShape = Math.abs(size.width / size.height - FILM_WINDOW.width / FILM_WINDOW.height) < 1e-6;
+const cap = filmShape ? await openFilm({ format, size, query: 'scene=blockout' }) : await openCapture({ query: `format=${format}&scene=blockout` });
+let shownOn = 0;
 let dir, name, framesDir, rate = fps;
 try {
   if (isLoop) {
@@ -61,10 +68,14 @@ try {
   framesDir = join(dir, `${name}-frames`);
   rmSync(framesDir, { recursive: true, force: true });
   mkdirSync(framesDir, { recursive: true });
+  // --stub puts a plain box in the place of the interface, to try the route before the real interface hands itself in.
+  if (stub && filmShape && !isLoop) await installStubInterface(cap.page);
   let n = 0;
   for (let f = from; f <= to; f += every) {
     const res = await cap.page.evaluate(({ f, tier, isLoop }) => (isLoop ? window.__CTB.loop(f, tier) : window.__CTB.frame(f, tier)), { f, tier, isLoop });
-    await savePng(cap.page, join(framesDir, `${String(n).padStart(5, '0')}.png`));
+    // A frame with the interface over it is a picture of the page; a clean one comes from the canvas.
+    await saveFrame(cap.page, join(framesDir, `${String(n).padStart(5, '0')}.png`), res.interface === true);
+    if (res.interface === true) shownOn += 1;
     drawn.push({ frame: f, hash: res.hash });
     n += 1;
     if (n % 10 === 0) console.log(`animatic: frame ${f} drawn, ${n} so far, ${((Date.now() - began) / 1000).toFixed(0)} s`);
@@ -85,6 +96,6 @@ if (ff.status !== 0) {
   process.exit(1);
 }
 if (!keep) rmSync(framesDir, { recursive: true, force: true });
-const record = { at: new Date().toISOString(), what: isLoop ? 'the loop of the card' : 'the film', out, from, to, every, tier, format, fps: rate, sound: 'none', seconds: (Date.now() - began) / 1000, frames: drawn };
+const record = { at: new Date().toISOString(), interfaceFrames: shownOn, interface: stub ? 'a stand-in box' : 'what the page hands in, if anything', what: isLoop ? 'the loop of the card' : 'the film', out, from, to, every, tier, format, fps: rate, sound: 'none', seconds: (Date.now() - began) / 1000, frames: drawn };
 writeFileSync(join(dir, `${name}.json`), `${JSON.stringify(record, null, 1)}\n`);
 console.log(`animatic: ${isLoop ? 'the loop, ' : ''}${drawn.length} frames (${from} to ${to}${every > 1 ? `, one in ${every}` : ''}) at ${config.formats[format].width} x ${config.formats[format].height}, ${tier} tier, no sound, in ${record.seconds.toFixed(0)} s: ${out}`);

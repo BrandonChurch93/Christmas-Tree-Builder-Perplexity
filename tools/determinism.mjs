@@ -6,7 +6,8 @@
 // Last, a design handed to the page (as a share link or a saved copy hands one in) must come out settled as Node
 // settles it on what stands round its tree: clear of the wire, the trunk, the base, the gifts and the garland.
 // And a change that is played must show, frame for frame, the moment the rules give in Node (tools/lib/plays.mjs).
-import { openCapture } from './lib/browser.mjs';
+import { installStubInterface, openCapture, openFilm } from './lib/browser.mjs';
+import { createHash } from 'node:crypto';
 import { withModules } from './lib/load-ts.mjs';
 import { deep, nodePlays } from './lib/plays.mjs';
 import { readFileSync } from 'node:fs';
@@ -81,6 +82,52 @@ async function filmShots(frames) {
     alike, apart, filmed,
   };
 }
+/**
+ * The interface shots of the film: a frame with the interface over it is a picture of the page, and it must be the
+ * same picture on a fresh load and after other frames; a clean frame holds no pixel of the interface, with one handed
+ * in or not. Until the real interface is on the page a plain box stands in for it (tools/lib/browser.mjs). STAND-IN.
+ */
+async function filmInterface(shown, clean) {
+  const fmt = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).formats[format];
+  const sitting = async (list, stub) => {
+    const cap = await openFilm({ format, size: fmt, query: 'scene=blockout' });
+    try {
+      if (stub) await installStubInterface(cap.page);
+      const out = [];
+      for (const f of list) {
+        const res = await cap.page.evaluate(({ f, tier }) => window.__CTB.frame(f, tier), { f, tier });
+        const shot = await cap.page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide', scale: 'device' });
+        out.push({ frame: f, hash: res.hash, interface: res.interface, page: createHash('sha256').update(shot).digest('hex').slice(0, 16) });
+      }
+      if (cap.errors.length) throw new Error(cap.errors.join('\n'));
+      return out;
+    } finally {
+      await cap.close();
+    }
+  };
+  const together = await sitting([shown, clean, shown], true);
+  const alone = (await sitting([shown], true))[0];
+  const bare = (await sitting([clean], false))[0];
+  const alike = together[0].page === alone.page && together[2].page === alone.page && together[0].hash === alone.hash;
+  const over = together[0].interface === true && alone.interface === true;
+  const cleanStays = together[1].interface === false && together[1].page === bare.page && together[1].hash === bare.hash;
+  return {
+    what: `a film frame with the interface over it (frame ${shown}, page picture ${alone.page}; a stand-in box until the real interface is on the page) is the same picture of the page on a fresh load and after other frames, and a clean frame (frame ${clean}) holds no pixel of it`,
+    pass: alike && over && cleanStays,
+    alike, over, cleanStays,
+  };
+}
+/** The frames for that check: the middle of the first interface shot after the first bulb, and a frame of the clean shot before it. */
+function interfaceFrames() {
+  const cfg = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
+  const shots = JSON.parse(readFileSync(join(root, cfg.film.shotsFile), 'utf8')).shots ?? [];
+  const given = arg('interface-frames', null);
+  if (given) return given.split(',').map(Number);
+  const i = shots.findIndex((x, n) => n > 0 && !!x.ui && !shots[n - 1].ui && x.f0 >= cfg.film.landmarks.firstBulbFrame);
+  if (i < 1) throw new Error('the cut has no interface shot after the first bulb');
+  const mid = (x) => Math.floor((x.f0 + x.f1) / 2);
+  return [mid(shots[i]), mid(shots[i - 1])];
+}
 /** Three frames of the film for the check: the middle of the first shot after the first bulb, of the drop's shot and of the end card. */
 function filmFrames() {
   const cfg = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
@@ -94,8 +141,12 @@ if (process.argv.includes('--film')) {
   const film = await filmShots(filmFrames());
   console.log(`${film.pass ? 'PASS' : 'FAIL'}  ${film.what}`);
   if (!film.pass) console.log(`the film: drawn alike ${film.alike}, pictures and shots apart ${film.apart}, from the film's cameras ${film.filmed}`);
-  console.log(`determinism of the film (${format}, ${tier} tier): ${film.pass ? 'green' : 'RED'}`);
-  process.exit(film.pass ? 0 : 1);
+  const over = await filmInterface(...interfaceFrames());
+  console.log(`${over.pass ? 'PASS' : 'FAIL'}  ${over.what}`);
+  if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
+  const green = film.pass && over.pass;
+  console.log(`determinism of the film (${format}, ${tier} tier): ${green ? 'green' : 'RED'}`);
+  process.exit(green ? 0 : 1);
 }
 
 /** What the blockout shows after it is handed a design: the design as the page repaired and settled it. */
@@ -329,6 +380,10 @@ if (apart.length) console.log(`differ between the page and Node: ${apart.join(',
 const film = await filmShots(filmFrames());
 lines.push([film.what, film.pass]);
 if (!film.pass) console.log(`the film: drawn alike ${film.alike}, pictures and shots apart ${film.apart}, from the film's cameras ${film.filmed}`);
+// And one frame of an interface shot, taken as the film takes it.
+const over = await filmInterface(...interfaceFrames());
+lines.push([over.what, over.pass]);
+if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
 let ok = true;
 for (const [what, pass] of lines) {
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${what}`);

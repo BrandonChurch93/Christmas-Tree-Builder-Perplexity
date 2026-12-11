@@ -16,7 +16,7 @@ import { centredCrop, LOOP_ASPECT, loopFrame, loopOf } from '../film/loop';
 import type { Timeline } from '../film/timeline';
 import { createFilmDriver } from './filmDriver';
 import { roomPlan } from '../world/rooms/plan';
-import { between, openedFor, pastFront, runs, sidesBehind, type RoomSide, type WallLine } from './walls';
+import { between, hiddenFor, openedFor, pastFront, runs, sidesBehind, type RoomSide, type WallLine } from './walls';
 
 /** Hero wide: the tree's height as a share of the frame's height, the least and the most (the kit's numbers). */
 export const HERO_SHARE = [0.62, 0.78] as const;
@@ -315,6 +315,7 @@ export function wallChecks(config: Config, timeline: Timeline): WallLine[] {
     const left = new Map<string, number[]>();
     const front: number[] = [];
     const opened = new Set<string>();
+    const macro = new Map<string, number[]>();
     let room = '';
     for (let f = shot.startFrame; f < shot.endFrame; f++) {
       const fr = film(f / fps);
@@ -322,19 +323,22 @@ export function wallChecks(config: Config, timeline: Timeline): WallLine[] {
       room = plan.id;
       for (const side of sidesBehind(plan, fr.camera.position)) behind.set(side, [...(behind.get(side) ?? []), f]);
       if (pastFront(plan, fr.camera.position)) front.push(f);
-      const gone = openedFor(plan, fr.camera.position);
-      for (const n of gone) opened.add(n);
+      const walls = openedFor(plan, fr.camera.position);
+      const gone = hiddenFor(plan, fr.camera.position, fr.camera.target, fr.subject, fr.moment.room.switches);
+      for (const n of walls) opened.add(n);
+      for (const n of gone) if (!walls.includes(n)) macro.set(n, [...(macro.get(n) ?? []), f]);
       for (const n of between(plan, fr.camera.position, fr.camera.target, fr.moment.room.switches)) {
         if (!gone.includes(n)) left.set(n, [...(left.get(n) ?? []), f]);
       }
     }
-    if (!behind.size && !left.size && !front.length) continue;
+    if (!behind.size && !left.size && !front.length && !macro.size) continue;
     out.push({
       shot: shot.code,
       room,
       behind: [...behind].map(([side, frames]) => ({ side, frames: runs(frames) })),
       front: runs(front),
       opened: [...opened],
+      macro: [...macro].map(([name, frames]) => ({ name, frames: runs(frames) })),
       left: [...left].map(([name, frames]) => ({ name, frames: runs(frames) })),
     });
   }
@@ -348,6 +352,7 @@ export function wallWords(line: WallLine): string {
   for (const b of line.behind) parts.push(`the lens stands ${b.side === 'ceiling' ? 'above the ceiling' : `behind the ${b.side} wall`} on frames ${span(b.frames)}`);
   if (line.front.length) parts.push(`past the open front on frames ${span(line.front)}`);
   if (line.opened.length) parts.push(`not drawn then: ${line.opened.join(', ')}`);
+  for (const m of line.macro) parts.push(`not drawn, between the lens and the subject of the macro: ${m.name} on frames ${span(m.frames)}`);
   for (const l of line.left) parts.push(`still between the lens and what it looks at: ${l.name} on frames ${span(l.frames)}`);
   return `${line.shot} (${line.room}): ${parts.join('; ')}`;
 }

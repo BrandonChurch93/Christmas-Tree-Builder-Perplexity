@@ -17,7 +17,8 @@
 //                  [--reduced]   reduced motion: a played change is one cross-fade
 // Draws one frame in capture mode and saves it to out/work/.
 import { join } from 'node:path';
-import { openCapture, savePng, root } from './lib/browser.mjs';
+import { readFileSync } from 'node:fs';
+import { FILM_WINDOW, installStubInterface, openCapture, openFilm, saveFrame, savePng, root } from './lib/browser.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -59,8 +60,14 @@ if (cameraArg) {
 }
 const out = arg('out', join(root, 'out', 'work', 'stills', `still-${sceneName ? sceneName + '-' : ''}${win ? 'window' + win.width + 'x' + win.height : format}-${tier}-${frame ?? 't' + time}-${view}.png`));
 
-const cap = await openCapture({ query: `format=${format}${sceneName ? '&scene=' + encodeURIComponent(sceneName) : ''}` });
+// A frame of the film is taken as the film is: in the film's one window, with the interface over it where the page
+// (or, with --stub, a plain box) shows one. Every other still is the canvas alone.
+const fmt = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).formats[format];
+const asFilm = frame !== null && !win && !!fmt && Math.abs(fmt.width / fmt.height - FILM_WINDOW.width / FILM_WINDOW.height) < 1e-6;
+const sceneQuery = sceneName ? 'scene=' + encodeURIComponent(sceneName) : '';
+const cap = asFilm ? await openFilm({ format, size: fmt, query: sceneQuery }) : await openCapture({ query: `format=${format}${sceneQuery ? '&' + sceneQuery : ''}` });
 try {
+  if (asFilm && process.argv.includes('--stub')) await installStubInterface(cap.page);
   const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win }) => {
     if (win) {
       window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
@@ -78,7 +85,8 @@ try {
     const spec = { tier, time, ...(camera ? { camera } : {}), ...(samples ? { samples: Number(samples) } : {}) };
     return frame === null ? window.__CTB.still(spec) : window.__CTB.frame(Number(frame), tier);
   }, { tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win });
-  await savePng(cap.page, out);
+  if (asFilm) await saveFrame(cap.page, out, result.interface === true);
+  else await savePng(cap.page, out);
   const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { standins: i.standins, counts: i.counts, shown: i.view, window: i.window }; });
   // The moment the still shows, when something was played: the ornaments as a count, the rest as the page reports it.
   const played = play || playTheme || playShow || reduced;

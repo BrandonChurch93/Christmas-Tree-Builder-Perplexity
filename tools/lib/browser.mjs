@@ -4,11 +4,12 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { root } from './load-ts.mjs';
 
 export { root };
-export const dist = join(root, 'dist');
+// CTB_DIST names another copy of the built site, so a long job keeps drawing the same build while dist/ is built again.
+export const dist = process.env.CTB_DIST ? resolve(process.env.CTB_DIST) : join(root, 'dist');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
@@ -43,13 +44,13 @@ export async function serveDist() {
  * Returns { page, close, errors }. `query` adds to the address, for example 'format=hd'.
  * `url` opens a deployed copy instead of the local dist/ (the address of its index.html).
  */
-export async function openCapture({ query = '', viewport = { width: 1280, height: 720 }, mode = 'capture', url = null } = {}) {
+export async function openCapture({ query = '', viewport = { width: 1280, height: 720 }, mode = 'capture', url = null, ratio = 1 } = {}) {
   const site = url ? { url, close: async () => {} } : await serveDist();
   const browser = await chromium.launch({
     channel: 'chromium',
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
   });
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport, deviceScaleFactor: ratio });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -80,4 +81,50 @@ export async function savePng(page, file) {
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, Buffer.from(data.slice(data.indexOf(',') + 1), 'base64'));
   return file;
+}
+
+/** The one layout the film's page is drawn at, in CSS pixels, for every format (kit/03-METHOD.md, The interface). */
+export const FILM_WINDOW = { width: 1920, height: 1080 };
+
+/**
+ * Opens the capture page as the film is taken: the window is FILM_WINDOW for every format and the pixel ratio is the
+ * format's width over the window's, so the canvas fills the window and the interface is laid out the same at each size.
+ * `size` is the format's size in pixels.
+ */
+export function openFilm({ format, size, query = '', url = null }) {
+  if (Math.abs(size.width / size.height - FILM_WINDOW.width / FILM_WINDOW.height) > 1e-6) throw new Error(`the film's page is ${FILM_WINDOW.width} by ${FILM_WINDOW.height}; format ${format} has another shape`);
+  return openCapture({ query: `format=${format}${query ? '&' + query : ''}`, viewport: FILM_WINDOW, ratio: size.width / FILM_WINDOW.width, url });
+}
+
+/**
+ * Saves a film frame that `__CTB.frame` has just drawn. `shown` is the `interface` of its result: with the interface
+ * over the picture the page itself is taken, so a glass panel blurs what is behind it; a clean frame comes from the canvas.
+ */
+export async function saveFrame(page, file, shown) {
+  if (!shown) return savePng(page, file);
+  const { mkdir } = await import('node:fs/promises');
+  const { dirname } = await import('node:path');
+  await mkdir(dirname(file), { recursive: true });
+  await page.screenshot({ path: file, type: 'png', animations: 'disabled', caret: 'hide', scale: 'device' });
+  return file;
+}
+
+/**
+ * A stand-in for the interface, for tries and checks of the capture route only: a plain box at the right with the
+ * open step's name and the newest pick. STAND-IN: the real interface hands its own function to `setFilmInterface`.
+ */
+export async function installStubInterface(page) {
+  await page.evaluate(() => {
+    let box = document.getElementById('film-stub');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'film-stub';
+      box.style.cssText = 'position:fixed;right:48px;top:48px;width:420px;bottom:48px;background:rgba(20,16,12,0.55);backdrop-filter:blur(24px);border:1px solid rgba(244,236,221,0.25);border-radius:24px;color:#F4ECDD;font:600 28px/1.3 sans-serif;padding:32px;box-sizing:border-box;display:none;';
+      document.body.appendChild(box);
+    }
+    window.__CTB.setFilmInterface(({ ui }) => {
+      box.style.display = ui ? 'block' : 'none';
+      if (ui) box.textContent = `${ui.step ?? 'no step'}${ui.picked ? ` / pick ${ui.picked.index}${ui.picked.id ? ` ${ui.picked.id}` : ''}` : ''}${ui.lightsOut ? ' / lights out' : ''}${ui.photo ? ' / photo' : ''}`;
+    });
+  });
 }

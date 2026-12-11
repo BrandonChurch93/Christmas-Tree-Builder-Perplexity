@@ -3,8 +3,9 @@
 // It draws the tree and the snow on it, the strand's bulbs, the room, the ornaments a design carries, the garland, the
 // topper, the base and the gifts. Each is rebuilt only when what it is made from changes. A change of design that is handed in to be
 // played is drawn moment by moment, as src/scenes/playing.ts says: the scene is built from a moment, not from a design.
+import { LEVEL_ORDER } from './levels';
 import * as THREE from 'three';
-import type { Config } from '../core/config';
+import type { Config, LevelName } from '../core/config';
 import { colourHex, familyOf, type Design, type Ornament } from '../app/design';
 import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
@@ -16,14 +17,14 @@ import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
-import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameTree, type FramedCamera } from './framing';
+import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, framePhoto, frameTree, type FramedCamera, type PhotoRect } from './framing';
 import type { AppScene, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
 import { pickAt, placeOf, type Sight } from './pointing';
-import { openedFor } from './walls';
+import { hiddenFor } from './walls';
 import type { FilmDriver, FilmFrame } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -100,8 +101,9 @@ export function viewNearest(treeHeight: number, aim: number): number {
  * the tree as the first view's lens shows on a desktop (tests/view.test.ts), so a close view there needs no narrower
  * lens. With no window it starts from the first view.
  */
-export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null): FramedCamera {
-  const first: FramedCamera = size ? frameTree(size.width, size.height, treeHeight).camera : { ...firstViewCamera(treeHeight), shift: [0, 0] };
+export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null): FramedCamera {
+  // In photo mode the frame is the guide's, with no panel and no sheet; the view's tilt and closeness apply as ever.
+  const first: FramedCamera = size ? (photo ? framePhoto(size, photo, treeHeight) : frameTree(size.width, size.height, treeHeight).camera) : { ...firstViewCamera(treeHeight), shift: [0, 0] };
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
   const eye = first.target[1];
@@ -158,6 +160,10 @@ export interface BlockoutScene extends AppScene {
   window: WindowSize | null;
   /** Frames the tree for a window in CSS pixels, by the framing rule for each layout; null frames it for the first view. */
   setWindow(size: WindowSize | null): void;
+  /** The guide of photo mode the tree is framed for; null outside photo mode. */
+  readonly photoFrame: PhotoRect | null;
+  /** Frames the tree for a rectangle inside the window, with no panel and no sheet (photo mode); null ends it. */
+  setPhotoFrame(rect: PhotoRect | null): void;
   /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
   readonly moment: Moment;
   /** The lamp setting the room is drawn at now, from 0 to 100: the one asked for, or on its way there while the lamps fade. */
@@ -171,6 +177,9 @@ export interface BlockoutScene extends AppScene {
   playView(next: View, at?: number): void;
   /** Reduced motion on or off. Whatever plays ends at once, on the newest design asked for. */
   setReduced(reduced: boolean): void;
+  /** The quality level asked for. The blockout keeps and reports it; its stand-in shapes are drawn alike at every level. */
+  readonly level: LevelName;
+  setLevel(level: LevelName): void;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
   film: FilmDriver | null;
   /** The film frame drawn last, or null when the scene drew the app's own picture. */
@@ -214,6 +223,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let view: View = openingView(cat);
   /** The window the tree is framed for. Null is the first view's frame, which a still and the film start from. */
   let frameFor: WindowSize | null = null;
+  // The quality level asked for; the blockout draws every level alike.
+  let levelNow: LevelName = 'high';
+  // The rectangle of photo mode's guide inside that window; null outside photo mode.
+  let photoFor: PhotoRect | null = null;
   // While the room lamps fade after the Lights out switch: the setting they left, and when on the app clock.
   let lampsFrom: { level: number; at: number } | null = null;
   // The tree and everything that hangs on it turn together on the stand. The room, the base and the gifts stay.
@@ -447,7 +460,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       tree,
       ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
-      camera: viewCamera(tree.height, view, frameFor),
+      camera: viewCamera(tree.height, view, frameFor, photoFor),
       window: frameFor,
     };
   };
@@ -488,6 +501,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       const sight = sightNow();
       return sight ? pickAt(sight, x, y, pickReach) : null;
     },
+    get photoFrame() {
+      return photoFor;
+    },
+    setPhotoFrame(rect: PhotoRect | null) {
+      photoFor = rect && rect.width >= 1 && rect.height >= 1 ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
+    },
     setWindow(size: WindowSize | null) {
       frameFor = size ? { width: size.width, height: size.height } : null;
     },
@@ -508,6 +527,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       }
       view = next;
       draw(moment);
+    },
+    get level() {
+      return levelNow;
+    },
+    setLevel(level: LevelName) {
+      // STAND-IN: the stand-in shapes have nothing to shed, so the level is kept and reported and the picture stays.
+      // The look's scene sheds needles far from the camera, reflections and glow by `levelAsk` (src/scenes/levels.ts).
+      if (LEVEL_ORDER.includes(level)) levelNow = level;
     },
     setReduced(reduced: boolean) {
       const p = advance(play, time, cat);
@@ -548,7 +575,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         fc = api.fixedCamera;
         shift = NO_SHIFT;
       } else {
-        const own = viewCamera(tree.height, view, frameFor);
+        const own = viewCamera(tree.height, view, frameFor, photoFor);
         fc = own;
         shift = own.shift;
       }
@@ -562,7 +589,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       dip.position.copy(camera.position).addScaledVector(ahead, DIP_AHEAD);
       dip.quaternion.copy(camera.quaternion);
       // In the film a wall the lens stands behind is not drawn in that frame (walls.ts). Outside the film all is drawn.
-      openWalls(f ? openedFor(roomPlan(moment.room.room), f.camera.position) : NO_WALLS);
+      openWalls(f ? hiddenFor(roomPlan(moment.room.room), f.camera.position, f.camera.target, f.subject, moment.room.switches) : NO_WALLS);
       // The end title stands in the plane of focus while the film shows it.
       const shown = f ? f.look.card : 0;
       if (shown > 0) {

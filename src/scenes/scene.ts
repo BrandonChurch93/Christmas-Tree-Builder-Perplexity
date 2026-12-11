@@ -1,4 +1,5 @@
 // What every scene gives the frame interface, so the test scene and the blockout stand behind the same door.
+import type { LevelName } from '../core/config';
 import type { FrameSource } from '../core/renderer';
 import type { Design } from '../app/design';
 import type { View } from '../app/view';
@@ -40,6 +41,13 @@ export interface AppScene extends FrameSource {
   readonly window?: WindowSize | null;
   /** Frames the tree for a window by the framing rule for each layout (src/scenes/framing.ts), or for the first view with null. */
   setWindow?(size: WindowSize | null): void;
+  /** The rectangle of photo mode's guide the tree is framed for, in CSS pixels of the window; null outside photo mode. */
+  readonly photoFrame?: { x: number; y: number; width: number; height: number } | null;
+  /**
+   * Frames the tree for a rectangle inside the window with no panel and no sheet over the picture (photo mode), by
+   * `framePhoto` in src/scenes/framing.ts; null goes back to the framing rule of the layout. Needs a window (`setWindow`).
+   */
+  setPhotoFrame?(rect: { x: number; y: number; width: number; height: number } | null): void;
   /** What the scene draws at its time: a design whole, or the parts of a change in play. */
   readonly moment?: Moment;
   /** The lamp setting the room is drawn at, from 0 to 100: on its way while the lamps fade. */
@@ -50,6 +58,13 @@ export interface AppScene extends FrameSource {
   playView?(view: View, at?: number): void;
   /** Reduced motion on or off. Whatever plays ends at once. */
   setReduced?(reduced: boolean): void;
+  /** The quality level the scene draws at (src/scenes/levels.ts). Left out: the scene knows no levels. */
+  readonly level?: LevelName;
+  /**
+   * Sets the quality level. A scene sheds only what `levelAsk` names (detail far from the camera, reflections, glow):
+   * never the design, an ornament, a light or what a share link shows.
+   */
+  setLevel?(level: LevelName): void;
   /**
    * Where hang point `at` is in the window, in CSS pixels, with the radius its ornament is drawn at; null when it is
    * on the far side of the tree, outside the window, or no window is set (src/scenes/pointing.ts).
