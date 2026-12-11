@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import config from '../config/showcase.json';
+import { growTree } from '../src/world/tree/grow';
+import { windStrand } from '../src/world/lights/strand';
+import { buildStandInBulbs, motionLevel, setColours, STANDIN_BULB_WIDTH, STANDIN_SET_COLOURS } from '../src/world/lights/standin';
+
+const cat = config.catalogue;
+
+describe('the stand-in bulbs', () => {
+  it('has a width for every bulb and colours for every set in the catalogue', () => {
+    for (const b of cat.bulbs) expect(STANDIN_BULB_WIDTH[b.id], b.id).toBeGreaterThanOrEqual(0.012);
+    for (const c of cat.lightColours) {
+      if (c.id !== 'custom') expect(STANDIN_SET_COLOURS[c.id], c.id).toBeDefined();
+      expect(setColours(c.id, '#C9A24B').length).toBeGreaterThan(0);
+    }
+    expect(setColours('custom', '#C9A24B')[0]!.getHexString()).toBe('c9a24b');
+  });
+
+  it('draws one flagged point a bulb, where the strand puts it', () => {
+    const strand = windStrand(growTree('fraser', 7.5, config.seed), 400, config.seed);
+    const bulbs = buildStandInBulbs(strand, 'micro', setColours('multi', '#C9A24B'));
+    expect(bulbs.count).toBe(400);
+    expect(bulbs.mesh.count).toBe(400);
+    expect(bulbs.mesh.userData.standIn).toBe(true);
+    expect(bulbs.triangles).toBe(400 * 36);
+    const m = bulbs.mesh.instanceMatrix.array;
+    for (const i of [0, 137, 399]) {
+      expect(m[i * 16 + 12]).toBeCloseTo(strand.bulbs[i * 4]!, 6);
+      expect(m[i * 16 + 13]).toBeCloseTo(strand.bulbs[i * 4 + 1]!, 6);
+      expect(m[i * 16 + 14]).toBeCloseTo(strand.bulbs[i * 4 + 2]!, 6);
+    }
+    // The set repeats along the strand.
+    const c = bulbs.mesh.instanceColor!.array;
+    expect([c[0], c[1], c[2]]).toEqual([c[15], c[16], c[17]]);
+    expect([c[0], c[1], c[2]]).not.toEqual([c[3], c[4], c[5]]);
+    bulbs.dispose();
+  });
+
+  it('plays every motion as a brightness from 0 to 1 that depends on time alone', () => {
+    for (const motion of cat.lightMotions.map((m) => m.id)) {
+      let low = 1;
+      let high = 0;
+      for (let i = 0; i < 40; i += 1) {
+        for (let f = 0; f < 240; f += 1) {
+          const k = motionLevel(motion, i, i / 40, f / 30);
+          expect(k).toBe(motionLevel(motion, i, i / 40, f / 30));
+          low = Math.min(low, k);
+          high = Math.max(high, k);
+        }
+      }
+      expect(low, motion).toBeGreaterThanOrEqual(0);
+      expect(high, motion).toBeLessThanOrEqual(1);
+      expect(high, motion).toBeGreaterThan(0.95);
+      if (motion === 'steady') expect(low).toBe(1);
+      else expect(low, motion).toBeLessThan(0.5);
+    }
+  });
+
+  it('dims the whole strand to nothing at level 0', () => {
+    const strand = windStrand(growTree('noble', 6, config.seed), 50, config.seed);
+    const bulbs = buildStandInBulbs(strand, 'globe', setColours('warm', '#C9A24B'));
+    bulbs.setTime(1.5, 'twinkle', 0);
+    expect(Array.from(bulbs.mesh.instanceColor!.array).every((v) => v === 0)).toBe(true);
+    bulbs.dispose();
+  });
+});

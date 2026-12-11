@@ -1,0 +1,180 @@
+// The three rooms as plans (kit/02-SUBJECT.md, The rooms): where the walls, the openings and the big things
+// stand, in metres. A plan is measured from the room's own back left floor corner: x to the right, y up,
+// z toward the camera. The tree stands at `tree`; the scene puts the tree at the world's centre.
+//
+// STAND-IN: sizes and places are read off the approved room pictures (S1e, S3, S4) by eye. Phase 3 and 4 build
+// the real sets on these plans and may move things to match the pictures.
+
+/** Every room is about this big (kit/02-SUBJECT.md, Scale). */
+export const ROOM_SIZE = { width: 5.5, depth: 4.5, height: 2.7 } as const;
+/** Nothing that stands on the floor may come closer to the trunk than this: the widest tree, its base and its gifts. */
+export const TREE_CLEARANCE = 1.0;
+export const WALL_THICKNESS = 0.1;
+
+type V3 = [number, number, number];
+
+export interface RoomBox {
+  name: string;
+  /** Width (x), height (y), depth (z). */
+  size: V3;
+  /** Its centre. */
+  at: V3;
+  colour: number;
+  /** Lies flat on the floor (a rug, a hearth pad), so the tree and its gifts may stand on it. */
+  flat?: boolean;
+  /** Gives light of its own, this many times its colour. */
+  glow?: number;
+  /** Shown only while this switch of the room (0 or 1, in the order of `catalogue.rooms[].switches`) is on. */
+  onSwitch?: 0 | 1;
+}
+
+export interface RoomOpening {
+  name: string;
+  wall: 'back' | 'left' | 'right';
+  /** Along the wall: x for the back wall, z for a side wall. */
+  from: number;
+  to: number;
+  sill: number;
+  head: number;
+  /** The colour seen through it. */
+  view: number;
+}
+
+export interface RoomPlan {
+  id: string;
+  /** Where the trunk stands: x and z. */
+  tree: [number, number];
+  floor: number;
+  walls: number;
+  ceiling: number;
+  openings: RoomOpening[];
+  boxes: RoomBox[];
+  /** What each of the room's two switches does to the stand-in, in words. */
+  switches: [string, string];
+  standIn: boolean;
+}
+
+const NIGHT = 0x1b2c52;
+
+export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
+  // S1e: a stone hearth with a fire at the left between dark bookshelves, the tree centre right,
+  // a window with blue snowfall right of the tree, a leather armchair at the front right, a rug.
+  living: {
+    id: 'living',
+    tree: [3.55, 1.2],
+    floor: 0x47423d,
+    walls: 0x8d8a85,
+    ceiling: 0x9a9792,
+    openings: [{ name: 'window', wall: 'back', from: 4.35, to: 5.3, sill: 0.8, head: 2.3, view: NIGHT }],
+    boxes: [
+      { name: 'bookshelf left', size: [0.9, 2.5, 0.4], at: [0.45, 1.25, 0.2], colour: 0x3a3835 },
+      { name: 'hearth', size: [1.5, 2.7, 0.5], at: [1.65, 1.35, 0.25], colour: 0x74706b },
+      { name: 'firebox', size: [0.75, 0.65, 0.04], at: [1.65, 0.5, 0.52], colour: 0x1c1a19 },
+      { name: 'fire', size: [0.5, 0.3, 0.04], at: [1.65, 0.38, 0.55], colour: 0xff8a3c, glow: 5, onSwitch: 0 },
+      { name: 'hearth slab', size: [1.8, 0.16, 0.55], at: [1.65, 0.08, 0.775], colour: 0x66625d },
+      { name: 'mantel', size: [1.6, 0.1, 0.22], at: [1.65, 1.38, 0.61], colour: 0x5a4c40 },
+      { name: 'bookshelf right', size: [0.45, 2.5, 0.38], at: [2.625, 1.25, 0.19], colour: 0x3a3835 },
+      { name: 'armchair', size: [0.95, 0.85, 0.9], at: [4.975, 0.425, 2.15], colour: 0x5d4b3f },
+      { name: 'rug', size: [2.6, 0.012, 1.7], at: [3.7, 0.006, 2.3], colour: 0x6b5852, flat: true },
+      { name: 'snowfall', size: [0.9, 1.45, 0.02], at: [4.825, 1.55, -0.2], colour: 0x9fb6de, glow: 0.6, onSwitch: 1 },
+    ],
+    switches: ['the fire glows in the firebox', 'a pale sheet stands outside the window'],
+    standIn: true,
+  },
+  // S3: pine walls, a wood stove with its flue at the left, the tree in front of a big window on a snowy forest,
+  // a second window round the corner at the right, a bench under it.
+  cabin: {
+    id: 'cabin',
+    tree: [3.75, 1.3],
+    floor: 0x8a8378,
+    walls: 0xa39d92,
+    ceiling: 0xa8a297,
+    openings: [
+      { name: 'forest window', wall: 'back', from: 2.75, to: 4.75, sill: 0.3, head: 2.5, view: 0x2c467a },
+      { name: 'corner window', wall: 'right', from: 0.3, to: 2.6, sill: 0.3, head: 2.5, view: 0x2c467a },
+    ],
+    boxes: [
+      { name: 'stove shield', size: [1.2, 1.3, 0.04], at: [1.25, 0.65, 0.02], colour: 0x2a2928 },
+      { name: 'stove', size: [0.62, 0.78, 0.5], at: [1.25, 0.44, 0.6], colour: 0x232221 },
+      { name: 'stove fire', size: [0.34, 0.2, 0.02], at: [1.25, 0.5, 0.86], colour: 0xff8a3c, glow: 5, onSwitch: 0 },
+      { name: 'flue', size: [0.16, 1.87, 0.16], at: [1.25, 1.765, 0.55], colour: 0x232221 },
+      { name: 'hearth pad', size: [1.3, 0.03, 1.2], at: [1.25, 0.015, 0.75], colour: 0x2a2928, flat: true },
+      { name: 'shelf', size: [0.9, 0.04, 0.2], at: [0.5, 1.15, 0.1], colour: 0x8f887c },
+      { name: 'bench', size: [0.9, 0.45, 0.4], at: [4.95, 0.225, 2.3], colour: 0x8f887c },
+      { name: 'snowfall', size: [1.9, 2.1, 0.02], at: [3.75, 1.4, -0.2], colour: 0xa9bfe6, glow: 0.6, onSwitch: 1 },
+    ],
+    switches: ['the fire glows in the stove', 'a pale sheet stands outside the forest window'],
+    standIn: true,
+  },
+  // S4: a black stage with a glossy floor and a turning colour wheel on a stand, left of the tree.
+  studio: {
+    id: 'studio',
+    tree: [3.3, 1.9],
+    floor: 0x1f1f21,
+    walls: 0x29292c,
+    ceiling: 0x232326,
+    openings: [],
+    boxes: [
+      { name: 'colour wheel foot', size: [0.3, 0.02, 0.3], at: [2.0, 0.01, 1.75], colour: 0x6f7378, flat: true },
+      { name: 'colour wheel pole', size: [0.03, 1.1, 0.03], at: [2.0, 0.56, 1.75], colour: 0x8a8e93 },
+      { name: 'colour wheel lamp', size: [0.34, 0.34, 0.06], at: [2.0, 1.25, 1.75], colour: 0x5a5d61 },
+      { name: 'colour wheel light', size: [0.26, 0.26, 0.02], at: [2.0, 1.25, 1.79], colour: 0xff5fb0, glow: 4, onSwitch: 0 },
+    ],
+    switches: ['the colour wheel lamp glows', 'nothing yet: floor reflections arrive with the real floor'],
+    standIn: true,
+  },
+};
+
+/** The plan of a room, or the default room's plan for a name that is not a room. */
+export function roomPlan(id: string): RoomPlan {
+  return ROOM_PLANS[id] ?? ROOM_PLANS.living!;
+}
+
+/** A box of a plan in world coordinates, where the trunk stands at x 0, z 0. */
+export function inWorld(plan: RoomPlan, at: V3): V3 {
+  return [at[0] - plan.tree[0], at[1], at[2] - plan.tree[1]];
+}
+
+export interface WallPiece {
+  name: string;
+  size: V3;
+  at: V3;
+}
+
+/**
+ * The three walls of a room cut into plain boxes round their openings, the floor and the ceiling, in plan
+ * coordinates. There is no front wall: the camera stands there.
+ */
+export function wallPieces(plan: RoomPlan): WallPiece[] {
+  const { width, depth, height } = ROOM_SIZE;
+  const t = WALL_THICKNESS;
+  const out: WallPiece[] = [
+    { name: 'floor', size: [width, t, depth], at: [width / 2, -t / 2, depth / 2] },
+    { name: 'ceiling', size: [width, t, depth], at: [width / 2, height + t / 2, depth / 2] },
+  ];
+  const walls: { wall: RoomOpening['wall']; length: number }[] = [
+    { wall: 'back', length: width },
+    { wall: 'left', length: depth },
+    { wall: 'right', length: depth },
+  ];
+  for (const { wall, length } of walls) {
+    // A stretch of wall from a to b along the wall, from y0 to y1.
+    const piece = (name: string, a: number, b: number, y0: number, y1: number): void => {
+      if (b - a <= 1e-6 || y1 - y0 <= 1e-6) return;
+      const mid = (a + b) / 2;
+      const y = (y0 + y1) / 2;
+      if (wall === 'back') out.push({ name, size: [b - a, y1 - y0, t], at: [mid, y, -t / 2] });
+      else out.push({ name, size: [t, y1 - y0, b - a], at: [wall === 'left' ? -t / 2 : width + t / 2, y, mid] });
+    };
+    const holes = plan.openings.filter((o) => o.wall === wall).sort((p, q) => p.from - q.from);
+    let from = 0;
+    for (const hole of holes) {
+      piece(`${wall} wall`, from, hole.from, 0, height);
+      piece(`${wall} wall under ${hole.name}`, hole.from, hole.to, 0, hole.sill);
+      piece(`${wall} wall over ${hole.name}`, hole.from, hole.to, hole.head, height);
+      from = hole.to;
+    }
+    piece(`${wall} wall`, from, length, 0, height);
+  }
+  return out;
+}
