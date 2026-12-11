@@ -43,7 +43,9 @@ describe('the shade a crown gives itself', () => {
     const y = tree.height * 0.4;
     const r = reachAt(tree, y) * 0.9;
     const n = exact.hypot(lamp[0], lamp[2]);
-    const near = shadeAt(shade, (lamp[0] / n) * r, y, (lamp[2] / n) * r);
+    // The near side is asked just outside the outline, where the twig tips end; the far side inside it.
+    const o = reachAt(tree, y) * 1.1;
+    const near = shadeAt(shade, (lamp[0] / n) * o, y, (lamp[2] / n) * o);
     const far = shadeAt(shade, (-lamp[0] / n) * r, y, (-lamp[2] / n) * r);
     expect(near.lit[1]).toBeGreaterThan(0.5);
     expect(far.lit[1]).toBeLessThan(0.1);
