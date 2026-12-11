@@ -21,13 +21,14 @@ Use in this project: reference only. The pictures are shown on the review page b
 
 | File | Source | Licence | Date |
 | --- | --- | --- | --- |
-| none shipped yet. The approved interface uses Satoshi and Boska (Indian Type Foundry, via Fontshare) | https://www.fontshare.com | Fontshare free licence: to be read and recorded before the fonts ship | |
+| `Satoshi-300.woff2`, `Satoshi-400.woff2`, `Satoshi-500.woff2`, `Satoshi-700.woff2`, `Boska-300.woff2`, `Boska-400.woff2`. Not kept in this repo: `tools/fonts.mjs` fetches each before `dev` and `build` from the address in `public/fonts/fonts.lock.json` and checks its bytes and sha256, and `.gitignore` keeps them out. They ship in the built app under `fonts/` | Satoshi and Boska, Indian Type Foundry, from Fontshare, https://www.fontshare.com | ITF Free Font License, version 2.0 of 17 Aug 2026, https://www.fontshare.com/licenses/itf-ffl , read by the lead Dec 11, 2026, 11:56 AM and 12:05 PM MT. STATED there: use in websites, applications and video is allowed, and self-hosting through CSS @font-face is allowed; the files may not be passed on, subset, converted or renamed. So they are served by the deployed app and drawn in the film, and never committed to this public repo. The notes are in `public/fonts/LICENCE.md` | Dec 11, 2026 |
 
 ## Icons
 
 | File | Source | Licence | Date |
 | --- | --- | --- | --- |
-| none shipped yet. The approved interface uses Lucide icons | https://lucide.dev | ISC | |
+| `src/ui/icons.ts` (the markup of the outline icons the approved mock draws) | Lucide 1.89.0, https://lucide.dev | ISC License, https://raw.githubusercontent.com/lucide-icons/lucide/main/LICENSE , read by the lead Dec 11, 2026, 12:00 PM MT; some icons come from the Feather project under the MIT License. The notice ships with the app, word for word, in `public/licences.txt` | Dec 11, 2026 |
+| `src/ui/icons.ts` (one icon, the ornament ball) | Tabler Icons, "christmas-ball", https://tabler.io/icons | MIT License, https://raw.githubusercontent.com/tabler/tabler-icons/main/LICENSE , read by the lead Dec 11, 2026, 12:00 PM MT. The notice ships with the app, word for word, in `public/licences.txt` | Dec 11, 2026 |
 
 ## Models, materials and backdrops
 
