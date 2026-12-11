@@ -1,0 +1,262 @@
+// The light cues: for any moment of the film, what its shot's cues have done to the light and to what is on the tree
+// (cut/cues.json through the timeline). When a cue lands is always read from the timeline; nothing here types a frame
+// or a time of the cut. What a cue does is read from its place in its shot and, where the cue names a thing of the
+// catalogue (a colour set, a bulb, a theme, a tree), from its words.
+import * as exact from '../core/exact';
+import type { Config } from '../core/config';
+import { frameOfTime } from './cameras';
+import { type TimedCue, type TimedShot, type Timeline, shotAtFrame } from './timeline';
+
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = ['film-light-cues'] as const;
+
+type Catalogue = Config['catalogue'];
+
+/** A share of the strand lit in one colour set: from share `from` of the way up to share `to`. */
+export interface LookStrand {
+  colour: string | null;
+  from: number;
+  to: number;
+}
+
+export interface FilmLook {
+  shot: string;
+  /** The room drawn, by catalogue id. */
+  room: string;
+  /** The theme the tree is dressed in, by catalogue id. */
+  theme: string;
+  /** Laid over the theme when not null: the tree, its snow, its bulb, its light motion. */
+  species: string | null;
+  snow: string | null;
+  bulb: string | null;
+  motion: string | null;
+  /** The strand as it is lit. Empty: no bulb is on. A null colour is the theme's own. */
+  strands: LookStrand[];
+  /** The share of the theme's ornaments that hang, from the bottom up. */
+  ornaments: number;
+  garland: boolean;
+  topper: boolean;
+  topperGlow: boolean;
+  /** The room lamps as a share of the design's own setting: 1 is as designed, 0 is lights out. */
+  lamps: number;
+  /** How dark the whole picture is drawn, 0 to 1: the fade in, the beat of black, the fade out. */
+  dark: number;
+  /** A white flash over the picture, 0 to 1: the drop, the star, a glint, the photo. */
+  flash: number;
+  /** A lift of the bulbs above their steady glow, 0 and up: a flare, a pulse, the surge. */
+  lift: number;
+  /** The tree's turn on its stand, in degrees (S14). */
+  turn: number;
+  /** The time the picture is held at, in seconds, once the photo is taken; null while it runs. */
+  heldAt: number | null;
+  /** The end title, 0 (not shown) to 1 (landed). */
+  card: number;
+}
+
+const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
+const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 - 2 * k); };
+const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
+/** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
+const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
+
+/**
+ * The catalogue entry a cue names: the one whose whole name the cue's words hold, the longest when several do. With
+ * `byLastWord` an entry also counts when the words hold the last word of its name (the cut says "C9" for Classic C9);
+ * a whole name still wins.
+ */
+export function namedIn<T extends { id: string; name: string }>(words: string, list: readonly T[], byLastWord = false): T | null {
+  const text = words.toLowerCase();
+  const said = text.split(/[^a-z0-9]+/);
+  let best: T | null = null;
+  let bestScore = 0;
+  for (const item of list) {
+    const name = item.name.toLowerCase();
+    const score = text.includes(name) ? 1000 + name.length : byLastWord && said.includes(name.split(' ').pop()!) ? name.length : 0;
+    if (score > bestScore) { best = item; bestScore = score; }
+  }
+  return best;
+}
+
+/** The look of one shot, `local` seconds into it. */
+export function shotLook(timeline: Timeline, shot: TimedShot, local: number, config: Pick<Config, 'catalogue' | 'defaults'>): FilmLook {
+  const cat: Catalogue = config.catalogue;
+  const fps = timeline.grid.fps;
+  const beat = 60 / timeline.grid.bpm;
+  const length = shot.frames / fps;
+  const at = (cue: TimedCue): number => (cue.frame - shot.startFrame) / fps;
+  /** The newest cue that has landed, its place in the shot, how long ago it landed and how long until the next. */
+  let index = -1;
+  for (const cue of shot.cues) if (at(cue) <= local + 1e-9) index = cue.index;
+  const cue = index >= 0 ? shot.cues[index]! : null;
+  const age = cue ? local - at(cue) : 0;
+  const until = cue ? (shot.cues[index + 1] ? at(shot.cues[index + 1]!) : length) - at(cue) : length;
+  const ageOf = (i: number): number => (shot.cues[i] ? local - at(shot.cues[i]!) : -1);
+  const gapAfter = (i: number): number => (shot.cues[i] ? (shot.cues[i + 1] ? at(shot.cues[i + 1]!) : length) - at(shot.cues[i]!) : length);
+
+  const look: FilmLook = {
+    shot: shot.code,
+    room: shot.room ?? config.defaults.room,
+    theme: config.defaults.theme,
+    species: null,
+    snow: null,
+    bulb: null,
+    motion: null,
+    strands: [{ colour: null, from: 0, to: 1 }],
+    ornaments: 1,
+    garland: true,
+    topper: true,
+    topperGlow: true,
+    lamps: 1,
+    dark: 0,
+    flash: 0,
+    lift: 0,
+    turn: 0,
+    heldAt: null,
+    card: 0,
+  };
+  const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; };
+  const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; };
+  /** The newest colour racing up the strand from the bottom, the one before it still lit above the line. */
+  const race = (now: string | null, before: string | null, share: number): void => {
+    const k = clamp01(share);
+    look.strands = k >= 1 || before === now ? [{ colour: now, from: 0, to: 1 }] : k <= 0 ? [{ colour: before, from: 0, to: 1 }] : [{ colour: now, from: 0, to: k }, { colour: before, from: k, to: 1 }];
+  };
+  /** A room's own theme: the first of the catalogue set in that room. */
+  const themeOfRoom = (room: string): string => cat.themes.find((t) => t.room === room)?.id ?? config.defaults.theme;
+
+  switch (shot.code) {
+    case 'S01':
+      // Picture fades in from black over the first half of the way to the focus cue.
+      bare();
+      look.dark = 1 - smooth(local / Math.max(1e-6, gapAfter(0) / 2));
+      break;
+    case 'S02':
+      bare();
+      break;
+    case 'S03':
+      // The first bulb lights and the chase climbs to the top by the second cue; every bulb pulses there; then twinkle.
+      lit();
+      look.strands = [{ colour: null, from: 0, to: clamp01(Math.max(0.0025, ageOf(0) / Math.max(1e-6, gapAfter(0)))) }];
+      look.lift = 0.8 * decay(ageOf(1), 5);
+      if (ageOf(2) >= 0) look.motion = 'twinkle';
+      break;
+    case 'S04':
+      // One bulb style a cue, each flaring as its cut lands.
+      lit();
+      look.bulb = cue ? (namedIn(cue.do, cat.bulbs, true)?.id ?? cat.bulbs[Math.min(index, cat.bulbs.length - 1)]!.id) : null;
+      look.lift = 0.9 * decay(age, 6);
+      break;
+    case 'S05': {
+      // One colour set a cue, racing up the string from the bottom.
+      lit();
+      const colourOf = (i: number): string | null => (shot.cues[i] ? (namedIn(shot.cues[i]!.do, cat.lightColours)?.id ?? null) : null);
+      race(colourOf(index), index > 0 ? colourOf(index - 1) : colourOf(index), index > 0 ? age / (until * 0.7) : 1);
+      break;
+    }
+    case 'S06':
+      // The first ornament seats on its cue with a glint off the glass.
+      lit();
+      look.ornaments = ageOf(1) >= 0 ? 1e-6 : 0;
+      look.flash = 0.25 * decay(ageOf(1), 8);
+      break;
+    case 'S07': {
+      // Ornaments pop on: a group every eighth up to the second cue, every sixteenth after it, the last on the third.
+      look.garland = false;
+      look.topper = false;
+      const first = Math.max(1, Math.round(gapAfter(0) / (beat / 2)));
+      const second = Math.max(1, Math.round(gapAfter(1) / (beat / 4)));
+      const landed = ageOf(1) >= 0 ? first + Math.min(second, Math.floor(ageOf(1) / (beat / 4) + 1e-6) + 1) : Math.min(first, Math.floor(Math.max(0, ageOf(0)) / (beat / 2) + 1e-6) + 1);
+      look.ornaments = ageOf(2) >= 0 ? 1 : clamp01(landed / (first + second + 1));
+      look.lift = 0.15 * decay(ageOf(1) >= 0 ? ageOf(1) % (beat / 4) : Math.max(0, ageOf(0)) % (beat / 2), 12);
+      break;
+    }
+    case 'S08':
+      look.topper = false;
+      break;
+    case 'S09':
+      // The star seats and lights on the second cue, with a pulse through the tree.
+      look.topper = ageOf(1) >= 0;
+      look.flash = 0.35 * decay(ageOf(1), 5);
+      look.lift = 0.6 * decay(ageOf(1), 4);
+      break;
+    case 'S10':
+      // The lights surge all through the bar of the riser, then every light goes out: one beat of black.
+      if (ageOf(1) >= 0) look.lift = clamp01(ageOf(1) / Math.max(1e-6, gapAfter(1)));
+      if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; look.lift = 0; }
+      break;
+    case 'S11':
+      // The drop: a flash out of the tree, then a pulse of light on each cue after it.
+      look.flash = 0.9 * decay(ageOf(0), 3.5);
+      look.lift = index > 0 ? 0.5 * decay(age, 7) : 0.8 * decay(age, 3.5);
+      break;
+    case 'S12':
+      // Chase through the first bar, Twinkle from the second cue.
+      look.motion = ageOf(1) >= 0 ? 'twinkle' : 'chase';
+      break;
+    case 'S13': {
+      // One theme a cue; its light colour races up the tree.
+      const themeOf = (i: number): string => (shot.cues[i] ? (namedIn(shot.cues[i]!.do, cat.themes)?.id ?? cat.themes[Math.min(i, cat.themes.length - 1)]!.id) : config.defaults.theme);
+      look.theme = themeOf(Math.max(0, index));
+      look.room = shot.room ?? config.defaults.room;
+      look.strands = [{ colour: null, from: 0, to: index > 0 ? clamp01(Math.max(0.0025, age / (until * 0.6))) : 1 }];
+      break;
+    }
+    case 'S14': {
+      // One tree a cue. The tree turns like a turntable with a fast spin on each swap; the lights race back up it.
+      const named = shot.cues.map((c) => namedIn(c.do, cat.species)?.id ?? null);
+      let swaps = -1;
+      let since = local;
+      shot.cues.forEach((c, i) => { if (named[i] && at(c) <= local + 1e-9) { swaps += 1; since = local - at(c); look.species = named[i]!; } });
+      look.turn = 15 * local + 180 * Math.max(0, swaps) + (swaps > 0 ? 180 * (easeOut(since / 0.35) - 1) : 0);
+      look.strands = [{ colour: null, from: 0, to: swaps > 0 ? clamp01(Math.max(0.0025, since / 0.6)) : 1 }];
+      break;
+    }
+    case 'S15':
+    case 'S16':
+      look.theme = themeOfRoom(look.room);
+      look.flash = shot.code === 'S15' ? 0.3 * decay(ageOf(0), 6) : 0;
+      break;
+    case 'S17':
+      look.theme = themeOfRoom(look.room);
+      look.motion = 'twinkle';
+      break;
+    case 'S18':
+      // Bare needles, a dusting, heavy snow, then the hush: one snow level a cue, the last one held.
+      look.theme = themeOfRoom(look.room);
+      look.snow = cat.snow[Math.min(Math.max(0, index), cat.snow.length - 1)]!.id;
+      look.lift = index > 0 && index < cat.snow.length ? 0.4 * decay(age, 6) : 0;
+      break;
+    case 'S19':
+      // The room lamps fade down from the switch to the second cue. The lights breathe on Fade.
+      look.lamps = 1 - smooth(ageOf(0) / Math.max(1e-6, gapAfter(0)));
+      look.motion = 'fade';
+      break;
+    case 'S20':
+    case 'S21': {
+      // Lights out. The photo is taken on the last cue of S20: a white flash, and the picture holds from there on.
+      look.lamps = 0;
+      look.motion = 'fade';
+      const s20 = timeline.shots.find((x) => x.code === 'S20') ?? shot;
+      const snap = (s20.cues.length ? s20.cues[s20.cues.length - 1]!.frame : s20.endFrame) / fps;
+      const now = shot.startFrame / fps + local;
+      if (now >= snap) look.heldAt = snap;
+      if (shot.code === 'S20') look.flash = decay(now - snap, 6);
+      else {
+        // The title lands over the first beat and a half; picture fades out from the second cue to the last frame.
+        look.room = s20.room ?? config.defaults.room;
+        look.card = smooth(local / (1.5 * beat));
+        look.dark = ageOf(1) >= 0 ? smooth(ageOf(1) / Math.max(1e-6, gapAfter(1) - 1 / fps)) : 0;
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  return look;
+}
+
+/** The film's look at a time in seconds. The shot is the one the time's frame belongs to. */
+export function filmLookAt(timeline: Timeline, seconds: number, config: Pick<Config, 'catalogue' | 'defaults'>): FilmLook {
+  const shot = shotAtFrame(timeline, frameOfTime(timeline, seconds));
+  return shotLook(timeline, shot, Math.max(0, seconds - shot.startFrame / timeline.grid.fps), config);
+}

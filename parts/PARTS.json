@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "030f722186eb2243cc7182a9f76789a9917c6b89fee7d0a62d9f46aade550fd8",
+   "standInHash": "84f371a3cbae256ac875aca3da422693e037d8f95fd7e88871259b7dddd151b8",
    "note": "setView is not real yet and the film cameras are the test move."
   },
   {
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "4eb4503a57e0e10871b7e7ad88b716e31a75d2050341bff2558c0343caca08ff",
+   "standInHash": "1c2141f82cce223462c50bd86992cff0666bd9251cd6bc508469f047d9638db5",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1411,9 +1411,11 @@
    "group": "film",
    "unit": "film",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "The 21 cameras are planned in cut/shots.json and not written yet."
+   "files": [
+    "src/film/cameras.ts"
+   ],
+   "standInHash": "60d2904448c2f3df17f77d82523409c1243e764ee02dacb8c3aa116a30812105",
+   "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs, and stand outside the stand-in rooms."
   },
   {
    "id": "film-light-cues",
@@ -1421,9 +1423,11 @@
    "group": "film",
    "unit": "film",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/film/looks.ts"
+   ],
+   "standInHash": "fe2c180fb01a078735197e76baabf1f8eb40d2a30285795791f5ded20f98561c",
+   "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {
    "id": "film-interface-cues",
@@ -1431,9 +1435,11 @@
    "group": "film",
    "unit": "film",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/film/interfaceCues.ts"
+   ],
+   "standInHash": "dfebd0d6c157790577f4629446e12af2836b4216bcaf1285a35f2a3c74683605",
+   "note": "The cues are read into what the interface should show at each frame; the interface itself is not drawn in the film yet."
   },
   {
    "id": "film-end-card",
@@ -1441,9 +1447,11 @@
    "group": "film",
    "unit": "film",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/scenes/endCard.ts"
+   ],
+   "standInHash": "1aaad60f72387e07b5e026d0cdb0e650a0d16eb4af15470d365bed5d14c24d98",
+   "note": "The title is plain text on a sheet in the plane of focus, in a stand-in typeface."
   },
   {
    "id": "film-loop",
@@ -1451,9 +1459,11 @@
    "group": "film",
    "unit": "film",
    "state": "stand-in",
-   "files": [],
-   "standInHash": null,
-   "note": "Not written yet."
+   "files": [
+    "src/film/loop.ts"
+   ],
+   "standInHash": "79abcee6b615c5145cde932015e7d437f1079f9051348ac2ea5891b26a160a4a",
+   "note": "The path of the loop only: the tree turns once in four bars before a still camera; no command draws it yet."
   }
  ]
 }

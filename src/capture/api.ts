@@ -15,6 +15,7 @@ import { aroundFor, hangLookup, treeOf } from '../scenes/trees';
 import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
+import { createFilmDriver } from '../scenes/filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['frame-interface'] as const;
@@ -122,6 +123,8 @@ export function installApi(parts: ApiParts): CtbApi {
   const film = config.film;
   // The cut, on the grid. A cut that does not fit the film fails here, at startup, not in a render.
   const timeline = buildTimeline(shotsFile as unknown as ShotsFile, config);
+  // The film on the scene, for a scene that can draw it (the blockout). The test scene keeps its own move.
+  const driver = 'film' in scene ? createFilmDriver(config, timeline) : null;
   let formatName: string = 'preview';
   let design: unknown = null;
   let view: unknown = null;
@@ -279,6 +282,8 @@ export function installApi(parts: ApiParts): CtbApi {
       const samples = spec.samples ?? config.tiers[spec.tier ?? 'final'].samples;
       const c = spec.camera;
       scene.fixedCamera = c ? { position: c.position, target: c.target, fov: c.fov ?? 32, aperture: c.aperture ?? 0, focus: c.focus } : null;
+      // A still shows the app's own picture, not the film.
+      if (driver) scene.film = null;
       const out = draw(spec.time ?? 0, 0, samples, spec.frameIndex ?? 0);
       scene.fixedCamera = null;
       return out;
@@ -286,12 +291,14 @@ export function installApi(parts: ApiParts): CtbApi {
     async frame(index, tier = 'preview') {
       if (!Number.isInteger(index) || index < 0 || index >= film.frames) throw new Error(`frame ${index} is outside 0 to ${film.frames - 1}`);
       scene.fixedCamera = null;
+      // A frame of the film: the scene draws what the film says of this time, with the camera of its shot.
+      if (driver) scene.film = driver;
       const shutter = film.shutterDegrees / 360 / film.fps;
       return draw(index / film.fps, shutter, config.tiers[tier].samples, index);
     },
     film() {
       // Shots, sections and cue frames are the real cut. The camera each shot will use arrives with the blockout.
-      return { ...filmOutline(timeline), cameras: 'stand-in: the test move, not the 21 film cameras' };
+      return { ...filmOutline(timeline), cameras: driver ? 'the 21 film cameras, on the stand-in scene' : 'stand-in: the test move, not the 21 film cameras' };
     },
     places() {
       return placeMarks(config.catalogue, config.defaults, config.seed);
@@ -299,8 +306,10 @@ export function installApi(parts: ApiParts): CtbApi {
     filmState(frame) {
       const moment = momentAt(timeline, frame);
       scene.fixedCamera = null;
+      if (driver) scene.film = driver;
       scene.setTime(frame / film.fps);
       const cam = scene.camera;
+      const drawn = driver ? driver(frame / film.fps) : null;
       return {
         frame,
         time: moment.seconds,
@@ -316,10 +325,13 @@ export function installApi(parts: ApiParts): CtbApi {
         shotProgress: moment.shotProgress,
         lens: moment.shot.lens,
         // Stand-in: the test scene's own move. The film cameras replace it in the blockout.
-        camera: { standIn: true, position: cam.position.toArray(), quaternion: cam.quaternion.toArray(), fov: cam.fov, lens: scene.lens() },
+        camera: { standIn: !drawn, position: cam.position.toArray(), quaternion: cam.quaternion.toArray(), fov: cam.fov, lens: scene.lens(), ...(drawn ? { target: drawn.camera.target } : {}) },
+        // What the light cues have done by this frame (src/film/looks.ts); null on a scene that cannot draw the film.
+        look: drawn ? drawn.look : null,
         cues: moment.fired.map((f) => ({ at: f.cue.at, frame: f.cue.frame, do: f.cue.do, expect: f.cue.expect, ageFrames: f.ageFrames })),
         nextCue: moment.next ? { at: moment.next.cue.at, frame: moment.next.cue.frame, do: moment.next.cue.do, inFrames: moment.next.inFrames } : null,
-        interface: null,
+        // What the interface shows in an interface shot, read from the cues. The interface itself is not drawn in the film yet.
+        interface: drawn ? drawn.ui : null,
       };
     },
     png() {

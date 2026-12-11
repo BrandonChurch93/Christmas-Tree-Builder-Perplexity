@@ -21,11 +21,13 @@ import type { AppScene, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
+import { buildEndCard, type EndCard } from './endCard';
+import type { FilmDriver, FilmFrame } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
 
-export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts', 'dip'] as const;
+export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts', 'dip', 'flash', 'title'] as const;
 
 // The first view is the hero framing of the framing rule, and its numbers are stated there, once (src/scenes/framing.ts).
 /** The first view's lens: a 28 mm, the hero wide of the cut (cut/shots.json). */
@@ -166,6 +168,10 @@ export interface BlockoutScene extends AppScene {
   playView(next: View, at?: number): void;
   /** Reduced motion on or off. Whatever plays ends at once, on the newest design asked for. */
   setReduced(reduced: boolean): void;
+  /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
+  film: FilmDriver | null;
+  /** The film frame drawn last, or null when the scene drew the app's own picture. */
+  readonly filmFrame: FilmFrame | null;
 }
 
 /** What hangs on the tree is drawn this much brighter than the twigs; a topper with its glow on is drawn at least this bright. Blockout tuning. */
@@ -259,6 +265,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const ahead = new THREE.Vector3();
   let focus = 4;
   let shift: readonly [number, number] = NO_SHIFT;
+  // The film: the lens opening of its camera, the lift of its bulbs above their steady glow, the frame drawn last and its title.
+  let opening = 0;
+  let bulbLift = 0;
+  let filmFrame: FilmFrame | null = null;
+  let card: EndCard | null = null;
 
   const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, snow: 0, bulbs: 0, ornaments: 0, garland: 0, gifts: 0, species: '', heightFt: 0, room: '' };
 
@@ -291,7 +302,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const floor = Math.min(1, level + (lit ? 0.1 : 0) + thrown);
     base.part?.setLevel(floor);
     gifts.part?.setLevel(floor);
-    for (const s of strands.values()) s.bulbs.setTime(time, s.motion);
+    for (const s of strands.values()) s.bulbs.setTime(time, s.motion, 1 + bulbLift);
   };
 
   // Builds what a moment draws. Each part is rebuilt only when what it is made from changes.
@@ -417,6 +428,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     counts,
     standIns: BLOCKOUT_STANDINS,
     fixedCamera: null,
+    film: null,
+    get filmFrame() {
+      return filmFrame;
+    },
     get design() {
       const p = advance(play, time, cat);
       return p.next ? p.next.design : p.to;
@@ -463,11 +478,36 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       draw(momentNow());
     },
     setTime(t: number) {
-      time = t;
-      draw(momentNow());
+      // The film, when its driver is set and no still's camera is: everything drawn is what the film says of this time.
+      const f = api.film && !api.fixedCamera ? api.film(t) : null;
+      filmFrame = f;
+      if (f) {
+        time = f.time;
+        bulbLift = f.look.lift;
+        view = f.view;
+        lampsFrom = null;
+        draw(f.moment);
+        // The flash is the dip's sheet drawn white. Dark wins where both are asked for. STAND-IN.
+        const flash = f.moment.dark > 0 ? 0 : Math.min(1, Math.max(0, f.look.flash));
+        dipMaterial.color.setHex(flash > 0 ? 0xffffff : 0x000000);
+        if (flash > 0) {
+          dipMaterial.opacity = flash;
+          if (dip.parent === null) scene.add(dip);
+        }
+      } else {
+        time = t;
+        bulbLift = 0;
+        dipMaterial.color.setHex(0x000000);
+        draw(momentNow());
+      }
       // A still's own camera is drawn as it is given. The scene's own camera is the view's, framed for the window.
       let fc: StillCamera;
-      if (api.fixedCamera) {
+      opening = 0;
+      if (f) {
+        fc = f.camera;
+        shift = f.camera.shift;
+        opening = f.camera.aperture;
+      } else if (api.fixedCamera) {
         fc = api.fixedCamera;
         shift = NO_SHIFT;
       } else {
@@ -484,9 +524,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       camera.getWorldDirection(ahead);
       dip.position.copy(camera.position).addScaledVector(ahead, DIP_AHEAD);
       dip.quaternion.copy(camera.quaternion);
+      // The end title stands in the plane of focus while the film shows it.
+      const shown = f ? f.look.card : 0;
+      if (shown > 0) {
+        if (!card) card = buildEndCard(config.film.endTitle);
+        if (card.mesh.parent === null) scene.add(card.mesh);
+        camera.updateMatrixWorld(true);
+        card.place(camera, focus, shown);
+      } else if (card && card.mesh.parent !== null) scene.remove(card.mesh);
     },
     lens() {
-      return { aperture: api.fixedCamera ? api.fixedCamera.aperture : 0, focus, shift };
+      return { aperture: api.fixedCamera ? api.fixedCamera.aperture : opening, focus, shift };
     },
     dispose() {
       treeMesh?.dispose();
@@ -496,6 +544,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       for (const s of [snow, ornaments, garland, topper, base, gifts]) s.part?.dispose();
       dip.geometry.dispose();
       dipMaterial.dispose();
+      card?.dispose();
     },
   };
   draw(moment);
