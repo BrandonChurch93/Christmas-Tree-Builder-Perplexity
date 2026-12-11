@@ -12,10 +12,20 @@ export const STAND_IN_FOR = ['micro-strand', 'strand-wire', 'light-amount'] as c
 
 /** Floats per bulb: x y z, then its place along the wire from 0 (the plug end, at the bottom) to 1 (the top). */
 export const BULB_FLOATS = 4;
+/** Floats per point of the wire's line: x y z. */
+export const WIRE_FLOATS = 3;
+/** How thick the wire is, in metres: two twisted strands. A first number, open to tuning. */
+export const WIRE_WIDTH = 0.004;
 
 export interface Strand {
   bulbs: Float32Array;
   count: number;
+  /**
+   * The line the wire follows from the bottom of the tree to the top, as points close enough together to be read
+   * as straight pieces. The bulbs sit on it, each a few millimetres off. Empty for an empty strand.
+   */
+  wire: Float32Array;
+  wirePoints: number;
   /** Metres of wire between two bulbs. 0 for an empty strand. */
   spacing: number;
   /** Metres of wire from the bottom of the tree to the top. */
@@ -48,7 +58,7 @@ export function strandReach(tree: Pick<GrownTree, 'species' | 'height' | 'reach'
  */
 export function windStrand(tree: GrownTree, count: number, seed: number): Strand {
   const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
-  if (n === 0) return { bulbs: new Float32Array(0), count: 0, spacing: 0, length: 0, turns: 0, standIn: true };
+  if (n === 0) return { bulbs: new Float32Array(0), count: 0, wire: new Float32Array(0), wirePoints: 0, spacing: 0, length: 0, turns: 0, standIn: true };
 
   const bottom = tree.lowest;
   const top = tree.highest;
@@ -81,6 +91,13 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   // Bulbs at even steps of wire.
   const rng = stream(seed, `strand:${tree.species}:${tree.heightFt}:${n}`);
   const start = rng.range(0, Math.PI * 2);
+  const line = new Float32Array((STEPS + 1) * WIRE_FLOATS);
+  for (let i = 0; i <= STEPS; i += 1) {
+    const y = bottom + dy * i;
+    const r = strandReach(tree, y);
+    const a = start + angle[i]!;
+    line.set([exact.cos(a) * r, y, exact.sin(a) * r], i * WIRE_FLOATS);
+  }
   const bulbs = new Float32Array(n * BULB_FLOATS);
   let step = 0;
   for (let b = 0; b < n; b += 1) {
@@ -94,7 +111,58 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
     const r = Math.max(NEAREST_TRUNK, strandReach(tree, y) + rng.range(-WOBBLE_OUT, WOBBLE_OUT));
     bulbs.set([exact.cos(a) * r, y + rng.range(-WOBBLE_UP, WOBBLE_UP), exact.sin(a) * r, along], b * BULB_FLOATS);
   }
-  return { bulbs, count: n, spacing, length, turns: angle[STEPS]! / (Math.PI * 2), standIn: true };
+  return { bulbs, count: n, wire: line, wirePoints: STEPS + 1, spacing, length, turns: angle[STEPS]! / (Math.PI * 2), standIn: true };
+}
+
+/** Where point `i` of a strand's wire is. */
+export function wirePoint(strand: Pick<Strand, 'wire'>, i: number): { x: number; y: number; z: number } {
+  const o = i * WIRE_FLOATS;
+  return { x: strand.wire[o]!, y: strand.wire[o + 1]!, z: strand.wire[o + 2]! };
+}
+
+/**
+ * True when the wire's line comes within `clear` metres of an upright cylinder, which is the room an ornament
+ * takes (`ornamentSpace`). It is measured the way two rooms are measured against each other: the wire is level
+ * with the room, give or take `clear`, and nearer to its axis there than its radius plus `clear`.
+ * The placing rule decides how much air `clear` asks for; this only measures.
+ */
+export function wireNear(
+  strand: Pick<Strand, 'wire' | 'wirePoints'>,
+  room: { x: number; z: number; top: number; bottom: number; radius: number },
+  clear: number,
+): boolean {
+  const w = strand.wire;
+  const low = room.bottom - clear;
+  const high = room.top + clear;
+  const reach = room.radius + clear;
+  for (let i = 0; i + 1 < strand.wirePoints; i += 1) {
+    const o = i * WIRE_FLOATS;
+    const ay = w[o + 1]!;
+    const by = w[o + 4]!;
+    if ((ay < low && by < low) || (ay > high && by > high)) continue;
+    // The part of this piece that is level with the room.
+    let from = 0;
+    let to = 1;
+    const rise = by - ay;
+    if (rise !== 0) {
+      const a = (low - ay) / rise;
+      const b = (high - ay) / rise;
+      from = Math.max(0, Math.min(a, b));
+      to = Math.min(1, Math.max(a, b));
+    }
+    if (from > to) continue;
+    const ax = w[o]!;
+    const az = w[o + 2]!;
+    const px = ax + (w[o + 3]! - ax) * from;
+    const pz = az + (w[o + 5]! - az) * from;
+    const ex = (w[o + 3]! - ax) * (to - from);
+    const ez = (w[o + 5]! - az) * (to - from);
+    // The point of that part nearest to the room's axis, seen from above.
+    const span = ex * ex + ez * ez;
+    const t = span > 0 ? Math.max(0, Math.min(1, ((room.x - px) * ex + (room.z - pz) * ez) / span)) : 0;
+    if (exact.hypot(px + ex * t - room.x, pz + ez * t - room.z) < reach) return true;
+  }
+  return false;
 }
 
 /** Where bulb `i` of a strand is. */
