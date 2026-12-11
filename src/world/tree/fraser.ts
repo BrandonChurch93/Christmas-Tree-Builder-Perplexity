@@ -1,0 +1,401 @@
+// The real Fraser fir twigs (kit/03-METHOD.md, The tree): every grown twig drawn as a twig model with real needles,
+// instanced, at one of three levels of detail chosen for each twig from the size of a needle on screen.
+// A twig's place, direction and length live in one small texture; each level and variant draws the twigs whose
+// numbers its own list holds. The lists are a pure function of the camera, the picture's height and the tree,
+// so the same frame always draws the same twigs at the same levels.
+import * as THREE from 'three';
+import * as exact from '../../core/exact';
+import { lookSettings, type Rgb } from '../../core/lookSettings';
+import { hash01, mix32 } from '../../core/random';
+import { reachAt, TWIG_FLOATS, type GrownTree } from './grow';
+import { makeTwig, type TwigModel } from './twig';
+
+/** Twigs in a row of the twig texture and of a list texture. */
+const ROW = 64;
+
+const VERT = /* glsl */ `
+uniform sampler2D tTwigs;
+uniform sampler2D tList;
+uniform float uModelLength;
+attribute vec3 aAxis;
+attribute vec4 aNeedle;
+attribute float aKind;
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying vec3 vAxis;
+varying vec4 vNeedle;
+varying float vKind;
+varying vec3 vTwig;
+float hash(uint x) {
+  x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
+  return float(x >> 8) / 16777216.0;
+}
+void main() {
+  int id = int(texelFetch(tList, ivec2(gl_InstanceID % ${ROW}, gl_InstanceID / ${ROW}), 0).r + 0.5);
+  vec4 a = texelFetch(tTwigs, ivec2((id % ${ROW}) * 2, id / ${ROW}), 0);
+  vec4 b = texelFetch(tTwigs, ivec2((id % ${ROW}) * 2 + 1, id / ${ROW}), 0);
+  vec3 dir = b.xyz;
+  vec3 level = abs(dir.y) > 0.999 ? vec3(1.0, 0.0, 0.0) : normalize(cross(dir, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(level, dir);
+  mat3 frame = mat3(level, dir, up);
+  float size = a.w / uModelLength;
+  vec3 local = a.xyz + frame * (position * size);
+  vec4 world = modelMatrix * vec4(local, 1.0);
+  mat3 turn = mat3(modelMatrix);
+  vWorld = world.xyz;
+  vNormal = turn * (frame * normal);
+  vAxis = turn * (frame * aAxis);
+  vNeedle = aNeedle;
+  vKind = aKind;
+  vTwig = vec3(b.w, hash(uint(id)), hash(uint(id) + 977u));
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const FRAG = /* glsl */ `
+uniform vec3 uTop;
+uniform vec3 uTopYoung;
+uniform vec3 uUnder;
+uniform vec3 uBand;
+uniform vec3 uThrough;
+uniform vec3 uStem;
+uniform vec3 uStemDark;
+uniform vec3 uBud;
+uniform vec4 uGloss; // stripe, stripe power, gloss, gloss power
+uniform float uThroughShare;
+uniform float uInner;
+uniform float uLevel;
+uniform vec3 uSkyUp;
+uniform vec3 uSkyDown;
+uniform vec3 uLightAt[4];
+uniform vec3 uLightColour[4];
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying vec3 vAxis;
+varying vec4 vNeedle;
+varying float vKind;
+varying vec3 vTwig;
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 T = normalize(vAxis);
+  vec3 V = normalize(cameraPosition - vWorld);
+  float side = vNeedle.z;
+  bool flatNeedle = vKind > 0.5 && vKind < 1.5;
+  bool needle = vKind < 1.5;
+  if (flatNeedle) {
+    side = gl_FrontFacing ? 1.0 : -1.0;
+    if (!gl_FrontFacing) N = -N;
+  }
+  float across = abs(vNeedle.x);
+  float along = vNeedle.y;
+  vec3 albedo;
+  float gloss = 0.0;
+  float stripe = 0.0;
+  float through = 0.0;
+  if (needle) {
+    // Colour by age: a twig is a little younger or older than the next, and so is a needle; young growth is at the tip.
+    float young = clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + 0.25 * along - 0.3, 0.0, 1.0);
+    vec3 top = mix(uTop, uTopYoung, young);
+    float bands = smoothstep(0.16, 0.3, across) * (1.0 - smoothstep(0.74, 0.92, across)) * smoothstep(0.04, 0.14, along);
+    vec3 under = mix(uUnder, uBand, bands * 0.85);
+    float isTop = smoothstep(-0.35, 0.35, side);
+    albedo = mix(under, top, isTop);
+    // The pale foot of the needle, where it joins the twig.
+    albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
+    gloss = uGloss.z * mix(0.35, 1.0, isTop);
+    stripe = uGloss.x * isTop * (1.0 - smoothstep(0.25, 0.8, across));
+    through = uThroughShare;
+  } else if (vKind < 2.5) {
+    // Bark: grey brown with darker rings where old needles sat.
+    float ring = 0.5 + 0.5 * sin(along * 190.0 + vNeedle.x * 12.566);
+    albedo = mix(uStemDark, uStem, 0.35 + 0.65 * ring * ring);
+    gloss = 0.04;
+  } else {
+    albedo = uBud * (0.7 + 0.6 * vNeedle.w);
+    gloss = 0.5;
+  }
+  // Shade inside the crown, and under the brush of a twig.
+  float depth = mix(uInner, 1.0, vTwig.x);
+  float shade = depth * (needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7);
+  vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y) * albedo;
+  for (int i = 0; i < 4; i += 1) {
+    vec3 toLight = uLightAt[i] - vWorld;
+    float far = max(dot(toLight, toLight), 0.09);
+    vec3 L = toLight * inversesqrt(dot(toLight, toLight));
+    vec3 E = uLightColour[i] / far;
+    float facing = dot(N, L);
+    vec3 H = normalize(L + V);
+    float lit = max(facing * 0.8 + 0.2, 0.0);
+    vec3 c = albedo * lit;
+    c += uThrough * through * max(-facing, 0.0);
+    float th = dot(T, H);
+    c += vec3(stripe * pow(sqrt(max(1.0 - th * th, 0.0)), uGloss.y) * max(facing, 0.0));
+    c += vec3(gloss * pow(max(dot(N, H), 0.0), uGloss.w) * step(0.0, facing));
+    light += E * c;
+  }
+  gl_FragColor = vec4(light * shade * uLevel, 1.0);
+}`;
+
+const v3 = (c: Rgb): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
+
+function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(model.position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(model.normal, 3));
+  g.setAttribute('aAxis', new THREE.BufferAttribute(model.axis, 3));
+  g.setAttribute('aNeedle', new THREE.BufferAttribute(model.needle, 4));
+  g.setAttribute('aKind', new THREE.BufferAttribute(model.kind, 1));
+  g.setIndex(new THREE.BufferAttribute(model.index, 1));
+  g.instanceCount = 0;
+  return g;
+}
+
+/** The level of detail of a twig from the width of one of its needles on screen, in pixels. */
+export function twigLevel(needlePx: number): 0 | 1 | 2 {
+  const F = lookSettings.fraser;
+  return needlePx >= F.fullAbovePx ? 0 : needlePx >= F.midAbovePx ? 1 : 2;
+}
+
+/**
+ * The twigs that are drawn: every grown twig, and beside each the sprays the look settings add to fill the crown.
+ * Same layout as a grown tree's twigs (TWIG_FLOATS a twig). The grown twigs come first, in their own order.
+ */
+export function drawnTwigs(tree: GrownTree): Float32Array {
+  const fill = lookSettings.fraser.fill;
+  const n = tree.twigCount;
+  const out = new Float32Array(n * (1 + fill.length) * TWIG_FLOATS);
+  out.set(tree.twigs.subarray(0, n * TWIG_FLOATS));
+  const RAD = Math.PI / 180;
+  for (let i = 0; i < n; i += 1) {
+    const o = i * TWIG_FLOATS;
+    const dx = tree.twigs[o + 3]!;
+    const dy = tree.twigs[o + 4]!;
+    const dz = tree.twigs[o + 5]!;
+    // The twig's own side and up, as the stand-in and the twig model have them.
+    let sx = dz;
+    let sz = -dx;
+    const sn = exact.hypot(sx, sz);
+    if (sn < 1e-4) { sx = 1; sz = 0; } else { sx /= sn; sz /= sn; }
+    const ux = -sz * dy;
+    const uy = sz * dx - sx * dz;
+    const uz = sx * dy;
+    fill.forEach((f, k) => {
+      const wobble = hash01(i, k, 311) - 0.5;
+      const turn = (f.turn + wobble * 24) * RAD;
+      const lift = (f.lift + (hash01(i, k, 733) - 0.5) * 16) * RAD;
+      const ct = exact.cos(turn) * exact.cos(lift);
+      const st = exact.sin(turn) * exact.cos(lift);
+      const sl = exact.sin(lift);
+      const q = (n + i * fill.length + k) * TWIG_FLOATS;
+      const len = tree.twigs[o + 6]! * f.length;
+      // A spray starts a little way back along its twig, so the three do not leave one point.
+      const back = tree.twigs[o + 6]! * 0.25 * hash01(i, k, 91);
+      out[q] = tree.twigs[o]! + dx * back;
+      out[q + 1] = tree.twigs[o + 1]! + dy * back;
+      out[q + 2] = tree.twigs[o + 2]! + dz * back;
+      out[q + 3] = dx * ct + sx * st + ux * sl;
+      out[q + 4] = dy * ct + uy * sl;
+      out[q + 5] = dz * ct + sz * st + uz * sl;
+      out[q + 6] = len;
+    });
+  }
+  return out;
+}
+
+/**
+ * Sorts twigs into levels of detail for a camera. `eye` is the camera in the tree's own space,
+ * `pxPerMetreAtOne` is how many pixels a metre covers at a distance of one metre.
+ * Writes the level of each twig. No more than `fullMost` twigs are full and no more than `midMost` are lighter
+ * or full, nearest first.
+ */
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array): Uint8Array {
+  const F = lookSettings.fraser;
+  const near: { i: number; d: number }[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const o = i * TWIG_FLOATS;
+    const half = twigs[o + 6]! / 2;
+    const x = twigs[o]! + twigs[o + 3]! * half - eye[0];
+    const y = twigs[o + 1]! + twigs[o + 4]! * half - eye[1];
+    const z = twigs[o + 2]! + twigs[o + 5]! * half - eye[2];
+    const d = Math.max(0.02, Math.sqrt(x * x + y * y + z * z));
+    const level = twigLevel((F.needleWidth * pxPerMetreAtOne) / d);
+    out[i] = level;
+    if (level < 2) near.push({ i, d });
+  }
+  near.sort((a, b) => a.d - b.d || a.i - b.i);
+  let full = 0;
+  for (let k = 0; k < near.length; k += 1) {
+    const i = near[k]!.i;
+    if (k >= F.midMost) out[i] = 2;
+    else if (out[i] === 0) {
+      if (full >= F.fullMost) out[i] = 1;
+      full += 1;
+    }
+  }
+  return out;
+}
+
+export interface FraserTwigs {
+  /** The one mesh a scene holds for all the twigs. */
+  mesh: THREE.Mesh;
+  /** Triangles when every twig is at the far level: the least the twigs ever cost. */
+  trianglesFar: number;
+  /** Triangles of one twig at each level, averaged over the variants. */
+  perTwig: [number, number, number];
+  setLevel(level: number): void;
+  dispose(): void;
+}
+
+/** Every twig of a grown Fraser fir, as real needles. */
+export function buildFraserTwigs(tree: GrownTree, seed: number): FraserTwigs {
+  const F = lookSettings.fraser;
+  const room = lookSettings.roomLight.living;
+  const twigs = drawnTwigs(tree);
+  const count = twigs.length / TWIG_FLOATS;
+  const rows = Math.max(1, Math.ceil(count / ROW));
+  const data = new Float32Array(ROW * 2 * rows * 4);
+  const variantOf = new Uint8Array(count);
+  for (let i = 0; i < count; i += 1) {
+    const o = i * TWIG_FLOATS;
+    const x = twigs[o]!;
+    const y = twigs[o + 1]!;
+    const z = twigs[o + 2]!;
+    const depth = Math.min(1, exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)));
+    data.set([x, y, z, twigs[o + 6]!, twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!, exact.pow(depth, 1.6)], i * 8);
+    variantOf[i] = mix32(i + 1) % F.variants;
+  }
+  const twigTex = new THREE.DataTexture(data, ROW * 2, rows, THREE.RGBAFormat, THREE.FloatType);
+  twigTex.needsUpdate = true;
+
+  const shared = {
+    tTwigs: { value: twigTex },
+    uModelLength: { value: F.shootLength },
+    uTop: { value: v3(F.colour.top) },
+    uTopYoung: { value: v3(F.colour.topYoung) },
+    uUnder: { value: v3(F.colour.under) },
+    uBand: { value: v3(F.colour.band) },
+    uThrough: { value: v3(F.colour.through) },
+    uStem: { value: v3(F.colour.stem) },
+    uStemDark: { value: v3(F.colour.stemDark) },
+    uBud: { value: v3(F.colour.bud) },
+    uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
+    uThroughShare: { value: F.throughShare },
+    uInner: { value: F.innerShade },
+    uLevel: { value: 1 },
+    uSkyUp: { value: v3(room.skyUp) },
+    uSkyDown: { value: v3(room.skyDown) },
+    uLightAt: { value: room.lights.map((l) => new THREE.Vector3(l.at[0], l.at[1], l.at[2])) },
+    uLightColour: { value: room.lights.map((l) => v3(l.colour)) },
+  };
+
+  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number }
+  const batches: Batch[] = [];
+  const perTwig: [number, number, number] = [0, 0, 0];
+  for (let level = 0 as 0 | 1 | 2; level < 3; level = (level + 1) as 0 | 1 | 2) {
+    for (let variant = 0; variant < F.variants; variant += 1) {
+      const model = makeTwig(level, variant, seed);
+      perTwig[level] += model.triangles / F.variants;
+      const geometry = twigGeometryOf(model);
+      const list = new Float32Array(ROW * rows);
+      const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
+      tex.needsUpdate = true;
+      const material = new THREE.ShaderMaterial({
+        vertexShader: VERT,
+        fragmentShader: FRAG,
+        uniforms: { ...shared, tList: { value: tex } },
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = `fraser twigs level ${level} model ${variant}`;
+      mesh.frustumCulled = false;
+      mesh.userData = { level, variant };
+      batches.push({ mesh, geometry, material, list, tex, triangles: model.triangles, n: 0 });
+    }
+  }
+
+  // The lists are made again whenever the camera, the picture's height or the tree's own place has changed.
+  const levels = new Uint8Array(count);
+  const eye = new THREE.Vector3();
+  const inverse = new THREE.Matrix4();
+  const size = new THREE.Vector2();
+  let key = '';
+  const sort = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
+    const target = renderer.getRenderTarget();
+    const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
+    inverse.copy(drawer.matrixWorld).invert();
+    eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
+    const px = (height * camera.projectionMatrix.elements[5]!) / 2;
+    const now = `${eye.x},${eye.y},${eye.z},${px}`;
+    if (now === key) return;
+    key = now;
+    sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels);
+    for (const b of batches) b.n = 0;
+    for (let i = 0; i < count; i += 1) {
+      const b = batches[levels[i]! * F.variants + variantOf[i]!]!;
+      b.list[b.n] = i;
+      b.n += 1;
+    }
+    for (const b of batches) {
+      b.geometry.instanceCount = b.n;
+      b.tex.needsUpdate = true;
+    }
+  };
+  // One mesh stands in the scene for all the twigs. When its turn to be drawn comes it sorts the twigs and draws
+  // every batch itself, each at the tree's own place, so a scene holds one twig mesh whatever the levels are.
+  const drawerGeometry = new THREE.BufferGeometry();
+  drawerGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  const drawerMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+  const drawer = new THREE.Mesh(drawerGeometry, drawerMaterial);
+  drawer.name = 'fraser twigs';
+  drawer.frustumCulled = false;
+  drawer.userData = { part: 'fraser-twigs' };
+  // The batches are not in the scene, so nothing sends their corners to the graphics card. Once, before their first
+  // draw, they are drawn with no twigs into a picture of one pixel, which sends them. Nothing of it is seen.
+  let sent: THREE.WebGLRenderer | null = null;
+  const send = (renderer: THREE.WebGLRenderer): void => {
+    const warm = new THREE.Scene();
+    for (const b of batches) {
+      b.geometry.instanceCount = 0;
+      warm.add(b.mesh);
+    }
+    const scratch = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+    const before = renderer.getRenderTarget();
+    const reset = renderer.info.autoReset;
+    renderer.info.autoReset = false;
+    renderer.setRenderTarget(scratch);
+    renderer.render(warm, new THREE.Camera());
+    renderer.setRenderTarget(before);
+    renderer.info.autoReset = reset;
+    for (const b of batches) warm.remove(b.mesh);
+    scratch.dispose();
+    key = '';
+    sent = renderer;
+  };
+  drawer.onBeforeRender = (renderer, scene, camera) => {
+    if (sent !== renderer) send(renderer as THREE.WebGLRenderer);
+    sort(renderer as THREE.WebGLRenderer, camera);
+    for (const b of batches) {
+      if (b.n === 0) continue;
+      b.mesh.matrixWorld.copy(drawer.matrixWorld);
+      (renderer as THREE.WebGLRenderer).renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
+    }
+  };
+
+  return {
+    mesh: drawer,
+    trianglesFar: Math.round(perTwig[2] * count),
+    perTwig,
+    setLevel(level) {
+      shared.uLevel.value = level;
+    },
+    dispose() {
+      for (const b of batches) {
+        b.geometry.dispose();
+        b.material.dispose();
+        b.tex.dispose();
+      }
+      twigTex.dispose();
+      drawerGeometry.dispose();
+      drawerMaterial.dispose();
+    },
+  };
+}

@@ -16,7 +16,9 @@ describe('the stand-in tree', () => {
         expect(limbs.index!.count / 3).toBe(tree.limbCount * 10);
         expect(twigs.index!.count / 3).toBe(tree.twigCount * 4);
         const built = buildStandInTree(tree);
-        expect(built.triangles).toBe(tree.limbCount * 10 + tree.twigCount * 4);
+        // The Fraser fir's twigs are real needles now (tests/look-fraser.test.ts); the other species are blades.
+        if (s.id === 'fraser') expect(built.triangles).toBeGreaterThan(tree.limbCount * 10 + tree.twigCount * 4);
+        else expect(built.triangles).toBe(tree.limbCount * 10 + tree.twigCount * 4);
         expect(built.group.userData.standIn).toBe(true);
         expect(built.group.userData.part).toBe('tree');
         built.dispose();

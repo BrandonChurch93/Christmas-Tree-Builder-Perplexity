@@ -5,11 +5,13 @@
 // The real twigs, needles and their shading replace this file's meshes in Phase 3 (kit/03-METHOD.md, The tree).
 import * as THREE from 'three';
 import { hash01 } from '../../core/random';
+import { lookSettings } from '../../core/lookSettings';
+import { buildFraserTwigs } from './fraser';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree } from './grow';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = [
-  'fraser-twigs', 'fraser-needles', 'fraser-bark', 'fraser-trunk', 'tree-noble', 'tree-spruce', 'tree-aluminum',
+  'fraser-twigs', 'fraser-bark', 'fraser-trunk', 'tree-noble', 'tree-spruce', 'tree-aluminum',
   'tree-heights',
 ] as const;
 
@@ -142,23 +144,45 @@ export interface StandInTree {
   dispose(): void;
 }
 
-/** The whole stand-in tree: its limbs and its twigs, flagged as a stand-in. */
+/**
+ * The whole tree. Its limbs are stand-ins for every species. Its twigs are stand-in blades, except the Fraser fir's,
+ * which are drawn as real needles (src/world/tree/fraser.ts) while the look settings say so. The group stays flagged
+ * as a stand-in while any part of it is one.
+ */
 export function buildStandInTree(tree: GrownTree): StandInTree {
   const colours = STANDIN_TREE_COLOURS[tree.species] ?? STANDIN_TREE_COLOURS.fraser!;
   const limbs = limbGeometry(tree);
-  const twigs = twigGeometry(tree);
   const limbColour = new THREE.Color(colours.limb);
-  const twigColour = new THREE.Color(colours.twig);
   const limbMat = new THREE.MeshBasicMaterial({ color: limbColour, vertexColors: true });
-  const twigMat = new THREE.MeshBasicMaterial({ color: twigColour, vertexColors: true, side: THREE.DoubleSide });
   const limbMesh = new THREE.Mesh(limbs, limbMat);
-  const twigMesh = new THREE.Mesh(twigs, twigMat);
   limbMesh.name = 'tree limbs (stand-in)';
-  twigMesh.name = 'tree twigs (stand-in)';
   const group = new THREE.Group();
   group.name = `tree ${tree.species} ${tree.heightFt} ft (stand-in)`;
   group.userData = { standIn: true, part: 'tree', species: tree.species, heightFt: tree.heightFt };
-  group.add(limbMesh, twigMesh);
+  group.add(limbMesh);
+  if (tree.species === 'fraser' && lookSettings.fraser.real) {
+    const real = buildFraserTwigs(tree, lookSettings.fraser.modelSeed);
+    group.add(real.mesh);
+    return {
+      group,
+      triangles: limbs.index!.count / 3 + real.trianglesFar,
+      setLevel(level) {
+        limbMat.color.copy(limbColour).multiplyScalar(level);
+        real.setLevel(level);
+      },
+      dispose() {
+        limbs.dispose();
+        limbMat.dispose();
+        real.dispose();
+      },
+    };
+  }
+  const twigs = twigGeometry(tree);
+  const twigColour = new THREE.Color(colours.twig);
+  const twigMat = new THREE.MeshBasicMaterial({ color: twigColour, vertexColors: true, side: THREE.DoubleSide });
+  const twigMesh = new THREE.Mesh(twigs, twigMat);
+  twigMesh.name = 'tree twigs (stand-in)';
+  group.add(twigMesh);
   return {
     group,
     triangles: limbs.index!.count / 3 + twigs.index!.count / 3,
