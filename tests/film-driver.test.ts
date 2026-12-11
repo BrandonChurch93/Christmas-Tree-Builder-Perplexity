@@ -96,4 +96,22 @@ describe('the film on the scene', () => {
     const { width } = cardSize(40, 16 / 9, 0.3);
     expect(width).toBeCloseTo(2 * 0.3 * Math.tan((20 * Math.PI) / 180) * (16 / 9) * CARD_WIDTH, 12);
   });
+
+  it('shows the cabin with the cool white twinkle the cut asks for, through the edit rule, on the strand of the default theme', () => {
+    const cat = config.catalogue;
+    const classic = cat.themes.find((t) => t.id === config.defaults.theme)!;
+    for (const code of ['S17', 'S18']) {
+      const s = shot(code);
+      for (const f of [s.startFrame, s.startFrame + 20, s.endFrame - 1]) {
+        const fr = driver(f / fps);
+        expect(fr.moment.room.room, code).toBe('cabin');
+        expect(fr.design.lightColour, code).toBe('cool');
+        expect(fr.design.motion, code).toBe('twinkle');
+        expect(fr.design.lights, code).toBe(classic.lights);
+        expect(fr.design.bulb, code).toBe(classic.bulb);
+        // The theme's own tree and trimmings stay.
+        expect(fr.design.species, code).toBe(cat.themes.find((t) => t.room === 'cabin')!.species);
+      }
+    }
+  });
 });

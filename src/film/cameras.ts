@@ -298,8 +298,12 @@ export function macroSubject(code: string, subjects: FilmSubjects): V3 | null {
   return which ? subjects[which] : null;
 }
 
-/** Where a point stands in the frame of a film camera: x from the left and y from the top, as shares; null behind the lens. */
-export function placeInFilmFrame(camera: FilmCamera, aspect: number, point: V3): { x: number; y: number } | null {
+/**
+ * Where a point stands in the frame of a camera: x from the left and y from the top, as shares; null behind the lens.
+ * `away` is how far ahead of the lens it is in metres, and `half` the tangent of half the field of view, so a length
+ * of `m` metres there is `m / (2 * away * half)` of the frame's height.
+ */
+export function placeInFilmFrame(camera: Pick<FilmCamera, 'position' | 'target' | 'fov' | 'shift'>, aspect: number, point: V3): { x: number; y: number; away: number; half: number } | null {
   const f: V3 = [camera.target[0] - camera.position[0], camera.target[1] - camera.position[1], camera.target[2] - camera.position[2]];
   const fl = exact.hypot(f[0], f[1], f[2]) || 1;
   f[0] /= fl; f[1] /= fl; f[2] /= fl;
@@ -315,5 +319,7 @@ export function placeInFilmFrame(camera: FilmCamera, aspect: number, point: V3):
   return {
     x: 0.5 + camera.shift[0] + (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / (2 * away * half * aspect),
     y: 0.5 + camera.shift[1] - (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / (2 * away * half),
+    away,
+    half,
   };
 }

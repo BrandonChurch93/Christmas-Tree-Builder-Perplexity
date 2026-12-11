@@ -15,6 +15,8 @@ import { SHOT_STEPS } from '../film/interfaceCues';
 import { centredCrop, LOOP_ASPECT, loopFrame, loopOf } from '../film/loop';
 import type { Timeline } from '../film/timeline';
 import { createFilmDriver } from './filmDriver';
+import { roomPlan } from '../world/rooms/plan';
+import { between, openedFor, pastFront, runs, sidesBehind, type RoomSide, type WallLine } from './walls';
 
 /** Hero wide: the tree's height as a share of the frame's height, the least and the most (the kit's numbers). */
 export const HERO_SHARE = [0.62, 0.78] as const;
@@ -297,4 +299,55 @@ export function framingVerdict(lines: readonly FramingLine[]): FramingVerdict {
     };
   }
   return { code: 0, green: true, ...counts, summary: `measure --framing: green, ${lines.length} of ${lines.length} checks (MEASURED from the config).` };
+}
+
+/**
+ * The walls and the film's cameras, shot by shot, through every frame: which sides of which room the lens stands
+ * behind (those are not drawn in that frame, src/scenes/walls.ts), and what of the room still lies between the lens
+ * and the point the shot looks at. A shot with nothing to say is left out.
+ */
+export function wallChecks(config: Config, timeline: Timeline): WallLine[] {
+  const film = createFilmDriver(config, timeline);
+  const fps = timeline.grid.fps;
+  const out: WallLine[] = [];
+  for (const shot of timeline.shots) {
+    const behind = new Map<RoomSide, number[]>();
+    const left = new Map<string, number[]>();
+    const front: number[] = [];
+    const opened = new Set<string>();
+    let room = '';
+    for (let f = shot.startFrame; f < shot.endFrame; f++) {
+      const fr = film(f / fps);
+      const plan = roomPlan(fr.moment.room.room);
+      room = plan.id;
+      for (const side of sidesBehind(plan, fr.camera.position)) behind.set(side, [...(behind.get(side) ?? []), f]);
+      if (pastFront(plan, fr.camera.position)) front.push(f);
+      const gone = openedFor(plan, fr.camera.position);
+      for (const n of gone) opened.add(n);
+      for (const n of between(plan, fr.camera.position, fr.camera.target, fr.moment.room.switches)) {
+        if (!gone.includes(n)) left.set(n, [...(left.get(n) ?? []), f]);
+      }
+    }
+    if (!behind.size && !left.size && !front.length) continue;
+    out.push({
+      shot: shot.code,
+      room,
+      behind: [...behind].map(([side, frames]) => ({ side, frames: runs(frames) })),
+      front: runs(front),
+      opened: [...opened],
+      left: [...left].map(([name, frames]) => ({ name, frames: runs(frames) })),
+    });
+  }
+  return out;
+}
+
+/** A wall line in words, as `npm run measure -- --framing` prints it. */
+export function wallWords(line: WallLine): string {
+  const span = (r: [number, number][]): string => r.map(([a, b]) => (a === b ? `${a}` : `${a} to ${b}`)).join(', ');
+  const parts: string[] = [];
+  for (const b of line.behind) parts.push(`the lens stands ${b.side === 'ceiling' ? 'above the ceiling' : `behind the ${b.side} wall`} on frames ${span(b.frames)}`);
+  if (line.front.length) parts.push(`past the open front on frames ${span(line.front)}`);
+  if (line.opened.length) parts.push(`not drawn then: ${line.opened.join(', ')}`);
+  for (const l of line.left) parts.push(`still between the lens and what it looks at: ${l.name} on frames ${span(l.frames)}`);
+  return `${line.shot} (${line.room}): ${parts.join('; ')}`;
 }

@@ -1,0 +1,101 @@
+// Pointing at the tree (kit/02-SUBJECT.md, Placing ornaments): where a hang point is in the window, and which hang
+// point is under a point of the window. Both come from the scene's own numbers (the hang points of the tree that
+// stands, its turn, the camera of the view and the window's size), never from the picture, so they give the same
+// answer on every machine and can be asked without a page.
+//
+// The rules:
+// - A hang point is the number `at` the placing rule uses: a place in the tree's own list for its species and height.
+// - The near side: a hang point counts as seen when the line from the trunk out to it leans toward the lens. One on
+//   the far side of the tree is never placed and never picked; turn the tree and it comes round.
+// - A taken hang point is pointed at where its ornament hangs (the middle of the ornament, below the point), and is
+//   as wide as the ornament is drawn. A free one is pointed at where the point is.
+// - The pick: an ornament whose drawn disc holds the pointer wins, the one nearest the lens when discs overlap.
+//   Otherwise the hang point nearest the pointer in the window wins, taken or free, if it is within the reach
+//   (half the least touch size of the config, or the ornament's own radius when that is more). Nothing in reach is
+//   no hang point: the pointer is not on the tree.
+import * as exact from '../core/exact';
+import { placeInFilmFrame } from '../film/cameras';
+import { hangPoint, type GrownTree } from '../world/tree/grow';
+import { ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../world/ornaments/standin';
+import type { FramedCamera } from './framing';
+import type { WindowSize } from './scene';
+
+/** An ornament as pointing needs it: where it hangs, its family and its size by name. */
+export interface PointedOrnament {
+  at: number;
+  family: string;
+  size: string;
+}
+
+/** What the scene shows, as far as pointing goes. */
+export interface Sight {
+  tree: GrownTree;
+  /** The ornaments drawn now. */
+  ornaments: readonly PointedOrnament[];
+  /** The tree's turn about the up axis, in radians, as the scene turns it. */
+  turn: number;
+  camera: Pick<FramedCamera, 'position' | 'target' | 'fov' | 'shift'>;
+  /** The window, in CSS pixels. The picture fills it. */
+  window: WindowSize;
+}
+
+/** A place in the window: CSS pixels from the left and from the top, and the radius the ornament is drawn at. */
+export interface Placed {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** The radius a free hang point is given, in metres: that of the smallest ornament. */
+export const FREE_RADIUS = Math.min(...Object.values(ORNAMENT_WIDTH)) / 2;
+
+interface Seen extends Placed {
+  /** Metres ahead of the lens. */
+  away: number;
+  taken: boolean;
+}
+
+/** A hang point as the lens sees it, or null: no such point, on the far side, behind the lens or outside the window. */
+function seen(sight: Sight, at: number, hung: PointedOrnament | undefined): Seen | null {
+  const { tree, camera, window: win } = sight;
+  if (!Number.isInteger(at) || at < 0 || at >= tree.hangCount || !(win.width > 0 && win.height > 0)) return null;
+  const co = exact.cos(sight.turn), si = exact.sin(sight.turn);
+  // The scene turns the tree about the up axis, so a point of the tree goes round with it.
+  const round = (x: number, y: number, z: number): [number, number, number] => [x * co + z * si, y, z * co - x * si];
+  const h = hangPoint(tree, at);
+  const hp = round(h.x, h.y, h.z);
+  // The near side: from the trunk out to the point, and from the point to the lens, lean the same way.
+  const out = exact.hypot(hp[0], hp[2]);
+  if (out > 1e-9 && hp[0] * (camera.position[0] - hp[0]) + hp[2] * (camera.position[2] - hp[2]) < 0) return null;
+  const c = hung ? ornamentCentre(tree, hung) : ([h.x, h.y, h.z] as [number, number, number]);
+  const at3 = placeInFilmFrame(camera, win.width / win.height, round(c[0], c[1], c[2]));
+  if (!at3 || at3.x < 0 || at3.x > 1 || at3.y < 0 || at3.y > 1) return null;
+  const radius = hung ? ornamentWidth(hung.size) / 2 : FREE_RADIUS;
+  return { x: at3.x * win.width, y: at3.y * win.height, r: (radius / (2 * at3.away * at3.half)) * win.height, away: at3.away, taken: !!hung };
+}
+
+/** Where hang point `at` is in the window, with the radius its ornament is drawn at; null when the scene cannot show it. */
+export function placeOf(sight: Sight, at: number): Placed | null {
+  const s = seen(sight, at, sight.ornaments.find((o) => o.at === at));
+  return s ? { x: s.x, y: s.y, r: s.r } : null;
+}
+
+/**
+ * The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree.
+ * `reach` is how far from a hang point the pointer may be and still mean it, in CSS pixels.
+ */
+export function pickAt(sight: Sight, x: number, y: number, reach: number): number | null {
+  if (!(Number.isFinite(x) && Number.isFinite(y))) return null;
+  const hung = new Map<number, PointedOrnament>();
+  for (const o of sight.ornaments) hung.set(o.at, o);
+  let on = -1, onAway = Infinity;
+  let near = -1, nearBy = Infinity, nearAway = Infinity;
+  for (let at = 0; at < sight.tree.hangCount; at++) {
+    const s = seen(sight, at, hung.get(at));
+    if (!s) continue;
+    const by = exact.hypot(s.x - x, s.y - y);
+    if (s.taken && by <= s.r && s.away < onAway) { on = at; onAway = s.away; }
+    if (by <= Math.max(reach, s.taken ? s.r : 0) && (by < nearBy || (by === nearBy && s.away < nearAway))) { near = at; nearBy = by; nearAway = s.away; }
+  }
+  return on >= 0 ? on : near >= 0 ? near : null;
+}

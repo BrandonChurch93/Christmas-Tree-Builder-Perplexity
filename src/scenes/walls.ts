@@ -1,0 +1,122 @@
+// The walls and the film's cameras. A STAND-IN RULE for the blockout, decided by the lead: the distances of the cut
+// stay, and a wall the lens stands behind is not drawn in that frame, as on a film set where a wall is taken out for
+// the camera. The rooms built later read from this which walls must open for which shots.
+//
+// The rule:
+// - A room has three walls and a ceiling; its front is open (src/world/rooms/plan.ts). The lens stands behind a wall
+//   when it is past that wall's inner face, outside the room: left of the left wall, right of the right wall, behind
+//   the back wall, above the ceiling.
+// - Such a wall is not drawn in that frame: every piece of it, the view seen through its openings, and whatever
+//   stands against it (a box of the plan within TOUCH of its inner face), since that would hang in the air.
+// - Nothing else opens. A thing of the room between the lens and what the shot looks at stays, and the check says so.
+import type { RoomPlan } from '../world/rooms/plan';
+import { ROOM_SIZE, wallPieces } from '../world/rooms/plan';
+
+/** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
+export const STAND_IN_FOR = ['film-cameras'] as const;
+
+type V3 = readonly [number, number, number];
+export type RoomSide = 'back' | 'left' | 'right' | 'ceiling';
+
+/** A box of the plan counts as standing against a wall when it comes this near the wall's inner face, in metres. */
+export const TOUCH = 0.05;
+
+/** A point of the world (the trunk at x 0, z 0) in the plan's own measure. */
+const inPlan = (plan: RoomPlan, p: V3): [number, number, number] => [p[0] + plan.tree[0], p[1], p[2] + plan.tree[1]];
+
+/** The sides of a room the lens stands behind, for a lens at a place in the world. */
+export function sidesBehind(plan: RoomPlan, eye: V3): RoomSide[] {
+  const [x, y, z] = inPlan(plan, eye);
+  const out: RoomSide[] = [];
+  if (z < 0) out.push('back');
+  if (x < 0) out.push('left');
+  if (x > ROOM_SIZE.width) out.push('right');
+  if (y > ROOM_SIZE.height) out.push('ceiling');
+  return out;
+}
+
+/** Whether the lens is past the open front of the room: outside it, with no wall there to open. */
+export function pastFront(plan: RoomPlan, eye: V3): boolean {
+  return inPlan(plan, eye)[2] > ROOM_SIZE.depth;
+}
+
+interface Box { name: string; lo: [number, number, number]; hi: [number, number, number] }
+const boxOf = (name: string, size: V3, at: V3): Box => ({
+  name,
+  lo: [at[0] - size[0] / 2, at[1] - size[1] / 2, at[2] - size[2] / 2],
+  hi: [at[0] + size[0] / 2, at[1] + size[1] / 2, at[2] + size[2] / 2],
+});
+
+/** The names of the room's pieces that are not drawn for a lens at a place: the rule above. Names as the plan gives them. */
+export function openedFor(plan: RoomPlan, eye: V3): string[] {
+  const sides = sidesBehind(plan, eye);
+  if (!sides.length) return [];
+  const names = new Set<string>();
+  const { width } = ROOM_SIZE;
+  for (const side of sides) {
+    if (side === 'ceiling') { names.add('ceiling'); continue; }
+    for (const p of wallPieces(plan)) if (p.name.startsWith(`${side} wall`)) names.add(p.name);
+    for (const o of plan.openings) if (o.wall === side) names.add(`${o.name} view`);
+    for (const b of plan.boxes) {
+      const box = boxOf(b.name, b.size, b.at);
+      const against = side === 'back' ? box.lo[2] <= TOUCH : side === 'left' ? box.lo[0] <= TOUCH : box.hi[0] >= width - TOUCH;
+      if (against && !b.flat) names.add(b.name);
+    }
+  }
+  return [...names];
+}
+
+/** Whether the straight line between two points of the plan passes through a box. */
+function crosses(a: V3, b: V3, box: Box): boolean {
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < 3; i++) {
+    const d = b[i]! - a[i]!;
+    if (Math.abs(d) < 1e-12) {
+      if (a[i]! < box.lo[i]! || a[i]! > box.hi[i]!) return false;
+      continue;
+    }
+    let u0 = (box.lo[i]! - a[i]!) / d, u1 = (box.hi[i]! - a[i]!) / d;
+    if (u0 > u1) [u0, u1] = [u1, u0];
+    t0 = Math.max(t0, u0); t1 = Math.min(t1, u1);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/**
+ * The room's pieces on the straight line from the lens to a point it looks at, both in the world: walls, floor,
+ * ceiling and the things of the plan, by name. Flat things on the floor and what a switch hides are left out.
+ */
+export function between(plan: RoomPlan, eye: V3, aim: V3, switches: readonly [boolean, boolean] = [true, true]): string[] {
+  const a = inPlan(plan, eye), b = inPlan(plan, aim);
+  const out: string[] = [];
+  for (const p of wallPieces(plan)) if (crosses(a, b, boxOf(p.name, p.size, p.at))) out.push(p.name);
+  for (const x of plan.boxes) {
+    if (x.flat || (x.onSwitch !== undefined && !switches[x.onSwitch])) continue;
+    if (crosses(a, b, boxOf(x.name, x.size, x.at))) out.push(x.name);
+  }
+  return out;
+}
+
+export interface WallLine {
+  shot: string;
+  room: string;
+  /** For each side the lens stands behind in this shot: the film frames, as runs from a first to a last frame. */
+  behind: { side: RoomSide; frames: [number, number][] }[];
+  /** The frames in which the lens is past the open front. */
+  front: [number, number][];
+  /** What the rule takes out, in any frame of the shot. */
+  opened: string[];
+  /** What lies between the lens and the point the shot looks at and is not taken out, with its frames. */
+  left: { name: string; frames: [number, number][] }[];
+}
+
+/** A list of frames as runs. */
+export function runs(frames: readonly number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const f of frames) {
+    const last = out[out.length - 1];
+    if (last && f === last[1] + 1) last[1] = f; else out.push([f, f]);
+  }
+  return out;
+}
