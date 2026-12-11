@@ -79,7 +79,7 @@ async function filmShots(frames) {
   return {
     what: `the film draws a frame the same on a fresh load, after an earlier frame and after a later one, on ${n} shots (${alone.map((a) => `${a.shot} frame ${a.frame} ${a.hash}`).join(', ')}), each from the film's own camera and each a picture of its own`,
     pass: alike && apart && filmed,
-    alike, apart, filmed,
+    alike, apart, filmed, alone,
   };
 }
 /**
@@ -119,6 +119,69 @@ async function filmInterface(shown, clean) {
     pass: alike && over && cleanStays,
     alike, over, cleanStays,
   };
+}
+/** The real parts the look check switches on, as the page's address names them (src/core/lookSettings.ts). */
+const LOOK = arg('look', 'fraser');
+/**
+ * What a real tree hands out beyond its hang points, each compared between the page and Node once it is handed out.
+ * A PLACE KEPT: twig, needle and shade numbers come when the look builder says what its tree hands out (row 24 of
+ * kit/REQUESTS.md). Give a name here a reader, `{ page: (page) => mark, node: (load) => mark }`, and its line is checked.
+ */
+// The shade's page side is ready: `(page) => page.evaluate(() => window.__CTB.info().lookSwitch.shade)`, which is null
+// until the look builder's digest function from src/world/tree is on main; Node's side calls the same function.
+const LOOK_NUMBERS = { 'twig numbers': null, 'needle numbers': null, 'shade numbers': null };
+/**
+ * The look switch on (?look=fraser): one film frame drawn on two fresh loads is the same picture, and it is not the
+ * picture the stand-in gives; and the page grows the trees the switch changes as Node does with the same switch set,
+ * hang point for hang point. `frame` is a film frame, `standIn` its hash with the switch off, `off` Node's marks with
+ * the switch off. A tree is grown once and kept, so the trees with the switch on are grown by modules loaded anew.
+ */
+async function lookOn(frame, standIn, off) {
+  const began = Date.now();
+  const load = async (ask) => {
+    const cap = await openCapture({ query: `scene=blockout&format=${format}&look=${encodeURIComponent(LOOK)}` });
+    try {
+      const hash = (await cap.page.evaluate(({ f, tier }) => window.__CTB.frame(f, tier), { f: frame, tier })).hash;
+      const places = ask ? await cap.page.evaluate(() => window.__CTB.places()) : null;
+      // What the page itself says of the switch: every part asked for is on.
+      const said = await cap.page.evaluate(() => window.__CTB.info().lookSwitch ?? {});
+      const isOn = LOOK.split(',').every((part) => said[part.trim()] === true);
+      const numbers = {};
+      if (ask) for (const [name, reader] of Object.entries(LOOK_NUMBERS)) if (reader) numbers[name] = await reader.page(cap.page);
+      if (cap.errors.length) throw new Error(cap.errors.join('\n'));
+      return { hash, places, numbers, isOn };
+    } finally {
+      await cap.close();
+    }
+  };
+  const first = await load(true);
+  const second = await load(false);
+  const on = await withModules(async (get) => {
+    const { loadConfig } = await get('/src/core/config.ts');
+    const { setLook } = await get('/src/core/lookSettings.ts');
+    for (const part of LOOK.split(',')) setLook(part.trim(), true);
+    const { placeMarks, marksApart } = await get('/src/scenes/fingerprint.ts');
+    const config = loadConfig();
+    const marks = placeMarks(config.catalogue, config.defaults, config.seed);
+    const numbers = {};
+    for (const [name, reader] of Object.entries(LOOK_NUMBERS)) if (reader) numbers[name] = await reader.node(get);
+    return { marks, numbers, apart: marksApart(marks, first.places) };
+  });
+  // The trees the switch changes: those whose numbers in Node differ with it on.
+  const changed = Object.keys(on.marks.trees).filter((name) => on.marks.trees[name].mark !== off.trees[name]?.mark);
+  const apart = on.apart;
+  const hangs = changed.map((name) => `${name} ${first.places.trees[name]?.hangs} hang points on the page and ${on.marks.trees[name].hangs} in Node`);
+  const treesAlike = changed.length > 0 && changed.every((name) => JSON.stringify(first.places.trees[name]) === JSON.stringify(on.marks.trees[name]) && first.places.strands[name] === on.marks.strands[name]);
+  const lines = [
+    [`with the look switch on (?look=${LOOK}) film frame ${frame} is the same picture on two fresh loads (${first.hash}), and not the stand-in's (${standIn}); the page says the switch is on`, first.hash === second.hash && first.hash !== standIn && first.isOn && second.isOn],
+    [`with the look switch on the page and Node grow the ${changed.length} trees it changes alike, hang point for hang point, and wind the same strand on each (${hangs.join('; ') || 'the switch changes no tree in Node'}), and every other mark is the same on both`, treesAlike && apart.length === 0],
+  ];
+  const waiting = [];
+  for (const [name, reader] of Object.entries(LOOK_NUMBERS)) {
+    if (reader) lines.push([`with the look switch on the page and Node give the same ${name}`, first.numbers[name] !== undefined && first.numbers[name] === on.numbers[name]]);
+    else waiting.push(name);
+  }
+  return { lines, waiting, apart, hashes: [first.hash, second.hash], seconds: Math.round((Date.now() - began) / 100) / 10 };
 }
 /** The frames for that check: the middle of the first interface shot after the first bulb, and a frame of the clean shot before it. */
 function interfaceFrames() {
@@ -387,7 +450,14 @@ if (!film.pass) console.log(`the film: drawn alike ${film.alike}, pictures and s
 const over = await filmInterface(...interfaceFrames());
 lines.push([over.what, over.pass]);
 if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
+// Last, the same with the look switch on: the film's first checked frame, and the trees the switch changes.
+const real = await lookOn(film.alone[0].frame, film.alone[0].hash, here);
+lines.push(...real.lines);
+console.log(`the look switch lines took ${real.seconds} s`);
+if (real.apart.length) console.log(`differ between the page and Node with the look switch on: ${real.apart.join(', ')}`);
+if (real.hashes[0] !== real.hashes[1]) console.log(`the look switch on: two fresh loads gave ${real.hashes.join(' and ')}`);
 let ok = true;
+if (real.waiting.length) console.log(`WAIT  with the look switch on, not compared yet (a place is kept for each in tools/determinism.mjs): ${real.waiting.join(', ')}`);
 for (const [what, pass] of lines) {
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${what}`);
   ok &&= pass;

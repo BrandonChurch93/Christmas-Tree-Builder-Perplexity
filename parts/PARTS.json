@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "b4ac3d75e883321dbf17a1fb5eaada0f9447b7ac2483a2dd196fac0851e81a62",
+   "standInHash": "a1b13d5f7d87dec5e4bba8935f629fff0e4a45951c62287ed23350a03872280f",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -138,7 +138,7 @@
    "files": [
     "src/world/tree/grow.ts"
    ],
-   "standInHash": "9955610b4cecbea494618e7898b34a8a0bee22e6d3902943c088d71cea75bf5a",
+   "standInHash": "f4ea12455f02c48ebdcedd8ea133f93663964e1212e02fa802a2937d6e79679e",
    "note": "Grown from first numbers read off the approved pictures."
   },
   {
@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "2e372f5c2d3dde9716de555bf296e4d125b524a3a83a18a7ce8f5d9e9a53047d",
+   "standInHash": "875389419743a14337a5d65b051b9b5c790aeaf27754dc144ad6ecb7b62928be",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "2e372f5c2d3dde9716de555bf296e4d125b524a3a83a18a7ce8f5d9e9a53047d",
+   "standInHash": "875389419743a14337a5d65b051b9b5c790aeaf27754dc144ad6ecb7b62928be",
    "note": "A plain tapered tube."
   },
   {
@@ -445,7 +445,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "2e372f5c2d3dde9716de555bf296e4d125b524a3a83a18a7ce8f5d9e9a53047d"
+   "standInHash": "875389419743a14337a5d65b051b9b5c790aeaf27754dc144ad6ecb7b62928be"
   },
   {
    "id": "tree-spruce",
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "2e372f5c2d3dde9716de555bf296e4d125b524a3a83a18a7ce8f5d9e9a53047d"
+   "standInHash": "875389419743a14337a5d65b051b9b5c790aeaf27754dc144ad6ecb7b62928be"
   },
   {
    "id": "tree-aluminum",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "2e372f5c2d3dde9716de555bf296e4d125b524a3a83a18a7ce8f5d9e9a53047d"
+   "standInHash": "875389419743a14337a5d65b051b9b5c790aeaf27754dc144ad6ecb7b62928be"
   },
   {
    "id": "tree-heights",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "2e372f5c2d3dde9716de555bf296e4d125b524a3a83a18a7ce8f5d9e9a53047d"
+   "standInHash": "875389419743a14337a5d65b051b9b5c790aeaf27754dc144ad6ecb7b62928be"
   },
   {
    "id": "tree-snow",
@@ -1427,7 +1427,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "c217bf5e1251f170228e4ae7057725d7e0a861b043c6bab1524d5af93c48af88",
+   "standInHash": "77f47140a791d43c16332ea5a665e37bb4a949cf058faa9bed10a5a4bc84246d",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {
