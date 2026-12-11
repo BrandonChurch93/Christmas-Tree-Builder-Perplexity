@@ -129,6 +129,11 @@ function start(): void {
         show: (v) => e.show(v),
         touch: () => e.touch(),
         size: () => ({ width: window.innerWidth, height: window.innerHeight }),
+        // A click on the tree, and a drag that starts on an ornament, are the interface's (src/ui/mount.ts).
+        click: (x, y) => ui?.click(x, y),
+        grab: (x, y) => ui?.grab(x, y) ?? false,
+        carry: (x, y) => ui?.carry(x, y),
+        drop: (x, y) => ui?.drop(x, y),
       },
       copy.added.treeLabel,
     );
@@ -162,6 +167,9 @@ function start(): void {
         return { url: api.png(), width: size.width, height: size.height };
       },
       stats: () => ({ fps, level, triangles: scene.counts.triangles }),
+      // Where a hang point is in the window, and which one is under a point of it (src/scenes/pointing.ts).
+      place: (at) => scene.place?.(at) ?? null,
+      pick: (x, y) => scene.pick?.(x, y) ?? null,
     });
     ui.progress(40);
     const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts;

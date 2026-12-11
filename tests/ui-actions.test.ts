@@ -5,7 +5,7 @@ import type { Config } from '../src/core/config';
 import { defaultOrnament, sameDesign } from '../src/app/design';
 import { editDesign } from '../src/scenes/edits';
 import { firstView, themeDesign } from '../src/scenes/themes';
-import { applyDuplicate, applyEdit, applyFill, applyRemove, applyRestyle, applyStartOver, applySurprise, applyTheme, countsOf, noStrand, themeOf, type Ctx } from '../src/ui/actions';
+import { applyDuplicate, applyEdit, applyFill, applyHang, applyMove, applyRemove, applyRestyle, applyStartOver, applySurprise, applyTheme, countsOf, noStrand, themeOf, type Ctx } from '../src/ui/actions';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -54,6 +54,29 @@ describe('what a control does to the design', () => {
     const gone = applyRemove(a.design, at);
     expect(gone.design.ornaments.some((o) => o.at === at)).toBe(false);
     expect(gone.design.ornaments.length).toBe(a.design.ornaments.length - 1);
+  });
+
+  it('hangs one on a free hang point and moves it to another, each as one design', () => {
+    const bare = applyStartOver(ctx).design;
+    const kind = defaultOrnament(cat);
+    const filled = applyFill(bare, kind, ctx).design;
+    const spots = filled.ornaments.map((o) => o.at);
+    const hung = applyHang(bare, spots[0]!, kind, ctx);
+    expect(hung.added).toBe(1);
+    expect(hung.at).toBe(spots[0]);
+    expect(hung.design.ornaments.length).toBe(bare.ornaments.length + 1);
+    const moved = applyMove(hung.design, hung.at, spots[spots.length - 1]!, ctx);
+    expect(moved.at).toBe(spots[spots.length - 1]);
+    expect(moved.design.ornaments.length).toBe(hung.design.ornaments.length);
+    expect(moved.design.ornaments.some((o) => o.at === hung.at)).toBe(false);
+    const { at: _a, ...was } = hung.design.ornaments.find((o) => o.at === hung.at)!;
+    const { at: _b, ...is } = moved.design.ornaments.find((o) => o.at === moved.at)!;
+    expect(is).toEqual(was);
+    // Moved to where it hangs, or from a hang point with nothing on it: the same design comes back.
+    expect(applyMove(hung.design, hung.at, hung.at, ctx).design).toBe(hung.design);
+    const none = applyMove(bare, spots[0]!, spots[1]!, ctx);
+    expect(none.at).toBe(-1);
+    expect(none.design).toBe(bare);
   });
 
   it('says how many a fill added, down to none on a full tree', () => {

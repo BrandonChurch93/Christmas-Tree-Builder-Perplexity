@@ -159,6 +159,12 @@ export const copy = {
     linkShown: 'Copy this link to share your tree',
     photoSaved: 'Photo saved',
     treeFull: 'The tree is full. Take one off to hang another.',
+    /** The hint while Move or Copy waits for a click on the tree. */
+    moveArmed: 'Click a branch to move it there',
+    moveArmedTouch: 'Tap a branch to move it there',
+    copyArmed: 'Click a branch to hang a copy',
+    copyArmedTouch: 'Tap a branch to hang a copy',
+    noRoomThere: 'No room on that branch. Try another.',
     startOverTitle: 'Start over',
     startOverBody: 'This clears your tree. Undo brings it back.',
     startOverConfirm: 'Start over',

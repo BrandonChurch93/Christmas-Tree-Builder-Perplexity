@@ -5,7 +5,7 @@
 import { designFromTheme, firstDesign, removeOrnament, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
-import { copyOrnament, fillDesign, placeOrnament, type Kind } from '../scenes/placing';
+import { copyOrnament, fillDesign, moveOrnament, placeOrnament, type Kind } from '../scenes/placing';
 import { themeDesign } from '../scenes/themes';
 import { aroundFor, strandBulbs, treeOf } from '../scenes/trees';
 
@@ -78,6 +78,16 @@ export function applyDuplicate(design: Design, at: number, ctx: Ctx): Outcome {
   const tree = treeOf(design.species, design.heightFt, ctx.seed);
   const placed = copyOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at);
   return outcome(placed.design, 'edit', { added: placed.at >= 0 ? 1 : 0, at: placed.at });
+}
+
+/**
+ * The ornament on hang point `from` moved to hang point `to`, or to the nearest one to it where it fits. `at` is
+ * where it hangs after; the design comes back unchanged, with `at` -1, when there is none on `from` or no room.
+ */
+export function applyMove(design: Design, from: number, to: number, ctx: Ctx): Outcome {
+  const tree = treeOf(design.species, design.heightFt, ctx.seed);
+  const placed = moveOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, from, to);
+  return outcome(placed.design, 'edit', { at: placed.at });
 }
 
 /** Start over: the first view's tree, lights, trimmings and room, with nothing hung. */

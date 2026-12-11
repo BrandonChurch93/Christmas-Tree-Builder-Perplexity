@@ -22,11 +22,166 @@ const facts = () =>
     view: window.__CTB.info().view,
   }));
 const settle = (ms = 250) => page.waitForTimeout(ms);
+// node tools/ui-check.mjs --pointing runs only the walk on the tree: hang, select, move, copy, remove.
+const ONLY = process.argv.includes('--pointing');
+
+// Hang, select, move, copy and remove on the picture of the tree, each undone by one press of undo. The points come
+// from the scene's own numbers (window.__CTB.place and pick), never from the picture.
+async function pointing() {
+  const ats = () => page.evaluate(() => window.__CTB.info().design.ornaments.map((o) => o.at));
+  // Free hang points in sight, clear of the controls, each one the pick of its own middle, far from one another.
+  const freeSpots = (n) =>
+    page.evaluate((want) => {
+      const taken = new Set(window.__CTB.info().design.ornaments.map((o) => o.at));
+      const out = [];
+      for (let at = 0; at < 4000 && out.length < want; at++) {
+        if (taken.has(at)) continue;
+        const p = window.__CTB.place(at);
+        if (!p) continue;
+        if (window.__CTB.pick(p.x, p.y) !== at) continue;
+        if (document.elementFromPoint(p.x, p.y)?.id !== 'view') continue;
+        // The first is the one the walk selects: the others keep clear of its tag and its buttons.
+        if (out.some((q, i) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < (i === 0 ? 130 * 130 : 50 * 50))) continue;
+        let near = false;
+        for (const t of taken) {
+          const q = window.__CTB.place(t);
+          if (q && (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 34 * 34) near = true;
+        }
+        if (!near) out.push({ at, x: p.x, y: p.y });
+      }
+      return out;
+    }, n);
+  const placeOf = (at) => page.evaluate((a) => window.__CTB.place(a), at);
+  const marker = () =>
+    page.evaluate(() => {
+      const m = document.getElementById('marker');
+      const ring = m.querySelector('.ring').getBoundingClientRect();
+      const tag = m.querySelector('.mk-tag');
+      return { shown: m.classList.contains('show'), x: ring.left + ring.width / 2, y: ring.top + ring.height / 2, tag: tag.textContent, selected: window.__CTB.info().view.selected };
+    });
+  // How far, in CSS pixels, a hang point is from a point of the window. Out of sight counts as far.
+  const NEAR = 80;
+  const gap = async (at, p) => {
+    const q = at === undefined ? null : await placeOf(at);
+    return q ? Math.sqrt((q.x - p.x) ** 2 + (q.y - p.y) ** 2) : 9999;
+  };
+  const undo = async () => {
+    await page.keyboard.press('Control+z');
+    await settle();
+  };
+
+  const d0 = await ats();
+  const spots = await freeSpots(4);
+  check('the scene gives free hang points in sight to click on', spots.length === 4, `${spots.length} found; ${d0.length} ornaments on the tree`);
+  if (spots.length < 4) return;
+  const [a, b, c, e] = spots;
+
+  // Hang: a click on a free hang point hangs the current choice there, and one undo takes it off.
+  await page.mouse.click(a.x, a.y);
+  await settle();
+  const d1 = await ats();
+  const hungAt = d1.find((x) => !d0.includes(x));
+  const offHang = await gap(hungAt, a);
+  check('a click on a free hang point hangs the current choice there, or on the nearest where it fits', d1.length === d0.length + 1 && offHang < NEAR, `clicked hang point ${a.at}; hung on ${hungAt}, ${offHang.toFixed(0)} px from the click; ${d0.length} to ${d1.length}`);
+  a.at = hungAt;
+  await undo();
+  check('the hang is one undo step', (await ats()).length === d0.length, `${(await ats()).length} after undo`);
+  await page.keyboard.press('Control+Shift+z');
+  await settle();
+
+  // Select: a click on the ornament selects it; the tag sits on it and follows it as the tree turns.
+  await page.keyboard.press('Escape');
+  await settle();
+  const pa = await placeOf(a.at);
+  await page.mouse.click(pa.x, pa.y);
+  await settle(900);
+  const m1 = await marker();
+  const p1 = await placeOf(a.at);
+  check('a click on an ornament selects it and the tag sits on it', m1.selected === a.at && m1.shown && m1.tag.length > 3 && Math.abs(m1.x - p1.x) < 3 && Math.abs(m1.y - p1.y) < 3, `selected ${m1.selected}; tag "${m1.tag}"; ring ${m1.x.toFixed(1)},${m1.y.toFixed(1)}; ornament ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`);
+  await page.locator('#view').focus();
+  await page.keyboard.press('ArrowRight');
+  await settle(1500);
+  const m2 = await marker();
+  const p2 = await placeOf(a.at);
+  check('the tag follows the ornament as the tree turns', p2 && Math.abs(p2.x - p1.x) > 4 && Math.abs(m2.x - p2.x) < 3 && Math.abs(m2.y - p2.y) < 3, `ornament moved ${p2 ? (p2.x - p1.x).toFixed(1) : 'out of sight'} px; ring ${m2.x.toFixed(1)},${m2.y.toFixed(1)}; ornament ${p2 ? `${p2.x.toFixed(1)},${p2.y.toFixed(1)}` : ''}`);
+  await page.keyboard.press('ArrowLeft');
+  await settle(1500);
+
+  // Move by a drag: the ornament goes to the hang point under the pointer, the tree does not turn, one undo step.
+  const turn0 = (await facts()).view.turn;
+  const from = await placeOf(a.at);
+  const to = await placeOf(b.at);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) {
+    await page.mouse.move(from.x + ((to.x - from.x) * i) / 6, from.y + ((to.y - from.y) * i) / 6);
+    await settle(60);
+  }
+  await page.mouse.up();
+  await settle();
+  const d2 = await ats();
+  const turn1 = (await facts()).view.turn;
+  // The placing rule hangs it on the hang point under the pointer, or on the nearest one to it where it fits.
+  const landed = d2.find((x) => !d0.includes(x));
+  const off = await gap(landed, to);
+  check('a drag moves an ornament to the hang point under the pointer, or the nearest where it fits, and does not turn the tree', landed !== undefined && landed !== a.at && d2.length === d1.length && off < NEAR && turn0 === turn1, `dragged from hang point ${a.at} to ${b.at}; it hangs on ${landed}, ${off.toFixed(0)} px from where it was let go; turn ${turn0} then ${turn1}`);
+  await undo();
+  const d2u = await ats();
+  check('the move is one undo step', d2u.includes(a.at) && d2u.length === d1.length && !d2u.includes(landed), `after undo on ${d2u.filter((x) => !d0.includes(x)).join(', ')}`);
+
+  // Move by the button: Move, then a click on a free hang point.
+  const pa2 = await placeOf(a.at);
+  await page.mouse.click(pa2.x, pa2.y);
+  await settle(700);
+  await page.click('#marker [data-a="sel-move"]');
+  const moveHint = (await facts()).hint;
+  const pe = await placeOf(e.at);
+  await page.mouse.click(pe.x, pe.y);
+  await settle();
+  const d2b = await ats();
+  const movedTo = d2b.find((x) => !d0.includes(x));
+  const offMove = await gap(movedTo, pe);
+  check('Move arms the next click, which moves the ornament there', /move/i.test(moveHint) && movedTo !== undefined && movedTo !== a.at && offMove < NEAR && d2b.length === d1.length, `hint "${moveHint}"; clicked hang point ${e.at}; it hangs on ${movedTo}, ${offMove.toFixed(0)} px from the click`);
+  await undo();
+
+  // Copy: arms the next click with the same ornament.
+  const pa3 = await placeOf(a.at);
+  await page.mouse.click(pa3.x, pa3.y);
+  await settle(700);
+  await page.click('#marker [data-a="sel-copy"]');
+  const copyHint = (await facts()).hint;
+  const d3a = await ats();
+  const pc = await placeOf(c.at);
+  await page.mouse.click(pc.x, pc.y);
+  await settle();
+  const all = (await facts()).design.ornaments;
+  const src = all.find((o) => o.at === a.at);
+  const dup = all.find((o) => !d1.includes(o.at));
+  const offCopy = await gap(dup?.at, pc);
+  const same = src && dup && Object.keys(src).every((k) => k === 'at' || JSON.stringify(src[k]) === JSON.stringify(dup[k]));
+  check('Copy arms the next click with the same ornament', /copy/i.test(copyHint) && d3a.length === d1.length && all.length === d1.length + 1 && same && offCopy < NEAR, `hint "${copyHint}"; nothing hung on the press (${d3a.length}); then ${all.length}; the copy ${JSON.stringify(dup)} hangs ${offCopy.toFixed(0)} px from the click; the one copied ${JSON.stringify(src)}`);
+  await undo();
+  check('the copy is one undo step', (await ats()).length === d1.length, `${(await ats()).length} after undo`);
+
+  // Remove: takes the selected ornament off.
+  const pa4 = await placeOf(a.at);
+  await page.mouse.click(pa4.x, pa4.y);
+  await settle(700);
+  await page.click('#marker [data-a="sel-remove"]');
+  await settle();
+  const d4 = await ats();
+  check('Remove takes the selected ornament off', !d4.includes(a.at) && d4.length === d1.length - 1, `${d1.length} to ${d4.length}`);
+  await undo();
+  check('the removal is one undo step', (await ats()).includes(a.at), `${(await ats()).length} after undo`);
+  await undo();
+  check('undo once more leaves the tree as it was before the walk', JSON.stringify(await ats()) === JSON.stringify(d0), `${(await ats()).length} ornaments, ${d0.length} before`);
+}
 try {
   await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
   const start = await facts();
   check('the first view opens on Themes with nothing to undo', start.state === 'themes' && !start.undo && !start.redo, JSON.stringify(start.stats));
 
+  if (!ONLY) {
   await page.click('#content [data-a="theme"][data-v="scandi"]');
   await settle();
   const theme = await facts();
@@ -61,9 +216,12 @@ try {
   const back = await facts();
   check('a drag of the amount slider is one undo step', dragged.design.lights !== keyed.design.lights && back.design.lights === keyed.design.lights, `${keyed.design.lights}, dragged to ${dragged.design.lights}, one undo gives ${back.design.lights}`);
 
+  }
   await page.click('#rail [data-v="Ornaments"]');
   const before = await facts();
   check('the hint on Ornaments says how to hang', /branch/i.test(before.hint), before.hint);
+  await pointing();
+  if (!ONLY) {
   await page.click('#content [data-a="fill"]:visible');
   await settle();
   const fill = await facts();
@@ -164,6 +322,7 @@ try {
   await page.waitForFunction(() => !document.getElementById('loader') && document.getElementById('meta')?.textContent, null, { timeout: 120000 });
   const again = await facts();
   check('a reload starts from the design that was kept', again.meta === over.meta && again.design.ornaments.length === 0, again.meta);
+  }
   check('the page raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('the walk ran to its end', false, String(err).split('\n')[0]);
