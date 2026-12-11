@@ -53,6 +53,47 @@ export function pickLayout(width: number, height: number): Layout {
   return { layout, size, scale, remPx: BASE_REM_PX * scale };
 }
 
+/**
+ * The mock's own measures, in rem (references/drafts/mock/mock.css): the gap round the panel, the panel's width, the
+ * sheet's height at rest and the height of the pills along the top of a sheet layout. The interface is built to these,
+ * and the camera frames the tree by them (src/scenes/framing.ts).
+ */
+export const INSET_REM: Readonly<Record<LayoutName, number>> = { wide: 1.5, compact: 1, sheet: 0.75 };
+export const PANEL_REM: Readonly<Record<'wide' | 'compact', number>> = { wide: 37, compact: 27.5 };
+export const SHEET_REM: Readonly<Record<'tablet' | 'phone', number>> = { tablet: 28, phone: 25.5 };
+export const SHEET_BAR_REM = 2.75;
+/**
+ * In a window too small for the mock's measures the panel never takes more than this share of the width and the sheet
+ * at rest never more than this share of the height, so the tree always keeps room. Not from the mock: a rule of the build.
+ */
+export const PANEL_MAX_SHARE = 0.5;
+export const SHEET_MAX_SHARE = 0.6;
+
+/** A part of the window, as shares of its width and height from the top left. */
+export interface FreeArea {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The part of a window the interface at rest leaves to the tree. With the panel at the left: everything right of the
+ * panel. With a sheet: everything between the pills along the top and the sheet.
+ */
+export function freeArea(width: number, height: number): FreeArea {
+  const w = px(width);
+  const h = px(height);
+  const l = pickLayout(w, h);
+  if (l.layout === 'sheet') {
+    const sheet = Math.min(SHEET_MAX_SHARE, (SHEET_REM[l.size === 'tablet' ? 'tablet' : 'phone'] * l.remPx) / h);
+    const top = Math.min(((INSET_REM.sheet + SHEET_BAR_REM) * l.remPx) / h, (1 - sheet) / 2);
+    return { left: 0, top, right: 1, bottom: 1 - sheet };
+  }
+  const left = Math.min(PANEL_MAX_SHARE, ((INSET_REM[l.layout] + PANEL_REM[l.layout]) * l.remPx) / w);
+  return { left, top: 0, right: 1, bottom: 1 };
+}
+
 /** A short name for a layout, for data attributes, logs and the review menu. */
 export function layoutLabel(l: Pick<Layout, 'layout' | 'size'>): string {
   return l.size ? `${l.layout}-${l.size}` : l.layout;

@@ -189,6 +189,7 @@ const DRAWING_ONLY = [
   'src/core/sampler.ts', // where in the pixel, on the lens and in the shutter a sample falls
   'src/film/lens.ts', // a lens's angle of view
   'src/scenes/blockout.ts', // the first view's camera and the room's brightness
+  'src/scenes/framing.ts', // where the camera stands and what its lens is in a window of a size
   'src/scenes/testScene.ts', // the Phase 0 test scene
   'src/world/lights/standin.ts', // how bright a bulb is at a moment
   'src/world/tree/standin.ts', // the shape and shade of a stand-in twig
