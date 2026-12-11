@@ -99,6 +99,8 @@ uniform float uCut;
 uniform vec3 uCardLine;
 uniform vec3 uCardTip;
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
+uniform vec3 uCardShade; // a far shoot among its neighbours: the darkest, the brightest, and how much stronger than near
+uniform float uCardWrap; // how far a far card's light is evened out over its facing
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 uLightAt[4];
@@ -155,7 +157,7 @@ void main() {
     // The stem stays about a pixel wide however far the shoot is.
     cardLine = 1.0 - smoothstep(0.03, max(0.11, wide), au);
     // One needle is darker than the next, and all are darker at the foot than at the tip.
-    cardTone = (0.62 + 0.6 * fract(sin(floor(q) * 12.9898) * 43758.5453)) * (0.7 + 0.45 * smoothstep(0.1, 0.9, au));
+    cardTone = (0.62 + 0.6 * fract(sin(floor(q) * 12.9898) * 43758.5453)) * (0.55 + 0.6 * smoothstep(0.1, 0.9, au));
     needle = true;
   }
 #else
@@ -209,7 +211,8 @@ void main() {
   // Shade under the brush of a twig.
   float shade = needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7;
   // One twig stands in the shade of its neighbours more than the next.
-  shade *= mix(1.0, mix(0.3, 1.0, vTwig.z * vTwig.z), uCrown.y);
+  // Far away the difference is wider: a few shoots stand bright against many dark ones, as on T1.
+  shade *= mix(1.0, card ? mix(uCardShade.x, uCardShade.y, vTwig.z * vTwig.z * sqrt(vTwig.z)) : mix(0.3, 1.0, vTwig.z * vTwig.z), card ? min(uCrown.y * uCardShade.z, 1.0) : uCrown.y);
   // The sky this place sees, through the crown's own twigs.
   float open = mix(uInner.x, 1.0, mix(1.0, vOpen.x, uCrown.x));
   vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y) * albedo * open;
@@ -225,6 +228,8 @@ void main() {
     float facing = dot(N, L);
     vec3 H = normalize(L + V);
     float lit = max(facing * 0.8 + 0.2, 0.0);
+    // A far shoot is a brush of needles that face many ways, so its light changes less with its facing.
+    if (card) lit = mix(lit, 0.55, uCardWrap);
     vec3 c = albedo * lit;
     c += uThrough * through * max(-facing, 0.0);
     float th = dot(T, H);
@@ -560,6 +565,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uCardLine: { value: v3(F.card.lineColour) },
     uCardTip: { value: v3(F.card.tip) },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
+    uCardWrap: { value: F.card.wrap },
+    uCardShade: { value: new THREE.Vector3(F.card.among[0], F.card.among[1], F.card.among[2]) },
     uCut: { value: 0.5 },
     uSkyUp: { value: v3(room.skyUp) },
     uSkyDown: { value: v3(room.skyDown) },

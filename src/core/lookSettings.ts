@@ -159,12 +159,19 @@ export const lookSettings = {
       teeth: 30,
       lean: 0.12,
       duty: 0.58,
-      line: 0.7,
-      lineColour: [0.21, 0.2, 0.125] as Rgb,
+      line: 0.9,
+      lineColour: [0.31, 0.295, 0.19] as Rgb,
       /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
-      tip: [0.14, 0.17, 0.127] as Rgb,
+      tip: [0.178, 0.238, 0.198] as Rgb,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
-      pale: [1.2, 1.0],
+      pale: [1.05, 1.0],
+      /** A far shoot is a brush of needles facing many ways: this share of its light does not follow its facing. */
+      wrap: 0.35,
+      /**
+       * Far away a few shoots stand bright against many dark ones, as on T1: the light of the darkest shoot and of
+       * the brightest among its neighbours, and how many times stronger this difference is than close up.
+       */
+      among: [0.3, 2.2, 2.5],
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
     thin: { density: 460, widen: 1.5 } as TwigLevelRule,
