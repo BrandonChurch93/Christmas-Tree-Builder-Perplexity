@@ -1,0 +1,15 @@
+{
+  "name": "christmas-tree-builder",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Christmas Tree Builder: an interactive Christmas tree decorator in the browser, and its showcase film.",
+  "scripts": {
+    "clock": "node tools/clock.mjs",
+    "refs": "node tools/refs.mjs",
+    "sizes": "node tools/sizes.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

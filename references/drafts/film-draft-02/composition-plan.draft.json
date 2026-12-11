@@ -1,0 +1,293 @@
+{
+ "status": "DRAFT. Not sent. No credits spent. On hold at Brandon's request until he gives this project a credit number.",
+ "format": "Chunk list for the current music model (model_id music_v2_5). The first sketch in the older section format is kept beside this file.",
+ "target_seconds": 68.0,
+ "tempo_bpm": 120,
+ "time_signature": "4/4",
+ "stated_cost": "About 900 credits per minute of music, so about 1,020 for one 68 second take. From the ElevenLabs pricing page, not tested.",
+ "after_generation": "Map the real track (tempo, bars, hits), compare with the cue sheet, slide cuts onto the real hits. Never stretch the track.",
+ "composition_plan": {
+  "chunks": [
+   {
+    "text": "[Intro]",
+    "duration_ms": 8000,
+    "positive_styles": [
+     "cinematic holiday orchestral",
+     "instrumental",
+     "120 BPM",
+     "4/4 time",
+     "D major",
+     "soft felt piano",
+     "warm sustained strings",
+     "one slow chime per bar",
+     "gentle fade in from silence",
+     "no drums",
+     "intimate and close",
+     "great production quality"
+    ],
+    "negative_styles": [
+     "drums",
+     "percussion",
+     "loud",
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "novelty jingle",
+     "lo-fi",
+     "tempo changes",
+     "swing feel"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Lights]",
+    "duration_ms": 8000,
+    "positive_styles": [
+     "rising celesta and glockenspiel run that climbs for one bar",
+     "a bright accent on the first beat of the second bar, when the run reaches the top",
+     "light rhythmic pulse enters",
+     "bells on each beat in the last two bars",
+     "building anticipation",
+     "120 BPM",
+     "warm strings underneath"
+    ],
+    "negative_styles": [
+     "heavy drums",
+     "dark",
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "novelty jingle",
+     "lo-fi",
+     "tempo changes",
+     "swing feel"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Groove]",
+    "duration_ms": 12000,
+    "positive_styles": [
+     "the groove enters on the first beat",
+     "kick on beats 1 and 3",
+     "clap on beats 2 and 4",
+     "sleigh bells on the eighth notes",
+     "playful staccato strings",
+     "modern trailer pulse",
+     "bright and festive",
+     "sleigh bells double to sixteenth notes halfway through",
+     "120 BPM"
+    ],
+    "negative_styles": [
+     "sparse",
+     "slow",
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "novelty jingle",
+     "lo-fi",
+     "tempo changes",
+     "swing feel"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Build]",
+    "duration_ms": 4000,
+    "positive_styles": [
+     "rising orchestral riser",
+     "snare roll building",
+     "strings climbing",
+     "everything stops dead on the very last beat",
+     "complete silence on the last beat"
+    ],
+    "negative_styles": [
+     "resolving",
+     "relaxed",
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "novelty jingle",
+     "lo-fi",
+     "tempo changes",
+     "swing feel"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Drop]",
+    "duration_ms": 8000,
+    "positive_styles": [
+     "the drop lands on the first beat",
+     "full orchestra at maximum energy",
+     "big cinematic drums",
+     "soaring strings and french horns",
+     "wordless choir singing long ahs, no words",
+     "tubular bells",
+     "the widest, warmest moment of the piece",
+     "triumphant",
+     "strong accent hits on beats 1 and 3",
+     "a rising bell figure on every beat of the third bar",
+     "a shimmer of high bells in the fourth bar",
+     "120 BPM"
+    ],
+    "negative_styles": [
+     "quiet",
+     "minimal",
+     "stripped back",
+     "lead vocal",
+     "lyrics",
+     "spoken word",
+     "novelty jingle",
+     "lo-fi",
+     "tempo changes",
+     "swing feel",
+     "sung words"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Swaps]",
+    "duration_ms": 8000,
+    "positive_styles": [
+     "tight and playful",
+     "strong accent hit on beats 1 and 3 of every bar",
+     "pizzicato strings",
+     "punchy drums",
+     "modern trailer pulse",
+     "120 BPM"
+    ],
+    "negative_styles": [
+     "washy",
+     "slow",
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "novelty jingle",
+     "lo-fi",
+     "tempo changes",
+     "swing feel"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Rooms]",
+    "duration_ms": 8000,
+    "positive_styles": [
+     "a whoosh leads into the first beat",
+     "strong downbeat accents every two bars",
+     "driving and playful",
+     "punchy drums and bells",
+     "the very last beat is silent"
+    ],
+    "negative_styles": [
+     "washy",
+     "slow",
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "novelty jingle",
+     "lo-fi",
+     "tempo changes",
+     "swing feel"
+    ],
+    "context_adherence": "high"
+   },
+   {
+    "text": "[Outro]",
+    "duration_ms": 12000,
+    "positive_styles": [
+     "half time feel",
+     "music box melody",
+     "soft warm strings",
+     "a soft swell once per bar that peaks on beat 3",
+     "calm and glowing",
+     "one last warm major chord that rings out and fades to silence",
+     "gentle ending"
+    ],
+    "negative_styles": [
+     "drums",
+     "building",
+     "abrupt ending",
+     "intense",
+     "vocals",
+     "lyrics",
+     "spoken word",
+     "novelty jingle",
+     "lo-fi",
+     "tempo changes",
+     "swing feel"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "bars": [
+  {
+   "chunk": "[Intro]",
+   "bars": [
+    1,
+    4
+   ],
+   "seconds": 8.0
+  },
+  {
+   "chunk": "[Lights]",
+   "bars": [
+    5,
+    8
+   ],
+   "seconds": 8.0
+  },
+  {
+   "chunk": "[Groove]",
+   "bars": [
+    9,
+    14
+   ],
+   "seconds": 12.0
+  },
+  {
+   "chunk": "[Build]",
+   "bars": [
+    15,
+    16
+   ],
+   "seconds": 4.0
+  },
+  {
+   "chunk": "[Drop]",
+   "bars": [
+    17,
+    20
+   ],
+   "seconds": 8.0
+  },
+  {
+   "chunk": "[Swaps]",
+   "bars": [
+    21,
+    24
+   ],
+   "seconds": 8.0
+  },
+  {
+   "chunk": "[Rooms]",
+   "bars": [
+    25,
+    28
+   ],
+   "seconds": 8.0
+  },
+  {
+   "chunk": "[Outro]",
+   "bars": [
+    29,
+    34
+   ],
+   "seconds": 12.0
+  }
+ ],
+ "choir_note": "The review page promises brass and choir on the drop, so the Drop chunk asks for a wordless choir and only that chunk swaps the vocals ban for a ban on lead vocal, lyrics, spoken word and sung words. If the first take sings any words, the retake drops the choir and puts the vocals ban back.",
+ "draft_02_note": "Film Draft 02 added light effects that land on the grid. The music has to carry these too: the pulse when the lights reach the top (6.1), light pulses on 17.3, 18.1 and 18.3, the Chase band climbing on every beat of bar 19, Twinkle in bar 20, and the slow Fade swell that peaks on beat 3 of bars 30, 31 and 32. The cue list in cues.json has all of them."
+}

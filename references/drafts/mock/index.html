@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas Tree Builder</title>
+<meta name="description" content="Decorate your own Christmas tree: pick a tree, string the lights, hang every ornament.">
+<link rel="stylesheet" href="../assets/fonts/fonts.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div id="app" data-layout="wide" data-state="loading">
+
+  <div id="scene" aria-hidden="true">
+    <div class="stage" id="stA"></div>
+    <div class="stage" id="stB"></div>
+  </div>
+  <div id="shade" aria-hidden="true"></div>
+
+  <div id="marker" hidden>
+    <div class="ring"></div>
+    <div class="mk-bar" role="toolbar" aria-label="Selected ornament">
+      <button class="ib" aria-label="Move ornament"><i data-lucide="move"></i></button>
+      <button class="ib" aria-label="Duplicate ornament"><i data-lucide="copy"></i></button>
+      <button class="ib" aria-label="Remove ornament"><i data-lucide="trash-2"></i></button>
+    </div>
+    <div class="mk-tag">Ribbed <span>Gold, mirror finish</span></div>
+  </div>
+
+  <aside id="panel" aria-label="Decorating options">
+    <div class="grab" aria-hidden="true"></div>
+    <header class="p-head">
+      <h1>Decorate your tree</h1>
+      <p class="meta" id="meta"></p>
+    </header>
+    <nav id="rail" aria-label="Categories"></nav>
+    <section id="content" aria-live="polite"></section>
+  </aside>
+
+  <div class="hud" id="hud-tl">
+    <div class="pill">
+      <button class="ib" aria-label="Undo"><i data-lucide="undo-2"></i></button>
+      <button class="ib" aria-label="Redo"><i data-lucide="redo-2"></i></button>
+    </div>
+  </div>
+
+  <div class="hud" id="hud-tr">
+    <div class="pill only-land">
+      <button class="ib" aria-label="Undo"><i data-lucide="undo-2"></i></button>
+      <button class="ib" aria-label="Redo"><i data-lucide="redo-2"></i></button>
+    </div>
+    <button class="pill lo" id="btn-out" aria-label="Turn the room lights out">
+      <span class="ib"><i data-lucide="moon"></i></span>
+      <span class="txt">Lights out</span>
+      <span class="switch" aria-hidden="true"></span>
+    </button>
+    <div class="pill">
+      <button class="ib" id="btn-photo" aria-label="Take a photo"><i data-lucide="camera"></i></button>
+      <button class="ib only-land" aria-label="Share your tree"><i data-lucide="share-2"></i></button>
+      <button class="ib only-wide" aria-label="Full screen"><i data-lucide="maximize"></i></button>
+    </div>
+  </div>
+
+  <div id="hint" aria-hidden="true">
+    <span class="c"><i data-lucide="rotate-3d"></i></span><span class="t" id="hint-t">Drag to rotate</span>
+  </div>
+
+  <div class="hud" id="hud-bl">
+    <div class="pill stats" id="stats"></div>
+  </div>
+
+  <div class="hud" id="hud-br">
+    <div class="pill zoom">
+      <button class="ib" aria-label="Zoom out"><i data-lucide="minus"></i></button>
+      <span class="zv">1.0x</span>
+      <button class="ib" aria-label="Zoom in"><i data-lucide="plus"></i></button>
+    </div>
+  </div>
+
+  <div id="photo">
+    <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button class="pill back" id="btn-back" aria-label="Back to decorating">
+      <span class="ib"><i data-lucide="chevron-left"></i></span><span class="txt">Decorate</span>
+    </button>
+    <button class="pill lo on" id="btn-on" aria-label="Turn the room lights on">
+      <span class="ib"><i data-lucide="moon"></i></span>
+      <span class="txt">Lights out</span>
+      <span class="switch on" aria-hidden="true"></span>
+    </button>
+    <div class="cap"><b>Classic Red and Gold</b><span>Fraser Fir, 48 ornaments, 400 lights</span></div>
+    <div class="bar">
+      <div class="seg frame" role="group" aria-label="Frame">
+        <button class="on" data-f="wide" aria-label="Wide frame"><i data-lucide="rectangle-horizontal"></i><span>Wide</span></button>
+        <button data-f="square" aria-label="Square frame"><i data-lucide="square"></i><span>Square</span></button>
+        <button data-f="tall" aria-label="Tall frame"><i data-lucide="rectangle-vertical"></i><span>Tall</span></button>
+      </div>
+      <button class="shutter" aria-label="Take the photo"><i></i></button>
+      <div class="bar-r">
+        <button class="ib lg" aria-label="Save image"><i data-lucide="download"></i></button>
+        <button class="ib lg" aria-label="Copy link"><i data-lucide="link-2"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loader">
+    <div class="bg"></div>
+    <div class="veil"></div>
+    <div class="ld">
+      <p class="ov">Christmas Tree Builder</p>
+      <h1>Decorate Your Tree</h1>
+      <div class="strand" id="strand"></div>
+      <p class="pct"><span id="pct">0</span><small>%</small></p>
+      <p class="st" id="status">Fluffing the branches</p>
+    </div>
+    <p class="tip">Turn the room lights out at any time to see your tree glow.</p>
+  </div>
+
+</div>
+<script src="../assets/vendor/lucide.min.js"></script>
+<script src="mock.js"></script>
+</body>
+</html>

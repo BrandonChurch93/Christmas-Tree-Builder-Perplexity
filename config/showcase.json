@@ -1,0 +1,1229 @@
+{
+  "name": "Christmas Tree Builder",
+  "slug": "christmas-tree-builder",
+  "pageTitle": "Christmas Tree Builder",
+  "productTitle": "Decorate Your Tree",
+  "kind": "interactive 3D piece + film",
+  "seed": 20261210,
+  "repo": {
+    "url": "https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity",
+    "branch": "main",
+    "public": true,
+    "maxFileMb": 45,
+    "author": "Brandon Church <200545962+BrandonChurch93@users.noreply.github.com>"
+  },
+  "sharedRules": {
+    "repo": "https://github.com/BrandonChurch93/studio-workflow",
+    "commit": "165d26f"
+  },
+  "host": {
+    "preview": "Perplexity hosted app, deployed from the build chat",
+    "production": "Vercel, static dist/ (connected by Brandon at the end)",
+    "maxShippedMb": 95,
+    "maxFileMb": 20,
+    "firstLoadMaxMb": 14,
+    "maxBuildMinutes": 10
+  },
+  "quality": {
+    "aim": 9,
+    "minimum": 7,
+    "hours": null,
+    "hoursPickedOn": null,
+    "hoursAskedOn": "2026-12-10",
+    "note": "hours is Brandon's pick of 12, 24 or 36. Not picked yet. Never fill it with a guess."
+  },
+  "sound": {
+    "elevenLabsCap": 0,
+    "elevenLabsCapSetOn": "2026-12-10",
+    "music": "made at a later stage on Brandon's word",
+    "appSound": "none until the music stage; decided there",
+    "sampleRate": 48000,
+    "loudnessLufs": -14,
+    "truePeakDb": -1
+  },
+  "limits": {
+    "tries": 3,
+    "toolRetries": 2,
+    "jobOverrunFactor": 2,
+    "agentWaitMinutes": 45,
+    "agentHeartbeatMinutes": 20,
+    "agentsAtOnce": 4,
+    "renderProcessesPerMachine": 1,
+    "statusMaxGapMinutes": 45,
+    "statusMinGapMinutes": 15,
+    "statusPictures": [
+      2,
+      4
+    ],
+    "statusPictureLongEdge": 1600,
+    "takesPerAsset": 4,
+    "studySources": 12,
+    "tuningLooksPerPartPerRound": 12,
+    "chunkMinutes": 8,
+    "minFreeDiskGb": 3,
+    "minPsnrDb": 38,
+    "qaPasses": 1
+  },
+  "screens": {
+    "desktop": [
+      1920,
+      1080
+    ],
+    "laptop": [
+      1440,
+      900
+    ],
+    "tabletLandscape": [
+      1194,
+      834
+    ],
+    "tabletPortrait": [
+      834,
+      1194
+    ],
+    "phone": [
+      390,
+      844
+    ],
+    "minTouchPx": 44
+  },
+  "formats": {
+    "preview": {
+      "width": 960,
+      "height": 540
+    },
+    "hd": {
+      "width": 1920,
+      "height": 1080
+    },
+    "uhd": {
+      "width": 3840,
+      "height": 2160
+    },
+    "square": {
+      "width": 1080,
+      "height": 1080
+    },
+    "tall": {
+      "width": 1080,
+      "height": 1920
+    }
+  },
+  "tiers": {
+    "look": {
+      "samples": 1
+    },
+    "preview": {
+      "samples": 4
+    },
+    "final": {
+      "samples": 32
+    }
+  },
+  "levels": {
+    "high": {
+      "for": "desktop and laptop with a real graphics card",
+      "maxTriangles": 2600000,
+      "maxDrawCalls": 260,
+      "maxTextureMb": 320,
+      "pixelRatioMax": 2
+    },
+    "medium": {
+      "for": "tablets and thin laptops",
+      "maxTriangles": 1200000,
+      "maxDrawCalls": 200,
+      "maxTextureMb": 180,
+      "pixelRatioMax": 1.5
+    },
+    "low": {
+      "for": "phones",
+      "maxTriangles": 450000,
+      "maxDrawCalls": 140,
+      "maxTextureMb": 96,
+      "pixelRatioMax": 1.25
+    },
+    "probeFrames": 90,
+    "stepDownBelowFps": 42,
+    "targetFps": 60
+  },
+  "film": {
+    "fps": 30,
+    "bpm": 120,
+    "beatsPerBar": 4,
+    "bars": 34,
+    "seconds": 68,
+    "frames": 2040,
+    "minSeconds": 60,
+    "maxSeconds": 75,
+    "hookSeconds": 2,
+    "shutterDegrees": 180,
+    "cutToleranceFrames": 1,
+    "minShotBeats": 1,
+    "maxShots": 24,
+    "shotsFile": "cut/shots.json",
+    "cuesFile": "cut/cues.json",
+    "mapFile": "cut/MAP.json",
+    "landmarks": {
+      "firstBulbFrame": 240,
+      "grooveFrame": 480,
+      "dropFrame": 960,
+      "lightsOutFrame": 1680,
+      "photoSnapFrame": 1890,
+      "endCardFrame": 1920
+    },
+    "softTransitions": [
+      "S01 fade in from black",
+      "S10 flare from the star",
+      "S15 whip pan",
+      "S17 whip pan",
+      "S21 dissolve from the photo"
+    ],
+    "endTitle": "Decorate Your Tree",
+    "frameRateNote": "30 in the drafts. The film is a function of time, so 60 is possible; asked with the resolution before the final render."
+  },
+  "intro": {
+    "prompt": null,
+    "promptAskedOn": null,
+    "note": "Exact prompt text for the With Prompt cut is Brandon's. Ask before the final render."
+  },
+  "card": {
+    "seconds": [
+      6,
+      9
+    ],
+    "fps": 30,
+    "webWidth": 1280,
+    "webMaxMb": 8,
+    "crops": [
+      "4:3",
+      "1:1"
+    ]
+  },
+  "export": {
+    "files": {
+      "withPrompt": "Christmas Tree Builder - With Prompt - <Resolution>",
+      "withoutPrompt": "Christmas Tree Builder - Without Prompt - <Resolution>",
+      "portfolioLoop": "Christmas Tree Builder - Portfolio Looping Video - <Resolution>",
+      "portfolioScreenshot": "Christmas Tree Builder - Portfolio Screenshot - <Resolution>",
+      "portfolioVideo": "Christmas Tree Builder - Portfolio Video - <Resolution>",
+      "preview": "Christmas Tree Builder - Preview NN - <plain description> - <Resolution>",
+      "screenshot": "Christmas Tree Builder - Screenshot NN - <plain description> - <Resolution>"
+    },
+    "nextPreview": 3,
+    "nextScreenshot": 1
+  },
+  "defaults": {
+    "species": "fraser",
+    "heightFt": 7.5,
+    "snow": "none",
+    "room": "living",
+    "theme": "classic",
+    "preloader": "A"
+  },
+  "catalogue": {
+    "species": [
+      {
+        "id": "fraser",
+        "name": "Fraser Fir",
+        "blurb": "Dense and classic",
+        "keys": [
+          "T1",
+          "T1c"
+        ]
+      },
+      {
+        "id": "noble",
+        "name": "Noble Fir",
+        "blurb": "Open tiers",
+        "keys": [
+          "T2",
+          "T2c"
+        ]
+      },
+      {
+        "id": "spruce",
+        "name": "Blue Spruce",
+        "blurb": "Silver blue needles",
+        "keys": [
+          "T3",
+          "T3c"
+        ]
+      },
+      {
+        "id": "aluminum",
+        "name": "Aluminum 1965",
+        "blurb": "Retro shine",
+        "keys": [
+          "T4",
+          "T4c"
+        ]
+      }
+    ],
+    "heightsFt": [
+      6,
+      7.5
+    ],
+    "snow": [
+      {
+        "id": "none",
+        "name": "None"
+      },
+      {
+        "id": "light",
+        "name": "Light"
+      },
+      {
+        "id": "heavy",
+        "name": "Heavy"
+      }
+    ],
+    "bulbs": [
+      {
+        "id": "micro",
+        "name": "Micro"
+      },
+      {
+        "id": "c9",
+        "name": "Classic C9"
+      },
+      {
+        "id": "globe",
+        "name": "Globe"
+      },
+      {
+        "id": "bubble",
+        "name": "Bubble"
+      },
+      {
+        "id": "icicle",
+        "name": "Icicle"
+      },
+      {
+        "id": "candle",
+        "name": "Candle"
+      }
+    ],
+    "lightColours": [
+      {
+        "id": "warm",
+        "name": "Warm White"
+      },
+      {
+        "id": "cool",
+        "name": "Cool White"
+      },
+      {
+        "id": "multi",
+        "name": "Multicolor"
+      },
+      {
+        "id": "candy",
+        "name": "Candy Cane"
+      },
+      {
+        "id": "frost",
+        "name": "Frost"
+      },
+      {
+        "id": "custom",
+        "name": "Custom"
+      }
+    ],
+    "lightAmount": {
+      "min": 50,
+      "max": 800,
+      "step": 50,
+      "default": 400
+    },
+    "lightMotions": [
+      {
+        "id": "steady",
+        "name": "Steady"
+      },
+      {
+        "id": "twinkle",
+        "name": "Twinkle"
+      },
+      {
+        "id": "fade",
+        "name": "Fade"
+      },
+      {
+        "id": "chase",
+        "name": "Chase"
+      }
+    ],
+    "ornamentFamilies": [
+      {
+        "id": "glass",
+        "name": "Glass",
+        "key": "O2",
+        "designs": [
+          "Mercury",
+          "Matte",
+          "Starry Night",
+          "Ribbed",
+          "Quilted",
+          "Snow Scene"
+        ]
+      },
+      {
+        "id": "shaped",
+        "name": "Shaped",
+        "key": "O3",
+        "designs": [
+          "Teardrop",
+          "Spire",
+          "Onion",
+          "Icicle",
+          "Bell",
+          "Acorn",
+          "Star",
+          "Heart"
+        ]
+      },
+      {
+        "id": "figures",
+        "name": "Figures",
+        "key": "O4",
+        "designs": [
+          "Nutcracker",
+          "Reindeer",
+          "Gingerbread",
+          "Santa",
+          "Snowman",
+          "Angel",
+          "Rocking Horse",
+          "Robin"
+        ]
+      },
+      {
+        "id": "natural",
+        "name": "Natural",
+        "key": "O5",
+        "designs": [
+          "Pine Cone",
+          "Orange Slice",
+          "Cinnamon",
+          "Berries",
+          "Wood Star",
+          "Straw Star"
+        ]
+      },
+      {
+        "id": "vintage",
+        "name": "Vintage",
+        "key": "O6",
+        "designs": [
+          "Reflector",
+          "Stencil",
+          "Starburst",
+          "Clip Bird",
+          "Striped Top",
+          "Glass Cone"
+        ]
+      },
+      {
+        "id": "personal",
+        "name": "Personal",
+        "key": "O7",
+        "designs": [
+          "Photo Frame",
+          "Year",
+          "First Christmas",
+          "Tiny Globe",
+          "Handprint",
+          "Monogram"
+        ]
+      }
+    ],
+    "finishes": [
+      "Mirror",
+      "Satin",
+      "Glitter",
+      "Mercury",
+      "Crackle",
+      "Frosted",
+      "Pearl",
+      "Clear"
+    ],
+    "colours": [
+      [
+        "Red",
+        "#B3121E"
+      ],
+      [
+        "Burgundy",
+        "#6B1524"
+      ],
+      [
+        "Gold",
+        "#C9A24B"
+      ],
+      [
+        "Champagne",
+        "#E2CEA5"
+      ],
+      [
+        "Silver",
+        "#C5CAD0"
+      ],
+      [
+        "Pearl",
+        "#F2EEE6"
+      ],
+      [
+        "Forest",
+        "#1F5A3A"
+      ],
+      [
+        "Navy",
+        "#1B2A52"
+      ],
+      [
+        "Ice Blue",
+        "#9CC6DA"
+      ],
+      [
+        "Blush",
+        "#E3A3AE"
+      ]
+    ],
+    "ornamentSizes": [
+      "Small",
+      "Medium",
+      "Large"
+    ],
+    "ornamentMax": 160,
+    "garlands": [
+      "Wood Beads",
+      "Crystal Beads",
+      "Popcorn",
+      "Tinsel",
+      "Velvet Ribbon",
+      "Plaid Ribbon"
+    ],
+    "garlandDrapes": [
+      "Spiral",
+      "Swag",
+      "Cascade"
+    ],
+    "garlandRows": {
+      "min": 2,
+      "max": 9,
+      "default": 5
+    },
+    "toppers": [
+      "Gold Star",
+      "Lit Star",
+      "Angel",
+      "Velvet Bow",
+      "Snowflake",
+      "Glass Spire",
+      "Punched Star",
+      "Starburst"
+    ],
+    "topperSizes": [
+      "Small",
+      "Medium",
+      "Large"
+    ],
+    "bases": [
+      "Linen Skirt",
+      "Velvet Skirt",
+      "Basket Collar",
+      "Zinc Collar",
+      "Wood Crate",
+      "Fur and Gifts"
+    ],
+    "gifts": {
+      "min": 0,
+      "max": 8,
+      "default": 4
+    },
+    "papers": [
+      [
+        "Kraft and red",
+        "#B58D62",
+        "#B3121E"
+      ],
+      [
+        "Ivory and gold",
+        "#F1ECE2",
+        "#C9A24B"
+      ],
+      [
+        "Forest and champagne",
+        "#1F5A3A",
+        "#E2CEA5"
+      ],
+      [
+        "Crimson and ivory",
+        "#8E1B22",
+        "#F1ECE2"
+      ]
+    ],
+    "rooms": [
+      {
+        "id": "living",
+        "name": "Fireside Living Room",
+        "blurb": "Stone hearth, snow at the window",
+        "key": "S1e",
+        "switches": [
+          "Fire lit",
+          "Snow falling"
+        ],
+        "lamps": "Evening"
+      },
+      {
+        "id": "cabin",
+        "name": "Blue Hour Cabin",
+        "blurb": "Pine walls, wood stove, forest view",
+        "key": "S3",
+        "switches": [
+          "Stove lit",
+          "Snow falling"
+        ],
+        "lamps": "Evening"
+      },
+      {
+        "id": "studio",
+        "name": "Dark Studio",
+        "blurb": "Black stage, pure reflections",
+        "key": "S4",
+        "switches": [
+          "Color wheel",
+          "Floor reflections"
+        ],
+        "lamps": "Dark"
+      }
+    ],
+    "roomSwap": {
+      "id": "forest",
+      "name": "Forest Clearing",
+      "key": "S6",
+      "state": "not built; kept as a swap on Brandon's word only"
+    },
+    "themes": [
+      {
+        "id": "classic",
+        "name": "Classic Red and Gold",
+        "key": "S1e",
+        "species": "fraser",
+        "heightFt": 7.5,
+        "snow": "none",
+        "room": "living",
+        "ornaments": 48,
+        "lights": 400,
+        "bulb": "micro",
+        "colour": "warm",
+        "motion": "steady",
+        "garland": "Crystal Beads",
+        "drape": "Swag",
+        "topper": "Gold Star",
+        "base": "Linen Skirt"
+      },
+      {
+        "id": "scandi",
+        "name": "Scandinavian",
+        "key": "S3",
+        "species": "noble",
+        "heightFt": 7.5,
+        "snow": "none",
+        "room": "cabin",
+        "ornaments": 38,
+        "lights": 24,
+        "bulb": "candle",
+        "colour": "warm",
+        "motion": "steady",
+        "garland": "Wood Beads",
+        "drape": "Swag",
+        "topper": "Punched Star",
+        "base": "Basket Collar"
+      },
+      {
+        "id": "vintage",
+        "name": "1950s Vintage",
+        "key": "S4",
+        "species": "aluminum",
+        "heightFt": 6,
+        "snow": "none",
+        "room": "studio",
+        "ornaments": 30,
+        "lights": 0,
+        "bulb": "micro",
+        "colour": "warm",
+        "motion": "steady",
+        "garland": null,
+        "drape": null,
+        "topper": "Starburst",
+        "base": "Zinc Collar"
+      },
+      {
+        "id": "white",
+        "name": "Winter White",
+        "key": "S1-W",
+        "species": "spruce",
+        "heightFt": 7.5,
+        "snow": "heavy",
+        "room": "living",
+        "ornaments": 52,
+        "lights": 350,
+        "bulb": "micro",
+        "colour": "cool",
+        "motion": "steady",
+        "garland": "Crystal Beads",
+        "drape": "Swag",
+        "topper": "Snowflake",
+        "base": "Fur and Gifts"
+      },
+      {
+        "id": "rustic",
+        "name": "Rustic Lodge",
+        "key": "S1-R",
+        "species": "fraser",
+        "heightFt": 7.5,
+        "snow": "none",
+        "room": "living",
+        "ornaments": 44,
+        "lights": 300,
+        "bulb": "micro",
+        "colour": "warm",
+        "motion": "steady",
+        "garland": "Plaid Ribbon",
+        "drape": "Cascade",
+        "topper": "Velvet Bow",
+        "base": "Wood Crate"
+      },
+      {
+        "id": "retro",
+        "name": "Retro Rainbow",
+        "key": "S1-M",
+        "species": "fraser",
+        "heightFt": 7.5,
+        "snow": "none",
+        "room": "living",
+        "ornaments": 36,
+        "lights": 200,
+        "bulb": "c9",
+        "colour": "multi",
+        "motion": "twinkle",
+        "garland": "Tinsel",
+        "drape": "Spiral",
+        "topper": "Lit Star",
+        "base": "Velvet Skirt"
+      }
+    ],
+    "steps": [
+      "Themes",
+      "Tree",
+      "Lights",
+      "Ornaments",
+      "Garland",
+      "Topper",
+      "Base",
+      "Room"
+    ],
+    "photoFrames": [
+      "Wide",
+      "Square",
+      "Tall"
+    ]
+  },
+  "units": [
+    {
+      "id": "look",
+      "name": "Look sample",
+      "phase": 3,
+      "covers": "Fraser fir, Classic Red and Gold, Fireside Living Room: needles, micro lights, glass ornaments, crystal garland, gold star, linen skirt, gifts, the room, the grade",
+      "keys": [
+        "S1e",
+        "S1-bare",
+        "S1-lights",
+        "S1-G",
+        "S1-out",
+        "M1",
+        "M2",
+        "T1",
+        "T1c"
+      ]
+    },
+    {
+      "id": "trees",
+      "name": "Trees",
+      "phase": 4,
+      "covers": "Noble fir, blue spruce, aluminum 1965, two heights, three snow levels",
+      "keys": [
+        "T2",
+        "T2c",
+        "T3",
+        "T3c",
+        "T4",
+        "T4c",
+        "TFw",
+        "TFc",
+        "M4",
+        "M5"
+      ]
+    },
+    {
+      "id": "lights",
+      "name": "Lights",
+      "phase": 4,
+      "covers": "Six bulbs, five colour sets and custom, amount, four motions",
+      "keys": [
+        "L1",
+        "L2",
+        "M3",
+        "S1-M"
+      ]
+    },
+    {
+      "id": "ornaments",
+      "name": "Ornaments",
+      "phase": 4,
+      "covers": "40 designs in six families, eight finishes, ten colours and custom, three sizes",
+      "keys": [
+        "O1",
+        "O1g",
+        "O2",
+        "O3",
+        "O4",
+        "O5",
+        "O6",
+        "O7"
+      ]
+    },
+    {
+      "id": "trimmings",
+      "name": "Trimmings",
+      "phase": 4,
+      "covers": "Six garlands with three drapes, eight toppers, six bases, gifts and four papers, the six themes",
+      "keys": [
+        "G1",
+        "P1",
+        "B1",
+        "S1-W",
+        "S1-R"
+      ]
+    },
+    {
+      "id": "rooms",
+      "name": "Rooms",
+      "phase": 4,
+      "covers": "Blue Hour Cabin and Dark Studio, lamps, switches, lights out in every room",
+      "keys": [
+        "S3",
+        "S4",
+        "S1-P"
+      ]
+    },
+    {
+      "id": "interface",
+      "name": "Interface",
+      "phase": 4,
+      "covers": "Preloader, the panel and the sheet at five screen sizes, selection ring, photo mode, share link",
+      "keys": [
+        "PL-A1",
+        "PL-A2",
+        "PL-A3",
+        "PL-A4",
+        "PL-A5",
+        "UI-D1",
+        "UI-D2",
+        "UI-D3",
+        "UI-D4",
+        "UI-D5",
+        "UI-D6",
+        "UI-D7",
+        "UI-D8",
+        "UI-D9",
+        "UI-D10",
+        "UI-D11",
+        "UI-D12",
+        "UI-N1",
+        "UI-N2",
+        "UI-TL1",
+        "UI-TL2",
+        "UI-TL3",
+        "UI-TL4",
+        "UI-TL5",
+        "UI-TL6",
+        "UI-TP1",
+        "UI-TP2",
+        "UI-TP3",
+        "UI-TP4",
+        "UI-TP5",
+        "UI-TP6",
+        "UI-TP7",
+        "UI-P1",
+        "UI-P2",
+        "UI-P3",
+        "UI-P4",
+        "UI-P5",
+        "UI-P6",
+        "UI-P7",
+        "UI-P8",
+        "UI-P9",
+        "UI-P10",
+        "UI-P11"
+      ]
+    },
+    {
+      "id": "film",
+      "name": "Film",
+      "phase": 5,
+      "covers": "All 21 shots in motion, the portfolio loop",
+      "keys": []
+    }
+  ],
+  "settled": [],
+  "settledAll": [],
+  "notUsedKeys": {
+    "PL-B1": "Preloader option B, not built unless Brandon picks it",
+    "PL-B2": "Preloader option B on a phone",
+    "S6": "Forest Clearing, swap candidate, not built"
+  },
+  "keys": {
+    "B1": {
+      "file": "references/approved/B1.jpg",
+      "title": "R2 B1 Bases"
+    },
+    "G1": {
+      "file": "references/approved/G1.jpg",
+      "title": "R2 G1 Garlands"
+    },
+    "L1": {
+      "file": "references/approved/L1.jpg",
+      "title": "R2 L1 Bulbs"
+    },
+    "L2": {
+      "file": "references/approved/L2.jpg",
+      "title": "R2 L2 Colour sets"
+    },
+    "M1": {
+      "file": "references/approved/M1.jpg",
+      "title": "R3 M1 Hook on a twig"
+    },
+    "M2": {
+      "file": "references/approved/M2.jpg",
+      "title": "R3 M2 The room in a gold ball"
+    },
+    "M3": {
+      "file": "references/approved/M3.jpg",
+      "title": "R3 M3 Bubble light"
+    },
+    "M4": {
+      "file": "references/approved/M4.jpg",
+      "title": "R3 M4 Aluminum under the colour wheel"
+    },
+    "M5": {
+      "file": "references/approved/M5.jpg",
+      "title": "R3 M5 Flocked spruce tip"
+    },
+    "O1": {
+      "file": "references/approved/O1.jpg",
+      "title": "R2 O1 Finishes in red"
+    },
+    "O1g": {
+      "file": "references/approved/O1g.jpg",
+      "title": "R2 O1g Finishes in gold"
+    },
+    "O2": {
+      "file": "references/approved/O2.jpg",
+      "title": "R2 O2 Glass"
+    },
+    "O3": {
+      "file": "references/approved/O3.jpg",
+      "title": "R2 O3 Shaped"
+    },
+    "O4": {
+      "file": "references/approved/O4.jpg",
+      "title": "R2 O4 Figures"
+    },
+    "O5": {
+      "file": "references/approved/O5.jpg",
+      "title": "R2 O5 Natural"
+    },
+    "O6": {
+      "file": "references/approved/O6.jpg",
+      "title": "R2 O6 Vintage"
+    },
+    "O7": {
+      "file": "references/approved/O7.jpg",
+      "title": "R2 O7 Personal"
+    },
+    "P1": {
+      "file": "references/approved/P1.jpg",
+      "title": "R2 P1 Toppers"
+    },
+    "PL-A1": {
+      "file": "references/approved/PL-A1.jpg",
+      "title": "Interface PL-A1 Preloader A loading on desktop"
+    },
+    "PL-A2": {
+      "file": "references/approved/PL-A2.jpg",
+      "title": "Interface PL-A2 Preloader A ready on desktop"
+    },
+    "PL-A3": {
+      "file": "references/approved/PL-A3.jpg",
+      "title": "Interface PL-A3 Preloader A on tablet landscape"
+    },
+    "PL-A4": {
+      "file": "references/approved/PL-A4.jpg",
+      "title": "Interface PL-A4 Preloader A on tablet portrait"
+    },
+    "PL-A5": {
+      "file": "references/approved/PL-A5.jpg",
+      "title": "Interface PL-A5 Preloader A on phone"
+    },
+    "PL-B1": {
+      "file": "references/approved/PL-B1.jpg",
+      "title": "Interface PL-B1 Preloader B light strand on desktop"
+    },
+    "PL-B2": {
+      "file": "references/approved/PL-B2.jpg",
+      "title": "Interface PL-B2 Preloader B on phone"
+    },
+    "S1-G": {
+      "file": "references/approved/S1-G.jpg",
+      "title": "R3 S1-G Garland added"
+    },
+    "S1-M": {
+      "file": "references/approved/S1-M.jpg",
+      "title": "R3 S1-M Retro Rainbow"
+    },
+    "S1-P": {
+      "file": "references/approved/S1-P.jpg",
+      "title": "R3 S1-P Lights out portrait"
+    },
+    "S1-R": {
+      "file": "references/approved/S1-R.jpg",
+      "title": "R3 S1-R Rustic Lodge"
+    },
+    "S1-W": {
+      "file": "references/approved/S1-W.jpg",
+      "title": "R3 S1-W Winter White"
+    },
+    "S1-bare": {
+      "file": "references/approved/S1-bare.jpg",
+      "title": "R3 S1-bare Bare tree"
+    },
+    "S1-lights": {
+      "file": "references/approved/S1-lights.jpg",
+      "title": "R3 S1-lights Lights only"
+    },
+    "S1-out": {
+      "file": "references/approved/S1-out.jpg",
+      "title": "R3 S1-out Lights out"
+    },
+    "S1e": {
+      "file": "references/approved/S1e.jpg",
+      "title": "R3 S1e Fireside Living Room"
+    },
+    "S3": {
+      "file": "references/approved/S3.jpg",
+      "title": "R3 S3 Blue Hour Cabin"
+    },
+    "S4": {
+      "file": "references/approved/S4.jpg",
+      "title": "R3 S4 Dark Studio"
+    },
+    "S6": {
+      "file": "references/approved/S6.jpg",
+      "title": "R3 S6 Forest Clearing swap candidate"
+    },
+    "T1": {
+      "file": "references/approved/T1.jpg",
+      "title": "R2 T1 Fraser Fir"
+    },
+    "T1c": {
+      "file": "references/approved/T1c.jpg",
+      "title": "R2 T1c Fraser fir branch"
+    },
+    "T2": {
+      "file": "references/approved/T2.jpg",
+      "title": "R2 T2 Noble Fir"
+    },
+    "T2c": {
+      "file": "references/approved/T2c.jpg",
+      "title": "R2 T2c Noble fir branch"
+    },
+    "T3": {
+      "file": "references/approved/T3.jpg",
+      "title": "R2 T3 Blue Spruce"
+    },
+    "T3c": {
+      "file": "references/approved/T3c.jpg",
+      "title": "R2 T3c Blue spruce branch"
+    },
+    "T4": {
+      "file": "references/approved/T4.jpg",
+      "title": "R2 T4 Aluminum 1965"
+    },
+    "T4c": {
+      "file": "references/approved/T4c.jpg",
+      "title": "R2 T4c Aluminum branch"
+    },
+    "TFc": {
+      "file": "references/approved/TFc.jpg",
+      "title": "R2 TFc Snow levels"
+    },
+    "TFw": {
+      "file": "references/approved/TFw.jpg",
+      "title": "R2 TFw Heavy snow"
+    },
+    "UI-D1": {
+      "file": "references/approved/UI-D1.jpg",
+      "title": "Interface UI-D1 Themes on desktop"
+    },
+    "UI-D10": {
+      "file": "references/approved/UI-D10.jpg",
+      "title": "Interface UI-D10 Room Dark Studio on desktop"
+    },
+    "UI-D11": {
+      "file": "references/approved/UI-D11.jpg",
+      "title": "Interface UI-D11 Room Fireside Living Room on desktop"
+    },
+    "UI-D12": {
+      "file": "references/approved/UI-D12.jpg",
+      "title": "Interface UI-D12 Photo mode lights out on desktop"
+    },
+    "UI-D2": {
+      "file": "references/approved/UI-D2.jpg",
+      "title": "Interface UI-D2 Tree on desktop"
+    },
+    "UI-D3": {
+      "file": "references/approved/UI-D3.jpg",
+      "title": "Interface UI-D3 Lights on desktop"
+    },
+    "UI-D4": {
+      "file": "references/approved/UI-D4.jpg",
+      "title": "Interface UI-D4 Lights retro set on desktop"
+    },
+    "UI-D5": {
+      "file": "references/approved/UI-D5.jpg",
+      "title": "Interface UI-D5 Ornaments on desktop"
+    },
+    "UI-D6": {
+      "file": "references/approved/UI-D6.jpg",
+      "title": "Interface UI-D6 Garland on desktop"
+    },
+    "UI-D7": {
+      "file": "references/approved/UI-D7.jpg",
+      "title": "Interface UI-D7 Topper on desktop"
+    },
+    "UI-D8": {
+      "file": "references/approved/UI-D8.jpg",
+      "title": "Interface UI-D8 Base on desktop"
+    },
+    "UI-D9": {
+      "file": "references/approved/UI-D9.jpg",
+      "title": "Interface UI-D9 Room Blue Hour Cabin on desktop"
+    },
+    "UI-N1": {
+      "file": "references/approved/UI-N1.jpg",
+      "title": "Interface UI-N1 Ornaments on laptop"
+    },
+    "UI-N2": {
+      "file": "references/approved/UI-N2.jpg",
+      "title": "Interface UI-N2 Lights on laptop"
+    },
+    "UI-P1": {
+      "file": "references/approved/UI-P1.jpg",
+      "title": "Interface UI-P1 Themes on phone"
+    },
+    "UI-P10": {
+      "file": "references/approved/UI-P10.jpg",
+      "title": "Interface UI-P10 Room Dark Studio on phone"
+    },
+    "UI-P11": {
+      "file": "references/approved/UI-P11.jpg",
+      "title": "Interface UI-P11 Photo mode on phone"
+    },
+    "UI-P2": {
+      "file": "references/approved/UI-P2.jpg",
+      "title": "Interface UI-P2 Tree on phone"
+    },
+    "UI-P3": {
+      "file": "references/approved/UI-P3.jpg",
+      "title": "Interface UI-P3 Lights on phone"
+    },
+    "UI-P4": {
+      "file": "references/approved/UI-P4.jpg",
+      "title": "Interface UI-P4 Lights retro set on phone"
+    },
+    "UI-P5": {
+      "file": "references/approved/UI-P5.jpg",
+      "title": "Interface UI-P5 Ornaments on phone"
+    },
+    "UI-P6": {
+      "file": "references/approved/UI-P6.jpg",
+      "title": "Interface UI-P6 Garland on phone"
+    },
+    "UI-P7": {
+      "file": "references/approved/UI-P7.jpg",
+      "title": "Interface UI-P7 Topper on phone"
+    },
+    "UI-P8": {
+      "file": "references/approved/UI-P8.jpg",
+      "title": "Interface UI-P8 Base on phone"
+    },
+    "UI-P9": {
+      "file": "references/approved/UI-P9.jpg",
+      "title": "Interface UI-P9 Room on phone"
+    },
+    "UI-TL1": {
+      "file": "references/approved/UI-TL1.jpg",
+      "title": "Interface UI-TL1 Themes on tablet landscape"
+    },
+    "UI-TL2": {
+      "file": "references/approved/UI-TL2.jpg",
+      "title": "Interface UI-TL2 Tree on tablet landscape"
+    },
+    "UI-TL3": {
+      "file": "references/approved/UI-TL3.jpg",
+      "title": "Interface UI-TL3 Lights on tablet landscape"
+    },
+    "UI-TL4": {
+      "file": "references/approved/UI-TL4.jpg",
+      "title": "Interface UI-TL4 Ornaments on tablet landscape"
+    },
+    "UI-TL5": {
+      "file": "references/approved/UI-TL5.jpg",
+      "title": "Interface UI-TL5 Room on tablet landscape"
+    },
+    "UI-TL6": {
+      "file": "references/approved/UI-TL6.jpg",
+      "title": "Interface UI-TL6 Photo mode on tablet landscape"
+    },
+    "UI-TP1": {
+      "file": "references/approved/UI-TP1.jpg",
+      "title": "Interface UI-TP1 Themes on tablet portrait"
+    },
+    "UI-TP2": {
+      "file": "references/approved/UI-TP2.jpg",
+      "title": "Interface UI-TP2 Tree on tablet portrait"
+    },
+    "UI-TP3": {
+      "file": "references/approved/UI-TP3.jpg",
+      "title": "Interface UI-TP3 Lights on tablet portrait"
+    },
+    "UI-TP4": {
+      "file": "references/approved/UI-TP4.jpg",
+      "title": "Interface UI-TP4 Ornaments on tablet portrait"
+    },
+    "UI-TP5": {
+      "file": "references/approved/UI-TP5.jpg",
+      "title": "Interface UI-TP5 Base on tablet portrait"
+    },
+    "UI-TP6": {
+      "file": "references/approved/UI-TP6.jpg",
+      "title": "Interface UI-TP6 Room on tablet portrait"
+    },
+    "UI-TP7": {
+      "file": "references/approved/UI-TP7.jpg",
+      "title": "Interface UI-TP7 Photo mode on tablet portrait"
+    }
+  }
+}

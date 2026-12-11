@@ -1,0 +1,297 @@
+{
+ "pictures": {
+  "B1": "Christmas Tree Builder - R2 B1 Bases - 2752x1536.jpg",
+  "G1": "Christmas Tree Builder - R2 G1 Garlands - 2752x1536.jpg",
+  "L1": "Christmas Tree Builder - R2 L1 Bulbs - 2752x1536.jpg",
+  "L2": "Christmas Tree Builder - R2 L2 Colour sets - 2752x1536.jpg",
+  "M1": "Christmas Tree Builder - R3 M1 Hook on a twig - 2752x1536.jpg",
+  "M2": "Christmas Tree Builder - R3 M2 The room in a gold ball - 2752x1536.jpg",
+  "M3": "Christmas Tree Builder - R3 M3 Bubble light - 2752x1536.jpg",
+  "M4": "Christmas Tree Builder - R3 M4 Aluminum under the colour wheel - 2752x1536.jpg",
+  "M5": "Christmas Tree Builder - R3 M5 Flocked spruce tip - 2752x1536.jpg",
+  "O1": "Christmas Tree Builder - R2 O1 Finishes in red - 2752x1536.jpg",
+  "O1g": "Christmas Tree Builder - R2 O1g Finishes in gold - 2752x1536.jpg",
+  "O2": "Christmas Tree Builder - R2 O2 Glass - 2752x1536.jpg",
+  "O3": "Christmas Tree Builder - R2 O3 Shaped - 2752x1536.jpg",
+  "O4": "Christmas Tree Builder - R2 O4 Figures - 2752x1536.jpg",
+  "O5": "Christmas Tree Builder - R2 O5 Natural - 2752x1536.jpg",
+  "O6": "Christmas Tree Builder - R2 O6 Vintage - 2752x1536.jpg",
+  "O7": "Christmas Tree Builder - R2 O7 Personal - 2752x1536.jpg",
+  "P1": "Christmas Tree Builder - R2 P1 Toppers - 2752x1536.jpg",
+  "PL-A1": "Christmas Tree Builder - Interface PL-A1 Preloader A loading on desktop - 3840x2160.jpg",
+  "PL-A2": "Christmas Tree Builder - Interface PL-A2 Preloader A ready on desktop - 3840x2160.jpg",
+  "PL-A3": "Christmas Tree Builder - Interface PL-A3 Preloader A on tablet landscape - 2388x1668.jpg",
+  "PL-A4": "Christmas Tree Builder - Interface PL-A4 Preloader A on tablet portrait - 1668x2388.jpg",
+  "PL-A5": "Christmas Tree Builder - Interface PL-A5 Preloader A on phone - 780x1688.jpg",
+  "PL-B1": "Christmas Tree Builder - Interface PL-B1 Preloader B light strand on desktop - 3840x2160.jpg",
+  "PL-B2": "Christmas Tree Builder - Interface PL-B2 Preloader B on phone - 780x1688.jpg",
+  "S1-G": "Christmas Tree Builder - R3 S1-G Garland added - 2752x1536.jpg",
+  "S1-M": "Christmas Tree Builder - R3 S1-M Retro Rainbow - 2752x1536.jpg",
+  "S1-P": "Christmas Tree Builder - R3 S1-P Lights out portrait - 1536x2752.jpg",
+  "S1-R": "Christmas Tree Builder - R3 S1-R Rustic Lodge - 2752x1536.jpg",
+  "S1-W": "Christmas Tree Builder - R3 S1-W Winter White - 2752x1536.jpg",
+  "S1-bare": "Christmas Tree Builder - R3 S1-bare Bare tree - 2752x1536.jpg",
+  "S1-lights": "Christmas Tree Builder - R3 S1-lights Lights only - 2752x1536.jpg",
+  "S1-out": "Christmas Tree Builder - R3 S1-out Lights out - 2752x1536.jpg",
+  "S1e": "Christmas Tree Builder - R3 S1e Fireside Living Room - 2752x1536.jpg",
+  "S3": "Christmas Tree Builder - R3 S3 Blue Hour Cabin - 2752x1536.jpg",
+  "S4": "Christmas Tree Builder - R3 S4 Dark Studio - 2752x1536.jpg",
+  "S6": "Christmas Tree Builder - R3 S6 Forest Clearing swap candidate - 2752x1536.jpg",
+  "T1": "Christmas Tree Builder - R2 T1 Fraser Fir - 1792x2400.jpg",
+  "T1c": "Christmas Tree Builder - R2 T1c Fraser fir branch - 2752x1536.jpg",
+  "T2": "Christmas Tree Builder - R2 T2 Noble Fir - 1792x2400.jpg",
+  "T2c": "Christmas Tree Builder - R2 T2c Noble fir branch - 2752x1536.jpg",
+  "T3": "Christmas Tree Builder - R2 T3 Blue Spruce - 1792x2400.jpg",
+  "T3c": "Christmas Tree Builder - R2 T3c Blue spruce branch - 2752x1536.jpg",
+  "T4": "Christmas Tree Builder - R2 T4 Aluminum 1965 - 1792x2400.jpg",
+  "T4c": "Christmas Tree Builder - R2 T4c Aluminum branch - 2752x1536.jpg",
+  "TFc": "Christmas Tree Builder - R2 TFc Snow levels - 2752x1536.jpg",
+  "TFw": "Christmas Tree Builder - R2 TFw Heavy snow - 1792x2356.jpg",
+  "UI-D1": "Christmas Tree Builder - Interface UI-D1 Themes on desktop - 3840x2160.jpg",
+  "UI-D10": "Christmas Tree Builder - Interface UI-D10 Room Dark Studio on desktop - 3840x2160.jpg",
+  "UI-D11": "Christmas Tree Builder - Interface UI-D11 Room Fireside Living Room on desktop - 3840x2160.jpg",
+  "UI-D12": "Christmas Tree Builder - Interface UI-D12 Photo mode lights out on desktop - 3840x2160.jpg",
+  "UI-D2": "Christmas Tree Builder - Interface UI-D2 Tree on desktop - 3840x2160.jpg",
+  "UI-D3": "Christmas Tree Builder - Interface UI-D3 Lights on desktop - 3840x2160.jpg",
+  "UI-D4": "Christmas Tree Builder - Interface UI-D4 Lights retro set on desktop - 3840x2160.jpg",
+  "UI-D5": "Christmas Tree Builder - Interface UI-D5 Ornaments on desktop - 3840x2160.jpg",
+  "UI-D6": "Christmas Tree Builder - Interface UI-D6 Garland on desktop - 3840x2160.jpg",
+  "UI-D7": "Christmas Tree Builder - Interface UI-D7 Topper on desktop - 3840x2160.jpg",
+  "UI-D8": "Christmas Tree Builder - Interface UI-D8 Base on desktop - 3840x2160.jpg",
+  "UI-D9": "Christmas Tree Builder - Interface UI-D9 Room Blue Hour Cabin on desktop - 3840x2160.jpg",
+  "UI-N1": "Christmas Tree Builder - Interface UI-N1 Ornaments on laptop - 2880x1800.jpg",
+  "UI-N2": "Christmas Tree Builder - Interface UI-N2 Lights on laptop - 2880x1800.jpg",
+  "UI-P1": "Christmas Tree Builder - Interface UI-P1 Themes on phone - 780x1688.jpg",
+  "UI-P10": "Christmas Tree Builder - Interface UI-P10 Room Dark Studio on phone - 780x1688.jpg",
+  "UI-P11": "Christmas Tree Builder - Interface UI-P11 Photo mode on phone - 780x1688.jpg",
+  "UI-P2": "Christmas Tree Builder - Interface UI-P2 Tree on phone - 780x1688.jpg",
+  "UI-P3": "Christmas Tree Builder - Interface UI-P3 Lights on phone - 780x1688.jpg",
+  "UI-P4": "Christmas Tree Builder - Interface UI-P4 Lights retro set on phone - 780x1688.jpg",
+  "UI-P5": "Christmas Tree Builder - Interface UI-P5 Ornaments on phone - 780x1688.jpg",
+  "UI-P6": "Christmas Tree Builder - Interface UI-P6 Garland on phone - 780x1688.jpg",
+  "UI-P7": "Christmas Tree Builder - Interface UI-P7 Topper on phone - 780x1688.jpg",
+  "UI-P8": "Christmas Tree Builder - Interface UI-P8 Base on phone - 780x1688.jpg",
+  "UI-P9": "Christmas Tree Builder - Interface UI-P9 Room on phone - 780x1688.jpg",
+  "UI-TL1": "Christmas Tree Builder - Interface UI-TL1 Themes on tablet landscape - 2388x1668.jpg",
+  "UI-TL2": "Christmas Tree Builder - Interface UI-TL2 Tree on tablet landscape - 2388x1668.jpg",
+  "UI-TL3": "Christmas Tree Builder - Interface UI-TL3 Lights on tablet landscape - 2388x1668.jpg",
+  "UI-TL4": "Christmas Tree Builder - Interface UI-TL4 Ornaments on tablet landscape - 2388x1668.jpg",
+  "UI-TL5": "Christmas Tree Builder - Interface UI-TL5 Room on tablet landscape - 2388x1668.jpg",
+  "UI-TL6": "Christmas Tree Builder - Interface UI-TL6 Photo mode on tablet landscape - 2388x1668.jpg",
+  "UI-TP1": "Christmas Tree Builder - Interface UI-TP1 Themes on tablet portrait - 1668x2388.jpg",
+  "UI-TP2": "Christmas Tree Builder - Interface UI-TP2 Tree on tablet portrait - 1668x2388.jpg",
+  "UI-TP3": "Christmas Tree Builder - Interface UI-TP3 Lights on tablet portrait - 1668x2388.jpg",
+  "UI-TP4": "Christmas Tree Builder - Interface UI-TP4 Ornaments on tablet portrait - 1668x2388.jpg",
+  "UI-TP5": "Christmas Tree Builder - Interface UI-TP5 Base on tablet portrait - 1668x2388.jpg",
+  "UI-TP6": "Christmas Tree Builder - Interface UI-TP6 Room on tablet portrait - 1668x2388.jpg",
+  "UI-TP7": "Christmas Tree Builder - Interface UI-TP7 Photo mode on tablet portrait - 1668x2388.jpg"
+ },
+ "sheets": [
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 01 Preloader - 3840x2921.jpg",
+   "title": "Preloader",
+   "size": [
+    3840,
+    2921
+   ],
+   "kb": 633,
+   "codes": [
+    "PL-A1",
+    "PL-A2",
+    "PL-B1",
+    "PL-A3",
+    "PL-A4",
+    "PL-A5",
+    "PL-B2"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 02 Interface on desktop - 3840x3940.jpg",
+   "title": "Interface on desktop",
+   "size": [
+    3840,
+    3940
+   ],
+   "kb": 2948,
+   "codes": [
+    "UI-D1",
+    "UI-D2",
+    "UI-D3",
+    "UI-D4",
+    "UI-D5",
+    "UI-D6",
+    "UI-D7",
+    "UI-D8",
+    "UI-D9",
+    "UI-D10",
+    "UI-D11",
+    "UI-D12"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 03 Interface on laptop and tablet - 3840x4112.jpg",
+   "title": "Interface on laptop and tablet",
+   "size": [
+    3840,
+    4112
+   ],
+   "kb": 2928,
+   "codes": [
+    "UI-N1",
+    "UI-N2",
+    "UI-TL1",
+    "UI-TL2",
+    "UI-TL3",
+    "UI-TL4",
+    "UI-TL5",
+    "UI-TL6"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 04 Interface on upright tablet - 3840x3488.jpg",
+   "title": "Interface on an upright tablet",
+   "size": [
+    3840,
+    3488
+   ],
+   "kb": 2308,
+   "codes": [
+    "UI-TP1",
+    "UI-TP2",
+    "UI-TP3",
+    "UI-TP4",
+    "UI-TP5",
+    "UI-TP6",
+    "UI-TP7"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 05 Interface on phone - 3840x3424.jpg",
+   "title": "Interface on a phone",
+   "size": [
+    3840,
+    3424
+   ],
+   "kb": 2303,
+   "codes": [
+    "UI-P1",
+    "UI-P2",
+    "UI-P3",
+    "UI-P4",
+    "UI-P5",
+    "UI-P6",
+    "UI-P7",
+    "UI-P8",
+    "UI-P9",
+    "UI-P10",
+    "UI-P11"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 06 Rooms - 3840x3026.jpg",
+   "title": "Rooms",
+   "size": [
+    3840,
+    3026
+   ],
+   "kb": 1946,
+   "codes": [
+    "S1e",
+    "S3",
+    "S4",
+    "S6"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 07 One tree many looks - 3840x5944.jpg",
+   "title": "One tree, many looks",
+   "size": [
+    3840,
+    5944
+   ],
+   "kb": 4690,
+   "codes": [
+    "S1-bare",
+    "S1-lights",
+    "S1-G",
+    "S1-W",
+    "S1-R",
+    "S1-M",
+    "S1-out",
+    "S1-P"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 08 Trees - 3840x3567.jpg",
+   "title": "Trees",
+   "size": [
+    3840,
+    3567
+   ],
+   "kb": 1608,
+   "codes": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "TFw",
+    "T1c",
+    "T2c",
+    "T3c",
+    "T4c",
+    "TFc"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 09 Ornaments - 3840x5320.jpg",
+   "title": "Ornaments",
+   "size": [
+    3840,
+    5320
+   ],
+   "kb": 1985,
+   "codes": [
+    "O2",
+    "O3",
+    "O4",
+    "O5",
+    "O6",
+    "O7",
+    "O1",
+    "O1g"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 10 Lights and trimmings - 3840x2868.jpg",
+   "title": "Lights and trimmings",
+   "size": [
+    3840,
+    2868
+   ],
+   "kb": 997,
+   "codes": [
+    "L1",
+    "L2",
+    "G1",
+    "P1",
+    "B1"
+   ]
+  },
+  {
+   "file": "Christmas Tree Builder - Review 02 Sheet 11 Film close-ups - 3840x4173.jpg",
+   "title": "Film close-ups",
+   "size": [
+    3840,
+    4173
+   ],
+   "kb": 2250,
+   "codes": [
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5"
+   ]
+  }
+ ]
+}

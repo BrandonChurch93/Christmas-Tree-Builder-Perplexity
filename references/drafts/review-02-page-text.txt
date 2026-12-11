@@ -1,0 +1,546 @@
+Christmas Tree Builder Review
+Skip to the pictures
+Christmas Tree Builder
+Film draft 02
+Preloader
+Interface
+Rooms
+Looks
+Trees
+Ornaments
+Lights
+Trimmings
+Film
+Open the live mock
+Review 02
+Interface and quality bar
+## Decorate Your Tree
+The whole product on one page before any of it is built: the interface on every screen size, the screen you see while it loads, and the pictures that set how real it has to look.
+Open the live mock
+Start the review
+Watch the film draft
+Mark
+Keep
+on what is right and
+Needs work
+on what is not. Tap any picture to see it full size. When you are done, press
+Copy picks
+and paste it into the chat.
+## Four things I need from you
+Preloader
+Option A, the string-light tree, or Option B, the light strand.
+Interface
+Is the layout right on desktop, tablet and phone.
+Rooms
+Living room, cabin and studio, or swap one for the forest.
+Quality bar
+Flag any tree, ornament, light or close-up that falls short.
+rooms
+tree species
+starting looks
+ornaments
+finishes
+colours, plus custom
+bulb types
+garlands
+toppers
+bases
+Decision: A or B
+## Preloader
+Everything loads up front so decorating never stutters. Two ways to make the wait feel like part of the tree. Keep the one you want.
+pictures
+PL-A1
+## Option A. String-light tree, loading
+A string of bulbs zigzags up into a tree and lights from the trunk upward as the files arrive. The status line names what is being unpacked.
+Keep
+Needs work
+Open live
+PL-A2
+## Option A. Ready
+At 100 percent the star lights, then the room fades up behind it.
+Keep
+Needs work
+Open live
+PL-B1
+## Option B. Light strand
+One sagging strand under the title lights bulb by bulb from left to right. Quieter, more title-card.
+Keep
+Needs work
+Open live
+## On smaller screens
+PL-A3
+## Option A on a tablet, landscape
+Same screen at 1194 x 834.
+Keep
+Needs work
+Open live
+PL-A4
+## Option A on a tablet, portrait
+834 x 1194.
+Keep
+Needs work
+Open live
+PL-A5
+## Option A on a phone
+390 x 844. The title breaks onto two even lines.
+Keep
+Needs work
+Open live
+PL-B2
+## Option B on a phone
+390 x 844.
+Keep
+Needs work
+Open live
+Clickable mock
+## The interface
+One glass panel, eight steps, the tree always in view. On a wide screen the panel sits at the left. On a phone or an upright tablet it becomes a sheet at the bottom with the steps along the bottom edge. Every screen below is a state of the live mock, so you can open it and click around.
+pictures
+## Desktop, 1920 x 1080
+UI-D1
+## Themes
+Six finished looks to start from. One tap dresses the whole tree and every part stays editable.
+Keep
+Needs work
+Open live
+UI-D2
+## Tree
+Four species, two heights, three levels of snow. The tree is shown bare so the needles carry the picture.
+Keep
+Needs work
+Open live
+UI-D3
+## Lights
+Six bulbs, five colour sets plus custom, an amount slider and four motion modes.
+Keep
+Needs work
+Open live
+UI-D4
+## Lights, retro set
+Classic C9 bulbs in multicolor with twinkle. Same room, same tree, a different decade.
+Keep
+Needs work
+Open live
+UI-D5
+## Ornaments
+Six families, picture tiles, eight finishes, ten colours plus custom, three sizes. The selected ornament gets a gold ring with Move, Copy and Remove.
+Keep
+Needs work
+Open live
+UI-D6
+## Garland
+Six garlands, three ways to drape them, and a row count.
+Keep
+Needs work
+Open live
+UI-D7
+## Topper
+Eight toppers with size and a soft glow switch.
+Keep
+Needs work
+Open live
+UI-D8
+## Base
+Skirts, collars and a crate, a gift counter, and four wrapping papers.
+Keep
+Needs work
+Open live
+UI-D9
+## Room, Blue Hour Cabin
+Three rooms. Each has its own lamp level and two switches of its own, here the stove and the snowfall.
+Keep
+Needs work
+Open live
+UI-D10
+## Room, Dark Studio
+The aluminum tree with its colour wheel on a black stage with a mirror floor.
+Keep
+Needs work
+Open live
+UI-D11
+## Room, Fireside Living Room
+The default room.
+Keep
+Needs work
+Open live
+UI-D12
+## Photo mode, lights out
+The panel steps aside. Frame guides, Wide, Square and Tall, a shutter, save and a share link.
+Keep
+Needs work
+Open live
+## Laptop, 1440 x 900
+UI-N1
+## Ornaments
+Below 1600 wide the step list folds to icons over labels and the panel keeps its full width.
+Keep
+Needs work
+Open live
+UI-N2
+## Lights
+Everything fits without scrolling the page.
+Keep
+Needs work
+Open live
+## Tablet landscape, 1194 x 834
+UI-TL1
+## Themes
+Keep
+Needs work
+Open live
+UI-TL2
+## Tree
+Keep
+Needs work
+Open live
+UI-TL3
+## Lights
+Keep
+Needs work
+Open live
+UI-TL4
+## Ornaments
+Keep
+Needs work
+Open live
+UI-TL5
+## Room
+Keep
+Needs work
+Open live
+UI-TL6
+## Photo mode
+Keep
+Needs work
+Open live
+## Tablet portrait, 834 x 1194
+UI-TP1
+## Themes
+Large previews, swipe sideways for the rest.
+Keep
+Needs work
+Open live
+UI-TP2
+## Tree
+Height and snow share a row.
+Keep
+Needs work
+Open live
+UI-TP3
+## Lights
+Keep
+Needs work
+Open live
+UI-TP4
+## Ornaments
+Keep
+Needs work
+Open live
+UI-TP5
+## Base
+Keep
+Needs work
+Open live
+UI-TP6
+## Room
+Keep
+Needs work
+Open live
+UI-TP7
+## Photo mode
+Opens in the Tall frame.
+Keep
+Needs work
+Open live
+## Phone, 390 x 844
+UI-P1
+## Themes
+All six looks on one screen.
+Keep
+Needs work
+Open live
+UI-P2
+## Tree
+Keep
+Needs work
+Open live
+UI-P3
+## Lights
+Keep
+Needs work
+Open live
+UI-P4
+## Lights, retro set
+Keep
+Needs work
+Open live
+UI-P5
+## Ornaments
+Rows swipe sideways. Size sits in the pulled-up sheet.
+Keep
+Needs work
+Open live
+UI-P6
+## Garland
+Keep
+Needs work
+Open live
+UI-P7
+## Topper
+Keep
+Needs work
+Open live
+UI-P8
+## Base
+Keep
+Needs work
+Open live
+UI-P9
+## Room
+Keep
+Needs work
+Open live
+UI-P10
+## Room, Dark Studio
+Keep
+Needs work
+Open live
+UI-P11
+## Photo mode
+A full portrait frame for sharing.
+Keep
+Needs work
+Open live
+Decision: which three
+## Rooms
+Three switchable rooms. My pick is the first three. The forest clearing is ready as a swap if you would rather have an outdoor option than the studio.
+pictures
+S1e
+## Fireside Living Room
+Stone hearth, bookshelves, snow at the window. Warm, lived in, the default.
+Keep
+Needs work
+## Blue Hour Cabin
+Pale pine walls, a wood stove, tall windows onto a blue forest. Real candles on the tree.
+Keep
+Needs work
+## Dark Studio
+Black stage, mirror floor, one colour wheel. Built for the aluminum tree and for reflections.
+Keep
+Needs work
+## Forest Clearing (swap candidate)
+Outdoors at dusk with falling snow and a lantern path.
+Keep
+Needs work
+Same room, same camera
+## One tree, many looks
+Every picture here is the fireside room from the same spot, so each change reads as a choice and not as a new scene. These are also the pictures the mock swaps between.
+pictures
+S1-bare
+## Bare tree
+Fraser fir straight off the lot. Nothing on it yet.
+Keep
+Needs work
+S1-lights
+## Lights only
+400 warm white micro lights and a linen skirt.
+Keep
+Needs work
+S1-G
+## Garland added
+Crystal bead garland in swags over red and gold.
+Keep
+Needs work
+S1-W
+## Winter White
+Flocked blue spruce, silver and pearl, cool white lights.
+Keep
+Needs work
+S1-R
+## Rustic Lodge
+Plaid ribbon, pine cones, dried orange, a wood crate and kraft paper gifts.
+Keep
+Needs work
+S1-M
+## Retro Rainbow
+Big C9 bulbs in five colours over classic glass.
+Keep
+Needs work
+## Lights out
+S1-out
+## Lights out
+Room lamps off. The tree and the fire light the room.
+Keep
+Needs work
+S1-P
+## Lights out, portrait
+The Tall photo frame for phones and stories.
+Keep
+Needs work
+Four species, three snow levels
+## Trees
+Each species has to read at room distance and survive a close-up. Whole trees first, then one branch of each.
+pictures
+## Whole trees
+## Fraser Fir
+Dense, classic cone. Dark green with silver undersides.
+Keep
+Needs work
+## Noble Fir
+Open tiers with space between them, made for hanging ornaments.
+Keep
+Needs work
+## Blue Spruce
+Stiff silver-blue needles and a fuller skirt.
+Keep
+Needs work
+## Aluminum 1965
+Foil needles, pom-pom tips, tripod stand.
+Keep
+Needs work
+TFw
+## Heavy snow
+The Fraser fir fully flocked.
+Keep
+Needs work
+## Branch close-ups
+T1c
+## Fraser fir branch
+Flat, soft needles in two ranks.
+Keep
+Needs work
+T2c
+## Noble fir branch
+Needles sweep upward like a brush.
+Keep
+Needs work
+T3c
+## Blue spruce branch
+Sharp four-sided needles all round the twig.
+Keep
+Needs work
+T4c
+## Aluminum branch
+Crinkled foil strips on a wire stem.
+Keep
+Needs work
+TFc
+## Snow levels
+None, light and heavy on the same branch.
+Keep
+Needs work
+40 designs, 8 finishes, 10 colours
+## Ornaments
+Six families. Each sheet is also where the picture tiles in the panel come from. In the build the tiles and the finish previews render in whatever colour you have chosen.
+pictures
+## Glass
+Mercury, Matte, Starry Night, Ribbed, Quilted, Snow Scene.
+Keep
+Needs work
+## Shaped
+Teardrop, Spire, Onion, Icicle, Bell, Acorn, Star, Heart.
+Keep
+Needs work
+## Figures
+Nutcracker, Reindeer, Gingerbread, Santa, Snowman, Angel, Rocking Horse, Robin.
+Keep
+Needs work
+## Natural
+Pine Cone, Orange Slice, Cinnamon, Berries, Wood Star, Straw Star.
+Keep
+Needs work
+## Vintage
+Reflector, Stencil, Starburst, Clip Bird, Striped Top, Glass Cone.
+Keep
+Needs work
+## Personal
+Photo Frame, Year, First Christmas, Tiny Globe, Handprint, Monogram.
+Keep
+Needs work
+## Finishes in red
+Mirror, Satin, Glitter, Mercury, Crackle, Frosted, Pearl, Clear.
+Keep
+Needs work
+O1g
+## Finishes in gold
+The same eight finishes in a second colour.
+Keep
+Needs work
+6 bulbs, 5 colour sets
+## Lights
+Bulbs are shown lit, because the glow is the product. Colour sets are shown as strands.
+pictures
+## Bulbs
+Micro, Classic C9, Globe, Bubble, Icicle, Candle.
+Keep
+Needs work
+## Colour sets
+Warm White, Cool White, Multicolor, Candy Cane, Frost. Custom is a colour picker.
+Keep
+Needs work
+6, 8 and 6
+## Garlands, toppers, bases
+The finishing layers, top to bottom.
+pictures
+## Garlands
+Wood Beads, Crystal Beads, Popcorn, Tinsel, Velvet Ribbon, Plaid Ribbon.
+Keep
+Needs work
+## Toppers
+Gold Star, Lit Star, Angel, Velvet Bow, Snowflake, Glass Spire, Punched Star, Starburst.
+Keep
+Needs work
+## Bases
+Linen Skirt, Velvet Skirt, Basket Collar, Zinc Collar, Wood Crate, Fur and Gifts.
+Keep
+Needs work
+The bar for the macro shots
+## Film close-ups
+What the camera should be able to hold when the film pushes all the way in. Needles, glass, liquid, foil and flocking.
+pictures
+## Hook on a twig
+A wire hook over fir needles with the brass cap of a red glass ball below.
+Keep
+Needs work
+## The room in a gold ball
+Mirror glass that carries the whole room, the fire and the window.
+Keep
+Needs work
+## Bubble light
+Amber liquid, a stream of bubbles, glow on the needles.
+Keep
+Needs work
+## Aluminum under the colour wheel
+Foil needles washed pink on one side and teal on the other.
+Keep
+Needs work
+## Flocked spruce tip
+Powdery snow clumped over stiff blue needles.
+Keep
+Needs work
+Read this before judging
+## What these pictures are
+Nothing on this page is the finished product. It is the target the build will be measured against.
+## Measured
+The mock was rendered at five screen sizes, 1920 x 1080, 1440 x 900, 1194 x 834, 834 x 1194 and 390 x 844, with no console errors.
+On phones and upright tablets every step fits its sheet with nothing cut off. Checked at six sizes from 360 x 740 to 1024 x 1366.
+All fireside pictures line up to the pixel, so switching looks in the mock never shifts the room.
+## Stated
+The mock is made of still pictures. Clicking swaps pictures. Nothing is three dimensional yet and nothing can be dragged.
+Where a picture is narrower than the screen, its edges are filled with a mirrored copy. The build has a real room there.
+On a phone the sheet can be pulled up for the full list of options and pushed down to see the whole tree.
+The tree top sits close to the top edge in some pictures. The build frames it with more air.
+## Unknown
+How close a real-time tree in the browser gets to these pictures, and at what frame rate. That is the first thing the build plan has to prove.
+Load time and download size for the full set of rooms and ornaments.
+Keep
+Needs work
+of 85
+Clear
+Copy picks
+## Your picks
+Copy to clipboard
+Done
+Keep
+Needs work
+Tap the picture to zoom to full detail

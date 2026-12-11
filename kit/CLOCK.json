@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "quality": {
+    "hours": null,
+    "pickedOn": null,
+    "askedOn": "2026-12-10",
+    "added": [],
+    "usedHours": 0,
+    "startedAt": null,
+    "running": false,
+    "buildTeamDone": false,
+    "check": "not reached"
+  },
+  "build": {
+    "startedAt": "2026-12-11T00:48:23.537Z",
+    "phase": 0,
+    "phaseHours": {
+      "0": 0
+    }
+  },
+  "reading": {
+    "score": null,
+    "lowest": null,
+    "note": "builder's own reading, not reviewed"
+  },
+  "lastTickAt": "2026-12-11T00:48:23.537Z",
+  "lastStatusAt": null,
+  "log": [
+    {
+      "at": "2026-12-11T00:48:23.537Z",
+      "note": "task start"
+    },
+    {
+      "at": "2026-12-11T00:48:23.537Z",
+      "note": "phase 0"
+    }
+  ]
+}

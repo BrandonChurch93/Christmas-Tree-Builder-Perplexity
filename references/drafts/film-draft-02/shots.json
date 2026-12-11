@@ -1,0 +1,944 @@
+{
+ "project": "Christmas Tree Builder",
+ "draft": "Film Draft 02",
+ "bpm": 120,
+ "beats_per_bar": 4,
+ "fps": 30,
+ "bars": 34,
+ "beat_s": 0.5,
+ "bar_s": 2.0,
+ "seconds": 68.0,
+ "frames": 2040,
+ "width": 960,
+ "height": 540,
+ "sections": [
+  {
+   "id": "A",
+   "name": "First light",
+   "bars": [
+    1,
+    4
+   ],
+   "music": "Fade in. Soft felt piano and warm strings, no drums. One slow chime per bar.",
+   "energy": 2,
+   "t0": 0.0,
+   "t1": 8.0
+  },
+  {
+   "id": "B",
+   "name": "Lights",
+   "bars": [
+    5,
+    8
+   ],
+   "music": "A rising run that climbs one bar as the lights chase up the tree, a bright accent on 6.1 when every bulb pulses, light pulse enters, bells on each beat in bars 7 and 8.",
+   "energy": 5,
+   "t0": 8.0,
+   "t1": 16.0
+  },
+  {
+   "id": "C",
+   "name": "Dress it",
+   "bars": [
+    9,
+    16
+   ],
+   "music": "Groove enters: kick on 1 and 3, clap on 2 and 4, sleigh bells on the eighths. Bar 12 doubles to sixteenths. Bar 16 is a riser that cuts to silence on beat 4.",
+   "energy": 7,
+   "t0": 16.0,
+   "t1": 32.0
+  },
+  {
+   "id": "D",
+   "name": "The tree",
+   "bars": [
+    17,
+    20
+   ],
+   "music": "The drop on 17.1: full orchestra, big drums, brass and choir. The widest, warmest moment of the track. Strong hits on beats 1 and 3 for the light pulses, a rising bell figure on every beat of bar 19 for Chase, a shimmer in bar 20 for Twinkle.",
+   "energy": 10,
+   "t0": 32.0,
+   "t1": 40.0
+  },
+  {
+   "id": "E",
+   "name": "Make it yours",
+   "bars": [
+    21,
+    28
+   ],
+   "music": "Tight and playful: a strong hit on beats 1 and 3 of each bar for every swap, whooshes into bars 25 and 27, one beat of silence on 28.4.",
+   "energy": 8,
+   "t0": 40.0,
+   "t1": 56.0
+  },
+  {
+   "id": "F",
+   "name": "Lights out",
+   "bars": [
+    29,
+    34
+   ],
+   "music": "Half time. Music box and soft strings that swell once a bar and peak on beat 3 with the Fade lights, a camera shutter on 32.3, one last warm chord on 33.1 that rings out and fades.",
+   "energy": 3,
+   "t0": 56.0,
+   "t1": 68.0
+  }
+ ],
+ "shots": [
+  {
+   "code": "S01",
+   "name": "Needles, first light",
+   "section": "A",
+   "start": "1.1",
+   "end": "3.1",
+   "room": "Fireside Living Room",
+   "camera": "Macro. Slides along one twig from stem to tip, drifting out of blur into sharp focus.",
+   "transition": "Fade in from black, out of focus",
+   "look": [
+    "T1c",
+    "M1"
+   ],
+   "shows": "Bare Fraser fir needles, the fire as soft blobs behind.",
+   "ui": "",
+   "light": "Firelight glows in from the left, dust drifts in the air, one band of warm light crosses the needles.",
+   "cues": [
+    {
+     "at": "1.1",
+     "do": "Picture and music fade in together",
+     "expect": "soft",
+     "t": 0.0
+    },
+    {
+     "at": "2.1",
+     "do": "Needles reach full focus as a band of firelight crosses them",
+     "expect": "soft",
+     "t": 2.0
+    }
+   ],
+   "t0": 0.0,
+   "t1": 4.0,
+   "f0": 0,
+   "f1": 120,
+   "bars": 2.0
+  },
+  {
+   "code": "S02",
+   "name": "The bare tree",
+   "section": "A",
+   "start": "3.1",
+   "end": "5.1",
+   "room": "Fireside Living Room",
+   "camera": "Low crane up. Starts at the stand, rises to eye level and settles on the hero framing.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "S1-bare"
+   ],
+   "shows": "The whole undecorated tree in the lit room. Nothing on it yet.",
+   "ui": "",
+   "light": "Moonlight falls through the window in shafts, the fire throws a streak across the lens.",
+   "cues": [
+    {
+     "at": "3.1",
+     "do": "Cut to the bare tree",
+     "expect": "soft",
+     "t": 4.0
+    },
+    {
+     "at": "4.4",
+     "do": "Small pickup into the lights",
+     "expect": "any",
+     "t": 7.5
+    }
+   ],
+   "t0": 4.0,
+   "t1": 8.0,
+   "f0": 120,
+   "f1": 240,
+   "bars": 2.0
+  },
+  {
+   "code": "S03",
+   "name": "Lights on",
+   "section": "B",
+   "start": "5.1",
+   "end": "7.1",
+   "room": "Fireside Living Room",
+   "camera": "Rising orbit, a quarter turn around the tree while the camera lifts.",
+   "transition": "Cut on the downbeat as the first bulb lights",
+   "look": [
+    "S1-lights"
+   ],
+   "shows": "400 bulbs light in a spiral from the bottom to the top over one bar, then twinkle.",
+   "ui": "",
+   "light": "A spark leads the chase up the string. Every bulb pulses when it reaches the top, then a sparkle pass.",
+   "cues": [
+    {
+     "at": "5.1",
+     "do": "First bulb lights, a spark leads the chase up the string",
+     "expect": "kick",
+     "t": 8.0
+    },
+    {
+     "at": "6.1",
+     "do": "Chase reaches the top: every bulb pulses and the room glows",
+     "expect": "kick",
+     "t": 10.0
+    },
+    {
+     "at": "6.3",
+     "do": "Sparkle pass across the whole string",
+     "expect": "any",
+     "t": 11.0
+    }
+   ],
+   "t0": 8.0,
+   "t1": 12.0,
+   "f0": 240,
+   "f1": 360,
+   "bars": 2.0
+  },
+  {
+   "code": "S04",
+   "name": "Bulb styles",
+   "section": "B",
+   "start": "7.1",
+   "end": "8.1",
+   "room": "Fireside Living Room",
+   "camera": "Four locked macros, one per beat, alternating left and right of the bulb.",
+   "transition": "Hard cuts on every beat",
+   "look": [
+    "L1",
+    "M3"
+   ],
+   "shows": "Micro, C9, Globe and Bubble bulbs, each lit, close enough to see the glass.",
+   "ui": "",
+   "light": "Each bulb flares as its cut lands, then settles to its steady glow.",
+   "cues": [
+    {
+     "at": "7.1",
+     "do": "Micro bulb flares on",
+     "expect": "kick",
+     "t": 12.0
+    },
+    {
+     "at": "7.2",
+     "do": "C9 bulb flares on",
+     "expect": "any",
+     "t": 12.5
+    },
+    {
+     "at": "7.3",
+     "do": "Globe bulb flares on",
+     "expect": "kick",
+     "t": 13.0
+    },
+    {
+     "at": "7.4",
+     "do": "Bubble light flares on",
+     "expect": "any",
+     "t": 13.5
+    }
+   ],
+   "t0": 12.0,
+   "t1": 14.0,
+   "f0": 360,
+   "f1": 420,
+   "bars": 1.0
+  },
+  {
+   "code": "S05",
+   "name": "Light colours",
+   "section": "B",
+   "start": "8.1",
+   "end": "9.1",
+   "room": "Fireside Living Room",
+   "camera": "Slow push on the tree, framed right of centre to leave room for the panel.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "L2"
+   ],
+   "shows": "The whole string changes colour on each beat: Warm White, Cool White, Multicolor, Candy Cane.",
+   "ui": "Lights panel, the colour swatch row, one swatch picked per beat",
+   "light": "Each new colour races up the string from the bottom, and the glow on the walls and floor changes with it.",
+   "cues": [
+    {
+     "at": "8.1",
+     "do": "Warm White",
+     "expect": "kick",
+     "t": 14.0
+    },
+    {
+     "at": "8.2",
+     "do": "Cool White races up the string",
+     "expect": "any",
+     "t": 14.5
+    },
+    {
+     "at": "8.3",
+     "do": "Multicolor races up the string",
+     "expect": "kick",
+     "t": 15.0
+    },
+    {
+     "at": "8.4",
+     "do": "Candy Cane races up the string",
+     "expect": "any",
+     "t": 15.5
+    }
+   ],
+   "t0": 14.0,
+   "t1": 16.0,
+   "f0": 420,
+   "f1": 480,
+   "bars": 1.0
+  },
+  {
+   "code": "S06",
+   "name": "The first ornament",
+   "section": "C",
+   "start": "9.1",
+   "end": "11.1",
+   "room": "Fireside Living Room",
+   "camera": "Macro. Slow arc around the ornament with a gentle push in.",
+   "transition": "Cut on the downbeat as the groove enters",
+   "look": [
+    "M1",
+    "T1c"
+   ],
+   "shows": "A red glass ball is lowered onto a branch, seats, and swings to rest. Lights blur into discs behind it.",
+   "ui": "",
+   "light": "A glint flashes off the glass as the ball seats. The lights behind it shimmer as soft discs.",
+   "cues": [
+    {
+     "at": "9.1",
+     "do": "Groove enters, the ball comes down into frame",
+     "expect": "kick",
+     "t": 16.0
+    },
+    {
+     "at": "9.3",
+     "do": "The ball seats on the branch with a glint off the glass, and starts to swing",
+     "expect": "kick",
+     "t": 17.0
+    },
+    {
+     "at": "10.1",
+     "do": "Swing settles",
+     "expect": "kick",
+     "t": 18.0
+    }
+   ],
+   "t0": 16.0,
+   "t1": 20.0,
+   "f0": 480,
+   "f1": 600,
+   "bars": 2.0
+  },
+  {
+   "code": "S07",
+   "name": "Ornaments fill in",
+   "section": "C",
+   "start": "11.1",
+   "end": "13.1",
+   "room": "Fireside Living Room",
+   "camera": "Orbit at chest height, tree right of centre.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "G1",
+    "S1e"
+   ],
+   "shows": "Ornaments pop onto the tree: on the eighths in bar 11, on the sixteenths in bar 12, about 110 in all.",
+   "ui": "Ornaments panel, the picked tile jumps on each pop",
+   "light": "Every ornament lands with a small sparkle, and the string lifts a touch on each pop.",
+   "cues": [
+    {
+     "at": "11.1",
+     "do": "Ornaments start popping on, one group per eighth",
+     "expect": "kick",
+     "t": 20.0
+    },
+    {
+     "at": "12.1",
+     "do": "Pops double to sixteenths",
+     "expect": "kick",
+     "t": 22.0
+    },
+    {
+     "at": "12.4+",
+     "do": "Last ornaments land",
+     "expect": "any",
+     "t": 23.75
+    }
+   ],
+   "t0": 20.0,
+   "t1": 24.0,
+   "f0": 600,
+   "f1": 720,
+   "bars": 2.0
+  },
+  {
+   "code": "S08",
+   "name": "Garland",
+   "section": "C",
+   "start": "13.1",
+   "end": "14.1",
+   "room": "Fireside Living Room",
+   "camera": "High spiral. Looks down the tree and winds around it with the garland.",
+   "transition": "Cut on the downbeat, the orbit keeps its direction",
+   "look": [
+    "G1"
+   ],
+   "shows": "A bead garland draws itself around the tree from the top to the bottom in one bar.",
+   "ui": "",
+   "light": "A spark rides the tip of the garland, and a shimmer runs along the beads behind it.",
+   "cues": [
+    {
+     "at": "13.1",
+     "do": "Garland starts at the top with a spark at its tip",
+     "expect": "kick",
+     "t": 24.0
+    },
+    {
+     "at": "13.3",
+     "do": "Garland passes the middle",
+     "expect": "kick",
+     "t": 25.0
+    }
+   ],
+   "t0": 24.0,
+   "t1": 26.0,
+   "f0": 720,
+   "f1": 780,
+   "bars": 1.0
+  },
+  {
+   "code": "S09",
+   "name": "The star",
+   "section": "C",
+   "start": "14.1",
+   "end": "15.1",
+   "room": "Fireside Living Room",
+   "camera": "Low angle from the floor, looking straight up the tree.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "S1e"
+   ],
+   "shows": "The star topper comes down, seats on beat 3 and lights.",
+   "ui": "",
+   "light": "The star lights with rays and a streak across the lens, and a pulse runs down through the tree.",
+   "cues": [
+    {
+     "at": "14.1",
+     "do": "Star enters from above",
+     "expect": "kick",
+     "t": 26.0
+    },
+    {
+     "at": "14.3",
+     "do": "Star seats and lights: rays, a streak across the lens, a pulse through the tree",
+     "expect": "kick",
+     "t": 27.0
+    }
+   ],
+   "t0": 26.0,
+   "t1": 28.0,
+   "f0": 780,
+   "f1": 840,
+   "bars": 1.0
+  },
+  {
+   "code": "S10",
+   "name": "Into the gold ball",
+   "section": "C",
+   "start": "15.1",
+   "end": "17.1",
+   "room": "Fireside Living Room",
+   "camera": "Long push in on one gold ball until its reflection of the room fills the frame.",
+   "transition": "Flare from the star",
+   "look": [
+    "M2"
+   ],
+   "shows": "The whole room, the fire and the lit tree, mirrored in a gold ball. Every light goes out on 16.4.",
+   "ui": "",
+   "light": "Through bar 16 the lights surge and a streak opens across the frame, then every light cuts out.",
+   "cues": [
+    {
+     "at": "15.1",
+     "do": "Push in starts on the gold ball",
+     "expect": "kick",
+     "t": 28.0
+    },
+    {
+     "at": "16.1",
+     "do": "Riser starts: the lights surge brighter all through the bar",
+     "expect": "any",
+     "t": 30.0
+    },
+    {
+     "at": "16.4",
+     "do": "Every light goes out. One beat of black and silence",
+     "expect": "quiet",
+     "t": 31.5
+    }
+   ],
+   "t0": 28.0,
+   "t1": 32.0,
+   "f0": 840,
+   "f1": 960,
+   "bars": 2.0
+  },
+  {
+   "code": "S11",
+   "name": "The tree",
+   "section": "D",
+   "start": "17.1",
+   "end": "19.1",
+   "room": "Fireside Living Room",
+   "camera": "Hero wide. Slow push in, the whole room in frame.",
+   "transition": "Smash cut out of black on the drop",
+   "look": [
+    "S1e",
+    "S1-G"
+   ],
+   "shows": "Everything at once: every light on, every ornament, garland, star, skirt and presents.",
+   "ui": "",
+   "light": "A flash and rays of light out of the tree on the drop, then a pulse of light on the beat.",
+   "cues": [
+    {
+     "at": "17.1",
+     "do": "THE DROP. All lights on, flash and rays out of the tree, hero reveal",
+     "expect": "kick",
+     "t": 32.0
+    },
+    {
+     "at": "17.3",
+     "do": "Light pulse",
+     "expect": "kick",
+     "t": 33.0
+    },
+    {
+     "at": "18.1",
+     "do": "Light pulse, push in continues",
+     "expect": "kick",
+     "t": 34.0
+    },
+    {
+     "at": "18.3",
+     "do": "Light pulse",
+     "expect": "kick",
+     "t": 35.0
+    }
+   ],
+   "t0": 32.0,
+   "t1": 36.0,
+   "f0": 960,
+   "f1": 1080,
+   "bars": 2.0
+  },
+  {
+   "code": "S12",
+   "name": "Hero orbit",
+   "section": "D",
+   "start": "19.1",
+   "end": "21.1",
+   "room": "Fireside Living Room",
+   "camera": "Low orbit from the floor, presents sliding past in the foreground.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "S1e"
+   ],
+   "shows": "The finished tree from below, lights and ornaments turning past, showing two of the light motions: Chase, then Twinkle.",
+   "ui": "",
+   "light": "Bar 19 the lights run on Chase, a band climbing the string each beat. Bar 20 they switch to Twinkle.",
+   "cues": [
+    {
+     "at": "19.1",
+     "do": "Cut to the low orbit. Lights on Chase: a band of light climbs the string every beat",
+     "expect": "kick",
+     "t": 36.0
+    },
+    {
+     "at": "20.1",
+     "do": "Lights switch to Twinkle",
+     "expect": "kick",
+     "t": 38.0
+    }
+   ],
+   "t0": 36.0,
+   "t1": 40.0,
+   "f0": 1080,
+   "f1": 1200,
+   "bars": 2.0
+  },
+  {
+   "code": "S13",
+   "name": "Themes",
+   "section": "E",
+   "start": "21.1",
+   "end": "23.1",
+   "room": "Fireside Living Room",
+   "camera": "Locked frame, tree right of centre.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "S1e",
+    "S1-W",
+    "S1-R",
+    "S1-M"
+   ],
+   "shows": "One click restyles the whole tree: Classic Red and Gold, Winter White, Rustic Lodge, Retro Rainbow.",
+   "ui": "Themes panel, one theme card picked every two beats",
+   "light": "On each theme the new light colour races up the tree and a band of light wipes across it.",
+   "cues": [
+    {
+     "at": "21.1",
+     "do": "Classic Red and Gold",
+     "expect": "kick",
+     "t": 40.0
+    },
+    {
+     "at": "21.3",
+     "do": "Winter White",
+     "expect": "kick",
+     "t": 41.0
+    },
+    {
+     "at": "22.1",
+     "do": "Rustic Lodge",
+     "expect": "kick",
+     "t": 42.0
+    },
+    {
+     "at": "22.3",
+     "do": "Retro Rainbow",
+     "expect": "kick",
+     "t": 43.0
+    }
+   ],
+   "t0": 40.0,
+   "t1": 44.0,
+   "f0": 1200,
+   "f1": 1320,
+   "bars": 2.0
+  },
+  {
+   "code": "S14",
+   "name": "Tree types",
+   "section": "E",
+   "start": "23.1",
+   "end": "25.1",
+   "room": "Fireside Living Room",
+   "camera": "Locked frame while the tree turns like a turntable, with a fast spin on each swap.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "T1",
+    "T2",
+    "T3",
+    "T4"
+   ],
+   "shows": "The tree itself changes: Fraser Fir, Noble Fir, Blue Spruce, Aluminum 1965.",
+   "ui": "Tree panel, one tree card picked every two beats",
+   "light": "After each swap the lights race back up the new tree. The aluminum tree sparkles in the wheel colours.",
+   "cues": [
+    {
+     "at": "23.1",
+     "do": "Fraser Fir",
+     "expect": "kick",
+     "t": 44.0
+    },
+    {
+     "at": "23.3",
+     "do": "Noble Fir",
+     "expect": "kick",
+     "t": 45.0
+    },
+    {
+     "at": "24.1",
+     "do": "Blue Spruce",
+     "expect": "kick",
+     "t": 46.0
+    },
+    {
+     "at": "24.3",
+     "do": "Aluminum 1965",
+     "expect": "kick",
+     "t": 47.0
+    },
+    {
+     "at": "24.4+",
+     "do": "Whoosh starts into the room change",
+     "expect": "any",
+     "t": 47.75
+    }
+   ],
+   "t0": 44.0,
+   "t1": 48.0,
+   "f0": 1320,
+   "f1": 1440,
+   "bars": 2.0
+  },
+  {
+   "code": "S15",
+   "name": "Dark Studio",
+   "section": "E",
+   "start": "25.1",
+   "end": "26.1",
+   "room": "Dark Studio",
+   "camera": "Whip pan lands on the tree, then a slow orbit.",
+   "transition": "Whip pan to the right, room changes inside the blur",
+   "look": [
+    "S4"
+   ],
+   "shows": "The aluminum tree on a glossy black floor, lit by a turning colour wheel.",
+   "ui": "",
+   "light": "The colour wheel throws a beam onto the tree, two spots cross from above, and the foil sparkles.",
+   "cues": [
+    {
+     "at": "25.1",
+     "do": "Whip pan lands in the Dark Studio, the colour wheel beam flares",
+     "expect": "kick",
+     "t": 48.0
+    }
+   ],
+   "t0": 48.0,
+   "t1": 50.0,
+   "f0": 1440,
+   "f1": 1500,
+   "bars": 1.0
+  },
+  {
+   "code": "S16",
+   "name": "Foil and colour wheel",
+   "section": "E",
+   "start": "26.1",
+   "end": "27.1",
+   "room": "Dark Studio",
+   "camera": "Macro. Slow slide across the foil branch tips.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "M4"
+   ],
+   "shows": "Foil needles up close, changing colour as the wheel turns: red, amber, green, blue.",
+   "ui": "",
+   "light": "Glints run along the foil needles in the wheel colour as it turns.",
+   "cues": [
+    {
+     "at": "26.1",
+     "do": "Foil macro, wheel on red",
+     "expect": "kick",
+     "t": 50.0
+    },
+    {
+     "at": "26.3",
+     "do": "Wheel reaches green",
+     "expect": "kick",
+     "t": 51.0
+    },
+    {
+     "at": "26.4+",
+     "do": "Whoosh starts into the room change",
+     "expect": "any",
+     "t": 51.75
+    }
+   ],
+   "t0": 50.0,
+   "t1": 52.0,
+   "f0": 1500,
+   "f1": 1560,
+   "bars": 1.0
+  },
+  {
+   "code": "S17",
+   "name": "Blue Hour Cabin",
+   "section": "E",
+   "start": "27.1",
+   "end": "28.1",
+   "room": "Blue Hour Cabin",
+   "camera": "Whip pan lands, then a sideways dolly past the window.",
+   "transition": "Whip pan to the right, room changes inside the blur",
+   "look": [
+    "S3"
+   ],
+   "shows": "A snow-dusted blue spruce in the cabin, snow falling outside the big window.",
+   "ui": "",
+   "light": "Blue moonlight in shafts through the big window, the stove glows, cool white lights twinkle.",
+   "cues": [
+    {
+     "at": "27.1",
+     "do": "Whip pan lands in the Blue Hour Cabin",
+     "expect": "kick",
+     "t": 52.0
+    }
+   ],
+   "t0": 52.0,
+   "t1": 54.0,
+   "f0": 1560,
+   "f1": 1620,
+   "bars": 1.0
+  },
+  {
+   "code": "S18",
+   "name": "Snow on the branches",
+   "section": "E",
+   "start": "28.1",
+   "end": "29.1",
+   "room": "Blue Hour Cabin",
+   "camera": "Locked macro on one twig.",
+   "transition": "Cut on the downbeat",
+   "look": [
+    "M5",
+    "TFc"
+   ],
+   "shows": "Three snow levels on the same twig: none, a dusting, heavy. Then one beat of stillness.",
+   "ui": "",
+   "light": "The snow sparkles as each level lands, then goes still for the hush.",
+   "cues": [
+    {
+     "at": "28.1",
+     "do": "Bare needles",
+     "expect": "kick",
+     "t": 54.0
+    },
+    {
+     "at": "28.2",
+     "do": "A dusting of snow, it sparkles",
+     "expect": "any",
+     "t": 54.5
+    },
+    {
+     "at": "28.3",
+     "do": "Heavy snow, it sparkles",
+     "expect": "kick",
+     "t": 55.0
+    },
+    {
+     "at": "28.4",
+     "do": "Hush. One beat of stillness",
+     "expect": "quiet",
+     "t": 55.5
+    }
+   ],
+   "t0": 54.0,
+   "t1": 56.0,
+   "f0": 1620,
+   "f1": 1680,
+   "bars": 1.0
+  },
+  {
+   "code": "S19",
+   "name": "Lights out",
+   "section": "F",
+   "start": "29.1",
+   "end": "31.1",
+   "room": "Fireside Living Room",
+   "camera": "Starts tight on a branch and pulls straight back out of the tree.",
+   "transition": "Cut on the downbeat, half-time feel",
+   "look": [
+    "S1-out"
+   ],
+   "shows": "The Lights Out switch: room lamps go dark and only the tree and the fire glow.",
+   "ui": "The Lights Out switch at the top right flips on",
+   "light": "Room lamps fade out. The tree lights the walls and floor, moonlight shows, and the lights breathe on Fade.",
+   "cues": [
+    {
+     "at": "29.1",
+     "do": "Lights Out switch flips, room lamps fade down",
+     "expect": "low",
+     "t": 56.0
+    },
+    {
+     "at": "30.1",
+     "do": "Only the tree and the fire are glowing",
+     "expect": "soft",
+     "t": 58.0
+    },
+    {
+     "at": "30.3",
+     "do": "Lights on Fade: the slow swell is at its brightest",
+     "expect": "soft",
+     "t": 59.0
+    }
+   ],
+   "t0": 56.0,
+   "t1": 60.0,
+   "f0": 1680,
+   "f1": 1800,
+   "bars": 2.0
+  },
+  {
+   "code": "S20",
+   "name": "The photo",
+   "section": "F",
+   "start": "31.1",
+   "end": "33.1",
+   "room": "Fireside Living Room",
+   "camera": "The pull back keeps going, rising to a high wide. Freezes on the photo.",
+   "transition": "Match move, same pull back",
+   "look": [
+    "S1-out",
+    "S1e"
+   ],
+   "shows": "The final wide of the glowing tree. The camera button takes the picture on 32.3.",
+   "ui": "The camera button at the top right is pressed",
+   "light": "The Fade swell peaks just as the photo is taken. A gloss of light crosses the print.",
+   "cues": [
+    {
+     "at": "31.1",
+     "do": "Final pull back and rise",
+     "expect": "soft",
+     "t": 60.0
+    },
+    {
+     "at": "31.3",
+     "do": "Fade swell at its brightest",
+     "expect": "soft",
+     "t": 61.0
+    },
+    {
+     "at": "32.3",
+     "do": "Photo snap on the brightest moment of the swell: shutter, white flash, the frame freezes as a print",
+     "expect": "any",
+     "t": 63.0
+    }
+   ],
+   "t0": 60.0,
+   "t1": 64.0,
+   "f0": 1800,
+   "f1": 1920,
+   "bars": 2.0
+  },
+  {
+   "code": "S21",
+   "name": "End card",
+   "section": "F",
+   "start": "33.1",
+   "end": "35.1",
+   "room": "None",
+   "camera": "Still.",
+   "transition": "Dissolve from the photo",
+   "look": [],
+   "shows": "The title: Decorate Your Tree.",
+   "ui": "",
+   "light": "Soft lights drift and twinkle behind the title, and one glint runs through the words.",
+   "cues": [
+    {
+     "at": "33.1",
+     "do": "Title lands on the last chord, a glint runs through the words",
+     "expect": "soft",
+     "t": 64.0
+    },
+    {
+     "at": "34.1",
+     "do": "Picture and music fade out",
+     "expect": "quiet",
+     "t": 66.0
+    }
+   ],
+   "t0": 64.0,
+   "t1": 68.0,
+   "f0": 1920,
+   "f1": 2040,
+   "bars": 2.0
+  }
+ ]
+}

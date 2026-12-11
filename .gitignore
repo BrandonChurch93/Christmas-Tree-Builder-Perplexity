@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/work/
+.cache/
+references/cache/
+deliver/*.mp4
+deliver/*.mov
+*.log
+.DS_Store
+.env
+.env.*
+.vercel
