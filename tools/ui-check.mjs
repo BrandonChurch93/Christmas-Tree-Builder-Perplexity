@@ -148,13 +148,16 @@ try {
   check('every stop of the Tab key has a name and shows the focus', real.length > 20 && real.every((s) => s.name && s.ring), `${real.length} stops; without a name: ${real.filter((s) => !s.name).map((s) => s.a).join(' ') || 'none'}; without a ring: ${real.filter((s) => !s.ring).map((s) => s.a).join(' ') || 'none'}`);
 
   // Reduced motion: the interface moves at once, and the tree does not sway when left alone.
+  const free0 = (await facts()).view.turn;
+  await settle(8500);
+  const free1 = (await facts()).view.turn;
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await settle(400);
   const calm = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('toast')).transitionDuration) + parseFloat(getComputedStyle(document.querySelector('#rail button')).transitionDuration));
   const turn0 = (await facts()).view.turn;
   await settle(8500);
   const turn1 = (await facts()).view.turn;
-  check('reduced motion: transitions end at once and the tree does not sway when left alone', calm < 0.001 && turn0 === turn1, `transition seconds ${calm}; turn ${turn0} then ${turn1} after 8.5 s`);
+  check('reduced motion: transitions end at once and the tree does not sway when left alone', calm < 0.001 && turn0 === turn1, `transition seconds ${calm}; turn ${turn0} then ${turn1} after 8.5 s; with motion allowed the turn went from ${free0} to ${free1} in the same time`);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   await page.reload({ waitUntil: 'load' });

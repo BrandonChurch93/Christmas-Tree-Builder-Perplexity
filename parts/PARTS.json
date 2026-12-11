@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "f487f175ef1d0c0c2a810cbd8ba09daf5d99a090b650354c3fd4ca222420fc99",
+   "standInHash": "e026b502e334ba3b98e0ddabf8e5a118e056819970ea33d609b85706428a431b",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "f487f175ef1d0c0c2a810cbd8ba09daf5d99a090b650354c3fd4ca222420fc99",
+   "standInHash": "e026b502e334ba3b98e0ddabf8e5a118e056819970ea33d609b85706428a431b",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "f487f175ef1d0c0c2a810cbd8ba09daf5d99a090b650354c3fd4ca222420fc99",
+   "standInHash": "e026b502e334ba3b98e0ddabf8e5a118e056819970ea33d609b85706428a431b",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "f487f175ef1d0c0c2a810cbd8ba09daf5d99a090b650354c3fd4ca222420fc99",
+   "standInHash": "e026b502e334ba3b98e0ddabf8e5a118e056819970ea33d609b85706428a431b",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {

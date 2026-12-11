@@ -326,7 +326,7 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 [data-layout="sheet"] #content::-webkit-scrollbar{display:none}
 [data-layout="sheet"] #content.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0));mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0))}
 [data-layout="sheet"] .scroll-wrap,[data-layout="sheet"] .scroll,[data-layout="sheet"] .fixed{display:contents}
-[data-layout="sheet"] .scroll > *,[data-layout="sheet"] .fixed > *,[data-layout="sheet"] #content > *{flex-shrink:0}
+[data-layout="sheet"] .scroll > *,[data-layout="sheet"] .fam > *,[data-layout="sheet"] .fixed > *,[data-layout="sheet"] #content > *{flex-shrink:0}
 [data-layout="sheet"] #rail{order:2;flex:none;flex-direction:row;height:3.9rem;padding:0 .25rem;border-right:0;border-top:1px solid var(--line-2);background:rgba(0,0,0,.28);overflow-x:auto;scrollbar-width:none}
 [data-layout="sheet"] #rail::-webkit-scrollbar{display:none}
 [data-layout="sheet"] #rail button{flex:none;flex-direction:column;justify-content:center;gap:.3rem;width:4.4rem;height:100%;padding:0;font-size:.75rem;letter-spacing:.01em;text-align:center}

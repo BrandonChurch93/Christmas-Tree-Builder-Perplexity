@@ -588,7 +588,7 @@ export function mountUi(host: UiHost): Ui {
     if (!top || !app.contains(top)) return null;
     const direct = top.closest<HTMLElement>('button, input, [role="switch"]');
     if (direct) return direct;
-    const group = top.closest<HTMLElement>('#content, #rail, .hud, #photo, #ask');
+    const group = top.closest<HTMLElement>('#ask, #photo, #panel, .hud');
     if (!group) return null;
     const half = config.screens.minTouchPx / 2;
     let best: HTMLElement | null = null;
