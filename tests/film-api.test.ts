@@ -204,6 +204,15 @@ describe('the interface of the film through the frame interface', () => {
     expect(scene.window).toEqual({ width: 800, height: 600 });
   });
 
+  it('says whether a function is set', () => {
+    const { api } = open();
+    expect(api.info().filmInterface).toBe(false);
+    api.setFilmInterface(() => undefined);
+    expect(api.info().filmInterface).toBe(true);
+    api.setFilmInterface(null);
+    expect(api.info().filmInterface).toBe(false);
+  });
+
   it('refuses what is neither a function nor null, and keeps the function it had', async () => {
     const { api } = open();
     let calls = 0;

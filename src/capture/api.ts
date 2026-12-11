@@ -242,6 +242,8 @@ export function installApi(parts: ApiParts): CtbApi {
         level: scene.level ?? levelNow,
         levelAsk: levelAsk(config.levels, scene.level ?? levelNow),
         format: formatName,
+        // Whether a function that shows the interface over the film's interface frames is set (`setFilmInterface`).
+        filmInterface: showInterface !== null,
         size: renderer.size,
         fps: film.fps,
         frames: film.frames,
