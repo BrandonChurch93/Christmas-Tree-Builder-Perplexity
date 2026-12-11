@@ -7,6 +7,8 @@ import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
 import { CANDLE, lightStops, stopOf } from './amount';
 import { bulbArt, strandArt, themeArt } from './art';
+import { baseArt, garlandArt, roomArt, snowArt, speciesArt, topperArt } from './choice-art';
+import { finishArt, ornamentArt } from './ornament-art';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -153,9 +155,9 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          tiles(cat.species.map((t) => tile(t.name, t.id === d.species, { a: 'species', v: t.id, cap: true, desc: t.blurb })).join(''), 'portrait', 2) +
+          tiles(cat.species.map((t) => tile(t.name, t.id === d.species, { a: 'species', v: t.id, cap: true, desc: t.blurb, pic: speciesArt(t.id) })).join(''), 'portrait', 2) +
             `<div class="pair"><div class="grp">${sub(copy.tree.height)}${seg('heightFt', copy.tree.height, cat.heightsFt.map((h) => ({ v: h, name: copy.panel.height(h) })), d.heightFt)}</div>` +
-            `<div class="grp">${sub(copy.tree.snow, cat.snow.find((x) => x.id === d.snow)?.name ?? '')}${tiles(cat.snow.map((x) => tile(x.name, x.id === d.snow, { a: 'snow', v: x.id, cap: true })).join(''), 'mini', 3)}</div></div>`,
+            `<div class="grp">${sub(copy.tree.snow, cat.snow.find((x) => x.id === d.snow)?.name ?? '')}${tiles(cat.snow.map((x) => tile(x.name, x.id === d.snow, { a: 'snow', v: x.id, cap: true, pic: snowArt(x.id) })).join(''), 'mini', 3)}</div></div>`,
           '',
           acts(SURPRISE.label, SURPRISE.a, next),
         )
@@ -201,12 +203,12 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
               const shown = f.id === s.family ? '' : 'no-sheet';
               return (
                 (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
-                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66` })).join(''))}</div>`
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex) })).join(''))}</div>`
               );
             })
             .join(''),
           `<div class="grp">${sub(copy.ornaments.finish, k.finish)}<div class="fin" role="group" aria-label="${esc(copy.ornaments.finish)}">${cat.finishes
-            .map((n, i) => `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}"><span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span></button>`)
+            .map((n, i) => `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}">${finishArt(n, hex) || `<span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span>`}</button>`)
             .join('')}</div></div>` +
             `<div class="grp">${sub(copy.ornaments.colour, colourName(k.colour, cat))}<div class="sw" role="group" aria-label="${esc(copy.ornaments.colour)}">${cat.colours
               .map(([n, c]) => `<button type="button" class="${n === k.colour ? 'on' : ''}" aria-pressed="${n === k.colour}" style="--c:${esc(c ?? '')}" aria-label="${esc(n ?? '')}" title="${esc(n ?? '')}" data-a="brush-colour" data-v="${esc(n ?? '')}"></button>`)
@@ -220,7 +222,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n })).join('')) +
+          tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n) })).join('')) +
             `<div class="grp">${sub(copy.garland.drape)}${seg('drape', copy.garland.drape, cat.garlandDrapes.map((n) => ({ v: n, name: n })), d.drape)}</div>` +
             `<div class="grp">${sub(copy.garland.rows, copy.garland.rowsCount(d.rows), '', 'rows')}${slider('rows', copy.garland.rows, d.rows, cat.garlandRows.min, cat.garlandRows.max, 1, copy.garland.rowsLow, copy.garland.rowsHigh)}</div>`,
           '',
@@ -231,7 +233,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          tiles(cat.toppers.map((n) => tile(n, n === d.topper, { a: 'topper', v: n })).join('')) +
+          tiles(cat.toppers.map((n) => tile(n, n === d.topper, { a: 'topper', v: n, pic: topperArt(n) })).join('')) +
             `<div class="grp">${sub(copy.topper.size)}${seg('topperSize', copy.topper.size, cat.topperSizes.map((n) => ({ v: n, name: n })), d.topperSize)}</div>` +
             `<div class="grp no-sheet"><div class="tgs">${toggle('topperGlow', '', copy.topper.glow, d.topperGlow)}</div></div>`,
           '',
@@ -242,7 +244,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          tiles(cat.bases.map((n) => tile(n, n === d.base, { a: 'base', v: n })).join('')) +
+          tiles(cat.bases.map((n) => tile(n, n === d.base, { a: 'base', v: n, pic: baseArt(n) })).join('')) +
             `<div class="row2"><div class="grp">${sub(copy.base.gifts)}<div class="step" role="group" aria-label="${esc(copy.base.gifts)}"><button type="button" aria-label="${esc(copy.base.fewer)}" data-a="gifts" data-v="-1"${d.gifts <= cat.gifts.min ? ' disabled' : ''}>${icon('minus')}</button><span aria-live="polite">${d.gifts}</span><button type="button" aria-label="${esc(copy.base.more)}" data-a="gifts" data-v="1"${d.gifts >= cat.gifts.max ? ' disabled' : ''}>${icon('plus')}</button></div></div>` +
             `<div class="grp">${sub(copy.base.paper)}<div class="sw paper" role="group" aria-label="${esc(copy.base.paper)}">${cat.papers
               .map(([n, c, r], i) => `<button type="button" class="${n === d.paper ? 'on' : ''}" aria-pressed="${n === d.paper}" style="--c:${esc(c ?? '')};--r:${esc(r ?? '')}" aria-label="${esc(copy.base.wrapping(i + 1))}" title="${esc(n ?? '')}" data-a="paper" data-v="${esc(n ?? '')}"><i></i><b></b></button>`)
@@ -256,7 +258,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
       return (
         head(s.step, right) +
         wrap(
-          tiles(cat.rooms.map((r) => tile(r.name, r.id === d.room, { a: 'room', v: r.id, cap: true, desc: r.blurb })).join(''), 'room', 1) +
+          tiles(cat.rooms.map((r) => tile(r.name, r.id === d.room, { a: 'room', v: r.id, cap: true, desc: r.blurb, pic: roomArt(r.id) })).join(''), 'room', 1) +
             `<div class="grp">${sub(copy.room.lamps, lampName(d.lamps), '', 'lamps')}${slider('lamps', copy.room.lamps, d.lamps, 0, 100, 1, copy.room.lampsLow, copy.room.lampsHigh)}</div>` +
             `<div class="grp"><div class="tgs">${room.switches.map((name, i) => toggle('switch', i, name, d.switches[i] ?? true)).join('')}</div></div>`,
           '',

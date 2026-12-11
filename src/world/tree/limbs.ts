@@ -26,6 +26,7 @@ uniform vec3 uShadeSize;
 uniform vec2 uInnerLit;
 uniform vec3 uBark;
 uniform vec3 uBarkDark;
+uniform vec3 uLeader;
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 uLightAt[4];
@@ -63,7 +64,7 @@ void main() {
   float open = mix(uInner, 1.0, texture(tSky, box).r);
   // The leader's young bark is paler.
   float leader = smoothstep(uShape.w, uShape.w + 0.08, vOwn.y) * (1.0 - smoothstep(0.0, 0.03, length(vOwn.xz)));
-  albedo = mix(albedo, uBark * 1.6, leader);
+  albedo = mix(albedo, uLeader * (0.8 + 0.4 * bark), leader);
   vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y) * albedo * open;
   for (int i = 0; i < 4; i += 1) {
     vec3 toLight = uLightAt[i] - vWorld;
@@ -92,6 +93,7 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
     uniforms: {
       uBark: { value: v3(B.colour) },
       uBarkDark: { value: v3(B.dark) },
+      uLeader: { value: v3(B.leader) },
       uSkyUp: { value: v3(light.skyUp) },
       uSkyDown: { value: v3(light.skyDown) },
       uLightAt: { value: light.lights.map((l) => new THREE.Vector3(l.at[0], l.at[1], l.at[2])) },
