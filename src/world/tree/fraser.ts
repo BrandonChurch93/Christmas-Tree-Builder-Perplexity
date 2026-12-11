@@ -48,10 +48,14 @@ void main() {
   vAxis = turn * (frame * aAxis);
   vNeedle = aNeedle;
   vKind = aKind;
-  vTwig = vec3(b.w, hash(uint(id)), hash(uint(id) + 977u));
+  // The last number of a twig holds how far out in the crown it is, and 2 more when it stands at a limb's tip.
+  float tipTwig = step(1.5, b.w);
+  vTwig = vec3(b.w - 2.0 * tipTwig, hash(uint(id)), hash(uint(id) + 977u));
   // The way out of the crown at this twig: away from the trunk and a little up.
   vCrown = turn * vec3(a.x, 0.3 * length(a.xz), a.z);
   gl_Position = projectionMatrix * viewMatrix * world;
+  // Buds sit at the tips of limbs only: on any other twig the bud is not drawn.
+  if (aKind > 2.5 && aKind < 3.5 && tipTwig < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 const FRAG = /* glsl */ `
@@ -69,7 +73,9 @@ uniform float uInner;
 uniform float uLevel;
 uniform float uShine;
 uniform vec4 uCard;
+uniform float uCut;
 uniform vec3 uCardLine;
+uniform vec3 uCardTip;
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 uLightAt[4];
@@ -90,9 +96,13 @@ void main() {
   float side = vNeedle.z;
   bool flatNeedle = vKind > 0.5 && vKind < 1.5;
   bool needle = vKind < 1.5;
-  bool card = vKind > 3.5;
   float cardLine = 0.0;
   float cardTone = 1.0;
+  float alpha = 1.0;
+#ifdef CARD
+  // Only the far cards cut pixels away. The needles' own drawing has no cut in it, so a needle hidden behind
+  // nearer ones costs nothing.
+  bool card = vKind > 3.5;
   if (card) {
     // A far shoot is a card. The feather is drawn here: needles leave the centre line and lean forward, close
     // together at the line and apart at their tips. Where a needle is finer than a pixel the comb gives way to an
@@ -105,12 +115,21 @@ void main() {
     float tooth = abs(fract(q) - 0.5) * 2.0;
     float duty = mix(1.0, uCard.z, smoothstep(0.3, 1.0, au / max(env, 0.05)));
     float fine = clamp(fwidth(q) * 1.4 - 0.2, 0.0, 1.0);
-    float cover = mix(step(tooth, duty), step(au, env * 0.82), fine);
-    if (au > env || start < 0.0 || cover < 0.5) discard;
+    // How much of the pixel the feather covers, so that an edge is smooth where the picture keeps several
+    // samples a pixel (the live look) and a plain cut where it does not.
+    float wide = max(fwidth(au), 1e-5);
+    float comb = clamp((duty - tooth) / max(fwidth(tooth), 1e-5) + 0.5, 0.0, 1.0);
+    float even = clamp((env * 0.82 - au) / wide + 0.5, 0.0, 1.0);
+    float cover = mix(comb, even, fine) * clamp((env - au) / wide + 0.5, 0.0, 1.0) * step(0.0, start);
+    if (cover < uCut) discard;
+    alpha = uCut > 0.25 ? 1.0 : cover;
     cardLine = 1.0 - smoothstep(0.03, 0.11, au);
     cardTone = 0.82 + 0.36 * fract(sin(floor(q) * 12.9898) * 43758.5453);
     needle = true;
   }
+#else
+  const bool card = false;
+#endif
   if (flatNeedle || card) {
     // A flat needle carries the normal of its top: seen from above it is the top, from below the underside.
     side = dot(N, V) >= 0.0 ? 1.0 : -1.0;
@@ -124,8 +143,9 @@ void main() {
   float through = 0.0;
   if (needle) {
     // Colour by age: a twig is a little younger or older than the next, and so is a needle; young growth is at the tip.
-    float young = clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + 0.25 * along - 0.3, 0.0, 1.0);
-    vec3 top = mix(uTop, uTopYoung, young);
+    // On a far card along runs along the shoot, so the tip of a spray is its palest part, as on T1.
+    float young = card ? clamp(0.3 * vTwig.y + 1.1 * along - 0.5, 0.0, 1.0) : clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + 0.25 * along - 0.3, 0.0, 1.0);
+    vec3 top = mix(uTop, card ? uCardTip : uTopYoung, young);
     float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
     vec3 under = mix(uUnder, uBand, bands * (card ? 0.3 : 0.85));
     float isTop = smoothstep(-0.35, 0.35, side);
@@ -140,7 +160,7 @@ void main() {
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
     float ring = 0.5 + 0.5 * sin(along * 420.0 + vNeedle.x * 12.566);
-    albedo = mix(uStemDark, uStem, 0.35 + 0.65 * ring * ring);
+    albedo = mix(uStemDark, uStem, 0.6 + 0.4 * ring * ring);
     gloss = 0.04;
   } else {
     albedo = uBud * (0.7 + 0.6 * vNeedle.w);
@@ -168,7 +188,7 @@ void main() {
     c += vec3(gloss * pow(max(dot(N, H), 0.0), uGloss.w) * step(0.0, facing));
     light += E * c;
   }
-  gl_FragColor = vec4(light * shade * uLevel, 1.0);
+  gl_FragColor = vec4(light * shade * uLevel, alpha);
 }`;
 
 const v3 = (c: Rgb): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
@@ -185,10 +205,29 @@ function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   return g;
 }
 
-/** The level of detail of a twig from the width of one of its needles on screen, in pixels. */
-export function twigLevel(needlePx: number): 0 | 1 | 2 {
+/** The levels a twig is drawn at: full needles, lighter needles, a far card, thin needles, or not at all. */
+export const LEVEL_FULL = 0;
+export const LEVEL_MID = 1;
+export const LEVEL_CARD = 2;
+export const LEVEL_THIN = 3;
+export const LEVEL_NONE = 4;
+export type TwigLevel = 0 | 1 | 2 | 3 | 4;
+
+/**
+ * The level of detail of a twig from the width of one of its needles on screen, in pixels. A card is drawn only
+ * where a needle is finer than about a pixel; above that every twig is real needles.
+ */
+export function twigLevel(needlePx: number): 0 | 1 | 2 | 3 {
   const F = lookSettings.fraser;
-  return needlePx >= F.fullAbovePx ? 0 : needlePx >= F.midAbovePx ? 1 : 2;
+  return needlePx >= F.fullAbovePx ? LEVEL_FULL : needlePx >= F.midAbovePx ? LEVEL_MID : needlePx >= F.cardBelowPx ? LEVEL_THIN : LEVEL_CARD;
+}
+
+/** What the sort may know of the picture: the view, and how deep in the crown a place is. */
+export interface TwigView {
+  /** The camera's projection times its view, in the tree's own space (16 numbers, columns first). */
+  clip: ArrayLike<number>;
+  /** How far out in the crown a place is, from 0 at the trunk to 1 at the outline and more outside it. */
+  depthOf?: (x: number, y: number, z: number) => number;
 }
 
 /**
@@ -253,39 +292,73 @@ export function drawnTwigs(tree: GrownTree): Float32Array {
 
 /**
  * Sorts twigs into levels of detail for a camera. `eye` is the camera in the tree's own space,
- * `pxPerMetreAtOne` is how many pixels a metre covers at a distance of one metre.
- * Writes the level of each twig. No more than `fullMost` twigs are full and no more than `midMost` are lighter
- * or full, nearest first, and none past the distances the look settings give. `detail` is the level's ask, 0 to 1.
+ * `pxPerMetreAtOne` is how many pixels a metre covers at a distance of one metre. Writes the level of each twig.
+ * The size of a needle on screen picks the level: real needles wherever a needle is about a pixel wide or more,
+ * a card only below that. With a `view`, a twig outside the picture is not drawn, and a twig with more crown
+ * between it and the camera than the look settings say is a card, since nothing of its needles can be seen.
+ * The nearest twigs come first, and three caps keep the cost of a close frame in bounds: past each cap a twig steps
+ * down one make of needles, and only past the last does it become a card. `detail` is the level's ask, 0 to 1.
  */
-export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1): Uint8Array {
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView): Uint8Array {
   const F = lookSettings.fraser;
-  // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, fewer are lighter.
+  // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
   const fullMost = Math.round(F.fullMost * keep);
   const midMost = Math.round(F.midMost * keep);
+  const thinMost = Math.round(F.thinMost * keep);
+  const m = view?.clip;
+  const depthOf = view?.depthOf;
+  // How much a metre across the picture is in the view's own measure, for the margin a twig's size asks.
+  const sx = m ? exact.hypot(m[0]!, m[4]!, m[8]!) : 0;
+  const sy = m ? exact.hypot(m[1]!, m[5]!, m[9]!) : 0;
   const near: { i: number; d: number }[] = [];
   for (let i = 0; i < count; i += 1) {
     const o = i * TWIG_FLOATS;
     const half = twigs[o + 6]! / 2;
-    const x = twigs[o]! + twigs[o + 3]! * half - eye[0];
-    const y = twigs[o + 1]! + twigs[o + 4]! * half - eye[1];
-    const z = twigs[o + 2]! + twigs[o + 5]! * half - eye[2];
+    const px = twigs[o]! + twigs[o + 3]! * half;
+    const py = twigs[o + 1]! + twigs[o + 4]! * half;
+    const pz = twigs[o + 2]! + twigs[o + 5]! * half;
+    if (m) {
+      const r = (half * 2 + F.viewMargin) * 1.3;
+      const cw = m[3]! * px + m[7]! * py + m[11]! * pz + m[15]!;
+      const cx = m[0]! * px + m[4]! * py + m[8]! * pz + m[12]!;
+      const cy = m[1]! * px + m[5]! * py + m[9]! * pz + m[13]!;
+      if (cw < -r || Math.abs(cx) > Math.max(cw, 0) + r * sx || Math.abs(cy) > Math.max(cw, 0) + r * sy) {
+        out[i] = LEVEL_NONE;
+        continue;
+      }
+    }
+    const x = px - eye[0];
+    const y = py - eye[1];
+    const z = pz - eye[2];
     const d = Math.max(0.02, Math.sqrt(x * x + y * y + z * z));
-    // Size on screen picks the level, and distance caps it: past these distances no twig is full, or lighter.
-    const bySize = twigLevel((F.needleWidth * pxPerMetreAtOne) / d);
-    const level = d > F.midWithin ? 2 : d > F.fullWithin && bySize === 0 ? 1 : bySize;
+    let level: TwigLevel = twigLevel((F.needleWidth * pxPerMetreAtOne) / d);
+    if (level !== LEVEL_CARD && depthOf) {
+      // Metres of crown between the camera and the twig, from five places on the way.
+      let inside = 0;
+      for (let k = 1; k <= 5; k += 1) {
+        const t = (k - 0.5) / 5;
+        if (depthOf(eye[0] + x * t, eye[1] + y * t, eye[2] + z * t) < F.hiddenInside) inside += 1;
+      }
+      if ((d * inside) / 5 > F.hiddenPast) level = LEVEL_CARD;
+    }
     out[i] = level;
-    if (level < 2) near.push({ i, d });
+    if (level !== LEVEL_CARD) near.push({ i, d });
   }
   near.sort((a, b) => a.d - b.d || a.i - b.i);
   let full = 0;
+  let mid = 0;
+  let thin = 0;
   for (let k = 0; k < near.length; k += 1) {
     const i = near[k]!.i;
-    if (k >= midMost) out[i] = 2;
-    else if (out[i] === 0) {
-      if (full >= fullMost) out[i] = 1;
-      full += 1;
-    }
+    let level = out[i]!;
+    if (level === LEVEL_FULL && full >= fullMost) level = LEVEL_MID;
+    if (level === LEVEL_MID && full + mid >= midMost) level = LEVEL_THIN;
+    if (level === LEVEL_THIN && thin >= thinMost) level = LEVEL_CARD;
+    if (level === LEVEL_FULL) full += 1;
+    else if (level === LEVEL_MID) mid += 1;
+    else if (level === LEVEL_THIN) thin += 1;
+    out[i] = level;
   }
   return out;
 }
@@ -295,8 +368,10 @@ export interface FraserTwigs {
   mesh: THREE.Mesh;
   /** Triangles when every twig is at the far level: the least the twigs ever cost. */
   trianglesFar: number;
-  /** Triangles of one twig at each level, averaged over the variants. */
+  /** Triangles of one twig at each level (full, lighter, far card), averaged over the variants. */
   perTwig: [number, number, number];
+  /** Triangles of one twig drawn as thin needles, averaged over the variants. */
+  perTwigThin: number;
   setLevel(level: number): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
@@ -308,15 +383,46 @@ export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSetti
 
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living): FraserTwigs {
-  return buildTwigs(drawnTwigs(tree), (x, y, z) => Math.min(1, exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y))), seed, light);
+  const twigs = drawnTwigs(tree);
+  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs));
+}
+
+/**
+ * Which drawn twigs stand at the tip of a limb, and so carry buds: a grown twig with no other grown twig starting
+ * a little farther out from the trunk close by. The sprays added beside it carry none.
+ */
+export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
+  const F = lookSettings.fraser;
+  const n = tree.twigCount;
+  const tips = new Uint8Array(twigs.length / TWIG_FLOATS);
+  const within = F.tipWithin * F.tipWithin;
+  for (let i = 0; i < n; i += 1) {
+    const o = i * TWIG_FLOATS;
+    const x = twigs[o]!;
+    const y = twigs[o + 1]!;
+    const z = twigs[o + 2]!;
+    const r = exact.hypot(x, z) || 1;
+    let last = 1;
+    for (let j = 0; j < n && last === 1; j += 1) {
+      if (j === i) continue;
+      const q = j * TWIG_FLOATS;
+      const dx = twigs[q]! - x;
+      const dy = twigs[q + 1]! - y;
+      const dz = twigs[q + 2]! - z;
+      if (dx * dx + dy * dy + dz * dz < within && (dx * x + dz * z) / r > F.tipAhead) last = 0;
+    }
+    tips[i] = last;
+  }
+  return tips;
 }
 
 /**
  * Twigs from a plain list (TWIG_FLOATS a twig), as real needles. `depthOf` says how far out in the crown a place is,
  * from 0 at the trunk to 1 at the outside; `light` is the light they stand in; `crown` is false for twigs that are
- * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other.
+ * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
+ * each other. `tips` says which twigs carry buds; left out, every twig does.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array): FraserTwigs {
   const F = lookSettings.fraser;
   const room = light;
   const count = twigs.length / TWIG_FLOATS;
@@ -328,8 +434,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const x = twigs[o]!;
     const y = twigs[o + 1]!;
     const z = twigs[o + 2]!;
-    const depth = depthOf(x, y, z);
-    data.set([x, y, z, twigs[o + 6]!, twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!, exact.pow(depth, 1.6)], i * 8);
+    const depth = Math.min(1, depthOf(x, y, z));
+    data.set([x, y, z, twigs[o + 6]!, twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!, exact.pow(depth, 1.6) + (!tips || tips[i] === 1 ? 2 : 0)], i * 8);
     variantOf[i] = mix32(i + 1) % F.variants;
   }
   const twigTex = new THREE.DataTexture(data, ROW * 2, rows, THREE.RGBAFormat, THREE.FloatType);
@@ -353,6 +459,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uLevel: { value: 1 },
     uCard: { value: new THREE.Vector4(F.card.teeth, F.card.lean, F.card.duty, F.card.line) },
     uCardLine: { value: v3(F.card.lineColour) },
+    uCardTip: { value: v3(F.card.tip) },
+    uCut: { value: 0.5 },
     uSkyUp: { value: v3(room.skyUp) },
     uSkyDown: { value: v3(room.skyDown) },
     uLightAt: { value: room.lights.map((l) => new THREE.Vector3(l.at[0], l.at[1], l.at[2])) },
@@ -362,10 +470,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number }
   const batches: Batch[] = [];
   const perTwig: [number, number, number] = [0, 0, 0];
-  for (let level = 0 as 0 | 1 | 2; level < 3; level = (level + 1) as 0 | 1 | 2) {
+  let perTwigThin = 0;
+  // Needles are drawn before cards, nearest make first, so a card behind needles costs little.
+  const order: readonly (0 | 1 | 2 | 3)[] = [LEVEL_FULL, LEVEL_MID, LEVEL_THIN, LEVEL_CARD];
+  const placeOf = [0, 1, 3, 2];
+  for (const level of order) {
     for (let variant = 0; variant < F.variants; variant += 1) {
       const model = makeTwig(level, variant, seed);
-      perTwig[level] += model.triangles / F.variants;
+      if (level === LEVEL_THIN) perTwigThin += model.triangles / F.variants;
+      else perTwig[level] += model.triangles / F.variants;
       const geometry = twigGeometryOf(model);
       const list = new Float32Array(ROW * rows);
       const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
@@ -373,8 +486,11 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const material = new THREE.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
-        uniforms: { ...shared, tList: { value: tex }, uShine: { value: F.shine[level]! } },
+        uniforms: { ...shared, tList: { value: tex }, uShine: { value: F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
+        defines: level === LEVEL_CARD ? { CARD: '' } : {},
+        // A card's edge is given as coverage where the picture keeps several samples a pixel.
+        alphaToCoverage: level === LEVEL_CARD,
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = `fraser twigs level ${level} model ${variant}`;
@@ -386,8 +502,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
 
   // The lists are made again whenever the camera, the picture's height or the tree's own place has changed.
   const levels = new Uint8Array(count);
+  const far = new Float32Array(count);
+  const byNear = new Uint32Array(count);
   const eye = new THREE.Vector3();
   const inverse = new THREE.Matrix4();
+  const clip = new THREE.Matrix4();
+  const view: TwigView = { clip: clip.elements, depthOf: crown ? depthOf : undefined };
   const size = new THREE.Vector2();
   let key = '';
   let detail = 1;
@@ -397,13 +517,31 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     inverse.copy(drawer.matrixWorld).invert();
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
     const px = (height * camera.projectionMatrix.elements[5]!) / 2;
-    const now = `${eye.x},${eye.y},${eye.z},${px},${detail}`;
+    clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(drawer.matrixWorld);
+    // Several samples a pixel (the live look): a card's edge is coverage. One sample: a plain cut.
+    const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
+    shared.uCut.value = many ? 0.06 : 0.5;
+    const now = `${clip.elements.join(',')},${px},${detail}`;
     if (now === key) return;
     key = now;
-    sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail);
+    sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail, view);
     for (const b of batches) b.n = 0;
+    // Nearest first, so that what is hidden behind nearer needles is thrown away before it is lit.
+    let drawn = 0;
     for (let i = 0; i < count; i += 1) {
-      const b = batches[levels[i]! * F.variants + variantOf[i]!]!;
+      if (levels[i] === LEVEL_NONE) continue;
+      const o = i * TWIG_FLOATS;
+      const x = twigs[o]! - eye.x;
+      const y = twigs[o + 1]! - eye.y;
+      const z = twigs[o + 2]! - eye.z;
+      far[i] = x * x + y * y + z * z;
+      byNear[drawn] = i;
+      drawn += 1;
+    }
+    const nearFirst = byNear.subarray(0, drawn).sort((a, b) => far[a]! - far[b]! || a - b);
+    for (let k = 0; k < drawn; k += 1) {
+      const i = nearFirst[k]!;
+      const b = batches[placeOf[levels[i]!]! * F.variants + variantOf[i]!]!;
       b.list[b.n] = i;
       b.n += 1;
     }
@@ -457,6 +595,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     mesh: drawer,
     trianglesFar: Math.round(perTwig[2] * count),
     perTwig,
+    perTwigThin,
     setLevel(level) {
       shared.uLevel.value = level;
     },
