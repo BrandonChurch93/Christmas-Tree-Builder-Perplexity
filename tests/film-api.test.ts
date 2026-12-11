@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
+import { setLook } from '../src/core/lookSettings';
 import type { FrameRequest, FrameSource, Renderer } from '../src/core/renderer';
 import { installApi, type CtbApi, type FilmInterface } from '../src/capture/api';
 import type { ShotsFile } from '../src/film/cut';
@@ -279,5 +280,19 @@ describe('the loop of the card through the frame interface', () => {
     expect(scene.view).toEqual(view);
     expect(scene.fixedCamera).toBeNull();
     await expect(api.loop(0.5, 'look')).rejects.toThrow('not a whole number');
+  });
+});
+
+describe('the look switch through the frame interface', () => {
+  it('says which real parts are on, and keeps a place for the shade digest', () => {
+    const { api } = open();
+    expect(api.info().lookSwitch).toEqual({ fraser: false, shade: null });
+    setLook('fraser', true);
+    try {
+      expect(api.info().lookSwitch).toEqual({ fraser: true, shade: null });
+    } finally {
+      setLook('fraser', false);
+    }
+    expect(api.info().lookSwitch).toEqual({ fraser: false, shade: null });
   });
 });
