@@ -108,8 +108,8 @@ export const lookSettings = {
     /** A fill spray is shorter near the trunk line: this share of its length at the trunk, whole at this many metres out. */
     fillNarrow: [0.3, 0.42],
     colour: {
-      top: [0.013, 0.043, 0.02] as Rgb,
-      topYoung: [0.02, 0.06, 0.027] as Rgb,
+      top: [0.019, 0.043, 0.017] as Rgb,
+      topYoung: [0.03, 0.062, 0.024] as Rgb,
       under: [0.028, 0.058, 0.036] as Rgb,
       band: [0.17, 0.22, 0.2] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
@@ -123,7 +123,7 @@ export const lookSettings = {
     gloss: 0.2,
     glossPower: 26,
     /** How much of the stripe and the highlight each level of detail keeps: small far needles would sparkle. */
-    shine: [1, 0.3, 0.15],
+    shine: [1, 0.3, 0.05],
     /** How much of the light behind a needle comes through it. */
     throughShare: 0.45,
     /** How dark the crown is at the trunk, as a share of the light at the outline. */
@@ -132,7 +132,7 @@ export const lookSettings = {
     crownShade: 1,
     twigShade: 0.8,
     /** How bright the stand-in limbs are drawn inside the real crown, as a share of their own colour. */
-    limbShade: 0.3,
+    limbShade: 0.14,
   },
   /**
    * The light the tree takes from each room until the rooms carry baked probes (kit/03-METHOD.md, The rooms).
