@@ -130,7 +130,7 @@ export const lookSettings = {
      * the pale centre line is, and its colour.
      */
     card: {
-      half: 0.017,
+      half: 0.0145,
       past: 0.012,
       under: 0.25,
       over: 0.7,
@@ -139,6 +139,8 @@ export const lookSettings = {
       duty: 0.55,
       line: 0.75,
       lineColour: [0.1, 0.105, 0.06] as Rgb,
+      /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
+      tip: [0.085, 0.115, 0.085] as Rgb,
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
     thin: { density: 420, widen: 1.6 } as TwigLevelRule,
@@ -152,9 +154,9 @@ export const lookSettings = {
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 6,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
-    midMost: 200,
+    midMost: 180,
     /** No more twigs than this are thin needles, nearest first; only past it does a twig with visible needles become a card. */
-    thinMost: 1100,
+    thinMost: 800,
     /** The share of those three counts kept when a quality level asks for no detail at all. */
     detailLeast: 0.25,
     /** A twig is not drawn when it is outside the picture by more than its own length and this many metres. */
@@ -179,7 +181,6 @@ export const lookSettings = {
     fill: [
       { turn: 46, lift: 4, length: 0.95 },
       { turn: -44, lift: 10, length: 0.9 },
-      { turn: 6, lift: 34, length: 1 },
     ] as readonly FillSpray[],
     /** A fill spray is shorter near the trunk line: this share of its length at the trunk, whole at this many metres out. */
     fillNarrow: [0.3, 0.42],

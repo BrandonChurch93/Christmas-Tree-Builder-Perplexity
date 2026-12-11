@@ -75,6 +75,7 @@ uniform float uShine;
 uniform vec4 uCard;
 uniform float uCut;
 uniform vec3 uCardLine;
+uniform vec3 uCardTip;
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 uLightAt[4];
@@ -143,8 +144,8 @@ void main() {
   if (needle) {
     // Colour by age: a twig is a little younger or older than the next, and so is a needle; young growth is at the tip.
     // On a far card along runs along the shoot, so the tip of a spray is its palest part, as on T1.
-    float young = clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + (card ? 0.9 : 0.25) * along - 0.3, 0.0, 1.0);
-    vec3 top = mix(uTop, uTopYoung, young);
+    float young = card ? clamp(0.3 * vTwig.y + 1.1 * along - 0.5, 0.0, 1.0) : clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + 0.25 * along - 0.3, 0.0, 1.0);
+    vec3 top = mix(uTop, card ? uCardTip : uTopYoung, young);
     float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
     vec3 under = mix(uUnder, uBand, bands * (card ? 0.3 : 0.85));
     float isTop = smoothstep(-0.35, 0.35, side);
@@ -458,6 +459,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uLevel: { value: 1 },
     uCard: { value: new THREE.Vector4(F.card.teeth, F.card.lean, F.card.duty, F.card.line) },
     uCardLine: { value: v3(F.card.lineColour) },
+    uCardTip: { value: v3(F.card.tip) },
     uCut: { value: 0.5 },
     uSkyUp: { value: v3(room.skyUp) },
     uSkyDown: { value: v3(room.skyDown) },
