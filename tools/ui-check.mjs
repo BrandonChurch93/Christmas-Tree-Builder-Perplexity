@@ -130,7 +130,7 @@ if (process.argv.includes('--labels')) {
   finish();
 }
 
-// node tools/ui-check.mjs --tiles, --caption, --nogl run only these, each read in the browser itself; the whole check
+// node tools/ui-check.mjs --tiles, --caption, --menu, --nogl run only these, each read in the browser itself; the whole check
 // runs all three in one window of their own.
 // The tiles, at laptop and phone size: every tile of every group holds a drawn picture (not the plain glow), no two
 // tiles of one group hold the same picture, and an ornament tile's picture changes with the brush colour. A group is
@@ -150,7 +150,7 @@ async function tilesSeen(page, config) {
           const svg = t.querySelector('svg.art.pic');
           if (svg) {
             const r = svg.getBoundingClientRect();
-            return svg.children.length > 1 && r.width >= 12 && r.height >= 12 ? svg.innerHTML : null;
+            return svg.querySelectorAll('path, circle, rect, polygon, polyline, ellipse, line, text').length >= 2 && r.width >= 12 && r.height >= 12 ? svg.innerHTML : null;
           }
           const band = t.querySelector('span.art.band');
           return band && (band.getAttribute('style') ?? '').includes('#') ? `band ${band.getAttribute('style')}` : null;
@@ -351,6 +351,32 @@ async function noWebglSeen(page, cap) {
   check('no WebGL: the plain page shows its title and its sentence, with no controls, at laptop and phone size', bad.length === 0 && errors.length === 0, bad.length || errors.length ? [...bad, ...errors.slice(0, 2)].join('; ') : said);
 }
 
+// What the kit asks of the review menu (kit/02-SUBJECT.md, line 126): opened by a key not in the tab order; frame
+// rate, quality level, counts, and the film's shots. The jump to a shot is not built, and no line here says it is.
+// The menu is open when this is called. node tools/ui-check.mjs --menu runs it alone.
+async function menuSeen(page) {
+  // What the kit asks of the menu (kit/02-SUBJECT.md, line 126): opened by a key not in the tab order; frame rate,
+  // quality level, counts, and the film's shots. The jump to a shot is not built, and no line here says it is.
+  const review = await page.evaluate(() => {
+    const menu = document.getElementById('menu');
+    const rows = [...menu.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent ?? '']);
+    const shots = [...menu.querySelectorAll('#menu-shots li')].map((li) => li.dataset.shot);
+    const film = window.__CTB.film().shots.map((x) => x.code);
+    const openers = [...document.querySelectorAll('[data-a="menu"], [aria-controls="menu"]')].length;
+    const inTab = [...menu.querySelectorAll('a, button, input, select, textarea, [tabindex]')].filter((el) => el.tabIndex >= 0).length;
+    const r = menu.getBoundingClientRect();
+    return { rows, shots, film, openers, inTab, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+  });
+  const menuRow = (re) => review.rows.find(([k]) => re.test(k))?.[1] ?? '';
+  check(
+    'the review menu shows frame rate, quality level, counts and every shot of the film, and no control opens it',
+    /^\d+(\.\d+)?$/.test(menuRow(/frames a second/i)) && /^(high|medium|low)$/.test(menuRow(/quality/i)) && /\d/.test(menuRow(/triangles/i)) && /^\d+$/.test(menuRow(/ornaments/i)) && /^\d+$/.test(menuRow(/lights/i)) &&
+      review.film.length > 0 && review.shots.join() === review.film.join() && review.openers === 0 && review.inside,
+    `frame rate ${menuRow(/frames a second/i)}, level ${menuRow(/quality/i)}, triangles ${menuRow(/triangles/i)}, ornaments ${menuRow(/ornaments/i)}, lights ${menuRow(/lights/i)}; ${review.shots.length} of ${review.film.length} shots listed; ${review.openers} controls open it; ${review.inTab} stops in the tab order inside it`,
+  );
+  if (process.env.CTB_MENU_PICTURE) await page.screenshot({ path: process.env.CTB_MENU_PICTURE, type: 'jpeg', quality: 86 });
+}
+
 async function seen(parts) {
   const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live' });
@@ -365,6 +391,17 @@ async function seen(parts) {
         check(`the ${name} check ran to its end`, false, String(err).split('\n')[0]);
       }
     }
+    if (parts.includes('menu')) {
+      try {
+        await page.setViewportSize({ width: SIZES.laptop[0], height: SIZES.laptop[1] });
+        await page.keyboard.press('`');
+        await page.waitForTimeout(900);
+        await menuSeen(page);
+        await page.keyboard.press('`');
+      } catch (err) {
+        check('the menu check ran to its end', false, String(err).split('\n')[0]);
+      }
+    }
     check('the page of the tile and photo name checks raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
     if (parts.includes('nogl')) {
       try {
@@ -377,7 +414,7 @@ async function seen(parts) {
     await cap.close();
   }
 }
-const SEEN = ['tiles', 'caption', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
+const SEEN = ['tiles', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
 if (SEEN.length) {
   await seen(SEEN);
   finish();
@@ -814,26 +851,7 @@ try {
   await settle(700);
   const menu = await page.evaluate(() => (document.getElementById('menu').hidden ? '' : document.getElementById('menu').innerText.replace(/\n+/g, ' | ')));
   check('the backquote key opens the review menu', /\d/.test(menu) && menu.length > 40, menu.slice(0, 160));
-  // What the kit asks of the menu (kit/02-SUBJECT.md, line 126): opened by a key not in the tab order; frame rate,
-  // quality level, counts, and the film's shots. The jump to a shot is not built, and no line here says it is.
-  const review = await page.evaluate(() => {
-    const menu = document.getElementById('menu');
-    const rows = [...menu.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent ?? '']);
-    const shots = [...menu.querySelectorAll('#menu-shots li')].map((li) => li.dataset.shot);
-    const film = window.__CTB.film().shots.map((x) => x.code);
-    const openers = [...document.querySelectorAll('[data-a="menu"], [aria-controls="menu"]')].length;
-    const inTab = [...menu.querySelectorAll('a, button, input, select, textarea, [tabindex]')].filter((el) => el.tabIndex >= 0).length;
-    const r = menu.getBoundingClientRect();
-    return { rows, shots, film, openers, inTab, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
-  });
-  const menuRow = (re) => review.rows.find(([k]) => re.test(k))?.[1] ?? '';
-  check(
-    'the review menu shows frame rate, quality level, counts and every shot of the film, and no control opens it',
-    /^\d+(\.\d+)?$/.test(menuRow(/frames a second/i)) && /^(high|medium|low)$/.test(menuRow(/quality/i)) && /\d/.test(menuRow(/triangles/i)) && /^\d+$/.test(menuRow(/ornaments/i)) && /^\d+$/.test(menuRow(/lights/i)) &&
-      review.film.length > 0 && review.shots.join() === review.film.join() && review.openers === 0 && review.inside,
-    `frame rate ${menuRow(/frames a second/i)}, level ${menuRow(/quality/i)}, triangles ${menuRow(/triangles/i)}, ornaments ${menuRow(/ornaments/i)}, lights ${menuRow(/lights/i)}; ${review.shots.length} of ${review.film.length} shots listed; ${review.openers} controls open it; ${review.inTab} stops in the tab order inside it`,
-  );
-  if (process.env.CTB_MENU_PICTURE) await page.screenshot({ path: process.env.CTB_MENU_PICTURE, type: 'jpeg', quality: 86 });
+  await menuSeen(page);
   await page.keyboard.press('`');
 
   // On the compact layout the rail has no room for Start over: it is the last row of the Themes step, and it can be reached.

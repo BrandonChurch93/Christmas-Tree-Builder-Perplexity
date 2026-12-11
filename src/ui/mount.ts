@@ -271,6 +271,10 @@ export function mountUi(host: UiHost): Ui {
     const same = s.step === drawnStep;
     const top = same ? (content.querySelector('.scroll')?.scrollTop ?? 0) : 0;
     const sheetTop = same ? content.scrollTop : 0;
+    // A row that scrolls sideways (the chips, a family's tiles, the colours on the sheet) keeps its place when the
+    // step is drawn again, so a press on the sixth tile does not send the row back to its first.
+    const rowOf = (el: HTMLElement): string => `${el.className}|${el.dataset.family ?? ''}|${el.getAttribute('aria-label') ?? ''}`;
+    const rows = same ? $$('*', content).filter((el) => el.scrollLeft > 0).map((el) => ({ row: rowOf(el), left: el.scrollLeft })) : [];
     content.innerHTML = html;
     drawn = html;
     drawnStep = s.step;
@@ -278,6 +282,13 @@ export function mountUi(host: UiHost): Ui {
     const scroll = content.querySelector('.scroll');
     if (scroll && layout.layout !== 'sheet') scroll.scrollTop = top;
     if (layout.layout === 'sheet') content.scrollTop = sheetTop;
+    if (rows.length) {
+      const all = $$('*', content);
+      for (const k of rows) {
+        const el = all.find((e) => rowOf(e) === k.row);
+        if (el) el.scrollLeft = k.left;
+      }
+    }
     if (key?.a) {
       const again = $$('[data-a]', content).find((el) => el.dataset.a === key.a && el.dataset.v === key.v && el.getAttribute('aria-label') === key.label);
       if (again && !(again as HTMLButtonElement).disabled) again.focus({ preventScroll: true });
@@ -615,6 +626,8 @@ export function mountUi(host: UiHost): Ui {
         drawContent();
         const first = content.querySelector<HTMLElement>(`[data-family="${v}"] .tile`);
         if (layout.layout !== 'sheet') first?.scrollIntoView({ block: 'nearest' });
+        // The chosen chip is in sight in its row.
+        content.querySelector<HTMLElement>('[data-a="family"].on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         break;
       }
       case 'brush-design':
