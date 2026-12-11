@@ -6,6 +6,7 @@
 // linear light in a half-float buffer. The glow, tone curve, grade and grain run once, after the average.
 import * as THREE from 'three';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
+import { viewOffset, type LensShift } from './shift';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['renderer', 'post'] as const;
@@ -47,8 +48,11 @@ export interface FrameSource {
   camera: THREE.PerspectiveCamera;
   /** Put the whole world, camera included, at this time in seconds. Must be a pure function of time. */
   setTime(seconds: number): void;
-  /** Lens opening radius in metres (0 is a pinhole) and the distance in sharp focus, in metres. */
-  lens(): { aperture: number; focus: number };
+  /**
+   * Lens opening radius in metres (0 is a pinhole), the distance in sharp focus in metres, and, where the scene moves
+   * the lens's picture in the frame, the shift (src/core/shift.ts). Left out, the picture is not moved.
+   */
+  lens(): { aperture: number; focus: number; shift?: LensShift };
 }
 
 export interface FrameRequest {
@@ -388,10 +392,11 @@ export class Renderer {
       cam.aspect = width / height;
       cam.zoom = sc.zoom;
 
-      const [jx, jy] = pixelJitter(i, n);
-      cam.setViewOffset(width, height, jx, jy, width, height);
+      const { aperture, focus, shift } = src.lens();
+      // This sample's window in the lens's picture: moved by part of a pixel, and by the lens shift when the scene asks for one.
+      const [ox, oy] = viewOffset(width, height, pixelJitter(i, n), shift);
+      cam.setViewOffset(width, height, ox, oy, width, height);
 
-      const { aperture, focus } = src.lens();
       const [lx, ly] = lensSample(i, n);
       const dx = lx * aperture;
       const dy = ly * aperture;
