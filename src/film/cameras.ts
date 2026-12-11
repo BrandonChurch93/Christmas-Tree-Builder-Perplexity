@@ -107,7 +107,7 @@ export const BULB_SHARE = 0.45;
 export const BULB_NEAREST = 0.06;
 
 /** The lens of S09 stands this far outside the skirt, in metres, and this high off the floor. */
-export const STAR_LENS_OUTSIDE = 0.15;
+export const STAR_LENS_OUTSIDE = 0.5;
 export const STAR_LENS_UP = 0.2;
 
 /** How far a whip may start off its aim, in degrees below 0: no farther than where the left edge of the frame meets a point of the room. */
