@@ -87,7 +87,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** The lowest branches hang this far below the lowest whorl at most. */
-const SKIRT_DROP = 0.1;
+export const SKIRT_DROP = 0.1;
 
 /** How far the outline of a tree reaches from the trunk at a height, in metres. 0 above the tip and below the skirt. */
 export function reachAt(tree: Pick<GrownTree, 'species' | 'height' | 'reach' | 'lowest'>, y: number): number {
