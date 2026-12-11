@@ -54,7 +54,12 @@ describe('config', () => {
     expect(broken((c) => (c.quality.minimum = 6)).join('\n')).toContain('quality.minimum');
     expect(broken((c) => (c.quality.aim = 8)).join('\n')).toContain('quality.aim');
     expect(broken((c) => (c.quality.hours = 20)).join('\n')).toContain('quality.hours');
-    expect(broken((c) => (c.quality.hours = 24)).join('\n')).toContain('hoursPickedOn');
+    expect(
+      broken((c) => {
+        c.quality.hours = 24;
+        c.quality.hoursPickedOn = null;
+      }).join('\n'),
+    ).toContain('hoursPickedOn');
   });
   it('fails when a name is not the project name', () => {
     expect(broken((c) => (c.pageTitle = 'Tree Thing')).join('\n')).toContain('pageTitle');
