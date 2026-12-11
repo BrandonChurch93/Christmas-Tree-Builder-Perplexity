@@ -122,7 +122,7 @@ async function run(viewport, format, save) {
 // The film's own hook: the page hands the real show to the film (src/main.ts), and a frame asked through
 // __CTB.frame draws the interface for the shot it falls in. One frame of the first interface shot after the first
 // bulb and one of the clean shot before it, as npm run determinism picks them, at the preview format.
-// Not solved yet: asked again after the clean frame, the page differed in 2 runs of 5 (495 pixels inside the panel,
+// Not solved yet: asked again after the clean frame, the page differed in 2 runs of 4 (495 pixels inside the panel,
 // 2 levels of 255 at most, the same wrong picture both times). The check says so when it happens.
 async function hook() {
   const cfg = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
