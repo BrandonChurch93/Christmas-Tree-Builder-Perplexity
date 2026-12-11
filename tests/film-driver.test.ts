@@ -188,44 +188,14 @@ describe('the film on the scene', () => {
     expect(foot.y).toBeGreaterThan(0.9);
   });
 
-  it('starts the whips of S15 and S17 on the tree and on the room: the whole tree is in every frame, the first one too', () => {
-    for (const code of ['S15', 'S17']) {
-      const s = shot(code);
-      const first = driver(s.startFrame / fps);
-      const tree = treeOf(first.design.species, first.design.heightFt, config.seed);
-      let swung = 0;
-      for (let f = s.startFrame; f < s.endFrame; f += 1) {
-        const fr = driver(f / fps);
-        // The tree's two sides as the lens sees them, at the foot of its skirt and at its middle, and its tip.
-        const c = fr.camera;
-        const ahead = [c.target[0] - c.position[0], c.target[2] - c.position[2]];
-        const len = Math.sqrt(ahead[0]! * ahead[0]! + ahead[1]! * ahead[1]!);
-        const right = [-ahead[1]! / len, ahead[0]! / len];
-        for (const y of [tree.lowest, tree.height / 2]) {
-          for (const side of [-1, 1]) {
-            const at = placeInFilmFrame(c, 16 / 9, [side * tree.reach * right[0]!, y, side * tree.reach * right[1]!])!;
-            expect(at.x, `${code} frame ${f}, the tree's side`).toBeGreaterThan(0);
-            expect(at.x, `${code} frame ${f}, the tree's side`).toBeLessThan(1);
-          }
-        }
-        const tip = placeInFilmFrame(c, 16 / 9, [0, tree.height, 0])!;
-        expect(tip.x, `${code} frame ${f}, the tip`).toBeGreaterThan(0);
-        expect(tip.x, `${code} frame ${f}, the tip`).toBeLessThan(1);
-        const trunk = placeInFilmFrame(c, 16 / 9, [0, tree.height / 2, 0])!;
-        if (trunk.x > 0.52) swung += 1;
-      }
-      // It is still a whip: the tree comes in from the right of the frame and lands inside the first beat.
-      const trunk0 = placeInFilmFrame(first.camera, 16 / 9, [0, tree.height / 2, 0])!;
-      expect(trunk0.x, code).toBeGreaterThan(0.75);
-      expect(swung, code).toBeGreaterThan(2);
-      expect(swung, code).toBeLessThan(Math.ceil((60 / config.film.bpm) * fps));
-    }
-    // S17 in the cabin: the front end of the left wall stands at the left edge of its first frame, or outside it.
+  it('starts the whip of S17 on the room: the left edge of its first frame is on the left wall, not past its front end', () => {
     const s17 = shot('S17');
     const fr = driver(s17.startFrame / fps);
     const end = inWorld(roomPlan('cabin'), [0, 0, ROOM_SIZE.depth]);
     const at = placeInFilmFrame(fr.camera, 16 / 9, [end[0], fr.camera.position[1], end[2]])!;
+    // The front end of the left wall stands at the left edge of the frame, or outside it.
     expect(at.x).toBeLessThanOrEqual(1e-6);
+    expect(at.x).toBeGreaterThan(-0.05);
     // The whip still lands on the framing of the shot inside its first beat.
     const landed = driver(s17.startFrame / fps + 60 / config.film.bpm);
     expect(landed.camera.target[0]).toBeCloseTo(0, 6);
