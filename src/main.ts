@@ -7,6 +7,7 @@ import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
 import { firstView } from './scenes/themes';
 import { installApi } from './capture/api';
+import { createEaser, type Easer } from './app/easing';
 import { installGestures } from './app/input';
 import { copy } from './ui/copy';
 
@@ -80,18 +81,25 @@ function start(): void {
   window.addEventListener('resize', fit);
 
   // On the tree, a drag turns it, the wheel or two fingers move closer, and the keys do the same (src/app/gestures.ts).
-  // A view moved by a gesture is played, not set, so a lamp fade that is under way carries on.
+  // A view moved by a gesture is played, not set, so a lamp fade that is under way carries on. A gesture moves the aim,
+  // and each frame the view shown glides to it; left alone, the tree sways a little (src/app/easing.ts). A visitor who
+  // asks for reduced motion gets neither: the view shown is the aim.
+  let easer: Easer | null = null;
   if (mode === 'live' && scene.view) {
+    const e = createEaser({ view: () => scene.view ?? null, play: (v) => api.playView(v) });
+    easer = e;
     installGestures(
       canvas,
       {
-        view: () => scene.view ?? null,
-        show: (v) => api.playView(v),
+        view: () => e.view(),
+        show: (v) => e.show(v),
+        touch: () => e.touch(),
         size: () => ({ width: window.innerWidth, height: window.innerHeight }),
       },
       copy.added.treeLabel,
     );
   }
+  const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   const label = blockout ? 'Blockout. Stand-in shapes, not the look.' : 'Test scene. Stand-in shapes for measuring, not the look.';
   say(label);
@@ -101,6 +109,7 @@ function start(): void {
   const loop = (now: number) => {
     if (first < 0) first = now;
     const t = (now - first) / 1000;
+    easer?.frame(t, calm?.matches ?? false);
     renderer.render(scene, { time: t, shutter: 0, samples: 1, frameIndex: frames });
     frames++;
     if (mode === 'probe') {
