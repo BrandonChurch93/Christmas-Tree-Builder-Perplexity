@@ -55,6 +55,55 @@ async function pageSettled(design) {
     await cap.close();
   }
 }
+/** What the blockout shows and draws after it is handed views: each view as the page repaired it, and a hash of each picture. */
+async function pageViews(c) {
+  const cap = await openCapture({ query: `scene=blockout&format=${format}` });
+  try {
+    const out = await cap.page.evaluate(async ({ c, tier }) => {
+      const ctb = window.__CTB;
+      const shot = async (v) => {
+        ctb.setView(v);
+        return (await ctb.still({ tier })).hash;
+      };
+      const res = { first: ctb.info().view, repaired: [], hashes: {} };
+      res.hashes.opening = (await ctb.still({ tier })).hash;
+      for (const raw of c.raws) {
+        ctb.setView(raw);
+        res.repaired.push(ctb.info().view);
+      }
+      res.hashes.out = await shot({ lightsOut: true });
+      res.hashes.turn = await shot({ turn: 120 });
+      res.hashes.round = await shot({ turn: 480 });
+      res.hashes.camera = await shot({ tilt: 8, closer: 0.5 });
+      res.hashes.back = await shot({});
+      // A selection names an ornament on the tree: it is kept while the ornament hangs and goes when the ornament does.
+      ctb.setView({ selected: c.hungAt, turn: 30 });
+      res.picked = ctb.info().view;
+      ctb.setDesign(c.without);
+      res.dropped = ctb.info().view;
+      return res;
+    }, { c, tier });
+    if (cap.errors.length) throw new Error(cap.errors.join('\n'));
+    return out;
+  } finally {
+    await cap.close();
+  }
+}
+/** The same view on a fresh load, with nothing shown before it. */
+async function pageViewFresh(view) {
+  const cap = await openCapture({ query: `scene=blockout&format=${format}` });
+  try {
+    const hash = await cap.page.evaluate(async ({ view, tier }) => {
+      window.__CTB.setView(view);
+      return (await window.__CTB.still({ tier })).hash;
+    }, { view, tier });
+    if (cap.errors.length) throw new Error(cap.errors.join('\n'));
+    return hash;
+  } finally {
+    await cap.close();
+  }
+}
+const plain = (v) => JSON.stringify(v, v && typeof v === 'object' ? Object.keys(v).sort() : undefined);
 const hung = (design) => (design?.ornaments ?? []).map((o) => `${o.at}|${o.design}|${o.finish}|${o.colour}|${o.size}`).sort().join(' ');
 
 const fresh = await session([B]);
@@ -122,6 +171,49 @@ lines.push([
   `the page settles a design handed to it as Node does: of ${hard.wished} ornaments wished on places the wire, the trunk or the trimmings close, the same ${hard.hangs} hang on the same hang points at the same sizes (${hard.moved} moved, ${hard.shrunk} made smaller, ${hard.left} left off)`,
   tells && shown === hard.asNode,
 ]);
+// The view: what the page makes of views handed to it, held against Node's repair, and what it draws for them.
+const looks = await withModules(async (load) => {
+  const { loadConfig } = await load('/src/core/config.ts');
+  const { openingView, repairView } = await load('/src/app/view.ts');
+  const { firstView } = await load('/src/scenes/themes.ts');
+  const config = loadConfig();
+  const cat = config.catalogue;
+  const design = firstView(cat, config.defaults, config.seed);
+  const hungAt = design.ornaments[3].at;
+  const taken = new Set(design.ornaments.map((o) => o.at));
+  let freeAt = 0;
+  while (taken.has(freeAt)) freeAt += 1;
+  // Each of these is changed by the repair, so a page that only keeps what it is given cannot pass.
+  const raws = [
+    { turn: 480, tilt: 40, closer: 3, lightsOut: true, step: 'ornaments', selected: hungAt, photoFrame: 'tall' },
+    { selected: freeAt, photo: 'yes', step: 'Baubles', turn: 'far' },
+    { photo: true, selected: hungAt, turn: -90, tilt: -40 },
+    'not a view',
+  ];
+  const without = { ...design, ornaments: design.ornaments.filter((o) => o.at !== hungAt) };
+  return {
+    hungAt,
+    raws,
+    without,
+    opening: plain(openingView(cat)),
+    asNode: raws.map((r) => plain(repairView(r, cat, design))),
+    picked: plain(repairView({ selected: hungAt, turn: 30 }, cat, design)),
+    dropped: plain(repairView({ selected: hungAt, turn: 30 }, cat, without)),
+    changed: raws.every((r) => plain(r) !== plain(repairView(r, cat, design))) && plain(repairView({ selected: hungAt, turn: 30 }, cat, design)) !== plain(repairView({ selected: hungAt, turn: 30 }, cat, without)),
+  };
+});
+const seen = await pageViews({ raws: looks.raws, hungAt: looks.hungAt, without: looks.without });
+const freshTurn = await pageViewFresh({ turn: 120 });
+const h = seen.hashes;
+const repairedAlike = plain(seen.first) === looks.opening && seen.repaired.length === looks.asNode.length && seen.repaired.every((v, i) => plain(v) === looks.asNode[i]);
+const selectionFollows = plain(seen.picked) === looks.picked && plain(seen.dropped) === looks.dropped;
+const drawnAlike = h.opening === h.back && h.turn === h.round && h.turn === freshTurn;
+const drawnApart = new Set([h.opening, h.out, h.turn, h.camera]).size === 4;
+lines.push([
+  `the page shows a view handed to it as Node repairs it (${looks.raws.length} views, each one changed by the repair), drops a selection when its ornament goes, draws the same view the same on a fresh load and after other views, and draws lights out, the tree turned and the camera moved each as a picture of its own`,
+  looks.changed && repairedAlike && selectionFollows && drawnAlike && drawnApart,
+]);
+if (!(repairedAlike && selectionFollows && drawnAlike && drawnApart)) console.log(`the view: repaired alike ${repairedAlike}, selection follows ${selectionFollows}, drawn alike ${drawnAlike}, drawn apart ${drawnApart}`);
 // A mark that only one side carries (a page built from other code) is a difference too.
 const groups = ['maths', 'trees', 'strands', 'themes', 'moves'];
 const strays = apart.filter((d) => !groups.some((g) => d.startsWith(`${g}.`)));
