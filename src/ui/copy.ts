@@ -153,6 +153,8 @@ export const copy = {
   added: {
     hangTouch: 'Tap a branch to hang',
     zoomTouch: 'Pinch to zoom',
+    /** The accessible name of the picture of the tree, which takes the drag, the wheel and the keys. */
+    treeLabel: 'Your tree. Drag or use the arrow keys to turn it, and plus and minus to move closer.',
     linkCopied: 'Link copied',
     linkShown: 'Copy this link to share your tree',
     photoSaved: 'Photo saved',

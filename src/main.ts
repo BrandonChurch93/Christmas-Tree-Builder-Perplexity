@@ -7,6 +7,8 @@ import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
 import { firstView } from './scenes/themes';
 import { installApi } from './capture/api';
+import { installGestures } from './app/input';
+import { copy } from './ui/copy';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
 
@@ -76,6 +78,20 @@ function start(): void {
   };
   fit();
   window.addEventListener('resize', fit);
+
+  // On the tree, a drag turns it, the wheel or two fingers move closer, and the keys do the same (src/app/gestures.ts).
+  // A view moved by a gesture is played, not set, so a lamp fade that is under way carries on.
+  if (mode === 'live' && scene.view) {
+    installGestures(
+      canvas,
+      {
+        view: () => scene.view ?? null,
+        show: (v) => api.playView(v),
+        size: () => ({ width: window.innerWidth, height: window.innerHeight }),
+      },
+      copy.added.treeLabel,
+    );
+  }
 
   const label = blockout ? 'Blockout. Stand-in shapes, not the look.' : 'Test scene. Stand-in shapes for measuring, not the look.';
   say(label);

@@ -55,8 +55,11 @@ function named(v: unknown, list: readonly string[]): string {
   return list[0]!;
 }
 
-/** A turn brought into one round: 370 is 10, and 10 the other way is 350. */
+/** A turn brought into one round: 370 is 10, and 10 the other way is 350. A turn already inside the round is kept to its last digit. */
 export function wrapTurn(deg: number): number {
+  // Brought round again, a turn inside the round could come back changed in its last digit, so a view repaired twice
+  // would not be the view repaired once.
+  if (deg >= 0 && deg < 360) return deg + 0;
   const t = ((deg % 360) + 360) % 360;
   // A turn a hair under a whole round the other way can round up to 360 itself; 360 is 0.
   return t >= 360 || t === 0 ? 0 : t;
