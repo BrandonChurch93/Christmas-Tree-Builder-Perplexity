@@ -120,7 +120,15 @@
    "t1": 4.0,
    "f0": 0,
    "f1": 120,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 100,
+    "fStop": 2.8,
+    "rig": "Slider",
+    "move": "Slider. Travels about 6 cm along the twig from stem to tip, left to right, easing in and out, about 12 cm from the needles.",
+    "framing": "The twig crosses the lower two thirds on a slight rising diagonal. The fire sits upper left as soft discs. The sharp needle cluster stays at least 8 percent of the frame width from every edge.",
+    "focus": "Starts far behind the twig so the whole frame is blur, racks forward and lands on the nearest row of needles at 2.1, then holds. A few millimetres deep."
+   }
   },
   {
    "code": "S02",
@@ -155,7 +163,15 @@
    "t1": 8.0,
    "f0": 120,
    "f1": 240,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 28,
+    "fStop": 4,
+    "rig": "Crane",
+    "move": "Crane. Starts 0.35 m above the floor at the stand and rises to 1.35 m, tilting down as it climbs, and settles on the hero framing by 4.3.",
+    "framing": "Hero wide at the end: the tree fills 62 to 78 percent of the frame height and its trunk line sits between 55 and 68 percent of the frame width. The arm of the chair passes the lower left corner on the way up.",
+    "focus": "On the trunk at half height. Deep: the whole tree is sharp, the far wall slightly soft."
+   }
   },
   {
    "code": "S03",
@@ -196,7 +212,15 @@
    "t1": 12.0,
    "f0": 240,
    "f1": 360,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 2.8,
+    "rig": "Rising orbit",
+    "move": "Rising orbit. A quarter turn around the tree, the camera travelling to its right, lifting from 1.0 m to 1.6 m over the two bars.",
+    "framing": "The whole tree, a little looser than the hero wide so the string can be followed from the lowest bulb to the top. A branch tip crosses close on the left in the first bar.",
+    "focus": "Follows the spark up the string and rests on the middle of the tree from 6.1, when every bulb pulses."
+   }
   },
   {
    "code": "S04",
@@ -244,7 +268,15 @@
    "t1": 14.0,
    "f0": 360,
    "f1": 420,
-   "bars": 1.0
+   "bars": 1.0,
+   "lens": {
+    "focalMm": 100,
+    "fStop": 2.8,
+    "rig": "Locked",
+    "move": "Locked. Four set-ups, one per beat, no move inside a set-up.",
+    "framing": "One bulb each: Micro on the left third, Classic C9 on the right third, Globe on the left third, Bubble on the right third. The bulb stays at least 8 percent of the frame width from every edge.",
+    "focus": "On the glass of the bulb. The rest of the string falls to soft discs."
+   }
   },
   {
    "code": "S05",
@@ -291,7 +323,15 @@
    "t1": 16.0,
    "f0": 420,
    "f1": 480,
-   "bars": 1.0
+   "bars": 1.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 4,
+    "rig": "Dolly",
+    "move": "Dolly. A slow push toward the tree, about a hand's width a beat.",
+    "framing": "Interface shot at the wide layout: the panel at the left, the tree right of centre with its trunk line between 55 and 68 percent of the frame width, no part of the tree under the panel.",
+    "focus": "On the tree at half height. Deep."
+   }
   },
   {
    "code": "S06",
@@ -333,7 +373,15 @@
    "t1": 20.0,
    "f0": 480,
    "f1": 600,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 85,
+    "fStop": 2.8,
+    "rig": "Arc",
+    "move": "Slow arc of about 20 degrees around the ornament with a gentle push from 45 cm to 38 cm.",
+    "framing": "The red ball just right of centre with its cap and wire hook in frame, the branch entering from the left. The ball stays at least 8 percent of the frame width from every edge.",
+    "focus": "On the hook and the branch as the ball seats at 9.3, then on the near face of the glass as the swing settles. The fire and the bulbs are soft discs."
+   }
   },
   {
    "code": "S07",
@@ -375,7 +423,15 @@
    "t1": 24.0,
    "f0": 600,
    "f1": 720,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 4,
+    "rig": "Orbit",
+    "move": "Orbit at chest height, 1.25 m, the camera travelling to its right through about 40 degrees.",
+    "framing": "Interface shot at the wide layout: the panel at the left, the tree right of centre with its trunk line between 55 and 68 percent of the frame width, no part of the tree under the panel.",
+    "focus": "On the tree at half height. Deep, so every ornament that pops on is sharp."
+   }
   },
   {
    "code": "S08",
@@ -410,7 +466,15 @@
    "t1": 26.0,
    "f0": 720,
    "f1": 780,
-   "bars": 1.0
+   "bars": 1.0,
+   "lens": {
+    "focalMm": 24,
+    "fStop": 4,
+    "rig": "High spiral",
+    "move": "High spiral. Starts above the top of the tree looking down its side and winds about 120 degrees around it while sinking with the tip of the garland. The camera keeps travelling to its right, the same way as S07.",
+    "framing": "The tree seen from above its shoulder, the top in the upper third, the garland's leading tip near the centre.",
+    "focus": "On the leading tip of the garland."
+   }
   },
   {
    "code": "S09",
@@ -445,7 +509,15 @@
    "t1": 28.0,
    "f0": 780,
    "f1": 840,
-   "bars": 1.0
+   "bars": 1.0,
+   "lens": {
+    "focalMm": 20,
+    "fStop": 4,
+    "rig": "Locked",
+    "move": "Locked on the floor beside the skirt, 0.2 m up, looking straight up the tree. A small settle as the star seats on beat 3.",
+    "framing": "The trunk line runs from the bottom centre to the star in the upper middle. The star stays at least 8 percent of the frame width from every edge. Low branches frame both sides.",
+    "focus": "On the star. The lowest branches near the lens stay soft."
+   }
   },
   {
    "code": "S10",
@@ -486,7 +558,15 @@
    "t1": 32.0,
    "f0": 840,
    "f1": 960,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 60,
+    "fStop": 4,
+    "rig": "Dolly",
+    "move": "Dolly. One long push straight at a gold ball, from 1.2 m to 10 cm, slowing as it arrives.",
+    "framing": "The ball centred. By 16.3 the ball fills the frame and the room mirrored in it is the picture.",
+    "focus": "On the surface of the ball for the push, then pulled to the room in the reflection as it fills the frame."
+   }
   },
   {
    "code": "S11",
@@ -534,7 +614,15 @@
    "t1": 36.0,
    "f0": 960,
    "f1": 1080,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 28,
+    "fStop": 4,
+    "rig": "Dolly",
+    "move": "Dolly. A slow push in on the hero wide.",
+    "framing": "Hero wide with the whole room in frame: the tree fills 62 to 78 percent of the frame height and its trunk line sits between 55 and 68 percent of the frame width. The arm of the chair holds the lower left corner.",
+    "focus": "On the tree at half height. Deep."
+   }
   },
   {
    "code": "S12",
@@ -569,7 +657,15 @@
    "t1": 40.0,
    "f0": 1080,
    "f1": 1200,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 24,
+    "fStop": 2.8,
+    "rig": "Low orbit",
+    "move": "Low orbit, 0.3 m above the floor, the camera travelling to its right through about 50 degrees.",
+    "framing": "The tree from below its lowest branches to its top, presents sliding past the lens in the foreground.",
+    "focus": "On the lower third of the tree. The presents nearest the lens stay soft."
+   }
   },
   {
    "code": "S13",
@@ -619,7 +715,15 @@
    "t1": 44.0,
    "f0": 1200,
    "f1": 1320,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 4,
+    "rig": "Locked",
+    "move": "Locked.",
+    "framing": "Interface shot at the wide layout: the panel at the left, the tree right of centre with its trunk line between 55 and 68 percent of the frame width, no part of the tree under the panel.",
+    "focus": "On the tree at half height. Deep."
+   }
   },
   {
    "code": "S14",
@@ -675,7 +779,15 @@
    "t1": 48.0,
    "f0": 1320,
    "f1": 1440,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 4,
+    "rig": "Locked",
+    "move": "Locked. The tree turns like a turntable, with a fast spin on each swap. The camera does not move.",
+    "framing": "The same frame as S13.",
+    "focus": "On the tree at half height. Deep."
+   }
   },
   {
    "code": "S15",
@@ -704,7 +816,15 @@
    "t1": 50.0,
    "f0": 1440,
    "f1": 1500,
-   "bars": 1.0
+   "bars": 1.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 2.8,
+    "rig": "Whip pan, then orbit",
+    "move": "Whip pan to the right that lands on the tree inside the first beat, then a slow orbit of about 10 degrees.",
+    "framing": "The aluminum tree on the glossy black floor with its reflection in the lower third, the colour wheel's beam entering from one side.",
+    "focus": "On the tree. The pan itself is blur."
+   }
   },
   {
    "code": "S16",
@@ -745,7 +865,15 @@
    "t1": 52.0,
    "f0": 1500,
    "f1": 1560,
-   "bars": 1.0
+   "bars": 1.0,
+   "lens": {
+    "focalMm": 100,
+    "fStop": 2.8,
+    "rig": "Slider",
+    "move": "Slider. A slow slide of about 5 cm across the foil branch tips.",
+    "framing": "Foil tips fill the frame on a diagonal. The sharp tips stay at least 8 percent of the frame width from every edge.",
+    "focus": "On the foil tips at the centre of the frame. The wheel's colours are soft discs behind."
+   }
   },
   {
    "code": "S17",
@@ -774,7 +902,15 @@
    "t1": 54.0,
    "f0": 1560,
    "f1": 1620,
-   "bars": 1.0
+   "bars": 1.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 2.8,
+    "rig": "Whip pan, then dolly",
+    "move": "Whip pan to the right that lands in the cabin inside the first beat, then a sideways dolly of about 0.4 m past the window.",
+    "framing": "The noble fir right of centre, the window and the blue dusk at the left. A window post passes in the foreground.",
+    "focus": "On the tree. The pan itself is blur."
+   }
   },
   {
    "code": "S18",
@@ -822,7 +958,15 @@
    "t1": 56.0,
    "f0": 1620,
    "f1": 1680,
-   "bars": 1.0
+   "bars": 1.0,
+   "lens": {
+    "focalMm": 100,
+    "fStop": 4,
+    "rig": "Locked",
+    "move": "Locked.",
+    "framing": "One twig across the frame, the same framing for all three snow levels. The twig stays at least 8 percent of the frame width from every edge.",
+    "focus": "On the nearest needles of the twig. Held."
+   }
   },
   {
    "code": "S19",
@@ -863,7 +1007,15 @@
    "t1": 60.0,
    "f0": 1680,
    "f1": 1800,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 2.8,
+    "rig": "Dolly",
+    "move": "Dolly. Starts 0.5 m from a branch and pulls straight back out of the tree.",
+    "framing": "Interface shot at the wide layout. Starts tight on one branch and its ornament. By 31.1 the tree is right of centre and the panel has its room at the left.",
+    "focus": "Holds on the branch's ornament for the first bar, then follows back to the whole tree."
+   }
   },
   {
    "code": "S20",
@@ -905,7 +1057,15 @@
    "t1": 64.0,
    "f0": 1800,
    "f1": 1920,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 35,
+    "fStop": 2.8,
+    "rig": "Dolly and rise",
+    "move": "The same pull back carries on without a break and rises to a high wide. It stops dead on the photo at 32.3 and holds as a still.",
+    "framing": "Interface shot at the wide layout, ending on a high wide of the tree and the room with the lights out.",
+    "focus": "On the tree. Deep by the end, so the photo is sharp from edge to edge."
+   }
   },
   {
    "code": "S21",
@@ -938,7 +1098,15 @@
    "t1": 68.0,
    "f0": 1920,
    "f1": 2040,
-   "bars": 2.0
+   "bars": 2.0,
+   "lens": {
+    "focalMm": 85,
+    "fStop": 1.4,
+    "rig": "Still",
+    "move": "Still.",
+    "framing": "The title Decorate Your Tree centred over the tree's lights as large soft discs.",
+    "focus": "Nothing in the picture is sharp. The title is the sharp thing."
+   }
   }
  ]
 }

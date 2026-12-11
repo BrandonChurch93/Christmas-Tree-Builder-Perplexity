@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "node tools/build.mjs",
-    "test": "vitest run",
+    "test": "node --import ./tools/lib/node20.mjs ./node_modules/vitest/vitest.mjs run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clock": "node tools/clock.mjs",
     "refs": "node tools/refs.mjs",
@@ -20,7 +20,10 @@
     "budget": "node tools/budget.mjs",
     "determinism": "node tools/determinism.mjs",
     "hostcheck": "node tools/hostcheck.mjs",
-    "livecheck": "node tools/livecheck.mjs"
+    "livecheck": "node tools/livecheck.mjs",
+    "measure": "node tools/measure.mjs",
+    "cut": "node tools/cut.mjs",
+    "gate": "node tools/gate.mjs"
   },
   "engines": {
     "node": ">=20"

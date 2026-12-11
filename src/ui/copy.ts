@@ -1,0 +1,170 @@
+// Every word the interface shows that is not a catalogue name. Catalogue names (trees, bulbs, ornaments,
+// rooms, themes, steps) live in config/showcase.json and are not repeated here.
+//
+// Ported word for word from the approved mock (references/drafts/mock, Review 02). The wording on the
+// approved screens is not open to tuning (kit/01-BRIEF.md). The `added` block at the end holds the few
+// lines a working app needs that no approved screen shows; they are written in the same voice and are
+// logged in kit/PROGRESS.md.
+//
+// Rules for anything written here: no em dashes, no exclamation points, no model or tool names.
+// tests/copy.test.ts reads every string in this file against those rules.
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+export const copy = {
+  product: {
+    name: 'Christmas Tree Builder',
+    title: 'Decorate Your Tree',
+    description: 'Decorate your own Christmas tree: pick a tree, string the lights, hang every ornament.',
+  },
+
+  loader: {
+    overline: 'Christmas Tree Builder',
+    heading: 'Decorate Your Tree',
+    /** The line under the percentage changes as loading passes each mark. */
+    stages: [
+      { from: 0, text: 'Fluffing the branches' },
+      { from: 22, text: 'Untangling the lights' },
+      { from: 48, text: 'Unpacking the ornaments' },
+      { from: 74, text: 'Stoking the fire' },
+      { from: 92, text: 'Finding the star' },
+    ],
+    ready: 'Ready',
+    percentSign: '%',
+    tip: 'Turn the room lights out at any time to see your tree glow.',
+  },
+
+  panel: {
+    label: 'Decorating options',
+    heading: 'Decorate your tree',
+    railLabel: 'Categories',
+    startOver: 'Start over',
+    /** The line under the heading: "Fraser Fir · 7.5 ft · Fireside Living Room". */
+    meta: (species: string, heightFt: number, room: string): string => `${species} · ${heightFt} ft · ${room}`,
+    height: (heightFt: number): string => `${heightFt} ft`,
+    surprise: 'Surprise me',
+    next: (step: string): string => `Next: ${step}`,
+  },
+
+  themes: {
+    note: 'Start with a finished look',
+  },
+
+  tree: {
+    height: 'Height',
+    snow: 'Snow',
+  },
+
+  lights: {
+    count: (n: number): string => plural(n, 'light', 'lights'),
+    bulb: 'Bulb',
+    colour: 'Color',
+    custom: 'Custom',
+    amount: 'Amount',
+    amountLow: 'Sparse',
+    amountHigh: 'Lavish',
+    motion: 'Motion',
+  },
+
+  ornaments: {
+    count: (n: number): string => `${n} on tree`,
+    fill: 'Fill tree',
+    finish: 'Finish',
+    colour: 'Color',
+    customColour: 'Custom color',
+    custom: 'Custom',
+    size: 'Size',
+    /** The tag beside a picked ornament: "Ribbed" then "Gold, mirror finish". */
+    tag: (colour: string, finish: string): string => `${colour}, ${finish.toLowerCase()} finish`,
+    selected: 'Selected ornament',
+    move: 'Move ornament',
+    duplicate: 'Duplicate ornament',
+    remove: 'Remove ornament',
+  },
+
+  garland: {
+    drape: 'Drape',
+    rows: 'Rows',
+    rowsCount: (n: number): string => plural(n, 'row', 'rows'),
+    rowsLow: 'Loose',
+    rowsHigh: 'Full',
+  },
+
+  topper: {
+    size: 'Size',
+    glow: 'Soft glow',
+  },
+
+  base: {
+    gifts: 'Gifts',
+    fewer: 'Fewer gifts',
+    more: 'More gifts',
+    paper: 'Paper',
+    wrapping: (n: number): string => `Wrapping ${n}`,
+  },
+
+  room: {
+    lamps: 'Lamps',
+    lampsLow: 'Dark',
+    lampsHigh: 'Bright',
+    takePhoto: 'Take a photo',
+  },
+
+  bar: {
+    undo: 'Undo',
+    redo: 'Redo',
+    lightsOut: 'Lights out',
+    lightsOutTurnOff: 'Turn the room lights out',
+    lightsOutTurnOn: 'Turn the room lights on',
+    photo: 'Take a photo',
+    share: 'Share your tree',
+    fullScreen: 'Full screen',
+    zoomOut: 'Zoom out',
+    zoomIn: 'Zoom in',
+    zoom: (factor: number): string => `${factor.toFixed(1)}x`,
+  },
+
+  hint: {
+    rotate: 'Drag to rotate',
+    hang: 'Click a branch to hang',
+  },
+
+  stats: {
+    ornaments: 'Ornaments',
+    lights: 'Lights',
+    candles: 'Candles',
+    colourWheel: 'Color wheel',
+  },
+
+  photo: {
+    back: 'Decorate',
+    backLabel: 'Back to decorating',
+    frame: 'Frame',
+    frameLabel: (name: string): string => `${name} frame`,
+    shutter: 'Take the photo',
+    save: 'Save image',
+    copyLink: 'Copy link',
+    /** The caption under the theme name: "Fraser Fir, 48 ornaments, 400 lights". */
+    caption: (species: string, ornaments: number, lights: number): string =>
+      `${species}, ${plural(ornaments, 'ornament', 'ornaments')}, ${plural(lights, 'light', 'lights')}`,
+  },
+
+  /** Not on an approved screen. Written by the Builder in the same voice; each line is logged. */
+  added: {
+    hangTouch: 'Tap a branch to hang',
+    zoomTouch: 'Pinch to zoom',
+    linkCopied: 'Link copied',
+    linkShown: 'Copy this link to share your tree',
+    photoSaved: 'Photo saved',
+    treeFull: 'The tree is full. Take one off to hang another.',
+    startOverTitle: 'Start over',
+    startOverBody: 'This clears your tree. Undo brings it back.',
+    startOverConfirm: 'Start over',
+    startOverCancel: 'Keep decorating',
+    close: 'Close',
+    cannotDrawTitle: 'This browser cannot draw the tree',
+    cannotDrawBody: 'Open this page in a current browser to decorate your tree.',
+  },
+} as const;
+
+export type Copy = typeof copy;

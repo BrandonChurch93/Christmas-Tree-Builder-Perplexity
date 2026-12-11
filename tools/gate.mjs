@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// npm run gate -- --phase N. Runs the machine lines of a phase's gate (kit/08-BUILD-ORDER.md) and prints
+// pass or fail for each. Lines that need a person's evidence are listed, never marked passed by this script.
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { root } from './lib/load-ts.mjs';
+
+const GATES = {
+  0: { machine: [['refs'], ['check:config'], ['test'], ['build']], byHand: ['a push succeeded', 'kit/shared/ copied with its commit', 'workspace, tool and Blender records logged', 'budget logged', 'deployed or reason logged'] },
+  1: { machine: [['measure', '--cut'], ['check:config']], byHand: [] },
+  2: { machine: [['test'], ['build'], ['determinism'], ['parts'], ['measure', '--cut']], byHand: ['the blockout plays from the deployed address at the five sizes', 'the judged list is written'] },
+  3: { machine: [['measure', '--budget']], byHand: ['comparison images committed for every look key', 'Look lock written', 'reading and faults in kit/FAULTS.md'] },
+  5: { machine: [['test'], ['build'], ['hostcheck'], ['determinism'], ['parts'], ['measure', '--cut']], byHand: ['the visitor pass recorded at five sizes', 'freeze logged', 'the app opens from the deployed address'] },
+};
+
+const at = process.argv.indexOf('--phase');
+const phase = at >= 0 ? Number(process.argv[at + 1]) : NaN;
+const gate = GATES[phase];
+if (!gate) {
+  console.error(`gate: say --phase N. Phases with machine lines: ${Object.keys(GATES).join(', ')}. Phases 4, 6 and 7 are met by evidence in kit/PROGRESS.md.`);
+  process.exit(2);
+}
+const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+const results = [];
+for (const [name, ...args] of gate.machine) {
+  const label = ['npm run', name, ...(args.length ? ['--', ...args] : [])].join(' ');
+  if (!scripts[name]) {
+    results.push({ line: label, ok: false, says: 'not built yet' });
+    continue;
+  }
+  const run = spawnSync('npm', ['run', '-s', name, ...(args.length ? ['--', ...args] : [])], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const lines = `${run.stdout || ''}\n${run.stderr || ''}`.replace(/\u001b\[[0-9;]*m/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const says = name === 'test' ? lines.filter((l) => /^Tests\s/.test(l)).pop() ?? lines.pop() ?? '' : lines.pop() ?? '';
+  results.push({ line: label, ok: run.status === 0, says });
+}
+for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'}  ${r.line}: ${r.says}`);
+for (const line of gate.byHand) console.log(`by hand  ${line} (evidence goes in kit/PROGRESS.md; this script does not judge it)`);
+const failed = results.filter((r) => !r.ok);
+mkdirSync(join(root, 'out', 'work'), { recursive: true });
+writeFileSync(join(root, 'out', 'work', `gate-phase-${phase}.json`), `${JSON.stringify({ at: new Date().toISOString(), phase, green: failed.length === 0, results, byHand: gate.byHand }, null, 1)}\n`);
+if (failed.length) {
+  console.error(`gate phase ${phase}: ${failed.length} of ${results.length} machine lines FAILED`);
+  process.exit(1);
+}
+console.log(`gate phase ${phase}: ${results.length} of ${results.length} machine lines green${gate.byHand.length ? `; ${gate.byHand.length} lines need evidence by hand` : ''}`);
