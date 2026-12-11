@@ -16,6 +16,7 @@ import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
 import { createFilmDriver } from '../scenes/filmDriver';
+import { loopFrame, loopOf } from '../film/loop';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['frame-interface'] as const;
@@ -79,6 +80,11 @@ export interface CtbApi {
   moment(): (MomentReport & { lamps: number | null }) | null;
   still(spec?: StillSpec): Promise<DrawResult>;
   frame(index: number, tier?: TierName): Promise<DrawResult>;
+  /**
+   * One frame of the card's loop (src/film/loop.ts): the design shown, its tree turned as the loop turns it, before
+   * the loop's still camera. Any whole number wraps round: frame `frames` is frame 0 again.
+   */
+  loop(index: number, tier?: TierName): Promise<DrawResult & { frame: number; turn: number }>;
   film(): Record<string, unknown>;
   /** Marks of everything that decides a place (trees, strands, themes, moves, the exact maths), for comparing one machine with another. */
   places(): PlaceMarks;
@@ -303,9 +309,26 @@ export function installApi(parts: ApiParts): CtbApi {
       const shutter = film.shutterDegrees / 360 / film.fps;
       return draw(index / film.fps, shutter, config.tiers[tier].samples, index);
     },
+    async loop(index, tier = 'preview') {
+      const loop = loopOf(config);
+      if (!loop) throw new Error('no whole number of bars fits the seconds of the card, so there is no loop');
+      if (!Number.isInteger(index)) throw new Error(`loop frame ${index} is not a whole number`);
+      if (!scene.setView || !scene.view || !scene.design) throw new Error('this scene is not built from a design and cannot draw the loop');
+      // The loop is the app's own picture: the tree of the design shown, turned as the loop turns it, before the loop's still camera.
+      const at = loopFrame(loop, index, treeOf(scene.design.species, scene.design.heightFt, config.seed).height);
+      const before = scene.view;
+      scene.setView(repairView({ ...before, turn: at.turn, tilt: 0, closer: 0 }, config.catalogue, scene.design));
+      scene.fixedCamera = { position: at.camera.position, target: at.camera.target, fov: at.camera.fov, aperture: 0, focus: at.camera.focus };
+      if (driver) scene.film = null;
+      // Every frame is drawn at the scene's time 0, so nothing but the turn moves and the last frame meets the first.
+      const out = draw(0, 0, config.tiers[tier].samples, at.frame);
+      scene.fixedCamera = null;
+      scene.setView(before);
+      return { ...out, frame: at.frame, turn: at.turn };
+    },
     film() {
       // Shots, sections and cue frames are the real cut. The camera each shot will use arrives with the blockout.
-      return { ...filmOutline(timeline), cameras: driver ? 'the 21 film cameras, on the stand-in scene' : 'stand-in: the test move, not the 21 film cameras' };
+      return { ...filmOutline(timeline), loop: loopOf(config), cameras: driver ? 'the 21 film cameras, on the stand-in scene' : 'stand-in: the test move, not the 21 film cameras' };
     },
     places() {
       return placeMarks(config.catalogue, config.defaults, config.seed);

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// npm run animatic -- [--from 0] [--to 59] [--tier look] [--format preview] [--every 1] [--keep]
+// npm run animatic -- [--from 0] [--to 59] [--tier look] [--format preview] [--every 1] [--keep] [--loop [--theme scandi]]
 // The film as a silent animatic: each frame asked from the frame interface of the blockout, one by one, saved as a
 // picture and joined into one file with no sound track (kit/05-ARCHITECTURE.md, Capture). Nothing here runs on a
 // clock: frame N is frame N whenever it is asked, so a range drawn today joins a range drawn tomorrow.
 //   --from, --to   the first and the last frame, both drawn; the whole film when neither is given
 //   --every N      one frame in N, each held for N frames, for a quick look at a long range
 //   --keep         keep the pictures of the frames beside the film
+//   --loop         the card's loop instead of the film: the tree of the first view (or of --theme) turning once
+//                  before a still camera, to out/work/animatic/loop-<from>-<to>.mp4; the range is in loop frames
 // Writes out/work/animatic/animatic-<from>-<to>.mp4 and a record beside it.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,15 +21,16 @@ const arg = (name, fallback) => {
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
 const { fps, frames: total } = config.film;
 const from = Number(arg('from', '0'));
-const to = Number(arg('to', String(total - 1)));
+// The loop's length is the page's to say (the most whole bars of the film inside the card's seconds); it is asked below.
+let last = total - 1;
+let to = Number(arg('to', String(last)));
 const every = Number(arg('every', '1'));
 const tier = arg('tier', 'look');
 const format = arg('format', 'preview');
 const keep = process.argv.includes('--keep');
-if (!(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from && to < total)) {
-  console.error(`animatic: --from and --to are whole frames from 0 to ${total - 1}, the first not after the last`);
-  process.exit(1);
-}
+// --loop draws the card's loop instead of the film: the tree turning once before a still camera (src/film/loop.ts).
+const isLoop = process.argv.includes('--loop');
+const theme = arg('theme', null);
 if (!(Number.isInteger(every) && every >= 1)) {
   console.error('animatic: --every is a whole number of frames, 1 or more');
   process.exit(1);
@@ -37,19 +40,30 @@ if (!config.formats[format]) {
   process.exit(1);
 }
 
-const dir = join(root, 'out', 'work', 'animatic');
-const name = `animatic-${String(from).padStart(4, '0')}-${String(to).padStart(4, '0')}${every > 1 ? `-every${every}` : ''}`;
-const framesDir = join(dir, `${name}-frames`);
-rmSync(framesDir, { recursive: true, force: true });
-mkdirSync(framesDir, { recursive: true });
-
 const began = Date.now();
 const drawn = [];
 const cap = await openCapture({ query: `format=${format}&scene=blockout` });
+let dir, name, framesDir, rate = fps;
 try {
+  if (isLoop) {
+    const loop = await cap.page.evaluate(() => window.__CTB.film().loop);
+    if (!loop) throw new Error('the config gives the card no loop: no whole number of bars fits `card.seconds`');
+    last = loop.frames - 1;
+    rate = loop.fps;
+    if (arg('to', null) === null) to = last;
+    if (theme) await cap.page.evaluate((t) => window.__CTB.setTheme(t), theme);
+  }
+  if (!(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from && to <= last)) {
+    throw new Error(`--from and --to are whole frames from 0 to ${last}, the first not after the last`);
+  }
+  dir = join(root, 'out', 'work', 'animatic');
+  name = `${isLoop ? 'loop' : 'animatic'}-${String(from).padStart(4, '0')}-${String(to).padStart(4, '0')}${every > 1 ? `-every${every}` : ''}`;
+  framesDir = join(dir, `${name}-frames`);
+  rmSync(framesDir, { recursive: true, force: true });
+  mkdirSync(framesDir, { recursive: true });
   let n = 0;
   for (let f = from; f <= to; f += every) {
-    const res = await cap.page.evaluate(({ f, tier }) => window.__CTB.frame(f, tier), { f, tier });
+    const res = await cap.page.evaluate(({ f, tier, isLoop }) => (isLoop ? window.__CTB.loop(f, tier) : window.__CTB.frame(f, tier)), { f, tier, isLoop });
     await savePng(cap.page, join(framesDir, `${String(n).padStart(5, '0')}.png`));
     drawn.push({ frame: f, hash: res.hash });
     n += 1;
@@ -63,14 +77,14 @@ try {
 // One picture stream and nothing else: -an leaves the file without a sound track.
 const out = join(dir, `${name}.mp4`);
 const ff = spawnSync('ffmpeg', [
-  '-y', '-loglevel', 'error', '-framerate', `${fps}/${every}`, '-i', join(framesDir, '%05d.png'),
-  '-an', '-r', String(fps), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', out,
+  '-y', '-loglevel', 'error', '-framerate', `${rate}/${every}`, '-i', join(framesDir, '%05d.png'),
+  '-an', '-r', String(rate), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', out,
 ], { encoding: 'utf8' });
 if (ff.status !== 0) {
   console.error(`animatic: the frames are in ${framesDir}, but joining them failed: ${ff.error?.message ?? ff.stderr}`);
   process.exit(1);
 }
 if (!keep) rmSync(framesDir, { recursive: true, force: true });
-const record = { at: new Date().toISOString(), out, from, to, every, tier, format, fps, sound: 'none', seconds: (Date.now() - began) / 1000, frames: drawn };
+const record = { at: new Date().toISOString(), what: isLoop ? 'the loop of the card' : 'the film', out, from, to, every, tier, format, fps: rate, sound: 'none', seconds: (Date.now() - began) / 1000, frames: drawn };
 writeFileSync(join(dir, `${name}.json`), `${JSON.stringify(record, null, 1)}\n`);
-console.log(`animatic: ${drawn.length} frames (${from} to ${to}${every > 1 ? `, one in ${every}` : ''}) at ${config.formats[format].width} x ${config.formats[format].height}, ${tier} tier, no sound, in ${record.seconds.toFixed(0)} s: ${out}`);
+console.log(`animatic: ${isLoop ? 'the loop, ' : ''}${drawn.length} frames (${from} to ${to}${every > 1 ? `, one in ${every}` : ''}) at ${config.formats[format].width} x ${config.formats[format].height}, ${tier} tier, no sound, in ${record.seconds.toFixed(0)} s: ${out}`);

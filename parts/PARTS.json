@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "7fedbbede294ea95be0e1da8e2fafcc00b95a75c9627bd282ae6ec76317d828f",
+   "standInHash": "40ee691e9f9af16a45c3d42ce070820e895581f699399f1b1ac931e61f2f1c6c",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -1413,7 +1413,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "fe2c180fb01a078735197e76baabf1f8eb40d2a30285795791f5ded20f98561c",
+   "standInHash": "9ea7f2b0690e9a78a049c27b7efa8093b425fe7460d9243c1e25a9768bd66ce6",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {

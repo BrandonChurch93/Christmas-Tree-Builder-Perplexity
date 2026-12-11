@@ -30,6 +30,11 @@ export interface FilmLook {
   snow: string | null;
   bulb: string | null;
   motion: string | null;
+  /**
+   * A change of design laid over the theme by the app's own edit rule, when a look of the cut is a design the
+   * catalogue can give and no theme holds it: fields of a design by name. Null: the theme as it is.
+   */
+  edit: Readonly<Record<string, string | number>> | null;
   /** The strand as it is lit. Empty: no bulb is on. A null colour is the theme's own. */
   strands: LookStrand[];
   /** The share of the theme's ornaments that hang, from the bottom up. */
@@ -58,6 +63,9 @@ const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 
 const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
+
+/** The Light line of S17 in the cut (cut/SHOTS.md), as far as the strand goes. */
+export const CABIN_LIGHT = 'cool white lights twinkle';
 
 /**
  * The catalogue entry a cue names: the one whose whole name the cue's words hold, the longest when several do. With
@@ -101,6 +109,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     snow: null,
     bulb: null,
     motion: null,
+    edit: null,
     strands: [{ colour: null, from: 0, to: 1 }],
     ornaments: 1,
     garland: true,
@@ -122,6 +131,18 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     look.strands = k >= 1 || before === now ? [{ colour: now, from: 0, to: 1 }] : k <= 0 ? [{ colour: before, from: 0, to: 1 }] : [{ colour: now, from: 0, to: k }, { colour: before, from: k, to: 1 }];
   };
   /** A room's own theme: the first of the catalogue set in that room. */
+  // The cabin's lights as the cut asks for them (S17, Light), which no theme of the catalogue holds: the colour set
+  // and the motion the words name, on the strand of the default theme, since the cabin theme's own is two dozen candles.
+  const cabinLights = (): Record<string, string | number> => {
+    const colour = namedIn(CABIN_LIGHT, cat.lightColours);
+    const motion = namedIn(CABIN_LIGHT, cat.lightMotions);
+    const strand = cat.themes.find((t) => t.id === config.defaults.theme);
+    return {
+      ...(colour ? { lightColour: colour.id } : {}),
+      ...(motion ? { motion: motion.id } : {}),
+      ...(strand ? { bulb: strand.bulb, lights: strand.lights } : {}),
+    };
+  };
   const themeOfRoom = (room: string): string => cat.themes.find((t) => t.room === room)?.id ?? config.defaults.theme;
 
   switch (shot.code) {
@@ -218,11 +239,12 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       break;
     case 'S17':
       look.theme = themeOfRoom(look.room);
-      look.motion = 'twinkle';
+      look.edit = cabinLights();
       break;
     case 'S18':
       // Bare needles, a dusting, heavy snow, then the hush: one snow level a cue, the last one held.
       look.theme = themeOfRoom(look.room);
+      look.edit = cabinLights();
       look.snow = cat.snow[Math.min(Math.max(0, index), cat.snow.length - 1)]!.id;
       look.lift = index > 0 && index < cat.snow.length ? 0.4 * decay(age, 6) : 0;
       break;

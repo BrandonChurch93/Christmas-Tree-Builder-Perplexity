@@ -12,7 +12,7 @@ import { type Timeline, shotAtFrame } from '../film/timeline';
 import { BULB_FLOATS } from '../world/lights/strand';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { firstViewCamera } from './blockout';
-import { editDesign } from './edits';
+import { editDesign, type Edit } from './edits';
 import { frameTree } from './framing';
 import type { Moment, StrandShown } from './playing';
 import { themeDesign } from './themes';
@@ -89,12 +89,14 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
   const view0 = openingView(cat);
 
   const designOf = (look: FilmLook): { key: string; design: Design } => {
-    const key = `${look.theme}|${look.species ?? ''}|${look.snow ?? ''}|${look.bulb ?? ''}|${look.motion ?? ''}|${look.room}`;
+    const key = `${look.theme}|${look.species ?? ''}|${look.snow ?? ''}|${look.bulb ?? ''}|${look.motion ?? ''}|${look.room}|${look.edit ? JSON.stringify(look.edit) : ''}`;
     let d = designs.get(key);
     if (!d) {
       d = themeDesign(look.theme, cat, config.defaults, config.seed);
       // Another tree is an edit as the app makes it: each ornament goes to where it hung.
       if (look.species && look.species !== d.species) d = editDesign(d, { species: look.species }, cat, config.defaults, config.seed).design;
+      // A look the catalogue gives as a design and not as a theme goes through the same edit rule.
+      if (look.edit) d = editDesign(d, look.edit as Edit, cat, config.defaults, config.seed).design;
       d = { ...d, snow: look.snow ?? d.snow, bulb: look.bulb ?? d.bulb, motion: look.motion ?? d.motion, room: look.room };
       designs.set(key, d);
     }
