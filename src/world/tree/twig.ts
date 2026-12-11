@@ -138,7 +138,8 @@ const SECTION: readonly (readonly [number, number, number, number, number])[] = 
 // A needle leaves the twig from a narrow foot, is widest a third of the way along, and narrows a little to a blunt tip.
 const rings = (): readonly (readonly [number, number])[] => {
   const S = lookSettings.fraser.needleShape;
-  return [[0, S.foot], [0.07, 0.5 + 0.5 * S.foot], [0.3, 1], [0.8, 0.5 + 0.5 * S.tip], [1, S.tip]];
+  // Parallel sides to four fifths of the length, then a blunt point over the last fifth.
+  return [[0, S.foot], [0.07, 0.5 + 0.5 * S.foot], [0.3, 1], [0.8, 0.94], [1, S.tip]];
 };
 
 function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
@@ -163,9 +164,11 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
     // they would and are shorter, so the top of the twig is a low brush.
     const onTop = Math.max(sn, 0);
     const outSide = cs * (sn < 0 ? 1.3 : 1);
-    const outUp = (sn > 0 ? sn * F.combLift : sn * 0.15) + F.combUp;
+    // No two needles leave in quite the same plane.
+    const outUp = (sn > 0 ? sn * F.combLift : sn * 0.15) + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
-    const sweep = (lerp(F.sweep[0], F.sweep[1], t * t) + (r3 - 0.5) * 12) * RAD;
+    // A needle on top of the shoot lies more along it.
+    const sweep = (lerp(F.sweep[0], F.sweep[1], t * t) * (1 - F.topAlong * onTop) + (r3 - 0.5) * F.sweepJitter[0]) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
     // Shorter at the base and at the tip of the shoot.
     const shape = 0.72 + 0.28 * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
@@ -215,7 +218,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
       for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), tip);
     } else if (level === 1) {
       const first = m.count;
-      const rows: readonly (readonly [number, number])[] = [[0, F.needleShape.foot], [0.35, 1], [1, F.needleShape.tip]];
+      const rows: readonly (readonly [number, number])[] = [[0, F.needleShape.foot], [0.35, 1], [1, 0.5 + 0.5 * F.needleShape.tip]];
       for (const [u, wide] of rows) {
         const f = frame(u);
         // A flat needle's third number is half its width there, in metres: the drawing gives it thickness edge on.
@@ -304,6 +307,11 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): T
       const around = level === 0 ? 7 : 4;
       const rings = level === 0 ? 5 : 3;
       bud(m, tip, s.along, r, around, rings, 0.5);
+      // Close up a bud is a cluster: two smaller scales sit beside the middle one.
+      if (level === 0) {
+        bud(m, add(add(tip, s.side, r * 0.95), s.along, -r * 0.5), unit(add(scale(s.along, 1), s.side, 0.5)), r * 0.72, 5, 3, 0.3);
+        bud(m, add(add(tip, s.side, -r * 0.9), s.along, -r * 0.6), unit(add(scale(s.along, 1), s.side, -0.55)), r * 0.66, 5, 3, 0.8);
+      }
     }
   });
   return {

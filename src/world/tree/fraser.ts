@@ -189,15 +189,18 @@ void main() {
     // The pale foot of the needle, where it joins the twig.
     albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
     gloss = uGloss.z * uShine * mix(0.35, 1.0, isTop);
-    stripe = uGloss.x * uShine * isTop * (1.0 - smoothstep(0.25, 0.8, across));
+    // The shine is a thin line down the middle of the upper side, as on T1c.
+    stripe = uGloss.x * uShine * isTop * (1.0 - smoothstep(0.1, 0.38, across));
     through = uThroughShare;
     sheen = isTop;
     // The pale centre line of a far shoot: its stem and the pale feet of its needles.
     if (card) albedo = mix(albedo * cardTone, uCardLine, cardLine * uCard.w * mix(0.5, 1.0, isTop));
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
-    float ring = 0.5 + 0.5 * sin(along * 420.0 + vNeedle.x * 12.566);
-    albedo = mix(uStemDark, uStem, 0.6 + 0.4 * ring * ring);
+    // Woody and grey brown at the foot of the twig, yellow green on its young shoots, with the small dark scars
+    // old needles leave.
+    float scar = step(0.84, fract(sin(dot(floor(vec2(along * 120.0, vNeedle.x * 9.0)), vec2(12.9898, 78.233))) * 43758.5453));
+    albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.35 * scar);
     gloss = 0.04;
   } else {
     albedo = uBud * (0.7 + 0.6 * vNeedle.w);

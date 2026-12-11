@@ -111,18 +111,22 @@ export const lookSettings = {
      * as long as its stem is thick, with a blunt notched tip (kit/02-SUBJECT.md: 12 to 25 mm long, flat).
      */
     needleLength: [0.016, 0.021],
-    needleWidth: 0.0023,
+    needleWidth: 0.0019,
     needleThick: 0.0009,
     /** How wide a needle is along its length, as shares of its width: a narrow foot, parallel sides, a blunt tip. */
-    needleShape: { foot: 0.42, tip: 0.8 },
+    needleShape: { foot: 0.42, tip: 0.36 },
     /** How far a needle is turned about its own length, either way; 0 is every flat top looking the same way. */
     twist: 0.4,
     /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */
-    sweep: [74, 54],
+    sweep: [56, 44],
+    /** How much one needle's lean differs from the next, in degrees, and how far it leaves the comb's plane. */
+    sweepJitter: [18, 0.2],
+    /** How much less a needle on top of the shoot leans away from it: it lies along the stem. */
+    topAlong: 0.4,
     /** How much a needle bows upward along its length, as a share of its length. */
-    bow: [0.02, 0.1],
+    bow: [0.03, 0.14],
     /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
-    curl: [0.04, 0.14],
+    curl: [0.07, 0.22],
     /**
      * How the needles stand round a shoot (T1c, M1): a flat comb to the sides and shorter needles on top. How much
      * of its upward lean a needle on top keeps, the lift every needle has, and how much shorter a needle on top is.
@@ -136,8 +140,8 @@ export const lookSettings = {
     budRadius: 0.002,
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
-      { density: 1000, widen: 1 },
-      { density: 850, widen: 1.1 },
+      { density: 880, widen: 1 },
+      { density: 760, widen: 1.1 },
       { density: 110, widen: 5.5 },
     ] as readonly TwigLevelRule[],
     /**
@@ -163,7 +167,7 @@ export const lookSettings = {
       pale: [1.2, 1.0],
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
-    thin: { density: 500, widen: 1.5 } as TwigLevelRule,
+    thin: { density: 460, widen: 1.5 } as TwigLevelRule,
     /**
      * A twig is drawn in full when a needle is this many pixels wide, lighter above the second number, and as thin
      * needles above the third. Only below the third, where a needle is finer than about a pixel, is it a card.
@@ -227,14 +231,14 @@ export const lookSettings = {
       under: [0.036, 0.062, 0.038] as Rgb,
       band: [0.19, 0.23, 0.2] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.15, 0.118, 0.07] as Rgb,
-      stemDark: [0.032, 0.025, 0.02] as Rgb,
+      stem: [0.16, 0.145, 0.07] as Rgb,
+      stemDark: [0.085, 0.07, 0.058] as Rgb,
       bud: [0.17, 0.08, 0.03] as Rgb,
     },
     /** The glossy stripe along the top of a needle, and the plain highlight. */
-    stripe: 0.05,
+    stripe: 0.3,
     stripePower: 70,
-    gloss: 0.12,
+    gloss: 0.1,
     glossPower: 26,
     /** How much of the stripe and the highlight each level of detail keeps: small far needles would sparkle. */
     shine: [1, 0.3, 0.16],
@@ -256,7 +260,7 @@ export const lookSettings = {
      * The sheen on the glossy upper side of a needle: how strong the broad shine from a light is, and how much of
      * the sky above the upper side mirrors at a low angle.
      */
-    sheen: { light: 0.13, sky: 0.05 },
+    sheen: { light: 0.035, sky: 0.03 },
     /** A flat needle seen edge on still shows this share of its width: its thickness. */
     edgeOn: 0.45,
   },
