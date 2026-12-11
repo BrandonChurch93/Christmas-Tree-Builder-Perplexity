@@ -85,6 +85,8 @@ export const lookSettings = {
       twigUp: 0.4,
       parts: 6,
       bareLeader: true,
+      hangOutside: 0.59,
+      hangOnTwigs: true,
     },
     /** The bark of the limbs and the trunk: its two browns, how dark it is deep in the crown, how rough it is. */
     bark: {
@@ -118,8 +120,8 @@ export const lookSettings = {
     budRadius: 0.0023,
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
-      { density: 1050, widen: 1 },
-      { density: 800, widen: 1.1 },
+      { density: 1500, widen: 1.1 },
+      { density: 1050, widen: 1.35 },
       { density: 110, widen: 5.5 },
     ] as readonly TwigLevelRule[],
     /**
@@ -140,10 +142,10 @@ export const lookSettings = {
       line: 0.75,
       lineColour: [0.1, 0.105, 0.06] as Rgb,
       /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
-      tip: [0.085, 0.115, 0.085] as Rgb,
+      tip: [0.1, 0.125, 0.075] as Rgb,
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
-    thin: { density: 420, widen: 1.6 } as TwigLevelRule,
+    thin: { density: 520, widen: 2 } as TwigLevelRule,
     /**
      * A twig is drawn in full when a needle is this many pixels wide, lighter above the second number, and as thin
      * needles above the third. Only below the third, where a needle is finer than about a pixel, is it a card.
@@ -154,7 +156,7 @@ export const lookSettings = {
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 6,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
-    midMost: 180,
+    midMost: 150,
     /** No more twigs than this are thin needles, nearest first; only past it does a twig with visible needles become a card. */
     thinMost: 800,
     /** The share of those three counts kept when a quality level asks for no detail at all. */
@@ -184,6 +186,8 @@ export const lookSettings = {
     ] as readonly FillSpray[],
     /** A fill spray is shorter near the trunk line: this share of its length at the trunk, whole at this many metres out. */
     fillNarrow: [0.3, 0.42],
+    /** A grown twig nearer the trunk line than this share of the outline at its height has no sprays beside it: a fir is bare inside. */
+    bareInside: 0.42,
     /**
      * Limbs differ: a patch of the crown (an eighth of the way round, this many metres of height) has all its fill
      * sprays this much shorter or longer, and swept this many degrees more or less upward, than the next patch.
@@ -193,12 +197,12 @@ export const lookSettings = {
     patchLift: 14,
     colour: {
       top: [0.019, 0.043, 0.017] as Rgb,
-      topYoung: [0.036, 0.07, 0.032] as Rgb,
-      under: [0.028, 0.058, 0.036] as Rgb,
-      band: [0.105, 0.14, 0.125] as Rgb,
+      topYoung: [0.05, 0.084, 0.03] as Rgb,
+      under: [0.036, 0.062, 0.038] as Rgb,
+      band: [0.1, 0.135, 0.108] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.105, 0.064, 0.036] as Rgb,
-      stemDark: [0.05, 0.03, 0.02] as Rgb,
+      stem: [0.066, 0.05, 0.038] as Rgb,
+      stemDark: [0.032, 0.025, 0.02] as Rgb,
       bud: [0.17, 0.08, 0.03] as Rgb,
     },
     /** The glossy stripe along the top of a needle, and the plain highlight. */
@@ -210,11 +214,25 @@ export const lookSettings = {
     shine: [1, 0.3, 0.16],
     /** How much of the light behind a needle comes through it. */
     throughShare: 0.45,
-    /** How dark the crown is at the trunk, as a share of the light at the outline. */
-    innerShade: 0.1,
-    /** How much the crown shades its far side from each light (0 none, 1 all), and how much one twig is darker than the next. */
+    /** The light left where no sky is seen at all, as a share of the open sky's, and the same for a light. */
+    innerShade: 0.06,
+    innerLit: 0.03,
+    /** How much of the crown's own shade is used (0 none, 1 all), and how much one twig is darker than the next. */
     crownShade: 1,
-    twigShade: 0.65,
+    twigShade: 0.3,
+    /**
+     * The crown's own shade (src/world/tree/shade.ts): the side of a box in metres, how much a metre of twig in a
+     * box blocks, how many boxes a line skips before it counts twigs (a twig does not shade itself), and the
+     * blocking past which a line is taken as dark.
+     */
+    shade: { cell: 0.05, block: 9, clear: 1, deep: 6 },
+    /**
+     * The sheen on the glossy upper side of a needle: how strong the broad shine from a light is, and how much of
+     * the sky above the upper side mirrors at a low angle.
+     */
+    sheen: { light: 0.07, sky: 0.07 },
+    /** A flat needle seen edge on still shows this share of its width: its thickness. */
+    edgeOn: 0.45,
   },
   /**
    * The light the tree takes from each room until the rooms carry baked probes (kit/03-METHOD.md, The rooms).

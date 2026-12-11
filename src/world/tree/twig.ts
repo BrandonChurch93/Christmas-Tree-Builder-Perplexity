@@ -13,7 +13,7 @@ export interface TwigModel {
   normal: Float32Array;
   /** The direction a needle or a stem runs in, at each corner. */
   axis: Float32Array;
-  /** Across (-1 to 1), along (0 to 1), side (1 top, -1 underside, 0 edge), and a number from 0 to 1 that differs by needle. */
+  /** Across (-1 to 1), along (0 to 1), side (1 top, -1 underside, 0 edge; on a flat needle half its width there, in metres), and a number from 0 to 1 that differs by needle. */
   needle: Float32Array;
   /** 0 a closed needle, 1 a flat needle, 2 stem, 3 bud. */
   kind: Float32Array;
@@ -214,8 +214,9 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
       const rows: readonly (readonly [number, number])[] = [[0, 0.36], [0.4, 1], [1, 0.56]];
       for (const [u, wide] of rows) {
         const f = frame(u);
-        m.corner(add(f.c, f.w, -half * wide), f.n, f.a, -1, u, 0, seed, KIND_FLAT_NEEDLE);
-        m.corner(add(f.c, f.w, half * wide), f.n, f.a, 1, u, 0, seed, KIND_FLAT_NEEDLE);
+        // A flat needle's third number is half its width there, in metres: the drawing gives it thickness edge on.
+        m.corner(add(f.c, f.w, -half * wide), f.n, f.a, -1, u, half * wide, seed, KIND_FLAT_NEEDLE);
+        m.corner(add(f.c, f.w, half * wide), f.n, f.a, 1, u, half * wide, seed, KIND_FLAT_NEEDLE);
       }
       for (let r = 0; r < 2; r += 1) {
         const a = first + r * 2;
@@ -225,8 +226,8 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
     } else {
       const f0 = frame(0);
       const f1 = frame(1);
-      const a = m.corner(add(f0.c, f0.w, -half), f0.n, f0.a, -1, 0, 0, seed, KIND_FLAT_NEEDLE);
-      const b = m.corner(add(f0.c, f0.w, half), f0.n, f0.a, 1, 0, 0, seed, KIND_FLAT_NEEDLE);
+      const a = m.corner(add(f0.c, f0.w, -half), f0.n, f0.a, -1, 0, half, seed, KIND_FLAT_NEEDLE);
+      const b = m.corner(add(f0.c, f0.w, half), f0.n, f0.a, 1, 0, half, seed, KIND_FLAT_NEEDLE);
       const c = m.corner(f1.c, f1.n, f1.a, 0, 1, 0, seed, KIND_FLAT_NEEDLE);
       m.tri(a, b, c);
     }

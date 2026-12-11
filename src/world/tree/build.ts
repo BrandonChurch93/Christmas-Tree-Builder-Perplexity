@@ -27,7 +27,7 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
   if (blades) standIn.group.remove(blades);
   const real = buildFraserTwigs(tree, lookSettings.fraser.modelSeed, light);
   standIn.group.add(real.mesh);
-  const bark = barkFor(tree, light);
+  const bark = barkFor(tree, light, real.shade);
   const limbs = standIn.group.getObjectByName('tree limbs (stand-in)') as THREE.Mesh | undefined;
   if (limbs) {
     limbs.material = bark.material;

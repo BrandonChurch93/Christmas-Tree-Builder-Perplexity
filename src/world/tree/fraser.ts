@@ -8,6 +8,7 @@ import * as exact from '../../core/exact';
 import { lookSettings, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { reachAt, TWIG_FLOATS, type GrownTree } from './grow';
+import { crownShade, shadeAt, type CrownShade } from './shade';
 import { makeTwig, type TwigModel } from './twig';
 
 /** Twigs in a row of the twig texture and of a list texture. */
@@ -15,6 +16,7 @@ const ROW = 64;
 
 const VERT = /* glsl */ `
 uniform sampler2D tTwigs;
+uniform float uEdgeOn;
 uniform sampler2D tList;
 uniform float uModelLength;
 attribute vec3 aAxis;
@@ -26,15 +28,16 @@ varying vec3 vAxis;
 varying vec4 vNeedle;
 varying float vKind;
 varying vec3 vTwig;
-varying vec3 vCrown;
+varying vec4 vLit;
+varying vec2 vOpen; // how much of the sky this place sees, and how far along its shoot it is
 float hash(uint x) {
   x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
   return float(x >> 8) / 16777216.0;
 }
 void main() {
   int id = int(texelFetch(tList, ivec2(gl_InstanceID % ${ROW}, gl_InstanceID / ${ROW}), 0).r + 0.5);
-  vec4 a = texelFetch(tTwigs, ivec2((id % ${ROW}) * 2, id / ${ROW}), 0);
-  vec4 b = texelFetch(tTwigs, ivec2((id % ${ROW}) * 2 + 1, id / ${ROW}), 0);
+  vec4 a = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4, id / ${ROW}), 0);
+  vec4 b = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 1, id / ${ROW}), 0);
   vec3 dir = b.xyz;
   vec3 level = abs(dir.y) > 0.999 ? vec3(1.0, 0.0, 0.0) : normalize(cross(dir, vec3(0.0, 1.0, 0.0)));
   vec3 up = cross(level, dir);
@@ -50,9 +53,27 @@ void main() {
   vKind = aKind;
   // The last number of a twig holds how far out in the crown it is, and 2 more when it stands at a limb's tip.
   float tipTwig = step(1.5, b.w);
-  vTwig = vec3(b.w - 2.0 * tipTwig, hash(uint(id)), hash(uint(id) + 977u));
-  // The way out of the crown at this twig: away from the trunk and a little up.
-  vCrown = turn * vec3(a.x, 0.3 * length(a.xz), a.z);
+  vTwig = vec3(tipTwig, hash(uint(id)), hash(uint(id) + 977u));
+  // The crown's own shade at this twig: what the twigs between it and each light let through, and how much of
+  // the sky it sees at its base and at its tip.
+  vLit = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 2, id / ${ROW}), 0);
+  vec4 sky = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 3, id / ${ROW}), 0);
+  float onTwig = clamp(dot(local - a.xyz, dir) / max(a.w, 1e-4), 0.0, 1.0);
+  vOpen = vec2(mix(sky.x, sky.y, onTwig), clamp(position.y / uModelLength, 0.0, 1.0));
+  // A flat needle has thickness: seen edge on it keeps a share of its width, turned toward the lens.
+  if (aKind > 0.5 && aKind < 1.5 && aNeedle.z > 0.0) {
+    vec3 along = normalize(vAxis);
+    vec3 wide = normalize(cross(along, normalize(vNormal)));
+    float half_ = aNeedle.z * size * aNeedle.x;
+    vec3 middle = world.xyz - wide * half_;
+    vec3 flat_ = cross(along, normalize(cameraPosition - middle));
+    float fl = length(flat_);
+    if (fl > 1e-4) {
+      flat_ /= fl;
+      float seen = dot(wide, flat_);
+      world.xyz += flat_ * (seen >= 0.0 ? 1.0 : -1.0) * half_ * max(uEdgeOn - abs(seen), 0.0);
+    }
+  }
   gl_Position = projectionMatrix * viewMatrix * world;
   // Buds sit at the tips of limbs only: on any other twig the bud is not drawn.
   if (aKind > 2.5 && aKind < 3.5 && tipTwig < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -69,7 +90,8 @@ uniform vec3 uStemDark;
 uniform vec3 uBud;
 uniform vec4 uGloss; // stripe, stripe power, gloss, gloss power
 uniform float uThroughShare;
-uniform float uInner;
+uniform vec2 uInner; // the light left where no sky is seen, and where a light is hidden
+uniform vec2 uSheen; // the broad shine from a light, and how much sky the upper side mirrors
 uniform float uLevel;
 uniform float uShine;
 uniform vec4 uCard;
@@ -86,11 +108,11 @@ varying vec3 vAxis;
 varying vec4 vNeedle;
 varying float vKind;
 varying vec3 vTwig;
-varying vec3 vCrown;
-uniform vec2 uCrown; // how much the far side of the crown is shaded from a light, and how much twigs differ
+varying vec4 vLit;
+varying vec2 vOpen;
+uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
 void main() {
   vec3 N = normalize(vNormal);
-  vec3 C = normalize(vCrown + vec3(0.0, 1e-4, 0.0));
   vec3 T = normalize(vAxis);
   vec3 V = normalize(cameraPosition - vWorld);
   float side = vNeedle.z;
@@ -141,13 +163,15 @@ void main() {
   float gloss = 0.0;
   float stripe = 0.0;
   float through = 0.0;
+  float sheen = 0.0;
   if (needle) {
     // Colour by age: a twig is a little younger or older than the next, and so is a needle; young growth is at the tip.
     // On a far card along runs along the shoot, so the tip of a spray is its palest part, as on T1.
-    float young = card ? clamp(0.3 * vTwig.y + 1.1 * along - 0.5, 0.0, 1.0) : clamp(0.55 * vTwig.y + 0.35 * vNeedle.w + 0.25 * along - 0.3, 0.0, 1.0);
+    // On real needles the youngest are those toward the tip of their shoot, most of all on a twig at a limb's tip.
+    float young = card ? clamp(0.3 * vTwig.y + 1.1 * along - 0.5, 0.0, 1.0) : clamp(vOpen.y * vOpen.y * (0.6 + 0.4 * vTwig.x) + 0.3 * vTwig.y + 0.2 * vNeedle.w - 0.25, 0.0, 1.0);
     vec3 top = mix(uTop, card ? uCardTip : uTopYoung, young);
     float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
-    vec3 under = mix(uUnder, uBand, bands * (card ? 0.3 : 0.85));
+    vec3 under = mix(uUnder, uBand, bands * (card ? 0.55 : 0.9));
     float isTop = smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);
     // The pale foot of the needle, where it joins the twig.
@@ -155,6 +179,7 @@ void main() {
     gloss = uGloss.z * uShine * mix(0.35, 1.0, isTop);
     stripe = uGloss.x * uShine * isTop * (1.0 - smoothstep(0.25, 0.8, across));
     through = uThroughShare;
+    sheen = isTop;
     // The pale centre line of a far shoot: its stem and the pale feet of its needles.
     if (card) albedo = mix(albedo * cardTone, uCardLine, cardLine * uCard.w * mix(0.5, 1.0, isTop));
   } else if (vKind < 2.5) {
@@ -166,18 +191,22 @@ void main() {
     albedo = uBud * (0.7 + 0.6 * vNeedle.w);
     gloss = 0.5;
   }
-  // Shade inside the crown, and under the brush of a twig.
-  float depth = mix(uInner, 1.0, vTwig.x * sqrt(vTwig.x));
-  float shade = depth * (needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7);
+  // Shade under the brush of a twig.
+  float shade = needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7;
   // One twig stands in the shade of its neighbours more than the next.
   shade *= mix(1.0, mix(0.3, 1.0, vTwig.z * vTwig.z), uCrown.y);
-  vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y) * albedo;
+  // The sky this place sees, through the crown's own twigs.
+  float open = mix(uInner.x, 1.0, mix(1.0, vOpen.x, uCrown.x));
+  vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y) * albedo * open;
+  // The glossy upper side mirrors the sky at a low angle: a lit spray reads silver green.
+  float graze = 1.0 - max(dot(N, V), 0.0);
+  light += uSkyUp * (uSheen.y * sheen * graze * graze * graze * open);
   for (int i = 0; i < 4; i += 1) {
     vec3 toLight = uLightAt[i] - vWorld;
     float far = max(dot(toLight, toLight), 0.09);
     vec3 L = toLight * inversesqrt(dot(toLight, toLight));
-    // The crown shades its own far side from a light: a twig is lit by the lights its side of the tree looks at.
-    vec3 E = uLightColour[i] / far * mix(1.0, smoothstep(-0.3, 0.6, dot(C, L)), uCrown.x);
+    // The crown shades itself from a light: what arrives is what the twigs on the way let through.
+    vec3 E = uLightColour[i] / far * mix(uInner.y, 1.0, mix(1.0, vLit[i], uCrown.x));
     float facing = dot(N, L);
     vec3 H = normalize(L + V);
     float lit = max(facing * 0.8 + 0.2, 0.0);
@@ -186,6 +215,10 @@ void main() {
     float th = dot(T, H);
     c += vec3(stripe * pow(sqrt(max(1.0 - th * th, 0.0)), uGloss.y) * max(facing, 0.0));
     c += vec3(gloss * pow(max(dot(N, H), 0.0), uGloss.w) * step(0.0, facing));
+    // The broad shine: the eighth power, by three squarings.
+    float nh = max(dot(N, H), 0.0);
+    nh *= nh; nh *= nh; nh *= nh;
+    c += vec3(uSheen.x * sheen * nh * max(facing, 0.0));
     light += E * c;
   }
   gl_FragColor = vec4(light * shade * uLevel, alpha);
@@ -271,7 +304,10 @@ export function drawnTwigs(tree: GrownTree): Float32Array {
       const sl = exact.sin(lift);
       const q = (n + i * fill.length + k) * TWIG_FLOATS;
       // Near the leader the crown is narrow, and its sprays are short with it.
-      const len = tree.twigs[o + 6]! * f.length * reach * Math.min(1, F.fillNarrow[0] + exact.hypot(tree.twigs[o]!, tree.twigs[o + 2]!) / F.fillNarrow[1]);
+      // Deep inside the crown a fir is bare: a grown twig nearer the trunk than a share of the outline has no sprays beside it.
+      const outAt = exact.hypot(tree.twigs[o]!, tree.twigs[o + 2]!);
+      const bare = outAt < F.bareInside * reachAt(tree, tree.twigs[o + 1]!);
+      const len = bare ? 0 : tree.twigs[o + 6]! * f.length * reach * Math.min(1, F.fillNarrow[0] + outAt / F.fillNarrow[1]);
       // A spray leaves the grown twig a little way along it, or an earlier spray of the same twig near its end,
       // so that sprays climb one from another toward the tier above.
       const parent = f.on === undefined ? o : (n + i * fill.length + f.on) * TWIG_FLOATS;
@@ -315,6 +351,11 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   for (let i = 0; i < count; i += 1) {
     const o = i * TWIG_FLOATS;
     const half = twigs[o + 6]! / 2;
+    // A spray with no length (deep inside the crown, where a fir is bare) is not drawn.
+    if (half === 0) {
+      out[i] = LEVEL_NONE;
+      continue;
+    }
     const px = twigs[o]! + twigs[o + 3]! * half;
     const py = twigs[o + 1]! + twigs[o + 4]! * half;
     const pz = twigs[o + 2]! + twigs[o + 5]! * half;
@@ -372,10 +413,37 @@ export interface FraserTwigs {
   perTwig: [number, number, number];
   /** Triangles of one twig drawn as thin needles, averaged over the variants. */
   perTwigThin: number;
+  /** The crown's own shade, for whatever else stands in it (the limbs): how much of each light and of the sky arrives. */
+  shade: ShadeTextures;
   setLevel(level: number): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
   dispose(): void;
+}
+
+/** The crown's own shade as two pictures in depth, with the corner and the size in metres of the room they fill. */
+export interface ShadeTextures {
+  lit: THREE.Data3DTexture;
+  sky: THREE.Data3DTexture;
+  min: THREE.Vector3;
+  size: THREE.Vector3;
+}
+
+/** The shade pictures of a crown. Left out, a single box that shades nothing. */
+export function shadeTextures(shade?: CrownShade): ShadeTextures {
+  const s: CrownShade = shade ?? { min: [0, 0, 0], cell: 1, nx: 1, ny: 1, nz: 1, sky: new Uint8Array([255]), lit: new Uint8Array([255, 255, 255, 255]) };
+  const lit = new THREE.Data3DTexture(s.lit, s.nx, s.ny, s.nz);
+  lit.format = THREE.RGBAFormat;
+  const sky = new THREE.Data3DTexture(s.sky, s.nx, s.ny, s.nz);
+  sky.format = THREE.RedFormat;
+  for (const t of [lit, sky]) {
+    t.type = THREE.UnsignedByteType;
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.unpackAlignment = 1;
+    t.needsUpdate = true;
+  }
+  return { lit, sky, min: new THREE.Vector3(s.min[0], s.min[1], s.min[2]), size: new THREE.Vector3(s.nx * s.cell, s.ny * s.cell, s.nz * s.cell) };
 }
 
 /** The light a needle is drawn in: a sky above and below, and four lights with their places. */
@@ -427,7 +495,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const room = light;
   const count = twigs.length / TWIG_FLOATS;
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const data = new Float32Array(ROW * 2 * rows * 4);
+  // The crown's own shade, from these twigs and this light. Twigs that are not a crown shade nothing.
+  const shadow = crown ? crownShade(twigs, light.lights.map((l) => l.at)) : undefined;
+  const data = new Float32Array(ROW * 4 * rows * 4);
   const variantOf = new Uint8Array(count);
   for (let i = 0; i < count; i += 1) {
     const o = i * TWIG_FLOATS;
@@ -435,11 +505,18 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const y = twigs[o + 1]!;
     const z = twigs[o + 2]!;
     const depth = Math.min(1, depthOf(x, y, z));
-    data.set([x, y, z, twigs[o + 6]!, twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!, exact.pow(depth, 1.6) + (!tips || tips[i] === 1 ? 2 : 0)], i * 8);
+    data.set([x, y, z, twigs[o + 6]!, twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!, exact.pow(depth, 1.6) + (!tips || tips[i] === 1 ? 2 : 0)], i * 16);
+    if (shadow) {
+      const len = twigs[o + 6]!;
+      const at = (t: number) => shadeAt(shadow, x + twigs[o + 3]! * len * t, y + twigs[o + 4]! * len * t, z + twigs[o + 5]! * len * t);
+      data.set(at(0.6).lit, i * 16 + 8);
+      data.set([at(0.1).sky, at(1).sky, 0, 0], i * 16 + 12);
+    } else data.set([1, 1, 1, 1, 1, 1, 0, 0], i * 16 + 8);
     variantOf[i] = mix32(i + 1) % F.variants;
   }
-  const twigTex = new THREE.DataTexture(data, ROW * 2, rows, THREE.RGBAFormat, THREE.FloatType);
+  const twigTex = new THREE.DataTexture(data, ROW * 4, rows, THREE.RGBAFormat, THREE.FloatType);
   twigTex.needsUpdate = true;
+  const shade = shadeTextures(shadow);
 
   const shared = {
     tTwigs: { value: twigTex },
@@ -454,7 +531,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uBud: { value: v3(F.colour.bud) },
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
-    uInner: { value: F.innerShade },
+    uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },
+    uSheen: { value: new THREE.Vector2(F.sheen.light, F.sheen.sky) },
+    uEdgeOn: { value: F.edgeOn },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
     uLevel: { value: 1 },
     uCard: { value: new THREE.Vector4(F.card.teeth, F.card.lean, F.card.duty, F.card.line) },
@@ -596,6 +675,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     trianglesFar: Math.round(perTwig[2] * count),
     perTwig,
     perTwigThin,
+    shade,
     setLevel(level) {
       shared.uLevel.value = level;
     },
@@ -609,6 +689,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         b.tex.dispose();
       }
       twigTex.dispose();
+      shade.lit.dispose();
+      shade.sky.dispose();
       drawerGeometry.dispose();
       drawerMaterial.dispose();
     },
