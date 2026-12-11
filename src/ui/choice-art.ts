@@ -126,15 +126,15 @@ const SNOWS: Readonly<Record<string, string>> = {
   heavy: boughs + BOUGHS.map(([top, foot, half]) => cap(top, foot, half, 0.82)).join('') + `<rect x="-60" y="30" width="190" height="60" fill="${SNOW}" fill-opacity=".85"/>`,
 };
 
-// ---- Rooms: what a visitor would see behind the tree.
-const wide = (wall: string, floor: string, inner: string): string => svg('0 0 92 40', `<rect x="-90" y="-60" width="280" height="200" fill="${wall}"/><rect x="-90" y="29" width="280" height="90" fill="${floor}"/>${inner}`, 'meet');
+// ---- Rooms: what a visitor would see behind the tree. Drawn in the upper part of the tile: the name and the blurb lie over the lower part.
+const wide = (wall: string, floor: string, inner: string): string => svg('0 0 92 40', `<rect x="-90" y="-60" width="280" height="200" fill="${wall}"/><g transform="translate(9.2 0) scale(.8)"><rect x="-190" y="29" width="480" height="190" fill="${floor}"/>${inner}</g>`, 'meet');
 const ROOMS: Readonly<Record<string, string>> = {
   // A stone hearth with a fire, and snow at the window.
   living: wide('#4A3A2C', '#2A1F17', `<rect x="6" y="6" width="26" height="23" fill="#7A7168"/><rect x="4" y="4.4" width="30" height="2.6" fill="#3A2A1E"/><rect x="11.5" y="13" width="15" height="16" fill="#0F0C0A"/><path d="M14,29 Q13,22 17,19 Q17.5,23 19,21 Q20,16 22.5,22 Q25.5,24 24,29 Z" fill="#E0802E"/><path d="M17,29 Q17,25 19.4,23.4 Q21.5,26 21,29 Z" fill="#FFD27A"/><path d="M6,13.6 L32,13.6 M6,21.3 L11.5,21.3 M26.5,21.3 L32,21.3 M19,6 L19,13" fill="none" stroke="#000" stroke-opacity=".28" stroke-width=".7"/><rect x="62" y="4" width="20" height="19" fill="#2B3F63"/><path d="M72,4 L72,23 M62,13.5 L82,13.5" fill="none" stroke="#E9DFC9" stroke-width="1.1"/><rect x="62" y="4" width="20" height="19" fill="none" stroke="#E9DFC9" stroke-width="1.3"/>` + [[65, 8], [69, 17], [76, 9], [79, 18], [67, 20], [75, 15]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" ${hi(0.9)}/>`).join('')),
   // Pine boards, a wood stove, and the forest at blue hour through a wide window.
-  cabin: wide('#4A3524', '#241A12', `<path d="M-90,8 L190,8 M-90,15 L190,15 M-90,22 L190,22" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".8"/><rect x="50" y="4" width="34" height="19" fill="#27477E"/><polygon points="55,23 59,9 63,23" fill="#0F2038"/><polygon points="62,23 67,6 72,23" fill="#0F2038"/><polygon points="71,23 75.5,11 80,23" fill="#0F2038"/><rect x="50" y="4" width="34" height="19" fill="none" stroke="#2A1D12" stroke-width="1.6"/><rect x="16" y="-8" width="3.4" height="24" fill="#16161A"/><rect x="9" y="15" width="18" height="12" rx="1.2" fill="#16161A"/><rect x="10.6" y="27" width="2" height="3.4" fill="#16161A"/><rect x="23.4" y="27" width="2" height="3.4" fill="#16161A"/><rect x="13.6" y="18" width="8.8" height="6" rx=".8" fill="#E0802E"/><rect x="15.4" y="19.6" width="5.2" height="2.8" fill="#FFD27A"/>`),
+  cabin: wide('#4A3524', '#241A12', `<path d="M-190,-6 L290,-6 M-190,1 L290,1 M-190,8 L290,8 M-190,15 L290,15 M-190,22 L290,22" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".8"/><rect x="50" y="4" width="34" height="19" fill="#27477E"/><polygon points="55,23 59,9 63,23" fill="#0F2038"/><polygon points="62,23 67,6 72,23" fill="#0F2038"/><polygon points="71,23 75.5,11 80,23" fill="#0F2038"/><rect x="50" y="4" width="34" height="19" fill="none" stroke="#2A1D12" stroke-width="1.6"/><rect x="16" y="-8" width="3.4" height="24" fill="#16161A"/><rect x="9" y="15" width="18" height="12" rx="1.2" fill="#16161A"/><rect x="10.6" y="27" width="2" height="3.4" fill="#16161A"/><rect x="23.4" y="27" width="2" height="3.4" fill="#16161A"/><rect x="13.6" y="18" width="8.8" height="6" rx=".8" fill="#E0802E"/><rect x="15.4" y="19.6" width="5.2" height="2.8" fill="#FFD27A"/>`),
   // A black stage: one lamp from above, the floor that mirrors, and the colour wheel.
-  studio: wide('#0B0B0E', '#17171C', `<polygon points="46,-10 30,29 62,29" ${hi(0.07)}/><ellipse cx="46" cy="31" rx="19" ry="3.4" ${hi(0.14)}/><path d="M-90,29 L190,29" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".6"/><path d="M76,5 A7,7 0 0 1 83,12 L76,12 Z" fill="#E0342B"/><path d="M83,12 A7,7 0 0 1 76,19 L76,12 Z" fill="#2F6FD8"/><path d="M76,19 A7,7 0 0 1 69,12 L76,12 Z" fill="#2E9D52"/><path d="M69,12 A7,7 0 0 1 76,5 L76,12 Z" fill="#F0A630"/><circle cx="76" cy="12" r="1.5" fill="#0B0B0E"/>`),
+  studio: wide('#0B0B0E', '#17171C', `<polygon points="46,-10 30,29 62,29" ${hi(0.07)}/><ellipse cx="46" cy="31" rx="19" ry="3.4" ${hi(0.14)}/><path d="M-190,29 L290,29" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".6"/><path d="M76,5 A7,7 0 0 1 83,12 L76,12 Z" fill="#E0342B"/><path d="M83,12 A7,7 0 0 1 76,19 L76,12 Z" fill="#2F6FD8"/><path d="M76,19 A7,7 0 0 1 69,12 L76,12 Z" fill="#2E9D52"/><path d="M69,12 A7,7 0 0 1 76,5 L76,12 Z" fill="#F0A630"/><circle cx="76" cy="12" r="1.5" fill="#0B0B0E"/>`),
 };
 
 /** A topper's tile: that topper on the tip of a tree. A choice with no shape of its own gets no picture, and the tile keeps its plain glow; the same holds for every function below. */
@@ -158,13 +158,15 @@ export function baseArt(name: string): string {
 /** A species' tile: the outline of that tree, by the species' id. */
 export function speciesArt(id: string): string {
   const shape = SPECIES[id];
-  return shape === undefined ? '' : svg('0 0 60 80', room(62) + shape, 'meet');
+  // Drawn in the upper part of the tile: the name and the blurb lie over the lower part.
+  return shape === undefined ? '' : svg('0 0 60 80', `<g transform="translate(4.5 1) scale(.85)">${room(62)}${shape}</g>`, 'meet');
 }
 
 /** A snow level's tile: three boughs under that much snow, by the level's id. */
 export function snowArt(id: string): string {
   const shape = SNOWS[id];
-  return shape === undefined ? '' : svg('0 0 68 40', `<rect x="-60" y="-60" width="190" height="160" fill="${WALL}"/>${shape}`, 'meet');
+  // Drawn to the right of the tile: the name lies over the lower left.
+  return shape === undefined ? '' : svg('0 0 68 40', `<rect x="-60" y="-60" width="190" height="160" fill="${WALL}"/><g transform="translate(11 0)">${shape}</g>`, 'meet');
 }
 
 /** A room's tile: the room behind the tree, by the room's id. */
