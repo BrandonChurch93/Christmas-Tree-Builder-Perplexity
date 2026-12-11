@@ -290,6 +290,43 @@ try {
   const back = await facts();
   check('a drag of the amount slider is one undo step', dragged.design.lights !== keyed.design.lights && back.design.lights === keyed.design.lights, `${keyed.design.lights}, dragged to ${dragged.design.lights}, one undo gives ${back.design.lights}`);
 
+  // The stops come from the config: 0, which reads as no lights, then catalogue.lightAmount for a strand bulb, and
+  // catalogue.candleAmount for the Candle bulb. A change between the two keeps the slider's place and the count follows.
+  const amounts = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).catalogue;
+  const amountSays = () => page.evaluate(() => ({ text: document.querySelector('#content [data-em="lights"]')?.textContent ?? '', at: Number(document.querySelector('#content input[data-a="lights"]').value), max: Number(document.querySelector('#content input[data-a="lights"]').max), says: document.querySelector('#content input[data-a="lights"]').getAttribute('aria-valuetext') }));
+  const strand = amounts.bulbs.find((b) => b.id !== 'candle').id;
+  await page.click(`#content [data-a="bulb"][data-v="${strand}"]`);
+  await settle();
+  await page.locator('#content input[data-a="lights"]').focus();
+  await page.keyboard.press('Home');
+  await settle();
+  const none = { ...(await amountSays()), design: (await facts()).design };
+  await page.click('#content [data-a="bulb"][data-v="candle"]');
+  await settle();
+  const fewest = { ...(await amountSays()), design: (await facts()).design };
+  await page.locator('#content input[data-a="lights"]').focus();
+  await page.keyboard.press('End');
+  await settle();
+  const most = { ...(await amountSays()), design: (await facts()).design };
+  await page.click(`#content [data-a="bulb"][data-v="${strand}"]`);
+  await settle();
+  const lavish = { ...(await amountSays()), design: (await facts()).design };
+  check(
+    'the amount slider stands on the stops of the config: 0 reads as no lights, candles have their own, and a change of bulb keeps its place',
+    none.design.lights === 0 && /no lights/i.test(none.text) && none.at === 0 && none.max === 1 + (amounts.lightAmount.max - amounts.lightAmount.min) / amounts.lightAmount.step &&
+      fewest.design.lights === amounts.candleAmount.min && fewest.at === 0 && fewest.max === (amounts.candleAmount.max - amounts.candleAmount.min) / amounts.candleAmount.step && /candle/i.test(fewest.text) &&
+      most.design.lights === amounts.candleAmount.max && most.at === most.max &&
+      lavish.design.lights === amounts.lightAmount.max && lavish.at === lavish.max,
+    `"${none.text}" at stop ${none.at} of ${none.max}; candles "${fewest.text}" at stop ${fewest.at} of ${fewest.max}; at the end "${most.text}"; back on ${strand} "${lavish.text}" at stop ${lavish.at} of ${lavish.max}`,
+  );
+  // Back to where the slider stood, by undo.
+  for (let i = 0; i < 8 && ((await facts()).design.lights !== back.design.lights || (await facts()).design.bulb !== back.design.bulb); i++) {
+    await page.keyboard.press('Control+z');
+    await settle(120);
+  }
+  const restored = await facts();
+  check('undo brings the amount and the bulb back', restored.design.lights === back.design.lights && restored.design.bulb === back.design.bulb, `${restored.design.lights} ${restored.design.bulb}`);
+
   }
   await page.click('#rail [data-v="Ornaments"]');
   const before = await facts();
