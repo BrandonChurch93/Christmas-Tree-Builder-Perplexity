@@ -302,13 +302,13 @@ async function captionSeen(page, config) {
       if (found.onCone) why.push('over the crown');
       if (found.onBase) why.push('over the base');
       if (why.length) over.push(`${size}, ${frame}: ${why.join(', ')} (${found.says})`);
-      else if (size === 'phone') over.note = `${over.note ?? ''}${frame}: ${found.says}. `;
+      else if (size === 'phone' || size === 'desktop') over.note = `${over.note ?? ''}${size} ${frame}: ${found.says}. `;
     }
     await page.click(`#frames [data-a="frame"][data-v="${config.catalogue.photoFrames[0]}"]`);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
-  check("photo mode: the look's name lies inside the guide and over neither the tree nor its base, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; on the phone, ${over.note ?? ''}`);
+  check("photo mode: the look's name lies inside the guide and over neither the tree nor its base, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
 }
 
 // No WebGL: the plain page shows. The page is loaded again with the browser refusing a WebGL2 context.
