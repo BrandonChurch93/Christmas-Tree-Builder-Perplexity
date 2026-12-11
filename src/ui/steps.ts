@@ -7,6 +7,7 @@ import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
 import { CANDLE, lightStops, stopOf } from './amount';
 import { bulbArt, strandArt, themeArt } from './art';
+import { finishArt, ornamentArt } from './ornament-art';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -201,12 +202,12 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
               const shown = f.id === s.family ? '' : 'no-sheet';
               return (
                 (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
-                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66` })).join(''))}</div>`
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex) })).join(''))}</div>`
               );
             })
             .join(''),
           `<div class="grp">${sub(copy.ornaments.finish, k.finish)}<div class="fin" role="group" aria-label="${esc(copy.ornaments.finish)}">${cat.finishes
-            .map((n, i) => `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}"><span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span></button>`)
+            .map((n, i) => `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}">${finishArt(n, hex) || `<span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span>`}</button>`)
             .join('')}</div></div>` +
             `<div class="grp">${sub(copy.ornaments.colour, colourName(k.colour, cat))}<div class="sw" role="group" aria-label="${esc(copy.ornaments.colour)}">${cat.colours
               .map(([n, c]) => `<button type="button" class="${n === k.colour ? 'on' : ''}" aria-pressed="${n === k.colour}" style="--c:${esc(c ?? '')}" aria-label="${esc(n ?? '')}" title="${esc(n ?? '')}" data-a="brush-colour" data-v="${esc(n ?? '')}"></button>`)

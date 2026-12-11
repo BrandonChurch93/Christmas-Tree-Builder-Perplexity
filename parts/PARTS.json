@@ -1330,8 +1330,8 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "c3a0bdaf93fb01d310388d308f677f9ce3f9640edb1397961b71658f6e8446e8",
-   "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards and the six bulb tiles show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts), with no file and no call, until the catalogue pictures are made."
+   "standInHash": "bc28cb76a7e6e500d62448551772b0de2f0a2b06538e1fb6d99359698891db1d",
+   "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles and the 8 finish swatches show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
    "id": "ui-sheet",
@@ -1342,8 +1342,8 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "c3a0bdaf93fb01d310388d308f677f9ce3f9640edb1397961b71658f6e8446e8",
-   "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards and the six bulb tiles show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts), with no file and no call, until the catalogue pictures are made."
+   "standInHash": "bc28cb76a7e6e500d62448551772b0de2f0a2b06538e1fb6d99359698891db1d",
+   "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles and the 8 finish swatches show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
    "id": "ui-pills",
