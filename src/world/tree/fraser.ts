@@ -190,16 +190,24 @@ export function drawnTwigs(tree: GrownTree): Float32Array {
     const ux = -sz * dy;
     const uy = sz * dx - sx * dz;
     const uz = sx * dy;
+    // Limbs differ: the sprays of one patch of the crown (an eighth of the way round, a band of height) are all
+    // longer and more upswept, or shorter and flatter, than the next patch's. It breaks the outline as real limbs do.
+    const px = tree.twigs[o]!;
+    const pz = tree.twigs[o + 2]!;
+    const sector = (px > 0 ? 1 : 0) + (pz > 0 ? 2 : 0) + (Math.abs(px) > Math.abs(pz) ? 4 : 0);
+    const patch = hash01(sector, Math.floor(tree.twigs[o + 1]! / F.patchHeight), 517);
+    const reach = F.patchReach[0] + (F.patchReach[1] - F.patchReach[0]) * patch;
+    const sweep = (patch - 0.5) * F.patchLift;
     fill.forEach((f, k) => {
       const wobble = hash01(i, k, 311) - 0.5;
       const turn = (f.turn + wobble * 24) * RAD;
-      const lift = (f.lift + (hash01(i, k, 733) - 0.5) * 16) * RAD;
+      const lift = (f.lift + sweep + (hash01(i, k, 733) - 0.5) * 16) * RAD;
       const ct = exact.cos(turn) * exact.cos(lift);
       const st = exact.sin(turn) * exact.cos(lift);
       const sl = exact.sin(lift);
       const q = (n + i * fill.length + k) * TWIG_FLOATS;
       // Near the leader the crown is narrow, and its sprays are short with it.
-      const len = tree.twigs[o + 6]! * f.length * Math.min(1, F.fillNarrow[0] + exact.hypot(tree.twigs[o]!, tree.twigs[o + 2]!) / F.fillNarrow[1]);
+      const len = tree.twigs[o + 6]! * f.length * reach * Math.min(1, F.fillNarrow[0] + exact.hypot(tree.twigs[o]!, tree.twigs[o + 2]!) / F.fillNarrow[1]);
       // A spray leaves the grown twig a little way along it, or an earlier spray of the same twig near its end,
       // so that sprays climb one from another toward the tier above.
       const parent = f.on === undefined ? o : (n + i * fill.length + f.on) * TWIG_FLOATS;

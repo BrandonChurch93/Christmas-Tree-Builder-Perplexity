@@ -107,6 +107,13 @@ export const lookSettings = {
     ] as readonly FillSpray[],
     /** A fill spray is shorter near the trunk line: this share of its length at the trunk, whole at this many metres out. */
     fillNarrow: [0.3, 0.42],
+    /**
+     * Limbs differ: a patch of the crown (an eighth of the way round, this many metres of height) has all its fill
+     * sprays this much shorter or longer, and swept this many degrees more or less upward, than the next patch.
+     */
+    patchHeight: 0.24,
+    patchReach: [0.6, 1.4],
+    patchLift: 30,
     colour: {
       top: [0.019, 0.043, 0.017] as Rgb,
       topYoung: [0.03, 0.062, 0.024] as Rgb,
@@ -130,7 +137,7 @@ export const lookSettings = {
     innerShade: 0.16,
     /** How much the crown shades its far side from each light (0 none, 1 all), and how much one twig is darker than the next. */
     crownShade: 1,
-    twigShade: 0.8,
+    twigShade: 0.65,
     /** How bright the stand-in limbs are drawn inside the real crown, as a share of their own colour. */
     limbShade: 0.14,
   },
