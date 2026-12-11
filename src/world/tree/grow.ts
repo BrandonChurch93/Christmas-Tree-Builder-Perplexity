@@ -72,6 +72,17 @@ export interface SpeciesRule {
   /** Above this share of the height a limb is a long shoot: needles along it, and side twigs this many gaps apart. */
   shootsAbove?: number;
   shootGap?: number;
+  /** The share of a long shoot limb's side shoots that grow: fewer, so each one stands clear as on a real top. */
+  shootSides?: number;
+  /** How many places along each stretch of a long shoot something can hang: their count is not tied to the shoots'. */
+  hangAlong?: number;
+  /** The whole crown above the lowest limbs is this share of the outline's width: a slimmer tree with a wide foot. */
+  slim?: number;
+  /**
+   * The lowest limbs hang: below this share of the crown's height a limb points down by up to this many degrees
+   * more, each by its own share, and ends short by up to the last share, so the foot of the crown is ragged.
+   */
+  droop?: readonly [number, number, number];
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -202,7 +213,7 @@ function growBranch(
 
   // Side branches, left and right in turn, shorter toward the tip.
   if (depth === 0 && rule.sides > 0) {
-    const count = Math.max(0, Math.round(rule.sides * length * 0.7));
+    const count = Math.max(0, Math.round(rule.sides * length * 0.7 * (shoot ? (rule.shootSides ?? 1) : 1)));
     for (let i = 0; i < count; i += 1) {
       const s = lerp(0.22, 0.92, (i + 0.5) / count);
       const side = i % 2 === 0 ? 1 : -1;
@@ -226,8 +237,12 @@ function growBranch(
       const a = at(s0);
       const b = at(s1);
       lists.twig(a, unit(sub(b, a)), exact.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
-      // Something can hang under the middle of each stretch of a long shoot.
-      lists.twigHooks.push((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - HANG_DROP, (a[2] + b[2]) / 2);
+      // Something can hang under each stretch of a long shoot: under its middle, or at a few places along it.
+      const places = rule.hangAlong ?? 1;
+      for (let h = 0; h < places; h += 1) {
+        const w = (h + 0.5) / places;
+        lists.twigHooks.push(lerp(a[0], b[0], w), lerp(a[1], b[1], w) - HANG_DROP, lerp(a[2], b[2], w));
+      }
     }
   }
   const feet: number[] = [];
@@ -333,7 +348,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     // Below its widest whorl a real tree draws in a little toward the foot.
     if (!widest) return cone;
     // A real tree is widest a little way up and draws in toward the foot below that.
-    return t < widest[0] ? reach * lerp(widest[1], 1, t / widest[0]) : Math.max(0.05, reach * exact.pow((1 - t) / (1 - widest[0]), rule.taper));
+    return t < widest[0] ? reach * lerp(widest[1], 1, t / widest[0]) : Math.max(0.05, reach * (rule.slim ?? 1) * exact.pow((1 - t) / (1 - widest[0]), rule.taper));
   };
   const gap = (highest - lowest) / (tiers - 1);
   for (let k = 0; k < tiers; k += 1) {
@@ -341,15 +356,20 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     const y = lowest + gap * k + (k > 0 && k < tiers - 1 ? rule.jitter * rng.range(-0.15, 0.15) * gap : 0);
     const count = Math.round(lerp(rule.perTier[0], rule.perTier[1], t));
     const turn = k * GOLDEN + rule.jitter * rng.range(-0.2, 0.2);
-    const lift = lerp(rule.lift[0], rule.lift[1], exact.pow(t, 1.3)) * RAD;
+    const level = lerp(rule.lift[0], rule.lift[1], exact.pow(t, 1.3)) * RAD;
+    const hangs = rule.droop && t < rule.droop[0] ? 1 - t / rule.droop[0] : 0;
+    let lift = level;
     for (let b = 0; b < count; b += 1) {
       const angle = turn + (b / count) * Math.PI * 2 + rule.jitter * rng.range(-0.12, 0.12);
       const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
+      // A low limb hangs by its own share, so no two end at one height.
+      if (rule.droop && hangs > 0) lift = level - rule.droop[1] * hangs * rng.range(0.45, 1) * RAD;
       // The branch ends on the outline of the tree. Its tip is higher than its start by its rise, and the
       // outline is narrower up there, so the reach is found in a few passes.
       let tipReach = outline(y);
       for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + exact.tan(lift) * tipReach);
       tipReach *= 1 + rule.jitter * (rule.reachJitter ? rng.range(rule.reachJitter[0], rule.reachJitter[1]) : rng.range(-0.12, 0.08));
+      if (rule.droop && hangs > 0) tipReach *= 1 - rule.droop[2] * hangs * rng.range(0, 1);
       const rise = exact.tan(lift) * tipReach;
       const thick = lerp(0.011, 0.004, t) * (known === 'aluminum' ? 0.35 : 1);
       growBranch(lists, rng, rule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0, rule.shootsAbove !== undefined && y > rule.shootsAbove * height);

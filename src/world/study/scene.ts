@@ -74,7 +74,11 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     triangles = Math.round(spray.perTwig[0] * SPRAY.length);
   } else {
     const grown = growTree('fraser', 7.5, seed);
-    const tree = buildTree(grown, lookSettings.roomLight.study);
+    // The whole tree is photographed at its own exposure, as T1 is: the same lights, each this much stronger.
+    const base = lookSettings.roomLight.study;
+    const gain = lookSettings.studyTreeGain;
+    const more = (c: readonly [number, number, number]): [number, number, number] => [c[0] * gain, c[1] * gain, c[2] * gain];
+    const tree = buildTree(grown, { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base);
     scene.add(tree.group);
     disposables.push(tree);
     triangles = tree.triangles;

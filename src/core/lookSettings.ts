@@ -80,8 +80,8 @@ export const lookSettings = {
       sides: 15,
       twigGap: 0.046,
       twigLen: 0.115,
-      between: 4,
-      betweenReach: 0.68,
+      between: 5,
+      betweenReach: 0.8,
       widest: [0.2, 0.72],
       reachJitter: [-0.3, 0.12],
       twigUp: 0.4,
@@ -92,6 +92,10 @@ export const lookSettings = {
       betweenBelow: 0.62,
       shootsAbove: 0.6,
       shootGap: 3.5,
+      shootSides: 0.65,
+      hangAlong: 2,
+      slim: 1,
+      droop: [0.22, 18, 0.3],
       hangOutside: 0.59,
       hangOnTwigs: true,
     },
@@ -306,6 +310,11 @@ export const lookSettings = {
       ],
     },
   },
+  /**
+   * The whole tree study is exposed this much more than the spray study, as the photograph T1 is exposed
+   * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
+   */
+  studyTreeGain: 1.7,
 } as const;
 
 export type LookSettings = typeof lookSettings;
