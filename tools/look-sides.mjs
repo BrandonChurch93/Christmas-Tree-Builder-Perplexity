@@ -13,6 +13,8 @@
 // npm run look:sides -- --needles [--spray] [--lens x,y,z --target x,y,z --fov 26 --aspect 1.79]
 // --spray reads the spray study's spray and its key; without it the 6 ft tree (or --feet) and the tree study's key.
 // --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
+// --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
+// heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
 // --drawn counts the same share off pictures, so a needle hidden behind another is not counted: the views of
 // npm run look:views -- --only faces draw the upper face red and the banded face blue with no lamp, and this reads
 // them. Each place counts by its blue over its red and blue; the edge of a needle against the ground counts by
@@ -121,6 +123,25 @@ await withModules(async (load) => {
     const [name, value] = one.split('=');
     if (!(name in lookSettings.fraser)) { console.error(`look:sides: the Fraser fir has no setting ${name}`); process.exit(1); }
     lookSettings.fraser[name] = JSON.parse(value);
+  }
+  // --fork name=value (more than once) sets one field of the forked growth for this run alone, by its dotted name
+  // under lookSettings.fraser.limbForks: --fork between=4 --fork over.betweenReach=0.7 --fork liftSway=20
+  for (const one of process.argv.flatMap((w, i) => (w === '--fork' ? [process.argv[i + 1] ?? ''] : []))) {
+    const [name, value] = one.split('=');
+    const path = name.split('.');
+    let at = lookSettings.fraser.limbForks;
+    for (const step of path.slice(0, -1)) at = at?.[step];
+    if (!at || !(path[path.length - 1] in at)) { console.error(`look:sides: the forked growth has no field ${name}`); process.exit(1); }
+    at[path[path.length - 1]] = JSON.parse(value);
+  }
+  // --hangs tells the hang points of the design's seed at both heights against their floors, with the limbs and
+  // twigs grown, and nothing else: the first reading of any trial of the growth.
+  if (process.argv.includes('--hangs')) {
+    for (const [ft, floor] of [[6, 266], [7.5, 405]]) {
+      const t = growTree('fraser', ft, config.seed);
+      console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
+    }
+    return;
   }
   const spray = process.argv.includes('--spray');
   const lens = arg('lens', '') ? arg('lens', '').split(',').map(Number) : spray ? [...CAMERAS.spray.position] : CAMERAS.tree.position.map((v) => v * far);
