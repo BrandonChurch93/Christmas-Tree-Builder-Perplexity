@@ -24,12 +24,18 @@ describe('the room plans', () => {
     for (const plan of Object.values(ROOM_PLANS)) {
       for (const b of plan.boxes) {
         const outside = b.name === 'snowfall';
-        expect(b.at[0] - b.size[0] / 2, `${plan.id} ${b.name}`).toBeGreaterThanOrEqual(-1e-9);
-        expect(b.at[0] + b.size[0] / 2, `${plan.id} ${b.name}`).toBeLessThanOrEqual(ROOM_SIZE.width + 1e-9);
+        // The snowfall sheet stands outside the wall that holds a window, whichever wall the plan gives it, and
+        // inside the room on the other two axes.
+        const beyond = { back: b.at[2] < 0, left: b.at[0] < 0, right: b.at[0] > ROOM_SIZE.width };
+        const wall = outside ? plan.openings.map((o) => o.wall).find((w) => beyond[w]) : undefined;
+        if (outside) expect(wall, `${plan.id} ${b.name}`).toBeDefined();
+        if (wall !== 'left' && wall !== 'right') {
+          expect(b.at[0] - b.size[0] / 2, `${plan.id} ${b.name}`).toBeGreaterThanOrEqual(-1e-9);
+          expect(b.at[0] + b.size[0] / 2, `${plan.id} ${b.name}`).toBeLessThanOrEqual(ROOM_SIZE.width + 1e-9);
+        }
         expect(b.at[1] - b.size[1] / 2, `${plan.id} ${b.name}`).toBeGreaterThanOrEqual(-1e-9);
         expect(b.at[1] + b.size[1] / 2, `${plan.id} ${b.name}`).toBeLessThanOrEqual(ROOM_SIZE.height + 1e-9);
-        if (outside) expect(b.at[2]).toBeLessThan(0);
-        else {
+        if (wall !== 'back') {
           expect(b.at[2] - b.size[2] / 2, `${plan.id} ${b.name}`).toBeGreaterThanOrEqual(-1e-9);
           expect(b.at[2] + b.size[2] / 2, `${plan.id} ${b.name}`).toBeLessThanOrEqual(ROOM_SIZE.depth + 1e-9);
         }

@@ -42,7 +42,32 @@ export const roomSettings = {
     /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
     beyondFront: 4.5,
     /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. */
-    firebox: { depth: 0.4 },
+    firebox: { depth: 0.4, sootFrom: 0.45 },
+    /**
+     * The fieldstone of the hearth, laid dry. A course's height and a stone's length, from and to; the width of a
+     * joint; how far a stone stands out of the wall and how much its middle bulges past that; the points round a
+     * stone's outline; how dark the foot of a stone is, down in the joint; the tones the stones are picked from.
+     * The flat ones are the flags on top of the raised hearth stone.
+     */
+    stone: {
+      course: [0.13, 0.27],
+      long: [0.16, 0.42],
+      courseFlat: [0.24, 0.4],
+      longFlat: [0.3, 0.62],
+      joint: 0.012,
+      /** How well a stone fills its place, from and to (1 is to the middle of the joint), and how far a stone wanders up or down out of its course. */
+      fit: [0.95, 1.03],
+      wander: 0.03,
+      relief: 0.05,
+      reliefFlat: 0.014,
+      bulge: 0.22,
+      points: 10,
+      jointDark: 0.12,
+      jointColour: [0.006, 0.005, 0.004] as Rgb,
+      tones: [
+        [0.3, 0.285, 0.27], [0.34, 0.275, 0.2], [0.3, 0.19, 0.12], [0.21, 0.2, 0.19], [0.38, 0.33, 0.27], [0.26, 0.24, 0.2],
+      ] as readonly Rgb[],
+    },
     /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
     curtain: { wide: 0.34, over: 0.04 },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
@@ -58,6 +83,8 @@ export const roomSettings = {
       },
       fire: {
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
+        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
+        onBrick: 0.16,
         above: 0.26,
         behind: 0.08,
         colour: [1.5, 0.5, 0.12] as Rgb,
@@ -85,14 +112,16 @@ export const roomSettings = {
       plaster: [0.5, 0.45, 0.38] as Rgb,
       ceiling: [0.55, 0.52, 0.47] as Rgb,
       /** The dark wood floor: its brown, the width of a board, how shiny it is. */
-      floor: [0.045, 0.026, 0.016] as Rgb,
+      floor: [0.062, 0.034, 0.02] as Rgb,
+      /** How much of the warm room the boards give back when seen low. */
+      floorSheen: 0.09,
       board: 0.13,
       floorGloss: 0.8,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
-      brick: [0.3, 0.13, 0.06] as Rgb,
+      brick: [0.34, 0.25, 0.16] as Rgb,
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.07, 0.024, 0.011] as Rgb,
