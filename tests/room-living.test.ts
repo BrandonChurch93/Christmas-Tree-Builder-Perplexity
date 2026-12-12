@@ -723,10 +723,11 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('gives the firebox its own soot and light: the back sooted over the flame, the cheeks clean and lit by the flame as it stands, a stain on the far cheek', () => {
     const set = roomSettings.living;
     const soot = set.fireboxSoot;
-    // The back keeps under half its tone in the soot, which begins over the grate's bars at the flame's middle and higher to a side.
+    // The back keeps under half its tone in the soot, which begins at the top of the flame's white body, over the grate's bars, and higher to a side.
     expect(soot.back.tone).toBeGreaterThanOrEqual(0.1);
     expect(soot.back.tone).toBeLessThan(0.5);
-    expect(soot.back.from).toBeGreaterThan(set.grate.up);
+    const sootFrom = (set.flame.sheets[0]!.foot + set.layers.fire.cheekBody * set.flame.sheets[0]!.high);
+    expect('from' in soot.back).toBe(false);
     expect(soot.back.rise).toBeGreaterThan(0);
     expect(soot.back.band).toBeGreaterThan(0.05);
     // A cheek takes under half of the head's soot, and is lit by a column no taller than the mouth.
@@ -739,6 +740,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The line of light is the white body of the tall sheet: its lower half, which ends under the mouth's head.
     expect(set.layers.fire.cheekBody).toBe(0.5);
     expect((set.flame.sheets[0]!.foot + set.layers.fire.cheekBody * set.flame.sheets[0]!.high) * tall).toBeLessThan(tall);
+    expect(sootFrom * tall).toBeGreaterThan(set.grate.up);
     // The stain slants: it climbs as it goes back, both ends on the cheek, and it leaves the brick some of its tone.
     expect(soot.stain.to[0]).toBeGreaterThan(soot.stain.from[0]);
     expect(soot.stain.to[1]).toBeGreaterThan(soot.stain.from[1]);
@@ -756,7 +758,11 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     });
     const u = (cheeks!.material as THREE.ShaderMaterial).uniforms;
     const top = slab.at[1] + slab.size[1] / 2;
-    expect((u.uBackSoot!.value as THREE.Vector4).toArray()).toEqual([soot.back.tone, top + soot.back.from, soot.back.rise, soot.back.band]);
+    const backSoot = u.uBackSoot!.value as THREE.Vector4;
+    expect([backSoot.x, backSoot.z, backSoot.w]).toEqual([soot.back.tone, soot.back.rise, soot.back.band]);
+    // The back's soot begins where the line of light ends at the evening setting.
+    expect(backSoot.y).toBeCloseTo(top + sootFrom * tall, 9);
+    expect(backSoot.y).toBeCloseTo((u.uFollow!.value as THREE.Vector3).y + set.layers.fire.cheekBody * (u.uFollow!.value as THREE.Vector3).z, 9);
     expect((u.uCheek!.value as THREE.Vector2).toArray()).toEqual([soot.cheek, set.layers.fire.cheekBody]);
     const stain = u.uStain!.value as THREE.Vector4;
     expect(stain.y).toBeCloseTo(top + soot.stain.from[1] * tall, 9);
@@ -772,6 +778,9 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // A place on a cheek takes the mean of the line's light, which falls with the height over the fire.
     expect(livingText).toContain('line = (atan((p.y - uFollow.y) / level) - atan((p.y - uFollow.y - body) / level)) / (level * body) * (dot(nearest, nearest) + uBrickLook.w);');
     expect(livingText).toContain('if (uKind == 3) a *= uBrickFire * uBrickHold * line;');
+    // The back takes the same line of light as a cheek; the hearth floor and the head keep the one place.
+    expect(livingText).toContain('bool upright = uKind == 3 && (cheek > 0.5 || an.z > 0.6);');
+    expect(livingText).toContain('if (upright) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);');
     // The flame's size now reaches the surface: 1 with the lamps at evening, the low flame's share with them out.
     expect(u.uFlameSize!.value).toBe(set.flame.evening);
     room.setLamps(0);

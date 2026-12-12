@@ -202,7 +202,7 @@ void main() {
     // since a cheek faces the fire and burns clean.
     float smudge = 0.06 * fbm(uv * 5.0);
     float keeps = mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + smudge) * mix(1.0, uCheek.x, cheek));
-    // The back is sooted behind and above the flame: from so high at the flame's middle, higher the farther to a
+    // The back is sooted above the flame: from the top of the flame's white body at its middle, higher the farther to a
     // side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
     // what height it comes on).
     if (cheek < 0.5 && an.z > 0.6) {
@@ -319,13 +319,14 @@ void main() {
   float mouth = (uKind == 3 || uKind == 10 || uKind == 17) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
   // On the firebrick the fire's light falls off faster with the way from it than in the room (uBrickLook.w), so
   // the brick glows most behind the flame; uBrickFire holds what the back's nearest brick takes.
-  // A cheek is lit by the flame's white body as it stands now, not by the one place: a line of light from the
-  // tall sheet's foot up the share of its present height that is body (uCheek.y; uFlameSize is the flame's size
-  // now, 1 at the evening setting). A place takes the mean of the line's light, so the cheek's light falls with
-  // the height over the fire, and faster over a low flame.
+  // A cheek and the back are lit by the flame's white body as it stands now, not by the one place: a line of
+  // light from the tall sheet's foot up the share of its present height that is body (uCheek.y; uFlameSize is the
+  // flame's size now, 1 at the evening setting). A place takes the mean of the line's light, so the brick's light
+  // falls with the height over the fire, faster over a low flame, and with the way from the flame to a side.
   vec3 fireFrom = uFireAt;
   float line = 1.0;
-  if (cheek > 0.5) {
+  bool upright = uKind == 3 && (cheek > 0.5 || an.z > 0.6);
+  if (upright) {
     float body = uCheek.y * uFollow.z * uFlameSize;
     fireFrom.y = clamp(p.y, uFollow.y, uFollow.y + body);
     vec3 nearest = fireFrom - p;
@@ -333,7 +334,7 @@ void main() {
     float level = sqrt(dot(away, away) + uBrickLook.w);
     line = (atan((p.y - uFollow.y) / level) - atan((p.y - uFollow.y - body) / level)) / (level * body) * (dot(nearest, nearest) + uBrickLook.w);
   }
-  if (cheek > 0.5) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
+  if (upright) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
   else shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
   if (uKind == 3) a *= uBrickFire * uBrickHold * line;
   // The brick's glow follows the flame: it reads the tall sheet's own noise at the flame's middle, by the same
@@ -858,7 +859,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
     uBrickLook: { value: new THREE.Vector4(set.surfaces.brickJoint.tone, set.surfaces.brickJoint.wide, set.surfaces.brickJoint.relief, set.layers.fire.brickSoft) },
     uBrickRoom: { value: set.layers.fire.brickRoom },
-    uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + set.fireboxSoot.back.from, set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
+    // The back's soot begins where the flame's white body ends at the evening setting: the body burns the brick clean.
+    uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + (set.flame.sheets[0]!.foot + set.layers.fire.cheekBody * set.flame.sheets[0]!.high) * (fb.head - slabTop), set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
     uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekBody) },
     uFlameSize: flameSize,
     // The tall sheet of the flame, the first: its foot and its height in the room at the evening setting.

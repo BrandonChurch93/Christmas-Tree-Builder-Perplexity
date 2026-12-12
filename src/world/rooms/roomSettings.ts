@@ -53,17 +53,18 @@ export const roomSettings = {
      * 0.46 (33 degrees from square). */
     firebox: { depth: 0.4, sootFrom: 0.2, splay: 0.25 },
     /**
-     * The firebox's own soot, read off the approved lit picture. back: the back is sooted behind and above the
-     * flame: the share of its tone the brick keeps there, how high over the hearth stone the soot begins at the
-     * flame's middle, how much higher it begins a metre to a side (so the back's low corners still glow), and over
-     * what height it comes on, metres. cheek: the share of the head's soot a cheek takes; a cheek faces the fire and
+     * The firebox's own soot, read off the approved lit picture. back: the back is sooted above the flame:
+     * the share of its tone the brick keeps there, how much higher the soot begins a metre to a side (so the back's
+     * low corners still glow), and over what height it comes on, metres. Where it begins at the flame's middle is
+     * not set here: it begins where the flame's white body ends (layers.fire.cheekBody), since the body burns the
+     * brick behind it clean. cheek: the share of the head's soot a cheek takes; a cheek faces the fire and
      * burns clean, and in the picture the far cheek is nearly as bright under the head as at the grate. stain: the
      * slanted stain on the far cheek, from low by the mouth up toward the back: its two ends (along the cheek from
      * the mouth as a share of the cheek's length, up from the hearth stone as a share of the mouth's height), how
      * wide at its foot (metres; it narrows to half as it climbs) and the share of its tone the brick keeps in it.
      */
     fireboxSoot: {
-      back: { tone: 0.3, from: 0.2, rise: 1.2, band: 0.25 },
+      back: { tone: 0.3, rise: 1.2, band: 0.25 },
       cheek: 0.3,
       stain: { from: [0.12, 0.14] as [number, number], to: [0.67, 0.6] as [number, number], wide: 0.06, tone: 0.35 },
     },
