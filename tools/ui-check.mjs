@@ -1252,6 +1252,47 @@ async function carrySeen(how) {
       on.cursorAt === moved && carrying.focus.startsWith('canvas') && held.cursorAt !== null && held.cursorAt !== moved && same(d4, d2) && /Put back/.test(after3.said) && after3.selected === moved && off < 4 && after3.move === 'false',
       `marker on ${on.cursorAt}; Move by keys, focus on ${carrying.focus}, said "${carrying.said}"; carried to hang point ${held.cursorAt}; pressed ${after3.focus}; said "${after3.said}"; the design is ${same(d4, d2) ? 'the same' : 'changed'} (${shown} ornaments), selected ${after3.selected}, the ring ${Number.isFinite(off) ? `${off.toFixed(1)} px from where it hung` : 'not shown'}, Move ${after3.move}`,
     );
+
+    // 4. Move waits through a control that changes neither the design nor the step (the lights switch), and lets go at
+    // one that changes the design (a colour for the selected ornament) and at one that changes the step. Said each time.
+    const more = () =>
+      page.evaluate(() => ({
+        hint: document.getElementById('hint-t')?.textContent ?? '',
+        step: window.__CTB.info().view.step,
+        colours: window.__CTB.info().design.ornaments.map((o) => `${o.at}:${o.colour}`).join(' '),
+      }));
+    if ((await now()).selected !== moved) {
+      await press(await placeOf(moved));
+      await settle(500);
+    }
+    await pressOn('#marker [data-a="sel-move"]');
+    const armed4 = { ...(await now()), ...(await more()) };
+    await pressOn('#hud-tr [data-a="lightsOut"]');
+    const dark = await now();
+    await pressOn('#hud-tr [data-a="lightsOut"]');
+    await page.evaluate(() => (document.getElementById('say').textContent = ''));
+    await pressOn('#content [data-a="brush-colour"]:not(.on)');
+    const d5 = await ats();
+    const tinted = { ...(await now()), ...(await more()) };
+    check(
+      `${name}: Move waits through the lights switch, and a colour picked for the selected ornament lets it go: the ornament stays where it hangs in its new colour, the hint is the step's again and the page says so`,
+      armed4.move === 'true' && dark.move === 'true' && same(d5, d2) && tinted.colours !== armed4.colours && tinted.move === 'false' && tinted.selected === moved && tinted.hint !== armed4.hint && tinted.said === 'Move is off.',
+      `Move pressed (${armed4.move}), hint "${armed4.hint}"; after the lights switch Move ${dark.move}; pressed ${tinted.focus}; the colours ${tinted.colours !== armed4.colours ? 'changed' : 'did not change'}, ${d5.length} ornaments, the ornament on ${moved}; Move ${tinted.move}, hint "${tinted.hint}", said "${tinted.said}"`,
+    );
+    await pressOn('#marker [data-a="sel-move"]');
+    const armed5 = await now();
+    await page.evaluate(() => (document.getElementById('say').textContent = ''));
+    await pressOn('#rail [data-a="step"]:not([data-v="Ornaments"])');
+    await settle(500);
+    const stepped = { ...(await now()), ...(await more()) };
+    const spot = await bare((await freeSpots(6, byTouch ? 30 : 90)).filter((p) => p.at !== moved));
+    if (spot) await press(spot);
+    const d6 = await ats();
+    check(
+      `${name}: Move, then another step opened, lets Move go and the page says so; a press on a branch after that moves nothing`,
+      armed5.move === 'true' && stepped.step !== 'Ornaments' && stepped.move === 'false' && stepped.said === 'Move is off.' && !!spot && same(d6, d2) && d6.includes(moved),
+      `Move pressed (${armed5.move}); opened ${stepped.step}; Move ${stepped.move}, said "${stepped.said}"; pressed hang point ${spot ? spot.at : 'none'}: ${d6.length} ornaments, the ornament ${d6.includes(moved) ? `still on ${moved}` : `gone from ${moved}`}`,
+    );
     check(`${name}: the page raised no error`, errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (err) {
     check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
@@ -1260,6 +1301,273 @@ async function carrySeen(how) {
     await cap.close();
   }
 }
+// node tools/ui-check.mjs --notice runs only this (Phase 4, item b). The short notice ("Link copied") stands 3.2 s
+// counted from the frame that drew it. Read three ways on the built page, by the page's own clock: with the page's
+// frames held back for 4.5 s after the press, as on a machine where one frame takes longer than the notice stands
+// (the notice must still be there, and stand its whole time once frames come again); with frames as they come; and
+// with a second notice asked for while the first stands. A press here is the button's own click in the page: the
+// browser's driver waits on frames before it presses, and the frames are what is held.
+async function noticeSeen() {
+  const name = 'the notice';
+  const [width, height] = SIZES.laptop;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await loaderGone(page);
+    await page.click('#hud-tr [data-a="photo"]');
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      // The clipboard takes the link: the notice is the plain one.
+      if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.resolve();
+      const real = window.requestAnimationFrame.bind(window);
+      const drop = window.cancelAnimationFrame.bind(window);
+      const held = new Map();
+      let n = 1e9;
+      window.__frames = { hold: false, held };
+      window.requestAnimationFrame = (run) => {
+        if (!window.__frames.hold) return real(run);
+        n += 1;
+        held.set(n, run);
+        return n;
+      };
+      window.cancelAnimationFrame = (id) => {
+        if (!held.delete(id)) drop(id);
+      };
+      window.__frames.release = () => {
+        window.__frames.hold = false;
+        const due = [...held.values()];
+        held.clear();
+        for (const run of due) real(run);
+      };
+      // When each frame of the page began, by the browser's own clock: read whether the page's calls are held or not.
+      window.__frameAt = [];
+      const tick = (t) => {
+        window.__frameAt.push(t);
+        real(tick);
+      };
+      real(tick);
+      const toast = document.getElementById('toast');
+      window.__notice = [];
+      let shown = false;
+      new MutationObserver(() => {
+        const now = toast.classList.contains('show');
+        if (now !== shown || now) window.__notice.push({ at: performance.now(), shown: now, words: toast.textContent ?? '' });
+        shown = now;
+      }).observe(toast, { attributes: true, childList: true });
+    });
+    const ask = () => page.evaluate(() => (document.querySelector('#photo [data-a="share"]').click(), performance.now()));
+    const log = () => page.evaluate(() => window.__notice.slice());
+    const gone = (after) => page.waitForFunction((t) => window.__notice.some((e) => !e.shown && e.at > t), after, { timeout: 30000, polling: 100 });
+    const lastGone = (list) => [...list].reverse().find((e) => !e.shown);
+    const STANDS = 3200;
+    // How long the notice stood after the second frame that began after a moment (the frame by which it had been
+    // drawn), and the longest wait between two frames from that moment to its going. Its time counts in a call of
+    // that frame, which comes after the scene's own drawing, and ends in a wait that a long frame can hold back: so it
+    // stands its 3.2 s and at most two such frames and a little over.
+    const stoodFrom = async (t0, went) => {
+      if (!went) return { ok: false, says: 'not gone in 30 s' };
+      const frames = (await page.evaluate(() => window.__frameAt.slice())).filter((t) => t > t0 && t <= went.at + 1);
+      if (frames.length < 2) return { ok: false, says: `only ${frames.length} frames began before it went` };
+      let gap = frames[0] - t0;
+      for (let i = 1; i < frames.length; i++) gap = Math.max(gap, frames[i] - frames[i - 1]);
+      gap = Math.max(gap, went.at - frames[frames.length - 1]);
+      const over = went.at - frames[1];
+      return {
+        ok: over >= STANDS && over <= STANDS + 2 * gap + 300,
+        says: `it stood ${Math.round(over)} ms after the frame that had drawn it (the second frame, ${Math.round(frames[1] - t0)} ms on; the longest frame ${Math.round(gap)} ms; ${frames.length} frames in all)`,
+      };
+    };
+
+    // 1. A frame longer than the notice stands.
+    await page.evaluate(() => (window.__frames.hold = true));
+    const asked1 = await ask();
+    await page.waitForTimeout(4500);
+    const mid = await page.evaluate(() => ({ at: performance.now(), shown: document.getElementById('toast').classList.contains('show'), words: document.getElementById('toast').textContent ?? '', held: window.__frames.held.size }));
+    const released = await page.evaluate(() => (window.__frames.release(), performance.now()));
+    await gone(released).catch(() => undefined);
+    const log1 = await log();
+    const went1 = lastGone(log1);
+    const stood1 = went1 ? went1.at - released : NaN;
+    const from1 = await stoodFrom(released, went1);
+    check(
+      `${name}: with no frame drawn for 4.5 s after the press it is still on the page, and once frames come again it stands its 3.2 s and goes`,
+      mid.shown && mid.words === 'Link copied' && !log1.some((e) => !e.shown && e.at < released) && stood1 >= STANDS && from1.ok,
+      `${Math.round(mid.at - asked1)} ms after the press with frames held (${mid.held} frame calls waiting): ${mid.shown ? 'shown' : 'not shown'}, "${mid.words}"; ${Number.isFinite(stood1) ? `gone ${Math.round(stood1)} ms after the frames came again` : 'not gone 30 s after the frames came again'}; ${from1.says}`,
+    );
+
+    // 2. Frames as they come.
+    const asked2 = await ask();
+    await gone(asked2).catch(() => undefined);
+    const log2 = (await log()).filter((e) => e.at >= asked2);
+    const went2 = lastGone(log2);
+    const stood2 = went2 ? went2.at - asked2 : NaN;
+    const from2 = await stoodFrom(asked2, went2);
+    check(
+      `${name}: with frames as they come it stands 3.2 s after the frame that drew it, and at most two frames and a little over more`,
+      stood2 >= STANDS && from2.ok && log2.filter((e) => !e.shown).length === 1,
+      `${Number.isFinite(stood2) ? `gone ${Math.round(stood2)} ms after the press` : 'not gone in 30 s'}; ${from2.says}`,
+    );
+
+    // 3. A second notice while the first stands: one going, 3.2 s after the second.
+    const asked3 = await ask();
+    await page.waitForTimeout(1500);
+    const asked4 = await ask();
+    await gone(asked4).catch(() => undefined);
+    await page.waitForTimeout(600);
+    const log3 = (await log()).filter((e) => e.at >= asked3);
+    const goings = log3.filter((e) => !e.shown);
+    const stood3 = goings.length ? goings[goings.length - 1].at - asked4 : NaN;
+    const from3 = await stoodFrom(asked4, goings[goings.length - 1]);
+    check(
+      `${name}: asked for again while it stands, it goes once, 3.2 s after the second press`,
+      goings.length === 1 && stood3 >= STANDS && from3.ok && asked4 - asked3 >= 1400,
+      `the second press ${Math.round(asked4 - asked3)} ms after the first; ${goings.length} going${goings.length === 1 ? '' : 's'}; ${Number.isFinite(stood3) ? `gone ${Math.round(stood3)} ms after the second press` : 'not gone in 30 s'}; ${from3.says}`,
+    );
+    check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+// node tools/ui-check.mjs --hover runs only this (Phase 4, item d). A phone browser can keep the control last tapped
+// drawn as under the pointer until the next tap. Read on the built page in a context with a touch screen, where the
+// browser says no pointer can hover: after a tap an icon button and the two foot buttons are drawn as at rest. The
+// size is the wide tablet's: a phone and an upright tablet do not draw the two foot buttons at all. And by
+// the mouse at the laptop size the same three are still drawn lighter under the pointer. `--hover mouse` and
+// `--hover touch` run one half each, so that a line ends inside its time on a machine where a frame takes a second.
+async function hoverSeen(only = '') {
+  const name = 'the pointer over a control';
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.laptop[0], height: SIZES.laptop[1] }, mode: 'live' });
+  let context = null;
+  const errors = [...cap.errors];
+  try {
+    const CONTROLS = [
+      ['an icon button (undo)', '[data-a="undo"]'],
+      ['the quiet foot button', '#content .btn.sec'],
+      ['the gold foot button', '#content .btn.pri'],
+    ];
+    // What the rules for the pointer change on these three: the fill and the line.
+    const drawn = (page, selector) =>
+      page.evaluate((sel) => {
+        const el = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0);
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return { look: `${cs.backgroundColor} ${cs.borderTopColor}`, over: el.matches(':hover'), off: el.disabled === true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, selector);
+    // The browser hands a move or a tap to the page with a frame, and a frame here can take over a second: the wait is
+    // counted in the page's own frames, not in time. The 0.16 s the buttons take to change colour is switched off, so
+    // that what is read is where the colour ends.
+    const still = (page) => page.addStyleTag({ content: '*,*::before,*::after{transition:none !important}' });
+    const wait = (page, n = 3) =>
+      page.evaluate((frames) => new Promise((done) => { let left = frames; const f = () => (left-- > 0 ? requestAnimationFrame(f) : done()); f(); }), n);
+
+    // 1. By the mouse: the pointer over a control is still drawn.
+    let page = cap.page;
+    await loaderGone(page);
+    await still(page);
+    // The second step: every step after the first has the two foot buttons.
+    const second = (p) =>
+      p.evaluate(() => {
+        const r = document.querySelectorAll('#rail [data-a="step"]')[1].getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+    const byMouse = [];
+    const canHover = await page.evaluate(() => matchMedia('(hover:hover)').matches);
+    if (only !== 'touch') {
+      const at2 = await second(page);
+      await page.mouse.click(at2.x, at2.y);
+      await wait(page);
+      // Two changes, so undo has something to take back and stays in use after one press.
+      for (let i = 0; i < 2; i++) {
+        await page.click('#content .btn.sec');
+        await wait(page);
+      }
+    }
+    for (const [what, selector] of only === 'touch' ? [] : CONTROLS) {
+      await page.mouse.move(2, 2);
+      await wait(page);
+      const rest = await drawn(page, selector);
+      if (!rest) throw new Error(`no ${selector} on the page at the laptop size`);
+      await page.mouse.move(rest.x, rest.y);
+      await wait(page);
+      const over = await drawn(page, selector);
+      byMouse.push({ what, rest: rest.look, over: over.look, held: over.over });
+    }
+    await page.mouse.move(2, 2);
+    if (only !== 'touch')
+      check(
+        `${name}: by the mouse at the laptop size, where the browser says the pointer can hover, an icon button and the two foot buttons are drawn lighter under it`,
+        canHover && byMouse.every((b) => b.held && b.over !== b.rest),
+        `(hover:hover) ${canHover}; ${byMouse.map((b) => `${b.what}: at rest ${b.rest}, under the pointer ${b.over}${b.held ? '' : ' (the browser holds no pointer over it)'}`).join('; ')}`,
+      );
+    if (only === 'mouse') {
+      check(`${name}: the page raised no error`, errors.length === 0 && cap.errors.length === 0, [...errors, ...cap.errors].slice(0, 3).join(' | '));
+      return;
+    }
+
+    // 2. By touch: after a tap the control is drawn as at rest.
+    const address = page.url();
+    const browser = page.context().browser();
+    await page.close();
+    context = await browser.newContext({ viewport: { width: SIZES['tablet-landscape'][0], height: SIZES['tablet-landscape'][1] }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(address, { waitUntil: 'load' });
+    await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
+    await page.evaluate(() => window.__CTB.ready);
+    await loaderGone(page);
+    await still(page);
+    const tap = async (selector) => {
+      await page.evaluate((sel) => [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), selector);
+      await wait(page, 1);
+      const at = await drawn(page, selector);
+      if (!at) throw new Error(`no ${selector} on the page at the wide tablet's size`);
+      await page.touchscreen.tap(at.x, at.y);
+      await wait(page);
+      return at;
+    };
+    const says = await page.evaluate(() => ({ hover: matchMedia('(hover:hover)').matches, none: matchMedia('(hover:none)').matches, coarse: matchMedia('(pointer:coarse)').matches }));
+    const byTouch = [];
+    const at2t = await second(page);
+    await page.touchscreen.tap(at2t.x, at2t.y);
+    await wait(page);
+    // The rest of each is read before a finger has come near it. The quiet button twice first, as above.
+    const rests = {};
+    for (const [what, selector] of CONTROLS) rests[what] = (await drawn(page, selector))?.look ?? '';
+    for (let i = 0; i < 2; i++) await tap('#content .btn.sec');
+    for (const [what, selector] of CONTROLS) {
+      // The gold button opens the next step: it is read last, and the one read is the button that stands there after.
+      await tap(selector);
+      const after = await drawn(page, selector);
+      byTouch.push({ what, rest: rests[what], after: after?.look ?? 'gone', held: !!after?.over, off: !!after?.off });
+    }
+    check(
+      `${name}: by touch at the wide tablet's size, where the browser says no pointer can hover, an icon button and the two foot buttons are drawn as at rest after a tap`,
+      !says.hover && says.none && byTouch.every((b) => b.rest !== '' && b.after === b.rest && !b.off),
+      `(hover:hover) ${says.hover}, (hover:none) ${says.none}, (pointer:coarse) ${says.coarse}; ${byTouch.map((b) => `${b.what}: at rest ${b.rest}, after the tap ${b.after}${b.held ? ', and the browser still holds the pointer over it' : ', the browser holds no pointer over it'}`).join('; ')}`,
+    );
+    check(`${name}: the page raised no error`, errors.length === 0 && cap.errors.length === 0, [...errors, ...cap.errors].slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    if (context) await context.close();
+    await cap.close();
+  }
+}
+if (process.argv.includes('--hover')) {
+  const half = process.argv[process.argv.indexOf('--hover') + 1];
+  await hoverSeen(half === 'mouse' || half === 'touch' ? half : '');
+  finish();
+}
+
+if (process.argv.includes('--notice')) {
+  await noticeSeen();
+  finish();
+}
+
 if (process.argv.includes('--carry')) {
   await carrySeen(process.argv.includes('touch') ? 'touch' : 'pointer');
   finish();

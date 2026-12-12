@@ -23,16 +23,21 @@ describe('the light cues, read from the timeline', () => {
     expect(lookAt(shot('S21').cues[1]!.frame - 1).dark).toBe(0);
   });
 
-  it('light the first bulb on its landmark and reach the top on the next cue', () => {
+  it('light the first bulb on its landmark and reach the top by the next cue', () => {
     expect(lookAt(marks.firstBulbFrame - 1).strands).toEqual([]);
     const first = lookAt(marks.firstBulbFrame).strands;
     expect(first.length).toBe(1);
     expect(first[0]!.to).toBeGreaterThan(0);
     expect(first[0]!.to).toBeLessThan(0.05);
-    const top = shot('S03').cues[1]!.frame;
+    // The chase runs at the approved draft's rate, 1.06 of the string in 2 s (film.js, `st.chase`), so it is at the
+    // top ceil(2 / 1.06 * 30) = 57 frames in, three frames before the next cue, where every bulb pulses.
+    const cue = shot('S03').cues[1]!.frame;
+    const top = marks.firstBulbFrame + Math.ceil((2 / 1.06) * 30);
+    expect(top).toBe(cue - 3);
     expect(lookAt(top - 1).strands[0]!.to).toBeLessThan(1);
     expect(lookAt(top).strands[0]!.to).toBe(1);
-    expect(lookAt(top).lift).toBeGreaterThan(0.5);
+    expect(lookAt(cue).strands[0]!.to).toBe(1);
+    expect(lookAt(cue).lift).toBeGreaterThan(0.5);
   });
 
   it('show the bulb, the colour set, the theme and the tree each cue names', () => {
@@ -67,21 +72,27 @@ describe('the light cues, read from the timeline', () => {
 
   it('go black for one beat before the drop, and flash on it', () => {
     const beat = (60 / config.film.bpm) * fps;
+    // The beat is whole black ("one beat of black", kit/01-BRIEF.md), over a room with every light of its own at
+    // nothing. The black is 1 less the lamps, which go out over two frames, so the frame before the beat stands
+    // half way, 1 / 2, and the one before that is clear.
     for (let f = marks.dropFrame - beat; f < marks.dropFrame; f += 1) {
       expect(lookAt(f).dark).toBe(1);
       expect(lookAt(f).strands).toEqual([]);
+      expect(lookAt(f).lamps).toBe(0);
     }
-    expect(lookAt(marks.dropFrame - beat - 1).dark).toBe(0);
+    expect(lookAt(marks.dropFrame - beat - 1).dark).toBeCloseTo(1 / 2, 4);
+    expect(lookAt(marks.dropFrame - beat - 2).dark).toBe(0);
     expect(lookAt(marks.dropFrame).dark).toBe(0);
     expect(lookAt(marks.dropFrame).flash).toBeGreaterThan(0.8);
     expect(lookAt(marks.dropFrame).strands).toEqual([{ colour: null, from: 0, to: 1 }]);
   });
 
-  it('fade the room lamps down from the lights-out landmark and keep them out', () => {
+  it('fade the room lamps down from the lights-out landmark and keep them low', () => {
     expect(lookAt(marks.lightsOutFrame).lamps).toBe(1);
-    expect(lookAt(shot('S19').cues[1]!.frame).lamps).toBe(0);
+    // The approved draft takes the lamps down by 0.97 over 1.3 s and holds them at 0.03 (film.js, `st.lamp`).
+    expect(lookAt(shot('S19').cues[1]!.frame).lamps).toBeCloseTo(1 - 0.97, 12);
     expect(lookAt(marks.lightsOutFrame + 30).lamps).toBeLessThan(1);
-    expect(lookAt(shot('S20').startFrame + 5).lamps).toBe(0);
+    expect(lookAt(shot('S20').startFrame + 5).lamps).toBe(0.03);
   });
 
   it('take the photo on its landmark, hold the picture from there and land the title on the end card', () => {
