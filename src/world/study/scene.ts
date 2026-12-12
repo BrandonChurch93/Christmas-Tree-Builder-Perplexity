@@ -9,7 +9,7 @@
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserTerm } from '../tree/fraser';
+import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
 import { standShape } from '../tree/stand';
@@ -169,7 +169,11 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   const term = onlyAt > 0 ? Math.max(0, (FRASER_TERMS as readonly string[]).indexOf(words[onlyAt + 1] ?? '')) : 0;
   fraserTerm.value = term;
   const tall = words[0] === 'tree' && words[1] === 'tall';
-  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
+  // The tree study may be asked for with every shoot drawn with its real needles, or every one as a far shoot:
+  // tree.near, tree.far, tree.tall.near. The same lens, lamps and paper; only the drawing of the shoots differs.
+  const shoots = words[0] === 'tree' ? (words.includes('near') ? 1 : words.includes('far') ? 2 : 0) : 0;
+  fraserShoots.value = shoots;
+  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1 || shoots > 0) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
