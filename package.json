@@ -18,6 +18,7 @@
     "animatic": "node tools/animatic.mjs",
     "film:check": "node tools/whole-film.mjs",
     "film:pins": "node tools/film-pins.mjs",
+    "film:loop": "node tools/film-loop.mjs",
     "look": "node tools/look.mjs",
     "look:views": "node tools/look-views.mjs",
     "look:compare": "node tools/look-compare.mjs",
