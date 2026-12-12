@@ -119,7 +119,8 @@ describe('the end card on the scene', () => {
       // As tall as the whole field of view at that distance.
       expect(mesh.scale.y, String(after)).toBeCloseTo(2 * ahead * Math.tan((camera.fov * Math.PI) / 360), 9);
       expect(mesh.position.distanceTo(camera.position), String(after)).toBeCloseTo(ahead, 9);
-      expect(mesh.quaternion.angleTo(camera.quaternion), String(after)).toBeCloseTo(0, 9);
+      // Square to the lens: the camera's own turn, number for number (an angle worked out from the two would carry its own rounding).
+      expect(mesh.quaternion.toArray(), String(after)).toEqual(camera.quaternion.toArray());
       expect((mesh.material as THREE.MeshBasicMaterial).opacity, String(after)).toBe(Math.min(1, Math.max(0, driver(t).look.card)));
       expect(mesh.userData, String(after)).toMatchObject({ standIn: true, part: 'title', ...words });
     }
