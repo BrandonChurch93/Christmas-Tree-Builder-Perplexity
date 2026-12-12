@@ -152,6 +152,7 @@ varying vec4 vLit;
 varying vec3 vOpen;
 varying float vLeader;
 uniform float uLeaderKeeps;
+uniform float uLeaderOver; // how far over the leader the lens must stand to see its needles' upper sides
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
 uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky
 void main() {
@@ -224,6 +225,9 @@ void main() {
     // other way than the upper side of its needle, so it takes each lamp by its own facing.
     vec3 upper = upright ? -Bc : Nc;
     lensOver = dot(upper, V);
+    // The leader stands upright and its needles rise off it all round, so its upper side is the side toward its
+    // tip: a lens beside it or below it sees their under sides.
+    if (vLeader > 0.5 && uLeaderKeeps < 1.0) lensOver = V.y - uLeaderOver;
     float over = lensOver >= 0.0 ? 1.0 : -1.0;
     leanUpper = upright ? n.x * back * Nc + n.y * Tc + n.z * upper : n.x * turn * Bc + n.y * Tc + n.z * upper;
     leanLower = upright ? n.x * back * Nc - n.y * Tc - n.z * upper : -leanUpper;
@@ -239,6 +243,8 @@ void main() {
     // A flat needle carries the normal of its top: seen from above it is the top, from below the underside.
     side = dot(N, V) >= 0.0 ? 1.0 : -1.0;
     if (side < 0.0) N = -N;
+    // The leader's needles rise off an upright stem all round it: the same rule as on its far card.
+    if (vLeader > 0.5 && uLeaderKeeps < 1.0) side = clamp((V.y - uLeaderOver) * 4.0, -1.0, 1.0);
   }
   // The plain light on a far shoot follows the mean of its needles' facings, which is short where they face many
   // ways; its shine follows that mean's direction.
@@ -740,6 +746,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
     uThin: { value: new THREE.Vector4(thin[0], thin[1], thin[2], thin[3]) },
     uLeaderKeeps: { value: thin[4] ?? 1 },
+    uLeaderOver: { value: F.limbForks.thinTop.leaderOver },
     uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
     uTop: { value: v3(F.colour.top).multiply(tint) },
     uTopYoung: { value: v3(F.colour.topYoung).multiply(tint) },
