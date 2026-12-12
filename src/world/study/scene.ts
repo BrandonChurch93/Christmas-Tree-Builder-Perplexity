@@ -11,6 +11,7 @@ import { lookSettings } from '../../core/lookSettings';
 import { buildTwigs } from '../tree/fraser';
 import { growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
+import { standShape } from '../tree/stand';
 
 export type StudyOf = 'spray' | 'tree' | 'far' | 'shoot';
 
@@ -37,8 +38,10 @@ const CAMERAS: Record<StudyOf, StudyCamera> = {
 const GROUND = new THREE.Color(0.028, 0.03, 0.034);
 
 /** The grey paper of the tree study: plain matte, lit by the study's lamps and sky, shaded where the crown stands in a lamp's way. */
-function paperMaterial(room: typeof lookSettings.roomLight.study, gain: number, height: number): THREE.ShaderMaterial {
+function paperMaterial(room: typeof lookSettings.roomLight.study, gain: number, height: number, paint?: readonly [number, number, number]): THREE.ShaderMaterial {
   const paper = lookSettings.studyPaper;
+  // The stand is not paper: it takes the same lamps and the crown's shade with its own paint, under its own name.
+  const reflect = paint ? 'uPaint' : 'uReflect';
   const outline = lookSettings.fraser.growth.outlineBy;
   const v3 = (c: readonly [number, number, number], by: number): THREE.Vector3 => new THREE.Vector3(c[0] * by, c[1] * by, c[2] * by);
   return new THREE.ShaderMaterial({
@@ -47,7 +50,7 @@ function paperMaterial(room: typeof lookSettings.roomLight.study, gain: number, 
       uLightColour: { value: room.lights.map((l) => v3(l.colour, gain)) },
       uSkyUp: { value: v3(room.skyUp, gain) },
       uSkyDown: { value: v3(room.skyDown, gain) },
-      uReflect: { value: v3(paper.reflect, 1) },
+      [reflect]: { value: v3(paint ?? paper.reflect, 1) },
       uCover: { value: paper.crownCover },
       uHeight: { value: height },
       uWidest: { value: Math.max(...outline.map((o) => o[1])) * height },
@@ -68,7 +71,7 @@ uniform vec3 uLightAt[4];
 uniform vec3 uLightColour[4];
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
-uniform vec3 uReflect;
+uniform vec3 ${reflect};
 uniform float uCover;
 uniform float uHeight;
 uniform float uWidest;
@@ -108,7 +111,7 @@ void main() {
     }
     light += uLightColour[i] / far * max(dot(N, L), 0.0) * through;
   }
-  gl_FragColor = vec4(light * uReflect, 1.0);
+  gl_FragColor = vec4(light * ${reflect}, 1.0);
 }`,
   });
 }
@@ -205,6 +208,12 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     scene.add(wall);
     disposables.push(floorGeometry, wallGeometry, floorMaterial);
     triangles += 50;
+    // No base covers the foot here, so the stand is drawn: the same lamps, shaded by the crown as the paper is.
+    const stand = standShape(grown.limbs[6]!);
+    const standMaterial = paperMaterial(base, gain, grown.height, lookSettings.stand.reflect);
+    scene.add(new THREE.Mesh(stand.geometry, standMaterial));
+    disposables.push(stand.geometry, standMaterial);
+    triangles += stand.triangles;
   }
 
   const target = new THREE.Vector3();

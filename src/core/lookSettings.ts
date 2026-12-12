@@ -73,7 +73,7 @@ export const lookSettings = {
      */
     growth: {
       across: [0.64, 0.328],
-      tiers: 15,
+      tiers: 14,
       perTier: [8, 5],
       lift: [0, 45],
       taper: 1,
@@ -85,7 +85,7 @@ export const lookSettings = {
       sides: 15,
       twigGap: 0.044,
       twigLen: 0.115,
-      between: 4,
+      between: 3,
       betweenReach: 0.9,
       widest: [0.06, 0.85],
       reachJitter: [-0.3, 0.12],
@@ -104,7 +104,7 @@ export const lookSettings = {
       liftCurve: 0.8,
       shootFrom: 0.05,
       rootFrom: 0.19,
-      limbHang: { below: 0.55, power: 1.5, leave: 16, stray: 0.3 },
+      limbHang: { below: 0.55, power: 1.5, leave: 16, stray: 0.45 },
       // Read off T1: half the crown's width at 30, 50 and 70 percent of the crown (0.50, 0.35 and 0.26 of its height),
       // its widest place a little under a third of the way up, the top whorl's short shoots and the thin leader.
       outlineBy: [
@@ -365,6 +365,15 @@ export const lookSettings = {
    * per metre of the way through it. Only that study reads it.
    */
   studyPaper: { reflect: [0.027, 0.032, 0.038] as Rgb, wallAt: -2.4, crownCover: 7 },
+  /**
+   * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
+   * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup, as a
+   * share of the cup's height; reflect is the dark green paint (linear, matte).
+   */
+  stand: {
+    cupWall: 0.01, cupFoot: 0.02, cupHeight: 0.17, legs: 4, legFrom: 0.72, reach: 0.235, tube: 0.011,
+    screw: 0.004, screwBelow: 0.022, screwOut: 0.035, screwHandle: 0.018, reflect: [0.006, 0.013, 0.01] as Rgb,
+  },
   /**
    * The shoot study: one shoot alone, drawn as a far shoot or with its real needles, under one lamp at a time.
    * The light all round it, the lamp's colour, where each lamp stands (metres from the shoot), where the camera
