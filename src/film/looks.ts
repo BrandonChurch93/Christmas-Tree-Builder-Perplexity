@@ -79,6 +79,19 @@ export interface FilmLook {
    * times to its beats: Fade (`fadeClock`) and Chase (a climb of the band a beat, from the first frame of its shot).
    */
   lightClock: number;
+  /**
+   * The light a cue lays over the picture that no part draws yet (cut/LIGHT-CUES.md): rays, streaks, sparkles. A
+   * value at every frame, 0 where the cue is not on; the drawing is the post chain's, in its own time.
+   */
+  fx: LookFx;
+}
+
+/** The named values of the light over the picture. Each is the approved Film Draft 02's own (its film.js, `st.fx`). */
+export interface LookFx {
+  /** S11, the rays of light out of the tree on the drop: their strength, 0 and up (the draft's `fx.burst.a`). */
+  burst: number;
+  /** S11, the turn of those rays about the tree, in radians (the draft's `fx.burst.rot`). */
+  burstTurn: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -86,6 +99,14 @@ const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 
 const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
+
+/**
+ * The rays out of the tree on the drop, S11, as the approved draft has them (film.js, case 'S11'): a strength of
+ * `strength` on the drop dying at `rate` a second, and on every beat after the first a pulse added, `pulse` of a
+ * height that is `strong` on a beat a cue lands on and `weak` on a beat between, dying at `pulseRate` a second. The
+ * rays stand turned by `turn` radians on the drop and turn on at `turnRate` radians a second.
+ */
+export const BURST = { strength: 0.6, rate: 2.3, pulse: 0.14, strong: 0.55, weak: 0.26, pulseRate: 7, turn: 0.2, turnRate: 0.1 } as const;
 
 /** How fast the photo's white flash dies away, a second: the approved Film Draft 02's own rate (its film.js). */
 export const PHOTO_FLASH_RATE = 9;
@@ -190,6 +211,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
+    fx: { burst: 0, burstTurn: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -277,11 +299,20 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       if (ageOf(1) >= 0) look.lift = clamp01(ageOf(1) / Math.max(1e-6, gapAfter(1)));
       if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; look.lift = 0; }
       break;
-    case 'S11':
+    case 'S11': {
       // The drop: a flash out of the tree, then a pulse of light on each cue after it.
       look.flash = 0.9 * decay(ageOf(0), 3.5);
       look.lift = index > 0 ? 0.5 * decay(age, 7) : 0.8 * decay(age, 3.5);
+      // The rays out of the tree (BURST): strongest on the drop, with a pulse on every beat of the grid after the
+      // first, a strong one where a cue lands on the beat and a weak one between two cues.
+      const beatNow = Math.floor(local / beat + 1e-6);
+      const sinceBeat = local - beatNow * beat;
+      const onCue = shot.cues.some((c) => Math.abs(at(c) - beatNow * beat) < 1e-6);
+      const pulse = beatNow === 0 ? 0 : (onCue ? BURST.strong : BURST.weak) * exact.exp(-sinceBeat * BURST.pulseRate);
+      look.fx.burst = BURST.strength * exact.exp(-local * BURST.rate) + BURST.pulse * pulse;
+      look.fx.burstTurn = BURST.turn + BURST.turnRate * local;
       break;
+    }
     case 'S12':
       // Chase through the first bar, Twinkle from the second cue.
       look.motion = ageOf(1) >= 0 ? 'twinkle' : 'chase';

@@ -60,6 +60,14 @@ The lights' clock in the film is the film's. The stand-in lights are a function 
 
 Known and not mended: the stand-in's swell goes down to 0.3 of the bulbs' glow, where the draft's (`film.js` line 60) goes 0.16 either side of 1 and eases in over 1.5 s from frame 1710; the depth is the stand-in's own and stands as a known difference, with no change asked of the stand-in. When the real lights are built their Fade takes its depth from the cue; that is the look sample's work.
 
+## Cues with a value on the timeline, and nothing to draw them yet
+
+Each has its value at every frame in the look's `fx` (`src/film/looks.ts`, `LookFx`), 0 where the cue is not on, with the draft's own numbers and a test (`tests/film-fx.test.ts`). Nothing draws them: the drawing is the post chain's (row 53, Phase 3), and the draft's own drawing is named for it.
+
+| Shot | Frames | Cue | Value | What draws it today |
+| --- | --- | --- | --- | --- |
+| S11 | 960 to 1079 | Rays of light out of the tree on the drop: a strength of 0.6 dying at rate 2.3, with a pulse added on every beat after the first, 0.14 of 0.55 on a beat a cue lands on (frames 990, 1020, 1050) and 0.14 of 0.26 on a beat between, dying at rate 7; the rays stand turned 0.2 radians and turn on 0.1 a second (`film.js` line 114) | `fx.burst`, `fx.burstTurn` | Nothing. The draft draws a glow and 20 rays about the tree at 1.2 m up (`film.js` line 220, `fx.burst`) |
+
 ## Cues with no value yet, and nothing drawn
 
 The draft draws each of these in its `drawFx` (`film.js`, about lines 193 to 260); the name in brackets is the draft's.
@@ -76,7 +84,6 @@ The draft draws each of these in its `drawFx` (`film.js`, about lines 193 to 260
 | S08 | 720 to 780 | A spark rides the garland's tip and a shimmer runs along the beads behind it; the garland is drawn on from the top | no value yet | Nothing; the garland shows whole |
 | S09 | 810 on | The star's rays and a streak across the lens (`fx.star`) | no value yet | Nothing |
 | S10 | 900 to 945 | A streak opens across the frame | no value yet | Nothing |
-| S11 | 960 on | Rays of light out of the tree on the drop (`fx.burst`) | no value yet | Nothing |
 | S13 | 1200, 1230, 1260, 1290 | A band of light wipes across the tree on each theme (`fx.wipe`) | no value yet | Nothing |
 | S14 | 1410 to 1440 | The aluminum tree sparkles in the wheel's colours (`fx.foil`) | no value yet | Nothing |
 | S15 | 1440 to 1500 | The colour wheel throws a beam onto the tree, two spots cross from above, the foil sparkles (`fx.wheelFlare`) | no value yet | Nothing but the flash above |
