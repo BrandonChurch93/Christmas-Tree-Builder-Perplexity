@@ -50,26 +50,31 @@ export const roomSettings = {
      * The flat ones are the flags on top of the raised hearth stone.
      */
     stone: {
-      course: [0.13, 0.27],
-      long: [0.16, 0.42],
-      courseFlat: [0.24, 0.4],
-      longFlat: [0.3, 0.62],
-      joint: 0.012,
-      /** How well a stone fills its place, from and to (1 is to the middle of the joint), and how far a stone wanders up or down out of its course. */
-      fit: [0.95, 1.03],
-      wander: 0.03,
-      relief: 0.05,
-      reliefFlat: 0.014,
-      bulge: 0.22,
-      points: 10,
-      jointDark: 0.12,
-      jointColour: [0.006, 0.005, 0.004] as Rgb,
+      /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
+       * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.02, corner: 0.035 },
+      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 },
+      /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
+      relief: 0.034,
+      reliefFlat: 0.012,
+      bulge: 0.1,
+      /** The soft edge: how far in the shoulder and the flat face begin, metres. */
+      edge: [0.004, 0.016],
+      /** How much a stone's face leans its own way. */
+      tilt: 0.22,
+      /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
+      jointDark: 0.4,
+      jointColour: [0.075, 0.064, 0.052] as Rgb,
       tones: [
         [0.3, 0.285, 0.27], [0.34, 0.275, 0.2], [0.3, 0.19, 0.12], [0.21, 0.2, 0.19], [0.38, 0.33, 0.27], [0.26, 0.24, 0.2],
       ] as readonly Rgb[],
     },
     /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
-    curtain: { wide: 0.34, over: 0.04 },
+    /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
+    curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
+    /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
+     * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
+    baked: { gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 }, rake: 1 },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
     layers: {
       lamps: {

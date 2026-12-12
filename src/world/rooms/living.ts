@@ -7,8 +7,11 @@
 // The bookcases carry books made by rule. The armchair and the rug are still plain shapes with a surface.
 import * as THREE from 'three';
 import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
-import { cos, pow, sin } from '../../core/exact';
+import { pow } from '../../core/exact';
 import { hash01 } from '../../core/random';
+import { layFieldstone } from './fieldstone';
+import { lightKey, lightSheet } from './lightSheet';
+import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -68,6 +71,29 @@ uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uBrickFire, uSheen;
+// The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
+uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
+uniform float uBaked, uSheetSide, uRake;
+uniform vec4 uSheetRange, uSheetGain, uBreast;
+uniform vec3 uRegAt[9];
+uniform vec3 uRegU[9];
+uniform vec3 uRegV[9];
+uniform vec3 uRegFacing[9];
+uniform vec2 uRegSheet[9];
+uniform vec2 uRegSize[9];
+// Which piece of the sheet a point lies on, or -1 for a thing the sheet does not hold.
+int pieceOf(vec3 p, vec3 n) {
+  if (uKind == 1 || uKind == 7) return 0;
+  if (uKind == 8) return 1;
+  if (uKind == 0) return abs(n.z) > 0.6 ? 2 : (p.x < uRoom.x * 0.5 ? 3 : 4);
+  if (uKind == 13 || uKind == 14 || uKind == 2) {
+    if (p.y < uBreast.w + 0.03 && p.z > uBreast.z + 0.001) return 8;
+    if (p.x < uBreast.x - 0.001) return 6;
+    if (p.x > uBreast.y + 0.001) return 7;
+    return 5;
+  }
+  return -1;
+}
 ${NOISE}
 // Stones: the distance to the nearest joint, and two numbers of the stone's own.
 vec3 stones(vec2 x) {
@@ -209,6 +235,24 @@ void main() {
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uUp * uLamps + 0.25 * uFireCol * uFire * waver + uTreeCol * uTree);
 
+  int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
+  if (piece >= 0) {
+    vec3 d = p - uRegAt[piece];
+    vec2 on = clamp(vec2(dot(d, uRegU[piece]), dot(d, uRegV[piece])), vec2(0.0), uRegSize[piece]);
+    vec2 st = (uRegSheet[piece] + on) / uSheetSide;
+    vec3 eF = texture2D(uSheetFire, st).rgb, eT = texture2D(uSheetTree, st).rgb, eL = texture2D(uSheetLamps, st).rgb, eW = texture2D(uSheetWindow, st).rgb;
+    // A stone that leans toward the fire or the tree takes more of it than the flat face the sheet holds, one that leans away less.
+    vec3 face = uRegFacing[piece];
+    vec3 lf = normalize(uFireAt - p), lt = normalize(uTreeAt - p);
+    float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
+    float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
+    float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
+    lit = eF * eF * uSheetRange.x * uSheetGain.x * (uFireCol / max(uFireCol.r, 0.001)) * uFire * waver * rakeF
+      + eT * eT * uSheetRange.y * uSheetGain.y * uTreeCol * uTree * rakeT
+      + eL * eL * uSheetRange.z * uSheetGain.z * uLamps * soft
+      + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
+    shade = 1.0;
+  }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
 `;
@@ -323,6 +367,34 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   };
   const fbMid = (fb.from + fb.to) / 2;
   const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
+  // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
+  const lightAt = lightSheet(plan);
+  const longOf = (a: readonly number[]): number => Math.sqrt(a[0]! * a[0]! + a[1]! * a[1]! + a[2]! * a[2]!);
+  const unitOf = (a: readonly number[]): number[] => a.map((c) => c / (longOf(a) || 1));
+  const breastAt = { x: hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0, y: hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0 };
+  const baked = { value: 0 };
+  const sheets: Record<'fire' | 'tree' | 'lamps' | 'window', { value: THREE.Texture | null }> = { fire: { value: null }, tree: { value: null }, lamps: { value: null }, window: { value: null } };
+  const textures: THREE.Texture[] = [];
+  if (typeof document !== 'undefined' && lightKey(plan) === LIVING_LIGHT_KEY) {
+    const loader = new THREE.TextureLoader();
+    let left = 4;
+    // A tool that takes pictures waits until nothing is still on its way (tools/room-views.mjs).
+    const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
+    state.pending += 4;
+    for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
+      loader.load(`./world/rooms/${LIVING_LIGHT[name].file}`, (t) => {
+        t.colorSpace = THREE.NoColorSpace;
+        t.minFilter = THREE.LinearFilter;
+        t.magFilter = THREE.LinearFilter;
+        t.generateMipmaps = false;
+        textures.push(t);
+        sheets[name].value = t;
+        left -= 1;
+        state.pending -= 1;
+        if (left === 0) baked.value = 1;
+      }, undefined, () => { state.pending -= 1; });
+    }
+  }
   const shared = {
     uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
     uRoom: { value: new THREE.Vector3(width, height, depth) },
@@ -353,6 +425,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uGloss: { value: set.surfaces.floorGloss },
     uBrickFire: { value: set.layers.fire.onBrick },
     uSheen: { value: set.surfaces.floorSheen },
+    uBaked: baked,
+    uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
+    uSheetSide: { value: lightAt.side },
+    uRake: { value: set.baked.rake },
+    uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
+    uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
+    uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
+    uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
+    uRegU: { value: lightAt.regions.map((g) => v3(unitOf(g.u))) },
+    uRegV: { value: lightAt.regions.map((g) => v3(unitOf(g.v))) },
+    uRegFacing: { value: lightAt.regions.map((g) => v3(g.facing)) },
+    uRegSheet: { value: lightAt.regions.map((g) => new THREE.Vector2(g.sheet[0], g.sheet[1])) },
+    uRegSize: { value: lightAt.regions.map((g) => new THREE.Vector2(longOf(g.u), longOf(g.v))) },
   };
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
@@ -453,69 +538,53 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false): void => {
     const c = set.stone;
     const relief = flat ? c.reliefFlat : c.relief;
-    const course = flat ? c.courseFlat : c.course;
-    const long = flat ? c.longFlat : c.long;
-    const N = c.points;
     const place = (x: number, y: number, z: number): number[] => inWorld(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
     const lean = (x: number, y: number, z: number): number[] => {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
     };
-    let y = 0;
-    for (let row = 0; y < h - 1e-6; row++) {
-      let ch = course[0] + (course[1] - course[0]) * hash01(seed, row, 1);
-      if (h - y - ch < course[0] * 0.7) ch = h - y;
-      let x = 0;
-      for (let k = 0; x < w - 1e-6; k++) {
-        const r = (i: number): number => hash01(seed * 977 + row * 131 + k, i, 7);
-        let cw = long[0] + (long[1] - long[0]) * r(0);
-        if (w - x - cw < long[0] * 0.7) cw = w - x;
-        const a = Math.max(0.01, cw / 2 - c.joint / 2);
-        const b = Math.max(0.01, ch / 2 - c.joint / 2);
-        const cx = x + cw / 2;
-        const cy = y + ch / 2 + (flat ? 0 : c.wander * (r(6) - 0.5));
-        const tall = relief * (0.65 + 0.7 * r(1));
-        const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
-        const shade = 0.75 + 0.5 * r(3);
-        const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
-        // The ring of the stone's outline: a rectangle with its corners rounded off, each point a little out of true.
-        const ring: [number, number, number, number][] = [];
-        for (let i = 0; i < N; i++) {
-          const turn = ((i + 0.5 + 0.5 * (r(10 + i) - 0.5)) / N) * 2 * Math.PI;
-          const cs = cos(turn);
-          const sn = sin(turn);
-          const out = c.fit[0] + (c.fit[1] - c.fit[0]) * r(30 + i);
-          const px = a * Math.sign(cs) * Math.sqrt(Math.sqrt(Math.abs(cs))) * out;
-          const py = b * Math.sign(sn) * Math.sqrt(Math.sqrt(Math.abs(sn))) * out;
-          const l = Math.sqrt(cs * cs + sn * sn) || 1;
-          ring.push([px, py, cs / l, sn / l]);
+    for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall)) {
+      const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
+      const N = stone.outline.length;
+      const [cx, cy] = stone.middle;
+      const tall = relief * (0.6 + 0.8 * r(1));
+      const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
+      const shade = 0.78 + 0.44 * r(3);
+      const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
+      // The face is flat and leans a little its own way, so the fire catches each stone differently.
+      const tx = c.tilt * (r(4) - 0.5);
+      const ty = c.tilt * (r(5) - 0.5);
+      const reach = Math.sqrt(stone.area);
+      const levels: [number, number, number, number, number][] = [
+        // how far in toward the middle (metres), how high, how much the normal leans out, how much it faces us, how light
+        [0, 0, 0.95, 0.3, c.jointDark], [c.edge[0], 0.6, 0.75, 0.65, 0.85], [c.edge[1], 1, 0.22, 0.97, 1],
+      ];
+      const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
+        const q = stone.outline[i % N]!;
+        const [inward, high, outward, facing, light] = levels[level]!;
+        const dx = q[0] - cx;
+        const dy = q[1] - cy;
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        const keep = Math.max(0.5, 1 - inward / Math.max(l, 0.3 * reach));
+        const x = cx + dx * keep;
+        const y = cy + dy * keep;
+        const z = high * Math.max(0.3 * tall, tall + (level === 2 ? tx * (x - cx) + ty * (y - cy) : 0));
+        return { at: place(x, y, z), nm: lean((dx / l) * outward - (level === 2 ? tx : 0), (dy / l) * outward - (level === 2 ? ty : 0), facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light] };
+      };
+      const push = (p: { at: number[]; nm: number[]; cl: number[] }): void => {
+        stoneAt.push(...p.at);
+        stoneNormal.push(...p.nm);
+        stoneColour.push(...p.cl);
+      };
+      const top = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint };
+      for (let i = 0; i < N; i++) {
+        for (let level = 0; level < 2; level++) {
+          const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
+          push(p0); push(p1); push(q1);
+          push(p0); push(q1); push(q0);
         }
-        const levels: [number, number, number, number, number][] = [
-          // how far in toward the middle, how high, how much the normal leans out, how much it faces us, how light
-          [1, 0, 0.9, 0.35, c.jointDark], [0.97, tall * 0.55, 0.8, 0.6, 0.8], [0.8, tall, 0.35, 0.95, 1],
-        ];
-        const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
-          const q = ring[i % N]!;
-          const [inx, z, outward, facing, light] = levels[level]!;
-          return { at: place(cx + q[0] * inx, cy + q[1] * inx, z), nm: lean(q[2] * outward, q[3] * outward, facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light] };
-        };
-        const push = (p: { at: number[]; nm: number[]; cl: number[] }): void => {
-          stoneAt.push(...p.at);
-          stoneNormal.push(...p.nm);
-          stoneColour.push(...p.cl);
-        };
-        const top = { at: place(cx + a * 0.15 * (r(4) - 0.5), cy + b * 0.15 * (r(5) - 0.5), tall * (1 + c.bulge)), nm: lean(0, 0, 1), cl: tint };
-        for (let i = 0; i < N; i++) {
-          for (let level = 0; level < 2; level++) {
-            const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
-            push(p0); push(p1); push(q1);
-            push(p0); push(q1); push(q0);
-          }
-          push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
-        }
-        x += cw;
+        push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
       }
-      y += ch;
     }
   };
 
@@ -573,9 +642,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const c = set.curtain;
       const left = Math.max(0.01, o.from - c.wide);
       const right = Math.min(long - 0.01, o.to + c.wide);
-      on('linen', [left, 0.04, 0.03], [o.from + c.over, top, 0.09]);
-      on('linen', [o.to - c.over, 0.04, 0.03], [right, top, 0.09]);
-      on('darkPaint', [Math.max(0.01, left - 0.06), top, 0.05], [Math.min(long - 0.01, right + 0.06), top + 0.025, 0.075]);
+      on('linen', [left, 0.04, c.proud[0]], [o.from + c.over, top, c.proud[1]]);
+      on('linen', [o.to - c.over, 0.04, c.proud[0]], [right, top, c.proud[1]]);
+      on('darkPaint', [Math.max(0.01, left - 0.06), top, c.proud[0] + 0.005], [Math.min(long - 0.01, right + 0.06), top + 0.025, c.proud[1] + 0.01]);
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
@@ -773,6 +842,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     dispose() {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
+      for (const t of textures) t.dispose();
     },
   };
 }
