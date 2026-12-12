@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FOIL_MACRO, GLINTS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FOIL_MACRO, GLINTS, HEADS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -631,6 +631,59 @@ describe('the dust in the air and the band of firelight across the needles (S01,
     expect(at(76).sweep).toBeGreaterThan(0.26 * 0.999);
     for (let n = 78; n <= 108; n += 1) expect(at(n).sweep, `frame ${n}`).toBeLessThan(at(n - 1).sweep);
     for (let n = 108; n < s01.frames; n += 1) { expect(at(n).sweep, `frame ${n}`).toBeCloseTo(0, 12); expect(at(n).sweepAt, `frame ${n}`).toBeCloseTo(1, 12); }
+  });
+});
+
+describe('the spark that leads the chase up the string (S03) and the garland down the tree (S08)', () => {
+  const s03 = shot('S03');
+  const s08 = shot('S08');
+  // The draft's own helpers, word for word (film.js line 58 and its util.js).
+  const tb = (bar: number, b = 1): number => ((bar - 1) * 4 + (b - 1)) * beat;
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const easeInOut = (x: number): number => { const u = clamp(x); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
+  const util = readFileSync(new URL('../references/drafts/film-draft-02/src/util.js', import.meta.url), 'utf8');
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    expect(draft).toContain(`if (t >= tb(5)) { st.master = 1; st.chase = t < tb(6) ? (t - tb(5)) / ${HEADS.chaseSeconds} * ${HEADS.chaseLead} : 1.2; }`);
+    expect(draft).toContain(`st.garland = t < tb(13) ? 0 : t < tb(14) ? easeInOut((t - tb(13)) / ${HEADS.garlandSeconds}) : 1;`);
+    expect(draftCase('S03')).toContain("st.fx = { head: t < tb(6) ? 'chase' : null, fire: 0.6 };");
+    expect(draftCase('S08')).toContain("st.fx = { head: 'garland', glints: 0.5 };");
+    expect(draftCasesWith('head')).toEqual(['S03', 'S08']);
+    expect(util).toContain('export const easeInOut = (u) => { u = clamp(u); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };');
+    // The draft's bars are the cut's shots: S03 from bar 5 with its second cue on bar 6, S08 from bar 13 to bar 14.
+    expect(s03.startFrame / fps).toBe(tb(5));
+    expect(s03.cues[1]!.frame / fps).toBe(tb(6));
+    expect([s08.startFrame / fps, s08.endFrame / fps]).toEqual([tb(13), tb(14)]);
+  });
+
+  it('have a value at every frame of the film: the draft\'s in S03 until the chase is at the top and on every frame of S08, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      const t = f / fps;
+      if (f >= s03.startFrame && t < tb(6)) {
+        expect(fx.head, `frame ${f}`).toBe('chase');
+        expect(fx.headAt, `frame ${f}`).toBeCloseTo(clamp(((t - tb(5)) / 2) * 1.06), 12);
+      } else if (f >= s08.startFrame && f < s08.endFrame) {
+        expect(fx.head, `frame ${f}`).toBe('garland');
+        expect(fx.headAt, `frame ${f}`).toBeCloseTo(clamp(easeInOut((t - tb(13)) / 1.85)), 12);
+      } else {
+        expect(fx.head, `frame ${f}`).toBeNull();
+        expect(fx.headAt, `frame ${f}`).toBe(0);
+      }
+    }
+  });
+
+  it('climb and come down once: the chase is at the top from 2 s over 1.06, the garland is whole 1.85 s in', () => {
+    // The chase: nothing lit on the shot's first frame; at the top from 1.887 s, which is frame 57 of the shot (1.9 s).
+    expect(lookAt(s03.startFrame).fx.headAt).toBe(0);
+    for (let n = 1; n <= 57; n += 1) expect(lookAt(s03.startFrame + n).fx.headAt, `frame ${n}`).toBeGreaterThan(lookAt(s03.startFrame + n - 1).fx.headAt);
+    expect(lookAt(s03.startFrame + 56).fx.headAt).toBeLessThan(1);
+    for (let n = 57; n < 60; n += 1) expect(lookAt(s03.startFrame + n).fx.headAt, `frame ${n}`).toBe(1);
+    // The garland: nothing drawn on the shot's first frame; whole from 1.85 s, which is frame 56 of the shot (1.867 s).
+    expect(lookAt(s08.startFrame).fx.headAt).toBe(0);
+    for (let n = 1; n <= 55; n += 1) expect(lookAt(s08.startFrame + n).fx.headAt, `frame ${n}`).toBeGreaterThan(lookAt(s08.startFrame + n - 1).fx.headAt);
+    expect(lookAt(s08.startFrame + 55).fx.headAt).toBeLessThan(1);
+    for (let n = 56; n < s08.frames; n += 1) expect(lookAt(s08.startFrame + n).fx.headAt, `frame ${n}`).toBe(1);
   });
 });
 

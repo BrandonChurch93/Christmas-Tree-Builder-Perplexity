@@ -77,6 +77,7 @@ Each has its value at every frame in the look's `fx` (`src/film/looks.ts`, `Look
 | S08, S11, S12, S13, S14, S17 | 720 to 779, 960 to 1409, 1560 to 1619 | Glints come and go on the ornaments as the lens or the tree turns, at the draft's strength for each shot: S08 0.5, S11 0.7, S12 1, S13 0.4, S14 0.4 on the three green trees and nothing from frame 1410, where the aluminum tree comes in and its foil sparkles instead, S17 0.6 (`film.js`, the word `glints:` in each case). Each ornament's own flash, by the bearing of the lens and the film's seconds, belongs to the drawing and is not on the timeline | `fx.glints` | Nothing. The draft's drawing: a glint on each ornament that faces the lens, not in the close-ups (`film.js` line 236 to 240) |
 | S14 | 1410 to 1439 | The aluminum tree sparkles in the wheel's colours: from the frame the fourth tree comes in, the foil's sparkle stands at the draft's 1 and the wheel's colour turns by the film's seconds, as in S15 and S16 (`film.js`, case 'S14', `i === 3`: `st.wheel = wheelCol(t)`, `foil: 1`). The ornaments' glints are gone on these frames | `fx.foil`, `fx.wheel` | Nothing. The draft's drawing is S15's sparkle over the tree (`film.js` line 242 to 244) |
 | S01, S02 | 0 to 239 | Dust drifts in the air: 1.7 in S01, 0.5 in S02. In S01 one band of firelight crosses the needles: it comes in at the left at frame 45, is strongest, 0.26, half way over between frames 76 and 77, and is gone at frame 108 (`film.js`, cases 'S01' and 'S02': `dust:`, `sweep: { u: (lt - 1.5) / 2.1, a: 0.26 }`, drawn at `a * sin(pi u)`) | `fx.dust`, `fx.sweep`, `fx.sweepAt` | Nothing. The draft's drawing: 22 motes, and a slanted band in the colour 1, 0.78, 0.5 (`film.js` line 210 to 212) |
+| S03, S08 | 240 to 299, 720 to 779 | A spark leads: in S03 it stands at the head of the chase as the string lights, at the share 1.06 times the seconds into the shot over 2, so at the top from frame 297, and is gone at frame 300 where every bulb pulses; in S08 it rides the garland's tip as the garland is drawn on from the top in 1.85 s, slow at both ends, with a shimmer along the beads behind it (`film.js`, `st.chase`, `st.garland` and `head:` in cases 'S03' and 'S08') | `fx.head`, `fx.headAt` | Nothing; the garland shows whole from the shot's first frame and nothing draws it on. The draft's drawing: five glints at the chase's head, seven at the garland's tip and a run of glints along the beads (`film.js` line 226 to 233) |
 
 ## Cues with no value yet, and nothing drawn
 
@@ -85,11 +86,9 @@ The draft draws each of these in its `drawFx` (`film.js`, about lines 193 to 260
 | Shot | Frames | Cue | Value | What draws it today |
 | --- | --- | --- | --- | --- |
 | S02 | 120 to 240 | Moonlight in shafts through the window. The dust in the air and the fire's flare across the lens have their values now (`fx.dust`, `fx.fire`, in the table above) | no value yet | Nothing |
-| S03 | 240 to 300 | A spark leads the chase up the string (`fx.head`) | no value yet | Nothing |
 | S03 | 300 on | The room glows as every bulb pulses | no value yet | In part: the stand-in tree glow follows `lift` |
 | S05 | 420 to 480 | The glow on the walls and floor changes with the colour | no value yet | In part: the stand-in tree glow takes the lights' colour |
 | S06 | 480 to 600 | The lights behind the ball shimmer as soft discs | no value yet | Nothing |
-| S08 | 720 to 780 | A spark rides the garland's tip and a shimmer runs along the beads behind it; the garland is drawn on from the top | no value yet | Nothing; the garland shows whole |
 | S10 | 900 to 945 | A streak opens across the frame | no value yet | Nothing |
 | S17 | 1560 to 1620 | Blue moonlight in shafts through the big window; the stove glows (`fx.stove`) | no value yet | Nothing |
 | S18 | 1635, 1650 | The snow sparkles as each level lands, then is still for the hush from frame 1665 (`fx.snow`) | no value yet | Nothing |

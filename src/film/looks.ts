@@ -141,11 +141,24 @@ export interface LookFx {
   sweep: number;
   /** S01, where that band stands across the frame, 0 before it comes in at the left to 1 gone at the right (the draft's `fx.sweep.u`). */
   sweepAt: number;
+  /**
+   * The spark that leads a thing up or down the tree as it comes on: 'chase' in S03, at the head of the string of
+   * lights as it lights, 'garland' in S08, at the tip of the garland as it is drawn on with a shimmer along the
+   * beads behind it; null where there is none (the draft's `fx.head`).
+   */
+  head: 'chase' | 'garland' | null;
+  /**
+   * Where that spark stands: the share of the string lit, or of the garland drawn, 0 to 1 (the draft's `st.chase`
+   * and `st.garland`, kept between 0 and 1). The draft draws no spark at 0, nor at the garland's end once it is whole.
+   */
+  headAt: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 - 2 * k); };
 const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
+/** Slow at both ends, as the draft's `easeInOut` (its util.js): 4 u cubed to the middle, then the same turned round. */
+const easeInOut = (x: number): number => { const u = clamp01(x); const v = -2 * u + 2; return u < 0.5 ? 4 * u * u * u : 1 - (v * v * v) / 2; };
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
 
@@ -201,6 +214,13 @@ export const DUST = { S01: 1.7, S02: 0.5 } as const;
  * `strength` where it is strongest, half way over, in `colour` (red, green, blue from 0 to 1).
  */
 export const SWEEP = { from: 1.5, seconds: 2.1, strength: 0.26, colour: [1, 0.78, 0.5] } as const;
+
+/**
+ * The two sparks that lead, as the approved draft has them (film.js, `st.chase`, `st.garland` and `fx.head`): the
+ * chase of S03 climbs the string in `chaseSeconds`, running `chaseLead` times as fast as that so it is at the top
+ * a little before the bar; the garland of S08 is drawn on in `garlandSeconds`, slow at both ends.
+ */
+export const HEADS = { chaseSeconds: 2, chaseLead: 1.06, garlandSeconds: 1.85 } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -366,7 +386,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -411,6 +431,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.strands = [{ colour: null, from: 0, to: clamp01(Math.max(0.0025, ageOf(0) / Math.max(1e-6, gapAfter(0)))) }];
       look.lift = 0.8 * decay(ageOf(1), 5);
       if (ageOf(2) >= 0) look.motion = 'twinkle';
+      // The spark at the head of the chase, until the chase is at the top on the second cue (HEADS).
+      if (ageOf(1) < 0) {
+        look.fx.head = 'chase';
+        look.fx.headAt = clamp01((local / HEADS.chaseSeconds) * HEADS.chaseLead);
+      }
       break;
     case 'S04':
       // One bulb style a cue, each flaring as its cut lands.
@@ -455,6 +480,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     case 'S08':
       look.topper = false;
       look.base = false;
+      // The spark at the garland's tip as it is drawn on, and the shimmer behind it (HEADS).
+      look.fx.head = 'garland';
+      look.fx.headAt = easeInOut(local / HEADS.garlandSeconds);
       break;
     case 'S09':
       // The star seats and lights on the second cue, with a pulse through the tree.
