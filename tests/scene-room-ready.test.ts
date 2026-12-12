@@ -24,6 +24,8 @@ vi.mock('../src/world/rooms/standin', async (original) => {
     buildStandInRoom: (...args: Parameters<typeof real.buildStandInRoom>) => {
       const room = real.buildStandInRoom(...args);
       seen.built.push(args[0].id);
+      // The room without the call is made here, whatever the room part has by now (row 36 gives the stand-in its own).
+      delete (room as { ready?: unknown }).ready;
       if (!seen.withCall) return room;
       const late: Late = { id: args[0].id, asked: 0, arrive: () => undefined, fail: () => undefined };
       const light = new Promise<void>((arrive, fail) => {
