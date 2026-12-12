@@ -45,6 +45,8 @@ export interface CutShot {
   transition: string;
   look: string[];
   shows: string;
+  /** The end card's shot only: the line under the title's rule, word for word as the approved draft's card has it. */
+  card?: { subLine: string };
   ui: string;
   light: string;
   cues: CutCue[];
@@ -113,6 +115,23 @@ export const LANDMARK_SHOTS: Record<string, { shot: string; how: 'starts' | 'ins
   photoSnapFrame: { shot: 'S20', how: 'inside', words: 'the photo' },
   endCardFrame: { shot: 'S21', how: 'starts', words: 'the end title' },
 };
+
+/** The words of the end card, top to bottom: the small line over the title, the title, the line under the rule. */
+export interface CardWords {
+  kicker: string;
+  title: string;
+  subLine: string;
+}
+
+/**
+ * The end card's words, none of them written here: the project's name (the config's `name`) over the title (the
+ * config's `film.endTitle`), and under the rule the line the cut gives the shot the end card starts on (`card.subLine`
+ * in cut/shots.json). A cut with no such line gives an empty one, and the card draws none.
+ */
+export function endCardWords(name: string, film: Pick<FilmConfig, 'endTitle'>, shots: Pick<ShotsFile, 'shots'>): CardWords {
+  const shot = shots.shots.find((s) => s.code === LANDMARK_SHOTS.endCardFrame!.shot);
+  return { kicker: name, title: film.endTitle, subLine: shot?.card?.subLine ?? '' };
+}
 
 export function gridOf(film: FilmConfig): Grid {
   return { bpm: film.bpm, beatsPerBar: film.beatsPerBar, fps: film.fps, bars: film.bars };
