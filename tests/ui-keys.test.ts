@@ -106,6 +106,22 @@ describe('the picture of the tree as one stop for the keys', () => {
     expect(p.turn()).toBe(0);
   });
 
+  it('never holds the keyboard: Tab on the picture is left to the browser, with and without Shift', () => {
+    const p = page(asTheInterface);
+    expect(p.press('Tab', p.canvas)).toBe(false);
+    expect(p.press('Tab', p.canvas, true)).toBe(false);
+    expect(p.turn()).toBe(0);
+    // The interface's own rule for the tree's keys does not name Tab, so it cannot take it in any of its states.
+    const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
+    const from = mount.indexOf('function onTreeKey(');
+    const rule = mount.slice(from, mount.indexOf('\n  }\n', from));
+    expect(rule.length).toBeGreaterThan(1000);
+    expect(rule).not.toContain('Tab');
+    // A carry that the focus walks away from is put back.
+    expect(mount).toContain("app.addEventListener('focusin', onFocusIn)");
+    expect(mount).toMatch(/const onFocusIn = \(\): void => putBack\(\);/);
+  });
+
   it('plus and minus are the tree\'s with the picture in focus, as before', () => {
     const p = page(asTheInterface);
     expect(p.press('+', p.canvas)).toBe(true);

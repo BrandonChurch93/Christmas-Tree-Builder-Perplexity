@@ -1,5 +1,8 @@
 // Entry. The frame interface in the four modes, over one of two scenes: the scene built from a design
 // (the default, also with ?scene=blockout) or, with ?scene=test, the Phase 0 heavy test scene.
+// Two review addresses of the interface are in the shipped page and change no design: ?loader=62 holds the
+// preloader at that share, and ?busy=species:noble:40 holds one card as loading at 40 per cent (src/ui/busy.ts),
+// so each can be pictured (node tools/ui-check.mjs --busy laptop).
 import { loadConfig, type Config, type FormatName, type LevelName } from './core/config';
 import { Renderer } from './core/renderer';
 import { createTestScene } from './scenes/testScene';
