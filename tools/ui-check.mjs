@@ -658,6 +658,273 @@ if (process.argv.includes('--states')) {
   await states();
   finish();
 }
+
+// kit/09-QA-GAUNTLET.md, The product, lines 10 and 11, each as its own line so none runs long:
+//   node tools/ui-check.mjs --link     the share link opens the same design in a fresh browser, and a reload brings a
+//                                      changed design back
+//   node tools/ui-check.mjs --broken   a broken share code opens a design, not an error; and the full screen button
+//   node tools/ui-check.mjs --press 1  every tile, chip, segment and switch of the first four steps pressed once
+//   node tools/ui-check.mjs --press 2  the same on the last four steps
+const loaderGone = (page) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+const titleLine = (page) => page.evaluate(() => document.getElementById('meta')?.textContent ?? '');
+const hashOf = (link) => (link.includes('#') ? link.slice(link.indexOf('#')) : '');
+/** The link the page gives for its design: photo mode, the link button, then what the page shows or has copied. */
+async function sharedLink(page) {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => undefined);
+  await page.click('#hud-tr [data-a="photo"]');
+  await page.click('#photo [data-a="share"]');
+  await page.waitForFunction(() => document.getElementById('toast')?.classList.contains('show'), null, { timeout: 20000 });
+  const shown = await page.evaluate(() => document.querySelector('#toast input')?.value ?? '');
+  const link = shown || (await page.evaluate(() => navigator.clipboard.readText().catch(() => '')));
+  await page.click('#btn-back');
+  return link;
+}
+/** The page opened anew on an address, in the browser it is in. */
+async function reopen(page, address) {
+  const from = Date.now();
+  await page.goto('about:blank');
+  await page.goto(address, { waitUntil: 'load' });
+  await page.waitForFunction(() => !!window.__CTB, null, { timeout: 120000 });
+  await page.evaluate(() => window.__CTB.ready);
+  await loaderGone(page);
+  return Date.now() - from;
+}
+
+async function linkSeen() {
+  const [width, height] = SIZES.laptop;
+  let link = '';
+  let line = '';
+  const one = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = one.page;
+    await loaderGone(page);
+    const first = await titleLine(page);
+    // A design that is not the one a visit opens on: another look, then another room.
+    await page.locator('#content [data-a="theme"][aria-pressed="false"]').nth(1).click();
+    await page.click('#rail [data-a="step"][data-v="Room"]');
+    await page.locator('#content [data-a="room"][aria-pressed="false"]').first().click();
+    line = await titleLine(page);
+    link = await sharedLink(page);
+    check('share link: the first browser holds a design that is not the first one', line !== '' && line !== first, `${first} at first, ${line} after two presses`);
+    check('share link: the link button gives an address that carries a design', /#d=.{8,}/.test(link), `${hashOf(link).length} letters after the address`);
+    check('share link: the first page raised no error', one.errors.length === 0, one.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('share link: the first browser ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await one.close();
+  }
+  if (!hashOf(link)) return;
+  const two = await openCapture({ query: `scene=blockout${hashOf(link)}`, viewport: { width, height }, mode: 'live' });
+  try {
+    const page = two.page;
+    await loaderGone(page);
+    const kept = await page.evaluate(() => Object.keys(localStorage).length);
+    const line2 = await titleLine(page);
+    const link2 = await sharedLink(page);
+    check('share link: opened in a fresh browser it shows the same design', hashOf(link2) === hashOf(link) && line2 === line, `${line2}; ${hashOf(link2) === hashOf(link) ? 'the same code' : `code ${hashOf(link2).slice(0, 24)} against ${hashOf(link).slice(0, 24)}`}; ${kept} things kept in the fresh browser before`);
+    // A change made on the tree that came by the link, then the page opened anew on the same address.
+    await page.click('#rail [data-a="step"][data-v="Themes"]');
+    await page.locator('#content [data-a="theme"][aria-pressed="false"]').first().click();
+    const line3 = await titleLine(page);
+    const link3 = await sharedLink(page);
+    const address = page.url();
+    const ms = await reopen(page, address);
+    const link4 = await sharedLink(page);
+    check('reload: a tree that came by a link and was changed comes back changed', hashOf(link4) === hashOf(link3) && hashOf(link3) !== hashOf(link), `${line3} before the reload, ${await titleLine(page)} after; the page opened anew in ${ms} ms on ${address.includes('#') ? 'an address that still carries the link' : 'an address with no link'}`);
+    check('share link: the second page raised no error', two.errors.length === 0, two.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('share link: the fresh browser ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await two.close();
+  }
+}
+if (process.argv.includes('--link')) {
+  await linkSeen();
+  finish();
+}
+
+async function brokenSeen() {
+  const [width, height] = SIZES.laptop;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await loaderGone(page);
+    // The full screen button: one press fills the screen and the button says so, a second gives the window back.
+    const full = '#hud-tr [data-a="full"]';
+    const fullNow = () => page.evaluate((q) => [document.fullscreenElement !== null, document.querySelector(q)?.getAttribute('aria-pressed') ?? ''].join(' '), full);
+    const before = await fullNow();
+    await page.click(full);
+    await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 15000 }).catch(() => undefined);
+    const during = await fullNow();
+    const inside = await page.evaluate(() => {
+      const b = document.getElementById('panel').getBoundingClientRect();
+      return b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5;
+    });
+    await page.click(full);
+    await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 15000 }).catch(() => undefined);
+    const after = await fullNow();
+    check('full screen: one press fills the screen, the button says so and the panel stays inside; a second press gives the window back', before === 'false false' && during === 'true true' && inside && after === 'false false', `${before} before, ${during} in full screen, ${after} after; panel inside ${inside}`);
+
+    const whole = hashOf(await sharedLink(page)).slice(3);
+    const address = page.url().split('#')[0];
+    const fresh = () => page.evaluate(() => localStorage.clear());
+    // A code that is no code at all: the page opens on the tree a first visit opens on.
+    await fresh();
+    const ms1 = await reopen(page, `${address}#d=%%%not-a-code%%%`);
+    await fresh();
+    const none = hashOf(await sharedLink(page)).slice(3);
+    check('broken share code: letters that are no code open the first tree, not an error', none === whole && cap.errors.length === 0, `${none === whole ? 'the same code as a first visit' : 'another design'}; opened in ${ms1} ms; ${cap.errors.length} errors`);
+    // A code cut short among its ornaments: the page opens on what the code still holds, as the app's own reader gives it.
+    const cut = whole.slice(0, Math.floor(whole.length * 0.6));
+    const expected = await withModules(async (load) => {
+      const { decodeDesign, encodeDesign } = await load('/src/app/design.ts');
+      const { hangLookup } = await load('/src/scenes/trees.ts');
+      const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+      const read = decodeDesign(cut, config.catalogue, config.defaults, hangLookup(config.seed));
+      const all = decodeDesign(whole, config.catalogue, config.defaults, hangLookup(config.seed));
+      return read ? { code: encodeDesign(read, config.catalogue), ornaments: read.ornaments.length, of: all ? all.ornaments.length : -1 } : null;
+    });
+    await fresh();
+    const ms2 = await reopen(page, `${address}#d=${cut}`);
+    const got = hashOf(await sharedLink(page)).slice(3);
+    check('broken share code: a code cut short opens the tree it still holds, not an error', expected !== null && got === expected.code && cap.errors.length === 0, expected ? `${expected.ornaments} of ${expected.of} ornaments kept; ${got === expected.code ? 'the page holds the design the reader gives' : 'the page holds another design'}; opened in ${ms2} ms; ${cap.errors.length} errors` : 'the reader gave nothing for the cut code');
+    check('the page of the broken code check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the broken code check ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+if (process.argv.includes('--broken')) {
+  await brokenSeen();
+  finish();
+}
+
+async function pressSeen(half) {
+  const [width, height] = SIZES.laptop;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await loaderGone(page);
+    const steps = await page.evaluate(() => [...document.querySelectorAll('#rail [data-a="step"]')].map((b) => b.dataset.v));
+    const mine = half === '2' ? steps.slice(4) : half === '1' ? steps.slice(0, 4) : steps;
+    for (const step of mine) {
+      await page.evaluate((v) => document.querySelector(`#rail [data-a="step"][data-v="${v}"]`).click(), step);
+      // Pressed by the page's own click, one after another, each control once, those a press brings up too. Not pressed:
+      // the foot's buttons, which leave the step, and Start over, which asks first.
+      const walk = await page.evaluate(async () => {
+        const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+        const skip = ['next', 'step', 'over', 'startOver', 'askYes', 'askNo', 'photo'];
+        const key = (e) => `${e.dataset.a}=${e.dataset.v ?? ''}`;
+        const all = () => [...document.querySelectorAll('#content button[data-a]')].filter((e) => !e.disabled && !skip.includes(e.dataset.a) && !e.closest('.acts'));
+        const done = new Set();
+        const bad = [];
+        for (let n = 0; n < 400; n += 1) {
+          const el = all().find((e) => !done.has(key(e)));
+          if (!el) break;
+          const k = key(el);
+          done.add(k);
+          const chosen = el.hasAttribute('aria-pressed') ? 'aria-pressed' : el.hasAttribute('aria-checked') ? 'aria-checked' : null;
+          const was = chosen ? el.getAttribute(chosen) : null;
+          el.click();
+          await frame();
+          const now = all().find((e) => key(e) === k);
+          if (!chosen) continue;
+          if (!now) bad.push(`${k}: gone after its own press`);
+          else if (chosen === 'aria-checked' ? now.getAttribute(chosen) === was : was === 'false' && now.getAttribute(chosen) !== 'true') bad.push(`${k}: ${was} before, ${now.getAttribute(chosen)} after`);
+        }
+        return { pressed: done.size, bad, left: document.getElementById('content').children.length };
+      });
+      check(`every control of ${step} pressed once: each choice is the chosen one after its press, each switch turns`, walk.bad.length === 0 && walk.pressed > 0 && walk.left > 0, `${walk.pressed} pressed${walk.bad.length ? `; ${walk.bad.slice(0, 6).join('; ')}` : ''}`);
+    }
+    check('the page of the press walk raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the press walk ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+// node tools/ui-check.mjs --keys runs only this: an ornament hung, selected, moved and removed by keys alone
+// (kit/09-QA-GAUNTLET.md, The product, line 12; the keys ruled Dec 12). The tree takes the focus; the arrows step the
+// marker; Enter hangs; Enter on the hung one selects it; its Move button sends the focus back to the tree, the arrows
+// carry it, Enter drops it; Delete removes it; Escape leaves the tree. Each step is read from the page: where the
+// marker is, how many ornaments hang, what the polite live region says, where the focus is.
+async function keysSeen() {
+  const [width, height] = SIZES.laptop;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await loaderGone(page);
+    await page.click('#rail [data-a="step"][data-v="Ornaments"]');
+    const now = () =>
+      page.evaluate(() => {
+        const c = document.getElementById('cursor');
+        const b = c && !c.hidden ? c.getBoundingClientRect() : null;
+        const f = document.activeElement;
+        return {
+          x: b ? Math.round(b.left + b.width / 2) : null,
+          y: b ? Math.round(b.top + b.height / 2) : null,
+          said: document.getElementById('say')?.textContent ?? '',
+          count: parseInt(document.querySelector('#content .sec-h .sec-r')?.textContent ?? '', 10),
+          focus: f ? `${f.tagName.toLowerCase()}${f.getAttribute('aria-label') ? ` "${f.getAttribute('aria-label').slice(0, 24)}"` : ''}` : '',
+          selected: !document.getElementById('marker').hidden,
+          live: document.getElementById('say')?.getAttribute('aria-live') ?? '',
+        };
+      });
+    const press = async (key) => {
+      await page.keyboard.press(key);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+      return now();
+    };
+    await page.evaluate(() => document.querySelector('canvas').focus());
+    const start = await now();
+    check('keys: the tree is one stop in the tab order with a name, and what is said goes to a polite live region', start.focus.startsWith('canvas "') && start.live === 'polite' && (await page.evaluate(() => document.querySelector('canvas').tabIndex === 0)), start.focus);
+    const a = await press('ArrowRight');
+    check('keys: the first arrow puts a marker on the tree and says where it is', a.x !== null && a.said.length > 0, `at ${a.x}, ${a.y}: ${a.said}`);
+    const b = await press('ArrowRight');
+    check('keys: Right steps the marker to the right at about the same height', b.x !== null && a.x !== null && b.x > a.x && Math.abs(b.y - a.y) <= height * 0.06, `${a.x}, ${a.y} to ${b.x}, ${b.y}: ${b.said}`);
+    const c = await press('ArrowUp');
+    check('keys: Up steps the marker up', c.y !== null && c.y < b.y, `${b.x}, ${b.y} to ${c.x}, ${c.y}: ${c.said}`);
+    // To an empty hang point, if the marker is on an ornament: up to twelve steps on.
+    let at = c;
+    for (let n = 0; n < 12 && !/Empty/.test(at.said); n += 1) at = await press(n % 2 ? 'ArrowUp' : 'ArrowLeft');
+    const hung = await press('Enter');
+    check('keys: Enter on an empty hang point hangs the chosen ornament there and says so', /Empty/.test(at.said) && hung.count === at.count + 1 && /hung/.test(hung.said), `${at.count} on the tree, then ${hung.count}: ${hung.said}`);
+    const sel = await press('Enter');
+    check('keys: Enter on the hung ornament selects it', sel.selected && /selected/.test(sel.said), sel.said);
+    await page.keyboard.press('Tab');
+    const tab = await now();
+    check('keys: the tag\'s Move button is the next stop after the tree', /Move/.test(tab.focus), tab.focus);
+    const move = await press('Enter');
+    check('keys: Move sends the focus back to the tree and says how to carry', move.focus.startsWith('canvas') && /carry/.test(move.said), `${move.focus}: ${move.said}`);
+    const carried = await press('ArrowLeft');
+    const back = await press('Escape');
+    check('keys: an arrow carries the ornament to the next free hang point, and Escape puts it back', carried.x !== null && carried.x < sel.x && carried.count === hung.count && /Put back/.test(back.said) && back.x === sel.x && back.count === hung.count, `carried from ${sel.x}, ${sel.y} to ${carried.x}, ${carried.y}; ${back.said} at ${back.x}, ${back.y}`);
+    await page.keyboard.press('Tab');
+    await press('Enter');
+    const again = await press('ArrowLeft');
+    const dropped = await press('Enter');
+    check('keys: carried again and dropped with Enter, it hangs at the new place and is the selected one', again.x !== null && dropped.x === again.x && dropped.count === hung.count && dropped.selected && /Dropped/.test(dropped.said), `${dropped.said} at ${dropped.x}, ${dropped.y}`);
+    const gone = await press('Delete');
+    check('keys: Delete removes the selected ornament', gone.count === hung.count - 1 && !gone.selected && /Removed/.test(gone.said), `${gone.count} on the tree: ${gone.said}`);
+    const left = await press('Escape');
+    check('keys: Escape leaves the tree: the marker goes and the focus is on the open step of the rail', left.x === null && /Left the tree/.test(left.said) && left.focus.startsWith('button'), `${left.focus}: ${left.said}`);
+    check('the page of the keys check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the keys check ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+if (process.argv.includes('--keys')) {
+  await keysSeen();
+  finish();
+}
+
+if (process.argv.includes('--press')) {
+  await pressSeen(process.argv[process.argv.indexOf('--press') + 1] ?? '');
+  finish();
+}
 if (process.argv.includes('--handoff')) {
   await handoffSeen();
   finish();

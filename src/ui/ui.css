@@ -212,6 +212,10 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 
 /* marker */
 #marker{position:absolute;left:0;top:0;z-index:11;opacity:0;transition:opacity .4s ease .35s}
+/* The marker the arrow keys step from hang point to hang point (src/ui/reach.ts). It is placed frame by frame and
+   eases nowhere, with reduced motion or without. */
+#cursor{position:absolute;z-index:11;border-radius:50%;border:2px dashed var(--gold-hi);box-shadow:0 0 0 2px rgba(13,11,9,.62),inset 0 0 0 2px rgba(13,11,9,.62);pointer-events:none}
+#cursor[hidden]{display:none}
 #marker.show{opacity:1}
 #marker .ring{position:absolute;border-radius:50%;border:2px solid var(--gold-hi);box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 1.1rem rgba(240,206,147,.75),inset 0 0 .6rem rgba(240,206,147,.4)}
 #marker .ring::after{content:"";position:absolute;left:50%;top:-.75rem;width:1px;height:.6rem;background:var(--gold-hi);opacity:.85}

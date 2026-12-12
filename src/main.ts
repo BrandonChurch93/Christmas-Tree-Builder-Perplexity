@@ -159,6 +159,8 @@ function start(): void {
         touch: () => e.touch(),
         size: () => ({ width: window.innerWidth, height: window.innerHeight }),
         // A click on the tree, and a drag that starts on an ornament, are the interface's (src/ui/mount.ts).
+        // A key with the picture in focus is the interface's first: the arrows step a marker for hanging by keys.
+        key: (k, shift) => ui?.key(k, shift) ?? false,
         click: (x, y) => ui?.click(x, y),
         grab: (x, y) => ui?.grab(x, y) ?? false,
         carry: (x, y) => ui?.carry(x, y),
@@ -196,6 +198,8 @@ function start(): void {
         api.playView({ ...next, turn: scene.view?.turn ?? next.turn, tilt: scene.view?.tilt ?? next.tilt, closer: scene.view?.closer ?? next.closer });
       },
       play: (design, cause) => api.play(design, cause),
+      focusTree: () => canvas.focus(),
+      treeFocused: () => document.activeElement === canvas,
       touch: () => e.touch(),
       // Save image: the guide alone, at the size of the frame's format, as the scene shows it at this moment.
       photo: async (frame) => {

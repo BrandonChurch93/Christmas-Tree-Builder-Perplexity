@@ -156,7 +156,29 @@ export const copy = {
     hangTouch: 'Tap a branch to hang',
     zoomTouch: 'Pinch to zoom',
     /** The accessible name of the picture of the tree, which takes the drag, the wheel and the keys. */
-    treeLabel: 'Your tree. Drag or use the arrow keys to turn it, and plus and minus to move closer.',
+    treeLabel:
+      'Your tree. The arrow keys step a marker from branch to branch. Enter hangs the chosen ornament, or selects the one that hangs there. Shift with an arrow key turns the tree, plus and minus move closer, Escape leaves the tree.',
+    /** Hanging by keys alone: what is said aloud at each step of the marker (src/ui/reach.ts). */
+    keys: {
+      heights: ['At the top', 'Upper branches', 'Middle branches', 'Lower branches', 'At the foot'],
+      sides: ['left side', 'middle', 'right side'],
+      /** Where the marker is and what is there: "Upper branches, left side. Empty." */
+      at: (height: string, side: string, what: string): string => `${height}, ${side}. ${what}`,
+      empty: 'Empty.',
+      /** An ornament under the marker: "Ribbed. Gold, mirror finish." */
+      taken: (design: string, tag: string): string => `${design}. ${tag}.`,
+      hung: (design: string): string => `${design} hung.`,
+      selected: (design: string): string => `${design} selected. Move, Duplicate and Remove are the next buttons.`,
+      removed: 'Removed.',
+      carrying: 'Moving. The arrow keys carry it, Enter drops it, Escape puts it back.',
+      dropped: 'Dropped here.',
+      putBack: 'Put back.',
+      edge: 'No branch further that way.',
+      turned: 'The tree turns to bring the next branches round.',
+      notHere: 'Open Ornaments to hang one here.',
+      left: 'Left the tree.',
+      none: 'No branch is in reach from here.',
+    },
     linkCopied: 'Link copied',
     linkShown: 'Copy this link to share your tree',
     photoSaved: 'Photo saved',
