@@ -259,6 +259,14 @@ export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, t
 export const FLASHES = { flare: { strength: 0.85, seconds: 0.14 }, drop: { strength: 0.9, rate: 8 }, theme: { strength: 0.07, rate: 12 } } as const;
 
 /**
+ * The pulse through the tree as the star lights in S09, as the approved draft has it (film.js line 102,
+ * `st.boost = 1 + 0.2 * hit(lt, 0, 6) + 0.9 * bk` with `bk` dying at 4.5 a second): the bulbs' lift on the frame
+ * the star lights and how fast it dies. The draft's 0.2 on the shot's first frame is not on the timeline: the cut
+ * names no cue there.
+ */
+export const STAR_PULSE = { strength: 0.9, rate: 4.5 } as const;
+
+/**
  * The star's rays on the shots after the one it seats in, as the approved draft has them (film.js, `star:` in the
  * cases 'S11' to 'S20'): the strength the rays stand at, shot by shot, the star being lit whole by then. S11 adds
  * `s11Drop` on the drop dying at `s11DropRate` a second, and the beat's pulse of BURST whole; S12 adds `s12Beat` on
@@ -671,7 +679,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         const way = clamp01((local - (length - FLASHES.flare.seconds)) / FLASHES.flare.seconds);
         look.flash = shownFlash(FLASHES.flare.strength * way * way * way);
       }
-      look.lift = 0.6 * decay(ageOf(1), 4);
+      look.lift = STAR_PULSE.strength * decay(ageOf(1), STAR_PULSE.rate);
       // The star's rays and streak (STAR_RAYS): nothing until the star seats, then up in a tenth of a second.
       if (ageOf(1) >= 0) {
         look.fx.star = STAR_RAYS.strength * smooth(ageOf(1) / STAR_RAYS.rise);

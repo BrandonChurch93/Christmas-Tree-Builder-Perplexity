@@ -4,7 +4,7 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
 import { buildTimeline } from '../src/film/timeline';
-import { createBlockout } from '../src/scenes/blockout';
+import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
@@ -16,6 +16,7 @@ import { hangPoint } from '../src/world/tree/grow';
 import { topperBox } from '../src/world/trim/standin';
 import { ROOM_SIZE, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
+import { STAR_RAYS } from '../src/film/looks';
 import { firstView } from '../src/scenes/themes';
 
 const config = raw as unknown as Config;
@@ -69,6 +70,58 @@ describe('the film on the scene', () => {
     }
     expect(driver((shot('S16').startFrame + 1) / fps).moment.tree.species).toBe('aluminum');
     expect(driver((shot('S14').endFrame - 1) / fps).moment.tree.species).toBe('aluminum');
+  });
+
+  it('draws the star\'s own light by the burst as it lights: (1 + burst) times its glow from the frame it seats to the end of S09, and as it was on every other frame', () => {
+    const b = createBlockout(config, firstView(config.catalogue, config.defaults, config.seed));
+    b.film = driver;
+    // How bright the topper is drawn: its material's colour, one number for the three channels.
+    const level = (): number | null => {
+      let found: number | null = null;
+      b.scene.traverse((o) => {
+        if (o.userData.part !== 'topper') return;
+        o.traverse((m) => {
+          const material = (m as { material?: { color?: { r: number } } }).material;
+          if (material?.color) found = material.color.r;
+        });
+      });
+      return found;
+    };
+    const s09 = shot('S09');
+    const lit = s09.cues[1]!.frame;
+    b.setTime((lit - 1) / fps);
+    expect(level()).toBeNull();
+    // The glow's own level: the star is drawn at least TOPPER_GLOW_LEVEL bright, and what hangs on the tree is never
+    // drawn over 1, so without the burst it is between the two.
+    for (let f = lit; f < s09.endFrame; f += 1) {
+      b.setTime(f / fps);
+      // The draft's burst (film.js line 71): 1.5 on the frame, dying at 5 a second.
+      const burst = 1.5 * Math.exp((-5 * (f - lit)) / fps);
+      expect(burst, `frame ${f}`).toBeGreaterThan(STAR_BURST_FLOOR);
+      expect(b.filmFrame!.look.fx.starBurst, `frame ${f}`).toBeCloseTo(burst, 12);
+      const base = level()! / (1 + burst);
+      expect(base, `frame ${f}`).toBeGreaterThanOrEqual(TOPPER_GLOW_LEVEL - 1e-12);
+      expect(base, `frame ${f}`).toBeLessThanOrEqual(1 + 1e-12);
+    }
+    // On the frame it lights the star is drawn over twice its glow: 1 + 1.5.
+    b.setTime(lit / fps);
+    expect(level()!).toBeGreaterThanOrEqual(TOPPER_GLOW_LEVEL * (1 + STAR_RAYS.burst) - 1e-12);
+    // After S09 the burst has died or is not on the timeline, and the star is drawn by its glow alone: on the first
+    // frame of every later shot that has the star, and at the film's end.
+    for (const code of ['S11', 'S12', 'S13', 'S14', 'S17', 'S19', 'S20']) {
+      b.setTime(shot(code).startFrame / fps);
+      expect(b.filmFrame!.look.fx.starBurst, code).toBeLessThan(STAR_BURST_FLOOR);
+      const at = level();
+      expect(at, code).not.toBeNull();
+      expect(at!, code).toBeGreaterThanOrEqual(TOPPER_GLOW_LEVEL);
+      expect(at!, code).toBeLessThanOrEqual(1);
+    }
+    // And in the app, with no film, the star has no burst.
+    b.film = null;
+    b.setTime(lit / fps);
+    const app = level();
+    expect(app).not.toBeNull();
+    expect(app!).toBeLessThanOrEqual(1);
   });
 
   it('is drawn by the blockout: the camera of the shot, the dark, the flash and the title', () => {

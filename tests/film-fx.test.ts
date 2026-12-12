@@ -1,4 +1,4 @@
-// The light over the picture that no part draws yet (src/film/looks.ts, `fx`; cut/LIGHT-CUES.md): each cue's value on
+// The light over the picture that no part draws yet, but for the burst of the star's own light (src/film/looks.ts, `fx`; cut/LIGHT-CUES.md): each cue's value on
 // the timeline at every frame, as the approved Film Draft 02 has it. The numbers are read from the draft's own source
 // and the values are worked out here again from the draft's words, with the plain Math of this test.
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1291,11 +1291,36 @@ describe('the flash of the whole frame: where the approved draft sets it, with i
   });
 });
 
+describe('the pulse through the tree as the star lights (S09)', () => {
+  const s09 = shot('S09');
+  const lit = s09.cues[1]!.frame;
+
+  it('has the draft\'s own numbers: 0.9 on the frame the star lights, dying at 4.5 a second', () => {
+    expect(draftCase('S09')).toContain(`const bk = tau < 0 ? 0 : Math.exp(-tau * ${STAR_PULSE.rate});`);
+    expect(draftCase('S09')).toContain(`st.boost = 1 + 0.2 * hit(lt, 0, 6) + ${STAR_PULSE.strength} * bk;`);
+    expect(STAR_PULSE).toEqual({ strength: 0.9, rate: 4.5 });
+  });
+
+  it('is the bulbs\' lift at every frame of the shot: nothing before the star lights, the draft\'s sum from that frame on', () => {
+    for (let f = s09.startFrame; f < s09.endFrame; f += 1) {
+      // Seconds since the star lit; the draft's sum is 0.9 * exp(-4.5 * tau) from tau = 0 on.
+      const tau = (f - lit) / fps;
+      if (tau < 0) expect(lookAt(f).lift, `frame ${f}`).toBe(0);
+      else expect(lookAt(f).lift, `frame ${f}`).toBeCloseTo(0.9 * Math.exp(-4.5 * tau), 12);
+    }
+    // On the shot's last frame it is still there: 29 frames on, 0.9 * exp(-4.5 * 29 / 30) is a little over 0.01.
+    expect(lookAt(s09.endFrame - 1).lift).toBeGreaterThan(0.01);
+  });
+});
+
 describe('the light over the picture', () => {
-  it('is not drawn yet: no scene reads the values, so the picture is as it was', () => {
+  it('is not drawn yet, but for the burst of the star\'s own light: no scene reads any other value, so the rest of the picture is as it was', () => {
     for (const file of ['blockout.ts', 'filmDriver.ts', 'photoPrint.ts', 'endCard.ts']) {
-      expect(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8'), file).not.toMatch(/\.fx\b/);
-      expect(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8'), file).not.toMatch(/\.roomLight\b/);
+      const source = readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8');
+      // The blockout reads one value, once: the star's burst (the lead's ruling of Dec 12, 7:27 AM MT).
+      const reads = source.match(/\.fx\b[.\w]*/g) ?? [];
+      expect(reads, file).toEqual(file === 'blockout.ts' ? ['.fx.starBurst'] : []);
+      expect(source, file).not.toMatch(/\.roomLight\b/);
     }
   });
 });
