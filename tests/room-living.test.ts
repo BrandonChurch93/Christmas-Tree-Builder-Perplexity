@@ -302,6 +302,22 @@ describe('the bounced light of the tree and the window, weighed apart', () => {
   });
 });
 
+describe('the tree\'s lights, weighed by where they look', () => {
+  it('bakes three bands that add up to the whole and packs each by its weight from the settings', () => {
+    const sides = roomSettings.living.baked.treeSides;
+    // The bands run into each other from the back wall's side to the open front's, in this order.
+    expect(sides.edges[0]).toBeLessThan(sides.edges[1]!);
+    expect(sides.edges[1]).toBeLessThan(sides.edges[2]!);
+    expect(sides.edges[0]).toBeGreaterThanOrEqual(-1);
+    expect(sides.edges[2]).toBeLessThanOrEqual(1);
+    const bake = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'bake_room.py'), 'utf8');
+    expect(bake).toContain('return {"walls": walls, "between": 1.0 - walls - toward, "room": toward}[side]');
+    const pack = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'pack_light.py'), 'utf8');
+    expect(pack).toContain('weights = [sides.get(name, 1) for name in ("walls", "between", "room")]');
+    expect(readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8')).toContain('treeSides: set.baked.treeSides,');
+  });
+});
+
 describe('the room weighs its baked layers by the tree\'s glow', () => {
   const uniformsOf = (room: ReturnType<typeof buildLivingRoom>): THREE.ShaderMaterial['uniforms'] =>
     ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;

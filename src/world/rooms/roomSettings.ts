@@ -137,6 +137,8 @@ export const roomSettings = {
        * approved before the wall beside the tree and the left drape move by more than a tenth
        * (pipeline/rooms/drape-light.md, "The bounce weighed apart"). */
       bounce: { tree: 1, window: 1 },
+      /** The tree's lights weighed by where they look (see pipeline/rooms/drape-light.md). */
+      treeSides: { edges: [-0.1, 0.35, 0.75] as readonly number[], walls: 1, between: 1, room: 1 },
       /** STOPGAP, not the lamps' light done: a light made by rule that stands in every state with the lamps on,
        * the tree dark or lit, until a bake holds the light it stands for, and is struck then. A lamp baked
        * throwing at the unseen ceiling was tried (bake b12) and could not lift the ceiling; it is not to be baked.

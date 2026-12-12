@@ -27,6 +27,7 @@ await withModules(async (load) => {
     lampShare: set.layers.lamps.lights.map((_, i) => set.baked.lampShare[i] ?? 1),
     unseen: set.baked.unseen,
     bounce: set.baked.bounce,
+    treeSides: set.baked.treeSides,
     ...(set.baked.treeLights ? { treeLights: set.baked.treeLights } : {}),
     drapes: drapeBoxes(plan, set.curtain),
     sheet: lightSheet(plan),

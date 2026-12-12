@@ -184,6 +184,25 @@ if tl:
         ob.location = at((tx + r * math.cos(turn), 2.3 - down, tz + r * math.sin(turn)))
         scene.collection.objects.link(ob)
         tree_lights.append(ob)
+        # How far the light looks toward the room's open front (1) or toward the back wall (-1), and its whole light.
+        ob["front"] = math.sin(turn)
+        ob["whole"] = d.energy
+
+
+def smoothstep(lo, hi, x):
+    t = min(1.0, max(0.0, (x - lo) / (hi - lo)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def tree_side(side, front):
+    # The tree's lights in three bands that add up to the whole, by where each light looks: tree-walls (toward the
+    # back wall and the corner), tree-between, tree-room (toward the open front, where the rug and the armchair
+    # stand). The bands run into each other over the edges the room's settings give (treeSides.edges), so no line
+    # shows on the floor. The pack weighs the three by the settings.
+    e = room["treeSides"]["edges"]
+    walls = 1.0 - smoothstep(e[0], e[1], front)
+    toward = smoothstep(e[1], e[2], front)
+    return {"walls": walls, "between": 1.0 - walls - toward, "room": toward}[side]
 
 # The window: a pale sheet outside each opening, shining in.
 window_mat = material("window", (0, 0, 0), True)
@@ -246,10 +265,15 @@ for name in layers:
     # straight from its source only, by the same seed and samples: the whole layer less this one is its bounced
     # light, which the pack may then weigh by itself.
     layer, direct = (name[:-7], True) if name.endswith("-direct") else (name, False)
+    side = None
+    if layer in ("tree-walls", "tree-between", "tree-room"):
+        layer, side = "tree", layer[5:]
     strength(fire_mat, ON["fire"] if layer == "fire" else 0.0)
     strength(tree_mat, ON["tree"] if layer == "tree" and not tree_lights else 0.0)
     for ob in tree_lights:
-        ob.hide_render = layer != "tree"
+        share = tree_side(side, ob["front"]) if side else 1.0
+        ob.data.energy = ob["whole"] * share
+        ob.hide_render = layer != "tree" or share <= 0.0
     strength(window_mat, ON["window"] if layer == "window" else 0.0)
     # The lamps are baked apart: layer lamp0 is the first lamp alone, lamp1 the second, lampx the unseen half's own.
     for ob in lamps:
