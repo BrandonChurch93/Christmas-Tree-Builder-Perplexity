@@ -108,6 +108,10 @@ export const roomSettings = {
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
+      /** In the bake only, the share of its light each lamp gives, in the lamps' order. The lamp near the right wall
+       * stands 0.6 m from it and burnt out the plaster the right drape reads; it is weakened in the bake and stays
+       * where it is in the room. */
+      lampShare: [1, 0.1] as readonly number[],
       /** How much of each baked layer the room takes while the tree is lit (its whole strand at its steady glow). */
       gain: { fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 },
       /** The same with the tree dark. The three approved pictures (lit, lights out, bare) are each exposed for

@@ -197,13 +197,21 @@ for o in room["openings"]:
 # The lamps: two soft lights where the settings put them, each of its own colour.
 lamps = []
 for i, l in enumerate(room["lamps"]):
-    d = bpy.data.lights.new(f"lamp {i}", "POINT")
-    d.energy = 400.0
+    # A lamp with "up" throws its light upward out of its shade in a wide cone, from its own height: the ceiling
+    # takes it and gives it back to the walls. One without shines all ways.
+    up = l.get("up")
+    d = bpy.data.lights.new(f"lamp {i}", "SPOT" if up else "POINT")
+    d.energy = 400.0 * l.get("share", 1.0)
+    if up:
+        d.spot_size = math.radians(up["cone"])
+        d.spot_blend = up["blend"]
     d.color = l["colour"] if max(l["colour"]) <= 1 else [c / max(l["colour"]) for c in l["colour"]]
     d.energy *= max(l["colour"])
     d.shadow_soft_size = 0.15
     ob = bpy.data.objects.new(f"lamp {i}", d)
     ob.location = at(l["at"])
+    if up:
+        ob.rotation_euler = (math.pi, 0.0, 0.0)
     scene.collection.objects.link(ob)
     lamps.append(ob)
 

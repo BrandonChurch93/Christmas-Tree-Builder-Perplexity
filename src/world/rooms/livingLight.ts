@@ -6,6 +6,6 @@ export const LIVING_LIGHT_SIZE = 512;
 export const LIVING_LIGHT = {
   fire: { file: 'living-light-fire.png', range: 28.807110 },
   tree: { file: 'living-light-tree.png', range: 1.217530 },
-  lamps: { file: 'living-light-lamps.png', range: 55.630672 },
+  lamps: { file: 'living-light-lamps.png', range: 55.302868 },
   window: { file: 'living-light-window.png', range: 4.729545 },
 } as const;

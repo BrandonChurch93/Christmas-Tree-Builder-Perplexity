@@ -19,6 +19,13 @@ The recipe, from the repo's root:
 A sheet's texel holds the square root of the light over the layer's range: light = texel squared times range.
 The sheets are read only when the page's plan has the key they were baked from (`tests/room-light.test.ts`).
 
+The lamps' layer was baked again by itself after the other three (the same command with `lamps` alone, 70 to 80
+seconds on this machine): the room's settings give each lamp a share of its light for the bake only
+(`baked.lampShare`), and the lamp near the right wall is weakened there so that it does not burn out the plaster the
+right drape reads. A lamp of the bake's room file may also carry `up` (a cone in degrees and its blend): it then throws
+its light upward only. That was tried from 1.3 m up at both lamps' places and is not used: the ceiling over the tree
+took 0.15 where the ceiling over the lamp took 6.1, so it could not stand in for the rule-made light of the bare state.
+
 `bake_probe.py` is the first probe (brief 2): one layer on plain boxes, to learn the seconds a layer costs.
 
 The sheets on agent/rooms (the old plan) were baked before the script gave each corner of a turned face its own
