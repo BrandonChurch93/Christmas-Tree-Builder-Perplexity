@@ -259,12 +259,13 @@ export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, t
 export const FLASHES = { flare: { strength: 0.85, seconds: 0.14 }, drop: { strength: 0.9, rate: 8 }, theme: { strength: 0.07, rate: 12 } } as const;
 
 /**
- * The pulse through the tree as the star lights in S09, as the approved draft has it (film.js line 102,
- * `st.boost = 1 + 0.2 * hit(lt, 0, 6) + 0.9 * bk` with `bk` dying at 4.5 a second): the bulbs' lift on the frame
- * the star lights and how fast it dies. The draft's 0.2 on the shot's first frame is not on the timeline: the cut
- * names no cue there.
+ * The lift of the bulbs in S09, as the approved draft has it (film.js line 102,
+ * `st.boost = 1 + 0.2 * hit(lt, 0, 6) + 0.9 * bk` with `bk` dying at 4.5 a second from the moment the star lights):
+ * `first` on the shot's first frame, dying at `firstRate` a second, and the pulse through the tree, `strength` on
+ * the frame the star lights, dying at `rate`. Each dies to nothing under one step in 255 of its own strength, as
+ * every dying lift of the timeline does.
  */
-export const STAR_PULSE = { strength: 0.9, rate: 4.5 } as const;
+export const STAR_PULSE = { first: 0.2, firstRate: 6, strength: 0.9, rate: 4.5 } as const;
 
 /**
  * The star's rays on the shots after the one it seats in, as the approved draft has them (film.js, `star:` in the
@@ -679,7 +680,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         const way = clamp01((local - (length - FLASHES.flare.seconds)) / FLASHES.flare.seconds);
         look.flash = shownFlash(FLASHES.flare.strength * way * way * way);
       }
-      look.lift = STAR_PULSE.strength * decay(ageOf(1), STAR_PULSE.rate);
+      look.lift = STAR_PULSE.first * decay(local, STAR_PULSE.firstRate) + STAR_PULSE.strength * decay(ageOf(1), STAR_PULSE.rate);
       // The star's rays and streak (STAR_RAYS): nothing until the star seats, then up in a tenth of a second.
       if (ageOf(1) >= 0) {
         look.fx.star = STAR_RAYS.strength * smooth(ageOf(1) / STAR_RAYS.rise);

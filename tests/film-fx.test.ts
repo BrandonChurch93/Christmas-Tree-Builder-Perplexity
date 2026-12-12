@@ -1291,24 +1291,44 @@ describe('the flash of the whole frame: where the approved draft sets it, with i
   });
 });
 
-describe('the pulse through the tree as the star lights (S09)', () => {
+describe('the lift of the bulbs in S09: a touch on the shot\'s first frame and the pulse through the tree as the star lights', () => {
   const s09 = shot('S09');
   const lit = s09.cues[1]!.frame;
 
-  it('has the draft\'s own numbers: 0.9 on the frame the star lights, dying at 4.5 a second', () => {
+  it('has the draft\'s own numbers: 0.2 on the shot\'s first frame dying at 6 a second, and 0.9 on the frame the star lights dying at 4.5', () => {
     expect(draftCase('S09')).toContain(`const bk = tau < 0 ? 0 : Math.exp(-tau * ${STAR_PULSE.rate});`);
-    expect(draftCase('S09')).toContain(`st.boost = 1 + 0.2 * hit(lt, 0, 6) + ${STAR_PULSE.strength} * bk;`);
-    expect(STAR_PULSE).toEqual({ strength: 0.9, rate: 4.5 });
+    expect(draftCase('S09')).toContain(`st.boost = 1 + ${STAR_PULSE.first} * hit(lt, 0, ${STAR_PULSE.firstRate}) + ${STAR_PULSE.strength} * bk;`);
+    expect(STAR_PULSE).toEqual({ first: 0.2, firstRate: 6, strength: 0.9, rate: 4.5 });
+    // The draft's `hit` is 1 at its moment and dies by exp at its rate (film.js line 58).
+    expect(draft).toContain('const hit = (x, x0, k = 8) => x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k);');
   });
 
-  it('is the bulbs\' lift at every frame of the shot: nothing before the star lights, the draft\'s sum from that frame on', () => {
+  it('is the bulbs\' lift at every frame of the shot: the whole sum of the draft\'s line, boost less 1', () => {
+    // A dying part is nothing once it is under one step in 255 of its own strength (the timeline's rule for every
+    // dying lift).
+    const dying = (v: number): number => (v < 1 / 255 ? 0 : v);
+    const firstGone: number[] = [];
     for (let f = s09.startFrame; f < s09.endFrame; f += 1) {
-      // Seconds since the star lit; the draft's sum is 0.9 * exp(-4.5 * tau) from tau = 0 on.
+      // Seconds into the shot, and seconds since the star lit: boost - 1 = 0.2 * exp(-6 * lt) + 0.9 * bk, with
+      // bk = exp(-4.5 * tau) from tau = 0 on and nothing before.
+      const lt = (f - s09.startFrame) / fps;
       const tau = (f - lit) / fps;
-      if (tau < 0) expect(lookAt(f).lift, `frame ${f}`).toBe(0);
-      else expect(lookAt(f).lift, `frame ${f}`).toBeCloseTo(0.9 * Math.exp(-4.5 * tau), 12);
+      const first = Math.exp(-6 * lt);
+      const bk = tau < 0 ? 0 : Math.exp(-4.5 * tau);
+      expect(lookAt(f).lift, `frame ${f}`).toBeCloseTo(0.2 * dying(first) + 0.9 * dying(bk), 12);
+      // Against the draft's sum with nothing left out: never further off than one step in 255 of the 0.2.
+      expect(Math.abs(lookAt(f).lift - (0.2 * first + 0.9 * bk)), `frame ${f}`).toBeLessThan(0.2 / 255);
+      if (dying(first) === 0) firstGone.push(f);
     }
-    // On the shot's last frame it is still there: 29 frames on, 0.9 * exp(-4.5 * 29 / 30) is a little over 0.01.
+    // The first frame has the 0.2 whole, and the frame the star lights the 0.9 whole.
+    expect(lookAt(s09.startFrame).lift).toBe(0.2);
+    expect(lookAt(lit).lift).toBe(0.9);
+    // The touch of the first frame has died before the star lights: exp(-6 * lt) is under 1 / 255 from
+    // lt = ln(255) / 6 = 0.924 s on, the 28th frame of the shot, and the star lights on the 30th.
+    expect(firstGone[0]).toBe(s09.startFrame + Math.ceil((Math.log(255) / 6) * fps));
+    expect(firstGone[0]).toBeLessThan(lit);
+    expect(lookAt(lit - 1).lift).toBe(0);
+    // On the shot's last frame the pulse is still there: 29 frames on, 0.9 * exp(-4.5 * 29 / 30) is a little over 0.01.
     expect(lookAt(s09.endFrame - 1).lift).toBeGreaterThan(0.01);
   });
 });
