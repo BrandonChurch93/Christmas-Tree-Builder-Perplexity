@@ -1028,6 +1028,8 @@ async function busySeen(size) {
     try {
       const page = cap.page;
       await loaderGone(page);
+      // What a reader hears at the start of the load, before any step is opened: the card's name, once.
+      const heard = await page.evaluate(() => ({ said: document.getElementById('say')?.textContent ?? '', live: document.getElementById('say')?.getAttribute('aria-live') ?? '', step: document.getElementById('app').dataset.state }));
       await page.click(`#rail [data-a="step"][data-v="${step}"]`);
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       const got = await page.evaluate(
@@ -1042,6 +1044,7 @@ async function busySeen(size) {
           const b = el.getBoundingClientRect();
           const mid = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
           return {
+            name: ((el.querySelector('.nm, .cp b') ?? el).textContent ?? '').trim(),
             busy: el.classList.contains('busy'),
             aria: el.getAttribute('aria-busy'),
             load: el.style.getPropertyValue('--load'),
@@ -1062,6 +1065,11 @@ async function busySeen(size) {
         `loading, a ${kind} at the ${size} size: the card is in sight, marked as loading at ${percent} per cent, its progress drawn that wide; no other card is marked`,
         !!got && got.seen && got.busy && got.aria === 'true' && Math.abs(Number(got.load) - share) < 0.001 && got.cursor === 'progress' && drawn && got.others === 0 && !got.disabled,
         got ? `${width} by ${height}, layout ${got.layout}; in sight ${got.seen}; --load ${got.load}, aria-busy ${got.aria}, cursor ${got.cursor}; ${kind === 'tile' ? (got.line ? `line ${got.line.w.toFixed(1)} of ${got.line.of.toFixed(1)} px, ${got.line.h} px high, ${got.line.colour}` : 'no line') : got.fill.slice(0, 90)}; ${got.others} others marked` : 'the card is not on the page',
+      );
+      check(
+        `loading, a ${kind} at the ${size} size: the page says the card's name once at the start, in its polite live region, with another step open`,
+        /^Loading \S/.test(heard.said) && heard.live === 'polite' && heard.step !== step.toLowerCase() && !!got && got.name.length > 0 && heard.said === `Loading ${got.name}`,
+        `said "${heard.said}" (${heard.live}) with the step ${heard.step} open; the card is drawn as "${got ? got.name : ''}"`,
       );
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       // The pointer that pressed the step is taken off the controls: left where it pressed, it draws whatever the bar

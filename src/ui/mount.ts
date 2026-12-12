@@ -658,6 +658,9 @@ export function mountUi(host: UiHost): Ui {
   // The keyboard is never held on the tree: Tab is not one of its keys. A carry that the focus walks away from is
   // put back, so nothing is left half moved while the visitor is somewhere else.
   const onFocusIn = (): void => putBack();
+  // The same for a press on any control of the interface. Some browsers do not give a pressed button the focus, so
+  // the press itself is heard too. The picture is not inside the interface: a press on a branch never comes here.
+  const onPressIn = (): void => putBack();
   const WAYS: Readonly<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
   /** How far the tree turns when the marker is at the edge of the near side and is asked to go on, in degrees. */
   const KEY_TURN = 30;
@@ -1430,6 +1433,7 @@ export function mountUi(host: UiHost): Ui {
   };
   app.addEventListener('click', onClick);
   app.addEventListener('focusin', onFocusIn);
+  app.addEventListener('pointerdown', onPressIn);
   app.addEventListener('pointerdown', onGrabDown);
   app.addEventListener('pointermove', onGrabMove);
   app.addEventListener('pointerup', onGrabUp);
@@ -1537,6 +1541,7 @@ export function mountUi(host: UiHost): Ui {
       stop();
       app.removeEventListener('click', onClick);
       app.removeEventListener('focusin', onFocusIn);
+      app.removeEventListener('pointerdown', onPressIn);
       app.removeEventListener('pointerdown', onGrabDown);
       app.removeEventListener('pointermove', onGrabMove);
       app.removeEventListener('pointerup', onGrabUp);
