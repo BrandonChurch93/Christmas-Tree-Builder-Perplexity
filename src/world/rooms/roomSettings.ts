@@ -74,7 +74,16 @@ export const roomSettings = {
     curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
-    baked: { gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 }, rake: 1 },
+    baked: {
+      /** How much of each baked layer the room takes. */
+      gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 },
+      /** How much a stone's own lean changes the fire's and the tree's light on it. */
+      rake: 1,
+      /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
+      fireReach: [50, 60, 1] as [number, number, number],
+      /** The colour of the fire's baked light; none takes the fire layer's own colour at full red. */
+      fireColour: null as Rgb | null,
+    },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
     layers: {
       lamps: {
@@ -89,6 +98,8 @@ export const roomSettings = {
       fire: {
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
+        /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
+        lowWithLampsOut: 1,
         onBrick: 0.07,
         above: 0.26,
         behind: 0.08,
