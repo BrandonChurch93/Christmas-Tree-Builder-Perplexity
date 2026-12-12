@@ -3,7 +3,7 @@
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { root } from './load-ts.mjs';
@@ -14,11 +14,18 @@ export const dist = process.env.CTB_DIST ? resolve(process.env.CTB_DIST) : join(
 
 /**
  * Which revision the built site that is drawn was built from, for the record of a drawn shot. A copy of dist/ does not
- * know: CTB_DIST_REVISION says it for the copy CTB_DIST names, and without it the revision of a copy is unknown. For
+ * know: CTB_DIST_REVISION says it for the copy CTB_DIST names (a note beside the copy, <copy>.revision.json, may say in
+ * words where it was built), and without it the revision of a copy is unknown. For
  * dist/ itself the checkout's own head is given, with whether a file the build reads has changed since that commit.
  */
 export function distRevision() {
-  if (process.env.CTB_DIST_REVISION) return { hash: process.env.CTB_DIST_REVISION, said: 'stated for the copy of dist/ the job was given (CTB_DIST_REVISION)' };
+  if (process.env.CTB_DIST_REVISION) {
+    // A note beside the copy (<copy>.revision.json: builtAt, said) says in words where the copy was built and why the revision named is right.
+    let note = null;
+    try { note = JSON.parse(readFileSync(`${dist}.revision.json`, 'utf8')); } catch { /* no note beside the copy */ }
+    const said = 'stated for the copy of dist/ the job was given (CTB_DIST_REVISION)';
+    return { hash: process.env.CTB_DIST_REVISION, said: note?.said ? `${said}; ${note.said}` : said, ...(note?.builtAt ? { builtAt: note.builtAt } : {}) };
+  }
   if (process.env.CTB_DIST) return { hash: null, said: 'unknown: a copy of dist/ was drawn and CTB_DIST_REVISION did not say what it was built from' };
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   const head = git('rev-parse', '--short', 'HEAD');

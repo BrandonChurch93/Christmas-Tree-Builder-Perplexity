@@ -4,6 +4,8 @@
 // --lock: on a machine where browser jobs take turns, each line that opens a browser waits for the browser lock by
 // itself and lets it go when it is done, so the tests and the build do not hold it. Do not run the whole gate under
 // that lock as well: the line would wait for its own caller.
+// --live: the lines that need the deployed address are run as machine lines (phase 2: npm run livesizes, the blockout
+// from the deployed address at the five sizes), and their lines by hand go away. Without it the gate needs no network.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +25,17 @@ const gate = GATES[phase];
 if (!gate) {
   console.error(`gate: say --phase N. Phases with machine lines: ${Object.keys(GATES).join(', ')}. Phases 4, 6 and 7 are met by evidence in kit/PROGRESS.md.`);
   process.exit(2);
+}
+// With --live: the machine line that stands for a line by hand. It takes the browser lock by itself, a size at a time.
+const LIVE = { 2: { machine: ['livesizes'], byHand: 'the blockout plays from the deployed address at the five sizes' } };
+const live = process.argv.includes('--live') ? LIVE[phase] : undefined;
+if (process.argv.includes('--live') && !live) {
+  console.error(`gate: --live adds nothing to phase ${phase}. Phases with a line from the deployed address: ${Object.keys(LIVE).join(', ')}.`);
+  process.exit(2);
+}
+if (live) {
+  gate.machine = [...gate.machine, live.machine];
+  gate.byHand = gate.byHand.filter((line) => line !== live.byHand);
 }
 const BROWSER_LINES = ['determinism', 'hostcheck'];
 const BROWSER_LOCK = '/tmp/ctb-browser.lock';
