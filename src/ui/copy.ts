@@ -213,6 +213,19 @@ export const copy = {
       shotNow: (code: string, frame: number, from: number, to: number): string => `Playing ${code}, frame ${frame} of ${from} to ${to}`,
       shotEnd: 'Back to my tree',
     },
+    /** The probe page (?mode=probe, src/app/probe.ts): it times the tree on a device and shows the result as text. */
+    probe: {
+      title: 'Speed check',
+      loading: 'Getting the tree ready',
+      /** While it measures: "Part 2 of 3". */
+      running: (part: number, of: number): string => `Measuring how fast this device draws the tree. Keep this page in front. Part ${part} of ${of}.`,
+      done: 'Done. Copy the result and paste it into the chat.',
+      failed: 'The check stopped early. Copy what is below and paste it into the chat.',
+      cannotDraw: 'This browser cannot draw the tree, so nothing was measured. Copy what is below and paste it into the chat.',
+      copy: 'Copy result',
+      copied: 'Copied',
+      refused: 'Copying was not allowed here. The result is selected: copy it by hand and paste it into the chat.',
+    },
   },
 } as const;
 
