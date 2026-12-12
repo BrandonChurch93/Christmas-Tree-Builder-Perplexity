@@ -8,7 +8,7 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-compare.mjs [UI-P1 ...]
 // Pictures and compare.json go to out/work/ui/compare/, which is not kept in the repo.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { openCapture, root } from './lib/browser.mjs';
 import { withModules } from './lib/load-ts.mjs';
@@ -81,6 +81,26 @@ const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const list = wanted.length ? PICTURES.filter((p) => wanted.includes(p.key) || (wanted.includes('PL') && p.loader !== undefined)) : PICTURES.filter((p) => p.loader === undefined);
 const out = join(root, 'out', 'work', 'ui', 'compare');
 await mkdir(out, { recursive: true });
+
+// kit/08-BUILD-ORDER.md, the gate of Phase 4: a comparison image for every key. Each pair writes <key>-beside.jpg, our
+// page on the left and the approved picture on the right (the mock's own page where the kit holds no picture of the
+// key), both at one size. `--besides` opens no browser: it lists every key with the age of its picture and ends red
+// where one is missing.
+const besideFile = (key) => join(out, `${key}-beside.jpg`);
+if (process.argv.includes('--besides')) {
+  const now = Date.now();
+  const missing = [];
+  for (const p of PICTURES) {
+    if (!existsSync(besideFile(p.key))) {
+      missing.push(p.key);
+      continue;
+    }
+    const st = statSync(besideFile(p.key));
+    console.log(`  ${p.key}: ${Math.round(st.size / 1024)} kB, written ${Math.round((now - st.mtimeMs) / 60000)} minutes ago`);
+  }
+  console.log(`uicompare: ${PICTURES.length - missing.length} of ${PICTURES.length} keys have a picture beside the approved one${missing.length ? `; missing: ${missing.join(', ')}` : ''}`);
+  process.exit(missing.length ? 1 : 0);
+}
 
 /** In either page: the box, type and colours of the first piece in sight for every id, class and named place. */
 function measure(scope) {
@@ -228,6 +248,25 @@ try {
       return route.fulfill({ status: 404, body: '' });
     }
   });
+  // Our page beside the approved picture, on one board, each drawn no wider than 960 so the file stays small.
+  const board = await mockWindow.newPage();
+  const beside = async (key, [width, height], ours, theirs) => {
+    const file = join(root, 'references', 'approved', `${key}.jpg`);
+    const approved = existsSync(file) ? readFileSync(file) : theirs;
+    const w = Math.min(width, 960);
+    const h = Math.round((height * w) / width);
+    const data = (buf) => `data:image/jpeg;base64,${buf.toString('base64')}`;
+    const one = (label, buf) => `<figure style="margin:0"><figcaption style="height:24px">${label}</figcaption><img width="${w}" height="${h}" src="${data(buf)}"></figure>`;
+    await board.setViewportSize({ width: w * 2 + 36, height: h + 48 });
+    await board.setContent(
+      `<body style="margin:0;background:#15110d;color:#f4ecdd;font:14px/24px sans-serif"><div style="display:flex;gap:12px;padding:12px">` +
+        one(`${key}, our page at ${width} by ${height}`, ours) +
+        one(`${key}, ${existsSync(file) ? 'the approved picture' : 'the approved mock (the kit holds no picture of this key)'}`, approved) +
+        `</div></body>`,
+    );
+    await board.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 20000 });
+    await board.screenshot({ path: besideFile(key), type: 'jpeg', quality: 84 });
+  };
   // What a slider draws, read from the picture itself: along the track's middle line, where the thumb's light disc
   // lies, where the gold fill begins and ends, and where the grey rest ends. In CSS pixels of the window.
   const drawn = async (pg, sel) => {
@@ -322,7 +361,7 @@ try {
       await mock.addStyleTag({ content: '#loader *{transition:none !important}' });
       await mock.waitForTimeout(700);
       const theirs = await mock.evaluate(measure, '#loader');
-      await mock.screenshot({ path: join(out, `${p.key}-mock.jpg`), type: 'jpeg', quality: 80 });
+      await beside(p.key, p.size, shot, await mock.screenshot({ path: join(out, `${p.key}-mock.jpg`), type: 'jpeg', quality: 80 }));
       rows.push({ key: p.key, size: p.size, ours, mock: theirs });
       continue;
     }
@@ -427,7 +466,7 @@ try {
     const ours = await page.evaluate(measure);
     await still.evaluate((el) => el.remove());
     const oursSlider = await drawn(page, '#content input[type="range"]');
-    await page.screenshot({ path: join(out, `${p.key}-ours.jpg`), type: 'jpeg', quality: 88 });
+    const shot = await page.screenshot({ path: join(out, `${p.key}-ours.jpg`), type: 'jpeg', quality: 88 });
     if (p.step === 'Photo') {
       if ((await page.getAttribute('[data-a="lightsOut"]:visible', 'aria-checked')) === 'true') await page.locator('[data-a="lightsOut"]:visible').first().click();
       await page.click('#btn-back');
@@ -440,7 +479,7 @@ try {
     const theirs = await mock.evaluate(measure);
     const theirSlider = await drawn(mock, '#content .trk, .trk');
     if (oursSlider || theirSlider) sliders.push({ key: p.key, ours: oursSlider, approved: theirSlider });
-    await mock.screenshot({ path: join(out, `${p.key}-mock.jpg`), type: 'jpeg', quality: 80 });
+    await beside(p.key, p.size, shot, await mock.screenshot({ path: join(out, `${p.key}-mock.jpg`), type: 'jpeg', quality: 80 }));
     rows.push({ key: p.key, size: p.size, ours, mock: theirs });
   }
 } finally {

@@ -1,5 +1,8 @@
 // Entry. The frame interface in the four modes, over one of two scenes: the scene built from a design
 // (the default, also with ?scene=blockout) or, with ?scene=test, the Phase 0 heavy test scene.
+// Two review addresses of the interface are in the shipped page and change no design: ?loader=62 holds the
+// preloader at that share, and ?busy=species:noble:40 holds one card as loading at 40 per cent (src/ui/busy.ts),
+// so each can be pictured (node tools/ui-check.mjs --busy laptop).
 import { loadConfig, type Config, type FormatName, type LevelName } from './core/config';
 import { Renderer } from './core/renderer';
 import { createTestScene } from './scenes/testScene';
@@ -7,6 +10,7 @@ import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
 import { firstView } from './scenes/themes';
 import { createLevelMeter, pixelRatioFor } from './scenes/levels';
+import { busyFromAddress } from './ui/busy';
 import { frameFormat } from './ui/photo';
 import { installApi } from './capture/api';
 import { createEaser, type Easer } from './app/easing';
@@ -14,6 +18,7 @@ import { installGestures } from './app/input';
 import { copy } from './ui/copy';
 import { startingDesign } from './app/design';
 import { createDesignStore, type DesignStore } from './app/history';
+import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { hangLookup } from './scenes/trees';
@@ -88,6 +93,8 @@ function start(): void {
     if (from.source !== 'first') firstDesign = from.design;
     store = createDesignStore(firstDesign, { catalogue: cat, defaults: config.defaults, hang, storage });
     firstDesign = store.get();
+    // A tree opened by a link: the code leaves the address at the first change, and the changed design is saved.
+    dropLinkOnChange(store, () => location, history);
   }
   const scene: AppScene = createStudy ? createStudy(config.seed, params.get('study')) : blockout ? createBlockout(config, firstDesign) : createTestScene(renderer.gl, config.seed);
 
@@ -158,12 +165,16 @@ function start(): void {
         touch: () => e.touch(),
         size: () => ({ width: window.innerWidth, height: window.innerHeight }),
         // A click on the tree, and a drag that starts on an ornament, are the interface's (src/ui/mount.ts).
+        // A key with the picture in focus is the interface's first: the arrows step a marker for hanging by keys.
+        key: (k, shift) => ui?.key(k, shift) ?? false,
         click: (x, y) => ui?.click(x, y),
         grab: (x, y) => ui?.grab(x, y) ?? false,
         carry: (x, y) => ui?.carry(x, y),
         drop: (x, y) => ui?.drop(x, y),
       },
       copy.added.treeLabel,
+      // What the keys do is said once when the picture takes the focus (the words stand in the interface's shell).
+      withUi ? 'tree-keys' : undefined,
     );
   }
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -195,6 +206,8 @@ function start(): void {
         api.playView({ ...next, turn: scene.view?.turn ?? next.turn, tilt: scene.view?.tilt ?? next.tilt, closer: scene.view?.closer ?? next.closer });
       },
       play: (design, cause) => api.play(design, cause),
+      focusTree: () => canvas.focus(),
+      treeFocused: () => document.activeElement === canvas,
       touch: () => e.touch(),
       // Save image: the guide alone, at the size of the frame's format, as the scene shows it at this moment.
       photo: async (frame) => {
@@ -238,6 +251,10 @@ function start(): void {
       const share = Math.min(100, Math.max(0, Number(held)));
       void lettered.then(() => ui?.progress(share));
     } else void lettered.then(() => requestAnimationFrame(opened));
+    // For review: ?busy=species:noble:40 holds that card as loading at 40 per cent, so the state can be pictured. The
+    // scene reports no loading of its own yet; when it does, it calls ui.loading with the same names.
+    const waits = busyFromAddress(params.get('busy'));
+    if (waits) ui.loading(waits.action, waits.value, waits.share);
     const reduce = (): void => scene.setReduced?.(calm?.matches ?? false);
     reduce();
     calm?.addEventListener?.('change', reduce);

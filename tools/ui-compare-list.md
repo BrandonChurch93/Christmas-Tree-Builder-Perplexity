@@ -483,11 +483,24 @@ Settled and closed by a ruling (this phase), nothing waits:
     draw the same thing under another name. Not a difference of the interface; it stays
     in the compare's count of parts.
 
-Open, not a difference from an approved picture:
+13. The small grey text (`--ink-3`). Every pair with a heading over a group, words beside
+    a slider, or Start over in the rail. Ours 54 per cent of the ink, the approved 46.
+    Ruled 5:58 AM MT, the lead's decision: the kit asks at least 4.5 to 1 for text on
+    glass (kit/07-QUALITY-BAR.md, Interface) and 46 per cent reads 3.72 to 4.16 to 1; 54 is
+    the least that meets it over a room of mid grey (4.54 on the panel's head, 5.06 on its
+    foot). Held by `tests/ui-contrast.test.ts`, plain arithmetic, no browser. Known and
+    kept in the same test: over the lightest spot of the approved living room (the fire,
+    240, 211, 175 once blurred) the grey text reads 3.73 on the panel's head and 4.61 on
+    its foot. Not yet read in the compare.
 
-13. Whether the saved photo carries the look's name. The kit does not say (kit/02-SUBJECT
-    "The app", kit/09-QA-GAUNTLET "The product" item 10) and no approved picture shows a
-    saved image. Ours saves the scene's picture alone. Weighed in Phase 4; nothing built.
+Struck, agreeing with both:
+
+14. Whether the saved photo carries the look's name. Ruled 5:58 AM MT: it stays as it is.
+    On the screen the name stands inside the guide's corner marks, as the approved UI-D12,
+    UI-TL6, UI-TP7 and UI-P11 show it (24, 20, 13.2 and 12 px in from the left marks). The
+    saved file is the scene alone, as the film draft's print in S20 is
+    (references/drafts/film-draft-02/src/ui.js, `drawPhoto`: no words on the picture or in
+    its border). The mock saves nothing. No difference.
 
 ## UI-TL4 to UI-TL6 and UI-TP7 read on f528795 (MEASURED Dec 12, 5:23 AM to 5:29 AM MT)
 
@@ -526,3 +539,27 @@ that only one page names for a thing both draw (`#grab`, `#btn-photo`, `.corners
 `#frames`, the range input against `.trk`); one `.on` fewer on every page (the mock's scene
 picture carries it); ten colour buttons against eleven on UI-N1, where the eleventh of ours
 is a colour picker under a label and is drawn the same.
+
+
+## Not differences: what the interface still waits for (Dec 12, 7:25 AM MT)
+
+Waits on the scene (kit/REQUESTS.md, rows 71 and 72, open):
+
+1. The loading state of a card is drawn and said (`ui.loading`), and no loader calls it yet.
+   Until row 71 lands it is seen only by the review address `?busy=species:noble:40`.
+2. Hanging by keys steps among the hang points in sight, and at the edge the tree turns 30
+   degrees. With each hang point's height and bearing (row 72) the marker goes round the
+   tree itself.
+3. The interface finds the hang points by trying numbers until 600 in a row are not placed
+   (today's trees have 286 and 525). The count is the scene's to tell; on that day
+   `seenPoints` in `src/ui/mount.ts` reads it.
+
+For Phase 4, with the finished interface:
+
+1. The "link copied" notice stands 3.2 s. At 1920 by 1080 on the build machine a frame can
+   take longer than that.
+2. The small grey text at 54 per cent reads 3.73 to 1 on the panel's head and 4.61 on its
+   foot over the fire of the approved living room; the contrast is read off pictures of the
+   real rooms at the five sizes.
+3. Whether a seen hint for the tree's keys is wanted. Today the keys are said once at the
+   focus and nothing is drawn for them but the marker.
