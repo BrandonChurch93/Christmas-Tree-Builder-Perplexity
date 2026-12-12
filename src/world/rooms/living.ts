@@ -4,9 +4,10 @@
 // Surfaces are made by rule in the shader (no pictures to load, the same on every machine). The light is worked out
 // for each pixel from the layers' lights with no cast shadows yet: the baked layers replace it (kit/03-METHOD.md).
 // Nothing here reads a clock: the time is handed in by setTime.
-// The bookshelves, the armchair and the rug are still plain shapes with a surface, flagged below.
+// The bookcases carry books made by rule. The armchair and the rug are still plain shapes with a surface.
 import * as THREE from 'three';
 import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { hash01 } from '../../core/random';
 import { roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -23,7 +24,7 @@ export interface LivingRoom extends StandInRoom {
   drawCalls: number;
 }
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -40,9 +41,15 @@ const VERTEX = /* glsl */ `
 varying vec3 vP;
 varying vec3 vN;
 varying vec2 vUv;
+varying vec3 vTint;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vP = w.xyz;
+#ifdef USE_COLOR
+  vTint = color;
+#else
+  vTint = vec3(1.0);
+#endif
   vN = normalize(mat3(modelMatrix) * normal);
   vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -53,6 +60,7 @@ const SURFACE = /* glsl */ `
 precision highp float;
 varying vec3 vP;
 varying vec3 vN;
+varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
@@ -143,6 +151,15 @@ void main() {
     float bark = fbm(uv * vec2(8.0, 60.0));
     albedo *= 0.5 + bark;
     glow = uEmber * smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) * uFire * (1.0 - smoothstep(-0.6, 0.3, n.y));
+  } else if (uKind == 11) {
+    // A book: its own colour, and gilt bands across its spine.
+    albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
+    if (an.z > 0.6) albedo = mix(albedo, vec3(0.45, 0.3, 0.1), 0.7 * step(0.9, fract(p.y * 11.0 + vTint.r * 37.0)));
+    gloss = 0.06; power = 20.0;
+  } else if (uKind == 12) {
+    // Linen that hangs in folds.
+    float fold = 0.5 + 0.5 * sin(uv.x * 85.0 + 1.2 * sin(uv.y * 2.3 + uv.x * 9.0));
+    albedo *= 0.8 + 0.25 * fold; height = fold; bump = 0.012;
   }
   if (bump > 0.0) {
     vec3 dx = dFdx(vP), dy = dFdy(vP);
@@ -198,7 +215,7 @@ void main() {
   vec3 c = mix(uLow, uHigh, smoothstep(0.25, 1.0, y));
   // A line of far trees, then the snow on the ground.
   float ridge = 0.36 + 0.12 * fbm(vec2(vUv.x * 9.0, 1.0)) + 0.04 * vnoise(vec2(vUv.x * 70.0, 2.0));
-  c = mix(c, vec3(0.006, 0.011, 0.026), 1.0 - smoothstep(ridge - 0.012, ridge + 0.012, y));
+  c = mix(c, vec3(0.012, 0.022, 0.055), 1.0 - smoothstep(ridge - 0.012, ridge + 0.012, y));
   float ground = 1.0 - smoothstep(0.23, 0.27, y + 0.03 * vnoise(vec2(vUv.x * 5.0, 4.0)));
   c = mix(c, uGround * (0.45 + 2.0 * y), ground);
   gl_FragColor = vec4(c * uWindow, 1.0);
@@ -306,7 +323,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025],
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -316,6 +333,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         vertexShader: VERTEX,
         fragmentShader: SURFACE,
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
+        vertexColors: kind === 'book',
       });
       m.name = `room ${kind}`;
       made.set(kind, m);
@@ -388,6 +406,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       span(g, 'darkPaint', [o.from, o.sill + (h * i) / 6 - half, -0.075], [o.to, o.sill + (h * i) / 6 + half, -0.035]);
     }
     if (o.name === 'window') {
+      // Linen curtains on a rod, one each side.
+      const top = o.head + 0.2;
+      span(g, 'linen', [o.from - 0.34, 0.04, 0.03], [o.from + 0.04, top, 0.09]);
+      span(g, 'linen', [o.to - 0.04, 0.04, 0.03], [width - 0.01, top, 0.09]);
+      span(g, 'darkPaint', [o.from - 0.4, top, 0.05], [width - 0.01, top + 0.025, 0.075]);
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
@@ -401,7 +424,67 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   }
 
-  // The things of the plan. The hearth is stone round a brick firebox; the rest keep the plan's shapes for now.
+  // A bookcase inside a box of the plan: a cupboard below, shelves above, and books made by rule in one mesh.
+  const bookcase = (g: THREE.Object3D, lo: [number, number, number], hi: [number, number, number], seed: number): void => {
+    const c = set.bookcase;
+    const top = hi[1] - c.board * 2;
+    span(g, 'darkPaint', lo, [lo[0] + c.side, hi[1], hi[2]]);
+    span(g, 'darkPaint', [hi[0] - c.side, lo[1], lo[2]], hi);
+    span(g, 'darkPaint', lo, [hi[0], hi[1], lo[2] + 0.02]);
+    span(g, 'darkPaint', [lo[0], top, lo[2]], hi);
+    span(g, 'darkPaint', lo, [hi[0], c.cupboard, hi[2]]);
+    const mid = (lo[0] + hi[0]) / 2;
+    span(g, 'darkPaint', [lo[0] + 0.04, lo[1] + 0.1, hi[2]], [mid - 0.005, c.cupboard - 0.06, hi[2] + 0.012]);
+    span(g, 'darkPaint', [mid + 0.005, lo[1] + 0.1, hi[2]], [hi[0] - 0.04, c.cupboard - 0.06, hi[2] + 0.012]);
+    const pitch = (top - c.cupboard) / c.shelves;
+    const at: number[] = [];
+    const normal: number[] = [];
+    const colour: number[] = [];
+    const FACES: [number[], number[][]][] = [
+      [[1, 0, 0], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]]], [[-1, 0, 0], [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]]],
+      [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]]], [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]],
+      [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]],
+    ];
+    const book = (a: number[], b: number[], tint: readonly number[]): void => {
+      const world = (q: number[]): number[] => inWorld(plan, [a[0]! + (b[0]! - a[0]!) * q[0]!, a[1]! + (b[1]! - a[1]!) * q[1]!, a[2]! + (b[2]! - a[2]!) * q[2]!]);
+      for (const [n, corners] of FACES) {
+        for (const i of [0, 1, 2, 0, 2, 3]) {
+          at.push(...world(corners[i]!));
+          normal.push(...n);
+          colour.push(tint[0]!, tint[1]!, tint[2]!);
+        }
+      }
+    };
+    for (let level = 0; level < c.shelves; level++) {
+      const floorAt = c.cupboard + level * pitch;
+      if (level > 0) span(g, 'darkPaint', [lo[0], floorAt - c.board, lo[2]], [hi[0], floorAt, hi[2] - 0.01]);
+      let x = lo[0] + c.side + 0.008;
+      for (let k = 0; x < hi[0] - c.side - 0.05; k++) {
+        const r = (i: number): number => hash01(seed * 31 + level, k, i);
+        if (r(0) < c.gaps) { x += 0.05 + 0.12 * r(1); continue; }
+        const thick = c.thick[0] + (c.thick[1] - c.thick[0]) * r(2);
+        const tall = (pitch - c.board) * (c.tall[0] + (c.tall[1] - c.tall[0]) * r(3));
+        const deep = c.deep[0] + (c.deep[1] - c.deep[0]) * r(4);
+        const tint = c.colours[Math.floor(r(5) * c.colours.length)]!;
+        const shade = 0.6 + 0.8 * r(6);
+        const front = hi[2] - 0.03 - 0.02 * r(7);
+        book([x, floorAt, front - deep], [x + thick, floorAt + tall, front], [tint[0] * shade, tint[1] * shade, tint[2] * shade]);
+        x += thick + 0.002;
+      }
+    }
+    const books = new THREE.BufferGeometry();
+    books.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    books.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    books.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+    geometries.push(books);
+    const mesh = new THREE.Mesh(books, surface('book'));
+    mesh.name = 'books';
+    g.add(mesh);
+    triangles += at.length / 9;
+    drawCalls += 1;
+  };
+
+  // The things of the plan. The hearth is stone round a brick firebox; the armchair and the rug keep plain shapes for now.
   let flames: THREE.Group | null = null;
   for (const b of plan.boxes) {
     const lo = [b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[2] - b.size[2] / 2];
@@ -450,6 +533,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       span(g, 'leather', [lo[0]! + arm, lo[1]! + 0.42, lo[2]!], [hi[0]! - arm, hi[1]!, lo[2]! + 0.22]);
       span(g, 'leather', [lo[0]!, lo[1]! + 0.42, lo[2]!], [lo[0]! + arm, lo[1]! + 0.62, hi[2]!]);
       span(g, 'leather', [hi[0]! - arm, lo[1]! + 0.42, lo[2]!], [hi[0]!, lo[1]! + 0.62, hi[2]!]);
+    } else if (b.name.startsWith('bookshelf')) {
+      bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length);
     } else {
       const kind: Kind = b.name === 'hearth slab' ? 'stone' : b.name === 'mantel' ? 'timber' : b.name === 'rug' ? 'rug' : 'darkPaint';
       span(g, kind, lo, hi);

@@ -78,12 +78,32 @@ export const roomSettings = {
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
       brick: [0.3, 0.13, 0.06] as Rgb,
-      darkPaint: [0.016, 0.017, 0.02] as Rgb,
+      darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.07, 0.024, 0.011] as Rgb,
       rug: [0.1, 0.03, 0.025] as Rgb,
       rugBlue: [0.04, 0.06, 0.13] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
+      linen: [0.36, 0.32, 0.27] as Rgb,
+    },
+    /**
+     * A bookcase: the thickness of a side and of a shelf board, the height of the cupboard under the shelves, the
+     * number of shelves, the share of places left empty, and a book's thickness, its height as a share of the
+     * shelf's, its depth, and the colours of the bindings.
+     */
+    bookcase: {
+      side: 0.035,
+      board: 0.03,
+      cupboard: 0.92,
+      shelves: 4,
+      gaps: 0.07,
+      thick: [0.022, 0.05],
+      tall: [0.55, 0.86],
+      deep: [0.13, 0.19],
+      colours: [
+        [0.16, 0.03, 0.025], [0.1, 0.05, 0.025], [0.22, 0.15, 0.08], [0.03, 0.07, 0.04],
+        [0.03, 0.045, 0.09], [0.3, 0.26, 0.19], [0.05, 0.04, 0.035],
+      ] as readonly Rgb[],
     },
     /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. */
     outside: {
