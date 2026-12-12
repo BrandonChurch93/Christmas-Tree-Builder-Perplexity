@@ -60,7 +60,9 @@ export const VIEWS = [
   { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
-  { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: withRoom(cam([1.05, 1.5, 1.5], [1.275, 1.5, -1.2], 40)), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
+  // The window stands in the right wall (plan z 2.2 to 3.3, sill 0.55, head 2.3) since the plan followed S1e. This
+  // lens stands 3.3 m in from that wall, square to it, at the window's middle.
+  { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: withRoom(cam([-2.3, 1.43, 1.1], [1.0, 1.43, 1.1], 40)), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
 ];
 
 if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
