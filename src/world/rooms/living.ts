@@ -305,9 +305,10 @@ void main() {
       tT *= uPlaceKeeps.x * uCeilingTakes.x * pow(most / uCeilingTakes.y, uCeilingTakes.z - 1.0);
       tW *= uCeilingTakes.w;
     }
-    // Beside lamps that are on the chimney's stone keeps a share only of the tree's light (the settings say why),
-    // and of the tree's gleam on it the same share.
-    if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uPlaceKeeps.y); }
+    // Beside lamps that are on the chimney's stone keeps a share only of the tree's baked light (the settings say
+    // why). The tree's gleam on it is drawn by rule and takes the tree's one share beside lamps, whatever the
+    // place's number.
+    if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * soft

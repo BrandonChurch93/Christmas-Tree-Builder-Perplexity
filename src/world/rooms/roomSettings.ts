@@ -131,8 +131,8 @@ export const roomSettings = {
        * the lamps on stand) or above; from there down to lamps out it runs straight up to the whole gain. */
       beside: { tree: 0.35, lampsAt: 0.62 },
       /** Beside lamps that are on, three places keep less still of the tree's light: of the share above, the
-       * ceiling, the stone of the chimney (its breast and cheeks, and the tree's gleam on them) and the drapes
-       * keep these shares at the setting lampsAt or above. Each runs straight up to 1 with the lamps
+       * ceiling, the stone of the chimney (its breast and cheeks) and the drapes keep these shares of its
+       * baked light at the setting lampsAt or above. Each runs straight up to 1 with the lamps
        * out, on the line the share above runs on, so a room with the lamps out does not move by them, and a bare
        * tree's room does not either. Set on the lit room at Evening beside S1e, where the stone shows none of
        * the tree's light and the ceiling less than the bake gives. A NAMED DEPARTURE from the bake, as the share

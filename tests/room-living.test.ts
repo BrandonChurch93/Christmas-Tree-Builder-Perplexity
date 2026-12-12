@@ -404,9 +404,11 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // that took the tree whole would stand out of a wall that takes a third of it.
     expect(livingText).toContain('lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;');
     expect(livingText).toContain('lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom;');
-    // The tree's share stands in the drawing twice and no more: on the tree's gain, which weighs its sheet and its
-    // bounce, and on the tree's light by rule. (Four in the file: with the uniform's line and its entry.)
-    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(4);
+    // The tree's share stands in the drawing three times and no more: on the tree's gain, which weighs its sheet
+    // and its bounce, on the tree's light by rule, and on the tree's gleam on the chimney's stone (ruling 2 of
+    // brief 15: the gleam takes the one share, whatever the place's number). (Five in the file: with the uniform's
+    // line and its entry.)
+    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(5);
     expect(livingText).toContain('gain.y *= uTreeSeen;');
     expect(livingText).toContain('uniform float uTreeSeen;');
     expect(livingText).not.toMatch(/lampsSeen|uSheetGainDark|uAdapt/);
@@ -440,8 +442,9 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect((u.uPlaceKeeps.value as THREE.Vector3).toArray()).toEqual([1, 1, 1]);
     room.setLamps(1);
     (u.uPlaceKeeps.value as THREE.Vector3).toArray().forEach((v, i) => expect(v).toBeCloseTo(shares[i], 12));
-    // The stone's share weighs the tree's sheet and its gleam; the slab of the hearth keeps the tree's light.
-    expect(livingText).toContain('if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uPlaceKeeps.y); }');
+    // The slab of the hearth keeps the tree's light.
+    // The stone's share weighs the tree's baked light only. Its gleam is drawn by rule and takes the one share.
+    expect(livingText).toContain('if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }');
     room.dispose();
   });
 
