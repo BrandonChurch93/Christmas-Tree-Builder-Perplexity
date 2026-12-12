@@ -151,7 +151,7 @@ export const lookSettings = {
       innerLit: 0.14,
       rough: 0.9,
       /** Under the lowest limbs the trunk stands clear of the needles: over how many metres below the lowest whorl the crown's shade ends, and how much of it ends. */
-      clear: { over: 0.1, share: 0.85 },
+      clear: { over: 0.03, share: 0.85 },
     },
     /**
      * Needle sizes in metres, set from T1c and M1: a needle about 10 times as long as it is wide and about 7 times
