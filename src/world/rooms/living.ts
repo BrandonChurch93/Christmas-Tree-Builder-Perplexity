@@ -245,7 +245,11 @@ void main() {
   shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
   // The firebox stands in its own shadow: of the room's other light it takes a share only.
   float inRoom = uKind == 3 ? uBrickRoom : 1.0;
-  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
+  // The things lit by rule take the lamps as the baked faces round them do: with the tree lit the eye has closed
+  // to its glow and the lamps weigh less, by the same share as the lamps' sheet. Without this the books took the
+  // lamps whole and the tree on top, and stood brighter beside a lit tree than beside a dark one.
+  float lampsSeen = gain.z / max(uSheetGainDark.z, 0.0001);
+  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom * lampsSeen; spec += s * uLamps * inRoom * lampsSeen;
   // Layer 2, the fire: it shines out of the firebox's mouth, and wavers.
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
