@@ -91,6 +91,7 @@ uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
 uniform vec4 uSheetRange, uSheetGain, uBreast;
 uniform float uTreeSeen;
+uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
 uniform vec4 uCeilingTakes;
 uniform vec3 uLampFill, uLampFillTint;
@@ -269,7 +270,8 @@ void main() {
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
   // And its glow that has bounced round the room, as the lamps, the fire and the window have theirs: the share the
   // bake holds on a face turned from the tree, weighed as the tree's sheet is.
-  lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom; spec += s * uTree * inRoom;
+  vec3 treeGleam = s * uTree * inRoom;
+  lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom; spec += treeGleam;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
@@ -300,9 +302,12 @@ void main() {
       // The ceiling: the tree's light on it is spread, less at its strongest right above the tree's top and more
       // away from it, and of the night's blue through the window it keeps a share.
       float most = max(max(tT.r, tT.g), max(tT.b, 0.00001));
-      tT *= uCeilingTakes.x * pow(most / uCeilingTakes.y, uCeilingTakes.z - 1.0);
+      tT *= uPlaceKeeps.x * uCeilingTakes.x * pow(most / uCeilingTakes.y, uCeilingTakes.z - 1.0);
       tW *= uCeilingTakes.w;
     }
+    // Beside lamps that are on the chimney's stone keeps a share only of the tree's light (the settings say why),
+    // and of the tree's gleam on it the same share.
+    if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uPlaceKeeps.y); }
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * soft
@@ -343,7 +348,7 @@ void main() {
     vec2 fold = first ? uDrapeFold.xy : uDrapeFold.zw;
     float cloth = mix(uCloth.y, 1.0, 0.5 - 0.5 * cos(6.2832 * (along - fold.x) / fold.y));
     lit = (eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF
-      + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
+      + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z
       + eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
       + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * share * cloth
       + fill * cloth;
@@ -480,6 +485,14 @@ export function treeBesideLamps(lamps: number): number {
   return 1 + (roomSettings.living.baked.beside.tree - 1) * lampsOn(lamps);
 }
 
+/** Of that share, what the ceiling, the chimney's stone and the drapes keep beside the lamps, in that order: 1 with
+ * the lamps out, the settings' shares at the evening setting and above, on the same straight line between. */
+export function treeBesideLampsAt(lamps: number): [number, number, number] {
+  const at = roomSettings.living.baked.besidePlaces;
+  const on = lampsOn(lamps);
+  return [1 + (at.ceiling - 1) * on, 1 + (at.stone - 1) * on, 1 + (at.cloth - 1) * on];
+}
+
 /** The straight line treeBesideLamps runs on, by itself: 0 with the lamps out, 1 at the evening setting and at
  * every setting above it. The fire and its flame run on the same line from their low state to their evening one,
  * so a fire does not grow when the lamps are turned up past evening. */
@@ -547,6 +560,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const windowLight = { value: 1 };
   const treeGlow = { value: 1 };
   const treeSeen = { value: treeBesideLamps(1) };
+  // And the three places that keep less still of it beside lamps: the ceiling, the chimney's stone, the drapes.
+  const placeKeeps = { value: new THREE.Vector3(1, 1, 1) };
+  const seePlaces = (level: number): void => {
+    const [ceiling, stone, cloth] = treeBesideLampsAt(level);
+    placeKeeps.value.set(ceiling, stone, cloth);
+  };
+  seePlaces(1);
   const time = { value: 0 };
   const treeColour = { value: v3(set.layers.tree.colour) };
   const rug = plan.boxes.find((b) => b.name === 'rug');
@@ -668,6 +688,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
     uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
     uTreeSeen: treeSeen,
+    uPlaceKeeps: placeKeeps,
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
@@ -1457,11 +1478,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     setLevel(level) {
       lamps.value = Math.min(1, Math.max(0, (level - LEVEL_LAMPS_OUT) / (1 - LEVEL_LAMPS_OUT)));
       treeSeen.value = treeBesideLamps(lamps.value);
+      seePlaces(lamps.value);
       setFire();
     },
     setLamps(share) {
       lamps.value = pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
       treeSeen.value = treeBesideLamps(lamps.value);
+      seePlaces(lamps.value);
       setFire();
     },
     piece(name) {

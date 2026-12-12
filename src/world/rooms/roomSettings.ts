@@ -128,6 +128,14 @@ export const roomSettings = {
        * lamps at the setting lampsAt (a share of the slider: 0.62 is Evening, where the approved pictures with
        * the lamps on stand) or above; from there down to lamps out it runs straight up to the whole gain. */
       beside: { tree: 0.35, lampsAt: 0.62 },
+      /** Beside lamps that are on, three places keep less still of the tree's light: of the share above, the
+       * ceiling, the stone of the chimney (its breast and cheeks, and the tree's gleam on them) and the drapes
+       * keep these shares at the setting lampsAt or above. Each runs straight up to 1 with the lamps
+       * out, on the line the share above runs on, so a room with the lamps out does not move by them, and a bare
+       * tree's room does not either. Set on the lit room at Evening beside S1e, where the stone shows none of
+       * the tree's light and the ceiling less than the bake gives. A NAMED DEPARTURE from the bake, as the share
+       * above is: lamps do not take light away, an eye set for a lit room sees less of it. */
+      besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85 },
       /** The bounced light of the tree's and the window's layers, weighed apart from the light that comes straight
        * from the source: the pack takes straight plus this many times bounced, and the things lit by rule take
        * the same on their bounced part. 1 and 1 are the bake as it is, and that is where they stand. Any other
