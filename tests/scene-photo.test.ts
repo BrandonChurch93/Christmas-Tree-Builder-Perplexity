@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import type { Design } from '../src/app/design';
 import {
-  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, HERO_TREE_SHARE, HERO_TRUNK_AT, PHOTO_TREE_SHARE, PHOTO_WHOLE_ROOM, TOPPER_ROOM,
+  FLOOR_RADIUS, FRAME_MARGIN, HERO_EYE, HERO_TREE_SHARE, HERO_TRUNK_AT, PHOTO_TREE_SHARE, PHOTO_WHOLE_ROOM, TOPPER_ROOM,
   framePhoto, photoGuide, placeInFrame, type PhotoRect, type PhotoWhole,
 } from '../src/scenes/framing';
 import { createBlockout, viewCamera } from '../src/scenes/blockout';
@@ -56,7 +56,7 @@ describe('photo mode framing', () => {
         expect(inRect(win, rect, cam, [0, 0, little.floor]).y).toBeLessThan(1 - FRAME_MARGIN);
         // The camera stands where the hero's stands: only its lens is longer.
         expect(cam.position[2]).toBeCloseTo(framePhoto(win, photoGuide(win, shapeOf(config.formats.square)), height).position[2], 9);
-        expect(cam.target[1]).toBeCloseTo(height / 2 + EYE_ABOVE_MIDDLE, 9);
+        expect(cam.target[1]).toBeCloseTo(HERO_EYE, 9);
       }
     }
   });
@@ -199,7 +199,7 @@ describe('photo mode framing', () => {
         expect(top.y).toBeCloseTo(1 - floor.y, 6);
         expect(left.x).toBeGreaterThan(0);
         expect(right.x).toBeLessThan(1);
-        expect(cam.target[1]).toBeCloseTo(H / 2 + EYE_ABOVE_MIDDLE, 9);
+        expect(cam.target[1]).toBeCloseTo(HERO_EYE, 9);
         expect(back).toBeGreaterThan(FLOOR_RADIUS);
       }
     }

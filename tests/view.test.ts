@@ -5,7 +5,7 @@ import type { Config } from '../src/core/config';
 import { firstDesign, hangOrnament, defaultOrnament, type Design } from '../src/app/design';
 import { TILT_MAX, TILT_MIN, changeView, openingView, repairView, sameView, viewFor, wrapTurn, type View } from '../src/app/view';
 import type * as THREE from 'three';
-import { VIEW_AIM_LOW, VIEW_NEAREST, VIEW_UNDER_CEILING, createBlockout, firstViewCamera, inFrame, lampsShown, roomLevel, viewAim, viewCamera, viewNearest, viewTurn } from '../src/scenes/blockout';
+import { VIEW_AIM_LOW, VIEW_NEAREST, VIEW_UNDER_CEILING, createBlockout, firstViewCamera, heroFrame, inFrame, lampsShown, roomLevel, viewAim, viewCamera, viewNearest, viewTurn } from '../src/scenes/blockout';
 import { FLOOR_RADIUS, HERO_TRUNK_AT, TOPPER_ROOM, frameTree, placeInFrame, type FramedCamera } from '../src/scenes/framing';
 import { firstView } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
@@ -100,8 +100,8 @@ describe('the view in the blockout', () => {
 
   it('stands where the first view stands until the camera is tilted or brought closer', () => {
     for (const h of heights) {
-      expect(viewCamera(h, openingView(cat))).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
-      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
+      expect(viewCamera(h, openingView(cat))).toEqual(heroFrame(h));
+      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual(heroFrame(h));
     }
   });
 
@@ -109,7 +109,7 @@ describe('the view in the blockout', () => {
     expect(viewTurn({ turn: 0 })).toBe(0);
     expect(viewTurn({ turn: 90 })).toBeCloseTo(Math.PI / 2, 12);
     expect(viewTurn({ turn: 270 })).toBeCloseTo((3 * Math.PI) / 2, 12);
-    for (const h of heights) expect(viewCamera(h, repairView({ turn: 123 }, cat))).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
+    for (const h of heights) expect(viewCamera(h, repairView({ turn: 123 }, cat))).toEqual(heroFrame(h));
   });
 
   it('comes closer along a straight line to the trunk line, ends at the nearest distance and keeps the trunk where the first view has it', () => {
@@ -149,7 +149,11 @@ describe('the view in the blockout', () => {
         let last = Infinity;
         for (let tilt = TILT_MIN; tilt <= TILT_MAX; tilt += 1) {
           const a = viewAim(h, { tilt, closer });
-          expect(a).toBeLessThan(last);
+          // Equal carry for equal drag from the one eye: the shorter of the two ways comes to its end sooner and
+          // is held there. So lower at every degree, but for degrees that both stand at an end of the way.
+          const held = (v: number): boolean => Math.abs(v - (eye + closer * (h + TOPPER_ROOM / 2 - eye))) < 1e-12 || Math.abs(v - (eye + closer * (VIEW_AIM_LOW - eye))) < 1e-12;
+          if (held(a) && held(last)) expect(a).toBeCloseTo(last, 12);
+          else expect(a).toBeLessThan(last);
           last = a;
         }
         expect(viewAim(h, { tilt: TILT_MIN, closer }) - eye).toBeCloseTo(closer * (h + TOPPER_ROOM / 2 - eye), 12);
@@ -188,31 +192,41 @@ describe('the view in the blockout', () => {
         }
       }
     }
-    // The most it takes is on the taller tree, far out, at the top of the tilt, where the arc is longest and starts
-    // highest: 1 - (ceiling - 0.1 - eye) / sin(TILT_MAX) / the first view's distance. With the 32.6 mm lens that is
-    // 1 - (2.7 - 0.1 - 1.25) / sin(15 degrees) / 5.257 = 0.008, 4 cm of 5.26 m. The lead's limit is 3 percent.
+    // The most it could take is on the taller tree, far out, at the top of the tilt, where the arc is longest:
+    // 1 - (ceiling - 0.1 - eye) / sin(TILT_MAX) / the first view's distance. From the one eye at 1.03 m, with the
+    // 32.6 mm lens, that is 1 - (2.7 - 0.1 - 1.03) / sin(15 degrees) / 5.257 = -0.154: under nothing. The arc tops out
+    // at 1.03 + 5.257 * sin(15 degrees) = 2.39 m, 0.21 m under the cap, so the cap takes nothing from either tree
+    // (from the eye above the tree's middle it took 0.008). The lead's limit is 3 percent.
     const tall = firstViewCamera(2.286);
     const worked = 1 - (ROOM_SIZE.height - VIEW_UNDER_CEILING - tall.target[1]) / Math.sin((TILT_MAX * Math.PI) / 180) / tall.position[2];
-    expect(most.share, most.what).toBeCloseTo(worked, 9);
-    expect(most.share, most.what).toBeGreaterThan(0);
+    expect(worked).toBeCloseTo(-0.154, 3);
+    expect(most.share, most.what).toBeCloseTo(Math.max(0, worked), 9);
+    expect(tall.target[1] + tall.position[2] * Math.sin((TILT_MAX * Math.PI) / 180)).toBeCloseTo(2.39, 2);
     expect(most.share, most.what).toBeLessThan(0.03);
     // The departure from a camera that slides along its own line of sight (accepted by the lead): the point looked at
-    // moves sideways by the same share of how far the first view stands to the side. With no window that is 0.0078 of
-    // 0.581 m, 4.6 mm; beside the panel at 1920 by 1080 the first view stands farthest aside and it is 0.0078 of
-    // 0.931 m, 7.3 mm. Under a centimetre everywhere.
+    // moves sideways by the same share of how far the first view stands to the side. The cap takes nothing from
+    // either tree now, so the point does not move at all (it was 7.3 mm at the most). Under a centimetre everywhere.
     const farthestAside = Math.max(...windows.map((size) => Math.abs(viewCamera(2.286, { tilt: 0, closer: 0 }, size).target[0])));
-    expect(aside).toBeCloseTo(worked * farthestAside, 9);
-    expect(aside).toBeGreaterThan(0);
+    expect(aside).toBeCloseTo(Math.max(0, worked) * farthestAside, 9);
     expect(aside).toBeLessThan(0.01);
-    // No jump as the tilt passes the cap: a hundredth of a degree moves the camera by under 5 mm of distance (the
-    // steepest the cap runs is (ceiling - 0.1 - eye) cos / sin squared = 19.5 m a radian, 3.4 mm a hundredth).
-    let before = Math.hypot(...viewCamera(2.286, { tilt: TILT_MAX - 2, closer: 0 }).position.map((v, i) => v - viewCamera(2.286, { tilt: TILT_MAX - 2, closer: 0 }).target[i]!));
-    for (let tilt = TILT_MAX - 2 + 0.01; tilt <= TILT_MAX; tilt += 0.01) {
-      const c = viewCamera(2.286, { tilt, closer: 0 });
-      const d = Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]);
+    // No jump as the tilt passes the cap. No tree of the catalogue reaches it from the one eye, so the cap is held
+    // on a tree that does: 2.8 m, whose first view stands 5.257 * 2.8 / 2.286 = 6.439 m back and passes the cap at
+    // asin((2.7 - 0.1 - 1.03) / 6.439) = 14.1 degrees. A hundredth of a degree moves the camera by under 5 mm of
+    // distance (the steepest the cap runs is (ceiling - 0.1 - eye) cos / sin squared = 25.6 m a radian there, 4.5 mm
+    // a hundredth), the camera stays under the cap, and at the top of the tilt it has come in to 1.57 / sin 15 = 6.066 m.
+    const high = 2.8;
+    const far = (c: FramedCamera): number => Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]);
+    let before = far(viewCamera(high, { tilt: TILT_MAX - 2, closer: 0 }));
+    expect(before).toBeCloseTo((tall.position[2] * high) / 2.286, 9);
+    for (let tilt = TILT_MAX - 2 + 0.01; tilt <= TILT_MAX + 1e-9; tilt += 0.01) {
+      const c = viewCamera(high, { tilt: Math.min(TILT_MAX, tilt), closer: 0 });
+      const d = far(c);
       expect(Math.abs(d - before)).toBeLessThan(0.005);
+      expect(c.position[1]).toBeLessThanOrEqual(ROOM_SIZE.height - VIEW_UNDER_CEILING + 1e-9);
       before = d;
     }
+    expect(before).toBeCloseTo((ROOM_SIZE.height - VIEW_UNDER_CEILING - tall.target[1]) / Math.sin((TILT_MAX * Math.PI) / 180), 6);
+    expect(before).toBeLessThan((tall.position[2] * high) / 2.286 - 0.3);
   });
 
   it('tilts on an arc over the point it looks at, and stays under the ceiling and over the floor at every tilt and closeness', () => {
@@ -361,7 +375,7 @@ describe('the view framed for a window', () => {
       // No window is the first view's frame, which is the framing rule's own on the desktop screen.
       expect(viewCamera(h, { tilt: 0, closer: 0 }, null)).toEqual(viewCamera(h, { tilt: 0, closer: 0 }));
       // Brief 8, ruling 1: with no window it stays the film's hero camera; the desktop window's frame is taken in the free area.
-      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
+      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual(heroFrame(h));
     }
   });
 
@@ -443,7 +457,9 @@ describe('the view framed for a window', () => {
     const h = treeOf(b.design.species, b.design.heightFt, config.seed).height;
     expect(b.window).toBeNull();
     b.setTime(0);
-    expect(b.lens().shift).toEqual([0, 0]);
+    // With no window the still is the hero frame, and that carries the move the one eye asks for and no other.
+    expect(b.lens().shift).toEqual(heroFrame(h).shift);
+    expect(b.lens().shift?.[0]).toBe(0);
     expect(b.camera.fov).toBe(firstViewCamera(h).fov);
     for (const [width, height] of windows) {
       const framed = frameTree(width, height, h).camera;
@@ -466,7 +482,7 @@ describe('the view framed for a window', () => {
     b.setWindow(null);
     b.setTime(0);
     expect(b.window).toBeNull();
-    expect(b.lens().shift).toEqual([0, 0]);
+    expect(b.lens().shift).toEqual(heroFrame(h).shift);
     expect(b.camera.position.toArray()).toEqual(firstViewCamera(h).position);
     b.dispose();
   });

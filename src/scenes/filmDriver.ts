@@ -14,7 +14,7 @@ import { BULB_FLOATS } from '../world/lights/strand';
 import { ROOM_SIZE, inWorld, roomPlan } from '../world/rooms/plan';
 import { ornamentCentre } from '../world/ornaments/standin';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
-import { firstViewCamera } from './blockout';
+import { heroFrame } from './blockout';
 import { editDesign, type Edit } from './edits';
 import { frameTree } from './framing';
 import type { Moment, StrandShown } from './playing';
@@ -164,12 +164,12 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ? ornamentCentre(tree, { at: gold.at, family: BALL_FAMILY, size: gold.size })
     : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
-  const hero = firstViewCamera(h);
+  const hero = heroFrame(h);
   // The interface shots are framed for the wide layout at the film's full size.
   const panel = frameTree(config.formats.hd.width, config.formats.hd.height, h).camera;
   return {
     treeHeight: h,
-    hero: { position: hero.position, target: hero.target, shift: [0, 0] },
+    hero: { position: hero.position, target: hero.target, shift: hero.shift },
     panel: { position: panel.position, target: panel.target, shift: panel.shift },
     twig,
     bulb,

@@ -5,10 +5,10 @@ import { growTree, reachAt, SKIRT_DROP, type GrownTree } from '../src/world/tree
 import { TREE_CLEARANCE } from '../src/world/rooms/plan';
 import { GIFT_SIZES, baseEdge, baseProfile, packGifts, topperBox } from '../src/world/trim/standin';
 import {
-  FIRST_VIEW_ABOVE_MIDDLE, FIRST_VIEW_ASPECT, FIRST_VIEW_FOCAL_MM, FIRST_VIEW_TREE_SHARE, FIRST_VIEW_TRUNK_AT, firstViewCamera, inFrame,
+  FIRST_VIEW_ASPECT, FIRST_VIEW_EYE, FIRST_VIEW_FOCAL_MM, FIRST_VIEW_TREE_SHARE, FIRST_VIEW_TRUNK_AT, firstViewCamera, inFrame,
 } from '../src/scenes/blockout';
 import {
-  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, FREE_TRUNK_AT, HERO_ASPECT, HERO_FOCAL_MM, HERO_RAISE_MOST, HERO_TOP_MARGIN, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_HALF, TOPPER_ROOM, frameTree, placeInFrame,
+  FLOOR_RADIUS, FRAME_MARGIN, FREE_TRUNK_AT, HERO_ASPECT, HERO_EYE, HERO_FOCAL_MM, HERO_RAISE_MOST, HERO_TOP_MARGIN, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_HALF, TOPPER_ROOM, frameTree, placeInFrame,
   type Framed,
 } from '../src/scenes/framing';
 import { freeArea, pickLayout, PANEL_MAX_SHARE, SHEET_MAX_SHARE } from '../src/ui/layout';
@@ -120,9 +120,11 @@ describe('the part of the window left to the tree', () => {
 
 describe('the framing rule', () => {
   it('is the first view, number for number, on the desktop screen', () => {
-    expect([HERO_FOCAL_MM, HERO_ASPECT, HERO_TREE_SHARE, HERO_TRUNK_AT, EYE_ABOVE_MIDDLE]).toEqual([
-      FIRST_VIEW_FOCAL_MM, FIRST_VIEW_ASPECT, FIRST_VIEW_TREE_SHARE, FIRST_VIEW_TRUNK_AT, FIRST_VIEW_ABOVE_MIDDLE,
+    expect([HERO_FOCAL_MM, HERO_ASPECT, HERO_TREE_SHARE, HERO_TRUNK_AT, HERO_EYE]).toEqual([
+      FIRST_VIEW_FOCAL_MM, FIRST_VIEW_ASPECT, FIRST_VIEW_TREE_SHARE, FIRST_VIEW_TRUNK_AT, FIRST_VIEW_EYE,
     ]);
+    // One eye for every tree, S1e's own (ruled off the two stills of the room on the plan).
+    expect(HERO_EYE).toBe(1.03);
     const [w, h] = screens.desktop!;
     for (const t of trees) {
       const f = frameTree(w, h, t.height);
@@ -130,14 +132,21 @@ describe('the framing rule', () => {
       // Brief 8, ruling 1: the hero frame is taken in the free area. The camera keeps the hero's height, distance and
       // lens; it stands to the side so that the trunk is at the middle of the free area and not at HERO_TRUNK_AT of the
       // window (the step to the side goes with the trunk's distance from the middle of the frame); and the picture is
-      // raised until the topper's room is HERO_TOP_MARGIN under the top edge. The room's top stands, before the raise,
-      // at 0.5 - HERO_TREE_SHARE * (0.5 + (TOPPER_ROOM - EYE_ABOVE_MIDDLE) / height) of the frame's height.
+      // moved until the topper's room is HERO_TOP_MARGIN under the top edge. The room's top stands, before the move,
+      // at 0.5 - HERO_TREE_SHARE * (height + TOPPER_ROOM - HERO_EYE) / height of the frame's height. From the one eye
+      // that is 0.064 for the 6 ft tree, so its picture is raised by 0.034, and 0.011 for the 7.5 ft tree, so its
+      // picture is lowered by 0.019: both ways, and the tallest topper keeps its HERO_TOP_MARGIN. The move is nothing
+      // for a tree of 0.7 * (1.03 - 0.34) / (0.7 - 0.5 + 0.03) = 2.1 m; a shorter tree is raised, a taller one lowered.
       const hero = firstViewCamera(t.height);
       const free = freeArea(w, h);
       const by = (free.left + (free.right - free.left) * FREE_TRUNK_AT - 0.5) / (HERO_TRUNK_AT - 0.5);
-      const raise = 0.5 - HERO_TREE_SHARE * (0.5 + (TOPPER_ROOM - EYE_ABOVE_MIDDLE) / t.height) - HERO_TOP_MARGIN;
-      expect(raise, label(t, w, h)).toBeGreaterThan(0);
+      const raise = 0.5 - (HERO_TREE_SHARE * (t.height + TOPPER_ROOM - HERO_EYE)) / t.height - HERO_TOP_MARGIN;
+      const level = (HERO_TREE_SHARE * (HERO_EYE - TOPPER_ROOM)) / (HERO_TREE_SHARE - 0.5 + HERO_TOP_MARGIN);
+      expect(level).toBeCloseTo(2.1, 9);
+      expect(raise > 0, label(t, w, h)).toBe(t.height < level);
+      expect(raise, label(t, w, h)).not.toBe(0);
       expect(raise, label(t, w, h)).toBeLessThan(HERO_RAISE_MOST);
+      expect(raise, label(t, w, h)).toBeGreaterThan(-HERO_RAISE_MOST);
       expect(f.camera.position[0], label(t, w, h)).toBeCloseTo(hero.position[0] * by, 9);
       expect(f.camera.target[0], label(t, w, h)).toBeCloseTo(hero.target[0] * by, 9);
       expect(f.camera.shift[0], label(t, w, h)).toBe(0);
@@ -235,11 +244,11 @@ describe('the framing rule', () => {
         const f = frameTree(w, h, t.height);
         expect(placeInFrame(f.camera, w / h, [0, 0, 0]).x, label(t, w, h)).toBeGreaterThanOrEqual(free.left + (free.right - free.left) * FREE_TRUNK_AT - EPS);
         expect(f.camera.position[2], label(t, w, h)).toBeGreaterThanOrEqual(firstViewCamera(t.height).position[2] - EPS);
-        // The picture is moved up only, and by the rule's sum: the top of the topper's room, placed without the shift,
-        // comes to HERO_TOP_MARGIN, and never more than HERO_RAISE_MOST is taken.
+        // The picture is moved up or down, and by the rule's sum: the top of the topper's room, placed without the
+        // shift, comes to HERO_TOP_MARGIN both ways, and never more than HERO_RAISE_MOST is taken upward.
         const roomTop = placeInFrame({ ...f.camera, shift: [0, 0] }, w / h, [0, t.height + TOPPER_ROOM, 0]).y;
         expect(f.camera.shift[0]).toBe(0);
-        expect(f.camera.shift[1], label(t, w, h)).toBeCloseTo(-Math.min(HERO_RAISE_MOST, Math.max(0, roomTop - HERO_TOP_MARGIN)), 9);
+        expect(f.camera.shift[1], label(t, w, h)).toBeCloseTo(-Math.min(HERO_RAISE_MOST, roomTop - HERO_TOP_MARGIN), 9);
       }
     }
     expect(n).toBeGreaterThan(80);
