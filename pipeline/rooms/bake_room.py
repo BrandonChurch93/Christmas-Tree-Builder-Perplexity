@@ -133,7 +133,13 @@ if breast and mouth:
     boxes("breast", [((x0, 0, 0), (f0, fh, proud)), ((f1, 0, 0), (x1, fh, proud)), ((x0, fh, 0), (x1, H, proud))], material("stone", STONE))
     boxes("firebrick", [((f0, 0, 0), (f1, fh, back)), ((f0, 0, back), (f1, fy, proud))], material("firebrick", (0.5, 0.38, 0.28)))
     mid = (f0 + f1) / 2
-    boxes("fire", [((mid - 0.22, fy + 0.02, back + 0.1), (mid + 0.22, fy + 0.3, back + 0.28))], fire_mat)
+    # The fire: a glowing box where the drawn flame's body stands, by shares of the plan's firebox (the room file
+    # holds it, from the settings). A room file without one keeps the fixed box of the bakes before.
+    fb = room.get("fire")
+    if fb:
+        boxes("fire", [(tuple(fb["lo"]), tuple(fb["hi"]))], fire_mat)
+    else:
+        boxes("fire", [((mid - 0.22, fy + 0.02, back + 0.1), (mid + 0.22, fy + 0.3, back + 0.28))], fire_mat)
 if slab:
     boxes("slab", [((slab[0][0] + IN, 0, slab[0][2]), (slab[1][0] - IN, slab[1][1] - IN, slab[1][2] - IN))], material("slab", STONE))
 TONE = {"mantel": (0.2, 0.12, 0.07), "armchair": (0.15, 0.07, 0.04), "wood stack": (0.3, 0.2, 0.11)}
@@ -259,7 +265,24 @@ if unseen:
     lamps.append(ob)
 
 ON = {"fire": 120.0, "tree": 3.0, "window": 6.0}
+# The fire's whole light is held. The bakes up to b17 had a fixed box, 0.44 m wide, 0.28 m high and 0.18 m deep
+# (this file before the box went by shares of the firebox), at the strength above. A box by shares has another
+# area, so its strength is that strength times the old box's area over its own: all the light it gives stays
+# what the fixed box gave, and only where it falls changes.
+FIRE_BEFORE = (0.44, 0.28, 0.18)
+def box_area(w, h, d):
+    return 2 * (w * h + w * d + h * d)
+fire_notes = None
+if room.get("fire"):
+    f_lo, f_hi = room["fire"]["lo"], room["fire"]["hi"]
+    area_before = box_area(*FIRE_BEFORE)
+    area_now = box_area(*[f_hi[i] - f_lo[i] for i in range(3)])
+    fire_notes = {"strength_before": ON["fire"], "area_before_m2": area_before, "area_now_m2": area_now, "strength_now": ON["fire"] * area_before / area_now}
+    ON["fire"] = fire_notes["strength_now"]
+    print("FIRE", json.dumps(fire_notes), flush=True)
 res = {"blender": bpy.app.version_string, "size": size, "samples": samples, "seed": 0, "threads": scene.render.threads, "key": room["key"], "layers": {}}
+if fire_notes:
+    res["fire"] = fire_notes
 bpy.ops.object.select_all(action="DESELECT")
 sheet.select_set(True)
 bpy.context.view_layer.objects.active = sheet
