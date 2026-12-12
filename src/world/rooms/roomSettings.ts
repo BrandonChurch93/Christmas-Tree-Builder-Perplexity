@@ -82,10 +82,50 @@ export const roomSettings = {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
       wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.04, coursed: { height: [0.16, 0.27], width: [0.09, 0.41], joint: [0.018, 0.03], move: 0.035, arc: 3, lintel: [0.5, 0.14], tall: 0.4 } } as StoneRule,
-      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
+      /** The hearth stone's flags: about four across its width and two deep, as the approved lit picture shows
+       * (three broad flags along the front in view, a fourth behind the wood, smaller ones behind them). They lie as
+       * one level floor: the joint is a thin line (in the approved picture the lines that run toward the lens are
+       * 1 to 3 of its pixels wide, 0.002 to 0.0065 m by the lens, and in places closed), the corners are angular
+       * and the edges wander a little from straight (bend: how far, over what length). */
+      flat: { cell: [0.37, 0.19], thin: 0, stretch: 1.2, joint: 0.004, corner: 0.012, bend: [0.008, 0.09] } as StoneRule,
+      /** The flags' own look. light: the least and the most light of a flag's own tone (it keeps the hue of the tone
+       * it draws). The approved lit picture's three flags in view stand within 0.92 to 1.17 of the light's own
+       * fall along the stone, most over least 1.27; ours keep that spread about the middle the two old flags had
+       * (0.166 and 0.100). rise: how far a flag's top stands over the joint's fill, the least and the most, so no
+       * flag stands far over its neighbour and the joint is filled nearly to the tops. tilt: how far a flag may
+       * lean its own way (the wall's stones lean by stone.tilt; flags lie level). edge: a flag's top is flat to its
+       * edge, which falls to the joint within these two measures in from the outline (metres). lean: how far the
+       * fall's normal leans out at its foot and half way up (the top's is 1 up). foot: the share of
+       * its tone a flag keeps at the foot of that fall. fine: the fine grain is about 2 cm wide; it is whole where
+       * one pixel of the picture covers this first share of a grain or less by its longer way on the stone, and
+       * gone at the second share or more, so a close lens keeps the grain and a far one does not speckle or crawl.
+       * cleft: the marks cleft stone has, places where a flake has come off the top, by the approved lit picture's
+       * own measure at one pixel (26 marks of 10 pixels or longer on the 0.34 square metres of top it shows;
+       * lengths 0.02 to 0.22 m with the middle at 0.05; 1.3 to 4.3 pixels thick whichever way they lie, which on
+       * the top is 0.015 to 0.05 m, the long ones wider; 0.26 to 0.59 of the stone's tone, the long ones darker;
+       * both sides hard within a pixel or two; 2 of 26 bent; no lit lip). cell: the cell one may lie in (along the
+       * stone and across it, metres). share: the share of the cells that hold one; it is 0, so no mark is drawn: in
+       * three trials the marks read as stains on a smooth board and not as the approved picture's, and the cleft
+       * stays open until the room is judged whole. long: the shortest length,
+       * what an even spread adds, and what the few long ones add (metres). turn: how far a flag's own way turns
+       * from the stone's length and how far a mark turns from its flag's way (radians, either side). hook: the
+       * share of the marks that hook and how far the hook leaves the line (of the half length). wide: the width
+       * of the shortest and of the longest mark (metres). tone: the share of its tone the stone keeps on the
+       * shortest and on the longest. ends: one end is blunt and the other drawn out, each over this share of the
+       * half length. uneven: how much the width varies along a mark, so a narrow one breaks in places. sway: how
+       * far the line bends and wavers. */
+      flag: {
+        light: [0.117, 0.149] as [number, number], rise: [0.004, 0.006] as [number, number], tilt: 0.008,
+        edge: [0.002, 0.004] as [number, number], lean: [0.3, 0.15] as [number, number], foot: 0.8, fine: [0.25, 0.5] as [number, number],
+        cleft: {
+          cell: [0.115, 0.08] as [number, number], share: 0, long: [0.03, 0.02, 0.19] as [number, number, number],
+          turn: [0.6, 0.9] as [number, number], hook: [0.08, 0.6] as [number, number], wide: [0.012, 0.028] as [number, number],
+          tone: [0.58, 0.28] as [number, number], ends: [0.15, 0.6] as [number, number], uneven: 0.7, sway: 0.5,
+        },
+      },
       /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
       shade: [0.53, 1.35] as [number, number],
-      /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
+      /** How far a stone stands out of its joint on a wall (a flag of the hearth stone: flag.rise), and how much more at its middle. */
       relief: 0.045,
       /** A stone's own share of that: the least, and how much more the most. */
       proud: [0.75, 0.5] as [number, number],
@@ -99,7 +139,6 @@ export const roomSettings = {
       roughStep: 2,
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
-      reliefFlat: 0.012,
       bulge: 0.02,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
       edge: [0.008, 0.03],

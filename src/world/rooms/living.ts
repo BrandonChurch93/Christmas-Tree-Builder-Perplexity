@@ -111,6 +111,9 @@ uniform float uCandleReach;
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
+uniform vec2 uFine;
+uniform vec4 uCleft, uCleftWay, uCleftLook;
+uniform vec3 uCleftLong, uCleftForm;
 uniform float uTreeSeen;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
@@ -244,7 +247,62 @@ void main() {
   } else if (uKind == 13) {
     // A fieldstone: real relief carries its shape, this is its own tone and its fine surface.
     float rough = fbm(uv * 11.0);
-    albedo = vTint * (0.7 + 0.6 * rough) * (0.85 + 0.3 * fbm(uv * 47.0));
+    // The flags of the hearth stone's top: what stands over the slab's top before the breast. Their fine grain is
+    // about 2 cm wide. Where one pixel of the picture covers half a grain or more by its longer way on the stone
+    // the grain would fall pixel by pixel and crawl as the lens moves, so it fades out between two shares of a
+    // grain (uFine) and a close lens keeps it. The walls' stones keep theirs as it was.
+    bool flag = p.y > uBreast.w - 0.001 && p.y < uBreast.w + uFlags.z + 0.01 && p.z > uBreast.z - 0.02;
+    float covers = flag ? max(length(dFdx(vP)), length(dFdy(vP))) : 0.0;
+    vec2 pixelX = dFdx(vP).xz, pixelY = dFdy(vP).xz;
+    float fineTone = 1.0 - smoothstep(uFine.x / 47.0, uFine.y / 47.0, covers);
+    float fineBump = 1.0 - smoothstep(uFine.x / 60.0, uFine.y / 60.0, covers);
+    albedo = vTint * (0.7 + 0.6 * rough) * mix(1.0, 0.85 + 0.3 * fbm(uv * 47.0), fineTone);
+    if (flag && n.y > 0.5) {
+      // The marks of cleft stone, as the approved lit picture shows them at one pixel: places where a flake has
+      // come off the top, each a flat dark patch with a hard outline, about twice as long as wide, most of them
+      // small and a few long, the long ones wider and darker, each flag's turned about that flag's own way, some
+      // bent, none with a lit lip. Through a low lens across the room each reads as a thin sliver, whichever way it
+      // lies. The top itself stays level. In a share of the cells of a grid lies one mark. uCleft: the cell, the
+      // share, how far the line sways; uCleftLong: the shortest length, what an even spread adds, what the few long
+      // ones add; uCleftWay: how far a flag's way turns, how far a mark turns from its flag's, the share that hook,
+      // how far the hook leaves the line; uCleftLook: the width of the shortest and the longest, the tone kept on
+      // the shortest and the longest; uCleftForm: the blunt end's and the drawn end's share of the half length, how
+      // uneven the width is along the mark.
+      vec2 cellAt = floor(p.xz / uCleft.xy);
+      // A flag's own number is read off its tone, which is one over the whole flag.
+      float own = (h21(vec2(floor(vTint.g * 4000.0 + 0.5), 3.1)) - 0.5) * 2.0 * uCleftWay.x;
+      float dark = 0.0;
+      // With the share at nothing no mark stands and none is looked for.
+      if (uCleft.z > 0.0) for (int i = -1; i <= 1; i++) {
+        for (int k = -2; k <= 1; k++) {
+          vec2 c = cellAt + vec2(float(i), float(k));
+          float h = h21(c + 2.3);
+          float h8 = h * h; h8 *= h8; h8 *= h8;
+          float halfLong = 0.5 * (uCleftLong.x + uCleftLong.y * h + uCleftLong.z * h8);
+          float big = sqrt((uCleftLong.y * h + uCleftLong.z * h8) / max(uCleftLong.y + uCleftLong.z, 0.0001));
+          vec2 mid = (c + 0.2 + 0.6 * vec2(h21(c + 1.7), h21(c + 4.1))) * uCleft.xy;
+          float turn = own + (h21(c + 9.9) - 0.5) * 2.0 * uCleftWay.y;
+          vec2 way = vec2(cos(turn), sin(turn));
+          vec2 across = vec2(-way.y, way.x);
+          vec2 d = p.xz - mid;
+          float run = dot(d, way);
+          float along = run / halfLong * (h21(c + 8.1) < 0.5 ? 1.0 : -1.0);
+          float ends = smoothstep(-1.0, -1.0 + uCleftForm.x, along) * (1.0 - smoothstep(1.0 - uCleftForm.y, 1.0, along));
+          float uneven = 1.0 + uCleftForm.z * (2.0 * vnoise(vec2(run * 90.0, 31.0 * h21(c + 6.7))) - 1.0);
+          float halfWide = 0.5 * mix(uCleftLook.x, uCleftLook.y, big) * ends * uneven;
+          float hook = step(h21(c + 3.3), uCleftWay.z) * uCleftWay.w * max(along - 0.2, 0.0) * max(along - 0.2, 0.0);
+          float off = dot(d, across) + halfLong * (uCleft.w * (h21(c + 5.5) - 0.5) * along * along + hook)
+            + uCleft.w * halfWide * (2.0 * vnoise(vec2(run * 45.0, 17.0 * h21(c + 4.7))) - 1.0);
+          // Each side is as hard as one pixel of the picture lets it be, by what the pixel covers across the mark;
+          // a mark narrower than that fades and does not flicker.
+          float pixel = abs(dot(pixelX, across)) + abs(dot(pixelY, across));
+          float soft = max(0.5 * pixel, 0.0005);
+          float here = step(h21(c + 7.3), uCleft.z) * step(abs(along), 1.0) * min(1.0, 2.0 * halfWide / max(pixel, 0.0001));
+          dark = max(dark, here * (1.0 - mix(uCleftLook.z, uCleftLook.w, big)) * smoothstep(-halfWide - soft, -halfWide + soft, off) * (1.0 - smoothstep(halfWide - soft, halfWide + soft, off)));
+        }
+      }
+      albedo *= 1.0 - dark;
+    }
     // Soot and ash lie on the hearth stone before the mouth: darkest along the mouth's line across its width,
     // fading toward the stone's front edge and past the mouth's two sides, in uneven patches. uAsh: the stone's
     // tone at the darkest, how far out it reaches, how far past the sides, how uneven.
@@ -254,7 +312,7 @@ void main() {
       ash = clamp(ash * (1.0 + uAsh.w * (2.0 * fbm(p.xz * 9.0) - 1.0)), 0.0, 1.0);
       albedo *= mix(1.0, uAsh.x, ash);
     }
-    height = rough + 0.5 * fbm(uv * 60.0); bump = uStoneBump;
+    height = rough + 0.5 * fineBump * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
@@ -976,6 +1034,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
     uStoneBump: { value: set.stone.fine },
+    uFine: { value: new THREE.Vector2(...set.stone.flag.fine) },
+    uCleft: { value: new THREE.Vector4(set.stone.flag.cleft.cell[0], set.stone.flag.cleft.cell[1], set.stone.flag.cleft.share, set.stone.flag.cleft.sway) },
+    uCleftLong: { value: new THREE.Vector3(...set.stone.flag.cleft.long) },
+    uCleftWay: { value: new THREE.Vector4(set.stone.flag.cleft.turn[0], set.stone.flag.cleft.turn[1], set.stone.flag.cleft.hook[0], set.stone.flag.cleft.hook[1]) },
+    uCleftLook: { value: new THREE.Vector4(set.stone.flag.cleft.wide[0], set.stone.flag.cleft.wide[1], set.stone.flag.cleft.tone[0], set.stone.flag.cleft.tone[1]) },
+    uCleftForm: { value: new THREE.Vector3(set.stone.flag.cleft.ends[0], set.stone.flag.cleft.ends[1], set.stone.flag.cleft.uneven) },
     uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
     uSheetLampTint: { value: v3(set.baked.lampTint) },
     uTreeOnThings: { value: set.layers.tree.onThings },
@@ -1178,7 +1242,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   type V = readonly [number, number, number];
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
     const c = set.stone;
-    const relief = flat ? c.reliefFlat : c.relief;
+    const relief = flat ? c.flag.rise[1] : c.relief;
     const place = (x: number, y: number, z: number): number[] => {
       // How far the stones stand off their face, kept for the room's light: the flags' most and the wall stones' most.
       if (flat) stoneRise.flat = Math.max(stoneRise.flat, z);
@@ -1197,18 +1261,29 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // takes its tone by its course, which the two faces share.
       const turns = stone.onRim !== undefined;
       const shared = (i: number): number => hash01((face.courseSeed ?? seed) * 977 + (stone.course ?? 0), i + (stone.outline[0]![0] < w / 2 ? 0 : 50), 8);
-      const tall = turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
+      // A flag stands only a little over the joint's fill, each by its own small measure, so the top is one level floor.
+      const tall = flat ? c.flag.rise[0] + (c.flag.rise[1] - c.flag.rise[0]) * r(1) : turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
       const tone = c.tones[Math.floor((turns ? shared(2) : r(2)) * c.tones.length)]!;
-      const shade = c.shade[0] + c.shade[1] * (turns ? shared(3) : r(3));
+      // A flag takes its light from the flags' own narrow spread and keeps the hue of the tone it drew; a wall
+      // stone keeps the wide spread of shades it had.
+      const shade = flat
+        ? (c.flag.light[0] + (c.flag.light[1] - c.flag.light[0]) * r(3)) / (0.2126 * tone[0] + 0.7152 * tone[1] + 0.0722 * tone[2])
+        : c.shade[0] + c.shade[1] * (turns ? shared(3) : r(3));
       const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
       // The face is flat and leans a little its own way, so the fire catches each stone differently.
-      const tx = c.tilt * (r(4) - 0.5);
-      const ty = c.tilt * (r(5) - 0.5);
+      const tilt = flat ? c.flag.tilt : c.tilt;
+      const tx = tilt * (r(4) - 0.5);
+      const ty = tilt * (r(5) - 0.5);
       const reach = Math.sqrt(stone.area);
       const levels: [number, number, number, number, number][] = [
         // how far in toward the middle (metres), how high, how much the normal leans out, how much it faces us, how light
         [0, 0, 0.95, 0.3, c.jointDark], [c.edge[0], 0.6, 0.75, 0.65, 0.85], [c.edge[1], 1, 0.22, 0.97, 1],
       ];
+      // A flag's top is flat to its edge: the fall to the joint is a few millimetres wide, the top's own normal
+      // begins where the fall ends, and the foot is not dark, so the joint reads as a thin line and not a gap.
+      // The fall's normal leans out only a little: drawn upright it is turned from the fire on one side of every
+      // joint, takes none of the fire's light there and reads as a black line.
+      if (flat) levels.splice(0, 3, [0, 0, c.flag.lean[0], 1, c.flag.foot], [c.flag.edge[0], 0.6, c.flag.lean[1], 1, (1 + c.flag.foot) / 2], [c.flag.edge[1], 1, 0, 1, 1]);
       const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
         const q = stone.outline[i % N]!;
         if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };

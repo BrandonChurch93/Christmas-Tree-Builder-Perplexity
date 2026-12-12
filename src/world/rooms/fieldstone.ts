@@ -20,6 +20,10 @@ export interface StoneRule {
   readonly joint: number;
   /** How much of a corner is taken off, metres. */
   readonly corner: number;
+  /** When given, the edges are not ruled straight: how far a point of an edge may wander from its line, and over
+   * what length the wander turns, metres. Two stones across a joint wander alike, so the joint keeps its width;
+   * the wander dies out toward the face's own rim, which stays where it is. */
+  readonly bend?: readonly [number, number];
   /** Coursed rubble in place of the scattered stones, when given. */
   readonly coursed?: CourseRule;
 }
@@ -116,6 +120,43 @@ function finish(poly: P2[], seed: number, id: number, corner: number): Stone {
   let mx = 0, my = 0;
   for (const p of round) { mx += p[0]; my += p[1]; }
   return { outline: round, middle: [mx / round.length, my / round.length], area: polygonArea(round), id };
+}
+
+/** A smooth number between 0 and 1 for a place, the same for the same place and seed. */
+function drift(x: number, y: number, seed: number, k: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  let fx = x - ix;
+  let fy = y - iy;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  const v = (i: number, j: number): number => hash01(seed, (ix + i) * 4099 + (iy + j), k);
+  return (v(0, 0) * (1 - fx) + v(1, 0) * fx) * (1 - fy) + (v(0, 1) * (1 - fx) + v(1, 1) * fx) * fy;
+}
+
+/** A stone with its edges bent: each edge cut into short pieces and every point moved by the place's own drift. */
+function bent(stone: Stone, w: number, h: number, seed: number, bend: readonly [number, number]): Stone {
+  const [far, over] = bend;
+  const piece = over / 2.5;
+  const out: P2[] = [];
+  const N = stone.outline.length;
+  for (let i = 0; i < N; i++) {
+    const p = stone.outline[i]!;
+    const q = stone.outline[(i + 1) % N]!;
+    const l = Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]));
+    const n = Math.max(1, Math.ceil(l / piece));
+    for (let j = 0; j < n; j++) {
+      const x = p[0] + ((q[0] - p[0]) * j) / n;
+      const y = p[1] + ((q[1] - p[1]) * j) / n;
+      // Nothing moves on the face's rim, and less near it.
+      const t = Math.min(1, Math.max(0, Math.min(x, w - x, y, h - y) / (over / 2)));
+      const keep = t * t * (3 - 2 * t);
+      out.push([x + keep * far * (2 * drift(x / over, y / over, seed, 71) - 1), y + keep * far * (2 * drift(x / over, y / over, seed, 72) - 1)]);
+    }
+  }
+  let mx = 0, my = 0;
+  for (const p of out) { mx += p[0]; my += p[1]; }
+  return { ...stone, outline: out, middle: [mx / out.length, my / out.length], area: polygonArea(out) };
 }
 
 /** A block of a course before it is fitted: its box, its own number and its course. */
@@ -349,7 +390,8 @@ export function layFieldstone(w: number, h: number, seed: number, rule: StoneRul
       poly = clip(poly, dy / l, -dx / l, (dy / l) * p[0] - (dx / l) * p[1] - rule.joint / 2);
     }
     if (poly.length < 3 || polygonArea(poly) < 0.0006) continue;
-    stones.push(finish(poly, seed, s.id, rule.corner));
+    const stone = finish(poly, seed, s.id, rule.corner);
+    stones.push(rule.bend ? bent(stone, w, h, seed, rule.bend) : stone);
   }
   return stones;
 }
