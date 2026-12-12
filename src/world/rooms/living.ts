@@ -63,7 +63,7 @@ uniform vec3 uBase, uOff, uRoom;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform vec3 uLampAt[2];
 uniform vec3 uLampCol[2];
-uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinCol, uWinBounce, uTreeAt, uTreeCol;
+uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol, uWinBounce, uTreeAt, uTreeCol;
 uniform vec2 uWaver, uStone, uCorner, uUnder;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec4 uRugAt;
@@ -190,7 +190,7 @@ void main() {
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
   shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
-  float inward = smoothstep(0.0, 0.5, normalize(p - uWinAt).z);
+  float inward = smoothstep(0.0, 0.5, dot(normalize(p - uWinAt), uWinIn));
   lit += (a * inward + uWinBounce) * uWindow; spec += s * inward * uWindow;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
@@ -289,7 +289,26 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const treeColour = { value: v3(set.layers.tree.colour) };
   const rug = plan.boxes.find((b) => b.name === 'rug');
   const win = plan.openings.find((o) => o.name === 'window');
-  const winAt = win ? [(win.from + win.to) / 2, (win.sill + win.head) / 2, 0.05] : [width / 2, 1.5, 0.05];
+  // A place on a wall of the plan: so far along it, so high, so far into the room (less than nothing is outside).
+  const onWall = (wall: 'back' | 'left' | 'right', along: number, y: number, inward: number): [number, number, number] =>
+    wall === 'back' ? [along, y, inward] : wall === 'left' ? [inward, y, along] : [width - inward, y, along];
+  const winAt = win ? onWall(win.wall, (win.from + win.to) / 2, (win.sill + win.head) / 2, 0.05) : [width / 2, 1.5, 0.05];
+  const winIn = win ? onWall(win.wall, 0, 0, 1).map((c, i) => c - onWall(win.wall, 0, 0, 0)[i]!) : [0, 0, 1];
+  // The firebox is the plan's own box: its width and its head. The fire's light comes from its middle.
+  const hearthBox = plan.boxes.find((b) => b.name === 'hearth');
+  const fireboxBox = plan.boxes.find((b) => b.name === 'firebox');
+  const slabBox = plan.boxes.find((b) => b.name === 'hearth slab');
+  const hearthFront = hearthBox ? hearthBox.at[2] + hearthBox.size[2] / 2 : 0.5;
+  const slabTop = slabBox ? slabBox.at[1] + slabBox.size[1] / 2 : 0.16;
+  const fb = {
+    from: fireboxBox ? fireboxBox.at[0] - fireboxBox.size[0] / 2 : 1.27,
+    to: fireboxBox ? fireboxBox.at[0] + fireboxBox.size[0] / 2 : 2.03,
+    head: fireboxBox ? fireboxBox.at[1] + fireboxBox.size[1] / 2 : 0.86,
+    depth: Math.min(set.firebox.depth, hearthFront - 0.08),
+    back: hearthFront - Math.min(set.firebox.depth, hearthFront - 0.08),
+  };
+  const fbMid = (fb.from + fb.to) / 2;
+  const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
   const shared = {
     uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
     uRoom: { value: new THREE.Vector3(width, height, depth) },
@@ -298,11 +317,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uLampCol: { value: set.layers.lamps.lights.map((l) => v3(l.colour)) },
     uUp: { value: v3(set.layers.lamps.up) },
     uDown: { value: v3(set.layers.lamps.down) },
-    uFireAt: { value: v3(set.layers.fire.at) },
+    uFireAt: { value: v3(fireAt) },
     uFireCol: { value: v3(set.layers.fire.colour) },
     uFireBounce: { value: v3(set.layers.fire.bounce) },
     uWaver: { value: new THREE.Vector2(...set.layers.fire.waver) },
     uWinAt: { value: v3(winAt) },
+    uWinIn: { value: v3(winIn) },
     uWinCol: { value: v3(set.layers.window.colour) },
     uWinBounce: { value: v3(set.layers.window.bounce) },
     uTreeAt: { value: new THREE.Vector3(plan.tree[0], set.layers.tree.height, plan.tree[1]) },
@@ -378,36 +398,46 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The window: the night outside on a sheet a little way out, the frame and its bars, the falling snow.
   let snow: THREE.Mesh | null = null;
   for (const o of plan.openings) {
-    if (o.wall !== 'back') continue;
     const g = piece(`${o.name} view`);
     const mid = (o.from + o.to) / 2;
     const y = (o.sill + o.head) / 2;
     const w = o.to - o.from;
     const h = o.head - o.sill;
+    const long = o.wall === 'back' ? width : depth;
+    const turn = o.wall === 'back' ? 0 : o.wall === 'left' ? Math.PI / 2 : -Math.PI / 2;
+    /** A box on this wall: from so far along, so high, so far into the room, to the same of its other corner. */
+    const on = (kind: Kind, a: readonly [number, number, number], b: readonly [number, number, number]): THREE.Mesh => {
+      const p = onWall(o.wall, a[0], a[1], a[2]);
+      const q = onWall(o.wall, b[0], b[1], b[2]);
+      return span(g, kind, [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.min(p[2], q[2])], [Math.max(p[0], q[0]), Math.max(p[1], q[1]), Math.max(p[2], q[2])]);
+    };
     const outside = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: OUTSIDE,
       uniforms: { uHigh: { value: v3(set.outside.skyHigh) }, uLow: { value: v3(set.outside.skyLow) }, uGround: { value: v3(set.outside.ground) }, uWindow: windowLight },
     });
     materials.push(outside);
-    add(g, sheet, outside, [w + 3.2, h + 1.6, 1], [mid, y, -t - 0.9]);
+    add(g, sheet, outside, [w + 3.2, h + 1.6, 1], onWall(o.wall, mid, y, -t - 0.9)).rotation.y = turn;
     const bar = 0.022;
     const rim = 0.05;
-    span(g, 'darkPaint', [o.from, o.sill, -t], [o.from + rim, o.head, 0]);
-    span(g, 'darkPaint', [o.to - rim, o.sill, -t], [o.to, o.head, 0]);
-    span(g, 'darkPaint', [o.from, o.head - rim, -t], [o.to, o.head, 0]);
-    span(g, 'darkPaint', [o.from - 0.03, o.sill - 0.04, -t], [o.to + 0.03, o.sill + rim, 0.05]);
-    for (let i = 1; i < 4; i++) span(g, 'darkPaint', [o.from + (w * i) / 4 - bar / 2, o.sill, -0.07], [o.from + (w * i) / 4 + bar / 2, o.head, -0.04]);
+    on('darkPaint', [o.from, o.sill, -t], [o.from + rim, o.head, 0]);
+    on('darkPaint', [o.to - rim, o.sill, -t], [o.to, o.head, 0]);
+    on('darkPaint', [o.from, o.head - rim, -t], [o.to, o.head, 0]);
+    on('darkPaint', [o.from - 0.03, o.sill - 0.04, -t], [o.to + 0.03, o.sill + rim, 0.05]);
+    for (let i = 1; i < 4; i++) on('darkPaint', [o.from + (w * i) / 4 - bar / 2, o.sill, -0.07], [o.from + (w * i) / 4 + bar / 2, o.head, -0.04]);
     for (let i = 1; i < 6; i++) {
       const half = i === 3 ? 0.024 : bar / 2;
-      span(g, 'darkPaint', [o.from, o.sill + (h * i) / 6 - half, -0.075], [o.to, o.sill + (h * i) / 6 + half, -0.035]);
+      on('darkPaint', [o.from, o.sill + (h * i) / 6 - half, -0.075], [o.to, o.sill + (h * i) / 6 + half, -0.035]);
     }
     if (o.name === 'window') {
-      // Linen curtains on a rod, one each side.
+      // Linen curtains on a rod, one each side, as far as the wall lets them.
       const top = o.head + 0.2;
-      span(g, 'linen', [o.from - 0.34, 0.04, 0.03], [o.from + 0.04, top, 0.09]);
-      span(g, 'linen', [o.to - 0.04, 0.04, 0.03], [width - 0.01, top, 0.09]);
-      span(g, 'darkPaint', [o.from - 0.4, top, 0.05], [width - 0.01, top + 0.025, 0.075]);
+      const c = set.curtain;
+      const left = Math.max(0.01, o.from - c.wide);
+      const right = Math.min(long - 0.01, o.to + c.wide);
+      on('linen', [left, 0.04, 0.03], [o.from + c.over, top, 0.09]);
+      on('linen', [o.to - c.over, 0.04, 0.03], [right, top, 0.09]);
+      on('darkPaint', [Math.max(0.01, left - 0.06), top, 0.05], [Math.min(long - 0.01, right + 0.06), top + 0.025, 0.075]);
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
@@ -417,7 +447,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         depthWrite: false,
       });
       materials.push(flakes);
-      snow = add(piece('snowfall'), sheet, flakes, [w + 1.2, h + 0.8, 1], [mid, y, -t - 0.3]);
+      snow = add(piece('snowfall'), sheet, flakes, [w + 1.2, h + 0.8, 1], onWall(o.wall, mid, y, -t - 0.3));
+      snow.rotation.y = turn;
     }
   }
 
@@ -489,27 +520,25 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     if (b.name === 'snowfall') continue;
     const g = piece(b.name);
     if (b.name === 'hearth') {
-      const f = set.firebox;
-      const slab = plan.boxes.find((x) => x.name === 'hearth slab');
-      const floorAt = slab ? slab.at[1] + slab.size[1] / 2 : 0.16;
+      const f = fb;
       span(g, 'stone', lo, [f.from, f.head, hi[2]!]);
       span(g, 'stone', [f.to, lo[1]!, lo[2]!], [hi[0]!, f.head, hi[2]!]);
       span(g, 'stone', [lo[0]!, f.head, lo[2]!], hi);
-      span(g, 'brick', [f.from, lo[1]!, lo[2]!], [f.to, f.head, hi[2]! - f.depth]);
-      span(g, 'brick', [f.from, lo[1]!, hi[2]! - f.depth], [f.to, floorAt, hi[2]!]);
+      span(g, 'brick', [f.from, lo[1]!, lo[2]!], [f.to, f.head, f.back]);
+      span(g, 'brick', [f.from, lo[1]!, f.back], [f.to, slabTop, hi[2]!]);
     } else if (b.name === 'firebox') {
       // The logs lie in the firebox whether the fire burns or not.
-      const f = set.firebox;
-      const mid = (f.from + f.to) / 2;
-      const logs: [number, number, number, number, number][] = [[mid - 0.02, 0.215, 0.24, 0.055, 0.5], [mid + 0.03, 0.21, 0.38, 0.05, 0.46], [mid, 0.3, 0.31, 0.045, 0.4]];
+      const mid = fbMid;
+      const z = fb.back;
+      const y = slabTop;
+      const logs: [number, number, number, number, number][] = [[mid - 0.02, y + 0.055, z + 0.14, 0.055, 0.5], [mid + 0.03, y + 0.05, z + 0.28, 0.05, 0.46], [mid, y + 0.14, z + 0.21, 0.045, 0.4]];
       for (const [x, y, z, r, len] of logs) {
         const log = add(g, round, surface('log'), [r, len, r], [x, y, z]);
         log.rotation.z = Math.PI / 2;
         log.rotation.y = (x - mid) * 4;
       }
     } else if (b.name === 'fire') {
-      const f = set.firebox;
-      const mid = (f.from + f.to) / 2;
+      const mid = fbMid;
       const flame = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FLAME,
@@ -520,8 +549,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         side: THREE.DoubleSide,
       });
       materials.push(flame);
-      add(g, sheet, flame, [0.6, 0.52, 1], [mid, 0.5, 0.3]);
-      add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, 0.44, 0.37]).rotation.y = 0.5;
+      add(g, sheet, flame, [0.6, 0.52, 1], [mid, slabTop + 0.34, fb.back + 0.2]);
+      add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, slabTop + 0.28, fb.back + 0.27]).rotation.y = 0.5;
       flames = g;
     } else if (b.name === 'armchair') {
       // A seat, a back and two arms inside the plan's box.

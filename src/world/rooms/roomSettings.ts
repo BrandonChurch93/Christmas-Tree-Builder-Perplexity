@@ -41,8 +41,10 @@ export const roomSettings = {
   living: {
     /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
     beyondFront: 4.5,
-    /** The firebox: its opening from x to x, from the slab's top to its head, and how deep it goes into the stone. */
-    firebox: { from: 1.27, to: 2.03, head: 0.86, depth: 0.4 },
+    /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. */
+    firebox: { depth: 0.4 },
+    /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
+    curtain: { wide: 0.34, over: 0.04 },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
     layers: {
       lamps: {
@@ -55,7 +57,9 @@ export const roomSettings = {
         down: [0.19, 0.155, 0.115] as Rgb,
       },
       fire: {
-        at: [1.65, 0.42, 0.42],
+        /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
+        above: 0.26,
+        behind: 0.08,
         colour: [1.5, 0.5, 0.12] as Rgb,
         /** The fire's light that has bounced round the room. */
         bounce: [0.012, 0.005, 0.0016] as Rgb,
