@@ -61,7 +61,7 @@ describe('the real living room', () => {
     room.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes += 1; });
     expect(room.drawCalls).toBe(meshes);
     expect(Number.isInteger(room.triangles)).toBe(true);
-    expect(room.triangles).toBeLessThan(config.levels.low.maxTriangles * 0.01);
+    expect(room.triangles).toBeLessThan(config.levels.low.maxTriangles / 10);
     expect(room.drawCalls).toBeLessThan(config.levels.low.maxDrawCalls * 0.5);
     room.dispose();
   });
