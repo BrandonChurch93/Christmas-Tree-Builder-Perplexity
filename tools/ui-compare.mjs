@@ -283,12 +283,26 @@ try {
         const r = el.getBoundingClientRect();
         return { sel, box: [r.left, r.top, r.width, r.height], colour: getComputedStyle(el).color, px: parseFloat(getComputedStyle(el).fontSize) };
       }));
+      // CTB_GROUND_TRY=0.6,0.9 reads the mean light again with the ground's picture at each of those weights
+      // (the brightness of its filter), for fitting the weight to the approved pictures. Nothing is written.
+      const tried = [];
+      for (const v of (process.env.CTB_GROUND_TRY ?? '').split(',').filter(Boolean).map(Number)) {
+        await page.evaluate((v) => {
+          const tag = document.getElementById('ground-try') ?? document.head.appendChild(Object.assign(document.createElement('style'), { id: 'ground-try' }));
+          tag.textContent = '';
+          const was = getComputedStyle(document.querySelector('#loader .bg')).filter;
+          tag.textContent = `#loader .bg{filter:${was.replace(/brightness\([\d.]+\)/, `brightness(${v})`)} !important}`;
+        }, v);
+        tried.push({ v, shot: await page.screenshot({ type: 'jpeg', quality: 88 }) });
+      }
+      await page.evaluate(() => document.getElementById('ground-try')?.remove());
       await page.addStyleTag({ content: '#loader .ld,#loader .tip{visibility:hidden !important}' });
       const bare = await page.screenshot({ type: 'png' });
       const approved = existsSync(join(root, 'references', 'approved', `${p.key}.jpg`)) ? readFileSync(join(root, 'references', 'approved', `${p.key}.jpg`)) : null;
       const url = (kind, buf) => `data:image/${kind};base64,${buf.toString('base64')}`;
       const light = await page.evaluate(lightOf, { shots: [url('jpeg', shot), approved ? url('jpeg', approved) : null, url('png', bare)], type });
-      lights.push({ key: p.key, ours: light.means[0], approved: light.means[1], thirds: light.thirds, type: light.type });
+      const tries = tried.length ? (await page.evaluate(lightOf, { shots: tried.map((t) => url('jpeg', t.shot)), type: [] })).means.map((m, k) => `${tried[k].v}: ${m}`) : [];
+      lights.push({ key: p.key, ours: light.means[0], approved: light.means[1], thirds: light.thirds, type: light.type, tries });
       await mock.setViewportSize({ width, height });
       await mock.goto(`http://mock.test/mock/index.html?${p.mock}&i=1`, { waitUntil: 'load' });
       await mock.waitForFunction(() => window.__ready === true, null, { timeout: 20000 }).catch(() => console.log(`${p.key}: the mock did not say it was ready`));
@@ -436,6 +450,7 @@ if (lights.length) {
   for (const l of lights) {
     const gap = l.approved === null ? null : Math.round((l.ours - l.approved) * 10) / 10;
     console.log(`  ${l.key}: ours ${l.ours}${l.approved === null ? ', no approved picture' : `, approved ${l.approved}, apart ${gap} (${Math.abs(gap) <= 3 ? 'within 3' : 'NOT within 3'})`}; thirds ours ${JSON.stringify(l.thirds[0])}${l.thirds[1] ? `, approved ${JSON.stringify(l.thirds[1])}` : ''}`);
+    if (l.tries.length) console.log(`    mean light with the ground's weight at ${l.tries.join(', ')}`);
     for (const t of l.type) console.log(`    ${t.sel} ${t.px} px ${t.colour} on ground rgb(${t.ground.join(', ')}): contrast ${t.mean} to 1 against the ground's mean, ${t.least} to 1 against its brightest pixel`);
   }
 }
