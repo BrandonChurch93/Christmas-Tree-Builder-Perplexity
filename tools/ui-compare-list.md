@@ -602,7 +602,8 @@ For Phase 4, with the finished interface:
    there the keys are said and not shown. The sheet layout holds in every window less than
    1.2 times as wide as it is high: of the five sizes the upright tablet (834 by 1194) and
    the phone (390 by 844). The hint is drawn at the desktop (1920 by 1080), the laptop
-   (1440 by 900) and the wide tablet (1194 by 834); the check reads it at the laptop size.
+   (1440 by 900) and the wide tablet (1194 by 834); the check reads it at each of the three
+   (`node tools/ui-check.mjs --hint [size]`).
 4. DONE in Phase 4 (d), Dec 12, 10:22 AM MT. The eleven hover rules the approved page wrote
    bare (the rail, a tile, a chip, a segment, the two foot buttons, the icon buttons, the
    menu, the Start over row and tile) each stand where they stood in `src/ui/ui.css`, inside
