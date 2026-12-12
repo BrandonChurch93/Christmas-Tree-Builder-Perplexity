@@ -115,6 +115,7 @@ export interface SpeciesRule {
    * as shares of the shoot before; least the shortest shoot that still forks; up how much each new shoot turns up;
    * green how many years a shoot keeps its needles (older growth is bare wood); deep the most years a side shoot goes on;
    * spread how far a side shoot leaves the flat of its limb, up or down; tilt how much higher or lower a limb's tip ends than its whorl's, as a share of its length.
+   * cup is how far every side shoot rises above its limb's own line, so a limb seen end on is a shallow V and not a line.
    * reach is between which two shares a limb is shorter or longer than the outline asks; liftSway how many degrees a limb
    * leaves the trunk above or below its whorl's angle; whorl how far a whorl stands off its even place, as a share of the
    * gap; roll how many degrees a limb's flat is turned about the limb; betweenAt between which two shares of the gap the
@@ -122,7 +123,7 @@ export interface SpeciesRule {
    * crown, by what share longer and by how many degrees, most at the lowest whorl, and edge is the share of the
    * tree's height no limb's own line goes below.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number } };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number } };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -287,7 +288,7 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
       const s = exact.sin(angle) * hand;
       // A side shoot leaves a little above or below the flat of its limb, so a limb is not a plate.
       const off = forks.spread * rule.jitter * rng.range(-1, 1);
-      grow(b, turnedUp(unit([dir[0] * c + flat[0] * s, dir[1] + flat[1] * s + off, dir[2] * c + flat[2] * s]), left), len * forks.side * (1 + rule.jitter * rng.range(-0.15, 0.15)), left);
+      grow(b, turnedUp(unit([dir[0] * c + flat[0] * s, dir[1] + flat[1] * s + off + forks.cup, dir[2] * c + flat[2] * s]), left), len * forks.side * (1 + rule.jitter * rng.range(-0.15, 0.15)), left);
     }
   };
   // A shoot off a node, and what grew from its own tip in the years after.
