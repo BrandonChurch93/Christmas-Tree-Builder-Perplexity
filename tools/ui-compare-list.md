@@ -60,8 +60,9 @@ Where the states still are not equal, and why:
    whose chosen tile changed with the drawing rests as the fitting leaves it, the new
    choice in the middle; a row moved by hand still keeps its place for any other press.
    `node tools/ui-check.mjs --rests` holds both: the pressed tile's middle at x 194.7 where
-   the window's is 195. The approved picture also wears another look here (Scandinavian),
-   which the compare now wears too.
+   the window's is 195. Read again 9:43 PM MT on the build with the mend: no tile differs,
+   37 of 42 parts equal (the rest are names the approved page does not have). The approved
+   picture also wears another look here (Scandinavian), which the compare now wears too.
 4. CLOSED, ruled: the value rules, ours stands. The slider thumbs where the approved page
    sets them by hand. The track is the same in
    both: same start, same end, a line 3 px high, a thumb 16 px wide. Ours puts the thumb by
@@ -110,14 +111,16 @@ parts: 54 of 61 (D1), 51 of 66 (D2), 59 of 75 (D3), 64 of 75 (D4), 68 of 83 (D5)
 5. The count pill: 27.8 px wider on D2 (ours counts 48 ornaments and 400 lights where the
    approved bare tree counts 0 and 0), 8.5 px on D3, 2.4 px narrower on D9.
 
-States not equal on the desktop: UI-D9 was read with the Classic look on, and the approved
-shows the Scandinavian one (the line under the title reads "Fraser Fir · 7.5 ft" against
-"Noble Fir · 7 ft"); the compare wears Scandinavian there from now. UI-D6: the compare did
-not press the look in the time it gave itself (4 seconds, too short at this size); the
-look was Classic already and the picture shows it, the wait is 15 seconds now. UI-D2: the
-colours of the rail's buttons read the other way round in the numbers while the picture
-taken straight after shows them right; the cause is UNKNOWN, the compare now waits for
-colour changes to run out before it reads.
+Three desktop pairs were not read right the first time, the compare's faults and not the
+page's, and were read again at 9:43 PM MT. UI-D9 was read with the Classic look on where
+the approved shows the Scandinavian one; with Scandinavian on, the line under the title
+reads "Noble Fir · 7.5 ft" against the approved "Noble Fir · 7 ft": the look's height in
+`config/showcase.json` is 7.5 ft, which is the kit's to say. UI-D6: the compare did not
+press the look in the 4 seconds it gave itself; with 15 seconds it does, and the reading
+is the same, 58 of 67. UI-D2: the colours of the rail's buttons read the other way round
+in the numbers while the picture taken straight after showed them right. The numbers were
+read while the colour change of 0.18 s had not run out; the compare now waits for changes
+to end, and the rail's colours read equal.
 
 ## Mended since the list of 5:50 PM MT
 
