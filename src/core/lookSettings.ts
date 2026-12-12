@@ -223,6 +223,11 @@ export const lookSettings = {
        * the brightest among its neighbours, and how many times stronger this difference is than close up.
        */
       among: [0.3, 1, 1],
+      /**
+       * In a crown the foot of a far shoot lies under the tips of the shoots before it: the light left at its
+       * foot, and how far along the shoot the light is whole again. It makes the small hollows between shoots.
+       */
+      foot: [0.44, 0.8],
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
     thin: { density: 460, widen: 1.5 } as TwigLevelRule,
@@ -313,7 +318,7 @@ export const lookSettings = {
      * box blocks, how many boxes a line skips before it counts twigs (a twig does not shade itself), and the
      * blocking past which a line is taken as dark.
      */
-    shade: { cell: 0.05, block: 19, clear: 1, deep: 6 },
+    shade: { cell: 0.05, block: 20, clear: 1, deep: 6 },
     /**
      * The shade by depth into the crown, on top of the crown's own shadow: the light left on a twig deep inside,
      * and between how many metres in from the outline at its height it falls to that. It makes the hollows
@@ -332,9 +337,11 @@ export const lookSettings = {
      * to a lamp: at the rising shoots of the top and the upturned tips, as on T1. One shoot is twisted to show
      * more of them than the next: few is the power by which a few shoots show far more than the rest, least the
      * share of the full amount that every shoot shows. They show most toward a shoot's tip: foot is the share
-     * shown at its foot.
+     * shown at its foot. The needles sweep toward the tip, so a lamp sees them on a shoot that points its way:
+     * toward is between which two leanings of the shoot toward the lamp (the cosine of the angle) they come to
+     * face it.
      */
-    silver: { share: 2.4, turn: 50, few: 3, least: 0, foot: 0 },
+    silver: { share: 4.7, turn: 50, few: 1.5, least: 0.25, foot: 0, toward: [-0.2, 0.6] },
     /** A flat needle seen edge on still shows this share of its width: its thickness. */
     edgeOn: 0.45,
   },

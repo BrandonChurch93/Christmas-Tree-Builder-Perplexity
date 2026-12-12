@@ -98,6 +98,7 @@ uniform vec2 uInner; // the light left where no sky is seen, and where a light i
 uniform vec3 uSheen; // the broad shine from a light, how much sky the upper side mirrors, and the shine of a lamp seen low along the upper side
 uniform vec3 uDeep; // the shade inside the crown: the light left deep inside, and between which two depths in metres it falls to that
 uniform vec3 uSilver; // the under sides a brush shows from low beside it: their share, and the sine and cosine of how far they turn up
+uniform vec2 uSilverTo; // between which two leanings of a shoot toward a lamp its under sides come to face that lamp
 uniform vec3 uSilverFew; // how unevenly shoots show them: the power by which a few show far more than the rest, the least any shoot shows, and the share shown at the foot of a shoot
 uniform float uLevel;
 uniform float uShine;
@@ -109,6 +110,7 @@ uniform float uSample; // which of the frame's samples this is, from 0 toward 1
 uniform vec2 uSquarely;
 uniform float uAcross; // the share of a brush's needles that lie across a light's mirror direction and show their shine line
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
+uniform vec2 uCardFoot; // a far shoot in a crown: the light left at its foot, and how far along it the light is whole again
 uniform vec3 uCardShade; // a far shoot among its neighbours: the darkest, the brightest, and how much stronger than near
 uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
@@ -246,7 +248,8 @@ void main() {
     gloss = 0.5;
   }
   // Shade under the brush of a twig.
-  float shade = card ? 1.0 : needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7;
+  // In a crown the foot of a far shoot lies under the tips of the shoots before it: only its outer part is in the open.
+  float shade = card ? mix(1.0, mix(uCardFoot.x, 1.0, smoothstep(0.0, uCardFoot.y, vOpen.y)), uCrown.x) : needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7;
   // One twig stands in the shade of its neighbours more than the next.
   // Far away the difference is wider: a few shoots stand bright against many dark ones, as on T1.
   shade *= mix(1.0, card ? mix(uCardShade.x, uCardShade.y, vTwig.z * vTwig.z * sqrt(vTwig.z)) : mix(0.3, 1.0, vTwig.z * vTwig.z), card ? min(uCrown.y * uCardShade.z, 1.0) : uCrown.y);
@@ -260,13 +263,15 @@ void main() {
   float graze = 1.0 - max(dot(N, V), 0.0);
   light += uSkyUp * (uSheen.y * sheen * graze * graze * graze * open);
   // Seen from low beside it a brush shows the silver under sides of the needles that sweep up on its near side:
-  // they face out toward the eye and down, and are pale where the shoot turns them to a lamp.
+  // they face out toward the eye and down, and are pale where the shoot turns them to a lamp. Real needles show
+  // them by their own shape; a far shoot's flat picture does not, so it is given them here.
   vec3 outV = V - dot(V, N) * N;
   vec3 Nu = normalize(outV * (uSilver.y / max(length(outV), 1e-3)) - N * uSilver.z);
   // One shoot is twisted to show more of them than the next: a few stand pale against many that stay green.
   // They show most toward the tip of a shoot, where the needles stand up off it, and needle by needle: a far
   // shoot's picture keeps their grain.
-  float underSeen = needle ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * (card ? cardTone * cardTone * (1.0 - cardLine) : 1.0) : 0.0;
+  float grain = cardTone * cardTone * 0.64;
+  float underSeen = card ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * grain * grain * (1.0 - cardLine) : 0.0;
   vec3 silver = mix(uUnder, uBand, ${BAND_FAR});
   float low = graze * graze * graze;
   // Where a far shoot's needles face many ways the mean of their facings is short: its shine is spread as wide as
@@ -305,7 +310,9 @@ void main() {
     c += vec3(uSheen.z * sheen * low * max(facing, 0.0) * max(facing, 0.0));
     // Only those turned squarely to the lamp go pale: the rest keep the green of the brush.
     float turned = max(dot(Nu, L), 0.0);
-    c += silver * (underSeen * turned * turned);
+    // The needles sweep toward the tip of their shoot, so their under sides face a lamp the shoot points toward
+    // and are hidden from one it points away from: the pale is on the lamp's side of the crown, as on T1.
+    c += silver * (underSeen * turned * turned * smoothstep(uSilverTo.x, uSilverTo.y, dot(T, L)));
     light += E * c;
   }
   gl_FragColor = vec4(light * shade * uLevel, alpha);
@@ -651,6 +658,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },
     uSheen: { value: new THREE.Vector3(F.sheen.light, F.sheen.sky, F.sheen.low) },
     uDeep: { value: new THREE.Vector3(F.deepShade.least, F.deepShade.from, F.deepShade.to) },
+    uSilverTo: { value: new THREE.Vector2(F.silver.toward[0], F.silver.toward[1]) },
     uSilverFew: { value: new THREE.Vector3(F.silver.few, F.silver.least, F.silver.foot) },
     uSilver: { value: new THREE.Vector3(F.silver.share, exact.sin((F.silver.turn * Math.PI) / 180), exact.cos((F.silver.turn * Math.PI) / 180)) },
     uEdgeOn: { value: F.edgeOn },
@@ -663,6 +671,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
+    uCardFoot: { value: new THREE.Vector2(F.card.foot[0], F.card.foot[1]) },
     uCardShade: { value: new THREE.Vector3(F.card.among[0], F.card.among[1], F.card.among[2]) },
     uCut: { value: 0.5 },
     uSkyUp: { value: v3(room.skyUp) },
