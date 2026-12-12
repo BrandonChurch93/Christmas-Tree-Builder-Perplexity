@@ -166,21 +166,23 @@ export const lookSettings = {
       /** How much of the stem's own colour a far shoot shows where its picture has stem. */
       line: 0.6,
       /**
-       * The picture a far shoot is drawn from, worked out once from the spray's own needles: its size along the
-       * shoot and across each of its two views (places), how many fine places each is counted from on a side,
-       * needles to the metre of shoot, how much the cover is raised before the cut, and how dim the thin rim of the
-       * brush is drawn where the picture is cut, and by how many sizes a smaller copy is taken than the distance asks.
+       * The pictures a far shoot is drawn from, worked out once from the spray's own needles at the number the near
+       * spray has: their size along the shoot and across each of the two views (places), how many fine places each
+       * is counted from on a side, and by how many sizes a larger copy is read than the distance asks, so that the
+       * rows of needles still show as stripes on a small shoot (the samples of a pixel smooth what that leaves).
        */
-      picture: { along: 256, across: 64, fine: 3, density: 1000, cover: 2.4, rim: 0.4, soften: 0, core: 0.6 },
+      picture: { along: 256, across: 64, fine: 3, sharper: 1 },
       /**
-       * What a far shoot's upper side gains over its green: the mean of its needles' shine lines and pale bands,
-       * too fine to see one by one. Set so the spray drawn as far shoots has the spray's own mean colour.
+       * The near needles' shine on a far shoot. The share of it a far shoot keeps; the mean over a needle's breadth
+       * of the near rule's thin shine line; the mean over its breadth of how much of the broad shine the near
+       * rule lets through; and the share of a brush's needles that lie across a light's mirror direction and so
+       * show their shine line (the line's width in the near rule over the spread of the needles' directions).
        */
-      tip: [0.0175, 0.021, 0.0145] as Rgb,
+      shine: [1, 0.24, 0.47, 0.21],
+      /** How much the cover of each of a far shoot's two cards follows how squarely the card is seen (0 not at all, 1 fully). */
+      squarely: 0.6,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
       pale: [0, 1.0],
-      /** A far shoot is a brush of needles facing many ways: this share of its light does not follow its facing. */
-      wrap: 0.35,
       /**
        * Far away a few shoots stand bright against many dark ones, as on T1: the light of the darkest shoot and of
        * the brightest among its neighbours, and how many times stronger this difference is than close up.
