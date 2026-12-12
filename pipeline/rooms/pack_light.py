@@ -25,6 +25,24 @@ for layer in LAYERS:
         m = sum(share * np.load(os.path.join(masters, f"master-{name}.npy")).astype(np.float32) for name, share in parts)
     else:
         m = np.load(os.path.join(masters, f"master-{layer}.npy")).astype(np.float32)
+        # A layer may be packed with its bounced light weighed by itself (the room's settings, baked.bounce): the
+        # light straight from the source, baked apart as <layer>-direct, plus so many times the rest. 1 is the
+        # bake as it is and needs no second master.
+        k = (room.get("bounce") or {}).get(layer, 1)
+        if k != 1:
+            direct = np.load(os.path.join(masters, f"master-{layer}-direct.npy")).astype(np.float32)
+            m = direct + k * np.maximum(m - direct, 0)
+        # The tree's lights may be weighed by where they sit (the room's settings, baked.treeSides): the lights low
+        # on the tree that look into the room, baked again by themselves as tree-room, weigh "room", and the rest
+        # weigh "walls". The whole is the two together, so the layer is walls times the whole plus (room less
+        # walls) times tree-room. 1 and 1 are the bake as it is and need no second master. The bounce is then not
+        # weighed apart as well.
+        sides = room.get("treeSides") or {}
+        walls, toward = sides.get("walls", 1), sides.get("room", 1)
+        if layer == "tree" and (walls, toward) != (1, 1):
+            if k != 1:
+                raise SystemExit("pack_light: the tree's layer is weighed by its sides or by its bounce, not by both")
+            m = walls * m + (toward - walls) * np.load(os.path.join(masters, "master-tree-room.npy")).astype(np.float32)
     n = m.shape[0] // 2
     half = m.reshape(n, 2, n, 2, 3).mean(axis=(1, 3))
     smooth = np.zeros_like(half)

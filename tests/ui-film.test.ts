@@ -2,8 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
+import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
-import { FILM_WINDOW, PRESS_IN, TAG_IN, filmFit, filmShown, stepNamed, type FilmUiState } from '../src/ui/film';
+import { filmInterfaceAt } from '../src/film/interfaceCues';
+import { buildTimeline } from '../src/film/timeline';
+import { FILM_WINDOW, TAG_IN, filmFit, filmShown, stepNamed, type FilmUiState } from '../src/ui/film';
 import { DISPLAY_FAMILY, FACES, UI_FAMILY, fontOf, fontsReady } from '../src/ui/fonts';
 
 const config = raw as unknown as Config;
@@ -13,14 +16,14 @@ const pick = (ageSeconds: number, at?: number): FilmUiState['picked'] => ({ inde
 
 describe('the interface in the film', () => {
   it('takes no pixel in a shot with no interface', () => {
-    expect(filmShown(null, steps)).toEqual({ shows: 'nothing', step: null, lightsOut: false, press: 0, tag: null });
+    expect(filmShown(null, steps)).toEqual({ shows: 'nothing', step: null, lightsOut: false, tag: null });
   });
 
   it('opens the panel on the step the shot names, by the catalogue name or a word of it', () => {
     for (const [word, name] of [['light', 'Lights'], ['ornament', 'Ornaments'], ['theme', 'Themes'], ['tree', 'Tree']] as const) {
       expect(steps).toContain(name);
       expect(stepNamed(word, steps)).toBe(name);
-      expect(filmShown(state({ step: word }), steps)).toMatchObject({ shows: 'panel', step: name, press: 0 });
+      expect(filmShown(state({ step: word }), steps)).toMatchObject({ shows: 'panel', step: name });
       expect(filmShown(state({ step: name }), steps)).toEqual(filmShown(state({ step: word }), steps));
       expect(filmShown(state({ step: name.toUpperCase() }), steps).step).toBe(name);
     }
@@ -47,13 +50,6 @@ describe('the interface in the film', () => {
     expect(tag(TAG_IN / 2)).toBeCloseTo(0.5, 12);
     expect(tag(TAG_IN)).toBe(1);
     expect(tag(30)).toBe(1);
-    const press = (t: number | null): number => filmShown(state({ shot: 'S20', lightsOut: true, photo: t !== null, pressedFor: t }), steps).press;
-    expect(press(null)).toBe(0);
-    expect(press(0)).toBe(0);
-    expect(press(PRESS_IN / 4)).toBeCloseTo(0.25, 12);
-    expect(press(PRESS_IN)).toBe(1);
-    // It stays in for as long as the press runs.
-    expect(press(5)).toBe(1);
     // The same frame asked twice, or after any other frame, is the same thing shown.
     const a = state({ shot: 'S07', step: 'ornament', picked: pick(0.05, 9) });
     const first = filmShown(a, steps);
@@ -63,10 +59,32 @@ describe('the interface in the film', () => {
   });
 
   it('shows only the control a shot with no panel is about', () => {
-    expect(filmShown(state({ shot: 'S19', lightsOut: true }), steps)).toEqual({ shows: 'lightsOut', step: null, lightsOut: true, press: 0, tag: null });
+    expect(filmShown(state({ shot: 'S19', lightsOut: true }), steps)).toEqual({ shows: 'lightsOut', step: null, lightsOut: true, tag: null });
     expect(filmShown(state({ shot: 'S19', lightsOut: false }), steps).lightsOut).toBe(false);
-    expect(filmShown(state({ shot: 'S20', lightsOut: true }), steps)).toEqual({ shows: 'photoButton', step: null, lightsOut: true, press: 0, tag: null });
-    expect(filmShown(state({ shot: 'S20', lightsOut: true, photo: true, pressedFor: 1 }), steps).shows).toBe('photoButton');
+    expect(filmShown(state({ shot: 'S20', lightsOut: true }), steps)).toEqual({ shows: 'photoButton', step: null, lightsOut: true, tag: null });
+  });
+
+  it('draws nothing from the first frame after the photo (row 58)', () => {
+    const after = (t: number | null): string => filmShown(state({ shot: 'S20', lightsOut: true, photo: t !== null, pressedFor: t }), steps).shows;
+    // Before the photo and on its own frame the camera button stands alone.
+    expect(after(null)).toBe('photoButton');
+    expect(after(0)).toBe('photoButton');
+    // One frame of the film later (30 a second), and for as long as the shot runs, the interface takes no pixel.
+    expect(after(1 / 30)).toBe('nothing');
+    expect(after(1e-9)).toBe('nothing');
+    expect(after(0.9666666666666686)).toBe('nothing');
+    expect(filmShown(state({ shot: 'S20', lightsOut: true, photo: true, pressedFor: 1 / 30 }), steps)).toEqual(filmShown(null, steps));
+  });
+
+  it('reads the photo from the film\'s own timeline: the button on frame 1890 of S20, nothing from frame 1891', () => {
+    const timeline = buildTimeline(shots as never, config);
+    const shown = (frame: number): string => filmShown(filmInterfaceAt(timeline, frame / timeline.grid.fps, config.catalogue) as FilmUiState | null, steps).shows;
+    const s20 = timeline.shots.find((s) => s.code === 'S20')!;
+    const photo = s20.cues[s20.cues.length - 1].frame;
+    expect(shown(photo - 1)).toBe('photoButton');
+    expect(shown(photo)).toBe('photoButton');
+    for (let f = photo + 1; f < s20.endFrame; f += 1) expect(shown(f)).toBe('nothing');
+    expect(shown(s20.endFrame)).toBe('nothing');
   });
 
   it('lays the interface out for 1920 by 1080 and scales it to the capture', () => {

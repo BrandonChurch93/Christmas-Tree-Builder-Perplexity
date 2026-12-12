@@ -270,6 +270,100 @@ The laptop has no approved picture: PL-laptop is our page beside the mock at tha
    approved one is 2 px in at the left and 11 px wider at the right, where its room is bright.
 3. Not measured: the preloader in motion (the count, the bulbs coming on, the fade away).
 
+## The preloader's ground, built to the approved picture (MEASURED Dec 12, 2:50 AM to 3:02 AM MT, the tree of 082a7fe)
+
+Ruled 2:28 AM MT. The ground is now a picture of our own room: the first view of the live
+page at 1920 by 1080 with the real room and the real fir (`look=all`), lamps on, drawn at
+480 by 270 with no interface and brought down to 48 by 27 px (1,308 bytes). It is carried
+in the style sheet itself (`src/ui/loader-ground.css`), so no request goes out for it, and
+scaled up soft by the mock's own rule (cover at 60% 50%, blur 2.4rem, brightness .78,
+saturate 1.15, under the veil). `node tools/ui-ground.mjs` draws it anew.
+It is a stand-in until the room stands on the first view of main: today the room is drawn
+only with the switch in the address. Draw it again when the room is finished.
+
+| Pair | Mean light, ours | Approved | Apart | Parts that differ |
+| --- | --- | --- | --- | --- |
+| PL-A1 | 27.2 | 27.0 | 0.2 | 0 of 22 |
+| PL-A2 | 27.4 | 27.2 | 0.2 | 0 of 21 |
+| PL-A3 | 29.9 | 29.4 | 0.5 | 0 of 22 |
+| PL-A4 | 31.0 | 29.5 | 1.5 | 0 of 22 |
+| PL-A5 | 31.5 | 32.4 | 0.9 under | 0 of 22 |
+| PL-laptop | 28.8 | no approved picture | | 0 of 22 |
+
+All five within 3. The weight is the mock's own (brightness .78); nothing was fitted.
+Mean colour of the left, middle and right third at A1, ours then approved: 28, 18, 11 and
+28, 20, 12; 41, 30, 19 and 41, 30, 17; 34, 28, 24 and 30, 28, 26. The fire is at the left,
+the tree in the middle and the window at the right.
+
+1. Still different to the eye: the fire and the window are fainter in ours. In our first
+   view the fire is small (about 25 px of 480 wide), so after the blur it is a dark red
+   patch where the approved has an orange glow; the window is a darker blue. A stronger
+   colour (saturate 1.7 for 1.15) brings both out and leaves the mean light where it is
+   (worked out off the page: 26.0 to 26.2 at A1). Not done: it is another weight than the
+   mock's.
+   Ruled 3:07 AM MT: accepted as built, as a stand-in. The weights stay the mock's and
+   saturate stays 1.15: the difference lies in the picture the ground is drawn from, not
+   in the rule. The tool (`npm run ground`) runs again when the lead says so, after the
+   room's next tuning (the Evening flame) has reached main, and once more at the freeze.
+2. The type's contrast against the ground behind it, least of the six windows: the small
+   heading (12 to 13.2 px, gold) 8.37 to 1 against the ground's mean and 7.89 to 1 against
+   its brightest pixel; the words under the number (13 to 14.3 px) 7.94 and 7.79; the foot
+   line (13 to 15.1 px) 7.64 and 6.77. All above 4.5 to 1.
+
+## The desktop and the phone read again (MEASURED Dec 12, 3:17 AM to 3:39 AM MT, build ad93dc7)
+
+`node tools/ui-compare.mjs` on UI-D1 to UI-D12 and UI-P1 to UI-P11, five lines, each exit 0.
+Parts that differ: D1 7 of 61, D2 12 of 66, D3 16 of 75, D4 11 of 75, D5 15 of 83, D6 9 of
+67, D7 7 of 67, D8 7 of 67, D9 11 of 67, D10 12 of 67, D11 9 of 67, D12 7 of 24; P1 6 of 41,
+P2 3 of 43, P3 7 of 49, P4 7 of 49, P5 8 of 50, P6 5 of 44, P7 3 of 41, P8 3 of 44, P9 5 of
+42, P10 5 of 42, P11 8 of 24. Most are the names only one page has (see the last section)
+and the known differences by name: the hint 60.5 to 61.6 px left on the desktop (the trunk,
+the film builder's), the ring 32.5 against 47.3 px on UI-D5, 7.5 ft on UI-D9, the thumbs.
+
+The three largest left at the desktop, largest first:
+
+1. UI-D12, photo mode in Wide: a corner mark of the guide ran through the line under the
+   look's name. A fault of the interface, in since the name went to the approved place
+   (38cd5c2). The guide has the frame's own shape, 16 to 9: 1525.3 by 858 at 197.3, 94. The
+   approved marks stand by the window's edge whatever the frame: a box of 1744 by 868 at
+   88, 88, about 2 to 1. So our foot left mark stood at x 197 to 198, y 924 to 952, and the
+   name's line lay at x 112 to 429, y 920 to 936. The same on the laptop: the mark at x 110
+   to 111, y 740 to 771, the words from x 91, y 697 to 751. Not on the tablets or the phone.
+   MENDED 3:39 AM MT in `src/ui/mount.ts` and `src/ui/photo.ts`: where a mark's line would
+   run through the words at the approved place, the name stands inside the guide, as in
+   the frames the approved pictures do not show. The check line (`node tools/ui-check.mjs
+   --caption`, "no line of the guide's corner marks runs through the look's name") was red
+   on the build before the mend (3 of 4, exit 1, desktop and laptop named) and holds after
+   it (4 of 4, exit 0, 15 states). After the mend the name stands 109.3 px right and 4 px
+   up of the approved place on the desktop, 40.8 px right and 2.6 px up on the laptop; on
+   both tablets 0, 0 px off, on the phone 0, 2 px. This takes back the ruling of 10:05 PM
+   MT for those two windows; the other way to keep that ruling is to draw the marks where
+   the approved picture has them, and then they no longer show what Save image saves.
+2. The pictures on the tiles, on every step: ours are drawn signs in gold on a dark band,
+   the approved are pictures of the things themselves (the six looks on UI-D1, the ball on
+   each ornament tile and the eight finishes on UI-D5, the three rooms on UI-D9 to UI-D11).
+   Boxes, names and places are equal; only what is drawn in them differs. Not measured in
+   pixels. Pictures of the real things need the built looks, ornaments and rooms.
+3. The guide's own size in photo mode (UI-D12): 1525.3 by 858 against the approved marks'
+   1744 by 868, so our marks stand 109 px further in at each side. It follows from the
+   guide being the frame's shape and stands with line 1.
+
+The three largest left at phone size, largest first:
+
+1. The pictures on the tiles and the finishes, as line 2 above (UI-P1 to UI-P10).
+2. The guide in photo mode (UI-P11, Tall): ours 366 by 650.7 at 12, 74.7, the frame's own
+   shape 9 to 16; the approved marks 350 by 632 at 20, 76. Ours 8 px further out at each
+   side and 17 px lower at the foot. No mark crosses the name there.
+3. The look's name on UI-P11: 2 px lower than the approved (646.6 against 644.6), the step
+   clear of the tree's box that was ruled to stand. Nothing else differs in a box on the
+   phone but the selected ornament's place on UI-P5 (1.5 px right, 6 px up, another ball).
+
+Two readings of the compare itself were wrong and are mended in `tools/ui-compare.mjs`:
+UI-D10 read the rail's colours the other way round and UI-D12 read the Lights out switch
+grey, while the pictures taken straight after show both as approved (the rail's brightest
+pixel 183 for Themes and 255 for Room, approved 177 and 247). The colours were read while
+a change of 0.18 s was still on its way; the changes are now ended for the reading.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/core/config';
-import { FRAME_FORMAT, frameFormat, frameSize, guideOf } from '../src/ui/photo';
+import { FRAME_FORMAT, crossed, frameFormat, frameSize, guideOf, markLines } from '../src/ui/photo';
 
 const config = loadConfig();
 
@@ -39,5 +39,39 @@ describe('photo frames', () => {
         expect(g.y + g.height / 2).toBeCloseTo(safe.top + free.height / 2, 9);
       }
     }
+  });
+});
+
+describe("the guide's corner marks and the look's name", () => {
+  // The mark at the foot left: lines at its left and its foot, 1.5 px wide, 28 px long.
+  const footLeft = (left: number, bottom: number) => ({ left, top: bottom - 28, right: left + 28, bottom, widths: [0, 0, 1.5, 1.5] });
+  // The words as they lay at 1920 by 1080 in the Wide frame, at the approved place: the name and the line under it.
+  const words = [
+    { left: 112, top: 880.4, right: 428.7, bottom: 915.6 },
+    { left: 112, top: 920.4, right: 428.7, bottom: 936 },
+  ];
+
+  it('draws only the lines a mark has', () => {
+    expect(markLines(footLeft(197.3, 952))).toEqual([
+      { left: 197.3, top: 950.5, right: 225.3, bottom: 952 },
+      { left: 197.3, top: 924, right: 198.8, bottom: 952 },
+    ]);
+    expect(markLines({ left: 0, top: 0, right: 28, bottom: 28, widths: [0, 0, 0, 0] })).toEqual([]);
+  });
+
+  it("finds the mark of the Wide guide at 1920 by 1080 running through the line under the name", () => {
+    // The guide there is 1525.3 by 858 at 197.3, 94: its foot left mark stands under the words, 85 px in from their start.
+    expect(crossed(words, [footLeft(197.3, 952)])).toBe(true);
+  });
+
+  it('finds nothing where the mark stands as the approved picture draws it, left of the words and under them', () => {
+    // 5.5 rem from the left and 7.75 rem from the foot at 16 px a rem.
+    expect(crossed(words, [footLeft(88, 956)])).toBe(false);
+  });
+
+  it('does not count a mark that only touches the words, or words with no size', () => {
+    expect(crossed(words, [footLeft(428.7, 990)])).toBe(false);
+    expect(crossed(words, [{ left: 100, top: 936, right: 128, bottom: 964, widths: [1.5, 0, 0, 1.5] }])).toBe(false);
+    expect(crossed([{ left: 197.3, top: 930, right: 197.3, bottom: 930 }], [footLeft(197.3, 952)])).toBe(false);
   });
 });
