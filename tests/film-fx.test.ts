@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1819,6 +1819,67 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // The film's deepest is the foil close-up, S16: 0.85.
       expect(Math.max(...Array.from({ length: tl.frames }, (_, f) => at(f)))).toBe(0.85);
       expect(at(shot('S16').startFrame)).toBe(0.85);
+    });
+  });
+
+  describe('the sparks on the bulbs (the draft\'s spark)', () => {
+    // The draft's own sums, word for word (film.js, `st.spark = ` in each case).
+    const spark: Record<string, (lt: number, t: number) => number> = {
+      S03: (_lt, t) => 1.4 * pass(t),
+      S06: () => 0.22,
+      S10: (_lt, t) => 0.5 + 1.5 * sk(t),
+      S11: () => 0.7,
+      S12: (lt) => 1.6 * e2(lt),
+      S16: () => 1.0,
+      S17: () => 1.0,
+      S18: (lt) => (lt < 1.5 ? 0.8 : 0.2),
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = SPARK.by;
+      expect(draftCase('S03')).toContain(`st.spark = ${P.S03.more} * pass;`);
+      expect(P.S03.base).toBe(0);
+      expect(draftCase('S06')).toContain(`st.spark = ${P.S06.base};`);
+      expect(draftCase('S10')).toContain(`st.spark = ${P.S10.base} + ${P.S10.more} * sk;`);
+      expect(draftCase('S11')).toContain(`st.spark = ${P.S11.base};`);
+      expect(draftCase('S12')).toContain(`st.spark = ${P.S12.more} * e2;`);
+      expect(P.S12.base).toBe(0);
+      expect(draftCase('S16')).toContain(`st.spark = ${P.S16.base.toFixed(1)};`);
+      expect(draftCase('S17')).toContain(`st.spark = ${P.S17.base.toFixed(1)};`);
+      expect(draftCase('S18')).toContain(`st.spark = lt < ${SNOW_SPARKLE.hushAfter} ? ${P.S18.base} : ${P.S18.hush};`);
+      // No other shot of the draft sets it and no other line changes it, the program's table has these shots and no
+      // other, and where none sets it the program has the value the draft's state is born with.
+      expect(draftCasesSetting('spark')).toEqual(Object.keys(spark));
+      expect(Object.keys(P)).toEqual(Object.keys(spark));
+      expect((draft.match(/st\.spark\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(spark).length);
+      expect(SPARK.born).toBe(born('spark'));
+      expect(born('spark')).toBe(0);
+      for (const code of Object.keys(spark)) expect(onDraftSeconds(code), code).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, the value it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.spark, spark, born('spark'));
+    });
+
+    it('comes with the sparkle pass, the riser and Twinkle, and falls to the hush in S18', () => {
+      const at = (f: number): number => lookAt(f).treeLight.spark;
+      const s03 = shot('S03');
+      const s10 = shot('S10');
+      const s12 = shot('S12');
+      const s18 = shot('S18');
+      // S03: none until the sparkle pass on the third cue, 1.4 at the most.
+      for (let f = s03.startFrame; f <= s03.cues[2]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0);
+      expect(Math.max(...Array.from({ length: s03.frames }, (_, n) => at(s03.startFrame + n)))).toBeCloseTo(1.4, 12);
+      // S10: 0.5 until the riser starts on the second cue, 0.5 and 1.5 at the bar's end, the film's most.
+      for (let f = s10.startFrame; f <= s10.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.5);
+      expect(at(s10.endFrame - 1)).toBe(2);
+      expect(Math.max(...Array.from({ length: tl.frames }, (_, f) => at(f)))).toBe(2);
+      // S12: none through the bar of Chase; 1.6 from a fifth of a second after the second cue, 6 frames.
+      for (let f = s12.startFrame; f <= s12.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0);
+      for (let f = s12.cues[1]!.frame + 6; f < s12.endFrame; f += 1) expect(at(f), `frame ${f}`).toBeCloseTo(1.6, 12);
+      // S18: 0.8 until the hush on the fourth cue, 0.2 from it.
+      for (let f = s18.startFrame; f < s18.cues[3]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.8);
+      for (let f = s18.cues[3]!.frame; f < s18.endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.2);
     });
   });
 });
