@@ -48,6 +48,14 @@ void main() {
   vec4 b = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 1, id / ${ROW}), 0);
   vec3 dir = b.xyz;
   vec3 level = abs(dir.y) > 0.999 ? vec3(1.0, 0.0, 0.0) : normalize(cross(dir, vec3(0.0, 1.0, 0.0)));
+  // The leader's own twigs begin on the trunk's line. Where its needles are sparse each of its twigs is turned
+  // about the stem by its own number, so the needles stand out from it all round and not to one side.
+  float leader = dot(a.xz, a.xz) < 1e-6 ? 1.0 : 0.0;
+  if (leader > 0.5 && uLeaderKeeps < 1.0) {
+    float turned = 6.2831853 * hash(uint(id) + 331u);
+    vec3 round_ = vec3(cos(turned), 0.0, sin(turned));
+    level = normalize(round_ - dir * dot(round_, dir));
+  }
   vec3 up = cross(level, dir);
   mat3 frame = mat3(level, dir, up);
   float size = a.w / uModelLength;
@@ -56,8 +64,6 @@ void main() {
   float wide = mix(size, 1.0, uKeepNeedles);
   // The young shoots of the top carry shorter needles, and the leader's own are the shortest.
   wide *= mix(1.0, uThin.z, smoothstep(uThin.x, uThin.y, a.y));
-  // The leader's own twigs begin on the trunk's line.
-  float leader = dot(a.xz, a.xz) < 1e-6 ? 1.0 : 0.0;
   if (leader > 0.5) wide *= uThin.w;
   vLeader = leader;
   vec3 local = a.xyz + frame * (position * vec3(wide, size, wide));
