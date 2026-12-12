@@ -123,9 +123,11 @@ export interface SpeciesRule {
    * limbs between two whorls stand; foot makes the lowest limbs longer and slants them down: below which share of the
    * crown, by what share longer and by how many degrees, most at the lowest whorl, and edge is the share of the
    * tree's height the deepest limb's own line reaches; few is the power by which only a few limbs dip far.
+   * hangWithin is the share of the crown's reach at its height beyond which no hang point is offered;
+   * hangAbove is the share of the tree's height below which none is, so no ball hangs under the crown.
    * betweenTop is the share of the limbs between two whorls that the top of the tree keeps.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number }; betweenTop: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number }; betweenTop: number; hangWithin: number; hangAbove: number };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -625,7 +627,11 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       const x = hooks[i]!;
       const y = hooks[i + 1]!;
       const z = hooks[i + 2]!;
-      if (exact.hypot(x, z) >= rule.hangOutside * reachAt(shape, y)) outer.push(x, y, z);
+      const far = exact.hypot(x, z);
+      const edge = reachAt(shape, y);
+      // A long limb's outer end stands beyond the crown, and the lowest limbs dip under it: a ball hung there
+      // would hang in the air beside or below the tree.
+      if (far >= rule.hangOutside * edge && (!rule.forks || (far <= rule.forks.hangWithin * edge && y >= rule.forks.hangAbove * height))) outer.push(x, y, z);
     }
     hooks = outer;
   }

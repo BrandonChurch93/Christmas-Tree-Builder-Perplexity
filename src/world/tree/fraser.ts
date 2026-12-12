@@ -109,6 +109,7 @@ uniform vec3 uDeep; // the shade inside the crown: the light left deep inside, a
 uniform vec3 uSilver; // the under sides a brush shows from low beside it: their share, and the sine and cosine of how far they turn up
 uniform vec2 uSilverOut; // between which two shares of a far shoot's half width, out from its middle, the under sides come to show
 uniform vec2 uSilverTo; // between which two leanings of a shoot toward a lamp its under sides come to face that lamp
+uniform vec2 uSilverEnd; // from which share of a shoot's length its under sides fade toward its end, and the share they keep there
 uniform vec3 uSilverFew; // how unevenly shoots show them: the power by which a few show far more than the rest, the least any shoot shows, and the share shown at the foot of a shoot
 uniform float uLevel;
 uniform float uShine;
@@ -283,7 +284,7 @@ void main() {
   float grain = cardTone * cardTone * 0.64;
   // The under sides show on the outer part of the needles, where they stand clear of the shoot: not as a line
   // down its middle.
-  float underSeen = card ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * grain * grain * (1.0 - cardLine) * smoothstep(uSilverOut.x, uSilverOut.y, abs(vNeedle.x)) : 0.0;
+  float underSeen = card ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * mix(1.0, uSilverEnd.y, smoothstep(uSilverEnd.x, 1.0, vOpen.y)) * grain * grain * (1.0 - cardLine) * smoothstep(uSilverOut.x, uSilverOut.y, abs(vNeedle.x)) : 0.0;
   vec3 silver = mix(uUnder, uBand, ${BAND_FAR});
   float low = graze * graze * graze;
   // Where a far shoot's needles face many ways the mean of their facings is short: its shine is spread as wide as
@@ -659,7 +660,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   leanTex.unpackAlignment = 1;
   leanTex.needsUpdate = true;
 
-  // The forked tree's green is warmer than the even growth's, and its pale a soft grey green.
+  // The forked tree's green is deeper and cooler than the even growth's, and its pale a soft grey green.
   const tint = forkedLook ? v3(F.limbForks.tint) : new THREE.Vector3(1, 1, 1);
   const shared = {
     tTwigs: { value: twigTex },
@@ -682,7 +683,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uDeep: { value: new THREE.Vector3(F.deepShade.least, F.deepShade.from, F.deepShade.to) },
     uSilverOut: { value: new THREE.Vector2(F.silver.out[0], F.silver.out[1]) },
     uSilverTo: { value: new THREE.Vector2(F.silver.toward[0], F.silver.toward[1]) },
-    uSilverFew: { value: new THREE.Vector3(F.silver.few, F.silver.least, F.silver.foot) },
+    uSilverEnd: { value: forkedLook ? new THREE.Vector2(F.limbForks.silverEnd[0], F.limbForks.silverEnd[1]) : new THREE.Vector2(0.5, 1) },
+    uSilverFew: { value: new THREE.Vector3(forkedLook ? F.limbForks.silverFew : F.silver.few, forkedLook ? F.limbForks.silverLeast : F.silver.least, F.silver.foot) },
     uSilver: { value: new THREE.Vector3(F.silver.share * (forkedLook ? F.limbForks.silver : 1), exact.sin((F.silver.turn * Math.PI) / 180), exact.cos((F.silver.turn * Math.PI) / 180)) },
     uEdgeOn: { value: F.edgeOn },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
