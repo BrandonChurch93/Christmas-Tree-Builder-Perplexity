@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BURST, POPS, STAR_RAYS, WIPE, filmLookAt } from '../src/film/looks';
+import { BURST, POPS, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -101,7 +101,8 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
     expect(s09.cues[1]!.frame / fps).toBe(tb(14, 3));
   });
 
-  it('have a value at every frame of the film: the draft\'s from the frame the star seats to the end of S09, nothing on every other', () => {
+  it('have a value at every frame of the film: the draft\'s from the frame the star seats to the end of S09 and on every frame of S15, nothing on every other', () => {
+    const s15 = shot('S15');
     const lit = s09.cues[1]!.frame;
     expect(lit).toBeGreaterThan(s09.startFrame);
     expect(lit).toBeLessThan(s09.endFrame);
@@ -114,6 +115,16 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
         const tau = t - tb(14, 3);
         expect(fx.star, `frame ${f}`).toBeCloseTo(smooth(tau / 0.1) * 1.5, 12);
         expect(fx.starBurst, `frame ${f}`).toBeCloseTo(1.5 * Math.exp(-5 * tau), 12);
+        expect(fx.starTurn, `frame ${f}`).toBeCloseTo(0.26 + t * 0.22, 12);
+      } else if (f >= s15.startFrame && f < s15.endFrame) {
+        // S15 has the same rays at the draft's `star: 1`: the star seated 21 s before, so its light is whole
+        // (smooth of more than 1 is 1) and its burst, 1.5 exp(-5 tau), is still worked out and is nothing to see.
+        const t = f / fps;
+        const tau = t - tb(14, 3);
+        expect(tau).toBeGreaterThanOrEqual(21);
+        expect(fx.star, `frame ${f}`).toBe(1);
+        expect(fx.starBurst, `frame ${f}`).toBeCloseTo(1.5 * Math.exp(-5 * tau), 12);
+        expect(fx.starBurst, `frame ${f}`).toBeLessThan(1e-40);
         expect(fx.starTurn, `frame ${f}`).toBeCloseTo(0.26 + t * 0.22, 12);
       } else {
         expect([fx.star, fx.starBurst, fx.starTurn], `frame ${f}`).toEqual([0, 0, 0]);
@@ -255,6 +266,87 @@ describe('the band of light that wipes across the tree on a new theme (S13)', ()
       expect(strongest).toBeGreaterThan(0.25);
       // And the theme on the tree changes on the same frame the band starts.
       expect(lookAt(cue.frame).theme).not.toBe(lookAt(cue.frame - 1).theme);
+    }
+  });
+});
+
+describe('the colour wheel, its beam, the foil and the star in the studio (S15)', () => {
+  const s15 = shot('S15');
+  // The draft's own helpers, word for word (its util.js and film.js line 42, 51 and 58).
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const smooth = (x: number): number => { const u = clamp(x); return u * u * (3 - 2 * u); };
+  const WH = [[1, 0.22, 0.16], [1, 0.68, 0.16], [0.2, 1, 0.38], [0.25, 0.42, 1]] as const;
+  const wheelCol = (t: number): number[] => {
+    const p = t / 0.5 + 1e-4, i = Math.floor(p), k = smooth(clamp((p - i - 0.72) / 0.28));
+    return [0, 1, 2].map((c) => WH[i % 4]![c]! + (WH[(i + 1) % 4]![c]! - WH[i % 4]![c]!) * k);
+  };
+  const hit = (x: number, x0: number, k: number): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    const line = draftCase('S15');
+    expect(line).toContain(`st.beam = 1 + ${STUDIO_WIDE.beamFlare} * hit(lt, ${STUDIO_WIDE.beamAfter}, ${STUDIO_WIDE.beamRate}); st.fx = { foil: ${STUDIO_WIDE.foil}, star: ${STUDIO_WIDE.star}, wheelFlare: ${STUDIO_WIDE.wheelFlare} };`);
+    expect(line).toContain('st.wheel = wheelCol(t);');
+    expect(draft).toContain(`const WH = ${JSON.stringify(WHEEL.colours).replace(/,/g, ', ')};`);
+    expect(draft).toContain(`function wheelCol(t) { const p = t / ${WHEEL.seconds} + 1e-4, i = Math.floor(p), k = smooth(clamp((p - i - ${WHEEL.hold}) / ${(1 - WHEEL.hold).toFixed(2)})); return mix3(WH[i % 4], WH[(i + 1) % 4], k); }`);
+    expect(draft).toContain('const hit = (x, x0, k = 8) => x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k);');
+    // The beam's standing strength is 1 in the draft, on every shot that does not say otherwise.
+    expect(draft).toMatch(/aura: 0\.5, haze: 0\.5, beam: 1, bulbPop: 1, fx: \{\} \};/);
+    // The draft's S15 is the cut's: 2 s from bar 25, and the cut's S15 starts 48 s in and runs 2 s.
+    expect(s15.startFrame / fps).toBe((25 - 1) * 4 * beat);
+    expect(s15.frames).toBe(2 * fps);
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of S15, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      expect([...fx.wheel, fx.beamFlare, fx.wheelFlare, fx.foil].every(Number.isFinite), `frame ${f}`).toBe(true);
+      if (f >= s15.startFrame && f < s15.endFrame) {
+        // The draft's own sums, word for word: the wheel by the film's seconds, the beam by the shot's.
+        const t = f / fps;
+        const lt = (f - s15.startFrame) / fps;
+        const wheel = wheelCol(t);
+        for (const c of [0, 1, 2]) expect(fx.wheel[c], `frame ${f}, colour ${c}`).toBeCloseTo(wheel[c]!, 12);
+        expect(fx.beamFlare, `frame ${f}`).toBeCloseTo(1 + 0.9 * hit(lt, 0.2, 4) - 1, 12);
+        expect(fx.wheelFlare, `frame ${f}`).toBe(1);
+        expect(fx.foil, `frame ${f}`).toBe(1.4);
+      } else {
+        expect([fx.wheel, fx.beamFlare, fx.wheelFlare, fx.foil], `frame ${f}`).toEqual([[0, 0, 0], 0, 0, 0]);
+      }
+    }
+  });
+
+  it('flares the beam as the whip pan lands, a fifth of a second in, and lets it die away', () => {
+    // A fifth of a second is 6 frames at 30 a second: nothing before it, 0.9 on it, less on every frame after.
+    expect(0.2 * fps).toBeCloseTo(6, 12);
+    for (let f = s15.startFrame; f < s15.startFrame + 6; f += 1) expect(lookAt(f).fx.beamFlare, `frame ${f}`).toBe(0);
+    expect(lookAt(s15.startFrame + 6).fx.beamFlare).toBeCloseTo(0.9, 9);
+    for (let f = s15.startFrame + 7; f < s15.endFrame; f += 1) expect(lookAt(f).fx.beamFlare, `frame ${f}`).toBeLessThan(lookAt(f - 1).fx.beamFlare);
+    // At the shot's last frame, 1.8 s less a frame after the flare: 0.9 exp(-4 (59 - 6) / 30), under a thousandth.
+    expect(lookAt(s15.endFrame - 1).fx.beamFlare).toBeCloseTo(0.9 * Math.exp((-4 * 53) / 30), 12);
+    expect(lookAt(s15.endFrame - 1).fx.beamFlare).toBeLessThan(0.001);
+  });
+
+  it('turns the wheel through its four colours, half a second each: red, amber, green, blue', () => {
+    // S15 starts 48 s in, a whole number of half seconds: 96 of them, and 96 is 0 round four, so the wheel is on red.
+    expect(s15.startFrame / fps / 0.5).toBe(96);
+    const half = 0.5 * fps;
+    expect(half).toBe(15);
+    for (let n = 0; n < 4; n += 1) {
+      // Held for 0.72 of the half second: 10.8 frames, so on frames 0 to 10 of each the colour is the wheel's own.
+      for (let k = 0; k <= 10; k += 1) {
+        const got = lookAt(s15.startFrame + n * half + k).fx.wheel;
+        for (const c of [0, 1, 2]) expect(got[c], `colour ${n}, frame ${k}`).toBeCloseTo(WH[n]![c]!, 12);
+      }
+      // Then it eases to the next: on frames 11 to 14 every part lies between the two colours, ends counted.
+      for (let k = 11; k <= 14; k += 1) {
+        const got = lookAt(s15.startFrame + n * half + k).fx.wheel;
+        for (const c of [0, 1, 2]) {
+          const [lo, hi] = [WH[n]![c]!, WH[(n + 1) % 4]![c]!].sort((x, y) => x - y) as [number, number];
+          expect(got[c], `colour ${n}, frame ${k}`).toBeGreaterThanOrEqual(lo - 1e-12);
+          expect(got[c], `colour ${n}, frame ${k}`).toBeLessThanOrEqual(hi + 1e-12);
+        }
+        expect(got).not.toEqual([...WH[n]!]);
+      }
     }
   });
 });

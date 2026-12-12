@@ -112,6 +112,17 @@ export interface LookFx {
   wipe: number;
   /** S13, where that band stands across the tree, 0 at its left to 1 at its right (the draft's `fx.wipe.u`). */
   wipeAt: number;
+  /**
+   * S15, the colour wheel's colour as red, green and blue from 0 to 1 (the draft's `st.wheel`); black where the wheel
+   * is not in the shot.
+   */
+  wheel: [number, number, number];
+  /** S15, the flare of the wheel's beam as the whip pan lands, over its standing strength of 1 (the draft's `st.beam - 1`). */
+  beamFlare: number;
+  /** S15, the glow and the streak at the colour wheel, with the streaks at the two spots above (the draft's `fx.wheelFlare`). */
+  wheelFlare: number;
+  /** S15, the sparkle of the foil needles over the whole tree: its strength (the draft's `fx.foil`). */
+  foil: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -149,6 +160,30 @@ export const POPS = { share: 1, seconds: 0.36 } as const;
  * `seconds`, with a strength of `strength` at the middle of its way that rises and falls as the sine of a half turn.
  */
 export const WIPE = { seconds: 0.45, strength: 0.26 } as const;
+
+/**
+ * The colour wheel of the studio, as the approved draft has it (film.js, `WH` and `wheelCol`): it shows each of its
+ * four `colours` for `seconds` of the film, in this order and round again from the film's start, holding the colour
+ * for `hold` of that time and easing to the next over the rest.
+ */
+export const WHEEL = { colours: [[1, 0.22, 0.16], [1, 0.68, 0.16], [0.2, 1, 0.38], [0.25, 0.42, 1]], seconds: 0.5, hold: 0.72 } as const;
+
+/** The wheel's colour at a second of the film: red, green and blue from 0 to 1. The draft's `wheelCol`, sum for sum. */
+export function wheelColour(seconds: number): [number, number, number] {
+  const p = seconds / WHEEL.seconds + 1e-4;
+  const i = Math.floor(p);
+  const k = smooth((p - i - WHEEL.hold) / (1 - WHEEL.hold));
+  const from = WHEEL.colours[i % WHEEL.colours.length]!;
+  const to = WHEEL.colours[(i + 1) % WHEEL.colours.length]!;
+  return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k];
+}
+
+/**
+ * The wide shot of the aluminum tree in the studio, S15, as the approved draft has it (film.js, case 'S15'): the
+ * wheel's beam flares by `beamFlare` at `beamAfter` seconds into the shot, as the whip pan lands, dying at `beamRate`
+ * a second; the foil sparkles at `foil`, the star's rays stand at `star` and the wheel's own glow at `wheelFlare`.
+ */
+export const STUDIO_WIDE = { beamFlare: 0.9, beamAfter: 0.2, beamRate: 4, foil: 1.4, star: 1, wheelFlare: 1 } as const;
 
 /** How fast the photo's white flash dies away, a second: the approved Film Draft 02's own rate (its film.js). */
 export const PHOTO_FLASH_RATE = 9;
@@ -253,7 +288,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -401,6 +436,19 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     case 'S16':
       look.theme = themeOfRoom(look.room);
       look.flash = shot.code === 'S15' ? 0.3 * decay(ageOf(0), 6) : 0;
+      if (shot.code === 'S15') {
+        // The wheel's colour, its beam's flare as the pan lands, its glow, the foil's sparkle and the star's rays
+        // (STUDIO_WIDE). The star seated in S09: its rays stand whole here and its burst has long died away.
+        const now = shot.startFrame / fps + local;
+        const seated = now - (timeline.shots.find((x) => x.code === 'S09')?.cues[1]?.frame ?? shot.startFrame) / fps;
+        look.fx.wheel = wheelColour(now);
+        look.fx.beamFlare = local < STUDIO_WIDE.beamAfter - 1e-9 ? 0 : STUDIO_WIDE.beamFlare * exact.exp(-(local - STUDIO_WIDE.beamAfter) * STUDIO_WIDE.beamRate);
+        look.fx.wheelFlare = STUDIO_WIDE.wheelFlare;
+        look.fx.foil = STUDIO_WIDE.foil;
+        look.fx.star = STUDIO_WIDE.star * smooth(seated / STAR_RAYS.rise);
+        look.fx.starBurst = STAR_RAYS.burst * exact.exp(-STAR_RAYS.burstRate * seated);
+        look.fx.starTurn = STAR_RAYS.turn + STAR_RAYS.turnRate * now;
+      }
       break;
     case 'S17':
       look.theme = cabinTheme();
