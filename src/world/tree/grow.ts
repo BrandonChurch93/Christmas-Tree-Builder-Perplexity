@@ -112,9 +112,10 @@ export interface SpeciesRule {
    * leader goes on and two side shoots leave, and every year's growth is one straight shoot. year is a year's
    * growth of a limb in metres; years the fewest and the most a limb shows; angle the side shoots' angle off the
    * leader in degrees and sway how far it varies; lead and side the length of the next leader and of a side shoot
-   * as shares of the shoot before; least the shortest shoot that still forks; up how much each new shoot turns up.
+   * as shares of the shoot before; least the shortest shoot that still forks; up how much each new shoot turns up;
+   * green how many years a shoot keeps its needles (older growth is bare wood); deep the most years a side shoot goes on.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -247,16 +248,19 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
   const years = Math.max(forks.years[0]!, Math.min(forks.years[1]!, Math.round(length / forks.year)));
   const places = rule.hangAlong ?? 1;
   // One year's growth: a straight shoot with its needles, and something can hang under it.
-  const shoot = (a: Vec, b: Vec, wood: number): void => {
+  // Older growth has shed its needles and is bare wood, as inside a fir's crown.
+  const shoot = (a: Vec, b: Vec, wood: number, age: number): void => {
     const d = sub(b, a);
-    lists.twig(a, d, exact.hypot(d[0], d[1], d[2]));
     if (wood > 0) lists.limb(a, b, wood, wood * 0.8);
+    if (age > forks.green) return;
+    lists.twig(a, d, exact.hypot(d[0], d[1], d[2]));
     for (let h = 0; h < places; h += 1) {
       const w = (h + 0.5) / places;
       lists.twigHooks.push(lerp(a[0], b[0], w), lerp(a[1], b[1], w) - HANG_DROP, lerp(a[2], b[2], w));
     }
   };
-  const turnedUp = (d: Vec): Vec => unit([d[0], d[1] + forks.up, d[2]]);
+  // Only the youngest shoot turns up, at the tip; older growth keeps the slope of the limb it left.
+  const turnedUp = (d: Vec, left: number): Vec => (left > 0 ? d : unit([d[0], d[1] + forks.up, d[2]]));
   // The two side shoots at a node, left and right of the shoot that ends there, in the flat of the limb.
   const sides = (b: Vec, dir: Vec, len: number, left: number): void => {
     const flat = unit([-dir[2], 0, dir[0]]);
@@ -264,24 +268,25 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
       const angle = (forks.angle + rule.jitter * rng.range(-forks.sway, forks.sway)) * RAD;
       const c = exact.cos(angle);
       const s = exact.sin(angle) * hand;
-      grow(b, turnedUp([dir[0] * c + flat[0] * s, dir[1] * c, dir[2] * c + flat[2] * s]), len * forks.side * (1 + rule.jitter * rng.range(-0.15, 0.15)), left);
+      grow(b, turnedUp(unit([dir[0] * c + flat[0] * s, dir[1], dir[2] * c + flat[2] * s]), left), len * forks.side * (1 + rule.jitter * rng.range(-0.15, 0.15)), left);
     }
   };
   // A shoot off a node, and what grew from its own tip in the years after.
   const grow = (a: Vec, dir: Vec, len: number, left: number): void => {
     const b = add(a, dir, len);
-    shoot(a, b, left > 0 ? thick * 0.3 : 0);
+    shoot(a, b, left > 0 ? thick * 0.3 : 0, left);
     if (left <= 0 || len * forks.side < forks.least) return;
     lists.hook(b);
-    grow(b, turnedUp(dir), len * forks.lead, left - 1);
+    grow(b, turnedUp(dir, left - 1), len * forks.lead, left - 1);
     sides(b, dir, len, left - 1);
   };
   for (let j = 0; j < years; j += 1) {
     const a = at(j / years);
     const b = at((j + 1) / years);
-    shoot(a, b, lerp(thick, thick * 0.3, j / years));
+    shoot(a, b, lerp(thick, thick * 0.3, j / years), years - 1 - j);
     lists.hook(b);
-    if (j + 1 < years) sides(b, unit(sub(b, a)), length / years, years - j - 2);
+    // A side shoot goes on growing for as many years as its node is old, up to the rule's most.
+    if (j + 1 < years) sides(b, unit(sub(b, a)), length / years, Math.min(forks.deep, years - j - 2));
   }
 }
 
@@ -447,7 +452,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   const known = species in SPECIES_RULES ? species : 'fraser';
   // The look switch chooses the Fraser fir's growth, here and nowhere else, so Node and the page grow the same tree.
   // A real Fraser fir's limbs fork at their nodes where that is asked for.
-  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
+  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
   const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
   const rng = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
@@ -463,11 +468,12 @@ export function growTree(species: string, heightFt: number, seed: number, forked
 
   // The outline while growing: a skirt that hangs straight down below the lowest whorl, never less than a hand's width.
   const widest = rule.widest;
-  const outline = (y: number): number => {
+  const outline = (y: number, whole = false): number => {
     if (rule.outlineBy) {
-      // A limb ends inside the outline by what its twigs reach beyond its tip.
+      // A limb ends inside the outline by what its twigs reach beyond its tip. A limb that forks ends in its own
+      // last shoot, so it runs the whole way out.
       const out = readOff(rule.outlineBy, y / height) * height;
-      const inside = rule.limbInside ? Math.min(rule.limbInside[0], rule.limbInside[1] * out) : 0;
+      const inside = rule.limbInside && !whole ? Math.min(rule.limbInside[0], rule.limbInside[1] * out) : 0;
       return Math.max(0.04, out - inside);
     }
     const t = Math.min(1, Math.max(0, (y - lowest) / (height - lowest)));
@@ -503,8 +509,9 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       // A limb that bends ends where a straight one would, less its fall to the skirt's edge, and leaves the trunk steeper.
       const own = hang && bend > 0 ? 1 + hang.stray * rng.range(-1, 1) : 1;
       const sink = fall * bend * own;
-      let tipReach = outline(y);
-      for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + exact.tan(lift) * tipReach - sink);
+      const whole = rule.forks !== undefined && !(rule.shootsAbove !== undefined && y > rule.shootsAbove * height);
+      let tipReach = outline(y, whole);
+      for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + exact.tan(lift) * tipReach - sink, whole);
       tipReach *= 1 + rule.jitter * (rule.reachJitter ? rng.range(rule.reachJitter[0], rule.reachJitter[1]) : rng.range(-0.12, 0.08));
       if (rule.droop && hangs > 0) tipReach *= 1 - rule.droop[2] * hangs * rng.range(0, 1);
       // A hanging limb sweeps down to the skirt's edge and no lower, and its tip does not turn up again.
@@ -528,8 +535,9 @@ export function growTree(species: string, heightFt: number, seed: number, forked
         const angle = rng.range(0, Math.PI * 2);
         const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
         const sink = fall * bend;
-        let tipReach = outline(yb);
-        for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yb + exact.tan(lift) * tipReach - sink);
+        const whole = rule.forks !== undefined && !(rule.shootsAbove !== undefined && yb > rule.shootsAbove * height);
+        let tipReach = outline(yb, whole);
+        for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yb + exact.tan(lift) * tipReach - sink, whole);
         tipReach *= (rule.betweenReach ?? 0.6) * (1 + rule.jitter * rng.range(-0.25, 0.25));
         // A limb between whorls bends as the whorl under it does.
         const leave = hang && bend > 0 ? lift + hang.leave * bend * RAD : lift;
