@@ -26,9 +26,195 @@ export function loaderStage(percent: number): string {
   return text;
 }
 
-/** How many of `bulbs` are lit at a share of the loading. */
+/** Float dust: a value that should be a whole number of bulbs or of per cent is not read one short. */
+const DUST = 1e-6;
+
+/** How many of `bulbs` are lit at a share of the loading: the whole bulbs of that share, so no bulb is lit early. */
 export function litBulbs(percent: number, bulbs: number): number {
-  return Math.round((Math.min(100, Math.max(0, percent)) / 100) * bulbs);
+  return Math.floor((Math.min(100, Math.max(0, percent)) / 100) * bulbs + DUST);
+}
+
+/** The number drawn at a share of the loading: its whole per cent, never one above. */
+export function shownPercent(percent: number): number {
+  return Math.floor(Math.min(100, Math.max(0, percent)) + DUST);
+}
+
+/**
+ * The steps of the loading in their order in time, and the mark each one gives. A mark is reached when its own step
+ * and every step before it are done, so the number never says more than has happened. The marks are the numbers at
+ * which the line under the number changes (copy.loader.stages), and 100.
+ */
+export const LOAD_STEPS = ['script', 'built', 'faces', 'light', 'frames'] as const;
+export type LoadStep = (typeof LOAD_STEPS)[number];
+export const LOAD_MARKS: Readonly<Record<LoadStep, number>> = { script: 22, built: 48, faces: 74, light: 92, frames: 100 };
+
+/** The mark reached with these steps done: that of the last step in an unbroken row from the first. */
+export function reachedMark(done: ReadonlySet<LoadStep>): number {
+  let mark = 0;
+  for (const step of LOAD_STEPS) {
+    if (!done.has(step)) break;
+    mark = LOAD_MARKS[step];
+  }
+  return mark;
+}
+
+/**
+ * How long the value takes to light one more bulb on its way to a reached mark, in milliseconds. The time is the
+ * clock's, not a count of turns: on a page whose frames are long the bulbs due by then are lit together, so the
+ * travel never lasts longer than a bulb's time for each bulb.
+ */
+export const BULB_MS = 30;
+
+/** The next stop of a value on its way to `mark`: the next whole bulb of a strand of `bulbs`, or the mark if nearer. */
+export function nextStop(value: number, mark: number, bulbs: number): number {
+  if (value >= mark) return value;
+  if (bulbs <= 0) return mark;
+  return Math.min(mark, ((litBulbs(value, bulbs) + 1) * 100) / bulbs);
+}
+
+/** The time now in milliseconds, a wait and its way to be called off; the page's own by default. */
+export interface LoaderClock {
+  now(): number;
+  later(run: () => void, ms: number): number;
+  drop(id: number): void;
+}
+
+export interface LoaderRun {
+  /** The nodes the value is drawn on (the element that holds #strand, #pct and #status), or null for none. */
+  bind(root: HTMLElement | null): void;
+  /** A step is done. The value travels to the mark reached, a bulb every BULB_MS; with reduced motion it jumps. */
+  reach(step: LoadStep): void;
+  /** A step could not be done: its mark and every mark after it are never reached, whatever is done later. */
+  fail(step: LoadStep): void;
+  /** For review: the value is put at this share at once and stays, whatever is reached after. */
+  hold(percent: number): void;
+  /** The value now, from 0 to 100. Bulbs, number, line and star are all drawn from it. */
+  value(): number;
+  /** The mark reached now. */
+  mark(): number;
+  /** The step that failed, or null. */
+  failed(): LoadStep | null;
+  /** Calls `then` once the value is at rest on its mark: at once when it is there already. */
+  settled(then: () => void): void;
+  /** Draws the value again (the strand was built again for another window). */
+  draw(): void;
+  /** Calls off the travel. Nothing waits after this. */
+  stop(): void;
+}
+
+/**
+ * One value for the whole preloader. The steps of the loading are told to it as they are done; it travels to the mark
+ * they reach and never goes back, and what is drawn (bulbs lit, number, line, star) is read from that one value.
+ */
+export function createLoaderRun(clock?: LoaderClock, calm?: () => boolean): LoaderRun {
+  const wait: LoaderClock = clock ?? { now: () => performance.now(), later: (run, ms) => window.setTimeout(run, ms), drop: (id) => window.clearTimeout(id) };
+  const still = calm ?? ((): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const done = new Set<LoadStep>();
+  let failed: LoadStep | null = null;
+  let root: HTMLElement | null = null;
+  let value = 0;
+  let held = false;
+  let timer = 0;
+  let waits = false;
+  // The time the bulb lit last was due.
+  let due = 0;
+  let after: (() => void)[] = [];
+  const mark = (): number => reachedMark(done);
+  const bulbs = (): number => root?.querySelectorAll('#strand .bulb').length ?? 0;
+  const draw = (): void => {
+    if (root) showProgress(root, value);
+  };
+  const rest = (): void => {
+    const calls = after;
+    after = [];
+    for (const call of calls) call();
+  };
+  const step = (first: boolean): void => {
+    waits = false;
+    if (held) return;
+    if (root && !still()) {
+      // One bulb as the travel begins, then as many as the clock says are due: one where the wait was kept, more
+      // where the page was busy for longer than a bulb's time.
+      const now = wait.now();
+      const bulbsDue = first ? 1 : Math.max(1, Math.floor((now - due) / BULB_MS + DUST));
+      due = first ? now : due + bulbsDue * BULB_MS;
+      for (let k = 0; k < bulbsDue && value < mark(); k++) value = nextStop(value, mark(), bulbs());
+    } else {
+      // With nothing to draw on, or with reduced motion, there is no travel: the value is the mark.
+      value = Math.max(value, mark());
+    }
+    draw();
+    if (value < mark()) {
+      waits = true;
+      timer = wait.later(() => step(false), BULB_MS);
+    } else rest();
+  };
+  const go = (): void => {
+    if (held || waits) return;
+    if (value < mark()) step(true);
+    else rest();
+  };
+  return {
+    bind(to) {
+      root = to;
+      draw();
+    },
+    reach(s) {
+      // A step after a failed one is never counted, so a failed step never gives the marks past it.
+      if (failed !== null && LOAD_STEPS.indexOf(s) >= LOAD_STEPS.indexOf(failed)) return;
+      done.add(s);
+      go();
+    },
+    fail(s) {
+      if (failed === null || LOAD_STEPS.indexOf(s) < LOAD_STEPS.indexOf(failed)) failed = s;
+      for (const later of LOAD_STEPS.slice(LOAD_STEPS.indexOf(failed))) done.delete(later);
+    },
+    hold(percent) {
+      held = true;
+      if (waits) wait.drop(timer);
+      waits = false;
+      value = Math.min(100, Math.max(0, percent));
+      draw();
+      rest();
+    },
+    value: () => value,
+    mark,
+    failed: () => failed,
+    settled(then) {
+      if (!waits) then();
+      else after.push(then);
+    },
+    draw,
+    stop() {
+      if (waits) wait.drop(timer);
+      waits = false;
+      after = [];
+    },
+  };
+}
+
+/** The run of each preloader that stands in a page, by its own node: the one begun before the interface is mounted. */
+const RUNS = new WeakMap<Element, LoaderRun>();
+
+/**
+ * The run of the preloader that stands in the page from the first paint (stoodHtml), made at the first call and bound
+ * to its nodes. Null where no preloader stands: the capture, autopilot and probe pages and the test scene.
+ */
+export function standingRun(doc: Document): LoaderRun | null {
+  const loader = doc.querySelector('#app > #loader');
+  if (!loader) return null;
+  let run = RUNS.get(loader);
+  if (!run) {
+    run = createLoaderRun();
+    run.bind(loader as HTMLElement);
+    RUNS.set(loader, run);
+  }
+  return run;
+}
+
+/** The run of a preloader's node if one was begun on it, or a new one. */
+export function runOf(loader: Element | null): LoaderRun {
+  return (loader && RUNS.get(loader)) || createLoaderRun();
 }
 
 /** The two strands: the phone's is narrower and shorter and has fewer bulbs. */
@@ -133,8 +319,11 @@ export function showProgress(root: HTMLElement, percent: number): void {
     b.classList.toggle('head', i === lit - 1 && percent < 100);
   });
   strand.querySelector('.star')?.classList.toggle('on', percent >= 100);
+  // The number is the value's whole per cent and the line is that number's, so the three never disagree.
+  const shown = shownPercent(percent);
   const pct = root.querySelector('#pct');
-  if (pct) pct.textContent = String(Math.round(percent));
+  if (pct && pct.textContent !== String(shown)) pct.textContent = String(shown);
   const status = root.querySelector('#status');
-  if (status) status.textContent = loaderStage(percent);
+  const line = loaderStage(shown);
+  if (status && status.textContent !== line) status.textContent = line;
 }

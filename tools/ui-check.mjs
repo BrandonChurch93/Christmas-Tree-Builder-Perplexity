@@ -1929,7 +1929,7 @@ const SLOW_STAND_MS = 100;
 // Text files go over the line gzipped in the packed case, as the host sends them. The faces are packed already.
 const SLOW_PACKED = new Set(['.html', '.js', '.css', '.json', '.svg']);
 
-async function slowSeen(names, cases) {
+async function slowSeen(names, cases, room = false) {
   const { chromium } = await import('playwright');
   const { dist } = await import('./lib/browser.mjs');
   const { createServer } = await import('node:http');
@@ -1962,6 +1962,15 @@ async function slowSeen(names, cases) {
   const stages = [...copyText.matchAll(/\{ from: (\d+), text: '([^']+)' \}/g)].map((m) => ({ from: Number(m[1]), text: m[2] }));
   const readyWord = /ready: '([^']+)'/.exec(copyText)?.[1] ?? '';
   const lineOf = (n) => (n >= 100 ? readyWord : stages.reduce((text, s) => (n >= s.from ? s.text : text), stages[0]?.text ?? ''));
+  // The marks and the time of one bulb, read from the page's own source (src/ui/loader.ts).
+  const loaderText = readFileSync('src/ui/loader.ts', 'utf8');
+  const marksText = /LOAD_MARKS[^=]*= \{([^}]*)\}/.exec(loaderText)?.[1] ?? '';
+  const MARK = Object.fromEntries([...marksText.matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], Number(m[2])]));
+  const BULB = Number(/BULB_MS = (\d+)/.exec(loaderText)?.[1] ?? NaN);
+  // The address: the plain one, where the page draws the stand-in room and asks for no light sheet, or the one that
+  // builds the real living room and its four sheets.
+  const query = room ? '?look=room' : '';
+  const where = room ? 'address ?look=room' : 'the plain address';
   const browser = await chromium.launch({
     channel: 'chromium',
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
@@ -1970,7 +1979,7 @@ async function slowSeen(names, cases) {
     for (const name of names) {
       for (const packed of cases) {
         const [width, height] = SIZES[name];
-        const at = `${name} ${width} by ${height}, bytes ${packed ? 'packed' : 'not packed'}`;
+        const at = `${name} ${width} by ${height}, bytes ${packed ? 'packed' : 'not packed'}, ${where}`;
         const sent = [];
         const site = await serve(packed, sent);
         const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -1984,7 +1993,27 @@ async function slowSeen(names, cases) {
           const log = [];
           let last = '';
           let frames = 0;
-          window.__SLOW = { log, frames: () => frames };
+          // What the page sets on the preloader, at every change and not only in the frames made: on a machine whose
+          // frames are long a value can come and go between two of them.
+          const sets = [];
+          let lastSet = '';
+          window.__SLOW = { log, sets, frames: () => frames };
+          new MutationObserver(() => {
+            const l = document.getElementById('loader');
+            if (!l) return;
+            const now = {
+              out: l.classList.contains('out'),
+              mounted: !!document.querySelector('#app > #panel'),
+              pct: l.querySelector('#pct')?.textContent ?? null,
+              lit: l.querySelectorAll('.bulb.on').length,
+              bulbs: l.querySelectorAll('.bulb').length,
+              star: !!l.querySelector('.star.on'),
+              status: l.querySelector('#status')?.textContent ?? null,
+              faces: [...document.fonts].filter((f) => f.status === 'loaded').length,
+            };
+            const s = JSON.stringify(now);
+            if (s !== lastSet) { lastSet = s; sets.push({ t: Math.round(performance.now() * 10) / 10, ...now }); }
+          }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
           const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(' '); };
           const tick = () => {
             frames += 1;
@@ -2015,7 +2044,7 @@ async function slowSeen(names, cases) {
           requestAnimationFrame(tick);
         });
         const t0 = Date.now();
-        const going = page.goto(`${site.url}`, { waitUntil: 'commit' }).catch(() => null);
+        const going = page.goto(`${site.url}${query}`, { waitUntil: 'commit' }).catch(() => null);
         let gone = false;
         while (!gone && Date.now() - t0 < 30000) {
           await new Promise((ok) => setTimeout(ok, 400));
@@ -2026,6 +2055,7 @@ async function slowSeen(names, cases) {
         try {
           res = await page.evaluate(() => ({
             log: window.__SLOW.log,
+            sets: window.__SLOW.sets,
             frames: window.__SLOW.frames(),
             paint: Math.round(performance.getEntriesByType('paint').find((p) => p.name === 'first-paint')?.startTime ?? -1),
             files: performance.getEntriesByType('resource').map((r) => ({ name: r.name.replace(/^.*\//, ''), start: Math.round(r.startTime), end: Math.round(r.responseEnd) })),
@@ -2041,9 +2071,12 @@ async function slowSeen(names, cases) {
         const script = res?.files.find((f) => /^index-.*\.js$/.test(f.name));
         const onLine = sent.find((f) => /^index-.*\.js$/.test(f.name));
         const before = log.filter((f) => f.loader === 'there' && !f.mounted);
-        const stands = !!res && res.paint >= 0 && !!first && first.t <= res.paint + SLOW_STAND_MS && before.length > 0 && before.every((f) => f.pct === '0' && f.lit === 0 && f.status === lineOf(0));
+        // Before the mount the standing preloader shows 0 until the script is in, and never more than the script's mark.
+        const scriptIn = script ? script.end : Infinity;
+        const stands = !!res && res.paint >= 0 && !!first && first.t <= res.paint + SLOW_STAND_MS && before.length > 0
+          && before.every((f) => Number(f.pct) <= MARK.script && (f.t >= scriptIn || (f.pct === '0' && f.lit === 0 && f.status === lineOf(0))));
         check(
-          `${name}, ${packed ? 'packed' : 'not packed'}: under the slowed line the preloader stands within ${SLOW_STAND_MS} ms of the first paint, at 0 with its first line until the interface is mounted`,
+          `${name}, ${packed ? 'packed' : 'not packed'}: under the slowed line the preloader stands within ${SLOW_STAND_MS} ms of the first paint, at 0 with its first line until the script is in and at no more than ${MARK.script} until the interface is mounted`,
           stands,
           res
             ? `${at}: ${SLOW_LINE.down} bytes a second down, ${SLOW_LINE.latency} ms; first paint ${ms(res.paint)}; the preloader in a made frame from ${ms(first?.t)}${first && res.paint >= 0 ? ` (${first.t - res.paint} ms from the first paint, limit ${SLOW_STAND_MS})` : ''}; before the mount ${before.length} changes, numbers ${[...new Set(before.map((f) => f.pct))].join(', ') || 'none'}; the script ${onLine ? `${onLine.line} bytes on the line of ${onLine.raw}` : 'not sent'}${script ? `, ${ms(script.start)} to ${ms(script.end)}` : ''}; mounted ${ms(mount?.t)}; gone ${ms(end?.t)}; ${res.frames} frames made`
@@ -2066,27 +2099,46 @@ async function slowSeen(names, cases) {
           worded.length > 0 && early.length === 0 && part.length === 0 && moved.length === 0 && strands.length === 1,
           `${at}: the ground and the strand drawn from ${ms(there[0]?.t)}${bare.length ? ' with no word' : ' (no frame without words)'}; the words from ${ms(worded[0]?.t)}; ${early.length} changes with a word drawn and the four faces not in${early.length ? ` (first at ${ms(early[0].t)})` : ''}; ${part.length} with some words and not all; ${moved.length} words that changed size with the same text${moved.length ? ` (${moved.map((w) => `${w} ${sizes[WORDS.indexOf(w)].join(' and ') || 'never drawn'}`).join(', ')})` : ''}; the title ${sizes[1].join(' and ') || 'never drawn'}; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}${strands.length ? ` (${strands[0]})` : ''}`,
         );
-        // Today's marks (src/main.ts): above 0 only once the interface is mounted, 70 only once every face is in. The
-        // number never goes back, the bulbs lit are its share of the strand (litBulbs, src/ui/loader.ts), the star is
-        // lit only at 100 and the line is the number's own.
-        const drawn = log.filter((f) => f.pct !== null);
+        // The marks (src/ui/loader.ts), each read here from what the page shows from outside: above 0 only once the
+        // script is in, above the script's mark only once the interface is mounted, above the mount's only once every
+        // face is in, above the faces' only once every light sheet the page asked for has ended. The number never
+        // goes back; the bulbs lit and the number are one value (some value has that many whole bulbs and that whole
+        // per cent); no bulb is lit before its time by the clock; the star is lit only at 100; the line is the
+        // number's own; and where the preloader begins to go it reads 100 and the ready word. Read from every value
+        // the page sets, which is more than the frames made show.
+        const sets = (res?.sets ?? []).filter((f) => f.pct !== null && f.bulbs > 0);
+        const sheets = (res?.files ?? []).filter((f) => /^living-light-.*\.png$/.test(f.name));
+        const lightIn = sheets.length ? Math.max(...sheets.map((f) => f.end)) : -Infinity;
         const past = [];
         let high = -1;
-        for (const f of drawn) {
+        for (const f of sets) {
           const n = Number(f.pct);
           if (!Number.isFinite(n)) { past.push(`${ms(f.t)}: "${f.pct}" is no number`); continue; }
-          if (n > 0 && !f.mounted) past.push(`${ms(f.t)}: ${n} before the interface is mounted`);
-          if (n >= 70 && f.faces < 6) past.push(`${ms(f.t)}: ${n} with ${f.faces} of 6 faces in`);
+          if (n > 0 && f.t < scriptIn) past.push(`${ms(f.t)}: ${n} before the script is in (${ms(script?.end)})`);
+          if (n > MARK.script && !f.mounted) past.push(`${ms(f.t)}: ${n} before the interface is mounted`);
+          if (n > MARK.built && f.faces < 6) past.push(`${ms(f.t)}: ${n} with ${f.faces} of 6 faces in`);
+          if (n > MARK.faces && f.t < lightIn) past.push(`${ms(f.t)}: ${n} before the last light sheet ended (${ms(lightIn)})`);
           if (n < high) past.push(`${ms(f.t)}: ${n} after ${high}`);
-          if (f.lit !== Math.round((n / 100) * f.bulbs)) past.push(`${ms(f.t)}: ${f.lit} of ${f.bulbs} bulbs lit at ${n}`);
+          if (!((f.lit * 100) / f.bulbs < n + 1 && ((f.lit + 1) * 100) / f.bulbs > n)) past.push(`${ms(f.t)}: ${f.lit} of ${f.bulbs} bulbs lit at ${n}`);
+          // A bulb takes its time by the clock from the script's end, with one bulb free where a travel begins (five
+          // at most). The time of a value set inside a long turn of the page is read late here, so no closer bound
+          // is sound from outside; the clock by hand in tests/ui-loader.test.ts reads the pace bulb by bulb.
+          if (f.lit > 0 && f.lit > Math.floor((f.t - scriptIn) / BULB) + 5) past.push(`${ms(f.t)}: ${f.lit} bulbs lit ${Math.round(f.t - scriptIn)} ms after the script was in`);
           if (f.star !== (n >= 100)) past.push(`${ms(f.t)}: the star ${f.star ? 'lit' : 'unlit'} at ${n}`);
           if (f.status !== lineOf(n)) past.push(`${ms(f.t)}: "${f.status}" at ${n}`);
           high = Math.max(high, n);
         }
+        // The opening waits for the travel: where the preloader begins to go it reads 100 and the ready word.
+        const goes = sets.find((f) => f.out);
+        const whole = !!goes && goes.pct === '100' && goes.status === readyWord && goes.star === true && goes.lit === goes.bulbs;
+        const full = sets.find((f) => f.pct === '100');
+        const lit1 = sets.find((f) => f.lit > 0);
+        const stops = [MARK.script, MARK.built, MARK.faces, MARK.light].map((m) => { const on = sets.filter((f) => Number(f.pct) === m); return `${m} ${on.length ? `from ${ms(on[0].t)}` : 'not set'}`; }).join(', ');
+        const seen = [...new Set(log.filter((f) => f.pct !== null && f.loader === 'there').map((f) => f.pct))];
         check(
-          `${name}, ${packed ? 'packed' : 'not packed'}: no number is drawn past a reached mark, and the bulbs, the star and the line are the number's own`,
-          drawn.length > 0 && past.length === 0,
-          `${at}: numbers drawn ${[...new Set(drawn.map((f) => f.pct))].join(', ') || 'none'}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; the last drawn "${drawn.length ? drawn[drawn.length - 1].status : ''}"`,
+          `${name}, ${packed ? 'packed' : 'not packed'}: no number is set past a reached mark, the bulbs, the star and the line are the number's own, no bulb is lit before its ${BULB} ms from the script's end, and the preloader goes only from 100 and the ready word`,
+          sets.length > 0 && past.length === 0 && whole && Number.isFinite(BULB) && Object.keys(MARK).length === 5,
+          `${at}: ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${sheets.length} light sheets asked for${sheets.length ? `, the last ended ${ms(lightIn)}` : ''}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
         );
         check(`${name}, ${packed ? 'packed' : 'not packed'}: no page error under the slowed line`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? ` (${errors[0].slice(0, 160)})` : ''}`);
       }
@@ -2100,7 +2152,8 @@ if (process.argv.includes('--slow')) {
   const rest = process.argv.slice(process.argv.indexOf('--slow') + 1);
   const asked = rest.filter((a) => a in SIZES);
   const cases = rest.includes('packed') ? [true] : rest.includes('unpacked') ? [false] : [true, false];
-  await slowSeen(asked.length ? asked : ['laptop', 'phone'], cases);
+  // "room": the address that builds the real living room and asks for its four light sheets (?look=room).
+  await slowSeen(asked.length ? asked : ['laptop', 'phone'], cases, rest.includes('room'));
   finish();
 }
 

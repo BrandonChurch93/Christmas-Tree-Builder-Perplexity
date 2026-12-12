@@ -30,6 +30,8 @@ export const copy = {
       { from: 92, text: 'Finding the star' },
     ],
     ready: 'Ready',
+    /** Said in the notice once the page has opened, where the room's light could not be loaded. */
+    lightFailed: "The room's light did not load. Reload the page to try again.",
     percentSign: '%',
     tip: 'Turn the room lights out at any time to see your tree glow.',
   },

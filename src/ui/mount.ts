@@ -35,7 +35,7 @@ import { copy } from './copy';
 import { crossed, guideOf, insideGuide, type CornerMark } from './photo';
 import { icon } from './icons';
 import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea, type Layout } from './layout';
-import { buildStrand, loaderHtml, showProgress } from './loader';
+import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
@@ -98,10 +98,19 @@ export interface UiHost {
 
 export interface Ui {
   root: HTMLElement;
-  /** A share of the loading, from 0 to 100. */
+  /**
+   * A step of the loading is done (src/ui/loader.ts): the preloader travels to the mark reached, which is that of the
+   * last step done with every step before it. `ok` false: the step could not be done; its mark and the marks after
+   * it are never drawn, and a failed light of the room is said in the notice once the page has opened.
+   */
+  reach(step: LoadStep, ok?: boolean): void;
+  /** For review: the preloader is put at this share of the loading at once, from 0 to 100, and held there. */
   progress(percent: number): void;
-  /** Loading is over: the preloader fades and the interface opens. */
-  open(): void;
+  /**
+   * Loading is over: once the preloader has travelled to its mark and stood there for `rest` milliseconds, it fades
+   * and the interface opens.
+   */
+  open(rest?: number): void;
   /** Once a frame: what the view changed without a control (a gesture, a fade) is drawn. */
   frame(): void;
   /** Everything drawn again from the host's design and view, at once. `tag`: the words on the selection tag, for the film. */
@@ -212,6 +221,11 @@ export function mountUi(host: UiHost): Ui {
   const win = (): { width: number; height: number } => host.film ?? { width: innerWidth, height: innerHeight };
   let layout: Layout = pickLayout(win().width, win().height);
   let loading = true;
+  // The one value of the preloader. The one begun on the standing preloader before the mount is taken over as it is.
+  const run = runOf(kept);
+  let opening = false;
+  let openTimer = 0;
+  let goneTimer = 0;
   let busy: Busy = new Map();
   /** The cards that can wait on a load, by the action and value the panel gives them, each with the name it draws. */
   const plain = (list: readonly string[]): { id: string; name: string }[] => list.map((n) => ({ id: n, name: n }));
@@ -231,7 +245,6 @@ export function mountUi(host: UiHost): Ui {
   };
   // The words the film puts on the selection tag in place of the ornament's own.
   let filmTag: string | null = null;
-  let percent = 0;
   let cause: Cause = 'edit';
   let turn = 0;
   // Move or Copy pressed on the tag: the next click on the tree moves that ornament there, or hangs one like it.
@@ -1517,7 +1530,7 @@ export function mountUi(host: UiHost): Ui {
       setLayout();
       if (loading) {
         buildStrand($('#strand'), layout);
-        showProgress(app, percent);
+        run.draw();
       }
       drawn = '';
       drawView(true);
@@ -1555,24 +1568,41 @@ export function mountUi(host: UiHost): Ui {
     app.style.height = `${host.film.height}px`;
   } else {
     buildStrand($('#strand'), layout);
-    showProgress(app, 0);
+    run.bind($('#loader'));
   }
   void panel;
 
   return {
     root: app,
-    progress(p) {
-      percent = p;
-      showProgress(app, p);
+    reach(step, ok = true) {
+      if (!ok) return run.fail(step);
+      // Nothing is mounted before the script is in: a page that made its own preloader here counts that step now.
+      if (step !== 'script') run.reach('script');
+      run.reach(step);
     },
-    open() {
-      if (!loading) return;
-      loading = false;
-      const loader = $('#loader');
-      loader.style.display = 'grid';
-      drawView(true);
-      loader.classList.add('out');
-      window.setTimeout(() => loader.remove(), 950);
+    progress(p) {
+      run.hold(p);
+    },
+    open(rest = 0) {
+      if (!loading || opening) return;
+      opening = true;
+      const fade = (): void => {
+        loading = false;
+        const loader = $('#loader');
+        loader.style.display = 'grid';
+        drawView(true);
+        loader.classList.add('out');
+        goneTimer = window.setTimeout(() => {
+          loader.remove();
+          // The room's light did not come: the page is open, and the visitor is told once the preloader has gone.
+          if (run.failed() === 'light') say(copy.loader.lightFailed);
+        }, 950);
+      };
+      // The opening waits for the travel: the last bulb is lit before the preloader goes.
+      run.settled(() => {
+        if (rest > 0) openTimer = window.setTimeout(fade, rest);
+        else fade();
+      });
     },
     frame() {
       if (!loading) drawView();
@@ -1636,6 +1666,9 @@ export function mountUi(host: UiHost): Ui {
     },
     dispose() {
       noticeOff();
+      run.stop();
+      window.clearTimeout(openTimer);
+      window.clearTimeout(goneTimer);
       for (const t of capTimers) window.clearTimeout(t);
       stop();
       app.removeEventListener('click', onClick);
