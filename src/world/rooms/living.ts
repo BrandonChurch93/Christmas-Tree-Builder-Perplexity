@@ -10,7 +10,7 @@ import { piecesOf, turnGroup } from './pieces';
 import { fromTrunk, ROOM_SIZE, roomTurn, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { pow } from '../../core/exact';
 import { hash01 } from '../../core/random';
-import { layFieldstone } from './fieldstone';
+import { layFieldstone, type FaceRule } from './fieldstone';
 import { lightKey, lightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
@@ -76,10 +76,14 @@ uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uBrickFire, uSheen;
+uniform float uBoard, uGloss, uBrickFire, uBrickRoom, uSheen;
+// The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
+uniform vec3 uCandleAt[4];
+uniform vec3 uCandleCol;
+uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
-uniform float uBaked, uSheetSide, uRake;
+uniform float uBaked, uSheetSide, uRake, uStoneBump;
 uniform vec4 uSheetRange, uSheetGain, uBreast;
 uniform vec3 uRegAt[9];
 uniform vec3 uRegU[9];
@@ -166,7 +170,7 @@ void main() {
     // A fieldstone: real relief carries its shape, this is its own tone and its fine surface.
     float rough = fbm(uv * 11.0);
     albedo = vTint * (0.7 + 0.6 * rough) * (0.85 + 0.3 * fbm(uv * 47.0));
-    height = rough + 0.5 * fbm(uv * 60.0); bump = 0.006;
+    height = rough + 0.5 * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
@@ -221,7 +225,9 @@ void main() {
   vec3 a = vec3(0.0), s = vec3(0.0);
   shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
   shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
-  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps; spec += s * uLamps;
+  // The firebox stands in its own shadow: of the room's other light it takes a share only.
+  float inRoom = uKind == 3 ? uBrickRoom : 1.0;
+  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
   // Layer 2, the fire: it shines out of the firebox's mouth, and wavers.
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
@@ -233,11 +239,11 @@ void main() {
   a = vec3(0.0); s = vec3(0.0);
   shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
   float inward = smoothstep(0.0, 0.5, dot(normalize(p - uWinAt), uWinIn));
-  lit += (a * inward + uWinBounce) * uWindow; spec += s * inward * uWindow;
+  lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
-  lit += a * uTree; spec += s * uTree;
+  lit += a * uTree * inRoom; spec += s * uTree * inRoom;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
@@ -260,6 +266,19 @@ void main() {
       + eL * eL * uSheetRange.z * uSheetGain.z * uSheetLampTint * uLamps * soft
       + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
     shade = 1.0;
+  }
+  // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
+  // and they are out when the lamps are out.
+  if (uCandleReach > 0.0 && uLamps > 0.0) {
+    vec3 c = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec3 d = uCandleAt[i] - p;
+      float far = length(d);
+      float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
+      // The mantel shades what lies under it: a candle lights only what stands above the mantel's top.
+      c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.2, -0.15, p.y - uCandleAt[i].y);
+    }
+    lit += c * uCandleCol * uLamps * shade;
   }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
@@ -381,6 +400,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
+  // The mantel's candles: four along its top, their flames so far above it.
+  const mantelBox = plan.boxes.find((b) => b.name === 'mantel');
+  const candleAt = set.candles.along.map((f) =>
+    mantelBox
+      ? new THREE.Vector3(mantelBox.at[0] + (f - 0.5) * mantelBox.size[0], mantelBox.at[1] + mantelBox.size[1] / 2 + set.candles.high, mantelBox.at[2] + set.candles.out)
+      : new THREE.Vector3(0, -10, 0),
+  );
+  const candleFlames: THREE.Mesh[] = [];
   const longOf = (a: readonly number[]): number => Math.sqrt(a[0]! * a[0]! + a[1]! * a[1]! + a[2]! * a[2]!);
   const unitOf = (a: readonly number[]): number[] => a.map((c) => c / (longOf(a) || 1));
   const breastAt = { x: hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0, y: hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0 };
@@ -447,11 +474,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
     uBrickFire: { value: set.layers.fire.onBrick },
+    uBrickRoom: { value: set.layers.fire.brickRoom },
+    uCandleAt: { value: candleAt },
+    uCandleCol: { value: v3(set.candles.colour) },
+    uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
     uSheen: { value: set.surfaces.floorSheen },
     uBaked: baked,
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
+    uStoneBump: { value: set.stone.fine },
     uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
     uSheetLampTint: { value: v3(set.baked.lampTint) },
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
@@ -601,7 +633,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const stoneNormal: number[] = [];
   const stoneColour: number[] = [];
   type V = readonly [number, number, number];
-  const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false): void => {
+  const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
     const c = set.stone;
     const relief = flat ? c.reliefFlat : c.relief;
     const place = (x: number, y: number, z: number): number[] => fromTrunk(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
@@ -609,13 +641,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
     };
-    for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall)) {
+    for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall, face)) {
       const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
       const N = stone.outline.length;
       const [cx, cy] = stone.middle;
-      const tall = relief * (0.6 + 0.8 * r(1));
-      const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
-      const shade = c.shade[0] + c.shade[1] * r(3);
+      // A stone that turns a corner is one stone on both faces: it stands as proud as the face is thick there, and
+      // takes its tone by its course, which the two faces share.
+      const turns = stone.onRim !== undefined;
+      const shared = (i: number): number => hash01((face.courseSeed ?? seed) * 977 + (stone.course ?? 0), i + (stone.outline[0]![0] < w / 2 ? 0 : 50), 8);
+      const tall = turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
+      const tone = c.tones[Math.floor((turns ? shared(2) : r(2)) * c.tones.length)]!;
+      const shade = c.shade[0] + c.shade[1] * (turns ? shared(3) : r(3));
       const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
       // The face is flat and leans a little its own way, so the fire catches each stone differently.
       const tx = c.tilt * (r(4) - 0.5);
@@ -627,6 +663,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       ];
       const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
         const q = stone.outline[i % N]!;
+        if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
         const [inward, high, outward, facing, light] = levels[level]!;
         const dx = q[0] - cx;
         const dy = q[1] - cy;
@@ -643,13 +680,74 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         stoneColour.push(...p.cl);
       };
       const top = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint };
+      if (flat || c.rough <= 0) {
+        for (let i = 0; i < N; i++) {
+          for (let level = 0; level < 2; level++) {
+            const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
+            push(p0); push(p1); push(q1);
+            push(p0); push(q1); push(q0);
+          }
+          push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
+        }
+        continue;
+      }
+      // A rough face: rings from the shoulder in to the middle, each point lifted or sunk by a field of bumps of the
+      // stone's own, and its normal taken from that field's slope, so light from the side shows the roughness.
+      const grain = c.roughGrain;
+      const bump = (x: number, y: number): number => {
+        let sum = 0;
+        let amp = 1;
+        let cell = grain;
+        for (let o = 0; o < 2; o++) {
+          const gx = x / cell + 31.7 * (o + 1);
+          const gy = y / cell + 17.3 * (o + 1);
+          const ix = Math.floor(gx), iy = Math.floor(gy);
+          // Flat planes with narrow steps between them, as cleft stone has, not round bumps.
+          let fx = Math.min(1, Math.max(0, (gx - ix - 0.5) * c.roughStep + 0.5));
+          let fy = Math.min(1, Math.max(0, (gy - iy - 0.5) * c.roughStep + 0.5));
+          fx = fx * fx * (3 - 2 * fx);
+          fy = fy * fy * (3 - 2 * fy);
+          const v = (i: number, j: number): number => hash01(seed * 977 + stone.id, (ix + i) * 4099 + (iy + j), 90 + o);
+          sum += amp * ((v(0, 0) * (1 - fx) + v(1, 0) * fx) * (1 - fy) + (v(0, 1) * (1 - fx) + v(1, 1) * fx) * fy - 0.5);
+          amp *= 0.5;
+          cell *= 0.45;
+        }
+        return sum * 2 * c.rough;
+      };
+      const RINGS = c.roughRings;
+      const inner = (i: number, ring: number): { at: number[]; nm: number[]; cl: number[] } => {
+        // Ring 0 is the shoulder's top (level 2); the last ring is the middle.
+        const q = stone.outline[i % N]!;
+        if (ring === 0 && stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
+        const dx = q[0] - cx;
+        const dy = q[1] - cy;
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        const keep0 = stone.onRim?.[i % N] ? 1 : Math.max(0.5, 1 - c.edge[1] / Math.max(l, 0.3 * reach));
+        const k = keep0 * (1 - ring / RINGS);
+        const x = cx + dx * k;
+        const y = cy + dy * k;
+        const fade = ring === 0 ? 0.35 : 1;
+        const z = Math.max(0.3 * tall, tall * (1 + c.bulge * (ring / RINGS)) + tx * (x - cx) + ty * (y - cy) + fade * bump(x, y));
+        const e = 0.004;
+        const sx = (bump(x + e, y) - bump(x - e, y)) / (2 * e);
+        const sy = (bump(x, y + e) - bump(x, y - e)) / (2 * e);
+        const out = ring === 0 ? 0.22 : 0;
+        const shadeHere = 1 + c.roughShade * (bump(x, y) / (2 * c.rough));
+        return { at: place(x, y, z), nm: lean((dx / l) * out - tx - fade * sx, (dy / l) * out - ty - fade * sy, 1), cl: [tint[0]! * shadeHere, tint[1]! * shadeHere, tint[2]! * shadeHere] };
+      };
       for (let i = 0; i < N; i++) {
         for (let level = 0; level < 2; level++) {
-          const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
+          const p0 = pt(i, level), p1 = pt(i + 1, level);
+          const q0 = level === 1 ? inner(i, 0) : pt(i, 1), q1 = level === 1 ? inner(i + 1, 0) : pt(i + 1, 1);
           push(p0); push(p1); push(q1);
           push(p0); push(q1); push(q0);
         }
-        push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
+        for (let ring = 0; ring + 1 < RINGS; ring++) {
+          const p0 = inner(i, ring), p1 = inner(i + 1, ring), q0 = inner(i, ring + 1), q1 = inner(i + 1, ring + 1);
+          push(p0); push(p1); push(q1);
+          push(p0); push(q1); push(q0);
+        }
+        push(inner(i, RINGS - 1)); push(inner(i + 1, RINGS - 1)); push(inner(i, RINGS));
       }
     }
   };
@@ -778,6 +876,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
 
   // The things of the plan. The hearth is stone round a brick firebox; the armchair and the rug keep plain shapes for now.
   let flames: THREE.Group | null = null;
+  // The flame's sheets, each with its size and where its foot stands: they grow and sink with the lamps.
+  const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number }[] = [];
   for (const b of plan.boxes) {
     const lo = [b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[2] - b.size[2] / 2];
     const hi = [b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, b.at[2] + b.size[2] / 2];
@@ -799,9 +899,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // The stones: on the face left and right of the firebox and over it, and on each cheek where no bookcase hides it.
       const e = set.stone.relief;
       const front = hi[2]!;
-      layStones([lo[0]! - e, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], f.from - lo[0]! + e, f.head - slabTop, 11);
-      layStones([f.to, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! + e - f.to, f.head - slabTop, 12);
-      layStones([lo[0]! - e, f.head, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! - lo[0]! + 2 * e, hi[1]! - f.head, 13);
+      // With the coursed rule the chimney is one field: the courses run through the piers, over the opening and up
+      // the breast, and round the corners on to the cheeks.
+      const one = set.stone.wall.coursed !== undefined;
+      if (one) {
+        layStones([lo[0]! - e, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! - lo[0]! + 2 * e, hi[1]! - slabTop, 13, false, {
+          hole: { from: f.from - lo[0]! + e, to: f.to - lo[0]! + e, head: f.head - slabTop },
+          breaks: [f.head - slabTop], firstStretch: 1, courseSeed: 13, corner: { left: true, right: true },
+        });
+      } else {
+        layStones([lo[0]! - e, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], f.from - lo[0]! + e, f.head - slabTop, 11);
+        layStones([f.to, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! + e - f.to, f.head - slabTop, 12);
+        layStones([lo[0]! - e, f.head, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! - lo[0]! + 2 * e, hi[1]! - f.head, 13);
+      }
       const hidden = (x: number): number => {
         let z = 0;
         for (const o of plan.boxes) {
@@ -812,8 +922,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       };
       const zl = hidden(lo[0]!);
       const zr = hidden(hi[0]!);
-      layStones([lo[0]!, 0, zl], [0, 0, 1], [0, 1, 0], [-1, 0, 0], front - zl, hi[1]!, 14);
-      layStones([hi[0]!, 0, front], [0, 0, -1], [0, 1, 0], [1, 0, 0], front - zr, hi[1]!, 15);
+      if (one) {
+        const cheek = { breaks: [slabTop, f.head], firstStretch: 0, courseSeed: 13 };
+        layStones([lo[0]!, 0, zl], [0, 0, 1], [0, 1, 0], [-1, 0, 0], front + e - zl, hi[1]!, 14, false, { ...cheek, corner: { right: true } });
+        layStones([hi[0]!, 0, front + e], [0, 0, -1], [0, 1, 0], [1, 0, 0], front + e - zr, hi[1]!, 15, false, { ...cheek, corner: { left: true } });
+      } else {
+        layStones([lo[0]!, 0, zl], [0, 0, 1], [0, 1, 0], [-1, 0, 0], front - zl, hi[1]!, 14);
+        layStones([hi[0]!, 0, front], [0, 0, -1], [0, 1, 0], [1, 0, 0], front - zr, hi[1]!, 15);
+      }
     } else if (b.name === 'firebox') {
       // The logs lie in the firebox whether the fire burns or not.
       const mid = fbMid;
@@ -847,8 +963,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         side: THREE.DoubleSide,
       });
       materials.push(flame);
-      add(g, sheet, flame, [0.6, 0.52, 1], [mid, slabTop + 0.42, fb.back + 0.2]);
-      add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, slabTop + 0.36, fb.back + 0.27]).rotation.y = 0.5;
+      const one = add(g, sheet, flame, [0.6, 0.52, 1], [mid, slabTop + 0.42, fb.back + 0.2]);
+      const two = add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, slabTop + 0.36, fb.back + 0.27]);
+      two.rotation.y = 0.5;
+      flameSheets.push({ mesh: one, wide: 0.6, high: 0.52, foot: slabTop + 0.42 - 0.26 }, { mesh: two, wide: 0.45, high: 0.4, foot: slabTop + 0.36 - 0.2 });
       flames = g;
     } else if (b.name === 'armchair') {
       // A club chair inside the plan's box, its back to the wall on the right and its seat open toward the room:
@@ -880,6 +998,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     } else {
       const kind: Kind = b.name === 'mantel' ? 'timber' : b.name === 'rug' ? 'rug' : 'darkPaint';
       span(g, kind, lo, hi);
+      if (b.name === 'mantel' && set.candles.strength > 0) {
+        // Four candles, stand-ins: a pale stick of wax each and a small flame. Their light on the stone is a rule
+        // in the room's shader, not in the bake.
+        const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(...set.candles.flame) });
+        materials.push(lit);
+        for (const c of candleAt) {
+          const top = hi[1]!;
+          const tall = c.y - top - 0.03;
+          add(g, round, surface('linen'), [0.022, tall, 0.022], [c.x, top + tall / 2, c.z]);
+          const flameOf = add(g, round, lit, [0.008, 0.035, 0.008], [c.x, c.y, c.z]);
+          candleFlames.push(flameOf);
+        }
+      }
     }
   }
   flush();
@@ -889,9 +1020,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   let fireOn = true;
   // The fire burns low while the lamps are out, as the approved lights out picture has it.
   const fireLow = set.layers.fire.lowWithLampsOut;
+  const sizeFlames = (): void => {
+    const k = set.flame.low + (set.flame.full - set.flame.low) * lamps.value;
+    for (const f of flameSheets) {
+      f.mesh.scale.set(f.wide * (0.5 + 0.5 * k), f.high * k, 1);
+      f.mesh.position.y = f.foot + (f.high * k) / 2;
+    }
+  };
   const setFire = (): void => {
     fire.value = fireOn ? fireLow + (1 - fireLow) * lamps.value : 0;
+    sizeFlames();
+    for (const c of candleFlames) c.visible = lamps.value > 0;
   };
+  sizeFlames();
   return {
     group,
     triangles,
