@@ -15,6 +15,8 @@
 // --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
 // --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
+// --star tells how much of a star on the leader's tip is seen from a low place beside the tree, by the shoots:
+// npm run look:sides -- --star --feet 7.5 [--from 1.86,0.2]
 // --drawn counts the same share off pictures, so a needle hidden behind another is not counted: the views of
 // npm run look:views -- --only faces draw the upper face red and the banded face blue with no lamp, and this reads
 // them. Each place counts by its blue over its red and blue; the edge of a needle against the ground counts by
@@ -141,6 +143,68 @@ await withModules(async (load) => {
       const t = growTree('fraser', ft, config.seed);
       console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
     }
+    return;
+  }
+  // --star tells how much of a star seated on the leader's tip is seen from a low place beside the tree, off the
+  // real fir's own shoots, with no picture: the lens 1.86 m from the trunk and 0.2 m off the floor (--from 1.86,0.2),
+  // at twelve bearings round the trunk. The star's face is the stand-in star's: a square on its corner, turned to
+  // the lens. A place on it is hidden where the sight line passes a shoot's line nearer than a needle's reach
+  // (0.7 of a needle's length, as the outline test takes it); the second figure counts only half that, the dense
+  // middle of a shoot. npm run look:sides -- --star [--feet 7.5] [--from 1.86,0.2] [--topper "Gold Star" --size Medium]
+  if (process.argv.includes('--star')) {
+    const { topperBox } = await load('/src/world/trim/standin.ts');
+    const [out, up] = arg('from', '1.86,0.2').split(',').map(Number);
+    const tree = growTree('fraser', feet, config.seed);
+    const twigs = drawnTwigs(tree);
+    const top = topperBox(tree, arg('topper', 'Gold Star'), arg('size', 'Medium'));
+    const mid = (top.bottom + top.top) / 2;
+    const tall = (top.top - top.bottom) / 2;
+    const wide = top.width / 2;
+    const reach = lookSettings.fraser.needleLength[0] * 0.7;
+    const shoots = [];
+    for (let o = 0; o < twigs.length; o += TWIG_FLOATS) {
+      const len = twigs[o + 6];
+      const a = [twigs[o], twigs[o + 1], twigs[o + 2]];
+      const b = [a[0] + twigs[o + 3] * len, a[1] + twigs[o + 4] * len, a[2] + twigs[o + 5] * len];
+      if (len > 0 && Math.max(a[1], b[1]) > tree.height * 0.55) shoots.push([a, b]);
+    }
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // The least distance between two straight pieces, p1 to q1 and p2 to q2.
+    const apart = (p1, q1, p2, q2) => {
+      const d1 = sub(q1, p1); const d2 = sub(q2, p2); const r = sub(p1, p2);
+      const a = dot(d1, d1); const e = dot(d2, d2); const f = dot(d2, r);
+      const c = dot(d1, r); const b = dot(d1, d2); const den = a * e - b * b;
+      let s = den > 1e-12 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0;
+      let t = (b * s + f) / e;
+      if (t < 0) { t = 0; s = Math.min(1, Math.max(0, -c / a)); } else if (t > 1) { t = 1; s = Math.min(1, Math.max(0, (b - c) / a)); }
+      const g = [r[0] + d1[0] * s - d2[0] * t, r[1] + d1[1] * s - d2[1] * t, r[2] + d1[2] * s - d2[2] * t];
+      return Math.hypot(g[0], g[1], g[2]);
+    };
+    const rows = [];
+    for (let k = 0; k < 12; k += 1) {
+      const turn = (k / 12) * Math.PI * 2;
+      const eye = [Math.sin(turn) * out, up, Math.cos(turn) * out];
+      // The star's face stands across the sight line: its width runs level, square to the lens's bearing.
+      const across = [Math.cos(turn), 0, -Math.sin(turn)];
+      let all = 0; let seen = 0; let seenCore = 0;
+      const N = 8;
+      for (let i = -N; i <= N; i += 1) for (let j = -N; j <= N; j += 1) {
+        if (Math.abs(i) + Math.abs(j) > N) continue;
+        const p = [across[0] * (i / N) * wide, mid + (j / N) * tall, across[2] * (i / N) * wide];
+        let near = Infinity;
+        for (const [a, b] of shoots) { const d = apart(eye, p, a, b); if (d < near) near = d; if (near < reach / 2) break; }
+        all += 1;
+        if (near >= reach) seen += 1;
+        if (near >= reach / 2) seenCore += 1;
+      }
+      rows.push([Math.round((k / 12) * 360), seen / all, seenCore / all]);
+    }
+    const angle = (Math.atan2(mid - up, out) * 180) / Math.PI;
+    const sorted = (i) => rows.map((r) => r[i]).sort((a, b) => a - b);
+    const pc = (v) => `${Math.round(v * 100)}`;
+    console.log(`star ${feet} ft, from ${out} m out and ${up} m up (looking up ${angle.toFixed(0)} deg at the star's middle, ${mid.toFixed(2)} m): of the star's face seen clear of every shoot by a needle's reach, by bearing ${rows.map((r) => `${r[0]}: ${pc(r[1])}`).join(', ')} percent`);
+    console.log(`star ${feet} ft: clear by a needle's reach, least ${pc(sorted(1)[0])}, middle ${pc(sorted(1)[6])}, most ${pc(sorted(1)[11])} percent; clear of the shoots' dense middle (half that), least ${pc(sorted(2)[0])}, middle ${pc(sorted(2)[6])}, most ${pc(sorted(2)[11])} percent`);
     return;
   }
   const spray = process.argv.includes('--spray');
