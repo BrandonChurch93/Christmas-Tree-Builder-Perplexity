@@ -5,6 +5,7 @@
 // picture by a fraction of a pixel, and looks through its own point on the lens. Samples are averaged in
 // linear light in a half-float buffer. The glow, tone curve, grade and grain run once, after the average.
 import * as THREE from 'three';
+import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
 import { viewOffset, type LensShift } from './shift';
@@ -222,10 +223,11 @@ void main() {
 
   uvec2 p = uvec2(gl_FragCoord.xy);
   uint f = uint(uFrame);
-  float g = rnd(p, f * 3u + 1u) + rnd(p, f * 3u + 2u) - 1.0;
+  // A frame's grain and dither draw from four fields of noise that are its own (src/core/noiseSeeds.ts).
+  float g = rnd(p, ${noiseSeedGlsl(1)}) + rnd(p, ${noiseSeedGlsl(2)}) - 1.0;
   float mid = 1.0 - abs(2.0 * luma(col) - 1.0);
   col += g * uGrain * (0.35 + 0.65 * mid);
-  float dth = rnd(p, f * 3u + 3u) + rnd(p, f * 3u + 4u) - 1.0;
+  float dth = rnd(p, ${noiseSeedGlsl(3)}) + rnd(p, ${noiseSeedGlsl(4)}) - 1.0;
   col += dth / 255.0;
 
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
