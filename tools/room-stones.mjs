@@ -43,4 +43,43 @@ await withModules(async (load) => {
     console.log(`  joint ${f(rule.joint)} m, ${(100 * rule.joint / q(wide, 0.5)).toFixed(1)} percent of the middle stone's width`);
   }
   console.log(`  share of the face that is joint (at the stones' feet): ${(100 * (1 - covered / (w * h))).toFixed(1)} percent`);
+  // How many stones a straight line meets on the chimney's own face as the room lays it (one field from the hearth
+  // stone to the ceiling, the firebox cut out), counted on the breast above the mantel: across at five heights and
+  // up at five places. The approved picture's breast, counted by eye the same way: 6 to 7 across, 5 to 6 up.
+  const { roomPlan } = await load('/src/world/rooms/plan.ts');
+  const box = (name) => roomPlan('living').boxes.find((b) => b.name === name);
+  const [chimney, firebox, slab, mantel] = ['hearth', 'firebox', 'hearth slab', 'mantel'].map(box);
+  if (chimney && firebox && slab && mantel) {
+    const e = roomSettings.living.stone.relief;
+    const left = chimney.at[0] - chimney.size[0] / 2 - e;
+    const foot = slab.at[1] + slab.size[1] / 2;
+    const wide = chimney.size[0] + 2 * e;
+    const head = firebox.at[1] + firebox.size[1] / 2 - foot;
+    const face = layFieldstone(wide, chimney.at[1] + chimney.size[1] / 2 - foot, 13, rule, {
+      hole: { from: firebox.at[0] - firebox.size[0] / 2 - left, to: firebox.at[0] + firebox.size[0] / 2 - left, head },
+      breaks: [head], firstStretch: 1, courseSeed: 13, corner: { left: true, right: true },
+    });
+    const from = mantel.at[1] + mantel.size[1] / 2 - foot;
+    const to = chimney.at[1] + chimney.size[1] / 2 - foot;
+    const inside = (o, x, y) => {
+      let hit = false;
+      for (let i = 0, j = o.length - 1; i < o.length; j = i++) {
+        if ((o[i][1] > y) !== (o[j][1] > y) && x < ((o[j][0] - o[i][0]) * (y - o[i][1])) / (o[j][1] - o[i][1]) + o[i][0]) hit = !hit;
+      }
+      return hit;
+    };
+    const met = (along, at) => {
+      const seen = new Set();
+      for (let t = along ? 0.001 : from + 0.001; t < (along ? wide : to); t += 0.002) {
+        const x = along ? t : at, y = along ? at : t;
+        face.forEach((stone, i) => { if (!seen.has(i) && inside(stone.outline, x, y)) seen.add(i); });
+      }
+      return seen.size;
+    };
+    const shares = [0.15, 0.325, 0.5, 0.675, 0.85];
+    const across = shares.map((t) => met(true, from + t * (to - from)));
+    const up = shares.map((t) => met(false, t * wide));
+    const mean = (a) => (a.reduce((sum, v) => sum + v, 0) / a.length).toFixed(1);
+    console.log(`  the chimney's breast above the mantel (${f(wide)} by ${f(to - from)} m): a line meets ${across.join(', ')} stones across at five heights (mean ${mean(across)}) and ${up.join(', ')} up at five places (mean ${mean(up)})`);
+  }
 });
