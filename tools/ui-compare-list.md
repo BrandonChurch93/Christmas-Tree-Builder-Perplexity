@@ -300,7 +300,11 @@ the tree in the middle and the window at the right.
    patch where the approved has an orange glow; the window is a darker blue. A stronger
    colour (saturate 1.7 for 1.15) brings both out and leaves the mean light where it is
    (worked out off the page: 26.0 to 26.2 at A1). Not done: it is another weight than the
-   mock's, and waits on a ruling.
+   mock's.
+   Ruled 3:07 AM MT: accepted as built, as a stand-in. The weights stay the mock's and
+   saturate stays 1.15: the difference lies in the picture the ground is drawn from, not
+   in the rule. The tool (`npm run ground`) runs again when the lead says so, after the
+   room's next tuning (the Evening flame) has reached main, and once more at the freeze.
 2. The type's contrast against the ground behind it, least of the six windows: the small
    heading (12 to 13.2 px, gold) 8.37 to 1 against the ground's mean and 7.89 to 1 against
    its brightest pixel; the words under the number (13 to 14.3 px) 7.94 and 7.79; the foot
