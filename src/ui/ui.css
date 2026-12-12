@@ -374,6 +374,10 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 [data-layout="sheet"] .chip{flex:none;padding:0 1rem;height:2rem}
 [data-layout="sheet"] .tiles{display:flex;gap:.625rem;overflow-x:auto;scrollbar-width:none;padding:0 1rem;margin-top:.6rem}
 [data-layout="sheet"] .tiles::-webkit-scrollbar{display:none}
+/* The sheet blurs what lies behind it. At the large tile size a browser was seen to let that blur leak hard shapes
+   behind the heading once a look was pressed or the row was scrolled. With the content on a layer of its own the
+   blur is drawn whole. Containment on the row, the tile or the sheet did not cure it. */
+[data-layout="sheet"] #content{transform:translateZ(0)}
 [data-layout="sheet"] .tiles{--tw:5.75rem}
 [data-layout="sheet"] .tile{flex:none;width:calc(var(--tw) * var(--k,1))}
 [data-layout="sheet"] .tile .nm{margin-top:.32rem}

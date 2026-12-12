@@ -589,7 +589,8 @@ async function tilesSeen(page, config) {
           if (!g.getClientRects().length) return;
           const family = g.closest('[data-family]')?.dataset.family;
           const kind = g.querySelector('[data-a]')?.dataset.a ?? '';
-          const tiles = [...g.querySelectorAll(':scope > button')].filter((t) => !t.classList.contains('custom'));
+          // Start over, the last item of the Themes row on the upright tablet, is a button in the row and not a tile.
+          const tiles = [...g.querySelectorAll(':scope > button')].filter((t) => !t.classList.contains('custom') && !t.classList.contains('over-tile'));
           if (!tiles.length) return;
           out.push({ key: family ? `family ${family}` : `${kind || `group ${i}`}`, tiles: tiles.map((t) => ({ name: t.dataset.v ?? '', pic: picture(t) })) });
         });
@@ -652,6 +653,83 @@ async function tilesSeen(page, config) {
     );
     if (before.colour) await page.click(`#content [data-a="brush-colour"][data-v="${before.colour}"]`);
     await page.click(`#rail [data-a="step"][data-v="${steps[0]}"]`);
+  }
+}
+
+// The sheet's heading is clear. The sheet blurs what lies behind it, and a browser may draw a scrolled row of tiles into
+// that blur: then a tile's picture shows behind the heading, with hard edges. Read from the picture itself: in the band
+// between the sheet's top and the tiles, away from the heading's own words and buttons, no pixel differs from its
+// neighbour by more than 4 of 255.
+async function headingBand(page) {
+  const at = await page.evaluate(() => {
+    const panel = document.getElementById('panel').getBoundingClientRect();
+    const row = document.querySelector('#content .tiles').getBoundingClientRect();
+    const drawn = [...document.querySelectorAll('#grab, #content .sec-h *')].filter((e) => e.getClientRects().length && (e.id === 'grab' || e.tagName === 'BUTTON' || !e.children.length));
+    return { y0: Math.ceil(panel.top + 14), y1: Math.floor(row.top - 4), wide: innerWidth, taken: drawn.map((e) => { const r = e.getBoundingClientRect(); return [r.left - 4, r.right + 4]; }) };
+  });
+  if (at.y1 - at.y0 < 8) return { worst: null, free: 0, high: at.y1 - at.y0 };
+  const png = await page.screenshot({ type: 'png', clip: { x: 0, y: at.y0, width: at.wide, height: at.y1 - at.y0 } });
+  return page.evaluate(
+    async ([data, taken]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height).data;
+      const k = c.width / innerWidth;
+      const free = (x) => x / k > 16 && x / k < innerWidth - 17 && !taken.some(([l, r]) => x / k >= l && x / k <= r);
+      let worst = 0, where = null, cols = 0;
+      for (let x = 0; x < c.width - 1; x++) {
+        if (!free(x) || !free(x + 1)) continue;
+        cols += 1;
+        for (let y = 0; y < c.height; y++) {
+          const i = (y * c.width + x) * 4;
+          const d = Math.max(Math.abs(px[i] - px[i + 4]), Math.abs(px[i + 1] - px[i + 5]), Math.abs(px[i + 2] - px[i + 6]));
+          if (d > worst) { worst = d; where = [Math.round(x / k), y]; }
+        }
+      }
+      return { worst, where, free: cols, high: c.height };
+    },
+    [png.toString('base64'), at.taken],
+  );
+}
+
+// On Themes on the upright tablet, where the row of looks scrolls under a heading with room beside its words: after a
+// look is pressed (the row is drawn again and rests scrolled) and again with the row at another place, the band is
+// smooth. The look worn before is put back. The phone's heading leaves under 20 px free, too little to read.
+async function headingSeen(page) {
+  for (const size of ['tablet-portrait']) {
+    const [width, height] = SIZES[size];
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    await page.click('#rail [data-a="step"][data-v="Themes"]');
+    await page.waitForTimeout(400);
+    const worn = await page.evaluate(() => document.querySelector('#content .tiles.looks .tile.on')?.dataset.v ?? null);
+    const other = await page.evaluate(() => [...document.querySelectorAll('#content .tiles.looks .tile')].filter((t) => !t.classList.contains('on'))[2]?.dataset.v ?? null);
+    await page.click(`#content .tiles.looks .tile[data-v="${other}"]`);
+    await page.mouse.move(width / 2, 2);
+    await page.waitForTimeout(1200);
+    const b0 = await headingBand(page);
+    const at = await page.evaluate(() => {
+      const r = document.querySelector('#content .tiles.looks');
+      const was = r.scrollLeft;
+      r.scrollLeft = Math.max(0, (r.scrollWidth - r.clientWidth) / 3);
+      return [was, r.scrollLeft];
+    });
+    await page.waitForTimeout(500);
+    const b1 = await headingBand(page);
+    const says = (b) => (b.worst === null ? `no band to read (${b.high} px)` : `largest step ${b.worst} of 255${b.where ? ` at x ${b.where[0]}` : ''} over ${b.free} free columns and ${b.high} rows`);
+    check(
+      `${size}: on Themes no picture of a tile shows behind the sheet's heading: the band between the sheet's top and the tiles is smooth where the heading draws nothing`,
+      other !== null && [b0, b1].every((b) => b.worst !== null && b.worst <= 4 && b.free >= 100),
+      `after a press on another look, the row at ${Math.round(at[0])} px: ${says(b0)}; with the row at ${Math.round(at[1])} px: ${says(b1)}`,
+    );
+    if (worn) await page.click(`#content .tiles.looks .tile[data-v="${worn}"]`);
+    await page.waitForTimeout(400);
   }
 }
 
@@ -844,7 +922,7 @@ async function seen(parts) {
   try {
     const page = cap.page;
     await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
-    for (const [name, part] of [['tiles', () => tilesSeen(page, config)], ['caption', () => captionSeen(page, config)]]) {
+    for (const [name, part] of [['tiles', async () => { await tilesSeen(page, config); await headingSeen(page); }], ['caption', () => captionSeen(page, config)]]) {
       if (!parts.includes(name)) continue;
       try {
         await part();
