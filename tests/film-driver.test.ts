@@ -9,7 +9,7 @@ import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
 import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall, shownDesign } from '../src/scenes/filmDriver';
-import { treeOf } from '../src/scenes/trees';
+import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
@@ -463,17 +463,20 @@ describe('the design the interface is handed in a film frame', () => {
 
   it('never counts a share of a strand: from the cue\'s own frame the lights are the whole count of the design the cue sets', () => {
     let running = 0;
+    let bare = 0;
     for (const code of ['S13', 'S14']) {
       const s = shot(code);
       for (let f = s.startFrame; f < s.endFrame; f += 1) {
         const at = driver(f / fps);
         const shown = shownDesign(at);
-        // The aluminum tree of S14 carries no lit bulb, as the approved draft has it (film.js, `if (i === 3) {
-        // st.master = 0;`): no strand is drawn and the count is 0, whole, never a share.
-        if (code === 'S14' && at.design.species === 'aluminum') {
+        // The scene's own rule (strandBulbs, src/scenes/trees.ts): a tree that carries no strand, whatever its
+        // design's light count, has no lit bulb. The look's master is 0 there, no strand is drawn and the count
+        // is 0, whole, never a share (kit/02-SUBJECT.md, Aluminum 1965: "No strand of lights").
+        if (strandBulbs(at.design) === 0) {
           expect(at.look.master, `${code} frame ${f}`).toBe(0);
           expect(at.moment.strands.length, `${code} frame ${f}`).toBe(0);
           expect(shown.lights, `${code} frame ${f}`).toBe(0);
+          bare += 1;
           continue;
         }
         expect(at.moment.strands.length, `${code} frame ${f}`).toBeGreaterThan(0);
@@ -484,10 +487,15 @@ describe('the design the interface is handed in a film frame', () => {
       // On the frame of each cue the count is already that of the design the cue sets.
       for (const cue of s.cues) {
         const at = driver(cue.frame / fps);
-        expect(shownDesign(at).lights, `${code} ${cue.do}`).toBe(code === 'S14' && at.design.species === 'aluminum' ? 0 : at.design.lights);
+        expect(shownDesign(at).lights, `${code} ${cue.do}`).toBe(strandBulbs(at.design) === 0 ? 0 : at.design.lights);
       }
     }
     expect(running).toBeGreaterThan(10);
+    // The one tree of the two shots that carries no strand comes in on a cue of S14 and stands to the shot's end.
+    const first = shot('S14').cues.find((cue) => strandBulbs(driver(cue.frame / fps).design) === 0)!;
+    expect(first).toBeDefined();
+    expect(strandBulbs(driver((first.frame - 1) / fps).design)).toBeGreaterThan(0);
+    expect(bare).toBe(shot('S14').endFrame - first.frame);
     // The themes of S13 do not all carry the same count, so the line does change, at once, on a cue.
     const counts = new Set(shot('S13').cues.map((cue) => shownDesign(driver(cue.frame / fps)).lights));
     expect(counts.size).toBeGreaterThan(1);
