@@ -4,7 +4,8 @@
 // does is ./actions. The design lives in the store (src/app/history.ts) and the view with the scene: this file draws
 // both and hands changes on, and holds nothing of its own but what a visitor is about to hang.
 import './ui.css';
-import { defaultOrnament, familyOf, hashFromCode, type Design } from '../app/design';
+import { defaultOrnament, familyOf, type Design } from '../app/design';
+import { shareAddress } from '../app/link';
 import { PINCH_DOUBLINGS, keyed } from '../app/gestures';
 import type { DesignStore } from '../app/history';
 import type { View } from '../app/view';
@@ -37,6 +38,8 @@ import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea,
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
+import { busyOf, busySaid, withBusy, type Busy } from './busy';
+import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -61,6 +64,10 @@ export interface UiHost {
   photoFrame?(rect: { x: number; y: number; width: number; height: number } | null): void;
   /** For the review menu. */
   stats(): { fps: number; level: string; triangles: number };
+  /** The picture of the tree takes the keyboard's focus (hanging by keys: Move sends the focus back to the tree). */
+  focusTree?(): void;
+  /** Whether the picture of the tree has the keyboard's focus now. */
+  treeFocused?(): boolean;
   /** Where the selected ornament is in the window, in CSS pixels, or null when the scene cannot say. */
   place?(at: number): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
@@ -98,6 +105,17 @@ export interface Ui {
   frame(): void;
   /** Everything drawn again from the host's design and view, at once. `tag`: the words on the selection tag, for the film. */
   redraw(tag?: string | null): void;
+  /**
+   * A card chosen for the first time waits on a load: the card named by its action and its value (species and noble,
+   * room and cabin, family and vintage) shows the share loaded, from 0 to 1. Null: it is there, and the card is as before.
+   */
+  loading(action: string, value: string, share: number | null): void;
+  /**
+   * A key pressed with the picture of the tree in focus (hanging by keys alone). True when the interface took it: the
+   * arrows step a marker from hang point to hang point, Enter and Space hang or select there, Delete and Backspace
+   * remove the selected ornament, Escape leaves the tree. With Shift the arrows are left to turn the tree.
+   */
+  key(key: string, shift: boolean): boolean;
   /** A click or a tap on the picture, in CSS pixels: hangs, selects, moves or hangs a copy, or lets the selection go. */
   click(x: number, y: number): void;
   /** A pointer went down on the picture. True when an ornament hangs there: the drag then moves it. */
@@ -119,7 +137,7 @@ function shell(): string {
   const undo = `<div class="pill"><button class="ib" type="button" aria-label="${esc(copy.bar.undo)}" title="${esc(copy.bar.undo)}" data-a="undo">${icon('undo')}</button><button class="ib" type="button" aria-label="${esc(copy.bar.redo)}" title="${esc(copy.bar.redo)}" data-a="redo">${icon('redo')}</button></div>`;
   return (
     `<div id="shade" aria-hidden="true"></div>` +
-    `<div id="marker" hidden><div class="ring"></div><div class="mk-bar" role="toolbar" aria-label="${esc(copy.ornaments.selected)}">` +
+    `<span id="tree-keys" hidden>${esc(copy.added.treeKeys)}</span><div id="cursor" aria-hidden="true" hidden></div><div id="marker" hidden><div class="ring"></div><div class="mk-bar" role="toolbar" aria-label="${esc(copy.ornaments.selected)}">` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.move)}" title="${esc(copy.ornaments.move)}" data-a="sel-move">${icon('move')}</button>` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
     `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
@@ -141,7 +159,7 @@ function shell(): string {
     `<button class="shutter" type="button" aria-label="${esc(copy.photo.shutter)}" title="${esc(copy.photo.shutter)}" data-a="save"><i></i></button>` +
     `<div class="bar-r"><button class="ib lg" type="button" aria-label="${esc(copy.photo.save)}" title="${esc(copy.photo.save)}" data-a="save">${icon('download')}</button>` +
     `<button class="ib lg" type="button" aria-label="${esc(copy.photo.copyLink)}" title="${esc(copy.photo.copyLink)}" data-a="share">${icon('link')}</button></div></div></div>` +
-    `<div id="flash" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div>` +
+    `<div id="flash" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div><div id="say" class="vh" role="status" aria-live="polite"></div>` +
     `<div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-h" hidden><h2 id="ask-h">${esc(copy.added.startOverTitle)}</h2><p>${esc(copy.added.startOverBody)}</p>` +
     `<div class="acts"><button class="btn sec" type="button" data-a="askNo">${esc(copy.added.startOverCancel)}</button><button class="btn pri" type="button" data-a="askYes">${esc(copy.added.startOverConfirm)}</button></div></div>` +
     `<div id="menu" hidden></div>` +
@@ -182,6 +200,7 @@ export function mountUi(host: UiHost): Ui {
   const win = (): { width: number; height: number } => host.film ?? { width: innerWidth, height: innerHeight };
   let layout: Layout = pickLayout(win().width, win().height);
   let loading = true;
+  let busy: Busy = new Map();
   // The words the film puts on the selection tag in place of the ornament's own.
   let filmTag: string | null = null;
   let percent = 0;
@@ -364,6 +383,21 @@ export function mountUi(host: UiHost): Ui {
   }
 
   // ---------- drawing ----------
+  /** The cards that wait on a load are drawn so (src/ui/busy.ts): the step is drawn from the design, which does not know of it. */
+  function markBusy(): void {
+    for (const el of $$('[data-a][data-v]', content)) {
+      const share = busyOf(busy, el.dataset.a, el.dataset.v);
+      el.classList.toggle('busy', share !== null);
+      if (share === null) {
+        el.removeAttribute('aria-busy');
+        el.style.removeProperty('--load');
+      } else {
+        el.setAttribute('aria-busy', 'true');
+        el.style.setProperty('--load', share.toFixed(3));
+      }
+    }
+  }
+
   function drawContent(force = false): void {
     const s = state();
     const html = stepHtml(s, ctx);
@@ -384,6 +418,7 @@ export function mountUi(host: UiHost): Ui {
     drawn = html;
     drawnStep = s.step;
     fit();
+    markBusy();
     const scroll = content.querySelector('.scroll');
     if (scroll && layout.layout !== 'sheet') scroll.scrollTop = top;
     if (layout.layout === 'sheet') content.scrollTop = sheetTop;
@@ -493,7 +528,6 @@ export function mountUi(host: UiHost): Ui {
   function onTree(x: number, y: number): void {
     if (!clear()) return;
     const view = host.view();
-    const d = store.get();
     const at = host.pick?.(x, y) ?? null;
     if (at === null) {
       // Beside the tree: Move or Copy lets go first, then the selection.
@@ -502,26 +536,217 @@ export function mountUi(host: UiHost): Ui {
       drawBars();
       return;
     }
+    // A pointer on the tree ends the stepping by keys: the marker goes.
+    keyAt = null;
+    keyCarry = null;
+    onPoint(at);
+  }
+
+  /** What a click on a hang point does, and Enter with the keys' marker on it. Says what came of it. */
+  function onPoint(at: number): 'selected' | 'moved' | 'hung' | 'none' | 'idle' {
+    const view = host.view();
+    const d = store.get();
+    let did: 'selected' | 'moved' | 'hung' | 'none' | 'idle' = 'idle';
     const taken = d.ornaments.some((o) => o.at === at);
     if (taken) {
       // On an ornament: it is selected, and its tag sits on it.
       armed = null;
       host.changeView({ selected: at });
       drawBars();
-      return;
+      return 'selected';
     }
     if (armed?.kind === 'move') {
       const o = applyMove(d, armed.from, at, ctx);
       armed = null;
-      if (o.at >= 0 && commit(o)) host.changeView({ selected: o.at });
-      else if (o.at < 0) say(copy.added.noRoom);
+      if (o.at >= 0 && commit(o)) {
+        host.changeView({ selected: o.at });
+        did = 'moved';
+      } else if (o.at < 0) {
+        say(copy.added.noRoom);
+        did = 'none';
+      }
     } else if (armed || view.step === 'Ornaments') {
       const o = applyHang(d, at, armed ? armed.like : brush, ctx);
       armed = null;
-      if (o.at >= 0 && commit(o)) host.changeView({ selected: o.at });
-      else if (o.at < 0) say(noRoomWords(d, cat));
+      if (o.at >= 0 && commit(o)) {
+        host.changeView({ selected: o.at });
+        did = 'hung';
+      } else if (o.at < 0) {
+        say(noRoomWords(d, cat));
+        did = 'none';
+      }
     } else if (view.selected !== null) host.changeView({ selected: null });
     drawBars();
+    return did;
+  }
+
+  // ---------- hanging by keys alone (src/ui/reach.ts) ----------
+  /** The hang point the keys' marker is on, or null when the tree is not being stepped. */
+  let keyAt: number | null = null;
+  /** An ornament carried by the arrow keys after Move: where it hung, where it is shown now, and the design shown. */
+  let keyCarry: { from: number; to: number; design: Design } | null = null;
+  const cursor = $('#cursor');
+  const speak = (text: string): void => {
+    $('#say').textContent = text;
+  };
+  /** Every hang point the scene places now: the near side of the tree, as the lens sees it. */
+  function seenPoints(): Seen[] {
+    const out: Seen[] = [];
+    if (!host.place) return out;
+    for (let at = 0, gap = 0; at < 6000 && gap < 600; at++) {
+      const p = host.place(at);
+      if (!p) {
+        gap += 1;
+        continue;
+      }
+      gap = 0;
+      out.push({ at, x: p.x, y: p.y });
+    }
+    return out;
+  }
+  /** Where the marker is, and what hangs there or that it is empty, in the words of src/ui/copy.ts. */
+  function wordsAt(points: readonly Seen[], at: number, design: Design): string {
+    const k = copy.added.keys;
+    const p = points.find((x) => x.at === at);
+    const box = boxOf(points);
+    const o = design.ornaments.find((x) => x.at === at);
+    const what = o ? k.taken(o.design, copy.ornaments.tag(colourName(o.colour, cat), o.finish)) : k.empty;
+    if (!p || !box) return what;
+    const part = partOf(p, box);
+    return k.at(k.heights[part.height], k.sides[part.side], what);
+  }
+  function drawCursor(): void {
+    const v = host.view();
+    const p = keyAt === null || v.photo || !host.place || host.treeFocused?.() === false ? null : host.place(keyAt);
+    if (!p) {
+      cursor.hidden = true;
+      return;
+    }
+    const r = Math.max(p.r * 1.4, 0.7 * layout.remPx) + 4;
+    cursor.style.cssText = `left:${(p.x - r).toFixed(1)}px;top:${(p.y - r).toFixed(1)}px;width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px`;
+    // The hang point under the marker, for the check lines (tools/ui-check.mjs --keys).
+    cursor.dataset.at = String(keyAt);
+    cursor.hidden = false;
+  }
+  const WAYS: Readonly<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+  /** How far the tree turns when the marker is at the edge of the near side and is asked to go on, in degrees. */
+  const KEY_TURN = 30;
+  function onTreeKey(key: string, shift: boolean): boolean {
+    if (!clear() || !host.place) return false;
+    const k = copy.added.keys;
+    const way = shift ? undefined : WAYS[key];
+    const enter = key === 'Enter' || key === ' ';
+    if (key === 'Escape') {
+      // Escape puts a carried ornament back first; then it leaves the tree.
+      if (keyCarry) {
+        const from = keyCarry.from;
+        keyCarry = null;
+        armed = null;
+        host.play(store.get(), 'edit');
+        host.changeView({ selected: from });
+        keyAt = from;
+        drawBars();
+        speak(k.putBack);
+        return true;
+      }
+      if (armed || host.view().selected !== null || keyAt === null) return false;
+      keyAt = null;
+      drawCursor();
+      speak(k.left);
+      app.querySelector<HTMLElement>('#rail button.on')?.focus();
+      return true;
+    }
+    if ((key === 'Delete' || key === 'Backspace') && !keyCarry) {
+      const sel = host.view().selected;
+      if (sel === null) return false;
+      act($('#marker [data-a="sel-remove"]'));
+      keyAt = sel;
+      speak(k.removed);
+      return true;
+    }
+    if (!way && !enter) return false;
+    const points = seenPoints();
+    const here = keyAt === null ? undefined : points.find((p) => p.at === keyAt);
+    if (!here && !keyCarry) {
+      // The first key puts the marker on the tree: on the selected ornament when it is in sight, or near the middle.
+      const sel = host.view().selected;
+      const first = points.find((p) => p.at === sel) ?? startPoint(points);
+      if (!first) {
+        speak(k.none);
+        return true;
+      }
+      keyAt = first.at;
+      drawCursor();
+      speak(wordsAt(points, first.at, store.get()));
+      return true;
+    }
+    if (way) {
+      const d = keyCarry ? keyCarry.design : store.get();
+      // A carried ornament that the tree was turned away from starts again from a hang point in sight.
+      let next = here ? stepFrom(points, here, way) : startPoint(points);
+      // A carried ornament goes only where it lands on the marker's own hang point: a taken point, and one where the
+      // piece does not fit (the rule would hang it on a neighbour), are stepped over, so marker and ornament stay one.
+      let landed: ReturnType<typeof applyMove> | null = null;
+      if (armed?.kind === 'move') {
+        const from = armed.from;
+        for (let tries = 0; next && tries < 40; tries += 1) {
+          if (next.at === from) break;
+          const o = store.get().ornaments.some((x) => x.at === (next as Seen).at) ? null : applyMove(store.get(), from, next.at, ctx);
+          if (o && o.at === next.at) {
+            landed = o;
+            break;
+          }
+          next = stepFrom(points, next, way);
+        }
+        if (next && next.at !== from && !landed) next = null;
+      }
+      if (!next) {
+        if ((way === 'left' || way === 'right') && !keyCarry && armed?.kind !== 'move') {
+          // The edge of the near side: the tree turns, so the next branches come round. The near side goes right for Left.
+          const turn = host.view().turn + (way === 'left' ? KEY_TURN : -KEY_TURN);
+          host.changeView({ turn: ((turn % 360) + 360) % 360 });
+          speak(k.turned);
+        } else speak(k.edge);
+        return true;
+      }
+      keyAt = next.at;
+      if (armed?.kind === 'move') {
+        // Back on the point it came from, the tree is shown as it was.
+        const design = landed ? landed.design : store.get();
+        keyCarry = { from: armed.from, to: next.at, design };
+        if (host.view().selected !== null) host.changeView({ selected: null });
+        host.play(design, 'edit');
+      }
+      drawCursor();
+      speak(wordsAt(points, next.at, keyCarry ? keyCarry.design : d));
+      return true;
+    }
+    // Enter or Space.
+    if (keyCarry) {
+      const c = keyCarry;
+      keyCarry = null;
+      armed = null;
+      if (c.to !== c.from) commit(outcomeOfMove(c.design));
+      host.changeView({ selected: c.to });
+      keyAt = c.to;
+      drawBars();
+      speak(k.dropped);
+      return true;
+    }
+    if (!here) return true;
+    const before = store.get();
+    const did = onPoint(here.at);
+    const after = store.get();
+    const hung = after.ornaments.find((o) => o.at === host.view().selected);
+    if (did === 'selected' && hung) speak(k.selected(hung.design));
+    else if ((did === 'hung' || did === 'moved') && hung) {
+      // Where the piece does not fit on the marker's point it hangs on the nearest one where it does, as a click
+      // there would; the marker goes with it and the words say so.
+      const near = hung.at !== here.at;
+      keyAt = hung.at;
+      speak(did === 'hung' ? (near ? k.hungNear(hung.design) : k.hung(hung.design)) : k.dropped);
+    } else if (did === 'idle' && after === before) speak(k.notHere);
+    return true;
   }
 
   // The hint stands under the tree: under the middle of the scene's box of the tree, which is the trunk, where the
@@ -549,6 +774,7 @@ export function mountUi(host: UiHost): Ui {
     if (host.treeBox) placeHint();
     const mark = `${v.step}|${v.selected}|${v.lightsOut}|${v.photo}|${v.photoFrame}|${v.closer.toFixed(3)}`;
     if (v.selected !== null && host.place) drawMarker();
+    if (keyAt !== null || !cursor.hidden) drawCursor();
     if (!force && mark === seen) return;
     seen = mark;
     if (!loading) app.dataset.state = v.photo ? 'photo' : v.step.toLowerCase();
@@ -730,7 +956,7 @@ export function mountUi(host: UiHost): Ui {
   }
 
   async function share(): Promise<void> {
-    const url = `${location.origin}${location.pathname}${location.search}${hashFromCode(store.code())}`;
+    const url = shareAddress(location, store.code());
     try {
       await navigator.clipboard.writeText(url);
       say(copy.added.linkCopied);
@@ -1013,7 +1239,14 @@ export function mountUi(host: UiHost): Ui {
       case 'sel-move':
         // Move waits for the next click on the tree; pressed again it lets go.
         armed = armed?.kind === 'move' || view.selected === null ? null : { kind: 'move', from: view.selected };
+        keyCarry = null;
         drawBars();
+        // By keys (the marker is on the tree): the focus goes back to the tree, where the arrows carry the ornament.
+        if (armed && keyAt !== null) {
+          keyAt = armed.from;
+          host.focusTree?.();
+          speak(copy.added.keys.carrying);
+        }
         break;
       case 'sel-copy': {
         // Copy arms the next click on the tree with an ornament like this one; pressed again it lets go.
@@ -1129,7 +1362,8 @@ export function mountUi(host: UiHost): Ui {
     if (el.type === 'color') drawContent(true);
   };
   const onKey = (e: KeyboardEvent): void => {
-    if (loading) return;
+    // A key the tree took for itself (hanging by keys: Escape puts a carried ornament back) is not taken twice.
+    if (loading || e.defaultPrevented) return;
     const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
     if (e.key === 'Escape') {
       if (!ask.hidden) closeAsk();
@@ -1176,9 +1410,15 @@ export function mountUi(host: UiHost): Ui {
   app.addEventListener('pointercancel', onGrabUp);
   app.addEventListener('input', onInput);
   app.addEventListener('change', onChange);
+  // The full screen button says whether the page fills the screen, however it came to (the button, a key, Escape).
+  const onFull = (): void => {
+    app.querySelector('[data-a="full"]')?.setAttribute('aria-pressed', String(!!document.fullscreenElement));
+  };
   if (!host.film) {
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    document.addEventListener('fullscreenchange', onFull);
+    onFull();
   }
 
   setLayout();
@@ -1219,6 +1459,16 @@ export function mountUi(host: UiHost): Ui {
       drawn = '';
       drawView(true);
     },
+    loading(action, value, share) {
+      const before = busyOf(busy, action, value);
+      busy = withBusy(busy, action, value, share);
+      markBusy();
+      const said = busySaid(before, share);
+      const card = said ? $$('[data-a][data-v]', content).find((el) => el.dataset.a === action && el.dataset.v === value) : null;
+      const name = card ? ((card.querySelector('.nm, .cp b') ?? card).textContent ?? '').trim() : '';
+      if (said && name) $('#say').textContent = said === 'start' ? copy.added.cardLoading(name) : copy.added.cardReady(name);
+    },
+    key: onTreeKey,
     click: onTree,
     grab(x, y) {
       if (!clear()) return false;
@@ -1267,6 +1517,7 @@ export function mountUi(host: UiHost): Ui {
       app.removeEventListener('change', onChange);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', onFull);
       app.remove();
     },
   };
