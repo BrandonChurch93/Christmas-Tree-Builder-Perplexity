@@ -190,7 +190,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const base = add(stemAt, radial, lerp(F.stemRadius[0], F.stemRadius[1], t) * s.size * 0.8);
     // The flat top of the needle looks up, forward along the shoot and away from it.
     // Each needle is also twisted about its own length by its own amount, so from any side some show their breadth.
-    const face = unit(add(add(add(scale(s.up, 0.7), out, 0.45), s.along, 0.35), s.side, (r3 - 0.5) * F.twist));
+    const face = unit(add(add(add(scale(s.up, F.needleFace[0]), out, F.needleFace[1]), s.along, F.needleFace[2]), s.side, (r3 - 0.5) * F.twist));
     const frame = (u: number): { c: V3; a: V3; w: V3; n: V3 } => {
       const c = add(add(add(base, dir, length * u), s.up, bow * u * u), s.along, curl * u * u);
       const a = unit(add(add(scale(dir, length), s.up, 2 * bow * u), s.along, 2 * curl * u));

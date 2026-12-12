@@ -38,7 +38,12 @@ const STUDY_LAMPS = (() => {
   // The whole tree study's key stands in two halves: the label says how far left of the lens each stands, in degrees.
   const halves = /studyTreeKey: \{ at: \[\[([-0-9., ]+)\], \[([-0-9., ]+)\]\]/.exec(text);
   const left = (at) => { const [x, , z] = at.split(',').map(Number); return Math.round((Math.atan2(-x, z) * 180) / Math.PI); };
-  const key = halves ? `key ${first('key')} in halves ${left(halves[1])}, ${left(halves[2])} deg left` : `key ${first('key')}`;
+  // The key's strength against the study's own and the two angles of its fall off, when the settings name them.
+  const times = /studyTreeKey: \{[^\n]*times: ([0-9.]+)/.exec(text)?.[1];
+  const spread = /studyTreeKey: \{[^\n]*spread: \[([0-9.]+), ([0-9.]+)\]/.exec(text);
+  const strength = `${first('key')}${times ? ` x ${times}` : ''}`;
+  const edge = spread ? `, full to ${spread[1]} deg, none past ${spread[2]}` : '';
+  const key = halves ? `key ${strength} in halves ${left(halves[1])}, ${left(halves[2])} deg left${edge}` : `key ${strength}`;
   return `${key}, fill ${first('fill')}, behind ${first('behind')}, sky ${sky}`;
 })();
 
@@ -99,6 +104,8 @@ export const VIEWS = [
   { id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30), note: 'the whole Fraser fir' },
   { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.414, 0.736, 0.449], 0.3, 34, 0.003, 20, 48), note: 'the close branch' },
   { id: 'm1', key: 'M1', size: [1600, 893], find: 'ball', note: 'the first red glass ball on its twig' },
+  // A trial lens for m1, as M1 stands: the same place, distance and field, but 4 degrees over the twig it looks at, so the cap is seen a little from above.
+  { id: 'm1-over', key: 'M1', size: [1600, 893], find: 'ball', over: 4, note: 'the first red glass ball, the lens 4 degrees over its twig (a trial lens; m1 itself stands at the cap\'s height)' },
   { id: 'm2', key: 'M2', size: [1600, 893], camera: outside([0.228, 0.79, 0.327], 0.24, 30, 0.006, 10, 4), note: 'the room in a gold ball' },
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only' },
   { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room' },
@@ -108,12 +115,17 @@ export const VIEWS = [
   { id: 'far', key: 'T1c', size: [1600, 893], study: 'far', note: 'the same spray drawn as far shoots, under the same light' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([-0.035, -0.085, 0.095], [-0.065, 0.012, 0.0], 24, 0.002), note: 'a twig of the spray from below, as M1 sees its twig' },
   { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: `6 ft Fraser fir, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The 6 ft tree on the study's paper from the height of the app's first view, at the study's own distance.
+  { id: 'tree-first', key: 'T1', size: [896, 1200], study: 'tree', camera: cam([0, 1.03, 4.35], [0, 0.856, 0], 30), note: `6 ft from 103 cm over the floor at 4.35 m, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // The lamp's side of the 6 ft crown from near, in the tree study's lamps: the lens stands 30 degrees toward the key.
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same lens and lamps on a picture so small that every shoot is a far shoot: near against far on one part of the crown.
   { id: 'far-lit', key: 'T1c', size: [448, 250], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown as far shoots, the lens of near-lit, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The same pair at mid crown on the lamp's side.
+  { id: 'near-mid', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: `the lamp side of the 6 ft crown at mid height from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'far-mid', key: 'T1c', size: [448, 250], study: 'tree', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: `the lamp side of the 6 ft crown at mid height as far shoots, the lens of near-mid, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The top of the 6 ft tree from near: the leader, its bud and the first whorl under it.
   { id: 'top-near', key: 'T1', size: [800, 1000], study: 'tree', camera: cam([0, 1.72, 1.25], [0, 1.66, 0], 24), note: `the top of the 6 ft tree from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same middle limb seen along its own line from beyond its tip, level with it: how far its side shoots rise out of its flat.
@@ -145,6 +157,28 @@ export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap(
   { id: `tree-tall-${t}`, key: 'T1', size: [896, 1200], study: `tree.tall.only.${t}`, note: `7.5 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
 ]);
 
+/**
+ * The faces of the needles in two flat colours (asked for with --only faces): the upper face red, the banded under
+ * face blue, wood green, with no lamp in it. look:sides -- --drawn counts them, so a needle hidden behind another
+ * is not counted. One shoot alone from beside it, level and from 10 degrees under; the lens of m1 on the 7.5 ft
+ * tree; the spray from above; the whole tree at both heights.
+ */
+export const FACE_VIEWS = [
+  { id: 'faces-beside', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, 0, 0.3], [0, 0, 0], 24), note: 'one shoot from beside it, the lens level with it' },
+  { id: 'faces-under10', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, -0.0521, 0.2954], [0, 0, 0], 24), note: 'one shoot from beside it, the lens 10 degrees under it' },
+  { id: 'faces-over10', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, 0.0521, 0.2954], [0, 0, 0], 24), note: 'one shoot from beside it, the lens 10 degrees over it' },
+  { id: 'faces-m1', size: [1600, 893], study: 'tree.tall.only.faces', find: 'ball', sharp: true, note: 'the lens of m1 on the bare 7.5 ft tree' },
+  { id: 'faces-m1-over', size: [1600, 893], study: 'tree.tall.only.faces', find: 'ball', sharp: true, over: 4, note: 'the lens of m1 raised to stand 4 degrees over its twig, on the bare 7.5 ft tree' },
+  { id: 'faces-above', size: [1600, 893], study: 'spray.only.faces', note: 'the spray from above, as T1c' },
+  // The two near and far pairs of the 6 ft crown, to tell whether a far shoot shows the faces its real needles show.
+  { id: 'faces-near-lit', size: [1600, 893], study: 'tree.only.faces', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: 'the lens of near-lit' },
+  { id: 'faces-far-lit', size: [448, 250], study: 'tree.only.faces', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: 'the lens of far-lit: every shoot a far shoot' },
+  { id: 'faces-near-mid', size: [1600, 893], study: 'tree.only.faces', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: 'the lens of near-mid' },
+  { id: 'faces-far-mid', size: [448, 250], study: 'tree.only.faces', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: 'the lens of far-mid: every shoot a far shoot' },
+  { id: 'faces-tree', size: [896, 1200], study: 'tree.only.faces', note: 'the whole 6 ft tree at the lens of the tree view' },
+  { id: 'faces-tree-tall', size: [896, 1200], study: 'tree.tall.only.faces', note: 'the whole 7.5 ft tree at the lens of the tree view' },
+];
+
 export function staleDist() {
   const built = join(root, 'dist', 'index.html');
   if (!existsSync(built)) return 'nothing: there is no build';
@@ -174,11 +208,24 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
+  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
   if (wanted.some((v) => v.find)) {
     const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
-    for (const v of wanted) if (v.find) v.camera = camera;
+    // A view may ask for the lens to stand some degrees over the twig the ball hangs from: the same place over the
+    // floor, the same aim and field, only higher. The twig is the hang point's height and its gap to the twig.
+    const over = (c, degrees) => {
+      const twig = found.hang[1] + found.twigGap;
+      const off = Math.hypot(c.position[0] - found.hang[0], c.position[2] - found.hang[2]);
+      const position = [c.position[0], twig + off * Math.tan((degrees * Math.PI) / 180), c.position[2]];
+      return { ...c, position, focus: Math.hypot(position[0] - c.target[0], position[1] - c.target[1], position[2] - c.target[2]) };
+    };
+    for (const v of wanted) if (v.find) {
+      v.camera = v.over ? over(camera, v.over) : camera;
+      if (v.sharp) v.camera = { ...v.camera, aperture: 0 };
+      if (v.over) console.log(`${v.id}: the twig stands at ${(found.hang[1] + found.twigGap).toFixed(3)} m, the cap at ${camera.position[1].toFixed(3)} m; lens at ${v.camera.position.map((x) => x.toFixed(3)).join(',')} looking at ${v.camera.target.map((x) => x.toFixed(3)).join(',')}`);
+    }
     console.log(`m1 finds ${JSON.stringify(found)}`);
+    console.log(`m1 lens at ${camera.position.map((v) => v.toFixed(3)).join(',')} looking at ${camera.target.map((v) => v.toFixed(3)).join(',')}, ${camera.fov} degrees`);
   }
   // One page for the designed scene and one for each study, opened one after the other.
   const pages = [...new Set(wanted.map((v) => v.study ?? ''))];
