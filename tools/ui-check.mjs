@@ -8,10 +8,13 @@ import { openCapture } from './lib/browser.mjs';
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
 
-// node tools/ui-check.mjs --level runs only this: the step down of the quality level, seen in the page. The page is
-// slowed by the frame times its loop is handed, set here and not by the machine: a probe's worth of quick frames,
-// then slow ones, below levels.stepDownBelowFps. The scene's code is as built. Read from the page: the level the
-// scene reports and the size the picture is drawn at, before and after.
+// node tools/ui-check.mjs --level runs only this: the quality levels seen in the page, in two readings.
+// One, by the page's real frame times: the page runs as built, nothing is fed, and the line prints the frame rate
+// measured by the browser's own clock and the level the page's probe chose from it. Two, by fed frame times: the
+// page's loop is handed times set here and not by the machine (a probe's worth of quick frames, then slow ones under
+// levels.stepDownBelowFps, then quick ones), which shows the step down in a visit; every line of it says "fed" and
+// prints the real rate beside. The scene's code, the rule and the page's meter are as built in both. Read from the
+// page: the level the scene reports and the size the picture is drawn at. `--level real` or `--level fed` runs one.
 // node tools/ui-check.mjs --labels runs only this. No name is cut: at each of the five sizes, on every step, every
 // piece of text in the panel (or the sheet) and in the bars lies inside its own box, across and down.
 const SIZES = { desktop: [1920, 1080], laptop: [1440, 900], 'tablet-landscape': [1194, 834], 'tablet-portrait': [834, 1194], phone: [390, 844] };
@@ -62,6 +65,7 @@ async function labels() {
 }
 
 async function levelStep() {
+  const by = 'by fed frame times';
   const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
   const n = levels.probeFrames;
   const quick = 1000 / (levels.stepDownBelowFps * 1.5);
@@ -81,10 +85,16 @@ async function levelStep() {
       let frames = 0;
       let now = 0;
       let last = -1;
+      // The real times of the frames, by the browser's own clock, are kept beside the fed ones and printed.
+      const took = [0];
       window.__UICHECK_FRAMES = () => frames;
+      // The real time each frame took, in milliseconds, by the browser's own clock; took[k] is frame k.
+      window.__UICHECK_TOOK = () => took;
       window.requestAnimationFrame = (fn) =>
         real((at) => {
-          if (at !== last) {
+          const fresh = at !== last;
+          if (fresh) {
+            took.push(last < 0 ? 0 : at - last);
             last = at;
             frames += 1;
             now += frames >= slowFrom && frames <= slowTo ? slow : quick;
@@ -104,7 +114,7 @@ async function levelStep() {
     const until = Date.now() + 160000;
     let end = seen[0];
     while (Date.now() < until) {
-      await cap.page.waitForTimeout(250);
+      await cap.page.waitForTimeout(100);
       end = await read();
       if (end.level !== seen[seen.length - 1].level) seen.push(end);
       if (end.frames > last) break;
@@ -114,30 +124,120 @@ async function levelStep() {
     const order = ['high', 'medium', 'low'];
     const share = (l) => Math.min(1, levels[l].maxTriangles / levels.high.maxTriangles);
     const say = (r) => `${r.level} (at most ${levels[r.level].maxTriangles} triangles, pixel ratio at most ${levels[r.level].pixelRatioMax}; the scene's ask of detail ${r.detail === null ? 'not read' : r.detail.toFixed(3)}; picture ${r.width} by ${r.height}) at frame ${r.frames}`;
-    const fed = `at 1440 by 900 CSS pixels (${await cap.page.evaluate(() => document.getElementById('app')?.dataset.layout ?? 'no interface')} layout, drawn at a pixel ratio of 0.25); frames fed at ${(1000 / quick).toFixed(1)} a second to frame ${slowFrom - 1}, at ${(1000 / slow).toFixed(1)} from frame ${slowFrom} to ${slowTo}, under the ${levels.stepDownBelowFps} of the config, then at ${(1000 / quick).toFixed(1)} again to frame ${end.frames}`;
+    const took = await cap.page.evaluate(() => window.__UICHECK_TOOK());
+    // Frames a second by the browser's own clock over a run of frames, by the middle frame time, as the rule reads it.
+    const rate = (from, to) => {
+      const ms = took.slice(from, to + 1).filter((v) => v > 0).sort((a, b) => a - b);
+      return ms.length ? (1000 / ms[ms.length >> 1]).toFixed(1) : 'unknown';
+    };
+    const real = `by the browser's own clock the frames ran at ${rate(Math.ceil(n / 3), slowFrom - 1)} a second to frame ${slowFrom - 1}, at ${rate(slowFrom + 1, slowTo)} from frame ${slowFrom} to ${slowTo}, and at ${rate(slowTo + 2, end.frames)} after it to frame ${end.frames}`;
+    const where = `at 1440 by 900 CSS pixels (${await cap.page.evaluate(() => document.getElementById('app')?.dataset.layout ?? 'no interface')} layout, drawn at a pixel ratio of 0.25)`;
+    const how = `${where}; the frame times are fed to the page's loop by the check and are not the real ones (${real}); frames fed at ${(1000 / quick).toFixed(1)} a second to frame ${slowFrom - 1}, at ${(1000 / slow).toFixed(1)} from frame ${slowFrom} to ${slowTo}, under the ${levels.stepDownBelowFps} of the config, then at ${(1000 / quick).toFixed(1)} again`;
     check(
-      'the quality level steps down once in a slow stretch of the visit, and not before it',
+      `${by}: the quality level steps down once in a slow stretch of the visit, and not before it`,
       !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > n && first.frames <= n + 2,
-      `${fed}; ${say(first)}${stepped ? `, then ${say(stepped)}` : `, and no step in ${end.frames} frames`}`,
+      `${how}; ${say(first)}${stepped ? `, then ${say(stepped)}` : `, and no step in ${end.frames} frames`}`,
     );
     check(
-      'one slow stretch is one step and not two',
+      `${by}: one slow stretch is one step and not two`,
       seen.length === 2 && end.frames > last,
       `${seen.length - 1} change${seen.length === 2 ? '' : 's'} of level in ${end.frames} frames: ${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}`,
     );
     check(
-      'the scene is told the new level, and its ask of the tree is the lighter detail',
+      `${by}: the scene is told the new level, and its ask of the tree is the lighter detail`,
       !!stepped && stepped.detail !== null && Math.abs(stepped.detail - share(stepped.level)) < 1e-6 && stepped.detail < (first.detail ?? 2),
       stepped ? `the scene's own level reads ${stepped.level} after ${first.level}; detail asked ${first.detail} then ${stepped.detail} (the config's ${levels[stepped.level].maxTriangles} over ${levels.high.maxTriangles} triangles); the picture went from ${first.width} by ${first.height} to ${stepped.width} by ${stepped.height}` : 'no step was seen',
     );
     check(
-      'fast frames after the step do not step the level back up in the same visit',
+      `${by}: fast frames after the step do not step the level back up in the same visit`,
       !!stepped && end.level === stepped.level && end.frames >= slowTo + 2 * n,
       stepped ? `${end.frames - slowTo} quick frames after the slow stretch, two counts of ${n} and more; the level reads ${end.level} at frame ${end.frames}, the picture ${end.width} by ${end.height}` : 'no step was seen',
     );
-    check('the page of the level check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    check(`${by}: the page of the level check raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
-    check('the level check ran to its end', false, String(err).split('\n')[0]);
+    check(`${by}: the level check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+// The reading by real times. The page is opened as a visitor's, nothing is fed and nothing is slowed: the wrapper
+// around requestAnimationFrame only counts the frames and keeps the browser's own times, and hands them on untouched.
+async function levelReal() {
+  const by = 'by real frame times';
+  const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
+  const n = levels.probeFrames;
+  const order = ['high', 'medium', 'low'];
+  const last = 2 * n + 24;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live', ratio: 0.25 });
+  try {
+    await cap.page.addInitScript(() => {
+      const real = window.requestAnimationFrame.bind(window);
+      let frames = 0;
+      let last = -1;
+      const took = [0];
+      window.__UICHECK_FRAMES = () => frames;
+      window.__UICHECK_TOOK = () => took;
+      window.requestAnimationFrame = (fn) =>
+        real((at) => {
+          if (at !== last) {
+            took.push(last < 0 ? 0 : at - last);
+            last = at;
+            frames += 1;
+          }
+          fn(at);
+        });
+    });
+    await cap.page.reload();
+    await cap.page.waitForFunction(() => window.__CTB && typeof window.__UICHECK_FRAMES === 'function' && window.__UICHECK_FRAMES() > 2, null, { timeout: 120000 });
+    const read = () =>
+      cap.page.evaluate(() => {
+        const c = document.querySelector('canvas');
+        const info = window.__CTB.info();
+        return { frames: window.__UICHECK_FRAMES(), level: info.level, detail: info.levelAsk?.detail ?? null, width: c.width, height: c.height };
+      });
+    const seen = [await read()];
+    const until = Date.now() + 150000;
+    let end = seen[0];
+    while (Date.now() < until) {
+      await cap.page.waitForTimeout(100);
+      end = await read();
+      if (end.level !== seen[seen.length - 1].level) seen.push(end);
+      if (end.frames > last) break;
+    }
+    const took = await cap.page.evaluate(() => window.__UICHECK_TOOK());
+    // The rate as the page's rule reads it: by the middle frame time, frames longer than half a second not counted,
+    // the first third of the probe left out (src/scenes/levels.ts).
+    const rateOf = (from, to) => {
+      const ms = took.slice(from, to + 1).filter((v) => v > 0 && v <= 500).sort((a, b) => a - b);
+      if (!ms.length) return null;
+      const mid = ms.length >> 1;
+      return 1000 / (ms.length % 2 ? ms[mid] : (ms[mid - 1] + ms[mid]) / 2);
+    };
+    const probe = rateOf(Math.floor(n / 3) + 1, n);
+    const long = took.filter((v) => v > 500).length;
+    // What the config's rule gives for that rate: the probed level at or above the rate, else the best lighter level
+    // that reaches it by the triangles it sheds, else the lightest.
+    let due = 'high';
+    if (probe !== null && probe < levels.stepDownBelowFps) {
+      due = order.slice(1).find((l) => probe * (levels.high.maxTriangles / levels[l].maxTriangles) >= levels.stepDownBelowFps) ?? order[order.length - 1];
+    }
+    const first = seen[0];
+    const chose = seen.length > 1 ? seen[1] : first;
+    const where = `at 1440 by 900 CSS pixels (${await cap.page.evaluate(() => document.getElementById('app')?.dataset.layout ?? 'no interface')} layout, drawn at a pixel ratio of 0.25); nothing is fed and nothing is slowed, the page's loop gets the browser's own frame times`;
+    check(
+      `${by}: the page's probe chooses the level the config's rule gives for the frame rate measured`,
+      probe !== null && first.level === 'high' && chose.level === due && (due === 'high' ? seen.length === 1 : chose.frames > n - 2),
+      `${where}; frame rate measured ${probe === null ? 'unknown' : probe.toFixed(1)} a second (the middle frame time of frames ${Math.floor(n / 3) + 1} to ${n}; ${long} of ${took.length - 1} frames took longer than half a second and are not counted by the page); the config steps down under ${levels.stepDownBelowFps}; the page began the probe at ${first.level} (picture ${first.width} by ${first.height}) and the probe chose ${chose.level}${seen.length > 1 ? ` at frame ${chose.frames}` : ', with no change'} (the scene's ask of detail ${chose.detail === null ? 'not read' : chose.detail.toFixed(3)}; picture ${chose.width} by ${chose.height}); the rule gives ${due} for that rate`,
+    );
+    const down = seen.every((r, i) => i === 0 || order.indexOf(r.level) > order.indexOf(seen[i - 1].level));
+    check(
+      `${by}: after the probe the level only ever moves lighter in the visit`,
+      down && end.frames > last,
+      `${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}; ${end.level} at the end, frame ${end.frames}; frame rate after the probe ${(rateOf(n + 2, end.frames) ?? 0).toFixed(1)} a second`,
+    );
+    check(`${by}: the page of the level check raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${by}: the level check ran to its end`, false, String(err).split('\n')[0]);
   } finally {
     await cap.close();
   }
@@ -337,7 +437,8 @@ if (process.argv.includes('--handoff')) {
   finish();
 }
 if (process.argv.includes('--level')) {
-  await levelStep();
+  if (!process.argv.includes('fed')) await levelReal();
+  if (!process.argv.includes('real')) await levelStep();
   finish();
 }
 if (process.argv.includes('--labels')) {
@@ -804,6 +905,8 @@ async function touchWalk(page, cdp, size, half = null) {
     off !== null && cleared === null && m1.selected === hung && m1.shown && m1.tag.length > 3 && m1.buttons.every((b) => b.hit && b.inside && b.label),
     `${off ? `a tap beside the tree at ${off.x.toFixed(0)}, ${off.y.toFixed(0)} left selected ${cleared}` : 'no bare place beside the tree to tap'}; a tap on hang point ${hung} selected ${m1.selected}; tag "${m1.tag}"; buttons ${labels}`,
   );
+  // The tag as a picture, for a report: CTB_TAG_PICTURE=/path/name.jpg.
+  if (process.env.CTB_TAG_PICTURE) await page.screenshot({ path: process.env.CTB_TAG_PICTURE.replace(/(\.\w+)$/, `-${size.replace(/\s+/g, '-')}$1`), type: 'jpeg', quality: 88 });
   if (m1.selected !== hung) return;
   const button = (m, name) => m.buttons.find((b) => b.a === name);
   // The tag's buttons keep the size the approved page draws and each takes a touch over a larger box: the least
