@@ -193,8 +193,10 @@ export const roomSettings = {
         brickRoom: 0.12,
         /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
         lowWithLampsOut: 0.08,
-        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
-        onBrick: 0.3,
+        /** The share of the fire's light the firebrick gives back. Set beside the approved lit picture, where the
+         * back bricks at the flame's height read 0.21 and ours 0.17 at this value (0.03 at 0.3); the courses still
+         * read, so the brick is not burnt out. */
+        onBrick: 1.2,
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
