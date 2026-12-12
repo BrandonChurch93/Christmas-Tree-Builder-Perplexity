@@ -10,7 +10,7 @@ import { piecesOf, turnGroup } from './pieces';
 import { fromTrunk, ROOM_SIZE, roomTurn, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { pow } from '../../core/exact';
 import { hash01 } from '../../core/random';
-import { layFieldstone } from './fieldstone';
+import { layFieldstone, type FaceRule } from './fieldstone';
 import { lightKey, lightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
@@ -602,7 +602,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const stoneNormal: number[] = [];
   const stoneColour: number[] = [];
   type V = readonly [number, number, number];
-  const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false): void => {
+  const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
     const c = set.stone;
     const relief = flat ? c.reliefFlat : c.relief;
     const place = (x: number, y: number, z: number): number[] => fromTrunk(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
@@ -610,13 +610,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
     };
-    for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall)) {
+    for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall, face)) {
       const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
       const N = stone.outline.length;
       const [cx, cy] = stone.middle;
-      const tall = relief * (c.proud[0] + c.proud[1] * r(1));
-      const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
-      const shade = c.shade[0] + c.shade[1] * r(3);
+      // A stone that turns a corner is one stone on both faces: it stands as proud as the face is thick there, and
+      // takes its tone by its course, which the two faces share.
+      const turns = stone.onRim !== undefined;
+      const shared = (i: number): number => hash01((face.courseSeed ?? seed) * 977 + (stone.course ?? 0), i + (stone.outline[0]![0] < w / 2 ? 0 : 50), 8);
+      const tall = turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
+      const tone = c.tones[Math.floor((turns ? shared(2) : r(2)) * c.tones.length)]!;
+      const shade = c.shade[0] + c.shade[1] * (turns ? shared(3) : r(3));
       const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
       // The face is flat and leans a little its own way, so the fire catches each stone differently.
       const tx = c.tilt * (r(4) - 0.5);
@@ -628,6 +632,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       ];
       const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
         const q = stone.outline[i % N]!;
+        if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
         const [inward, high, outward, facing, light] = levels[level]!;
         const dx = q[0] - cx;
         const dy = q[1] - cy;
@@ -666,7 +671,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const gx = x / cell + 31.7 * (o + 1);
           const gy = y / cell + 17.3 * (o + 1);
           const ix = Math.floor(gx), iy = Math.floor(gy);
-          let fx = gx - ix, fy = gy - iy;
+          // Flat planes with narrow steps between them, as cleft stone has, not round bumps.
+          let fx = Math.min(1, Math.max(0, (gx - ix - 0.5) * c.roughStep + 0.5));
+          let fy = Math.min(1, Math.max(0, (gy - iy - 0.5) * c.roughStep + 0.5));
           fx = fx * fx * (3 - 2 * fx);
           fy = fy * fy * (3 - 2 * fy);
           const v = (i: number, j: number): number => hash01(seed * 977 + stone.id, (ix + i) * 4099 + (iy + j), 90 + o);
@@ -680,10 +687,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const inner = (i: number, ring: number): { at: number[]; nm: number[]; cl: number[] } => {
         // Ring 0 is the shoulder's top (level 2); the last ring is the middle.
         const q = stone.outline[i % N]!;
+        if (ring === 0 && stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
         const dx = q[0] - cx;
         const dy = q[1] - cy;
         const l = Math.sqrt(dx * dx + dy * dy) || 1;
-        const keep0 = Math.max(0.5, 1 - c.edge[1] / Math.max(l, 0.3 * reach));
+        const keep0 = stone.onRim?.[i % N] ? 1 : Math.max(0.5, 1 - c.edge[1] / Math.max(l, 0.3 * reach));
         const k = keep0 * (1 - ring / RINGS);
         const x = cx + dx * k;
         const y = cy + dy * k;
@@ -858,9 +866,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // The stones: on the face left and right of the firebox and over it, and on each cheek where no bookcase hides it.
       const e = set.stone.relief;
       const front = hi[2]!;
-      layStones([lo[0]! - e, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], f.from - lo[0]! + e, f.head - slabTop, 11);
-      layStones([f.to, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! + e - f.to, f.head - slabTop, 12);
-      layStones([lo[0]! - e, f.head, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! - lo[0]! + 2 * e, hi[1]! - f.head, 13);
+      // With the coursed rule the chimney is one field: the courses run through the piers, over the opening and up
+      // the breast, and round the corners on to the cheeks.
+      const one = set.stone.wall.coursed !== undefined;
+      if (one) {
+        layStones([lo[0]! - e, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! - lo[0]! + 2 * e, hi[1]! - slabTop, 13, false, {
+          hole: { from: f.from - lo[0]! + e, to: f.to - lo[0]! + e, head: f.head - slabTop },
+          breaks: [f.head - slabTop], firstStretch: 1, courseSeed: 13, corner: { left: true, right: true },
+        });
+      } else {
+        layStones([lo[0]! - e, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], f.from - lo[0]! + e, f.head - slabTop, 11);
+        layStones([f.to, slabTop, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! + e - f.to, f.head - slabTop, 12);
+        layStones([lo[0]! - e, f.head, front], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! - lo[0]! + 2 * e, hi[1]! - f.head, 13);
+      }
       const hidden = (x: number): number => {
         let z = 0;
         for (const o of plan.boxes) {
@@ -871,8 +889,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       };
       const zl = hidden(lo[0]!);
       const zr = hidden(hi[0]!);
-      layStones([lo[0]!, 0, zl], [0, 0, 1], [0, 1, 0], [-1, 0, 0], front - zl, hi[1]!, 14);
-      layStones([hi[0]!, 0, front], [0, 0, -1], [0, 1, 0], [1, 0, 0], front - zr, hi[1]!, 15);
+      if (one) {
+        const cheek = { breaks: [slabTop, f.head], firstStretch: 0, courseSeed: 13 };
+        layStones([lo[0]!, 0, zl], [0, 0, 1], [0, 1, 0], [-1, 0, 0], front + e - zl, hi[1]!, 14, false, { ...cheek, corner: { right: true } });
+        layStones([hi[0]!, 0, front + e], [0, 0, -1], [0, 1, 0], [1, 0, 0], front + e - zr, hi[1]!, 15, false, { ...cheek, corner: { left: true } });
+      } else {
+        layStones([lo[0]!, 0, zl], [0, 0, 1], [0, 1, 0], [-1, 0, 0], front - zl, hi[1]!, 14);
+        layStones([hi[0]!, 0, front], [0, 0, -1], [0, 1, 0], [1, 0, 0], front - zr, hi[1]!, 15);
+      }
     } else if (b.name === 'firebox') {
       // The logs lie in the firebox whether the fire burns or not.
       const mid = fbMid;
