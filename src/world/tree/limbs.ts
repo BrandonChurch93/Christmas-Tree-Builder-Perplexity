@@ -32,6 +32,7 @@ uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 uLightAt[4];
 uniform vec3 uLightColour[4];
+uniform vec2 uYoung; // how far under the highest whorl the trunk's young pale bark begins, and how far above it the bark is all young
 uniform vec4 uShape; // reach at the lowest whorl, height of the lowest whorl, of the tip, of the highest whorl
 uniform float uInner;
 uniform float uLevel;
@@ -68,7 +69,7 @@ void main() {
   lit = mix(lit, vec4(1.0), clear);
   open = mix(open, 1.0, clear);
   // The leader's young bark is paler.
-  float leader = smoothstep(uShape.w, uShape.w + 0.08, vOwn.y) * (1.0 - smoothstep(0.0, 0.03, length(vOwn.xz)));
+  float leader = smoothstep(uShape.w - uYoung.x, uShape.w + uYoung.y, vOwn.y) * (1.0 - smoothstep(0.0, 0.03, length(vOwn.xz)));
   albedo = mix(albedo, uLeader * (0.8 + 0.4 * bark), leader);
   vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y) * albedo * open;
   for (int i = 0; i < 4; i += 1) {
@@ -99,6 +100,7 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uBark: { value: v3(B.colour) },
       uBarkDark: { value: v3(B.dark) },
       uLeader: { value: v3(B.leader) },
+      uYoung: { value: lookSettings.fraser.forked ? new THREE.Vector2(lookSettings.fraser.limbForks.youngBark[0], lookSettings.fraser.limbForks.youngBark[1]) : new THREE.Vector2(0, 0.08) },
       uSkyUp: { value: v3(light.skyUp) },
       uSkyDown: { value: v3(light.skyDown) },
       uLightAt: { value: light.lights.map((l) => new THREE.Vector3(l.at[0], l.at[1], l.at[2])) },

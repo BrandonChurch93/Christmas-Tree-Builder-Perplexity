@@ -25,6 +25,7 @@ uniform sampler2D tList;
 uniform float uModelLength;
 uniform float uKeepNeedles;
 uniform vec4 uThin; // between which two heights the needles of a shoot grow shorter, to what share, and the share the leader's own keep
+uniform float uLeaderKeeps; // the share of its needles the leader keeps: under 1 they stand sparse and the pale stem shows between them
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
@@ -36,6 +37,7 @@ varying float vKind;
 varying vec3 vTwig;
 varying vec4 vLit;
 varying vec3 vOpen; // how much of the sky this place sees, how far along its shoot it is, and how many metres inside the crown its twig is
+varying float vLeader; // 1 on the leader's own twigs
 float hash(uint x) {
   x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
   return float(x >> 8) / 16777216.0;
@@ -54,7 +56,10 @@ void main() {
   float wide = mix(size, 1.0, uKeepNeedles);
   // The young shoots of the top carry shorter needles, and the leader's own are the shortest.
   wide *= mix(1.0, uThin.z, smoothstep(uThin.x, uThin.y, a.y));
-  if (dot(a.xz, a.xz) < 1e-6 && dir.y > 0.99) wide *= uThin.w;
+  // The leader's own twigs begin on the trunk's line.
+  float leader = dot(a.xz, a.xz) < 1e-6 ? 1.0 : 0.0;
+  if (leader > 0.5) wide *= uThin.w;
+  vLeader = leader;
   vec3 local = a.xyz + frame * (position * vec3(wide, size, wide));
   vec4 world = modelMatrix * vec4(local, 1.0);
   mat3 turn = mat3(modelMatrix);
@@ -89,6 +94,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
   // Buds sit at the tips of limbs only: on any other twig the bud is not drawn.
   if (aKind > 2.5 && aKind < 3.5 && tipTwig < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  // The leader's needles are sparse: each needle is kept or not by its own number. Far off, where a shoot is one
+  // card, the card's cover falls by the same share.
+  if (leader > 0.5 && aKind < 1.5 && aNeedle.w > uLeaderKeeps) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 const FRAG = /* glsl */ `
@@ -135,6 +143,8 @@ varying float vKind;
 varying vec3 vTwig;
 varying vec4 vLit;
 varying vec3 vOpen;
+varying float vLeader;
+uniform float uLeaderKeeps;
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
 uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky
 void main() {
@@ -173,6 +183,8 @@ void main() {
     vec3 off = V - dot(V, Tc) * Tc;
     float seen = length(off);
     float cover = clamp(px.a * mix(1.0, abs(dot(Nc, off)) / max(seen, 1e-3), uSquarely.x) / max(seen, uSquarely.y), 0.0, 1.0);
+    // The leader's needles are sparse, so its card covers less.
+    cover *= mix(1.0, uLeaderKeeps, step(0.5, vLeader));
     // The cut is on a fixed pattern of the pixel, sixteen steps over four pixels by four, begun at another step
     // on each shoot and moved on by each sample of the frame, so a pixel's samples add up to the cover.
     ivec2 q = ivec2(gl_FragCoord.xy);
@@ -576,7 +588,7 @@ export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSetti
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const twigs = drawnTwigs(tree, forked);
   const T = lookSettings.fraser.limbForks.thinTop;
-  const thin: readonly [number, number, number, number] = forked ? [T.from * tree.height, T.to * tree.height, T.share, T.leader] : [1e9, 2e9, 1, 1];
+  const thin: readonly [number, number, number, number, number] = forked ? [T.from * tree.height, T.to * tree.height, T.share, T.leader, T.leaderKeeps] : [1e9, 2e9, 1, 1, 1];
   return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin);
 }
 
@@ -615,7 +627,7 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
  * each other. `tips` says which twigs carry buds; left out, every twig does.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number] = [1e9, 2e9, 1, 1]): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1]): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -676,6 +688,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uModelLength: { value: F.shootLength },
     uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
     uThin: { value: new THREE.Vector4(thin[0], thin[1], thin[2], thin[3]) },
+    uLeaderKeeps: { value: thin[4] ?? 1 },
     uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
     uTop: { value: v3(F.colour.top).multiply(tint) },
     uTopYoung: { value: v3(F.colour.topYoung).multiply(tint) },
