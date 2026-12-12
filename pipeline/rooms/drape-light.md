@@ -313,9 +313,12 @@ What was built, two changes:
    three patches, since each patch was ordered in. A share of 0 means the chimney takes none of the tree's light
    at Evening or above; the slab of the hearth keeps it. The mantel, the garland and the candles on the stone are
    drawn by rule and still take the tree's share (0.35).
-2. `surfaces.floorSheenOf`: the lamps' sheen on the boards 0.6 to 1.2. The patch before the hearth is lit by the
-   lamps (0.11 of 0.127), not by the fire; a fire 16 in 100 stronger did not move it, and more of the lamps' fill
-   pushed the rug out first.
+2. TAKEN BACK (12efcb6), and the reason given for it here was wrong. The lamps' sheen on the boards went 0.6 to
+   1.2 on the word that the patch before the hearth is lit by the lamps. It is not: it is lit by the fire's gleam
+   on the boards, drawn by rule (0.121 of the patch at the corner lens with each light held at 0 in turn; the
+   lamps' sheet is 0.008). The sheen stands at 0.6 again. See brief 15 below for the patch as it stands.
+
+The table is the room as it stood after both changes, before the sheen was taken back.
 
 | patch, lit at Evening | approved | before | after |
 | --- | --- | --- | --- |
@@ -336,3 +339,41 @@ NOT MET: the books, 0.020 on 0.012 (bare 0.016 on 0.013). Tried and taken out ag
 lamps and 0.15 of the tree's light by rule gives 0.013 lit and 0.011 bare, with the lights out unmoved. It was
 not kept because a standing test holds that the things drawn by rule take the lamps whole and the tree by the one
 share, and that test is not loosened without a ruling.
+
+## Brief 15: what was set right, and the gleam's breadth (tried, one number does not do it, nothing kept)
+
+Set right: the lamps' sheen is back at 0.6 (above). The tree's gleam on the chimney's fieldstone, drawn by rule,
+takes the one share beside lamps like everything drawn by rule (689f317), whatever the place's number; the baked
+sheet on the stone keeps the place's number (0). The departure `baked.besidePlaces` stands as named, on two
+terms: no further number is set on one place to bring one patch in, and at the look sample it is weighed again
+first against the real lights.
+
+The room as it stands, corner lens, approved then ours. Lit at Evening: plaster right of the tree 0.317, 0.310;
+beside the window 0.210, 0.220; ceiling 0.270, 0.283; floor before the hearth 0.146, 0.131; stone 0.073, 0.081;
+rug 0.065, 0.071; left drape 0.156, 0.168; right drape 0.107, 0.115; books 0.012, 0.020. Bare: floor before the
+hearth 0.155, 0.127. Lights out: 0.018, 0.016.
+
+The floor before the hearth by layer, lit, hero lens then corner lens, each light held at 0 in turn: the fire's
+gleam by rule 0.050, 0.121; the fire's sheet 0.010, 0.003; the fire's sheen 0.003, 0.002; the lamps' sheet 0.008,
+0.008; the tree's sheet 0.007, 0.003; the window 0.001, 0.002. The streak is narrow and straight under the fire;
+the hero lens's box sits right of it, so it reads 0.068 there against 0.131 at the corner lens.
+
+The breadth trial. One number set the gleam's breadth on the boards (the power, 70 as it stands), with the
+strength (0.8 as it stands) following so that the streak's middle does not grow. Bounds: lit 0.131 to 0.161,
+lights out 0.0162 to 0.0198, bare 0.1395 to 0.1705.
+
+| breadth, strength | hero lit | hero out | hero bare | corner lit | corner out | corner bare |
+| --- | --- | --- | --- | --- | --- | --- |
+| 70, 0.8 (as it stands) | 0.068 | 0.015 | 0.061 | 0.131 | 0.016 | 0.127 |
+| 30, 0.66 | 0.123 | 0.022 | 0.116 | 0.160 | 0.018 | 0.155 |
+| 22, 0.55 | 0.139 | 0.024 | 0.129 | 0.157 | 0.018 | 0.150 |
+| 16, 0.46 | 0.156 | 0.028 | 0.143 | 0.158 | 0.020 | 0.146 |
+| 10, 0.30 | 0.164 | 0.034 | 0.139 | 0.139 | 0.024 | 0.114 |
+
+No one number holds all six. The hero lens lit needs the breadth at 22 or broader; at every breadth from 30
+down the hero lens with the lights out is over (0.022 to 0.034 on 0.018), because the same breadth spreads the
+tree's and the window's gleam onto the box when the fire is low. At 16 and 0.46 five of the six hold and the
+other eight patches at the corner lens do not move (rug 0.071). Nothing was kept; the boards stand at 70 and 0.8.
+
+The stone at Dark sits 0.001 under its lights out value (0.0469 at 16 in 100 of the lamps against 0.0479 with
+them out): the stone's share falls faster than the lamps' own light climbs. Named, nothing built.
