@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values] [--strand cool]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -72,6 +72,9 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const tries = (arg('set', '') || '').split(';').filter(Boolean).map((t) => { const [name, v] = t.split('='); return { name, values: v.split(',').map(Number) }; });
   // --size 1080x1920 draws every view asked for at that size and not at its own, to see one view at the film's sizes.
   const sized = arg('size', '') ? arg('size', '').split('x').map(Number) : null;
+  // --strand cool draws every view asked for under that colour set of the lights and not under the design's own
+  // (warm white), to see what a strand of another colour does to the room.
+  const strand = arg('strand', '');
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
   const stale = staleDist();
@@ -100,15 +103,15 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         }, tries);
       }
       const started = Date.now();
-      const result = await cap.page.evaluate(({ v, size, tier }) => {
+      const result = await cap.page.evaluate(({ v, size, tier, strand }) => {
         const api = window.__CTB;
         api.setFormat(size);
         api.setDiagnostic('final');
         api.setTheme('classic');
-        if (v.design) api.setDesign({ ...api.info().design, ...v.design });
+        if (v.design || strand) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}) });
         api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
         return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
-      }, { v, size, tier });
+      }, { v, size, tier, strand });
       const file = join(dir, `${v.id}.png`);
       await savePng(cap.page, file);
       const seconds = (Date.now() - started) / 1000;
