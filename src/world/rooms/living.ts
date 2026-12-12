@@ -83,7 +83,7 @@ uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec2 uBed;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
-uniform vec4 uBrickLook, uAsh;
+uniform vec4 uBrickLook, uAsh, uChar;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
@@ -228,9 +228,14 @@ void main() {
     vec3 band = mix(uRugBlue, uBase * 1.8, step(0.5, fract(edge * 22.0)));
     albedo = mix(field, band, smoothstep(0.8, 0.82, edge)) * (0.7 + 0.6 * vnoise(p.xz * 180.0));
   } else if (uKind == 10) {
+    // A log in the fire is charred: checked into small blocks by cracks, blackest on top where it has burnt
+    // longest, and it glows from below, in patches and in its cracks (uChar: the blocks to the metre, the top's
+    // share of the log's tone, how dark a crack is, how much a crack glows).
     float bark = fbm(uv * vec2(8.0, 60.0));
-    albedo *= 0.5 + bark;
-    glow = uEmber * smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) * uFire * (1.0 - smoothstep(-0.6, 0.3, n.y));
+    float crack = 1.0 - smoothstep(0.0, 0.14, stones(uv * uChar.x).x);
+    float under = 1.0 - smoothstep(-0.6, 0.3, n.y);
+    albedo *= (0.5 + bark) * mix(1.0, uChar.y, smoothstep(-0.3, 0.5, n.y)) * (1.0 - uChar.z * crack);
+    glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uFire * under;
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They breathe slowly.
     float coal = fbm((p.xz + p.y * vec2(0.37, 0.61)) * uBed.x);
@@ -583,6 +588,74 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const sheet = new THREE.PlaneGeometry(1, 1);
   const round = new THREE.CylinderGeometry(1, 1, 1, 14);
   const geometries: THREE.BufferGeometry[] = [unit, sheet, round];
+  /**
+   * A split log, one unit long along y and one unit in radius, as a cylinder is, so a size and a turn place it.
+   * Bark runs round most of it and one flat face is where it was split; it has lumps, it tapers, it bends a
+   * little, and its ends are ragged. Every number comes from the log's own count, so it is the same each time.
+   */
+  const splitLog = (count: number): THREE.BufferGeometry => {
+    const sp = set.grate.split;
+    const h = (a: number, b: number): number => {
+      const v = sin(count * 127.1 + a * 311.7 + b * 74.7 + 1.3) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const sides = 12;
+    const rings = 7;
+    const cutAt = (0.15 + 0.7 * h(90, 1)) * Math.PI;
+    const flat = (i: number): boolean => {
+      const a = ((i % sides) / sides) * 2 * Math.PI;
+      const d = Math.abs(((a - cutAt + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+      return d < sp.cut;
+    };
+    const point = (i: number, j: number): number[] => {
+      const a = ((i % sides) / sides) * 2 * Math.PI;
+      const d = ((a - cutAt + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+      const along = j / (rings - 1);
+      let r = Math.abs(d) < sp.cut ? cos(sp.cut) / cos(d) : 1 + sp.lumps * (2 * h(i % sides, j) - 1);
+      r *= 1 - sp.taper * h(50, j) - (j === 0 || j === rings - 1 ? 0.12 : 0);
+      const end = j === 0 ? -1 : j === rings - 1 ? 1 : 0;
+      return [
+        r * cos(a) + sp.bend * (2 * h(60, j) - 1),
+        along - 0.5 + end * 0.04 * (2 * h(i % sides, 70) - 1),
+        r * sin(a) + sp.bend * (2 * h(61, j) - 1),
+      ];
+    };
+    const at: number[] = [];
+    const normal: number[] = [];
+    const put = (q: number[], n: number[]): void => {
+      at.push(q[0]!, q[1]!, q[2]!);
+      normal.push(n[0]!, n[1]!, n[2]!);
+    };
+    const out = (i: number): number[] => {
+      const a = ((i % sides) / sides) * 2 * Math.PI;
+      return [cos(a), 0, sin(a)];
+    };
+    const cutOut = [cos(cutAt), 0, sin(cutAt)];
+    for (let j = 0; j < rings - 1; j++) {
+      for (let i = 0; i < sides; i++) {
+        // The split face is flat and its edge is sharp; the bark is round.
+        const face = flat(i) && flat(i + 1);
+        const n0 = face ? cutOut : out(i);
+        const n1 = face ? cutOut : out(i + 1);
+        const [a, b, c, d] = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)];
+        put(a, n0); put(c, n1); put(b, n1);
+        put(a, n0); put(d, n0); put(c, n1);
+      }
+    }
+    for (const [j, side] of [[0, -1], [rings - 1, 1]] as const) {
+      const mid = [sp.bend * (2 * h(60, j) - 1), side * 0.47, sp.bend * (2 * h(61, j) - 1)];
+      for (let i = 0; i < sides; i++) {
+        const [a, b] = [point(i, j), point(i + 1, j)];
+        if (side > 0) { put(mid, [0, 1, 0]); put(b, [0, 1, 0]); put(a, [0, 1, 0]); } else { put(mid, [0, -1, 0]); put(a, [0, -1, 0]); put(b, [0, -1, 0]); }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((at.length / 3) * 2).fill(0), 2));
+    geometries.push(geometry);
+    return geometry;
+  };
   const materials: THREE.Material[] = [];
   let triangles = 0;
   let drawCalls = 0;
@@ -737,6 +810,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand
     // out of its face: the last two are read off the stones as they are laid, below.
     uFlags: { value: new THREE.Vector4(fb.from + 0.01, fb.to - 0.01, 0.03, 0.1) },
+    uChar: { value: new THREE.Vector4(set.grate.char.blocks, set.grate.char.top, set.grate.char.crack, set.grate.char.glow) },
     // The soot before the mouth reaches a share of the way from the stone's face to the hearth stone's front edge.
     uAsh: { value: new THREE.Vector4(set.stone.ash.darkest, set.stone.ash.reach * (slabBox ? slabBox.at[2] + slabBox.size[2] / 2 - hearthFront : 0.3), set.stone.ash.past, set.stone.ash.uneven) },
     uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
@@ -1315,8 +1389,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of [z + 0.1, z + 0.3]) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
       const base = y + up + 0.012;
-      for (const [across, over, before, r, len, turn] of set.grate.logs) {
-        const log = add(g, round, surface('log'), [r, len * wide, r], [mid + across * wide, base + over, z + before]);
+      for (const [count, [across, over, before, r, len, turn]] of set.grate.logs.entries()) {
+        const log = add(g, splitLog(count), surface('log'), [r, len * wide, r], [mid + across * wide, base + over, z + before]);
         log.rotation.z = Math.PI / 2;
         log.rotation.y = turn;
       }

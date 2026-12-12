@@ -517,6 +517,42 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(read.wedge[2] / read.wedge[0]).toBeGreaterThan(5);
   });
 
+  it('lays split, charred logs in the fire: a flat face each, black on top, glowing from below, the same each time', () => {
+    expect(roomSettings.living.grate.split).toEqual({ cut: 1.1, lumps: 0.1, taper: 0.14, bend: 0.07 });
+    expect(roomSettings.living.grate.char).toEqual({ blocks: 38, top: 0.3, crack: 0.6, glow: 1.5 });
+    expect(livingText).toContain('albedo *= (0.5 + bark) * mix(1.0, uChar.y, smoothstep(-0.3, 0.5, n.y)) * (1.0 - uChar.z * crack);');
+    expect(livingText).toContain('glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uFire * under;');
+    const logsOf = (room: ReturnType<typeof buildLivingRoom>): THREE.Mesh[] => {
+      const found: THREE.Mesh[] = [];
+      room.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        const kind = (m.material as THREE.ShaderMaterial | undefined)?.uniforms?.uKind?.value;
+        if (m.isMesh && kind === 10) found.push(m);
+      });
+      return found;
+    };
+    const logs = logsOf(buildLivingRoom(roomPlan('living')));
+    expect(logs.length).toBe(roomSettings.living.grate.logs.length);
+    const again = logsOf(buildLivingRoom(roomPlan('living')));
+    const shapes = new Set<string>();
+    logs.forEach((log, i) => {
+      const at = log.geometry.getAttribute('position');
+      // No log is a plain tube: its corners do not all stand one radius from its line, and no two logs are alike.
+      let least = Infinity;
+      let most = 0;
+      for (let k = 0; k < at.count; k++) {
+        const r = Math.sqrt(at.getX(k) * at.getX(k) + at.getZ(k) * at.getZ(k));
+        if (r > 0.2) least = Math.min(least, r);
+        most = Math.max(most, r);
+      }
+      expect(least).toBeLessThan(0.6);
+      expect(most).toBeLessThan(1.3);
+      expect(Array.from(again[i]!.geometry.getAttribute('position').array)).toEqual(Array.from(at.array));
+      shapes.add(Array.from(at.array.slice(0, 60)).join(','));
+    });
+    expect(shapes.size).toBe(logs.length);
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.

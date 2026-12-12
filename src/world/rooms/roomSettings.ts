@@ -398,6 +398,12 @@ export const roomSettings = {
         [-0.2, 0.126, 0.17, 0.036, 0.5, 0.5],
       ] as [number, number, number, number, number, number][],
       bed: { wide: 1.1, from: 0.1, to: 0.96, thick: 0.03, grain: 80, glow: 0.7 },
+      /** A log's shape: how wide the flat face is where it was split (half its angle, radians), how much its bark
+       * lumps, how much it tapers, and how much it bends (shares of its radius). */
+      split: { cut: 1.1, lumps: 0.1, taper: 0.14, bend: 0.07 },
+      /** A log's char: the blocks its cracks check it into (to the metre), the share of its tone its top keeps,
+       * how dark a crack is, and how much a crack glows on the underside. */
+      char: { blocks: 38, top: 0.3, crack: 0.6, glow: 1.5 },
     },
     /** The wood stack (stand-in): a log's radius, metres. */
     woodStack: { log: 0.05 },
