@@ -2,6 +2,10 @@
 
 Measured on agent/rooms-plan at ed68e27 (bake b9, corner lens, 1600 by 893). Nothing here is a mend.
 
+This note is the state before bake b12. Since b12 the drapes have their own places on the sheet (a face and two end
+flanks each, see README.md) and no longer read the plaster beside them; the figures below are kept as the record of
+why.
+
 ## In the bake
 
 The drapes stand in the bake as plain boxes. The wall under them is in their shade, so each drape reads the bare

@@ -97,21 +97,26 @@ export const roomSettings = {
     /** deep: how far the deepest fold stands off the wall; fold: how wide one fold is; keep: the reach round the
      * trunk the cloth stays out of (the gifts' 0.966 m and a little more), which thins the folds near the tree. */
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
-    /** beside: how far before the first drape and past the last the cloth looks for its baked light on bare plaster.
-     * cloth: the cloth's own rule for the fire's and the tree's baked light, in place of the stones' lean: away,
+    /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
      * the share a flank turned from the light keeps (one turned to it keeps all); valley, how dark the valley of
      * a fold is against its ridge under any light. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], beside: [0.06, 0.45] as [number, number], cloth: { away: 0.45, valley: 0.5 }, rings: 7, ring: 0.026 },
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.5 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
-      /** In the bake only, the share of its light each lamp gives, in the lamps' order. The lamp near the right wall
-       * stands 0.6 m from it and burnt out the plaster the right drape reads; it is weakened in the bake and stays
-       * where it is in the room. */
+      /** The lamps are baked apart, each at its whole light, and packed into the lamps' sheet by these shares, in
+       * the lamps' order: a share is weighed on the table without a new bake. The lamp near the right wall stands
+       * 0.6 m from it and burnt out the plaster and the drape beside it; it is weakened here and stays where it is
+       * in the room. */
       lampShare: [1, 0.1] as readonly number[],
+      /** The half of the room the lens stands in, which is never drawn. In the bake only it is closed: plain walls,
+       * floor and ceiling in the room's own colours, so far past the open front (metres), so that the light a
+       * real room sends back from there is not lost. It may hold one soft warm lamp of its own, baked apart and
+       * packed into the lamps' sheet by its share; 0 leaves it out. */
+      unseen: { depth: 4.5, lamp: { at: [2.75, 1.6, 8.1] as [number, number, number], colour: [1, 0.8, 0.57] as Rgb }, share: 0 },
       /** How much of each baked layer the room takes while the tree is lit (its whole strand at its steady glow). */
       gain: { fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 },
       /** The same with the tree dark. The three approved pictures (lit, lights out, bare) are each exposed for

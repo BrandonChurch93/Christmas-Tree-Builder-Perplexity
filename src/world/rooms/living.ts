@@ -12,7 +12,7 @@ import { fromTrunk, ROOM_SIZE, roomTurn, WALL_THICKNESS, wallPieces, type RoomPl
 import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { layFieldstone, type FaceRule } from './fieldstone';
-import { lightKey, lightSheet } from './lightSheet';
+import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
@@ -94,18 +94,17 @@ uniform float uAdapt;
 uniform vec2 uLampFillFront;
 uniform vec4 uCeilingTakes;
 uniform vec3 uLampFill, uLampFillTint;
-uniform vec3 uRegAt[14];
-uniform vec3 uRegU[14];
-uniform vec3 uRegV[14];
-uniform vec3 uRegFacing[14];
-uniform vec2 uRegSheet[14];
-uniform vec2 uRegSize[14];
+uniform vec3 uRegAt[20];
+uniform vec3 uRegU[20];
+uniform vec3 uRegV[20];
+uniform vec3 uRegFacing[20];
+uniform vec2 uRegSheet[20];
+uniform vec2 uRegSize[20];
 // Which piece of the sheet a point lies on, or -1 for a thing the sheet does not hold.
 int pieceOf(vec3 p, vec3 n) {
   if (uKind == 1 || uKind == 7) return 0;
   if (uKind == 8) return 1;
   if (uKind == 0) return abs(n.z) > 0.6 ? 2 : (p.x < uRoom.x * 0.5 ? 3 : 4);
-  if (uKind == 12 && uDrapePiece >= 0.0) return int(uDrapePiece + 0.5);
   if (uKind == 13 || uKind == 14 || uKind == 2) {
     if (p.y < uBreast.w + 0.03 && p.z > uBreast.z + 0.001) return 8;
     if (p.x < uBreast.x - 0.001) return 6;
@@ -278,14 +277,7 @@ void main() {
   vec3 fill = uLampFillTint * uLamps * (1.0 - uAdapt) * (n.y < 0.0 ? mix(fillUpright, fillCeiling, -n.y) : mix(fillUpright, uLampFill.z, n.y));
   int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
   if (piece >= 0) {
-    // A drape takes the light of the bare plaster beside it at its own height, not of the wall it hides, which
-    // lies in its own shade in the bake: the drape toward the tree from the tree's side, the other from past it.
-    vec3 q = p;
-    if (uKind == 12) {
-      float s = dot(p, uDrapeAlong);
-      q += uDrapeAlong * ((s < uDrapeFree.z ? min(s, uDrapeFree.x) : max(s, uDrapeFree.y)) - s);
-    }
-    vec3 d = q - uRegAt[piece];
+    vec3 d = p - uRegAt[piece];
     vec2 on = clamp(vec2(dot(d, uRegU[piece]), dot(d, uRegV[piece])), vec2(0.0), uRegSize[piece]);
     vec2 st = (uRegSheet[piece] + on) / uSheetSide;
     vec3 eF = texture2D(uSheetFire, st).rgb, eT = texture2D(uSheetTree, st).rgb, eL = texture2D(uSheetLamps, st).rgb, eW = texture2D(uSheetWindow, st).rgb;
@@ -295,19 +287,6 @@ void main() {
     float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
-    float cloth = 1.0;
-    if (uKind == 12) {
-      // Cloth has a rule of its own, not the stones' lean: a flank turned to the fire or the tree keeps all of
-      // their light, one turned away keeps a share and is never struck out to nothing.
-      rakeF = mix(uCloth.x, 1.0, smoothstep(-0.5, 0.5, dot(n, lf)));
-      rakeT = mix(uCloth.x, 1.0, smoothstep(-0.5, 0.5, dot(n, lt)));
-      soft = 1.0;
-      // And a shade that hangs on no light's direction: the valley of a fold is a little darker than its ridge,
-      // so the folds read in flat light too.
-      float s = dot(p, uDrapeAlong);
-      vec2 fold = s < uDrapeFree.z ? uDrapeFold.xy : uDrapeFold.zw;
-      cloth = mix(uCloth.y, 1.0, 0.5 - 0.5 * cos(6.2832 * (s - fold.x) / fold.y));
-    }
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
     vec3 tT = eT * eT, tW = eW * eW;
@@ -323,7 +302,45 @@ void main() {
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * soft
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
-    lit *= cloth;
+    shade = 1.0;
+  }
+  // A drape is cloth that stands off the wall: it takes the baked light of its own place, its face and the two
+  // flanks at its ends, each by how far the cloth faces that way. So a fold's flank turned to the tree is lit by
+  // the tree and one turned from it is not, as the bake found it and by no rule of ours.
+  if (uBaked > 0.5 && uKind == 12 && uDrapePiece >= 0.0) {
+    float along = dot(p, uDrapeAlong);
+    bool first = along < uDrapeFree.z;
+    vec3 eF = vec3(0.0), eT = vec3(0.0), eL = vec3(0.0), eW = vec3(0.0);
+    float sum = 0.0;
+    for (int i = 14; i < 20; i++) {
+      if ((i < 17) != first) continue;
+      float w = max(dot(n, uRegFacing[i]), 0.0);
+      w *= w;
+      vec3 d = p - uRegAt[i];
+      vec2 on = clamp(vec2(dot(d, uRegU[i]), dot(d, uRegV[i])), vec2(0.0), uRegSize[i]);
+      vec2 st = (uRegSheet[i] + on) / uSheetSide;
+      vec3 f = texture2D(uSheetFire, st).rgb, t = texture2D(uSheetTree, st).rgb, l = texture2D(uSheetLamps, st).rgb, q = texture2D(uSheetWindow, st).rgb;
+      eF += w * f * f; eT += w * t * t; eL += w * l * l; sum += w;
+      // The window's light is read off the face alone. Only the one flank at the window's edge sees the glass; the
+      // flank the bake holds there would paint that light on every fold of the drape.
+      if (i == 14 || i == 17) eW = q * q;
+    }
+    float share = 1.0 / max(sum, 0.25);
+    eW /= share;
+    // The cloth's own rule on top, where the settings ask for it: a flank turned from the fire or the tree keeps a
+    // share of their light. At 1 the bake alone speaks.
+    vec3 lf = normalize(uFireAt - p), lt = normalize(uTreeAt - p);
+    float rakeF = mix(uCloth.x, 1.0, smoothstep(-0.5, 0.5, dot(n, lf)));
+    float rakeT = mix(uCloth.x, 1.0, smoothstep(-0.5, 0.5, dot(n, lt)));
+    // And a shade that hangs on no light's direction: the valley of a fold is darker than its ridge, so the folds
+    // read in flat light too.
+    vec2 fold = first ? uDrapeFold.xy : uDrapeFold.zw;
+    float cloth = mix(uCloth.y, 1.0, 0.5 - 0.5 * cos(6.2832 * (along - fold.x) / fold.y));
+    lit = (eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF
+      + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
+      + eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
+      + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * share * cloth
+      + fill * cloth;
     shade = 1.0;
   }
   // The armchair is not a flat piece of the room: it takes the baked light of its own box, the top and the four
@@ -437,16 +454,15 @@ export function adaptOf(strength: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Where a drape looks for its baked light: which wall's sheet, which way the wall runs, and the two places of
- * bare plaster, one before the first drape and one past the last (past the shade its folds throw), with the
- * middle between the drapes. No window, no drapes: the cloth keeps the rule. */
+/** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
+ * the middle between the two drapes along it (the first drape's three places before it, the second's past it), and
+ * its folds. No window, no drapes: the cloth keeps the rule. */
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const c = roomSettings.living.curtain;
   const hung = drapesOf(plan, c);
   const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) } };
   if (hung.length === 0) return none;
   const wall = hung[0]!.wall;
-  const long = wall === 'back' ? ROOM_SIZE.width : ROOM_SIZE.depth;
   const from = Math.min(...hung.map((d) => d.from));
   const to = Math.max(...hung.map((d) => d.to));
   // Where each drape's folds start along the wall and how wide one fold is, as the mesh lays them.
@@ -456,9 +472,9 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const a = onWallOf(wall, 0, 0, 0);
   const b = onWallOf(wall, 1, 0, 0);
   return {
-    uDrapePiece: { value: wall === 'back' ? 2 : wall === 'left' ? 3 : 4 },
+    uDrapePiece: { value: DRAPE_REGION },
     uDrapeAlong: { value: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]) },
-    uDrapeFree: { value: new THREE.Vector3(Math.max(0.05, from - c.beside[0]), Math.min(long - 0.05, to + c.beside[1]), (from + to) / 2) },
+    uDrapeFree: { value: new THREE.Vector3(from, to, (from + to) / 2) },
     uCloth: { value: new THREE.Vector2(c.cloth.away, c.cloth.valley) },
     uDrapeFold: { value: new THREE.Vector4(first.from, foldOf(first), last.from, foldOf(last)) },
   };

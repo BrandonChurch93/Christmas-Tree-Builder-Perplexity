@@ -2,6 +2,7 @@
 # that arrives on the room's big surfaces (direct and bounced, with no surface colour in it), with every other layer
 # dark. The room is the plan's own boxes; the sheet's layout is the app's own (tools/room-bake.mjs writes room.json).
 # Each emitter is white, so the page can colour and dim its layer; the lamps keep their own colours.
+# The layers: fire, tree, window, and each lamp by itself (lamp0, lamp1, and lampx for the unseen half's own).
 # Run: blender -b --factory-startup --python pipeline/rooms/bake_room.py -- <room.json> <out dir> <size px> <samples> <layers>
 # The same command gives the same bytes (seed 0, CPU). The float sheets it writes are masters and are not committed.
 import bpy, bmesh, sys, time, json, os, hashlib
@@ -70,6 +71,7 @@ W, D, H = room["size"]["width"], room["size"]["depth"], room["size"]["height"]
 side = room["sheet"]["side"]
 COLOUR = {"floor": (0.12, 0.07, 0.045), "ceiling": (0.47, 0.42, 0.345), "chair top": (0.1, 0.05, 0.03), "chair west": (0.1, 0.05, 0.03), "chair east": (0.1, 0.05, 0.03), "chair north": (0.1, 0.05, 0.03), "chair south": (0.1, 0.05, 0.03), "back": (0.55, 0.5, 0.42), "left": (0.55, 0.5, 0.42), "right": (0.55, 0.5, 0.42)}
 STONE = (0.3, 0.27, 0.24)
+LINEN = (0.42, 0.375, 0.325)
 IN = 0.004
 
 # The sheet: every piece a flat face a hair inside the room, cut round its holes, with its place on the sheet.
@@ -77,7 +79,7 @@ bm = bmesh.new()
 uv = bm.loops.layers.uv.new("sheet")
 mats = []
 for i, g in enumerate(room["sheet"]["regions"]):
-    mats.append(material("sheet " + g["name"], COLOUR.get(g["name"], STONE)))
+    mats.append(material("sheet " + g["name"], LINEN if g["name"].startswith("drape") else COLOUR.get(g["name"], STONE)))
     lu = sum(c * c for c in g["u"]) ** 0.5
     lv = sum(c * c for c in g["v"]) ** 0.5
     du = [c / lu for c in g["u"]]
@@ -145,7 +147,7 @@ for b in room["boxes"]:
 
 # The drapes, where the room has them: slices of cloth that stand off the wall as far as their folds do.
 if room.get("drapes"):
-    boxes("drapes", [(b["lo"], b["hi"]) for b in room["drapes"]], material("drapes", (0.2, 0.172, 0.14)))
+    boxes("drapes", [(b["lo"], b["hi"]) for b in room["drapes"]], material("drapes", LINEN))
 
 # The tree: a dark cone that stands in the light; in its own layer its skin shines.
 tree_mat = material("tree", (0.03, 0.06, 0.03), True)
@@ -201,7 +203,7 @@ for i, l in enumerate(room["lamps"]):
     # takes it and gives it back to the walls. One without shines all ways.
     up = l.get("up")
     d = bpy.data.lights.new(f"lamp {i}", "SPOT" if up else "POINT")
-    d.energy = 400.0 * l.get("share", 1.0)
+    d.energy = 400.0
     if up:
         d.spot_size = math.radians(up["cone"])
         d.spot_blend = up["blend"]
@@ -212,6 +214,25 @@ for i, l in enumerate(room["lamps"]):
     ob.location = at(l["at"])
     if up:
         ob.rotation_euler = (math.pi, 0.0, 0.0)
+    scene.collection.objects.link(ob)
+    lamps.append(ob)
+
+# The half of the room the lens stands in: never drawn, and here closed with plain walls, a floor and a ceiling in
+# the room's own colours, so that the light a real room sends back from there is not lost through an open front.
+# It may hold one broad soft lamp of its own, which is a layer by itself.
+unseen = room.get("unseen")
+if unseen:
+    far = D + unseen["depth"]
+    boxes("unseen floor", [((0, -0.05, D), (W, 0, far))], material("unseen floor", COLOUR["floor"]))
+    boxes("unseen ceiling", [((0, H, D), (W, H + 0.05, far))], material("unseen ceiling", COLOUR["ceiling"]))
+    boxes("unseen walls", [((-0.05, 0, D), (0, H, far)), ((W, 0, D), (W + 0.05, H, far)), ((-0.05, 0, far), (W + 0.05, H, far + 0.05))], material("unseen walls", COLOUR["back"]))
+    l = unseen["lamp"]
+    d = bpy.data.lights.new("lamp x", "POINT")
+    d.energy = 400.0 * max(l["colour"])
+    d.color = [c / max(l["colour"]) for c in l["colour"]]
+    d.shadow_soft_size = 0.5
+    ob = bpy.data.objects.new("lamp x", d)
+    ob.location = at(l["at"])
     scene.collection.objects.link(ob)
     lamps.append(ob)
 
@@ -226,8 +247,9 @@ for layer in layers:
     for ob in tree_lights:
         ob.hide_render = layer != "tree"
     strength(window_mat, ON["window"] if layer == "window" else 0.0)
+    # The lamps are baked apart: layer lamp0 is the first lamp alone, lamp1 the second, lampx the unseen half's own.
     for ob in lamps:
-        ob.hide_render = layer != "lamps"
+        ob.hide_render = layer != ob.name.replace(" ", "")
     img = bpy.data.images.new(f"light-{layer}", size, size, float_buffer=True)
     for m in mats:
         nt = m.node_tree
