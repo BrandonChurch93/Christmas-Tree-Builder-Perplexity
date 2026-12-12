@@ -4,7 +4,7 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { buildLivingRoom, LEVEL_LAMPS_OUT } from '../src/world/rooms/living';
-import { realRoomOn, roomFromAddress, setRoomLook } from '../src/world/rooms/roomSettings';
+import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
 import settingsText from '../src/world/rooms/roomSettings.ts?raw';
 
@@ -66,7 +66,8 @@ describe('the real living room', () => {
     room.dispose();
   });
 
-  it('switches the fire and the snowfall, and dims the lamps alone', () => {
+  it('switches the fire and the snowfall, and dims the lamps; the fire burns as low with the lamps out as the settings say', () => {
+    const low = roomSettings.living.layers.fire.lowWithLampsOut;
     const room = buildLivingRoom(plan);
     const shown = (name: string): boolean => room.group.getObjectByName(`${name} (stand-in)`)!.visible;
     room.setSwitches([false, false]);
@@ -78,9 +79,13 @@ describe('the real living room', () => {
     expect(shown('snowfall')).toBe(true);
     expect(room.layers().fire).toBe(1);
     room.setLevel(LEVEL_LAMPS_OUT);
-    expect(room.layers()).toEqual({ lamps: 0, fire: 1, window: 1, tree: 1 });
+    // The lamps out leave the window and the tree's glow alone; the fire falls to its low share (1 leaves it as it is).
+    expect(room.layers()).toEqual({ lamps: 0, fire: low, window: 1, tree: 1 });
+    room.setLamps(0.5);
+    expect(room.layers().fire).toBeCloseTo(low + (1 - low) * room.layers().lamps, 12);
     room.setLevel(1);
     expect(room.layers().lamps).toBe(1);
+    expect(room.layers().fire).toBe(1);
     room.dispose();
   });
 
