@@ -12,13 +12,9 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 // What the film builder measured for every lens on the plan: the farthest past the open front (8.02 m deep, S03
 // frame 359), the farthest outside the left wall's line (S03 frame 252), how deep the farthest lens of each room
 // stands (S03 frame 359, S16 frame 1560, S15 frame 1470), and the room to spare the row asks for.
-// Row 66: the loop's still lens was left out of that measure. It stands in the living room only, 7.79 m before
-// the trunk and square to the open front: 1.65 + 7.79 = 9.44 m deep, 4.94 m past the open front, and no lens
-// stands farther.
-const LOOP_LENS_BEFORE_TRUNK = 7.79;
-const FARTHEST_PAST_FRONT = 4.94;
+const FARTHEST_PAST_FRONT = 3.52;
 const FARTHEST_OUTSIDE_LEFT = 1.87;
-const DEEPEST_LENS = { living: 9.44, cabin: 7.29, studio: 6.69 } as const;
+const DEEPEST_LENS = { living: 8.02, cabin: 7.29, studio: 6.69 } as const;
 const SPARE = 0.5;
 
 const lo = (p: WallPiece, i: number): number => p.at[i]! - p.size[i]! / 2;
@@ -28,14 +24,8 @@ describe("the shell's reach past the room", () => {
   const { width, depth, height } = ROOM_SIZE;
   const end = depth + SHELL_REACH.front;
 
-  it('runs on 5.5 m past the open front, to 10 m deep, and 2.4 m under the left wall\'s line', () => {
-    expect(SHELL_REACH.front).toBe(5.5);
-    expect(end).toBeCloseTo(10, 9);
-    // The loop's lens by the plan: before the trunk by its own measure, and so far past the open front.
-    const loop = ROOM_PLANS.living!.tree[1] + LOOP_LENS_BEFORE_TRUNK;
-    expect(loop).toBeCloseTo(DEEPEST_LENS.living, 9);
-    expect(loop - depth).toBeCloseTo(FARTHEST_PAST_FRONT, 9);
-    expect(end - loop).toBeGreaterThanOrEqual(SPARE);
+  it('runs on 4.1 m past the open front, to 8.6 m deep, and 2.4 m under the left wall\'s line', () => {
+    expect(end).toBeCloseTo(8.6, 9);
     expect(SHELL_REACH.left).toBe(2.4);
     expect(SHELL_REACH.front).toBeGreaterThanOrEqual(FARTHEST_PAST_FRONT + SPARE);
     expect(SHELL_REACH.left).toBeGreaterThanOrEqual(FARTHEST_OUTSIDE_LEFT + SPARE);

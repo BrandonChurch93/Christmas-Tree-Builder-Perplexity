@@ -21,15 +21,12 @@ export const WALL_THICKNESS = 0.1;
  * How far the shell runs on past the room itself, in metres (row 50 of kit/REQUESTS.md). The film's lenses stand
  * where the cut puts them, and some stand outside the room: the farthest 3.52 m past the open front (8.02 m deep,
  * S03 frame 359, in the living room; 7.29 m in the cabin, 6.69 m in the studio), and the farthest outside the left
- * wall's line 1.87 m out (S03 frame 252), as the film builder measured every lens on the plan. One lens was left
- * out of that measure and stands farther still (row 66): the loop's still lens, in the living room only, looks
- * straight at the trunk from 7.79 m before it, square to the open front, so it stands 9.44 m deep, 4.94 m past
- * the open front. The front reach is set by that lens. So that no lens sees the shell end, the floor, the ceiling and the side walls run on
+ * wall's line 1.87 m out (S03 frame 252), as the film builder measured every lens on the plan. So that no lens sees the shell end, the floor, the ceiling and the side walls run on
  * forward past the open front, and the floor, the ceiling and the back wall run on sideways under the left wall's
  * line, each with half a metre to spare. No lens stands outside the right wall's line. The room itself keeps its
  * size: where things stand, the clearance and the open front are measured by ROOM_SIZE as before.
  */
-export const SHELL_REACH = { front: 5.5, left: 2.4 } as const;
+export const SHELL_REACH = { front: 4.1, left: 2.4 } as const;
 /** The room's own size and no more: the shell as it stood before row 50. */
 export const NO_REACH = { front: 0, left: 0 } as const;
 

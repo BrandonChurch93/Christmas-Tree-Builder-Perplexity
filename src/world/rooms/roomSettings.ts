@@ -44,10 +44,8 @@ export function lampsLevel(share: number): number {
 
 export const roomSettings = {
   living: {
-    /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not
-     * nothing. No less than the shell's front reach (plan.ts, rows 50 and 66): the loop's lens stands 4.94 m past
-     * the open front, and the front wall closes the room half a metre and more behind it. */
-    beyondFront: 5.5,
+    /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
+    beyondFront: 4.5,
     /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. */
     firebox: { depth: 0.4, sootFrom: 0.2 },
     /**
