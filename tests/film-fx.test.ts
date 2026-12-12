@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1562,6 +1562,71 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // S11: 1 and 0.45 on the drop, the film's strongest; nowhere else is it as strong.
       expect(at(s11.startFrame)).toBeCloseTo(1.45, 12);
       for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(1.45);
+    });
+  });
+
+  describe('the soft haze about the bulbs (the draft\'s haze)', () => {
+    // The draft's own sums, word for word (film.js, `st.haze = ` in each case).
+    const haze: Record<string, (lt: number, t: number) => number> = {
+      S03: (_lt, t) => 0.6 + 1.0 * k61(t),
+      S05: (lt) => 0.7 + 0.5 * kk05(lt),
+      S07: () => 0.6,
+      S08: () => 0.6,
+      S09: (_lt, t) => 0.6 + 0.9 * bk(t),
+      S11: (lt) => 0.8 + 1.1 * d0(lt) + 0.7 * pu(lt),
+      S12: (lt) => 0.9 + 0.3 * pk(lt),
+      S13: (lt) => 0.7 + 0.3 * kk13(lt),
+      S14: (lt) => 0.7 + 0.5 * kk14(lt),
+      S17: (lt) => 0.9 + 0.4 * kk17(lt),
+      S19: (lt, t) => lerp(0.6, 1.1, D(lt)) * breath(t),
+      S20: (_lt, t) => 1.1 * breath(t),
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = HAZE.by;
+      expect(draftCase('S03')).toContain(`st.haze = ${P.S03.base} + ${P.S03.more.toFixed(1)} * k61;`);
+      expect(draftCase('S05')).toContain(`st.haze = ${P.S05.base} + ${P.S05.more} * kk;`);
+      expect(draftCase('S07')).toContain(`st.haze = ${P.S07.base};`);
+      expect(draftCase('S08')).toContain(`st.haze = ${P.S08.base};`);
+      expect(draftCase('S09')).toContain(`st.haze = ${P.S09.base} + ${P.S09.more} * bk;`);
+      expect(draftCase('S11')).toContain(`st.haze = ${P.S11.base} + ${P.S11.drop} * d0 + ${P.S11.pulse} * pu;`);
+      expect(draftCase('S12')).toContain(`st.haze = ${P.S12.base} + ${P.S12.more} * pk;`);
+      expect(draftCase('S13')).toContain(`st.haze = ${P.S13.base} + ${P.S13.more} * kk;`);
+      expect(draftCase('S14')).toContain(`st.haze = ${P.S14.base} + ${P.S14.more} * kk;`);
+      expect(draftCase('S17')).toContain(`st.haze = ${P.S17.base} + ${P.S17.more} * kk;`);
+      expect(draftCase('S19')).toContain(`st.haze = lerp(${P.S19.from}, ${P.S19.to}, D) * br;`);
+      expect(draftCase('S20')).toContain(`st.haze = ${P.S20.base} * br;`);
+      // No other shot of the draft sets it, no line changes it but by `=`, the program's table has these shots and no
+      // other, and where none sets it the program has the value the draft's state is born with, read off its line.
+      expect(draftCasesSetting('haze')).toEqual(Object.keys(haze));
+      expect(Object.keys(P)).toEqual(Object.keys(haze));
+      expect((draft.match(/st\.haze\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(haze).length);
+      expect(HAZE.born).toBe(born('haze'));
+      expect(born('haze')).toBe(0.5);
+      for (const code of Object.keys(haze)) expect(onDraftSeconds(code), code).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, the value it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.haze, haze, born('haze'));
+    });
+
+    it('swells where the cut\'s cues are, and stands at its birth value through the riser of S10, where the draft sets none', () => {
+      const at = (f: number): number => lookAt(f).treeLight.haze;
+      const s03 = shot('S03');
+      const s09 = shot('S09');
+      const s10 = shot('S10');
+      const s11 = shot('S11');
+      // S03: 0.6 while the chase climbs, 0.6 and 1.0 on the frame every bulb is on (the second cue).
+      for (let f = s03.startFrame; f < s03.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.6);
+      expect(at(s03.cues[1]!.frame)).toBeCloseTo(1.6, 12);
+      // S09: 0.6 until the star lights on the second cue, 0.6 and 0.9 on that frame.
+      for (let f = s09.startFrame; f < s09.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.6);
+      expect(at(s09.cues[1]!.frame)).toBeCloseTo(1.5, 12);
+      // S10: 0.5 on every frame.
+      for (let f = s10.startFrame; f < s10.endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.5);
+      // S11: 0.8 and 1.1 on the drop, the film's strongest; nowhere else is it as strong.
+      expect(at(s11.startFrame)).toBeCloseTo(1.9, 12);
+      for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(1.9);
     });
   });
 });
