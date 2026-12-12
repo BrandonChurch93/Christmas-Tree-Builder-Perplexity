@@ -20,6 +20,11 @@ export interface InterfaceState {
    * put its tag on it; null where the shot picks no ornament. The scene fills it in: it knows the design.
    */
   picked: { index: number; id: string | null; words: string; ageSeconds: number; at: number | null } | null;
+  /**
+   * The catalogue id the pick before the newest named, so the interface can draw the card that is left (row 79 of
+   * kit/REQUESTS.md); null before the shot's second cue, and where that earlier cue names no id.
+   */
+  pickedBefore: string | null;
   lightsOut: boolean;
   /** Photo mode, from the camera button's press on. */
   photo: boolean;
@@ -43,12 +48,14 @@ export function shotInterface(timeline: Timeline, shot: TimedShot, local: number
   if (shot.kind !== 'interface') return null;
   const fps = timeline.grid.fps;
   let picked: InterfaceState['picked'] = null;
+  let pickedBefore: string | null = null;
   for (const cue of shot.cues) {
     const at = (cue.frame - shot.startFrame) / fps;
     if (at > local + 1e-9) break;
     const lists = [cat.lightColours, cat.themes, cat.species] as readonly (readonly { id: string; name: string }[])[];
     let id: string | null = null;
     for (const list of lists) id = id ?? namedIn(cue.do, list)?.id ?? null;
+    pickedBefore = picked ? picked.id : null;
     picked = { index: cue.index, id, words: cue.do, ageSeconds: local - at, at: null };
   }
   const word = SHOT_STEPS[shot.code];
@@ -56,7 +63,7 @@ export function shotInterface(timeline: Timeline, shot: TimedShot, local: number
   // The camera button is pressed on the last cue of the photo shot.
   const last = shot.cues[shot.cues.length - 1];
   const pressedFor = shot.code === 'S20' && last && local >= (last.frame - shot.startFrame) / fps ? local - (last.frame - shot.startFrame) / fps : null;
-  return { shot: shot.code, step: word ? stepNamed(word, cat.steps as readonly unknown[]) : null, picked, lightsOut, photo: pressedFor !== null, pressedFor };
+  return { shot: shot.code, step: word ? stepNamed(word, cat.steps as readonly unknown[]) : null, picked, pickedBefore, lightsOut, photo: pressedFor !== null, pressedFor };
 }
 
 export function filmInterfaceAt(timeline: Timeline, seconds: number, cat: Config['catalogue']): InterfaceState | null {

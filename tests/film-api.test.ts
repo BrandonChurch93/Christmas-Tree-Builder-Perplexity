@@ -7,6 +7,7 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { setLook } from '../src/core/lookSettings';
 import { realRoomOn, roomFromAddress, setRoomLook } from '../src/world/rooms/roomSettings';
+import { ornamentsFromAddress, realOrnamentsOn, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 import type { FrameRequest, FrameSource, Renderer } from '../src/core/renderer';
 import { installApi, type CtbApi, type FilmInterface } from '../src/capture/api';
 import type { ShotsFile } from '../src/film/cut';
@@ -324,5 +325,33 @@ describe('the look switch through the frame interface', () => {
     expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, shade: null });
     // The address decides where nothing is set by hand: the room's own reading of ?look=.
     expect([roomFromAddress('?look=room'), roomFromAddress('?look=fraser,room'), roomFromAddress('?look=all'), roomFromAddress('?look=fraser'), roomFromAddress('')]).toEqual([true, true, true, false, false]);
+  });
+});
+
+describe('the real ornaments through the frame interface', () => {
+  it('hands on what the real balls drew while they hang, and null while the stand-ins do', () => {
+    // Off: Node has no address, so nothing is asked for and the stand-ins hang.
+    expect(realOrnamentsOn()).toBe(false);
+    expect(open().api.info().ornaments).toBeNull();
+    setOrnamentLook(true);
+    try {
+      const { api, scene } = open();
+      const said = api.info().ornaments as { levels: number[]; taken: number[]; perBall: number[] } | null;
+      // The first view hangs glass balls in the Mirror finish, so real ones are built, and the scene's own count is handed on as it is.
+      expect(first.ornaments.some((o) => o.finish === 'Mirror')).toBe(true);
+      expect(said).not.toBeNull();
+      expect(said).toBe(scene.ornaments);
+      // Nothing is drawn here (the renderer only notes its frames): no ball at any level yet, no picture of the room taken.
+      expect(said!.levels).toEqual([0, 0, 0]);
+      expect(said!.taken).toEqual([0, 0]);
+      // A ball is lighter at each level further off.
+      expect(said!.perBall[0]).toBeGreaterThan(said!.perBall[1]);
+      expect(said!.perBall[1]).toBeGreaterThan(said!.perBall[2]);
+    } finally {
+      setOrnamentLook(null);
+    }
+    expect(open().api.info().ornaments).toBeNull();
+    // The address decides where nothing is set by hand: the ornaments' own reading of ?look=.
+    expect(['?look=ornaments', '?look=fraser,room,ornaments', '?look=all', '?look=fraser,room', ''].map(ornamentsFromAddress)).toEqual([true, true, true, false, false]);
   });
 });

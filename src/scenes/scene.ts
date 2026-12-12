@@ -6,6 +6,7 @@ import type { View } from '../app/view';
 import type { Moment } from './playing';
 import type { ChangeCause } from './transitions';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
+import type { BallStats } from '../world/ornaments/balls';
 
 /** A camera for a still: where it stands, what it looks at, its lens. */
 export interface StillCamera {
@@ -21,6 +22,42 @@ export interface StillCamera {
 export interface WindowSize {
   width: number;
   height: number;
+}
+
+/**
+ * Row 71: one word from the scene about a part it loads. The part and its value name the card as the panel does
+ * (species and noble, room and cabin, family and vintage).
+ */
+export interface SceneLoad {
+  /** What is loaded. Today only a room has a wait (row 39); a species or a family is built in the turn it is asked for and is never told. */
+  part: 'species' | 'room' | 'family';
+  /** Which one, by the id the design has it under. */
+  value: string;
+  /** How far the load is, from 0 to 1, or null where the part cannot say (the room's wait says only when it is over). */
+  share: number | null;
+  /**
+   * False while it loads; true once, when it is over, whichever end it had (`end`): true exactly when `end` is not
+   * null. Nothing is told of that load after.
+   */
+  done: boolean;
+  /**
+   * Row 76: which end the load had, by name; null while it loads.
+   * - 'there': the part came.
+   * - 'failed': its load failed. The scene does not take the part away and does not ask for it again: what was built
+   *   of it stands and is drawn as it is without what did not come (for a room, the room without its baked light,
+   *   which is the room part's to draw), and whoever waits on `ready` hears why until another is built. The design is
+   *   the app's and the scene does not change it: it names the failed part as before, and the same name handed in
+   *   again builds nothing anew. Whether the app keeps the name or goes back is the app's to say.
+   * - 'let go': the scene dropped the part for another before it came; what comes of it later is told to nobody.
+   *
+   * The limit today: a room is told 'failed' only if its ready() rejects. The living room's ready() resolves whether
+   * its light sheets came or failed (src/world/rooms/living.ts), so a living room whose sheets failed is told
+   * 'there' until the room part says otherwise (row 78). And by row 71's rule a part whose load has already failed
+   * when it is given back was never a load, so nothing is told of it; `ready` still says why. A failure that comes
+   * after the part was given back is told, a start and 'failed', even when it comes before one step has run: the
+   * app must never say of it that it is there.
+   */
+  end: 'there' | 'failed' | 'let go' | null;
 }
 
 export interface AppScene extends FrameSource {
@@ -71,11 +108,22 @@ export interface AppScene extends FrameSource {
   readonly level?: LevelName;
   /** The detail the tree was last told (0 to 1); null before any tree was told. Left out: the scene has no such tree. */
   readonly treeDetail?: number | null;
+  /** What the real ornaments drew in the last frame, by level, with the draws of their pictures of the room; null while the stand-ins hang. */
+  readonly ornaments?: BallStats | null;
   /**
    * Row 39: the wait for the light of the room the scene holds now, or null when there is nothing to wait for (the
    * room has no such call, or its light is there). A room built later is asked again, so a caller asks until null.
    */
   ready?(): Promise<void> | null;
+  /**
+   * Row 71: the app hands the scene this call, and the scene tells it of each load: once when it starts, again as it
+   * moves on when the part can say how far it is, and once when it ends (`SceneLoad`). A load is what is still on
+   * its way one step after it was asked for, and its start is told then: a part that is there when it is given back
+   * loads nothing, and nothing is told of it. A load on its way when the call is handed in is told at once, so no end
+   * comes without its start. Null or left unset: nothing is told. The
+   * scene calls it in its own turn (a start, while it builds what it draws): it must not throw.
+   */
+  loads?: ((load: SceneLoad) => void) | null;
   /**
    * Sets the quality level. A scene sheds only what `levelAsk` names (detail far from the camera, reflections, glow):
    * never the design, an ornament, a light or what a share link shows.
@@ -88,6 +136,12 @@ export interface AppScene extends FrameSource {
   place?(at: number): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree (src/scenes/pointing.ts). */
   pick?(x: number, y: number): number | null;
+  /**
+   * Row 72: where each hang point of the tree that stands sits on it, in the order of `at`: its height as a share of
+   * the tree and its bearing round the trunk in the degrees of `view.turn` (src/scenes/pointing.ts, `HangSeat`). The
+   * tree's own numbers: no window is needed and no view changes them. A list the caller must not change.
+   */
+  seats?(): readonly { height: number; bearing: number }[];
   /**
    * The film's driver: while it is set and no still's camera is, the scene draws the film at its time. A driver that
    * answers null for a time (the film held on the live page, at its end) leaves that frame to the scene's own picture.

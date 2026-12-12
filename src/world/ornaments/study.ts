@@ -1,0 +1,124 @@
+// The study of one glass ball alone, to be set beside the studio pictures of the finishes (references/approved O1
+// and O1g): the ball with its cap and loop and no hook, in a grey room with one soft lamp upper left and a strip
+// to the right, as those pictures are lit. Opened with ?scene=study&study=ball.<colour as RRGGBB>.<size>.
+// The lamps are plain bright sheets: the ball shows them because it shows the room (./balls.ts), and nothing else
+// is lit by them.
+import * as THREE from 'three';
+import { acos } from '../../core/exact';
+import { buildRealBalls } from './balls';
+import { ornamentSettings } from './ornamentSettings';
+import { boxSpace } from './roomSpace';
+import { ORNAMENT_WIDTH } from './standin';
+
+/** The shape the study scene of src/world/study/scene.ts hands the page. */
+export interface BallStudy {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  counts: { triangles: number };
+  standIns: readonly string[];
+  fixedCamera: { position: [number, number, number]; target: [number, number, number]; fov: number; aperture: number; focus?: number } | null;
+  setTime(seconds: number): void;
+  lens(): { aperture: number; focus: number };
+  dispose(): void;
+}
+
+export function createBallStudy(words: readonly string[]): BallStudy {
+  const S = ornamentSettings;
+  const U = S.study;
+  const size = words[2] && ORNAMENT_WIDTH[words[2]] ? words[2] : 'Medium';
+  const colour = new THREE.Color(/^[0-9A-Fa-f]{6}$/.test(words[1] ?? '') ? `#${words[1]}` : '#C9A24B');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(U.grey[0], U.grey[1], U.grey[2]);
+  const camera = new THREE.PerspectiveCamera(U.lens.fov, 16 / 9, 0.02, 60);
+  const disposables: { dispose(): void }[] = [];
+  const sheet = (name: string, size: readonly [number, number], at: readonly [number, number, number], light: readonly [number, number, number]): void => {
+    const geometry = new THREE.PlaneGeometry(size[0], size[1]);
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    material.color.setRGB(light[0], light[1], light[2]);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.position.set(at[0], at[1], at[2]);
+    mesh.lookAt(0, 0, 0);
+    scene.add(mesh);
+    disposables.push(geometry, material);
+  };
+  // The studio the ball shows: a wide round of soft tones, and the grey paper behind the ball where the lens looks.
+  {
+    const R = U.room;
+    const geometry = new THREE.SphereGeometry(R.far, 96, 48);
+    const at = geometry.getAttribute('position');
+    const tones = new Float32Array(at.count * 3);
+    const soft = (a: number, b: number, x: number): number => {
+      const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    const deg = Math.PI / 180;
+    for (let i = 0; i < at.count; i += 1) {
+      const y = at.getY(i) / R.far;
+      const z = at.getZ(i) / R.far;
+      const up = soft(0.05, 0.85, y);
+      const down = soft(0.05, 0.85, -y);
+      // Degrees off the lens's own line (the lens stands at +z) and off the line behind the ball (-z).
+      const offLens = acos(Math.min(1, Math.max(-1, z))) / deg;
+      const dark = 1 - (1 - R.lensKeeps) * (1 - soft(R.lensWide * 0.5, R.lensWide, offLens));
+      const paper = 1 - soft(R.paperFrom * 0.6, R.paperFrom, 180 - offLens);
+      for (let k = 0; k < 3; k += 1) {
+        const tone = (R.level[k]! + (R.over[k]! - R.level[k]!) * up + (R.under[k]! - R.level[k]!) * down) * dark;
+        tones[i * 3 + k] = U.grey[k]! + (tone - U.grey[k]!) * (1 - paper);
+      }
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(tones, 3));
+    const material = new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true });
+    const round = new THREE.Mesh(geometry, material);
+    round.name = 'study round';
+    scene.add(round);
+    disposables.push(geometry, material);
+  }
+  sheet('study lamp', U.lamp.size, U.lamp.at, U.lamp.light);
+  sheet('study strip', U.strip.size, U.strip.at, U.strip.light);
+  const balls = buildRealBalls(
+    [{
+      centre: [0, 0, 0],
+      radius: ORNAMENT_WIDTH[size]! / 2,
+      capRadius: (S.cap.width[size] ?? S.cap.width.Medium!) / 2,
+      plainCap: (S.cap.style[size] ?? 'crown') === 'plain',
+      colour: [colour.r, colour.g, colour.b],
+      stem: null,
+      noHook: true,
+      seed: 7,
+    }],
+    { crown: null, pictureAt: [0, 0, 0], space: boxSpace('study', [-4, -4, -4], [4, 4, 4]) },
+  );
+  scene.add(balls.group);
+  disposables.push(balls);
+
+  const target = new THREE.Vector3();
+  let focus = 1;
+  const own: NonNullable<BallStudy['fixedCamera']> = { position: [0, U.lens.over, U.lens.distance], target: [0, U.lens.over, 0], fov: U.lens.fov, aperture: 0 };
+  const api: BallStudy = {
+    scene,
+    camera,
+    counts: { triangles: balls.stats.perBall[0] },
+    standIns: [],
+    fixedCamera: null,
+    setTime(seconds) {
+      balls.setTime(seconds);
+      const c = api.fixedCamera ?? own;
+      camera.position.set(...c.position);
+      target.set(...c.target);
+      camera.fov = c.fov;
+      camera.updateProjectionMatrix();
+      camera.lookAt(target);
+      camera.updateMatrixWorld();
+      focus = c.focus ?? camera.position.distanceTo(target);
+    },
+    lens() {
+      return { aperture: (api.fixedCamera ?? own).aperture, focus };
+    },
+    dispose() {
+      for (const d of disposables) d.dispose();
+    },
+  };
+  api.setTime(0);
+  return api;
+}

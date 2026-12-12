@@ -232,6 +232,11 @@ function start(): void {
       playFilm: (frame) => page().playFilm?.(frame) ?? null,
       filmPlaying: () => page().filmPlaying?.() ?? null,
     });
+    // Row 71: the scene tells of each load by this call (src/scenes/scene.ts, `SceneLoad`), and its card shows it
+    // (src/ui/busy.ts). The scene names the part as the panel names the card. Its share runs from 0 to 1, as the
+    // interface's does (src/ui/busy.ts: "the share loaded, from 0 to 1", kept there by `busyShare`), so it goes in as
+    // it is; the interface ends a load by a null share. A load the scene cannot measure is shown at nothing until it ends.
+    scene.loads = (load) => ui?.loading(load.part, load.value, load.done ? null : load.share ?? 0);
     ui.progress(40);
     // The app opens once every face is in. A face that cannot be had does not keep a visitor out: the fallback shows.
     const lettered = fontsReady().catch(() => undefined);
@@ -252,7 +257,8 @@ function start(): void {
       void lettered.then(() => ui?.progress(share));
     } else void lettered.then(() => requestAnimationFrame(opened));
     // For review: ?busy=species:noble:40 holds that card as loading at 40 per cent, so the state can be pictured. The
-    // scene reports no loading of its own yet; when it does, it calls ui.loading with the same names.
+    // scene reports its own loads by the same call and the same names (row 71, above): today a room whose light is
+    // still on its way one step after it was asked for; a species and an ornament family have no wait and report none.
     const waits = busyFromAddress(params.get('busy'));
     if (waits) ui.loading(waits.action, waits.value, waits.share);
     const reduce = (): void => scene.setReduced?.(calm?.matches ?? false);

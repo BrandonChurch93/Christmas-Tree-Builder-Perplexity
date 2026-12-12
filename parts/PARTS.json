@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "8be8dd1480d9a311cb655ca98d8468e0245afc6bb3f4686329733842fd7199d9",
+   "standInHash": "b040e1cdd5230d9cedd7334d0efe0f6f0c487f916484879e9b9137c18791af21",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "1a349cf16d4c52c799d82f094af4374c30dba4bbd4e558b74f577b4c73c611c4",
+   "standInHash": "160cd34b80d7c3dbf77d63d6811d467a4d3293f973e70e4556255c494cab942e",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "14bd2f9cd792dd8d3efc4ea245f8bceece2c1442749f9798c03adfd07d965621",
+   "standInHash": "e510efd96d94e18c4a16285c5e5809cd8a1942b31e34fec453f0cb5acf1ae6b7",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here. The lights' clock in the film is the film's: the look's lightClock, a value at every frame, handed to the stand-in lights at the film's call (src/scenes/blockout.ts), so the Fade is at its brightest on frames 1770, 1830 and on the photo and the Chase's band climbs once a beat in S12; the app keeps its own clock (tests/film-lightclock.test.ts). Every cue with its value's name is listed in cut/LIGHT-CUES.md."
   },
   {
@@ -1451,7 +1451,7 @@
    "files": [
     "src/film/interfaceCues.ts"
    ],
-   "standInHash": "fd98fe33ff34adec425ba43cf99f65ad4109d80850fa5528a77f6c18611e7b88",
+   "standInHash": "2a641b420597d199f5d5746f4b4e736cf2becb33eec5176b5ebe2d3f94fade44",
    "note": "The cues are read into what the interface shows at each frame; the interface is drawn over the film from that reading by src/ui/film.ts."
   },
   {
