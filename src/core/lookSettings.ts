@@ -115,15 +115,15 @@ export const lookSettings = {
      * Needle sizes in metres, set from T1c and M1: a needle about 10 times as long as it is wide and about 7 times
      * as long as its stem is thick, with a blunt notched tip (kit/02-SUBJECT.md: 12 to 25 mm long, flat).
      */
-    needleLength: [0.021, 0.025],
-    needleWidth: 0.0018,
+    needleLength: [0.018, 0.023],
+    needleWidth: 0.0019,
     needleThick: 0.0009,
     /** How wide a needle is along its length, as shares of its width: a narrow foot, parallel sides, a blunt tip. */
     needleShape: { foot: 0.42, tip: 0.36 },
     /** How far a needle is turned about its own length, either way; 0 is every flat top looking the same way. */
     twist: 0.4,
     /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */
-    sweep: [62, 52],
+    sweep: [54, 42],
     /** How much one needle's lean differs from the next, in degrees, and how far it leaves the comb's plane. */
     sweepJitter: [18, 0.2],
     /** How much less a needle on top of the shoot leans away from it: it lies along the stem. */
@@ -149,8 +149,8 @@ export const lookSettings = {
     budRadius: 0.002,
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
-      { density: 1000, widen: 1 },
-      { density: 860, widen: 1.1 },
+      { density: 1120, widen: 1 },
+      { density: 930, widen: 1.1 },
       { density: 110, widen: 5.5 },
     ] as readonly TwigLevelRule[],
     /**
@@ -164,7 +164,7 @@ export const lookSettings = {
       half: 0.02,
       past: 0.012,
       under: 0.2,
-      over: 0.8,
+      over: 0.7,
       /** How much of the stem's own colour a far shoot shows where its picture has stem. */
       line: 0.6,
       /**
@@ -256,7 +256,7 @@ export const lookSettings = {
       top: [0.019, 0.043, 0.017] as Rgb,
       topYoung: [0.036, 0.066, 0.024] as Rgb,
       under: [0.036, 0.062, 0.038] as Rgb,
-      band: [0.19, 0.23, 0.2] as Rgb,
+      band: [0.3, 0.34, 0.31] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
       stem: [0.175, 0.128, 0.066] as Rgb,
       stemDark: [0.085, 0.07, 0.058] as Rgb,
