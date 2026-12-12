@@ -300,7 +300,9 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
   };
   // A shoot off a node, and what grew from its own tip in the years after.
   const grow = (a: Vec, dir: Vec, len: number, left: number): void => {
-    const b = add(a, dir, len);
+    const end = add(a, dir, len);
+    // No shoot of a rolled limb ends below the crown's lower edge: it runs level there.
+    const b: Vec = end[1] < lowY && a[1] >= lowY ? [end[0], lowY, end[2]] : end;
     shoot(a, b, left > 0 ? thick * 0.3 : 0, left);
     if (left <= 0 || len * forks.side < forks.least) return;
     lists.hook(b);
@@ -490,7 +492,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   // A real Fraser fir's limbs fork at their nodes where that is asked for.
   const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, ...lookSettings.fraser.limbForks.over, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
   const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
-  const rng = stream(seed, `tree:${known}:${heightFt}`);
+  const whole = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
   const reach = (rule.across[0] + rule.across[1] * height) / 2;
   const lowest = rule.skirt * height;
@@ -527,6 +529,9 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   const fall = hang ? Math.max(0, rootLowest - (rule.skirtEdge ?? rule.skirt) * height) : 0;
   const gap = (highest - rootLowest) / (tiers - 1);
   for (let k = 0; k < tiers; k += 1) {
+    // On a forked tree every whorl grows from its own stream, named by the tree's seed and the whorl's number,
+    // so a change to the limbs of one whorl leaves the others as they were.
+    const rng = rule.forks ? stream(seed, `tree:${known}:${heightFt}:whorl:${k}`) : whole;
     const t = k / (tiers - 1);
     const stray = rule.forks ? rule.forks.whorl : 0.15;
     const y = rootLowest + gap * k + (k > 0 && k < tiers - 1 ? rule.jitter * rng.range(-stray, stray) * gap : 0);
