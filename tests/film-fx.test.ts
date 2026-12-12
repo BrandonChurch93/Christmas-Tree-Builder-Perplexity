@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -863,6 +863,26 @@ describe('the star of light on each bulb as its cut lands (S04)', () => {
       for (let n = 1; n < 15; n += 1) {
         expect(lookAt(s04.startFrame + bulb * 15 + n).fx.bulbStar, `bulb ${bulb}, frame ${n}`).toBeLessThan(lookAt(s04.startFrame + bulb * 15 + n - 1).fx.bulbStar);
       }
+    }
+  });
+});
+
+describe('the flare of the cabin\'s stove through the lens (S17)', () => {
+  const s17 = shot('S17');
+
+  it('has the approved draft\'s own number, read from its source', () => {
+    expect(draftCase('S17')).toContain(`st.fx = { star: 1 + 0.6 * kk, stove: ${STOVE.S17}, glints: 0.6 };`);
+    expect(draftCasesWith('stove')).toEqual(['S17']);
+    expect(Object.keys(STOVE)).toEqual(['S17']);
+    expect(onDraftSeconds('S17')).toBe(true);
+    // The draft draws it only in the cabin, which is where S17 of the cut is set.
+    expect(draft).toContain("if (fx.stove && st.room === 'cabin')");
+    expect(s17.room).toBe(config.catalogue.rooms.find((r) => r.name === 'Blue Hour Cabin')!.id);
+  });
+
+  it('has a value at every frame of the film: 0.8 on every frame of S17, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      expect(lookAt(f).fx.stove, `frame ${f}`).toBe(f >= s17.startFrame && f < s17.endFrame ? 0.8 : 0);
     }
   });
 });

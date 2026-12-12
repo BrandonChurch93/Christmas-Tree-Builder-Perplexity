@@ -186,6 +186,11 @@ export interface LookFx {
   bulbStarRadius: number;
   /** That star's colour, one for each bulb: red, green, blue from 0 to 1. */
   bulbStarColour: readonly [number, number, number];
+  /**
+   * S17, the cabin's stove flaring through the lens: its strength (the draft's `fx.stove`). The draft multiplies it
+   * by the stove's own flicker and draws it only while the stove is in the frame; those are the drawing's.
+   */
+  stove: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -308,6 +313,9 @@ export const BULB_STAR = {
   colours: [[1, 0.8, 0.5], [1, 0.3, 0.2], [1, 0.84, 0.56], [1, 0.66, 0.26]],
   radii: [70, 120, 110, 120],
 } as const;
+
+/** The cabin's stove flaring through the lens, as the approved draft has it (film.js, `stove:`): its strength in the one shot that has it. */
+export const STOVE = { S17: 0.8 } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -473,7 +481,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0] },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -768,6 +776,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.bulbStarRadius = BULB_STAR.radii[bulb]! / LEAKS.frame[1];
       look.fx.bulbStarColour = BULB_STAR.colours[bulb]!;
     }
+    // The cabin's stove through the lens (STOVE).
+    if (shot.code === 'S17') look.fx.stove = STOVE.S17;
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
     if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
