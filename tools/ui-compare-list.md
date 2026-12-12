@@ -336,9 +336,15 @@ The three largest left at the desktop, largest first:
    on the build before the mend (3 of 4, exit 1, desktop and laptop named) and holds after
    it (4 of 4, exit 0, 15 states). After the mend the name stands 109.3 px right and 4 px
    up of the approved place on the desktop, 40.8 px right and 2.6 px up on the laptop; on
-   both tablets 0, 0 px off, on the phone 0, 2 px. This takes back the ruling of 10:05 PM
-   MT for those two windows; the other way to keep that ruling is to draw the marks where
-   the approved picture has them, and then they no longer show what Save image saves.
+   both tablets 0, 0 px off, on the phone 0, 2 px.
+   Ruled 3:50 AM MT: the mend stands. One rule for every window and every frame: the name
+   and its line stand inside the guide, at the approved distances from the guide's foot
+   left mark, and the guide is the shape of what Save image saves. The ruling of 10:05 PM
+   MT is taken back for the desktop and the laptop in Wide, where the guide is narrower
+   than the window. KNOWN DIFFERENCE, by name: the look's name in photo mode in Wide on the
+   desktop and the laptop, 109.3 px right and 4 px up of the approved place on the desktop
+   and 40.8 px right and 2.6 px up on the laptop, and with it the guide's size, its marks
+   109 px further in at each side on the desktop than the approved ones.
 2. The pictures on the tiles, on every step: ours are drawn signs in gold on a dark band,
    the approved are pictures of the things themselves (the six looks on UI-D1, the ball on
    each ornament tile and the eight finishes on UI-D5, the three rooms on UI-D9 to UI-D11).
@@ -346,7 +352,7 @@ The three largest left at the desktop, largest first:
    pixels. Pictures of the real things need the built looks, ornaments and rooms.
 3. The guide's own size in photo mode (UI-D12): 1525.3 by 858 against the approved marks'
    1744 by 868, so our marks stand 109 px further in at each side. It follows from the
-   guide being the frame's shape and stands with line 1.
+   guide being the frame's shape and stands with line 1, a known difference by name.
 
 The three largest left at phone size, largest first:
 
