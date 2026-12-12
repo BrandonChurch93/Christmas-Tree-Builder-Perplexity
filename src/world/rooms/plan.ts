@@ -5,6 +5,8 @@
 // STAND-IN: sizes and places are read off the approved room pictures (S1e, S3, S4) by eye. Phase 3 and 4 build
 // the real sets on these plans and may move things to match the pictures.
 
+import { cos, sin } from '../../core/exact';
+
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = [
   'room-living', 'room-fire', 'window-snow', 'room-cabin', 'room-studio', 'colour-wheel', 'room-switches',
@@ -49,6 +51,11 @@ export interface RoomPlan {
   id: string;
   /** Where the trunk stands: x and z. */
   tree: [number, number];
+  /**
+   * The room's turn about the trunk, in degrees: the bearing of the hero's line of sight right of square to the back
+   * wall. The cameras are placed from the tree and are not turned: the room is. None, or 0, is a room seen square on.
+   */
+  turn?: number;
   floor: number;
   walls: number;
   ceiling: number;
@@ -140,9 +147,31 @@ export function roomPlan(id: string): RoomPlan {
   return ROOM_PLANS[id] ?? ROOM_PLANS.living!;
 }
 
-/** A box of a plan in world coordinates, where the trunk stands at x 0, z 0. */
-export function inWorld(plan: RoomPlan, at: V3): V3 {
+/** The room's turn about the trunk in radians, and its cosine and sine. */
+export function roomTurn(plan: RoomPlan): { angle: number; cos: number; sin: number } {
+  const angle = ((plan.turn ?? 0) * Math.PI) / 180;
+  return angle === 0 ? { angle: 0, cos: 1, sin: 0 } : { angle, cos: cos(angle), sin: sin(angle) };
+}
+
+/** A point of a plan measured from the trunk, before the room's turn: the room's own frame, x right, z to the front. */
+export function fromTrunk(plan: RoomPlan, at: Readonly<V3>): V3 {
   return [at[0] - plan.tree[0], at[1], at[2] - plan.tree[1]];
+}
+
+/**
+ * A point of a plan in world coordinates, where the trunk stands at x 0, z 0 and the room is turned about it so
+ * that the hero's line of sight runs straight down the world's z.
+ */
+export function inWorld(plan: RoomPlan, at: Readonly<V3>): V3 {
+  const [x, y, z] = fromTrunk(plan, at);
+  const { cos: c, sin: s } = roomTurn(plan);
+  return [x * c + z * s, y, z * c - x * s];
+}
+
+/** The other way: a point of the world in the plan's own measure, from the room's back left floor corner. */
+export function inPlan(plan: RoomPlan, at: Readonly<V3>): V3 {
+  const { cos: c, sin: s } = roomTurn(plan);
+  return [at[0] * c - at[2] * s + plan.tree[0], at[1], at[0] * s + at[2] * c + plan.tree[1]];
 }
 
 export interface WallPiece {

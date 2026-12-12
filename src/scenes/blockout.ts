@@ -17,7 +17,9 @@ import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
-import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, framePhoto, frameTree, type FramedCamera, type PhotoRect } from './framing';
+import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
+import type { FreeArea } from '../ui/layout';
+import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
 import type { AppScene, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
@@ -25,7 +27,7 @@ import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
 import { pickAt, placeOf, type Sight } from './pointing';
 import { hiddenFor } from './walls';
-import type { FilmDriver, FilmFrame } from './filmDriver';
+import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
@@ -101,9 +103,24 @@ export function viewNearest(treeHeight: number, aim: number): number {
  * the tree as the first view's lens shows on a desktop (tests/view.test.ts), so a close view there needs no narrower
  * lens. With no window it starts from the first view.
  */
-export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null): FramedCamera {
-  // In photo mode the frame is the guide's, with no panel and no sheet; the view's tilt and closeness apply as ever.
-  const first: FramedCamera = size ? (photo ? framePhoto(size, photo, treeHeight) : frameTree(size.width, size.height, treeHeight).camera) : { ...firstViewCamera(treeHeight), shift: [0, 0] };
+export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
+  return viewFrom(firstFrame(treeHeight, size, photo, whole, free), treeHeight, view);
+}
+
+/**
+ * The frame every view of a window starts from, before the visitor's tilt and closeness. In photo mode it is the
+ * guide's, with no panel and no sheet; `whole` says how far this tree's topper, base and gifts reach, so the guide
+ * holds all of them. Else it is the layout's, in the part of the window the interface leaves free: the part `free`
+ * names when the interface has said so (the sheet lowered to its handle), or the part worked out from the window.
+ */
+export function firstFrame(treeHeight: number, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
+  if (!size) return { ...firstViewCamera(treeHeight), shift: [0, 0] };
+  if (photo) return framePhoto(size, photo, treeHeight, whole);
+  return (free ? frameTree(size.width, size.height, treeHeight, free) : frameTree(size.width, size.height, treeHeight)).camera;
+}
+
+/** A view from the frame it starts from: the visitor's tilt and closeness, with that frame's lens and shift kept. */
+export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): FramedCamera {
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
   const eye = first.target[1];
@@ -164,6 +181,22 @@ export interface BlockoutScene extends AppScene {
   readonly photoFrame: PhotoRect | null;
   /** Frames the tree for a rectangle inside the window, with no panel and no sheet (photo mode); null ends it. */
   setPhotoFrame(rect: PhotoRect | null): void;
+  /** The part of the window the interface has said is free; null while the scene works it out from the window. */
+  readonly free: FreeArea | null;
+  /**
+   * The part of the window the interface leaves to the tree just now, as shares of the window (the `FreeArea` of
+   * src/ui/layout.ts): with the sheet lowered, down to its handle. The frame glides there over FREE_GLIDE_SECONDS from
+   * `at` on the app clock (the scene's own time when left out), and at once under reduced motion. Null goes back to
+   * the part worked out from the window, the same way. It stays until another is handed in. The film's cameras and
+   * photo mode's guide do not ask for it.
+   */
+  setFree(free: FreeArea | null, at?: number): void;
+  /**
+   * The box of the whole tree in the window as the camera sees it now, in CSS pixels of the window from its left and
+   * its top: the tip of the topper, the crown, the base and the gifts, whatever the tree's turn. In a frame of the
+   * film it is counted in the film camera's picture. It may reach past the window; null without a window.
+   */
+  treeBox(): ScreenBox | null;
   /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
   readonly moment: Moment;
   /** The lamp setting the room is drawn at now, from 0 to 100: the one asked for, or on its way there while the lamps fade. */
@@ -180,8 +213,10 @@ export interface BlockoutScene extends AppScene {
   /** The quality level asked for. The blockout keeps and reports it and tells the tree its ask; its stand-in shapes are drawn alike at every level. */
   readonly level: LevelName;
   setLevel(level: LevelName): void;
+  /** The detail the tree was last told (0 to 1), by a change of level or when it was built; null before any tree was told. */
+  readonly treeDetail: number | null;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
-  film: FilmDriver | null;
+  film: FilmDriver | HeldFilm | null;
   /** The film frame drawn last, or null when the scene drew the app's own picture. */
   readonly filmFrame: FilmFrame | null;
 }
@@ -189,6 +224,65 @@ export interface BlockoutScene extends AppScene {
 /** What hangs on the tree is drawn this much brighter than the twigs; a topper with its glow on is drawn at least this bright. Blockout tuning. */
 export const DRESSED_LIFT = 0.12;
 export const TOPPER_GLOW_LEVEL = 0.95;
+
+/**
+ * What the scene hands a room each frame beside `setLevel`, and how it finds a room's pieces (kit/REQUESTS.md rows 30
+ * and 31). A room that has a call is called; a room that has not is treated as before, so the stand-in room of today
+ * draws what it drew.
+ */
+export interface RoomCalls {
+  /** The app clock in seconds: the same time the bulbs and the film are drawn at. */
+  setTime(seconds: number): void;
+  /**
+   * The tree's glow now. Strength 1 is TREE_GLOW_WHOLE: the tree's whole strand drawn at its steady glow, as the app
+   * shows a lit tree at rest. It is the share of the strand's bulbs that are drawn (under 1 while a strand climbs or
+   * leaves), times the film's lift of the bulbs (1 at rest and in the app, above 1 only where a shot lifts them). It
+   * is 0 on a tree with no strand and while no bulb is drawn. A bulb's own motion (twinkle, fade, chase) is not in it:
+   * the room has the clock. The colour is the mean of the drawn bulbs' colours in the renderer's working (linear)
+   * colour space, one object reused each frame: copy it, do not keep it. With strength 0 it is the last colour drawn.
+   */
+  setTreeGlow(strength: number, colour: THREE.Color): void;
+  /** The visitor's lamps as a share from 0 to 1: the setting drawn now, on its way down or up while the lamps fade. */
+  setLamps(share: number): void;
+  /** The piece or pieces of the room of a plan name ("back wall"), or nothing when the room has none of that name. */
+  piece(name: string): THREE.Object3D | readonly THREE.Object3D[] | null | undefined;
+  /**
+   * Row 39: the room's light is there (its baked sheets are loaded). A room that has the call is waited for before
+   * the scene says it is ready and before a film frame is drawn; a room without it is not, and nothing is loaded.
+   */
+  ready(): Promise<unknown>;
+}
+/** The room as the scene holds it: today's room, with each of the calls where the room has it. */
+export type RoomNow = StandInRoom & Partial<RoomCalls>;
+/** The strength of the tree's glow with its whole strand drawn at its steady glow. */
+export const TREE_GLOW_WHOLE = 1;
+
+/** The tree's glow for the strands drawn: each with how many bulbs it has, how many are drawn and their mean colour. */
+export function treeGlow(strands: readonly { count: number; shown: number; mean: THREE.Color }[], lift: number, into: THREE.Color): number {
+  let whole = 0;
+  let shown = 0;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (const s of strands) {
+    whole = Math.max(whole, s.count);
+    const n = Math.max(0, Math.min(s.count, s.shown));
+    shown += n;
+    r += s.mean.r * n;
+    g += s.mean.g * n;
+    b += s.mean.b * n;
+  }
+  if (whole <= 0 || shown <= 0) return 0;
+  into.setRGB(r / shown, g / shown, b / shown);
+  return TREE_GLOW_WHOLE * Math.min(1, shown / whole) * Math.max(0, 1 + lift);
+}
+
+/** The mean of a strand's colours. */
+function meanColour(colours: readonly THREE.Color[]): THREE.Color {
+  const mean = new THREE.Color(0, 0, 0);
+  for (const c of colours) mean.add(c);
+  return colours.length ? mean.multiplyScalar(1 / colours.length) : mean.setRGB(1, 1, 1);
+}
 
 /** The lamp setting the room is drawn at: the design's own, or 0 while the view has the lights out. The design keeps its setting. */
 export function lampsShown(design: Pick<Design, 'lamps'>, view: Pick<View, 'lightsOut'>): number {
@@ -227,6 +321,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let levelNow: LevelName = 'high';
   // The rectangle of photo mode's guide inside that window; null outside photo mode.
   let photoFor: PhotoRect | null = null;
+  // The part of the window the interface has said is free; null is the part worked out from the window.
+  let freeFor: FreeArea | null = null;
+  // While the frame glides to a new free area: the frame it left, and when on the app clock.
+  let freeGlide: { from: FramedCamera; at: number } | null = null;
   // While the room lamps fade after the Lights out switch: the setting they left, and when on the app clock.
   let lampsFrom: { level: number; at: number } | null = null;
   // The tree and everything that hangs on it turn together on the stand. The room, the base and the gifts stay.
@@ -237,8 +335,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let treeMesh: BuiltTree | null = null;
   let treeMeshes = 0;
   // The strands drawn, by what each is made from: one at rest, two while a new one climbs past an old one.
-  const strands = new Map<string, { bulbs: StandInBulbs; motion: string }>();
-  let room: StandInRoom | null = null;
+  const strands = new Map<string, { bulbs: StandInBulbs; motion: string; mean: THREE.Color }>();
+  let room: RoomNow | null = null;
+  // The tree's glow handed to the room: its colour is kept from frame to frame.
+  const glowColour = new THREE.Color(1, 1, 1);
+  // The detail the tree was last told, for `treeDetail`: null until a tree has been told one.
+  let detailTold: number | null = null;
   // The dip through dark of a change of room: one black sheet before the lens, as dark as the moment says, in the scene
   // only while the picture is darkened. STAND-IN.
   const dipMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
@@ -274,6 +376,19 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   };
   let treeKey = '';
   let roomKey = '';
+  // Row 39: the wait for the light of the room held now, or null: the room has no such call, or its light is there.
+  // The room is asked once, when it is built. A wait that fails stays, so whoever waits for this room is told.
+  let roomWait: Promise<void> | null = null;
+  const waitFor = (built: RoomNow): void => {
+    roomWait = null;
+    if (!built.ready) return;
+    const wait: Promise<void> = Promise.resolve(built.ready()).then(() => {
+      if (roomWait === wait) roomWait = null;
+    });
+    // A failure is the waiter's to hear (`ready`); it is not left unheard where nobody waits.
+    wait.catch(() => undefined);
+    roomWait = wait;
+  };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
   let hungOn = '';
@@ -301,6 +416,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const level = roomLevel(lampsNow());
     room?.setLevel(level);
     room?.setSwitches(r.switches);
+    // Rows 30: the clock, the tree's glow and the lamps, to a room that takes them.
+    if (room?.setTime) room.setTime(time);
+    if (room?.setLamps) room.setLamps(Math.min(1, Math.max(0, lampsNow() / 100)));
+    if (room?.setTreeGlow) {
+      const drawn: { count: number; shown: number; mean: THREE.Color }[] = [];
+      for (const s of strands.values()) drawn.push({ count: s.bulbs.count, shown: s.bulbs.shown, mean: s.mean });
+      room.setTreeGlow(treeGlow(drawn, bulbLift, glowColour), glowColour);
+    }
     // The unlit tree takes the room's level, a little more while its own bulbs are on, and what the room's
     // fire, stove or colour wheel throws on it while that switch is on.
     const lift = roomPlan(r.room).treeLift;
@@ -334,7 +457,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       tree = treeFor(m.tree.species, m.tree.heightFt);
       treeMesh = buildTree(tree);
       // A tree built anew is told the detail of the quality level that stands, as a change of level tells the tree that stands.
-      treeMesh.setDetail(levelAsk(config.levels, levelNow).detail);
+      detailTold = levelAsk(config.levels, levelNow).detail;
+      treeMesh.setDetail(detailTold);
       turned.add(treeMesh.group);
       // The tree's meshes are counted on the group the tree part hands back, as its triangles are the part's own
       // number: a tree with real needles is then counted right, whatever its meshes are named.
@@ -366,7 +490,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     for (const [key, w] of wanted) {
       let s = strands.get(key);
       if (!s) {
-        s = { bulbs: buildStandInBulbs(strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, setColours(w.of.lightColour, w.of.customLight)), motion: w.of.motion };
+        const colours = setColours(w.of.lightColour, w.of.customLight);
+        s = { bulbs: buildStandInBulbs(strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours), motion: w.of.motion, mean: meanColour(colours) };
         turned.add(s.bulbs.mesh);
         strands.set(key, s);
       }
@@ -381,6 +506,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       room = buildStandInRoom(roomPlan(m.room.room));
       scene.add(room.group);
       roomKey = m.room.room;
+      waitFor(room);
     }
     if (m.ornaments !== hung || treeKey !== hungOn) {
       const list = m.ornaments;
@@ -448,16 +574,72 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The pieces of the room taken out for the film's camera in the frame drawn last. A switch of the room hides its
   // own things; a piece taken out stays out whatever its switch says, and comes back when the lens is inside again.
   let wallsOpen = false;
+  // The pieces a room's own call handed over and the scene hid: they need not be the room group's own children.
+  let handed: THREE.Object3D[] = [];
   const openWalls = (names: readonly string[]): void => {
     if (!room || (!names.length && !wallsOpen)) return;
     for (const child of room.group.children) child.visible = true;
+    for (const piece of handed) piece.visible = true;
+    handed = [];
     room.setSwitches(moment.room.switches);
     for (const n of names) {
-      const piece = room.group.getObjectByName(`${n} (stand-in)`);
+      // Row 31: a room that finds its own pieces is asked; a room that does not is searched by the stand-in's name.
+      let found: readonly THREE.Object3D[];
+      if (room.piece) {
+        const got = room.piece(n);
+        found = !got ? [] : Array.isArray(got) ? (got as readonly THREE.Object3D[]) : [got as THREE.Object3D];
+        for (const piece of found) {
+          piece.visible = false;
+          handed.push(piece);
+        }
+      } else {
+        const piece = room.group.getObjectByName(`${n} (stand-in)`);
+        found = piece ? [piece] : [];
+      }
       // A wall is cut into several pieces of one name round its openings: every one of them goes.
-      if (piece) for (const child of room.group.children) if (child.name === piece.name) child.visible = false;
+      for (const piece of found) if (piece.name) for (const child of room.group.children) if (child.name === piece.name) child.visible = false;
     }
     wallsOpen = names.length > 0;
+  };
+  // What the tree carries now, for photo mode's frame: how far its topper, base and gifts reach. Measured again only when one of them changes.
+  let wholeKey = '';
+  let wholeKept: PhotoWhole | undefined;
+  const wholeNow = (): PhotoWhole | undefined => {
+    if (!photoFor) return undefined;
+    const tp = moment.topper;
+    const bs = moment.base;
+    const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
+    if (key !== wholeKey || !wholeKept) {
+      wholeKept = photoWholeOf(tree, tp, bs, config.seed);
+      wholeKey = key;
+    }
+    return wholeKept;
+  };
+  // The frame the views start from now: the one the window, the guide and the free area ask for, or on its way there
+  // while a glide plays. A clock set back before the glide began ends it.
+  const firstNow = (): FramedCamera => {
+    const to = firstFrame(tree.height, frameFor, photoFor, wholeNow(), freeFor);
+    if (!freeGlide) return to;
+    const share = time < freeGlide.at ? 1 : glideShare(time - freeGlide.at);
+    if (share >= 1) {
+      freeGlide = null;
+      return to;
+    }
+    return frameBetween(freeGlide.from, to, share);
+  };
+  const ownCamera = (): FramedCamera => viewFrom(firstNow(), tree.height, view);
+  // The whole tree as rings about the trunk, for its box in the window. Measured again only when the tree or what it carries changes.
+  let ringsKey = '';
+  let ringsKept: Ring[] | null = null;
+  const ringsNow = (): Ring[] => {
+    const tp = moment.topper;
+    const bs = moment.base;
+    const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
+    if (key !== ringsKey || !ringsKept) {
+      ringsKept = wholeRings(tree, tp, bs, config.seed);
+      ringsKey = key;
+    }
+    return ringsKept;
   };
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
   const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
@@ -468,7 +650,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
       // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
-      camera: api.film && filmFrame ? filmFrame.camera : viewCamera(tree.height, view, frameFor, photoFor),
+      camera: api.film && filmFrame ? filmFrame.camera : ownCamera(),
       window: frameFor,
     };
   };
@@ -518,6 +700,25 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     setWindow(size: WindowSize | null) {
       frameFor = size ? { width: size.width, height: size.height } : null;
     },
+    get free() {
+      return freeFor;
+    },
+    setFree(free: FreeArea | null, at: number = time) {
+      const next = repairFree(free);
+      const same = (a: FreeArea | null, b: FreeArea | null): boolean =>
+        a === b || (a !== null && b !== null && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.between?.[0] === b.between?.[0] && a.between?.[1] === b.between?.[1]);
+      if (same(freeFor, next)) return;
+      // The glide starts from the frame shown now, so a sheet turned back half way goes back from where it is.
+      const from = frameFor && !photoFor && !play.reduced ? firstNow() : null;
+      freeFor = next;
+      // A time ahead of the frame drawn last is taken as that frame's: the scene's clock never stands before a glide's start.
+      freeGlide = from ? { from, at: Number.isFinite(at) ? Math.min(at, time) : time } : null;
+    },
+    treeBox() {
+      if (!frameFor) return null;
+      const seen = api.fixedCamera ? { ...api.fixedCamera, shift: [0, 0] as [number, number] } : api.film && filmFrame ? filmFrame.camera : ownCamera();
+      return screenBoxOf(ringsNow(), seen, frameFor);
+    },
     get moment() {
       return moment;
     },
@@ -545,7 +746,16 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       // twigs at a lower level; the stand-in tree does nothing with it, so with the look switch off nothing changes.
       if (!LEVEL_ORDER.includes(level)) return;
       levelNow = level;
-      treeMesh?.setDetail(levelAsk(config.levels, level).detail);
+      if (treeMesh) {
+        detailTold = levelAsk(config.levels, level).detail;
+        treeMesh.setDetail(detailTold);
+      }
+    },
+    get treeDetail() {
+      return detailTold;
+    },
+    ready() {
+      return roomWait;
     },
     setReduced(reduced: boolean) {
       const p = advance(play, time, cat);
@@ -586,7 +796,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         fc = api.fixedCamera;
         shift = NO_SHIFT;
       } else {
-        const own = viewCamera(tree.height, view, frameFor, photoFor);
+        const own = ownCamera();
         fc = own;
         shift = own.shift;
       }

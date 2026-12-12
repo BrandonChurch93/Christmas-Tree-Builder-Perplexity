@@ -13,14 +13,19 @@ export interface TwigLevelRule {
 }
 
 /** The real parts that can be switched on while the page draws stand-ins by default. */
-export type LookPart = 'fraser';
-const LOOK_PARTS: readonly LookPart[] = ['fraser'];
+export type LookPart = 'fraser' | 'room';
+const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
 export function setLook(part: LookPart, on: boolean): void {
   if (on) switchedOn.add(part);
   else switchedOn.delete(part);
+}
+
+/** Whether a real part is switched on. */
+export function lookOn(part: LookPart): boolean {
+  return switchedOn.has(part);
 }
 
 /** Reads the switches from a page address: ?look=fraser, a comma list, or ?look=all. */
@@ -68,9 +73,9 @@ export const lookSettings = {
      */
     growth: {
       across: [0.64, 0.328],
-      tiers: 12,
-      perTier: [6, 5],
-      lift: [-9, 46],
+      tiers: 15,
+      perTier: [8, 5],
+      lift: [0, 45],
       taper: 1,
       skirt: 0.13,
       leader: 0.19,
@@ -78,7 +83,7 @@ export const lookSettings = {
       sag: 0.07,
       upturn: 0.17,
       sides: 15,
-      twigGap: 0.046,
+      twigGap: 0.044,
       twigLen: 0.115,
       between: 4,
       betweenReach: 0.9,
@@ -87,15 +92,34 @@ export const lookSettings = {
       twigUp: 0.4,
       parts: 6,
       bareLeader: true,
-      leaderShoots: 5,
+      leaderTwig: 0.7,
+      leaderBare: 0.3,
+      leaderShoots: 0,
       leaderSplay: 0.8,
-      betweenBelow: 0.62,
+      betweenBelow: 0.8,
       shootsAbove: 0.6,
       shootGap: 3.5,
-      shootSides: 0.5,
+      shootSides: 0.3,
       hangAlong: 2,
-      droop: [0.3, 11, 0.3],
-      hangOutside: 0.59,
+      liftCurve: 0.8,
+      shootFrom: 0.05,
+      droop: [0.3, 30, 0.3],
+      // Read off T1: half the crown's width at 30, 50 and 70 percent of the crown (0.50, 0.35 and 0.26 of its height),
+      // its widest place a little under a third of the way up, the top whorl's short shoots and the thin leader.
+      outlineBy: [
+        [0.1, 0.18],
+        [0.2, 0.25],
+        [0.3, 0.252],
+        [0.383, 0.202],
+        [0.559, 0.138],
+        [0.735, 0.106],
+        [0.86, 0.06],
+        [0.9, 0.02],
+        [1, 0.012],
+      ],
+      limbInside: [0.08, 0.35],
+      skirtEdge: 0.143,
+      hangOutside: 0.5,
       hangOnTwigs: true,
     },
     /** The bark of the limbs and the trunk: its two browns, how dark it is deep in the crown, how rough it is. */
@@ -113,42 +137,50 @@ export const lookSettings = {
      * Needle sizes in metres, set from T1c and M1: a needle about 10 times as long as it is wide and about 7 times
      * as long as its stem is thick, with a blunt notched tip (kit/02-SUBJECT.md: 12 to 25 mm long, flat).
      */
-    needleLength: [0.016, 0.021],
-    needleWidth: 0.0019,
+    needleLength: [0.021, 0.024],
+    needleWidth: 0.00225,
     needleThick: 0.0009,
     /** How wide a needle is along its length, as shares of its width: a narrow foot, parallel sides, a blunt tip. */
     needleShape: { foot: 0.42, tip: 0.36 },
     /** How far a needle is turned about its own length, either way; 0 is every flat top looking the same way. */
     twist: 0.4,
     /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */
-    sweep: [56, 44],
+    sweep: [64, 50],
     /** How much one needle's lean differs from the next, in degrees, and how far it leaves the comb's plane. */
-    sweepJitter: [18, 0.2],
+    sweepJitter: [24, 0.3],
     /** How much less a needle on top of the shoot leans away from it: it lies along the stem. */
-    topAlong: 0.6,
+    topAlong: 0.4,
     /** How much a needle bows upward along its length, as a share of its length. */
     bow: [0.03, 0.14],
+    /** The two silver bands across the under side of a needle: where each edge starts and ends (shares of the width), and the share a far shoot carries. */
+    underBands: { edges: [0.16, 0.3, 0.7, 0.86], farShare: 0.5 },
+    /** The length of a needle along its shoot: this share at the two ends, and this much more in the middle. */
+    shootShape: [0.86, 0.14],
     /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
     curl: [0.07, 0.22],
     /**
-     * How the needles stand round a shoot (T1c, M1): a flat comb to the sides and shorter needles on top. How much
+     * How the needles stand round a shoot (T1c, M1): a brush round the upper side and the sides, shorter on top. How much
      * of its upward lean a needle on top keeps, the lift every needle has, and how much shorter a needle on top is.
      */
-    combLift: 0.62,
-    combUp: 0.16,
-    topShort: 0.25,
+    combLift: 0.8,
+    /** How far up a needle that starts under the shoot turns on its own side, in degrees from level: from, to. */
+    underFan: [-12, 52],
+    combUp: 0.4,
+    topShort: 0.2,
     /** How much a needle on top of the shoot keeps over the stem instead of spreading to the side: it half hides the stem. */
-    topOver: 0.6,
+    topOver: 0.35,
+    /** The least a needle on top leans to its own side: the parting down the top of a shoot through which T1c's stem shows. */
+    topPart: 0.5,
     /** How much denser the needles stand at the foot of a shoot than at its tip: 1 is even. */
     footDense: 1.25,
     /** Share of needles that are missing. */
     missing: 0.04,
     stemRadius: [0.0017, 0.0014],
-    budRadius: 0.002,
+    budRadius: 0.0027,
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
-      { density: 880, widen: 1 },
-      { density: 760, widen: 1.1 },
+      { density: 800, widen: 1 },
+      { density: 600, widen: 1.1 },
       { density: 110, widen: 5.5 },
     ] as readonly TwigLevelRule[],
     /**
@@ -159,28 +191,32 @@ export const lookSettings = {
      * the pale centre line is, and its colour.
      */
     card: {
-      half: 0.018,
+      half: 0.022,
       past: 0.012,
-      under: 0.25,
+      under: 0.2,
       over: 0.7,
       /** How much of the stem's own colour a far shoot shows where its picture has stem. */
       line: 0.6,
       /**
-       * The picture a far shoot is drawn from, worked out once from the spray's own needles: its size along the
-       * shoot and across each of its two views (places), how many fine places each is counted from on a side,
-       * needles to the metre of shoot, how much the cover is raised before the cut, and how dim the thin rim of the
-       * brush is drawn where the picture is cut, and by how many sizes a smaller copy is taken than the distance asks.
+       * The pictures a far shoot is drawn from, worked out once from the spray's own needles at the number the near
+       * spray has: their size along the shoot and across each of the two views (places), how many fine places each
+       * is counted from on a side, and by how many sizes a larger copy is read than the distance asks, so that the
+       * rows of needles still show as stripes on a small shoot (the samples of a pixel smooth what that leaves).
        */
-      picture: { along: 256, across: 64, fine: 3, density: 1000, cover: 2.4, rim: 0.4, soften: 0, core: 0.6 },
+      picture: { along: 256, across: 72, fine: 3, sharper: 1 },
       /**
-       * What a far shoot's upper side gains over its green: the mean of its needles' shine lines and pale bands,
-       * too fine to see one by one. Set so the spray drawn as far shoots has the spray's own mean colour.
+       * The near needles' shine on a far shoot. The share of it a far shoot keeps; the mean over a needle's breadth
+       * of the near rule's thin shine line; the mean over its breadth of how much of the broad shine the near
+       * rule lets through; and the share of a brush's needles that lie across a light's mirror direction and so
+       * show their shine line (the line's width in the near rule over the spread of the needles' directions).
        */
-      tip: [0.0175, 0.021, 0.0145] as Rgb,
+      shine: [1, 0.24, 0.47, 0.21],
+      /** How much the cover of each of a far shoot's two cards follows how squarely the card is seen (0 not at all, 1 fully). */
+      squarely: 0.25,
+      /** Seen along its length a far shoot is denser by as much as it is shorter in the picture, down to this share of its length. */
+      endOn: 0.25,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
       pale: [0, 1.0],
-      /** A far shoot is a brush of needles facing many ways: this share of its light does not follow its facing. */
-      wrap: 0.35,
       /**
        * Far away a few shoots stand bright against many dark ones, as on T1: the light of the darkest shoot and of
        * the brightest among its neighbours, and how many times stronger this difference is than close up.
@@ -193,9 +229,9 @@ export const lookSettings = {
      * A twig is drawn in full when a needle is this many pixels wide, lighter above the second number, and as thin
      * needles above the third. Only below the third, where a needle is finer than about a pixel, is it a card.
      */
-    fullAbovePx: 9,
-    midAbovePx: 3.4,
-    cardBelowPx: 1.25,
+    fullAbovePx: 10.7,
+    midAbovePx: 4.0,
+    cardBelowPx: 1.48,
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
@@ -250,24 +286,24 @@ export const lookSettings = {
       top: [0.019, 0.043, 0.017] as Rgb,
       topYoung: [0.036, 0.066, 0.024] as Rgb,
       under: [0.036, 0.062, 0.038] as Rgb,
-      band: [0.19, 0.23, 0.2] as Rgb,
+      band: [0.3, 0.34, 0.31] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.175, 0.128, 0.066] as Rgb,
+      stem: [0.115, 0.088, 0.066] as Rgb,
       stemDark: [0.085, 0.07, 0.058] as Rgb,
       bud: [0.17, 0.08, 0.03] as Rgb,
     },
     /** The glossy stripe along the top of a needle, and the plain highlight. */
-    stripe: 0.3,
+    stripe: 0.12,
     stripePower: 70,
-    gloss: 0.1,
+    gloss: 0.15,
     glossPower: 26,
     /** How much of the stripe and the highlight each level of detail keeps: small far needles would sparkle. */
     shine: [1, 0.3, 0.16],
     /** How much of the light behind a needle comes through it. */
     throughShare: 0.45,
     /** The light left where no sky is seen at all, as a share of the open sky's, and the same for a light. */
-    innerShade: 0.08,
-    innerLit: 0.06,
+    innerShade: 0.03,
+    innerLit: 0.02,
     /** How much of the crown's own shade is used (0 none, 1 all), and how much one twig is darker than the next. */
     crownShade: 1,
     twigShade: 0.3,
@@ -281,7 +317,7 @@ export const lookSettings = {
      * The sheen on the glossy upper side of a needle: how strong the broad shine from a light is, and how much of
      * the sky above the upper side mirrors at a low angle.
      */
-    sheen: { light: 0.035, sky: 0.03 },
+    sheen: { light: 0.02, sky: 0.03 },
     /** A flat needle seen edge on still shows this share of its width: its thickness. */
     edgeOn: 0.45,
   },
@@ -301,14 +337,18 @@ export const lookSettings = {
         { name: 'lamp right', at: [2.2, 1.5, 1.6], colour: [3.6, 2.8, 1.8] as Rgb },
       ],
     },
-    /** The study scene (src/world/study): a soft key from the upper left, a cool fill, a light from behind. */
+    /**
+     * The study scene (src/world/study): a key from the upper left, a cool fill, a light from behind. The fill, the
+     * light behind and the sky stand against the key as the approved picture of the tree shows them: the ground in
+     * the tree's cast shadow against the lit ground beside it is the picture's, measured in both.
+     */
     study: {
-      skyUp: [0.4, 0.4, 0.4] as Rgb,
-      skyDown: [0.08, 0.08, 0.085] as Rgb,
+      skyUp: [0.15, 0.15, 0.15] as Rgb,
+      skyDown: [0.03, 0.03, 0.032] as Rgb,
       lights: [
         { name: 'key', at: [-2.6, 3.6, 3.4], colour: [44, 42, 38] as Rgb },
-        { name: 'fill', at: [3.2, 1.6, 3.0], colour: [4.6, 4.7, 4.9] as Rgb },
-        { name: 'behind', at: [0.6, 3.2, -3.2], colour: [7, 7, 7] as Rgb },
+        { name: 'fill', at: [3.2, 1.6, 3.0], colour: [2.7, 2.76, 2.88] as Rgb },
+        { name: 'behind', at: [0.6, 3.2, -3.2], colour: [3.6, 3.6, 3.6] as Rgb },
         { name: 'none', at: [0, 9, 0], colour: [0, 0, 0] as Rgb },
       ],
     },
@@ -318,6 +358,24 @@ export const lookSettings = {
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
    */
   studyTreeGain: 1.35,
+  /**
+   * The ground and backdrop of the tree study: one matte grey paper of this reflectance (red, green, blue) under the study's lamps,
+   * the backdrop standing this far behind the trunk (metres), the crown taking this share of a lamp's light
+   * per metre of the way through it. Only that study reads it.
+   */
+  studyPaper: { reflect: [0.027, 0.032, 0.038] as Rgb, wallAt: -2.4, crownCover: 7 },
+  /**
+   * The shoot study: one shoot alone, drawn as a far shoot or with its real needles, under one lamp at a time.
+   * The light all round it, the lamp's colour, where each lamp stands (metres from the shoot), where the camera
+   * stands and its lens, and the grey behind the shoot when only its cover is measured.
+   */
+  shootStudy: {
+    sky: [0.1, 0.1, 0.1] as Rgb,
+    lamp: [5.6, 5.4, 5.0] as Rgb,
+    lamps: { above: [0.1, 2, 0.25], side: [-1.5, 0.2, 1.3], behind: [0.25, 0.45, -1.95] },
+    camera: { position: [0, 0.4957, 0.4957], fov: 10 },
+    coverGround: [0.18, 0.18, 0.18] as Rgb,
+  },
 } as const;
 
 export type LookSettings = typeof lookSettings;
