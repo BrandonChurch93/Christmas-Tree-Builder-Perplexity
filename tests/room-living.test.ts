@@ -1,14 +1,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
-import { buildLivingRoom, LEVEL_LAMPS_OUT, treeBesideLamps } from '../src/world/rooms/living';
+import { buildLivingRoom, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
+import { lookOn, setLook } from '../src/core/lookSettings';
 import settingsText from '../src/world/rooms/roomSettings.ts?raw';
+
+const allSources = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 afterEach(() => setRoomLook(null));
 
@@ -20,6 +25,30 @@ describe('the switch of the real room', () => {
     expect(roomFromAddress('?look=room')).toBe(true);
     expect(roomFromAddress('?look=fraser,room')).toBe(true);
     expect(roomFromAddress('?look=all')).toBe(true);
+  });
+
+  it('is on while the shared switch of the real parts is on for the room, so one call switches it in Node', () => {
+    setRoomLook(null);
+    expect(realRoomOn()).toBe(false);
+    setLook('room', true);
+    expect(lookOn('room')).toBe(true);
+    expect(realRoomOn()).toBe(true);
+    const real = buildStandInRoom(roomPlan('living'));
+    expect(real.group.name).toBe('room living');
+    expect(real.group.userData.standIn).toBeUndefined();
+    real.dispose();
+    // The shared switch says yes by itself, whatever this file's own switch holds; the fir's switch is not the room's.
+    setRoomLook(false);
+    expect(realRoomOn()).toBe(true);
+    setLook('room', false);
+    expect(realRoomOn()).toBe(false);
+    setLook('fraser', true);
+    expect(realRoomOn()).toBe(false);
+    setLook('fraser', false);
+    setRoomLook(true);
+    expect(realRoomOn()).toBe(true);
+    setRoomLook(null);
+    expect(realRoomOn()).toBe(false);
   });
 
   it('leaves the stand-in room as it was while it is off', () => {
@@ -79,15 +108,45 @@ describe('the real living room', () => {
     room.setSwitches([true, true]);
     expect(shown('fire')).toBe(true);
     expect(shown('snowfall')).toBe(true);
-    expect(room.layers().fire).toBe(1);
+    // A fire does not grow when the lamps are turned up: from the evening setting upward it stands at one value.
+    const evening = low + (1 - low) * lampsAtEvening();
+    expect(room.layers().fire).toBe(evening);
     room.setLevel(LEVEL_LAMPS_OUT);
     // The lamps out leave the window and the tree's glow alone; the fire falls to its low share (1 leaves it as it is).
     expect(room.layers()).toEqual({ lamps: 0, fire: low, window: 1, tree: 1 });
+    // Below evening it sinks to the low fire on the line the tree's share runs on, which is the lamps' own light.
     room.setLamps(0.5);
+    expect(room.layers().lamps).toBeLessThan(lampsAtEvening());
     expect(room.layers().fire).toBeCloseTo(low + (1 - low) * room.layers().lamps, 12);
+    expect(room.layers().fire).toBeCloseTo(low + (evening - low) * lampsOn(room.layers().lamps), 12);
+    expect((1 - treeBesideLamps(room.layers().lamps)) / (1 - roomSettings.living.baked.beside.tree)).toBeCloseTo(lampsOn(room.layers().lamps), 12);
+    room.setLamps(0.08);
+    expect(room.layers().fire).toBeLessThan(low + 0.03);
+    // The flame's size goes the same way: one size from evening upward, smaller below, smallest with the lamps out.
+    const flame = (): number => {
+      let high = 0;
+      room.group.getObjectByName('fire (stand-in)')!.traverse((o) => {
+        const sheet = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (sheet && !Array.isArray(sheet) && sheet.blending === THREE.AdditiveBlending) high = Math.max(high, o.scale.y);
+      });
+      expect(high).toBeGreaterThan(0);
+      return high;
+    };
+    const sizes: number[] = [];
+    for (const share of [0, 0.08, 0.3, 0.62, 0.8, 1]) {
+      room.setLamps(share);
+      sizes.push(flame());
+      if (share >= 0.62) expect(room.layers().fire).toBe(evening);
+    }
+    expect(sizes[0]!).toBeLessThan(sizes[1]!);
+    expect(sizes[1]!).toBeLessThan(sizes[2]!);
+    expect(sizes[2]!).toBeLessThan(sizes[3]!);
+    expect(sizes[4]).toBe(sizes[3]);
+    expect(sizes[5]).toBe(sizes[3]);
+    expect(sizes[3]! / sizes[0]!).toBeCloseTo(roomSettings.living.flame.evening / roomSettings.living.flame.low, 12);
     room.setLevel(1);
     expect(room.layers().lamps).toBe(1);
-    expect(room.layers().fire).toBe(1);
+    expect(room.layers().fire).toBe(evening);
     room.dispose();
   });
 
@@ -176,8 +235,26 @@ describe('the four names the scene calls on any room', () => {
     // white strand leaves the plaster near neutral, not blue, and a plain blue one gives blue alone.
     expect(tree.follow).toBe(0.3);
     const cool = new THREE.Color(STANDIN_SET_COLOURS.cool![0]!);
+    const seen = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
     room.setTreeGlow(0.6, cool);
-    for (const [i, value] of [0.6763015372, 0.6762735011, 0.7555104824].entries()) expect(drawn()[i]).toBeCloseTo(value, 9);
+    // The whites keep one brightness: the shift alone would give 0.6763, 0.6763, 0.7555, brighter to the eye than
+    // warm white's 0.75, 0.57, 0.42 by a seventh, so the cool white is scaled down to warm white's luminance.
+    for (const [i, value] of [0.5924457736, 0.5924212138, 0.6618334686].entries()) expect(drawn()[i]).toBeCloseTo(value, 9);
+    expect(seen(drawn())).toBeCloseTo(seen(tree.colour), 12);
+    expect(drawn()[2]! / drawn()[0]!).toBeCloseTo(0.7555104824 / 0.6763015372, 9);
+    // It is a cap and never a gain: no strand of the design lights the room more than warm white does, none more
+    // than the shift alone gave it, and warm white itself is not moved.
+    for (const [name, set] of Object.entries(STANDIN_SET_COLOURS)) {
+      const mean = new THREE.Color(0, 0, 0);
+      for (const c of set) mean.add(new THREE.Color(c));
+      mean.multiplyScalar(1 / set.length);
+      room.setTreeGlow(1, mean);
+      const shift = [mean.r, mean.g, mean.b].map((v, i) => tree.colour[i]! * pow(v / tree.strand[i]!, tree.follow));
+      expect(seen(drawn()), name).toBeLessThanOrEqual(seen(tree.colour) + 1e-12);
+      for (let i = 0; i < 3; i += 1) expect(drawn()[i]!, name).toBeLessThanOrEqual(shift[i]! + 1e-12);
+    }
+    room.setTreeGlow(0.6, warm);
+    expect(drawn()).toEqual([...tree.colour]);
     room.setTreeGlow(0.6, new THREE.Color(0, 0, 1));
     expect(drawn()[0]).toBe(0);
     expect(drawn()[1]).toBe(0);
@@ -211,6 +288,36 @@ describe('the four names the scene calls on any room', () => {
     room.setLamps(2);
     expect(room.layers().lamps).toBe(1);
     room.dispose();
+  });
+});
+
+describe('the bounced light of the tree and the window, weighed apart', () => {
+  it('stands at the bake as it is, and the things lit by rule take the same weight as the sheet', () => {
+    // Tried and stopped (pipeline/rooms/drape-light.md): no pair lifts the far side inside the near bound.
+    expect(roomSettings.living.baked.bounce).toEqual({ tree: 1, window: 1 });
+    expect(livingText).toContain('set.layers.tree.bounce * set.baked.bounce.tree');
+    expect(livingText).toContain('v3(set.layers.window.bounce).multiplyScalar(set.baked.bounce.window)');
+    expect(readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'pack_light.py'), 'utf8')).toContain('m = direct + k * np.maximum(m - direct, 0)');
+    expect(readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8')).toContain('bounce: set.baked.bounce,');
+  });
+});
+
+describe('the tree\'s lights, weighed by where they look', () => {
+  it('bakes the lights that look into the room apart from the rest and packs each by its weight from the settings', () => {
+    const sides = roomSettings.living.baked.treeSides;
+    // Brief 13: the pair that holds the seven near patches with the lamps out and brings the rug nearest.
+    expect({ walls: sides.walls, room: sides.room }).toEqual({ walls: 0.9, room: 3.7 });
+    expect(sides.toward).toBe(-45);
+    expect(roomSettings.living.baked.bounce).toEqual({ tree: 1, window: 1 });
+    // The room's part fades out over a spread of bearings and over a span of heights, never at a line.
+    expect(sides.spread[0]).toBeLessThan(sides.spread[1]!);
+    expect(sides.below[0]).toBeLessThan(sides.below[1]!);
+    expect(Math.abs(sides.toward)).toBeLessThanOrEqual(180);
+    const bake = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'bake_room.py'), 'utf8');
+    expect(bake).toContain('return toward if side == "room" else 1.0 - toward');
+    const pack = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'pack_light.py'), 'utf8');
+    expect(pack).toContain('m = walls * m + (toward - walls) * np.load(os.path.join(masters, "master-tree-room.npy")).astype(np.float32)');
+    expect(readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8')).toContain('treeSides: set.baked.treeSides,');
   });
 });
 
@@ -379,6 +486,35 @@ describe('the room turned about the trunk', () => {
       room.dispose();
     }
     setRoomLook(false);
+  });
+
+  it('hands its group to the page for the study tool only, and takes it back when the room is left', () => {
+    const held = globalThis as { __CTB_ROOM_GROUP?: unknown };
+    setRoomLook(true);
+    const first = buildLivingRoom(roomPlan('living'));
+    const second = buildLivingRoom(roomPlan('living'));
+    // Node has no page, so nothing is handed over by the building itself.
+    expect(held.__CTB_ROOM_GROUP).toBeUndefined();
+    handToPage(first.group);
+    expect(held.__CTB_ROOM_GROUP).toBe(first.group);
+    // A room left after a later one was handed over leaves the later one's standing.
+    handToPage(second.group);
+    first.dispose();
+    expect(held.__CTB_ROOM_GROUP).toBe(second.group);
+    second.dispose();
+    expect(held.__CTB_ROOM_GROUP).toBeUndefined();
+    takeFromPage(second.group);
+    expect(held.__CTB_ROOM_GROUP).toBeUndefined();
+    setRoomLook(false);
+    // Nothing under src/ reads it: the name stands in this one file, and only where it is declared and written.
+    for (const [file, text] of Object.entries(allSources)) {
+      const lines = text.split('\n').filter((line) => line.includes('__CTB_ROOM_GROUP'));
+      if (!file.endsWith('/src/world/rooms/living.ts')) expect(lines, file).toEqual([]);
+      else {
+        expect(lines.length).toBe(3);
+        for (const line of lines) expect(/__CTB_ROOM_GROUP\?: unknown|page\.__CTB_ROOM_GROUP = (group|undefined);/.test(line), line).toBe(true);
+      }
+    }
   });
 
   it('says when it is ready: at once for the stand-in and for the real room where nothing loads', async () => {
