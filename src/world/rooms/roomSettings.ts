@@ -117,18 +117,19 @@ export const roomSettings = {
        * real room sends back from there is not lost. It may hold one soft warm lamp of its own, baked apart and
        * packed into the lamps' sheet by its share; 0 leaves it out. */
       unseen: { depth: 4.5, lamp: { at: [2.75, 1.6, 8.1] as [number, number, number], colour: [1, 0.8, 0.57] as Rgb }, share: 0 },
-      /** How much of each baked layer the room takes while the tree is lit (its whole strand at its steady glow). */
-      gain: { fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 },
-      /** The same with the tree dark. The three approved pictures (lit, lights out, bare) are each exposed for
-       * itself, so the room weighs the lamps, the fire and the window by the tree's glow as an eye adapts, moving
-       * one way from these to those above as the glow grows. The tree's own layer keeps its one gain. */
-      gainDark: { fire: 1.1, lamps: 0.22, window: 1.2 },
+      /** How much of each baked layer the room takes, the same in all three approved states (lit, lights out,
+       * bare) but for the tree's layer, which stands at this gain in a room with the lights out. */
+      gain: { fire: 1.1, tree: 1.6, lamps: 0.22, window: 1.2 },
+      /** Beside lamps that are on the tree's layer weighs less: tree, the share of its gain it keeps with the
+       * lamps at the setting lampsAt (a share of the slider: 0.62 is Evening, where the approved pictures with
+       * the lamps on stand) or above; from there down to lamps out it runs straight up to the whole gain. */
+      beside: { tree: 0.35, lampsAt: 0.62 },
       /** STOPGAP, not the bare state done: a light made by rule that stands until the lamps' layer is baked with
        * lamps that throw upward, and is struck then.
-       * With the tree dark, the lamps' light come back off the ceiling and the walls, which the bake's lamps (they
+       * The lamps' light come back off the ceiling and the walls, which the bake's lamps (they
        * throw downward) do not hold: on what looks down (the ceiling, at the back wall, the share of it left toward the front of the room and how far from the back wall that is reached, metres), on what
        * stands upright, on what looks up, and its colour.
-       * It leaves as the tree's glow comes up, by the same path as the gains. */
+       * It stays whole with the tree lit, as the lamps' own layer does. */
       fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] as Rgb },
       /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top

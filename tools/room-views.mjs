@@ -100,9 +100,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         await cap.page.evaluate((g) => {
           const u = window.__CTB_ROOM_UNIFORMS;
           if (!u) throw new Error('the room has no uniforms to set: is the switch on');
-          const t = Math.min(1, Math.max(0, g));
           Object.defineProperty(u.uTree, 'value', { get: () => g, set: () => {}, configurable: true });
-          Object.defineProperty(u.uAdapt, 'value', { get: () => t, set: () => {}, configurable: true });
         }, glow);
       }
       if (tries.length) {

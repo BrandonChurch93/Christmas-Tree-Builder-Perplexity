@@ -89,8 +89,8 @@ uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
-uniform vec4 uSheetRange, uSheetGain, uSheetGainDark, uBreast;
-uniform float uAdapt;
+uniform vec4 uSheetRange, uSheetGain, uBreast;
+uniform float uTreeSeen;
 uniform vec2 uLampFillFront;
 uniform vec4 uCeilingTakes;
 uniform vec3 uLampFill, uLampFillTint;
@@ -136,7 +136,10 @@ void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, f
 }
 void main() {
   // The room weighs its baked layers by the tree's glow, as an eye does: one set with the tree dark, one with it lit.
-  vec4 gain = mix(uSheetGainDark, uSheetGain, uAdapt);
+  // The layers' weights are the same in every state but for the tree's: beside lamps that are on, the tree's
+  // light weighs less in the room than in a room with the lights out (treeBesideLamps).
+  vec4 gain = uSheetGain;
+  gain.y *= uTreeSeen;
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 p = vP + uOff;
@@ -245,11 +248,7 @@ void main() {
   shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
   // The firebox stands in its own shadow: of the room's other light it takes a share only.
   float inRoom = uKind == 3 ? uBrickRoom : 1.0;
-  // The things lit by rule take the lamps as the baked faces round them do: with the tree lit the eye has closed
-  // to its glow and the lamps weigh less, by the same share as the lamps' sheet. Without this the books took the
-  // lamps whole and the tree on top, and stood brighter beside a lit tree than beside a dark one.
-  float lampsSeen = gain.z / max(uSheetGainDark.z, 0.0001);
-  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom * lampsSeen; spec += s * uLamps * inRoom * lampsSeen;
+  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
   // Layer 2, the fire: it shines out of the firebox's mouth, and wavers.
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
@@ -267,18 +266,18 @@ void main() {
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
   // And its glow that has bounced round the room, as the lamps, the fire and the window have theirs: the share the
   // bake holds on a face turned from the tree, weighed as the tree's sheet is.
-  lit += (a * uTreeOnThings + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom; spec += s * uTree * inRoom;
+  lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom; spec += s * uTree * inRoom;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
   // STOPGAP, not the bare state done: this light is made by rule, not baked, and stands only until the lamps'
   // layer is baked with lamps that throw upward. Then it is struck.
-  // With the tree dark the eye opens to the lamps' light come back off the ceiling and the walls: so much on what
+  // The lamps' light come back off the ceiling and the walls: so much on what
   // looks down (less toward the front of the room), on what stands upright (more toward the ceiling) and on what
-  // looks up. It is gone with the tree lit.
+  // looks up. It stays whole with the tree lit, as the lamps do.
   float fillUpright = uLampFill.y * (0.6 + 0.4 * clamp(p.y / uRoom.y, 0.0, 1.0));
   float fillCeiling = uLampFill.x * mix(1.0, uLampFillFront.x, smoothstep(0.0, uLampFillFront.y, p.z));
-  vec3 fill = uLampFillTint * uLamps * (1.0 - uAdapt) * (n.y < 0.0 ? mix(fillUpright, fillCeiling, -n.y) : mix(fillUpright, uLampFill.z, n.y));
+  vec3 fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(fillUpright, fillCeiling, -n.y) : mix(fillUpright, uLampFill.z, n.y));
   int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
   if (piece >= 0) {
     vec3 d = p - uRegAt[piece];
@@ -451,13 +450,17 @@ void main() {
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
-/** How far the room has gone from its layers' weights with the tree dark (0) to those with the tree lit (1): the
- * tree's glow itself, held between nothing and its whole strand. The tree's own light on the room grows by the
- * same line, so between the two ends every term that hangs on the glow runs on one curve, and a place in the room
- * can only go from its tone at one end to its tone at the other. An eased curve here let the lamps' weight fall
- * ahead of the tree's light, and three places dipped on the way. */
-export function adaptOf(strength: number): number {
-  return Math.min(1, Math.max(0, strength));
+/** The share of the tree's light the room keeps beside its lamps, for the lamps' light as the room draws it (0 with
+ * the lights out, lampsRule's curve of the slider otherwise). The picture with the lights out is exposed for the
+ * tree alone, and the two with the lamps on for the lamps, so the tree's layer stands whole in a dark room and at
+ * a share of that beside lamps at the evening setting or above. Between the two it runs on a straight line, so as
+ * the lamps fade no place in the room can leave the span between its two ends. The lamps, the fire, the window
+ * and the light made by rule keep one weight in every state, so as the tree's glow grows the room can only gain
+ * light, by the glow's own line. */
+export function treeBesideLamps(lamps: number): number {
+  const { tree, lampsAt } = roomSettings.living.baked.beside;
+  const on = Math.min(1, Math.max(0, lamps / pow(lampsAt, lampsRule.curve)));
+  return 1 + (tree - 1) * on;
 }
 
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
@@ -511,7 +514,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fire = { value: 1 };
   const windowLight = { value: 1 };
   const treeGlow = { value: 1 };
-  const adapt = { value: 1 };
+  const treeSeen = { value: treeBesideLamps(1) };
   const time = { value: 0 };
   const treeColour = { value: v3(set.layers.tree.colour) };
   const rug = plan.boxes.find((b) => b.name === 'rug');
@@ -632,8 +635,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
     uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
-    uSheetGainDark: { value: new THREE.Vector4(set.baked.gainDark.fire, set.baked.gain.tree, set.baked.gainDark.lamps, set.baked.gainDark.window) },
-    uAdapt: adapt,
+    uTreeSeen: treeSeen,
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
@@ -1417,10 +1419,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     setLevel(level) {
       lamps.value = Math.min(1, Math.max(0, (level - LEVEL_LAMPS_OUT) / (1 - LEVEL_LAMPS_OUT)));
+      treeSeen.value = treeBesideLamps(lamps.value);
       setFire();
     },
     setLamps(share) {
       lamps.value = pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
+      treeSeen.value = treeBesideLamps(lamps.value);
       setFire();
     },
     piece(name) {
@@ -1434,7 +1438,6 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     setTreeGlow(strength, colour) {
       treeGlow.value = strength;
-      adapt.value = adaptOf(strength);
       // The caller's colour object is reused each frame: its numbers are taken, the object is not kept.
       // The room's own colour for the glow was set beside the approved room under the warm white strand, so the
       // strand's colour is taken against that strand's: warm white gives the room's colour exactly. Any other
