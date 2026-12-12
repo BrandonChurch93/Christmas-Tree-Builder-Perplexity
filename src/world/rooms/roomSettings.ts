@@ -124,7 +124,7 @@ export const roomSettings = {
        * firebox's back as shares of its depth. Its strength is not set here: the bake works it out so that the whole
        * light of the box stays what the fixed box of the bakes before gave (pipeline/rooms/bake_room.py), and a
        * change of these shares moves where the fire's light falls and not how much of it there is. */
-      fire: { across: 0.47, wide: 0.48, foot: 0.11, top: 0.62, from: 0.25, to: 0.7 },
+      fire: { across: 0.47, wide: 0.48, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 },
       /** The lamps are baked apart, each at its whole light, and packed into the lamps' sheet by these shares, in
        * the lamps' order: a share is weighed on the table without a new bake. The lamp near the right wall stands
        * 0.6 m from it and burnt out the plaster and the drape beside it; it is weakened here and stays where it is
@@ -346,9 +346,9 @@ export const roomSettings = {
        * the tongues reach to about a sixth under the head. A sheet's white body is near 0.45 of the sheet wide and
        * its lower half high, so the sheets are larger than the body they make. */
       sheets: [
-        { wide: 0.54, high: 1.15, across: 0.4, foot: 0.12, before: 0.5, turn: 0 },
-        { wide: 0.46, high: 0.95, across: 0.57, foot: 0.12, before: 0.45, turn: 0.35 },
-        { wide: 0.22, high: 0.36, across: 0.6, foot: 0.08, before: 0.86, turn: -0.3 },
+        { wide: 0.54, high: 1.15, across: 0.4, foot: 0.12, before: 0.825, turn: 0 },
+        { wide: 0.46, high: 0.95, across: 0.57, foot: 0.12, before: 0.775, turn: 0.35 },
+        { wide: 0.22, high: 0.36, across: 0.6, foot: 0.08, before: 1.185, turn: -0.3 },
       ],
       /** The flame's size at the evening setting of the lamps and above, and with the lamps out, as a share of the
        * sheets' size above. A flame does not grow when the lamps are turned up past evening. */
@@ -396,12 +396,21 @@ export const roomSettings = {
     grate: {
       wide: 0.62,
       up: 0.055,
+      /** Where the grate's bars begin before the firebox's back, how long they are, and how high their front
+       * ends turn up to hold the front log (all metres). The approved lit picture has the grate at the front of
+       * the firebox: its front log lies on the mouth's line and its bars' ends stand on the slab before it. With
+       * the firebox 0.4 m deep the front log's middle is on the mouth's line and the bars end 0.07 m before it. */
+      from: 0.19,
+      deep: 0.28,
+      tip: 0.045,
       logs: [
-        [-0.04, 0.05, 0.13, 0.05, 0.92, -0.12],
-        [0.05, 0.045, 0.27, 0.045, 0.9, 0.16],
-        [-0.2, 0.126, 0.17, 0.036, 0.5, 0.5],
+        [-0.04, 0.05, 0.26, 0.05, 0.92, -0.12],
+        [0.05, 0.045, 0.4, 0.045, 0.9, 0.16],
+        [-0.2, 0.126, 0.3, 0.036, 0.5, 0.5],
       ] as [number, number, number, number, number, number][],
-      bed: { wide: 1.1, from: 0.1, to: 0.96, thick: 0.03, grain: 80, glow: 0.7 },
+      /** The bed's to is over 1: the coals spill before the mouth's line onto the slab, thinning to single
+       * coals at their far end, as the approved picture has them before the grate's feet. */
+      bed: { wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 80, glow: 0.7 },
       /** A log's shape: how wide the flat face is where it was split (half its angle, radians), how much its bark
        * lumps, how much it tapers, and how much it bends (shares of its radius). */
       split: { cut: 1.1, lumps: 0.1, taper: 0.14, bend: 0.07 },

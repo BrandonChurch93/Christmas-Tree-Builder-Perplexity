@@ -80,7 +80,7 @@ uniform vec3 uLampCol[2];
 uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol, uWinBounce, uTreeAt, uTreeCol;
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
-uniform vec2 uBed;
+uniform vec2 uBed, uSpill;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
 uniform vec4 uBrickLook, uAsh, uChar;
@@ -239,6 +239,8 @@ void main() {
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They breathe slowly.
     float coal = fbm((p.xz + p.y * vec2(0.37, 0.61)) * uBed.x);
+    // Before the mouth's line the bed thins to single coals on the slab: uSpill holds that line and the bed's end.
+    if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;
     albedo *= 0.6 + 0.8 * coal;
     glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (0.75 + 0.25 * sin(uTime * 1.3 + coal * 12.0)) * uFire;
   } else if (uKind == 11) {
@@ -779,6 +781,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugBlue: { value: v3(set.surfaces.rugBlue) },
     uEmber: { value: v3(set.flame.ember) },
     uBed: { value: new THREE.Vector2(set.grate.bed.grain, set.grate.bed.glow) },
+    uSpill: { value: new THREE.Vector2(hearthFront, fb.back + set.grate.bed.to * fb.depth) },
     uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
@@ -1390,12 +1393,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // plan's firebox, so a move of the plan carries it.
       const wide = (fb.to - fb.from) * set.grate.wide;
       const up = set.grate.up;
-      for (const at of [z + 0.1, z + 0.3]) span(g, 'darkPaint', [mid - wide / 2, y + up - 0.015, at - 0.01], [mid + wide / 2, y + up, at + 0.01]);
+      // It stands at the front of the firebox: its bars begin so far before the back and their front ends turn up
+      // before the front log, which lies on the mouth's line.
+      const bars = [z + set.grate.from, z + set.grate.from + set.grate.deep];
+      const rails = [bars[0]! + 0.04, bars[1]! - 0.04];
+      for (const at of rails) span(g, 'darkPaint', [mid - wide / 2, y + up - 0.015, at - 0.01], [mid + wide / 2, y + up, at + 0.01]);
       for (let i = 0; i < 7; i++) {
         const x = mid - wide / 2 + (wide * (i + 0.5)) / 7;
-        span(g, 'darkPaint', [x - 0.008, y + up, z + 0.06], [x + 0.008, y + up + 0.012, z + 0.34]);
+        span(g, 'darkPaint', [x - 0.008, y + up, bars[0]!], [x + 0.008, y + up + 0.012, bars[1]!]);
+        span(g, 'darkPaint', [x - 0.008, y + up + 0.012, bars[1]! - 0.014], [x + 0.008, y + up + 0.012 + set.grate.tip, bars[1]!]);
       }
-      for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of [z + 0.1, z + 0.3]) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
+      for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of rails) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
       const base = y + up + 0.012;
       for (const [count, [across, over, before, r, len, turn]] of set.grate.logs.entries()) {
         const log = add(g, splitLog(count), surface('log'), [r, len * wide, r], [mid + across * wide, base + over, z + before]);

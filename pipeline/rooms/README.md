@@ -39,6 +39,10 @@ writes both areas and the strength into its notes (`bake-fire-window.json`, unde
 shares (the hearth slab's top at 0.10 m, the mouth 0.77 m high): the box is 0.437 by 0.398 by 0.180 m, area 0.6480 m2,
 strength 93.63.
 
+Plan change C moved the grate, the flame and this box 0.13 m forward, so that the front log lies on the mouth's line
+(`baked.fire` from 0.575 to 1.025 of the firebox's depth). The sheets in use are still b18's, baked with the box where
+it stood before (from 0.25 to 0.7): the fire's baked light moves only with the next bake.
+
 The room the page draws stands open at its front, where the lens is. In the bake it is closed: the unseen half
 (`baked.unseen.depth` metres past the open front) stands there as a plain floor, ceiling and three walls in the room's
 own colours, so that the light a real room sends back from there is not lost. It is never drawn.

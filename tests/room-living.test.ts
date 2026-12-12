@@ -566,6 +566,32 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(flame).toContain('uTime');
   });
 
+  it('stands the grate at the front of the firebox: the front log on the mouth\'s line, coals spilled before it', () => {
+    const set = roomSettings.living;
+    const plan = roomPlan('living');
+    const hearth = plan.boxes.find((b) => b.name === 'hearth')!;
+    const front = hearth.at[2] + hearth.size[2] / 2;
+    const back = front - set.firebox.depth;
+    // The front log is the one that lies farthest before the back: its middle is on the mouth's line.
+    const farthest = Math.max(...set.grate.logs.map((l) => l[2]));
+    expect(back + farthest).toBeCloseTo(front, 6);
+    // The bars end before the mouth's line, on the slab, and no farther than the slab reaches.
+    const slab = plan.boxes.find((b) => b.name === 'hearth slab')!;
+    const barsEnd = back + set.grate.from + set.grate.deep;
+    expect(barsEnd).toBeGreaterThan(front);
+    expect(barsEnd).toBeLessThan(slab.at[2] + slab.size[2] / 2 - 0.2);
+    expect(set.grate.tip).toBeGreaterThan(0.02);
+    // The coals spill before the mouth's line and thin there; the flame's two tall sheets stand behind the front log.
+    expect(set.grate.bed.to).toBeGreaterThan(1);
+    expect(back + set.grate.bed.to * set.firebox.depth).toBeLessThan(slab.at[2] + slab.size[2] / 2 - 0.2);
+    expect(livingText).toContain('if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;');
+    expect(set.flame.sheets.map((f) => f.before)).toEqual([0.825, 0.775, 1.185]);
+    expect(set.flame.sheets[0]!.before * set.firebox.depth).toBeLessThan(farthest);
+    // The bake's fire box stands with the flame's body, by the same move.
+    expect(set.baked.fire).toEqual({ across: 0.47, wide: 0.48, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 });
+    expect((set.baked.fire.from + set.baked.fire.to) / 2).toBeCloseTo(set.flame.sheets[0]!.before - 0.025, 6);
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
