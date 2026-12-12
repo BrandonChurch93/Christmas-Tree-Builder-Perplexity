@@ -1344,8 +1344,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     setTreeGlow(strength, colour) {
       treeGlow.value = strength;
-      // The caller's colour object is reused each frame: its numbers are copied, the object is not kept.
-      treeColour.value.set(colour.r, colour.g, colour.b);
+      // The caller's colour object is reused each frame: its numbers are taken, the object is not kept.
+      // The room's own colour for the glow was set beside the approved room under the warm white strand, so the
+      // strand's colour is taken against that strand's: warm white gives the room's colour exactly. Any other
+      // strand shifts it by how far its bulbs differ from warm white, tempered by a power under 1 (a wall gives
+      // back a paler colour than the bulb's), and no channel goes above the strand's own strongest.
+      const tree = set.layers.tree;
+      const r = tree.colour[0] * pow(Math.max(0, colour.r) / tree.strand[0], tree.follow);
+      const g = tree.colour[1] * pow(Math.max(0, colour.g) / tree.strand[1], tree.follow);
+      const b = tree.colour[2] * pow(Math.max(0, colour.b) / tree.strand[2], tree.follow);
+      const most = Math.max(r, g, b);
+      const hold = most > 0 ? Math.min(1, Math.max(colour.r, colour.g, colour.b) / most) : 1;
+      treeColour.value.set(r * hold, g * hold, b * hold);
     },
     layers() {
       return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };

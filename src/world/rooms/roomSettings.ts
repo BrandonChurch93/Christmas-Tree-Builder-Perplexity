@@ -152,6 +152,12 @@ export const roomSettings = {
         /** The tree's glow, from this height on the trunk line. */
         height: 1.0,
         colour: [0.75, 0.57, 0.42] as Rgb,
+        /** The warm white strand's mean colour as the scene hands it (bulb colour ffb469 in the working colour
+         * space): the strand the colour above was set under. A strand of this colour lights the room with the
+         * colour above. follow: the power the strand's colour against warm white is raised to, a channel; 1 would
+         * turn a cool white strand's plaster blue (blue times seven), 0.3 leaves it near neutral. */
+        strand: [1, 0.45641102317066595, 0.1412632911304446] as Rgb,
+        follow: 0.3,
         /** How much of the tree's glow the things that are not in the baked sheets take (the books, the mantel),
          * by a rule: 1 is the glow as it was. The armchair takes the baked light of its own box instead. */
         onThings: 1,
