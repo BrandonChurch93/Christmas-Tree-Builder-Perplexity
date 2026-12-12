@@ -83,6 +83,8 @@ export const roomSettings = {
       fireReach: [50, 60, 1] as [number, number, number],
       /** The colour of the fire's baked light; none takes the fire layer's own colour at full red. */
       fireColour: null as Rgb | null,
+      /** A tint on the lamps' baked light, which carries the lamps' own colours. */
+      lampTint: [1, 1, 1] as Rgb,
     },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
     layers: {
@@ -131,6 +133,8 @@ export const roomSettings = {
       floor: [0.062, 0.034, 0.02] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
       floorSheen: 0.09,
+      /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
+      floorSheenOf: [1, 0.25, 1] as Rgb,
       board: 0.13,
       floorGloss: 0.8,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
