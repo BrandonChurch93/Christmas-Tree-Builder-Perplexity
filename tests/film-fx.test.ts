@@ -79,6 +79,14 @@ describe('the rays out of the tree on the drop (S11)', () => {
 
 });
 
+/** The second the photo is taken: the draft's `SNAP`, 3 s into S20 (film.js line 262). */
+const snap = shot('S20').startFrame / fps + 3.0;
+/**
+ * The shot and the film's second the draft asks its state at, for a frame: its own, and from the photo on S20 at
+ * the photo's second, to the film's end (film.js, `tg = SNAP` in `frame`).
+ */
+const drawn = (f: number): { code: string; t: number } => (f / fps >= snap ? { code: 'S20', t: snap } : { code: lookAt(f).shot, t: f / fps });
+
 describe('the star\'s rays and its streak across the lens (S09)', () => {
   const s09 = shot('S09');
   /** The draft's `tb`: the seconds of a bar and a beat of the grid, both counted from 1. */
@@ -160,11 +168,11 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
         expect(fx.star, `frame ${f}`).toBeCloseTo(smooth(tau / 0.1) * 1.5, 12);
         expect(fx.starBurst, `frame ${f}`).toBeCloseTo(1.5 * Math.exp(-5 * tau), 12);
         expect(fx.starTurn, `frame ${f}`).toBeCloseTo(0.26 + t * 0.22, 12);
-      } else if (later[lookAt(f).shot]) {
+      } else if (later[drawn(f).code]) {
         // A later shot has the same rays at the draft's own strength for it: the star seated seconds before, so
         // its light is whole (smooth of more than 1 is 1) and its burst, 1.5 exp(-5 tau), is next to nothing.
-        const code = lookAt(f).shot;
-        const t = f / fps;
+        // From the photo on the draft holds its state at the photo's second (`drawn`), and the rays with it.
+        const { code, t } = drawn(f);
         const tau = t - tb(14, 3);
         expect(tau, `frame ${f}`).toBeGreaterThanOrEqual(5);
         expect(fx.star, `frame ${f}`).toBeCloseTo(later[code]!((f - shot(code).startFrame) / fps, t), 12);
@@ -520,8 +528,10 @@ describe('the flare of the fireplace through the lens (the living room)', () => 
   it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft gives it, nothing on every other', () => {
     for (let f = 0; f < tl.frames; f += 1) {
       const look = lookAt(f);
-      const sum = fire[look.shot];
-      if (sum) expect(look.fx.fire, `frame ${f}`).toBeCloseTo(sum((f - shot(look.shot).startFrame) / fps), 12);
+      // From the photo on the draft holds its state at the photo's second (`drawn`), and the flare with it.
+      const { code, t } = drawn(f);
+      const sum = fire[code];
+      if (sum) expect(look.fx.fire, `frame ${f}`).toBeCloseTo(sum(t - shot(code).startFrame / fps), 12);
       else expect(look.fx.fire, `frame ${f}`).toBe(0);
     }
   });
@@ -936,6 +946,39 @@ describe('the sparkle of the snow as each level lands (S18)', () => {
     // The hush: the shimmer slows on the last beat, 1.5 s in, frame 45.
     expect(at(44).snowRate).toBe(1);
     expect(at(45).snowRate).toBe(0.3);
+  });
+});
+
+describe('the light over the picture, from the photo on', () => {
+  const s20 = shot('S20');
+  const s21 = shot('S21');
+  const photo = s20.cues[s20.cues.length - 1]!.frame;
+
+  it('is held where the approved draft holds it: its state is asked at the photo\'s second to the film\'s end', () => {
+    expect(draft).toContain('const thumbs = {}; const S20 = byCode.S20, SNAP = S20.t0 + 3.0;');
+    expect(draft).toContain("if (s.code === 'S20' && t >= SNAP) { tg = SNAP; photo = t - SNAP; }");
+    expect(draft).toContain("if (s.code === 'S21') { tg = SNAP; photo = 2;");
+    expect(draft).toContain('const st = state(tg), needGL = card < 1;');
+    expect(draft).toContain('drawFx(pctx, st, tg);');
+    // The draft's photo is the cut's: the last cue of S20, 3 s into the shot, and S21 is the film's last shot.
+    expect(onDraftSeconds('S20') && onDraftSeconds('S21')).toBe(true);
+    expect(photo / fps).toBe(snap);
+    expect(s21.startFrame).toBe(s20.endFrame);
+    expect(s21.endFrame).toBe(tl.frames);
+  });
+
+  it('has, on every frame from the photo to the film\'s end, the values of the photo\'s own frame', () => {
+    const held = lookAt(photo).fx;
+    // The photo's frame is not empty: the star's rays and the fire's flare stand on it, at the draft's strengths
+    // for S20 (1.5 times the breath, which is at its fullest, 1.16, on the photo; and 1.3).
+    expect(held.star).toBeCloseTo(1.5 * 1.16, 3);
+    expect(held.fire).toBe(1.3);
+    for (let f = photo; f < tl.frames; f += 1) {
+      expect(lookAt(f).heldAt, `frame ${f}`).toBe(snap);
+      expect(lookAt(f).fx, `frame ${f}`).toEqual(held);
+    }
+    // Before the photo the light still runs: the star's rays turn on from frame to frame.
+    for (let f = s20.startFrame + 1; f <= photo; f += 1) expect(lookAt(f).fx.starTurn, `frame ${f}`).toBeGreaterThan(lookAt(f - 1).fx.starTurn);
   });
 });
 

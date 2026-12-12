@@ -805,6 +805,12 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
     if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
   }
+  // From the photo on the picture is held, and the light over it is held with it: the approved draft asks for its
+  // whole state at the photo's own second from there to the film's end (film.js, `tg = SNAP` and `state(tg)`).
+  if (look.heldAt !== null && shot.startFrame / fps + local > look.heldAt + 1e-9) {
+    const s20 = timeline.shots.find((x) => x.code === 'S20');
+    if (s20) look.fx = shotLook(timeline, s20, look.heldAt - s20.startFrame / fps, config, look.heldAt).fx;
+  }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
   const filmNow = look.heldAt ?? seconds ?? shot.startFrame / fps + local;
   look.lightClock = look.motion === 'fade' ? fadeClock(timeline, filmNow) : look.motion === 'chase' ? CHASE_CLIMB_CLOCK * (local / beat) : filmNow;
