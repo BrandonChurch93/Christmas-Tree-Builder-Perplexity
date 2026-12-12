@@ -9,7 +9,7 @@ import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
 import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall, shownDesign } from '../src/scenes/filmDriver';
-import { treeOf } from '../src/scenes/trees';
+import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
@@ -143,7 +143,9 @@ describe('the film on the scene', () => {
     expect(sheet('title')).toBeUndefined();
     b.setTime((marks.endCardFrame + 40) / fps);
     expect(sheet('title')!.userData).toMatchObject({ standIn: true, kicker: config.name, title: config.film.endTitle, subLine: (shots as unknown as ShotsFile).shots.find((s) => s.code === 'S21')!.card!.subLine });
-    expect(b.lamps).toBe(0);
+    // The lamps are held low under the end card, at the approved draft's 0.03 of the design's own setting (film.js, `st.lamp`).
+    expect(driver((marks.endCardFrame + 40) / fps).design.lamps).toBeGreaterThan(0);
+    expect(b.lamps).toBeCloseTo(driver((marks.endCardFrame + 40) / fps).design.lamps * 0.03, 12);
     // A still's own camera, or no driver, shows the app's picture again.
     b.film = null;
     b.setTime(0);
@@ -461,20 +463,39 @@ describe('the design the interface is handed in a film frame', () => {
 
   it('never counts a share of a strand: from the cue\'s own frame the lights are the whole count of the design the cue sets', () => {
     let running = 0;
+    let bare = 0;
     for (const code of ['S13', 'S14']) {
       const s = shot(code);
       for (let f = s.startFrame; f < s.endFrame; f += 1) {
         const at = driver(f / fps);
         const shown = shownDesign(at);
+        // The scene's own rule (strandBulbs, src/scenes/trees.ts): a tree that carries no strand, whatever its
+        // design's light count, has no lit bulb. The look's master is 0 there, no strand is drawn and the count
+        // is 0, whole, never a share (kit/02-SUBJECT.md, Aluminum 1965: "No strand of lights").
+        if (strandBulbs(at.design) === 0) {
+          expect(at.look.master, `${code} frame ${f}`).toBe(0);
+          expect(at.moment.strands.length, `${code} frame ${f}`).toBe(0);
+          expect(shown.lights, `${code} frame ${f}`).toBe(0);
+          bare += 1;
+          continue;
+        }
         expect(at.moment.strands.length, `${code} frame ${f}`).toBeGreaterThan(0);
         expect(shown.lights, `${code} frame ${f}`).toBe(at.design.lights);
         // The picture's strand runs up under it: frames where less than the whole strand is lit.
         if (at.moment.strands.reduce((sum, x) => sum + (x.to - x.from), 0) < 0.999) running += 1;
       }
       // On the frame of each cue the count is already that of the design the cue sets.
-      for (const cue of s.cues) expect(shownDesign(driver(cue.frame / fps)).lights, `${code} ${cue.do}`).toBe(driver(cue.frame / fps).design.lights);
+      for (const cue of s.cues) {
+        const at = driver(cue.frame / fps);
+        expect(shownDesign(at).lights, `${code} ${cue.do}`).toBe(strandBulbs(at.design) === 0 ? 0 : at.design.lights);
+      }
     }
     expect(running).toBeGreaterThan(10);
+    // The one tree of the two shots that carries no strand comes in on a cue of S14 and stands to the shot's end.
+    const first = shot('S14').cues.find((cue) => strandBulbs(driver(cue.frame / fps).design) === 0)!;
+    expect(first).toBeDefined();
+    expect(strandBulbs(driver((first.frame - 1) / fps).design)).toBeGreaterThan(0);
+    expect(bare).toBe(shot('S14').endFrame - first.frame);
     // The themes of S13 do not all carry the same count, so the line does change, at once, on a cue.
     const counts = new Set(shot('S13').cues.map((cue) => shownDesign(driver(cue.frame / fps)).lights));
     expect(counts.size).toBeGreaterThan(1);
