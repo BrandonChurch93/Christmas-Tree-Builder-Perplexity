@@ -112,6 +112,8 @@ export const VIEWS = [
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // The lamp's side of the 6 ft crown from near, in the tree study's lamps: the lens stands 30 degrees toward the key.
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The top of the 6 ft tree from near: the leader, its bud and the first whorl under it.
+  { id: 'top-near', key: 'T1', size: [800, 1000], study: 'tree', camera: cam([0, 1.72, 1.25], [0, 1.66, 0], 24), note: `the top of the 6 ft tree from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // One middle limb alone, at the size it has in the tree view and at three times that.
   ...['even', 'forked'].flatMap((kind) => [
     { id: `limb-${kind}-1`, key: 'T1', size: [400, 300], study: `limb.${kind}`, note: `one middle limb, ${kind}, drawn as far shoots at the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },

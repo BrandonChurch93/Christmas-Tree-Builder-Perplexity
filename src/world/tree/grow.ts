@@ -130,6 +130,8 @@ export interface SpeciesRule {
    * hangAbove is the share of the tree's height below which none is, so no ball hangs under the crown.
    * betweenTop is the share of the limbs between two whorls that the top of the tree keeps.
    * leaderTwigs is the share of the leader's own twigs it keeps (0 leaves it bare wood up to its bud).
+   * underBud is the small twigs that stand just under the leader's bud: how many, how long each is in metres,
+   * how far under the bud's foot the first begins in metres (the next ones each as far again), and how far each leans out.
    * upper is the upper part of the crown, where a fir shows few long limbs that rise steeply with the trunk between
    * them: from which share of the crown it begins and by which it is whole, between which two angles a limb rises
    * there (degrees), the share of the limbs between two whorls it keeps, and the share of a limb's length from the
@@ -137,7 +139,7 @@ export interface SpeciesRule {
    * the share of the crown's reach from which hang points are offered there, where a visitor sees farther in;
    * hangClear is the least distance from the tree's axis (m) of a point offered so, clear of the trunk.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number }; betweenTop: number; leaderTwigs: number; hangWithin: number; hangAbove: number; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number } };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number } };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -642,12 +644,22 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   // A fir's leader is clothed to its tip: many short twigs lie close along it, each over the foot of the next.
   // A leader that stands clear is one thin bristly bar: twigs end to end straight up it, to the tip and no further.
   const leaderTwigs = rule.bareLeader ? Math.max(2, Math.ceil((height - highest) / (rule.twigLen * (rule.leaderTwig ?? 1)))) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
-  // The leader of a forked tree keeps a share of these twigs: none, and it stands bare and pale with its bud, as on T1.
+  // The leader of a forked tree keeps a share of these twigs. The drawing thins their needles, so the pale stem shows between them as on T1.
   const leaderKept = rule.forks ? Math.round(leaderTwigs * rule.forks.leaderTwigs) : leaderTwigs;
   for (let i = 0; i < leaderKept; i += 1) {
     const angle = i * GOLDEN;
     if (rule.bareLeader) lists.twig([0, lerp(highest, height, (i + (rule.leaderBare ?? 0)) / leaderTwigs), 0], [exact.cos(angle) * 0.03, 1, exact.sin(angle) * 0.03], ((height - highest) / leaderTwigs) * (1 - (rule.leaderBare ?? 0)));
     else lists.twig([0, lerp(highest, height, (i + 0.5) / leaderTwigs), 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
+  }
+
+  // Small twigs stand just under the bud of a forked tree's leader, as on T1.
+  const underBud = rule.forks?.underBud;
+  if (rule.forks && underBud) {
+    for (let j = 0; j < underBud[0]!; j += 1) {
+      const angle = 2 + j * GOLDEN;
+      const lean = underBud[3]!;
+      lists.twig([0, height - rule.forks.bud[0]! - underBud[2]! * (j + 1) - underBud[1]! * 0.5, 0], unit([exact.cos(angle) * lean, 1, exact.sin(angle) * lean]), underBud[1]!);
+    }
   }
 
   // Short upright shoots round the foot of the leader, each two twigs long, as a fir's top has them.
