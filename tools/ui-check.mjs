@@ -557,14 +557,25 @@ async function menuSeen(page) {
     const openers = [...document.querySelectorAll('[data-a="menu"], [aria-controls="menu"]')].length;
     const inTab = [...menu.querySelectorAll('a, button, input, select, textarea, [tabindex]')].filter((el) => el.tabIndex >= 0).length;
     const r = menu.getBoundingClientRect();
-    return { rows, shots, film, openers, inTab, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+    const info = window.__CTB.info();
+    return { species: info.design.species, lights: info.design.lights, bulbs: info.counts?.bulbs ?? null, rows, shots, film, openers, inTab, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
   });
   const menuRow = (re) => review.rows.find(([k]) => re.test(k))?.[1] ?? '';
+  // The Lights row reads the scene: a bare number on a tree that carries a strand; on a tree that carries none, the
+  // words of the copy (added.review.lightsNotDrawn) with the design's own count.
+  const template = /lightsNotDrawn: \(n: number\): string => `([^`]*)`/.exec(readFileSync('src/ui/copy.ts', 'utf8'))?.[1] ?? null;
+  const notDrawn = template === null ? null : template.replace('${n}', String(review.lights));
+  const lightsRow = menuRow(/lights/i);
+  const bare = /^\d+$/.test(lightsRow);
+  const lightsOk = bare ? review.bulbs === null || review.bulbs > 0 || review.lights === 0 : notDrawn !== null && lightsRow === notDrawn && !review.bulbs;
+  const lightsCase = bare
+    ? `a tree that carries a strand (${review.species}, ${review.bulbs} bulbs drawn): a bare number`
+    : `a tree that carries no strand (${review.species}, ${review.bulbs} bulbs drawn, ${review.lights} in the design): ${lightsRow === notDrawn ? 'the words of the copy' : `not the words of the copy, "${notDrawn}"`}`;
   check(
     'the review menu shows frame rate, quality level, counts and every shot of the film, and no control opens it',
-    /^\d+(\.\d+)?$/.test(menuRow(/frames a second/i)) && /^(high|medium|low)$/.test(menuRow(/quality/i)) && /\d/.test(menuRow(/triangles/i)) && /^\d+$/.test(menuRow(/ornaments/i)) && /^\d+$/.test(menuRow(/lights/i)) &&
+    /^\d+(\.\d+)?$/.test(menuRow(/frames a second/i)) && /^(high|medium|low)$/.test(menuRow(/quality/i)) && /\d/.test(menuRow(/triangles/i)) && /^\d+$/.test(menuRow(/ornaments/i)) && lightsOk &&
       review.film.length > 0 && review.shots.join() === review.film.join() && review.openers === 0 && review.inside,
-    `frame rate ${menuRow(/frames a second/i)}, level ${menuRow(/quality/i)}, triangles ${menuRow(/triangles/i)}, ornaments ${menuRow(/ornaments/i)}, lights ${menuRow(/lights/i)}; ${review.shots.length} of ${review.film.length} shots listed; ${review.openers} controls open it; ${review.inTab} stops in the tab order inside it`,
+    `frame rate ${menuRow(/frames a second/i)}, level ${menuRow(/quality/i)}, triangles ${menuRow(/triangles/i)}, ornaments ${menuRow(/ornaments/i)}, lights "${lightsRow}", met on ${lightsCase}; ${review.shots.length} of ${review.film.length} shots listed; ${review.openers} controls open it; ${review.inTab} stops in the tab order inside it`,
   );
   if (process.env.CTB_MENU_PICTURE) await page.screenshot({ path: process.env.CTB_MENU_PICTURE, type: 'jpeg', quality: 86 });
 }
@@ -1628,7 +1639,8 @@ if (WHOLE) {
   } catch (err) {
     check('the label check ran to its end', false, String(err).split('\n')[0]);
   }
-  await seen(['tiles', 'caption', 'nogl']);
+  // The menu once more, here on the tree the page starts with: the one before it was opened on Aluminum.
+  await seen(['tiles', 'caption', 'menu', 'nogl']);
   try {
     await touchSeen();
   } catch (err) {
