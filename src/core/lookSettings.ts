@@ -236,6 +236,16 @@ export const lookSettings = {
        */
       picture: { along: 256, across: 72, fine: 3, sharper: 1 },
       /**
+       * The baked card. On: a far shoot is drawn from pictures taken once, as the tree is built, of the near spray's
+       * own needles from above, from beside and from below, and from beside it `tilt` degrees over and under, and is
+       * lit by the near needles' own rule. One picture shows at a place: the flat card's where the lens stands
+       * `flatFrom` degrees or more over or under the plane the needles spread in, else the upright card's, which
+       * then stands as tall as the flat card is broad; one gives way to the next over `fade` degrees each way.
+       * A baked picture is read `sharper` sizes larger than the distance asks, so one needle still shows beside the next.
+       * Off: a far shoot is drawn as before, from the first pictures and the far rules below.
+       */
+      baked: { on: false, tilt: 30, flatFrom: 45, fade: 5, sharper: 0.9 },
+      /**
        * The near needles' shine on a far shoot. The share of it a far shoot keeps; the mean over a needle's breadth
        * of the near rule's thin shine line; the mean over its breadth of how much of the broad shine the near
        * rule lets through; and the share of a brush's needles that lie across a light's mirror direction and so

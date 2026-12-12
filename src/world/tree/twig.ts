@@ -272,7 +272,9 @@ function card(m: Mesh, s: Shoot, seed: number): number {
     m.tri(a, c, d);
   };
   quad(s.side, -1, 1, s.up, 0);
-  quad(s.up, -F.card.under, F.card.over, s.side, 1);
+  // A baked upright card shows whole pictures of the shoot, so it stands as tall as the flat card is broad.
+  const whole = F.card.baked.on;
+  quad(s.up, whole ? -1 : -F.card.under, whole ? 1 : F.card.over, s.side, 1);
   // As many needles as the far level's density would give, for the counts a reader keeps.
   return Math.round(s.length * (F.levels[2]?.density ?? 0));
 }
@@ -535,4 +537,231 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
   for (let i = 0; i < 9; i += 1) underAcross[i] = underAcross[i]! / Math.max(1, unders);
   kept = { seed, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross } };
   return kept;
+}
+
+/** The four pictures of a baked far shoot, place for place, each with its smaller sizes. */
+export interface BakedShoot {
+  /** Of each place's cover: the shade under the brush (red), the stem's share (green), the share that shows a needle's upper side (blue); and the cover itself. */
+  tone: ShootPictureLevel[];
+  /** Which way the upper sides (and the stem) seen at each place look on the whole (side, along, up, each from -1 to 1 held as 0 to 1), times their share of the place; the fourth number is that share. */
+  lean: ShootPictureLevel[];
+  /** The same for the under sides seen there: each kind of face takes a lamp by its own facing. */
+  under: ShootPictureLevel[];
+  /** Of each place's cover: the silver bands of the under sides seen (red), the pale feet of needles (green), the shine line's share of the upper sides (blue) and of all needle faces (the fourth number). */
+  parts: ShootPictureLevel[];
+  /** Which way the needles seen at each place run on the whole, held like the facings, times the cover. */
+  axis: ShootPictureLevel[];
+}
+
+let keptBaked: { seed: number; baked: BakedShoot } | null = null;
+
+/**
+ * The pictures a baked far shoot is drawn from: one shoot of the near spray, every needle at its true number, width
+ * and place, taken once from five sides, one above the other in the picture: from above, from beside it, from below,
+ * and from beside it a part of the way over and a part of the way under. Each view keeps the nearest face at every fine place, so the face that
+ * shows is the face the near spray shows from that side. A place holds what the near needles' own light rule asks
+ * of a needle: which side of it is seen, which way that face looks, which way the needle runs, the shade at its foot,
+ * its silver bands, its pale foot and where its shine line lies. The smaller sizes are the means of the larger,
+ * worked out here, cover and all, so a needle finer than a pixel is its share of the place and nothing jumps.
+ * Pure numbers: the same seed always gives the same bytes.
+ */
+export function shootBaked(seed: number): BakedShoot {
+  if (keptBaked && keptBaked.seed === seed) return keptBaked.baked;
+  const F = lookSettings.fraser;
+  const P = F.card.picture;
+  const W = P.along * P.fine;
+  const H = P.across * P.fine;
+  // The sides the shoot is taken from, each as the direction toward the lens in the shoot's own directions
+  // (side, along, up): above, beside, below, then from beside it a part of the way over and a part of the way under.
+  const tilt = (F.card.baked.tilt * Math.PI) / 180;
+  const TOWARD: readonly V3[] = [
+    [0, 0, 1],
+    [1, 0, 0],
+    [0, 0, -1],
+    [exact.cos(tilt), 0, exact.sin(tilt)],
+    [exact.cos(tilt), 0, -exact.sin(tilt)],
+  ];
+  const VIEWS = TOWARD.length;
+  const half = F.card.half;
+  const length = F.shootLength + F.card.past;
+  const s: Shoot = { from: [0, 0, 0], along: [0, 1, 0], side: [1, 0, 0], up: [0, 0, 1], length: F.shootLength, size: 1 };
+  const near = new Float32Array(VIEWS * W * H).fill(-1e9);
+  // At each fine place of each view: 0 nothing, 1 a needle, 3 stem; and how much of a needle's face there is its
+  // upper side, by the near needles' own rule (1 on the top, 0 underneath, between on its edges).
+  const what = new Uint8Array(VIEWS * W * H);
+  const tops = new Float32Array(VIEWS * W * H);
+  // The shade under the brush, the silver bands, the pale foot and the shine line of the face seen there.
+  const held = new Float32Array(VIEWS * W * H * 4);
+  const face = new Float32Array(VIEWS * W * H * 3);
+  const runs = new Float32Array(VIEWS * W * H * 3);
+  const step01 = (a: number, b: number, x: number): number => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const B = F.underBands.edges;
+  const put = (view: number, p: V3, top: number, n: V3, a: V3, shade: number, band: number, foot: number, line: number): void => {
+    const i = Math.floor((p[1] / length) * W);
+    const d = TOWARD[view]!;
+    // The flat card lies in the plane the needles spread in, the upright card in the plane across it: a view's
+    // place on its card is where the line of sight through the thing meets that plane.
+    const across = d[0] === 0 ? p[0] : p[2] - (p[0] * d[2]) / d[0];
+    const j = Math.floor((across / half) * 0.5 * H + 0.5 * H);
+    if (i < 0 || i >= W || j < 0 || j >= H) return;
+    const o = (view * H + j) * W + i;
+    const depth = p[0] * d[0] + p[2] * d[2];
+    if (depth <= near[o]!) return;
+    near[o] = depth;
+    what[o] = top < 0 ? 3 : 1;
+    tops[o] = Math.max(top, 0);
+    held[o * 4] = shade;
+    held[o * 4 + 1] = band;
+    held[o * 4 + 2] = foot;
+    held[o * 4 + 3] = line;
+    for (let c = 0; c < 3; c += 1) {
+      face[o * 3 + c] = n[c]!;
+      runs[o * 3 + c] = a[c]!;
+    }
+  };
+  const RINGS = rings();
+  const widthAt = (u: number): number => {
+    for (let r = 1; r < RINGS.length; r += 1) {
+      const [u1, w1] = RINGS[r]!;
+      const [u0, w0] = RINGS[r - 1]!;
+      if (u <= u1) return lerp(w0, w1, (u - u0) / Math.max(u1 - u0, 1e-6));
+    }
+    return RINGS[RINGS.length - 1]![1];
+  };
+  const step = length / W;
+  // The same needles, from the same stream, as the far shoot's first pictures are traced from.
+  needles(new Mesh(), s, 0, stream(seed, 'fraser far shoot needles'), (frame, halfWide) => {
+    const end = frame(1).c;
+    const foot = frame(0).c;
+    const long = exact.hypot(end[0] - foot[0], end[1] - foot[1], end[2] - foot[2]);
+    const nu = Math.max(8, Math.ceil((long * 1.6) / step));
+    const thick = F.needleThick / 2;
+    for (let a = 0; a <= nu; a += 1) {
+      const u = a / nu;
+      const f = frame(u);
+      const wide = widthAt(u);
+      // The near needle's own rules: darker at its foot under the brush, a pale foot where it joins the twig.
+      const shade = 0.55 + 0.45 * step01(0, 0.5, u);
+      const pale = (1 - step01(0, 0.08, u)) * 0.6;
+      // The near needle is a closed shape, flat on top and underneath with slanted edges: its own section is
+      // traced, so seen edge on it keeps its thickness and shows the faces the near needle shows.
+      for (let q = 0; q < SECTION.length; q += 1) {
+        const from = SECTION[q]!;
+        const to = SECTION[(q + 1) % SECTION.length]!;
+        const facing = (at: readonly [number, number, number, number, number]): V3 => (at[4] === 0 ? scale(f.w, at[3]) : unit(add(scale(f.n, at[4]), f.w, at[3])));
+        const n0 = facing(from);
+        const n1 = facing(to);
+        const dx = (to[0] - from[0]) * halfWide * wide;
+        const dy = (to[1] - from[1]) * thick;
+        const ne = Math.max(1, Math.ceil((Math.sqrt(dx * dx + dy * dy) * 1.6) / step));
+        for (let e = 0; e < ne; e += 1) {
+          const t = e / ne;
+          const across = lerp(from[0], to[0], t);
+          const p = add(add(f.c, f.w, across * halfWide * wide), f.n, lerp(from[1], to[1], t) * thick);
+          const n = unit([lerp(n0[0], n1[0], t), lerp(n0[1], n1[1], t), lerp(n0[2], n1[2], t)]);
+          const top = step01(-0.35, 0.35, lerp(from[2], to[2], t));
+          const off = Math.abs(across);
+          const band = step01(B[0]!, B[1]!, off) * (1 - step01(B[2]!, B[3]!, off)) * step01(0.04, 0.14, u) * 0.9;
+          const line = 1 - step01(0.1, 0.38, off);
+          for (let view = 0; view < VIEWS; view += 1) {
+            const d = TOWARD[view]!;
+            // A face turned well away from this side is hidden behind the needle's own nearer faces.
+            if (n[0] * d[0] + n[2] * d[2] < -0.3) continue;
+            put(view, p, top, n, f.a, shade, band, pale, line);
+          }
+        }
+      }
+    }
+  });
+  for (let a = 0; a <= W * 2; a += 1) {
+    const t = a / (W * 2);
+    if (t * length > s.length) break;
+    const c = shootPoint(s, Math.min(1, (t * length) / s.length));
+    const radius = lerp(F.stemRadius[0], F.stemRadius[1], t);
+    const nq = Math.max(2, Math.ceil((radius * 3.2) / step));
+    for (let b = 0; b <= nq; b += 1) {
+      const q = (b / nq) * 2 - 1;
+      const rise = radius * Math.sqrt(Math.max(0, 1 - q * q));
+      // A stem keeps 0.7 of its light under the brush, as the near stem does.
+      for (let view = 0; view < VIEWS; view += 1) {
+        const d = TOWARD[view]!;
+        const round = rise / radius;
+        put(view, [c[0] + q * radius * d[2] + rise * d[0], c[1], c[2] - q * radius * d[0] + rise * d[2]], -1, [q * d[2] + round * d[0], 0, -q * d[0] + round * d[2]], s.along, 0.7, 0, 0, 0);
+      }
+    }
+  }
+  const width0: number = P.along;
+  const height0: number = P.across * VIEWS;
+  const tone = new Float32Array(width0 * height0 * 4);
+  const lean = new Float32Array(width0 * height0 * 4);
+  const under = new Float32Array(width0 * height0 * 4);
+  const parts = new Float32Array(width0 * height0 * 4);
+  const axis = new Float32Array(width0 * height0 * 4);
+  const fine = P.fine * P.fine;
+  for (let view = 0; view < VIEWS; view += 1) {
+    for (let j = 0; j < H; j += 1) {
+      for (let i = 0; i < W; i += 1) {
+        const f = (view * H + j) * W + i;
+        const k = what[f]!;
+        if (k === 0) continue;
+        const o = ((view * P.across + Math.floor(j / P.fine)) * width0 + Math.floor(i / P.fine)) * 4;
+        tone[o] = tone[o]! + held[f * 4]! / fine;
+        if (k === 3) tone[o + 1] = tone[o + 1]! + 1 / fine;
+        // Wood counts with the upper sides, as it does near.
+        const top = k === 3 ? 1 : tops[f]!;
+        if (k !== 3) tone[o + 2] = tone[o + 2]! + top / fine;
+        tone[o + 3] = tone[o + 3]! + 1 / fine;
+        if (k !== 3) {
+          parts[o] = parts[o]! + ((1 - top) * held[f * 4 + 1]!) / fine;
+          parts[o + 1] = parts[o + 1]! + held[f * 4 + 2]! / fine;
+          parts[o + 2] = parts[o + 2]! + (top * held[f * 4 + 3]!) / fine;
+          parts[o + 3] = parts[o + 3]! + held[f * 4 + 3]! / fine;
+        }
+        for (let c = 0; c < 3; c += 1) {
+          const way = 0.5 + 0.5 * face[f * 3 + c]!;
+          lean[o + c] = lean[o + c]! + (top * way) / fine;
+          under[o + c] = under[o + c]! + ((1 - top) * way) / fine;
+          axis[o + c] = axis[o + c]! + (0.5 + 0.5 * runs[f * 3 + c]!) / fine;
+        }
+        lean[o + 3] = lean[o + 3]! + top / fine;
+        under[o + 3] = under[o + 3]! + (1 - top) / fine;
+        axis[o + 3] = axis[o + 3]! + 1 / fine;
+      }
+    }
+  }
+  const sizes = (first: Float32Array): ShootPictureLevel[] => {
+    let sums = first;
+    let width = width0;
+    let height = height0;
+    const levels: ShootPictureLevel[] = [];
+    for (;;) {
+      const data = new Uint8Array(width * height * 4);
+      for (let i = 0; i < data.length; i += 1) data[i] = Math.max(0, Math.min(255, Math.round(sums[i]! * 255)));
+      levels.push({ data, width, height });
+      if (width === 1 && height === 1) break;
+      const w2 = Math.max(1, width >> 1);
+      const h2 = Math.max(1, height >> 1);
+      const next = new Float32Array(w2 * h2 * 4);
+      for (let j = 0; j < h2; j += 1) {
+        for (let i = 0; i < w2; i += 1) {
+          for (let c = 0; c < 4; c += 1) {
+            const i0 = Math.min(width - 1, i * 2);
+            const i1 = Math.min(width - 1, i * 2 + 1);
+            const j0 = Math.min(height - 1, j * 2);
+            const j1 = Math.min(height - 1, j * 2 + 1);
+            next[(j * w2 + i) * 4 + c] = (sums[(j0 * width + i0) * 4 + c]! + sums[(j0 * width + i1) * 4 + c]! + sums[(j1 * width + i0) * 4 + c]! + sums[(j1 * width + i1) * 4 + c]!) / 4;
+          }
+        }
+      }
+      sums = next;
+      width = w2;
+      height = h2;
+    }
+    return levels;
+  };
+  keptBaked = { seed, baked: { tone: sizes(tone), lean: sizes(lean), under: sizes(under), parts: sizes(parts), axis: sizes(axis) } };
+  return keptBaked.baked;
 }
