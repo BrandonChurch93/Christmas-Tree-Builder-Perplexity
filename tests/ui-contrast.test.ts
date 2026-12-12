@@ -103,3 +103,25 @@ describe('the contrast of text on glass', () => {
     expect(contrast(token('ink-2'), token('glass-a'), FIRE)).toBeGreaterThanOrEqual(LEAST);
   });
 });
+
+// kit/02-SUBJECT.md, The app: "Interface surfaces are never pure black or pure white." The style sheet is read as text.
+// A mask is not a surface (its black is what is kept of the piece under it, not a colour drawn), and a white or a
+// black let through in part (a line of light on a tile, a shadow) or mixed into a colour is not a pure one.
+describe('no surface of the interface is pure white or pure black', () => {
+  const drawn = css.replace(/(-webkit-)?mask-image:[^;}]*/g, '').replace(/color-mix\((?:[^()]|\([^()]*\))*\)/g, '');
+
+  it('names no pure white and no pure black as a colour drawn', () => {
+    const pure = [
+      ...drawn.matchAll(/#(?:fff|ffffff|000|000000)\b|\brgb\((?:255,\s*255,\s*255|0,\s*0,\s*0)\)|\brgba\((?:255,\s*255,\s*255|0,\s*0,\s*0),\s*1(?:\.0+)?\)|[:\s,(](?:white|black)\b(?!-)/gi),
+    ].map((m) => m[0]);
+    expect(pure).toEqual([]);
+  });
+
+  it("draws the shutter's flash in the lightest colour of the approved page, as long and as strong as before", () => {
+    expect(/--glow:#FFFBF0;/.test(css)).toBe(true);
+    expect(/#flash\{[^}]*background:var\(--glow\)/.test(css)).toBe(true);
+    expect(css.includes('#flash.go{animation:flash .32s ease-out}')).toBe(true);
+    expect(css.includes('@keyframes flash{0%{opacity:.5}100%{opacity:0}}')).toBe(true);
+    expect(/\.shutter:hover i\{background:var\(--glow\)\}/.test(css)).toBe(true);
+  });
+});

@@ -5,6 +5,9 @@
   --ink-2:rgba(244,236,221,.70);
   /* The mock's .46 reads 3.72 to 4.16 to 1 on the glass; .54 is the least that reads 4.5 to 1 (kit/07-QUALITY-BAR.md, Interface; tests/ui-contrast.test.ts). */
   --ink-3:rgba(244,236,221,.54);
+  /* The lightest colour of the approved page: the heart of a lit bulb on the preloader. The shutter's flash and the
+     shutter under the pointer take it. No surface of the interface is pure white or pure black (kit/02-SUBJECT.md). */
+  --glow:#FFFBF0;
   --gold:#D9AE6A;
   --gold-hi:#F0CE93;
   --gold-deep:#B8873F;
@@ -551,7 +554,7 @@ button.ib:disabled:hover{background:none}
 #app[data-held] #menu-foot .btn{margin:0;width:auto;min-height:var(--touch,2.75rem);white-space:nowrap}
 #nogl{left:50%;top:50%;transform:translate(-50%,-50%);width:min(30rem,calc(100% - 2rem));padding:2rem 1.75rem;text-align:center}
 #nogl p{margin-bottom:0}
-#flash{position:absolute;inset:0;z-index:35;background:#fff;opacity:0;pointer-events:none}
+#flash{position:absolute;inset:0;z-index:35;background:var(--glow);opacity:0;pointer-events:none}
 #flash.go{animation:flash .32s ease-out}
 @keyframes flash{0%{opacity:.5}100%{opacity:0}}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -592,6 +595,20 @@ label.tile{display:block;position:relative}
    focus, pressed, selected, loading, disabled). The mock draws a press on the two buttons of a step's foot and on the
    shutter alone. A press here changes a colour or a line and never a box, so nothing moves under a finger. The kinds
    are listed in tests/ui-states.test.ts, which fails when one of them has no rule here or above. */
+/* Only where the pointer can hover: after a touch the last control pressed would otherwise stay drawn as hovered.
+   These stand before the rules of the press: a control pressed is under the pointer too, and of two rules of one
+   weight the later is drawn, so the press must come last (tests/ui-states.test.ts). */
+@media (hover:hover){
+  .step button:hover:not(:disabled){background:rgba(244,236,221,.07)}
+  .fin button:hover,.sw button:hover,.sw .any:hover{filter:brightness(1.14)}
+  .tg:hover{color:var(--ink)}
+  button.pill:hover{border-color:rgba(244,236,221,.32)}
+  .shutter:hover i{background:var(--glow)}
+  .sec-act:hover{background:rgba(217,174,106,.12)}
+  .grab:hover{background:rgba(244,236,221,.45)}
+  .sld input[type="range"]:hover::-webkit-slider-thumb{box-shadow:0 0 0 .26rem rgba(217,174,106,.42),0 2px 6px rgba(0,0,0,.55)}
+  .sld input[type="range"]:hover::-moz-range-thumb{box-shadow:0 0 0 .26rem rgba(217,174,106,.42),0 2px 6px rgba(0,0,0,.55)}
+}
 #rail button:active{background:rgba(244,236,221,.07)}
 .tile:active .ph::after{box-shadow:inset 0 0 0 2px var(--gold-hi)}
 .chip:active{background:rgba(244,236,221,.1)}
@@ -609,18 +626,6 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
 #menu ol button:active{background:rgba(244,236,221,.16)}
 .sld input[type="range"]:active::-webkit-slider-thumb{box-shadow:0 0 0 .3rem rgba(217,174,106,.5),0 2px 6px rgba(0,0,0,.55)}
 .sld input[type="range"]:active::-moz-range-thumb{box-shadow:0 0 0 .3rem rgba(217,174,106,.5),0 2px 6px rgba(0,0,0,.55)}
-/* Only where the pointer can hover: after a touch the last control pressed would otherwise stay drawn as hovered. */
-@media (hover:hover){
-  .step button:hover:not(:disabled){background:rgba(244,236,221,.07)}
-  .fin button:hover,.sw button:hover,.sw .any:hover{filter:brightness(1.14)}
-  .tg:hover{color:var(--ink)}
-  button.pill:hover{border-color:rgba(244,236,221,.32)}
-  .shutter:hover i{background:#FFF8EA}
-  .sec-act:hover{background:rgba(217,174,106,.12)}
-  .grab:hover{background:rgba(244,236,221,.45)}
-  .sld input[type="range"]:hover::-webkit-slider-thumb{box-shadow:0 0 0 .26rem rgba(217,174,106,.42),0 2px 6px rgba(0,0,0,.55)}
-  .sld input[type="range"]:hover::-moz-range-thumb{box-shadow:0 0 0 .26rem rgba(217,174,106,.42),0 2px 6px rgba(0,0,0,.55)}
-}
 
 /* The film (src/ui/film.ts). The interface is laid out in its own window and scaled to the capture; nothing moves by
    itself, and what the shot is not about is not drawn. --film-tag is set from the frame. */
