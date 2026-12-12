@@ -4,7 +4,8 @@
 // does is ./actions. The design lives in the store (src/app/history.ts) and the view with the scene: this file draws
 // both and hands changes on, and holds nothing of its own but what a visitor is about to hang.
 import './ui.css';
-import { defaultOrnament, familyOf, hashFromCode, type Design } from '../app/design';
+import { defaultOrnament, familyOf, type Design } from '../app/design';
+import { shareAddress } from '../app/link';
 import { PINCH_DOUBLINGS, keyed } from '../app/gestures';
 import type { DesignStore } from '../app/history';
 import type { View } from '../app/view';
@@ -136,7 +137,7 @@ function shell(): string {
   const undo = `<div class="pill"><button class="ib" type="button" aria-label="${esc(copy.bar.undo)}" title="${esc(copy.bar.undo)}" data-a="undo">${icon('undo')}</button><button class="ib" type="button" aria-label="${esc(copy.bar.redo)}" title="${esc(copy.bar.redo)}" data-a="redo">${icon('redo')}</button></div>`;
   return (
     `<div id="shade" aria-hidden="true"></div>` +
-    `<div id="cursor" aria-hidden="true" hidden></div><div id="marker" hidden><div class="ring"></div><div class="mk-bar" role="toolbar" aria-label="${esc(copy.ornaments.selected)}">` +
+    `<span id="tree-keys" hidden>${esc(copy.added.treeKeys)}</span><div id="cursor" aria-hidden="true" hidden></div><div id="marker" hidden><div class="ring"></div><div class="mk-bar" role="toolbar" aria-label="${esc(copy.ornaments.selected)}">` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.move)}" title="${esc(copy.ornaments.move)}" data-a="sel-move">${icon('move')}</button>` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
     `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
@@ -623,6 +624,8 @@ export function mountUi(host: UiHost): Ui {
     }
     const r = Math.max(p.r * 1.4, 0.7 * layout.remPx) + 4;
     cursor.style.cssText = `left:${(p.x - r).toFixed(1)}px;top:${(p.y - r).toFixed(1)}px;width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px`;
+    // The hang point under the marker, for the check lines (tools/ui-check.mjs --keys).
+    cursor.dataset.at = String(keyAt);
     cursor.hidden = false;
   }
   const WAYS: Readonly<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
@@ -938,7 +941,7 @@ export function mountUi(host: UiHost): Ui {
   }
 
   async function share(): Promise<void> {
-    const url = `${location.origin}${location.pathname}${location.search}${hashFromCode(store.code())}`;
+    const url = shareAddress(location, store.code());
     try {
       await navigator.clipboard.writeText(url);
       say(copy.added.linkCopied);

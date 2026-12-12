@@ -690,6 +690,12 @@ async function reopen(page, address) {
   return Date.now() - from;
 }
 
+const savedCode = (page) => page.evaluate(() => localStorage.getItem('christmas-tree-builder.design'));
+const pressOther = async (page, step, action, nth = 0) => {
+  await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+  await page.locator(`#content [data-a="${action}"][aria-pressed="false"]`).nth(nth).click();
+};
+// --link: a design made in one browser opens the same in a fresh one, which keeps no saved copy of it (two loads).
 async function linkSeen() {
   const [width, height] = SIZES.laptop;
   let link = '';
@@ -701,12 +707,12 @@ async function linkSeen() {
     const first = await titleLine(page);
     // A design that is not the one a visit opens on: another look, then another room.
     await page.locator('#content [data-a="theme"][aria-pressed="false"]').nth(1).click();
-    await page.click('#rail [data-a="step"][data-v="Room"]');
-    await page.locator('#content [data-a="room"][aria-pressed="false"]').first().click();
+    await pressOther(page, 'Room', 'room');
     line = await titleLine(page);
     link = await sharedLink(page);
     check('share link: the first browser holds a design that is not the first one', line !== '' && line !== first, `${first} at first, ${line} after two presses`);
     check('share link: the link button gives an address that carries a design', /#d=.{8,}/.test(link), `${hashOf(link).length} letters after the address`);
+    check('share link: the link carries the code of the design on the screen, which is the one saved', hashOf(link) === `#d=${await savedCode(page)}`, `${hashOf(link).slice(0, 20)} against the saved ${String(await savedCode(page)).slice(0, 17)}`);
     check('share link: the first page raised no error', one.errors.length === 0, one.errors.slice(0, 3).join(' | '));
   } catch (err) {
     check('share link: the first browser ran to its end', false, String(err).split('\n')[0]);
@@ -718,19 +724,11 @@ async function linkSeen() {
   try {
     const page = two.page;
     await loaderGone(page);
-    const kept = await page.evaluate(() => Object.keys(localStorage).length);
+    const kept = await savedCode(page);
     const line2 = await titleLine(page);
     const link2 = await sharedLink(page);
-    check('share link: opened in a fresh browser it shows the same design', hashOf(link2) === hashOf(link) && line2 === line, `${line2}; ${hashOf(link2) === hashOf(link) ? 'the same code' : `code ${hashOf(link2).slice(0, 24)} against ${hashOf(link).slice(0, 24)}`}; ${kept} things kept in the fresh browser before`);
-    // A change made on the tree that came by the link, then the page opened anew on the same address.
-    await page.click('#rail [data-a="step"][data-v="Themes"]');
-    await page.locator('#content [data-a="theme"][aria-pressed="false"]').first().click();
-    const line3 = await titleLine(page);
-    const link3 = await sharedLink(page);
-    const address = page.url();
-    const ms = await reopen(page, address);
-    const link4 = await sharedLink(page);
-    check('reload: a tree that came by a link and was changed comes back changed', hashOf(link4) === hashOf(link3) && hashOf(link3) !== hashOf(link), `${line3} before the reload, ${await titleLine(page)} after; the page opened anew in ${ms} ms on ${address.includes('#') ? 'an address that still carries the link' : 'an address with no link'}`);
+    check('share link: opened in a fresh browser it shows the same design', hashOf(link2) === hashOf(link) && line2 === line, `${line2}; ${hashOf(link2) === hashOf(link) ? 'the same code' : `code ${hashOf(link2).slice(0, 24)} against ${hashOf(link).slice(0, 24)}`}`);
+    check('share link: opening a link writes no saved copy in a browser that held none', kept === null && (await savedCode(page)) === null && page.url().includes('#d='), `saved: ${kept === null ? 'none' : String(kept).slice(0, 16)}; the address keeps its code: ${page.url().includes('#d=')}`);
     check('share link: the second page raised no error', two.errors.length === 0, two.errors.slice(0, 3).join(' | '));
   } catch (err) {
     check('share link: the fresh browser ran to its end', false, String(err).split('\n')[0]);
@@ -738,8 +736,50 @@ async function linkSeen() {
     await two.close();
   }
 }
+// --link own: a visitor who has a tree of their own opens a link (three loads in one browser). The link's design is
+// shown and the saved tree is untouched; at the first change the code leaves the address with no new entry in the
+// history and the changed design is saved; a reload then gives the changed design; the link button gives its code.
+async function linkOwnSeen() {
+  const [width, height] = SIZES.laptop;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await loaderGone(page);
+    await page.locator('#content [data-a="theme"][aria-pressed="false"]').nth(1).click();
+    const lineA = await titleLine(page);
+    const linkA = await sharedLink(page);
+    // The visitor's own tree is another one: a room changed after the link was taken.
+    await pressOther(page, 'Room', 'room');
+    const own = await savedCode(page);
+    check('link over a saved tree: the visitor holds a saved tree that is not the one in the link', !!own && hashOf(linkA) !== `#d=${own}` && /#d=.{8,}/.test(linkA), `the link ${hashOf(linkA).slice(3, 19)}, saved ${String(own).slice(0, 16)}`);
+    const address = page.url().split('#')[0] + hashOf(linkA);
+    const ms1 = await reopen(page, address);
+    const shown = await titleLine(page);
+    const savedAfterOpen = await savedCode(page);
+    check('link over a saved tree: the link\'s design is shown and the saved tree is untouched', shown === lineA && savedAfterOpen === own && page.url().includes(hashOf(linkA)), `${shown}; saved ${savedAfterOpen === own ? 'as it was' : 'CHANGED'}; opened in ${ms1} ms`);
+    const linkShown = await sharedLink(page);
+    check('link over a saved tree: the link button gives the code of the design on the screen, not the saved one', hashOf(linkShown) === hashOf(linkA) && (await savedCode(page)) === own, hashOf(linkShown).slice(0, 20));
+    const entries = await page.evaluate(() => history.length);
+    await pressOther(page, 'Themes', 'theme');
+    const lineC = await titleLine(page);
+    const after = await page.evaluate(() => ({ url: location.href, entries: history.length, saved: localStorage.getItem('christmas-tree-builder.design') }));
+    check('link over a saved tree: the first change drops the code from the address and adds no entry to the history', !after.url.includes('#d=') && after.url.split('#')[0] === address.split('#')[0] && after.entries === entries, `${after.url.slice(after.url.indexOf('?'))}; entries ${entries} before, ${after.entries} after`);
+    const linkC = await sharedLink(page);
+    check('link over a saved tree: the changed design is saved and is the one the link button gives', !!after.saved && after.saved !== own && hashOf(linkC) === `#d=${after.saved}` && hashOf(linkC) !== hashOf(linkA), `saved ${String(after.saved).slice(0, 16)}, the link ${hashOf(linkC).slice(3, 19)}`);
+    const ms2 = await reopen(page, page.url());
+    const lineR = await titleLine(page);
+    const savedR = await savedCode(page);
+    check('reload: a tree that came by a link and was changed comes back changed', lineR === lineC && savedR === after.saved && !page.url().includes('#d='), `${lineC} before the reload, ${lineR} after; opened anew in ${ms2} ms`);
+    check('link over a saved tree: the page raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('link over a saved tree: the walk ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
 if (process.argv.includes('--link')) {
-  await linkSeen();
+  if (process.argv[process.argv.indexOf('--link') + 1] === 'own') await linkOwnSeen();
+  else await linkSeen();
   finish();
 }
 
@@ -864,6 +904,7 @@ async function keysSeen() {
         return {
           x: b ? Math.round(b.left + b.width / 2) : null,
           y: b ? Math.round(b.top + b.height / 2) : null,
+          at: b ? Number(c.dataset.at) : null,
           said: document.getElementById('say')?.textContent ?? '',
           count: parseInt(document.querySelector('#content .sec-h .sec-r')?.textContent ?? '', 10),
           focus: f ? `${f.tagName.toLowerCase()}${f.getAttribute('aria-label') ? ` "${f.getAttribute('aria-label').slice(0, 24)}"` : ''}` : '',
@@ -879,6 +920,12 @@ async function keysSeen() {
     await page.evaluate(() => document.querySelector('canvas').focus());
     const start = await now();
     check('keys: the tree is one stop in the tab order with a name, and what is said goes to a polite live region', start.focus.startsWith('canvas "') && start.live === 'polite' && (await page.evaluate(() => document.querySelector('canvas').tabIndex === 0)), start.focus);
+    const stop = await page.evaluate(() => {
+      const c = document.querySelector('canvas');
+      const d = document.getElementById(c.getAttribute('aria-describedby') ?? '');
+      return { role: c.getAttribute('role'), name: c.getAttribute('aria-label'), words: d ? d.textContent : '', said: document.getElementById('say').textContent, seen: d ? getComputedStyle(d).display !== 'none' : false };
+    });
+    check('keys: the tree says what its keys do once, as its description at the focus, and draws no hint for it', stop.role === 'application' && /arrow keys/.test(stop.words) && /Shift/.test(stop.words) && !/arrow/.test(stop.name) && stop.said === '' && !stop.seen, `"${stop.name}", ${stop.role}: ${stop.words.slice(0, 60)}`);
     const a = await press('ArrowRight');
     check('keys: the first arrow puts a marker on the tree and says where it is', a.x !== null && a.said.length > 0, `at ${a.x}, ${a.y}: ${a.said}`);
     const b = await press('ArrowRight');
@@ -889,8 +936,12 @@ async function keysSeen() {
     let at = c;
     for (let n = 0; n < 12 && !/Empty/.test(at.said); n += 1) at = await press(n % 2 ? 'ArrowUp' : 'ArrowLeft');
     const hung = await press('Enter');
-    check('keys: Enter on an empty hang point hangs the chosen ornament there and says so', /Empty/.test(at.said) && hung.count === at.count + 1 && /hung/.test(hung.said), `${at.count} on the tree, then ${hung.count}: ${hung.said}`);
+    check('keys: Enter on an empty hang point hangs the chosen ornament there and says so', /Empty/.test(at.said) && hung.count === at.count + 1 && /hung/.test(hung.said), `${at.count} on the tree, then ${hung.count}: ${hung.said} The marker stood on hang point ${at.at} at ${at.x}, ${at.y} and stands on ${hung.at} at ${hung.x}, ${hung.y}`);
     const sel = await press('Enter');
+    // One picture: the marker on the hung ornament with its tag open.
+    mkdirSync('out/work/ui/keys', { recursive: true });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: 'out/work/ui/keys/marker.jpg', type: 'jpeg', quality: 90 });
     check('keys: Enter on the hung ornament selects it', sel.selected && /selected/.test(sel.said), sel.said);
     await page.keyboard.press('Tab');
     const tab = await now();
@@ -2371,13 +2422,14 @@ async function pointing() {
   const m1 = await marker();
   const p1 = await placeOf(a.at);
   check('a click on an ornament selects it and the tag sits on it', m1.selected === a.at && m1.shown && m1.tag.length > 3 && Math.abs(m1.x - p1.x) < 3 && Math.abs(m1.y - p1.y) < 3, `selected ${m1.selected}; tag "${m1.tag}"; ring ${m1.x.toFixed(1)},${m1.y.toFixed(1)}; ornament ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`);
+  // With the picture in focus a plain arrow steps the marker for hanging by keys; Shift with an arrow turns the tree.
   await page.locator('#view').focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
   await settle(1500);
   const m2 = await marker();
   const p2 = await placeOf(a.at);
   check('the tag follows the ornament as the tree turns', p2 && Math.abs(p2.x - p1.x) > 4 && Math.abs(m2.x - p2.x) < 3 && Math.abs(m2.y - p2.y) < 3, `ornament moved ${p2 ? (p2.x - p1.x).toFixed(1) : 'out of sight'} px; ring ${m2.x.toFixed(1)},${m2.y.toFixed(1)}; ornament ${p2 ? `${p2.x.toFixed(1)},${p2.y.toFixed(1)}` : ''}`);
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
   await settle(1500);
 
   // Move by a drag: the ornament goes to the hang point under the pointer, the tree does not turn, one undo step.

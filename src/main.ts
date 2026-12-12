@@ -15,6 +15,7 @@ import { installGestures } from './app/input';
 import { copy } from './ui/copy';
 import { startingDesign } from './app/design';
 import { createDesignStore, type DesignStore } from './app/history';
+import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { hangLookup } from './scenes/trees';
@@ -89,6 +90,8 @@ function start(): void {
     if (from.source !== 'first') firstDesign = from.design;
     store = createDesignStore(firstDesign, { catalogue: cat, defaults: config.defaults, hang, storage });
     firstDesign = store.get();
+    // A tree opened by a link: the code leaves the address at the first change, and the changed design is saved.
+    dropLinkOnChange(store, () => location, history);
   }
   const scene: AppScene = createStudy ? createStudy(config.seed, params.get('study')) : blockout ? createBlockout(config, firstDesign) : createTestScene(renderer.gl, config.seed);
 
@@ -167,6 +170,8 @@ function start(): void {
         drop: (x, y) => ui?.drop(x, y),
       },
       copy.added.treeLabel,
+      // What the keys do is said once when the picture takes the focus (the words stand in the interface's shell).
+      withUi ? 'tree-keys' : undefined,
     );
   }
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
