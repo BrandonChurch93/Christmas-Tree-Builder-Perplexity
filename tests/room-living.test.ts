@@ -781,6 +781,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The back takes the same line of light as a cheek; the hearth floor and the head keep the one place.
     expect(livingText).toContain('bool upright = uKind == 3 && (cheek > 0.5 || an.z > 0.6);');
     expect(livingText).toContain('if (upright) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);');
+    // The head's soot on the back begins higher the farther to a side, by the same rise as the back's own soot.
+    expect(livingText).toContain('keeps = mix(1.0, 0.1, smoothstep(min(uSoot.x + uBackSoot.z * abs(p.x - uFireAt.x), uSoot.y - 0.01), uSoot.y, p.y + smudge));');
     // The flame's size now reaches the surface: 1 with the lamps at evening, the low flame's share with them out.
     expect(u.uFlameSize!.value).toBe(set.flame.evening);
     room.setLamps(0);

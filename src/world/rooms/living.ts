@@ -208,6 +208,9 @@ void main() {
     // side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
     // what height it comes on).
     if (cheek < 0.5 && an.z > 0.6) {
+      // The head's soot on the back begins higher too the farther to a side, by the same rise: the smoke goes up
+      // over the flame, and the back to the flame's sides stays clean to mid height.
+      keeps = mix(1.0, 0.1, smoothstep(min(uSoot.x + uBackSoot.z * abs(p.x - uFireAt.x), uSoot.y - 0.01), uSoot.y, p.y + smudge));
       float from = uBackSoot.y + uBackSoot.z * abs(p.x - uFireAt.x);
       keeps = min(keeps, mix(1.0, uBackSoot.x, smoothstep(from, from + uBackSoot.w, p.y + smudge)));
     }
