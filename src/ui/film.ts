@@ -5,7 +5,8 @@
 //
 // Nothing here keeps time: no timer, no style transition, no animation. What moves is worked out from the numbers of
 // the frame (the seconds since a choice was picked, whether the camera button has been pressed), so the same
-// frame asked twice, or after any other frame, gives the same pixels.
+// frame asked twice, or after any other frame, gives the same pixels. The tag comes up on a picked ornament and the
+// ring lands on a picked card this way.
 //
 // filmShown is the rule from the film's state to what is shown, with no page in it (tests/ui-film.test.ts).
 import type { Design } from '../app/design';
@@ -83,6 +84,70 @@ export function filmShown(ui: FilmUiState | null, steps: readonly string[]): Fil
   }
   if (PHOTO_SHOTS.includes(ui.shot) || ui.pressedFor !== null) return { shows: 'photoButton', step: null, lightsOut: ui.lightsOut, tag: null };
   return { shows: 'lightsOut', step: null, lightsOut: ui.lightsOut, tag: null };
+}
+
+/** Seconds the ring of a picked card takes to land: the live page's own time (ui.css, the tile's ring). */
+export const RING_IN = 0.16;
+/** The ring of a card not picked and of the picked card, as ui.css draws them: the width in CSS pixels, and red, green, blue and alpha. */
+export const RING_FROM = { width: 1, colour: [255, 255, 255, 0.08] } as const;
+export const RING_TO = { width: 2, colour: [217, 174, 106, 1] } as const;
+/** The cards the film's cue can name by id (the lists read in src/film/interfaceCues.ts), by the action their tile holds. */
+export const RING_CARDS: readonly string[] = ['lightColour', 'theme', 'species'];
+
+/** The live page's `ease`, cubic-bezier(.25, .1, .25, 1): how far a change has come at a share of its time. */
+export function ease(part: number): number {
+  if (part <= 0) return 0;
+  if (part >= 1) return 1;
+  const curve = (t: number, a: number, b: number): number => 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
+  // The curve's own time for this share of the seconds, found by halving: the same answer on every machine.
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 52; i += 1) {
+    const mid = (low + high) / 2;
+    if (curve(mid, 0.25, 0.25) < part) low = mid;
+    else high = mid;
+  }
+  return curve((low + high) / 2, 0.1, 1);
+}
+
+/** The ring of the picked card while it lands. */
+export interface FilmRing {
+  /** The catalogue id of the card. */
+  id: string;
+  /** The ring's width in CSS pixels. */
+  width: number;
+  /** The ring's colour, as the style sheet takes it. */
+  colour: string;
+}
+
+const round = (n: number, places: number): number => Math.round(n * places) / places;
+
+/**
+ * The ring at an age: the page's own change from the pale ring to the gold one, drawn from the seconds since the pick.
+ * The colours are mixed the way the page mixes them (each colour weighed by its alpha). Null from RING_IN on: the
+ * style sheet's own rule draws the ring, and the picture is the one with no landing.
+ */
+export function ringAt(ageSeconds: number): { width: number; colour: string } | null {
+  if (!(ageSeconds < RING_IN)) return null;
+  const k = ease(share(ageSeconds, RING_IN));
+  const [r0, g0, b0, a0] = RING_FROM.colour;
+  const [r1, g1, b1, a1] = RING_TO.colour;
+  const alpha = a0 + (a1 - a0) * k;
+  const mix = (from: number, to: number): number => round((from * a0 * (1 - k) + to * a1 * k) / alpha, 100);
+  return {
+    width: round(RING_FROM.width + (RING_TO.width - RING_FROM.width) * k, 1000),
+    colour: `rgba(${mix(r0, r1)},${mix(g0, g1)},${mix(b0, b1)},${round(alpha, 10000)})`,
+  };
+}
+
+/**
+ * The picked card's ring for one frame: only with the panel open, only for a pick that names a card by id, and only
+ * while it lands. The tick and the brighter name stand whole from the pick's own frame; only the ring lands.
+ */
+export function filmRing(ui: FilmUiState | null, steps: readonly string[]): FilmRing | null {
+  if (filmShown(ui, steps).shows !== 'panel' || !ui || !ui.picked || ui.picked.id === null) return null;
+  const ring = ringAt(ui.picked.ageSeconds);
+  return ring ? { id: ui.picked.id, ...ring } : null;
 }
 
 /** How much the interface is scaled to fill a capture of this size, and where its top left corner goes. */
@@ -170,6 +235,17 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     root.dataset.film = shown.shows;
     root.style.setProperty('--film-tag', String(shown.tag ? shown.tag.share : 0));
     ui.redraw(shown.tag ? shown.tag.words : null);
+    // The picked card's ring, set from the frame. No card is marked from RING_IN on, so the frame is the one with no landing.
+    const ring = filmRing(frame.ui, cat.steps);
+    for (const el of root.querySelectorAll('[data-land]')) el.removeAttribute('data-land');
+    if (ring) {
+      root.style.setProperty('--film-ring-w', `${ring.width}px`);
+      root.style.setProperty('--film-ring-c', ring.colour);
+      for (const el of root.querySelectorAll<HTMLElement>('#panel .tile.on')) if (el.dataset.v === ring.id && RING_CARDS.includes(el.dataset.a ?? '')) el.setAttribute('data-land', '');
+    } else {
+      root.style.removeProperty('--film-ring-w');
+      root.style.removeProperty('--film-ring-c');
+    }
     // The frame is taken only once the styles are worked out and every face is in.
     void root.offsetHeight;
     await fontsReady();

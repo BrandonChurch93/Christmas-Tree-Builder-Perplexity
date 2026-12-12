@@ -170,6 +170,39 @@ describe('the picture of the tree as one stop for the keys', () => {
     }
   });
 
+  it('draws a hint for the keys while the picture has the keyboard\'s focus (Phase 4, item c)', () => {
+    const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
+    // The words are short, name the keys, and differ by what Enter does now.
+    const h = copy.added.keysHint;
+    expect(h.hang).toBe('Arrow keys choose, Enter hangs');
+    expect(h.select).toBe('Arrow keys choose, Enter selects');
+    expect(h.carry).toBe('Arrow keys carry it, Enter drops it');
+    for (const words of Object.values(h)) {
+      // At 1194 by 834 a line of 39 letters stood 8 px over the pill of the counts and one of 35 stood 23 px clear.
+      expect(words.length).toBeLessThanOrEqual(35);
+      expect(words).toMatch(/^Arrow keys .*, Enter /);
+      expect(words).not.toMatch(/[.!\u2014]/);
+    }
+    // The hint is the keys' before the pointer's words, with its own sign, and says so on the element.
+    expect(mount).toContain("const byKeys = !keys ? null : armed?.kind === 'move' ? copy.added.keysHint.carry : hang ? copy.added.keysHint.hang : copy.added.keysHint.select;");
+    expect(mount).toContain("$('#hint-t').textContent = byKeys ?? waits ??");
+    expect(mount).toContain("icon(keys ? 'keys' : hang ? 'click' : 'rotate')");
+    expect(mount).toContain("$('#hint').toggleAttribute('data-keys', keys);");
+    // When: the picture has the focus, and a key was the last thing done on it, or nothing yet and the focus came by keys.
+    const from = mount.indexOf('function keysOn(): boolean {');
+    const rule = mount.slice(from, mount.indexOf('\n  }\n', from));
+    expect(rule).toContain("if (treeInput === 'pointer' || host.treeFocused?.() !== true) return false;");
+    expect(rule).toContain("if (treeInput === 'keys') return true;");
+    expect(rule).toContain("matches(':focus-visible')");
+    // A key on the picture, a press on it, and the focus coming or going each set it and draw the hint again.
+    expect(mount).toMatch(/function onTreeKey\(key: string, shift: boolean\): boolean \{\n\s+\/\/[^\n]+\n\s+treeInput = 'keys';\n\s+if \(!\$\('#hint'\)\.hasAttribute\('data-keys'\)\) drawBars\(\);/);
+    expect(mount).toMatch(/function onTree\(x: number, y: number\): void \{\n\s+treeInput = 'pointer';/);
+    expect(mount).toContain("document.addEventListener('focusin', onAnyFocus);");
+    expect(mount).toContain("document.addEventListener('focusout', onAnyFocus);");
+    expect(mount).toContain("document.removeEventListener('focusin', onAnyFocus);");
+    expect(mount).toContain("document.removeEventListener('focusout', onAnyFocus);");
+  });
+
   it('plus and minus are the tree\'s with the picture in focus, as before', () => {
     const p = page(asTheInterface);
     expect(p.press('+', p.canvas)).toBe(true);

@@ -251,14 +251,30 @@ Run with `node tools/ui-compare.mjs PL` (or the keys by name). Our page is held 
 shows that number, so each pair is at the same percent. Only the preloader is measured: the
 place, size, type and colour of each of its parts.
 
-| Pair | Window | Percent on the built page | Words under it | Parts that differ |
-| --- | --- | --- | --- | --- |
-| PL-A1 | 1920 by 1080 | 78 | Stoking the fire | 1 of 22 |
-| PL-A2 | 1920 by 1080 | 100 | Ready | 1 of 21 |
-| PL-A3 | 1194 by 834 | 78 | Stoking the fire | 1 of 22 |
-| PL-A4 | 834 by 1194 | 78 | Stoking the fire | 1 of 22 |
-| PL-A5 | 390 by 844 | 78 | Stoking the fire | 1 of 22 |
-| PL-laptop | 1440 by 900 | 78 | Stoking the fire | 1 of 22 |
+| Pair | Window | Percent on the built page | Words under it | Parts that differ, 2:10 AM | Parts that differ, read again 1:10 PM to 1:14 PM |
+| --- | --- | --- | --- | --- | --- |
+| PL-A1 | 1920 by 1080 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+| PL-A2 | 1920 by 1080 | 100 | Ready | 1 of 21 | 0 of 21 |
+| PL-A3 | 1194 by 834 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+| PL-A4 | 834 by 1194 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+| PL-A5 | 390 by 844 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+| PL-laptop | 1440 by 900 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+
+The second reading (MEASURED Dec 12, 1:10 PM to 1:14 PM MT) is of the build of 008bf40's tree, where
+the preloader stands in the page from the first paint. PL-A1 was read on the build of 9fa4250 as
+well, at 1:12 PM MT: 0 of 22 there too. So the count is 0 on both builds today, and the standing
+form did not move it. Why the tool counted 1 at 2:10 AM and counts 0 now is UNKNOWN here. The
+tool's own line for the ground in the second reading, mean light of the whole picture, ours then
+approved: A1 27.2 and 27.0, A2 27.4 and 27.2, A3 29.9 and 29.4, A4 31.0 and 29.5, A5 31.5 and 32.4,
+the laptop 28.8 with no approved picture. Points 1 and 2 below are the reading of 2:10 AM and are
+left as they were written.
+
+A third reading (MEASURED Dec 12, 2:33 PM to 2:36 PM MT) is of the build of d895c82's tree, after
+the faces are waited for before a word is shown and the count goes by the five marks: 0 of 22 on
+PL-A1, A3, A4, A5 and the laptop, 0 of 21 on PL-A2. The held page shows the same number and the
+same words under it as before (78 and Stoking the fire, 100 and Ready). The ground's mean light,
+ours then approved, is as in the second reading: A1 27.2 and 27.0, A2 27.4 and 27.2, A3 29.9 and
+29.4, A5 31.5 and 32.4.
 
 The laptop has no approved picture: PL-laptop is our page beside the mock at that window.
 
@@ -272,7 +288,25 @@ The laptop has no approved picture: PL-laptop is our page beside the mock at tha
    at the foot. The box around all bright things (the lit bulbs and the words), ours against
    the approved file brought to the window's size: equal within 1 px on A1 to A4; on A5 the
    approved one is 2 px in at the left and 11 px wider at the right, where its room is bright.
-3. Not measured: the preloader in motion (the count, the bulbs coming on, the fade away).
+3. The preloader in motion, read once under a slowed load (MEASURED Dec 12, 12:36 PM to
+   12:40 PM MT, the build of 9fa4250). Slowed by the browser's own network switch: 200,000
+   bytes a second down, 93,750 up, 150 ms of latency; software drawing, 2 CPUs. The page
+   wrote down what each drawn frame held; a second run a size took a picture each second.
+   Laptop, 1440 by 900: to 0.85 s the browser's empty window; 0.85 to 6.0 s the dark ground
+   alone (10, 9, 7), no word and no mark; 6.03 s the preloader for the first time, already
+   at 40 with 12 of 31 bulbs, the title in the browser's own serif, 491 px wide; 7.73 s 70,
+   for one frame, the title in its own face, 454 px wide; 7.75 s 100 and the star, held
+   1.0 s; 8.78 s the fade begins; 9.26 s gone. Phone, 390 by 844: 6.03 s at 40 with 11 of 27
+   bulbs; 7.08 s 70; 7.39 s 100; 7.93 s the fade; 8.54 s gone. Why: the script is 1,038,402
+   bytes and came from 0.19 to 5.81 s, and the preloader is made by it; the six faces were
+   asked for only at 6.02 s; 40, 70 and 100 are the only shares ever set. So for 6.0 s of
+   9.3 s there is no preloader, three numbers are ever drawn (0 never), three of the six
+   lines under the number are never seen, and the title changes face. Short of the plan
+   (kit/02-SUBJECT.md line 105). Ruled 12:47 PM MT: the standing form goes into index.html
+   from the first paint, the faces of the first paint are asked for in the head and the
+   title waits for its own, the marks are tied to real steps, and the reading becomes a
+   check. UNKNOWN: the fade on a real machine (2 to 3 frames drawn in it here), whether
+   the host packs the script (306,445 bytes with gzip), reduced motion, a real phone.
 
 ## The preloader's ground, built to the approved picture (MEASURED Dec 12, 2:50 AM to 3:02 AM MT, the tree of 082a7fe)
 
@@ -495,7 +529,8 @@ Settled and closed by a ruling (this phase), nothing waits:
     foot). Held by `tests/ui-contrast.test.ts`, plain arithmetic, no browser. Known and
     kept in the same test: over the lightest spot of the approved living room (the fire,
     240, 211, 175 once blurred) the grey text reads 3.73 on the panel's head and 4.61 on
-    its foot. Not yet read in the compare.
+    its foot. Not yet read in the compare. What that number is, what the approved
+    pictures themselves measure and what settles it: the Phase 4 list below, item 2.
 
 Struck, agreeing with both:
 
@@ -529,6 +564,26 @@ A fault of the builder's: the tablet touch walk's sheet half was cut at 178 s (e
 of 7, the one red the cut's own) at 5:22 AM MT, a fourth hold of the lock for no whole
 reading. Its tree half read 12 of 12, exit 0. The walk is read whole on the lead's copy.
 
+## The four judged pictures read on the build of d895c82's tree (MEASURED Dec 12, 2:36 PM to 2:38 PM MT)
+
+Two lines of two pairs, both exit 0, one in the queue at a time. Window, layout, step and the
+panel's top read the same in all four pairs. Parts that differ: UI-D5 19 of 85, UI-N1 17 of
+77, UI-TP3 9 of 49, UI-P4 9 of 49. Every line is the same, word for word and number for
+number, as in the last reading of each before (UI-P4 7:16 AM MT, UI-TP3 7:21 AM, UI-D5 8:00 AM,
+UI-N1 12:33 PM; the lists set side by side: 0 lines differ on each of the four). Nothing new since the faces, the count by
+the five marks, the card's landing in the film and the notice's width.
+
+1. UI-D5, desktop Ornaments: the hint 61.6 px left (the trunk, the film builder's); the ring
+   32.5 px against 47.3 (the scene's, known); the tag and the bar over the ball 2.5 px left and
+   44.7 and 30.1 px up (another ball selected); ten colour buttons against eleven; the grey
+   words .54 against .46 (ruled, Way C); the rest are names only one page has.
+2. UI-N1, laptop Ornaments: the hint 6.7 px right; the ring 26.2 px against 39.4; the tag equal
+   in size, 204.3 by 29.2; the grey words; the names only one page has.
+3. UI-TP3, upright tablet Lights: the thumb's middle at 459.5 against 435 (the thumbs, closed);
+   the grey words; the names only one page has.
+4. UI-P4, phone Lights: the thumb's middle at 187 against 186; the grey words; the names only
+   one page has.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names
@@ -555,8 +610,25 @@ the zoom control at the desktop; the approved page draws the same words without 
 
 Waits on the scene (kit/REQUESTS.md, rows 71 and 72, open):
 
-1. The loading state of a card is drawn and said (`ui.loading`), and no loader calls it yet.
-   Until row 71 lands it is seen only by the review address `?busy=species:noble:40`.
+1. The loading state of a card is drawn and said (`ui.loading`), and no loader calls it on
+   this branch yet: the scene's call is row 71's one line of `src/main.ts`, which comes
+   with the next checked copy. Until then it is seen only by the review address. A load
+   with a share: `?busy=species:noble:40` (a gold line as wide as the share). A load the
+   scene cannot measure, as a room's wait is (Dec 12, 12:14 PM MT):
+   `?busy=room:cabin:unmeasured`. The card's picture dims as for any load, and a gold piece
+   one third of the tile wide and 3 px high travels along its foot, left to right, again
+   and again, one pass in 1.2 s at an even pace (`--load-pass` in `src/ui/ui.css`, one
+   value, to be tuned beside the approved pictures). No per cent is drawn or said. With
+   reduced motion and in the film the piece stands in the middle third (33.3 to 66.7 per
+   cent of the tile), the card still marked as loading. Read by
+   `node tools/ui-check.mjs --busy laptop unmeasured` (and `phone`): 1 of 6 on the page
+   before at the laptop size, 6 of 6 after at both sizes.
+   Until row 71's line hands in the word `unmeasured` in place of 0, a room's wait would
+   be drawn at a true 0: a dimmed card with no line.
+   The end of a load: the ready line is said only if the design still holds that value for
+   that part, so a load the scene let go (another room pressed before this one came) ends
+   in silence. NAMED LIMIT until row 76 lands: the scene ends a load that failed as it ends
+   one that came, so a failed load of the room still chosen is said ready.
 2. Hanging by keys steps among the hang points in sight, and at the edge the tree turns 30
    degrees. With each hang point's height and bearing (row 72) the marker goes round the
    tree itself.
@@ -573,11 +645,52 @@ For Phase 4, with the finished interface:
    had drawn it (3 of 4, exit 1, 9:43 AM MT); with the change it is still there and stands
    its time once frames come again. On this machine at the laptop size, with other jobs
    running, that is 5.4 to 6.9 s after the press.
-2. The small grey text at 54 per cent reads 3.73 to 1 on the panel's head and 4.61 on its
-   foot over the fire of the approved living room; the contrast is read off pictures of the
-   real rooms at the five sizes.
-3. Whether a seen hint for the tree's keys is wanted. Today the keys are said once at the
-   focus and nothing is drawn for them but the marker.
+2. The small grey text (`--ink-3`, 54 per cent). WAITS, ruled Dec 12, 12:29 PM MT: no
+   change; `--ink-3` stays at .54 and `--glass-a` at .76. The 3.73 to 1 is worked out, not
+   seen: the top of the panel's glass over the fire of the approved living room S1e (240,
+   211, 175 once blurred), a place no approved picture has and not a place seen in ours.
+   Down the panel the same sum gives 4.16 at the middle and 4.61 at the foot. Measured on
+   the approved pictures themselves (the JPG: the cores of the strokes against the ground
+   between the letters), their grey text at 46 per cent reads 4.34 to 4.56 to 1 (UI-D2
+   HEIGHT 4.34; UI-N1 FINISH 4.47, COLOR 4.56, SIZE 4.54; UI-TL2 HEIGHT 4.42, SNOW 4.52;
+   UI-TP2 HEIGHT 4.37, SNOW 4.45; UI-P2 HEIGHT 4.40, SNOW 4.40). The lightest glass behind
+   grey text in them is 39, 24, 12 (UI-TP2) and 38, 26, 17 (UI-TL2); on those ours at 54
+   per cent reads 5.09 to 5.11. The mark is kit/07-QUALITY-BAR.md line 43, "contrast of
+   text on glass at least 4.5 to 1"; it names no ground behind the glass. The test on a
+   room of mid grey stays as it is (`tests/ui-contrast.test.ts`).
+   What settles it: a browser reading where the grey text really stands, over each real
+   room at the five sizes, in that room's brightest state; the living room first, once its
+   look is at the bar. A change only if a reading falls under 4.5, and then for that
+   place: the text to .64 reads 4.55 over the fire at the top of the glass, or the glass's
+   top to .87 reads 4.56.
+3. DONE in Phase 4 (c), Dec 12, 10:25 AM MT. A seen hint for the tree's keys. While the
+   picture has the keyboard's focus and a key was the last thing done on it (or the focus
+   came to it by Tab), the hint at the foot of the picture reads "Arrow keys choose,
+   Enter hangs", "Arrow keys choose, Enter selects" or "Arrow keys carry it, Enter drops
+   it", with a sign of four arrow heads. A press of the mouse or a finger
+   on the picture, or the focus leaving it, gives the hint back to the pointer's words. The
+   long description is still said once at the focus and is still not drawn. Check line:
+   `node tools/ui-check.mjs --keys`, 21 readings where there were 17; on the build before
+   the change the four new ones fail (17 of 21, exit 1, 10:24 AM MT), with it 21 of 21.
+   MENDED Dec 12, 11:31 AM MT, ruled way 1 at every size. The first words were longer
+   ("Arrow keys choose a branch, Enter hangs" and "... Enter selects") and at the wide
+   tablet's size, 1194 by 834, stood 8 px and 14 px over the pill of the counts; the
+   pointer's four lines and the carry line were clear. Check line:
+   `node tools/ui-check.mjs --hint [size]`, which reads all seven lines of the hint and
+   asks 16 px or more to the counts, the panel and every pill in the hint's band, and no
+   line over the counts at their widest (160 ornaments and 800 lights at most, from
+   `config/showcase.json`). Before the mend at 1194 by 834: 7 of 10, exit 1. With it:
+   "Arrow keys choose, Enter hangs" stands 656 to 1006, 35 px clear of the counts (28 px
+   at their widest); "Arrow keys choose, Enter selects" 650 to 1012, 29 px (22 px); the
+   carry line 644 to 1018, 23 px (16 px), the tightest of the seven. The hint's place is
+   not moved: its middle is 831 in every line. At 1440 by 900 the tightest line is 102 px
+   clear of the counts and at 1920 by 1080 it is 116 px clear (10 of 10 at each).
+   NAMED LIMIT, not cured in this pass: the sheet layout does not draw the hint at all, so
+   there the keys are said and not shown. The sheet layout holds in every window less than
+   1.2 times as wide as it is high: of the five sizes the upright tablet (834 by 1194) and
+   the phone (390 by 844). The hint is drawn at the desktop (1920 by 1080), the laptop
+   (1440 by 900) and the wide tablet (1194 by 834); the check reads it at each of the three
+   (`node tools/ui-check.mjs --hint [size]`).
 4. DONE in Phase 4 (d), Dec 12, 10:22 AM MT. The eleven hover rules the approved page wrote
    bare (the rail, a tile, a chip, a segment, the two foot buttons, the icon buttons, the
    menu, the Start over row and tile) each stand where they stood in `src/ui/ui.css`, inside
@@ -589,9 +702,14 @@ For Phase 4, with the finished interface:
    it and it is drawn as at rest; by the mouse at the laptop size the three controls read
    are lighter under the pointer as before. The two foot buttons were drawn as at rest
    after a tap on both builds: the panel's content is drawn anew at a press, so this
-   browser holds no pointer over the new button and the check has no teeth for them. A
-   phone and an upright tablet do not draw the two foot buttons at all. Not read on a real
-   phone.
+   browser holds no pointer over the new button and a tap alone has no teeth for them.
+   Teeth since Dec 12, 12:20 PM MT: the touch half also holds each of the three as under
+   the pointer by the browser's own switch (CSS.forcePseudoState, no press, nothing drawn
+   again) and reads it drawn as at rest. On the build before the change the quiet foot
+   button held was filled rgba(244, 236, 221, 0.06) with its line at full strength, the
+   gold one rgb(240, 206, 147) and undo rgba(244, 236, 221, 0.1) (1 of 3, exit 1, 12:18 PM
+   MT); on a build after it each is as at rest (3 of 3, exit 0, 12:20 PM MT). A phone and
+   an upright tablet do not draw the two foot buttons at all. Not read on a real phone.
 5. DONE in Phase 4 (a), Dec 12, 9:35 AM MT. Move and Duplicate stop waiting at any change
    of the design (a colour for the selected ornament, a look, a slider, undo, redo) and at
    a change of the step or into photo mode; the page says "Move is off." or "Duplicate is
