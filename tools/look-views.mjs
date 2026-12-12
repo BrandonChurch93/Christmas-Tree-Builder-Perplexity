@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // npm run look:views -- [--only t1c,m1] [--tier preview] [--scale 1] [--out out/work/look/views]
+// With --only m1 (or another view that finds the first ball): --lens x,y,z --target x,y,z stands the lens at a told place.
 // Draws the fixed study views of the look unit (kit/shared/quality-bar.md, rule 51): one fixed design, the Classic
 // Red and Gold theme in the Fireside Living Room, and fixed cameras that match the framing of the approved pictures.
 // The cameras are in metres, the tree at the origin, y up. They do not follow the film's shots.
@@ -214,7 +215,12 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   const errors = [];
   const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
-    const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
+    const first = await firstBallCamera(arg('look', 'fraser'));
+    const found = first.found;
+    // --lens x,y,z --target x,y,z stands the lens of these views at a told place instead of the found one (the same
+    // field and opening): one lens on two trials of the growth, so that only the tree differs between two pictures.
+    const told = arg('lens', '') && arg('target', '') ? cam(arg('lens', '').split(',').map(Number), arg('target', '').split(',').map(Number), first.camera.fov, first.camera.aperture) : null;
+    const camera = told ?? first.camera;
     // A view may ask for the lens to stand some degrees over the twig the ball hangs from: the same place over the
     // floor, the same aim and field, only higher. The twig is the hang point's height and its gap to the twig.
     const over = (c, degrees) => {
