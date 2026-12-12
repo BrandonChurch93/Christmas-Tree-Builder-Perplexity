@@ -10,6 +10,9 @@
 // steps    rows in the same span where the crown is narrower than 0.8 of the middle width of the rows within
 //          5 percent of the height: the notches a stack of plates cuts into the outline.
 // crown    width over height and cover on level lines at 30, 50 and 70 percent of the height, from the foot up.
+// tiers    how strongly the crown reads as shelves: in the same centre band the mean brightness of each row, less
+//          the slow trend (the mean of the rows within 7.5 percent of the band's height either way), as the root
+//          mean square over the band's mean brightness. A measure, not a gate. It moves with the lamps.
 // tone     the 5, 25, 50, 75, 95 and 99 percent of brightness in a fixed centre band of each tree.
 // palest   the mean colour of the palest 1 percent of the crown's box.
 import { existsSync, readFileSync } from 'node:fs';
@@ -132,6 +135,24 @@ try {
       out.push(`tone   ${name}  ${[5, 25, 50, 75, 95].map((p) => percentile(v, p).toFixed(1)).join(' / ')} at 5 25 50 75 95 percent; 99 percent ${percentile(v, 99).toFixed(1)}  (box ${box.join(' ')})`);
     }
 
+    function tiersOf(name, box) {
+      const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
+      const rows = [];
+      for (let y = y0; y < y1; y += 1) { let sum = 0; for (let x = x0; x < x1; x += 1) { const p = at(x, y); sum += 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; } rows.push(sum / (x1 - x0)); }
+      // The slow trend: the mean of the rows within 7.5 percent of the box's height either way.
+      const w = Math.floor((0.15 * rows.length) / 2);
+      let square = 0;
+      let all = 0;
+      for (let i = 0; i < rows.length; i += 1) {
+        let trend = 0;
+        let n = 0;
+        for (let j = Math.max(0, i - w); j <= Math.min(rows.length - 1, i + w); j += 1) { trend += rows[j]; n += 1; }
+        square += (rows[i] - trend / n) * (rows[i] - trend / n);
+        all += rows[i];
+      }
+      out.push(`tiers  ${name}  ${(Math.sqrt(square / rows.length) / (all / rows.length)).toFixed(3)} (row ripple of brightness in the centre band, the slow trend taken out; box ${box.join(' ')})`);
+    }
+
     function palestOf(name, box) {
       const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
       const green = [];
@@ -146,6 +167,8 @@ try {
     const half = Math.floor(W / 2);
     crownOf('T1  ', 0, half - 2);
     crownOf('ours', half + 2, W);
+    tiersOf('T1  ', [330, 300, 480, 800]);
+    tiersOf('ours', [1125, 300, 1275, 800]);
     toneOf('T1  ', [330, 300, 480, 800]);
     toneOf('ours', [1125, 300, 1275, 800]);
     // The lamp's side and the far side of each crown, one box each.
