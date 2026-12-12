@@ -18,7 +18,7 @@ TABLE = sys.argv[2] if len(sys.argv) > 2 else None
 PICTURE = sys.argv[3] if len(sys.argv) > 3 else None
 
 PATCHES = {
-    "plaster right of the tree": {"approved": (0.645, 0.10, 0.685, 0.22), "ours": (0.63, 0.12, 0.69, 0.30)},
+    "plaster right of the tree": {"approved": (0.645, 0.10, 0.685, 0.22), "ours": (0.625, 0.10, 0.672, 0.22)},
     "plaster beside the window": {"approved": (0.765, 0.67, 0.80, 0.76), "ours": (0.76, 0.66, 0.80, 0.76)},
     "ceiling": {"approved": (0.44, 0.005, 0.58, 0.035), "ours": (0.46, 0.005, 0.56, 0.04)},
     "floor in front of the hearth": {"approved": (0.28, 0.88, 0.42, 0.96), "ours": (0.32, 0.89, 0.44, 0.96)},

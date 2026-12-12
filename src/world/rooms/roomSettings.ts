@@ -93,7 +93,7 @@ export const roomSettings = {
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
-    curtain: { wide: 0.34, wideLeft: 0.56, over: 0.04, proud: [0.015, 0.04] },
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
@@ -101,7 +101,7 @@ export const roomSettings = {
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.48, high: 2.1, out: 0.04, watts: 60 },
       /** How much of each baked layer the room takes. */
-      gain: { fire: 1.1, tree: 0.8, lamps: 0.15, window: 1.2 },
+      gain: { fire: 1.1, tree: 1.25, lamps: 0.12, window: 1.2 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
@@ -175,10 +175,10 @@ export const roomSettings = {
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.07, 0.024, 0.011] as Rgb,
-      rug: [0.25, 0.125, 0.095] as Rgb,
+      rug: [0.33, 0.17, 0.17] as Rgb,
       rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
-      linen: [0.36, 0.32, 0.27] as Rgb,
+      linen: [0.2, 0.172, 0.14] as Rgb,
     },
     /**
      * A bookcase: the thickness of a side and of a shelf board, the height of the cupboard under the shelves, the
