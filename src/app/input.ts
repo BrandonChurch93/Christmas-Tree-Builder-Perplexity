@@ -24,10 +24,15 @@ export interface GestureHost {
   carry?(x: number, y: number): void;
   /** The pointer that took hold lifted here after carrying, or was lost (no point). */
   drop?(x: number | null, y: number | null): void;
+  /**
+   * A key pressed with the picture itself in focus, before it turns the tree. True when the host took it (hanging by
+   * keys alone, src/ui/mount.ts): the tree then does not turn for it.
+   */
+  key?(key: string, shift: boolean): boolean;
 }
 
 /** Listens on the canvas for pointers, the wheel and the keys. What comes back takes the listeners off again. */
-export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, label: string): () => void {
+export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, label: string, describedBy?: string): () => void {
   let gesture: Gesture = NO_GESTURE;
   // The pointer that took hold of something on the tree, where it went down and whether it has carried it yet.
   let held: { id: number; x: number; y: number; carried: boolean } | null = null;
@@ -100,6 +105,10 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target !== canvas && e.target !== document.body) return;
     host.touch?.();
+    if (e.target === canvas && host.key?.(e.key, e.shiftKey)) {
+      e.preventDefault();
+      return;
+    }
     const v = host.view();
     const s = v ? keyed(v, e.key) : null;
     if (!s) return;
@@ -111,6 +120,9 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
   canvas.style.touchAction = 'none';
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', label);
+  // The picture takes its own keys, so a screen reader hands them on; what the keys do is said once at the focus.
+  canvas.setAttribute('role', 'application');
+  if (describedBy) canvas.setAttribute('aria-describedby', describedBy);
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);

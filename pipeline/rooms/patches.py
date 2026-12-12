@@ -21,12 +21,12 @@ PATCHES = {
     "plaster right of the tree": {"approved": (0.645, 0.10, 0.685, 0.22), "ours": (0.625, 0.10, 0.672, 0.22)},
     "plaster beside the window": {"approved": (0.765, 0.67, 0.80, 0.76), "ours": (0.76, 0.66, 0.80, 0.76)},
     "ceiling": {"approved": (0.44, 0.005, 0.58, 0.035), "ours": (0.46, 0.005, 0.56, 0.04)},
-    "floor in front of the hearth": {"approved": (0.28, 0.88, 0.42, 0.96), "ours": (0.32, 0.89, 0.44, 0.96)},
-    "stone above the mantel": {"approved": (0.24, 0.08, 0.40, 0.24), "ours": (0.24, 0.08, 0.40, 0.24)},
+    "floor in front of the hearth": {"approved": (0.28, 0.88, 0.42, 0.96), "ours": (0.268, 0.89, 0.408, 0.96)},
+    "stone above the mantel": {"approved": (0.24, 0.08, 0.40, 0.24), "ours": (0.226, 0.08, 0.389, 0.24)},
     "rug": {"approved": (0.72, 0.92, 0.80, 0.985), "ours": (0.69, 0.945, 0.79, 0.99)},
     "left drape": {"approved": (0.69, 0.12, 0.74, 0.50), "ours": (0.685, 0.12, 0.748, 0.50)},
     "right drape": {"approved": (0.91, 0.06, 0.99, 0.45), "ours": (0.94, 0.10, 0.995, 0.50)},
-    "books left of the hearth": {"approved": (0.005, 0.10, 0.13, 0.50), "ours": (0.01, 0.10, 0.16, 0.50)},
+    "books left of the hearth": {"approved": (0.005, 0.10, 0.13, 0.50), "ours": (0.005, 0.10, 0.116, 0.50)},
 }
 PICTURES = [
     ("S1e", os.path.join(ROOT, "references", "approved", "S1e.jpg"), "approved"),

@@ -282,6 +282,14 @@ export const DRESSED_LIFT = 0.12;
 export const TOPPER_GLOW_LEVEL = 0.95;
 
 /**
+ * The star's own light in the film: as the star lights, a topper with its glow on is drawn (1 + burst) times as
+ * bright, the burst being the film look's `fx.starBurst` (the lead's ruling of Dec 12, 7:27 AM MT: by the burst
+ * that dies away, not by the strength the rays stand at). A burst under one step in 255 is nothing, so the star
+ * is as it was on every frame the burst has died on. STAND-IN: the rays and the streak are the post chain's.
+ */
+export const STAR_BURST_FLOOR = 1 / 255;
+
+/**
  * What the scene hands a room each frame beside `setLevel`, and how it finds a room's pieces (kit/REQUESTS.md rows 30
  * and 31). A room that has a call is called; a room that has not is treated as before, so the stand-in room of today
  * draws what it drew.
@@ -459,6 +467,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The film: the lens opening of its camera, the lift of its bulbs above their steady glow, the frame drawn last and its title.
   let opening = 0;
   let bulbLift = 0;
+  // The burst of the star's own light as it lights in the film (STAR_BURST_FLOOR); nothing in the app.
+  let starBurst = 0;
   // The clock the film hands the lights (its look's lightClock); null in the app, where the lights take the scene's own.
   let lightsClock: number | null = null;
   let filmFrame: FilmFrame | null = null;
@@ -499,7 +509,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     snow.part?.setLevel(dressed);
     ornaments.part?.setLevel(dressed);
     garland.part?.setLevel(dressed);
-    topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) : dressed);
+    topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
     // What stands on the floor takes the room's level, and a little from the tree while its bulbs are on.
     const floor = Math.min(1, level + (lit ? 0.1 : 0) + thrown);
     base.part?.setLevel(floor);
@@ -838,6 +848,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (f) {
         time = f.time;
         bulbLift = f.look.lift;
+        const burst = f.look.fx.starBurst;
+        starBurst = burst >= STAR_BURST_FLOOR ? burst : 0;
         lightsClock = f.look.lightClock;
         view = f.view;
         lampsFrom = null;
@@ -856,6 +868,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       } else {
         time = t;
         bulbLift = 0;
+        starBurst = 0;
         lightsClock = null;
         dipMaterial.color.setHex(0x000000);
         dipMaterial.blending = THREE.NormalBlending;

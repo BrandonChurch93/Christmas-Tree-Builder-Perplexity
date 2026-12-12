@@ -156,7 +156,33 @@ export const copy = {
     hangTouch: 'Tap a branch to hang',
     zoomTouch: 'Pinch to zoom',
     /** The accessible name of the picture of the tree, which takes the drag, the wheel and the keys. */
-    treeLabel: 'Your tree. Drag or use the arrow keys to turn it, and plus and minus to move closer.',
+    treeLabel: 'Your tree',
+    /** What the picture of the tree says once when it takes the focus: its keys. */
+    treeKeys:
+      'The arrow keys step a marker from branch to branch. Enter hangs the chosen ornament, or selects the one that hangs there. Shift with an arrow key turns the tree, plus and minus move closer, Escape leaves the tree.',
+    /** Hanging by keys alone: what is said aloud at each step of the marker (src/ui/reach.ts). */
+    keys: {
+      heights: ['At the top', 'Upper branches', 'Middle branches', 'Lower branches', 'At the foot'],
+      sides: ['left side', 'middle', 'right side'],
+      /** Where the marker is and what is there: "Upper branches, left side. Empty." */
+      at: (height: string, side: string, what: string): string => `${height}, ${side}. ${what}`,
+      empty: 'Empty.',
+      /** An ornament under the marker: "Ribbed. Gold, mirror finish." */
+      taken: (design: string, tag: string): string => `${design}. ${tag}.`,
+      hung: (design: string): string => `${design} hung.`,
+      /** The piece did not fit on the marker's hang point and hangs on the nearest one where it does. */
+      hungNear: (design: string): string => `${design} hung on the nearest branch with room.`,
+      selected: (design: string): string => `${design} selected. Move, Duplicate and Remove are the next buttons.`,
+      removed: 'Removed.',
+      carrying: 'Moving. The arrow keys carry it, Enter drops it, Escape puts it back.',
+      dropped: 'Dropped here.',
+      putBack: 'Put back.',
+      edge: 'No branch further that way.',
+      turned: 'The tree turns to bring the next branches round.',
+      notHere: 'Open Ornaments to hang one here.',
+      left: 'Left the tree.',
+      none: 'No branch is in reach from here.',
+    },
     linkCopied: 'Link copied',
     linkShown: 'Copy this link to share your tree',
     photoSaved: 'Photo saved',
@@ -185,6 +211,9 @@ export const copy = {
     sheetRaise: 'Raise the options',
     noGarland: 'None',
     lightsOutSwitch: 'Room lights out',
+    /** Said aloud when a card chosen for the first time starts to load, and when it is there: "Loading Noble Fir". */
+    cardLoading: (name: string): string => `Loading ${name}`,
+    cardReady: (name: string): string => `${name} is ready`,
     photoFile: (name: string, width: number, height: number): string => `${name} - Photo - ${width}x${height}.png`,
     /** The photo caption on a tree lit by candles: "Noble Fir, 38 ornaments, 24 candles". */
     captionCandles: (species: string, ornaments: number, candles: number): string =>

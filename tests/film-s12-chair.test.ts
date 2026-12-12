@@ -155,13 +155,13 @@ describe('S12 in the living room\'s plan', () => {
   });
 
   it('lets nothing of the hearth stand between the lens and the tree', () => {
-    // The hearth's slab is a low thing of the plan (its top is 0.21 m, under the clearance rule's 0.3 m) and the
-    // fir's lowest limb tips reach over its near corner, so its picture touches the lowest band of the outline from
-    // any lens. It is held to this: it meets nothing of the tree above that band, the one that spans its top.
+    // The slab's top is 0.10 m (row 73), under the lowest band of the outline, which starts 0.03 m below the lowest
+    // branch tips at 0.188 m: no band spans it, so the slab is held clear of every band. A slab that reaches into
+    // that band is let off that one band and no other.
     const slabTop = box('hearth slab').at[1] + box('hearth slab').size[1] / 2;
     expect(slabTop).toBeLessThanOrEqual(LOW_TOP);
     const over = bands.map(([lo, hi]) => lo.y > slabTop && hi.y > slabTop);
-    expect(over.filter((o) => !o).length).toBe(1);
+    expect(over.filter((o) => !o).length).toBe(slabTop > Math.min(...bands.flatMap(([lo, hi]) => [lo.y, hi.y])) ? 1 : 0);
     for (let f = s12.startFrame; f < s12.endFrame; f += 1) {
       const frame = driver(f / fps);
       const tree2d = outline(frame.camera, bands);
