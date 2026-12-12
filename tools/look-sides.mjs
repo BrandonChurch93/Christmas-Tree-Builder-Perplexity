@@ -34,6 +34,12 @@
 // --m1 reads the approved close view (references/approved/M1.jpg, 2752 by 1536) at the places the band's tone and
 // the upper face's tone were taken by hand: six places on bands, two on upper faces, each the mean of three rows.
 // npm run look:sides -- --m1
+// --under reads our own picture of the under study the same way (npm run look:views -- --only under, then
+// -- --only faces,faces-under): six places on bands and two on upper faces, placed by hand on that picture, each
+// the mean of three rows, with the share of each face at the place told from the faces picture; and beside them,
+// with no hand in it, the places that are wholly banded face and wholly upper face. The places stand for the
+// study's lens and twig as they are in src/world/study/under.ts: if either moves, they are placed again.
+// npm run look:sides -- --under
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
@@ -138,7 +144,7 @@ if (process.argv.includes('--split')) {
   process.exit(0);
 }
 
-if (process.argv.includes('--drawn') || process.argv.includes('--m1')) {
+if (process.argv.includes('--drawn') || process.argv.includes('--m1') || process.argv.includes('--under')) {
   const { chromium } = await import('playwright');
   const { existsSync } = await import('node:fs');
   const browser = await chromium.launch();
@@ -155,7 +161,7 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1')) {
       return [img.width, img.height];
     }, `data:image/${type};base64,` + readFileSync(file).toString('base64'));
     if (process.argv.includes('--drawn')) {
-      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-m1-over', 'faces-above', 'faces-near-lit', 'faces-far-lit', 'faces-near-mid', 'faces-far-mid', 'faces-tree', 'faces-tree-tall', 'faces-tree-near', 'faces-tree-tall-near'];
+      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-m1-over', 'faces-above', 'faces-near-lit', 'faces-far-lit', 'faces-near-mid', 'faces-far-mid', 'faces-tree', 'faces-tree-tall', 'faces-tree-near', 'faces-tree-tall-near', 'faces-under'];
       for (const id of ids) {
         const file = join(root, 'out', 'work', 'look', 'views', `${id}.png`);
         if (!existsSync(file)) { console.log(`drawn ${id}: not drawn (npm run look:views -- --only faces first)`); continue; }
@@ -182,6 +188,59 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1')) {
         const all = sum.upper + sum.banded;
         console.log(`drawn ${id.padEnd(15)} banded face ${(sum.banded / Math.max(1e-9, all)).toFixed(2)} of the needle faces seen; needles fill ${((all / (w * h)) * 100).toFixed(1)} percent of the picture (${w} by ${h}), wood ${((sum.wood / (w * h)) * 100).toFixed(1)} percent`);
       }
+    } else if (process.argv.includes('--under')) {
+      const lit = join(root, 'out', 'work', 'look', 'views', 'under.png');
+      const flat = join(root, 'out', 'work', 'look', 'views', 'faces-under.png');
+      if (!existsSync(lit) || !existsSync(flat)) { console.error('look:sides --under: no picture yet (npm run look:views -- --only under; -- --only faces,faces-under)'); process.exit(1); }
+      const places = [
+        ['band ', 100, 785, 790], ['band ', 130, 848, 854], ['band ', 160, 972, 979], ['band ', 220, 731, 737], ['band ', 250, 565, 572], ['band ', 250, 863, 868],
+        ['upper, lit', 320, 425, 455], ['upper, out of its shine', 280, 314, 332],
+      ];
+      const [w, h] = await pixels(lit, 'png');
+      await page.evaluate(() => { window.__lit = window.__d; });
+      const [fw, fh] = await pixels(flat, 'png');
+      if (fw !== w || fh !== h) { console.error('look:sides --under: the two pictures are not of one size'); process.exit(1); }
+      const read = await page.evaluate((places) => {
+        const lit = window.__lit;
+        const flat = window.__d;
+        const W = window.__w;
+        const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+        let top = 0;
+        for (let o = 0; o < flat.length; o += 4) top = Math.max(top, lin(flat[o]) - lin(flat[o + 1]), lin(flat[o + 2]) - lin(flat[o + 1]));
+        const faces = (o) => { const g = lin(flat[o + 1]); return [Math.max(0, lin(flat[o]) - g) / top, Math.max(0, lin(flat[o + 2]) - g) / top]; };
+        const at = places.map(([, row, x0, x1]) => {
+          const s = [0, 0, 0, 0, 0];
+          let n = 0;
+          for (let y = row - 1; y <= row + 1; y += 1) for (let x = x0; x <= x1; x += 1) { const o = (y * W + x) * 4; const f = faces(o); for (let k = 0; k < 3; k += 1) s[k] += lit[o + k]; s[3] += f[0]; s[4] += f[1]; n += 1; }
+          return s.map((v) => v / n);
+        });
+        // With no hand in it: every place that is wholly one face, the mean of each kind in linear light.
+        const whole = { upper: [0, 0, 0, 0], banded: [0, 0, 0, 0] };
+        for (let o = 0; o < flat.length; o += 4) {
+          const f = faces(o);
+          const kind = f[0] >= 0.95 ? 'upper' : f[1] >= 0.95 ? 'banded' : null;
+          if (!kind) continue;
+          for (let k = 0; k < 3; k += 1) whole[kind][k] += lin(lit[o + k]);
+          whole[kind][3] += 1;
+        }
+        return { at, whole };
+      }, places);
+      const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+      console.log(`under our picture ${w} by ${h} (out/work/look/views/under.png)`);
+      places.forEach((p, i) => console.log(`under ${p[0].padEnd(24)} row ${p[1]} x ${p[2]} to ${p[3]}: ${read.at[i].slice(0, 3).map((v) => v.toFixed(0)).join(' ')}, red over green ${(read.at[i][0] / read.at[i][1]).toFixed(2)}, blue over green ${(read.at[i][2] / read.at[i][1]).toFixed(2)}, linear light ${lum(read.at[i]).toFixed(3)}; the place is ${read.at[i][3].toFixed(2)} upper face, ${read.at[i][4].toFixed(2)} banded face`));
+      const bands = [0, 1, 2].map((k) => read.at.slice(0, 6).reduce((a, c) => a + c[k], 0) / 6);
+      const linear = [0, 1, 2].map((k) => lin(bands[k]));
+      console.log(`under bands, mean of six: ${bands.map((v) => v.toFixed(0)).join(' ')}, red over green ${(bands[0] / bands[1]).toFixed(2)}, blue over green ${(bands[2] / bands[1]).toFixed(2)}; in linear light red over green ${(linear[0] / linear[1]).toFixed(2)}, blue over green ${(linear[2] / linear[1]).toFixed(2)}`);
+      console.log(`under band over upper face in linear light: ${(lum(bands) / lum(read.at[6])).toFixed(1)} against the lit upper face, ${(lum(bands) / lum(read.at[7])).toFixed(1)} against the upper face out of its shine`);
+      const back = (v) => Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255);
+      const tell = (name) => { const q = read.whole[name]; const m = q.slice(0, 3).map((v) => v / Math.max(1, q[3])); return { m, text: `${q[3]} places, mean in linear light as a colour ${m.map(back).join(' ')}, red over green ${(m[0] / m[1]).toFixed(2)}, blue over green ${(m[2] / m[1]).toFixed(2)} in linear light` }; };
+      const up = tell('upper');
+      const under = tell('banded');
+      const lumOf = (m) => 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
+      console.log(`under places wholly upper face: ${up.text}`);
+      console.log(`under places wholly banded face (bands and the green beside them): ${under.text}`);
+      console.log(`under whole banded face over whole upper face in linear light: ${(lumOf(under.m) / lumOf(up.m)).toFixed(2)}`);
     } else {
       const [w, h] = await pixels(join(root, 'references', 'approved', 'M1.jpg'), 'jpeg');
       const places = [
