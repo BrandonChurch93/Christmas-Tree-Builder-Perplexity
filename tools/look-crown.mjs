@@ -1,0 +1,270 @@
+// The crown measures of a tree study picture beside the approved T1, read off the compare picture
+// (npm run look:views -- --only tree, then npm run look:compare -- --only tree, then this).
+// npm run look:crown [-- --view tree-tall] [-- --file a-compare-picture.jpg]
+//
+// Each line is printed for T1 (the left half) and for ours (the right half):
+// plates   rows between 0.3 and 0.9 of the crown's height whose cover is under half the middle cover of the rows
+//          within 5 percent of the height (dark rows, and the bands they form), and the mean dip under that middle
+//          cover (ripple). A place is crown when it is lit and greener than the paper beside the tree, so a grey
+//          green shoot counts as a deep green one does.
+// steps    rows in the same span where the crown is narrower than 0.8 of the middle width of the rows within
+//          5 percent of the height: the notches a stack of plates cuts into the outline.
+// crown    width over height and cover on level lines at 30, 50 and 70 percent of the height, from the foot up.
+// tiers    how strongly the crown reads as shelves: in the same centre band the mean brightness of each row, less
+//          the slow trend (the mean of the rows within 7.5 percent of the band's height either way), as the root
+//          mean square over the band's mean brightness. A measure, not a gate. It moves with the lamps.
+// tone     the 5, 25, 50, 75, 95 and 99 percent of brightness in a fixed centre band of each tree.
+// colour   on the lamp's side of the crown (the lamp side box of the tone lines, but only its places of crown, since
+//          that box holds paper too): their brightness at the middle and at 95 percent, the mean colour of the middle
+//          tenth of them by brightness and of the brightest twentieth, each with red over green and blue over green;
+//          and the share of the crown's box that is emerald (green over 50, at least 1.6 times the red and the blue).
+// split    the lamp side's brightest twentieth as the body's colour (the middle tenth's colour times a number) plus a
+//          neutral light, in linear light, by the best fit over the three colours; and the green of the middle tenth.
+// terms    ours only, and only when the parts of the needles' light have been drawn by themselves (npm run look:views
+//          -- --only terms, then npm run look:compare): the green each part gives, in linear light, at the places of
+//          the whole picture's brightest twentieth and of its middle tenth. The tone curve is not undone, so the
+//          parts need not add up to the whole; both are printed.
+// palest   the mean colour of the palest 1 percent of the crown's box.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { root } from './lib/load-ts.mjs';
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const view = arg('view', 'tree');
+const file = arg('file', join(root, 'out', 'work', 'look', 'compare', `${view}-beside-T1.jpg`));
+if (!existsSync(file)) { console.error(`look:crown: no picture at ${file} (npm run look:views and look:compare first)`); process.exit(1); }
+
+// The parts of the needles' light drawn by themselves, where those pictures exist beside the whole one.
+const termSrc = {};
+for (const t of ['body', 'shine', 'through', 'silver', 'sky']) {
+  const f = join(root, 'out', 'work', 'look', 'compare', `${view}-${t}-beside-T1.jpg`);
+  if (existsSync(f) && !process.argv.includes('--file')) termSrc[t] = 'data:image/jpeg;base64,' + readFileSync(f).toString('base64');
+}
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  const lines = await page.evaluate(async ({ src, termSrc }) => {
+    const load = (from) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = from; });
+    const img = await load(src);
+    // The pictures of the parts of the light, when they have been drawn: the same size and framing as the whole.
+    const terms = {};
+    for (const t of Object.keys(termSrc)) {
+      const ti = await load(termSrc[t]);
+      const tc = document.createElement('canvas');
+      tc.width = ti.width;
+      tc.height = ti.height;
+      const tg = tc.getContext('2d');
+      tg.drawImage(ti, 0, 0);
+      if (ti.width === img.width && ti.height === img.height) terms[t] = tg.getImageData(0, 0, ti.width, ti.height).data;
+    }
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const W = c.width;
+    const H = c.height;
+    const px = g.getImageData(0, 0, W, H).data;
+    // The boxes below are places on a compare picture 1600 wide.
+    const k1600 = W / 1600;
+    const at = (x, y) => { const o = (y * W + x) * 4; return [px[o], px[o + 1], px[o + 2]]; };
+    const median = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+    const percentile = (sorted, p) => {
+      const i = (p / 100) * (sorted.length - 1);
+      const lo = Math.floor(i);
+      const hi = Math.min(sorted.length - 1, lo + 1);
+      return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+    };
+    const out = [];
+    const Y0 = Math.round(30 * k1600); // under the label strip
+
+    function crownOf(name, x0, x1) {
+      // The paper beside the tree: how far its green stands from its blue.
+      const paper = [];
+      for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = x0 + 6; x < x0 + 40; x += 2) { const p = at(x, y); paper.push(p[1] - p[2]); }
+      const paperGreen = median(paper);
+      const lit = (x, y) => { const p = at(x, y); return p[1] - p[2] > paperGreen + 5 && (p[0] + p[1] + p[2]) / 3 > 26; };
+      const left = new Array(H).fill(1e9);
+      const right = new Array(H).fill(-1);
+      const count = new Array(H).fill(0);
+      for (let y = Y0; y < H; y += 1) for (let x = x0; x < x1; x += 1) if (lit(x, y)) { count[y] += 1; if (x < left[y]) left[y] = x; if (x > right[y]) right[y] = x; }
+      let top = -1;
+      let bottom = -1;
+      // The crown: from the first row with needles down to the last before a gap of 2 percent of the picture
+      // (the bare trunk over the stand).
+      // A stray speck on the paper is not the tip: the tip is where needles go on for the rows under it.
+      const goesOn = (y) => { let n = 0; for (let j = y; j < Math.min(H, y + 8); j += 1) if (count[j] >= 3) n += 1; return n >= 6; };
+      for (let y = Y0; y < H; y += 1) {
+        if (top < 0) { if (count[y] >= 3 && goesOn(y)) { top = y; bottom = y; } continue; }
+        if (count[y] >= 3) bottom = y; else if (y - bottom > H * 0.02) break;
+      }
+      const h = bottom - top;
+      const cover = (y, l, r) => { let n = 0; for (let x = l; x <= r; x += 1) if (lit(x, y)) n += 1; return n / Math.max(1, r - l + 1); };
+      const ya = Math.round(bottom - 0.9 * h);
+      const yb = Math.round(bottom - 0.3 * h);
+      const k = Math.max(1, Math.round(0.02 * h));
+      const m = Math.max(2, Math.round(0.05 * h));
+      const rowCover = new Array(H).fill(0);
+      const rowWidth = new Array(H).fill(0);
+      for (let y = Math.max(Y0, ya - m); y <= Math.min(H - 1, yb + m); y += 1) {
+        let l = 1e9;
+        let r = -1;
+        for (let j = Math.max(Y0, y - k); j <= Math.min(H - 1, y + k); j += 1) { if (left[j] < l) l = left[j]; if (right[j] > r) r = right[j]; }
+        if (r > l) rowCover[y] = cover(y, l, r);
+        rowWidth[y] = right[y] > left[y] ? right[y] - left[y] + 1 : 0;
+      }
+      const bands = (flags) => flags.reduce((n, f, i) => n + (f && (i === 0 || !flags[i - 1]) ? 1 : 0), 0);
+      const dark = [];
+      const notch = [];
+      const darkAt = new Set();
+      const notchAt = new Set();
+      let dip = 0;
+      let step = 0;
+      for (let y = ya; y <= yb; y += 1) {
+        const share = ((bottom - y) / h).toFixed(2);
+        const aroundCover = median(rowCover.slice(y - m, y + m + 1));
+        const aroundWidth = median(rowWidth.slice(y - m, y + m + 1));
+        dark.push(rowCover[y] < 0.5 * aroundCover);
+        notch.push(rowWidth[y] < 0.8 * aroundWidth);
+        if (dark[dark.length - 1]) darkAt.add(share);
+        if (notch[notch.length - 1]) notchAt.add(share);
+        dip += Math.max(0, (aroundCover - rowCover[y]) / Math.max(aroundCover, 1e-6));
+        step += Math.max(0, (aroundWidth - rowWidth[y]) / Math.max(aroundWidth, 1e-6));
+      }
+      const n = dark.length;
+      const share = (flags) => ((100 * flags.filter(Boolean).length) / n).toFixed(1);
+      out.push(`plates ${name}  dark bands ${bands(dark)}, dark rows ${share(dark)} percent of ${n} rows, ripple ${(dip / n).toFixed(3)}${darkAt.size ? `, dark at ${[...darkAt].sort().join(' ')} of the height` : ''}`);
+      out.push(`steps  ${name}  notches ${bands(notch)}, notch rows ${share(notch)} percent, outline ripple ${(step / n).toFixed(3)}${notchAt.size ? `, notches at ${[...notchAt].sort().join(' ')} of the height` : ''}`);
+      const parts = [];
+      for (const s of [0.3, 0.5, 0.7]) {
+        const yc = bottom - s * h;
+        const widths = [];
+        const covers = [];
+        for (let y = Math.round(yc - 0.02 * h); y <= Math.round(yc + 0.02 * h); y += 1) {
+          if (right[y] - left[y] < 1) continue;
+          widths.push((right[y] - left[y] + 1) / h);
+          covers.push(cover(y, left[y], right[y]));
+        }
+        const mean = (list) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
+        parts.push(`at ${s * 100} percent: width ${mean(widths).toFixed(2)}, cover ${mean(covers).toFixed(2)}`);
+      }
+      out.push(`crown  ${name}  height ${h} px (top ${top}, bottom ${bottom}); ${parts.join('; ')}`);
+    }
+
+    function toneOf(name, box) {
+      const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
+      const v = [];
+      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); v.push(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]); }
+      v.sort((a, b) => a - b);
+      out.push(`tone   ${name}  ${[5, 25, 50, 75, 95].map((p) => percentile(v, p).toFixed(1)).join(' / ')} at 5 25 50 75 95 percent; 99 percent ${percentile(v, 99).toFixed(1)}  (box ${box.join(' ')})`);
+    }
+
+    function tiersOf(name, box) {
+      const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
+      const rows = [];
+      for (let y = y0; y < y1; y += 1) { let sum = 0; for (let x = x0; x < x1; x += 1) { const p = at(x, y); sum += 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; } rows.push(sum / (x1 - x0)); }
+      // The slow trend: the mean of the rows within 7.5 percent of the box's height either way.
+      const w = Math.floor((0.15 * rows.length) / 2);
+      let square = 0;
+      let all = 0;
+      for (let i = 0; i < rows.length; i += 1) {
+        let trend = 0;
+        let n = 0;
+        for (let j = Math.max(0, i - w); j <= Math.min(rows.length - 1, i + w); j += 1) { trend += rows[j]; n += 1; }
+        square += (rows[i] - trend / n) * (rows[i] - trend / n);
+        all += rows[i];
+      }
+      out.push(`tiers  ${name}  ${(Math.sqrt(square / rows.length) / (all / rows.length)).toFixed(3)} (row ripple of brightness in the centre band, the slow trend taken out; box ${box.join(' ')})`);
+    }
+
+    function colourOf(name, half, box, crown) {
+      const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
+      // Only places of the crown count, by the rule the plates line has: lit, and greener than the paper beside the tree.
+      const paper = [];
+      for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = half + 6; x < half + 40; x += 2) { const p = at(x, y); paper.push(p[1] - p[2]); }
+      const paperGreen = median(paper);
+      const list = [];
+      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); if (p[1] - p[2] > paperGreen + 5 && (p[0] + p[1] + p[2]) / 3 > 26) list.push([0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2], p[0], p[1], p[2], x, y]); }
+      list.sort((a, b) => a[0] - b[0]);
+      const meanOf = (from, to) => {
+        const sum = [0, 0, 0];
+        const a = Math.floor(list.length * from);
+        const b = Math.max(a + 1, Math.floor(list.length * to));
+        for (let i = a; i < b; i += 1) { sum[0] += list[i][1]; sum[1] += list[i][2]; sum[2] += list[i][3]; }
+        return sum.map((v) => v / (b - a));
+      };
+      const say = (c) => `${c.map((v) => Math.round(v)).join(' ')}, red over green ${(c[0] / c[1]).toFixed(2)}, blue over green ${(c[2] / c[1]).toFixed(2)}`;
+      // Emerald: a place whose green is over 50 and at least 1.6 times its red and 1.6 times its blue, as a share of the crown's box.
+      const [cx0, cy0, cx1, cy1] = crown.map((v) => Math.round(v * k1600));
+      let emerald = 0;
+      for (let y = cy0; y < cy1; y += 1) for (let x = cx0; x < cx1; x += 1) { const p = at(x, y); if (p[1] > 50 && p[1] >= 1.6 * p[0] && p[1] >= 1.6 * p[2]) emerald += 1; }
+      out.push(`colour ${name}  lamp side, crown only: brightness ${list[Math.floor(list.length * 0.5)][0].toFixed(1)} at the middle, ${list[Math.floor(list.length * 0.95)][0].toFixed(1)} at 95 percent; middle tenth ${say(meanOf(0.45, 0.55))}; brightest twentieth ${say(meanOf(0.95, 1))}; emerald ${((100 * emerald) / ((cx1 - cx0) * (cy1 - cy0))).toFixed(2)} percent of the crown's box`);
+      // The split: the brightest twentieth as the body's colour (the middle tenth's, times a number) plus a neutral
+      // light, in linear light (the picture's values taken back through the sRGB curve; the tone curve is not undone).
+      // The best fit over red, green and blue; body is given as its green.
+      const lin = (v) => { const u = v / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      const mid = meanOf(0.45, 0.55).map(lin);
+      const top = meanOf(0.95, 1).map(lin);
+      const mm = mid[0] * mid[0] + mid[1] * mid[1] + mid[2] * mid[2];
+      const m1 = mid[0] + mid[1] + mid[2];
+      const mt = mid[0] * top[0] + mid[1] * top[1] + mid[2] * top[2];
+      const t1 = top[0] + top[1] + top[2];
+      const a = (3 * mt - m1 * t1) / (3 * mm - m1 * m1);
+      const neutral = (t1 - a * m1) / 3;
+      out.push(`split  ${name}  lamp side, linear light: brightest twentieth = body ${(a * mid[1]).toFixed(3)} (green) + neutral ${neutral.toFixed(3)}; green at the middle ${mid[1].toFixed(3)}`);
+      // The terms: each part of the needles' light drawn by itself (npm run look:views -- --only terms, then look:compare),
+      // read at the same places as the whole picture's brightest twentieth and middle tenth, green in linear light.
+      if (name.trim() === 'ours' && Object.keys(terms).length) {
+        const greenOf = (data, from, to) => {
+          const i0 = Math.floor(list.length * from);
+          const i1 = Math.max(i0 + 1, Math.floor(list.length * to));
+          let sum = 0;
+          for (let i = i0; i < i1; i += 1) sum += lin(data[(list[i][5] * W + list[i][4]) * 4 + 1]);
+          return sum / (i1 - i0);
+        };
+        const parts = Object.keys(terms).map((t) => ({ t, top: greenOf(terms[t], 0.95, 1), mid: greenOf(terms[t], 0.45, 0.55) }));
+        const whole = { top: greenOf(px, 0.95, 1), mid: greenOf(px, 0.45, 0.55) };
+        out.push(`terms  ${name}  lamp side, green in linear light, brightest twentieth: ${parts.map((q) => `${q.t} ${q.top.toFixed(3)}`).join(', ')}; their sum ${parts.reduce((v, q) => v + q.top, 0).toFixed(3)}, the whole ${whole.top.toFixed(3)}`);
+        out.push(`terms  ${name}  lamp side, green in linear light, middle tenth: ${parts.map((q) => `${q.t} ${q.mid.toFixed(3)}`).join(', ')}; their sum ${parts.reduce((v, q) => v + q.mid, 0).toFixed(3)}, the whole ${whole.mid.toFixed(3)}`);
+      }
+    }
+
+    function palestOf(name, box) {
+      const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
+      const green = [];
+      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); if (p[1] > p[2]) green.push(p); }
+      const values = green.map((p) => Math.max(p[0], p[1], p[2])).sort((a, b) => a - b);
+      const from = percentile(values, 99);
+      const sum = [0, 0, 0, 0];
+      for (const p of green) if (Math.max(p[0], p[1], p[2]) >= from) { sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2]; sum[3] += 1; }
+      out.push(`palest ${name}  ${[0, 1, 2].map((i) => Math.round(sum[i] / Math.max(1, sum[3]))).join(' ')} (the palest 1 percent of the crown's box, from value ${Math.round(from)})`);
+    }
+
+    const half = Math.floor(W / 2);
+    crownOf('T1  ', 0, half - 2);
+    crownOf('ours', half + 2, W);
+    tiersOf('T1  ', [330, 300, 480, 800]);
+    tiersOf('ours', [1125, 300, 1275, 800]);
+    toneOf('T1  ', [330, 300, 480, 800]);
+    toneOf('ours', [1125, 300, 1275, 800]);
+    // The lamp's side and the far side of each crown, one box each.
+    toneOf('T1   lamp side', [230, 380, 330, 700]);
+    toneOf('T1   far side ', [430, 380, 530, 700]);
+    toneOf('ours lamp side', [1030, 380, 1130, 700]);
+    toneOf('ours far side ', [1230, 380, 1330, 700]);
+    colourOf('T1  ', 0, [230, 380, 330, 700], [221, 320, 591, 788]);
+    colourOf('ours', half + 2, [1030, 380, 1130, 700], [1021, 320, 1391, 788]);
+    palestOf('T1  ', [221, 320, 591, 788]);
+    palestOf('ours', [1021, 320, 1391, 788]);
+    return out;
+  }, { src: 'data:image/jpeg;base64,' + readFileSync(file).toString('base64'), termSrc });
+  console.log(`look:crown ${file.slice(root.length + 1)}`);
+  for (const line of lines) console.log(line);
+} finally {
+  await browser.close();
+}

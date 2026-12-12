@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
-import { buildLivingRoom, LEVEL_LAMPS_OUT } from '../src/world/rooms/living';
+import { adaptOf, buildLivingRoom, LEVEL_LAMPS_OUT } from '../src/world/rooms/living';
+import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
 import settingsText from '../src/world/rooms/roomSettings.ts?raw';
@@ -156,13 +157,46 @@ describe('the four names the scene calls on any room', () => {
   it('move the layers of the real room: the clock, the glow of the tree, the lamps by share and by level alike', () => {
     const room = buildLivingRoom(roomPlan('living'));
     room.setTime(3.25);
-    const glow = new THREE.Color(1, 0.8, 0.5);
+    // The room's colour for the glow was set under the warm white strand: the settings hold that strand's mean
+    // colour as the scene hands it, and under it the room is lit with its own colour to the last place.
+    const tree = roomSettings.living.layers.tree;
+    const warm = new THREE.Color(STANDIN_SET_COLOURS.warm![0]!);
+    expect(tree.strand).toEqual([warm.r, warm.g, warm.b]);
+    const glow = warm.clone();
     room.setTreeGlow(0.6, glow);
     expect(room.layers().tree).toBe(0.6);
-    // The caller reuses its colour object: the room copied it and does not follow it.
+    // The caller reuses its colour object: the room took its numbers and does not follow it.
     glow.setRGB(0, 0, 1);
     const kept = (room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial;
-    expect((kept.uniforms.uTreeCol!.value as THREE.Vector3).toArray()).toEqual([1, 0.8, 0.5]);
+    const drawn = (): number[] => (kept.uniforms.uTreeCol!.value as THREE.Vector3).toArray();
+    expect(drawn()).toEqual([0.75, 0.57, 0.42]);
+    expect(drawn()).toEqual([...tree.colour]);
+    // Any other strand shifts the room's colour by its own against warm white, a channel, to the power 0.3: a cool
+    // white strand leaves the plaster near neutral, not blue, and a plain blue one gives blue alone.
+    expect(tree.follow).toBe(0.3);
+    const cool = new THREE.Color(STANDIN_SET_COLOURS.cool![0]!);
+    room.setTreeGlow(0.6, cool);
+    for (const [i, value] of [0.6763015372, 0.6762735011, 0.7555104824].entries()) expect(drawn()[i]).toBeCloseTo(value, 9);
+    room.setTreeGlow(0.6, new THREE.Color(0, 0, 1));
+    expect(drawn()[0]).toBe(0);
+    expect(drawn()[1]).toBe(0);
+    expect(drawn()[2]).toBeCloseTo(0.7555104824, 9);
+    // No channel goes above the strand's own strongest: a dim strand dims the room and keeps its hue.
+    for (const set of Object.values(STANDIN_SET_COLOURS)) {
+      const mean = new THREE.Color(0, 0, 0);
+      for (const c of set) mean.add(new THREE.Color(c));
+      mean.multiplyScalar(1 / set.length);
+      room.setTreeGlow(1, mean);
+      expect(Math.max(...drawn())).toBeLessThanOrEqual(Math.max(mean.r, mean.g, mean.b) + 1e-12);
+    }
+    room.setTreeGlow(0.6, new THREE.Color(0.9, 0.9, 0.9));
+    const bright = drawn();
+    expect(Math.max(...bright)).toBeLessThan(0.9);
+    room.setTreeGlow(0.6, new THREE.Color(0.05, 0.05, 0.05));
+    expect(Math.max(...drawn())).toBeCloseTo(0.05, 12);
+    expect(drawn()[0]! / drawn()[2]!).toBeCloseTo(bright[0]! / bright[2]!, 9);
+    expect(drawn()[1]! / drawn()[2]!).toBeCloseTo(bright[1]! / bright[2]!, 9);
+    room.setTreeGlow(0.6, warm);
     // Lights out: the lamps go to nothing and the strand glows on.
     room.setLamps(0);
     expect(room.layers().lamps).toBe(0);
@@ -176,6 +210,87 @@ describe('the four names the scene calls on any room', () => {
     room.setLamps(2);
     expect(room.layers().lamps).toBe(1);
     room.dispose();
+  });
+});
+
+describe('the room weighs its baked layers by the tree\'s glow', () => {
+  const uniformsOf = (room: ReturnType<typeof buildLivingRoom>): THREE.ShaderMaterial['uniforms'] =>
+    ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+  const colour = new THREE.Color(1, 0.7, 0.4);
+
+  it('holds the three approved states: the tree lit with the lamps on, the tree lit with the lamps out, the tree dark', () => {
+    const baked = roomSettings.living.baked;
+    // The weights with the tree lit are those the lit and the lights out pictures were tuned at.
+    expect(baked.gain).toEqual({ fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 });
+    // The weights with the tree dark, and the lamps' light off the ceiling and the walls that comes with them.
+    expect(baked.gainDark).toEqual({ fire: 1.1, lamps: 0.22, window: 1.2 });
+    expect(baked.fillDark).toEqual({ down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] });
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    // The tree's own layer keeps one gain.
+    expect((u.uSheetGainDark!.value as THREE.Vector4).y).toBe((u.uSheetGain!.value as THREE.Vector4).y);
+    // Lit, lamps on: the whole strand at rest, and above it where a shot lifts the bulbs.
+    room.setLamps(1);
+    room.setTreeGlow(1, colour);
+    expect(u.uAdapt!.value).toBe(1);
+    room.setTreeGlow(1.4, colour);
+    expect(u.uAdapt!.value).toBe(1);
+    // Lit, lamps out: the lamps go to nothing and the weights stay those of the lit tree.
+    room.setLamps(0);
+    room.setTreeGlow(1, colour);
+    expect(u.uAdapt!.value).toBe(1);
+    expect(u.uLamps!.value).toBe(0);
+    // Bare: no strand, or none of it drawn.
+    room.setLamps(1);
+    room.setTreeGlow(0, colour);
+    expect(u.uAdapt!.value).toBe(0);
+    expect(u.uLamps!.value).toBe(1);
+  });
+
+  it('runs on the same curve as the tree\'s own light between the two ends, so no place dips on the way', () => {
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    for (let i = 0; i <= 100; i++) {
+      const strength = i / 100;
+      room.setTreeGlow(strength, colour);
+      // The tree's light on the room and the weights of the other layers: one number, one curve.
+      expect(u.uAdapt!.value).toBe(u.uTree!.value);
+      expect(u.uAdapt!.value).toBe(strength);
+    }
+    // The room's drawing knows the glow by these two names and no third.
+    const names = [...new Set([...livingText.matchAll(/uniform [a-z0-9]+ ([^;]+);/g)].flatMap((m) => m[1]!.split(',').map((n) => n.trim())))];
+    expect(names).toContain('uTree');
+    expect(names).toContain('uAdapt');
+    expect(names.filter((n) => /glow|adapt/i.test(n))).toEqual(['uAdapt']);
+  });
+
+  it('moves one way between them as the glow grows, and never turns back', () => {
+    expect(adaptOf(0)).toBe(0);
+    expect(adaptOf(1)).toBe(1);
+    expect(adaptOf(-0.5)).toBe(0);
+    expect(adaptOf(3)).toBe(1);
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    const { gain, gainDark } = roomSettings.living.baked;
+    let last = -1;
+    let lastLamps = gainDark.lamps + 1;
+    for (let i = 0; i <= 240; i++) {
+      const strength = (i / 240) * 1.2;
+      room.setTreeGlow(strength, colour);
+      const adapt = u.uAdapt!.value as number;
+      expect(adapt).toBe(adaptOf(strength));
+      expect(adapt).toBeGreaterThanOrEqual(last);
+      // The lamps' weight as the room draws it: from the dark tree's down to the lit tree's, never back up.
+      const lamps = gainDark.lamps + (gain.lamps - gainDark.lamps) * adapt;
+      expect(lamps).toBeLessThanOrEqual(lastLamps);
+      expect(lamps).toBeGreaterThanOrEqual(gain.lamps);
+      last = adapt;
+      lastLamps = lamps;
+    }
+    expect(last).toBe(1);
+    // The room draws these weights and no others: one mix of the two sets by the one value.
+    expect(livingText).toContain('vec4 gain = mix(uSheetGainDark, uSheetGain, uAdapt);');
+    expect(livingText).not.toMatch(/uSheetGain\.[xyzw]/);
   });
 });
 

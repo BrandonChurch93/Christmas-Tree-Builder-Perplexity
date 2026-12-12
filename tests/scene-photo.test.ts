@@ -2,18 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import type { Design } from '../src/app/design';
 import {
-  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, HERO_TREE_SHARE, HERO_TRUNK_AT, PHOTO_TREE_SHARE, PHOTO_WHOLE_ROOM, TOPPER_ROOM,
+  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, HERO_EYE, HERO_TREE_SHARE, HERO_TRUNK_AT, PHOTO_TREE_SHARE, PHOTO_WHOLE_ROOM, TOPPER_ROOM,
   framePhoto, photoGuide, placeInFrame, type PhotoRect, type PhotoWhole,
 } from '../src/scenes/framing';
 import { createBlockout, viewCamera } from '../src/scenes/blockout';
 import { firstView, themeDesign } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
 import { photoWholeOf } from '../src/scenes/whole';
+import { pickLayout } from '../src/ui/layout';
 import { STAND, baseEdge, baseProfile, packGifts, topperBox } from '../src/world/trim/standin';
 
 const config = loadConfig();
 const shapeOf = (f: { width: number; height: number }): number => f.width / f.height;
 const H = 2.286;
+/** A window where the view stands above a sheet: the layout's own call says so. */
+const upright = (win: { width: number; height: number }): boolean => pickLayout(win.width, win.height).layout === 'sheet';
 const windows = [{ width: 1920, height: 1080 }, { width: 390, height: 844 }, { width: 834, height: 1194 }, { width: 1440, height: 900 }];
 
 /** Where a point of the world stands in the rectangle, as shares of its width and height. */
@@ -56,7 +59,8 @@ describe('photo mode framing', () => {
         expect(inRect(win, rect, cam, [0, 0, little.floor]).y).toBeLessThan(1 - FRAME_MARGIN);
         // The camera stands where the hero's stands: only its lens is longer.
         expect(cam.position[2]).toBeCloseTo(framePhoto(win, photoGuide(win, shapeOf(config.formats.square)), height).position[2], 9);
-        expect(cam.target[1]).toBeCloseTo(height / 2 + EYE_ABOVE_MIDDLE, 9);
+        // One eye a window: above a sheet the view's own, 0.107 m over the tree's middle; in landscape the one eye.
+        expect(cam.target[1]).toBeCloseTo(upright(win) ? height / 2 + EYE_ABOVE_MIDDLE : HERO_EYE, 9);
       }
     }
   });
@@ -199,20 +203,22 @@ describe('photo mode framing', () => {
         expect(top.y).toBeCloseTo(1 - floor.y, 6);
         expect(left.x).toBeGreaterThan(0);
         expect(right.x).toBeLessThan(1);
-        expect(cam.target[1]).toBeCloseTo(H / 2 + EYE_ABOVE_MIDDLE, 9);
+        expect(cam.target[1]).toBeCloseTo(upright(win) ? H / 2 + EYE_ABOVE_MIDDLE : HERO_EYE, 9);
         expect(back).toBeGreaterThan(FLOOR_RADIUS);
       }
     }
   });
 
   it('shows in the guide what a picture of the guide alone shows, and keeps the visitor\'s tilt and closeness', () => {
-    const win = { width: 1440, height: 900 };
-    for (const f of [config.formats.hd, config.formats.square, config.formats.tall]) {
+    // In a landscape window and in an upright one: the picture of the guide alone is drawn in a window that is the
+    // guide, and is told the window the visitor stands in, so it is seen from that window's eye.
+    for (const win of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) for (const f of [config.formats.hd, config.formats.square, config.formats.tall]) {
       const rect = photoGuide(win, shapeOf(f));
       const inWindow = framePhoto(win, rect, H);
-      const alone = framePhoto({ width: f.width, height: f.height }, { x: 0, y: 0, width: f.width, height: f.height }, H);
+      const alone = framePhoto({ width: f.width, height: f.height }, { x: 0, y: 0, width: f.width, height: f.height, standing: win }, H);
       expect(alone.position).toEqual(inWindow.position);
       expect(alone.target).toEqual(inWindow.target);
+      expect(alone.target[1]).toBeCloseTo(upright(win) ? H / 2 + EYE_ABOVE_MIDDLE : HERO_EYE, 9);
       for (const p of [[0, 0, 0], [0.4, 1.2, 0.3], [-0.6, H, -0.2]] as [number, number, number][]) {
         const a = inRect(win, rect, inWindow, p);
         const b = placeInFrame(alone, shapeOf(f), p);
@@ -225,7 +231,7 @@ describe('photo mode framing', () => {
       const whole: PhotoWhole = { above: 0.15, floor: 0.87 };
       const dressed = viewCamera(H, { tilt: 0, closer: 0 }, win, rect, whole);
       expect(dressed).toEqual(framePhoto(win, rect, H, whole));
-      const dressedAlone = framePhoto({ width: f.width, height: f.height }, { x: 0, y: 0, width: f.width, height: f.height }, H, whole);
+      const dressedAlone = framePhoto({ width: f.width, height: f.height }, { x: 0, y: 0, width: f.width, height: f.height, standing: win }, H, whole);
       const c = inRect(win, rect, dressed, [0.4, 1.2, 0.3]);
       const e = placeInFrame(dressedAlone, shapeOf(f), [0.4, 1.2, 0.3]);
       expect(c.x).toBeCloseTo(e.x, 6);
@@ -235,5 +241,9 @@ describe('photo mode framing', () => {
       expect(near.shift).toEqual(inWindow.shift);
       expect(near.position[2]).toBeLessThan(inWindow.position[2]);
     }
+    // With no window to stand in, a picture is seen from the eye of its own shape: an upright one from the sheet's.
+    const eyeOf = (f: { width: number; height: number }): number => framePhoto(f, { x: 0, y: 0, width: f.width, height: f.height }, H).target[1];
+    expect(eyeOf(config.formats.hd)).toBe(HERO_EYE);
+    expect(eyeOf(config.formats.tall)).toBeCloseTo(H / 2 + EYE_ABOVE_MIDDLE, 9);
   });
 });

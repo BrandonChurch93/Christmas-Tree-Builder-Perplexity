@@ -455,7 +455,8 @@ export function installApi(parts: ApiParts): CtbApi {
       const before = { size: renderer.size, window: scene.window ?? null, photo: scene.photoFrame ?? null, css: [canvas.style.width, canvas.style.height] as const };
       renderer.setSize(size.width, size.height);
       scene.setWindow({ width: size.width, height: size.height });
-      scene.setPhotoFrame({ x: 0, y: 0, width: size.width, height: size.height });
+      // Seen from the eye of the window the visitor stands in: an upright window's own, where the picture is taken there.
+      scene.setPhotoFrame({ x: 0, y: 0, width: size.width, height: size.height, ...(before.window ? { standing: before.window } : {}) });
       scene.fixedCamera = null;
       if (driver) scene.film = null;
       try {

@@ -211,7 +211,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Bars 19.1 to 21.1, frames 1080 to 1200 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
 - Way in: Cut on the downbeat.
 - Lens: 24 mm at f/2.8 (45.7 degrees tall, lens opening 8.6 mm).
-- Move: Low orbit, 0.3 m above the floor, the camera travelling to its right through about 50 degrees.
+- Move: Low orbit, 0.3 m above the floor, the camera travelling to its right through 45 degrees, clear of the armchair and the hearth.
 - Framing: The tree from below its lowest branches to its top, presents sliding past the lens in the foreground.
 - Focus: On the lower third of the tree. The presents nearest the lens stay soft.
 - Shows: The finished tree from below, lights and ornaments turning past, showing two of the light motions: Chase, then Twinkle.

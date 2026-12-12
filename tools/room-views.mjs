@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--set name=values;name=values]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values] [--strand cool] [--glow 0.5]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -51,12 +51,18 @@ const { hearthCamera, withRoom } = await withModules(async (load) => {
  * The scene cannot leave the tree out, so the room alone is seen from beside the tree, looking away from it.
  */
 export const VIEWS = [
+  // The lens read off S1e (the plan branch): it stands at the front left and looks into the corner where the tree stands.
+  { id: 'corner', key: 'S1e', ...same('hero'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e' },
+  { id: 'corner-out', key: 'S1-out', ...same('out'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e, lights out' },
+  { id: 'corner-bare', key: 'S1-bare', ...same('bare'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e, the tree bare and dark' },
   { id: 'hero', key: 'S1e', ...same('hero'), note: 'the hero wide, the first view of the scene' },
   { id: 'bare', key: 'S1-bare', ...same('bare'), note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
-  { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: withRoom(cam([1.05, 1.5, 1.5], [1.275, 1.5, -1.2], 40)), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
+  // The window stands in the right wall (plan z 2.2 to 3.3, sill 0.55, head 2.3) since the plan followed S1e. This
+  // lens stands 3.3 m in from that wall, square to it, at the window's middle.
+  { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: withRoom(cam([-2.3, 1.43, 1.1], [1.0, 1.43, 1.1], 40)), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
 ];
 
 if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
@@ -67,6 +73,12 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   // --set uSheetGain=1,0,0,0;uFireReach=1,2,0.1 tries values on the room's uniforms for this run only. What is kept
   // is written into src/world/rooms/roomSettings.ts by hand.
   const tries = (arg('set', '') || '').split(';').filter(Boolean).map((t) => { const [name, v] = t.split('='); return { name, values: v.split(',').map(Number) }; });
+  // --size 1080x1920 draws every view asked for at that size and not at its own, to see one view at the film's sizes.
+  const sized = arg('size', '') ? arg('size', '').split('x').map(Number) : null;
+  // --strand cool draws every view asked for under that colour set of the lights and not under the design's own
+  // (warm white), to see what a strand of another colour does to the room.
+  const strand = arg('strand', '');
+  const glow = arg('glow', '') === '' ? null : Number(arg('glow', ''));
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
   const stale = staleDist();
@@ -79,9 +91,20 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   try {
     for (const v of VIEWS) {
       if (only && !only.includes(v.id)) continue;
-      const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
+      const size = sized ? { width: sized[0], height: sized[1] } : { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
       // The room's baked light sheets load after the page opens: wait until none is still on its way.
       await cap.page.waitForFunction(() => !window.__CTB_ROOM_LIGHT || window.__CTB_ROOM_LIGHT.pending === 0, { timeout: 15000 }).catch(() => {});
+      if (glow !== null) {
+        // --glow 0.5 holds the room's side of the tree's glow at that strength of the strand for this run only: the
+        // room's light is drawn as under half the strand, while the tree in the picture keeps all its bulbs.
+        await cap.page.evaluate((g) => {
+          const u = window.__CTB_ROOM_UNIFORMS;
+          if (!u) throw new Error('the room has no uniforms to set: is the switch on');
+          const t = Math.min(1, Math.max(0, g));
+          Object.defineProperty(u.uTree, 'value', { get: () => g, set: () => {}, configurable: true });
+          Object.defineProperty(u.uAdapt, 'value', { get: () => t, set: () => {}, configurable: true });
+        }, glow);
+      }
       if (tries.length) {
         await cap.page.evaluate((tries) => {
           const u = window.__CTB_ROOM_UNIFORMS;
@@ -95,15 +118,19 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         }, tries);
       }
       const started = Date.now();
-      const result = await cap.page.evaluate(({ v, size, tier }) => {
+      const result = await cap.page.evaluate(({ v, size, tier, strand, windowed }) => {
         const api = window.__CTB;
         api.setFormat(size);
+        // With a size asked for (--size, the formats) the scene is told its window too, so that a view with no camera
+        // of its own is framed as the app frames it at that size. The study views at their own sizes keep the framing
+        // of the look unit's views of the same names, so that the two can still be laid over each other.
+        if (windowed) api.setWindow(size);
         api.setDiagnostic('final');
         api.setTheme('classic');
-        if (v.design) api.setDesign({ ...api.info().design, ...v.design });
+        if (v.design || strand) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}) });
         api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
         return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
-      }, { v, size, tier });
+      }, { v, size, tier, strand, windowed: Boolean(sized) });
       const file = join(dir, `${v.id}.png`);
       await savePng(cap.page, file);
       const seconds = (Date.now() - started) / 1000;

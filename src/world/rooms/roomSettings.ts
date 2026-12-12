@@ -43,7 +43,7 @@ export const roomSettings = {
     /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
     beyondFront: 4.5,
     /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. */
-    firebox: { depth: 0.4, sootFrom: 0.45 },
+    firebox: { depth: 0.4, sootFrom: 0.2 },
     /**
      * The fieldstone of the hearth, laid dry. A course's height and a stone's length, from and to; the width of a
      * joint; how far a stone stands out of the wall and how much its middle bulges past that; the points round a
@@ -53,53 +53,95 @@ export const roomSettings = {
     stone: {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
-      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.025 } as StoneRule,
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.04, coursed: { height: [0.17, 0.3], width: [0.11, 0.62], joint: [0.012, 0.022], move: 0.035, arc: 3, lintel: [0.5, 0.14], tall: 0.4 } } as StoneRule,
       flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
       /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
-      shade: [0.78, 0.44] as [number, number],
+      shade: [0.62, 0.8] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
-      relief: 0.034,
+      relief: 0.028,
       /** A stone's own share of that: the least, and how much more the most. */
-      proud: [0.6, 0.8] as [number, number],
+      proud: [0.75, 0.5] as [number, number],
       /** A wall stone's rough face: how far a bump rises or sinks (metres; 0 leaves the face flat), the size of a
        * bump (metres), how many rings of points carry it, and how much a hollow darkens. */
-      rough: 0,
-      roughGrain: 0.065,
+      rough: 0.009,
+      roughGrain: 0.11,
       roughRings: 5,
       roughShade: 0.12,
       /** How sharp the step between two planes of a rough face is: 1 is a round bump, more is a cleft step. */
-      roughStep: 1,
+      roughStep: 3.5,
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.006,
       reliefFlat: 0.012,
-      bulge: 0.1,
+      bulge: 0.02,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
       edge: [0.004, 0.016],
       /** How much a stone's face leans its own way. */
-      tilt: 0.22,
+      tilt: 0.34,
       /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
-      jointDark: 0.4,
-      jointColour: [0.15, 0.13, 0.105] as Rgb,
+      jointDark: 0.5,
+      jointColour: [0.2, 0.165, 0.125] as Rgb,
       tones: [
-        [0.3, 0.285, 0.27], [0.34, 0.275, 0.2], [0.3, 0.19, 0.12], [0.21, 0.2, 0.19], [0.38, 0.33, 0.27], [0.26, 0.24, 0.2],
+        [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
+        [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
       ] as readonly Rgb[],
     },
-    /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
+    /** The armchair, metres: the feet's height, the seat cushion from and to, the arms' width and top, the back's
+     * depth, how round its edges are, and where along the back the throw lies (from and to). turn is how far
+     * its seat is turned toward the hearth, degrees, 0 not at all; own is its own size along and across when it is
+     * turned (the plan's box must hold it: at 45 degrees a 0.84 chair needs 1.19 m). */
+    /** shine: how much of the lamps', the fire's and the tree's shine the leather keeps once the bake lights it. */
+    armchair: { shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.03, 0.44] as [number, number] },
+    /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
+     * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
-    curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
+    /** deep: how far the deepest fold stands off the wall; fold: how wide one fold is; keep: the reach round the
+     * trunk the cloth stays out of (the gifts' 0.966 m and a little more), which thins the folds near the tree. */
+    /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
+    /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
+     * the share a flank turned from the light keeps (one turned to it keeps all); valley, how dark the valley of
+     * a fold is against its ridge under any light. */
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.5 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
-      /** How much of each baked layer the room takes. */
-      gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 },
+      /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
+       * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
+      treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
+      /** The lamps are baked apart, each at its whole light, and packed into the lamps' sheet by these shares, in
+       * the lamps' order: a share is weighed on the table without a new bake. The lamp near the right wall stands
+       * 0.6 m from it and burnt out the plaster and the drape beside it; it is weakened here and stays where it is
+       * in the room. */
+      lampShare: [1, 0.1] as readonly number[],
+      /** The half of the room the lens stands in, which is never drawn. In the bake only it is closed: plain walls,
+       * floor and ceiling in the room's own colours, so far past the open front (metres), so that the light a
+       * real room sends back from there is not lost. It may hold one soft warm lamp of its own, baked apart and
+       * packed into the lamps' sheet by its share; 0 leaves it out. */
+      unseen: { depth: 4.5, lamp: { at: [2.75, 1.6, 8.1] as [number, number, number], colour: [1, 0.8, 0.57] as Rgb }, share: 0 },
+      /** How much of each baked layer the room takes while the tree is lit (its whole strand at its steady glow). */
+      gain: { fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 },
+      /** The same with the tree dark. The three approved pictures (lit, lights out, bare) are each exposed for
+       * itself, so the room weighs the lamps, the fire and the window by the tree's glow as an eye adapts, moving
+       * one way from these to those above as the glow grows. The tree's own layer keeps its one gain. */
+      gainDark: { fire: 1.1, lamps: 0.22, window: 1.2 },
+      /** STOPGAP, not the bare state done: a light made by rule that stands until the lamps' layer is baked with
+       * lamps that throw upward, and is struck then.
+       * With the tree dark, the lamps' light come back off the ceiling and the walls, which the bake's lamps (they
+       * throw downward) do not hold: on what looks down (the ceiling, at the back wall, the share of it left toward the front of the room and how far from the back wall that is reached, metres), on what
+       * stands upright, on what looks up, and its colour.
+       * It leaves as the tree's glow comes up, by the same path as the gains. */
+      fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] as Rgb },
+      /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
+       * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
+       * is less and wider. Of the window's light it keeps this share. */
+      ceiling: { tree: 1, pivot: 0.31, power: 0.25, window: 0.3 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
-      fireReach: [50, 60, 1] as [number, number, number],
+      fireReach: [1.0, 2.4, 0.12] as [number, number, number],
       /** The colour of the fire's baked light; none takes the fire layer's own colour at full red. */
-      fireColour: null as Rgb | null,
+      fireColour: [1, 0.5, 0.2] as Rgb | null,
       /** A tint on the lamps' baked light, which carries the lamps' own colours. */
-      lampTint: [1, 1, 1] as Rgb,
+      lampTint: [1, 1.05, 1.3] as Rgb,
     },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
     layers: {
@@ -113,13 +155,13 @@ export const roomSettings = {
         down: [0.19, 0.155, 0.115] as Rgb,
       },
       fire: {
-        /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
-        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
+        /** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
+        brickRoom: 0.12,
         /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
-/** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
-        brickRoom: 1,
-                lowWithLampsOut: 1,
-        onBrick: 0.07,
+        lowWithLampsOut: 0.08,
+        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
+        onBrick: 0.3,
+        /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
         colour: [1.5, 0.5, 0.12] as Rgb,
@@ -136,7 +178,20 @@ export const roomSettings = {
       tree: {
         /** The tree's glow, from this height on the trunk line. */
         height: 1.0,
-        colour: [0.75, 0.56, 0.3] as Rgb,
+        colour: [0.75, 0.57, 0.42] as Rgb,
+        /** The warm white strand's mean colour as the scene hands it (bulb colour ffb469 in the working colour
+         * space): the strand the colour above was set under. A strand of this colour lights the room with the
+         * colour above. follow: the power the strand's colour against warm white is raised to, a channel; 1 would
+         * turn a cool white strand's plaster blue (blue times seven), 0.3 leaves it near neutral. */
+        strand: [1, 0.45641102317066595, 0.1412632911304446] as Rgb,
+        follow: 0.3,
+        /** How much of the tree's glow the things that are not in the baked sheets take (the books, the mantel),
+         * by a rule: 1 is the glow as it was. The armchair takes the baked light of its own box instead. */
+        onThings: 1,
+        /** The tree's glow that has bounced round the room, for the same things: a share of the tree's baked
+         * layer, weighed by the tree's gain. Read off the sheet on the one face beside the books that is turned
+         * from the tree (the chimney breast's left cheek, 0.010 to 0.014). */
+        bounce: 0.01,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
@@ -145,13 +200,13 @@ export const roomSettings = {
     underTree: { dark: 0.6, reach: 0.75 },
     surfaces: {
       plaster: [0.5, 0.45, 0.38] as Rgb,
-      ceiling: [0.55, 0.52, 0.47] as Rgb,
+      ceiling: [0.4, 0.36, 0.315] as Rgb,
       /** The dark wood floor: its brown, the width of a board, how shiny it is. */
       floor: [0.062, 0.034, 0.02] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
       floorSheen: 0.09,
       /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
-      floorSheenOf: [1, 0.25, 1] as Rgb,
+      floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
       board: 0.13,
       floorGloss: 0.8,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
@@ -161,11 +216,13 @@ export const roomSettings = {
       brick: [0.34, 0.25, 0.16] as Rgb,
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
-      leather: [0.07, 0.024, 0.011] as Rgb,
-      rug: [0.1, 0.03, 0.025] as Rgb,
-      rugBlue: [0.04, 0.06, 0.13] as Rgb,
+      leather: [0.09, 0.04, 0.021] as Rgb,
+      rug: [0.28, 0.15, 0.15] as Rgb,
+      rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
-      linen: [0.36, 0.32, 0.27] as Rgb,
+      linen: [0.42, 0.375, 0.325] as Rgb,
+      /** The throw over the armchair's back, cream wool (a stand-in). */
+      knit: [0.5, 0.44, 0.34] as Rgb,
     },
     /**
      * A bookcase: the thickness of a side and of a shelf board, the height of the cupboard under the shelves, the
@@ -176,6 +233,10 @@ export const roomSettings = {
       side: 0.035,
       board: 0.03,
       cupboard: 0.92,
+      /** The cupboard's doors (stand-ins): about how wide one is, how wide its frame is, and the knob's colour. */
+      door: 0.46,
+      rail: 0.055,
+      knob: [0.5, 0.33, 0.1] as Rgb,
       shelves: 4,
       gaps: 0.07,
       thick: [0.022, 0.05],
@@ -186,6 +247,9 @@ export const roomSettings = {
         [0.03, 0.045, 0.09], [0.3, 0.26, 0.19], [0.05, 0.04, 0.035],
       ] as readonly Rgb[],
     },
+    /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
+     * the two sashes), and how tall the meeting rail between the sashes is, metres. */
+    panes: { across: 4, rows: 4, rail: 0.056 },
     /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. */
     outside: {
       skyHigh: [0.012, 0.03, 0.1] as Rgb,
@@ -202,8 +266,8 @@ export const roomSettings = {
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
       /** The flame's size with the lamps on and with them out, as a share of its own size: 1 and 1 leave it as it was. */
-      full: 1,
-      low: 1,
+      full: 1.35,
+      low: 0.55,
     },
     /**
      * The mantel's candles, stand-ins: a strength of 0 is no candles. Where they stand along the mantel (0 its left
@@ -211,14 +275,26 @@ export const roomSettings = {
      * reaches in metres, its colour on the stone, and the colour of the flame itself.
      */
     candles: {
-      strength: 0,
+      strength: 1,
       along: [0.1, 0.27, 0.73, 0.9],
       high: 0.17,
       out: 0.02,
-      reach: 0.22,
-      colour: [0.5, 0.3, 0.13] as Rgb,
+      reach: 0.3,
+      colour: [1.0, 0.55, 0.2] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
+      /** The glass round a candle: its radius, its height, how much of it shows (0 to 1); and its colour. */
+      glass: [0.042, 0.2, 0.07] as [number, number, number],
+      glassColour: [0.9, 0.8, 0.6] as Rgb,
     },
+    /** The mantel, a rough beam (stand-in): how round its edges are, metres; its checks, each from and to along the
+     * beam and how far up its face, as shares. */
+    mantel: { round: 0.014, checks: [[0.06, 0.2, 0.3], [0.31, 0.52, 0.62], [0.6, 0.7, 0.25], [0.74, 0.93, 0.7], [0.4, 0.47, 0.85]] as [number, number, number][] },
+    /** The garland on the mantel (stand-in): how many sprigs, a sprig's thickness and length, how far it sags out
+     * over the beam's front at its middle, how far the tail hangs at the left end and at the right (the right one
+     * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
+    garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
+    /** The wood stack (stand-in): a log's radius, metres. */
+    woodStack: { log: 0.05 },
   },
 } as const;
 

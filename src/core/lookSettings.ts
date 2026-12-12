@@ -68,11 +68,15 @@ export const lookSettings = {
      * silver is the share of the far shoots' silver a forked tree keeps: its shoots are seen broader.
      * needles is how much of a full shoot's needle size a short shoot keeps (1 all of it, 0 it shrinks with its
      * length); stem is the tan of a young stem on a far shoot and stemShows how much of it shows.
+     * thinTop makes the young shoots of the top thin: from which share of the height to which their needles grow
+     * shorter, to what share, and the share of that the leader's own needles keep.
+     * over is what a forked tree's growth sets otherwise than the even growth's: limbs that rise more and straighter,
+     * limbs between the whorls as long as the whorls' own and up to the top, the bend under a limb's weight only low down.
      * tint is what the needle greens are multiplied by on a forked tree (warmer: less blue), pale the colour of
      * the silver under sides there (a soft grey green, not white).
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.3, reach: [-0.22, 0.2], liftSway: 20, whorl: 0.6, roll: 25, betweenAt: [0.1, 0.9], foot: { below: 0.22, longer: 0.16, down: 22, edge: 0.127 }, between: 5, silver: 0.5, tint: [1.06, 1.15, 0.84] as Rgb, pale: [0.31, 0.35, 0.27] as Rgb, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.3, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.1, lift: [35, 58] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: -0.1, down: 36, edge: 0.12, few: 1.3, sway: 0.45 }, betweenTop: 0.75, between: 7, leaderTip: 0.07, bud: [0.014, 0.0045], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.75 }, over: { outlineBy: [[0.1, 0.18], [0.2, 0.256], [0.3, 0.244], [0.383, 0.202], [0.559, 0.148], [0.735, 0.106], [0.86, 0.06], [0.9, 0.02], [1, 0.012]], lift: [4, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], hangWithin: 1, hangAbove: 0.16, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.38, 0.46, 0.42] as Rgb, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
     forked: true,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
@@ -106,7 +110,7 @@ export const lookSettings = {
       parts: 6,
       bareLeader: true,
       leaderTwig: 0.7,
-      leaderBare: 0.3,
+      leaderBare: 0,
       leaderShoots: 0,
       leaderSplay: 0.8,
       betweenBelow: 0.8,
@@ -134,6 +138,8 @@ export const lookSettings = {
       limbInside: [0.08, 0.35],
       skirtEdge: 0.176,
       hangOutside: 0.5,
+      /** How far inside the tips of the branches the strand's wire lies on this tree, in metres (the kit: pushed into the tree by a set depth). */
+      strandInset: 0.05,
       hangOnTwigs: true,
     },
     /** The bark of the limbs and the trunk: its two browns, how dark it is deep in the crown, how rough it is. */
@@ -146,6 +152,8 @@ export const lookSettings = {
       /** The share of a light that still reaches a limb where the crown hides the light, so a limb shows in a dark gap. */
       innerLit: 0.14,
       rough: 0.9,
+      /** Under the lowest limbs the trunk stands clear of the needles: over how many metres below the lowest whorl the crown's shade ends, and how much of it ends. */
+      clear: { over: 0.03, share: 0.85 },
     },
     /**
      * Needle sizes in metres, set from T1c and M1: a needle about 10 times as long as it is wide and about 7 times
@@ -331,7 +339,7 @@ export const lookSettings = {
      * box blocks, how many boxes a line skips before it counts twigs (a twig does not shade itself), and the
      * blocking past which a line is taken as dark.
      */
-    shade: { cell: 0.05, block: 20, clear: 1, deep: 6 },
+    shade: { cell: 0.05, block: 10, clear: 1, deep: 6 },
     /**
      * The shade by depth into the crown, on top of the crown's own shadow: the light left on a twig deep inside,
      * and between how many metres in from the outline at its height it falls to that. It makes the hollows
@@ -396,6 +404,13 @@ export const lookSettings = {
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
    */
   studyTreeGain: 1.35,
+  /**
+   * The key lamp of the whole tree study and the limb study stands where T1's stands and is broad, as T1's is: T1's
+   * shadow runs to the right level with the stand, and its edge is soft. It is drawn as two halves of the study's key,
+   * each with half its strength, at these two places (metres from the foot of the trunk): 45 and 75 degrees to the
+   * left of the lens, as far off and as high as the study's own key. Only those two studies read it.
+   */
+  studyTreeKey: { at: [[-3.03, 3.6, 3.03], [-4.13, 3.6, 1.11]] as readonly (readonly [number, number, number])[] },
   /**
    * The ground and backdrop of the tree study: one matte grey paper of this reflectance (red, green, blue) under the study's lamps,
    * the backdrop standing this far behind the trunk (metres), the crown taking this share of a lamp's light

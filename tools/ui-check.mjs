@@ -589,7 +589,8 @@ async function tilesSeen(page, config) {
           if (!g.getClientRects().length) return;
           const family = g.closest('[data-family]')?.dataset.family;
           const kind = g.querySelector('[data-a]')?.dataset.a ?? '';
-          const tiles = [...g.querySelectorAll(':scope > button')].filter((t) => !t.classList.contains('custom'));
+          // Start over, the last item of the Themes row on the upright tablet, is a button in the row and not a tile.
+          const tiles = [...g.querySelectorAll(':scope > button')].filter((t) => !t.classList.contains('custom') && !t.classList.contains('over-tile'));
           if (!tiles.length) return;
           out.push({ key: family ? `family ${family}` : `${kind || `group ${i}`}`, tiles: tiles.map((t) => ({ name: t.dataset.v ?? '', pic: picture(t) })) });
         });
@@ -655,12 +656,171 @@ async function tilesSeen(page, config) {
   }
 }
 
+// The sheet's heading is clear. The sheet blurs what lies behind it, and a browser may draw a scrolled row of tiles into
+// that blur: then a tile's picture shows behind the heading, with hard edges. Read from the picture itself: in the band
+// between the sheet's top and the tiles, away from the heading's own words and buttons, no pixel differs from its
+// neighbour by more than 4 of 255.
+async function headingBand(page) {
+  const at = await page.evaluate(() => {
+    const panel = document.getElementById('panel').getBoundingClientRect();
+    const row = document.querySelector('#content .tiles').getBoundingClientRect();
+    const drawn = [...document.querySelectorAll('#grab, #content .sec-h *')].filter((e) => e.getClientRects().length && (e.id === 'grab' || e.tagName === 'BUTTON' || !e.children.length));
+    return { y0: Math.ceil(panel.top + 14), y1: Math.floor(row.top - 4), wide: innerWidth, taken: drawn.map((e) => { const r = e.getBoundingClientRect(); return [r.left - 4, r.right + 4]; }) };
+  });
+  if (at.y1 - at.y0 < 8) return { worst: null, free: 0, high: at.y1 - at.y0 };
+  const png = await page.screenshot({ type: 'png', clip: { x: 0, y: at.y0, width: at.wide, height: at.y1 - at.y0 } });
+  return page.evaluate(
+    async ([data, taken]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height).data;
+      const k = c.width / innerWidth;
+      const free = (x) => x / k > 16 && x / k < innerWidth - 17 && !taken.some(([l, r]) => x / k >= l && x / k <= r);
+      let worst = 0, where = null, cols = 0;
+      for (let x = 0; x < c.width - 1; x++) {
+        if (!free(x) || !free(x + 1)) continue;
+        cols += 1;
+        for (let y = 0; y < c.height; y++) {
+          const i = (y * c.width + x) * 4;
+          const d = Math.max(Math.abs(px[i] - px[i + 4]), Math.abs(px[i + 1] - px[i + 5]), Math.abs(px[i + 2] - px[i + 6]));
+          if (d > worst) { worst = d; where = [Math.round(x / k), y]; }
+        }
+      }
+      return { worst, where, free: cols, high: c.height };
+    },
+    [png.toString('base64'), at.taken],
+  );
+}
+
+// On Themes on the upright tablet, where the row of looks scrolls under a heading with room beside its words. The
+// fault this reads was seen to come and go, so a look is pressed several times (3, or presses=N on the command line):
+// after each press (the row is drawn again and rests scrolled) and again as soon as the row stands at another place,
+// the band is smooth. The look worn before is put back. The phone's heading leaves under 20 px free, too little to read.
+async function headingSeen(page) {
+  const presses = Number(process.argv.find((a) => a.startsWith('presses='))?.slice(8) ?? 3);
+  for (const size of ['tablet-portrait']) {
+    const [width, height] = SIZES[size];
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    await page.click('#rail [data-a="step"][data-v="Themes"]');
+    await page.waitForTimeout(400);
+    const worn = await page.evaluate(() => document.querySelector('#content .tiles.looks .tile.on')?.dataset.v ?? null);
+    const rest = await headingBand(page);
+    const read = [];
+    let red = 0;
+    let unread = rest.worst === null || rest.free < 100 ? 1 : 0;
+    for (let n = 0; n < presses; n += 1) {
+      const other = await page.evaluate((k) => { const t = [...document.querySelectorAll('#content .tiles.looks .tile:not(.over-tile)')].filter((e) => !e.classList.contains('on')); return t[k % t.length]?.dataset.v ?? null; }, n + 2);
+      if (other === null) { unread += 1; break; }
+      await page.click(`#content .tiles.looks .tile[data-v="${other}"]`);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(1200);
+      const b0 = await headingBand(page);
+      await page.evaluate(() => {
+        const r = document.querySelector('#content .tiles.looks');
+        r.scrollLeft = Math.max(0, (r.scrollWidth - r.clientWidth) / 3);
+      });
+      await page.waitForTimeout(300);
+      const b1 = await headingBand(page);
+      if ([b0, b1].some((b) => b.worst === null || b.free < 100)) unread += 1;
+      else if (b0.worst > 4 || b1.worst > 4) red += 1;
+      read.push(`${b0.worst} and ${b1.worst}${b1.worst > 4 && b1.where ? ` at x ${b1.where[0]}` : b0.worst > 4 && b0.where ? ` at x ${b0.where[0]}` : ''}`);
+    }
+    check(
+      `${size}: on Themes no picture of a tile shows behind the sheet's heading: the band between the sheet's top and the tiles is smooth where the heading draws nothing`,
+      red === 0 && unread === 0 && rest.worst <= 4 && read.length === presses,
+      `${read.length} presses on a look, ${red} red${unread ? `, ${unread} not read` : ''}. At rest before any press: largest step ${rest.worst} of 255${rest.where ? ` at x ${rest.where[0]}` : ''} over ${rest.free} free columns and ${rest.high} rows. Each press, the largest step after it and as soon as the row is moved: ${read.join('; ')}`,
+    );
+    if (worn) await page.click(`#content .tiles.looks .tile[data-v="${worn}"]`);
+    await page.waitForTimeout(400);
+  }
+}
+
+// The names on the tiles at the five sizes, each step opened and each ornament family pressed. In the panel (desktop,
+// laptop, tablet on its side) every look's name stands on one line, as the approved Themes pictures show. On the sheet
+// (upright tablet, phone), where a name may take two lines, the drawing of a look's tree ends at or above the name, so
+// the name lies on the ground and not on the tree's foot. Every other name on more than one line is named in the line.
+async function namesSeen(page, config) {
+  const steps = config.catalogue.steps;
+  // With the word allnames every step is walked at the five sizes (about a minute more); without it only Themes.
+  const ALL_NAMES = process.argv.includes('allnames');
+  const panelBad = [];
+  const sheetBad = [];
+  const others = [];
+  const looks = [];
+  const feet = [];
+  for (const size of ['desktop', 'laptop', 'tablet-landscape', 'tablet-portrait', 'phone']) {
+    const [width, height] = SIZES[size];
+    const sheet = size === 'tablet-portrait' || size === 'phone';
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    const read = async (step) => {
+      const found = await page.evaluate(() => {
+        const out = [];
+        document.querySelectorAll('#content .tiles > .tile').forEach((t) => {
+          const el = t.querySelector('.cp b') ?? t.querySelector('.nm');
+          if (!el || !el.getClientRects().length || !el.firstChild) return;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const tops = [];
+          for (const r of range.getClientRects()) if (r.width > 0 && !tops.some((y) => Math.abs(y - r.top) < r.height / 2)) tops.push(r.top);
+          const base = t.closest('.looks') ? t.querySelector('svg.art.pic')?.children[2] : null;
+          const box = t.getBoundingClientRect();
+          out.push({ name: el.textContent ?? '', lines: tops.length, top: Math.min(...tops), foot: base ? base.getBoundingClientRect().bottom : null, look: !!t.closest('.looks'), wide: box.width });
+        });
+        return out;
+      });
+      for (const f of found) {
+        if (f.look) {
+          if (!sheet && f.lines !== 1) panelBad.push(`${size}: "${f.name}" on ${f.lines} lines in a card ${f.wide.toFixed(1)} px wide`);
+          if (sheet && (f.foot === null || f.foot > f.top + 0.5)) sheetBad.push(`${size}: "${f.name}" lies ${f.foot === null ? 'over a drawing with no foot to read' : `${(f.foot - f.top).toFixed(1)} px over the tree's foot`}`);
+          if (sheet && f.foot !== null) feet.push(`${size} "${f.name}" ${f.lines} ${f.lines === 1 ? 'line' : 'lines'}, ${(f.top - f.foot).toFixed(1)} px under the foot`);
+          if (!sheet && f.name.length >= 18) looks.push(`${size} ${f.wide.toFixed(1)} px`);
+          if (sheet && f.lines > 1 && size !== 'phone') others.push(`${size}, ${step}: "${f.name}"`);
+        } else if (f.lines > 1) others.push(`${size}, ${step}: "${f.name}"`);
+      }
+      return found.filter((f) => f.look).length;
+    };
+    let seen = 0;
+    for (const step of ALL_NAMES ? steps : ['Themes']) {
+      await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(250);
+      if (step === 'Ornaments') {
+        for (const f of config.catalogue.ornamentFamilies) {
+          await page.click(`#content [data-a="family"][data-v="${f.id}"]`);
+          await page.waitForTimeout(200);
+          await read(step);
+        }
+      } else seen += await read(step);
+    }
+    if (seen !== config.catalogue.themes.length) (sheet ? sheetBad : panelBad).push(`${size}: ${seen} looks read, not ${config.catalogue.themes.length}`);
+  }
+  check(
+    'panel: every look\'s name stands on one line on its card at the three panel sizes',
+    panelBad.length === 0,
+    panelBad.length ? panelBad.join('; ') : `${config.catalogue.themes.length} names on one line each; the card of the longest name: ${looks.join(', ')}. ${ALL_NAMES ? `Other names on more than one line at the five sizes, every step walked: ${others.length ? [...new Set(others)].join('; ') : 'none'}` : 'The other steps are walked with the word allnames'}`,
+  );
+  check(
+    'sheet: on the upright tablet and the phone the drawing of a look ends at or above its name, so no name lies over the tree\'s foot',
+    sheetBad.length === 0,
+    sheetBad.length ? sheetBad.join('; ') : feet.join('; '),
+  );
+}
+
 // Photo mode's name: at the five sizes and the three frames the look's name and its line lie inside the guide and over
 // neither the tree nor its base. The tree is read from the page: every hang point with its radius, and the cone from
 // the highest of them to the widest row. The base is not handed out by the scene, so it is taken as the box under the
 // lowest hang points, as wide as the crown and 15 in 100 more, down by a quarter of the crown's height.
 async function captionSeen(page, config) {
   const over = [];
+  const away = [];
   let read = 0;
   for (const [size, [width, height]] of Object.entries(SIZES)) {
     await page.setViewportSize({ width, height });
@@ -715,6 +875,13 @@ async function captionSeen(page, config) {
           }
         }
         const inGuide = cap.x0 >= guide.x - 1 && cap.x1 <= guide.x + guide.w + 1 && cap.y0 >= guide.y - 1 && cap.y1 <= guide.y + guide.h + 1;
+        // Where the approved pictures have the name, in rem from the window's left and foot (references/drafts/mock/mock.css):
+        // UI-D12 on the wide layout, UI-TL6 on the compact one, UI-P11 and UI-TP7 on the sheet.
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const due = { wide: [7, 9], compact: [5.25, 8.6], sheet: [2, 9.4] }[document.getElementById('app').dataset.layout];
+        const box = document.querySelector('#photo .cap').getBoundingClientRect();
+        const off = [box.left - due[0] * rem, box.bottom - (innerHeight - due[1] * rem)];
+        const approvedPlace = Math.abs(off[0]) <= 8 && Math.abs(off[1]) <= 8;
         const r = (n) => Math.round(n);
         return {
           points: pts.length,
@@ -722,6 +889,9 @@ async function captionSeen(page, config) {
           onCone,
           onBase,
           inGuide,
+          approvedPlace,
+          off: off.map((v) => Math.round(v * 10) / 10),
+          where: photo.dataset.cap,
           words: document.getElementById('cap-b').textContent.length > 0 && cap.x1 - cap.x0 > 8,
           says: `name ${r(cap.x0)},${r(cap.y0)} to ${r(cap.x1)},${r(cap.y1)}; tree ${r(x0)},${r(y0)} to ${r(x1)},${r(y1)}; base to ${r(base.y1)}${whole ? ' by the scene\'s box' : ''}; guide ${r(guide.x)},${r(guide.y)} ${r(guide.w)}x${r(guide.h)}`,
         };
@@ -730,7 +900,12 @@ async function captionSeen(page, config) {
       const why = [];
       if (!found.words) why.push('no name drawn');
       if (found.points < 100) why.push(`only ${found.points} hang points read`);
-      if (!found.inGuide) why.push('outside the guide');
+      // The frame the approved pictures show at this size: there the name stands at their place, which may lie outside the guide.
+      const shown = frame === (height > width ? 'Tall' : 'Wide');
+      if (shown) {
+        if (!found.approvedPlace) away.push(`${size}, ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place, at the ${found.where} (${found.says})`);
+        else away.note = `${away.note ?? ''}${size} ${frame}: ${found.off[0]}, ${found.off[1]} px off. `;
+      } else if (!found.inGuide) why.push('outside the guide');
       if (found.onPoint) why.push(`over ${found.onPoint} hang points`);
       if (found.onCone) why.push('over the crown');
       if (found.onBase) why.push('over the base');
@@ -741,7 +916,8 @@ async function captionSeen(page, config) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
-  check("photo mode: the look's name lies inside the guide and over neither the tree nor its base, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
+  check("photo mode: in the frame the approved pictures show at each of the five sizes the look's name stands at their place, within 8 px", away.length === 0 && read === 15, away.length ? away.join('; ') : away.note ?? '');
+  check("photo mode: the look's name lies over neither the tree nor its base, and inside the guide in the frames the approved pictures do not show, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
 }
 
 // No WebGL: the plain page shows. The page is loaded again with the browser refusing a WebGL2 context.
@@ -827,7 +1003,7 @@ async function seen(parts) {
   try {
     const page = cap.page;
     await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
-    for (const [name, part] of [['tiles', () => tilesSeen(page, config)], ['caption', () => captionSeen(page, config)]]) {
+    for (const [name, part] of [['tiles', () => tilesSeen(page, config)], ['heading', () => headingSeen(page)], ['names', () => namesSeen(page, config)], ['caption', () => captionSeen(page, config)]]) {
       if (!parts.includes(name)) continue;
       try {
         await part();
@@ -1303,14 +1479,22 @@ async function touchWalk(page, cdp, size, half = null) {
       const c = document.getElementById('content');
       const cr = c.getBoundingClientRect();
       const t = c.querySelector('.tiles .tile').getBoundingClientRect();
-      const b = c.querySelector('.over-row [data-a="startOver"]');
+      // Start over is the row under the tiles, or on the upright tablet the last item of their row: the one drawn.
+      const b = [...c.querySelectorAll('.over-row [data-a="startOver"], .over-tile[data-a="startOver"]')].find((e) => e.getClientRects().length);
       const r = b.getBoundingClientRect();
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
-      return { tile: [t.width, t.height], scroll: c.scrollTop, most: c.scrollHeight - c.clientHeight, top: cr.top, bottom: cr.bottom, x, y, h: r.height, shown: r.top >= cr.top - 0.5 && r.bottom <= cr.bottom + 0.5 && document.elementFromPoint(x, y)?.closest('[data-a]')?.dataset.a === 'startOver', ask: !document.getElementById('ask').hidden };
+      return { inRow: b.classList.contains('over-tile'), rowY: t.top + t.height / 2, tiles: [...c.querySelectorAll('.tiles .tile')].filter((e) => { const q = e.getBoundingClientRect(); return q.right > 1 && q.left < innerWidth - 1; }).length, wide: innerWidth, tile: [t.width, t.height], scroll: c.scrollTop, most: c.scrollHeight - c.clientHeight, top: cr.top, bottom: cr.bottom, x, y, h: r.height, shown: r.top >= cr.top - 0.5 && r.bottom <= cr.bottom + 0.5 && document.elementFromPoint(x, y)?.closest('[data-a]')?.dataset.a === 'startOver', ask: !document.getElementById('ask').hidden };
     });
   const th0 = await themes();
   const dT = JSON.stringify((await info()).design);
-  if (!th0.shown) await drag({ x: 70, y: th0.bottom - 50 }, { x: 74, y: th0.top + 10 });
+  let strokes = 0;
+  if (!th0.shown && th0.inRow) {
+    // The last item of the tile row: a finger moved along the row brings it into sight.
+    for (; strokes < 8 && !(await themes()).shown; strokes++) {
+      await drag({ x: th0.wide - 70, y: th0.rowY }, { x: 70, y: th0.rowY + 4 });
+      await settle(500);
+    }
+  } else if (!th0.shown) await drag({ x: 70, y: th0.bottom - 50 }, { x: 74, y: th0.top + 10 });
   await settle(500);
   const th1 = await themes();
   const sT = await sheet();
@@ -1320,11 +1504,12 @@ async function touchWalk(page, cdp, size, half = null) {
   if (th2.ask) await page.locator('#ask [data-a="askNo"]').tap();
   await settle(300);
   const th3 = await themes();
-  const approved = size === 'phone' ? [114, 130.7] : null;
+  // The approved sizes: UI-P1 on the phone, UI-TP1 on the upright tablet, where three previews stand in sight and no row under them.
+  const approved = size === 'phone' ? [114, 130.7] : [271.8, 339.7];
   line(
-    'on Themes the tiles have the approved size and Start over, under them in the sheet, is reached by a finger and asks first',
-    (!approved || (Math.abs(th0.tile[0] - approved[0]) < 0.6 && Math.abs(th0.tile[1] - approved[1]) < 0.6)) && th1.shown && th1.h >= 43.5 && th2.ask && !th3.ask && JSON.stringify((await info()).design) === dT && sT.state === 'up',
-    `a tile is ${th0.tile[0].toFixed(1)} by ${th0.tile[1].toFixed(1)} px${approved ? ` (approved ${approved[0]} by ${approved[1]})` : ' (the approved phone size is not asked here)'}; Start over ${th0.shown ? 'is in sight with no scroll' : `is under the fold: the body scrolls ${th0.most.toFixed(0)} px, and one finger moved up it brought it from ${th0.scroll.toFixed(0)} to ${th1.scroll.toFixed(0)}`}; in sight then ${th1.shown}, ${th1.h.toFixed(0)} px high; a tap on it opened the question ${th2.ask}; No closed it ${!th3.ask}; the design is the same; the sheet stayed ${sT.state}`,
+    'on Themes the tiles have the approved size and Start over, under them in the sheet or the last item of their row, is reached by a finger and asks first',
+    Math.abs(th0.tile[0] - approved[0]) < 0.6 && Math.abs(th0.tile[1] - approved[1]) < 0.6 && (size === 'phone' || (th0.inRow && th0.tiles === 3)) && th1.shown && th1.h >= 43.5 && th2.ask && !th3.ask && JSON.stringify((await info()).design) === dT && sT.state === 'up',
+    `a tile is ${th0.tile[0].toFixed(1)} by ${th0.tile[1].toFixed(1)} px (approved ${approved[0]} by ${approved[1]}), ${th0.tiles} in sight; Start over ${th0.shown ? 'is in sight with no scroll' : th0.inRow ? `is the last item of the tile row: ${strokes} strokes of one finger along the row brought it into sight` : `is under the fold: the body scrolls ${th0.most.toFixed(0)} px, and one finger moved up it brought it from ${th0.scroll.toFixed(0)} to ${th1.scroll.toFixed(0)}`}; in sight then ${th1.shown}, ${th1.h.toFixed(0)} px high; a tap on it opened the question ${th2.ask}; No closed it ${!th3.ask}; the design is the same; the sheet stayed ${sT.state}`,
   );
   await note('the scroll of the sheet to Start over');
   if (process.env.CTB_TOUCH_PICTURE) {
@@ -1372,7 +1557,7 @@ if (process.argv.includes('--touch')) {
   finish();
 }
 
-const SEEN = ['tiles', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
+const SEEN = ['tiles', 'heading', 'names', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
 if (SEEN.length) {
   await seen(SEEN);
   finish();
@@ -1884,7 +2069,7 @@ if (WHOLE) {
   }
   await rests();
   // The menu once more, here on the tree the page starts with: the one before it was opened on Aluminum.
-  await seen(['tiles', 'caption', 'menu', 'nogl']);
+  await seen(['tiles', 'heading', 'names', 'caption', 'menu', 'nogl']);
   try {
     await touchSeen();
   } catch (err) {

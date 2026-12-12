@@ -42,7 +42,17 @@ export const HERO_RAISE_MOST = 0.08;
  * the guide's 1733 rows.
  */
 export const PHOTO_TREE_SHARE = 0.83;
-/** The camera stands this far above the middle of the tree, so the tree sits a little low and a topper has room above it. */
+/**
+ * The camera's eye in landscape, in metres above the floor: one eye for every tree, the eye of the approved room
+ * picture S1e (ruled by the lead off two stills of the room on the plan, beside S1e). The first view with no sheet,
+ * the view beside the panel, photo mode and the film's hero frames take it. A room seen from one height looks the same
+ * whatever tree stands in it; the picture is moved in the frame for the tree (heroRaise), and the camera stays level.
+ */
+export const HERO_EYE = 1.03;
+/**
+ * Above a sheet (an upright tablet, a phone) the camera stands this far above the middle of the tree instead: the
+ * upright views answer to their own approved pictures, and their rule holds its tests at this eye and not at HERO_EYE.
+ */
 export const EYE_ABOVE_MIDDLE = 0.107;
 /** Room kept above the tip of the leader for the tallest topper in its largest size, in metres (the stand-in Glass Spire stands 0.335 m above it). */
 export const TOPPER_ROOM = 0.34;
@@ -129,14 +139,17 @@ export interface Framed {
 }
 
 /**
- * How far the first view beside the panel is raised, as a share of the frame's height, for a tree and the camera's
- * distance from it. The top of the topper's room stands at 0.5 - (treeHeight + TOPPER_ROOM - eye) / (2 * back * half)
- * of the height before the raise; it comes to HERO_TOP_MARGIN, and the raise is never more than HERO_RAISE_MOST.
+ * How far the hero frame is raised, as a share of the frame's height, for a tree and the camera's distance from it:
+ * the hero wide of the cut and the first view beside the panel alike, so every view obeys one rule. The top of the
+ * topper's room stands at 0.5 - (treeHeight + TOPPER_ROOM - eye) / (2 * back * half) of the height before the move; it
+ * comes to HERO_TOP_MARGIN both ways. Above zero the picture is raised, never by more than HERO_RAISE_MOST. Under zero
+ * it is lowered: a tall tree seen from the one eye would have its topper's room cut by the top edge, and the lowering
+ * keeps the tallest topper its HERO_TOP_MARGIN.
  */
 export function heroRaise(treeHeight: number, back: number): number {
   const half = Math.tan((verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT) * Math.PI) / 360);
-  const roomTop = 0.5 - (treeHeight + TOPPER_ROOM - (treeHeight / 2 + EYE_ABOVE_MIDDLE)) / (2 * back * half);
-  return Math.min(HERO_RAISE_MOST, Math.max(0, roomTop - HERO_TOP_MARGIN));
+  const roomTop = 0.5 - (treeHeight + TOPPER_ROOM - HERO_EYE) / (2 * back * half);
+  return Math.min(HERO_RAISE_MOST, roomTop - HERO_TOP_MARGIN);
 }
 
 const px = (v: number): number => (Number.isFinite(v) && v >= 1 ? v : 1);
@@ -167,7 +180,8 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
   const aspect = px(width) / px(height);
   const fov = verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT);
   const half = Math.tan((fov * Math.PI) / 360);
-  const eye = treeHeight / 2 + EYE_ABOVE_MIDDLE;
+  // In landscape the one eye; above a sheet the eye a little over the tree's middle, as the upright pictures were tuned.
+  const eye = layout === 'sheet' ? treeHeight / 2 + EYE_ABOVE_MIDDLE : HERO_EYE;
 
   if (layout !== 'sheet') {
     const leftLimit = free.left + FRAME_MARGIN;
@@ -262,6 +276,11 @@ export interface PhotoRect {
   y: number;
   width: number;
   height: number;
+  /**
+   * The window the visitor stands in, where the rectangle is drawn in a window of another size: a saved photo is
+   * drawn in a window that is the rectangle, and is seen from the eye of the window its guide was shown in.
+   */
+  standing?: { width: number; height: number };
 }
 
 /** What a window keeps clear at its edges (notches, bars), in CSS pixels. */
@@ -310,7 +329,10 @@ export function framePhoto(window: { width: number; height: number }, rect: Phot
   const rw = Math.min(W, Math.max(1, rect.width));
   const rh = Math.min(H, Math.max(1, rect.height));
   const shape = rw / rh;
-  const eye = treeHeight / 2 + EYE_ABOVE_MIDDLE;
+  // One eye a window: opening photo mode does not move where the visitor stands. In an upright window, where the view
+  // stands above a sheet, the photo's eye is that view's; in landscape it is the one eye.
+  const from = rect.standing ?? window;
+  const eye = pickLayout(from.width, from.height).layout === 'sheet' ? treeHeight / 2 + EYE_ABOVE_MIDDLE : HERO_EYE;
   const heroHalf = Math.tan((verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT) * Math.PI) / 360);
   const back = treeHeight / HERO_TREE_SHARE / (2 * heroHalf);
   // The camera for the rectangle alone: where it stands across, half its lens, and its shift inside the rectangle.
