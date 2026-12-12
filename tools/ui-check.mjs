@@ -1567,6 +1567,10 @@ async function noticeSeen() {
 // size is the wide tablet's: a phone and an upright tablet do not draw the two foot buttons at all. And by
 // the mouse at the laptop size the same three are still drawn lighter under the pointer. `--hover mouse` and
 // `--hover touch` run one half each, so that a line ends inside its time on a machine where a frame takes a second.
+// A tap on a foot button draws the step again, so the button read after it is a new one and the tap alone cannot
+// show a rule that draws the pointer on a touch screen. The touch half therefore also holds each of the three as
+// under the pointer by the browser's own switch (CSS.forcePseudoState, no press, nothing drawn again) and reads it
+// drawn as at rest. Seen red on a build before 9d88368 and green after.
 async function hoverSeen(only = '') {
   const name = 'the pointer over a control';
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.laptop[0], height: SIZES.laptop[1] }, mode: 'live' });
@@ -1669,6 +1673,32 @@ async function hoverSeen(only = '') {
     const rests = {};
     for (const [what, selector] of CONTROLS) rests[what] = (await drawn(page, selector))?.look ?? '';
     for (let i = 0; i < 2; i++) await tap('#content .btn.sec');
+    // Held as under the pointer by the browser's switch, each in turn, with no press: the same element is read at
+    // rest, held, and let go. `held`: the browser itself says the pointer is over it, so the switch took.
+    const forced = [];
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    await cdp.send('DOM.getDocument');
+    for (const [what, selector] of CONTROLS) {
+      const rest = await drawn(page, selector);
+      const { result } = await cdp.send('Runtime.evaluate', { expression: `[...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.getBoundingClientRect().width > 0)` });
+      if (!rest || !result.objectId) throw new Error(`no ${selector} on the page at the wide tablet's size`);
+      const { nodeId } = await cdp.send('DOM.requestNode', { objectId: result.objectId });
+      await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover'] });
+      await wait(page, 2);
+      const over = await drawn(page, selector);
+      await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+      await wait(page, 2);
+      const let_ = await drawn(page, selector);
+      forced.push({ what, rest: rest.look, over: over?.look ?? 'gone', held: !!over?.over, off: rest.off, after: let_?.look ?? 'gone', free: !let_?.over });
+    }
+    await cdp.detach();
+    check(
+      `${name}: by touch at the wide tablet's size, held as under the pointer by the browser's own switch with no press, an icon button and the two foot buttons are drawn as at rest`,
+      !says.hover && forced.length === CONTROLS.length && forced.every((b) => b.held && !b.off && b.over === b.rest && b.after === b.rest && b.free),
+      `(hover:hover) ${says.hover}; ${forced.map((b) => `${b.what}: at rest ${b.rest}, held ${b.over}${b.held ? '' : ' (the switch did not take: the browser holds no pointer over it)'}${b.off ? ' (not in use)' : ''}${b.free ? '' : ', still held after'}`).join('; ')}`,
+    );
     for (const [what, selector] of CONTROLS) {
       // The gold button opens the next step: it is read last, and the one read is the button that stands there after.
       await tap(selector);

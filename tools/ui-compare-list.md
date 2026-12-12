@@ -632,9 +632,14 @@ For Phase 4, with the finished interface:
    it and it is drawn as at rest; by the mouse at the laptop size the three controls read
    are lighter under the pointer as before. The two foot buttons were drawn as at rest
    after a tap on both builds: the panel's content is drawn anew at a press, so this
-   browser holds no pointer over the new button and the check has no teeth for them. A
-   phone and an upright tablet do not draw the two foot buttons at all. Not read on a real
-   phone.
+   browser holds no pointer over the new button and a tap alone has no teeth for them.
+   Teeth since Dec 12, 12:20 PM MT: the touch half also holds each of the three as under
+   the pointer by the browser's own switch (CSS.forcePseudoState, no press, nothing drawn
+   again) and reads it drawn as at rest. On the build before the change the quiet foot
+   button held was filled rgba(244, 236, 221, 0.06) with its line at full strength, the
+   gold one rgb(240, 206, 147) and undo rgba(244, 236, 221, 0.1) (1 of 3, exit 1, 12:18 PM
+   MT); on a build after it each is as at rest (3 of 3, exit 0, 12:20 PM MT). A phone and
+   an upright tablet do not draw the two foot buttons at all. Not read on a real phone.
 5. DONE in Phase 4 (a), Dec 12, 9:35 AM MT. Move and Duplicate stop waiting at any change
    of the design (a colour for the selected ornament, a look, a slider, undo, redo) and at
    a change of the step or into photo mode; the page says "Move is off." or "Duplicate is
