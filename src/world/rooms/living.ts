@@ -84,8 +84,8 @@ uniform vec2 uBed, uSpill;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain;
-uniform vec3 uStainLook;
-uniform vec2 uCheek;
+uniform vec3 uStainLook, uFollow;
+uniform vec2 uCheek, uPulse;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
@@ -263,12 +263,14 @@ void main() {
     albedo *= (0.5 + bark) * mix(1.0, uChar.y, smoothstep(-0.3, 0.5, n.y)) * (1.0 - uChar.z * crack);
     glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uFire * under;
   } else if (uKind == 17) {
-    // The ember bed: ash, and coals that glow through it where the noise runs high. They breathe slowly.
+    // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
+    // own time, by two beats (uPulse: how deep a coal sinks at its lowest, as a share of its glow, and the slow
+    // beat's turns in a second).
     float coal = fbm((p.xz + p.y * vec2(0.37, 0.61)) * uBed.x);
     // Before the mouth's line the bed thins to single coals on the slab: uSpill holds that line and the bed's end.
     if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;
     albedo *= 0.6 + 0.8 * coal;
-    glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (0.75 + 0.25 * sin(uTime * 1.3 + coal * 12.0)) * uFire;
+    glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uFire;
   } else if (uKind == 11) {
     // A book: its own colour, and gilt bands across its spine.
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
@@ -323,6 +325,10 @@ void main() {
   if (cheek > 0.5) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
   else shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
   if (uKind == 3) a *= uBrickFire * uBrickHold;
+  // The brick's glow follows the flame: it reads the tall sheet's own noise at the flame's middle, by the same
+  // clock, so where the flame is wide at a height the brick at that height takes more of its light and where it
+  // is thin, less; the light climbs the brick as the flame climbs (uFollow: how much, the sheet's foot, its height).
+  if (uKind == 3) a *= 1.0 + uFollow.x * 2.0 * (fbm(vec2(0.0, (p.y - uFollow.y) / uFollow.z * 2.2 - uTime * 1.6)) - 0.5);
   if (uKind == 17) a *= uBrickFire;
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
@@ -841,6 +847,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBrickRoom: { value: set.layers.fire.brickRoom },
     uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + set.fireboxSoot.back.from, set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
     uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekTall) },
+    // The tall sheet of the flame, the first: its foot and its height in the room at the evening setting.
+    uFollow: { value: new THREE.Vector3(set.layers.fire.brickFollow, slabTop + set.flame.sheets[0]!.foot * (fb.head - slabTop), set.flame.sheets[0]!.high * (fb.head - slabTop)) },
+    uPulse: { value: new THREE.Vector2(set.grate.bed.pulse.deep, set.grate.bed.pulse.beat) },
     // The stain's two ends: along the cheek from the mouth (a share of the cheek's length) and up from the hearth
     // stone (a share of the mouth's height), told to the surface by its depth and its height in the room.
     uStain: { value: new THREE.Vector4(

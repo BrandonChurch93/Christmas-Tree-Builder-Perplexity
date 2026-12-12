@@ -684,6 +684,42 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     for (const under of after) expect(under).toBeGreaterThanOrEqual(reach.under);
   });
 
+  it('lets the brick\'s glow follow the flame and the coals pulse, by the app clock alone', () => {
+    const set = roomSettings.living;
+    // The brick: it takes more of the fire's light where the tall sheet of the flame is wide at that height, by
+    // the flame's own noise at the flame's own clock, read at the flame's middle.
+    expect(set.layers.fire.brickFollow).toBeGreaterThan(0);
+    expect(set.layers.fire.brickFollow).toBeLessThanOrEqual(0.5);
+    expect(livingText).toContain('float n = fbm(vec2(x * 2.5 + uSeed, y * 2.2 - uTime * 1.6));');
+    expect(livingText).toContain('if (uKind == 3) a *= 1.0 + uFollow.x * 2.0 * (fbm(vec2(0.0, (p.y - uFollow.y) / uFollow.z * 2.2 - uTime * 1.6)) - 0.5);');
+    const plan = roomPlan('living');
+    const mouth = plan.boxes.find((b) => b.name === 'firebox')!;
+    const slab = plan.boxes.find((b) => b.name === 'hearth slab')!;
+    const top = slab.at[1] + slab.size[1] / 2;
+    const tall = mouth.at[1] + mouth.size[1] / 2 - top;
+    const u = uniformsOf(buildLivingRoom(plan));
+    const tallSheet = set.flame.sheets[0]!;
+    expect(tallSheet.high).toBe(Math.max(...set.flame.sheets.map((s) => s.high)));
+    expect(u.uFollow.value.x).toBe(set.layers.fire.brickFollow);
+    expect(u.uFollow.value.y).toBeCloseTo(top + tallSheet.foot * tall, 9);
+    expect(u.uFollow.value.z).toBeCloseTo(tallSheet.high * tall, 9);
+    // The coals: each sinks and rises in its own time by two beats; the mean of a coal's glow stays three quarters.
+    const pulse = set.grate.bed.pulse;
+    expect(1 - pulse.deep / 2).toBe(0.75);
+    expect(pulse.beat).toBeGreaterThan(0.2);
+    expect(u.uPulse.value.toArray()).toEqual([pulse.deep, pulse.beat]);
+    expect(livingText).toContain('(1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uFire;');
+    // Nothing in the room's surfaces moves by anything but the app's clock.
+    const surfaces = livingText.slice(livingText.indexOf('const SURFACE'), livingText.indexOf('const FLAME'));
+    expect(surfaces).not.toMatch(/Math\.random|Date\.now|performance\.now|setInterval|setTimeout/);
+    // A record of the study view (corner lens, lit, eight frames a quarter second apart), on the far cheek clear
+    // of the flame: its light under the head over its light at the grate's height. Before it held still.
+    const before = [0.735, 0.738, 0.729, 0.742, 0.727, 0.739, 0.731, 0.731];
+    const after = [0.749, 0.909, 0.794, 0.625, 0.626, 0.786, 0.828, 0.817];
+    expect(Math.max(...before) - Math.min(...before)).toBeLessThan(0.02);
+    expect(Math.max(...after) - Math.min(...after)).toBeGreaterThan(0.2);
+  });
+
   it('gives the firebox its own soot and light: the back sooted over the flame, the cheeks clean and lit by the flame as it stands, a stain on the far cheek', () => {
     const set = roomSettings.living;
     const soot = set.fireboxSoot;

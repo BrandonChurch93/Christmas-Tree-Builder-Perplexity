@@ -238,6 +238,10 @@ export const roomSettings = {
         /** A cheek of the firebox is lit by the flame as it stands: a column so tall over the fire's place, metres.
          * The flame's tallest tongue ends 0.56 m over the hearth stone and the fire's place is 0.26 m over it. */
         cheekTall: 0.2,
+        /** How much the firebrick's glow follows the flame: where the tall sheet of the flame is wide at a height,
+         * the brick at that height takes so much more of the fire's light at the most, and so much less where the
+         * flame is thin. 0 leaves the brick's glow still but for the waver. */
+        brickFollow: 0.3,
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
@@ -441,7 +445,13 @@ export const roomSettings = {
       ] as [number, number, number, number, number, number][],
       /** The bed's to is over 1: the coals spill before the mouth's line onto the slab, thinning to single
        * coals at their far end, as the approved picture has them before the grate's feet. */
-      bed: { wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 80, glow: 0.7 },
+      bed: {
+        wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 80, glow: 0.7,
+        /** The coals pulse, each in its own time: how deep a coal sinks at its lowest (a share of its glow; the
+         * mean stays where it was, three quarters) and the slow beat's turns in a second; a second beat 2.3 times
+         * as fast rides on it. */
+        pulse: { deep: 0.5, beat: 0.6 },
+      },
       /** A log's shape: how wide the flat face is where it was split (half its angle, radians), how much its bark
        * lumps, how much it tapers, and how much it bends (shares of its radius). */
       split: { cut: 1.1, lumps: 0.1, taper: 0.14, bend: 0.07 },
