@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values] [--strand cool]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values] [--strand cool] [--glow 0.5]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -78,6 +78,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   // --strand cool draws every view asked for under that colour set of the lights and not under the design's own
   // (warm white), to see what a strand of another colour does to the room.
   const strand = arg('strand', '');
+  const glow = arg('glow', '') === '' ? null : Number(arg('glow', ''));
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
   const stale = staleDist();
@@ -93,6 +94,17 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
       const size = sized ? { width: sized[0], height: sized[1] } : { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
       // The room's baked light sheets load after the page opens: wait until none is still on its way.
       await cap.page.waitForFunction(() => !window.__CTB_ROOM_LIGHT || window.__CTB_ROOM_LIGHT.pending === 0, { timeout: 15000 }).catch(() => {});
+      if (glow !== null) {
+        // --glow 0.5 holds the room's side of the tree's glow at that strength of the strand for this run only: the
+        // room's light is drawn as under half the strand, while the tree in the picture keeps all its bulbs.
+        await cap.page.evaluate((g) => {
+          const u = window.__CTB_ROOM_UNIFORMS;
+          if (!u) throw new Error('the room has no uniforms to set: is the switch on');
+          const t = Math.min(1, Math.max(0, g));
+          Object.defineProperty(u.uTree, 'value', { get: () => g, set: () => {}, configurable: true });
+          Object.defineProperty(u.uAdapt, 'value', { get: () => t * t * (3 - 2 * t), set: () => {}, configurable: true });
+        }, glow);
+      }
       if (tries.length) {
         await cap.page.evaluate((tries) => {
           const u = window.__CTB_ROOM_UNIFORMS;
