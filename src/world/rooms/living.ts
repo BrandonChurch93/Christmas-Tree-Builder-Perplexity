@@ -83,7 +83,9 @@ uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec2 uBed, uSpill;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
-uniform vec4 uBrickLook, uAsh, uChar;
+uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain;
+uniform vec3 uStainLook;
+uniform vec2 uCheek;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
@@ -155,7 +157,7 @@ void main() {
   vec2 uv = an.y > 0.6 ? p.xz : (an.x > 0.6 ? p.zy : p.xy);
   vec3 albedo = uBase;
   vec3 glow = vec3(0.0);
-  float gloss = 0.0, power = 24.0, height = 0.0, bump = 0.0, sheen = 0.0;
+  float gloss = 0.0, power = 24.0, height = 0.0, bump = 0.0, sheen = 0.0, cheek = 0.0;
   if (uKind == 1) {
     // Boards run toward the open front; each has its own tone, grain and length.
     float bi = floor(p.x / uBoard);
@@ -184,6 +186,7 @@ void main() {
     height = pow(smoothstep(0.03, 0.5, s.x), 0.55) + 0.4 * rough; bump = 0.022;
   } else if (uKind == 3) {
     // A splayed cheek's courses are measured along the cheek itself, so its bricks are as long as the back's.
+    cheek = (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) ? 1.0 : 0.0;
     if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);
     vec2 b = uv / vec2(0.21, 0.07);
     b.x += 0.5 * mod(floor(b.y), 2.0);
@@ -195,8 +198,29 @@ void main() {
     float grain = 0.8 + 0.5 * fbm(uv * 14.0);
     albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);
     height = face; bump = uBrickLook.z;
-    // Soot blackens the firebox toward its head.
-    albedo *= mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + 0.06 * fbm(uv * 5.0)));
+    // Soot blackens the firebox toward its head: the back and the head wholly, a cheek by a share (uCheek.x),
+    // since a cheek faces the fire and burns clean.
+    float smudge = 0.06 * fbm(uv * 5.0);
+    float keeps = mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + smudge) * mix(1.0, uCheek.x, cheek));
+    // The back is sooted behind and above the flame: from so high at the flame's middle, higher the farther to a
+    // side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
+    // what height it comes on).
+    if (cheek < 0.5 && an.z > 0.6) {
+      float from = uBackSoot.y + uBackSoot.z * abs(p.x - uFireAt.x);
+      keeps = min(keeps, mix(1.0, uBackSoot.x, smoothstep(from, from + uBackSoot.w, p.y + smudge)));
+    }
+    // The far cheek carries a slanted stain, from low by the mouth up toward the back, narrowing and fading as it
+    // climbs (uStain: its two ends, along the cheek and up; uStainLook: the tone kept, how wide, the cheek's
+    // length over its depth).
+    if (cheek > 0.5 && n.x < 0.0) {
+      vec2 q = vec2(p.z * uStainLook.z, p.y);
+      vec2 run = uStain.zw - uStain.xy;
+      float t = clamp(dot(q - uStain.xy, run) / dot(run, run), 0.0, 1.0);
+      float wide = uStainLook.y * mix(1.0, 0.5, t);
+      float off = length(q - uStain.xy - run * t) + 0.5 * wide * (fbm(uv * 11.0) - 0.5);
+      keeps *= mix(1.0, uStainLook.x, (1.0 - smoothstep(0.4 * wide, wide, off)) * (1.0 - smoothstep(0.6, 1.0, t)));
+    }
+    albedo *= keeps;
   } else if (uKind == 13) {
     // A fieldstone: real relief carries its shape, this is its own tone and its fine surface.
     float rough = fbm(uv * 11.0);
@@ -293,7 +317,11 @@ void main() {
   float mouth = (uKind == 3 || uKind == 10 || uKind == 17) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
   // On the firebrick the fire's light falls off faster with the way from it than in the room (uBrickLook.w), so
   // the brick glows most behind the flame; uBrickFire holds what the back's nearest brick takes.
-  shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
+  // A cheek is lit by the flame as it stands, a column so tall over the fire's place (uCheek.y), not by the one place.
+  vec3 fireFrom = uFireAt;
+  if (cheek > 0.5) fireFrom.y = clamp(p.y, uFireAt.y, uFireAt.y + uCheek.y);
+  if (cheek > 0.5) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
+  else shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
   if (uKind == 3) a *= uBrickFire * uBrickHold;
   if (uKind == 17) a *= uBrickFire;
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
@@ -710,6 +738,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fbMid = (fb.from + fb.to) / 2;
   const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
   const brickWay = fb.depth - set.layers.fire.behind;
+  // A cheek runs from just behind the stone's face to the back, splayed in by the settings' measure.
+  const cheekFront = hearthFront - 0.02;
+  const cheekRun = cheekFront - fb.back;
+  const cheekLong = Math.sqrt(cheekRun * cheekRun + set.firebox.splay * set.firebox.splay);
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
   // The mantel's candles: four along its top, their flames so far above it.
@@ -794,6 +826,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
     uBrickLook: { value: new THREE.Vector4(set.surfaces.brickJoint.tone, set.surfaces.brickJoint.wide, set.surfaces.brickJoint.relief, set.layers.fire.brickSoft) },
     uBrickRoom: { value: set.layers.fire.brickRoom },
+    uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + set.fireboxSoot.back.from, set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
+    uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekTall) },
+    // The stain's two ends: along the cheek from the mouth (a share of the cheek's length) and up from the hearth
+    // stone (a share of the mouth's height), told to the surface by its depth and its height in the room.
+    uStain: { value: new THREE.Vector4(
+      (cheekFront - set.fireboxSoot.stain.from[0] * cheekRun) * cheekLong / cheekRun, slabTop + set.fireboxSoot.stain.from[1] * (fb.head - slabTop),
+      (cheekFront - set.fireboxSoot.stain.to[0] * cheekRun) * cheekLong / cheekRun, slabTop + set.fireboxSoot.stain.to[1] * (fb.head - slabTop)) },
+    uStainLook: { value: new THREE.Vector3(set.fireboxSoot.stain.tone, set.fireboxSoot.stain.wide, cheekLong / cheekRun) },
     uCandleAt: { value: candleAt },
     uCandleCol: { value: v3(set.candles.colour) },
     uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
@@ -1352,9 +1392,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // Its two cheeks are splayed to face the fire: each runs from the mouth's side at the front to so far in
       // from it at the back, so the back is narrower than the mouth. The mouth's own width and height stay.
       const splay = set.firebox.splay;
-      const cheekFront = hi[2]! - 0.02;
-      const run = cheekFront - f.back;
-      const long = Math.sqrt(run * run + splay * splay);
+      const run = cheekRun;
+      const long = cheekLong;
       const cheekAt: number[] = [];
       const cheekNormal: number[] = [];
       for (const [x0, x1, nx] of [[f.from, f.from + splay, run / long], [f.to, f.to - splay, -run / long]] as [number, number, number][]) {

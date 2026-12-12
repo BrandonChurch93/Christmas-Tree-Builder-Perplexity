@@ -53,6 +53,21 @@ export const roomSettings = {
      * 0.46 (33 degrees from square). */
     firebox: { depth: 0.4, sootFrom: 0.2, splay: 0.25 },
     /**
+     * The firebox's own soot, read off the approved lit picture. back: the back is sooted behind and above the
+     * flame: the share of its tone the brick keeps there, how high over the hearth stone the soot begins at the
+     * flame's middle, how much higher it begins a metre to a side (so the back's low corners still glow), and over
+     * what height it comes on, metres. cheek: the share of the head's soot a cheek takes; a cheek faces the fire and
+     * burns clean, and in the picture the far cheek is nearly as bright under the head as at the grate. stain: the
+     * slanted stain on the far cheek, from low by the mouth up toward the back: its two ends (along the cheek from
+     * the mouth as a share of the cheek's length, up from the hearth stone as a share of the mouth's height), how
+     * wide at its foot (metres; it narrows to half as it climbs) and the share of its tone the brick keeps in it.
+     */
+    fireboxSoot: {
+      back: { tone: 0.3, from: 0.2, rise: 1.2, band: 0.25 },
+      cheek: 0.3,
+      stain: { from: [0.12, 0.14] as [number, number], to: [0.67, 0.6] as [number, number], wide: 0.06, tone: 0.35 },
+    },
+    /**
      * The fieldstone of the hearth, laid dry. A course's height and a stone's length, from and to; the width of a
      * joint; how far a stone stands out of the wall and how much its middle bulges past that; the points round a
      * stone's outline; how dark the foot of a stone is, down in the joint; the tones the stones are picked from.
@@ -220,6 +235,9 @@ export const roomSettings = {
          * and up to the soot; less lets the brick glow most behind the flame. What the back's nearest brick takes
          * is held. */
         brickSoft: 0.06,
+        /** A cheek of the firebox is lit by the flame as it stands: a column so tall over the fire's place, metres.
+         * The flame's tallest tongue ends 0.56 m over the hearth stone and the fire's place is 0.26 m over it. */
+        cheekTall: 0.2,
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,

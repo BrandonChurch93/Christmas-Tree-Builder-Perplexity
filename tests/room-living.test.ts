@@ -638,6 +638,55 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');
   });
 
+  it('gives the firebox its own soot and light: the back sooted over the flame, the cheeks clean and lit by the flame as it stands, a stain on the far cheek', () => {
+    const set = roomSettings.living;
+    const soot = set.fireboxSoot;
+    // The back keeps under half its tone in the soot, which begins over the grate's bars at the flame's middle and higher to a side.
+    expect(soot.back.tone).toBeGreaterThanOrEqual(0.1);
+    expect(soot.back.tone).toBeLessThan(0.5);
+    expect(soot.back.from).toBeGreaterThan(set.grate.up);
+    expect(soot.back.rise).toBeGreaterThan(0);
+    expect(soot.back.band).toBeGreaterThan(0.05);
+    // A cheek takes under half of the head's soot, and is lit by a column no taller than the mouth.
+    expect(soot.cheek).toBeGreaterThanOrEqual(0);
+    expect(soot.cheek).toBeLessThan(0.5);
+    const plan = roomPlan('living');
+    const mouth = plan.boxes.find((b) => b.name === 'firebox')!;
+    const slab = plan.boxes.find((b) => b.name === 'hearth slab')!;
+    const tall = mouth.at[1] + mouth.size[1] / 2 - (slab.at[1] + slab.size[1] / 2);
+    expect(set.layers.fire.cheekTall).toBeGreaterThan(0);
+    expect(set.layers.fire.above + set.layers.fire.cheekTall).toBeLessThan(tall);
+    // The stain slants: it climbs as it goes back, both ends on the cheek, and it leaves the brick some of its tone.
+    expect(soot.stain.to[0]).toBeGreaterThan(soot.stain.from[0]);
+    expect(soot.stain.to[1]).toBeGreaterThan(soot.stain.from[1]);
+    for (const v of [...soot.stain.from, ...soot.stain.to]) {
+      expect(v).toBeGreaterThan(0);
+      expect(v).toBeLessThan(1);
+    }
+    expect(soot.stain.tone).toBeGreaterThanOrEqual(0.2);
+    expect(soot.stain.tone).toBeLessThan(0.7);
+    // The room hands the surface these very numbers.
+    const room = buildLivingRoom(plan);
+    let cheeks: THREE.Mesh | null = null;
+    room.group.traverse((o) => {
+      if (o.name === 'firebox cheeks') cheeks = o as THREE.Mesh;
+    });
+    const u = (cheeks!.material as THREE.ShaderMaterial).uniforms;
+    const top = slab.at[1] + slab.size[1] / 2;
+    expect((u.uBackSoot!.value as THREE.Vector4).toArray()).toEqual([soot.back.tone, top + soot.back.from, soot.back.rise, soot.back.band]);
+    expect((u.uCheek!.value as THREE.Vector2).toArray()).toEqual([soot.cheek, set.layers.fire.cheekTall]);
+    const stain = u.uStain!.value as THREE.Vector4;
+    expect(stain.y).toBeCloseTo(top + soot.stain.from[1] * tall, 9);
+    expect(stain.w).toBeCloseTo(top + soot.stain.to[1] * tall, 9);
+    // Along the cheek the stain's foot stands nearer the mouth than its head.
+    expect(stain.x).toBeGreaterThan(stain.z);
+    expect((u.uStainLook!.value as THREE.Vector3).x).toBe(soot.stain.tone);
+    // And the surface uses them: soot on the back alone, the stain on the far cheek alone, the column on a cheek alone.
+    expect(livingText).toContain('if (cheek < 0.5 && an.z > 0.6) {');
+    expect(livingText).toContain('if (cheek > 0.5 && n.x < 0.0) {');
+    expect(livingText).toContain('if (cheek > 0.5) fireFrom.y = clamp(p.y, uFireAt.y, uFireAt.y + uCheek.y);');
+  });
+
   it('tells the bake of the splayed cheeks and of the logs, so both stand in the baked light as shades', () => {
     const tool = readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8');
     expect(tool).toContain('fireboxSplay: set.firebox.splay,');
