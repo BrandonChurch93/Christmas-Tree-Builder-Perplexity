@@ -382,8 +382,8 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "fbcee95edc495c5f330c6204c5bb4d4bf3448290a5f11d2ae5ffab3d4c3b0afc",
-   "note": "Plain boxes at the right size with the right openings. The blockout room's shell runs on past the room for the film's lenses (row 50): the floor, the ceiling and the side walls to 8.6 m deep, and the floor, the ceiling and the back wall 2.24 m under the left wall's line; the built room's shell does not follow yet. STOPGAP in the built room: with the tree dark, the light off the ceiling and the walls is made by rule (baked.fillDark), not baked; the bare state is not counted as done until the lamps are baked throwing upward and the rule is struck."
+   "standInHash": "2033425c0cdd19d37b0c5b022018aa15eb467f3415dcaea05a0e8342b0cf5162",
+   "note": "Plain boxes at the right size with the right openings. The blockout room's shell runs on past the room for the film's lenses (row 50): the floor, the ceiling and the side walls to 8.6 m deep, and the floor, the ceiling and the back wall 2.4 m under the left wall's line; the built room's shell does not follow yet. STOPGAP in the built room: with the tree dark, the light off the ceiling and the walls is made by rule (baked.fillDark), not baked; the bare state is not counted as done until the lamps are baked throwing upward and the rule is struck."
   },
   {
    "id": "room-fire",
@@ -395,7 +395,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "fbcee95edc495c5f330c6204c5bb4d4bf3448290a5f11d2ae5ffab3d4c3b0afc",
+   "standInHash": "2033425c0cdd19d37b0c5b022018aa15eb467f3415dcaea05a0e8342b0cf5162",
    "note": "A plain box shown while its switch is on."
   },
   {
@@ -408,7 +408,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "fbcee95edc495c5f330c6204c5bb4d4bf3448290a5f11d2ae5ffab3d4c3b0afc",
+   "standInHash": "2033425c0cdd19d37b0c5b022018aa15eb467f3415dcaea05a0e8342b0cf5162",
    "note": "A plain box shown while its switch is on; nothing falls."
   },
   {
@@ -1270,7 +1270,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "fbcee95edc495c5f330c6204c5bb4d4bf3448290a5f11d2ae5ffab3d4c3b0afc"
+   "standInHash": "2033425c0cdd19d37b0c5b022018aa15eb467f3415dcaea05a0e8342b0cf5162"
   },
   {
    "id": "room-studio",
@@ -1282,7 +1282,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "fbcee95edc495c5f330c6204c5bb4d4bf3448290a5f11d2ae5ffab3d4c3b0afc"
+   "standInHash": "2033425c0cdd19d37b0c5b022018aa15eb467f3415dcaea05a0e8342b0cf5162"
   },
   {
    "id": "colour-wheel",
@@ -1294,7 +1294,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "fbcee95edc495c5f330c6204c5bb4d4bf3448290a5f11d2ae5ffab3d4c3b0afc",
+   "standInHash": "2033425c0cdd19d37b0c5b022018aa15eb467f3415dcaea05a0e8342b0cf5162",
    "note": "A plain box shown while its switch is on; it does not turn."
   },
   {
@@ -1307,7 +1307,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "fbcee95edc495c5f330c6204c5bb4d4bf3448290a5f11d2ae5ffab3d4c3b0afc"
+   "standInHash": "2033425c0cdd19d37b0c5b022018aa15eb467f3415dcaea05a0e8342b0cf5162"
   },
   {
    "id": "ui-preloader",

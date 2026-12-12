@@ -5,10 +5,12 @@ import { inWorld, NO_REACH, ROOM_PLANS, ROOM_SIZE, SHELL_REACH, WALL_THICKNESS, 
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { between, openedFor } from '../src/scenes/walls';
 
-// What the film builder measured on the plan (its report 5b, in the row): the farthest lens past the open front,
-// the farthest outside the left wall's line, and the room to spare the row asks for.
+// What the film builder measured for every lens on the plan: the farthest past the open front (8.02 m deep, S03
+// frame 359), the farthest outside the left wall's line (S03 frame 252), how deep the farthest lens of each room
+// stands (S03 frame 359, S16 frame 1560, S15 frame 1470), and the room to spare the row asks for.
 const FARTHEST_PAST_FRONT = 3.52;
-const FARTHEST_OUTSIDE_LEFT = 1.74;
+const FARTHEST_OUTSIDE_LEFT = 1.87;
+const DEEPEST_LENS = { living: 8.02, cabin: 7.29, studio: 6.69 } as const;
 const SPARE = 0.5;
 
 const lo = (p: WallPiece, i: number): number => p.at[i]! - p.size[i]! / 2;
@@ -18,10 +20,22 @@ describe("the shell's reach past the room", () => {
   const { width, depth, height } = ROOM_SIZE;
   const end = depth + SHELL_REACH.front;
 
-  it('runs on 4.1 m past the open front, to 8.6 m deep, and 2.24 m under the left wall\'s line', () => {
+  it('runs on 4.1 m past the open front, to 8.6 m deep, and 2.4 m under the left wall\'s line', () => {
     expect(end).toBeCloseTo(8.6, 9);
+    expect(SHELL_REACH.left).toBe(2.4);
     expect(SHELL_REACH.front).toBeGreaterThanOrEqual(FARTHEST_PAST_FRONT + SPARE);
-    expect(SHELL_REACH.left).toBeGreaterThanOrEqual(FARTHEST_OUTSIDE_LEFT + SPARE - 1e-9);
+    expect(SHELL_REACH.left).toBeGreaterThanOrEqual(FARTHEST_OUTSIDE_LEFT + SPARE);
+  });
+
+  it('reaches half a metre past the deepest lens of each of the three rooms', () => {
+    expect(Object.keys(ROOM_PLANS).sort()).toEqual(Object.keys(DEEPEST_LENS).sort());
+    for (const plan of Object.values(ROOM_PLANS)) {
+      const need = DEEPEST_LENS[plan.id as keyof typeof DEEPEST_LENS] + SPARE;
+      for (const p of wallPieces(plan).filter((q) => q.name === 'floor' || q.name === 'ceiling' || /^(left|right) wall/.test(q.name))) {
+        if (/ wall/.test(p.name) && hi(p, 2) < depth) continue;
+        expect(hi(p, 2), `${plan.id} ${p.name}`).toBeGreaterThanOrEqual(need);
+      }
+    }
   });
 
   it('makes the same pieces longer: no piece more, no name changed', () => {
