@@ -108,6 +108,8 @@ export const VIEWS = [
   { id: 'far', key: 'T1c', size: [1600, 893], study: 'far', note: 'the same spray drawn as far shoots, under the same light' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([-0.035, -0.085, 0.095], [-0.065, 0.012, 0.0], 24, 0.002), note: 'a twig of the spray from below, as M1 sees its twig' },
   { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: `6 ft Fraser fir, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The 6 ft tree on the study's paper from the height of the app's first view, at the study's own distance.
+  { id: 'tree-first', key: 'T1', size: [896, 1200], study: 'tree', camera: cam([0, 1.03, 4.35], [0, 0.856, 0], 30), note: `6 ft from 103 cm over the floor at 4.35 m, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // The lamp's side of the 6 ft crown from near, in the tree study's lamps: the lens stands 30 degrees toward the key.
