@@ -89,6 +89,12 @@ export interface AppScene extends FrameSource {
   /** The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree (src/scenes/pointing.ts). */
   pick?(x: number, y: number): number | null;
   /**
+   * Row 72: where each hang point of the tree that stands sits on it, in the order of `at`: its height as a share of
+   * the tree and its bearing round the trunk in the degrees of `view.turn` (src/scenes/pointing.ts, `HangSeat`). The
+   * tree's own numbers: no window is needed and no view changes them. A list the caller must not change.
+   */
+  seats?(): readonly { height: number; bearing: number }[];
+  /**
    * The film's driver: while it is set and no still's camera is, the scene draws the film at its time. A driver that
    * answers null for a time (the film held on the live page, at its end) leaves that frame to the scene's own picture.
    * Scenes that cannot draw the film leave it out.

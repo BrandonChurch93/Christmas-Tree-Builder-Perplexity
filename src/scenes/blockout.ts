@@ -33,7 +33,7 @@ import { FLASH_COLOUR } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { pickAt, placeOf, type Sight } from './pointing';
+import { pickAt, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
 import { hiddenFor, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
@@ -253,6 +253,12 @@ export interface BlockoutScene extends AppScene {
    * film it is counted in the film camera's picture. It may reach past the window; null without a window.
    */
   treeBox(): ScreenBox | null;
+  /**
+   * Row 72: where each hang point of the tree that stands sits on it, in the order of `at`: its height as a share of
+   * the tree and its bearing round the trunk in the degrees of `view.turn` (src/scenes/pointing.ts). It needs no
+   * window and no view changes it; a tree of another species or height has its own list.
+   */
+  seats(): readonly HangSeat[];
   /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
   readonly moment: Moment;
   /** The lamp setting the room is drawn at now, from 0 to 100: the one asked for, or on its way there while the lamps fade. */
@@ -722,6 +728,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   };
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
   const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
+  // Row 72: the seats of the hang points of the tree that stands, and the tree they were worked out for.
+  let seatsOn: GrownTree | null = null;
+  let seatsNow: readonly HangSeat[] = [];
   const sightNow = (): Sight | null => {
     if (!frameFor) return null;
     return {
@@ -769,6 +778,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     pick(x: number, y: number) {
       const sight = sightNow();
       return sight ? pickAt(sight, x, y, pickReach) : null;
+    },
+    seats() {
+      // Worked out once for a tree and kept while it stands.
+      if (seatsOn !== tree) {
+        seatsOn = tree;
+        seatsNow = seatsOf(tree);
+      }
+      return seatsNow;
     },
     get photoFrame() {
       return photoFor;

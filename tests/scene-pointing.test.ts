@@ -5,6 +5,7 @@ import { familyOf } from '../src/app/design';
 import { createBlockout, viewCamera } from '../src/scenes/blockout';
 import { frameTree, placeInFrame } from '../src/scenes/framing';
 import { FREE_RADIUS, pickAt, placeOf, type Sight } from '../src/scenes/pointing';
+import { seatOf, seatsOf, sideAt } from '../src/scenes/pointing';
 import { firstView } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
 import { hangPoint } from '../src/world/tree/grow';
@@ -128,6 +129,101 @@ describe('pointing on the live side of the scene', () => {
     const gone = near.filter((o) => scene.place!(o.at) === null);
     expect(gone.length).toBeGreaterThan(near.length * 0.8);
     for (const o of gone) expect(scene.pick!(p.x, p.y)).not.toBe(o.at);
+    scene.dispose();
+  });
+});
+
+describe('the seat of a hang point on the tree (row 72)', () => {
+  // The scene's own turning rule (src/scenes/pointing.ts, `seen`): a point of the tree turned by `deg` about the up axis.
+  const turned = (at: number, deg: number): [number, number, number] => {
+    const h = hangPoint(tree, at);
+    const t = (deg * Math.PI) / 180;
+    return [h.x * Math.cos(t) + h.z * Math.sin(t), h.y, h.z * Math.cos(t) - h.x * Math.sin(t)];
+  };
+
+  it('gives each point its height as a share of the tree, from the floor to the leader\'s tip', () => {
+    const seats = seatsOf(tree);
+    expect(seats.length).toBe(tree.hangCount);
+    for (const at of all) {
+      const seat = seats[at]!;
+      expect(seat).toEqual(seatOf(tree, at));
+      expect(seat.height * tree.height).toBeCloseTo(hangPoint(tree, at).y, 12);
+      expect(seat.height).toBeGreaterThan(0);
+      expect(seat.height).toBeLessThan(1);
+    }
+    // No such point, no seat.
+    expect(seatOf(tree, -1)).toBeNull();
+    expect(seatOf(tree, tree.hangCount)).toBeNull();
+    expect(seatOf(tree, 1.5)).toBeNull();
+  });
+
+  it('gives each point its bearing in the degrees of the view\'s turn: turned to it, the point faces the lens', () => {
+    for (const at of all) {
+      const { bearing } = seatOf(tree, at)!;
+      expect(bearing).toBeGreaterThanOrEqual(0);
+      expect(bearing).toBeLessThan(360);
+      const h = hangPoint(tree, at);
+      const out = Math.hypot(h.x, h.z);
+      // On the trunk's line as the lens looks down the z axis, and on the lens' side of the trunk, as far out as it grew.
+      const facing = turned(at, bearing);
+      expect(facing[0]).toBeCloseTo(0, 9);
+      expect(facing[2]).toBeCloseTo(out, 9);
+      // Thirty degrees past its bearing it has gone to the right, as view.turn counts; thirty short of it, to the left.
+      expect(turned(at, bearing + 30)[0]).toBeCloseTo(out / 2, 9);
+      expect(turned(at, bearing - 30)[0]).toBeCloseTo(-out / 2, 9);
+    }
+  });
+
+  it('says how far round from the middle of the near side a bearing stands at a turn', () => {
+    expect(sideAt(40, 40)).toBe(0);
+    expect(sideAt(40, 70)).toBe(30);
+    expect(sideAt(40, 10)).toBe(-30);
+    // Across the round's seam: a bearing of 350 at a turn of 20 is 30 to the right, and the other way 30 to the left.
+    expect(sideAt(350, 20)).toBe(30);
+    expect(sideAt(20, 350)).toBe(-30);
+    // Half a round away is the far side, counted as -180, never 180.
+    expect(sideAt(40, 220)).toBe(-180);
+    expect(sideAt(220, 40)).toBe(-180);
+    // The sine of the side times how far out the point grew is how far right of the trunk it stands.
+    for (const at of all.filter((i) => i % 7 === 0)) {
+      const h = hangPoint(tree, at);
+      const { bearing } = seatOf(tree, at)!;
+      for (const turn of [0, 45, 133, 270, 359]) {
+        expect(turned(at, turn)[0]).toBeCloseTo(Math.hypot(h.x, h.z) * Math.sin((sideAt(bearing, turn) * Math.PI) / 180), 9);
+      }
+    }
+  });
+
+  it('is placed in the window on the rule\'s own sight when the tree is turned to its bearing, and not half a round on', () => {
+    for (const at of all) {
+      const { bearing } = seatOf(tree, at)!;
+      expect(placeOf({ ...bare, turn: (bearing * Math.PI) / 180 }, at), `hang point ${at}`).not.toBeNull();
+      expect(placeOf({ ...bare, turn: ((bearing + 180) * Math.PI) / 180 }, at), `hang point ${at}`).toBeNull();
+    }
+  });
+
+  it('is given by the scene for the tree that stands, with place and pick as they were', () => {
+    const scene = createBlockout(config, design);
+    // No window is needed for the seats.
+    const seats = scene.seats();
+    expect(seats.length).toBe(scene.counts.hangs);
+    expect(seats).toEqual(seatsOf(tree));
+    expect(scene.seats()).toBe(seats);
+    expect(scene.place!(0)).toBeNull();
+    scene.setWindow(win);
+    for (const at of all.filter((i) => i % 45 === 0)) {
+      scene.setView({ ...scene.view, turn: seats[at]!.bearing });
+      expect(scene.place!(at), `hang point ${at}`).not.toBeNull();
+      scene.setView({ ...scene.view, turn: (seats[at]!.bearing + 180) % 360 });
+      expect(scene.place!(at), `hang point ${at}`).toBeNull();
+    }
+    // Another tree has its own list, as long as its own count.
+    const other = cat.species.find((s) => s.id !== design.species)!;
+    scene.setDesign({ ...design, species: other.id, ornaments: [] });
+    const next = scene.seats();
+    expect(next).not.toBe(seats);
+    expect(next.length).toBe(scene.counts.hangs);
+    expect(next).toEqual(seatsOf(treeOf(other.id, design.heightFt, config.seed)));
     scene.dispose();
   });
 });
