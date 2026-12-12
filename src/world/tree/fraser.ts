@@ -100,7 +100,7 @@ uniform sampler2D tShoot; // the picture of one shoot of the spray
 uniform sampler2D tLean; // which way its needles face at each place
 uniform float uCut;
 uniform float uSample; // which of the frame's samples this is, from 0 toward 1
-uniform float uSquarely;
+uniform vec2 uSquarely;
 uniform float uAcross; // the share of a brush's needles that lie across a light's mirror direction and show their shine line
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
 uniform vec3 uCardShade; // a far shoot among its neighbours: the darkest, the brightest, and how much stronger than near
@@ -147,8 +147,12 @@ void main() {
     vec3 Bc = cross(Tc, Nc);
     float back = dot(Nc, V) >= 0.0 ? 1.0 : -1.0;
     // The needles' cover is kept as partial cover: the dark behind shows between the needles and through the
-    // fringe of their tips. A card seen at a slant gives less of it, so the two cards together give one brush.
-    float cover = clamp(px.a * mix(1.0, abs(dot(Nc, V)), uSquarely), 0.0, 1.0);
+    // fringe of their tips. Turned about the shoot, a card seen at a slant gives less of it, so the two cards
+    // together give one brush. Seen along the shoot the same needles stand behind one another in a shorter
+    // picture, so the brush is as much denser as it is shorter, down to a least length.
+    vec3 off = V - dot(V, Tc) * Tc;
+    float seen = length(off);
+    float cover = clamp(px.a * mix(1.0, abs(dot(Nc, off)) / max(seen, 1e-3), uSquarely.x) / max(seen, uSquarely.y), 0.0, 1.0);
     // The cut is on a fixed pattern of the pixel, sixteen steps over four pixels by four, begun at another step
     // on each shoot and moved on by each sample of the frame, so a pixel's samples add up to the cover.
     ivec2 q = ivec2(gl_FragCoord.xy);
@@ -624,7 +628,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uCard: { value: new THREE.Vector4(F.card.shine[1], F.card.shine[2], F.card.picture.sharper, F.card.line) },
     tLean: { value: leanTex },
     uSample: sampleShare,
-    uSquarely: { value: F.card.squarely },
+    uSquarely: { value: new THREE.Vector2(F.card.squarely, F.card.endOn) },
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },

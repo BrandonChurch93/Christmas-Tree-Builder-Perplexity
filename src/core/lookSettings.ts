@@ -180,7 +180,9 @@ export const lookSettings = {
        */
       shine: [1, 0.24, 0.47, 0.21],
       /** How much the cover of each of a far shoot's two cards follows how squarely the card is seen (0 not at all, 1 fully). */
-      squarely: 0.6,
+      squarely: 0.25,
+      /** Seen along its length a far shoot is denser by as much as it is shorter in the picture, down to this share of its length. */
+      endOn: 0.25,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
       pale: [0, 1.0],
       /**
