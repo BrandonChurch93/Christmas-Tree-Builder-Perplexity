@@ -354,6 +354,21 @@ describe('the lens that draws the print', () => {
       expect((gloss!.material as THREE.MeshBasicMaterial).blending).toBe(THREE.AdditiveBlending);
       if (gloss!.visible) {
         const n = gloss!.geometry.drawRange.count;
+        // Each corner's light is the draft's value there, kept as light: read back as a picture value it is at most
+        // the gloss's strength in full white, and at the band's middle line it is that strength in the core's colour.
+        const lights = gloss!.geometry.getAttribute('color');
+        let most = 0;
+        for (let i = 0; i < n; i += 1) {
+          const c = new THREE.Color().fromBufferAttribute(lights, i).convertLinearToSRGB();
+          most = Math.max(most, c.r);
+          // Kept in 32 bit numbers, so read back to a ten thousandth.
+          expect(c.r).toBeLessThanOrEqual(printGloss(tau)!.strength + 1e-4);
+          expect(c.g).toBeLessThanOrEqual(c.r + 1e-4);
+          expect(c.b).toBeLessThanOrEqual(c.g + 1e-4);
+        }
+        // Red of the core is 255 of 255: the brightest corner shows the whole strength.
+        expect(PRINT.gloss.core[0]).toBe(255);
+        expect(most).toBeCloseTo(printGloss(tau)!.strength, 3);
         expect(n).toBeGreaterThan(0);
         expect(n % 3).toBe(0);
         for (const p of cornersIn(gloss!, n).map((q) => framePlace(taking, shift, q))) {

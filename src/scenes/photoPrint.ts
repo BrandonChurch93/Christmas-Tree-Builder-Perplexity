@@ -312,12 +312,12 @@ export function buildPhotoPrint(): PhotoPrint {
       const glossLight = gloss.geometry.getAttribute('color') as THREE.BufferAttribute;
       let n = 0;
       const put = (p: GlossCorner): void => {
-        // The light is added in the scene, before the film's finish: its colour as light, times its strength.
-        const most = Math.max(p.light[0], p.light[1], p.light[2]);
-        const strength = most / 255;
-        if (most > 0) tint.setRGB(p.light[0] / most, p.light[1] / most, p.light[2] / most, THREE.SRGBColorSpace); else tint.setRGB(0, 0, 0);
+        // The draft adds its values to the finished picture. Here the light is added in the scene, before the film's
+        // finish: as much light as shows the draft's value on a black ground. On a lit part of the picture it adds
+        // less than the draft does.
+        tint.setRGB(p.light[0] / 255, p.light[1] / 255, p.light[2] / 255, THREE.SRGBColorSpace);
         glossAt.setXYZ(n, p.x, -p.y, 0);
-        glossLight.setXYZ(n, tint.r * strength, tint.g * strength, tint.b * strength);
+        glossLight.setXYZ(n, tint.r, tint.g, tint.b);
         n += 1;
       };
       for (const piece of pieces) for (let j = 1; j + 1 < piece.length; j += 1) { put(piece[0]!); put(piece[j]!); put(piece[j + 1]!); }
