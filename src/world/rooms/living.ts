@@ -76,7 +76,11 @@ uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uBrickFire, uSheen;
+uniform float uBoard, uGloss, uBrickFire, uBrickRoom, uSheen;
+// The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
+uniform vec3 uCandleAt[4];
+uniform vec3 uCandleCol;
+uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
@@ -221,7 +225,9 @@ void main() {
   vec3 a = vec3(0.0), s = vec3(0.0);
   shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
   shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
-  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps; spec += s * uLamps;
+  // The firebox stands in its own shadow: of the room's other light it takes a share only.
+  float inRoom = uKind == 3 ? uBrickRoom : 1.0;
+  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
   // Layer 2, the fire: it shines out of the firebox's mouth, and wavers.
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
@@ -233,11 +239,11 @@ void main() {
   a = vec3(0.0); s = vec3(0.0);
   shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
   float inward = smoothstep(0.0, 0.5, dot(normalize(p - uWinAt), uWinIn));
-  lit += (a * inward + uWinBounce) * uWindow; spec += s * inward * uWindow;
+  lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
-  lit += a * uTree; spec += s * uTree;
+  lit += a * uTree * inRoom; spec += s * uTree * inRoom;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
@@ -260,6 +266,19 @@ void main() {
       + eL * eL * uSheetRange.z * uSheetGain.z * uSheetLampTint * uLamps * soft
       + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
     shade = 1.0;
+  }
+  // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
+  // and they are out when the lamps are out.
+  if (uCandleReach > 0.0 && uLamps > 0.0) {
+    vec3 c = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec3 d = uCandleAt[i] - p;
+      float far = length(d);
+      float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
+      // The mantel shades what lies under it: a candle lights only what stands above the mantel's top.
+      c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.2, -0.15, p.y - uCandleAt[i].y);
+    }
+    lit += c * uCandleCol * uLamps * shade;
   }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
@@ -381,6 +400,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
+  // The mantel's candles: four along its top, their flames so far above it.
+  const mantelBox = plan.boxes.find((b) => b.name === 'mantel');
+  const candleAt = set.candles.along.map((f) =>
+    mantelBox
+      ? new THREE.Vector3(mantelBox.at[0] + (f - 0.5) * mantelBox.size[0], mantelBox.at[1] + mantelBox.size[1] / 2 + set.candles.high, mantelBox.at[2] + set.candles.out)
+      : new THREE.Vector3(0, -10, 0),
+  );
+  const candleFlames: THREE.Mesh[] = [];
   const longOf = (a: readonly number[]): number => Math.sqrt(a[0]! * a[0]! + a[1]! * a[1]! + a[2]! * a[2]!);
   const unitOf = (a: readonly number[]): number[] => a.map((c) => c / (longOf(a) || 1));
   const breastAt = { x: hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0, y: hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0 };
@@ -447,6 +474,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
     uBrickFire: { value: set.layers.fire.onBrick },
+    uBrickRoom: { value: set.layers.fire.brickRoom },
+    uCandleAt: { value: candleAt },
+    uCandleCol: { value: v3(set.candles.colour) },
+    uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
     uSheen: { value: set.surfaces.floorSheen },
     uBaked: baked,
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
@@ -808,6 +839,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
 
   // The things of the plan. The hearth is stone round a brick firebox; the armchair and the rug keep plain shapes for now.
   let flames: THREE.Group | null = null;
+  // The flame's sheets, each with its size and where its foot stands: they grow and sink with the lamps.
+  const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number }[] = [];
   for (const b of plan.boxes) {
     const lo = [b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[2] - b.size[2] / 2];
     const hi = [b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, b.at[2] + b.size[2] / 2];
@@ -893,8 +926,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         side: THREE.DoubleSide,
       });
       materials.push(flame);
-      add(g, sheet, flame, [0.6, 0.52, 1], [mid, slabTop + 0.42, fb.back + 0.2]);
-      add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, slabTop + 0.36, fb.back + 0.27]).rotation.y = 0.5;
+      const one = add(g, sheet, flame, [0.6, 0.52, 1], [mid, slabTop + 0.42, fb.back + 0.2]);
+      const two = add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, slabTop + 0.36, fb.back + 0.27]);
+      two.rotation.y = 0.5;
+      flameSheets.push({ mesh: one, wide: 0.6, high: 0.52, foot: slabTop + 0.42 - 0.26 }, { mesh: two, wide: 0.45, high: 0.4, foot: slabTop + 0.36 - 0.2 });
       flames = g;
     } else if (b.name === 'armchair') {
       // A seat, a back and two arms inside the plan's box.
@@ -915,6 +950,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     } else {
       const kind: Kind = b.name === 'mantel' ? 'timber' : b.name === 'rug' ? 'rug' : 'darkPaint';
       span(g, kind, lo, hi);
+      if (b.name === 'mantel' && set.candles.strength > 0) {
+        // Four candles, stand-ins: a pale stick of wax each and a small flame. Their light on the stone is a rule
+        // in the room's shader, not in the bake.
+        const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(...set.candles.flame) });
+        materials.push(lit);
+        for (const c of candleAt) {
+          const top = hi[1]!;
+          const tall = c.y - top - 0.03;
+          add(g, round, surface('linen'), [0.022, tall, 0.022], [c.x, top + tall / 2, c.z]);
+          const flameOf = add(g, round, lit, [0.008, 0.035, 0.008], [c.x, c.y, c.z]);
+          candleFlames.push(flameOf);
+        }
+      }
     }
   }
   flush();
@@ -924,9 +972,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   let fireOn = true;
   // The fire burns low while the lamps are out, as the approved lights out picture has it.
   const fireLow = set.layers.fire.lowWithLampsOut;
+  const sizeFlames = (): void => {
+    const k = set.flame.low + (set.flame.full - set.flame.low) * lamps.value;
+    for (const f of flameSheets) {
+      f.mesh.scale.set(f.wide * (0.5 + 0.5 * k), f.high * k, 1);
+      f.mesh.position.y = f.foot + (f.high * k) / 2;
+    }
+  };
   const setFire = (): void => {
     fire.value = fireOn ? fireLow + (1 - fireLow) * lamps.value : 0;
+    sizeFlames();
+    for (const c of candleFlames) c.visible = lamps.value > 0;
   };
+  sizeFlames();
   return {
     group,
     triangles,

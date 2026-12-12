@@ -116,7 +116,9 @@ export const roomSettings = {
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
         /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
-        lowWithLampsOut: 1,
+/** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
+        brickRoom: 1,
+                lowWithLampsOut: 1,
         onBrick: 0.07,
         above: 0.26,
         behind: 0.08,
@@ -199,6 +201,23 @@ export const roomSettings = {
       core: [1.0, 0.82, 0.45] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
+      /** The flame's size with the lamps on and with them out, as a share of its own size: 1 and 1 leave it as it was. */
+      full: 1,
+      low: 1,
+    },
+    /**
+     * The mantel's candles, stand-ins: a strength of 0 is no candles. Where they stand along the mantel (0 its left
+     * end, 1 its right), how high their flames are over its top, how far out from its middle, how far their light
+     * reaches in metres, its colour on the stone, and the colour of the flame itself.
+     */
+    candles: {
+      strength: 0,
+      along: [0.1, 0.27, 0.73, 0.9],
+      high: 0.17,
+      out: 0.02,
+      reach: 0.22,
+      colour: [0.5, 0.3, 0.13] as Rgb,
+      flame: [1.0, 0.78, 0.4] as Rgb,
     },
   },
 } as const;
