@@ -37,6 +37,7 @@ import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea,
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
+import { busyOf, busySaid, withBusy, type Busy } from './busy';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -98,6 +99,11 @@ export interface Ui {
   frame(): void;
   /** Everything drawn again from the host's design and view, at once. `tag`: the words on the selection tag, for the film. */
   redraw(tag?: string | null): void;
+  /**
+   * A card chosen for the first time waits on a load: the card named by its action and its value (species and noble,
+   * room and cabin, family and vintage) shows the share loaded, from 0 to 1. Null: it is there, and the card is as before.
+   */
+  loading(action: string, value: string, share: number | null): void;
   /** A click or a tap on the picture, in CSS pixels: hangs, selects, moves or hangs a copy, or lets the selection go. */
   click(x: number, y: number): void;
   /** A pointer went down on the picture. True when an ornament hangs there: the drag then moves it. */
@@ -141,7 +147,7 @@ function shell(): string {
     `<button class="shutter" type="button" aria-label="${esc(copy.photo.shutter)}" title="${esc(copy.photo.shutter)}" data-a="save"><i></i></button>` +
     `<div class="bar-r"><button class="ib lg" type="button" aria-label="${esc(copy.photo.save)}" title="${esc(copy.photo.save)}" data-a="save">${icon('download')}</button>` +
     `<button class="ib lg" type="button" aria-label="${esc(copy.photo.copyLink)}" title="${esc(copy.photo.copyLink)}" data-a="share">${icon('link')}</button></div></div></div>` +
-    `<div id="flash" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div>` +
+    `<div id="flash" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div><div id="say" class="vh" role="status" aria-live="polite"></div>` +
     `<div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-h" hidden><h2 id="ask-h">${esc(copy.added.startOverTitle)}</h2><p>${esc(copy.added.startOverBody)}</p>` +
     `<div class="acts"><button class="btn sec" type="button" data-a="askNo">${esc(copy.added.startOverCancel)}</button><button class="btn pri" type="button" data-a="askYes">${esc(copy.added.startOverConfirm)}</button></div></div>` +
     `<div id="menu" hidden></div>` +
@@ -182,6 +188,7 @@ export function mountUi(host: UiHost): Ui {
   const win = (): { width: number; height: number } => host.film ?? { width: innerWidth, height: innerHeight };
   let layout: Layout = pickLayout(win().width, win().height);
   let loading = true;
+  let busy: Busy = new Map();
   // The words the film puts on the selection tag in place of the ornament's own.
   let filmTag: string | null = null;
   let percent = 0;
@@ -364,6 +371,21 @@ export function mountUi(host: UiHost): Ui {
   }
 
   // ---------- drawing ----------
+  /** The cards that wait on a load are drawn so (src/ui/busy.ts): the step is drawn from the design, which does not know of it. */
+  function markBusy(): void {
+    for (const el of $$('[data-a][data-v]', content)) {
+      const share = busyOf(busy, el.dataset.a, el.dataset.v);
+      el.classList.toggle('busy', share !== null);
+      if (share === null) {
+        el.removeAttribute('aria-busy');
+        el.style.removeProperty('--load');
+      } else {
+        el.setAttribute('aria-busy', 'true');
+        el.style.setProperty('--load', share.toFixed(3));
+      }
+    }
+  }
+
   function drawContent(force = false): void {
     const s = state();
     const html = stepHtml(s, ctx);
@@ -384,6 +406,7 @@ export function mountUi(host: UiHost): Ui {
     drawn = html;
     drawnStep = s.step;
     fit();
+    markBusy();
     const scroll = content.querySelector('.scroll');
     if (scroll && layout.layout !== 'sheet') scroll.scrollTop = top;
     if (layout.layout === 'sheet') content.scrollTop = sheetTop;
@@ -1218,6 +1241,15 @@ export function mountUi(host: UiHost): Ui {
       filmTag = tag;
       drawn = '';
       drawView(true);
+    },
+    loading(action, value, share) {
+      const before = busyOf(busy, action, value);
+      busy = withBusy(busy, action, value, share);
+      markBusy();
+      const said = busySaid(before, share);
+      const card = said ? $$('[data-a][data-v]', content).find((el) => el.dataset.a === action && el.dataset.v === value) : null;
+      const name = card ? ((card.querySelector('.nm, .cp b') ?? card).textContent ?? '').trim() : '';
+      if (said && name) $('#say').textContent = said === 'start' ? copy.added.cardLoading(name) : copy.added.cardReady(name);
     },
     click: onTree,
     grab(x, y) {

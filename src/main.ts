@@ -7,6 +7,7 @@ import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
 import { firstView } from './scenes/themes';
 import { createLevelMeter, pixelRatioFor } from './scenes/levels';
+import { busyFromAddress } from './ui/busy';
 import { frameFormat } from './ui/photo';
 import { installApi } from './capture/api';
 import { createEaser, type Easer } from './app/easing';
@@ -238,6 +239,10 @@ function start(): void {
       const share = Math.min(100, Math.max(0, Number(held)));
       void lettered.then(() => ui?.progress(share));
     } else void lettered.then(() => requestAnimationFrame(opened));
+    // For review: ?busy=species:noble:40 holds that card as loading at 40 per cent, so the state can be pictured. The
+    // scene reports no loading of its own yet; when it does, it calls ui.loading with the same names.
+    const waits = busyFromAddress(params.get('busy'));
+    if (waits) ui.loading(waits.action, waits.value, waits.share);
     const reduce = (): void => scene.setReduced?.(calm?.matches ?? false);
     reduce();
     calm?.addEventListener?.('change', reduce);

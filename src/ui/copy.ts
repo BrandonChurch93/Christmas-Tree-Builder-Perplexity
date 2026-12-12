@@ -185,6 +185,9 @@ export const copy = {
     sheetRaise: 'Raise the options',
     noGarland: 'None',
     lightsOutSwitch: 'Room lights out',
+    /** Said aloud when a card chosen for the first time starts to load, and when it is there: "Loading Noble Fir". */
+    cardLoading: (name: string): string => `Loading ${name}`,
+    cardReady: (name: string): string => `${name} is ready`,
     photoFile: (name: string, width: number, height: number): string => `${name} - Photo - ${width}x${height}.png`,
     /** The photo caption on a tree lit by candles: "Noble Fir, 38 ornaments, 24 candles". */
     captionCandles: (species: string, ornaments: number, candles: number): string =>
