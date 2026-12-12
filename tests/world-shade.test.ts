@@ -74,12 +74,13 @@ describe('the hang points of the real Fraser fir', () => {
       const before = growTree('fraser', feet, config.seed).hangCount;
       setLook('fraser', true);
       const real = growTree('fraser', feet, config.seed);
-      setLook('fraser', false);
       expect(real.hangCount).toBeGreaterThanOrEqual(before);
+      // The real tree's own outline is read with the switch on, as the page reads it.
       for (let i = 0; i < real.hangCount; i += 1) {
         const p = hangPoint(real, i);
         expect(exact.hypot(p.x, p.z) / reachAt(real, p.y)).toBeGreaterThanOrEqual(outside - 1e-6);
       }
+      setLook('fraser', false);
     }
   });
 });

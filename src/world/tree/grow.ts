@@ -54,6 +54,16 @@ export interface SpeciesRule {
   twigUp?: number;
   /** Straight pieces a main branch is drawn in (4 when left out). */
   parts?: number;
+  /**
+   * The crown's own outline by height, where its twigs end: pairs of a height and a half width, both as shares of
+   * the tree's height, from the bottom up. With it the limbs' length by height follows the outline and other code
+   * reads the same outline.
+   */
+  outlineBy?: readonly (readonly [number, number])[];
+  /** How far a limb's twigs reach beyond its tip, in metres, and the most of the outline's half width that may take. */
+  limbInside?: readonly [number, number];
+  /** The lowest a hanging limb's tip sweeps down to, as a share of the tree's height. */
+  skirtEdge?: number;
   /** True for a leader that is bare but for short needles close to it. */
   bareLeader?: boolean;
   /**
@@ -139,10 +149,24 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** The lowest branches hang this far below the lowest whorl at most. */
 export const SKIRT_DROP = 0.1;
 
+/** A value read off pairs of a place and a value, straight between neighbours and level past either end. */
+function readOff(pairs: readonly (readonly [number, number])[], at: number): number {
+  let value = pairs[0]![1];
+  for (let i = 1; i < pairs.length; i += 1) {
+    const a = pairs[i - 1]!;
+    const b = pairs[i]!;
+    if (at >= a[0]) value = at >= b[0] ? b[1] : lerp(a[1], b[1], (at - a[0]) / (b[0] - a[0]));
+  }
+  return value;
+}
+
 /** How far the outline of a tree reaches from the trunk at a height, in metres. 0 above the tip and below the skirt. */
 export function reachAt(tree: Pick<GrownTree, 'species' | 'height' | 'reach' | 'lowest'>, y: number): number {
   const rule = SPECIES_RULES[tree.species] ?? SPECIES_RULES.fraser!;
   if (y < tree.lowest - SKIRT_DROP || y > tree.height) return 0;
+  // The real Fraser fir has an outline of its own, read off the approved picture of the tree.
+  const own: SpeciesRule['outlineBy'] = tree.species === 'fraser' && lookSettings.fraser.real ? (lookSettings.fraser.growth as SpeciesRule).outlineBy : undefined;
+  if (own) return readOff(own, y / tree.height) * tree.height;
   const t = Math.max(0, (y - tree.lowest) / (tree.height - tree.lowest));
   return tree.reach * exact.pow(1 - t, rule.taper);
 }
@@ -263,9 +287,16 @@ function growBranch(
   }
   // The twig at the tip carries the branch on.
   lists.twig(at(1), tangentAt(1), rule.twigLen);
+  // On a real tree something can hang under the middle of that last twig too, out where the crown ends.
+  if (rule.hangOnTwigs && !straight) {
+    const end = at(1);
+    const on = tangentAt(1);
+    lists.twigHooks.push(end[0] + on[0] * rule.twigLen * 0.55, end[1] + on[1] * rule.twigLen * 0.55 - HANG_DROP, end[2] + on[2] * rule.twigLen * 0.55);
+  }
 
   // Where a person would hang something: under the branch near its end, and along a long main branch.
-  const spots = depth === 0 ? [0.34, 0.5, 0.64, 0.78, 0.94] : length >= 0.12 ? [0.55, 0.9] : [0.9];
+  // A real tree offers more places along its limbs and one row deeper in.
+  const spots = rule.hangOnTwigs ? (depth === 0 ? [0.3, 0.41, 0.52, 0.63, 0.74, 0.85, 0.95] : length >= 0.12 ? [0.35, 0.65, 0.92] : [0.6, 0.92]) : depth === 0 ? [0.34, 0.5, 0.64, 0.78, 0.94] : length >= 0.12 ? [0.55, 0.9] : [0.9];
   // With a real tree's growth a place on a limb is where a twig leaves it, so the hook closes under needles.
   const under = (s: number): number => (rule.hangOnTwigs && !shoot && feet.length > 0 ? feet.reduce((best, f) => (Math.abs(f - s) < Math.abs(best - s) ? f : best), feet[0]!) : s);
   for (const s of spots) if (length * s > 0.06) lists.hook(at(under(s)));
@@ -345,6 +376,12 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
   // The outline while growing: a skirt that hangs straight down below the lowest whorl, never less than a hand's width.
   const widest = rule.widest;
   const outline = (y: number): number => {
+    if (rule.outlineBy) {
+      // A limb ends inside the outline by what its twigs reach beyond its tip.
+      const out = readOff(rule.outlineBy, y / height) * height;
+      const inside = rule.limbInside ? Math.min(rule.limbInside[0], rule.limbInside[1] * out) : 0;
+      return Math.max(0.04, out - inside);
+    }
     const t = Math.min(1, Math.max(0, (y - lowest) / (height - lowest)));
     const cone = Math.max(0.05, reach * exact.pow(1 - t, rule.taper));
     // Below its widest whorl a real tree draws in a little toward the foot.
@@ -372,9 +409,12 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
       for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + exact.tan(lift) * tipReach);
       tipReach *= 1 + rule.jitter * (rule.reachJitter ? rng.range(rule.reachJitter[0], rule.reachJitter[1]) : rng.range(-0.12, 0.08));
       if (rule.droop && hangs > 0) tipReach *= 1 - rule.droop[2] * hangs * rng.range(0, 1);
+      // A hanging limb sweeps down to the skirt's edge and no lower, and its tip does not turn up again.
+      if (rule.skirtEdge !== undefined && hangs > 0) lift = Math.max(lift, exact.atan2(rule.skirtEdge * height - y, tipReach));
       const rise = exact.tan(lift) * tipReach;
       const thick = lerp(0.011, 0.004, t) * (known === 'aluminum' ? 0.35 : 1);
-      growBranch(lists, rng, rule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0, rule.shootsAbove !== undefined && y > rule.shootsAbove * height);
+      const limbRule: SpeciesRule = rule.skirtEdge !== undefined && hangs > 0 ? { ...rule, upturn: rule.upturn * (1 - hangs) } : rule;
+      growBranch(lists, rng, limbRule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0, rule.shootsAbove !== undefined && y > rule.shootsAbove * height);
     }
     // Shorter branches between this whorl and the next, as a fir grows them.
     if (rule.between && k < tiers - 1 && t < (rule.betweenBelow ?? 2)) {
