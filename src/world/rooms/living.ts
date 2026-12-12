@@ -952,10 +952,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     on('darkPaint', [o.to - rim, o.sill, -t], [o.to, o.head, 0]);
     on('darkPaint', [o.from, o.head - rim, -t], [o.to, o.head, 0]);
     on('darkPaint', [o.from - 0.03, o.sill - 0.04, -t], [o.to + 0.03, o.sill + rim, 0.05]);
-    for (let i = 1; i < 4; i++) on('darkPaint', [o.from + (w * i) / 4 - bar / 2, o.sill, -0.07], [o.from + (w * i) / 4 + bar / 2, o.head, -0.04]);
-    for (let i = 1; i < 6; i++) {
-      const half = i === 3 ? 0.024 : bar / 2;
-      on('darkPaint', [o.from, o.sill + (h * i) / 6 - half, -0.075], [o.to, o.sill + (h * i) / 6 + half, -0.035]);
+    // Two sashes, one over the other, each of so many rows of panes, with the meeting rail between them: the rail
+    // is the broader bar and stands a little proud of the others.
+    const { across, rows, rail } = set.panes;
+    for (let i = 1; i < across; i++) on('darkPaint', [o.from + (w * i) / across - bar / 2, o.sill, -0.07], [o.from + (w * i) / across + bar / 2, o.head, -0.04]);
+    for (let i = 1; i < rows; i++) {
+      const meeting = i * 2 === rows;
+      const half = meeting ? rail / 2 : bar / 2;
+      on('darkPaint', [o.from, o.sill + (h * i) / rows - half, meeting ? -0.085 : -0.075], [o.to, o.sill + (h * i) / rows + half, meeting ? -0.025 : -0.035]);
     }
     if (o.name === 'window') {
       // Drapes on a rod with rings, one each side and down to the floor, as far as the wall lets them: the one on

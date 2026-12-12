@@ -242,6 +242,9 @@ export const roomSettings = {
         [0.03, 0.045, 0.09], [0.3, 0.26, 0.19], [0.05, 0.04, 0.035],
       ] as readonly Rgb[],
     },
+    /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
+     * the two sashes), and how tall the meeting rail between the sashes is, metres. */
+    panes: { across: 4, rows: 4, rail: 0.056 },
     /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. */
     outside: {
       skyHigh: [0.012, 0.03, 0.1] as Rgb,
