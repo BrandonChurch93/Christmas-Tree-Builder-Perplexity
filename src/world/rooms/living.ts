@@ -90,7 +90,7 @@ uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
-uniform vec4 uSheetRange, uSheetGain, uBreast;
+uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
 uniform float uTreeSeen;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
@@ -108,7 +108,12 @@ int pieceOf(vec3 p, vec3 n) {
   if (uKind == 8) return 1;
   if (uKind == 0) return abs(n.z) > 0.6 ? 2 : (p.x < uRoom.x * 0.5 ? 3 : 4);
   if (uKind == 13 || uKind == 14 || uKind == 2) {
-    if (p.y < uBreast.w + 0.03 && p.z > uBreast.z + 0.001) return 8;
+    // The hearth stone's flags lean, so a flag's high side stands well over the slab's top (uFlags.z, read off the
+    // flags as built). Past the reach of the breast's stones (uFlags.w), and before the mouth (uFlags.x to y),
+    // where the breast has none, all of that is the hearth stone; beside the mouth inside that reach only what
+    // looks up is, and the foot of the breast's stones stays the breast's.
+    if (p.z > uBreast.z + 0.001 && (p.y < uBreast.w + 0.03
+      || (p.y < uBreast.w + uFlags.z && (p.z > uBreast.z + uFlags.w || (p.x > uFlags.x && p.x < uFlags.y) || n.y > 0.5)))) return 8;
     if (p.x < uBreast.x - 0.001) return 6;
     if (p.x > uBreast.y + 0.001) return 7;
     return 5;
@@ -707,6 +712,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
     uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
+    // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand
+    // out of its face: the last two are read off the stones as they are laid, below.
+    uFlags: { value: new THREE.Vector4(fb.from + 0.01, fb.to - 0.01, 0.03, 0.1) },
     uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
     uRegU: { value: lightAt.regions.map((g) => v3(unitOf(g.u))) },
     uRegV: { value: lightAt.regions.map((g) => v3(unitOf(g.v))) },
@@ -879,11 +887,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const stoneAt: number[] = [];
   const stoneNormal: number[] = [];
   const stoneColour: number[] = [];
+  const stoneRise = { flat: 0, wall: 0 };
   type V = readonly [number, number, number];
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
     const c = set.stone;
     const relief = flat ? c.reliefFlat : c.relief;
-    const place = (x: number, y: number, z: number): number[] => fromTrunk(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
+    const place = (x: number, y: number, z: number): number[] => {
+      // How far the stones stand off their face, kept for the room's light: the flags' most and the wall stones' most.
+      if (flat) stoneRise.flat = Math.max(stoneRise.flat, z);
+      else stoneRise.wall = Math.max(stoneRise.wall, z);
+      return fromTrunk(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
+    };
     const lean = (x: number, y: number, z: number): number[] => {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
@@ -1471,6 +1485,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   flush();
   const hearthPiece = group.getObjectByName('hearth (stand-in)');
   if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour);
+  shared.uFlags.value.z = stoneRise.flat + 0.005;
+  shared.uFlags.value.w = stoneRise.wall + 0.005;
 
   let fireOn = true;
   // The fire burns low while the lamps are out, as the approved lights out picture has it.
