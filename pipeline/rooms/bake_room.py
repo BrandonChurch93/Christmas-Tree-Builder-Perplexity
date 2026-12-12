@@ -67,6 +67,19 @@ def boxes(label, spans, mat):
             bm.faces.new([c[i] for i in f])
     return link(label, bm, [mat])
 
+def prism(label, corners, y0, y1, mat):
+    # An upright block over a flat outline: corners are (x, z) round the outline, from y0 up to y1.
+    bm = bmesh.new()
+    low = [bm.verts.new(at((x, y0, z))) for x, z in corners]
+    high = [bm.verts.new(at((x, y1, z))) for x, z in corners]
+    n = len(corners)
+    bm.faces.new(low)
+    bm.faces.new(list(reversed(high)))
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([low[i], high[i], high[j], low[j]])
+    return link(label, bm, [mat])
+
 W, D, H = room["size"]["width"], room["size"]["depth"], room["size"]["height"]
 side = room["sheet"]["side"]
 COLOUR = {"floor": (0.12, 0.07, 0.045), "ceiling": (0.47, 0.42, 0.345), "chair top": (0.1, 0.05, 0.03), "chair west": (0.1, 0.05, 0.03), "chair east": (0.1, 0.05, 0.03), "chair north": (0.1, 0.05, 0.03), "chair south": (0.1, 0.05, 0.03), "back": (0.55, 0.5, 0.42), "left": (0.55, 0.5, 0.42), "right": (0.55, 0.5, 0.42)}
@@ -133,6 +146,16 @@ if breast and mouth:
     boxes("breast", [((x0, 0, 0), (f0, fh, proud)), ((f1, 0, 0), (x1, fh, proud)), ((x0, fh, 0), (x1, H, proud))], material("stone", STONE))
     boxes("firebrick", [((f0, 0, 0), (f1, fh, back)), ((f0, 0, back), (f1, fy, proud))], material("firebrick", (0.5, 0.38, 0.28)))
     mid = (f0 + f1) / 2
+    # The firebox's cheeks are splayed to face the fire: a wedge of firebrick stands in each back corner, from the
+    # mouth's side at the front to so far in from it at the back. A room file without a splay has none.
+    splay = room.get("fireboxSplay", 0)
+    if splay > 0:
+        brick = material("firebrick cheeks", (0.5, 0.38, 0.28))
+        prism("cheek left", [(f0, proud - 0.02), (f0 + splay, back), (f0, back)], fy, fh, brick)
+        prism("cheek right", [(f1, proud - 0.02), (f1, back), (f1 - splay, back)], fy, fh, brick)
+    # The logs on the grate stand in the light as dark boxes: they shade the hearth stone before the mouth.
+    if room.get("logs"):
+        boxes("logs", [(tuple(b["lo"]), tuple(b["hi"])) for b in room["logs"]], material("logs", (0.03, 0.022, 0.016)))
     # The fire: a glowing box where the drawn flame's body stands, by shares of the plan's firebox (the room file
     # holds it, from the settings). A room file without one keeps the fixed box of the bakes before.
     fb = room.get("fire")

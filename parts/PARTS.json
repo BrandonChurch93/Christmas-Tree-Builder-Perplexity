@@ -394,7 +394,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5b0015ad82d3df0c66794c8160b9615b409170394cfc8841d9b46a5da926e6a1",
+   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd",
    "note": "Plain boxes at the right size with the right openings. The blockout room's shell runs on past the room for the film's lenses (row 50): the floor, the ceiling and the side walls to 8.6 m deep, and the floor, the ceiling and the back wall 2.4 m under the left wall's line; the built room's shell follows sideways by the same reach and runs 4.5 m past the front by its own measure, closed by a front wall behind every lens; what is added takes the baked light of the nearest edge of the piece it lengthens, no bake. STOPGAP in the built room: the lamps' light come back off the ceiling and the walls is made by rule (baked.fillDark), not baked, in every state with the lamps on, the tree dark or lit; neither of those states is counted as done until a bake holds that light and the rule is struck. The room weighs its baked layers by one set of weights in all three states, and the tree's layer at 0.35 of its gain beside lamps at the evening setting (baked.beside). Known short with the lights out: the right drape and the rug, which nothing in the bake reaches then."
   },
   {
@@ -407,7 +407,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5b0015ad82d3df0c66794c8160b9615b409170394cfc8841d9b46a5da926e6a1",
+   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd",
    "note": "A plain box shown while its switch is on."
   },
   {
@@ -420,7 +420,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5b0015ad82d3df0c66794c8160b9615b409170394cfc8841d9b46a5da926e6a1",
+   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd",
    "note": "A plain box shown while its switch is on; nothing falls."
   },
   {
@@ -1282,7 +1282,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5b0015ad82d3df0c66794c8160b9615b409170394cfc8841d9b46a5da926e6a1"
+   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd"
   },
   {
    "id": "room-studio",
@@ -1294,7 +1294,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5b0015ad82d3df0c66794c8160b9615b409170394cfc8841d9b46a5da926e6a1"
+   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd"
   },
   {
    "id": "colour-wheel",
@@ -1306,7 +1306,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5b0015ad82d3df0c66794c8160b9615b409170394cfc8841d9b46a5da926e6a1",
+   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd",
    "note": "A plain box shown while its switch is on; it does not turn."
   },
   {
@@ -1319,7 +1319,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5b0015ad82d3df0c66794c8160b9615b409170394cfc8841d9b46a5da926e6a1"
+   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd"
   },
   {
    "id": "ui-preloader",
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "594282de300c9f8774564c3b0a320afb4053c404bc38cb5d5579dadb9e808620",
+   "standInHash": "156a6e0feaa48066979dd4a9a76896a692aedcb5879b518edcc357f0c25b58f1",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "594282de300c9f8774564c3b0a320afb4053c404bc38cb5d5579dadb9e808620",
+   "standInHash": "156a6e0feaa48066979dd4a9a76896a692aedcb5879b518edcc357f0c25b58f1",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "594282de300c9f8774564c3b0a320afb4053c404bc38cb5d5579dadb9e808620",
+   "standInHash": "156a6e0feaa48066979dd4a9a76896a692aedcb5879b518edcc357f0c25b58f1",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1402,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "594282de300c9f8774564c3b0a320afb4053c404bc38cb5d5579dadb9e808620",
+   "standInHash": "156a6e0feaa48066979dd4a9a76896a692aedcb5879b518edcc357f0c25b58f1",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "7d998f30a497948e27c51c661f3ea9b7e3807ce16a67f3b3e00d344207ba02ba",
+   "standInHash": "0c3154d5a7b002e38526fdc185cec939cded56e8d83ca652322d4c052af8cb31",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here. The lights' clock in the film is the film's: the look's lightClock, a value at every frame, handed to the stand-in lights at the film's call (src/scenes/blockout.ts), so the Fade is at its brightest on frames 1770, 1830 and on the photo and the Chase's band climbs once a beat in S12; the app keeps its own clock (tests/film-lightclock.test.ts). Every cue with its value's name is listed in cut/LIGHT-CUES.md."
   },
   {

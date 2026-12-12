@@ -58,7 +58,7 @@ export interface FilmLook {
   dark: number;
   /** A white flash over the picture, 0 to 1: the drop, the star, a glint, the photo. */
   flash: number;
-  /** A lift of the bulbs above their steady glow, 0 and up: a flare, a pulse, the surge. */
+  /** A lift of the bulbs above their steady glow, 0 and up: the approved draft's boost less 1 (BOOST, STAR_PULSE). */
   lift: number;
   /** The tree's turn on its stand, in degrees (S14). */
   turn: number;
@@ -104,6 +104,64 @@ export interface LookTreeLight {
    * draft's `st.glowK`, which its tree multiplies the bulbs' glow on the foliage by).
    */
   glow: number;
+  /**
+   * The soft haze about the bulbs: 0.5 as the draft's state is born, more on a pulse (the draft's `st.haze`, which
+   * its tree multiplies the haze round each bulb by). The draft draws no haze on a shot with soft discs.
+   */
+  haze: number;
+  /**
+   * The glow in the air round the tree: 0.5 as the draft's state is born, more on a pulse (the draft's `st.aura`,
+   * which its rooms multiply the glow about the tree by, with how much of the string is lit).
+   */
+  aura: number;
+  /**
+   * How deep each bulb twinkles, as a share of its light: 0.28 as the draft's state is born, deeper on a sparkle
+   * pass (the draft's `st.twinkle`, by which its tree dims each bulb on a time of its own).
+   */
+  twinkle: number;
+  /**
+   * The sparks on the bulbs: 0 as the draft's state is born, none; more on a sparkle pass (the draft's `st.spark`,
+   * by which its tree flares each bulb white for a moment on a time of its own, and swells its glow).
+   */
+  spark: number;
+  /**
+   * The band of light that climbs the string on Chase: how far the bulbs follow it, 0 not at all as the draft's
+   * state is born, to 1 (the draft's `st.wave`).
+   */
+  wave: number;
+  /** How close the bands stand along the string, in radians over the whole string: 31.4 as the draft's state is born, five bands (the draft's `st.waveK`). */
+  waveK: number;
+  /** How far the bands have climbed, in radians, a whole turn to a band's length: 0 as the draft's state is born (the draft's `st.waveP`). */
+  wavePhase: number;
+  /**
+   * How wide each bulb's glow stands, as a multiple of the bulb's size: 3 as the draft's state is born, wider with
+   * the room's lamps down (the draft's `st.halo`). On a shot whose lens is open the draft takes 1 in its place;
+   * that is the drawing's.
+   */
+  halo: number;
+  /**
+   * How bright the ornaments stand: 1 as the draft's state is born, dimmer with the room's lamps down (the draft's
+   * `st.ornDim`, which its tree multiplies the ornaments' colour by). It is not a light of the bulbs; it stands here
+   * with the tree's other values.
+   */
+  ornDim: number;
+  /**
+   * The colour wheel's light on the aluminum tree, as a share of the wheel's colour added to the light the tree
+   * stands in: 0 where there is no wheel (the draft's `st.wheelAmb`, which its state is not born with and which it
+   * reads as 0 where no shot sets it).
+   */
+  wheelAmb: number;
+  /**
+   * The silver light the aluminum tree stands in, added alike to the red, the green and the blue of the light on
+   * its foil: 0 where the tree is green (the draft's `st.silver`, which its state is not born with and which it
+   * reads as 0 where no shot sets it).
+   */
+  silver: number;
+  /**
+   * The swell of the one bulb of the close-up as its cut lands: 1 as the draft's state is born, 2 on the cut (the
+   * draft's `st.bulbPop`, by which it sizes and brightens that bulb's own glow).
+   */
+  pop: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -115,6 +173,11 @@ export interface LookRoomLight {
    * `st.spill`). The draft lands it on its room times 0.7 and 0.3 of its bulbs' own boost; that is the drawing's.
    */
   spill: number;
+  /**
+   * How strong the room's fire burns: 1 as the room has it, 0 out (the draft's `st.fireK`, which its rooms multiply
+   * the fire's own light and its flicker by).
+   */
+  fire: number;
 }
 
 /** The named values of the light over the picture. Each is the approved Film Draft 02's own (its film.js, `st.fx`). */
@@ -276,8 +339,8 @@ export const FLASHES = { flare: { strength: 0.85, seconds: 0.14 }, drop: { stren
  * The lift of the bulbs in S09, as the approved draft has it (film.js line 102,
  * `st.boost = 1 + 0.2 * hit(lt, 0, 6) + 0.9 * bk` with `bk` dying at 4.5 a second from the moment the star lights):
  * `first` on the shot's first frame, dying at `firstRate` a second, and the pulse through the tree, `strength` on
- * the frame the star lights, dying at `rate`. Each dies to nothing under one step in 255 of its own strength, as
- * every dying lift of the timeline does.
+ * the frame the star lights, dying at `rate`. The sum is the draft's whole, no part of it dropped however small,
+ * as the lift of every other shot is (BOOST).
  */
 export const STAR_PULSE = { first: 0.2, firstRate: 6, strength: 0.9, rate: 4.5 } as const;
 
@@ -444,6 +507,206 @@ export const GLOW = {
   S20: { base: 1.06 },
 } as const;
 
+/**
+ * The soft haze about the bulbs, as the approved draft has it (film.js, `st.haze`): for each shot that sets it a
+ * `base` and what the shot's pulse adds (`more`), the pulse being the one its spill rides (SPILL); `born` on every
+ * shot not named, the value the draft's state is born with. S11: `drop` on the drop and `pulse` times the beat's
+ * pulse of BURST. S19: from `from` to `to` as the lamps go down (LAMPS_DOWN), times the breath (BREATH). S20:
+ * `base` times the breath.
+ */
+export const HAZE = {
+  born: 0.5,
+  by: {
+    S03: { base: 0.6, more: 1 },
+    S05: { base: 0.7, more: 0.5 },
+    S07: { base: 0.6 },
+    S08: { base: 0.6 },
+    S09: { base: 0.6, more: 0.9 },
+    S11: { base: 0.8, drop: 1.1, pulse: 0.7 },
+    S12: { base: 0.9, more: 0.3 },
+    S13: { base: 0.7, more: 0.3 },
+    S14: { base: 0.7, more: 0.5 },
+    S17: { base: 0.9, more: 0.4 },
+    S19: { from: 0.6, to: 1.1 },
+    S20: { base: 1.1 },
+  },
+} as const;
+
+/**
+ * The glow in the air round the tree, as the approved draft has it (film.js, `st.aura`): for each shot that sets
+ * it a `base` and what the shot's pulse adds (`more`), the pulse being the one its spill rides (SPILL); `born` on
+ * every shot not named, the value the draft's state is born with. S10: the surge of the riser, and at the shot's
+ * end it goes out with every light (RISER). S11: `drop` on the drop and `pulse` times the beat's pulse of BURST.
+ * S19: from `from` to `to` as the lamps go down (LAMPS_DOWN), times the breath (BREATH). S20: `base` times the
+ * breath.
+ */
+export const AURA = {
+  born: 0.5,
+  by: {
+    S03: { base: 0.6, more: 0.8 },
+    S05: { base: 0.7, more: 0.5 },
+    S09: { base: 0.6, more: 0.8 },
+    S10: { base: 0.6, more: 0.8 },
+    S11: { base: 0.8, drop: 1.3, pulse: 0.7 },
+    S12: { base: 0.9 },
+    S13: { base: 0.7, more: 0.6 },
+    S14: { base: 0.7 },
+    S17: { base: 0.9 },
+    S19: { from: 0.6, to: 1 },
+    S20: { base: 1 },
+  },
+} as const;
+
+/**
+ * How strong the room's fire burns, as the approved draft has it (film.js, `st.fireK`): for each shot that sets it
+ * a `base`; `born` on every shot not named, the value the draft's state is born with. S11: `drop` more on the drop,
+ * dying at the drop's rate (SPILL). S19: from `from` to `to` as the lamps go down (LAMPS_DOWN). At the end of S10,
+ * which sets none before, it goes out with every light (RISER).
+ */
+export const FIRE = {
+  born: 1,
+  by: {
+    S01: { base: 1.3 },
+    S02: { base: 1.2 },
+    S11: { base: 1.15, drop: 0.5 },
+    S12: { base: 1.2 },
+    S19: { from: 1.1, to: 1 },
+    S20: { base: 1 },
+  },
+} as const;
+
+/** S12, the Twinkle of its second bar, as the approved draft has it (film.js, case 'S12', `e2`): in from `at` seconds into the shot, over `over`. */
+export const S12_TWINKLE = { at: 2.0, over: 0.2 } as const;
+
+/**
+ * How deep each bulb twinkles, as the approved draft has it (film.js, `st.twinkle`): for each shot that sets it a
+ * `base`, and `more` times what rides it: in S03 the sparkle pass (BOOST), in S10 the riser's share of its bar, not
+ * squared (RISER), in S12 the Twinkle of its second bar (S12_TWINKLE). `born` on every shot not named, the value the
+ * draft's state is born with.
+ */
+export const TWINKLE = {
+  born: 0.28,
+  by: {
+    S03: { base: 0.28, more: 0.4 },
+    S04: { base: 0.45 },
+    S06: { base: 0.5 },
+    S10: { base: 0.5, more: 0.3 },
+    S12: { base: 0.28, more: 0.4 },
+    S16: { base: 0.85 },
+    S17: { base: 0.45 },
+    S18: { base: 0.45 },
+    S19: { base: 0.2 },
+    S20: { base: 0.2 },
+  },
+} as const;
+
+/**
+ * The sparks on the bulbs, as the approved draft has them (film.js, `st.spark`): for each shot that sets it a
+ * `base`, and `more` times what rides it, as the twinkle's does (TWINKLE). S18: `hush` from the hush of the snow's
+ * sparkle on (SNOW_SPARKLE). `born` on every shot not named, the value the draft's state is born with.
+ */
+export const SPARK = {
+  born: 0,
+  by: {
+    S03: { base: 0, more: 1.4 },
+    S06: { base: 0.22 },
+    S10: { base: 0.5, more: 1.5 },
+    S11: { base: 0.7 },
+    S12: { base: 0, more: 1.6 },
+    S16: { base: 1 },
+    S17: { base: 1 },
+    S18: { base: 0.8, hush: 0.2 },
+  },
+} as const;
+
+/**
+ * The band of light that climbs the string on Chase, as the approved draft has it (film.js, case 'S12', `st.wave`,
+ * `st.waveK` and `st.waveP`): in S12 the bulbs follow it by `depth`, in over the shot's first `in` seconds and out
+ * over `out` seconds from `outAt`, before Twinkle; `bands` bands stand on the string and each climbs its own length
+ * every beat. `born` on every other shot, the values the draft's state is born with.
+ */
+export const WAVE = {
+  born: { wave: 0, waveK: 31.4, wavePhase: 0 },
+  S12: { depth: 0.92, in: 0.15, outAt: 1.85, out: 0.15, bands: 5 },
+} as const;
+
+/**
+ * How wide each bulb's glow stands, as the approved draft has it (film.js, `st.halo`): in S19 from `up` with the
+ * room's lamps up to `down` with them down, by the lamps' own going down (LAMPS_DOWN); in S20 `base`. `born` on
+ * every shot not named, the value the draft's state is born with.
+ */
+export const HALO = {
+  born: 3,
+  by: {
+    S19: { down: 3.9, up: 3 },
+    S20: { base: 3.9 },
+  },
+} as const;
+
+/**
+ * How bright the ornaments stand, as the approved draft has it (film.js, `st.ornDim`): in S19 from `up` with the
+ * room's lamps up to `down` with them down, by the lamps' own going down (LAMPS_DOWN); in S20 `base`. `born` on
+ * every shot not named, the value the draft's state is born with.
+ */
+export const ORN_DIM = {
+  born: 1,
+  by: {
+    S19: { down: 0.62, up: 1 },
+    S20: { base: 0.62 },
+  },
+} as const;
+
+/**
+ * The colour wheel's light on the aluminum tree, as the approved draft has it (film.js, `st.wheelAmb`): the share
+ * for each shot that sets it; in S14 from the aluminum tree's coming in alone (ALUMINUM_SWAP). `none` on every
+ * other frame: the draft's state is not born with the word and it reads it as 0 (film.js, `st.wheelAmb || 0`).
+ */
+export const WHEEL_AMB = { none: 0, by: { S14: 0.55, S15: 0.6, S16: 0.6 } } as const;
+
+/**
+ * The silver light the aluminum tree stands in, as the approved draft has it (film.js, `st.silver`): the value for
+ * each shot that sets it; in S14 from the aluminum tree's coming in alone (ALUMINUM_SWAP). `none` on every other
+ * frame: the draft's state is not born with the word and it reads it as 0 (film.js, `st.silver || 0`).
+ */
+export const SILVER = { none: 0, by: { S14: 0.25, S15: 0.55, S16: 0.7 } } as const;
+
+/**
+ * The swell of the one bulb of the close-up, S04, as the approved draft has it (film.js, case 'S04', `st.bulbPop`):
+ * `more` above the value it is born with as each bulb's cut lands, dying at `rate`, on the beats of the bulb's star
+ * (BULB_STAR). `born` on every other shot, the value the draft's state is born with.
+ */
+export const BULB_POP = { born: 1, S04: { more: 1, rate: 8 } } as const;
+
+/**
+ * The lift of the bulbs above their steady glow, as the approved draft has it (film.js, `st.boost`, less the 1 it
+ * is born with): for each shot that sets it a `base` and what the shot's pulse adds (`more`); nothing on every
+ * shot not named. The pulse of each shot is the one its spill rides (SPILL: the same bar, rate and step). S03: and
+ * a sparkle pass of `pass` from bar `passBar` beat `passBeat`, in over `passIn` seconds and out over `passOut`
+ * from `passHold` seconds on. S04: `more` as each bulb's cut lands, dying as the star of light on the bulb does
+ * (BULB_STAR). S06: `first` on the shot's first frame, `third` and `fourth` at `thirdAfter` and `fourthAfter`
+ * seconds, each dying at `rate`, and `seat` as the ball seats (LEAKS.S06, its second and its rate). S07: `more`
+ * until the sixteenths start, `moreFast` from there. S09 is STAR_PULSE. S11: `drop` on the drop and `pulse` times
+ * the beat's pulse of BURST. S19: `to` times how far down the lamps are (LAMPS_DOWN), 0.3395 at their lowest. The draft multiplies S19's and
+ * S20's by the breath of Fade (BREATH); the lift has it not, for the bulbs breathe by their motion (`motion`,
+ * `lightClock`), and it is not to be counted twice.
+ */
+export const BOOST = {
+  S03: { more: 0.9, pass: 0.25, passBar: 6, passBeat: 3, passIn: 0.12, passHold: 0.6, passOut: 0.4 },
+  S04: { more: 0.3 },
+  S05: { more: 0.4 },
+  S06: { first: 0.12, seat: 0.22, third: 0.1, thirdAfter: 2, fourth: 0.08, fourthAfter: 3, rate: 6 },
+  S07: { more: 0.24, moreFast: 0.12 },
+  S08: { more: 0.3 },
+  S10: { more: 1.1 },
+  S11: { drop: 1.3, pulse: 1 },
+  S12: { base: 0.15, more: 0.3 },
+  S13: { more: 0.3 },
+  S14: { more: 0.5 },
+  S17: { base: 0.1, more: 0.6 },
+  S19: { to: 0.35 },
+  S20: { base: 0.35 },
+} as const;
+
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
 
@@ -608,8 +871,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    roomLight: { shafts: 1, spill: 1 },
-    treeLight: { glow: 1 },
+    roomLight: { shafts: 1, spill: 1, fire: FIRE.born },
+    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase, halo: HALO.born, ornDim: ORN_DIM.born, wheelAmb: WHEEL_AMB.none, silver: SILVER.none, pop: BULB_POP.born },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -653,7 +916,6 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // The first bulb lights and the chase climbs to the top by the second cue; every bulb pulses there; then twinkle.
       lit();
       look.strands = [{ colour: null, from: 0, to: clamp01(Math.max(0.0025, ageOf(0) / Math.max(1e-6, gapAfter(0)))) }];
-      look.lift = 0.8 * decay(ageOf(1), 5);
       if (ageOf(2) >= 0) look.motion = 'twinkle';
       // The spark at the head of the chase, until the chase is at the top on the second cue (HEADS).
       if (ageOf(1) < 0) {
@@ -665,7 +927,6 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // One bulb style a cue, each flaring as its cut lands.
       lit();
       look.bulb = cue ? (namedIn(cue.do, cat.bulbs, true)?.id ?? cat.bulbs[Math.min(index, cat.bulbs.length - 1)]!.id) : null;
-      look.lift = 0.9 * decay(age, 6);
       break;
     case 'S05': {
       // One colour set a cue, racing up the string from the bottom.
@@ -688,7 +949,6 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       const second = Math.max(1, Math.round(gapAfter(1) / (beat / 4)));
       const landed = ageOf(1) >= 0 ? first + Math.min(second, Math.floor(ageOf(1) / (beat / 4) + 1e-6) + 1) : Math.min(first, Math.floor(Math.max(0, ageOf(0)) / (beat / 2) + 1e-6) + 1);
       look.ornaments = ageOf(2) >= 0 ? 1 : clamp01(landed / (first + second + 1));
-      look.lift = 0.15 * decay(ageOf(1) >= 0 ? ageOf(1) % (beat / 4) : Math.max(0, ageOf(0)) % (beat / 2), 12);
       // The sparkle of landing (POPS): the seconds since the last group landed, on the same grid as `landed`. The
       // last group lands on the third cue and nothing lands after it.
       if (ageOf(0) >= 0) {
@@ -716,7 +976,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         const way = clamp01((local - (length - FLASHES.flare.seconds)) / FLASHES.flare.seconds);
         look.flash = shownFlash(FLASHES.flare.strength * way * way * way);
       }
-      look.lift = STAR_PULSE.first * decay(local, STAR_PULSE.firstRate) + STAR_PULSE.strength * decay(ageOf(1), STAR_PULSE.rate);
+      // The draft's sum whole, no part of it dropped however small (the same rule as BOOST).
+      look.lift = STAR_PULSE.first * exact.exp(-local * STAR_PULSE.firstRate) + (ageOf(1) >= 0 ? STAR_PULSE.strength * exact.exp(-ageOf(1) * STAR_PULSE.rate) : 0);
       // The star's rays and streak (STAR_RAYS): nothing until the star seats, then up in a tenth of a second.
       if (ageOf(1) >= 0) {
         look.fx.star = STAR_RAYS.strength * smooth(ageOf(1) / STAR_RAYS.rise);
@@ -730,13 +991,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // down over the shot's first frames (FLASHES.flare).
       look.base = false;
       look.flash = shownFlash(FLASHES.flare.strength * (1 - smooth(local / FLASHES.flare.seconds)));
-      if (ageOf(1) >= 0) look.lift = clamp01(ageOf(1) / Math.max(1e-6, gapAfter(1)));
-      if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; look.lift = 0; }
+      if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; }
       break;
     case 'S11': {
       // The drop: a flash out of the tree, then a pulse of light on each cue after it.
       look.flash = FLASHES.drop.strength * decay(local, FLASHES.drop.rate);
-      look.lift = index > 0 ? 0.5 * decay(age, 7) : 0.8 * decay(age, 3.5);
       // The rays out of the tree (BURST): strongest on the drop, with a pulse on every beat of the grid after the
       // first, a strong one where a cue lands on the beat and a weak one between two cues.
       const beatNow = Math.floor(local / beat + 1e-6);
@@ -810,7 +1069,6 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.theme = cabinTheme();
       look.edit = cabinEdit(null);
       look.snow = cat.snow[Math.min(Math.max(0, index), cat.snow.length - 1)]!.id;
-      look.lift = index > 0 && index < cat.snow.length ? 0.4 * decay(age, 6) : 0;
       break;
     case 'S19':
       // The room lamps fade down from the switch to the second cue. The lights breathe on Fade.
@@ -971,8 +1229,93 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         if (shot.code === 'S11') return row.base! + row.drop! * pulse + row.pulse! * beatPulse;
         return row.more === undefined ? row.base! : row.base! + row.more * pulse;
       };
+      // The lift of the bulbs (BOOST): the draft's boost less 1. S09's stands as its own case set it (STAR_PULSE).
+      {
+        const B = BOOST;
+        switch (shot.code) {
+          case 'S03': {
+            const pass = now - barBeat(B.S03.passBar, B.S03.passBeat);
+            look.lift = B.S03.more * pulse + B.S03.pass * (pass < 0 ? 0 : smooth(pass / B.S03.passIn) * (1 - smooth((pass - B.S03.passHold) / B.S03.passOut)));
+            break;
+          }
+          case 'S04': look.lift = B.S04.more * exact.exp(-(local - Math.min(BULB_STAR.radii.length - 1, Math.floor(local / BULB_STAR.every)) * BULB_STAR.every) * BULB_STAR.rate); break;
+          case 'S05': look.lift = B.S05.more * pulse; break;
+          case 'S06': look.lift = B.S06.first * hitAt(0, B.S06.rate) + B.S06.seat * hitAt(LEAKS.S06.seatAfter, LEAKS.S06.seatRate) + B.S06.third * hitAt(B.S06.thirdAfter, B.S06.rate) + B.S06.fourth * hitAt(B.S06.fourthAfter, B.S06.rate); break;
+          case 'S07': look.lift = (now < barBeat(P.S07.fastBar, 1) ? B.S07.more : B.S07.moreFast) * pulse; break;
+          case 'S08': look.lift = B.S08.more * pulse; break;
+          case 'S10': look.lift = B.S10.more * pulse; break;
+          case 'S11': look.lift = B.S11.drop * pulse + B.S11.pulse * beatPulse; break;
+          case 'S12': look.lift = B.S12.base + B.S12.more * pulse; break;
+          case 'S13': look.lift = B.S13.more * pulse; break;
+          case 'S14': look.lift = B.S14.more * pulse; break;
+          case 'S17': look.lift = B.S17.base + B.S17.more * pulse; break;
+          case 'S19': look.lift = B.S19.to * lampsDown; break;
+          case 'S20': look.lift = B.S20.base; break;
+          default: break;
+        }
+      }
       // The glow the bulbs lay on the tree about them (GLOW).
       look.treeLight.glow = ofTree(GLOW) ?? 1;
+      // The soft haze about the bulbs (HAZE).
+      look.treeLight.haze = ofTree(HAZE.by) ?? HAZE.born;
+      // The glow in the air round the tree (AURA). At the end of S10 it goes out with every light, as the shafts do.
+      look.treeLight.aura = ofTree(AURA.by) ?? AURA.born;
+      if (shot.code === 'S10') look.treeLight.aura *= 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+      // How strong the room's fire burns (FIRE). At the end of S10 it goes out with every light, as the shafts do.
+      {
+        const row = (FIRE.by as Record<string, { base?: number; drop?: number; from?: number; to?: number }>)[shot.code];
+        if (row) look.roomLight.fire = shot.code === 'S19' ? row.from! + (row.to! - row.from!) * lampsDown : row.base! + (row.drop ?? 0) * pulse;
+        if (shot.code === 'S10' && local >= RISER.outAt - RISER.outSeconds - 1e-6) look.roomLight.fire = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+      }
+      /**
+       * What the bulbs' twinkle and their sparks ride: the sparkle pass of S03 (BOOST; the draft's `pass`), the
+       * riser's share of its bar in S10, not squared (RISER; its `sk`), the Twinkle of S12's second bar (S12_TWINKLE;
+       * its `e2`).
+       */
+      let rider = 0;
+      if (shot.code === 'S03') {
+        const pass = now - barBeat(BOOST.S03.passBar, BOOST.S03.passBeat);
+        rider = pass < 0 ? 0 : smooth(pass / BOOST.S03.passIn) * (1 - smooth((pass - BOOST.S03.passHold) / BOOST.S03.passOut));
+      } else if (shot.code === 'S10') rider = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds);
+      else if (shot.code === 'S12') rider = smooth((local - S12_TWINKLE.at) / S12_TWINKLE.over);
+      /** A value by its table: the shot's `base` and `more` times what rides it, or null where the draft leaves it be. */
+      const riding = (table: Record<string, { base: number; more?: number }>): number | null => {
+        const row = table[shot.code];
+        return row ? row.base + (row.more ?? 0) * rider : null;
+      };
+      // How deep each bulb twinkles (TWINKLE).
+      look.treeLight.twinkle = riding(TWINKLE.by) ?? TWINKLE.born;
+      // The sparks on the bulbs (SPARK). In S18 they fall to the hush with the snow's sparkle (SNOW_SPARKLE).
+      look.treeLight.spark = riding(SPARK.by) ?? SPARK.born;
+      if (shot.code === 'S18' && local >= SNOW_SPARKLE.hushAfter) look.treeLight.spark = SPARK.by.S18.hush;
+      // The band of light that climbs the string in S12 (WAVE).
+      if (shot.code === 'S12') {
+        const W = WAVE.S12;
+        look.treeLight.wave = W.depth * smooth(local / W.in) * (1 - smooth((local - W.outAt) / W.out));
+        look.treeLight.waveK = 2 * Math.PI * W.bands;
+        look.treeLight.wavePhase = (2 * Math.PI * local) / beat;
+      }
+      /** A value that goes with the room's lamps in S19, from `up` to `down` as they go down, and stands at `base` in S20; null on every other shot. */
+      const byLamps = (table: { S19: { down: number; up: number }; S20: { base: number } }): number | null =>
+        shot.code === 'S19' ? table.S19.down + (table.S19.up - table.S19.down) * (1 - lampsDown) : shot.code === 'S20' ? table.S20.base : null;
+      // How wide each bulb's glow stands (HALO).
+      look.treeLight.halo = byLamps(HALO.by) ?? HALO.born;
+      // How bright the ornaments stand (ORN_DIM).
+      look.treeLight.ornDim = byLamps(ORN_DIM.by) ?? ORN_DIM.born;
+      /** A value of the aluminum tree's by its table: the shot's own, in S14 from the tree's coming in alone (ALUMINUM_SWAP); null on every other frame. */
+      const onAluminum = (table: Record<string, number>): number | null => {
+        const value = table[shot.code];
+        return value === undefined || (shot.code === 'S14' && Math.floor(local) < ALUMINUM_SWAP.swap) ? null : value;
+      };
+      // The colour wheel's light on the aluminum tree (WHEEL_AMB).
+      look.treeLight.wheelAmb = onAluminum(WHEEL_AMB.by) ?? WHEEL_AMB.none;
+      // The silver light the aluminum tree stands in (SILVER).
+      look.treeLight.silver = onAluminum(SILVER.by) ?? SILVER.none;
+      // The swell of the bulb in the close-up of S04 as its cut lands (BULB_POP), on the beats of its star (BULB_STAR).
+      if (shot.code === 'S04') {
+        const bulb = Math.min(BULB_STAR.radii.length - 1, Math.floor(local / BULB_STAR.every));
+        look.treeLight.pop = BULB_POP.born + BULB_POP.S04.more * exact.exp(-(local - bulb * BULB_STAR.every) * BULB_POP.S04.rate);
+      }
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
@@ -987,6 +1330,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx = photo.fx;
       look.roomLight = photo.roomLight;
       look.treeLight = photo.treeLight;
+      look.lift = photo.lift;
     }
   }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.

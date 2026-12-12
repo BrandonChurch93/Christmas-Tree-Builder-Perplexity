@@ -98,6 +98,15 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
   // it, so the mouth is 0.77 m high as S1e's; the mantel and the firebox's head already stood as S1e's. S1e's slab
   // also reaches 0.6 to 0.7 m out from the wall, and its logs lie on its left end. That depth is not taken: the
   // slab's front would stand where gifts may stand (tests/clearance.test.ts). A named difference.
+  // Plan change C: the grate stands at the front of the firebox, as S1e's: its front log lies on the mouth's line
+  // (it lay 0.13 m behind it), its bars' turned up ends stand 0.07 m before that on the slab, and coals spill before
+  // them. The flame, the ember bed and the bake's fire box moved forward with it by the same 0.13 m (shares of the
+  // firebox's depth in the settings: grate, flame.sheets, baked.fire). No box of the plan moved: the firebox, the
+  // slab, the fire tools and the wood stack stand as they stood.
+  // Plan change D: the firebox's two cheeks are splayed to face the fire, as S1e's: each stands 0.25 m in from the
+  // mouth's side at the back (33 degrees from square), so the back is 0.41 m wide behind a mouth of 0.91 m. Read off
+  // S1e: the line where its back meets its far cheek stands 0.456 of the mouth's width from the near side. The
+  // mouth's width and height stay, and no box of the plan moved (the settings hold the splay: firebox.splay).
   living: {
     id: 'living',
     tree: [4.5, 1.65],

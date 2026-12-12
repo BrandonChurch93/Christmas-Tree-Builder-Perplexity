@@ -120,6 +120,14 @@ describe('the picture of the tree as one stop for the keys', () => {
     // A carry that the focus walks away from is put back.
     expect(mount).toContain("app.addEventListener('focusin', onFocusIn)");
     expect(mount).toMatch(/const onFocusIn = \(\): void => putBack\(\);/);
+    // So is one that a press on a control of the interface walks away from, in a browser that gives a pressed button
+    // no focus. Only a carry by the keys is put back: a move by the pointer lifts nothing until a branch is pressed.
+    expect(mount).toContain("app.addEventListener('pointerdown', onPressIn)");
+    expect(mount).toMatch(/const onPressIn = \(\): void => putBack\(\);/);
+    expect(mount).toMatch(/function putBack\(\): void \{\n\s+if \(!keyCarry\) return;/);
+    // The picture is outside the interface, so its focus and a press on it never reach these two.
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    expect(html).toMatch(/<div id="stage"><canvas id="view"><\/canvas><\/div>/);
   });
 
   it('plus and minus are the tree\'s with the picture in focus, as before', () => {

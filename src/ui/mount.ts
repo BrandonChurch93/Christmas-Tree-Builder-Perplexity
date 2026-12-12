@@ -38,7 +38,7 @@ import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea,
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
-import { busyOf, busySaid, withBusy, type Busy } from './busy';
+import { busyName, busyOf, busySaid, withBusy, type Busy, type BusyNames } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
@@ -201,6 +201,17 @@ export function mountUi(host: UiHost): Ui {
   let layout: Layout = pickLayout(win().width, win().height);
   let loading = true;
   let busy: Busy = new Map();
+  /** The cards that can wait on a load, by the action and value the panel gives them, each with the name it draws. */
+  const plain = (list: readonly string[]): { id: string; name: string }[] => list.map((n) => ({ id: n, name: n }));
+  const busyNames: BusyNames = {
+    theme: cat.themes,
+    species: cat.species,
+    room: cat.rooms,
+    family: cat.ornamentFamilies,
+    garland: plain(cat.garlands),
+    topper: plain(cat.toppers),
+    base: plain(cat.bases),
+  };
   // The words the film puts on the selection tag in place of the ornament's own.
   let filmTag: string | null = null;
   let percent = 0;
@@ -647,6 +658,9 @@ export function mountUi(host: UiHost): Ui {
   // The keyboard is never held on the tree: Tab is not one of its keys. A carry that the focus walks away from is
   // put back, so nothing is left half moved while the visitor is somewhere else.
   const onFocusIn = (): void => putBack();
+  // The same for a press on any control of the interface. Some browsers do not give a pressed button the focus, so
+  // the press itself is heard too. The picture is not inside the interface: a press on a branch never comes here.
+  const onPressIn = (): void => putBack();
   const WAYS: Readonly<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
   /** How far the tree turns when the marker is at the edge of the near side and is asked to go on, in degrees. */
   const KEY_TURN = 30;
@@ -1419,6 +1433,7 @@ export function mountUi(host: UiHost): Ui {
   };
   app.addEventListener('click', onClick);
   app.addEventListener('focusin', onFocusIn);
+  app.addEventListener('pointerdown', onPressIn);
   app.addEventListener('pointerdown', onGrabDown);
   app.addEventListener('pointermove', onGrabMove);
   app.addEventListener('pointerup', onGrabUp);
@@ -1478,9 +1493,10 @@ export function mountUi(host: UiHost): Ui {
       const before = busyOf(busy, action, value);
       busy = withBusy(busy, action, value, share);
       markBusy();
+      // Said once at the start and once at the end, by the card's name from the lists: the card may be on a step
+      // that is not open (a theme starts the load of a tree; the visitor walks on while a room loads).
       const said = busySaid(before, share);
-      const card = said ? $$('[data-a][data-v]', content).find((el) => el.dataset.a === action && el.dataset.v === value) : null;
-      const name = card ? ((card.querySelector('.nm, .cp b') ?? card).textContent ?? '').trim() : '';
+      const name = said ? busyName(busyNames, action, value) : '';
       if (said && name) $('#say').textContent = said === 'start' ? copy.added.cardLoading(name) : copy.added.cardReady(name);
     },
     key: onTreeKey,
@@ -1525,6 +1541,7 @@ export function mountUi(host: UiHost): Ui {
       stop();
       app.removeEventListener('click', onClick);
       app.removeEventListener('focusin', onFocusIn);
+      app.removeEventListener('pointerdown', onPressIn);
       app.removeEventListener('pointerdown', onGrabDown);
       app.removeEventListener('pointermove', onGrabMove);
       app.removeEventListener('pointerup', onGrabUp);
