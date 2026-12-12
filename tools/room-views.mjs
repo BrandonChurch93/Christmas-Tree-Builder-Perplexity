@@ -31,6 +31,9 @@ const BARE = { lights: 0, ornaments: [], garland: null, gifts: 0 };
  * The scene cannot leave the tree out, so the room alone is seen from beside the tree, looking away from it.
  */
 export const VIEWS = [
+  // The lens read off S1e (the plan branch): it stands at the front left and looks into the corner where the tree stands.
+  { id: 'corner', key: 'S1e', ...same('hero'), camera: cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2), note: 'the lens read off S1e' },
+  { id: 'corner-out', key: 'S1-out', ...same('out'), camera: cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2), note: 'the lens read off S1e, lights out' },
   { id: 'hero', key: 'S1e', ...same('hero'), note: 'the hero wide, the first view of the scene' },
   { id: 'bare', key: 'S1-bare', ...same('bare'), note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
