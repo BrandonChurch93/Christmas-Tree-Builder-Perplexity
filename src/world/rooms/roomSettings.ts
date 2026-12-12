@@ -3,6 +3,7 @@
 // Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
 
 import { pow } from '../../core/exact';
+import type { StoneRule } from './fieldstone';
 
 export type Rgb = readonly [number, number, number];
 
@@ -52,8 +53,10 @@ export const roomSettings = {
     stone: {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
-      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.025 },
-      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 },
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.025 } as StoneRule,
+      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
+      /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
+      shade: [0.78, 0.44] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
       relief: 0.034,
       reliefFlat: 0.012,
