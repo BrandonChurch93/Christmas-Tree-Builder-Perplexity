@@ -137,8 +137,17 @@ export const roomSettings = {
        * approved before the wall beside the tree and the left drape move by more than a tenth
        * (pipeline/rooms/drape-light.md, "The bounce weighed apart"). */
       bounce: { tree: 1, window: 1 },
-      /** The tree's lights weighed by where they look (see pipeline/rooms/drape-light.md). */
-      treeSides: { edges: [-0.1, 0.35, 0.75] as readonly number[], walls: 1, between: 1, room: 1 },
+      /** A NAMED DEPARTURE from the bake's physics: the strand weighs more toward the room than toward the walls.
+       * The tree's lights are weighed by where they sit. The room's part is the lights low on the tree that look
+       * into the room: round the bearing "toward" (degrees round the trunk: 0 looks at the open front, -90 at the
+       * left wall), whole within spread[0] degrees of it and none past spread[1], whole below below[0] metres and
+       * none above below[1]. It is baked again by itself (layer tree-room) and weighs "room"; all the other
+       * lights weigh "walls". 1 and 1 are the bake as it is. With the lamps out the approved room has the tree's
+       * light on the rug, the armchair and the floor, where an even strand fitted on the wall behind it left
+       * them dark. Fitted with the lamps out on the nine patches (pipeline/rooms/drape-light.md, "The tree's
+       * lights weighed by where they sit"): the pair that keeps the seven near patches inside a tenth and
+       * brings the rug nearest. It does not bring the rug or the right drape all the way. */
+      treeSides: { toward: -45, spread: [22.5, 45] as readonly number[], below: [0.63, 0.9] as readonly number[], walls: 0.9, room: 3.7 },
       /** STOPGAP, not the lamps' light done: a light made by rule that stands in every state with the lamps on,
        * the tree dark or lit, until a bake holds the light it stands for, and is struck then. A lamp baked
        * throwing at the unseen ceiling was tried (bake b12) and could not lift the ceiling; it is not to be baked.

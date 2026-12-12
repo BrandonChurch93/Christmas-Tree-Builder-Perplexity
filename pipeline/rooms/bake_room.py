@@ -184,8 +184,10 @@ if tl:
         ob.location = at((tx + r * math.cos(turn), 2.3 - down, tz + r * math.sin(turn)))
         scene.collection.objects.link(ob)
         tree_lights.append(ob)
-        # How far the light looks toward the room's open front (1) or toward the back wall (-1), and its whole light.
-        ob["front"] = math.sin(turn)
+        # Where the light sits: its bearing round the trunk in degrees (0 looks at the room's open front, 90 at the
+        # right wall, -90 at the left), its height, and its whole light.
+        ob["bearing"] = math.degrees(math.atan2(math.cos(turn), math.sin(turn)))
+        ob["up"] = up
         ob["whole"] = d.energy
 
 
@@ -194,15 +196,16 @@ def smoothstep(lo, hi, x):
     return t * t * (3.0 - 2.0 * t)
 
 
-def tree_side(side, front):
-    # The tree's lights in three bands that add up to the whole, by where each light looks: tree-walls (toward the
-    # back wall and the corner), tree-between, tree-room (toward the open front, where the rug and the armchair
-    # stand). The bands run into each other over the edges the room's settings give (treeSides.edges), so no line
-    # shows on the floor. The pack weighs the three by the settings.
-    e = room["treeSides"]["edges"]
-    walls = 1.0 - smoothstep(e[0], e[1], front)
-    toward = smoothstep(e[1], e[2], front)
-    return {"walls": walls, "between": 1.0 - walls - toward, "room": toward}[side]
+def tree_side(side, ob):
+    # The tree's lights in two parts that add up to the whole, by where each light sits: tree-room is the lights
+    # low on the tree that look into the room (round the bearing treeSides.toward, whole within spread[0] degrees
+    # of it and none past spread[1]; whole below below[0] metres and none above below[1]), tree-walls is the rest.
+    # The two run into each other, so no line shows on the floor. The pack weighs them by the settings.
+    ts = room["treeSides"]
+    off = abs((ob["bearing"] - ts["toward"] + 180.0) % 360.0 - 180.0)
+    toward = (1.0 - smoothstep(ts["spread"][0], ts["spread"][1], off)) * (1.0 - smoothstep(ts["below"][0], ts["below"][1], ob["up"]))
+    return toward if side == "room" else 1.0 - toward
+
 
 # The window: a pale sheet outside each opening, shining in.
 window_mat = material("window", (0, 0, 0), True)
@@ -266,12 +269,12 @@ for name in layers:
     # light, which the pack may then weigh by itself.
     layer, direct = (name[:-7], True) if name.endswith("-direct") else (name, False)
     side = None
-    if layer in ("tree-walls", "tree-between", "tree-room"):
+    if layer in ("tree-walls", "tree-room"):
         layer, side = "tree", layer[5:]
     strength(fire_mat, ON["fire"] if layer == "fire" else 0.0)
     strength(tree_mat, ON["tree"] if layer == "tree" and not tree_lights else 0.0)
     for ob in tree_lights:
-        share = tree_side(side, ob["front"]) if side else 1.0
+        share = tree_side(side, ob) if side else 1.0
         ob.data.energy = ob["whole"] * share
         ob.hide_render = layer != "tree" or share <= 0.0
     strength(window_mat, ON["window"] if layer == "window" else 0.0)

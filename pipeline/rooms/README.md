@@ -17,7 +17,10 @@ The recipe, from the repo's root:
    `src/world/rooms/livingLight.ts` (the plan's key and each layer's range). It prints the bytes and the error in stops.
    Where `baked.bounce` of the settings is not 1 for the tree or the window, the pack needs that layer's direct
    light baked apart (`tree-direct`, `window-direct` in the bake's list of layers) and makes the layer as direct
-   plus that many times the rest. It stands at 1 and 1, the bake as it is (`drape-light.md`, the last part).
+   plus that many times the rest. It stands at 1 and 1, the bake as it is (`drape-light.md`).
+   The tree's layer is packed from two masters: the whole (`tree`) and the lights low on the tree that look into
+   the room (`tree-room` in the bake's list of layers, about 70 s), by `baked.treeSides` of the settings: walls
+   times the whole plus (room less walls) times `tree-room` (`drape-light.md`, the last part).
 
 A sheet's texel holds the square root of the light over the layer's range: light = texel squared times range.
 The sheets are read only when the page's plan has the key they were baked from (`tests/room-light.test.ts`).

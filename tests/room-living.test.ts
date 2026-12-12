@@ -303,17 +303,20 @@ describe('the bounced light of the tree and the window, weighed apart', () => {
 });
 
 describe('the tree\'s lights, weighed by where they look', () => {
-  it('bakes three bands that add up to the whole and packs each by its weight from the settings', () => {
+  it('bakes the lights that look into the room apart from the rest and packs each by its weight from the settings', () => {
     const sides = roomSettings.living.baked.treeSides;
-    // The bands run into each other from the back wall's side to the open front's, in this order.
-    expect(sides.edges[0]).toBeLessThan(sides.edges[1]!);
-    expect(sides.edges[1]).toBeLessThan(sides.edges[2]!);
-    expect(sides.edges[0]).toBeGreaterThanOrEqual(-1);
-    expect(sides.edges[2]).toBeLessThanOrEqual(1);
+    // Brief 13: the pair that holds the seven near patches with the lamps out and brings the rug nearest.
+    expect({ walls: sides.walls, room: sides.room }).toEqual({ walls: 0.9, room: 3.7 });
+    expect(sides.toward).toBe(-45);
+    expect(roomSettings.living.baked.bounce).toEqual({ tree: 1, window: 1 });
+    // The room's part fades out over a spread of bearings and over a span of heights, never at a line.
+    expect(sides.spread[0]).toBeLessThan(sides.spread[1]!);
+    expect(sides.below[0]).toBeLessThan(sides.below[1]!);
+    expect(Math.abs(sides.toward)).toBeLessThanOrEqual(180);
     const bake = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'bake_room.py'), 'utf8');
-    expect(bake).toContain('return {"walls": walls, "between": 1.0 - walls - toward, "room": toward}[side]');
+    expect(bake).toContain('return toward if side == "room" else 1.0 - toward');
     const pack = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'pack_light.py'), 'utf8');
-    expect(pack).toContain('weights = [sides.get(name, 1) for name in ("walls", "between", "room")]');
+    expect(pack).toContain('m = walls * m + (toward - walls) * np.load(os.path.join(masters, "master-tree-room.npy")).astype(np.float32)');
     expect(readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8')).toContain('treeSides: set.baked.treeSides,');
   });
 });
