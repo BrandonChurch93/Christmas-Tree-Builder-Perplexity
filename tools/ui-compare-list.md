@@ -122,6 +122,42 @@ in the numbers while the picture taken straight after showed them right. The num
 read while the colour change of 0.18 s had not run out; the compare now waits for changes
 to end, and the rail's colours read equal.
 
+## The tablet on its side, UI-TL1 to UI-TL6 at 1194 by 834 (MEASURED 9:46 PM MT)
+
+Read on the build with the mends of 9:25 PM MT. Window, layout (compact), step and the
+panel's top read the same in all six pairs. Equal parts: 52 of 57 (TL1), 54 of 60 (TL2),
+59 of 69 (TL3), 65 of 75 (TL4), 51 of 61 (TL5), 16 of 24 (TL6). Largest first:
+
+1. UI-TL6, photo mode in Wide. The look's name: ours at 51.7, 645, approved at 84, 647.4:
+   ours 32 px left and 2 px up, the same size. The same rule as on UI-D12 (ours inside the
+   guide of the frame's shape, the approved by the window's edge), the other way round
+   here. Not ruled yet.
+2. The ring on UI-TL4: ours 25 px, approved 36.5, with another ornament selected (ours low
+   on the tree, the approved one high). Waits on the same reading as the laptop's line 6.
+3. CLOSED with the laptop's line 4: 400 lights, the thumb at 277 against 267 by hand.
+   Equal: the lamps on UI-TL5 (300 and 300).
+4. UI-TL1: the Start over row stands on ours only (328 by 60), as on UI-P1, which stands
+   as ruled.
+5. The count pill: 27 px wider on UI-TL2 (48 and 400 against the bare tree's 0 and 0),
+   8.1 px on UI-TL3.
+6. UI-TL5: the hint 1 px right of the approved one (730.4 against 729.4); the line under
+   the title reads 7.5 ft against 7 ft, as on UI-D9.
+
+## The upright tablet, UI-TP1 to UI-TP4 at 834 by 1194 (MEASURED 9:48 PM MT)
+
+Window, layout (sheet), step and the sheet's top (702) read the same in the four pairs.
+Equal parts: 25 of 40 (TP1), 41 of 44 (TP2), 42 of 49 (TP3), 47 of 56 (TP4). UI-TP5 to
+UI-TP7 are named in the compare and not read yet. Largest first:
+
+1. UI-TP1, Themes. Our tiles are 222.5 by 278.1, the approved 271.8 by 339.7: ours 49 px
+   narrower and 62 px lower, and five stand in sight where the approved shows three. The
+   row is 61.6 px lower because the Start over row (61.5 px high, ours only) stands under
+   it inside the same sheet. The row also rests elsewhere: ours with the chosen look in the
+   middle, the approved at its start. Open: the Start over row stands as ruled for the
+   phone, and here it costs the previews a fifth of their size. Needs a ruling.
+2. The ring on UI-TP4: ours 28.8 px, approved 33.6, with another ornament selected.
+3. CLOSED with the laptop's line 4: 400 lights, the thumb at 459.5 against 435 by hand.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names
