@@ -158,7 +158,7 @@ export const roomSettings = {
     underTree: { dark: 0.6, reach: 0.75 },
     surfaces: {
       plaster: [0.5, 0.45, 0.38] as Rgb,
-      ceiling: [0.55, 0.52, 0.47] as Rgb,
+      ceiling: [0.47, 0.42, 0.345] as Rgb,
       /** The dark wood floor: its brown, the width of a board, how shiny it is. */
       floor: [0.062, 0.034, 0.02] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
