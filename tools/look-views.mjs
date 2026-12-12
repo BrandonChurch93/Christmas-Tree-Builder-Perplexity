@@ -137,6 +137,10 @@ export const VIEWS = [
   // tell whether near-lit and near-mid show real needles in every place the far pictures are held against.
   { id: 'near-lit-real', key: 'T1c', size: [1600, 893], study: 'tree.near', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'near-mid-real', key: 'T1c', size: [1600, 893], study: 'tree.near', asked: true, camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: `the lens of near-mid, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The lens of near-lit again, with a small picture of the scene taken before every frame by the word that draws
+  // every twig as a far shoot for that picture alone (tree.picture): the frame must come out as near-lit does,
+  // byte for byte, and its count of triangles tells that the pictures were taken. Drawn only when asked for by name.
+  { id: 'near-lit-picture', key: 'T1c', size: [1600, 893], study: 'tree.picture', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit, a far picture taken before each frame, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same pair on the 7.5 ft tree.
   { id: 'tree-tall-near', key: 'T1', size: [896, 1200], study: 'tree.tall.near', asked: true, note: `7.5 ft, every shoot with its real needles, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
   { id: 'tree-tall-far', key: 'T1', size: [896, 1200], study: 'tree.tall.far', asked: true, note: `7.5 ft, every shoot a far shoot, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
