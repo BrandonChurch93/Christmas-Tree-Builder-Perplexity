@@ -17,7 +17,8 @@ import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
-import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, framePhoto, frameTree, type FramedCamera, type PhotoRect } from './framing';
+import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, framePhoto, frameTree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
+import { photoWholeOf } from './whole';
 import type { AppScene, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
@@ -101,9 +102,10 @@ export function viewNearest(treeHeight: number, aim: number): number {
  * the tree as the first view's lens shows on a desktop (tests/view.test.ts), so a close view there needs no narrower
  * lens. With no window it starts from the first view.
  */
-export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null): FramedCamera {
+export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole): FramedCamera {
   // In photo mode the frame is the guide's, with no panel and no sheet; the view's tilt and closeness apply as ever.
-  const first: FramedCamera = size ? (photo ? framePhoto(size, photo, treeHeight) : frameTree(size.width, size.height, treeHeight).camera) : { ...firstViewCamera(treeHeight), shift: [0, 0] };
+  // `whole` says how far this tree's topper, base and gifts reach, so the guide holds all of them.
+  const first: FramedCamera = size ? (photo ? framePhoto(size, photo, treeHeight, whole) : frameTree(size.width, size.height, treeHeight).camera) : { ...firstViewCamera(treeHeight), shift: [0, 0] };
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
   const eye = first.target[1];
@@ -459,6 +461,20 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     wallsOpen = names.length > 0;
   };
+  // What the tree carries now, for photo mode's frame: how far its topper, base and gifts reach. Measured again only when one of them changes.
+  let wholeKey = '';
+  let wholeKept: PhotoWhole | undefined;
+  const wholeNow = (): PhotoWhole | undefined => {
+    if (!photoFor) return undefined;
+    const tp = moment.topper;
+    const bs = moment.base;
+    const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
+    if (key !== wholeKey || !wholeKept) {
+      wholeKept = photoWholeOf(tree, tp, bs, config.seed);
+      wholeKey = key;
+    }
+    return wholeKept;
+  };
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
   const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
   const sightNow = (): Sight | null => {
@@ -468,7 +484,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
       // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
-      camera: api.film && filmFrame ? filmFrame.camera : viewCamera(tree.height, view, frameFor, photoFor),
+      camera: api.film && filmFrame ? filmFrame.camera : viewCamera(tree.height, view, frameFor, photoFor, wholeNow()),
       window: frameFor,
     };
   };
@@ -586,7 +602,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         fc = api.fixedCamera;
         shift = NO_SHIFT;
       } else {
-        const own = viewCamera(tree.height, view, frameFor, photoFor);
+        const own = viewCamera(tree.height, view, frameFor, photoFor, wholeNow());
         fc = own;
         shift = own.shift;
       }
