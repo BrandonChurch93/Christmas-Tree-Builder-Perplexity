@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "5423366fabe01d156dbb60b9859b93aeea1846156c456ef5d385f7170663141e",
+   "standInHash": "8be8dd1480d9a311cb655ca98d8468e0245afc6bb3f4686329733842fd7199d9",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
