@@ -1,6 +1,8 @@
 // The study scene: a part alone on a dark grey ground, with its camera and its light fixed here, so a picture of it
 // can be set beside a studio picture of the real thing (references/approved T1c and T1). Opened with ?scene=study.
 //   ?study=spray   one spray of the Fraser fir, seen from above its flat side (beside T1c). The default.
+//   ?study=shoot.above.far   one shoot under one lamp (above, side, behind; none measures its cover alone on a
+//                  grey ground), drawn as a far shoot (far) or with its real needles (near).
 //   ?study=tree    the whole bare Fraser fir at 7.5 ft (beside T1). It follows the look switch as every scene does.
 // A still may bring its own camera; left out, the camera below is used. Nothing here moves with time.
 import * as THREE from 'three';
@@ -9,7 +11,7 @@ import { buildTwigs } from '../tree/fraser';
 import { growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
 
-export type StudyOf = 'spray' | 'tree' | 'far';
+export type StudyOf = 'spray' | 'tree' | 'far' | 'shoot';
 
 interface StudyCamera {
   position: [number, number, number];
@@ -25,6 +27,7 @@ const CAMERAS: Record<StudyOf, StudyCamera> = {
   spray: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
   far: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
   tree: { position: [0, 1.25, 6.0], target: [0, 1.0, 0], fov: 30, aperture: 0 },
+  shoot: { position: [...lookSettings.shootStudy.camera.position], target: [0, 0, 0], fov: lookSettings.shootStudy.camera.fov, aperture: 0 },
 };
 
 /** The ground the part is seen against, and the floor under the whole tree (linear light). */
@@ -52,7 +55,8 @@ export interface StudyScene {
 }
 
 export function createStudy(seed: number, asked: string | null): StudyScene {
-  const of: StudyOf = asked === 'tree' ? 'tree' : asked === 'far' ? 'far' : 'spray';
+  const words = (asked ?? '').split('.');
+  const of: StudyOf = asked === 'tree' ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
@@ -60,7 +64,27 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   let triangles = 0;
   let standIns: readonly string[] = [];
 
-  if (of !== 'tree') {
+  if (of === 'shoot') {
+    // One shoot along the picture, its flat side up, the camera half way between above it and beside it.
+    const S = lookSettings.shootStudy;
+    const length = lookSettings.fraser.shootLength;
+    const twigs = new Float32Array([-length / 2, 0, 0, 1, 0, 0, length]);
+    const lamp = words[1] === 'above' || words[1] === 'side' || words[1] === 'behind' ? S.lamps[words[1]] : null;
+    const none: [number, number, number] = [0, 0, 0];
+    const base = lookSettings.roomLight.study;
+    const light = {
+      skyUp: lamp ? S.sky : none,
+      skyDown: lamp ? S.sky : none,
+      lights: base.lights.map((l, i) => ({ ...l, at: i === 0 && lamp ? lamp : l.at, colour: i === 0 && lamp ? S.lamp : none })),
+    } as unknown as typeof base;
+    if (!lamp) scene.background = new THREE.Color(...S.coverGround);
+    const shoot = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, light, false);
+    shoot.setAllFar(words[2] !== 'near');
+    shoot.setAllNear(words[2] === 'near');
+    scene.add(shoot.mesh);
+    disposables.push(shoot);
+    triangles = Math.round(shoot.perTwig[0]);
+  } else if (of !== 'tree') {
     const twigs = new Float32Array(SPRAY.length * TWIG_FLOATS);
     SPRAY.forEach((t, i) => {
       const n = Math.sqrt(t[3] * t[3] + t[4] * t[4] + t[5] * t[5]);

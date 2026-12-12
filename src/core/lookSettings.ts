@@ -318,6 +318,18 @@ export const lookSettings = {
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
    */
   studyTreeGain: 1.35,
+  /**
+   * The shoot study: one shoot alone, drawn as a far shoot or with its real needles, under one lamp at a time.
+   * The light all round it, the lamp's colour, where each lamp stands (metres from the shoot), where the camera
+   * stands and its lens, and the grey behind the shoot when only its cover is measured.
+   */
+  shootStudy: {
+    sky: [0.1, 0.1, 0.1] as Rgb,
+    lamp: [5.6, 5.4, 5.0] as Rgb,
+    lamps: { above: [0.1, 2, 0.25], side: [-1.5, 0.2, 1.3], behind: [0.25, 0.45, -1.95] },
+    camera: { position: [0, 0.4957, 0.4957], fov: 10 },
+    coverGround: [0.18, 0.18, 0.18] as Rgb,
+  },
 } as const;
 
 export type LookSettings = typeof lookSettings;

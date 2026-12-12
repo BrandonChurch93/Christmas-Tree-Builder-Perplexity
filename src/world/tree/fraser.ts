@@ -447,6 +447,8 @@ export interface FraserTwigs {
   setDetail(detail: number): void;
   /** Every twig as a far shoot, whatever its distance: for the study that sets a far shoot beside its spray. */
   setAllFar(on: boolean): void;
+  /** Draws every twig with its full needles whatever its size in the picture: the truth a far shoot is set beside. */
+  setAllNear(on: boolean): void;
   dispose(): void;
 }
 
@@ -630,6 +632,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
 
   // The lists are made again whenever the camera, the picture's height or the tree's own place has changed.
   let allFar = false;
+  let allNear = false;
   const levels = new Uint8Array(count);
   const far = new Float32Array(count);
   const byNear = new Uint32Array(count);
@@ -650,12 +653,13 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // Several samples a pixel (the live look): a card's edge is coverage. One sample: a plain cut.
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     shared.uCut.value = many ? 0.06 : 0.5;
-    const now = `${clip.elements.join(',')},${px},${detail},${allFar}`;
+    const now = `${clip.elements.join(',')},${px},${detail},${allFar},${allNear}`;
     if (now === key) return;
     key = now;
     sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail, view);
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
     if (allFar) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_CARD;
+    if (allNear) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_FULL;
     for (const b of batches) b.n = 0;
     // Nearest first, so that what is hidden behind nearer needles is thrown away before it is lit.
     let drawn = 0;
@@ -733,6 +737,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     },
     setAllFar(on) {
       allFar = on;
+    },
+    setAllNear(on) {
+      allNear = on;
     },
     setDetail(next) {
       detail = next;

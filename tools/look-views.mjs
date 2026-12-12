@@ -126,6 +126,17 @@ export const VIEWS = [
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
 ];
 
+/**
+ * The shoot study (asked for with --only shoot): one shoot under each lamp, as a far shoot at the size it has in the
+ * tree view (45 points long) and at twice that, and with its real needles at 8 times each size, to be averaged down.
+ */
+export const SHOOT_VIEWS = ['above', 'side', 'behind', 'none'].flatMap((lamp) => [
+  { id: `shoot-${lamp}-far-45`, shoot: true, size: [96, 48], study: `shoot.${lamp}.far`, note: 'a far shoot, 45 points long' },
+  { id: `shoot-${lamp}-far-90`, shoot: true, size: [192, 96], study: `shoot.${lamp}.far`, note: 'a far shoot, 90 points long' },
+  { id: `shoot-${lamp}-near-360`, shoot: true, size: [768, 384], study: `shoot.${lamp}.near`, note: 'real needles at 8 times 45 points' },
+  { id: `shoot-${lamp}-near-720`, shoot: true, size: [1536, 768], study: `shoot.${lamp}.near`, note: 'real needles at 8 times 90 points' },
+]);
+
 /** The newest source file that is newer than the build in dist/, or null when the build is current. */
 export function staleDist() {
   const built = join(root, 'dist', 'index.html');
@@ -156,7 +167,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = VIEWS.filter((v) => !only || only.includes(v.id));
+  const wanted = only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
   if (wanted.some((v) => v.find)) {
     const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
     for (const v of wanted) if (v.find) v.camera = camera;
@@ -185,7 +196,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
         await savePng(cap.page, file);
         const seconds = (Date.now() - started) / 1000;
         record.push({ id: v.id, key: v.key, note: v.note, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn });
-        console.log(`${v.id.padEnd(7)} beside ${v.key.padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
+        console.log(`${v.id.padEnd(7)} beside ${(v.key ?? '').padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
       }
       errors.push(...cap.errors);
     } finally {
