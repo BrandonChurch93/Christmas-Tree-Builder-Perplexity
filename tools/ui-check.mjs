@@ -4,6 +4,7 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
 import { readFileSync } from 'node:fs';
 import { openCapture } from './lib/browser.mjs';
+import { withModules } from './lib/load-ts.mjs';
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
@@ -557,6 +558,145 @@ if (process.argv.includes('--rests')) {
 }
 if (process.argv.includes('--labels')) {
   await labels();
+  finish();
+}
+
+// node tools/ui-check.mjs --probe runs only this: the probe page (?mode=probe, src/app/probe.ts) opened at phone size
+// on the software renderer. It waits for the page to end by itself and reads the block of text the page shows, with
+// the page's own reader (readProbeText). While the first level is timed the tab is told it is hidden for a moment,
+// so the result has to name it. Then Copy is pressed twice: once allowed, once refused. The word `fraser` adds
+// look=fraser to the address, so the real fir is timed; CTB_PROBE_PICTURE=<file.jpg> keeps a picture of the page.
+async function probeSeen() {
+  const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+  const levels = config.levels;
+  const order = ['high', 'medium', 'low'];
+  const [width, height] = SIZES.phone;
+  const fraser = process.argv.includes('fraser');
+  const { readProbeText, PROBE_BOUND_SECONDS, words } = await withModules(async (load) => {
+    const probe = await load('/src/app/probe.ts');
+    const copy = await load('/src/ui/copy.ts');
+    return { readProbeText: probe.readProbeText, PROBE_BOUND_SECONDS: probe.PROBE_BOUND_SECONDS, words: copy.copy.added.probe };
+  });
+  // Half a real pixel to a CSS pixel, as the level check draws small: the software renderer then counts real frames
+  // inside the bound. Each level's own pixel ratio is held in Node (tests/ui-probe.test.ts, tests/scene-levels.test.ts).
+  const cap = await openCapture({ query: fraser ? 'look=fraser' : '', viewport: { width, height }, mode: 'probe', ratio: 0.5 });
+  try {
+    const page = cap.page;
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const t0 = Date.now();
+    // The tab is told it is hidden once the page has drawn for a moment, and shown again a little later.
+    await page.waitForFunction(() => document.body.dataset.probe === 'running', null, { timeout: 60000 });
+    await page.waitForTimeout(1200);
+    const hid = await page.evaluate(async () => {
+      if (document.body.dataset.probe !== 'running') return false;
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise((ok) => setTimeout(ok, 700));
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+      return true;
+    });
+    // Three levels at the bound, and as long again for a machine that draws a frame in seconds.
+    const longest = order.length * PROBE_BOUND_SECONDS * 2 * 1000;
+    let ended = true;
+    try {
+      await page.waitForFunction(() => document.body.dataset.probe === 'done', null, { timeout: longest });
+    } catch {
+      ended = false;
+    }
+    const took = (Date.now() - t0) / 1000;
+    check(`the probe page ends by itself${fraser ? ' with the real fir' : ''}`, ended, `${took.toFixed(1)} s from its first frame to its result, on the software renderer`);
+    if (!ended) return;
+    const f = await page.evaluate(() => {
+      const box = document.getElementById('probe');
+      const pre = box.querySelector('pre');
+      const button = box.querySelector('button');
+      const say = box.querySelector('p');
+      const canvas = document.querySelector('canvas');
+      const shown = (el) => !!el && el.getClientRects().length > 0;
+      const b = button.getBoundingClientRect();
+      const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+      return {
+        text: pre.textContent,
+        select: getComputedStyle(pre).userSelect,
+        say: say.textContent,
+        title: box.querySelector('h1').textContent,
+        buttons: box.querySelectorAll('button').length,
+        blocks: box.querySelectorAll('pre').length,
+        lines: box.querySelectorAll('p').length,
+        button: { text: button.textContent, width: b.width, height: b.height, left: b.left, right: b.right },
+        canvasShown: shown(canvas),
+        interface: !!document.getElementById('app'),
+        note: document.getElementById('note')?.textContent ?? '',
+        wide: box.scrollWidth - box.clientWidth,
+        type: { pre: size(pre), say: size(say), button: size(button) },
+        window: [innerWidth, innerHeight, devicePixelRatio],
+        agent: navigator.userAgent,
+      };
+    });
+    if (process.env.CTB_PROBE_PICTURE) await page.screenshot({ path: process.env.CTB_PROBE_PICTURE, type: 'jpeg', quality: 88 });
+    const read = readProbeText(f.text);
+    const bad = [];
+    if (!read) bad.push('the block does not start as a result does');
+    else {
+      for (const label of ['Build', 'Address', 'Tree', 'Graphics', 'Browser', 'Window', 'Tab hidden during the run']) if (!read.head[label]) bad.push(`no ${label} line`);
+      if (read.head.Browser !== f.agent) bad.push('the browser line is not the browser\'s own');
+      if (read.head.Window !== `${f.window[0]} by ${f.window[1]}, pixel ratio ${f.window[2]}`) bad.push(`window: ${read.head.Window}`);
+      if (read.head.Tree !== (fraser ? 'the real fir' : 'stand-in shapes')) bad.push(`tree: ${read.head.Tree}`);
+      if (!/swiftshader|llvmpipe|software/i.test(read.head.Graphics ?? '')) bad.push(`graphics: ${read.head.Graphics}`);
+      if (read.levels.map((l) => l.level).join() !== order.join()) bad.push(`levels: ${read.levels.map((l) => l.level).join()}`);
+      for (const l of read.levels) {
+        const ratio = Math.min(f.window[2], levels[l.level]?.pixelRatioMax ?? 0);
+        const want = `${ratio}, canvas ${Math.floor(f.window[0] * ratio)} by ${Math.floor(f.window[1] * ratio)}`;
+        if (l.lines['Pixel ratio'] !== want) bad.push(`${l.level}: pixel ratio ${l.lines['Pixel ratio']}, wanted ${want}`);
+        const counted = /^(\d+) of (\d+)(, stopped at \d+ seconds)?$/.exec(l.lines['Frames counted'] ?? '');
+        if (!counted || Number(counted[2]) !== levels.probeFrames) bad.push(`${l.level}: frames counted ${l.lines['Frames counted']}`);
+        else if (Number(counted[1]) < levels.probeFrames && !counted[3]) bad.push(`${l.level}: short of its frames and not said to be stopped`);
+        if (counted && Number(counted[1]) > 0 && !/^[\d.]+ middle \([\d.]+ ms\), [\d.]+ slowest twentieth \([\d.]+ ms\)$/.test(l.lines['Frames a second'] ?? '')) bad.push(`${l.level}: ${l.lines['Frames a second']}`);
+        if (!/^[\d,]+ drawn, [\d,]+ in the scene$/.test(l.lines.Triangles ?? '') || /^0 drawn/.test(l.lines.Triangles)) bad.push(`${l.level}: triangles ${l.lines.Triangles}`);
+      }
+      if (!read.live) bad.push('no line on the level the live page would start at');
+      if (!read.run || !/^Run: ended /.test(read.run)) bad.push(`run: ${read.run}`);
+    }
+    const rates = read ? read.levels.map((l) => `${l.level} ${(l.lines['Frames a second'] ?? '').split(' middle')[0]} (${(l.lines['Frames counted'] ?? '').split(',')[0]})`).join(', ') : '';
+    check('the probe page: the block holds the build, the address, the tree, the graphics, the browser, the window, and for each level its pixel ratio, both rates, its frames and its triangles', bad.length === 0, bad.length ? bad.join('; ') : `${rates}; ${read.live}; ${read.run}`);
+    const hidden = read?.head['Tab hidden during the run'] ?? '';
+    check('the probe page: a tab hidden during the run is named and its frames are left out', !hid || /^yes, 1 time, [1-9]\d* frames? left out$/.test(hidden), hid ? hidden : 'the page had ended before the tab could be hidden, so this run does not show it');
+    const page2 = [];
+    if (f.title !== words.title) page2.push(`title "${f.title}"`);
+    if (f.say !== words.done) page2.push(`line "${f.say}"`);
+    if (f.buttons !== 1 || f.blocks !== 1 || f.lines !== 1) page2.push(`${f.buttons} buttons, ${f.blocks} blocks, ${f.lines} lines`);
+    if (f.button.text !== words.copy) page2.push(`button "${f.button.text}"`);
+    if (f.button.height < config.screens.minTouchPx || f.button.width < config.screens.minTouchPx) page2.push(`button ${f.button.width.toFixed(0)} by ${f.button.height.toFixed(0)}`);
+    if (f.button.left < 0 || f.button.right > f.window[0]) page2.push('the button leaves the window');
+    if (f.canvasShown) page2.push('the canvas is still shown');
+    if (f.interface) page2.push('the interface is on the page');
+    if (f.note) page2.push(`the note says "${f.note}"`);
+    if (f.wide > 0) page2.push(`the page is ${f.wide} px wider than the window`);
+    if (f.select !== 'text') page2.push(`the block cannot be selected (${f.select})`);
+    if (f.type.pre < 13 || f.type.say < 16 || f.type.button < 16) page2.push(`type ${f.type.pre}, ${f.type.say}, ${f.type.button} px`);
+    check('the probe page at phone size: its title, one line, one Copy button of touch size and one block that can be selected, nothing wider than the window, no canvas and no interface', page2.length === 0, page2.length ? page2.join('; ') : `button ${f.button.width.toFixed(0)} by ${f.button.height.toFixed(0)} px, block at ${f.type.pre} px`);
+    // Copy allowed: the clipboard holds the block. Copy refused: the block is selected and the line says so.
+    await page.click('#probe button');
+    await page.waitForFunction((w) => document.querySelector('#probe button').textContent === w, words.copied, { timeout: 5000 }).catch(() => {});
+    const copied = await page.evaluate(async () => ({ clip: await navigator.clipboard.readText().catch((e) => `refused: ${e}`), button: document.querySelector('#probe button').textContent }));
+    check('the probe page: Copy puts the block on the clipboard and says so', copied.clip === f.text && copied.button === words.copied, copied.clip === f.text ? `${f.text.length} characters, the button reads "${copied.button}"` : `clipboard: ${String(copied.clip).slice(0, 80)}`);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('refused')) } });
+    });
+    await page.click('#probe button');
+    await page.waitForFunction((w) => document.querySelector('#probe p').textContent === w, words.refused, { timeout: 5000 }).catch(() => {});
+    const refused = await page.evaluate(() => ({ say: document.querySelector('#probe p').textContent, picked: String(window.getSelection()), text: document.querySelector('#probe pre').textContent }));
+    check('the probe page: with the clipboard refused the block stays, is selected, and the line says to copy it by hand', refused.say === words.refused && refused.picked.trim() === refused.text.trim() && refused.text === f.text, refused.say === words.refused ? `${refused.picked.length} characters selected` : `line "${refused.say}"`);
+    check('the probe page: no error on the page', cap.errors.length === 0, cap.errors.slice(0, 2).join(' | '));
+  } catch (err) {
+    check('the probe check ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+if (process.argv.includes('--probe')) {
+  await probeSeen();
   finish();
 }
 

@@ -1,0 +1,464 @@
+// The probe page (?mode=probe, kit/REQUESTS.md row 52). A page that stands by itself: it draws the designed scene at
+// each quality level in turn, the best first, times the frames, and ends with the result as plain text a person can
+// select, one button that copies it and one line that says what to do with it. Nothing else of the interface is on it.
+// With look=fraser in the address the real fir is drawn; every switch of the address is read as the live page reads it,
+// since src/main.ts builds the scene before it hands over here.
+//
+// The arithmetic and the form of the result are pure and are tested in Node (tests/ui-probe.test.ts). The page itself
+// is `runProbe`, the one call src/main.ts makes.
+import type { Config, LevelName } from '../core/config';
+import type { FrameRequest, FrameStats, FrameSource } from '../core/renderer';
+import { lookOn } from '../core/lookSettings';
+import { LEVEL_ORDER, LONGEST_FRAME_MS, WARM_UP_SHARE, fpsOf, pixelRatioFor, startLevel } from '../scenes/levels';
+import { copy } from '../ui/copy';
+
+type Levels = Config['levels'];
+
+/** The longest a level is timed for, in seconds of frames drawn in view. Not a number of the kit: the page's own bound. */
+export const PROBE_BOUND_SECONDS = 15;
+
+/** How many frames a level is timed for, and how long at the most. */
+export interface ProbePlan {
+  /** Frames drawn first and not counted: the share src/scenes/levels.ts leaves out of a probe. */
+  warmUp: number;
+  /** Frames counted after them: `levels.probeFrames`. */
+  counted: number;
+  /** The bound of one level, in milliseconds of frames drawn in view. */
+  boundMs: number;
+}
+
+export function probePlan(levels: Levels, boundSeconds: number = PROBE_BOUND_SECONDS): ProbePlan {
+  return { warmUp: Math.floor(levels.probeFrames * WARM_UP_SHARE), counted: levels.probeFrames, boundMs: boundSeconds * 1000 };
+}
+
+/** The middle value of a list: half of it is smaller. Null for an empty list. */
+export function middle(values: readonly number[]): number | null {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+/**
+ * The frame time that at most one frame in twenty is slower than: of the times in order, the one at nineteen
+ * twentieths of the way. Null for an empty list.
+ */
+export function slowestTwentieth(frameMs: readonly number[]): number | null {
+  if (!frameMs.length) return null;
+  const s = [...frameMs].sort((a, b) => a - b);
+  return s[Math.max(0, Math.ceil((s.length * 19) / 20) - 1)]!;
+}
+
+/** Frames a second for a frame time in milliseconds. */
+export const perSecond = (ms: number | null): number | null => (ms !== null && ms > 0 ? 1000 / ms : null);
+
+/** The count of one level's frames while it is timed. */
+export interface LevelCount {
+  /** The times of the warm-up frames, in order. Not counted. */
+  readonly warm: readonly number[];
+  /** The times of the frames counted, in order. */
+  readonly frameMs: readonly number[];
+  /** Frames left out because the tab was hidden since the frame before. */
+  readonly hiddenFrames: number;
+  /** True when the level ended at the bound and not at its count. */
+  readonly stopped: boolean;
+  /**
+   * One frame: its time since the frame before in milliseconds (null for the level's first frame, which has none)
+   * and whether the tab was hidden since then. Returns true when the level has ended.
+   */
+  push(ms: number | null, hidden: boolean): boolean;
+}
+
+export function createLevelCount(plan: ProbePlan): LevelCount {
+  const warm: number[] = [];
+  const frameMs: number[] = [];
+  let hiddenFrames = 0;
+  let spent = 0;
+  let stopped = false;
+  return {
+    warm,
+    frameMs,
+    get hiddenFrames() {
+      return hiddenFrames;
+    },
+    get stopped() {
+      return stopped;
+    },
+    push(ms, hidden) {
+      if (hidden) {
+        // A frame of a tab that was out of view says nothing of the device, and its time is not spent of the bound.
+        hiddenFrames += 1;
+        return false;
+      }
+      if (ms === null || !Number.isFinite(ms) || ms <= 0) return false;
+      spent += ms;
+      if (warm.length < plan.warmUp) warm.push(ms);
+      else frameMs.push(ms);
+      if (frameMs.length >= plan.counted) return true;
+      if (spent >= plan.boundMs) {
+        stopped = true;
+        return true;
+      }
+      return false;
+    },
+  };
+}
+
+/** What the live page would start at, worked out by its own rule (`startLevel`) from this run's frames. */
+export interface ProbeStart {
+  /** The level, or null when the rule has no frame to go by. */
+  level: LevelName | null;
+  /** The level the frames were drawn at: the one the live page opens at on this device. */
+  probed: LevelName;
+  /** True when the address names a level: the live page then keeps it and probes nothing. */
+  named: boolean;
+  /** Frames the rule went by, the warm-up among them, and how many it asks for. */
+  frames: number;
+  wanted: number;
+  /** Frames a second as the rule reads them. */
+  fps: number | null;
+}
+
+/**
+ * The start level by the live page's rule. The live page feeds its meter the first `levels.probeFrames` frames it
+ * draws that took no longer than `LONGEST_FRAME_MS`, the warm-up among them. `frames` are this run's frames at the
+ * level the live page opens at, in order, the warm-up first. With fewer frames than the rule asks for (a level that
+ * ended at the bound) the rule is read on those there are, and `frames` says how many.
+ */
+export function probeStart(levels: Levels, frames: readonly number[], probed: LevelName, named: LevelName | null): ProbeStart {
+  if (named) return { level: named, probed: named, named: true, frames: 0, wanted: levels.probeFrames, fps: null };
+  const live = frames.filter((ms) => ms <= LONGEST_FRAME_MS).slice(0, levels.probeFrames);
+  const rule = live.length >= levels.probeFrames ? levels : { ...levels, probeFrames: live.length };
+  const level = live.length ? startLevel(rule, live, probed) : null;
+  const fps = fpsOf(live.slice(Math.floor(rule.probeFrames * WARM_UP_SHARE)));
+  return { level: fps === null ? null : level, probed, named: false, frames: live.length, wanted: levels.probeFrames, fps };
+}
+
+/** One level of the result. */
+export interface ProbeLevel {
+  level: LevelName;
+  pixelRatio: number;
+  canvas: { width: number; height: number };
+  /** The times of the frames counted. */
+  frameMs: readonly number[];
+  /** How many frames were asked for. */
+  wanted: number;
+  /** True when the level ended at the bound. */
+  stopped: boolean;
+  /** Triangles of the last frame: drawn by the scene pass and the shadow pass after culling, and held by the scene. */
+  trianglesDrawn: number;
+  trianglesScene: number;
+  drawCalls: number;
+}
+
+/** The whole result, as the text is made from it. */
+export interface ProbeResult {
+  /** The commit the build was made from, or null when the build was not told. */
+  commit: string | null;
+  /** The address's switches, as written: "?mode=probe&look=fraser". */
+  address: string;
+  /** True when the real fir is drawn (look=fraser). */
+  realFir: boolean;
+  /** The graphics card's name as the browser gives it. */
+  graphics: string;
+  /** The browser's own name line. */
+  browser: string;
+  window: { width: number; height: number; pixelRatio: number };
+  levels: readonly ProbeLevel[];
+  start: ProbeStart;
+  /** How often the tab was hidden during the run, and how many frames were left out for it. */
+  hidden: { times: number; frames: number };
+  /** The run from its first frame to its last, in seconds. */
+  seconds: number;
+  /** The bound of one level, in seconds. */
+  boundSeconds: number;
+  /** What stopped the run early, in words; null for a run that ended by itself. */
+  error: string | null;
+}
+
+/** The first line of every result. */
+export const PROBE_HEAD = `${copy.product.name} probe`;
+
+const one = (n: number | null): string => (n === null ? 'none' : n.toFixed(1));
+const whole = (n: number): string => Math.round(n).toLocaleString('en-US');
+/** A number as short as it reads: 2, 1.5, 1.25, 2.63. */
+const short = (n: number): string => String(Math.round(n * 100) / 100);
+
+/** The result as plain text: one fact a line, a label, a colon and its value, so it reads on a narrow screen. */
+export function probeText(r: ProbeResult, levels: Levels): string {
+  const lines: string[] = [
+    PROBE_HEAD,
+    `Build: ${r.commit ?? 'not told its commit'}`,
+    `Address: ${r.address || 'no switches'}`,
+    `Tree: ${r.realFir ? 'the real fir' : 'stand-in shapes'}`,
+    `Graphics: ${r.graphics}`,
+    `Browser: ${r.browser}`,
+    `Window: ${r.window.width} by ${r.window.height}, pixel ratio ${short(r.window.pixelRatio)}`,
+    `Tab hidden during the run: ${r.hidden.times ? `yes, ${r.hidden.times} ${r.hidden.times === 1 ? 'time' : 'times'}, ${r.hidden.frames} ${r.hidden.frames === 1 ? 'frame' : 'frames'} left out` : 'no'}`,
+  ];
+  for (const l of r.levels) {
+    const mid = middle(l.frameMs);
+    const slow = slowestTwentieth(l.frameMs);
+    lines.push(
+      '',
+      `Level: ${l.level}`,
+      `Pixel ratio: ${short(l.pixelRatio)}, canvas ${l.canvas.width} by ${l.canvas.height}`,
+      l.frameMs.length
+        ? `Frames a second: ${one(perSecond(mid))} middle (${one(mid)} ms), ${one(perSecond(slow))} slowest twentieth (${one(slow)} ms)`
+        : 'Frames a second: none counted',
+      `Frames counted: ${l.frameMs.length} of ${l.wanted}${l.stopped ? `, stopped at ${short(r.boundSeconds)} seconds` : ''}`,
+      `Triangles: ${whole(l.trianglesDrawn)} drawn, ${whole(l.trianglesScene)} in the scene`,
+      `Draw calls: ${whole(l.drawCalls)}`,
+    );
+  }
+  const s = r.start;
+  const floor = `the floor is ${levels.stepDownBelowFps}`;
+  const from = s.frames < s.wanted ? `, from ${s.frames} of ${s.wanted} frames` : '';
+  lines.push(
+    '',
+    s.named
+      ? `Live page: stays at ${s.level}, the level named in the address`
+      : s.level === null
+        ? `Live page would start at: not decided, no frame of ${LONGEST_FRAME_MS} ms or less at ${s.probed}`
+        : `Live page would start at: ${s.level} (timed at ${s.probed}: ${one(s.fps)} frames a second by its rule, ${floor}${from})`,
+  );
+  const stopped = r.levels.filter((l) => l.stopped).map((l) => l.level);
+  const missing = LEVEL_ORDER.filter((name) => !r.levels.some((l) => l.level === name));
+  lines.push(
+    r.error !== null
+      ? `Run: stopped early after ${one(r.seconds)} seconds${missing.length ? `, not timed: ${missing.join(', ')}` : ''}. ${r.error}`
+      : stopped.length
+        ? `Run: ended in ${one(r.seconds)} seconds, stopped at the bound of ${short(r.boundSeconds)} seconds on ${stopped.join(', ')}`
+        : `Run: ended whole in ${one(r.seconds)} seconds`,
+    'How to read it: middle means half the frames were quicker. Slowest twentieth means one frame in twenty was slower. Frames come at the rate of the screen, so 60 or 120 means the device kept up.',
+  );
+  return lines.join('\n');
+}
+
+/** What a result text holds, read back from it: for the tests and for the check in the browser. */
+export interface ProbeRead {
+  /** Every "Label: value" line before the first level. */
+  head: Record<string, string>;
+  /** Each level's lines, in the order they stand. */
+  levels: { level: string; lines: Record<string, string> }[];
+  /** The line on the live page and the line on the run. */
+  live: string | null;
+  run: string | null;
+}
+
+/** Reads a result text back. Null when it does not start as a result does. */
+export function readProbeText(text: string): ProbeRead | null {
+  const lines = text.split('\n');
+  if (lines[0] !== PROBE_HEAD) return null;
+  const read: ProbeRead = { head: {}, levels: [], live: null, run: null };
+  let into = read.head;
+  for (const line of lines.slice(1)) {
+    const at = line.indexOf(': ');
+    if (at < 0) continue;
+    const label = line.slice(0, at);
+    const value = line.slice(at + 2);
+    if (label === 'Level') {
+      const level = { level: value, lines: {} as Record<string, string> };
+      read.levels.push(level);
+      into = level.lines;
+    } else if (label === 'Live page' || label === 'Live page would start at') read.live = line;
+    else if (label === 'Run') read.run = line;
+    else if (label !== 'How to read it') into[label] = value;
+  }
+  return read;
+}
+
+/** What the page is handed by src/main.ts: the scene it built from the address, and the means to draw and size it. */
+export interface ProbeParts {
+  config: Config;
+  canvas: HTMLCanvasElement;
+  renderer: {
+    readonly graphics: string;
+    readonly size: { width: number; height: number };
+    setSize(width: number, height: number): void;
+    render(src: FrameSource, req: FrameRequest): FrameStats;
+  };
+  scene: FrameSource & { counts: { triangles: number }; setWindow?(size: { width: number; height: number } | null): void };
+  /** Sets the quality level as the live page does. */
+  setLevel(level: LevelName): unknown;
+  /** The level the live page opens at on this device, before its own probe. */
+  level: LevelName;
+  /** Resolves when the scene is ready for its first frame. */
+  ready: Promise<unknown>;
+}
+
+const STYLE = `
+#probe{position:fixed;left:0;right:0;top:0;z-index:80;padding:calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) 1.5rem calc(1rem + env(safe-area-inset-left));
+  background:linear-gradient(180deg,rgba(11,9,7,.92),rgba(11,9,7,.72) 70%,rgba(11,9,7,0));color:var(--ink,#F4ECDD);font-family:var(--font-ui,system-ui,sans-serif)}
+#probe[data-state="done"]{bottom:0;overflow:auto;background:#0B0907;padding-bottom:calc(1.5rem + env(safe-area-inset-bottom));touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#probe>*{max-width:44rem;margin-left:auto;margin-right:auto}
+#probe h1{font-size:1rem;font-weight:400;letter-spacing:.17em;text-transform:uppercase}
+#probe p{margin-top:.6rem;font-size:1rem;line-height:1.4;color:var(--ink-2,rgba(244,236,221,.7))}
+#probe button{display:block;margin-top:1rem;padding:0 1.5rem;border-radius:999px;background:var(--gold,#D9AE6A);color:var(--on-gold,#1C140A);font-size:1rem;font-weight:500}
+#probe pre{margin-top:1rem;padding:1rem;border:1px solid var(--line,rgba(244,236,221,.15));border-radius:.75rem;background:rgba(244,236,221,.04);
+  font:400 .8125rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;cursor:text}
+`;
+
+/** The commit the build was made from: the build names it in VITE_CTB_COMMIT. Null when it did not. */
+function buildCommit(): string | null {
+  const told: unknown = import.meta.env?.VITE_CTB_COMMIT;
+  return typeof told === 'string' && told.trim() ? told.trim() : null;
+}
+
+/** Runs the probe on the page and shows its result. Called once, by src/main.ts, in place of the page's own loop. */
+export function runProbe(parts: ProbeParts): void {
+  const { config, canvas, renderer, scene } = parts;
+  const words = copy.added.probe;
+  const plan = probePlan(config.levels);
+  const asked = new URLSearchParams(location.search).get('level');
+  const named = (LEVEL_ORDER as readonly string[]).includes(asked ?? '') ? (asked as LevelName) : null;
+
+  const style = document.createElement('style');
+  style.textContent = STYLE;
+  document.head.appendChild(style);
+  const box = document.createElement('div');
+  box.id = 'probe';
+  box.dataset.state = 'loading';
+  const title = document.createElement('h1');
+  title.textContent = words.title;
+  const say = document.createElement('p');
+  say.setAttribute('role', 'status');
+  say.textContent = words.loading;
+  box.append(title, say);
+  document.body.appendChild(box);
+  document.body.dataset.probe = 'loading';
+
+  let hiddenSince = document.hidden;
+  let hiddenTimes = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    hiddenSince = true;
+    hiddenTimes += 1;
+  });
+
+  const done: ProbeLevel[] = [];
+  const timed = new Map<LevelName, readonly number[]>();
+  let hiddenFrames = 0;
+  let began = -1;
+
+  const show = (error: string | null): void => {
+    const probed = named ?? parts.level;
+    const result: ProbeResult = {
+      commit: buildCommit(),
+      address: location.search,
+      realFir: lookOn('fraser'),
+      graphics: renderer.graphics,
+      browser: navigator.userAgent,
+      window: { width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio || 1 },
+      levels: done,
+      start: probeStart(config.levels, timed.get(probed) ?? [], probed, named),
+      hidden: { times: hiddenTimes, frames: hiddenFrames },
+      seconds: began < 0 ? 0 : (performance.now() - began) / 1000,
+      boundSeconds: plan.boundMs / 1000,
+      error,
+    };
+    const text = probeText(result, config.levels);
+    canvas.style.display = 'none';
+    say.textContent = error === null ? words.done : words.failed;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = words.copy;
+    button.style.minHeight = `${config.screens.minTouchPx}px`;
+    const block = document.createElement('pre');
+    block.tabIndex = 0;
+    block.textContent = text;
+    const refused = (): void => {
+      // The text stays on the page and is selected, so a person copies it by hand.
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      const range = document.createRange();
+      range.selectNodeContents(block);
+      sel?.addRange(range);
+      say.textContent = words.refused;
+    };
+    button.addEventListener('click', () => {
+      const clip = navigator.clipboard;
+      if (!clip || typeof clip.writeText !== 'function') {
+        refused();
+        return;
+      }
+      clip.writeText(text).then(() => {
+        button.textContent = words.copied;
+      }, refused);
+    });
+    box.append(button, block);
+    box.dataset.state = 'done';
+    document.body.dataset.probe = 'done';
+  };
+
+  let at = 0;
+  let count = createLevelCount(plan);
+  let last = -1;
+  let frames = 0;
+  let first = -1;
+
+  /** Sets a level as the live page does: the scene is told, and the canvas is sized by the level's pixel ratio. */
+  const begin = (level: LevelName): number => {
+    parts.setLevel(level);
+    const ratio = pixelRatioFor(config.levels, level, window.devicePixelRatio || 1);
+    renderer.setSize(Math.max(2, Math.floor(window.innerWidth * ratio)), Math.max(2, Math.floor(window.innerHeight * ratio)));
+    canvas.style.width = `${window.innerWidth}px`;
+    canvas.style.height = `${window.innerHeight}px`;
+    scene.setWindow?.({ width: window.innerWidth, height: window.innerHeight });
+    count = createLevelCount(plan);
+    last = -1;
+    say.textContent = words.running(at + 1, LEVEL_ORDER.length);
+    return ratio;
+  };
+
+  let ratio = 1;
+  const frame = (now: number): void => {
+    try {
+      if (first < 0) first = now;
+      const ms = last < 0 ? null : now - last;
+      last = now;
+      const hidden = hiddenSince || document.hidden;
+      hiddenSince = document.hidden;
+      const stats = renderer.render(scene, { time: (now - first) / 1000, shutter: 0, samples: 1, frameIndex: frames });
+      frames += 1;
+      if (count.push(ms, hidden)) {
+        const level = LEVEL_ORDER[at]!;
+        hiddenFrames += count.hiddenFrames;
+        timed.set(level, [...count.warm, ...count.frameMs]);
+        done.push({
+          level,
+          pixelRatio: ratio,
+          canvas: renderer.size,
+          frameMs: count.frameMs,
+          wanted: plan.counted,
+          stopped: count.stopped,
+          trianglesDrawn: stats.trianglesDrawn,
+          trianglesScene: scene.counts.triangles,
+          drawCalls: stats.drawCalls,
+        });
+        at += 1;
+        if (at >= LEVEL_ORDER.length) {
+          show(null);
+          return;
+        }
+        ratio = begin(LEVEL_ORDER[at]!);
+      }
+      requestAnimationFrame(frame);
+    } catch (err) {
+      show(`An error while drawing: ${String(err instanceof Error ? err.message : err)}`);
+    }
+  };
+
+  const go = (): void => {
+    try {
+      began = performance.now();
+      box.dataset.state = 'running';
+      document.body.dataset.probe = 'running';
+      ratio = begin(LEVEL_ORDER[0]!);
+      requestAnimationFrame(frame);
+    } catch (err) {
+      show(`An error before the first frame: ${String(err instanceof Error ? err.message : err)}`);
+    }
+  };
+  parts.ready.then(go, go);
+}
