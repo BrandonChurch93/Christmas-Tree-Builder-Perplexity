@@ -352,9 +352,11 @@ export const lookSettings = {
     /**
      * The crown's own shade (src/world/tree/shade.ts): the side of a box in metres, how much a metre of twig in a
      * box blocks, how many boxes a line skips before it counts twigs (a twig does not shade itself), and the
-     * blocking past which a line is taken as dark.
+     * blocking past which a line is taken as dark. And how sharp the shade is on a twig: the share of a lamp
+     * that reaches it at or under which it stands in the dark, and the share at or over which it stands in the
+     * lamp whole (two equal numbers leave the boxes' soft shade as it is).
      */
-    shade: { cell: 0.05, block: 10, clear: 1, deep: 6 },
+    shade: { cell: 0.05, block: 10, clear: 1, deep: 6, hard: [0.15, 0.45] },
     /**
      * The shade by depth into the crown, on top of the crown's own shadow: the light left on a twig deep inside,
      * and between how many metres in from the outline at its height it falls to that. It makes the hollows

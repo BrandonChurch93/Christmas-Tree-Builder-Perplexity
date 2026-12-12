@@ -720,7 +720,18 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     if (shadow) {
       const len = twigs[o + 6]!;
       const at = (t: number) => shadeAt(shadow, x + twigs[o + 3]! * len * t, y + twigs[o + 4]! * len * t, z + twigs[o + 5]! * len * t);
-      data.set(at(0.6).lit, i * 16 + 8);
+      // The boxes give a soft shade that falls off evenly into the crown. A real crown is sharper: a shoot most of
+      // a lamp reaches stands in its light whole, and one little of it reaches stands in the dark, so the tips of
+      // a tier are lit over the dark gap under them. Between the two shares the light rises smoothly.
+      const lit = at(0.6).lit;
+      const H = F.shade.hard;
+      if (H[1] > H[0]) {
+        for (let l = 0; l < 4; l += 1) {
+          const t = Math.min(1, Math.max(0, (lit[l]! - H[0]) / (H[1] - H[0])));
+          lit[l] = t * t * (3 - 2 * t);
+        }
+      }
+      data.set(lit, i * 16 + 8);
       // How many metres of crown lie between this twig and the outline at its height.
       const fromTrunk = exact.hypot(x, z);
       const inside = depth > 1e-6 ? Math.max(0, fromTrunk / depth - fromTrunk) : 0;
