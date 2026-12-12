@@ -125,6 +125,11 @@ export interface LookFx {
   foil: number;
   /** S16, the glints that run along the foil needles of the close-up: their strength (the draft's `fx.foilMacro`). */
   foilMacro: number;
+  /**
+   * The flare of the fireplace through the lens in the living room: its strength before the fire's own flicker and
+   * the tree's cover of the hearth, which the drawing gives it (the draft's `fx.fire`).
+   */
+  fire: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -160,6 +165,13 @@ export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, t
  * frame the star seated.
  */
 export const STAR_LATER = { s11: 1, s11Drop: 1.2, s11DropRate: 3.5, s12: 1.1, s12Beat: 0.4, s12BeatRate: 7, s13: 0.8, s13Theme: 0.8, s13ThemeRate: 6, s14: 0.8, s17: 1, s17Hit: 0.6, s17After: 0.2, s17Rate: 4, s19From: 0.8, s19To: 1.5, s20: 1.5 } as const;
+
+/**
+ * The flare of the fireplace through the lens, as the approved draft has it (film.js, `fire:` in each case): its
+ * strength shot by shot in the living room, and in S19 `s19Lamps` more as the lamps go down (LAMPS_DOWN). The draft
+ * multiplies it by the fire's flicker and by how clear of the tree the hearth stands; those are the drawing's.
+ */
+export const FIRE_FLARE = { by: { S02: 0.9, S03: 0.6, S05: 0.4, S07: 0.5, S11: 1.1, S12: 1.3, S13: 0.5, S14: 0.5, S19: 0.5, S20: 1.3 }, s19Lamps: 0.8 } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -318,7 +330,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -535,6 +547,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     const barBeat = (bar: number, b: number): number => ((bar - 1) * 4 + (b - 1)) * beat;
     const breath = 1 + BREATH.depth * exact.cos((2 * Math.PI * (now - barBeat(BREATH.fullBar, BREATH.fullBeat))) / BREATH.seconds) * smooth((now - barBeat(BREATH.fromBar, BREATH.fromBeat)) / BREATH.ease);
     const hitAt = (after: number, rate: number): number => (local < after - 1e-9 ? 0 : exact.exp(-(local - after) * rate));
+    /** S19, how far down the room's lamps are, 0 to LAMPS_DOWN.depth (the draft's `D`). */
+    const lampsDown = LAMPS_DOWN.depth * smooth(local / LAMPS_DOWN.seconds);
     let strength: number | null = null;
     switch (shot.code) {
       case 'S11': strength = STAR_LATER.s11 + STAR_LATER.s11Drop * exact.exp(-local * STAR_LATER.s11DropRate) + beatPulse; break;
@@ -543,7 +557,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       case 'S14': strength = STAR_LATER.s14; break;
       case 'S15': strength = STUDIO_WIDE.star; break;
       case 'S17': strength = STAR_LATER.s17 + STAR_LATER.s17Hit * hitAt(STAR_LATER.s17After, STAR_LATER.s17Rate); break;
-      case 'S19': { const down = LAMPS_DOWN.depth * smooth(local / LAMPS_DOWN.seconds); strength = (STAR_LATER.s19From + (STAR_LATER.s19To - STAR_LATER.s19From) * down) * breath; break; }
+      case 'S19': strength = (STAR_LATER.s19From + (STAR_LATER.s19To - STAR_LATER.s19From) * lampsDown) * breath; break;
       case 'S20': strength = STAR_LATER.s20 * breath; break;
       default: break;
     }
@@ -554,6 +568,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.starBurst = STAR_RAYS.burst * exact.exp(-STAR_RAYS.burstRate * seated);
       look.fx.starTurn = STAR_RAYS.turn + STAR_RAYS.turnRate * now;
     }
+    // The fireplace's flare through the lens (FIRE_FLARE).
+    const flare = (FIRE_FLARE.by as Record<string, number>)[shot.code];
+    if (flare !== undefined) look.fx.fire = shot.code === 'S19' ? flare + FIRE_FLARE.s19Lamps * lampsDown : flare;
   }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
   const filmNow = look.heldAt ?? seconds ?? shot.startFrame / fps + local;

@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BREATH, BURST, FOIL_MACRO, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { BREATH, BURST, FIRE_FLARE, FOIL_MACRO, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -457,6 +457,68 @@ describe('the glints along the foil needles (S16)', () => {
     expect(k).toBeLessThan(0.86);
     const before = lookAt(s16.startFrame - 1).fx.wheel;
     for (const c of [0, 1, 2]) expect(before[c], `colour ${c}`).toBeCloseTo(WH[3]![c]! + (WH[0]![c]! - WH[3]![c]!) * k, 9);
+  });
+});
+
+/** The draft's cases that give a word a value in their `st.fx`, in the film's order. */
+const draftCasesWith = (word: string): string[] =>
+  [...draft.matchAll(/case '(S\d\d)':/g)].map((m) => m[1]!).filter((code) => new RegExp(`[{ ]${word}: `).test(draftCase(code).split('st.fx = ')[1] ?? ''));
+const smoothstep = (u: number): number => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
+
+describe('the flare of the fireplace through the lens (the living room)', () => {
+  // The draft's own sums, word for word, by the seconds into the shot.
+  const fire: Record<string, (lt: number) => number> = {
+    S02: () => 0.9,
+    S03: () => 0.6,
+    S05: () => 0.4,
+    S07: () => 0.5,
+    S11: () => 1.1,
+    S12: () => 1.3,
+    S13: () => 0.5,
+    S14: () => 0.5,
+    S19: (lt) => { const lamp = 1 - 0.97 * smoothstep(lt / 1.3), D = 1 - lamp; return 0.5 + 0.8 * D; },
+    S20: () => 1.3,
+  };
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const by = FIRE_FLARE.by;
+    expect(draftCase('S02')).toContain(`st.fx = { fire: ${by.S02}, dust: 0.5 };`);
+    expect(draftCase('S03')).toContain(`fire: ${by.S03} };`);
+    expect(draftCase('S05')).toContain(`st.fx = { fire: ${by.S05} };`);
+    expect(draftCase('S07')).toContain(`st.fx = { pops: 1, fire: ${by.S07} };`);
+    expect(draftCase('S11')).toContain(`fire: ${by.S11}, glints: 0.7 };`);
+    expect(draftCase('S12')).toContain(`fire: ${by.S12}, glints: 1 };`);
+    expect(draftCase('S13')).toContain(`kk, fire: ${by.S13} };`);
+    expect(draftCase('S14')).toContain(`star: 0.8, fire: ${by.S14} };`);
+    expect(draftCase('S19')).toContain(`fire: ${by.S19} + ${FIRE_FLARE.s19Lamps} * D,`);
+    expect(draftCase('S19')).toContain('st.lamp = 1 - 0.97 * smooth(lt / 1.3);');
+    expect(draftCase('S19')).toContain('const D = 1 - st.lamp,');
+    expect(draftCase('S20')).toContain(`fire: ${by.S20} };`);
+    // No other shot of the draft has the fire's flare, and the program's table has these shots and no other.
+    expect(draftCasesWith('fire')).toEqual(Object.keys(fire));
+    expect(Object.keys(by)).toEqual(Object.keys(fire));
+    // The draft draws it in the living room alone (`st.room === 'fireside'`), and each of these shots is there.
+    expect(draft).toContain("if (fx.fire && st.room === 'fireside')");
+    const living = config.catalogue.rooms.find((r) => r.name === 'Fireside Living Room')!.id;
+    for (const code of Object.keys(fire)) expect(shot(code).room, code).toBe(living);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft gives it, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const look = lookAt(f);
+      const sum = fire[look.shot];
+      if (sum) expect(look.fx.fire, `frame ${f}`).toBeCloseTo(sum((f - shot(look.shot).startFrame) / fps), 12);
+      else expect(look.fx.fire, `frame ${f}`).toBe(0);
+    }
+  });
+
+  it('rises in S19 as the room\'s lamps go down: 0.5 as the shot opens, 0.5 and 0.8 times 0.97 once they are down', () => {
+    const s19 = shot('S19');
+    expect(lookAt(s19.startFrame).fx.fire).toBe(0.5);
+    // The lamps are down 1.3 s in, which is frame 39 of the shot.
+    expect(lookAt(s19.startFrame + 39).fx.fire).toBeCloseTo(0.5 + 0.8 * 0.97, 12);
+    expect(lookAt(s19.endFrame - 1).fx.fire).toBeCloseTo(0.5 + 0.8 * 0.97, 12);
+    for (let f = s19.startFrame + 1; f <= s19.startFrame + 39; f += 1) expect(lookAt(f).fx.fire, `frame ${f}`).toBeGreaterThan(lookAt(f - 1).fx.fire);
   });
 });
 
