@@ -474,9 +474,19 @@ export function takeFromPage(group: unknown): void {
  * and the light made by rule keep one weight in every state, so as the tree's glow grows the room can only gain
  * light, by the glow's own line. */
 export function treeBesideLamps(lamps: number): number {
-  const { tree, lampsAt } = roomSettings.living.baked.beside;
-  const on = Math.min(1, Math.max(0, lamps / pow(lampsAt, lampsRule.curve)));
-  return 1 + (tree - 1) * on;
+  return 1 + (roomSettings.living.baked.beside.tree - 1) * lampsOn(lamps);
+}
+
+/** The straight line treeBesideLamps runs on, by itself: 0 with the lamps out, 1 at the evening setting and at
+ * every setting above it. The fire and its flame run on the same line from their low state to their evening one,
+ * so a fire does not grow when the lamps are turned up past evening. */
+export function lampsOn(lamps: number): number {
+  return Math.min(1, Math.max(0, lamps / lampsAtEvening()));
+}
+
+/** The lamps' light as the room draws it at the evening setting. */
+export function lampsAtEvening(): number {
+  return pow(roomSettings.living.baked.beside.lampsAt, lampsRule.curve);
 }
 
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
@@ -1417,14 +1427,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The fire burns low while the lamps are out, as the approved lights out picture has it.
   const fireLow = set.layers.fire.lowWithLampsOut;
   const sizeFlames = (): void => {
-    const k = set.flame.low + (set.flame.full - set.flame.low) * lamps.value;
+    const k = set.flame.low + (set.flame.evening - set.flame.low) * lampsOn(lamps.value);
     for (const f of flameSheets) {
       f.mesh.scale.set(f.wide * (0.5 + 0.5 * k), f.high * k, 1);
       f.mesh.position.y = f.foot + (f.high * k) / 2;
     }
   };
   const setFire = (): void => {
-    fire.value = fireOn ? fireLow + (1 - fireLow) * lamps.value : 0;
+    // From the evening setting upward the fire stands at one value, the one it had at evening; below it sinks to
+    // the low fire on the line the tree's share runs on.
+    fire.value = fireOn ? fireLow + (1 - fireLow) * lampsAtEvening() * lampsOn(lamps.value) : 0;
     sizeFlames();
     for (const c of candleFlames) c.visible = lamps.value > 0;
   };

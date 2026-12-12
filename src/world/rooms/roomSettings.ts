@@ -267,8 +267,10 @@ export const roomSettings = {
       core: [1.0, 0.82, 0.45] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
-      /** The flame's size with the lamps on and with them out, as a share of its own size: 1 and 1 leave it as it was. */
-      full: 1.35,
+      /** The flame's size at the evening setting of the lamps and above, and with the lamps out, as a share of its
+       * own size. evening is set by the approved lit picture, where the flame's tip stands about a sixth of the
+       * firebox's height under its head; a flame does not grow when the lamps are turned up past evening. */
+      evening: 1.1,
       low: 0.55,
     },
     /**

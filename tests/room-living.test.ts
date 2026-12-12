@@ -4,7 +4,7 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
-import { buildLivingRoom, handToPage, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps } from '../src/world/rooms/living';
+import { buildLivingRoom, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -81,15 +81,45 @@ describe('the real living room', () => {
     room.setSwitches([true, true]);
     expect(shown('fire')).toBe(true);
     expect(shown('snowfall')).toBe(true);
-    expect(room.layers().fire).toBe(1);
+    // A fire does not grow when the lamps are turned up: from the evening setting upward it stands at one value.
+    const evening = low + (1 - low) * lampsAtEvening();
+    expect(room.layers().fire).toBe(evening);
     room.setLevel(LEVEL_LAMPS_OUT);
     // The lamps out leave the window and the tree's glow alone; the fire falls to its low share (1 leaves it as it is).
     expect(room.layers()).toEqual({ lamps: 0, fire: low, window: 1, tree: 1 });
+    // Below evening it sinks to the low fire on the line the tree's share runs on, which is the lamps' own light.
     room.setLamps(0.5);
+    expect(room.layers().lamps).toBeLessThan(lampsAtEvening());
     expect(room.layers().fire).toBeCloseTo(low + (1 - low) * room.layers().lamps, 12);
+    expect(room.layers().fire).toBeCloseTo(low + (evening - low) * lampsOn(room.layers().lamps), 12);
+    expect((1 - treeBesideLamps(room.layers().lamps)) / (1 - roomSettings.living.baked.beside.tree)).toBeCloseTo(lampsOn(room.layers().lamps), 12);
+    room.setLamps(0.08);
+    expect(room.layers().fire).toBeLessThan(low + 0.03);
+    // The flame's size goes the same way: one size from evening upward, smaller below, smallest with the lamps out.
+    const flame = (): number => {
+      let high = 0;
+      room.group.getObjectByName('fire (stand-in)')!.traverse((o) => {
+        const sheet = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (sheet && !Array.isArray(sheet) && sheet.blending === THREE.AdditiveBlending) high = Math.max(high, o.scale.y);
+      });
+      expect(high).toBeGreaterThan(0);
+      return high;
+    };
+    const sizes: number[] = [];
+    for (const share of [0, 0.08, 0.3, 0.62, 0.8, 1]) {
+      room.setLamps(share);
+      sizes.push(flame());
+      if (share >= 0.62) expect(room.layers().fire).toBe(evening);
+    }
+    expect(sizes[0]!).toBeLessThan(sizes[1]!);
+    expect(sizes[1]!).toBeLessThan(sizes[2]!);
+    expect(sizes[2]!).toBeLessThan(sizes[3]!);
+    expect(sizes[4]).toBe(sizes[3]);
+    expect(sizes[5]).toBe(sizes[3]);
+    expect(sizes[3]! / sizes[0]!).toBeCloseTo(roomSettings.living.flame.evening / roomSettings.living.flame.low, 12);
     room.setLevel(1);
     expect(room.layers().lamps).toBe(1);
-    expect(room.layers().fire).toBe(1);
+    expect(room.layers().fire).toBe(evening);
     room.dispose();
   });
 
