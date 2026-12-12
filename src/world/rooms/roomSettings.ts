@@ -235,9 +235,11 @@ export const roomSettings = {
          * and up to the soot; less lets the brick glow most behind the flame. What the back's nearest brick takes
          * is held. */
         brickSoft: 0.06,
-        /** A cheek of the firebox is lit by the flame as it stands: a column so tall over the fire's place, metres.
-         * The flame's tallest tongue ends 0.56 m over the hearth stone and the fire's place is 0.26 m over it. */
-        cheekTall: 0.2,
+        /** A cheek of the firebox is lit by the flame's white body as it stands now, a line of light from the tall
+         * sheet's foot up this share of the sheet's present height (a sheet's white body is its lower half), so the
+         * cheek's light falls with the height over the fire as the light of a flame of that height does: a rule,
+         * with no tone of its own. With the lamps out the flame is half as high and the cheek darkens sooner. */
+        cheekBody: 0.5,
         /** How much the firebrick's glow follows the flame: where the tall sheet of the flame is wide at a height,
          * the brick at that height takes so much more of the fire's light at the most, and so much less where the
          * flame is thin. 0 leaves the brick's glow still but for the waver. */

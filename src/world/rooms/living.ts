@@ -82,7 +82,7 @@ uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec2 uBed, uSpill;
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
+uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain;
 uniform vec3 uStainLook, uFollow;
 uniform vec2 uCheek, uPulse;
@@ -319,12 +319,23 @@ void main() {
   float mouth = (uKind == 3 || uKind == 10 || uKind == 17) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
   // On the firebrick the fire's light falls off faster with the way from it than in the room (uBrickLook.w), so
   // the brick glows most behind the flame; uBrickFire holds what the back's nearest brick takes.
-  // A cheek is lit by the flame as it stands, a column so tall over the fire's place (uCheek.y), not by the one place.
+  // A cheek is lit by the flame's white body as it stands now, not by the one place: a line of light from the
+  // tall sheet's foot up the share of its present height that is body (uCheek.y; uFlameSize is the flame's size
+  // now, 1 at the evening setting). A place takes the mean of the line's light, so the cheek's light falls with
+  // the height over the fire, and faster over a low flame.
   vec3 fireFrom = uFireAt;
-  if (cheek > 0.5) fireFrom.y = clamp(p.y, uFireAt.y, uFireAt.y + uCheek.y);
+  float line = 1.0;
+  if (cheek > 0.5) {
+    float body = uCheek.y * uFollow.z * uFlameSize;
+    fireFrom.y = clamp(p.y, uFollow.y, uFollow.y + body);
+    vec3 nearest = fireFrom - p;
+    vec2 away = uFireAt.xz - p.xz;
+    float level = sqrt(dot(away, away) + uBrickLook.w);
+    line = (atan((p.y - uFollow.y) / level) - atan((p.y - uFollow.y - body) / level)) / (level * body) * (dot(nearest, nearest) + uBrickLook.w);
+  }
   if (cheek > 0.5) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
   else shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
-  if (uKind == 3) a *= uBrickFire * uBrickHold;
+  if (uKind == 3) a *= uBrickFire * uBrickHold * line;
   // The brick's glow follows the flame: it reads the tall sheet's own noise at the flame's middle, by the same
   // clock, so where the flame is wide at a height the brick at that height takes more of its light and where it
   // is thin, less; the light climbs the brick as the flame climbs (uFollow: how much, the sheet's foot, its height).
@@ -722,6 +733,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The layers: one number each, shared by every surface of the room.
   const lamps = { value: 1 };
   const fire = { value: 1 };
+  // The flame's size now, as a share of its sheets' size at the evening setting of the lamps.
+  const flameSize: { value: number } = { value: set.flame.evening };
   const windowLight = { value: 1 };
   const treeGlow = { value: 1 };
   const treeSeen = { value: treeBesideLamps(1) };
@@ -846,7 +859,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBrickLook: { value: new THREE.Vector4(set.surfaces.brickJoint.tone, set.surfaces.brickJoint.wide, set.surfaces.brickJoint.relief, set.layers.fire.brickSoft) },
     uBrickRoom: { value: set.layers.fire.brickRoom },
     uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + set.fireboxSoot.back.from, set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
-    uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekTall) },
+    uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekBody) },
+    uFlameSize: flameSize,
     // The tall sheet of the flame, the first: its foot and its height in the room at the evening setting.
     uFollow: { value: new THREE.Vector3(set.layers.fire.brickFollow, slabTop + set.flame.sheets[0]!.foot * (fb.head - slabTop), set.flame.sheets[0]!.high * (fb.head - slabTop)) },
     uPulse: { value: new THREE.Vector2(set.grate.bed.pulse.deep, set.grate.bed.pulse.beat) },
@@ -1687,6 +1701,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fireLow = set.layers.fire.lowWithLampsOut;
   const sizeFlames = (): void => {
     const k = set.flame.low + (set.flame.evening - set.flame.low) * lampsOn(lamps.value);
+    flameSize.value = k;
     flameGlow.value = fire.value + (fireOn ? set.flame.lowGlow * (1 - lampsOn(lamps.value)) : 0);
     for (const f of flameSheets) {
       f.mesh.scale.set(f.wide * (0.5 + 0.5 * k), f.high * k, 1);
