@@ -364,9 +364,28 @@ export function shootLean(seed: number): ShootPictureLevel[] {
   return shootPictures(seed).lean;
 }
 
-let kept: { seed: number; tone: ShootPictureLevel[]; lean: ShootPictureLevel[] } | null = null;
+/** The two kinds of faces a far shoot shows from its side: see shootSideFacings. */
+export interface SideFacings {
+  upper: V3;
+  under: V3;
+  /** The under sides' needles: the mean of across times across, nine numbers, row by row (side, along, up). */
+  underAcross: number[];
+}
 
-function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[] } {
+/**
+ * The far shoot's picture from its side shows two kinds of faces at once: upper sides and under sides, which face
+ * nearly opposite ways. Their mean facings over the whole picture, each kind by itself (to the shoot's side, along
+ * it, up): the mean of one kind is nearly full length, the mean of both together is short and tells neither.
+ * A needle is round across, so its edges take a lamp its flat face does not: for the under sides seen, which way
+ * the needles' breadth lies on the whole is kept too, as the mean of across times across.
+ */
+export function shootSideFacings(seed: number): SideFacings {
+  return shootPictures(seed).side;
+}
+
+let kept: { seed: number; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
+
+function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } {
   if (kept && kept.seed === seed) return kept;
   const F = lookSettings.fraser;
   const P = F.card.picture;
@@ -380,7 +399,9 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
   const what = [new Uint8Array(W * H), new Uint8Array(W * H)];
   const tone = [new Float32Array(W * H), new Float32Array(W * H)];
   const face = [new Float32Array(W * H * 3), new Float32Array(W * H * 3)];
-  const put = (view: 0 | 1, p: V3, k: number, t: number, n: V3): void => {
+  // The side view keeps which way the breadth of the needle seen at each place lies.
+  const breadth = new Float32Array(W * H * 3);
+  const put = (view: 0 | 1, p: V3, k: number, t: number, n: V3, w?: V3): void => {
     const i = Math.floor((p[1] / length) * W);
     const j = Math.floor(((view === 0 ? p[0] : p[2]) / half) * 0.5 * H + 0.5 * H);
     if (i < 0 || i >= W || j < 0 || j >= H) return;
@@ -395,6 +416,7 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     face[view]![o * 3] = n[0] * flip;
     face[view]![o * 3 + 1] = n[1] * flip;
     face[view]![o * 3 + 2] = n[2] * flip;
+    if (view === 1) for (let c = 0; c < 3; c += 1) breadth[o * 3 + c] = w ? w[c]! : 0;
   };
   const RINGS = rings();
   const widthAt = (u: number): number => {
@@ -422,7 +444,7 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
       for (let b = 0; b <= nw; b += 1) {
         const p = add(f.c, f.w, ((b / nw) * 2 - 1) * halfWide * wide);
         put(0, p, f.n[2] >= 0 ? 1 : 2, t, f.n);
-        put(1, p, f.n[0] >= 0 ? 1 : 2, t, f.n);
+        put(1, p, f.n[0] >= 0 ? 1 : 2, t, f.n, f.w);
       }
     }
   });
@@ -492,6 +514,25 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     }
     return levels;
   };
-  kept = { seed, tone: sizes(sums), lean: sizes(leanSums) };
+  // The side view's two kinds of faces, each kind's mean facing by itself.
+  const kind = (k: number): V3 => {
+    const m: [number, number, number] = [0, 0, 0];
+    let count = 0;
+    for (let o = 0; o < W * H; o += 1) {
+      if (what[1]![o] !== k) continue;
+      count += 1;
+      for (let c = 0; c < 3; c += 1) m[c] = m[c]! + face[1]![o * 3 + c]!;
+    }
+    return [m[0] / Math.max(1, count), m[1] / Math.max(1, count), m[2] / Math.max(1, count)];
+  };
+  const underAcross: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  let unders = 0;
+  for (let o = 0; o < W * H; o += 1) {
+    if (what[1]![o] !== 2) continue;
+    unders += 1;
+    for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) underAcross[r * 3 + c] = underAcross[r * 3 + c]! + breadth[o * 3 + r]! * breadth[o * 3 + c]!;
+  }
+  for (let i = 0; i < 9; i += 1) underAcross[i] = underAcross[i]! / Math.max(1, unders);
+  kept = { seed, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross } };
   return kept;
 }

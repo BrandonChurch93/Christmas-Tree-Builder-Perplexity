@@ -1,7 +1,7 @@
 // The study scene: a part alone on a dark grey ground, with its camera and its light fixed here, so a picture of it
 // can be set beside a studio picture of the real thing (references/approved T1c and T1). Opened with ?scene=study.
 //   ?study=spray   one spray of the Fraser fir, seen from above its flat side (beside T1c). The default.
-//   ?study=shoot.above.far   one shoot under one lamp (above, side, behind; none measures its cover alone on a
+//   ?study=shoot.above.far   one shoot under one lamp (above, side, behind, tip; none measures its cover alone on a
 //                  grey ground), drawn as a far shoot (far) or with its real needles (near).
 //                  A fourth word, slant, points the shoot at the camera, 30 degrees off the line of sight.
 //   ?study=tree    the whole bare Fraser fir at 6 ft, framed as T1 frames its tree (beside T1). It follows the look switch as every scene does.
@@ -191,7 +191,7 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const slant = words[3] === 'slant';
     const dir = slant ? [0.5, 0.6124, 0.6124] : [1, 0, 0];
     const twigs = new Float32Array([(-length / 2) * dir[0]!, (-length / 2) * dir[1]!, (-length / 2) * dir[2]!, dir[0]!, dir[1]!, dir[2]!, length]);
-    const lamp = words[1] === 'above' || words[1] === 'side' || words[1] === 'behind' ? S.lamps[words[1]] : null;
+    const lamp = words[1] === 'above' || words[1] === 'side' || words[1] === 'behind' || words[1] === 'tip' ? S.lamps[words[1]] : null;
     const none: [number, number, number] = [0, 0, 0];
     const base = lookSettings.roomLight.study;
     const light = {

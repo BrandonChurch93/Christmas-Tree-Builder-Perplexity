@@ -123,6 +123,13 @@ export const VIEWS = [
   // what the far shoot's rule gives against the needles it stands for. Drawn only when asked for by name.
   { id: 'tree-near', key: 'T1', size: [896, 1200], study: 'tree.near', asked: true, note: `6 ft, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'tree-far', key: 'T1', size: [896, 1200], study: 'tree.far', asked: true, note: `6 ft, every shoot a far shoot, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The two near lenses with every shoot's real needles, however many the near rule would draw as far shoots: they
+  // tell whether near-lit and near-mid show real needles in every place the far pictures are held against.
+  { id: 'near-lit-real', key: 'T1c', size: [1600, 893], study: 'tree.near', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'near-mid-real', key: 'T1c', size: [1600, 893], study: 'tree.near', asked: true, camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: `the lens of near-mid, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The same pair on the 7.5 ft tree.
+  { id: 'tree-tall-near', key: 'T1', size: [896, 1200], study: 'tree.tall.near', asked: true, note: `7.5 ft, every shoot with its real needles, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
+  { id: 'tree-tall-far', key: 'T1', size: [896, 1200], study: 'tree.tall.far', asked: true, note: `7.5 ft, every shoot a far shoot, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // The lamp's side of the 6 ft crown from near, in the tree study's lamps: the lens stands 30 degrees toward the key.
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
@@ -155,11 +162,42 @@ export const SHOOT_VIEWS = ['above', 'side', 'behind', 'none'].flatMap((lamp) =>
   { id: `shoot-${lamp}-near-360-slant`, shoot: true, size: [768, 384], study: `shoot.${lamp}.near.slant`, note: 'real needles pointing at the camera, at 8 times the size' },
 ]);
 
-/** The newest source file that is newer than the build in dist/, or null when the build is current. */
+/**
+ * One shoot as the tree's lens sees a shoot on the lamp's side of the crown (asked for with --only shoot-level): the
+ * lens level beside it and 20 degrees over and under it, the lamp above it and past its tip, as a far shoot 45
+ * points long and with its real needles at 8 times that. look:nearfar -- --shoot reads the pairs. They are drawn
+ * as the scene's own light, before the finish, so that the light adds up: no tone curve, no vignette, no grain.
+ */
+export const SHOOT_LEVEL_VIEWS = ['above', 'tip'].flatMap((lamp) => [['level', 0, 0.7], ['over20', 0.2394, 0.6578], ['under20', -0.2394, 0.6578]].flatMap(([lens, y, z]) => [
+  { id: `shoot-${lamp}-${lens}-far-45`, shoot: true, scene: true, size: [96, 48], study: `shoot.${lamp}.far`, camera: cam([0, y, z], [0, 0, 0], 10), note: `a far shoot, 45 points long, the lens ${lens}` },
+  { id: `shoot-${lamp}-${lens}-near-360`, shoot: true, scene: true, size: [768, 384], study: `shoot.${lamp}.near`, camera: cam([0, y, z], [0, 0, 0], 10), note: `real needles at 8 times 45 points, the lens ${lens}` },
+]));
+
+/**
+ * The same shoot with each part of its light drawn by itself (asked for with --only shoot-level-terms, and a lamp's
+ * name beside it draws that lamp's alone: --only shoot-level-terms,tip). look:nearfar -- --shoot reads them too.
+ * The last of them is no part of the light: the two faces in two flat colours, the upper face red, the under blue.
+ */
+export const SHOOT_LEVEL_TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky', 'faces'].flatMap((t) => SHOOT_LEVEL_VIEWS.map((v) => {
+  const [, lamp, lens, make, size] = v.id.split('-');
+  return { ...v, id: `shoot-${lamp}-${lens}-${t}-${make}-${size}`, lamp, study: `${v.study}.only.${t}`, note: `${v.note}, the ${t} alone` };
+}));
+
 /** The parts of the needles' light, each drawn by itself on both trees (asked for with --only terms): look:crown reads them. */
 export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap((t) => [
   { id: `tree-${t}`, key: 'T1', size: [896, 1200], study: `tree.only.${t}`, note: `6 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: `tree-tall-${t}`, key: 'T1', size: [896, 1200], study: `tree.tall.only.${t}`, note: `7.5 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
+]);
+
+/**
+ * The same parts with every shoot drawn with its real needles (asked for with --only near-terms): beside the parts
+ * above, where every shoot of the tree view is a far shoot, they tell which part the far shoot gives otherwise.
+ * look:crown -- --view tree-near (or tree-tall-near) reads them.
+ * Each takes 40 to 60 seconds: names given beside near-terms draw only those (--only near-terms,tree-near-sky).
+ */
+export const NEAR_TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap((t) => [
+  { id: `tree-near-${t}`, key: 'T1', size: [896, 1200], study: `tree.near.only.${t}`, note: `6 ft, real needles, the ${t} alone, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: `tree-tall-near-${t}`, key: 'T1', size: [896, 1200], study: `tree.tall.near.only.${t}`, note: `7.5 ft, real needles, the ${t} alone, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
 ]);
 
 /**
@@ -213,7 +251,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
+  const wanted = only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
     const first = await firstBallCamera(arg('look', 'fraser'));
     const found = first.found;
@@ -248,7 +286,8 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
         const result = await cap.page.evaluate(({ v, size, tier }) => {
           const api = window.__CTB;
           api.setFormat(size);
-          api.setDiagnostic('final');
+          // A view may ask for the scene's own light, before the finish: no tone curve, no vignette, no grain.
+          api.setDiagnostic(v.scene ? 'scene' : 'final');
           if (!v.study) {
             api.setTheme('classic');
             if (v.design) api.setDesign({ ...api.info().design, ...v.design });
