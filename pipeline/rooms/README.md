@@ -40,8 +40,12 @@ shares (the hearth slab's top at 0.10 m, the mouth 0.77 m high): the box is 0.43
 strength 93.63.
 
 Plan change C moved the grate, the flame and this box 0.13 m forward, so that the front log lies on the mouth's line
-(`baked.fire` from 0.575 to 1.025 of the firebox's depth). The sheets in use are still b18's, baked with the box where
-it stood before (from 0.25 to 0.7): the fire's baked light moves only with the next bake.
+(`baked.fire` from 0.575 to 1.025 of the firebox's depth), and plan change D splayed the firebox's cheeks. Bake b19
+is the first with both: the box where C put it (same size and strength as b18's), the three logs of the grate as
+dark boxes of their own section (the room file's `logs`), and a wedge of firebrick in each back corner of the firebox
+(`fireboxSplay`). All seven masters were baked again, since the shades stand in every layer; the sheets are 234483
+bytes. Through the corner lens the hearth stone 0.04 m before the mouth went from 0.443 to 0.314 (approved 0.093) and
+the place right of the grate from 0.367 to 0.199 (approved 0.065): darker, and not yet as the approved picture.
 
 The room the page draws stands open at its front, where the lens is. In the bake it is closed: the unseen half
 (`baked.unseen.depth` metres past the open front) stands there as a plain floor, ceiling and three walls in the room's

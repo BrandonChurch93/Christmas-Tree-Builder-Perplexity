@@ -32,6 +32,23 @@ await withModules(async (load) => {
     const hi = [from + (f.across + f.wide / 2) * mouth.size[0], foot + f.top * (head - foot), back + f.to * depth];
     return { lo, hi };
   };
+  // The logs on the grate as the bake's shades: each a box of the log's own section (a square of the round's area),
+  // lying along the mouth, in the plan's own measure. A log's turn on the grate is left out.
+  const logBoxes = (plan, set) => {
+    const box = (name) => plan.boxes.find((b) => b.name === name);
+    const [hearth, mouth, slab] = [box('hearth'), box('firebox'), box('hearth slab')];
+    if (!hearth || !mouth) return [];
+    const front = hearth.at[2] + hearth.size[2] / 2;
+    const back = front - Math.min(set.firebox.depth, front - 0.08);
+    const foot = slab ? slab.at[1] + slab.size[1] / 2 : mouth.at[1] - mouth.size[1] / 2;
+    const wide = mouth.size[0] * set.grate.wide;
+    const base = foot + set.grate.up + 0.012;
+    return set.grate.logs.map(([across, over, before, r, len]) => {
+      const half = r * Math.sqrt(Math.PI) / 2;
+      const c = [mouth.at[0] + across * wide, base + over, back + before];
+      return { lo: [c[0] - (len * wide) / 2, c[1] - half, c[2] - half], hi: [c[0] + (len * wide) / 2, c[1] + half, c[2] + half] };
+    });
+  };
   const room = {
     key: lightKey(plan),
     size: ROOM_SIZE,
@@ -39,7 +56,9 @@ await withModules(async (load) => {
     boxes: plan.boxes.filter((b) => !b.flat && b.name !== 'snowfall' && b.name !== 'fire').map((b) => ({ name: b.name, size: b.size, at: b.at })),
     openings: plan.openings.map((o) => ({ name: o.name, wall: o.wall, from: o.from, to: o.to, sill: o.sill, head: o.head })),
     fireboxDepth: set.firebox.depth,
+    fireboxSplay: set.firebox.splay,
     fire: fireBox(plan, set),
+    logs: logBoxes(plan, set),
     lamps: set.layers.lamps.lights,
     lampShare: set.layers.lamps.lights.map((_, i) => set.baked.lampShare[i] ?? 1),
     unseen: set.baked.unseen,

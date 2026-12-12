@@ -638,6 +638,21 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');
   });
 
+  it('tells the bake of the splayed cheeks and of the logs, so both stand in the baked light as shades', () => {
+    const tool = readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8');
+    expect(tool).toContain('fireboxSplay: set.firebox.splay,');
+    expect(tool).toContain('logs: logBoxes(plan, set),');
+    // A log's box has the round's own section: a square of side r times the root of pi.
+    expect(tool).toContain('const half = r * Math.sqrt(Math.PI) / 2;');
+    const bake = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'bake_room.py'), 'utf8');
+    expect(bake).toContain('splay = room.get("fireboxSplay", 0)');
+    expect(bake).toContain('prism("cheek left", [(f0, proud - 0.02), (f0 + splay, back), (f0, back)], fy, fh, brick)');
+    expect(bake).toContain('prism("cheek right", [(f1, proud - 0.02), (f1, back), (f1 - splay, back)], fy, fh, brick)');
+    expect(bake).toContain('boxes("logs", [(tuple(b["lo"]), tuple(b["hi"])) for b in room["logs"]]');
+    // The fire's whole light is still held by the old box's area, whatever stands before it.
+    expect(bake).toContain('ON["fire"] * area_before / area_now');
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
