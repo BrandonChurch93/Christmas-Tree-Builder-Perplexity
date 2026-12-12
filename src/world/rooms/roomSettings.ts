@@ -60,19 +60,19 @@ export const roomSettings = {
       wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.04, coursed: { height: [0.16, 0.27], width: [0.11, 0.52], joint: [0.018, 0.03], move: 0.035, arc: 3, lintel: [0.5, 0.14], tall: 0.4 } } as StoneRule,
       flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
       /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
-      shade: [0.51, 1.3] as [number, number],
+      shade: [0.53, 1.35] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
       relief: 0.045,
       /** A stone's own share of that: the least, and how much more the most. */
       proud: [0.75, 0.5] as [number, number],
       /** A wall stone's rough face: how far a bump rises or sinks (metres; 0 leaves the face flat), the size of a
        * bump (metres), how many rings of points carry it, and how much a hollow darkens. */
-      rough: 0.016,
-      roughGrain: 0.11,
+      rough: 0.024,
+      roughGrain: 0.085,
       roughRings: 5,
-      roughShade: 0.45,
+      roughShade: 0.6,
       /** How sharp the step between two planes of a rough face is: 1 is a round bump, more is a cleft step. */
-      roughStep: 3.5,
+      roughStep: 2,
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       reliefFlat: 0.012,
@@ -80,7 +80,7 @@ export const roomSettings = {
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
       edge: [0.008, 0.03],
       /** How much a stone's face leans its own way. */
-      tilt: 0.34,
+      tilt: 0.5,
       /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
       jointDark: 0.25,
       jointColour: [0.07, 0.058, 0.045] as Rgb,
