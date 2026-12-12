@@ -40,6 +40,16 @@ const CAMERAS: Record<StudyOf, StudyCamera> = {
 /** The ground the part is seen against (linear light). The whole tree stands on lit paper instead. */
 const GROUND = new THREE.Color(0.028, 0.03, 0.034);
 
+/** The lamps of the whole tree study and the limb study: the study's own, with the key broad and where T1's stands. */
+function treeStudyLamps(): typeof lookSettings.roomLight.study {
+  const room = lookSettings.roomLight.study;
+  const key = room.lights[0];
+  const half = [key.colour[0] / 2, key.colour[1] / 2, key.colour[2] / 2];
+  // The two halves of the key take the key's place and the empty fourth place.
+  const lights = room.lights.map((l, i) => (i === 0 ? { ...key, at: lookSettings.studyTreeKey.at[0], colour: half } : i === 3 ? { ...key, at: lookSettings.studyTreeKey.at[1], colour: half } : l));
+  return { ...room, lights } as unknown as typeof room;
+}
+
 /** The grey paper of the tree study: plain matte, lit by the study's lamps and sky, shaded where the crown stands in a lamp's way. */
 function paperMaterial(room: typeof lookSettings.roomLight.study, gain: number, height: number, paint?: readonly [number, number, number]): THREE.ShaderMaterial {
   const paper = lookSettings.studyPaper;
@@ -208,7 +218,7 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const kept: number[] = [];
     for (let i = 0; i < grown.twigCount; i += 1) if (grown.twigLimb[i] === pick) for (let k = 0; k < TWIG_FLOATS; k += 1) kept.push(grown.twigs[i * TWIG_FLOATS + k]!);
     const alone = { ...grown, twigs: new Float32Array(kept), twigCount: kept.length / TWIG_FLOATS };
-    const base = lookSettings.roomLight.study;
+    const base = treeStudyLamps();
     const gain = lookSettings.studyTreeGain;
     const more = (c: readonly [number, number, number]): [number, number, number] => [c[0] * gain, c[1] * gain, c[2] * gain];
     const light = { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base;
@@ -265,7 +275,7 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     // A taller tree has its lamps and its paper placed by its height: each lamp as much farther off as the tree is
     // taller and stronger by the square of that, so the light on the crown is the light the 6 ft tree stands in.
     const by = feet / 6;
-    const study = lookSettings.roomLight.study;
+    const study = treeStudyLamps();
     const base = (by === 1 ? study : { ...study, lights: study.lights.map((l) => ({ ...l, at: [l.at[0] * by, l.at[1] * by, l.at[2] * by], colour: [l.colour[0] * by * by, l.colour[1] * by * by, l.colour[2] * by * by] })) }) as unknown as typeof study;
     const gain = lookSettings.studyTreeGain;
     const more = (c: readonly [number, number, number]): [number, number, number] => [c[0] * gain, c[1] * gain, c[2] * gain];

@@ -39,10 +39,19 @@ describe('the paper of the tree study', () => {
     expect((u.uReflect!.value as THREE.Vector3).toArray()).toEqual([...lookSettings.studyPaper.reflect]);
     expect(u.uCover!.value).toBe(lookSettings.studyPaper.crownCover);
     const gain = lookSettings.studyTreeGain;
-    const key = (u.uLightColour!.value as THREE.Vector3[])[0]!;
-    expect(key.x).toBeCloseTo(44 * gain, 6);
-    expect(key.y).toBeCloseTo(42 * gain, 6);
-    expect(key.z).toBeCloseTo(38 * gain, 6);
+    // The tree study's key is broad: two halves of the study's key, which together are the key, where the settings stand them.
+    const colours = u.uLightColour!.value as THREE.Vector3[];
+    const places = u.uLightAt!.value as THREE.Vector3[];
+    expect(lookSettings.studyTreeKey.at).toEqual([[-3.03, 3.6, 3.03], [-4.13, 3.6, 1.11]]);
+    expect(places[0]!.toArray()).toEqual([...lookSettings.studyTreeKey.at[0]!]);
+    expect(places[3]!.toArray()).toEqual([...lookSettings.studyTreeKey.at[1]!]);
+    expect(colours[0]!.toArray()).toEqual(colours[3]!.toArray());
+    expect(colours[0]!.x + colours[3]!.x).toBeCloseTo(44 * gain, 6);
+    expect(colours[0]!.y + colours[3]!.y).toBeCloseTo(42 * gain, 6);
+    expect(colours[0]!.z + colours[3]!.z).toBeCloseTo(38 * gain, 6);
+    // The fill and the light behind stand as they were measured.
+    expect(colours[1]!.x).toBeCloseTo(2.7 * gain, 6);
+    expect(colours[2]!.x).toBeCloseTo(3.6 * gain, 6);
     expect((u.uSkyUp!.value as THREE.Vector3).x).toBeCloseTo(0.15 * gain, 6);
     study.dispose();
   });

@@ -35,7 +35,11 @@ const STUDY_LAMPS = (() => {
   const study = text.slice(text.indexOf('    study: {'));
   const first = (name) => new RegExp(`name: '${name}'[^\\n]*colour: \\[([0-9.]+)`).exec(study)?.[1] ?? 'unknown';
   const sky = /skyUp: \[([0-9.]+)/.exec(study)?.[1] ?? 'unknown';
-  return `key ${first('key')}, fill ${first('fill')}, behind ${first('behind')}, sky ${sky}`;
+  // The whole tree study's key stands in two halves: the label says how far left of the lens each stands, in degrees.
+  const halves = /studyTreeKey: \{ at: \[\[([-0-9., ]+)\], \[([-0-9., ]+)\]\]/.exec(text);
+  const left = (at) => { const [x, , z] = at.split(',').map(Number); return Math.round((Math.atan2(-x, z) * 180) / Math.PI); };
+  const key = halves ? `key ${first('key')} in two halves ${left(halves[1])} and ${left(halves[2])} degrees left of the lens` : `key ${first('key')}`;
+  return `${key}, fill ${first('fill')}, behind ${first('behind')}, sky ${sky}`;
 })();
 
 // The close cameras (t1c, m2) aim at a twig and at a hang point of the real Fraser fir, grown with the switch on.

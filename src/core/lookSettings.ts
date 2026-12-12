@@ -403,6 +403,13 @@ export const lookSettings = {
    */
   studyTreeGain: 1.35,
   /**
+   * The key lamp of the whole tree study and the limb study stands where T1's stands and is broad, as T1's is: T1's
+   * shadow runs to the right level with the stand, and its edge is soft. It is drawn as two halves of the study's key,
+   * each with half its strength, at these two places (metres from the foot of the trunk): 45 and 75 degrees to the
+   * left of the lens, as far off and as high as the study's own key. Only those two studies read it.
+   */
+  studyTreeKey: { at: [[-3.03, 3.6, 3.03], [-4.13, 3.6, 1.11]] as readonly (readonly [number, number, number])[] },
+  /**
    * The ground and backdrop of the tree study: one matte grey paper of this reflectance (red, green, blue) under the study's lamps,
    * the backdrop standing this far behind the trunk (metres), the crown taking this share of a lamp's light
    * per metre of the way through it. Only that study reads it.
