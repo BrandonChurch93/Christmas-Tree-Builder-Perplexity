@@ -60,9 +60,10 @@ if (windowArg) {
 const freeArg = arg('free', null);
 let free = null;
 if (freeArg) {
-  const [left, top, right, bottom] = freeArg.split(',').map(Number);
+  // Two more numbers are the gap between the pills along the top, from its left edge to its right one.
+  const [left, top, right, bottom, gapLeft, gapRight] = freeArg.split(',').map(Number);
   if (!win || ![left, top, right, bottom].every(Number.isFinite) || !(right > left && bottom > top)) throw new Error('--free takes four shares of the window like 0,0.07,1,0.948 and needs --window');
-  free = { left, top, right, bottom };
+  free = { left, top, right, bottom, ...(gapRight > gapLeft ? { between: [gapLeft, gapRight] } : {}) };
 }
 let camera = null;
 if (cameraArg) {

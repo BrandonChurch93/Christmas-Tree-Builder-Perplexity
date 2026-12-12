@@ -5,7 +5,7 @@ import type { Design } from '../app/design';
 import type { View } from '../app/view';
 import type { Moment } from './playing';
 import type { ChangeCause } from './transitions';
-import type { FilmDriver, FilmFrame } from './filmDriver';
+import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** A camera for a still: where it stands, what it looks at, its lens. */
 export interface StillCamera {
@@ -79,8 +79,12 @@ export interface AppScene extends FrameSource {
   place?(at: number): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree (src/scenes/pointing.ts). */
   pick?(x: number, y: number): number | null;
-  /** The film's driver: while it is set and no still's camera is, the scene draws the film at its time. Scenes that cannot draw the film leave it out. */
-  film?: FilmDriver | null;
+  /**
+   * The film's driver: while it is set and no still's camera is, the scene draws the film at its time. A driver that
+   * answers null for a time (the film held on the live page, at its end) leaves that frame to the scene's own picture.
+   * Scenes that cannot draw the film leave it out.
+   */
+  film?: FilmDriver | HeldFilm | null;
   /** The film frame drawn last, or null when the scene drew its own picture. */
   readonly filmFrame?: FilmFrame | null;
   dispose(): void;

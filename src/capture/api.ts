@@ -7,7 +7,7 @@ import { LEVEL_ORDER, levelAsk, type LevelAsk } from '../scenes/levels';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
 import { repairDesign, type Design } from '../app/design';
-import { repairView, sameView } from '../app/view';
+import { repairView, sameView, type View } from '../app/view';
 import { editDesign, type Edit } from '../scenes/edits';
 import { placeMarks, type PlaceMarks } from '../scenes/fingerprint';
 import { settleDesign } from '../scenes/placing';
@@ -16,8 +16,9 @@ import { themeDesign } from '../scenes/themes';
 import { aroundFor, hangLookup, treeOf } from '../scenes/trees';
 import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
-import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
-import { createFilmDriver, shownDesign } from '../scenes/filmDriver';
+import { buildTimeline, filmOutline, momentAt, shotAtFrame } from '../film/timeline';
+import { filmRun, runFrame, type FilmRun } from '../film/play';
+import { createFilmDriver, shownDesign, type FilmFrame } from '../scenes/filmDriver';
 import type { InterfaceState } from '../film/interfaceCues';
 import { loopFrame, loopOf } from '../film/loop';
 import { repairFree } from '../scenes/framing';
@@ -50,6 +51,14 @@ export interface DrawResult extends FrameStats {
  * hangs and shines at that frame and not the whole design the shot is going toward (`shownDesign`).
  */
 export type FilmInterface = (frame: { ui: InterfaceState | null; design: Design | null; seconds: number }) => void | Promise<void>;
+
+/** A run of the film on the live page (`playFilm`): the frame shown last, its shot's code, the run's first and last frame. */
+export interface FilmPlaying {
+  frame: number;
+  shot: string;
+  from: number;
+  to: number;
+}
 
 export interface CtbApi {
   ready: Promise<void>;
@@ -129,6 +138,22 @@ export interface CtbApi {
    */
   setFilmInterface(show: FilmInterface | null): void;
   film(): Record<string, unknown>;
+  /**
+   * Holds the page on the film (kit/REQUESTS.md, row 26). With a frame from 0 to the film's last, the page's own loop
+   * draws the film from that frame on with the film's cameras, one frame each 1/fps of a second by the page's clock
+   * from the first frame the loop draws after the call: to the last frame of that shot, or with 'film' to the last
+   * frame of the film. The frame shown is counted from the clock each time, so it never drifts, and a clock that
+   * leapt ahead (a tab left and come back to) shows the frame of its new time or ends the run. A second call while
+   * one runs replaces it. `null` ends it; so does reaching the end, and so does a still, a photo, a loop frame or a
+   * film frame asked for meanwhile. Ended, the visitor has the tree, room, lights, camera and photo frame back as
+   * they were: the film never touches the design, the window, the free area or the guide, and the view of before the
+   * run is shown again. While it runs a view handed in (`setView`, `playView`) is not taken, since the picture is
+   * the film's; a design handed in is kept and shows when the run ends.
+   * Hands back what `filmPlaying` does. Throws for a frame outside the film and for a scene that cannot draw it.
+   */
+  playFilm(frame: number | null, upTo?: 'shot' | 'film'): FilmPlaying | null;
+  /** The run of `playFilm` in play: the frame shown last, the shot it belongs to, the run's first and last frame. Null when none plays. */
+  filmPlaying(): FilmPlaying | null;
   /** Marks of everything that decides a place (trees, strands, themes, moves, the exact maths), for comparing one machine with another. */
   places(): PlaceMarks;
   filmState(frame: number): Record<string, unknown>;
@@ -242,6 +267,31 @@ export function installApi(parts: ApiParts): CtbApi {
   let levelNow: LevelName = (LEVEL_ORDER as readonly string[]).includes(level) ? (level as LevelName) : 'high';
   // The function that shows the interface over a film frame; null until the page's interface hands one in.
   let showInterface: FilmInterface | null = null;
+  // The film held on the page's own loop (`playFilm`): the run, the second on the page's clock its first frame was
+  // drawn at (null until the loop draws one), the frame shown last, and the visitor's view of before it.
+  let held: { run: FilmRun; started: number | null; frame: number; view: View | null } | null = null;
+  // Ends the run and gives the visitor's view back. The design, the window, the free area and the guide were never touched.
+  const endHeld = (): void => {
+    if (!held) return;
+    const was = held;
+    held = null;
+    if (scene.film === heldFilm) scene.film = null;
+    if (was.view && scene.setView) scene.setView(repairView(was.view, config.catalogue, scene.design));
+  };
+  // What the scene asks for each frame while a run is held: the film's frame for the clock, or null at its end, when
+  // the scene draws the visitor's own picture again in that same frame.
+  const heldFilm = (seconds: number): FilmFrame | null => {
+    if (!held || !driver) return null;
+    if (held.started === null) held.started = seconds;
+    const frame = runFrame(held.run, held.started, seconds, film.fps);
+    if (frame === null) {
+      endHeld();
+      return null;
+    }
+    held.frame = frame;
+    return driver(frame / film.fps);
+  };
+  const playingNow = (): FilmPlaying | null => (held ? { frame: held.frame, shot: shotAtFrame(timeline, held.frame).code, from: held.run.from, to: held.run.to } : null);
 
   const api: CtbApi = {
     ready: Promise.resolve(),
@@ -323,6 +373,8 @@ export function installApi(parts: ApiParts): CtbApi {
       design = themed;
     },
     setView(v) {
+      // While the film is held on the page the picture is the film's: a view handed in is not taken.
+      if (held) return;
       // A scene built from a design shows the view, repaired against the design it shows, so a selection can only
       // name an ornament that is on the tree. The test scene only keeps it.
       if (scene.setView) {
@@ -347,6 +399,7 @@ export function installApi(parts: ApiParts): CtbApi {
       return counts;
     },
     playView(v, at) {
+      if (held) return;
       if (scene.setView) {
         const shown = repairView(v, config.catalogue, scene.design);
         if (scene.playView) scene.playView(shown, clock(at));
@@ -370,6 +423,7 @@ export function installApi(parts: ApiParts): CtbApi {
       scene.setPhotoFrame?.(n(r.x) && n(r.y) && n(r.width) && n(r.height) && r.width >= 1 && r.height >= 1 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null);
     },
     async photo(format, tier = 'look', time = 0) {
+      endHeld();
       endFilmWindow();
       const size = typeof format === 'string' ? config.formats[format] : format;
       if (!size || !(size.width >= 1 && size.height >= 1)) throw new Error(`unknown photo frame: ${String(format)}`);
@@ -406,6 +460,7 @@ export function installApi(parts: ApiParts): CtbApi {
       return scene.moment ? { ...momentReport(scene.moment), lamps: scene.lamps ?? null } : null;
     },
     async still(spec = {}) {
+      endHeld();
       endFilmWindow();
       const samples = spec.samples ?? config.tiers[spec.tier ?? 'final'].samples;
       const c = spec.camera;
@@ -418,6 +473,7 @@ export function installApi(parts: ApiParts): CtbApi {
     },
     async frame(index, tier = 'preview') {
       if (!Number.isInteger(index) || index < 0 || index >= film.frames) throw new Error(`frame ${index} is outside 0 to ${film.frames - 1}`);
+      endHeld();
       scene.fixedCamera = null;
       // A frame of the film: the scene draws what the film says of this time, with the camera of its shot.
       if (driver) scene.film = driver;
@@ -445,6 +501,7 @@ export function installApi(parts: ApiParts): CtbApi {
       showInterface = show;
     },
     async loop(index, tier = 'preview') {
+      endHeld();
       endFilmWindow();
       const loop = loopOf(config);
       if (!loop) throw new Error('no whole number of bars fits the seconds of the card, so there is no loop');
@@ -462,6 +519,24 @@ export function installApi(parts: ApiParts): CtbApi {
       scene.setView(before);
       return { ...out, frame: at.frame, turn: at.turn };
     },
+    playFilm(frame, upTo) {
+      if (frame === null || frame === undefined) {
+        endHeld();
+        return null;
+      }
+      if (!driver) throw new Error('this scene cannot draw the film');
+      const run = filmRun(timeline, frame, upTo === 'film' ? 'film' : 'shot');
+      if (!run) throw new Error(`frame ${String(frame)} is outside 0 to ${film.frames - 1}`);
+      endFilmWindow();
+      // A second call while one runs replaces it: the view to give back is still the visitor's, of before the first.
+      held = { run, started: null, frame: run.from, view: held ? held.view : scene.view ?? null };
+      scene.fixedCamera = null;
+      scene.film = heldFilm;
+      return playingNow();
+    },
+    filmPlaying() {
+      return playingNow();
+    },
     film() {
       // Shots, sections and cue frames are the real cut. The camera each shot will use arrives with the blockout.
       return { ...filmOutline(timeline), loop: loopOf(config), cameras: driver ? 'the 21 film cameras, on the stand-in scene' : 'stand-in: the test move, not the 21 film cameras' };
@@ -477,6 +552,7 @@ export function installApi(parts: ApiParts): CtbApi {
     },
     filmState(frame) {
       const moment = momentAt(timeline, frame);
+      endHeld();
       scene.fixedCamera = null;
       if (driver) scene.film = driver;
       scene.setTime(frame / film.fps);

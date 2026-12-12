@@ -27,7 +27,7 @@ import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
 import { pickAt, placeOf, type Sight } from './pointing';
 import { hiddenFor } from './walls';
-import type { FilmDriver, FilmFrame } from './filmDriver';
+import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
@@ -208,7 +208,7 @@ export interface BlockoutScene extends AppScene {
   readonly level: LevelName;
   setLevel(level: LevelName): void;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
-  film: FilmDriver | null;
+  film: FilmDriver | HeldFilm | null;
   /** The film frame drawn last, or null when the scene drew the app's own picture. */
   readonly filmFrame: FilmFrame | null;
 }
