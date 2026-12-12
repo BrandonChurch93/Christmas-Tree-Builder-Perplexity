@@ -168,6 +168,8 @@ describe('the view in the blockout', () => {
     // heights, with no window and in five windows. The ceiling is the one of every room's plan (ROOM_SIZE.height).
     const windows = [null, { width: 1920, height: 1080 }, { width: 1440, height: 900 }, { width: 1194, height: 834 }, { width: 834, height: 1194 }, { width: 390, height: 844 }];
     let most = { share: 0, what: 'nowhere' };
+    // How far the cap moves the point looked at sideways: the trunk line keeps its place, so the aim goes with the camera.
+    let aside = 0;
     for (const h of heights) {
       for (const size of windows) {
         const first = viewCamera(h, { tilt: 0, closer: 0 }, size);
@@ -180,6 +182,7 @@ describe('the view in the blockout', () => {
             expect(d).toBeLessThanOrEqual(asked + 1e-9);
             expect(c.position[1]).toBeLessThanOrEqual(ROOM_SIZE.height - VIEW_UNDER_CEILING + 1e-9);
             const share = 1 - d / asked;
+            aside = Math.max(aside, Math.abs(c.target[0] - first.target[0] * (asked / first.position[2])));
             if (share > most.share) most = { share, what: `${h} m, ${size ? `${size.width} by ${size.height}` : 'no window'}, tilt ${tilt}, closer ${closer}` };
           }
         }
@@ -193,6 +196,14 @@ describe('the view in the blockout', () => {
     expect(most.share, most.what).toBeCloseTo(worked, 9);
     expect(most.share, most.what).toBeGreaterThan(0);
     expect(most.share, most.what).toBeLessThan(0.03);
+    // The departure from a camera that slides along its own line of sight (accepted by the lead): the point looked at
+    // moves sideways by the same share of how far the first view stands to the side. With no window that is 0.0078 of
+    // 0.581 m, 4.6 mm; beside the panel at 1920 by 1080 the first view stands farthest aside and it is 0.0078 of
+    // 0.931 m, 7.3 mm. Under a centimetre everywhere.
+    const farthestAside = Math.max(...windows.map((size) => Math.abs(viewCamera(2.286, { tilt: 0, closer: 0 }, size).target[0])));
+    expect(aside).toBeCloseTo(worked * farthestAside, 9);
+    expect(aside).toBeGreaterThan(0);
+    expect(aside).toBeLessThan(0.01);
     // No jump as the tilt passes the cap: a hundredth of a degree moves the camera by under 5 mm of distance (the
     // steepest the cap runs is (ceiling - 0.1 - eye) cos / sin squared = 19.5 m a radian, 3.4 mm a hundredth).
     let before = Math.hypot(...viewCamera(2.286, { tilt: TILT_MAX - 2, closer: 0 }).position.map((v, i) => v - viewCamera(2.286, { tilt: TILT_MAX - 2, closer: 0 }).target[i]!));
@@ -218,8 +229,9 @@ describe('the view in the blockout', () => {
           expect(c.target[2]).toBe(0);
           expect(c.target[1]).toBeCloseTo(viewAim(h, { tilt, closer }), 12);
           // The distance its closeness and the height it looks at ask for, and the cap: where the arc would pass
-          // VIEW_UNDER_CEILING under the ceiling of the room's plan, the camera comes in along its own line of sight
-          // to that height: (ceiling - 0.1 - the height looked at) / sin(tilt).
+          // VIEW_UNDER_CEILING under the ceiling of the room's plan, the camera comes in toward the height it looks
+          // at until it stands at that height: (ceiling - 0.1 - the height looked at) / sin(tilt). The trunk line
+          // keeps its place across the picture, so the point looked at moves sideways with the camera.
           const asked = first.position[2] + (viewNearest(h, c.target[1]) - first.position[2]) * closer;
           const cap = tilt > 0 ? (ROOM_SIZE.height - VIEW_UNDER_CEILING - c.target[1]) / Math.sin((tilt * Math.PI) / 180) : Infinity;
           expect(d).toBeCloseTo(Math.min(asked, cap), 9);

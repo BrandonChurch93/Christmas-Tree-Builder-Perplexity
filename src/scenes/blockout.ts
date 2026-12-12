@@ -130,8 +130,11 @@ export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<Vie
   const aim = aimFrom(eye, treeHeight, view);
   const tilt = (view.tilt * Math.PI) / 180;
   const rise = Math.sin(tilt);
-  // The arc is held under the ceiling: where the camera would pass VIEW_UNDER_CEILING under it, it comes in along
-  // its own line of sight to that height and no farther. The least of two distances that both run without a jump,
+  // The arc is held under the ceiling: where the camera would pass VIEW_UNDER_CEILING under it, it comes in toward
+  // the height it looks at until it stands at that height and no farther. It does not slide along its line of sight
+  // to the letter: the trunk line keeps its place across the picture, as when the view comes closer, so the point
+  // looked at moves sideways with the camera, by 7.3 mm at the most, and the cap takes 0.78 percent of the distance
+  // at the most (tests/view.test.ts states both). The least of two distances that both run without a jump,
   // so the view does not jump as the tilt passes it. Looking level or up, the camera is at the aim's height or under it.
   const asked = back + (nearestFrom(eye, treeHeight, aim) - back) * view.closer;
   const dist = rise > 0 ? Math.min(asked, (ROOM_SIZE.height - VIEW_UNDER_CEILING - aim) / rise) : asked;
