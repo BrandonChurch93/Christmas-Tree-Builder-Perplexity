@@ -20,6 +20,7 @@ import { buildTimeline, filmOutline, momentAt } from '../film/timeline';
 import { createFilmDriver, shownDesign } from '../scenes/filmDriver';
 import type { InterfaceState } from '../film/interfaceCues';
 import { loopFrame, loopOf } from '../film/loop';
+import { repairFree } from '../scenes/framing';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['frame-interface'] as const;
@@ -66,6 +67,15 @@ export interface CtbApi {
    * frames it for the first view, which is what a still and the film start from.
    */
   setWindow(size: unknown): void;
+  /**
+   * The part of the window the interface leaves to the tree just now, as shares of the window from its top left:
+   * `{ left, top, right, bottom, between? }`, the `FreeArea` of src/ui/layout.ts. With the sheet lowered to its handle
+   * the bottom is the handle's top. The frame glides there (src/scenes/framing.ts, FREE_GLIDE_SECONDS) from `at` in
+   * seconds on the app clock (left out: the time of the frame drawn last), and at once under reduced motion. Null, or
+   * anything that is not such a part, goes back to the part worked out from the window, the same way. Needs
+   * `setWindow`. Hands back the free area the scene now holds, or null.
+   */
+  setFree(free: unknown, at?: number): { left: number; top: number; right: number; bottom: number; between?: readonly [number, number] } | null;
   /**
    * Sets the quality level ('high', 'medium' or 'low') and hands back what it asks (src/scenes/levels.ts). The scene
    * sheds what it can; the page sizes its canvas by `pixelRatioMax`. The design and the share link never change.
@@ -273,6 +283,8 @@ export function installApi(parts: ApiParts): CtbApi {
         view: scene.view ?? view,
         // The window the scene frames its tree for, in CSS pixels; null is the first view's frame.
         window: scene.window ?? null,
+        // The part of the window the interface has said is free, as shares of it; null while the scene works it out from the window.
+        free: scene.free ?? null,
         // The room lamps as the scene draws them now, from 0 (out) to 1 (full): the setting of the design, or on its
         // way to or from 0 while they fade after the Lights out switch. Null for a scene without lamps.
         lampLevel: scene.lamps === undefined ? null : Math.min(1, Math.max(0, scene.lamps / 100)),
@@ -347,6 +359,10 @@ export function installApi(parts: ApiParts): CtbApi {
       const s = (typeof size === 'object' && size !== null ? size : {}) as { width?: unknown; height?: unknown };
       const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1;
       scene.setWindow?.(ok(s.width) && ok(s.height) ? { width: s.width, height: s.height } : null);
+    },
+    setFree(free, at) {
+      scene.setFree?.(repairFree(free), clock(at));
+      return scene.free ?? null;
     },
     setPhotoFrame(rect) {
       const r = (typeof rect === 'object' && rect !== null ? rect : {}) as { x?: unknown; y?: unknown; width?: unknown; height?: unknown };

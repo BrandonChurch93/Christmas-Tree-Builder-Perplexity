@@ -50,6 +50,52 @@ export interface PhotoWhole {
 /** The most a dressing can reach: the room kept for the tallest topper, and the floor the rooms keep clear. */
 export const PHOTO_WHOLE_ROOM: PhotoWhole = { above: TOPPER_ROOM, floor: FLOOR_RADIUS };
 
+/** Seconds over which the frame glides to a new free area (the sheet lowered or raised). A first number: no hand has tried it. */
+export const FREE_GLIDE_SECONDS = 0.3;
+
+/**
+ * A free area handed in from outside, repaired: four shares of the window in order, each inside it, with the gap
+ * between the pills kept when it is one. Null for anything that is not a part of the window.
+ */
+export function repairFree(free: unknown): FreeArea | null {
+  if (typeof free !== 'object' || free === null) return null;
+  const f = free as { left?: unknown; top?: unknown; right?: unknown; bottom?: unknown; between?: unknown };
+  const n = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  if (!n(f.left) || !n(f.top) || !n(f.right) || !n(f.bottom)) return null;
+  const in01 = (v: number): number => Math.min(1, Math.max(0, v));
+  const left = in01(f.left), top = in01(f.top), right = in01(f.right), bottom = in01(f.bottom);
+  if (!(right > left && bottom > top)) return null;
+  const b = Array.isArray(f.between) && f.between.length === 2 && n(f.between[0]) && n(f.between[1]) && f.between[1] > f.between[0] ? ([in01(f.between[0]), in01(f.between[1])] as const) : null;
+  return b ? { left, top, right, bottom, between: b } : { left, top, right, bottom };
+}
+
+/** How far a glide has come after so many seconds, from 0 to 1: slow out of the old frame and slow into the new one. */
+export function glideShare(elapsed: number, seconds: number = FREE_GLIDE_SECONDS): number {
+  if (!(seconds > 0) || !(elapsed < seconds)) return 1;
+  if (!(elapsed > 0)) return 0;
+  const k = elapsed / seconds;
+  return k * k * (3 - 2 * k);
+}
+
+/**
+ * The frame a share of the way from one frame to another: the place, the aim, the lens (by how much it shows, not by
+ * its angle) and the shift each go the straight way, so the tree grows and moves evenly and never past either frame.
+ */
+export function frameBetween(from: FramedCamera, to: FramedCamera, share: number): FramedCamera {
+  if (!(share > 0)) return from;
+  if (!(share < 1)) return to;
+  const mix = (a: number, b: number): number => a + (b - a) * share;
+  const lens = (c: FramedCamera): number => Math.tan((c.fov * Math.PI) / 360);
+  return {
+    position: [mix(from.position[0], to.position[0]), mix(from.position[1], to.position[1]), mix(from.position[2], to.position[2])],
+    target: [mix(from.target[0], to.target[0]), mix(from.target[1], to.target[1]), mix(from.target[2], to.target[2])],
+    fov: (2 * Math.atan(mix(lens(from), lens(to))) * 180) / Math.PI,
+    aperture: mix(from.aperture ?? 0, to.aperture ?? 0),
+    focus: from.focus === undefined || to.focus === undefined ? to.focus : mix(from.focus, to.focus),
+    shift: [mix(from.shift[0], to.shift[0]), mix(from.shift[1], to.shift[1])],
+  };
+}
+
 /** A camera with its picture moved in the frame. */
 export interface FramedCamera extends StillCamera {
   /**

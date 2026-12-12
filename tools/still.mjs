@@ -14,6 +14,9 @@
 //                  [--play-at 0]   when the played change was asked for, in seconds on the app clock
 //                  [--window 390x844] [--ratio 2]   the tree framed for a window of that size in CSS pixels (blockout only), by the
 //                                                  framing rule for each layout; the picture is the window's size times the ratio
+//                  [--free 0,0.07,1,0.948]   with --window: the part of the window the interface leaves free, as shares of it
+//                                                  (left, top, right, bottom), in place of the part worked out from the window:
+//                                                  the sheet lowered to its handle. The still shows the frame it ends on.
 //                  [--reduced]   reduced motion: a played change is one cross-fade
 //                  [--look fraser]   the look switches the page is opened with (?look=fraser, a comma list, or all): a part's
 //                                                  real look in place of its stand-in, in a still or a film frame; without it nothing changes
@@ -54,6 +57,13 @@ if (windowArg) {
   if (!(w >= 1 && h >= 1 && ratio > 0)) throw new Error('--window takes a size like 390x844, and --ratio a number above 0');
   win = { width: w, height: h, ratio };
 }
+const freeArg = arg('free', null);
+let free = null;
+if (freeArg) {
+  const [left, top, right, bottom] = freeArg.split(',').map(Number);
+  if (!win || ![left, top, right, bottom].every(Number.isFinite) || !(right > left && bottom > top)) throw new Error('--free takes four shares of the window like 0,0.07,1,0.948 and needs --window');
+  free = { left, top, right, bottom };
+}
 let camera = null;
 if (cameraArg) {
   const [pos, tgt, fov, focus, aperture] = cameraArg.split(';');
@@ -73,10 +83,12 @@ const sceneQuery = 'scene=' + encodeURIComponent(sceneName ?? 'test') + (look ? 
 const cap = asFilm ? await openFilm({ format, size: fmt, query: sceneQuery }) : await openCapture({ query: `format=${format}${sceneQuery ? '&' + sceneQuery : ''}` });
 try {
   if (asFilm && process.argv.includes('--stub')) await installStubInterface(cap.page);
-  const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win }) => {
+  const result = await cap.page.evaluate(async ({ tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win, free }) => {
     if (win) {
       window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
       window.__CTB.setWindow({ width: win.width, height: win.height });
+      // Asked for before the still's own time, so the glide to it is over and the still shows the frame it ends on.
+      if (free) window.__CTB.setFree(free, -1e6);
     }
     window.__CTB.setDiagnostic(view);
     if (theme) window.__CTB.setTheme(theme);
@@ -89,7 +101,7 @@ try {
     if (playShow) window.__CTB.playView({ ...(window.__CTB.info().view ?? {}), ...playShow }, playAt);
     const spec = { tier, time, ...(camera ? { camera } : {}), ...(samples ? { samples: Number(samples) } : {}) };
     return frame === null ? window.__CTB.still(spec) : window.__CTB.frame(Number(frame), tier);
-  }, { tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win });
+  }, { tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win, free });
   if (asFilm) await saveFrame(cap.page, out, result.interface === true);
   else await savePng(cap.page, out);
   const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { standins: i.standins, counts: i.counts, shown: i.view, window: i.window }; });

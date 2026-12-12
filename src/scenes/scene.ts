@@ -41,6 +41,13 @@ export interface AppScene extends FrameSource {
   readonly window?: WindowSize | null;
   /** Frames the tree for a window by the framing rule for each layout (src/scenes/framing.ts), or for the first view with null. */
   setWindow?(size: WindowSize | null): void;
+  /** The part of the window the interface has said is free, as shares of the window; null while the scene works it out from the window. */
+  readonly free?: { left: number; top: number; right: number; bottom: number; between?: readonly [number, number] } | null;
+  /**
+   * Frames the tree in the part of the window the interface leaves free just now (the sheet lowered to its handle),
+   * gliding there from `at` on the app clock; null goes back to the part worked out from the window. Needs a window.
+   */
+  setFree?(free: { left: number; top: number; right: number; bottom: number; between?: readonly [number, number] } | null, at?: number): void;
   /** The rectangle of photo mode's guide the tree is framed for, in CSS pixels of the window; null outside photo mode. */
   readonly photoFrame?: { x: number; y: number; width: number; height: number } | null;
   /**

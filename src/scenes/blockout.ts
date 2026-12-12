@@ -17,7 +17,8 @@ import { roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
-import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, framePhoto, frameTree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
+import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
+import type { FreeArea } from '../ui/layout';
 import { photoWholeOf } from './whole';
 import type { AppScene, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
@@ -102,10 +103,24 @@ export function viewNearest(treeHeight: number, aim: number): number {
  * the tree as the first view's lens shows on a desktop (tests/view.test.ts), so a close view there needs no narrower
  * lens. With no window it starts from the first view.
  */
-export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole): FramedCamera {
-  // In photo mode the frame is the guide's, with no panel and no sheet; the view's tilt and closeness apply as ever.
-  // `whole` says how far this tree's topper, base and gifts reach, so the guide holds all of them.
-  const first: FramedCamera = size ? (photo ? framePhoto(size, photo, treeHeight, whole) : frameTree(size.width, size.height, treeHeight).camera) : { ...firstViewCamera(treeHeight), shift: [0, 0] };
+export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
+  return viewFrom(firstFrame(treeHeight, size, photo, whole, free), treeHeight, view);
+}
+
+/**
+ * The frame every view of a window starts from, before the visitor's tilt and closeness. In photo mode it is the
+ * guide's, with no panel and no sheet; `whole` says how far this tree's topper, base and gifts reach, so the guide
+ * holds all of them. Else it is the layout's, in the part of the window the interface leaves free: the part `free`
+ * names when the interface has said so (the sheet lowered to its handle), or the part worked out from the window.
+ */
+export function firstFrame(treeHeight: number, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
+  if (!size) return { ...firstViewCamera(treeHeight), shift: [0, 0] };
+  if (photo) return framePhoto(size, photo, treeHeight, whole);
+  return (free ? frameTree(size.width, size.height, treeHeight, free) : frameTree(size.width, size.height, treeHeight)).camera;
+}
+
+/** A view from the frame it starts from: the visitor's tilt and closeness, with that frame's lens and shift kept. */
+export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): FramedCamera {
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
   const eye = first.target[1];
@@ -166,6 +181,16 @@ export interface BlockoutScene extends AppScene {
   readonly photoFrame: PhotoRect | null;
   /** Frames the tree for a rectangle inside the window, with no panel and no sheet (photo mode); null ends it. */
   setPhotoFrame(rect: PhotoRect | null): void;
+  /** The part of the window the interface has said is free; null while the scene works it out from the window. */
+  readonly free: FreeArea | null;
+  /**
+   * The part of the window the interface leaves to the tree just now, as shares of the window (the `FreeArea` of
+   * src/ui/layout.ts): with the sheet lowered, down to its handle. The frame glides there over FREE_GLIDE_SECONDS from
+   * `at` on the app clock (the scene's own time when left out), and at once under reduced motion. Null goes back to
+   * the part worked out from the window, the same way. It stays until another is handed in. The film's cameras and
+   * photo mode's guide do not ask for it.
+   */
+  setFree(free: FreeArea | null, at?: number): void;
   /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
   readonly moment: Moment;
   /** The lamp setting the room is drawn at now, from 0 to 100: the one asked for, or on its way there while the lamps fade. */
@@ -229,6 +254,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let levelNow: LevelName = 'high';
   // The rectangle of photo mode's guide inside that window; null outside photo mode.
   let photoFor: PhotoRect | null = null;
+  // The part of the window the interface has said is free; null is the part worked out from the window.
+  let freeFor: FreeArea | null = null;
+  // While the frame glides to a new free area: the frame it left, and when on the app clock.
+  let freeGlide: { from: FramedCamera; at: number } | null = null;
   // While the room lamps fade after the Lights out switch: the setting they left, and when on the app clock.
   let lampsFrom: { level: number; at: number } | null = null;
   // The tree and everything that hangs on it turn together on the stand. The room, the base and the gifts stay.
@@ -475,6 +504,19 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     return wholeKept;
   };
+  // The frame the views start from now: the one the window, the guide and the free area ask for, or on its way there
+  // while a glide plays. A clock set back before the glide began ends it.
+  const firstNow = (): FramedCamera => {
+    const to = firstFrame(tree.height, frameFor, photoFor, wholeNow(), freeFor);
+    if (!freeGlide) return to;
+    const share = time < freeGlide.at ? 1 : glideShare(time - freeGlide.at);
+    if (share >= 1) {
+      freeGlide = null;
+      return to;
+    }
+    return frameBetween(freeGlide.from, to, share);
+  };
+  const ownCamera = (): FramedCamera => viewFrom(firstNow(), tree.height, view);
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
   const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
   const sightNow = (): Sight | null => {
@@ -484,7 +526,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
       // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
-      camera: api.film && filmFrame ? filmFrame.camera : viewCamera(tree.height, view, frameFor, photoFor, wholeNow()),
+      camera: api.film && filmFrame ? filmFrame.camera : ownCamera(),
       window: frameFor,
     };
   };
@@ -533,6 +575,20 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     setWindow(size: WindowSize | null) {
       frameFor = size ? { width: size.width, height: size.height } : null;
+    },
+    get free() {
+      return freeFor;
+    },
+    setFree(free: FreeArea | null, at: number = time) {
+      const next = repairFree(free);
+      const same = (a: FreeArea | null, b: FreeArea | null): boolean =>
+        a === b || (a !== null && b !== null && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.between?.[0] === b.between?.[0] && a.between?.[1] === b.between?.[1]);
+      if (same(freeFor, next)) return;
+      // The glide starts from the frame shown now, so a sheet turned back half way goes back from where it is.
+      const from = frameFor && !photoFor && !play.reduced ? firstNow() : null;
+      freeFor = next;
+      // A time ahead of the frame drawn last is taken as that frame's: the scene's clock never stands before a glide's start.
+      freeGlide = from ? { from, at: Number.isFinite(at) ? Math.min(at, time) : time } : null;
     },
     get moment() {
       return moment;
@@ -602,7 +658,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         fc = api.fixedCamera;
         shift = NO_SHIFT;
       } else {
-        const own = viewCamera(tree.height, view, frameFor, photoFor, wholeNow());
+        const own = ownCamera();
         fc = own;
         shift = own.shift;
       }
