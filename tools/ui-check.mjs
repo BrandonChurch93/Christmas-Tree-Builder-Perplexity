@@ -698,10 +698,12 @@ async function headingBand(page) {
   );
 }
 
-// On Themes on the upright tablet, where the row of looks scrolls under a heading with room beside its words: after a
-// look is pressed (the row is drawn again and rests scrolled) and again with the row at another place, the band is
-// smooth. The look worn before is put back. The phone's heading leaves under 20 px free, too little to read.
+// On Themes on the upright tablet, where the row of looks scrolls under a heading with room beside its words. The
+// fault this reads was seen to come and go, so a look is pressed several times (3, or presses=N on the command line):
+// after each press (the row is drawn again and rests scrolled) and again as soon as the row stands at another place,
+// the band is smooth. The look worn before is put back. The phone's heading leaves under 20 px free, too little to read.
 async function headingSeen(page) {
+  const presses = Number(process.argv.find((a) => a.startsWith('presses='))?.slice(8) ?? 3);
   for (const size of ['tablet-portrait']) {
     const [width, height] = SIZES[size];
     await page.setViewportSize({ width, height });
@@ -709,28 +711,107 @@ async function headingSeen(page) {
     await page.click('#rail [data-a="step"][data-v="Themes"]');
     await page.waitForTimeout(400);
     const worn = await page.evaluate(() => document.querySelector('#content .tiles.looks .tile.on')?.dataset.v ?? null);
-    const other = await page.evaluate(() => [...document.querySelectorAll('#content .tiles.looks .tile')].filter((t) => !t.classList.contains('on'))[2]?.dataset.v ?? null);
-    await page.click(`#content .tiles.looks .tile[data-v="${other}"]`);
-    await page.mouse.move(width / 2, 2);
-    await page.waitForTimeout(1200);
-    const b0 = await headingBand(page);
-    const at = await page.evaluate(() => {
-      const r = document.querySelector('#content .tiles.looks');
-      const was = r.scrollLeft;
-      r.scrollLeft = Math.max(0, (r.scrollWidth - r.clientWidth) / 3);
-      return [was, r.scrollLeft];
-    });
-    await page.waitForTimeout(500);
-    const b1 = await headingBand(page);
-    const says = (b) => (b.worst === null ? `no band to read (${b.high} px)` : `largest step ${b.worst} of 255${b.where ? ` at x ${b.where[0]}` : ''} over ${b.free} free columns and ${b.high} rows`);
+    const rest = await headingBand(page);
+    const read = [];
+    let red = 0;
+    let unread = rest.worst === null || rest.free < 100 ? 1 : 0;
+    for (let n = 0; n < presses; n += 1) {
+      const other = await page.evaluate((k) => { const t = [...document.querySelectorAll('#content .tiles.looks .tile:not(.over-tile)')].filter((e) => !e.classList.contains('on')); return t[k % t.length]?.dataset.v ?? null; }, n + 2);
+      if (other === null) { unread += 1; break; }
+      await page.click(`#content .tiles.looks .tile[data-v="${other}"]`);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(1200);
+      const b0 = await headingBand(page);
+      await page.evaluate(() => {
+        const r = document.querySelector('#content .tiles.looks');
+        r.scrollLeft = Math.max(0, (r.scrollWidth - r.clientWidth) / 3);
+      });
+      await page.waitForTimeout(300);
+      const b1 = await headingBand(page);
+      if ([b0, b1].some((b) => b.worst === null || b.free < 100)) unread += 1;
+      else if (b0.worst > 4 || b1.worst > 4) red += 1;
+      read.push(`${b0.worst} and ${b1.worst}${b1.worst > 4 && b1.where ? ` at x ${b1.where[0]}` : b0.worst > 4 && b0.where ? ` at x ${b0.where[0]}` : ''}`);
+    }
     check(
       `${size}: on Themes no picture of a tile shows behind the sheet's heading: the band between the sheet's top and the tiles is smooth where the heading draws nothing`,
-      other !== null && [b0, b1].every((b) => b.worst !== null && b.worst <= 4 && b.free >= 100),
-      `after a press on another look, the row at ${Math.round(at[0])} px: ${says(b0)}; with the row at ${Math.round(at[1])} px: ${says(b1)}`,
+      red === 0 && unread === 0 && rest.worst <= 4 && read.length === presses,
+      `${read.length} presses on a look, ${red} red${unread ? `, ${unread} not read` : ''}. At rest before any press: largest step ${rest.worst} of 255${rest.where ? ` at x ${rest.where[0]}` : ''} over ${rest.free} free columns and ${rest.high} rows. Each press, the largest step after it and as soon as the row is moved: ${read.join('; ')}`,
     );
     if (worn) await page.click(`#content .tiles.looks .tile[data-v="${worn}"]`);
     await page.waitForTimeout(400);
   }
+}
+
+// The names on the tiles at the five sizes, each step opened and each ornament family pressed. In the panel (desktop,
+// laptop, tablet on its side) every look's name stands on one line, as the approved Themes pictures show. On the sheet
+// (upright tablet, phone), where a name may take two lines, the drawing of a look's tree ends at or above the name, so
+// the name lies on the ground and not on the tree's foot. Every other name on more than one line is named in the line.
+async function namesSeen(page, config) {
+  const steps = config.catalogue.steps;
+  // With the word allnames every step is walked at the five sizes (about a minute more); without it only Themes.
+  const ALL_NAMES = process.argv.includes('allnames');
+  const panelBad = [];
+  const sheetBad = [];
+  const others = [];
+  const looks = [];
+  const feet = [];
+  for (const size of ['desktop', 'laptop', 'tablet-landscape', 'tablet-portrait', 'phone']) {
+    const [width, height] = SIZES[size];
+    const sheet = size === 'tablet-portrait' || size === 'phone';
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    const read = async (step) => {
+      const found = await page.evaluate(() => {
+        const out = [];
+        document.querySelectorAll('#content .tiles > .tile').forEach((t) => {
+          const el = t.querySelector('.cp b') ?? t.querySelector('.nm');
+          if (!el || !el.getClientRects().length || !el.firstChild) return;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const tops = [];
+          for (const r of range.getClientRects()) if (r.width > 0 && !tops.some((y) => Math.abs(y - r.top) < r.height / 2)) tops.push(r.top);
+          const base = t.closest('.looks') ? t.querySelector('svg.art.pic')?.children[2] : null;
+          const box = t.getBoundingClientRect();
+          out.push({ name: el.textContent ?? '', lines: tops.length, top: Math.min(...tops), foot: base ? base.getBoundingClientRect().bottom : null, look: !!t.closest('.looks'), wide: box.width });
+        });
+        return out;
+      });
+      for (const f of found) {
+        if (f.look) {
+          if (!sheet && f.lines !== 1) panelBad.push(`${size}: "${f.name}" on ${f.lines} lines in a card ${f.wide.toFixed(1)} px wide`);
+          if (sheet && (f.foot === null || f.foot > f.top + 0.5)) sheetBad.push(`${size}: "${f.name}" lies ${f.foot === null ? 'over a drawing with no foot to read' : `${(f.foot - f.top).toFixed(1)} px over the tree's foot`}`);
+          if (sheet && f.foot !== null) feet.push(`${size} "${f.name}" ${f.lines} ${f.lines === 1 ? 'line' : 'lines'}, ${(f.top - f.foot).toFixed(1)} px under the foot`);
+          if (!sheet && f.name.length >= 18) looks.push(`${size} ${f.wide.toFixed(1)} px`);
+          if (sheet && f.lines > 1 && size !== 'phone') others.push(`${size}, ${step}: "${f.name}"`);
+        } else if (f.lines > 1) others.push(`${size}, ${step}: "${f.name}"`);
+      }
+      return found.filter((f) => f.look).length;
+    };
+    let seen = 0;
+    for (const step of ALL_NAMES ? steps : ['Themes']) {
+      await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(250);
+      if (step === 'Ornaments') {
+        for (const f of config.catalogue.ornamentFamilies) {
+          await page.click(`#content [data-a="family"][data-v="${f.id}"]`);
+          await page.waitForTimeout(200);
+          await read(step);
+        }
+      } else seen += await read(step);
+    }
+    if (seen !== config.catalogue.themes.length) (sheet ? sheetBad : panelBad).push(`${size}: ${seen} looks read, not ${config.catalogue.themes.length}`);
+  }
+  check(
+    'panel: every look\'s name stands on one line on its card at the three panel sizes',
+    panelBad.length === 0,
+    panelBad.length ? panelBad.join('; ') : `${config.catalogue.themes.length} names on one line each; the card of the longest name: ${looks.join(', ')}. ${ALL_NAMES ? `Other names on more than one line at the five sizes, every step walked: ${others.length ? [...new Set(others)].join('; ') : 'none'}` : 'The other steps are walked with the word allnames'}`,
+  );
+  check(
+    'sheet: on the upright tablet and the phone the drawing of a look ends at or above its name, so no name lies over the tree\'s foot',
+    sheetBad.length === 0,
+    sheetBad.length ? sheetBad.join('; ') : feet.join('; '),
+  );
 }
 
 // Photo mode's name: at the five sizes and the three frames the look's name and its line lie inside the guide and over
@@ -922,7 +1003,7 @@ async function seen(parts) {
   try {
     const page = cap.page;
     await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
-    for (const [name, part] of [['tiles', async () => { await tilesSeen(page, config); await headingSeen(page); }], ['caption', () => captionSeen(page, config)]]) {
+    for (const [name, part] of [['tiles', () => tilesSeen(page, config)], ['heading', () => headingSeen(page)], ['names', () => namesSeen(page, config)], ['caption', () => captionSeen(page, config)]]) {
       if (!parts.includes(name)) continue;
       try {
         await part();
@@ -1476,7 +1557,7 @@ if (process.argv.includes('--touch')) {
   finish();
 }
 
-const SEEN = ['tiles', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
+const SEEN = ['tiles', 'heading', 'names', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
 if (SEEN.length) {
   await seen(SEEN);
   finish();
@@ -1988,7 +2069,7 @@ if (WHOLE) {
   }
   await rests();
   // The menu once more, here on the tree the page starts with: the one before it was opened on Aluminum.
-  await seen(['tiles', 'caption', 'menu', 'nogl']);
+  await seen(['tiles', 'heading', 'names', 'caption', 'menu', 'nogl']);
   try {
     await touchSeen();
   } catch (err) {
