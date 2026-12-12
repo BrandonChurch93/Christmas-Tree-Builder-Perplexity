@@ -1,7 +1,7 @@
 // The loading state of a card (src/ui/busy.ts): which cards wait, how far each has come, and what is said aloud.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { busyFromAddress, busyKey, busyOf, busySaid, busyShare, withBusy, type Busy } from '../src/ui/busy';
+import { busyFromAddress, busyKey, busyName, busyOf, busySaid, busyShare, withBusy, type Busy, type BusyNames } from '../src/ui/busy';
 import { copy } from '../src/ui/copy';
 
 describe('the loading state of a card', () => {
@@ -40,6 +40,27 @@ describe('the loading state of a card', () => {
     expect(busySaid(null, null)).toBeNull();
     expect(copy.added.cardLoading('Noble Fir')).toBe('Loading Noble Fir');
     expect(copy.added.cardReady('Noble Fir')).toBe('Noble Fir is ready');
+  });
+
+  it('names the waiting card from the lists of the panel, so it is said whichever step is open', () => {
+    const names: BusyNames = {
+      species: [{ id: 'fraser', name: 'Fraser Fir' }, { id: 'noble', name: 'Noble Fir' }],
+      garland: [{ id: 'Bead Strand', name: 'Bead Strand' }],
+    };
+    expect(busyName(names, 'species', 'noble')).toBe('Noble Fir');
+    expect(busyName(names, 'garland', 'Bead Strand')).toBe('Bead Strand');
+    // A card the lists do not know is not said by its code.
+    expect(busyName(names, 'species', 'cedar')).toBe('');
+    expect(busyName(names, 'height', '7.5')).toBe('');
+    // The page reads the name from the lists and not from the cards of the open step.
+    const mount = readFileSync('src/ui/mount.ts', 'utf8');
+    const at = mount.indexOf('loading(action, value, share) {');
+    const body = mount.slice(at, mount.indexOf('key: onTreeKey', at));
+    expect(at).toBeGreaterThan(0);
+    expect(body.includes('busyName(busyNames, action, value)')).toBe(true);
+    expect(body.includes('querySelector')).toBe(false);
+    expect(body.includes('$$(')).toBe(false);
+    for (const action of ['theme', 'species', 'room', 'family']) expect(new RegExp(`\\b${action}: cat\\.`).test(mount)).toBe(true);
   });
 
   it('reads the review address that holds a card as loading, and nothing else', () => {

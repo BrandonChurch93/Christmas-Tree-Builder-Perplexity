@@ -171,8 +171,13 @@ describe('the lights\' clock in the film', () => {
     expect(appDim[0]!).toBeLessThan(appBright[0]! * 0.5);
     b.setTime(FADE_SWELL_CLOCK);
     expect(colour(0)[0]!).toBeCloseTo(appBright[0]!, 6);
-    // The film: on the three named frames the bulbs have one colour, bulb for bulb, and half a bar from one of them
-    // they are dimmer by the function's own share, least over most.
+    // The film: on the three named frames the bulbs stand at the swell's top, bulb for bulb, and half a bar from one
+    // of them they are dimmer by the function's own share, least over most. The top is the bulbs' lift of the frame,
+    // which is the approved draft's boost (film.js line 145 and 150): 1.35 in S20, frames 1830 and 1890, and in S19
+    // lerp(1.35, 1, lamp) with the lamps at their lowest, 1 - 0.97, on frame 1770. The draft's breath on top of it is
+    // the motion's own here and is in neither.
+    const boost: Record<number, number> = { 1770: 1.35 + (1 - 1.35) * (1 - 0.97), 1830: 1.35 };
+    expect(boost[1770]).toBeCloseTo(1.3395, 12);
     b.film = driver;
     const { most, least } = range('fade', 0, 0);
     b.setTime(1890 / fps);
@@ -180,7 +185,7 @@ describe('the lights\' clock in the film', () => {
     for (const f of [1770, 1830]) {
       b.setTime(f / fps);
       const here = [colour(0), colour(5), colour(123)];
-      for (let n = 0; n < 3; n += 1) for (let k = 0; k < 3; k += 1) expect(here[n]![k]!, `frame ${f}`).toBeCloseTo(at1890[n]![k]!, 6);
+      for (let n = 0; n < 3; n += 1) for (let k = 0; k < 3; k += 1) expect(here[n]![k]!, `frame ${f}`).toBeCloseTo(at1890[n]![k]! * (boost[f]! / 1.35), 6);
     }
     b.setTime(1860 / fps);
     const between = colour(0);
