@@ -253,7 +253,14 @@ What it says.
    is missing there is near grey (1.29) and the tree's light on our rug is red (5.4), so more of the tree's light
    takes the rug's colour farther from the approved (it stands at 4.68 on 2.77). By their colour the two far
    patches lack a cooler light as much as the tree's: the window's, or a grey light off the room. Part of the
-   rug's gap is the rug's own colour, which no light mends. Not tried: any weight on the window's layer (the
+   rug's gap is the rug's own colour, which no light mends. The kept pair itself moved both colours the wrong
+   way: the rug's red over blue was 4.19 at 1 and 1 and is 4.68, the right drape's was 2.00 and is 2.23.
+6. What the kept pair cost. The plaster right of the tree stood on the approved at 1 and 1 (0.250) and stands at
+   0.228, at its bound; the left drape went from 0.137 to 0.127 on 0.136. Along the edge where the plaster beside
+   the window holds at 0.188, each further 1 of the room's weight (with 0.046 less of the walls') gives the rug
+   about 0.005 and takes about 0.011 from the plaster right of the tree, reckoned on straight lines through the
+   five drawn pairs. So the kept pair is as far as the rug goes inside the bounds, and the plaster right of the
+   tree paid for it. Not tried: any weight on the window's layer (the
    bounce trial above took the window's bounce to 5 and stopped on other patches).
 
 The lit and the bare room at the kept pair are in the report of brief 13; the bare room does not move at all (the
