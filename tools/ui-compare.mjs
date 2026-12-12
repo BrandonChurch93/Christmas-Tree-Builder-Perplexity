@@ -23,13 +23,13 @@ const CLASSIC = 'Classic Red and Gold';
 // `theme` is the look the approved picture wears, pressed first so no choice of the picture before stays on;
 // `press` are the choices the picture shows as chosen; `select` selects an ornament first, so the presses dress it.
 const PICTURES = [
-  { key: 'UI-N1', size: LAPTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true },
+  { key: 'UI-N1', size: LAPTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [924, 340] },
   { key: 'UI-N2', size: LAPTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
   { key: 'UI-P1', size: PHONE, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
   { key: 'UI-P2', size: PHONE, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
   { key: 'UI-P3', size: PHONE, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
   { key: 'UI-P4', size: PHONE, mock: 's=lights&v=retro', theme: 'Retro Rainbow', step: 'Lights', press: ['Classic C9', 'Multicolor', 'Twinkle'] },
-  { key: 'UI-P5', size: PHONE, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed'], marks: ['Mirror', 'Gold'], select: true },
+  { key: 'UI-P5', size: PHONE, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed'], marks: ['Mirror', 'Gold'], select: true, near: [173, 177] },
   { key: 'UI-P6', size: PHONE, mock: 's=garland', theme: CLASSIC, step: 'Garland', press: ['Crystal Beads', 'Swag'] },
   { key: 'UI-P7', size: PHONE, mock: 's=topper', theme: CLASSIC, step: 'Topper', press: ['Gold Star', 'Medium'] },
   { key: 'UI-P8', size: PHONE, mock: 's=base', theme: CLASSIC, step: 'Base', press: ['Wood Crate'] },
@@ -40,7 +40,7 @@ const PICTURES = [
   { key: 'UI-D2', size: DESKTOP, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
   { key: 'UI-D3', size: DESKTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
   { key: 'UI-D4', size: DESKTOP, mock: 's=lights&v=retro', theme: 'Retro Rainbow', step: 'Lights', press: ['Classic C9', 'Multicolor', 'Twinkle'] },
-  { key: 'UI-D5', size: DESKTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true },
+  { key: 'UI-D5', size: DESKTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [1287, 408] },
   { key: 'UI-D6', size: DESKTOP, mock: 's=garland', theme: CLASSIC, step: 'Garland', press: ['Crystal Beads', 'Swag'] },
   { key: 'UI-D7', size: DESKTOP, mock: 's=topper', theme: CLASSIC, step: 'Topper', press: ['Gold Star', 'Medium'] },
   { key: 'UI-D8', size: DESKTOP, mock: 's=base', theme: CLASSIC, step: 'Base', press: ['Wood Crate'] },
@@ -51,13 +51,13 @@ const PICTURES = [
   { key: 'UI-TL1', size: TABLET_WIDE, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
   { key: 'UI-TL2', size: TABLET_WIDE, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
   { key: 'UI-TL3', size: TABLET_WIDE, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
-  { key: 'UI-TL4', size: TABLET_WIDE, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true },
+  { key: 'UI-TL4', size: TABLET_WIDE, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [786, 315] },
   { key: 'UI-TL5', size: TABLET_WIDE, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
   { key: 'UI-TL6', size: TABLET_WIDE, mock: 's=photo', theme: CLASSIC, step: 'Photo', frame: 'Wide', press: [] },
   { key: 'UI-TP1', size: TABLET_TALL, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
   { key: 'UI-TP2', size: TABLET_TALL, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
   { key: 'UI-TP3', size: TABLET_TALL, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
-  { key: 'UI-TP4', size: TABLET_TALL, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed'], marks: ['Mirror', 'Gold'], select: true },
+  { key: 'UI-TP4', size: TABLET_TALL, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed'], marks: ['Mirror', 'Gold'], select: true, near: [381, 280] },
   { key: 'UI-TP5', size: TABLET_TALL, mock: 's=base', theme: CLASSIC, step: 'Base', press: ['Wood Crate'] },
   { key: 'UI-TP6', size: TABLET_TALL, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
   { key: 'UI-TP7', size: TABLET_TALL, mock: 's=photo', theme: CLASSIC, step: 'Photo', press: [] },
@@ -205,34 +205,43 @@ try {
       await page.click(`#rail [data-a="step"][data-v="${p.step}"]`);
       await page.waitForTimeout(300);
       if (p.select) {
-        // The approved picture shows an ornament selected with its tag: the first one in sight on the tree.
-        const at = await page.evaluate(() => {
+        // The approved picture shows an ornament selected with its tag. Ours is the one in sight nearest the place of
+        // the approved one's ring (`near`, its middle in CSS pixels), or the first in sight where no place is given.
+        const at = await page.evaluate((near) => {
+          let best = null;
           for (const o of window.__CTB.info().design.ornaments) {
             const q = window.__CTB.place(o.at);
-            if (q && document.elementFromPoint(q.x, q.y)?.id === 'view' && window.__CTB.pick(q.x, q.y) === o.at && q.y > 220) return q;
+            if (!q || document.elementFromPoint(q.x, q.y)?.id !== 'view' || window.__CTB.pick(q.x, q.y) !== o.at) continue;
+            if (!near) {
+              if (q.y > 220) return q;
+              continue;
+            }
+            const far = (q.x - near[0]) * (q.x - near[0]) + (q.y - near[1]) * (q.y - near[1]);
+            if (!best || far < best.far) best = { ...q, far };
           }
-          return null;
-        });
+          return best;
+        }, p.near ?? null);
         if (at) await page.mouse.click(at.x, at.y);
         else console.log(`${p.key}: no ornament in sight to select on our page`);
       }
       if (p.select) await page.waitForTimeout(500);
-      for (const mark of p.marks ?? []) {
-        try {
-          const b = page.locator(`#content button[aria-label*="${mark}"], #content button[title*="${mark}"]`).first();
-          if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click({ timeout: 3000 });
-          await page.waitForTimeout(200);
-        } catch {
-          console.log(`${p.key}: "${mark}" was not found to press on our page`);
-        }
-      }
+      // The shape and size first: a finish and a colour are offered only for a shape that has them.
       for (const label of p.press) {
         try {
           const b = text(page, label);
-          if ((await b.getAttribute('aria-pressed')) !== 'true' && (await b.getAttribute('aria-checked')) !== 'true') await b.click({ timeout: 4000 });
+          if ((await b.getAttribute('aria-pressed')) !== 'true' && (await b.getAttribute('aria-checked')) !== 'true') await b.click({ timeout: 15000 });
           await page.waitForTimeout(250);
         } catch {
           console.log(`${p.key}: "${label}" was not found to press on our page`);
+        }
+      }
+      for (const mark of p.marks ?? []) {
+        try {
+          const b = page.locator(`#content button[aria-label*="${mark}"], #content button[title*="${mark}"]`).first();
+          if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click({ timeout: 15000 });
+          await page.waitForTimeout(200);
+        } catch {
+          console.log(`${p.key}: "${mark}" was not found to press on our page`);
         }
       }
     }

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOM_PLANS } from '../src/world/rooms/plan';
+import { ROOM_PLANS, ROOM_SIZE } from '../src/world/rooms/plan';
 import { LIGHT_REGIONS, SHEET_GAP, lightKey, lightSheet } from '../src/world/rooms/lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_LIGHT_SIZE } from '../src/world/rooms/livingLight';
 
@@ -27,6 +27,27 @@ describe('the living room light sheet', () => {
         const apart = r.x1 + SHEET_GAP <= o.x0 + 1e-9 || o.x1 + SHEET_GAP <= r.x0 + 1e-9 || r.y1 + SHEET_GAP <= o.y0 + 1e-9 || o.y1 + SHEET_GAP <= r.y0 + 1e-9;
         expect(apart, `${r.name} and ${o.name}`).toBe(true);
       }
+    }
+  });
+
+  it('gives each drape three places of its own: a face turned into the room and a flank at each end', () => {
+    const mid = [ROOM_SIZE.width / 2, ROOM_SIZE.height / 2, ROOM_SIZE.depth / 2];
+    for (const drape of ['drape 1', 'drape 2']) {
+      const [face, before, after] = ['face', 'before', 'after'].map((part) => sheet.regions[LIGHT_REGIONS.indexOf(`${drape} ${part}` as (typeof LIGHT_REGIONS)[number])]!);
+      // The face looks toward the middle of the room, and stands inside it.
+      const toMid = mid.map((c, i) => c - face!.at[i]!);
+      expect(face!.facing[0]! * toMid[0]! + face!.facing[2]! * toMid[2]!, drape).toBeGreaterThan(0);
+      for (const g of [face!, before!, after!]) {
+        expect(long(g.facing), g.name).toBeCloseTo(1, 6);
+        expect(long(g.u), g.name).toBeGreaterThan(0.01);
+        expect(long(g.v), g.name).toBeGreaterThan(2);
+        for (const [i, most] of [ROOM_SIZE.width, ROOM_SIZE.height, ROOM_SIZE.depth].entries()) {
+          expect(g.at[i]!, g.name).toBeGreaterThanOrEqual(0);
+          expect(g.at[i]! + g.u[i]! + g.v[i]!, g.name).toBeLessThanOrEqual(most);
+        }
+      }
+      // The two flanks look opposite ways along the wall.
+      expect(before!.facing[0]! * after!.facing[0]! + before!.facing[1]! * after!.facing[1]! + before!.facing[2]! * after!.facing[2]!, drape).toBeCloseTo(-1, 6);
     }
   });
 

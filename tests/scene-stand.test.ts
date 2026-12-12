@@ -1,5 +1,6 @@
 // The tree's stand in the scene (the lead's row 42, src/scenes/stand.ts): where the scene draws no base it draws the
-// look's stand, with the Fraser fir's look switch on only; with the switch off nothing of it is drawn.
+// look's stand, with the Fraser fir's look switch on only. With the switch off it draws a plain stand-in stand there
+// (src/scenes/bareStand.ts, the lead's ruling of 11:32 PM MT), so a bare tree never ends in a bare trunk on the floor.
 import { afterAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import raw from '../config/showcase.json';
@@ -10,11 +11,12 @@ import { ORNAMENT_GAP } from '../src/scenes/placing';
 import { ask, settledOn } from '../src/scenes/playing';
 import { changeLength } from '../src/scenes/transitions';
 import { firstView, themeDesign } from '../src/scenes/themes';
+import { BARE_STAND_COLOUR, BARE_STAND_SIDES, bareStandShown, buildBareStand } from '../src/scenes/bareStand';
 import { standShown } from '../src/scenes/stand';
 import { treeOf } from '../src/scenes/trees';
 import { ORNAMENT_SHAPES, ORNAMENT_WIDTH, ornamentSpace } from '../src/world/ornaments/standin';
 import { standShape } from '../src/world/tree/stand';
-import { baseProfile, baseSwept } from '../src/world/trim/standin';
+import { baseHeightAt, baseProfile, baseSwept, STAND } from '../src/world/trim/standin';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -37,24 +39,106 @@ describe('the tree stand of a bare tree', () => {
   it('is asked for only where no base is drawn and the fir switch is on', () => {
     setLook('fraser', false);
     expect([standShown(null), standShown({ base: 'Velvet Skirt' })]).toEqual([false, false]);
+    // With the switch off the plain stand is asked for in its place, and never both.
+    expect([bareStandShown(null), bareStandShown({ base: 'Velvet Skirt' })]).toEqual([true, false]);
     setLook('fraser', true);
     expect([standShown(null), standShown({ base: 'Velvet Skirt' })]).toEqual([true, false]);
+    expect([bareStandShown(null), bareStandShown({ base: 'Velvet Skirt' })]).toEqual([false, false]);
     setLook('fraser', false);
   });
 
-  it('with the switch off is never drawn, through a whole change of theme', () => {
+  it('with the switch off the look stand is never drawn: a plain stand-in stand of the kept size stands there exactly while no base is drawn', () => {
     setLook('fraser', false);
     const b = createBlockout(config, first);
+    expect([stands(b).length, bases(b).length]).toEqual([0, 1]);
     b.play(theme, 'theme', 5);
     let bare = 0;
+    let based = 0;
     for (let i = 0; i <= 40; i += 1) {
       b.setTime(5 + (length() * i) / 40);
-      if (b.moment.base === null) bare += 1;
-      expect(stands(b).length, String(i)).toBe(0);
+      const found = stands(b);
+      const where = String(i);
+      expect(found.length, where).toBe(b.moment.base === null ? 1 : 0);
+      expect(bases(b).length, where).toBe(b.moment.base === null ? 0 : 1);
+      if (b.moment.base !== null) {
+        based += 1;
+        continue;
+      }
+      bare += 1;
+      const stand = found[0]!;
+      // A stand-in, flagged as one, the scene's own child at the tree's place: the tree turns, the stand does not.
+      expect(stand.userData, where).toEqual({ standIn: true, part: 'stand' });
+      expect(stand.parent, where).toBe(b.scene);
+      expect([stand.position.x, stand.position.y, stand.position.z, stand.rotation.y], where).toEqual([0, 0, 0, 0]);
+      expect(turned(b).children.includes(stand), where).toBe(false);
+      const mesh = stand.children[0] as THREE.Mesh;
+      expect(mesh.name, where).toBe('tree stand (stand-in)');
+      expect(mesh.userData.standIn, where).toBe(true);
+      // Unlit, as every stand-in: no look paint.
+      expect((mesh.material as THREE.MeshBasicMaterial).isMeshBasicMaterial, where).toBe(true);
+      // A drum of STAND's size with its foot on the floor, to a thousandth of a millimetre (the shape's own rounding).
+      const box = new THREE.Box3().setFromObject(stand);
+      expect(box.min.y, where).toBeCloseTo(0, 6);
+      expect(box.max.y, where).toBeCloseTo(STAND.height, 6);
+      expect(box.max.x, where).toBeCloseTo(STAND.radius, 6);
+      expect(box.min.x, where).toBeCloseTo(-STAND.radius, 6);
+      expect(box.max.z, where).toBeCloseTo(STAND.radius, 6);
     }
-    // The change does pass through a tree with no base, so the line above says something.
-    expect(bare).toBeGreaterThan(0);
+    // The change does pass through a tree with no base and through one with a base, so the lines above say something.
+    expect([bare > 0, based > 0]).toEqual([true, true]);
     b.dispose();
+  });
+
+  it('builds the plain stand as one drum: its sides, its triangles, its colour and its level', () => {
+    const stand = buildBareStand();
+    const mesh = stand.group.children[0] as THREE.Mesh;
+    // A drum of n sides: n quads round it (2n triangles) and a fan of n triangles on each end.
+    expect(stand.triangles).toBe(4 * BARE_STAND_SIDES);
+    expect(mesh.geometry.getAttribute('position').count).toBe(3 * 4 * BARE_STAND_SIDES);
+    expect([stand.meshes, stand.reach, stand.height]).toEqual([1, STAND.radius, STAND.height]);
+    // Every point of it is within the radius of the trunk line.
+    const at = mesh.geometry.getAttribute('position');
+    let far = 0;
+    for (let i = 0; i < at.count; i += 1) far = Math.max(far, Math.hypot(at.getX(i), at.getZ(i)));
+    expect(far).toBeCloseTo(STAND.radius, 6);
+    // Its colour is the draft's stand colour under the stand-in shade, never brighter than that colour.
+    const tint = new THREE.Color(BARE_STAND_COLOUR);
+    const c = mesh.geometry.getAttribute('color');
+    for (let i = 0; i < c.count; i += 1) {
+      const shade = c.getX(i) / tint.r;
+      expect(shade).toBeGreaterThanOrEqual(0.4 - 1e-6);
+      expect(shade).toBeLessThanOrEqual(1 + 1e-6);
+      expect(c.getY(i) / tint.g).toBeCloseTo(shade, 5);
+      expect(c.getZ(i) / tint.b).toBeCloseTo(shade, 5);
+    }
+    // The level it is drawn at is held between dark and its own colour.
+    const material = mesh.material as THREE.MeshBasicMaterial;
+    stand.setLevel(0.5);
+    expect(material.color.r).toBe(0.5);
+    stand.setLevel(3);
+    expect(material.color.r).toBe(1);
+    stand.setLevel(-1);
+    expect(material.color.r).toBe(0);
+    stand.dispose();
+  });
+
+  it('keeps the plain stand inside every base of the catalogue, so what is clear of a base is clear of it', () => {
+    // The ornaments on a bare tree are a design's, placed clear of that design's base. The plain stand is a drum
+    // about the trunk line; if its rim (STAND.radius out, STAND.height up) lies inside the base, the whole drum does,
+    // and anything a gap away from the base is at least that gap away from the drum.
+    let checked = 0;
+    for (const species of cat.species) {
+      for (const heightFt of cat.heightsFt) {
+        const tree = treeOf(species.id, heightFt, config.seed);
+        for (const base of cat.bases) {
+          const p = baseProfile(base, tree);
+          expect(baseHeightAt(p, STAND.radius), `${species.id} ${heightFt} ${base}`).toBeGreaterThanOrEqual(STAND.height);
+          checked += 1;
+        }
+      }
+    }
+    expect(checked).toBe(cat.species.length * cat.heightsFt.length * cat.bases.length);
+    expect(cat.bases.length).toBeGreaterThan(0);
   });
 
   it('with the switch on stands under the tree exactly while no base is drawn, on the floor and not on the turning tree', () => {
@@ -132,12 +216,15 @@ describe('the tree stand of a bare tree', () => {
       });
       expect(b.counts.meshes).toBe(meshes);
       expect(triangles).toBeGreaterThan(0);
-      // Taking the stand away takes exactly its triangles off the count.
+      // With the switch off the plain stand takes its place: the count changes by the one's triangles less the other's.
       const withStand = b.counts.triangles;
       setLook('fraser', false);
       b.setTime(5 + (length() * i) / 40);
-      expect(stands(b).length).toBe(0);
-      expect(withStand - b.counts.triangles).toBe(triangles);
+      expect(stands(b).length).toBe(1);
+      expect(withStand - b.counts.triangles).toBe(triangles - 4 * BARE_STAND_SIDES);
+      let meshesOff = 0;
+      b.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshesOff += 1; });
+      expect(b.counts.meshes).toBe(meshesOff);
     }
     expect(seen).toBe(true);
     b.dispose();
