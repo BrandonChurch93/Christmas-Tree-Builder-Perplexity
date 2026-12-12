@@ -300,7 +300,9 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
   };
   // A shoot off a node, and what grew from its own tip in the years after.
   const grow = (a: Vec, dir: Vec, len: number, left: number): void => {
-    const b = add(a, dir, len);
+    const end = add(a, dir, len);
+    // No shoot of a rolled limb ends below the crown's lower edge: it runs level there.
+    const b: Vec = end[1] < lowY && a[1] >= lowY ? [end[0], lowY, end[2]] : end;
     shoot(a, b, left > 0 ? thick * 0.3 : 0, left);
     if (left <= 0 || len * forks.side < forks.least) return;
     lists.hook(b);
