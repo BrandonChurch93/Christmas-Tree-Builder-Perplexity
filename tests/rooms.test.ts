@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type * as THREE from 'three';
 import config from '../config/showcase.json';
-import { ROOM_PLANS, ROOM_SIZE, roomPlan, TREE_CLEARANCE, wallPieces } from '../src/world/rooms/plan';
+import { NO_REACH, ROOM_PLANS, ROOM_SIZE, roomPlan, TREE_CLEARANCE, wallPieces } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 
 const rooms = config.catalogue.rooms;
@@ -79,7 +79,8 @@ describe('the room plans', () => {
         expect(o.head).toBeLessThanOrEqual(ROOM_SIZE.height);
       }
       // The area of each wall's pieces plus its openings is the area of the wall.
-      const pieces = wallPieces(plan);
+      // The room itself, with no reach past it; the shell's reach is held in tests/room-shell.test.ts.
+      const pieces = wallPieces(plan, NO_REACH);
       for (const wall of ['back', 'left', 'right'] as const) {
         const length = wall === 'back' ? ROOM_SIZE.width : ROOM_SIZE.depth;
         const along = wall === 'back' ? 0 : 2;

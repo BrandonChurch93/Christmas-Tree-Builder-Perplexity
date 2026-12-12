@@ -240,6 +240,36 @@ Equal parts: 41 of 44 (TP5), 37 of 42 (TP6), 16 of 24 (TP7).
    at the three panel sizes; on the phone the tree is drawn whole above a name of two
    lines. No other tile's name stands on two lines at the five sizes.
 
+## The preloader, PL-A1 to PL-A5 and the laptop (MEASURED Dec 12, 2:10 AM to 2:14 AM MT, build ad93dc7)
+
+Run with `node tools/ui-compare.mjs PL` (or the keys by name). Our page is held with
+`&loader=<share>` and the mock with `?s=loading&p=<share>`; the line waits until our page
+shows that number, so each pair is at the same percent. Only the preloader is measured: the
+place, size, type and colour of each of its parts.
+
+| Pair | Window | Percent on the built page | Words under it | Parts that differ |
+| --- | --- | --- | --- | --- |
+| PL-A1 | 1920 by 1080 | 78 | Stoking the fire | 1 of 22 |
+| PL-A2 | 1920 by 1080 | 100 | Ready | 1 of 21 |
+| PL-A3 | 1194 by 834 | 78 | Stoking the fire | 1 of 22 |
+| PL-A4 | 834 by 1194 | 78 | Stoking the fire | 1 of 22 |
+| PL-A5 | 390 by 844 | 78 | Stoking the fire | 1 of 22 |
+| PL-laptop | 1440 by 900 | 78 | Stoking the fire | 1 of 22 |
+
+The laptop has no approved picture: PL-laptop is our page beside the mock at that window.
+
+1. The one part that differs, on all six: the ground behind the preloader (`.bg`). Ours is
+   a drawn ground, rgb(18, 14, 10) with four soft lights; the approved picture is a blurred
+   picture of a room. Mean light of the whole picture, 0 to 255: ours 14.0 to 18.3, approved
+   27.0 to 32.5 (A1 14.0 and 27.0, A2 14.3 and 27.2, A3 15.0 and 29.4, A4 15.5 and 29.5,
+   A5 18.3 and 32.5). The room is seen in the approved pictures and not in ours.
+2. Everything else is equal (place and size under 1 px, type under 0.3 px, the same colour): the string and its
+   bulbs, the star, the small heading, the title, the number, the words under it and the line
+   at the foot. The box around all bright things (the lit bulbs and the words), ours against
+   the approved file brought to the window's size: equal within 1 px on A1 to A4; on A5 the
+   approved one is 2 px in at the left and 11 px wider at the right, where its room is bright.
+3. Not measured: the preloader in motion (the count, the bulbs coming on, the fade away).
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names
