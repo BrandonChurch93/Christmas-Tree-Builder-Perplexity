@@ -4,7 +4,7 @@
 // (src/ui/mount.ts), in the wide layout of a window of 1920 by 1080 CSS pixels whatever the size of the capture.
 //
 // Nothing here keeps time: no timer, no style transition, no animation. What moves is worked out from the numbers of
-// the frame (the seconds since a choice was picked, the seconds since the camera button was pressed), so the same
+// the frame (the seconds since a choice was picked, whether the camera button has been pressed), so the same
 // frame asked twice, or after any other frame, gives the same pixels.
 //
 // filmShown is the rule from the film's state to what is shown, with no page in it (tests/ui-film.test.ts).
@@ -38,8 +38,6 @@ export interface FilmFrame {
 export const FILM_WINDOW = { width: 1920, height: 1080 } as const;
 /** The shots with no panel that are about the camera button. Every other shot with no panel is about the lights out switch. */
 export const PHOTO_SHOTS: readonly string[] = ['S20'];
-/** Seconds the camera button takes to go in once it is pressed. It stays in for as long as the press runs. */
-export const PRESS_IN = 0.08;
 /** Seconds the tag takes to come up on an ornament once it is picked. */
 export const TAG_IN = 0.2;
 
@@ -51,13 +49,11 @@ export interface FilmShown {
   /** The open step by the catalogue's name, with `panel`. */
   step: string | null;
   lightsOut: boolean;
-  /** How far the camera button is pressed in: 0 not at all, 1 fully. */
-  press: number;
   /** The tag on the picked ornament: its words, the hang point when the film names it, and how far it has come up (0 to 1). */
   tag: { words: string; at: number | null; share: number } | null;
 }
 
-const NOTHING: FilmShown = { shows: 'nothing', step: null, lightsOut: false, press: 0, tag: null };
+const NOTHING: FilmShown = { shows: 'nothing', step: null, lightsOut: false, tag: null };
 const share = (seconds: number, over: number): number => (seconds <= 0 ? 0 : seconds >= over ? 1 : seconds / over);
 
 /** The catalogue's step a word names: the same name, the same letters in another case, or a name that holds the word. */
@@ -69,22 +65,24 @@ export function stepNamed(word: string, steps: readonly string[]): string | null
 
 /**
  * The rule. No state: the interface takes no pixel. A step: the panel open on it, and on the Ornaments step the tag
- * on the picked ornament. No step: only the control the shot is about. A step the catalogue does not have is a fault
- * of the cut, and is said out loud rather than drawn as something else.
+ * on the picked ornament. No step: only the control the shot is about. Once the photo is taken the print stands in
+ * the picture and the interface takes no pixel: the film gives the seconds since the camera button was pressed
+ * (pressedFor: 0 on the frame of the photo, more on every frame after it), and from the first frame after the photo
+ * nothing is drawn. A step the catalogue does not have is a fault of the cut, and is said out loud rather than drawn
+ * as something else.
  */
 export function filmShown(ui: FilmUiState | null, steps: readonly string[]): FilmShown {
   if (!ui) return NOTHING;
+  if (ui.pressedFor !== null && ui.pressedFor > 0) return NOTHING;
   if (ui.step !== null) {
     const step = stepNamed(ui.step, steps);
     if (!step) throw new Error(`film interface: shot ${ui.shot} opens the step "${ui.step}", which the catalogue does not have`);
     const tagged = ui.picked !== null && step.toLowerCase().includes('ornament');
     const tag = tagged && ui.picked ? { words: ui.picked.words, at: typeof ui.picked.at === 'number' ? ui.picked.at : null, share: share(ui.picked.ageSeconds, TAG_IN) } : null;
-    return { shows: 'panel', step, lightsOut: ui.lightsOut, press: 0, tag };
+    return { shows: 'panel', step, lightsOut: ui.lightsOut, tag };
   }
-  if (PHOTO_SHOTS.includes(ui.shot) || ui.pressedFor !== null) {
-    return { shows: 'photoButton', step: null, lightsOut: ui.lightsOut, press: ui.pressedFor === null ? 0 : share(ui.pressedFor, PRESS_IN), tag: null };
-  }
-  return { shows: 'lightsOut', step: null, lightsOut: ui.lightsOut, press: 0, tag: null };
+  if (PHOTO_SHOTS.includes(ui.shot) || ui.pressedFor !== null) return { shows: 'photoButton', step: null, lightsOut: ui.lightsOut, tag: null };
+  return { shows: 'lightsOut', step: null, lightsOut: ui.lightsOut, tag: null };
 }
 
 /** How much the interface is scaled to fill a capture of this size, and where its top left corner goes. */
@@ -170,7 +168,6 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     root.style.top = `${size.top + fit.top}px`;
     root.style.transform = `scale(${fit.scale})`;
     root.dataset.film = shown.shows;
-    root.style.setProperty('--film-press', String(shown.press));
     root.style.setProperty('--film-tag', String(shown.tag ? shown.tag.share : 0));
     ui.redraw(shown.tag ? shown.tag.words : null);
     // The frame is taken only once the styles are worked out and every face is in.

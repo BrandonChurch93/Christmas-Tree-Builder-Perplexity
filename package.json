@@ -46,7 +46,8 @@
     "uishots": "node tools/ui-shots.mjs",
     "uicheck": "node tools/ui-check.mjs",
     "uifilm": "node tools/ui-film.mjs",
-    "probe": "node tools/ui-probe.mjs"
+    "probe": "node tools/ui-probe.mjs",
+    "ground": "node tools/ui-ground.mjs"
   },
   "engines": {
     "node": ">=20"
