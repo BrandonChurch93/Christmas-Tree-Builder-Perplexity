@@ -1451,8 +1451,8 @@
    "files": [
     "src/film/interfaceCues.ts"
    ],
-   "standInHash": "a71d5aea2c54c9f40af30f3257696cda07dbd9296c3f60c36dd3dd8cbf359df6",
-   "note": "The cues are read into what the interface should show at each frame; the interface itself is not drawn in the film yet."
+   "standInHash": "fd98fe33ff34adec425ba43cf99f65ad4109d80850fa5528a77f6c18611e7b88",
+   "note": "The cues are read into what the interface shows at each frame; the interface is drawn over the film from that reading by src/ui/film.ts."
   },
   {
    "id": "film-end-card",
@@ -1475,8 +1475,8 @@
    "files": [
     "src/film/loop.ts"
    ],
-   "standInHash": "79abcee6b615c5145cde932015e7d437f1079f9051348ac2ea5891b26a160a4a",
-   "note": "The path of the loop only: the tree turns once in four bars before a still camera; no command draws it yet."
+   "standInHash": "2434607b84a2a03582f61fbf3db053526fdfe1fe50ba0bb59f3b23374ec29cd3",
+   "note": "The path of the loop: the tree turns once in four bars before a still camera. Drawn by npm run animatic -- --loop."
   }
  ]
 }
