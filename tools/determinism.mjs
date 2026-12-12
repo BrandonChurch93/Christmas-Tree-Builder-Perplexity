@@ -118,6 +118,12 @@ async function filmInterface(shown, clean) {
     what: `a film frame with the interface over it (frame ${shown}, page picture ${alone.page}; ${own ? 'the interface the page hands in' : 'a stand-in box until the real interface is on the page'}) is the same picture of the page on a fresh load and after other frames, and a clean frame (frame ${clean}) holds no pixel of it`,
     pass: alike && over && cleanStays,
     alike, over, cleanStays,
+    // The takes behind "the same picture", one by one, so a difference can be told apart: the page's picture and the
+    // canvas of the shown frame in the sitting with other frames (first, and again after the clean frame) and alone.
+    takes: [
+      `page picture of frame ${shown}: with other frames, first ${together[0].page}; with other frames, after the clean frame ${together[2].page}; alone on a fresh load ${alone.page}`,
+      `canvas of frame ${shown}: with other frames, first ${together[0].hash}; with other frames, after the clean frame ${together[2].hash}; alone on a fresh load ${alone.hash}`,
+    ],
   };
 }
 /** The real parts the look check switches on, as the page's address names them (src/core/lookSettings.ts). */
@@ -210,6 +216,7 @@ if (process.argv.includes('--film')) {
   const over = await filmInterface(...interfaceFrames());
   console.log(`${over.pass ? 'PASS' : 'FAIL'}  ${over.what}`);
   if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
+  for (const t of over.takes) console.log(`      ${t}`);
   const green = film.pass && over.pass;
   console.log(`determinism of the film (${format}, ${tier} tier): ${green ? 'green' : 'RED'}`);
   process.exit(green ? 0 : 1);
@@ -450,6 +457,7 @@ if (!film.pass) console.log(`the film: drawn alike ${film.alike}, pictures and s
 const over = await filmInterface(...interfaceFrames());
 lines.push([over.what, over.pass]);
 if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
+for (const t of over.takes) console.log(`      ${t}`);
 // Last, the same with the look switch on: the film's first checked frame, and the trees the switch changes.
 const real = await lookOn(film.alone[0].frame, film.alone[0].hash, here);
 lines.push(...real.lines);
