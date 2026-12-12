@@ -1157,6 +1157,48 @@ describe('how hard the tree\'s light lands on the room, shot by shot', () => {
   });
 });
 
+describe('the soft discs of the close-ups: no value of the draft\'s, and the reason in the cue list', () => {
+  // The draft's own numbers for its blur, shot by shot, and the cut's lens beside them, as cut/LIGHT-CUES.md has them.
+  const blur: Record<string, { dof: string; aperture: string | null; row: string[]; focalMm: number; fStop: number; opening: string }> = {
+    S01: { dof: '{ div: 8, spread: 1.6 }', aperture: null, row: ['div 8, spread 1.6', 'aperture not set (0)'], focalMm: 100, fStop: 2.8, opening: '35.7 mm' },
+    S04: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = d;', row: ['div 8, spread 1.5', 'aperture 0.03'], focalMm: 100, fStop: 2.8, opening: '35.7 mm' },
+    S06: { dof: '{ div: 8, spread: 1.4 }', aperture: 'st.aperture = 0.032; st.focus = d;', row: ['div 8, spread 1.4', 'aperture 0.032'], focalMm: 85, fStop: 2.8, opening: '30.4 mm' },
+    S10: { dof: '{ div: 4, spread: 1.6 }', aperture: 'st.aperture = 0.03; st.focus = d;', row: ['div 4, spread 1.6', 'aperture 0.03'], focalMm: 60, fStop: 4, opening: '15 mm' },
+    S16: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = 0.17;', row: ['div 8, spread 1.5', 'aperture 0.03', 'focus 17 cm'], focalMm: 100, fStop: 2.8, opening: '35.7 mm' },
+    S18: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = 0.2;', row: ['div 8, spread 1.5', 'aperture 0.03', 'focus 20 cm'], focalMm: 100, fStop: 4, opening: '25 mm' },
+  };
+  const list = readFileSync(new URL('../cut/LIGHT-CUES.md', import.meta.url), 'utf8');
+  const section = list.slice(list.indexOf('## Cues with no value of the draft\'s on the timeline, and the reason'));
+  const rowOf = (code: string): string => section.split('\n').find((l) => l.startsWith(`| ${code} |`)) ?? '';
+
+  it('the draft blurs these six shots and no other, with the numbers the list gives', () => {
+    expect(draftCasesSetting('dof')).toEqual(Object.keys(blur));
+    for (const [code, b] of Object.entries(blur)) {
+      expect(draftCase(code), code).toContain(`st.dof = ${b.dof};`);
+      if (b.aperture) expect(draftCase(code), code).toContain(b.aperture);
+      else expect(draftCase(code), code).not.toContain('st.aperture');
+      for (const words of b.row) expect(rowOf(code), code).toContain(words);
+    }
+    expect(draftCase('S01')).toContain('st.blur = 12 * (1 - smooth(lt / 2.0));');
+    // The two tricks the list describes are the draft's own lines.
+    expect(draft).toContain('const w = Math.round(W / st.dof.div), h = Math.round(H / st.dof.div);');
+    expect(draft).toContain('qMat.uniforms.uPx.value.set(st.dof.spread / w, st.dof.spread / h);');
+    const tree = readFileSync(new URL('../references/drafts/film-draft-02/src/tree.js', import.meta.url), 'utf8');
+    expect(tree).toContain('float coc = uAperture * abs(d - uFocus) / max(d, 0.02);');
+  });
+
+  it('the list gives the cut\'s own lens for each, and the opening is the focal length over the f-number', () => {
+    for (const [code, b] of Object.entries(blur)) {
+      const lens = shot(code).lens;
+      expect([lens.focalMm, lens.fStop], code).toEqual([b.focalMm, b.fStop]);
+      expect(rowOf(code), code).toContain(`${b.focalMm} mm at f/${b.fStop}, opening ${b.opening}`);
+      // The opening in the row is the sum to a tenth of a millimetre: 100 / 2.8 is 35.7, 85 / 2.8 is 30.4, 60 / 4 is 15, 100 / 4 is 25.
+      expect(Number.parseFloat(b.opening), code).toBeCloseTo(b.focalMm / b.fStop, 1);
+      expect([shot(code).startFrame, shot(code).endFrame - 1].join(' to '), code).toBe(rowOf(code).split('|')[2]!.trim());
+    }
+  });
+});
+
 describe('the light over the picture', () => {
   it('is not drawn yet: no scene reads the values, so the picture is as it was', () => {
     for (const file of ['blockout.ts', 'filmDriver.ts', 'photoPrint.ts', 'endCard.ts']) {
