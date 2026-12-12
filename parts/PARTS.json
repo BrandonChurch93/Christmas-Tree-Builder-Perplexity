@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "160b739d4f6c3947b0836379d27f39c8a66b01686362836f3b8c1dd1dd331c30",
+   "standInHash": "65afb4a307406082c93f8df8051c644f9e9f6f9edab4d8b7e2298730640b05bb",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "37f4c23fad8f3f0051ce21a66e76b8554d00f59d345e3dff11ae20a90482cc87",
+   "standInHash": "c6f72576ea7486a88e89ac0ece48a40411615a7e2690c7c448238ed737e4c5f3",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {
@@ -1463,8 +1463,8 @@
    "files": [
     "src/scenes/endCard.ts"
    ],
-   "standInHash": "453894b733a61ef52e0c4124497923b0f682dbba364cf99a537d0e7a463937e2",
-   "note": "The card of Film Draft 02 over the whole frame in the plane of focus: dark ground, the small gold line, the title in the display face, the rule and the line under it. Not drawn yet: the soft lights behind the title, the glint through the words, the rule drawing itself in."
+   "standInHash": "5e315da1aa85077169d7eba954888d2a843ea17ac7e904a6841377aa3bff1658",
+   "note": "The card of Film Draft 02 over the whole frame in the plane of focus, drawn from the seconds since it began to land: dark ground and swelling glow, the draft's 44 soft lights drifting and twinkling behind the words, the small gold line, the title in the display face with one glint through it, the rule drawing itself out with a spark at each end, the line under it. Still a stand-in: the lights are the draft's flat discs, not the tree's own bulbs out of focus."
   },
   {
    "id": "film-loop",
