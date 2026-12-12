@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values] [--strand cool] [--glow 0.5]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -58,6 +58,11 @@ export const VIEWS = [
   { id: 'hero', key: 'S1e', ...same('hero'), note: 'the hero wide, the first view of the scene' },
   { id: 'bare', key: 'S1-bare', ...same('bare'), note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
+  // A lens where the film sets its farthest outside the left wall's line (S03 frame 252: 1.87 m out, row 50), 1.57 m
+  // short of the open front, looking at the tree: the left wall is left out for it, and the floor, the ceiling and
+  // the back wall must go on under it. The height and the angle are this tool's, not the film's.
+  { id: 'outside-left', key: 'S1e', ...same('hero'), camera: withRoom(cam([-6.37, 1.4, 1.28], [0, 1.1, 0], 40)), hide: 'left wall', note: 'from outside the left wall, where the shell goes on' },
+  { id: 'outside-left-back', key: 'S1e', ...same('hero'), camera: withRoom(cam([-6.37, 1.4, 1.28], [-4.2, 1.2, -1.65], 60)), hide: 'left wall', note: 'from the same place, toward the back wall where it goes on under the left wall\'s line' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
   // The window stands in the right wall (plan z 2.2 to 3.3, sill 0.55, head 2.3) since the plan followed S1e. This
@@ -78,6 +83,11 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   // --strand cool draws every view asked for under that colour set of the lights and not under the design's own
   // (warm white), to see what a strand of another colour does to the room.
   const strand = arg('strand', '');
+  // --lamps 100 draws every view asked for at that setting of the visitor's lamps (0 to 100; Dark 8, Evening 62,
+  // Bright 100 in src/app/design.ts) and not at the design's own. A view with the lights out has no lamps at any setting.
+  const lampsAsked = arg('lamps', '');
+  const lamps = lampsAsked === '' ? null : Number(lampsAsked);
+  if (lamps !== null && !(lamps >= 0 && lamps <= 100)) throw new Error(`room:views: --lamps takes a number from 0 to 100, not ${lampsAsked}`);
   const glow = arg('glow', '') === '' ? null : Number(arg('glow', ''));
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
@@ -100,9 +110,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         await cap.page.evaluate((g) => {
           const u = window.__CTB_ROOM_UNIFORMS;
           if (!u) throw new Error('the room has no uniforms to set: is the switch on');
-          const t = Math.min(1, Math.max(0, g));
           Object.defineProperty(u.uTree, 'value', { get: () => g, set: () => {}, configurable: true });
-          Object.defineProperty(u.uAdapt, 'value', { get: () => t, set: () => {}, configurable: true });
         }, glow);
       }
       if (tries.length) {
@@ -117,8 +125,19 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
           }
         }, tries);
       }
+      // A view may leave out every piece of the room whose name starts so (hide: 'left wall'), as the film leaves
+      // out a wall its lens stands behind; a view without it has them all back.
+      await cap.page.evaluate((hide) => {
+        const g = window.__CTB_ROOM_GROUP;
+        for (const child of window.__CTB_ROOM_LEFT_OUT ?? []) child.visible = true;
+        window.__CTB_ROOM_LEFT_OUT = [];
+        if (!hide) return;
+        if (!g) throw new Error('the room hands over no pieces to leave out: is the switch on');
+        for (const child of g.children) if (child.visible && child.name.startsWith(hide)) { child.visible = false; window.__CTB_ROOM_LEFT_OUT.push(child); }
+        if (!window.__CTB_ROOM_LEFT_OUT.length) throw new Error(`the room has no piece whose name starts with ${hide}`);
+      }, v.hide ?? null);
       const started = Date.now();
-      const result = await cap.page.evaluate(({ v, size, tier, strand, windowed }) => {
+      const result = await cap.page.evaluate(({ v, size, tier, strand, lamps, windowed }) => {
         const api = window.__CTB;
         api.setFormat(size);
         // With a size asked for (--size, the formats) the scene is told its window too, so that a view with no camera
@@ -127,10 +146,10 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         if (windowed) api.setWindow(size);
         api.setDiagnostic('final');
         api.setTheme('classic');
-        if (v.design || strand) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}) });
+        if (v.design || strand || lamps !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}) });
         api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
         return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
-      }, { v, size, tier, strand, windowed: Boolean(sized) });
+      }, { v, size, tier, strand, lamps, windowed: Boolean(sized) });
       const file = join(dir, `${v.id}.png`);
       await savePng(cap.page, file);
       const seconds = (Date.now() - started) / 1000;

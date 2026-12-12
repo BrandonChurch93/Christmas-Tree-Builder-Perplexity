@@ -78,7 +78,17 @@ describe('the hang points of the real Fraser fir', () => {
       // The real tree's own outline is read with the switch on, as the page reads it.
       for (let i = 0; i < real.hangCount; i += 1) {
         const p = hangPoint(real, i);
-        expect(exact.hypot(p.x, p.z) / reachAt(real, p.y)).toBeGreaterThanOrEqual(outside - 1e-6);
+        // The zone's own share at the height of the point, from the settings the grower reads: `outside` below the
+        // upper crown, ramping to the upper crown's share in it, where the crown is open and a visitor sees in.
+        const upper = lookSettings.fraser.limbForks.upper;
+        const along = (p.y - real.lowest) / (real.highest - real.lowest);
+        const high = Math.min(1, Math.max(0, (along - upper.from) / Math.max(upper.full - upper.from, 1e-6)));
+        const share = exact.hypot(p.x, p.z) / reachAt(real, p.y);
+        expect(share).toBeGreaterThanOrEqual(outside + (upper.hangFrom - outside) * high - 1e-6);
+        // Held here as numbers of the test's own: none inside 0.3 of the reach anywhere, and none inside 0.5 below
+        // the height at which the upper crown begins (0.45 of the crown).
+        expect(share).toBeGreaterThanOrEqual(0.3 - 1e-6);
+        if (along < 0.45) expect(share).toBeGreaterThanOrEqual(0.5 - 1e-6);
       }
       setLook('fraser', false);
     }

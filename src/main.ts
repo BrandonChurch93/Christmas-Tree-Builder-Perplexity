@@ -15,6 +15,7 @@ import { copy } from './ui/copy';
 import { startingDesign } from './app/design';
 import { createDesignStore, type DesignStore } from './app/history';
 import { changeView } from './app/view';
+import { runProbe, showProbeCannotDraw } from './app/probe';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
@@ -63,6 +64,8 @@ function start(): void {
     if (withUi && !document.createElement('canvas').getContext('webgl2')) throw new Error('no WebGL2');
     renderer = new Renderer(canvas, { keepBuffer: mode === 'capture' });
   } catch (err) {
+    // The probe page says in its own text that nothing could be measured (src/app/probe.ts).
+    if (mode === 'probe') return showProbeCannotDraw(config, canvas);
     if (!withUi) throw err;
     canvas.remove();
     showCannotDraw();
@@ -117,6 +120,12 @@ function start(): void {
     const hook = (api as unknown as { setFilmInterface?: (show: FilmShow | null) => void }).setFilmInterface;
     if (typeof hook === 'function') hook.call(api, show);
     (window as unknown as { __CTB_FILM_UI?: FilmShow }).__CTB_FILM_UI = show;
+    return;
+  }
+
+  // The probe page (?mode=probe, src/app/probe.ts): it times the scene at each level and shows the result as text.
+  if (mode === 'probe') {
+    runProbe({ config, canvas, renderer, scene, level, ready: api.ready, setLevel: (l) => api.setLevel(l) });
     return;
   }
 
@@ -240,7 +249,6 @@ function start(): void {
   let mark = -1;
   let frames = 0;
   let counted = 0;
-  let windowStart = -1;
   // The visit is watched (src/scenes/levels.ts): the meter is fed the time of every frame and says when the page has
   // to step to a lighter level. A level named in the address stays as named, and so does every page that is not live.
   const meter = mode === 'live' && params.get('level') === null ? createLevelMeter(config.levels, level) : null;
@@ -269,18 +277,6 @@ function start(): void {
         mark = now;
       }
       ui.frame();
-    }
-    if (mode === 'probe') {
-      if (windowStart < 0) windowStart = now;
-      if (frames % config.levels.probeFrames === 0) {
-        const fps = (config.levels.probeFrames * 1000) / (now - windowStart);
-        windowStart = now;
-        const info = api.info();
-        note.style.pointerEvents = 'auto';
-        note.style.userSelect = 'all';
-        const size = renderer.size;
-        say(`Christmas Tree Builder probe | ${String(info.graphics)} | ${size.width}x${size.height} | level ${level} | ${scene.counts.triangles.toLocaleString('en-US')} triangles at high | ${fps.toFixed(1)} frames a second`);
-      }
     }
     requestAnimationFrame(loop);
   };
