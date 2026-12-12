@@ -160,6 +160,41 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1') || process
       window.__w = img.width;
       return [img.width, img.height];
     }, `data:image/${type};base64,` + readFileSync(file).toString('base64'));
+    // Cuts across one needle's under side, from its one edge to its other, placed by hand, each the mean of three
+    // rows. A place of the cut counts as band when its weakest colour is over three quarters of its strongest (pale),
+    // and as the green beside the band when it is not: the same rule on the approved picture and on ours. Told: how
+    // much of the cut is band, the two colours, and the band over the green beside it in linear light.
+    const cuts = async (name, key, list) => {
+      const read = await page.evaluate(({ key, list }) => {
+        const d = window[key];
+        const W = window.__w;
+        const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+        return list.map(([row, x0, x1]) => {
+          const band = [0, 0, 0, 0, 0];
+          const green = [0, 0, 0, 0, 0];
+          for (let x = x0; x <= x1; x += 1) {
+            const c = [0, 0, 0];
+            for (let y = row - 1; y <= row + 1; y += 1) for (let k = 0; k < 3; k += 1) c[k] += d[(y * W + x) * 4 + k] / 3;
+            const to = Math.min(c[0], c[1], c[2]) > 0.75 * Math.max(c[0], c[1], c[2]) ? band : green;
+            for (let k = 0; k < 3; k += 1) to[k] += c[k];
+            to[3] += 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+            to[4] += 1;
+          }
+          return { band, green };
+        });
+      }, { key, list });
+      const sum = { share: 0, over: 0 };
+      list.forEach(([row, x0, x1], i) => {
+        const { band, green } = read[i];
+        const col = (q) => q.slice(0, 3).map((v) => (v / Math.max(1, q[4])).toFixed(0)).join(' ');
+        const share = band[4] / (band[4] + green[4]);
+        const over = (band[3] / Math.max(1, band[4])) / (green[3] / Math.max(1, green[4]));
+        sum.share += share / list.length;
+        sum.over += over / list.length;
+        console.log(`${name} cut across a needle, row ${row} x ${x0} to ${x1} (${x1 - x0 + 1} places): band ${share.toFixed(2)} of the breadth, ${col(band)}; the green beside it ${col(green)}; band over that green in linear light ${over.toFixed(1)}`);
+      });
+      console.log(`${name} cuts, mean of ${list.length}: band ${sum.share.toFixed(2)} of the breadth seen; band over the green beside it ${sum.over.toFixed(1)} in linear light`);
+    };
     if (process.argv.includes('--drawn')) {
       const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-m1-over', 'faces-above', 'faces-near-lit', 'faces-far-lit', 'faces-near-mid', 'faces-far-mid', 'faces-tree', 'faces-tree-tall', 'faces-tree-near', 'faces-tree-tall-near', 'faces-under'];
       for (const id of ids) {
@@ -241,6 +276,7 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1') || process
       console.log(`under places wholly upper face: ${up.text}`);
       console.log(`under places wholly banded face (bands and the green beside them): ${under.text}`);
       console.log(`under whole banded face over whole upper face in linear light: ${(lumOf(under.m) / lumOf(up.m)).toFixed(2)}`);
+      await cuts('under', '__lit', [[100, 778, 796], [100, 858, 877], [130, 842, 863], [160, 967, 988], [190, 731, 761]]);
     } else {
       const [w, h] = await pixels(join(root, 'references', 'approved', 'M1.jpg'), 'jpeg');
       const places = [
@@ -261,6 +297,7 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1') || process
       const linear = [0, 1, 2].map((k) => lin(bands[k]));
       console.log(`m1 bands, mean of six: ${bands.map((v) => v.toFixed(0)).join(' ')}, red over green ${(bands[0] / bands[1]).toFixed(2)}, blue over green ${(bands[2] / bands[1]).toFixed(2)}; in linear light red over green ${(linear[0] / linear[1]).toFixed(2)}, blue over green ${(linear[2] / linear[1]).toFixed(2)}`);
       console.log(`m1 band over upper face in linear light: ${(lum(bands) / lum(read[6])).toFixed(1)} against the lit upper face, ${(lum(bands) / lum(read[7])).toFixed(1)} against the upper face out of its shine`);
+      await cuts('m1', '__d', [[300, 1237, 1299], [420, 1013, 1071], [500, 446, 503], [640, 289, 352]]);
     }
   } finally {
     await browser.close();
