@@ -269,6 +269,13 @@ approved: A1 27.2 and 27.0, A2 27.4 and 27.2, A3 29.9 and 29.4, A4 31.0 and 29.5
 the laptop 28.8 with no approved picture. Points 1 and 2 below are the reading of 2:10 AM and are
 left as they were written.
 
+A third reading (MEASURED Dec 12, 2:33 PM to 2:36 PM MT) is of the build of d895c82's tree, after
+the faces are waited for before a word is shown and the count goes by the five marks: 0 of 22 on
+PL-A1, A3, A4, A5 and the laptop, 0 of 21 on PL-A2. The held page shows the same number and the
+same words under it as before (78 and Stoking the fire, 100 and Ready). The ground's mean light,
+ours then approved, is as in the second reading: A1 27.2 and 27.0, A2 27.4 and 27.2, A3 29.9 and
+29.4, A5 31.5 and 32.4.
+
 The laptop has no approved picture: PL-laptop is our page beside the mock at that window.
 
 1. The one part that differs, on all six: the ground behind the preloader (`.bg`). Ours is
@@ -556,6 +563,26 @@ one of the known differences by name; nothing new.
 A fault of the builder's: the tablet touch walk's sheet half was cut at 178 s (exit 124, 6
 of 7, the one red the cut's own) at 5:22 AM MT, a fourth hold of the lock for no whole
 reading. Its tree half read 12 of 12, exit 0. The walk is read whole on the lead's copy.
+
+## The four judged pictures read on the build of d895c82's tree (MEASURED Dec 12, 2:36 PM to 2:38 PM MT)
+
+Two lines of two pairs, both exit 0, one in the queue at a time. Window, layout, step and the
+panel's top read the same in all four pairs. Parts that differ: UI-D5 19 of 85, UI-N1 17 of
+77, UI-TP3 9 of 49, UI-P4 9 of 49. Every line is the same, word for word and number for
+number, as in the last reading of each before (UI-P4 7:16 AM MT, UI-TP3 7:21 AM, UI-D5 8:00 AM,
+UI-N1 12:33 PM; the lists set side by side: 0 lines differ on each of the four). Nothing new since the faces, the count by
+the five marks, the card's landing in the film and the notice's width.
+
+1. UI-D5, desktop Ornaments: the hint 61.6 px left (the trunk, the film builder's); the ring
+   32.5 px against 47.3 (the scene's, known); the tag and the bar over the ball 2.5 px left and
+   44.7 and 30.1 px up (another ball selected); ten colour buttons against eleven; the grey
+   words .54 against .46 (ruled, Way C); the rest are names only one page has.
+2. UI-N1, laptop Ornaments: the hint 6.7 px right; the ring 26.2 px against 39.4; the tag equal
+   in size, 204.3 by 29.2; the grey words; the names only one page has.
+3. UI-TP3, upright tablet Lights: the thumb's middle at 459.5 against 435 (the thumbs, closed);
+   the grey words; the names only one page has.
+4. UI-P4, phone Lights: the thumb's middle at 187 against 186; the grey words; the names only
+   one page has.
 
 ## Mended since the list of 5:50 PM MT
 
