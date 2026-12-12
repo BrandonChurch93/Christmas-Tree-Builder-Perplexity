@@ -528,11 +528,13 @@ button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}
 .sld input[type="range"]::-moz-range-thumb{width:1rem;height:1rem;border:0;border-radius:50%;background:var(--ink);box-shadow:0 0 0 .22rem rgba(217,174,106,.34),0 2px 6px rgba(0,0,0,.55)}
 .sld input[type="range"]:focus-visible{outline:2px solid var(--gold-hi);outline-offset:4px;border-radius:.375rem}
 
-/* A short line said once: a link copied, a photo saved, a full tree. */
-#toast{position:absolute;z-index:40;left:50%;bottom:5.5rem;transform:translate(-50%,.5rem);opacity:0;transition:opacity .2s ease,transform .2s ease;
+/* A short line said once: a link copied, a photo saved, a full tree. It is as wide as its own line, up to the window
+   less 2 rem: the box is offered the whole width and stands in the middle by its margins. (Hung from the middle it was
+   offered half the window, and a line longer than that broke early.) */
+#toast{position:absolute;z-index:40;left:0;right:0;bottom:5.5rem;width:fit-content;margin-inline:auto;transform:translate(0,.5rem);opacity:0;transition:opacity .2s ease,transform .2s ease;
   max-width:calc(100% - 2rem);padding:.7rem 1.1rem;border-radius:999px;background:rgba(18,15,12,.82);border:1px solid var(--line);font-size:.875rem;letter-spacing:.02em;color:var(--ink);
   -webkit-backdrop-filter:blur(1rem);backdrop-filter:blur(1rem);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.4);pointer-events:none;text-align:center}
-#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.show{opacity:1;transform:translate(0,0)}
 #toast input{display:block;margin-top:.5rem;width:min(26rem,70vw);font:inherit;font-size:.8125rem;color:var(--ink);background:rgba(244,236,221,.08);border:1px solid var(--line);border-radius:.375rem;padding:.4rem .6rem;pointer-events:auto}
 [data-layout="sheet"] #toast{bottom:auto;top:4.25rem}
 
