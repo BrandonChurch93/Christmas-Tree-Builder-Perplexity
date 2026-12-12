@@ -6,6 +6,7 @@
 // linear light in a half-float buffer. The glow, tone curve, grade and grain run once, after the average.
 import * as THREE from 'three';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
+import { sampleShare } from './samplePattern';
 import { viewOffset, type LensShift } from './shift';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -382,6 +383,7 @@ export class Renderer {
     const cam = this.cam;
 
     for (let i = 0; i < n; i++) {
+      sampleShare.value = i / n;
       src.setTime(req.time + req.shutter * shutterSample(i, n));
       const sc = src.camera;
       sc.updateMatrixWorld(true);

@@ -1,0 +1,225 @@
+// The room settings. Every tuning value of the real rooms lives here, in one place, and is typed nowhere else.
+// Numbers the kit sets (levels, tiers) stay in config/showcase.json.
+// Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
+
+import { pow } from '../../core/exact';
+import type { StoneRule } from './fieldstone';
+
+export type Rgb = readonly [number, number, number];
+
+// The switch. The page draws the stand-in room unless its address says ?look=room or ?look=all.
+// A test or a tool sets it by setRoomLook. Null leaves the address to decide.
+let asked: boolean | null = null;
+
+/** Switches the real room on or off by hand; null hands the choice back to the page address. */
+export function setRoomLook(on: boolean | null): void {
+  asked = on;
+}
+
+/** Whether an address asks for the real room: ?look=room, a comma list that holds room, or ?look=all. */
+export function roomFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('room') || names.includes('all');
+}
+
+/** True while the real room is drawn in place of the stand-in. */
+export function realRoomOn(): boolean {
+  if (asked !== null) return asked;
+  // The one line that changes when the shared switch (src/core/lookSettings.ts) learns the name room.
+  return typeof location !== 'undefined' && typeof location.search === 'string' && roomFromAddress(location.search);
+}
+
+/**
+ * How the lamps dim the room. A share of 0 to 1 from the visitor's slider gives the level out + (1 - out) * share ^ curve,
+ * the rule of roomLevel in src/scenes/blockout.ts, kept here too until the scene hands the share itself.
+ */
+export const lampsRule = { out: 0.12, curve: 1.4 } as const;
+export function lampsLevel(share: number): number {
+  return lampsRule.out + (1 - lampsRule.out) * pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
+}
+
+export const roomSettings = {
+  living: {
+    /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
+    beyondFront: 4.5,
+    /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. */
+    firebox: { depth: 0.4, sootFrom: 0.45 },
+    /**
+     * The fieldstone of the hearth, laid dry. A course's height and a stone's length, from and to; the width of a
+     * joint; how far a stone stands out of the wall and how much its middle bulges past that; the points round a
+     * stone's outline; how dark the foot of a stone is, down in the joint; the tones the stones are picked from.
+     * The flat ones are the flags on top of the raised hearth stone.
+     */
+    stone: {
+      /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
+       * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.025 } as StoneRule,
+      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
+      /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
+      shade: [0.78, 0.44] as [number, number],
+      /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
+      relief: 0.034,
+      /** A stone's own share of that: the least, and how much more the most. */
+      proud: [0.6, 0.8] as [number, number],
+      /** A wall stone's rough face: how far a bump rises or sinks (metres; 0 leaves the face flat), the size of a
+       * bump (metres), how many rings of points carry it, and how much a hollow darkens. */
+      rough: 0,
+      roughGrain: 0.065,
+      roughRings: 5,
+      roughShade: 0.12,
+      /** How sharp the step between two planes of a rough face is: 1 is a round bump, more is a cleft step. */
+      roughStep: 1,
+      /** How strongly the fine grain of a stone's surface turns its normal. */
+      fine: 0.006,
+      reliefFlat: 0.012,
+      bulge: 0.1,
+      /** The soft edge: how far in the shoulder and the flat face begin, metres. */
+      edge: [0.004, 0.016],
+      /** How much a stone's face leans its own way. */
+      tilt: 0.22,
+      /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
+      jointDark: 0.4,
+      jointColour: [0.15, 0.13, 0.105] as Rgb,
+      tones: [
+        [0.3, 0.285, 0.27], [0.34, 0.275, 0.2], [0.3, 0.19, 0.12], [0.21, 0.2, 0.19], [0.38, 0.33, 0.27], [0.26, 0.24, 0.2],
+      ] as readonly Rgb[],
+    },
+    /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
+    /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
+    curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
+    /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
+     * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
+    baked: {
+      /** How much of each baked layer the room takes. */
+      gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 },
+      /** How much a stone's own lean changes the fire's and the tree's light on it. */
+      rake: 1,
+      /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
+      fireReach: [50, 60, 1] as [number, number, number],
+      /** The colour of the fire's baked light; none takes the fire layer's own colour at full red. */
+      fireColour: null as Rgb | null,
+      /** A tint on the lamps' baked light, which carries the lamps' own colours. */
+      lampTint: [1, 1, 1] as Rgb,
+    },
+    /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
+    layers: {
+      lamps: {
+        lights: [
+          { at: [2.35, 2.2, 3.8], colour: [1.5, 1.2, 0.85] as Rgb },
+          { at: [4.9, 1.9, 4.3], colour: [0.8, 0.6, 0.38] as Rgb },
+        ],
+        /** The lamps' light that has bounced round the room: from above and from below. */
+        up: [0.5, 0.43, 0.33] as Rgb,
+        down: [0.19, 0.155, 0.115] as Rgb,
+      },
+      fire: {
+        /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
+        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
+        /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
+/** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
+        brickRoom: 1,
+                lowWithLampsOut: 1,
+        onBrick: 0.07,
+        above: 0.26,
+        behind: 0.08,
+        colour: [1.5, 0.5, 0.12] as Rgb,
+        /** The fire's light that has bounced round the room. */
+        bounce: [0.012, 0.005, 0.0016] as Rgb,
+        /** How much the fire's light wavers, and how fast (turns a second). */
+        waver: [0.12, 1.7],
+      },
+      window: {
+        colour: [0.22, 0.36, 0.8] as Rgb,
+        /** The night's light that has bounced round the room: it keeps the room's shape with the lamps out. */
+        bounce: [0.006, 0.009, 0.018] as Rgb,
+      },
+      tree: {
+        /** The tree's glow, from this height on the trunk line. */
+        height: 1.0,
+        colour: [0.75, 0.56, 0.3] as Rgb,
+      },
+    },
+    /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
+    corner: { dark: 0.5, reach: 0.55 },
+    /** The shade the tree lays on the floor round its foot: how dark, and how wide. */
+    underTree: { dark: 0.6, reach: 0.75 },
+    surfaces: {
+      plaster: [0.5, 0.45, 0.38] as Rgb,
+      ceiling: [0.55, 0.52, 0.47] as Rgb,
+      /** The dark wood floor: its brown, the width of a board, how shiny it is. */
+      floor: [0.062, 0.034, 0.02] as Rgb,
+      /** How much of the warm room the boards give back when seen low. */
+      floorSheen: 0.09,
+      /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
+      floorSheenOf: [1, 0.25, 1] as Rgb,
+      board: 0.13,
+      floorGloss: 0.8,
+      /** The stone of the hearth: its colour, and the size of a stone across and up. */
+      stone: [0.3, 0.26, 0.215] as Rgb,
+      stoneSize: [0.3, 0.2],
+      mortar: [0.06, 0.052, 0.045] as Rgb,
+      brick: [0.34, 0.25, 0.16] as Rgb,
+      darkPaint: [0.022, 0.023, 0.027] as Rgb,
+      timber: [0.2, 0.11, 0.055] as Rgb,
+      leather: [0.07, 0.024, 0.011] as Rgb,
+      rug: [0.1, 0.03, 0.025] as Rgb,
+      rugBlue: [0.04, 0.06, 0.13] as Rgb,
+      frame: [0.012, 0.014, 0.02] as Rgb,
+      linen: [0.36, 0.32, 0.27] as Rgb,
+    },
+    /**
+     * A bookcase: the thickness of a side and of a shelf board, the height of the cupboard under the shelves, the
+     * number of shelves, the share of places left empty, and a book's thickness, its height as a share of the
+     * shelf's, its depth, and the colours of the bindings.
+     */
+    bookcase: {
+      side: 0.035,
+      board: 0.03,
+      cupboard: 0.92,
+      shelves: 4,
+      gaps: 0.07,
+      thick: [0.022, 0.05],
+      tall: [0.55, 0.86],
+      deep: [0.13, 0.19],
+      colours: [
+        [0.16, 0.03, 0.025], [0.1, 0.05, 0.025], [0.22, 0.15, 0.08], [0.03, 0.07, 0.04],
+        [0.03, 0.045, 0.09], [0.3, 0.26, 0.19], [0.05, 0.04, 0.035],
+      ] as readonly Rgb[],
+    },
+    /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. */
+    outside: {
+      skyHigh: [0.012, 0.03, 0.1] as Rgb,
+      skyLow: [0.05, 0.1, 0.26] as Rgb,
+      ground: [0.16, 0.24, 0.48] as Rgb,
+      flake: 0.9,
+      /** How far a flake falls in a second, in metres. */
+      fall: 0.35,
+    },
+    /** The flames: how bright the core is, and its colours from the core to the edge. */
+    flame: {
+      bright: 6,
+      core: [1.0, 0.82, 0.45] as Rgb,
+      edge: [1.0, 0.3, 0.04] as Rgb,
+      ember: [1.6, 0.35, 0.05] as Rgb,
+      /** The flame's size with the lamps on and with them out, as a share of its own size: 1 and 1 leave it as it was. */
+      full: 1,
+      low: 1,
+    },
+    /**
+     * The mantel's candles, stand-ins: a strength of 0 is no candles. Where they stand along the mantel (0 its left
+     * end, 1 its right), how high their flames are over its top, how far out from its middle, how far their light
+     * reaches in metres, its colour on the stone, and the colour of the flame itself.
+     */
+    candles: {
+      strength: 0,
+      along: [0.1, 0.27, 0.73, 0.9],
+      high: 0.17,
+      out: 0.02,
+      reach: 0.22,
+      colour: [0.5, 0.3, 0.13] as Rgb,
+      flame: [1.0, 0.78, 0.4] as Rgb,
+    },
+  },
+} as const;
+
+export type RoomSettings = typeof roomSettings;

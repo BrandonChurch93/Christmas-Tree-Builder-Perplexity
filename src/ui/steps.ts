@@ -71,7 +71,7 @@ const seg = (a: string, label: string, items: readonly { v: string | number; nam
     .join('')}</div>`;
 const slider = (a: string, label: string, value: number, min: number, max: number, step: number, low: string, high: string, says?: string): string => {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
-  return `<div class="sld"><span>${esc(low)}</span><input type="range" data-a="${a}" aria-label="${esc(label)}"${says === undefined ? '' : ` aria-valuetext="${esc(says)}"`} min="${min}" max="${max}" step="${step}" value="${value}" style="--pct:${pct.toFixed(2)}%"><span>${esc(high)}</span></div>`;
+  return `<div class="sld"><span>${esc(low)}</span><input type="range" data-a="${a}" aria-label="${esc(label)}"${says === undefined ? '' : ` aria-valuetext="${esc(says)}"`} min="${min}" max="${max}" step="${step}" value="${value}" style="--pct:${pct.toFixed(2)}%;--f:${(pct / 100).toFixed(4)}"><span>${esc(high)}</span></div>`;
 };
 /** The amount in words: the lights, the candles, or that there are none. The slider on the Lights step runs over the stops of src/ui/amount.ts by their place. */
 export const amountText = (d: Pick<Design, 'bulb' | 'lights'>): string => (d.bulb === CANDLE ? copy.lights.candleCount(d.lights) : copy.lights.count(d.lights));
