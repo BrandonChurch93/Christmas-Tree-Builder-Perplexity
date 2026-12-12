@@ -71,7 +71,7 @@ export const lookSettings = {
       tiers: 12,
       perTier: [6, 5],
       lift: [-9, 46],
-      taper: 1.12,
+      taper: 1,
       skirt: 0.13,
       leader: 0.19,
       jitter: 0.7,
@@ -81,8 +81,8 @@ export const lookSettings = {
       twigGap: 0.046,
       twigLen: 0.115,
       between: 4,
-      betweenReach: 0.68,
-      widest: [0.2, 0.72],
+      betweenReach: 0.9,
+      widest: [0.06, 0.85],
       reachJitter: [-0.3, 0.12],
       twigUp: 0.4,
       parts: 6,
@@ -92,6 +92,9 @@ export const lookSettings = {
       betweenBelow: 0.62,
       shootsAbove: 0.6,
       shootGap: 3.5,
+      shootSides: 0.5,
+      hangAlong: 2,
+      droop: [0.3, 11, 0.3],
       hangOutside: 0.59,
       hangOnTwigs: true,
     },
@@ -122,7 +125,7 @@ export const lookSettings = {
     /** How much one needle's lean differs from the next, in degrees, and how far it leaves the comb's plane. */
     sweepJitter: [18, 0.2],
     /** How much less a needle on top of the shoot leans away from it: it lies along the stem. */
-    topAlong: 0.4,
+    topAlong: 0.6,
     /** How much a needle bows upward along its length, as a share of its length. */
     bow: [0.03, 0.14],
     /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
@@ -133,7 +136,11 @@ export const lookSettings = {
      */
     combLift: 0.62,
     combUp: 0.16,
-    topShort: 0.38,
+    topShort: 0.25,
+    /** How much a needle on top of the shoot keeps over the stem instead of spreading to the side: it half hides the stem. */
+    topOver: 0.6,
+    /** How much denser the needles stand at the foot of a shoot than at its tip: 1 is even. */
+    footDense: 1.25,
     /** Share of needles that are missing. */
     missing: 0.04,
     stemRadius: [0.0017, 0.0014],
@@ -156,22 +163,29 @@ export const lookSettings = {
       past: 0.012,
       under: 0.25,
       over: 0.7,
-      teeth: 30,
-      lean: 0.12,
-      duty: 0.58,
-      line: 0.9,
-      lineColour: [0.31, 0.295, 0.19] as Rgb,
-      /** The colour of the top of a far spray at its tip: the pale, silvery young growth of T1. */
-      tip: [0.178, 0.238, 0.198] as Rgb,
+      /** How much of the stem's own colour a far shoot shows where its picture has stem. */
+      line: 0.6,
+      /**
+       * The picture a far shoot is drawn from, worked out once from the spray's own needles: its size along the
+       * shoot and across each of its two views (places), how many fine places each is counted from on a side,
+       * needles to the metre of shoot, how much the cover is raised before the cut, and how dim the thin rim of the
+       * brush is drawn where the picture is cut, and by how many sizes a smaller copy is taken than the distance asks.
+       */
+      picture: { along: 256, across: 64, fine: 3, density: 1000, cover: 2.4, rim: 0.4, soften: 0, core: 0.6 },
+      /**
+       * What a far shoot's upper side gains over its green: the mean of its needles' shine lines and pale bands,
+       * too fine to see one by one. Set so the spray drawn as far shoots has the spray's own mean colour.
+       */
+      tip: [0.0175, 0.021, 0.0145] as Rgb,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
-      pale: [1.05, 1.0],
+      pale: [0, 1.0],
       /** A far shoot is a brush of needles facing many ways: this share of its light does not follow its facing. */
       wrap: 0.35,
       /**
        * Far away a few shoots stand bright against many dark ones, as on T1: the light of the darkest shoot and of
        * the brightest among its neighbours, and how many times stronger this difference is than close up.
        */
-      among: [0.3, 2.2, 2.5],
+      among: [0.3, 1, 1],
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
     thin: { density: 460, widen: 1.5 } as TwigLevelRule,
@@ -299,6 +313,11 @@ export const lookSettings = {
       ],
     },
   },
+  /**
+   * The whole tree study is exposed this much more than the spray study, as the photograph T1 is exposed
+   * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
+   */
+  studyTreeGain: 1.35,
 } as const;
 
 export type LookSettings = typeof lookSettings;

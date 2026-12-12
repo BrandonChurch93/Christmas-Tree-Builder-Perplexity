@@ -142,9 +142,12 @@ const rings = (): readonly (readonly [number, number])[] => {
   return [[0, S.foot], [0.07, 0.5 + 0.5 * S.foot], [0.3, 1], [0.8, 0.94], [1, S.tip]];
 };
 
-function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
+type NeedleFrame = (u: number) => { c: V3; a: V3; w: V3; n: V3 };
+
+function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: NeedleFrame, half: number, seed: number) => void): number {
   const F = lookSettings.fraser;
-  const rule = level === 3 ? F.thin : F.levels[level]!;
+  // A traced shoot carries its needles at their true number and width: it is the picture a far shoot is drawn from.
+  const rule = trace ? { density: F.card.picture.density, widen: 1 } : level === 3 ? F.thin : F.levels[level]!;
   const count = Math.max(4, Math.round(s.length * rule.density));
   const turn = rng.next() * Math.PI * 2;
   const RINGS = rings();
@@ -156,14 +159,16 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
     const r4 = rng.next();
     const r5 = rng.next();
     if (r5 < F.missing) continue;
-    const t = lerp(0.03, 0.985, (i + r1 * 0.8) / count);
+    // More needles stand at the foot of a shoot than at its tip.
+    const t = lerp(0.03, 0.985, exact.pow((i + r1 * 0.8) / count, F.footDense));
     const phi = turn + i * GOLDEN + (r2 - 0.5) * 0.5;
     const cs = exact.cos(phi);
     const sn = exact.sin(phi);
     // Needles that start under the shoot turn out to the sides, into a flat comb; those on top stand up less than
     // they would and are shorter, so the top of the twig is a low brush.
     const onTop = Math.max(sn, 0);
-    const outSide = cs * (sn < 0 ? 1.3 : 1);
+    // A needle on top keeps over the stem and half hides it.
+    const outSide = cs * (sn < 0 ? 1.3 : 1 - F.topOver * onTop);
     // No two needles leave in quite the same plane.
     const outUp = (sn > 0 ? sn * F.combLift : sn * 0.15) + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
@@ -191,7 +196,8 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng): number {
       return { c, a, w, n: cross(w, a) };
     };
     const seed = r4;
-    if (level === 0) {
+    if (trace) trace(frame, half, seed);
+    else if (level === 0) {
       const first = m.count;
       for (let r = 0; r < RINGS.length; r += 1) {
         const [u, wide] = RINGS[r]!;
@@ -254,16 +260,17 @@ function card(m: Mesh, s: Shoot, seed: number): number {
   const half = F.card.half * s.size;
   const length = s.length + F.card.past * s.size;
   const end = add(s.from, s.along, length);
-  const quad = (wide: V3, lo: number, hi: number, n: V3): void => {
-    const a = m.corner(add(s.from, wide, half * lo), n, s.along, lo, 0, 0, seed, KIND_CARD);
-    const b = m.corner(add(s.from, wide, half * hi), n, s.along, hi, 0, 0, seed, KIND_CARD);
-    const c = m.corner(add(end, wide, half * hi), n, s.along, hi, 1, 0, seed, KIND_CARD);
-    const d = m.corner(add(end, wide, half * lo), n, s.along, lo, 1, 0, seed, KIND_CARD);
+  // The third number of a card's corner says which picture it shows: 0 the shoot from above, 1 from its side.
+  const quad = (wide: V3, lo: number, hi: number, n: V3, view: number): void => {
+    const a = m.corner(add(s.from, wide, half * lo), n, s.along, lo, 0, view, seed, KIND_CARD);
+    const b = m.corner(add(s.from, wide, half * hi), n, s.along, hi, 0, view, seed, KIND_CARD);
+    const c = m.corner(add(end, wide, half * hi), n, s.along, hi, 1, view, seed, KIND_CARD);
+    const d = m.corner(add(end, wide, half * lo), n, s.along, lo, 1, view, seed, KIND_CARD);
     m.tri(a, b, c);
     m.tri(a, c, d);
   };
-  quad(s.side, -1, 1, s.up);
-  quad(s.up, -F.card.under, F.card.over, s.side);
+  quad(s.side, -1, 1, s.up, 0);
+  quad(s.up, -F.card.under, F.card.over, s.side, 1);
   // As many needles as the far level's density would give, for the counts a reader keeps.
   return Math.round(s.length * (F.levels[2]?.density ?? 0));
 }
@@ -324,4 +331,131 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): T
     triangles: m.i.length / 3,
     needles: made,
   };
+}
+
+/** One size of the far shoot's picture: bytes of red, green, blue and cover for each place, row by row. */
+export interface ShootPictureLevel {
+  data: Uint8Array;
+  width: number;
+  height: number;
+}
+
+/**
+ * The picture a far shoot is drawn from: one shoot of the spray, its needles at their true number and width, seen
+ * from above (the lower half of the picture) and from its side (the upper half). Along the picture runs along the
+ * shoot; across it runs over the card. Each place holds how much of it is covered, and of that cover the mean
+ * tone (red; dark at a needle's foot, so the brush is darker along its stem), the stem's share (green) and the
+ * share that shows a needle's upper side (blue), all three times the cover. The smaller sizes are the means of the
+ * larger, worked out here and not by the graphics card, so a far shoot softens with distance the same everywhere.
+ * Pure numbers: the same seed always gives the same bytes.
+ */
+export function shootPicture(seed: number): ShootPictureLevel[] {
+  const F = lookSettings.fraser;
+  const P = F.card.picture;
+  const W = P.along * P.fine;
+  const H = P.across * P.fine;
+  const half = F.card.half;
+  const length = F.shootLength + F.card.past;
+  const s: Shoot = { from: [0, 0, 0], along: [0, 1, 0], side: [1, 0, 0], up: [0, 0, 1], length: F.shootLength, size: 1 };
+  // For each view the nearest thing at each fine place: 0 nothing, 1 a needle's upper side, 2 its underside, 3 stem.
+  const near = [new Float32Array(W * H).fill(-1e9), new Float32Array(W * H).fill(-1e9)];
+  const what = [new Uint8Array(W * H), new Uint8Array(W * H)];
+  const tone = [new Float32Array(W * H), new Float32Array(W * H)];
+  const put = (view: 0 | 1, p: V3, k: number, t: number): void => {
+    const i = Math.floor((p[1] / length) * W);
+    const j = Math.floor(((view === 0 ? p[0] : p[2]) / half) * 0.5 * H + 0.5 * H);
+    if (i < 0 || i >= W || j < 0 || j >= H) return;
+    const o = j * W + i;
+    const d = view === 0 ? p[2] : p[0];
+    if (d <= near[view]![o]!) return;
+    near[view]![o] = d;
+    what[view]![o] = k;
+    tone[view]![o] = t;
+  };
+  const RINGS = rings();
+  const widthAt = (u: number): number => {
+    for (let r = 1; r < RINGS.length; r += 1) {
+      const [u1, w1] = RINGS[r]!;
+      const [u0, w0] = RINGS[r - 1]!;
+      if (u <= u1) return lerp(w0, w1, (u - u0) / Math.max(u1 - u0, 1e-6));
+    }
+    return RINGS[RINGS.length - 1]![1];
+  };
+  const step = length / W;
+  needles(new Mesh(), s, 0, stream(seed, 'fraser far shoot needles'), (frame, halfWide, r) => {
+    const end = frame(1).c;
+    const foot = frame(0).c;
+    const long = exact.hypot(end[0] - foot[0], end[1] - foot[1], end[2] - foot[2]);
+    const nu = Math.max(8, Math.ceil((long * 1.6) / step));
+    const nw = Math.max(2, Math.ceil((halfWide * 3.2) / step));
+    for (let a = 0; a <= nu; a += 1) {
+      const u = a / nu;
+      const f = frame(u);
+      const wide = widthAt(u);
+      const k = Math.min(1, u / 0.5);
+      // The same shade under the brush as a near needle has: dark at its foot, and one needle darker than the next.
+      const t = (0.55 + 0.45 * k * k * (3 - 2 * k)) * (0.75 + 0.5 * r);
+      for (let b = 0; b <= nw; b += 1) {
+        const p = add(f.c, f.w, ((b / nw) * 2 - 1) * halfWide * wide);
+        put(0, p, f.n[2] >= 0 ? 1 : 2, t);
+        put(1, p, f.n[0] >= 0 ? 1 : 2, t);
+      }
+    }
+  });
+  for (let a = 0; a <= W * 2; a += 1) {
+    const t = a / (W * 2);
+    const c = shootPoint(s, Math.min(1, (t * length) / s.length));
+    if (t * length > s.length) break;
+    const radius = lerp(F.stemRadius[0], F.stemRadius[1], t);
+    const nq = Math.max(2, Math.ceil((radius * 3.2) / step));
+    for (let b = 0; b <= nq; b += 1) {
+      const q = (b / nq) * 2 - 1;
+      const rise = radius * Math.sqrt(Math.max(0, 1 - q * q));
+      put(0, [c[0] + q * radius, c[1], c[2] + rise], 3, 0.9);
+      put(1, [c[0] + rise, c[1], c[2] + q * radius], 3, 0.9);
+    }
+  }
+  // The largest size: the mean over each place's fine places, the two views one above the other.
+  let width: number = P.along;
+  let height: number = P.across * 2;
+  let sums = new Float32Array(width * height * 4);
+  const fine = P.fine * P.fine;
+  for (let view = 0; view < 2; view += 1) {
+    for (let j = 0; j < H; j += 1) {
+      for (let i = 0; i < W; i += 1) {
+        const k = what[view]![j * W + i]!;
+        if (k === 0) continue;
+        const o = ((view * P.across + Math.floor(j / P.fine)) * width + Math.floor(i / P.fine)) * 4;
+        sums[o] = sums[o]! + Math.min(1, tone[view]![j * W + i]! / 1.25) / fine;
+        if (k === 3) sums[o + 1] = sums[o + 1]! + 1 / fine;
+        if (k === 1) sums[o + 2] = sums[o + 2]! + 1 / fine;
+        sums[o + 3] = sums[o + 3]! + 1 / fine;
+      }
+    }
+  }
+  const levels: ShootPictureLevel[] = [];
+  for (;;) {
+    const data = new Uint8Array(width * height * 4);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.max(0, Math.min(255, Math.round(sums[i]! * 255)));
+    levels.push({ data, width, height });
+    if (width === 1 && height === 1) break;
+    const w2 = Math.max(1, width >> 1);
+    const h2 = Math.max(1, height >> 1);
+    const next = new Float32Array(w2 * h2 * 4);
+    for (let j = 0; j < h2; j += 1) {
+      for (let i = 0; i < w2; i += 1) {
+        for (let c = 0; c < 4; c += 1) {
+          const i0 = Math.min(width - 1, i * 2);
+          const i1 = Math.min(width - 1, i * 2 + 1);
+          const j0 = Math.min(height - 1, j * 2);
+          const j1 = Math.min(height - 1, j * 2 + 1);
+          next[(j * w2 + i) * 4 + c] = (sums[(j0 * width + i0) * 4 + c]! + sums[(j0 * width + i1) * 4 + c]! + sums[(j1 * width + i0) * 4 + c]! + sums[(j1 * width + i1) * 4 + c]!) / 4;
+        }
+      }
+    }
+    sums = next;
+    width = w2;
+    height = h2;
+  }
+  return levels;
 }

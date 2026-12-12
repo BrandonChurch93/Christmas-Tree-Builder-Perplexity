@@ -177,7 +177,7 @@ const drawnFrom = done.map((d) => {
   let own = null;
   try { own = JSON.parse(readFileSync(d.file.replace(/\.mp4$/, '.json'), 'utf8')); } catch { /* no record beside the shot */ }
   const revision = own?.revision?.hash ? own.revision : (d.keptFrom && keptRevision ? { hash: keptRevision, said: 'stated on the command line (--kept-revision): the shot was drawn before its record carried the revision' } : { hash: null, said: own?.revision?.said ?? 'unknown' });
-  return { shot: d.code, drawn: d.keptFrom ? 'before' : 'now', at: own?.at ?? d.keptFrom ?? null, revision: revision.hash, revisionSaid: revision.said, ...(revision.changedSince ? { changedSince: true } : {}), interfaceFrames: own?.interfaceFrames ?? null, interface: own?.interface ?? null };
+  return { shot: d.code, drawn: d.keptFrom ? 'before' : 'now', at: own?.at ?? d.keptFrom ?? null, revision: revision.hash, ...(revision.builtAt ? { builtAt: revision.builtAt } : {}), revisionSaid: revision.said, ...(revision.changedSince ? { changedSince: true } : {}), interfaceFrames: own?.interfaceFrames ?? null, interface: own?.interface ?? null };
 });
 const record = { at: new Date().toISOString(), tier, format, fps, frames, shots: done.map((d) => d.code), ...(kept ? { drawnNow: done.filter((d) => !d.keptFrom).map((d) => d.code), kept: done.filter((d) => d.keptFrom).map((d) => ({ shot: d.code, drawnAt: d.keptFrom })), since } : {}), drawnFrom, failed: failed.map((d) => d.code), out, sheet, pictures, flashes, seconds: (Date.now() - began) / 1000, sound: 'none', ...(sheetOnly ? { sheetOnly: true } : {}) };
 writeFileSync(join(dir, 'whole-film.json'), JSON.stringify(record, null, 2) + '\n');
