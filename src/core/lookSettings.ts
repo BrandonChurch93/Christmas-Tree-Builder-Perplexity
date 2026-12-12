@@ -13,14 +13,19 @@ export interface TwigLevelRule {
 }
 
 /** The real parts that can be switched on while the page draws stand-ins by default. */
-export type LookPart = 'fraser';
-const LOOK_PARTS: readonly LookPart[] = ['fraser'];
+export type LookPart = 'fraser' | 'room';
+const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
 export function setLook(part: LookPart, on: boolean): void {
   if (on) switchedOn.add(part);
   else switchedOn.delete(part);
+}
+
+/** Whether a real part is switched on. */
+export function lookOn(part: LookPart): boolean {
+  return switchedOn.has(part);
 }
 
 /** Reads the switches from a page address: ?look=fraser, a comma list, or ?look=all. */
@@ -89,14 +94,14 @@ export const lookSettings = {
       bareLeader: true,
       leaderShoots: 5,
       leaderSplay: 0.8,
-      betweenBelow: 0.62,
+      betweenBelow: 0.9,
       shootsAbove: 0.6,
       shootGap: 3.5,
       shootSides: 0.3,
       hangAlong: 2,
       liftCurve: 0.8,
       shootFrom: 0.05,
-      droop: [0.3, 11, 0.3],
+      droop: [0.3, 18, 0.3],
       hangOutside: 0.59,
       hangOnTwigs: true,
     },

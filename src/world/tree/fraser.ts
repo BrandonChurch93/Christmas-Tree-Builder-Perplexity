@@ -210,8 +210,9 @@ void main() {
     float paler = card ? 0.0 : uPale.y * (1.0 - uShine) * outer;
     float young = clamp(vOpen.y * vOpen.y * (0.6 + 0.4 * vTwig.x) + 0.3 * vTwig.y + 0.2 * (card ? 0.5 : vNeedle.w) - 0.25 + paler, 0.0, 1.0);
     vec3 top = mix(uTop, uTopYoung, young);
-    float bands = smoothstep(0.2, 0.34, across) * (1.0 - smoothstep(0.62, 0.8, across)) * smoothstep(0.04, 0.14, along);
-    vec3 under = mix(uUnder, uBand, card ? 0.4 : bands * 0.9);
+    // The two silver bands take a little over half of the under side; a far card carries the same share.
+    float bands = smoothstep(0.16, 0.3, across) * (1.0 - smoothstep(0.7, 0.86, across)) * smoothstep(0.04, 0.14, along);
+    vec3 under = mix(uUnder, uBand, card ? 0.5 : bands * 0.9);
     // A far card knows from its picture how much of a place shows upper sides; seen from behind it is the rest.
     float isTop = card ? (side > 0.0 ? cardTop : 1.0 - cardTop) : smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);

@@ -390,12 +390,12 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     }
   }
   // The leader carries twigs of its own.
-  // A bare leader is a spike of short needles: many short twigs that lie close along it.
-  const leaderTwigs = rule.bareLeader ? Math.max(2, Math.round((height - highest) / (rule.twigLen * 0.2))) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
+  // A fir's leader is clothed to its tip: many short twigs lie close along it, each over the foot of the next.
+  const leaderTwigs = rule.bareLeader ? Math.max(2, Math.round((height - highest) / (rule.twigLen * 0.14))) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
   for (let i = 0; i < leaderTwigs; i += 1) {
     const y = lerp(highest, height, (i + 0.5) / leaderTwigs);
     const angle = i * GOLDEN;
-    if (rule.bareLeader) lists.twig([0, y, 0], [exact.cos(angle), 3.4, exact.sin(angle)], rule.twigLen * 0.24);
+    if (rule.bareLeader) lists.twig([0, y, 0], [exact.cos(angle), 2.6, exact.sin(angle)], rule.twigLen * 0.45);
     else lists.twig([0, y, 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
   }
 
