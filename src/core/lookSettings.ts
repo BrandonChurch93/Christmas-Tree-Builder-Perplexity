@@ -103,7 +103,8 @@ export const lookSettings = {
       hangAlong: 2,
       liftCurve: 0.8,
       shootFrom: 0.05,
-      droop: [0.3, 30, 0.3],
+      rootFrom: 0.19,
+      limbHang: { below: 0.55, power: 1.5, leave: 16, stray: 0.3 },
       // Read off T1: half the crown's width at 30, 50 and 70 percent of the crown (0.50, 0.35 and 0.26 of its height),
       // its widest place a little under a third of the way up, the top whorl's short shoots and the thin leader.
       outlineBy: [
@@ -118,7 +119,7 @@ export const lookSettings = {
         [1, 0.012],
       ],
       limbInside: [0.08, 0.35],
-      skirtEdge: 0.143,
+      skirtEdge: 0.168,
       hangOutside: 0.5,
       hangOnTwigs: true,
     },
