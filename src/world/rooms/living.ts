@@ -473,6 +473,7 @@ precision highp float;
 varying vec2 vUv;
 uniform float uTime, uFlame, uBright, uSeed;
 uniform vec3 uCore, uEdge;
+uniform vec4 uThin;
 ${NOISE}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
@@ -488,8 +489,15 @@ void main() {
   float comb = vnoise(vec2(x * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
   tongues *= smoothstep(-0.12, 0.12, comb - (y - 0.3) * 1.3);
   float f = body * tongues * smoothstep(0.0, 0.06, y);
+  // The outer tongues: the same flame drawn wider and taller, thin enough to see the brick through. uThin holds
+  // how much wider, how strong, how much taller (a share under 1 stretches it up) and what the body's own rim keeps.
+  float yo = y * uThin.z;
+  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * n) * uThin.x - abs(x + 0.3 * (n2 - 0.5) * y));
+  float tonguesOut = smoothstep(0.3, 0.7, n + 0.35 * n2 - yo * 0.95 + 0.3) * smoothstep(-0.12, 0.12, comb - (yo - 0.3) * 1.3);
+  float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y);
   vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - 0.55 * y)));
-  gl_FragColor = vec4(c * f * uBright * uFlame, 1.0);
+  float dense = f * mix(uThin.w, 1.0, f) + uThin.y * veil * (1.0 - f);
+  gl_FragColor = vec4(c * dense * uBright * uFlame, 1.0);
 }
 `;
 
@@ -1405,7 +1413,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) } },
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,

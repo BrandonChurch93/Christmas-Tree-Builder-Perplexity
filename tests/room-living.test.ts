@@ -553,6 +553,19 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(shapes.size).toBe(logs.length);
   });
 
+  it('draws thin outer tongues round the flame, wider and taller than its body and weaker, by the app clock alone', () => {
+    const thin = roomSettings.living.flame.thin;
+    expect(thin).toEqual({ wider: 1.25, strong: 0.26, taller: 0.64, rim: 0.4 });
+    expect(thin.wider).toBeGreaterThan(1);
+    expect(thin.taller).toBeLessThan(1);
+    expect(thin.strong).toBeLessThan(0.5);
+    expect(livingText).toContain('float dense = f * mix(uThin.w, 1.0, f) + uThin.y * veil * (1.0 - f);');
+    expect(livingText).toContain('gl_FragColor = vec4(c * dense * uBright * uFlame, 1.0);');
+    const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
+    expect(flame).not.toMatch(/random|Date|performance/);
+    expect(flame).toContain('uTime');
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.

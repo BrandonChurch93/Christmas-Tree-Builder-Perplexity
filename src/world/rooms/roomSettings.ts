@@ -333,6 +333,10 @@ export const roomSettings = {
       core: [1.0, 0.82, 0.45] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
+      /** The flame's outer tongues, thin and seen through: how much wider than the body they are drawn, how strong
+       * (a share of the body's light), how much taller (the share of the sheet's height the body's top is drawn at,
+       * under 1 is taller), and what the body's own rim keeps of its light, so its edge fades and is not cut. */
+      thin: { wider: 1.25, strong: 0.26, taller: 0.64, rim: 0.4 },
       /** The flame's sheets as they stand at the evening setting of the lamps, each by shares of the plan's firebox,
        * so a move of the plan carries the fire: how wide of the firebox's width, how high of its height from the
        * slab to its head, where its middle stands across (0 the left side, 1 the right), how high its foot stands
