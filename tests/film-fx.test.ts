@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, SILVER, BULB_POP, SWAP, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, FADES, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, SILVER, BULB_POP, SWAP, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -2542,5 +2542,80 @@ describe('the strand as it is lit', () => {
       expect(lookAt(f).treeLight.twinkle, `frame ${f}`).toBe(TWINKLE.by.S16.base);
     }
     expect(readFileSync(new URL('../kit/02-SUBJECT.md', import.meta.url), 'utf8')).toContain('No strand of lights; it is lit by a turning colour wheel');
+  });
+});
+
+describe('the black over the picture', () => {
+  const s01 = shot('S01');
+  const s10 = shot('S10');
+  const s21 = shot('S21');
+  const smooth = (x: number): number => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    expect(draftCase('S01')).toContain(`st.fade = smooth(lt / ${FADES.inSeconds});`);
+    expect(draftCase('S10')).toContain(`st.fade = lerp(1, ${FADES.riser}, k);`);
+    expect(draft).toContain(`if (s.code === 'S21') { tg = SNAP; photo = 2; card = smooth(lt / 0.7); fadeOut = 1 - smooth((lt - ${FADES.outFrom.toFixed(1)}) / ${FADES.outSeconds}); }`);
+    // The draft is born clear, and no other line sets either fade.
+    expect(draft).toContain(' fade: 1,');
+    expect(draft.split('st.fade =').length - 1).toBe(2);
+    expect(draft.split('fadeOut =').length - 1).toBe(2);
+    // The draft draws no black where its fade is 0.999 or more: 1 less the floor.
+    expect(draft).toContain('if (st.fade < 0.999 && photo < 0) { ctx.fillStyle = `rgba(0,0,0,${1 - st.fade})`;');
+    expect(draft).toContain('if (fadeOut < 0.999) { ctx.fillStyle = `rgba(0,0,0,${1 - fadeOut})`;');
+    expect(1 - FADES.shown).toBe(0.999);
+  });
+
+  it('is the draft\'s on every frame of the film', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const s = tl.shots.find((x) => f >= x.startFrame && f < x.endFrame)!;
+      const lt = (f - s.startFrame) / fps;
+      // The draft's own sums, word for word: its fade in a shot's case, its fade out in S21.
+      const fade = s.code === 'S01' ? smooth(lt / 1.6)
+        : s.code === 'S10' && lt >= 3.5 - 2 / 30 - 1e-6 ? 1 + (0.22 - 1) * Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)))
+        : s.code === 'S21' ? 1 - smooth((lt - 2.0) / 1.9)
+        : 1;
+      // No black is drawn where the fade is 0.999 or more.
+      const theirs = fade < 0.999 ? 1 - fade : 0;
+      expect(lookAt(f).dark, `frame ${f}`).toBeCloseTo(theirs, 12);
+      if (theirs === 0) expect(lookAt(f).dark, `frame ${f}`).toBe(0);
+    }
+  });
+
+  it('S01 is clear 48 frames in; S21 is whole black from frame 117 of the shot to the film\'s end', () => {
+    // 1.6 s is 48 frames.
+    expect(1.6 * fps).toBe(48);
+    expect(lookAt(s01.startFrame).dark).toBe(1);
+    expect(lookAt(s01.startFrame + 47).dark).toBeGreaterThan(0);
+    for (let f = s01.startFrame + 48; f < s01.endFrame; f += 1) expect(lookAt(f).dark, `frame ${f}`).toBe(0);
+    // 2.0 s and 1.9 s more is 3.9 s, which is 117 frames.
+    const black = s21.startFrame + Math.round((2.0 + 1.9) * fps);
+    expect(black - s21.startFrame).toBe(117);
+    expect(lookAt(black - 1).dark).toBeLessThan(1);
+    for (let f = black; f < tl.frames; f += 1) expect(lookAt(f).dark, `frame ${f}`).toBe(1);
+    // It starts on the frame after 2.0 s: on that frame's sum the draft draws nothing yet, nor on the next.
+    expect(lookAt(s21.startFrame + 2 * fps).dark).toBe(0);
+    expect(lookAt(s21.startFrame + 2 * fps + 1).dark).toBe(0);
+    expect(lookAt(s21.startFrame + 2 * fps + 2).dark).toBeGreaterThan(0.001);
+  });
+
+  it('S10: the beat of black is never whole, and under it every light of the room and the tree is at nothing', () => {
+    const out = s10.startFrame + Math.round(3.5 * fps);
+    expect(lookAt(out - 2).dark).toBe(0);
+    // Half way on the one frame between: 0.78 / 2.
+    expect(lookAt(out - 1).dark).toBeCloseTo((1 - 0.22) / 2, 4);
+    for (let f = out; f < s10.endFrame; f += 1) {
+      const look = lookAt(f);
+      expect(look.dark, `frame ${f}`).toBeCloseTo(1 - 0.22, 12);
+      // What the draft puts out with it: its master, its lamp, its fireK, its shaft and its aura.
+      expect(look.master, `frame ${f}`).toBe(0);
+      expect(look.strands, `frame ${f}`).toEqual([]);
+      expect(look.lamps, `frame ${f}`).toBe(0);
+      expect(look.roomLight.fire, `frame ${f}`).toBe(0);
+      expect(look.roomLight.shafts, `frame ${f}`).toBe(0);
+      expect(look.treeLight.aura, `frame ${f}`).toBe(0);
+    }
+    expect(draftCase('S10')).toContain('st.master = 1 - k; st.lamp = 1 - k; st.fade = lerp(1, 0.22, k); st.fireK = 1 - k; st.shaft = 1 - k; st.aura *= 1 - k;');
+    // The drop is clear.
+    expect(lookAt(s10.endFrame).dark).toBe(0);
   });
 });

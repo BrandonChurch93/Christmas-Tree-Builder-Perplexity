@@ -309,6 +309,16 @@ const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
 const easeInOut = (x: number): number => { const u = clamp01(x); const v = -2 * u + 2; return u < 0.5 ? 4 * u * u * u : 1 - (v * v * v) / 2; };
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
+/**
+ * The black over the picture, as the approved draft has it (film.js, `st.fade` and `fadeOut`, which are 1 less the
+ * dark). S01: the picture fades in over `inSeconds`. S10: as every light goes out the black comes to `riser` less
+ * than whole over the two frames of RISER and stands there through the beat, never whole: the room shows through
+ * it with every light of its own at nothing. S21: the picture fades out from `outFrom` seconds into the shot over
+ * `outSeconds`. The draft draws no black thinner than `shown` (its test `< 0.999`), and neither does the timeline.
+ */
+export const FADES = { inSeconds: 1.6, riser: 0.22, outFrom: 2.0, outSeconds: 1.9, shown: 0.001 } as const;
+/** The dark as it is shown: nothing at or under the draft's own floor (FADES). */
+const shownDark = (v: number): number => (v > FADES.shown ? v : 0);
 /** A flash as it is shown: nothing under one step of an 8 bit picture. */
 const shownFlash = (v: number): number => (v < 1 / 255 ? 0 : v);
 
@@ -923,9 +933,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
   let beatPulse = 0;
   switch (shot.code) {
     case 'S01':
-      // Picture fades in from black over the first half of the way to the focus cue.
+      // Picture fades in from black at the draft's pace (FADES).
       bare();
-      look.dark = 1 - smooth(local / Math.max(1e-6, gapAfter(0) / 2));
+      look.dark = shownDark(1 - smooth(local / FADES.inSeconds));
       // Dust in the air, and the band of firelight that crosses the needles (DUST, SWEEP).
       look.fx.dust = DUST.S01;
       look.fx.sweepAt = clamp01((local - SWEEP.from) / SWEEP.seconds);
@@ -1020,7 +1030,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // The strand goes out with them, through a half on the one frame between (the draft's `st.master`).
       look.master = look.lamps;
       if (look.master <= 0) look.strands = [];
-      if (ageOf(2) >= 0) look.dark = 1;
+      // The black comes over the same two frames and stands through the beat, never whole (FADES).
+      look.dark = shownDark((1 - FADES.riser) * (1 - look.lamps));
       break;
     case 'S11': {
       // The drop: a flash out of the tree, then a pulse of light on each cue after it.
@@ -1138,13 +1149,13 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         // and until it is whole the print stays under it, its own time running on, so the gloss ends its crossing
         // under the landing title. From the frame the card is whole it covers all, the print is gone and the shot
         // has its own lens with nothing sharp in it (src/film/cameras.ts, CARD_LANDS_BEATS). The picture fades out
-        // from the second cue to the last frame.
+        // at the draft's pace, and is black before the film's end (FADES).
         look.room = s20.room ?? config.defaults.room;
         const landed = cardLanded(local, beat);
         look.card = smooth(landed);
         look.print = landed < 1 && now > snap ? now - snap : null;
         look.cardSeconds = Math.max(0, local);
-        look.dark = ageOf(1) >= 0 ? smooth(ageOf(1) / Math.max(1e-6, gapAfter(1) - 1 / fps)) : 0;
+        look.dark = shownDark(smooth((local - FADES.outFrom) / FADES.outSeconds));
       }
       break;
     }

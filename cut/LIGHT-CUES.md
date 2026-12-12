@@ -10,7 +10,7 @@ The draft is the approved Film Draft 02 (`references/drafts/film-draft-02/src/fi
 
 | Shot | Frames | Cue | Value | What draws it today |
 | --- | --- | --- | --- | --- |
-| S01 | 0 to 30 | Picture fades in, over half the way to the second cue | `dark` | Stand-in: a black sheet over the picture, normal blend (`src/scenes/blockout.ts`) |
+| S01 | 0 to 47 | The picture fades in from black: the black is 1 less the draft's smooth step of the seconds over 1.6, whole on frame 0, clear from frame 48 (`film.js` line 75, `st.fade`; `FADES`) | `dark` | Stand-in: a black sheet over the picture, normal blend (`src/scenes/blockout.ts`) |
 | S03 | 240 to 297 | The first bulb lights on frame 240 and the chase climbs the string at the draft's rate, 1.06 of the string in 2 s, a little ahead of the bar: at the top on frame 297, 57 frames in, three frames before every bulb pulses on frame 300 (`film.js` line 69, `st.chase`; `HEADS`). The draft's drawing lights a bulb whose place on the string is at or under the chase, and its first bulb's place is 0, so one bulb is lit on frame 240, where the chase stands at 0 (`tree.js` line 111 and 121) | `strands` | Stand-in bulbs (`src/world/lights/standin.ts`) |
 | S03 | 300 on | Every bulb pulses when the chase reaches the top: the bulbs lift 0.9, dying at rate 4.5, and a sparkle pass lifts them 0.25 more from frame 330, in over 0.12 s and out again from 0.6 s to 1 s after it (`film.js` line 79 and 80, boost less 1; `BOOST`) | `lift` | Stand-in bulbs, times (1 + lift), and the stand-in tree glow on the room |
 | S03 | 330 on | Sparkle pass: the motion is Twinkle | `motion` | Stand-in bulbs |
@@ -27,7 +27,7 @@ The draft is the approved Film Draft 02 (`references/drafts/film-draft-02/src/fi
 | S10 | 840 to 844 | The flare from the star goes down again: 0.85 on the shot's first frame, the cut, falling over its first 0.14 s by the draft's smooth step (`film.js` line 107): 0.73, 0.45, 0.17 and 0.006 on frames 841 to 844 | `flash`, warm white | Stand-in: light added over the picture |
 | S10 | 900 to 959 | The lights surge through the bar of the riser: the lift rises from nothing on frame 900 to 1.1 by the square of the seconds over 1.5 (`film.js` line 108, boost less 1; `BOOST`), 1.05 on frame 944, the last lit frame. The draft's sum stands on through the beat of black, 1.1 from frame 945, where no bulb is drawn | `lift` | Stand-in bulbs and tree glow |
 | S10 | 944 to 959 | The string goes out with every light at the end of the riser: a half of its strength on frame 944, nothing from frame 945, where no bulb is lit, through the beat of black to frame 959 (`film.js` line 110, `st.master = 1 - k`; `RISER`). Whole again on the drop, frame 960 | `master`, `strands` | Stand-in bulbs and tree glow, drawn at that share of their light (`src/scenes/blockout.ts`) |
-| S10 | 945 to 960 | Every light goes out: one beat of black | `dark`, `strands` | Stand-in black sheet |
+| S10 | 944 to 959 | Every light goes out: one beat of black. The black is never whole: 0.39 on frame 944, 0.78 from frame 945 to frame 959 (`film.js` line 110, `st.fade = lerp(1, 0.22, k)`; `FADES`), over a room with every light of its own at nothing: the string, the lamps, the fire, the shafts and the glow in the air, each in its own row. Clear on the drop, frame 960 | `dark` | Stand-in black sheet. The room's fire and the star's glow are drawn by parts that do not read the look's strengths; what shows through the sheet is read from a still of frame 950 |
 | S11 | 960 to 980 | The drop: a flash of 0.9 dying at rate 8 (`film.js` line 113, `FLASHES.drop`), under one step of an 8 bit picture from frame 981 | `flash`, warm white | Stand-in: light added over the picture |
 | S11 | 960 on | The drop, then a pulse of light on every beat: the bulbs lift 1.3 on the drop, dying at rate 3.5, the film's strongest, and the beat's pulse whole on every beat after the first, 0.55 on a beat a cue lands on (frames 990, 1020, 1050) and 0.26 on a beat between, dying at rate 7 (`film.js` line 112 and 113, boost less 1; `BOOST`, `BURST`) | `lift` | Stand-in bulbs and tree glow |
 | S12 | 1080 to 1140 | The lights run on Chase | `motion` | Stand-in bulbs |
@@ -51,7 +51,7 @@ The draft is the approved Film Draft 02 (`references/drafts/film-draft-02/src/fi
 | S20 | 1890 on | The photo: a white flash dying at rate 9, and the picture holds | `flash`, white; `heldAt` | Stand-in: light added over the picture |
 | S20, S21 | 1891 to 1942 | The frame becomes a print; a gloss of light crosses it from frame 1905 and has crossed by frame 1938 | `print` | Stand-in sheets and gloss (`film-photo-print`, `src/scenes/photoPrint.ts`) |
 | S21 | 1920 to 2040 | The title lands (whole on frame 1943), soft lights drift and twinkle behind it, one glint runs through the words | `card`, `cardSeconds` | Stand-in card (`film-end-card`, `src/scenes/endCard.ts`) |
-| S21 | 1980 to 2040 | Picture fades out | `dark` | Stand-in black sheet |
+| S21 | 1982 to 2039 | The picture fades out: the black is the draft's smooth step of the seconds past 2.0 over 1.9, whole from frame 2037 to the film's end (`film.js` line 268 and 282, `fadeOut`; `FADES`). The draft draws no black thinner than 0.001 (its test `< 0.999`, line 280 and 282), and neither does the timeline, so frames 1980 and 1981 are clear | `dark` | Stand-in black sheet |
 
 ### The two colours of the flash
 
@@ -164,7 +164,7 @@ The lines are `film.js`'s. A value in the fifth column is the timeline's own wor
 | `wheel` | `[1, 1, 1]` | 125, 130, 133 | Light | `fx.wheel` | The colour wheel's colour at every frame of the aluminum tree; its row is above |
 | `wheelAmb` | not born | 125, 130, 133 | Light | `treeLight.wheelAmb` | The colour wheel's light on the aluminum tree; its row is above. Not born: the draft reads nothing where no line sets it (line 165) |
 | `chase` | `1.2` | 69, 126 | The cut's own cue | `strands` | How far up the string the bulbs are lit. The timeline holds it as each strand's lit share |
-| `fade` | `1` | 75, 110 | The cut's own cue | `dark` | The black sheet over the picture; the timeline holds 1 less the fade |
+| `fade` | `1` | 75, 110 | The cut's own cue | `dark` | The black sheet over the picture; the timeline holds 1 less the fade, and in S21 1 less the draft's `fadeOut` (line 268), which is not a name of its state |
 | `lamp` | `1` | 110, 145, 150, 153 | The cut's own cue | `lamps` | The room's lamps, as a share of their own setting |
 | `master` | `0` | 69, 110, 125, 130, 133 | The cut's own cue | `master`, `strands` | How strongly the string is lit: 0 as born, 1 from the first bulb, frame 240. The timeline holds it by the same name, with the strands that are lit: none where it is 0 |
 | `swap` | `1.2` | 87, 120 | The cut's own cue | `strands` | How far up the string a new colour has climbed over the old one. The timeline holds it as two strands, the new colour's lit share over the old |
