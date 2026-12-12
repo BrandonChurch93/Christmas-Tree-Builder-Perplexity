@@ -1,6 +1,7 @@
 // How much the real Fraser fir changes from one roll to the next: the hang points, the widest place and the outline
 // of the tree grown from the design's seed and from the seeds after it, with the look switch on. No picture is made.
 // A change to the growth is worth keeping when it moves a figure by more than the rolls already move it.
+// The last line for each height gives the least, the most and the middle of the rolls.
 // npm run look:rolls [-- --rolls 8]
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -46,7 +47,9 @@ await withModules(async (load) => {
     }
     const span = (key, digits) => {
       const v = rows.map((row) => row[key]).sort((a, b) => a - b);
-      return `${v[0].toFixed(digits)} to ${v[v.length - 1].toFixed(digits)}`;
+      // The middle of the rolls is the mean of the two middle ones when their count is even.
+      const middle = (v[Math.floor((v.length - 1) / 2)] + v[Math.ceil((v.length - 1) / 2)]) / 2;
+      return `${v[0].toFixed(digits)} to ${v[v.length - 1].toFixed(digits)}, middle ${middle.toFixed(digits === 0 ? 1 : digits)}`;
     };
     console.log(`rolls ${feet} ft over ${rolls} seeds: hang points ${span('hang', 0)} (floor ${floor}, ${rows.filter((row) => row.hang < floor).length} under it), widest place at ${span('where', 2)} of the height, widest ${span('widest', 3)} m, farthest ${span('far', 3)} m, lower edge ${span('edge', 3)}`);
   }
