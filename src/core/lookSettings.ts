@@ -138,6 +138,8 @@ export const lookSettings = {
       limbInside: [0.08, 0.35],
       skirtEdge: 0.176,
       hangOutside: 0.5,
+      /** How far inside the tips of the branches the strand's wire lies on this tree, in metres (the kit: pushed into the tree by a set depth). */
+      strandInset: 0.05,
       hangOnTwigs: true,
     },
     /** The bark of the limbs and the trunk: its two browns, how dark it is deep in the crown, how rough it is. */

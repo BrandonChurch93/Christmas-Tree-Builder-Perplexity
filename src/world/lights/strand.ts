@@ -4,6 +4,7 @@
 // STAND-IN: the wire follows the outline of the tree, not its branches. Phase 3 rests it on the grown branches
 // and lets it dip between them (kit/03-METHOD.md, The lights).
 import * as exact from '../../core/exact';
+import { lookSettings } from '../../core/lookSettings';
 import { stream } from '../../core/random';
 import { reachAt, type GrownTree } from '../tree/grow';
 
@@ -48,7 +49,9 @@ const STEPS = 4000;
 
 /** How far the wire is from the trunk at a height. */
 export function strandReach(tree: Pick<GrownTree, 'species' | 'height' | 'reach' | 'lowest'>, y: number): number {
-  return Math.max(NEAREST_TRUNK, reachAt(tree, y) - STRAND_INSET);
+  // The real Fraser fir, behind the look switch, has its own depth: its sprays are open and the balls hang at their tips.
+  const inset = tree.species === 'fraser' && lookSettings.fraser.real ? lookSettings.fraser.growth.strandInset : STRAND_INSET;
+  return Math.max(NEAREST_TRUNK, reachAt(tree, y) - inset);
 }
 
 /**

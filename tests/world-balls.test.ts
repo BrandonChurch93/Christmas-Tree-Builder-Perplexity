@@ -7,7 +7,8 @@
 // clear) and half face; the aim is half face over lens side of two thirds or more at both heights.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { setLook } from '../src/core/lookSettings';
+import { lookSettings, setLook } from '../src/core/lookSettings';
+import { bulbAt } from '../src/world/lights/strand';
 import { growTree, hangPoint, reachAt } from '../src/world/tree/grow';
 import { drawnTwigs } from '../src/world/tree/fraser';
 import { ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
@@ -121,6 +122,18 @@ describe('the balls a visitor sees in the first view', () => {
         if (facesOpen(twigs, camera.position, c, 0.03, middleOpen(twigs, camera.position, c)) >= 5) showing[band]! += 1;
       }
       console.log('@places', feet, 'hang points on the lens side by eighths of the reach from a half out', offered.join(' '), 'of them showing half a face', showing.join(' '), 'of them refused by the filling rule', refused.join(' '), 'by the wire of the lights alone', wired.join(' '));
+      // The bulbs of the lens's side: one is reached when the straight line from the camera to it passes no drawn twig
+      // nearer than a needle's reach.
+      let bulbsLens = 0;
+      let bulbsReached = 0;
+      const strand = around.strand;
+      for (let i = 0; strand && i < strand.count; i += 1) {
+        const b = bulbAt(strand, i);
+        if (b.x * camera.position[0] + b.z * camera.position[2] <= 0) continue;
+        bulbsLens += 1;
+        if (middleOpen(twigs, camera.position, [b.x, b.y, b.z])) bulbsReached += 1;
+      }
+      console.log('@bulbs', feet, 'strand depth', lookSettings.fraser.growth.strandInset, 'bulbs', strand ? strand.count : 0, 'lens side', bulbsLens, 'reached', bulbsReached);
       console.log('@balls', feet, 'hung', hung, 'lens side', lensSide, 'seen', seen, 'half face', halfFace, 'mean share of the reach', (outShare / Math.max(1, hung)).toFixed(2), 'balls by eighths of the reach from a half out', shares.join(' '), 'hang points', tree.hangCount);
       expect(lensSide).toBeLessThanOrEqual(hung);
       expect(seen).toBeLessThanOrEqual(lensSide);
