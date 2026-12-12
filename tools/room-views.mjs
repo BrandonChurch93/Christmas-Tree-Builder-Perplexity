@@ -118,15 +118,19 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         }, tries);
       }
       const started = Date.now();
-      const result = await cap.page.evaluate(({ v, size, tier, strand }) => {
+      const result = await cap.page.evaluate(({ v, size, tier, strand, windowed }) => {
         const api = window.__CTB;
         api.setFormat(size);
+        // With a size asked for (--size, the formats) the scene is told its window too, so that a view with no camera
+        // of its own is framed as the app frames it at that size. The study views at their own sizes keep the framing
+        // of the look unit's views of the same names, so that the two can still be laid over each other.
+        if (windowed) api.setWindow(size);
         api.setDiagnostic('final');
         api.setTheme('classic');
         if (v.design || strand) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}) });
         api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
         return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
-      }, { v, size, tier, strand });
+      }, { v, size, tier, strand, windowed: Boolean(sized) });
       const file = join(dir, `${v.id}.png`);
       await savePng(cap.page, file);
       const seconds = (Date.now() - started) / 1000;
