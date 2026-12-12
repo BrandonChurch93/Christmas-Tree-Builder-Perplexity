@@ -151,6 +151,12 @@ export interface LookTreeLight {
    * reads as 0 where no shot sets it).
    */
   wheelAmb: number;
+  /**
+   * The silver light the aluminum tree stands in, added alike to the red, the green and the blue of the light on
+   * its foil: 0 where the tree is green (the draft's `st.silver`, which its state is not born with and which it
+   * reads as 0 where no shot sets it).
+   */
+  silver: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -653,6 +659,13 @@ export const ORN_DIM = {
 export const WHEEL_AMB = { none: 0, by: { S14: 0.55, S15: 0.6, S16: 0.6 } } as const;
 
 /**
+ * The silver light the aluminum tree stands in, as the approved draft has it (film.js, `st.silver`): the value for
+ * each shot that sets it; in S14 from the aluminum tree's coming in alone (ALUMINUM_SWAP). `none` on every other
+ * frame: the draft's state is not born with the word and it reads it as 0 (film.js, `st.silver || 0`).
+ */
+export const SILVER = { none: 0, by: { S14: 0.25, S15: 0.55, S16: 0.7 } } as const;
+
+/**
  * The lift of the bulbs above their steady glow, as the approved draft has it (film.js, `st.boost`, less the 1 it
  * is born with): for each shot that sets it a `base` and what the shot's pulse adds (`more`); nothing on every
  * shot not named. The pulse of each shot is the one its spill rides (SPILL: the same bar, rate and step). S03: and
@@ -847,7 +860,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     cardSeconds: 0,
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1, fire: FIRE.born },
-    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase, halo: HALO.born, ornDim: ORN_DIM.born, wheelAmb: WHEEL_AMB.none },
+    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase, halo: HALO.born, ornDim: ORN_DIM.born, wheelAmb: WHEEL_AMB.none, silver: SILVER.none },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -1283,6 +1296,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       };
       // The colour wheel's light on the aluminum tree (WHEEL_AMB).
       look.treeLight.wheelAmb = onAluminum(WHEEL_AMB.by) ?? WHEEL_AMB.none;
+      // The silver light the aluminum tree stands in (SILVER).
+      look.treeLight.silver = onAluminum(SILVER.by) ?? SILVER.none;
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];

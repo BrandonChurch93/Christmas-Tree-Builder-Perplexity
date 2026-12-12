@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, SILVER, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -2047,6 +2047,50 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       for (let n = 0; n < 90; n += 1) expect(at(s14.startFrame + n), `frame ${n}`).toBe(0);
       for (let n = 90; n < s14.frames; n += 1) expect(at(s14.startFrame + n), `frame ${n}`).toBe(0.55);
       for (let f = shot('S15').startFrame; f < shot('S16').endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.6);
+      expect(at(shot('S16').endFrame)).toBe(0);
+    });
+  });
+
+  describe('the silver light the aluminum tree stands in (the draft\'s silver)', () => {
+    // The draft's own sums, word for word (film.js line 124 and 125, 130 and 133): in S14 on the fourth tree alone.
+    const silver: Record<string, (lt: number, t: number) => number> = {
+      S14: (lt) => { const i = Math.min(3, Math.floor(lt)); return i === 3 ? 0.25 : 0; },
+      S15: () => 0.55,
+      S16: () => 0.7,
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = SILVER.by;
+      expect(draftCase('S14')).toContain('const i = Math.min(3, Math.floor(lt));');
+      expect(ALUMINUM_SWAP.swap).toBe(3);
+      expect(draftCase('S14')).toContain(`if (i === 3) { st.master = 0; st.wheel = wheelCol(t); st.wheelAmb = ${WHEEL_AMB.by.S14}; st.silver = ${P.S14}; }`);
+      expect(draftCase('S15')).toContain(`st.silver = ${P.S15};`);
+      expect(draftCase('S16')).toContain(`st.silver = ${P.S16};`);
+      // No other shot of the draft sets it and no other line changes it, and the program's table has these shots and
+      // no other. The draft's state is not born with the word: where no shot sets it the draft reads it as 0, on
+      // the one line that reads it, and so does the program.
+      expect(draftCasesSetting('silver')).toEqual(Object.keys(silver));
+      expect(Object.keys(P)).toEqual(Object.keys(silver));
+      expect((draft.match(/st\.silver\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(silver).length);
+      expect(born('silver')).toBeNaN();
+      expect(draft).toContain('si = st.silver || 0;');
+      expect((draft.match(/st\.silver\b/g) ?? []).length).toBe(Object.keys(silver).length + 1);
+      expect(SILVER.none).toBe(0);
+      for (const code of Object.keys(silver)) expect(onDraftSeconds(code), code).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, and nothing on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.silver, silver, 0);
+    });
+
+    it('comes in with the aluminum tree, three seconds into S14, grows shot by shot, and is gone at the end of S16', () => {
+      const at = (f: number): number => lookAt(f).treeLight.silver;
+      const s14 = shot('S14');
+      // S14: nothing on the three green trees, a second each, 90 frames; 0.25 on the aluminum tree to the shot's end.
+      for (let n = 0; n < 90; n += 1) expect(at(s14.startFrame + n), `frame ${n}`).toBe(0);
+      for (let n = 90; n < s14.frames; n += 1) expect(at(s14.startFrame + n), `frame ${n}`).toBe(0.25);
+      for (let f = shot('S15').startFrame; f < shot('S15').endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.55);
+      for (let f = shot('S16').startFrame; f < shot('S16').endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.7);
       expect(at(shot('S16').endFrame)).toBe(0);
     });
   });
