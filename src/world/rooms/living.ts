@@ -20,6 +20,20 @@ import type { StandInRoom } from './standin';
 /** The level the scene hands to setLevel with the lamps out (roomLevel in src/scenes/blockout.ts): the lamps layer is 0 there. */
 export const LEVEL_LAMPS_OUT = lampsRule.out;
 
+/**
+ * What ready() says of the room's baked light: how many sheets were asked for, how many came and how many failed.
+ * came + failed is asked. The room draws by its baked light only when every sheet came (failed is 0 and asked is
+ * not); with a sheet failed it draws by its plain light, as it does where no sheet is asked for (asked is 0: the
+ * stand-in, Node, a plan the sheets were not baked from). ready() never rejects.
+ */
+export interface RoomLight {
+  readonly asked: number;
+  readonly came: number;
+  readonly failed: number;
+}
+/** The word where no sheet is asked for. */
+export const NO_ROOM_LIGHT: RoomLight = Object.freeze({ asked: 0, came: 0, failed: 0 });
+
 export interface LivingRoom extends StandInRoom {
   /** The layers as they stand: lamps, fire, window, tree. */
   layers(): { lamps: number; fire: number; window: number; tree: number };
@@ -848,15 +862,26 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const baked = { value: 0 };
   const sheets: Record<'fire' | 'tree' | 'lamps' | 'window', { value: THREE.Texture | null }> = { fire: { value: null }, tree: { value: null }, lamps: { value: null }, window: { value: null } };
   const textures: THREE.Texture[] = [];
-  // Settles when every light sheet has come or has failed; at once where none is asked for.
-  let lightSettled: () => void = () => {};
-  let lightReady: Promise<void> = Promise.resolve();
+  // Settles when every light sheet has come or has failed; at once where none is asked for. It says how many
+  // were asked for, came and failed, and it never rejects: a sheet that fails is counted, not thrown. A room
+  // taken down before its sheets came settles then, with the sheets still on their way counted as failed: it
+  // will not draw by them, and a sheet that comes later is let go at once.
+  let lightSettled: (word: RoomLight) => void = () => {};
+  let lightGone: () => void = () => {};
+  let gone = false;
+  let lightReady: Promise<RoomLight> = Promise.resolve(NO_ROOM_LIGHT);
   if (typeof document !== 'undefined' && lightKey(plan) === LIVING_LIGHT_KEY) {
-    lightReady = new Promise<void>((done) => { lightSettled = done; });
-    let waiting = 4;
-    const settle = (): void => {
-      waiting -= 1;
-      if (waiting === 0) lightSettled();
+    lightReady = new Promise<RoomLight>((done) => { lightSettled = done; });
+    const word = { asked: 4, came: 0, failed: 0 };
+    const settle = (came: boolean): void => {
+      if (came) word.came += 1;
+      else word.failed += 1;
+      if (word.came + word.failed === word.asked) lightSettled(Object.freeze({ ...word }));
+    };
+    lightGone = (): void => {
+      if (word.came + word.failed === word.asked) return;
+      word.failed = word.asked - word.came;
+      lightSettled(Object.freeze({ ...word }));
     };
     const loader = new THREE.TextureLoader();
     let left = 4;
@@ -865,6 +890,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     state.pending += 4;
     for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
       loader.load(`./world/rooms/${LIVING_LIGHT[name].file}`, (t) => {
+        if (gone) {
+          state.pending -= 1;
+          t.dispose();
+          return;
+        }
         t.colorSpace = THREE.NoColorSpace;
         t.minFilter = THREE.LinearFilter;
         t.magFilter = THREE.LinearFilter;
@@ -874,8 +904,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         left -= 1;
         state.pending -= 1;
         if (left === 0) baked.value = 1;
-        settle();
-      }, undefined, () => { state.pending -= 1; settle(); });
+        settle(true);
+      }, undefined, () => { state.pending -= 1; if (!gone) settle(false); });
     }
   }
   const shared = {
@@ -1858,6 +1888,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };
     },
     dispose() {
+      gone = true;
+      lightGone();
       takeFromPage(group);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();

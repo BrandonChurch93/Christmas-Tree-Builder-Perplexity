@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
@@ -6,7 +6,7 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
-import { buildLivingRoom, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt } from '../src/world/rooms/living';
+import { buildLivingRoom, type RoomLight, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -1154,8 +1154,105 @@ describe('the room turned about the trunk', () => {
     }
   });
 
-  it('says when it is ready: at once for the stand-in and for the real room where nothing loads', async () => {
-    await expect(buildStandInRoom(square).ready()).resolves.toBeUndefined();
-    await expect(buildLivingRoom(roomPlan('living')).ready()).resolves.toBeUndefined();
+  it('says when it is ready: at once for the stand-in and for the real room where nothing loads, with no sheet asked for', async () => {
+    const none: RoomLight = { asked: 0, came: 0, failed: 0 };
+    await expect(buildStandInRoom(square).ready()).resolves.toEqual(none);
+    await expect(buildLivingRoom(roomPlan('living')).ready()).resolves.toEqual(none);
+    expect(Object.isFrozen(await buildStandInRoom(square).ready())).toBe(true);
+    expect(Object.isFrozen(await buildLivingRoom(roomPlan('living')).ready())).toBe(true);
+  });
+
+  it('says a word on its baked light and never rejects: four sheets asked for; with one failed it says so and draws by its plain light', async () => {
+    // A page: the room asks for its sheets only where there is a document. The loader is stood in for, so no
+    // file is read: it hands a sheet over, or fails the sheets named, a moment later as a page would.
+    const page = globalThis as { __CTB_ROOM_LIGHT?: { pending: number }; __CTB_ROOM_UNIFORMS?: unknown };
+    const asked: string[] = [];
+    let failing: readonly string[] = [];
+    vi.stubGlobal('document', {});
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url, onLoad, _onProgress, onError) => {
+      asked.push(url);
+      const sheet = new THREE.Texture() as THREE.Texture<HTMLImageElement>;
+      queueMicrotask(() => {
+        if (failing.some((name) => url.includes(name))) onError?.(new Error(`no such sheet: ${url}`));
+        else onLoad?.(sheet);
+      });
+      return sheet;
+    });
+    try {
+      const bakedOf = (room: ReturnType<typeof buildLivingRoom>): number =>
+        ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uBaked!.value as number;
+      // Every sheet comes: four asked for, four come, the room draws by its baked light.
+      const whole = buildLivingRoom(roomPlan('living'));
+      expect(bakedOf(whole)).toBe(0);
+      await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      expect(asked.length).toBe(4);
+      expect(bakedOf(whole)).toBe(1);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      whole.dispose();
+      // One sheet fails: the wait still ends, with a word and no rejection, and the room keeps its plain light.
+      failing = ['fire'];
+      const short = buildLivingRoom(roomPlan('living'));
+      const word = await short.ready();
+      expect(word).toEqual({ asked: 4, came: 3, failed: 1 });
+      expect(word.came + word.failed).toBe(word.asked);
+      expect(bakedOf(short)).toBe(0);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      // Asked again it says the same, and no caller can change what the next one reads.
+      expect(Object.isFrozen(word)).toBe(true);
+      await expect(short.ready()).resolves.toEqual({ asked: 4, came: 3, failed: 1 });
+      short.dispose();
+      // Every sheet fails: still a word.
+      failing = ['.'];
+      const dark = buildLivingRoom(roomPlan('living'));
+      await expect(dark.ready()).resolves.toEqual({ asked: 4, came: 0, failed: 4 });
+      expect(bakedOf(dark)).toBe(0);
+      dark.dispose();
+      // A room taken down before its sheets came still settles, at once: no promise is left hanging, though the
+      // loader never answers. The sheets still on their way are counted as failed. One that comes late is let
+      // go and changes nothing; one that fails late changes nothing either.
+      const late: { sheet: THREE.Texture; come: () => void; fail: () => void }[] = [];
+      load.mockImplementation((_url, onLoad, _onProgress, onError) => {
+        const sheet = new THREE.Texture() as THREE.Texture<HTMLImageElement>;
+        late.push({ sheet, come: () => onLoad?.(sheet), fail: () => onError?.(new Error('late')) });
+        return sheet;
+      });
+      const early = buildLivingRoom(roomPlan('living'));
+      expect(late.length).toBe(4);
+      late[0]!.come();
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(3);
+      let settled = false;
+      void early.ready().then(() => { settled = true; });
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      early.dispose();
+      await expect(early.ready()).resolves.toEqual({ asked: 4, came: 1, failed: 3 });
+      expect(settled).toBe(true);
+      let letGo = 0;
+      late[1]!.sheet.addEventListener('dispose', () => { letGo += 1; });
+      late[1]!.come();
+      late[2]!.fail();
+      late[3]!.come();
+      expect(letGo).toBe(1);
+      expect(bakedOf(early)).toBe(0);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      await expect(early.ready()).resolves.toEqual({ asked: 4, came: 1, failed: 3 });
+      // A room taken down after every sheet came keeps its word.
+      whole.dispose();
+      await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      load.mockImplementation((url) => { asked.push(url); return new THREE.Texture() as THREE.Texture<HTMLImageElement>; });
+      // A plan the sheets were not baked from asks for none, on a page as in Node.
+      const before = asked.length;
+      const plan = roomPlan('living');
+      const moved = buildLivingRoom({ ...plan, tree: [plan.tree[0] + 0.5, plan.tree[1]] });
+      await expect(moved.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
+      expect(asked.length).toBe(before);
+      moved.dispose();
+    } finally {
+      load.mockRestore();
+      vi.unstubAllGlobals();
+      delete page.__CTB_ROOM_LIGHT;
+      delete page.__CTB_ROOM_UNIFORMS;
+    }
+    expect(typeof document).toBe('undefined');
   });
 });
