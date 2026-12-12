@@ -5,6 +5,8 @@
 // STAND-IN: sizes and places are read off the approved room pictures (S1e, S3, S4) by eye. Phase 3 and 4 build
 // the real sets on these plans and may move things to match the pictures.
 
+import { cos, sin } from '../../core/exact';
+
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = [
   'room-living', 'room-fire', 'window-snow', 'room-cabin', 'room-studio', 'colour-wheel', 'room-switches',
@@ -49,6 +51,11 @@ export interface RoomPlan {
   id: string;
   /** Where the trunk stands: x and z. */
   tree: [number, number];
+  /**
+   * The room's turn about the trunk, in degrees: the bearing of the hero's line of sight right of square to the back
+   * wall. The cameras are placed from the tree and are not turned: the room is. None, or 0, is a room seen square on.
+   */
+  turn?: number;
   floor: number;
   walls: number;
   ceiling: number;
@@ -64,26 +71,29 @@ export interface RoomPlan {
 const NIGHT = 0x1b2c52;
 
 export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
-  // S1e: a stone hearth with a fire at the left between dark bookshelves, the tree centre right,
-  // a window with blue snowfall right of the tree, a leather armchair at the front right, a rug.
+  // S1e, read off the picture in numbers: a corner view of two walls. On the back wall a stone chimney breast with a
+  // fire stands between dark bookcases; the tree stands in the corner at the right; the window with blue snowfall
+  // is on the right wall; a leather armchair stands under it toward the front, and a rug lies before the tree.
   living: {
     id: 'living',
-    tree: [3.55, 1.2],
+    tree: [4.5, 1.65],
+    // The lens of S1e looks into the corner 47.5 degrees right of square to the back wall (read off the picture).
+    turn: 47.5,
     floor: 0x47423d,
     walls: 0x8d8a85,
     ceiling: 0x9a9792,
-    openings: [{ name: 'window', wall: 'back', from: 4.35, to: 5.3, sill: 0.8, head: 2.3, view: NIGHT }],
+    openings: [{ name: 'window', wall: 'right', from: 2.2, to: 3.3, sill: 0.55, head: 2.3, view: NIGHT }],
     boxes: [
-      { name: 'bookshelf left', size: [0.9, 2.5, 0.4], at: [0.45, 1.25, 0.2], colour: 0x3a3835 },
-      { name: 'hearth', size: [1.5, 2.7, 0.5], at: [1.65, 1.35, 0.25], colour: 0x74706b },
-      { name: 'firebox', size: [0.75, 0.65, 0.04], at: [1.65, 0.5, 0.52], colour: 0x1c1a19 },
-      { name: 'fire', size: [0.5, 0.3, 0.04], at: [1.65, 0.38, 0.55], colour: 0xff8a3c, glow: 5, onSwitch: 0 },
-      { name: 'hearth slab', size: [1.8, 0.16, 0.55], at: [1.65, 0.08, 0.775], colour: 0x66625d },
-      { name: 'mantel', size: [1.6, 0.1, 0.22], at: [1.65, 1.38, 0.61], colour: 0x5a4c40 },
-      { name: 'bookshelf right', size: [0.45, 2.5, 0.38], at: [2.625, 1.25, 0.19], colour: 0x3a3835 },
-      { name: 'armchair', size: [0.95, 0.85, 0.9], at: [4.975, 0.425, 2.15], colour: 0x5d4b3f },
-      { name: 'rug', size: [2.6, 0.012, 1.7], at: [3.7, 0.006, 2.3], colour: 0x6b5852, flat: true },
-      { name: 'snowfall', size: [0.9, 1.45, 0.02], at: [4.825, 1.55, -0.2], colour: 0x9fb6de, glow: 0.22, onSwitch: 1 },
+      { name: 'bookshelf left', size: [2.74, 2.7, 0.4], at: [1.37, 1.35, 0.2], colour: 0x3a3835 },
+      { name: 'hearth', size: [1.76, 2.7, 0.52], at: [3.62, 1.35, 0.26], colour: 0x74706b },
+      { name: 'firebox', size: [1.2, 0.66, 0.04], at: [3.62, 0.55, 0.54], colour: 0x1c1a19 },
+      { name: 'fire', size: [0.6, 0.3, 0.04], at: [3.62, 0.42, 0.57], colour: 0xff8a3c, glow: 5, onSwitch: 0 },
+      { name: 'hearth slab', size: [1.78, 0.21, 0.48], at: [3.51, 0.105, 0.76], colour: 0x66625d },
+      { name: 'mantel', size: [1.84, 0.15, 0.22], at: [3.62, 1.335, 0.63], colour: 0x5a4c40 },
+      { name: 'bookshelf right', size: [0.95, 2.6, 0.38], at: [4.975, 1.3, 0.19], colour: 0x3a3835 },
+      { name: 'armchair', size: [0.9, 0.85, 0.9], at: [5.0, 0.425, 3.45], colour: 0x5d4b3f },
+      { name: 'rug', size: [2.54, 0.012, 1.6], at: [3.25, 0.006, 3.7], colour: 0x6b5852, flat: true },
+      { name: 'snowfall', size: [0.02, 1.7, 1.05], at: [5.7, 1.425, 2.75], colour: 0x9fb6de, glow: 0.22, onSwitch: 1 },
     ],
     switches: ['the fire glows in the firebox', 'a pale sheet stands outside the window'],
     treeLift: [0.06, 0],
@@ -140,9 +150,31 @@ export function roomPlan(id: string): RoomPlan {
   return ROOM_PLANS[id] ?? ROOM_PLANS.living!;
 }
 
-/** A box of a plan in world coordinates, where the trunk stands at x 0, z 0. */
-export function inWorld(plan: RoomPlan, at: V3): V3 {
+/** The room's turn about the trunk in radians, and its cosine and sine. */
+export function roomTurn(plan: RoomPlan): { angle: number; cos: number; sin: number } {
+  const angle = ((plan.turn ?? 0) * Math.PI) / 180;
+  return angle === 0 ? { angle: 0, cos: 1, sin: 0 } : { angle, cos: cos(angle), sin: sin(angle) };
+}
+
+/** A point of a plan measured from the trunk, before the room's turn: the room's own frame, x right, z to the front. */
+export function fromTrunk(plan: RoomPlan, at: Readonly<V3>): V3 {
   return [at[0] - plan.tree[0], at[1], at[2] - plan.tree[1]];
+}
+
+/**
+ * A point of a plan in world coordinates, where the trunk stands at x 0, z 0 and the room is turned about it so
+ * that the hero's line of sight runs straight down the world's z.
+ */
+export function inWorld(plan: RoomPlan, at: Readonly<V3>): V3 {
+  const [x, y, z] = fromTrunk(plan, at);
+  const { cos: c, sin: s } = roomTurn(plan);
+  return [x * c + z * s, y, z * c - x * s];
+}
+
+/** The other way: a point of the world in the plan's own measure, from the room's back left floor corner. */
+export function inPlan(plan: RoomPlan, at: Readonly<V3>): V3 {
+  const { cos: c, sin: s } = roomTurn(plan);
+  return [at[0] * c - at[2] * s + plan.tree[0], at[1], at[0] * s + at[2] * c + plan.tree[1]];
 }
 
 export interface WallPiece {

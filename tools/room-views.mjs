@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views]
+// Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
+// the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
+// design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
+// The cameras are in metres, the tree at the origin, y up. They do not follow the film's shots.
+// One browser, one view after the other. Writes a PNG a view and views.json beside them.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { openCapture, savePng, root } from './lib/browser.mjs';
+import { VIEWS as LOOK_VIEWS, staleDist } from './look-views.mjs';
+import { withModules } from './lib/load-ts.mjs';
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const cam = (position, target, fov, aperture = 0) => ({
+  position, target, fov, aperture,
+  focus: Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]),
+});
+const same = (id) => {
+  const v = LOOK_VIEWS.find((x) => x.id === id);
+  if (!v) throw new Error(`room:views: the look views have no view named ${id}`);
+  return { ...(v.design ? { design: v.design } : {}), ...(v.show ? { show: v.show } : {}), ...(v.camera ? { camera: v.camera } : {}), size: v.size };
+};
+const BARE = { lights: 0, ornaments: [], garland: null, gifts: 0 };
+
+// The cameras of the room's own views are written in the room's frame (from the trunk, x right, z to the front). The
+// room is turned about the trunk in the world (the plan's turn), so each is turned with it. With no turn nothing moves.
+// The hearth close follows the plan: it stands 3.4 m out from the breast's face at 1.3 m up and looks at the breast's
+// middle. Where the tree stands in front of the hearth it steps 1.4 m to the side away from the tree.
+const { hearthCamera, withRoom } = await withModules(async (load) => {
+  const { ROOM_PLANS, roomTurn } = await load('/src/world/rooms/plan.ts');
+  const plan = ROOM_PLANS.living;
+  const { cos: c, sin: s } = roomTurn(plan);
+  const turn = (p) => (c === 1 ? p : [p[0] * c + p[2] * s, p[1], p[2] * c - p[0] * s]);
+  const withRoom = (camera) => ({ ...camera, position: turn(camera.position), target: turn(camera.target) });
+  const hearth = plan.boxes.find((b) => b.name === 'hearth');
+  if (!hearth) throw new Error('room:views: the living room plan has no box named hearth');
+  const x = hearth.at[0] - plan.tree[0];
+  const z = hearth.at[2] + hearth.size[2] / 2 - plan.tree[1];
+  const near = Math.abs(x) < hearth.size[0] / 2 + 1;
+  const side = near ? (x <= 0 ? -1.4 : 1.4) : 0.2;
+  return { hearthCamera: withRoom(cam([x + side, 1.3, z + 3.4], [x, 1.25, z - 0.2], 44)), withRoom };
+});
+
+/**
+ * The fixed views: the approved picture each is set beside, the part of it (crop: left, top, right, bottom as shares)
+ * where the view is closer than the picture, the size, the design and the camera.
+ * The scene cannot leave the tree out, so the room alone is seen from beside the tree, looking away from it.
+ */
+export const VIEWS = [
+  // The lens read off S1e (the plan branch): it stands at the front left and looks into the corner where the tree stands.
+  { id: 'corner', key: 'S1e', ...same('hero'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e' },
+  { id: 'corner-out', key: 'S1-out', ...same('out'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e, lights out' },
+  { id: 'hero', key: 'S1e', ...same('hero'), note: 'the hero wide, the first view of the scene' },
+  { id: 'bare', key: 'S1-bare', ...same('bare'), note: 'the bare tree in the room' },
+  { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
+  { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
+  { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
+  { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: withRoom(cam([1.05, 1.5, 1.5], [1.275, 1.5, -1.2], 40)), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
+];
+
+if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
+  const only = arg('only', null)?.split(',');
+  const tier = arg('tier', 'preview');
+  const scale = Number(arg('scale', '1'));
+  const look = arg('look', 'fraser,room');
+  const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
+  mkdirSync(dir, { recursive: true });
+  const stale = staleDist();
+  if (stale) {
+    console.error(`room:views: dist/ is older than ${stale}. It would draw the last build, not the code as it is. Run npm run build first.`);
+    process.exit(1);
+  }
+  const record = [];
+  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
+  try {
+    for (const v of VIEWS) {
+      if (only && !only.includes(v.id)) continue;
+      const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
+      // The room's baked light sheets load after the page opens: wait until none is still on its way.
+      await cap.page.waitForFunction(() => !window.__CTB_ROOM_LIGHT || window.__CTB_ROOM_LIGHT.pending === 0, { timeout: 15000 }).catch(() => {});
+      const started = Date.now();
+      const result = await cap.page.evaluate(({ v, size, tier }) => {
+        const api = window.__CTB;
+        api.setFormat(size);
+        api.setDiagnostic('final');
+        api.setTheme('classic');
+        if (v.design) api.setDesign({ ...api.info().design, ...v.design });
+        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
+        return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+      }, { v, size, tier });
+      const file = join(dir, `${v.id}.png`);
+      await savePng(cap.page, file);
+      const seconds = (Date.now() - started) / 1000;
+      record.push({ id: v.id, key: v.key, note: v.note, look, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn });
+      console.log(`${v.id.padEnd(7)} beside ${v.key.padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
+    }
+  } finally {
+    await cap.close();
+  }
+  if (cap.errors.length) console.log('errors on the page:\n' + cap.errors.join('\n'));
+  writeFileSync(join(dir, 'views.json'), JSON.stringify(record, null, 1) + '\n');
+  if (cap.errors.length) process.exit(1);
+}
