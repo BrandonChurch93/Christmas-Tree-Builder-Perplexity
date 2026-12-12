@@ -1,5 +1,7 @@
 // The blockout: the scene built from a design, on stand-ins (kit/08-BUILD-ORDER.md, Phase 2).
 // Every part it draws is a stand-in from src/world/ and is named in `standIns`. Nothing here is the look.
+// One part is not a stand-in: the tree's stand, the look's own, drawn where no base is and only with the fir's look
+// switch on (./stand.ts).
 // It draws the tree and the snow on it, the strand's bulbs, the room, the ornaments a design carries, the garland, the
 // topper, the base and the gifts. Each is rebuilt only when what it is made from changes. A change of design that is handed in to be
 // played is drawn moment by moment, as src/scenes/playing.ts says: the scene is built from a moment, not from a design.
@@ -25,6 +27,7 @@ import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
+import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { pickAt, placeOf, type Sight } from './pointing';
 import { hiddenFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
@@ -375,6 +378,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const garland = slot<StandInPart & { count: number }>(turned);
   const topper = slot<StandInPart>(turned);
   const base = slot<StandInPart>(scene);
+  // The tree's stand, drawn only where no base is (./stand.ts): it stays on the floor while the tree turns.
+  const stand = slot<SceneStand>(scene);
   const gifts = slot<StandInPart & { count: number }>(scene);
   const swap = <T extends StandInPart>(s: Slot<T>, key: string, make: () => T | null): void => {
     if (s.key === key) return;
@@ -453,6 +458,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     // What stands on the floor takes the room's level, and a little from the tree while its bulbs are on.
     const floor = Math.min(1, level + (lit ? 0.1 : 0) + thrown);
     base.part?.setLevel(floor);
+    stand.part?.setLevel(floor);
     gifts.part?.setLevel(floor);
     for (const s of strands.values()) s.bulbs.setTime(time, s.motion, 1 + bulbLift);
   };
@@ -540,6 +546,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildStandInTopper(tree, tp.topper, tp.topperSize)));
     const bs = m.base;
     swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildStandInBase(tree, bs.base)));
+    // A tree with no base stands in its stand (with the fir's look switch on only): the stand goes when a base comes.
+    const standNow = standShown(bs);
+    swap(stand, `${treeKey}|${standNow ? 'stand' : 'none'}`, () => (standNow ? buildSceneStand(tree) : null));
     swap(gifts, `${treeKey}|${bs ? `${bs.base}|${bs.gifts}|${bs.paper}` : 'none'}`, () => {
       if (bs === null || bs.gifts <= 0) return null;
       const paper = cat.papers.find((q) => q[0] === bs.paper) ?? cat.papers[0]!;
@@ -551,7 +560,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     if (dipMaterial.opacity > 0 && dip.parent === null) scene.add(dip);
     if (dipMaterial.opacity <= 0 && dip.parent !== null) scene.remove(dip);
     light();
-    const dressing = [snow.part, ornaments.part, garland.part, topper.part, base.part, gifts.part];
+    const dressing = [snow.part, ornaments.part, garland.part, topper.part, base.part, stand.part, gifts.part];
     let bulbCount = 0;
     let bulbTriangles = 0;
     for (const s of strands.values()) {
@@ -840,7 +849,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       for (const s of strands.values()) s.bulbs.dispose();
       strands.clear();
       room?.dispose();
-      for (const s of [snow, ornaments, garland, topper, base, gifts]) s.part?.dispose();
+      for (const s of [snow, ornaments, garland, topper, base, stand, gifts]) s.part?.dispose();
       dip.geometry.dispose();
       dipMaterial.dispose();
       card?.dispose();
