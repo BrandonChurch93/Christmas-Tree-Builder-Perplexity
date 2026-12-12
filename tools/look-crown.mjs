@@ -27,6 +27,9 @@
 //          the whole picture's brightest twentieth and of its middle tenth. The tone curve is not undone, so the
 //          parts need not add up to the whole; both are printed.
 // palest   the mean colour of the palest 1 percent of the crown's box.
+// paper    the mean brightness of six boxes of bare paper (the lit floor in front of the stand, the floor at the left
+//          edge, the wall high and in the middle at both edges), and how many places of the half stand above 250.
+//          The boxes are placed for the 6 ft picture.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -251,6 +254,24 @@ try {
       }
     }
 
+    // The bare paper beside the tree: the mean brightness of six boxes that hold no crown, stand or cast shadow in
+    // either picture (the lit floor in front of the stand, the floor at the left edge, the wall high and in the
+    // middle at both edges), and how many places of the whole half stand above 250 on any channel.
+    function paperOf(name, left) {
+      const boxes = [['floor front', 246, 1040, 554, 1080], ['floor left', 25, 960, 148, 1070], ['wall upper left', 25, 74, 148, 246], ['wall middle left', 25, 430, 148, 600], ['wall upper right', 652, 74, 775, 246], ['wall middle right', 652, 430, 775, 600]];
+      const say = boxes.map(([label, bx0, by0, bx1, by1]) => {
+        const [x0, y0, x1, y1] = [bx0 + left, by0, bx1 + left, by1].map((v) => Math.round(v * k1600));
+        let sum = 0;
+        let n = 0;
+        for (let y = y0; y < Math.min(y1, H); y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); sum += 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; n += 1; }
+        return `${label} ${(sum / Math.max(1, n)).toFixed(1)}`;
+      });
+      let over = 0;
+      const [hx0, hx1] = [left + 4, left + 796].map((v) => Math.round(v * k1600));
+      for (let y = Math.round(30 * k1600); y < H; y += 1) for (let x = hx0; x < hx1; x += 1) { const p = at(x, y); if (Math.max(p[0], p[1], p[2]) > 250) over += 1; }
+      out.push(`paper  ${name}  ${say.join('; ')}; places above 250: ${over}`);
+    }
+
     function palestOf(name, box) {
       const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
       const green = [];
@@ -282,6 +303,8 @@ try {
     colourOf('ours', half + 2, [1030, 380, 1130, 700], [1021, 320, 1391, 788]);
     palestOf('T1  ', [221, 320, 591, 788]);
     palestOf('ours', [1021, 320, 1391, 788]);
+    paperOf('T1  ', 0);
+    paperOf('ours', 800);
     return out;
   }, { src: 'data:image/jpeg;base64,' + readFileSync(file).toString('base64'), termSrc });
   console.log(`look:crown ${file.slice(root.length + 1)}`);
