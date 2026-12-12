@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BURST, filmLookAt } from '../src/film/looks';
+import { BURST, STAR_RAYS, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -77,7 +77,67 @@ describe('the rays out of the tree on the drop (S11)', () => {
     for (let f = s11.startFrame + 1; f < s11.endFrame; f += 1) expect(lookAt(f).fx.burstTurn - lookAt(f - 1).fx.burstTurn, `frame ${f}`).toBeCloseTo(0.1 / fps, 12);
   });
 
-  it('are not drawn yet: no scene reads the value, so the picture is as it was', () => {
+});
+
+describe('the star\'s rays and its streak across the lens (S09)', () => {
+  const s09 = shot('S09');
+  /** The draft's `tb`: the seconds of a bar and a beat of the grid, both counted from 1. */
+  const tb = (bar: number, b = 1): number => ((bar - 1) * 4 + (b - 1)) * beat;
+  /** The draft's `smooth` (its util.js): 3u² − 2u³ of u held between 0 and 1. */
+  const smooth = (u: number): number => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    expect(draft).toContain('const tb = (bar, beat = 1) => ((bar - 1) * 4 + (beat - 1)) * BEAT;');
+    expect(draft).toContain(`const tau = t - tb(14, 3); st.starY`);
+    expect(draft).toContain(`st.starLit = tau < 0 ? 0 : smooth(tau / ${STAR_RAYS.rise}); st.starBurst = tau < 0 ? 0 : ${STAR_RAYS.burst} * Math.exp(-${STAR_RAYS.burstRate} * tau);`);
+    expect(draftCase('S09')).toContain(`st.fx = { star: ${STAR_RAYS.strength} };`);
+    // The drawing the values are for: the strength is the star's light times the shot's own measure, and the rays turn.
+    expect(draft).toContain('b = st.starBurst || 0, a = st.starLit * fx.star');
+    expect(draft).toContain(`${STAR_RAYS.turn} + t * ${STAR_RAYS.turnRate}`);
+    expect(readFileSync(new URL('../references/drafts/film-draft-02/src/util.js', import.meta.url), 'utf8')).toContain('export const smooth = (u) => { u = clamp(u); return u * u * (3 - 2 * u); };');
+    // The draft's moment the star lights, bar 14 beat 3, is the cut's cue: 13 bars and 2 beats in, 54 beats, 27 s.
+    expect(tb(14, 3)).toBe(27);
+    expect(s09.cues[1]!.do).toMatch(/^Star seats and lights/);
+    expect(s09.cues[1]!.frame / fps).toBe(tb(14, 3));
+  });
+
+  it('have a value at every frame of the film: the draft\'s from the frame the star seats to the end of S09, nothing on every other', () => {
+    const lit = s09.cues[1]!.frame;
+    expect(lit).toBeGreaterThan(s09.startFrame);
+    expect(lit).toBeLessThan(s09.endFrame);
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      expect([fx.star, fx.starBurst, fx.starTurn].every(Number.isFinite), `frame ${f}`).toBe(true);
+      if (f >= lit && f < s09.endFrame) {
+        // The draft's own sums, word for word, at the film's seconds.
+        const t = f / fps;
+        const tau = t - tb(14, 3);
+        expect(fx.star, `frame ${f}`).toBeCloseTo(smooth(tau / 0.1) * 1.5, 12);
+        expect(fx.starBurst, `frame ${f}`).toBeCloseTo(1.5 * Math.exp(-5 * tau), 12);
+        expect(fx.starTurn, `frame ${f}`).toBeCloseTo(0.26 + t * 0.22, 12);
+      } else {
+        expect([fx.star, fx.starBurst, fx.starTurn], `frame ${f}`).toEqual([0, 0, 0]);
+      }
+    }
+  });
+
+  it('come up as the star seats: the burst whole on that frame, the rays at their whole strength a tenth of a second on', () => {
+    const lit = s09.cues[1]!.frame;
+    // On the cue's own frame the rays have no strength yet and the burst is whole: 1.5.
+    expect(lookAt(lit).fx.star).toBe(0);
+    expect(lookAt(lit).fx.starBurst).toBeCloseTo(1.5, 12);
+    // A tenth of a second is 3 frames at 30 a second: from then on the rays hold 1.5.
+    expect(0.1 * fps).toBeCloseTo(3, 12);
+    for (let f = lit + 1; f < lit + 3; f += 1) { expect(lookAt(f).fx.star).toBeGreaterThan(lookAt(f - 1).fx.star); expect(lookAt(f).fx.star).toBeLessThan(1.5); }
+    for (let f = lit + 3; f < s09.endFrame; f += 1) expect(lookAt(f).fx.star, `frame ${f}`).toBeCloseTo(1.5, 12);
+    // The burst only dies away, and the star is on the tree on every frame that has rays.
+    for (let f = lit + 1; f < s09.endFrame; f += 1) expect(lookAt(f).fx.starBurst, `frame ${f}`).toBeLessThan(lookAt(f - 1).fx.starBurst);
+    for (let f = s09.startFrame; f < s09.endFrame; f += 1) expect(lookAt(f).topper, `frame ${f}`).toBe(lookAt(f).fx.starBurst > 0);
+  });
+});
+
+describe('the light over the picture', () => {
+  it('is not drawn yet: no scene reads the values, so the picture is as it was', () => {
     for (const file of ['blockout.ts', 'filmDriver.ts', 'photoPrint.ts', 'endCard.ts']) {
       expect(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8'), file).not.toMatch(/\.fx\b/);
     }

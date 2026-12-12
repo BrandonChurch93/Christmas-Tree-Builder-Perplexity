@@ -66,6 +66,7 @@ Each has its value at every frame in the look's `fx` (`src/film/looks.ts`, `Look
 
 | Shot | Frames | Cue | Value | What draws it today |
 | --- | --- | --- | --- | --- |
+| S09 | 810 to 839 | The star's rays and a streak across the lens: from the frame the star seats a strength that comes up to 1.5 in a tenth of a second, and a burst of 1.5 on that frame dying at rate 5; the rays stand turned 0.26 radians and turn on 0.22 a second of the film (`film.js` line 71 and line 102) | `fx.star`, `fx.starBurst`, `fx.starTurn` | Nothing. The draft draws a glow, two rings of 6 rays and a streak at the star (`film.js` line 246 to 248); its rays also shimmer, 0.86 + 0.14 sin(5.3 t), which is left to the drawing |
 | S11 | 960 to 1079 | Rays of light out of the tree on the drop: a strength of 0.6 dying at rate 2.3, with a pulse added on every beat after the first, 0.14 of 0.55 on a beat a cue lands on (frames 990, 1020, 1050) and 0.14 of 0.26 on a beat between, dying at rate 7; the rays stand turned 0.2 radians and turn on 0.1 a second (`film.js` line 114) | `fx.burst`, `fx.burstTurn` | Nothing. The draft draws a glow and 20 rays about the tree at 1.2 m up (`film.js` line 220, `fx.burst`) |
 
 ## Cues with no value yet, and nothing drawn
@@ -82,7 +83,6 @@ The draft draws each of these in its `drawFx` (`film.js`, about lines 193 to 260
 | S06 | 480 to 600 | The lights behind the ball shimmer as soft discs | no value yet | Nothing |
 | S07 | 600 to 712 | Every ornament lands with a small sparkle (`fx.pops`) | no value yet | Nothing |
 | S08 | 720 to 780 | A spark rides the garland's tip and a shimmer runs along the beads behind it; the garland is drawn on from the top | no value yet | Nothing; the garland shows whole |
-| S09 | 810 on | The star's rays and a streak across the lens (`fx.star`) | no value yet | Nothing |
 | S10 | 900 to 945 | A streak opens across the frame | no value yet | Nothing |
 | S13 | 1200, 1230, 1260, 1290 | A band of light wipes across the tree on each theme (`fx.wipe`) | no value yet | Nothing |
 | S14 | 1410 to 1440 | The aluminum tree sparkles in the wheel's colours (`fx.foil`) | no value yet | Nothing |

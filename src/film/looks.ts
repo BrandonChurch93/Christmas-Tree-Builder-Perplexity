@@ -92,6 +92,15 @@ export interface LookFx {
   burst: number;
   /** S11, the turn of those rays about the tree, in radians (the draft's `fx.burst.rot`). */
   burstTurn: number;
+  /**
+   * S09, the star's rays and the streak across the lens: their strength once the star is lit, 0 and up (the draft's
+   * `st.starLit * fx.star`).
+   */
+  star: number;
+  /** S09, the burst the rays and the streak open with as the star lights, dying away (the draft's `st.starBurst`). */
+  starBurst: number;
+  /** S09, the turn of the star's rays in radians, by the film's own seconds (the draft's `0.26 + t * 0.22`). */
+  starTurn: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -107,6 +116,14 @@ const decay = (age: number, rate: number): number => { const v = age >= 0 ? exac
  * rays stand turned by `turn` radians on the drop and turn on at `turnRate` radians a second.
  */
 export const BURST = { strength: 0.6, rate: 2.3, pulse: 0.14, strong: 0.55, weak: 0.26, pulseRate: 7, turn: 0.2, turnRate: 0.1 } as const;
+
+/**
+ * The star's rays and its streak across the lens, S09, as the approved draft has them (film.js, line 71 and case
+ * 'S09'): from the cue the star seats on they come up to `strength` in `rise` seconds, with a burst of `burst` on
+ * that cue dying at `burstRate` a second. The rays stand turned `turn` radians at the film's start and turn on at
+ * `turnRate` radians a second of the film.
+ */
+export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, turn: 0.26, turnRate: 0.22 } as const;
 
 /** How fast the photo's white flash dies away, a second: the approved Film Draft 02's own rate (its film.js). */
 export const PHOTO_FLASH_RATE = 9;
@@ -211,7 +228,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -291,6 +308,12 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.base = false;
       look.flash = 0.35 * decay(ageOf(1), 5);
       look.lift = 0.6 * decay(ageOf(1), 4);
+      // The star's rays and streak (STAR_RAYS): nothing until the star seats, then up in a tenth of a second.
+      if (ageOf(1) >= 0) {
+        look.fx.star = STAR_RAYS.strength * smooth(ageOf(1) / STAR_RAYS.rise);
+        look.fx.starBurst = STAR_RAYS.burst * exact.exp(-STAR_RAYS.burstRate * ageOf(1));
+        look.fx.starTurn = STAR_RAYS.turn + STAR_RAYS.turnRate * (shot.startFrame / fps + local);
+      }
       break;
     case 'S10':
       // The lights surge all through the bar of the riser, then every light goes out: one beat of black.
