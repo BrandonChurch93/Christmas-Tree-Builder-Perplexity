@@ -578,12 +578,20 @@ For Phase 4, with the finished interface:
    real rooms at the five sizes.
 3. Whether a seen hint for the tree's keys is wanted. Today the keys are said once at the
    focus and nothing is drawn for them but the marker.
-4. Eleven hover rules stand as the approved page wrote them, outside the `(hover:hover)` block
-   of `src/ui/ui.css` (the rail, a tile, a chip, a segment, the two foot buttons, the icon
-   buttons, the menu, the Start over row and tile). A phone browser can keep the control
-   last tapped drawn as hovered until the next tap. In the rail, on a tile, a chip and a
-   segment that control is the selected one, so nothing shows; on an icon button (undo,
-   redo, photo) and a foot button it can. Not read on a real phone.
+4. DONE in Phase 4 (d), Dec 12, 10:22 AM MT. The eleven hover rules the approved page wrote
+   bare (the rail, a tile, a chip, a segment, the two foot buttons, the icon buttons, the
+   menu, the Start over row and tile) each stand where they stood in `src/ui/ui.css`, inside
+   `@media (hover:hover)`. Check line: `node tools/ui-check.mjs --hover touch` and
+   `--hover mouse`. On the build before the change, by touch at the wide tablet's size
+   (1194 by 834, where the browser says no pointer can hover), the undo button stayed filled
+   rgba(244, 236, 221, 0.1) after a tap and the browser still held the pointer over it
+   (1 of 2, exit 1, 10:19 AM MT). With the change the browser still holds the pointer over
+   it and it is drawn as at rest; by the mouse at the laptop size the three controls read
+   are lighter under the pointer as before. The two foot buttons were drawn as at rest
+   after a tap on both builds: the panel's content is drawn anew at a press, so this
+   browser holds no pointer over the new button and the check has no teeth for them. A
+   phone and an upright tablet do not draw the two foot buttons at all. Not read on a real
+   phone.
 5. DONE in Phase 4 (a), Dec 12, 9:35 AM MT. Move and Duplicate stop waiting at any change
    of the design (a colour for the selected ornament, a look, a slider, undo, redo) and at
    a change of the step or into photo mode; the page says "Move is off." or "Duplicate is

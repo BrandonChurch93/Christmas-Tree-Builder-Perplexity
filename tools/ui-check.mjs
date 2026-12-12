@@ -1430,6 +1430,139 @@ async function noticeSeen() {
     await cap.close();
   }
 }
+// node tools/ui-check.mjs --hover runs only this (Phase 4, item d). A phone browser can keep the control last tapped
+// drawn as under the pointer until the next tap. Read on the built page in a context with a touch screen, where the
+// browser says no pointer can hover: after a tap an icon button and the two foot buttons are drawn as at rest. The
+// size is the wide tablet's: a phone and an upright tablet do not draw the two foot buttons at all. And by
+// the mouse at the laptop size the same three are still drawn lighter under the pointer. `--hover mouse` and
+// `--hover touch` run one half each, so that a line ends inside its time on a machine where a frame takes a second.
+async function hoverSeen(only = '') {
+  const name = 'the pointer over a control';
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.laptop[0], height: SIZES.laptop[1] }, mode: 'live' });
+  let context = null;
+  const errors = [...cap.errors];
+  try {
+    const CONTROLS = [
+      ['an icon button (undo)', '[data-a="undo"]'],
+      ['the quiet foot button', '#content .btn.sec'],
+      ['the gold foot button', '#content .btn.pri'],
+    ];
+    // What the rules for the pointer change on these three: the fill and the line.
+    const drawn = (page, selector) =>
+      page.evaluate((sel) => {
+        const el = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0);
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return { look: `${cs.backgroundColor} ${cs.borderTopColor}`, over: el.matches(':hover'), off: el.disabled === true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, selector);
+    // The browser hands a move or a tap to the page with a frame, and a frame here can take over a second: the wait is
+    // counted in the page's own frames, not in time. The 0.16 s the buttons take to change colour is switched off, so
+    // that what is read is where the colour ends.
+    const still = (page) => page.addStyleTag({ content: '*,*::before,*::after{transition:none !important}' });
+    const wait = (page, n = 3) =>
+      page.evaluate((frames) => new Promise((done) => { let left = frames; const f = () => (left-- > 0 ? requestAnimationFrame(f) : done()); f(); }), n);
+
+    // 1. By the mouse: the pointer over a control is still drawn.
+    let page = cap.page;
+    await loaderGone(page);
+    await still(page);
+    // The second step: every step after the first has the two foot buttons.
+    const second = (p) =>
+      p.evaluate(() => {
+        const r = document.querySelectorAll('#rail [data-a="step"]')[1].getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+    const byMouse = [];
+    const canHover = await page.evaluate(() => matchMedia('(hover:hover)').matches);
+    if (only !== 'touch') {
+      const at2 = await second(page);
+      await page.mouse.click(at2.x, at2.y);
+      await wait(page);
+      // Two changes, so undo has something to take back and stays in use after one press.
+      for (let i = 0; i < 2; i++) {
+        await page.click('#content .btn.sec');
+        await wait(page);
+      }
+    }
+    for (const [what, selector] of only === 'touch' ? [] : CONTROLS) {
+      await page.mouse.move(2, 2);
+      await wait(page);
+      const rest = await drawn(page, selector);
+      if (!rest) throw new Error(`no ${selector} on the page at the laptop size`);
+      await page.mouse.move(rest.x, rest.y);
+      await wait(page);
+      const over = await drawn(page, selector);
+      byMouse.push({ what, rest: rest.look, over: over.look, held: over.over });
+    }
+    await page.mouse.move(2, 2);
+    if (only !== 'touch')
+      check(
+        `${name}: by the mouse at the laptop size, where the browser says the pointer can hover, an icon button and the two foot buttons are drawn lighter under it`,
+        canHover && byMouse.every((b) => b.held && b.over !== b.rest),
+        `(hover:hover) ${canHover}; ${byMouse.map((b) => `${b.what}: at rest ${b.rest}, under the pointer ${b.over}${b.held ? '' : ' (the browser holds no pointer over it)'}`).join('; ')}`,
+      );
+    if (only === 'mouse') {
+      check(`${name}: the page raised no error`, errors.length === 0 && cap.errors.length === 0, [...errors, ...cap.errors].slice(0, 3).join(' | '));
+      return;
+    }
+
+    // 2. By touch: after a tap the control is drawn as at rest.
+    const address = page.url();
+    const browser = page.context().browser();
+    await page.close();
+    context = await browser.newContext({ viewport: { width: SIZES['tablet-landscape'][0], height: SIZES['tablet-landscape'][1] }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(address, { waitUntil: 'load' });
+    await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
+    await page.evaluate(() => window.__CTB.ready);
+    await loaderGone(page);
+    await still(page);
+    const tap = async (selector) => {
+      await page.evaluate((sel) => [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), selector);
+      await wait(page, 1);
+      const at = await drawn(page, selector);
+      if (!at) throw new Error(`no ${selector} on the page at the wide tablet's size`);
+      await page.touchscreen.tap(at.x, at.y);
+      await wait(page);
+      return at;
+    };
+    const says = await page.evaluate(() => ({ hover: matchMedia('(hover:hover)').matches, none: matchMedia('(hover:none)').matches, coarse: matchMedia('(pointer:coarse)').matches }));
+    const byTouch = [];
+    const at2t = await second(page);
+    await page.touchscreen.tap(at2t.x, at2t.y);
+    await wait(page);
+    // The rest of each is read before a finger has come near it. The quiet button twice first, as above.
+    const rests = {};
+    for (const [what, selector] of CONTROLS) rests[what] = (await drawn(page, selector))?.look ?? '';
+    for (let i = 0; i < 2; i++) await tap('#content .btn.sec');
+    for (const [what, selector] of CONTROLS) {
+      // The gold button opens the next step: it is read last, and the one read is the button that stands there after.
+      await tap(selector);
+      const after = await drawn(page, selector);
+      byTouch.push({ what, rest: rests[what], after: after?.look ?? 'gone', held: !!after?.over, off: !!after?.off });
+    }
+    check(
+      `${name}: by touch at the wide tablet's size, where the browser says no pointer can hover, an icon button and the two foot buttons are drawn as at rest after a tap`,
+      !says.hover && says.none && byTouch.every((b) => b.rest !== '' && b.after === b.rest && !b.off),
+      `(hover:hover) ${says.hover}, (hover:none) ${says.none}, (pointer:coarse) ${says.coarse}; ${byTouch.map((b) => `${b.what}: at rest ${b.rest}, after the tap ${b.after}${b.held ? ', and the browser still holds the pointer over it' : ', the browser holds no pointer over it'}`).join('; ')}`,
+    );
+    check(`${name}: the page raised no error`, errors.length === 0 && cap.errors.length === 0, [...errors, ...cap.errors].slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    if (context) await context.close();
+    await cap.close();
+  }
+}
+if (process.argv.includes('--hover')) {
+  const half = process.argv[process.argv.indexOf('--hover') + 1];
+  await hoverSeen(half === 'mouse' || half === 'touch' ? half : '');
+  finish();
+}
+
 if (process.argv.includes('--notice')) {
   await noticeSeen();
   finish();
