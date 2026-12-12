@@ -67,6 +67,7 @@ varying vec3 vN;
 varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
+uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
 uniform vec3 uLampAt[2];
@@ -238,7 +239,7 @@ void main() {
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
   lit += a * uTree; spec += s * uTree;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
-  spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uUp * uLamps + 0.25 * uFireCol * uFire * waver + uTreeCol * uTree);
+  spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
   int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
   if (piece >= 0) {
@@ -252,9 +253,11 @@ void main() {
     float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
-    lit = eF * eF * uSheetRange.x * uSheetGain.x * (uFireCol / max(uFireCol.r, 0.001)) * uFire * waver * rakeF
+    // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
+    float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
+    lit = eF * eF * uSheetRange.x * uSheetGain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + eT * eT * uSheetRange.y * uSheetGain.y * uTreeCol * uTree * rakeT
-      + eL * eL * uSheetRange.z * uSheetGain.z * uLamps * soft
+      + eL * eL * uSheetRange.z * uSheetGain.z * uSheetLampTint * uLamps * soft
       + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
     shade = 1.0;
   }
@@ -449,6 +452,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
+    uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
+    uSheetLampTint: { value: v3(set.baked.lampTint) },
+    uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
+    uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
     uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
@@ -459,6 +466,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRegSheet: { value: lightAt.regions.map((g) => new THREE.Vector2(g.sheet[0], g.sheet[1])) },
     uRegSize: { value: lightAt.regions.map((g) => new THREE.Vector2(longOf(g.u), longOf(g.v))) },
   };
+  // A study tool may try a value on the page before it is written into roomSettings.ts (tools/room-views.mjs, --set).
+  if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_UNIFORMS?: unknown }).__CTB_ROOM_UNIFORMS = shared;
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
@@ -529,6 +538,43 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     drawCalls += 1;
     return m;
   };
+  /** A box with its edges rounded off by r, added to a list of places and normals to be drawn as one mesh. */
+  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number): void => {
+    const rr = Math.min(r, 0.49 * (hi[0]! - lo[0]!), 0.49 * (hi[1]! - lo[1]!), 0.49 * (hi[2]! - lo[2]!));
+    const knots = (a: number): number[] => [lo[a]!, lo[a]! + 0.35 * rr, lo[a]! + 0.7 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.7 * rr, hi[a]! - 0.35 * rr, hi[a]!];
+    const point = (p: number[]): { at: number[]; nm: number[] } => {
+      const c = p.map((v, a) => Math.min(hi[a]! - rr, Math.max(lo[a]! + rr, v)));
+      const d = [p[0]! - c[0]!, p[1]! - c[1]!, p[2]! - c[2]!];
+      const l = Math.sqrt(d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!) || 1;
+      const nm = [d[0]! / l, d[1]! / l, d[2]! / l];
+      return { at: [c[0]! + nm[0]! * rr, c[1]! + nm[1]! * rr, c[2]! + nm[2]! * rr], nm };
+    };
+    for (let a = 0; a < 3; a++) {
+      const u = (a + 1) % 3;
+      const v = (a + 2) % 3;
+      const ku = knots(u);
+      const kv = knots(v);
+      for (const side of [0, 1]) {
+        for (let i = 0; i + 1 < ku.length; i++) {
+          for (let j = 0; j + 1 < kv.length; j++) {
+            const corner = (di: number, dj: number): { at: number[]; nm: number[] } => {
+              const p = [0, 0, 0];
+              p[a] = side ? hi[a]! : lo[a]!;
+              p[u] = ku[i + di]!;
+              p[v] = kv[j + dj]!;
+              return point(p);
+            };
+            // u, v, a run round in order, so the face looking out along a is wound u then v; the other side the other way.
+            const quad = side ? [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)] : [corner(0, 0), corner(0, 1), corner(1, 1), corner(1, 0)];
+            for (const k of [0, 1, 2, 0, 2, 3]) {
+              at.push(...fromTrunk(plan, quad[k]!.at as [number, number, number]));
+              normal.push(...quad[k]!.nm);
+            }
+          }
+        }
+      }
+    }
+  };
   const flush = (): void => {
     for (const [to, kinds] of gathered) {
       for (const [kind, list] of kinds) {
@@ -569,7 +615,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const [cx, cy] = stone.middle;
       const tall = relief * (0.6 + 0.8 * r(1));
       const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
-      const shade = 0.78 + 0.44 * r(3);
+      const shade = c.shade[0] + c.shade[1] * r(3);
       const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
       // The face is flat and leans a little its own way, so the fire catches each stone differently.
       const tx = c.tilt * (r(4) - 0.5);
@@ -805,12 +851,23 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, slabTop + 0.36, fb.back + 0.27]).rotation.y = 0.5;
       flames = g;
     } else if (b.name === 'armchair') {
-      // A seat, a back and two arms inside the plan's box.
-      const arm = 0.2;
-      span(g, 'leather', [lo[0]!, lo[1]! + 0.1, lo[2]!], [hi[0]!, lo[1]! + 0.42, hi[2]!]);
-      span(g, 'leather', [lo[0]! + arm, lo[1]! + 0.42, lo[2]!], [hi[0]! - arm, hi[1]!, lo[2]! + 0.22]);
-      span(g, 'leather', [lo[0]!, lo[1]! + 0.42, lo[2]!], [lo[0]! + arm, lo[1]! + 0.62, hi[2]!]);
-      span(g, 'leather', [hi[0]! - arm, lo[1]! + 0.42, lo[2]!], [hi[0]!, lo[1]! + 0.62, hi[2]!]);
+      // A club chair inside the plan's box, its back to the wall on the right and its seat open toward the room:
+      // feet, a base, a seat cushion, two rolled arms, a deep back, and a throw laid over the back.
+      const c = set.armchair;
+      const y = lo[1]!;
+      const at: number[] = [];
+      const normal: number[] = [];
+      for (const fx of [lo[0]! + 0.05, hi[0]! - 0.11]) for (const fz of [lo[2]! + 0.05, hi[2]! - 0.11]) span(g, 'darkPaint', [fx, y, fz], [fx + 0.06, y + c.foot, fz + 0.06]);
+      pillow(at, normal, [lo[0]! + 0.03, y + c.foot, lo[2]! + 0.02], [hi[0]! - 0.02, y + c.seat[0] + 0.03, hi[2]! - 0.02], 0.04);
+      pillow(at, normal, [lo[0]!, y + c.seat[0], lo[2]! + c.arm - 0.02], [hi[0]! - c.back + 0.04, y + c.seat[1], hi[2]! - c.arm + 0.02], c.round * 0.7);
+      pillow(at, normal, [lo[0]! + 0.03, y + c.foot + 0.04, lo[2]!], [hi[0]! - 0.02, y + c.armTop, lo[2]! + c.arm], c.round);
+      pillow(at, normal, [lo[0]! + 0.03, y + c.foot + 0.04, hi[2]! - c.arm], [hi[0]! - 0.02, y + c.armTop, hi[2]!], c.round);
+      pillow(at, normal, [hi[0]! - c.back, y + c.seat[0], lo[2]! + 0.08], [hi[0]!, hi[1]! - 0.02, hi[2]! - 0.08], c.round);
+      mesh(g, 'armchair leather', 'leather', at, normal);
+      const throwAt: number[] = [];
+      const throwNormal: number[] = [];
+      pillow(throwAt, throwNormal, [hi[0]! - c.back - 0.015, y + c.seat[1] + 0.06, lo[2]! + c.throw[0]], [hi[0]! - 0.03, hi[1]!, lo[2]! + c.throw[1]], c.round + 0.012);
+      mesh(g, 'armchair throw', 'linen', throwAt, throwNormal);
     } else if (b.name.startsWith('bookshelf')) {
       bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length);
     } else if (b.name === 'hearth slab') {
@@ -830,21 +887,28 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour);
 
   let fireOn = true;
+  // The fire burns low while the lamps are out, as the approved lights out picture has it.
+  const fireLow = set.layers.fire.lowWithLampsOut;
+  const setFire = (): void => {
+    fire.value = fireOn ? fireLow + (1 - fireLow) * lamps.value : 0;
+  };
   return {
     group,
     triangles,
     drawCalls,
     setSwitches(switches) {
       fireOn = switches[0];
-      fire.value = fireOn ? 1 : 0;
+      setFire();
       if (flames) flames.visible = fireOn;
       if (snow?.parent) snow.parent.visible = switches[1];
     },
     setLevel(level) {
       lamps.value = Math.min(1, Math.max(0, (level - LEVEL_LAMPS_OUT) / (1 - LEVEL_LAMPS_OUT)));
+      setFire();
     },
     setLamps(share) {
       lamps.value = pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
+      setFire();
     },
     piece(name) {
       return piecesOf(group, name);

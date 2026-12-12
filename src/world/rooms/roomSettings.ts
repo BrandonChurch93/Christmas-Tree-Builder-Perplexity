@@ -3,6 +3,7 @@
 // Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
 
 import { pow } from '../../core/exact';
+import type { StoneRule } from './fieldstone';
 
 export type Rgb = readonly [number, number, number];
 
@@ -52,29 +53,46 @@ export const roomSettings = {
     stone: {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
-      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.025 },
-      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 },
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.024, coursed: { height: [0.13, 0.23], width: [0.14, 0.52], joint: [0.02, 0.025], rough: 0.004, tall: 0.14 } } as StoneRule,
+      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
+      /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
+      shade: [0.62, 0.8] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
-      relief: 0.034,
+      relief: 0.042,
       reliefFlat: 0.012,
       bulge: 0.1,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
       edge: [0.004, 0.016],
       /** How much a stone's face leans its own way. */
-      tilt: 0.22,
+      tilt: 0.34,
       /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
-      jointDark: 0.4,
-      jointColour: [0.15, 0.13, 0.105] as Rgb,
+      jointDark: 0.22,
+      jointColour: [0.045, 0.04, 0.035] as Rgb,
       tones: [
-        [0.3, 0.285, 0.27], [0.34, 0.275, 0.2], [0.3, 0.19, 0.12], [0.21, 0.2, 0.19], [0.38, 0.33, 0.27], [0.26, 0.24, 0.2],
+        [0.305, 0.282, 0.215], [0.329, 0.27, 0.175], [0.268, 0.198, 0.125], [0.183, 0.172, 0.135],
+        [0.403, 0.354, 0.25], [0.232, 0.21, 0.15], [0.366, 0.348, 0.28], [0.146, 0.126, 0.09],
       ] as readonly Rgb[],
     },
+    /** The armchair, metres: the feet's height, the seat cushion from and to, the arms' width and top, the back's
+     * depth, how round its edges are, and where along the back the throw lies (from and to). */
+    armchair: { foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
     /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
     curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
-    baked: { gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 }, rake: 1 },
+    baked: {
+      /** How much of each baked layer the room takes. */
+      gain: { fire: 1.1, tree: 0.8, lamps: 0.15, window: 1.2 },
+      /** How much a stone's own lean changes the fire's and the tree's light on it. */
+      rake: 1,
+      /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
+      fireReach: [1.0, 2.4, 0.12] as [number, number, number],
+      /** The colour of the fire's baked light; none takes the fire layer's own colour at full red. */
+      fireColour: [1, 0.5, 0.2] as Rgb | null,
+      /** A tint on the lamps' baked light, which carries the lamps' own colours. */
+      lampTint: [1, 1.05, 1.3] as Rgb,
+    },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
     layers: {
       lamps: {
@@ -89,6 +107,8 @@ export const roomSettings = {
       fire: {
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
+        /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
+        lowWithLampsOut: 0.08,
         onBrick: 0.07,
         above: 0.26,
         behind: 0.08,
@@ -106,7 +126,7 @@ export const roomSettings = {
       tree: {
         /** The tree's glow, from this height on the trunk line. */
         height: 1.0,
-        colour: [0.75, 0.56, 0.3] as Rgb,
+        colour: [0.75, 0.57, 0.42] as Rgb,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
@@ -120,6 +140,8 @@ export const roomSettings = {
       floor: [0.062, 0.034, 0.02] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
       floorSheen: 0.09,
+      /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
+      floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
       board: 0.13,
       floorGloss: 0.8,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
@@ -130,8 +152,8 @@ export const roomSettings = {
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.07, 0.024, 0.011] as Rgb,
-      rug: [0.1, 0.03, 0.025] as Rgb,
-      rugBlue: [0.04, 0.06, 0.13] as Rgb,
+      rug: [0.3, 0.12, 0.09] as Rgb,
+      rugBlue: [0.08, 0.1, 0.17] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
       linen: [0.36, 0.32, 0.27] as Rgb,
     },

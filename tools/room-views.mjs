@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--set name=values;name=values]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -67,6 +67,9 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const tier = arg('tier', 'preview');
   const scale = Number(arg('scale', '1'));
   const look = arg('look', 'fraser,room');
+  // --set uSheetGain=1,0,0,0;uFireReach=1,2,0.1 tries values on the room's uniforms for this run only. What is kept
+  // is written into src/world/rooms/roomSettings.ts by hand.
+  const tries = (arg('set', '') || '').split(';').filter(Boolean).map((t) => { const [name, v] = t.split('='); return { name, values: v.split(',').map(Number) }; });
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
   const stale = staleDist();
@@ -82,6 +85,18 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
       const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
       // The room's baked light sheets load after the page opens: wait until none is still on its way.
       await cap.page.waitForFunction(() => !window.__CTB_ROOM_LIGHT || window.__CTB_ROOM_LIGHT.pending === 0, { timeout: 15000 }).catch(() => {});
+      if (tries.length) {
+        await cap.page.evaluate((tries) => {
+          const u = window.__CTB_ROOM_UNIFORMS;
+          if (!u) throw new Error('the room has no uniforms to set: is the switch on');
+          for (const t of tries) {
+            const at = u[t.name];
+            if (!at) throw new Error(`the room has no uniform named ${t.name}`);
+            if (typeof at.value === 'number') at.value = t.values[0];
+            else at.value.set(...t.values);
+          }
+        }, tries);
+      }
       const started = Date.now();
       const result = await cap.page.evaluate(({ v, size, tier }) => {
         const api = window.__CTB;
