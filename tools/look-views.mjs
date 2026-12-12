@@ -43,8 +43,8 @@ const STUDY_LAMPS = (() => {
 /**
  * The camera of m1: it finds the first red glass ball of the design the page shows, as the film finds its first
  * ornament (src/scenes/filmDriver.ts), but among the red glass balls it takes one whose hang point is under a drawn
- * twig between the skirt and the open top, on the side the room's lens sees, the one whose twig runs most nearly
- * across the view. It frames as M1 does: level with the cap of the ball, the twig across the upper part of the
+ * twig between the skirt and the open top, on the side the room's lens sees: the one with the clearest sight
+ * first, then the one whose twig runs most nearly across the view. It frames as M1 does: level with the cap of the ball, the twig across the upper part of the
  * picture, the hook under it, and the upper half of the ball.
  */
 async function firstBallCamera(look) {

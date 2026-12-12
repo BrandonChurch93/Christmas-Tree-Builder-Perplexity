@@ -1,7 +1,8 @@
 // The rule by which the close study of the first ball (m1, beside references/approved/M1.jpg) finds its ball and
 // stands its lens. Among the red glass balls of a design it takes those whose hang point is under a drawn twig,
-// between the skirt and the open top, on the side the room's lens sees and on an outer twig, the one whose twig
-// runs most nearly across the view first. The lens stands level with the cap of the ball, outside the crown.
+// between the skirt and the open top, on the side the room's lens sees and on an outer twig: the one with the
+// clearest sight first, and among equals the one whose twig runs most nearly across the view. The lens stands
+// level with the cap of the ball, outside the crown.
 // Nothing here draws: it reads the grown tree and its drawn twigs. The numbers are the look settings' firstBall.
 import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
@@ -82,7 +83,7 @@ export function inTheWay(twigs: Float32Array, camera: FirstBallCamera): number {
   return n / 10;
 }
 
-/** The balls m1 may take, the one whose twig runs most nearly across the view first. */
+/** The balls m1 may take: the one with the clearest sight first, and among equals the one whose twig runs most nearly across the view. */
 export function firstBallChoices<B extends { at: number; size: string }>(tree: GrownTree, twigs: Float32Array, balls: readonly B[]): FirstBallChoice<B>[] {
   const R = lookSettings.firstBall;
   const h = tree.height;
@@ -95,5 +96,6 @@ export function firstBallChoices<B extends { at: number; size: string }>(tree: G
       const t = nearestTwig(twigs, x.p).dir;
       return { ...x, turn: 0, across: 1 - Math.abs((t[0] * x.p.x) / r + (t[2] * x.p.z) / r), blocked: inTheWay(twigs, levelCamera(tree, x.p, x.o)) };
     })
-    .sort((a, b) => b.across - a.across);
+    // A clear sight first; among equals, the twig most nearly across the view.
+    .sort((a, b) => a.blocked - b.blocked || b.across - a.across);
 }

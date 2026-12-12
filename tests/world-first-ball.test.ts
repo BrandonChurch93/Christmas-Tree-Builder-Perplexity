@@ -1,6 +1,6 @@
 // The rule by which the close study of the first ball (m1) finds its ball and stands its lens
 // (src/world/study/firstBall.ts): only balls under a drawn twig, between the skirt and the open top, on the side
-// the room's lens sees and out in the crown; the twig most nearly across the view first; the lens level with the
+// the room's lens sees and out in the crown; a clear sight first, then the twig most nearly across the view; the lens level with the
 // cap of the ball, outside the crown, aiming at the hook.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
@@ -46,9 +46,16 @@ describe('how the close study finds its first ball', () => {
     }
   });
 
-  it('puts the twig most nearly across the view first', () => {
+  it('puts a clear sight first, and among equals the twig most nearly across the view', () => {
     const choices = firstBallChoices(tree, twigs, balls);
-    for (let i = 1; i < choices.length; i += 1) expect(choices[i]!.across).toBeLessThanOrEqual(choices[i - 1]!.across);
+    for (let i = 1; i < choices.length; i += 1) {
+      const before = choices[i - 1]!;
+      const now = choices[i]!;
+      expect(now.blocked).toBeGreaterThanOrEqual(before.blocked);
+      if (now.blocked === before.blocked) expect(now.across).toBeLessThanOrEqual(before.across);
+    }
+    // The first is never more in the way than any other it could have taken.
+    expect(choices[0]!.blocked).toBe(Math.min(...choices.map((c) => c.blocked)));
   });
 
   it('stands the lens level with the cap, outside the crown from the ball, aiming at the hook and near level', () => {
