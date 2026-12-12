@@ -134,7 +134,7 @@ if breast and mouth:
     boxes("fire", [((mid - 0.22, fy + 0.02, back + 0.1), (mid + 0.22, fy + 0.3, back + 0.28))], fire_mat)
 if slab:
     boxes("slab", [((slab[0][0] + IN, 0, slab[0][2]), (slab[1][0] - IN, slab[1][1] - IN, slab[1][2] - IN))], material("slab", STONE))
-TONE = {"mantel": (0.2, 0.12, 0.07), "armchair": (0.15, 0.07, 0.04)}
+TONE = {"mantel": (0.2, 0.12, 0.07), "armchair": (0.15, 0.07, 0.04), "wood stack": (0.3, 0.2, 0.11)}
 for b in room["boxes"]:
     if b["name"] in ("hearth", "firebox", "hearth slab"):
         continue

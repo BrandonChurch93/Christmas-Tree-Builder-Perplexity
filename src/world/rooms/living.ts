@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { fromTrunk, ROOM_SIZE, roomTurn, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
-import { pow } from '../../core/exact';
+import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { layFieldstone, type FaceRule } from './fieldstone';
 import { lightKey, lightSheet } from './lightSheet';
@@ -25,7 +25,7 @@ export interface LivingRoom extends StandInRoom {
   drawCalls: number;
 }
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -198,6 +198,9 @@ void main() {
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
     if (an.z > 0.6) albedo = mix(albedo, vec3(0.45, 0.3, 0.1), 0.7 * step(0.9, fract(p.y * 11.0 + vTint.r * 37.0)));
     gloss = 0.06; power = 20.0;
+  } else if (uKind == 15) {
+    // Fir sprigs: dark needles with paler tips.
+    albedo *= 0.5 + 1.1 * fbm(uv * vec2(60.0, 14.0));
   } else if (uKind == 12) {
     // Linen that hangs in folds.
     float fold = 0.5 + 0.5 * sin(uv.x * 85.0 + 1.2 * sin(uv.y * 2.3 + uv.x * 9.0));
@@ -503,7 +506,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour,
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -569,6 +572,37 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     triangles += at.length / 9;
     drawCalls += 1;
     return m;
+  };
+  // A straight round rod from one point of the plan to another, closed at both ends, added to a list of corners.
+  const rod = (at: number[], normal: number[], from: readonly number[], to: readonly number[], r: number, sides = 8): void => {
+    const d = [to[0]! - from[0]!, to[1]! - from[1]!, to[2]! - from[2]!];
+    const l = Math.sqrt(d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!) || 1;
+    const ax = [d[0]! / l, d[1]! / l, d[2]! / l];
+    const side = Math.abs(ax[1]!) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const cross = (a: number[], b: number[]): number[] => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+    let u = cross(side, ax);
+    const ul = Math.sqrt(u[0]! * u[0]! + u[1]! * u[1]! + u[2]! * u[2]!);
+    u = [u[0]! / ul, u[1]! / ul, u[2]! / ul];
+    const v = cross(ax, u);
+    const out = (i: number): number[] => {
+      const a = (i / sides) * 2 * Math.PI;
+      const c = cos(a);
+      const sn = sin(a);
+      return [u[0]! * c + v[0]! * sn, u[1]! * c + v[1]! * sn, u[2]! * c + v[2]! * sn];
+    };
+    const put = (base: readonly number[], o: number[], nm: number[]): void => {
+      at.push(...fromTrunk(plan, [base[0]! + o[0]! * r, base[1]! + o[1]! * r, base[2]! + o[2]! * r]));
+      normal.push(nm[0]!, nm[1]!, nm[2]!);
+    };
+    const back = [-ax[0]!, -ax[1]!, -ax[2]!];
+    for (let i = 0; i < sides; i++) {
+      const a = out(i);
+      const b = out(i + 1);
+      put(from, a, a); put(from, b, b); put(to, b, b);
+      put(from, a, a); put(to, b, b); put(to, a, a);
+      put(to, [0, 0, 0], ax); put(to, a, ax); put(to, b, ax);
+      put(from, [0, 0, 0], back); put(from, b, back); put(from, a, back);
+    }
   };
   /** A box with its edges rounded off by r, added to a list of places and normals to be drawn as one mesh. */
   const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number): void => {
@@ -997,19 +1031,107 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       layStones([hi[0]!, 0, hi[2]!], [0, 0, -1], [0, 1, 0], [1, 0, 0], hi[2]! - lo[2]!, hi[1]!, 24);
     } else {
       const kind: Kind = b.name === 'mantel' ? 'timber' : b.name === 'rug' ? 'rug' : 'darkPaint';
-      span(g, kind, lo, hi);
+      if (b.name === 'mantel') {
+        // A rough beam, a stand-in: its edges eased, and a few dark checks along its face.
+        const at: number[] = [];
+        const normal: number[] = [];
+        if (set.mantel.round > 0) {
+          pillow(at, normal, lo, hi, set.mantel.round);
+          mesh(g, 'mantel beam', 'timber', at, normal);
+        } else span(g, 'timber', lo, hi);
+        const long = hi[0]! - lo[0]!;
+        set.mantel.checks.forEach(([from, to, up]) => {
+          const y = lo[1]! + up * (hi[1]! - lo[1]!);
+          span(g, 'darkPaint', [lo[0]! + from * long, y - 0.002, hi[2]! - 0.004], [lo[0]! + to * long, y + 0.002, hi[2]! + 0.0015]);
+        });
+        // The garland, a stand-in: sprigs of fir along the beam's top, sagging toward its middle, with a tail at each end.
+        const gl = set.garland;
+        const fir: number[] = [];
+        const firNormal: number[] = [];
+        const sprig = (x: number, y: number, z: number, turn: number, lean: number, len: number): void => {
+          const dx = 0.5 * len * cos(turn) * 0.9;
+          const dz = 0.5 * len * sin(turn) * 0.35;
+          const dy = 0.5 * len * lean;
+          rod(fir, firNormal, [x - dx, y - dy, z - dz], [x + dx, y + dy, z + dz], gl.thick, 6);
+        };
+        for (let i = 0; i < gl.sprigs; i++) {
+          const f = (i + 0.5) / gl.sprigs;
+          const sag = gl.sag * 4 * f * (1 - f);
+          const j = ((i * 5) % 7) / 6 - 0.5;
+          const k = ((i * 3) % 5) / 4 - 0.5;
+          sprig(lo[0]! + f * long, hi[1]! + gl.thick * (1.2 + 1.6 * (k + 0.5)) - sag * 0.3, hi[2]! - 0.05 + sag + 0.03 * j, i * 2.4, 0.9 * k, gl.long * (0.75 + 0.5 * (j + 0.5)));
+        }
+        for (const [x, drop] of [[lo[0]! - 0.015, gl.tail[0]], [hi[0]! + 0.015, gl.tail[1]]] as const) {
+          if (fir.length === 0) break;
+          const n = Math.max(1, Math.round((3 * drop) / gl.long));
+          for (let i = 0; i < n; i++) {
+            const j = ((i * 5) % 7) / 6 - 0.5;
+            sprig(x + 0.03 * j, hi[1]! - (i + 0.5) * (drop / n), hi[2]! - 0.04 + 0.03 * (((i * 3) % 5) / 4 - 0.5), 1.57 + 3 * j, 2.2 + j, gl.long * 0.8);
+          }
+        }
+        if (fir.length > 0) mesh(g, 'garland', 'fir', fir, firNormal);
+      } else if (b.name !== 'wood stack' && b.name !== 'fire tools') span(g, kind, lo, hi);
+      if (b.name === 'wood stack') {
+        // Split logs laid one on another with their ends to the room, stand-ins: the plan's box is their outline.
+        const r = set.woodStack.log;
+        const wide = hi[0]! - lo[0]!;
+        const logs: number[] = [];
+        const logNormal: number[] = [];
+        let row = 0;
+        for (let y = lo[1]! + r; y + r <= hi[1]! + 0.001; y += r * 1.74, row++) {
+          const n = Math.floor(wide / (2 * r)) - row;
+          for (let i = 0; i < n; i++) {
+            const x = lo[0]! + wide / 2 + (i - (n - 1) / 2) * 2 * r;
+            const back = 0.03 * ((i * 3 + row) % 3);
+            rod(logs, logNormal, [x, y, lo[2]! + back * 0.5], [x, y, hi[2]! - back], r * (0.86 + 0.06 * ((i + row) % 3)), 9);
+          }
+        }
+        mesh(g, 'split logs', 'timber', logs, logNormal);
+      }
+      if (b.name === 'fire tools') {
+        // A stand with a poker, a shovel and a brush, stand-ins: the plan's box is their outline.
+        const mx = (lo[0]! + hi[0]!) / 2;
+        const mz = (lo[2]! + hi[2]!) / 2;
+        const half = (hi[0]! - lo[0]!) / 2;
+        const iron: number[] = [];
+        const ironNormal: number[] = [];
+        rod(iron, ironNormal, [mx, lo[1]!, mz], [mx, lo[1]! + 0.015, mz], half * 0.9, 12);
+        rod(iron, ironNormal, [mx, lo[1]!, mz], [mx, hi[1]!, mz], 0.007, 6);
+        rod(iron, ironNormal, [lo[0]! + 0.01, hi[1]! - 0.055, mz], [hi[0]! - 0.01, hi[1]! - 0.055, mz], 0.005, 6);
+        [-0.7, 0, 0.7].forEach((f, i) => {
+          const x = mx + f * half * 0.8;
+          const z = mz + 0.03 + (i === 1 ? 0.02 : 0);
+          rod(iron, ironNormal, [x, hi[1]! - 0.58, z], [x, hi[1]! - 0.06, z], 0.0045, 6);
+          if (i === 1) span(g, 'darkPaint', [x - 0.03, hi[1]! - 0.66, z - 0.004], [x + 0.03, hi[1]! - 0.58, z + 0.004]);
+          if (i === 2) rod(iron, ironNormal, [x, hi[1]! - 0.66, z], [x, hi[1]! - 0.58, z], 0.018, 8);
+        });
+        mesh(g, 'fire irons', 'darkPaint', iron, ironNormal);
+      }
       if (b.name === 'mantel' && set.candles.strength > 0) {
         // Four candles, stand-ins: a pale stick of wax each and a small flame. Their light on the stone is a rule
         // in the room's shader, not in the bake.
         const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(...set.candles.flame) });
         materials.push(lit);
+        const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(...set.candles.glassColour), transparent: true, opacity: set.candles.glass[2], depthWrite: false });
+        materials.push(glass);
+        const glassAt: number[] = [];
+        const glassNormal: number[] = [];
         for (const c of candleAt) {
           const top = hi[1]!;
           const tall = c.y - top - 0.03;
           add(g, round, surface('linen'), [0.022, tall, 0.022], [c.x, top + tall / 2, c.z]);
           const flameOf = add(g, round, lit, [0.008, 0.035, 0.008], [c.x, c.y, c.z]);
           candleFlames.push(flameOf);
+          rod(glassAt, glassNormal, [c.x, top, c.z], [c.x, top + set.candles.glass[1], c.z], set.candles.glass[0], 14);
         }
+        const panes = new THREE.BufferGeometry();
+        panes.setAttribute('position', new THREE.Float32BufferAttribute(glassAt, 3));
+        geometries.push(panes);
+        const glasses = new THREE.Mesh(panes, glass);
+        glasses.name = 'candle glass';
+        g.add(glasses);
+        triangles += glassAt.length / 9;
+        drawCalls += 1;
       }
     }
   }

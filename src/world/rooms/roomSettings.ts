@@ -166,7 +166,7 @@ export const roomSettings = {
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.07, 0.024, 0.011] as Rgb,
-      rug: [0.3, 0.12, 0.09] as Rgb,
+      rug: [0.26, 0.15, 0.125] as Rgb,
       rugBlue: [0.08, 0.1, 0.17] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
       linen: [0.36, 0.32, 0.27] as Rgb,
@@ -222,7 +222,19 @@ export const roomSettings = {
       reach: 0.3,
       colour: [1.0, 0.55, 0.2] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
+      /** The glass round a candle: its radius, its height, how much of it shows (0 to 1); and its colour. */
+      glass: [0.042, 0.2, 0.07] as [number, number, number],
+      glassColour: [0.9, 0.8, 0.6] as Rgb,
     },
+    /** The mantel, a rough beam (stand-in): how round its edges are, metres; its checks, each from and to along the
+     * beam and how far up its face, as shares. */
+    mantel: { round: 0.014, checks: [[0.06, 0.2, 0.3], [0.31, 0.52, 0.62], [0.6, 0.7, 0.25], [0.74, 0.93, 0.7], [0.4, 0.47, 0.85]] as [number, number, number][] },
+    /** The garland on the mantel (stand-in): how many sprigs, a sprig's thickness and length, how far it sags out
+     * over the beam's front at its middle, how far the tail hangs at the left end and at the right (the right one
+     * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
+    garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
+    /** The wood stack (stand-in): a log's radius, metres. */
+    woodStack: { log: 0.05 },
   },
 } as const;
 
