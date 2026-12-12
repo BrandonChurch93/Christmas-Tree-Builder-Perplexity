@@ -13,7 +13,7 @@ import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
 import { buildTree, type BuiltTree } from '../world/tree/build';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
-import { roomPlan } from '../world/rooms/plan';
+import { ROOM_SIZE, roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
@@ -119,15 +119,27 @@ export function firstFrame(treeHeight: number, size: WindowSize | null = null, p
   return (free ? frameTree(size.width, size.height, treeHeight, free) : frameTree(size.width, size.height, treeHeight)).camera;
 }
 
+/** The visitor's camera stays this far under the ceiling of the room's plan (ROOM_SIZE.height, one for every room), in metres. */
+export const VIEW_UNDER_CEILING = 0.1;
+
 /** A view from the frame it starts from: the visitor's tilt and closeness, with that frame's lens and shift kept. */
 export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): FramedCamera {
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
   const eye = first.target[1];
   const aim = aimFrom(eye, treeHeight, view);
-  const dist = back + (nearestFrom(eye, treeHeight, aim) - back) * view.closer;
-  const across = first.target[0] * (dist / back);
   const tilt = (view.tilt * Math.PI) / 180;
+  const rise = Math.sin(tilt);
+  // The arc is held under the ceiling: where the camera would pass VIEW_UNDER_CEILING under it, it comes in toward
+  // the height it looks at until it stands at that height and no farther. It does not slide along its line of sight
+  // to the letter: the trunk line keeps its place across the picture, as when the view comes closer, so the point
+  // looked at moves sideways with the camera, by 7.3 mm at the most, and the cap takes 0.78 percent of the distance
+  // at the most (tests/view.test.ts states both). The least of two distances that both run without a jump,
+  // so the view does not jump as the tilt passes it. Looking level or up, the camera is at the aim's height or under it.
+  const asked = back + (nearestFrom(eye, treeHeight, aim) - back) * view.closer;
+  const dist = rise > 0 ? Math.min(asked, (ROOM_SIZE.height - VIEW_UNDER_CEILING - aim) / rise) : asked;
+  // Held in by the cap as when it comes closer: the trunk line keeps its place across the picture.
+  const across = first.target[0] * (dist / back);
   return { position: [across, aim + dist * Math.sin(tilt), dist * Math.cos(tilt)], target: [across, aim, 0], fov: first.fov, aperture: 0, focus: dist, shift: first.shift };
 }
 
