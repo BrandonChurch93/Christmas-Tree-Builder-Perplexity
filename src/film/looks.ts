@@ -84,6 +84,23 @@ export interface FilmLook {
    * value at every frame, 0 where the cue is not on; the drawing is the post chain's, in its own time.
    */
   fx: LookFx;
+  /**
+   * How strong the room's own standing lights are on this frame, each a multiplier of the light as the room has
+   * it: 1 where the approved draft leaves it be. The standing lights are the rooms builder's and the look's to
+   * draw; nothing reads these yet (cut/LIGHT-CUES.md).
+   */
+  roomLight: LookRoomLight;
+}
+
+/** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
+export interface LookRoomLight {
+  /** The shafts of light through the window, the moon's: 1 as the room has them, 0 out (the draft's `st.shaft`). */
+  shafts: number;
+  /**
+   * How hard the tree's light lands on the walls and the floor: 1 as the room has it, more on a pulse (the draft's
+   * `st.spill`). The draft lands it on its room times 0.7 and 0.3 of its bulbs' own boost; that is the drawing's.
+   */
+  spill: number;
 }
 
 /** The named values of the light over the picture. Each is the approved Film Draft 02's own (its film.js, `st.fx`). */
@@ -113,15 +130,15 @@ export interface LookFx {
   /** S13, where that band stands across the tree, 0 at its left to 1 at its right (the draft's `fx.wipe.u`). */
   wipeAt: number;
   /**
-   * S15 and S16, the colour wheel's colour as red, green and blue from 0 to 1 (the draft's `st.wheel`); black where
-   * the wheel is not in the shot.
+   * The aluminum tree of S14, S15 and S16: the colour wheel's colour as red, green and blue from 0 to 1 (the
+   * draft's `st.wheel`); black where the wheel is not in the shot.
    */
   wheel: [number, number, number];
   /** S15, the flare of the wheel's beam as the whip pan lands, over its standing strength of 1 (the draft's `st.beam - 1`). */
   beamFlare: number;
   /** S15, the glow and the streak at the colour wheel, with the streaks at the two spots above (the draft's `fx.wheelFlare`). */
   wheelFlare: number;
-  /** S15, the sparkle of the foil needles over the whole tree: its strength (the draft's `fx.foil`). */
+  /** The aluminum tree of S14 and S15, the sparkle of the foil needles over the whole tree: its strength (the draft's `fx.foil`). */
   foil: number;
   /** S16, the glints that run along the foil needles of the close-up: their strength (the draft's `fx.foilMacro`). */
   foilMacro: number;
@@ -135,11 +152,78 @@ export interface LookFx {
    * ornament's own flash, which the drawing gives it (the draft's `fx.glints`).
    */
   glints: number;
+  /** S01 and S02, the dust that drifts in the air before the lens: its strength (the draft's `fx.dust`). */
+  dust: number;
+  /** S01, the band of firelight that crosses the needles: its strength (the draft's `a * sin(pi u)`). */
+  sweep: number;
+  /** S01, where that band stands across the frame, 0 before it comes in at the left to 1 gone at the right (the draft's `fx.sweep.u`). */
+  sweepAt: number;
+  /**
+   * The spark that leads a thing up or down the tree as it comes on: 'chase' in S03, at the head of the string of
+   * lights as it lights, 'garland' in S08, at the tip of the garland as it is drawn on with a shimmer along the
+   * beads behind it; null where there is none (the draft's `fx.head`).
+   */
+  head: 'chase' | 'garland' | null;
+  /**
+   * Where that spark stands: the share of the string lit, or of the garland drawn, 0 to 1 (the draft's `st.chase`
+   * and `st.garland`, kept between 0 and 1). The draft draws no spark at 0, nor at the garland's end once it is whole.
+   */
+  headAt: number;
+  /**
+   * A soft pool of warm light that leaks into the lens from beyond the frame's edge, or in S10 floods its middle:
+   * its strength, 0 where there is none (the draft's `fx.leak`, its last number). The draft draws it a little
+   * stronger or weaker with the fire's flicker; that is the drawing's.
+   */
+  leak: number;
+  /** Where the pool's middle stands, as shares of the frame's width and height from its top left; it may lie outside the frame. */
+  leakAt: readonly [number, number];
+  /** The pool's radius, as a share of the frame's height. */
+  leakRadius: number;
+  /** The pool's colour: red, green, blue from 0 to 1. */
+  leakColour: readonly [number, number, number];
+  /** S10, the streak that opens across the frame as the lights surge: its strength (the draft's `fx.streaks`, its last number). */
+  streak: number;
+  /** That streak's length, as a share of the frame's width. */
+  streakLength: number;
+  /** That streak's thickness, as a share of the frame's height. */
+  streakThick: number;
+  /**
+   * S06 and S19, the glint off the glass of the red ball, with a short streak through it: its strength (the
+   * draft's `fx.ballGlint.a`). The draft draws it on the ball's upper left, only while the ball is in the frame.
+   */
+  ballGlint: number;
+  /** That glint's radius, as a share of the frame's height (the draft's `fx.ballGlint.r`, of its 540 px). */
+  ballGlintRadius: number;
+  /**
+   * S04, the star of light on the bulb in the close-up, with a streak through it: 1 as each bulb's cut lands,
+   * dying away until the next (the draft's `fx.bulbStar.a`). The draft draws it on the one bulb in the frame.
+   */
+  bulbStar: number;
+  /** That star's radius at its strongest, as a share of the frame's height (the draft's `fx.bulbStar.r`, of its 540 px). */
+  bulbStarRadius: number;
+  /** That star's colour, one for each bulb: red, green, blue from 0 to 1. */
+  bulbStarColour: readonly [number, number, number];
+  /**
+   * S17, the cabin's stove flaring through the lens: its strength (the draft's `fx.stove`). The draft multiplies it
+   * by the stove's own flicker and draws it only while the stove is in the frame; those are the drawing's.
+   */
+  stove: number;
+  /**
+   * S18, the sparkle of the snow on the needles: how much snow lies, 0 bare to 1 heavy, eased in as each level
+   * lands (the draft's `fx.snow.level`). The draft sparkles only the snow that has landed.
+   */
+  snowLevel: number;
+  /** S18, the burst of sparkle as each level of snow lands: 1 on the cut, dying away (the draft's `fx.snow.burst`). */
+  snowBurst: number;
+  /** S18, how fast the sparkle shimmers: 1, and slow for the hush on the last beat (the draft's `fx.snow.rate`). */
+  snowRate: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 - 2 * k); };
 const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
+/** Slow at both ends, as the draft's `easeInOut` (its util.js): 4 u cubed to the middle, then the same turned round. */
+const easeInOut = (x: number): number => { const u = clamp01(x); const v = -2 * u + 2; return u < 0.5 ? 4 * u * u * u : 1 - (v * v * v) / 2; };
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
 
@@ -185,6 +269,121 @@ export const FIRE_FLARE = { by: { S02: 0.9, S03: 0.6, S05: 0.4, S07: 0.5, S11: 1
  * film's seconds; that is the drawing's.
  */
 export const GLINTS = { by: { S08: 0.5, S11: 0.7, S12: 1, S13: 0.4, S14: 0.4, S17: 0.6 }, s14Trees: 3 } as const;
+
+/** The dust that drifts in the air in the first two shots, as the approved draft has it (film.js, `dust:`): its strength in each. */
+export const DUST = { S01: 1.7, S02: 0.5 } as const;
+
+/**
+ * The band of firelight that crosses the needles in S01, as the approved draft has it (film.js, case 'S01' and the
+ * line of `fx.sweep`): it comes in at the left `from` seconds into the shot and crosses the frame in `seconds`, at
+ * `strength` where it is strongest, half way over, in `colour` (red, green, blue from 0 to 1).
+ */
+export const SWEEP = { from: 1.5, seconds: 2.1, strength: 0.26, colour: [1, 0.78, 0.5] } as const;
+
+/**
+ * The two sparks that lead, as the approved draft has them (film.js, `st.chase`, `st.garland` and `fx.head`): the
+ * chase of S03 climbs the string in `chaseSeconds`, running `chaseLead` times as fast as that so it is at the top
+ * a little before the bar; the garland of S08 is drawn on in `garlandSeconds`, slow at both ends.
+ */
+export const HEADS = { chaseSeconds: 2, chaseLead: 1.06, garlandSeconds: 1.85 } as const;
+
+/**
+ * The pools of warm light that leak into the lens, as the approved draft has them (film.js, `leak:` in cases
+ * 'S01', 'S06' and 'S10'), in the pixels of the draft's own `frame`: where each pool's middle stands, its radius,
+ * its colour (red, green, blue from 0 to 1) and its strength. S01's stands off the bottom left, the fire's side.
+ * S06's stands off the top right and grows by `seat` as the ball seats `seatAfter` seconds into the shot, dying
+ * at `seatRate`. S10's floods the middle of the frame with the riser (RISER).
+ */
+export const LEAKS = {
+  frame: [960, 540],
+  S01: { at: [-60, 450], radius: 560, colour: [1, 0.55, 0.22], strength: 0.27 },
+  S06: { at: [1040, 60], radius: 460, colour: [1, 0.68, 0.38], strength: 0.1, seat: 0.1, seatAfter: 1, seatRate: 4.5 },
+  S10: { at: [480, 290], radius: 820, colour: [1, 0.8, 0.5], strength: 0.3 },
+} as const;
+
+/**
+ * S10, the bar of the riser, as the approved draft has it (film.js, case 'S10'): from bar `fromBar` the surge
+ * rises as the square of the seconds over `seconds`, the light flickers by `flicker` at `flickerRate` radians a
+ * second of the film, and the leak and the streak go out over the last `outSeconds` before `outAt` seconds into
+ * the shot, where every light goes out.
+ */
+export const RISER = { fromBar: 16, seconds: 1.5, flicker: 0.1, flickerRate: 31, outAt: 3.5, outSeconds: 2 / 30 } as const;
+
+/**
+ * S10, the streak that opens across the frame with the riser, as the approved draft has it (film.js, `streaks:`
+ * in case 'S10'), in the pixels of the draft's frame (LEAKS.frame): its middle, its length and thickness before
+ * the surge and how much the surge adds to each, its colour and its strength.
+ */
+export const STREAK = { at: [480, 300], length: 300, lengthMore: 760, thick: 7, thickMore: 9, colour: [1, 0.86, 0.6], strength: 0.5 } as const;
+
+/**
+ * The glint off the glass of the red ball, as the approved draft has it (film.js, `ballGlint:` in cases 'S06' and
+ * 'S19'), its radius in the pixels of the draft's frame (LEAKS.frame). In S06 it stands at `strength` and grows by
+ * `seat` in strength and `radiusSeat` in radius as the ball seats, by the same seat as the leak's (LEAKS.S06,
+ * `seatAfter` and `seatRate`). In S19 it starts at `strength` and is gone, smoothly, `over` of the way through
+ * the shot, as the lens pulls back from the ball.
+ */
+export const BALL_GLINT = {
+  S06: { strength: 0.3, seat: 0.9, radius: 20, radiusSeat: 46 },
+  S19: { strength: 0.45, over: 0.45, radius: 30 },
+} as const;
+
+/**
+ * S04, the star of light on each bulb as its cut lands, as the approved draft has it (film.js, `bulbStar:` in case
+ * 'S04'): a bulb `every` half second, four of them, each star dying at `rate` from its cut, with the colour and
+ * the radius (in the pixels of the draft's frame, LEAKS.frame) the draft gives each bulb in turn.
+ */
+export const BULB_STAR = {
+  every: 0.5,
+  rate: 7,
+  colours: [[1, 0.8, 0.5], [1, 0.3, 0.2], [1, 0.84, 0.56], [1, 0.66, 0.26]],
+  radii: [70, 120, 110, 120],
+} as const;
+
+/** The cabin's stove flaring through the lens, as the approved draft has it (film.js, `stove:`): its strength in the one shot that has it. */
+export const STOVE = { S17: 0.8 } as const;
+
+/**
+ * S18, the sparkle of the snow, as the approved draft has it (film.js, `snow:` in case 'S18'): a level `every`
+ * half second, bare, then `dusting`, then `heavy`, each eased in over `ease` seconds with a burst of sparkle
+ * dying at `burstRate`; the shimmer runs at `rate` and at `hushRate` from `hushAfter` seconds into the shot.
+ */
+export const SNOW_SPARKLE = { every: 0.5, dusting: 0.45, heavy: 1, ease: 0.1, burstRate: 5, rate: 1, hushRate: 0.3, hushAfter: 1.5 } as const;
+
+/**
+ * The shafts of light through the window, as the approved draft has them (film.js, `st.shaft`): their strength
+ * shot by shot, as a multiplier of the room's own; 1 on every shot not named. In S19 they rise from `s19From` to
+ * `s19To` as the room's lamps go down (LAMPS_DOWN), and at the end of S10 they go out with every light (RISER).
+ */
+export const SHAFTS = { by: { S02: 1.3, S11: 1.2, S12: 1.2, S17: 1.4, S18: 1.3, S20: 1.6 }, s19From: 1.1, s19To: 1.6 } as const;
+
+/**
+ * How hard the tree's light lands on the room, as the approved draft has it (film.js, `st.spill`): for each shot
+ * that sets it a `base` and what a pulse adds (`more`), the pulse dying at `rate` a second; 1 on every shot not
+ * named. S03: the pulse as every bulb comes on, on bar `bar`. S05: a pulse on each colour, one `every` half
+ * second. S07: a pulse as each group of ornaments lands, one `every` quarter second and, from bar `fastBar`, one
+ * `everyFast` eighth, dying at `rateFast`. S08: a pulse on the shot's first frame and one `second` seconds in.
+ * S09: the pulse as the star lights, on bar `bar` beat `beat`. S10: the surge of the riser (RISER). S11: `drop` on
+ * the drop dying at `dropRate`, and `pulse` times the beat's pulse of BURST. S12: a pulse on every beat. S13: a
+ * pulse on each theme, one a second. S14: a pulse `after` seconds into the second and the third tree, as its
+ * lights are back up. S17: a pulse `after` seconds in. S19: from `from` to `to` as the lamps go down (LAMPS_DOWN),
+ * times the breath (BREATH). S20: `base` times the breath.
+ */
+export const SPILL = {
+  S03: { base: 1.15, more: 1, rate: 4.5, bar: 6 },
+  S05: { base: 1.3, more: 0.8, rate: 7, every: 0.5 },
+  S07: { base: 1.1, more: 0.45, rate: 9, every: 0.25, fastBar: 12, everyFast: 0.125, rateFast: 14 },
+  S08: { base: 1.1, more: 0.4, rate: 6, second: 1 },
+  S09: { base: 1.1, more: 1.1, rate: 4.5, bar: 14, beat: 3 },
+  S10: { base: 1.1, more: 0.9 },
+  S11: { base: 1.25, drop: 1.7, dropRate: 3.5, pulse: 1.4 },
+  S12: { base: 1.3, more: 0.6, rate: 7 },
+  S13: { base: 1.3, more: 1, rate: 6 },
+  S14: { base: 1.3, more: 0.8, rate: 6, after: 0.5 },
+  S17: { base: 1.5, more: 0.8, rate: 4, after: 0.2 },
+  S19: { from: 1.1, to: 1.45 },
+  S20: { base: 1.45 },
+} as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -233,6 +432,13 @@ export function wheelColour(seconds: number): [number, number, number] {
  * a second; the foil sparkles at `foil`, the star's rays stand at `star` and the wheel's own glow at `wheelFlare`.
  */
 export const STUDIO_WIDE = { beamFlare: 0.9, beamAfter: 0.2, beamRate: 4, foil: 1.4, star: 1, wheelFlare: 1 } as const;
+
+/**
+ * The aluminum tree as it comes in at the end of S14, as the approved draft has it (film.js, case 'S14', `i === 3`):
+ * from the swap numbered `swap`, the first tree being 0, the foil sparkles at `foil` in the wheel's colour of the
+ * frame, and the ornaments' glints are gone (GLINTS).
+ */
+export const ALUMINUM_SWAP = { swap: 3, foil: 1 } as const;
 
 /**
  * The close-up of the foil needles, S16, as the approved draft has it (film.js, case 'S16'): glints run along the
@@ -343,7 +549,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0 },
+    roomLight: { shafts: 1, spill: 1 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -373,9 +580,14 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // Picture fades in from black over the first half of the way to the focus cue.
       bare();
       look.dark = 1 - smooth(local / Math.max(1e-6, gapAfter(0) / 2));
+      // Dust in the air, and the band of firelight that crosses the needles (DUST, SWEEP).
+      look.fx.dust = DUST.S01;
+      look.fx.sweepAt = clamp01((local - SWEEP.from) / SWEEP.seconds);
+      look.fx.sweep = SWEEP.strength * exact.sin(Math.PI * look.fx.sweepAt);
       break;
     case 'S02':
       bare();
+      look.fx.dust = DUST.S02;
       break;
     case 'S03':
       // The first bulb lights and the chase climbs to the top by the second cue; every bulb pulses there; then twinkle.
@@ -383,6 +595,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.strands = [{ colour: null, from: 0, to: clamp01(Math.max(0.0025, ageOf(0) / Math.max(1e-6, gapAfter(0)))) }];
       look.lift = 0.8 * decay(ageOf(1), 5);
       if (ageOf(2) >= 0) look.motion = 'twinkle';
+      // The spark at the head of the chase, until the chase is at the top on the second cue (HEADS).
+      if (ageOf(1) < 0) {
+        look.fx.head = 'chase';
+        look.fx.headAt = clamp01((local / HEADS.chaseSeconds) * HEADS.chaseLead);
+      }
       break;
     case 'S04':
       // One bulb style a cue, each flaring as its cut lands.
@@ -427,6 +644,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     case 'S08':
       look.topper = false;
       look.base = false;
+      // The spark at the garland's tip as it is drawn on, and the shimmer behind it (HEADS).
+      look.fx.head = 'garland';
+      look.fx.headAt = easeInOut(local / HEADS.garlandSeconds);
       break;
     case 'S09':
       // The star seats and lights on the second cue, with a pulse through the tree.
@@ -488,6 +708,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       shot.cues.forEach((c, i) => { if (named[i] && at(c) <= local + 1e-9) { swaps += 1; since = local - at(c); look.species = named[i]!; } });
       look.turn = 15 * local + 180 * Math.max(0, swaps) + (swaps > 0 ? 180 * (easeOut(since / 0.35) - 1) : 0);
       look.strands = [{ colour: null, from: 0, to: swaps > 0 ? clamp01(Math.max(0.0025, since / 0.6)) : 1 }];
+      if (swaps >= ALUMINUM_SWAP.swap) {
+        // The aluminum tree: its foil sparkles in the wheel's colour, which turns by the film's seconds (ALUMINUM_SWAP).
+        look.fx.wheel = wheelColour(shot.startFrame / fps + local);
+        look.fx.foil = ALUMINUM_SWAP.foil;
+      }
       break;
     }
     case 'S15':
@@ -584,9 +809,101 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     // The fireplace's flare through the lens (FIRE_FLARE).
     const flare = (FIRE_FLARE.by as Record<string, number>)[shot.code];
     if (flare !== undefined) look.fx.fire = shot.code === 'S19' ? flare + FIRE_FLARE.s19Lamps * lampsDown : flare;
+    // The pools of warm light that leak into the lens, and the streak of the riser (LEAKS, RISER, STREAK).
+    if (shot.code === 'S01' || shot.code === 'S06' || shot.code === 'S10') {
+      const pool = LEAKS[shot.code];
+      look.fx.leakAt = [pool.at[0] / LEAKS.frame[0], pool.at[1] / LEAKS.frame[1]];
+      look.fx.leakRadius = pool.radius / LEAKS.frame[1];
+      look.fx.leakColour = pool.colour;
+      look.fx.leak = pool.strength;
+      if (shot.code === 'S06') look.fx.leak = LEAKS.S06.strength + LEAKS.S06.seat * hitAt(LEAKS.S06.seatAfter, LEAKS.S06.seatRate);
+      if (shot.code === 'S10') {
+        const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds);
+        const surge = rise * rise;
+        const flicker = 1 - RISER.flicker + RISER.flicker * exact.sin(now * RISER.flickerRate);
+        const out = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+        look.fx.leak = LEAKS.S10.strength * surge * flicker * out;
+        look.fx.streak = STREAK.strength * surge * flicker * out;
+        look.fx.streakLength = (STREAK.length + STREAK.lengthMore * surge) / LEAKS.frame[0];
+        look.fx.streakThick = (STREAK.thick + STREAK.thickMore * surge) / LEAKS.frame[1];
+      }
+    }
+    // The glint off the glass of the red ball (BALL_GLINT).
+    if (shot.code === 'S06') {
+      const seat = hitAt(LEAKS.S06.seatAfter, LEAKS.S06.seatRate);
+      look.fx.ballGlint = BALL_GLINT.S06.strength + BALL_GLINT.S06.seat * seat;
+      look.fx.ballGlintRadius = (BALL_GLINT.S06.radius + BALL_GLINT.S06.radiusSeat * seat) / LEAKS.frame[1];
+    }
+    if (shot.code === 'S19') {
+      look.fx.ballGlint = BALL_GLINT.S19.strength * (1 - smooth(local / length / BALL_GLINT.S19.over));
+      look.fx.ballGlintRadius = BALL_GLINT.S19.radius / LEAKS.frame[1];
+    }
+    // The star of light on each bulb of S04 as its cut lands (BULB_STAR).
+    if (shot.code === 'S04') {
+      const bulb = Math.min(BULB_STAR.radii.length - 1, Math.floor(local / BULB_STAR.every));
+      look.fx.bulbStar = exact.exp(-(local - bulb * BULB_STAR.every) * BULB_STAR.rate);
+      look.fx.bulbStarRadius = BULB_STAR.radii[bulb]! / LEAKS.frame[1];
+      look.fx.bulbStarColour = BULB_STAR.colours[bulb]!;
+    }
+    // The cabin's stove through the lens (STOVE).
+    if (shot.code === 'S17') look.fx.stove = STOVE.S17;
+    // The sparkle of the snow in S18 (SNOW_SPARKLE).
+    if (shot.code === 'S18') {
+      const { every, dusting, heavy, ease, burstRate, rate, hushRate, hushAfter } = SNOW_SPARKLE;
+      look.fx.snowLevel = local < every ? 0 : local < 2 * every ? dusting * smooth((local - every) / ease) : dusting + (heavy - dusting) * smooth((local - 2 * every) / ease);
+      look.fx.snowBurst = hitAt(every, burstRate) + hitAt(2 * every, burstRate);
+      look.fx.snowRate = local < hushAfter ? rate : hushRate;
+    }
+    // The shafts of light through the window (SHAFTS).
+    const shafts = (SHAFTS.by as Record<string, number>)[shot.code];
+    if (shafts !== undefined) look.roomLight.shafts = shafts;
+    if (shot.code === 'S19') look.roomLight.shafts = SHAFTS.s19From + (SHAFTS.s19To - SHAFTS.s19From) * lampsDown;
+    if (shot.code === 'S10') look.roomLight.shafts = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+    // How hard the tree's light lands on the room (SPILL), by the draft's own sum for each shot.
+    {
+      const P = SPILL;
+      /** A pulse that starts at a second of the film and dies at a rate (the draft's `hit`, on its `t`). */
+      const since = (after: number, rate: number): number => (now < after - 1e-9 ? 0 : exact.exp(-(now - after) * rate));
+      /** S13 and S14: which of the four themes or trees, one a second. */
+      const part = Math.min(3, Math.floor(local));
+      let spill: number | null = null;
+      switch (shot.code) {
+        case 'S03': spill = P.S03.base + P.S03.more * since(barBeat(P.S03.bar, 1), P.S03.rate); break;
+        case 'S05': spill = P.S05.base + P.S05.more * exact.exp(-(local - Math.min(3, Math.floor(local / P.S05.every)) * P.S05.every) * P.S05.rate); break;
+        case 'S07': {
+          const start = shot.startFrame / fps;
+          const fast = barBeat(P.S07.fastBar, 1);
+          const last = now < fast ? start + Math.floor((now - start) / P.S07.every) * P.S07.every : fast + Math.floor((now - fast) / P.S07.everyFast) * P.S07.everyFast;
+          spill = P.S07.base + P.S07.more * exact.exp(-(now - last) * (now < fast ? P.S07.rate : P.S07.rateFast));
+          break;
+        }
+        case 'S08': spill = P.S08.base + P.S08.more * (hitAt(0, P.S08.rate) + hitAt(P.S08.second, P.S08.rate)); break;
+        case 'S09': { const lit = now - barBeat(P.S09.bar, P.S09.beat); spill = P.S09.base + P.S09.more * (lit < 0 ? 0 : exact.exp(-lit * P.S09.rate)); break; }
+        case 'S10': { const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds); spill = P.S10.base + P.S10.more * rise * rise; break; }
+        case 'S11': spill = P.S11.base + P.S11.drop * exact.exp(-local * P.S11.dropRate) + P.S11.pulse * beatPulse; break;
+        case 'S12': spill = P.S12.base + P.S12.more * exact.exp(-((local / beat + 1e-6) % 1) * beat * P.S12.rate); break;
+        case 'S13': spill = P.S13.base + P.S13.more * exact.exp(-(local - part) * P.S13.rate); break;
+        case 'S14': { const into = local - part; spill = P.S14.base + P.S14.more * (part > 0 && part < 3 && into >= P.S14.after - 1e-9 ? exact.exp(-(into - P.S14.after) * P.S14.rate) : 0); break; }
+        case 'S17': spill = P.S17.base + P.S17.more * hitAt(P.S17.after, P.S17.rate); break;
+        case 'S19': spill = (P.S19.from + (P.S19.to - P.S19.from) * lampsDown) * breath; break;
+        case 'S20': spill = P.S20.base * breath; break;
+        default: break;
+      }
+      if (spill !== null) look.roomLight.spill = spill;
+    }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
     if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
+  }
+  // From the photo on the picture is held, and the light over it and the room's lights with it: the draft asks for its
+  // whole state at the photo's own second from there to the film's end (film.js, `tg = SNAP` and `state(tg)`).
+  if (look.heldAt !== null && shot.startFrame / fps + local > look.heldAt + 1e-9) {
+    const s20 = timeline.shots.find((x) => x.code === 'S20');
+    if (s20) {
+      const photo = shotLook(timeline, s20, look.heldAt - s20.startFrame / fps, config, look.heldAt);
+      look.fx = photo.fx;
+      look.roomLight = photo.roomLight;
+    }
   }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
   const filmNow = look.heldAt ?? seconds ?? shot.startFrame / fps + local;
