@@ -146,7 +146,7 @@ void main() {
  * The spray: a stem that comes in from the left and its end twig, which parts into three shoots, flat as a fir
  * spray is. Each line is one twig: where it starts (metres), the way it points, its length.
  */
-const SPRAY: readonly (readonly [number, number, number, number, number, number, number])[] = [
+export const SPRAY: readonly (readonly [number, number, number, number, number, number, number])[] = [
   [-0.23, 0, 0.002, 1, 0.01, -0.02, 0.115],
   [-0.115, 0.001, 0, 1, 0.02, 0.03, 0.115],
 ];

@@ -189,6 +189,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
     const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
     for (const v of wanted) if (v.find) v.camera = camera;
     console.log(`m1 finds ${JSON.stringify(found)}`);
+    console.log(`m1 lens at ${camera.position.map((v) => v.toFixed(3)).join(',')} looking at ${camera.target.map((v) => v.toFixed(3)).join(',')}, ${camera.fov} degrees`);
   }
   // One page for the designed scene and one for each study, opened one after the other.
   const pages = [...new Set(wanted.map((v) => v.study ?? ''))];
