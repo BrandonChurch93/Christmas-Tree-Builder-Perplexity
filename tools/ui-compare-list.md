@@ -310,6 +310,60 @@ the tree in the middle and the window at the right.
    its brightest pixel; the words under the number (13 to 14.3 px) 7.94 and 7.79; the foot
    line (13 to 15.1 px) 7.64 and 6.77. All above 4.5 to 1.
 
+## The desktop and the phone read again (MEASURED Dec 12, 3:17 AM to 3:39 AM MT, build ad93dc7)
+
+`node tools/ui-compare.mjs` on UI-D1 to UI-D12 and UI-P1 to UI-P11, five lines, each exit 0.
+Parts that differ: D1 7 of 61, D2 12 of 66, D3 16 of 75, D4 11 of 75, D5 15 of 83, D6 9 of
+67, D7 7 of 67, D8 7 of 67, D9 11 of 67, D10 12 of 67, D11 9 of 67, D12 7 of 24; P1 6 of 41,
+P2 3 of 43, P3 7 of 49, P4 7 of 49, P5 8 of 50, P6 5 of 44, P7 3 of 41, P8 3 of 44, P9 5 of
+42, P10 5 of 42, P11 8 of 24. Most are the names only one page has (see the last section)
+and the known differences by name: the hint 60.5 to 61.6 px left on the desktop (the trunk,
+the film builder's), the ring 32.5 against 47.3 px on UI-D5, 7.5 ft on UI-D9, the thumbs.
+
+The three largest left at the desktop, largest first:
+
+1. UI-D12, photo mode in Wide: a corner mark of the guide ran through the line under the
+   look's name. A fault of the interface, in since the name went to the approved place
+   (38cd5c2). The guide has the frame's own shape, 16 to 9: 1525.3 by 858 at 197.3, 94. The
+   approved marks stand by the window's edge whatever the frame: a box of 1744 by 868 at
+   88, 88, about 2 to 1. So our foot left mark stood at x 197 to 198, y 924 to 952, and the
+   name's line lay at x 112 to 429, y 920 to 936. The same on the laptop: the mark at x 110
+   to 111, y 740 to 771, the words from x 91, y 697 to 751. Not on the tablets or the phone.
+   MENDED 3:39 AM MT in `src/ui/mount.ts` and `src/ui/photo.ts`: where a mark's line would
+   run through the words at the approved place, the name stands inside the guide, as in
+   the frames the approved pictures do not show. The check line (`node tools/ui-check.mjs
+   --caption`, "no line of the guide's corner marks runs through the look's name") was red
+   on the build before the mend (3 of 4, exit 1, desktop and laptop named) and holds after
+   it (4 of 4, exit 0, 15 states). After the mend the name stands 109.3 px right and 4 px
+   up of the approved place on the desktop, 40.8 px right and 2.6 px up on the laptop; on
+   both tablets 0, 0 px off, on the phone 0, 2 px. This takes back the ruling of 10:05 PM
+   MT for those two windows; the other way to keep that ruling is to draw the marks where
+   the approved picture has them, and then they no longer show what Save image saves.
+2. The pictures on the tiles, on every step: ours are drawn signs in gold on a dark band,
+   the approved are pictures of the things themselves (the six looks on UI-D1, the ball on
+   each ornament tile and the eight finishes on UI-D5, the three rooms on UI-D9 to UI-D11).
+   Boxes, names and places are equal; only what is drawn in them differs. Not measured in
+   pixels. Pictures of the real things need the built looks, ornaments and rooms.
+3. The guide's own size in photo mode (UI-D12): 1525.3 by 858 against the approved marks'
+   1744 by 868, so our marks stand 109 px further in at each side. It follows from the
+   guide being the frame's shape and stands with line 1.
+
+The three largest left at phone size, largest first:
+
+1. The pictures on the tiles and the finishes, as line 2 above (UI-P1 to UI-P10).
+2. The guide in photo mode (UI-P11, Tall): ours 366 by 650.7 at 12, 74.7, the frame's own
+   shape 9 to 16; the approved marks 350 by 632 at 20, 76. Ours 8 px further out at each
+   side and 17 px lower at the foot. No mark crosses the name there.
+3. The look's name on UI-P11: 2 px lower than the approved (646.6 against 644.6), the step
+   clear of the tree's box that was ruled to stand. Nothing else differs in a box on the
+   phone but the selected ornament's place on UI-P5 (1.5 px right, 6 px up, another ball).
+
+Two readings of the compare itself were wrong and are mended in `tools/ui-compare.mjs`:
+UI-D10 read the rail's colours the other way round and UI-D12 read the Lights out switch
+grey, while the pictures taken straight after show both as approved (the rail's brightest
+pixel 183 for Themes and 255 for Room, approved 177 and 247). The colours were read while
+a change of 0.18 s was still on its way; the changes are now ended for the reading.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names

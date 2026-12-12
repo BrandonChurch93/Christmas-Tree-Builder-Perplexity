@@ -392,7 +392,12 @@ try {
     await page.waitForTimeout(1200);
     // Colours are read when their changes have run out, or after a second and a half at the longest.
     await page.evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().map((a) => a.finished)), new Promise((r) => setTimeout(r, 1500))]));
+    // On a slow machine a change of 0.18 s can still be on its way then (UI-D10's rail and UI-D12's switch read half
+    // way, Dec 12, while the pictures taken straight after showed them at rest): the changes are ended for the reading.
+    const still = await page.addStyleTag({ content: '#app *,#app *::before,#app *::after{transition:none !important}' });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const ours = await page.evaluate(measure);
+    await still.evaluate((el) => el.remove());
     const oursSlider = await drawn(page, '#content input[type="range"]');
     await page.screenshot({ path: join(out, `${p.key}-ours.jpg`), type: 'jpeg', quality: 88 });
     if (p.step === 'Photo') {
