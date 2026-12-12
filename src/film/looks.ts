@@ -157,6 +157,11 @@ export interface LookTreeLight {
    * reads as 0 where no shot sets it).
    */
   silver: number;
+  /**
+   * The swell of the one bulb of the close-up as its cut lands: 1 as the draft's state is born, 2 on the cut (the
+   * draft's `st.bulbPop`, by which it sizes and brightens that bulb's own glow).
+   */
+  pop: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -666,6 +671,13 @@ export const WHEEL_AMB = { none: 0, by: { S14: 0.55, S15: 0.6, S16: 0.6 } } as c
 export const SILVER = { none: 0, by: { S14: 0.25, S15: 0.55, S16: 0.7 } } as const;
 
 /**
+ * The swell of the one bulb of the close-up, S04, as the approved draft has it (film.js, case 'S04', `st.bulbPop`):
+ * `more` above the value it is born with as each bulb's cut lands, dying at `rate`, on the beats of the bulb's star
+ * (BULB_STAR). `born` on every other shot, the value the draft's state is born with.
+ */
+export const BULB_POP = { born: 1, S04: { more: 1, rate: 8 } } as const;
+
+/**
  * The lift of the bulbs above their steady glow, as the approved draft has it (film.js, `st.boost`, less the 1 it
  * is born with): for each shot that sets it a `base` and what the shot's pulse adds (`more`); nothing on every
  * shot not named. The pulse of each shot is the one its spill rides (SPILL: the same bar, rate and step). S03: and
@@ -860,7 +872,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     cardSeconds: 0,
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1, fire: FIRE.born },
-    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase, halo: HALO.born, ornDim: ORN_DIM.born, wheelAmb: WHEEL_AMB.none, silver: SILVER.none },
+    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase, halo: HALO.born, ornDim: ORN_DIM.born, wheelAmb: WHEEL_AMB.none, silver: SILVER.none, pop: BULB_POP.born },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -1298,6 +1310,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.treeLight.wheelAmb = onAluminum(WHEEL_AMB.by) ?? WHEEL_AMB.none;
       // The silver light the aluminum tree stands in (SILVER).
       look.treeLight.silver = onAluminum(SILVER.by) ?? SILVER.none;
+      // The swell of the bulb in the close-up of S04 as its cut lands (BULB_POP), on the beats of its star (BULB_STAR).
+      if (shot.code === 'S04') {
+        const bulb = Math.min(BULB_STAR.radii.length - 1, Math.floor(local / BULB_STAR.every));
+        look.treeLight.pop = BULB_POP.born + BULB_POP.S04.more * exact.exp(-(local - bulb * BULB_STAR.every) * BULB_POP.S04.rate);
+      }
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];

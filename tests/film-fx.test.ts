@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, SILVER, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, SILVER, BULB_POP, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -2092,6 +2092,44 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       for (let f = shot('S15').startFrame; f < shot('S15').endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.55);
       for (let f = shot('S16').startFrame; f < shot('S16').endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.7);
       expect(at(shot('S16').endFrame)).toBe(0);
+    });
+  });
+
+  describe('the swell of the one bulb of the close-up as its cut lands (the draft\'s bulbPop)', () => {
+    // The draft's own sum, word for word (film.js line 83 and 85).
+    const bulbPop: Record<string, (lt: number, t: number) => number> = {
+      S04: (lt) => { const i = Math.min(3, Math.floor(lt / 0.5)), k = (lt - i * 0.5) / 0.5; return 1 + 1.0 * Math.exp(-k * 0.5 * 8); },
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = BULB_POP.S04;
+      expect(draftCase('S04')).toContain(`const i = Math.min(3, Math.floor(lt / ${BULB_STAR.every})), k = (lt - i * ${BULB_STAR.every}) / ${BULB_STAR.every},`);
+      expect(BULB_STAR.radii.length - 1).toBe(3);
+      expect(draftCase('S04')).toContain(`st.bulbPop = ${BULB_POP.born} + ${P.more.toFixed(1)} * Math.exp(-k * ${BULB_STAR.every} * ${P.rate});`);
+      // No other shot of the draft sets it and no other line changes it, and where none sets it the program has the
+      // value the draft's state is born with.
+      expect(draftCasesSetting('bulbPop')).toEqual(Object.keys(bulbPop));
+      expect((draft.match(/st\.bulbPop\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(1);
+      expect(BULB_POP.born).toBe(born('bulbPop'));
+      expect(born('bulbPop')).toBe(1);
+      expect(onDraftSeconds('S04')).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of S04, the value it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.pop, bulbPop, born('bulbPop'));
+    });
+
+    it('swells to twice on each bulb\'s cut and dies before the next', () => {
+      const at = (f: number): number => lookAt(f).treeLight.pop;
+      const s04 = shot('S04');
+      // Four bulbs, half a second each, 15 frames: 2 on each cut, falling every frame to the next; the last frame
+      // before a cut is 14 frames on, 1 and e to the power of minus 8 times 14 over 30.
+      for (let b = 0; b < 4; b += 1) {
+        const cut = s04.startFrame + b * 15;
+        expect(at(cut), `bulb ${b}`).toBe(2);
+        for (let n = 1; n < 15; n += 1) expect(at(cut + n), `bulb ${b} frame ${n}`).toBeLessThan(at(cut + n - 1));
+        expect(at(cut + 14), `bulb ${b}`).toBeCloseTo(1 + Math.exp((-8 * 14) / 30), 12);
+      }
     });
   });
 });
