@@ -1,0 +1,223 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import config from '../config/showcase.json';
+import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
+import { buildStandInRoom } from '../src/world/rooms/standin';
+import { buildLivingRoom, LEVEL_LAMPS_OUT } from '../src/world/rooms/living';
+import { realRoomOn, roomFromAddress, setRoomLook } from '../src/world/rooms/roomSettings';
+import livingText from '../src/world/rooms/living.ts?raw';
+import settingsText from '../src/world/rooms/roomSettings.ts?raw';
+
+afterEach(() => setRoomLook(null));
+
+describe('the switch of the real room', () => {
+  it('is off unless the address asks for the room or for all', () => {
+    expect(realRoomOn()).toBe(false);
+    expect(roomFromAddress('')).toBe(false);
+    expect(roomFromAddress('?look=fraser')).toBe(false);
+    expect(roomFromAddress('?look=room')).toBe(true);
+    expect(roomFromAddress('?look=fraser,room')).toBe(true);
+    expect(roomFromAddress('?look=all')).toBe(true);
+  });
+
+  it('leaves the stand-in room as it was while it is off', () => {
+    const plan = roomPlan('living');
+    const room = buildStandInRoom(plan);
+    expect(room.group.name).toBe('room living (stand-in)');
+    expect(room.group.userData.standIn).toBe(true);
+    expect(room.triangles).toBe(12 * (wallPieces(plan).length + plan.openings.length + plan.boxes.length));
+    room.dispose();
+  });
+
+  it('hands the scene the real living room while it is on, and the stand-in for the other rooms', () => {
+    setRoomLook(true);
+    const real = buildStandInRoom(roomPlan('living'));
+    expect(real.group.name).toBe('room living');
+    expect(real.group.userData.standIn).toBeUndefined();
+    real.dispose();
+    for (const id of ['cabin', 'studio']) {
+      const other = buildStandInRoom(roomPlan(id));
+      expect(other.group.userData.standIn).toBe(true);
+      other.dispose();
+    }
+  });
+});
+
+describe('the real living room', () => {
+  const plan = roomPlan('living');
+
+  it('has every piece of the plan under the name the scene looks for', () => {
+    const room = buildLivingRoom(plan);
+    const names = room.group.children.map((c) => c.name);
+    for (const p of wallPieces(plan)) expect(names, p.name).toContain(`${p.name} (stand-in)`);
+    for (const o of plan.openings) expect(names, o.name).toContain(`${o.name} view (stand-in)`);
+    for (const b of plan.boxes) expect(names, b.name).toContain(`${b.name} (stand-in)`);
+    room.dispose();
+  });
+
+  it('stays far inside the limits of every level', () => {
+    const room = buildLivingRoom(plan);
+    let meshes = 0;
+    room.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes += 1; });
+    expect(room.drawCalls).toBe(meshes);
+    expect(Number.isInteger(room.triangles)).toBe(true);
+    expect(room.triangles).toBeLessThan(config.levels.low.maxTriangles / 10);
+    expect(room.drawCalls).toBeLessThan(config.levels.low.maxDrawCalls * 0.5);
+    room.dispose();
+  });
+
+  it('switches the fire and the snowfall, and dims the lamps alone', () => {
+    const room = buildLivingRoom(plan);
+    const shown = (name: string): boolean => room.group.getObjectByName(`${name} (stand-in)`)!.visible;
+    room.setSwitches([false, false]);
+    expect(shown('fire')).toBe(false);
+    expect(shown('snowfall')).toBe(false);
+    expect(room.layers().fire).toBe(0);
+    room.setSwitches([true, true]);
+    expect(shown('fire')).toBe(true);
+    expect(shown('snowfall')).toBe(true);
+    expect(room.layers().fire).toBe(1);
+    room.setLevel(LEVEL_LAMPS_OUT);
+    expect(room.layers()).toEqual({ lamps: 0, fire: 1, window: 1, tree: 1 });
+    room.setLevel(1);
+    expect(room.layers().lamps).toBe(1);
+    room.dispose();
+  });
+
+  it('reads no clock and no random number', () => {
+    for (const text of [livingText, settingsText]) {
+      expect(text).not.toMatch(/Math\.random|Date\.now|performance\.now|new Date/);
+    }
+  });
+});
+
+describe('the four names the scene calls on any room', () => {
+  const colours = (room: { group: THREE.Group }): string =>
+    room.group.children.map((c) => `${c.name}:${c.visible}:${((c as THREE.Mesh).material as THREE.MeshBasicMaterial).color?.getHexString() ?? ''}`).join('|');
+
+  it('are safe on the stand-in of every room and leave it as it was', () => {
+    for (const id of ['living', 'cabin', 'studio']) {
+      const plan = roomPlan(id);
+      const room = buildStandInRoom(plan);
+      const untouched = buildStandInRoom(plan);
+      room.setLevel(0.5);
+      untouched.setLevel(0.5);
+      room.setTime(12.5);
+      room.setTreeGlow(0.8, new THREE.Color(1, 0.7, 0.4));
+      room.setTreeGlow(0, new THREE.Color(1, 0.7, 0.4));
+      expect(colours(room)).toBe(colours(untouched));
+      expect(room.triangles).toBe(untouched.triangles);
+      room.dispose();
+      untouched.dispose();
+    }
+  });
+
+  it('set the lamps of the stand-in as the scene sets its level today', () => {
+    const plan = roomPlan('living');
+    const byShare = buildStandInRoom(plan);
+    const byLevel = buildStandInRoom(plan);
+    for (const lamps of [0, 15, 50, 100]) {
+      byShare.setLamps(lamps / 100);
+      byLevel.setLevel(0.12 + 0.88 * Math.pow(lamps / 100, 1.4));
+      expect(colours(byShare)).toBe(colours(byLevel));
+    }
+    byShare.setLamps(-1);
+    byLevel.setLevel(0.12);
+    expect(colours(byShare)).toBe(colours(byLevel));
+    byShare.dispose();
+    byLevel.dispose();
+  });
+
+  it('find a piece by its name in the plan, in both rooms, and say so when there is none', () => {
+    const plan = roomPlan('living');
+    for (const real of [false, true]) {
+      setRoomLook(real);
+      const room = buildStandInRoom(plan);
+      for (const name of ['floor', 'ceiling', 'back wall', 'left wall', 'right wall', 'hearth', 'armchair', 'rug']) {
+        const found = room.piece(name);
+        expect(found, `${name} in the ${real ? 'real room' : 'stand-in'}`).not.toBeNull();
+        const list = Array.isArray(found) ? found : [found!];
+        // Every piece of that plan name: a wall cut round an opening is several.
+        const cut = wallPieces(plan).filter((p) => p.name === name).length;
+        expect(list.length, name).toBe(Math.max(1, cut));
+        expect(Array.isArray(found), name).toBe(list.length > 1);
+        for (const one of list) expect(one.name).toBe(`${name} (stand-in)`);
+      }
+      expect(room.piece('no such thing')).toBeNull();
+      room.dispose();
+    }
+  });
+
+  it('move the layers of the real room: the clock, the glow of the tree, the lamps by share and by level alike', () => {
+    const room = buildLivingRoom(roomPlan('living'));
+    room.setTime(3.25);
+    const glow = new THREE.Color(1, 0.8, 0.5);
+    room.setTreeGlow(0.6, glow);
+    expect(room.layers().tree).toBe(0.6);
+    // The caller reuses its colour object: the room copied it and does not follow it.
+    glow.setRGB(0, 0, 1);
+    const kept = (room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial;
+    expect((kept.uniforms.uTreeCol!.value as THREE.Vector3).toArray()).toEqual([1, 0.8, 0.5]);
+    // Lights out: the lamps go to nothing and the strand glows on.
+    room.setLamps(0);
+    expect(room.layers().lamps).toBe(0);
+    expect(room.layers().tree).toBe(0.6);
+    for (const lamps of [0, 30, 100]) {
+      room.setLamps(lamps / 100);
+      const byShare = room.layers().lamps;
+      room.setLevel(0.12 + 0.88 * Math.pow(lamps / 100, 1.4));
+      expect(room.layers().lamps).toBeCloseTo(byShare, 10);
+    }
+    room.setLamps(2);
+    expect(room.layers().lamps).toBe(1);
+    room.dispose();
+  });
+});
+
+describe('the room turned about the trunk', () => {
+  const square = roomPlan('cabin');
+  const turned: RoomPlan = { ...roomPlan('living'), turn: 47.5 };
+
+  it('leaves a plan with no turn where it was, to the last digit', () => {
+    expect(square.turn ?? 0).toBe(0);
+    expect(inWorld(square, [1.25, 0.5, 3])).toEqual([1.25 - square.tree[0], 0.5, 3 - square.tree[1]]);
+    expect(buildStandInRoom(square).group.quaternion.toArray()).toEqual([0, 0, 0, 1]);
+  });
+
+  it('keeps the trunk at the centre and the height, and comes back the other way', () => {
+    expect(inWorld(turned, [turned.tree[0], 1.1, turned.tree[1]])).toEqual([0, 1.1, 0]);
+    for (const at of [[0, 0, 0], [5.5, 2.7, 4.5], [3.62, 1.335, 0.63], [1.2, 0.4, 4.1]] as [number, number, number][]) {
+      const back = inPlan(turned, inWorld(turned, at));
+      for (let k = 0; k < 3; k++) expect(back[k]!).toBeCloseTo(at[k]!, 12);
+    }
+  });
+
+  it('turns the room so that a line of sight 47.5 degrees right of square to the back wall runs down the world z', () => {
+    // In the plan that line runs toward +x and -z. In the world the lens stands at +z and looks down -z.
+    const rad = (47.5 * Math.PI) / 180;
+    const far = inWorld(turned, [turned.tree[0] + 2 * Math.sin(rad), 1, turned.tree[1] - 2 * Math.cos(rad)]);
+    expect(far[0]).toBeCloseTo(0, 12);
+    expect(far[2]).toBeCloseTo(-2, 12);
+  });
+
+  it('turns the stand-in and the real room alike, by the group and not by the pieces', () => {
+    const corner: [number, number, number] = [0, 0, 0];
+    for (const real of [false, true]) {
+      setRoomLook(real);
+      const room = buildStandInRoom(turned);
+      room.group.updateMatrixWorld(true);
+      // The room's back left floor corner as the group carries it, against the plan's own call.
+      const p = new THREE.Vector3(corner[0] - turned.tree[0], 0, corner[2] - turned.tree[1]).applyMatrix4(room.group.matrixWorld);
+      const want = inWorld(turned, corner);
+      expect(p.x).toBeCloseTo(want[0], 6);
+      expect(p.z).toBeCloseTo(want[2], 6);
+      room.dispose();
+    }
+    setRoomLook(false);
+  });
+
+  it('says when it is ready: at once for the stand-in and for the real room where nothing loads', async () => {
+    await expect(buildStandInRoom(square).ready()).resolves.toBeUndefined();
+    await expect(buildLivingRoom(roomPlan('living')).ready()).resolves.toBeUndefined();
+  });
+});
