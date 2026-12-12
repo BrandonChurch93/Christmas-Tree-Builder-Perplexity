@@ -83,7 +83,7 @@ uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec2 uBed;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
-uniform vec4 uBrickLook;
+uniform vec4 uBrickLook, uAsh;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
@@ -199,6 +199,15 @@ void main() {
     // A fieldstone: real relief carries its shape, this is its own tone and its fine surface.
     float rough = fbm(uv * 11.0);
     albedo = vTint * (0.7 + 0.6 * rough) * (0.85 + 0.3 * fbm(uv * 47.0));
+    // Soot and ash lie on the hearth stone before the mouth: darkest along the mouth's line across its width,
+    // fading toward the stone's front edge and past the mouth's two sides, in uneven patches. uAsh: the stone's
+    // tone at the darkest, how far out it reaches, how far past the sides, how uneven.
+    if (p.y < uBreast.w + uFlags.z + 0.01 && p.z > uBreast.z - 0.02) {
+      float past = max(max(uFlags.x - p.x, p.x - uFlags.y), 0.0);
+      float ash = (1.0 - smoothstep(0.0, uAsh.y, p.z - uBreast.z)) * (1.0 - smoothstep(0.0, uAsh.z, past));
+      ash = clamp(ash * (1.0 + uAsh.w * (2.0 * fbm(p.xz * 9.0) - 1.0)), 0.0, 1.0);
+      albedo *= mix(1.0, uAsh.x, ash);
+    }
     height = rough + 0.5 * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
   } else if (uKind == 0 || uKind == 8) {
@@ -728,6 +737,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand
     // out of its face: the last two are read off the stones as they are laid, below.
     uFlags: { value: new THREE.Vector4(fb.from + 0.01, fb.to - 0.01, 0.03, 0.1) },
+    // The soot before the mouth reaches a share of the way from the stone's face to the hearth stone's front edge.
+    uAsh: { value: new THREE.Vector4(set.stone.ash.darkest, set.stone.ash.reach * (slabBox ? slabBox.at[2] + slabBox.size[2] / 2 - hearthFront : 0.3), set.stone.ash.past, set.stone.ash.uneven) },
     uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
     uRegU: { value: lightAt.regions.map((g) => v3(unitOf(g.u))) },
     uRegV: { value: lightAt.regions.map((g) => v3(unitOf(g.v))) },

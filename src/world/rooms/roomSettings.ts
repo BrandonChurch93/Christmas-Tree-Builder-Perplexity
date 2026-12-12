@@ -84,6 +84,12 @@ export const roomSettings = {
       /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
       jointDark: 0.25,
       jointColour: [0.07, 0.058, 0.045] as Rgb,
+      /** Soot and ash on the hearth stone before the mouth. darkest: the share of its own tone a stone keeps along
+       * the mouth's line (no less than a fifth); reach: how far out it fades to nothing, as a share of the way from
+       * the stone's face to the hearth stone's front edge; past: how far past the mouth's two sides, metres; uneven:
+       * how much it comes and goes in patches. Set beside the approved lit picture, whose stone before the mouth is
+       * darkest at the mouth's line (light 0.09 at 0.04 m out) and brightest 0.2 to 0.3 m out (0.30, 0.28). */
+      ash: { darkest: 0.2, reach: 0.9, past: 0.25, uneven: 0.3 },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],

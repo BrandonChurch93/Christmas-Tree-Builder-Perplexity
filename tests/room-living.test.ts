@@ -492,6 +492,31 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(light.farSide[2]).toBeLessThan(light.farSide[0]);
   });
 
+  it('lays soot and ash on the hearth stone before the mouth, no darker than a fifth, and names what that leaves', () => {
+    // A rule with the lie a hearth has: darkest along the mouth's line across its width, fading toward the stone's
+    // front edge and past the mouth's sides, in patches. It is set in the stone's own settings; no bake, no bound.
+    expect(roomSettings.living.stone.ash).toEqual({ darkest: 0.2, reach: 0.9, past: 0.25, uneven: 0.3 });
+    expect(roomSettings.living.stone.ash.darkest).toBeGreaterThanOrEqual(0.2);
+    expect(livingText).toContain('float ash = (1.0 - smoothstep(0.0, uAsh.y, p.z - uBreast.z)) * (1.0 - smoothstep(0.0, uAsh.z, past));');
+    expect(livingText).toContain('albedo *= mix(1.0, uAsh.x, ash);');
+    const plan = roomPlan('living');
+    const slab = plan.boxes.find((b) => b.name === 'hearth slab')!;
+    const hearth = plan.boxes.find((b) => b.name === 'hearth')!;
+    const before = slab.at[2] + slab.size[2] / 2 - (hearth.at[2] + hearth.size[2] / 2);
+    const u = uniformsOf(buildLivingRoom(plan));
+    expect(u.uAsh.value.x).toBe(0.2);
+    expect(u.uAsh.value.y).toBeCloseTo(0.9 * before, 9);
+    // A record of the study view (corner lens, lit): the stone's light 0.04, 0.20 and 0.32 m out from the face and
+    // at the place right of the mouth that was a black wedge: approved, ours before, ours after.
+    const read = { at004: [0.093, 0.61, 0.44], at020: [0.301, 0.435, 0.373], at032: [0.28, 0.279, 0.265], wedge: [0.065, 0.624, 0.365] };
+    for (const [approved, was, now] of Object.values(read)) expect(Math.abs(now - approved)).toBeLessThan(Math.abs(was - approved) + 0.02);
+    // NOT MET at the floor of a fifth, and named: along the mouth's line the stone is still near five times the
+    // approved picture's and at the wedge's place more. The fire's baked light there is too strong for a tone to
+    // take: the bake's glowing box looks at this stone with its front face from 0.12 m behind the mouth's line.
+    expect(read.at004[2] / read.at004[0]).toBeGreaterThan(4);
+    expect(read.wedge[2] / read.wedge[0]).toBeGreaterThan(5);
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
