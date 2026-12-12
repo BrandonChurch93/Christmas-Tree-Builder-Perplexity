@@ -20,6 +20,18 @@ export const HERO_ASPECT = 16 / 9;
 export const HERO_TREE_SHARE = 0.7;
 export const HERO_TRUNK_AT = 0.6;
 /**
+ * The first view beside the panel is the hero frame taken in the free area and not in the window (ruled in brief 8 off
+ * the approved pictures UI-D and UI-N): the trunk stands at this share of the free area's width.
+ */
+export const FREE_TRUNK_AT = 0.5;
+/**
+ * And the picture is raised by a lens shift (the camera stays level) until the room kept for a topper stands this far
+ * under the top edge, as a share of the frame's height: no topper is cut, and the gifts' foot rises with it.
+ */
+export const HERO_TOP_MARGIN = 0.03;
+/** The most the picture is raised, as a share of the frame's height: what the approved pictures show (UI-D, UI-N). */
+export const HERO_RAISE_MOST = 0.08;
+/**
  * In photo mode the tree fills up to this share of a wide guide's height, from the foot of the trunk to the tip of the
  * leader (kit/REQUESTS.md, row 25): less when its topper, base and gifts would not all stand inside the guide. Read off references/approved/UI-D12.jpg, 3840 by 2160: the guide's corner marks stand at
  * rows 177 and 1910, the tip of the leader at row 265 and the foot of the tree at row 1700, so the tree takes 1435 of
@@ -112,6 +124,17 @@ export interface Framed {
   camera: FramedCamera;
 }
 
+/**
+ * How far the first view beside the panel is raised, as a share of the frame's height, for a tree and the camera's
+ * distance from it. The top of the topper's room stands at 0.5 - (treeHeight + TOPPER_ROOM - eye) / (2 * back * half)
+ * of the height before the raise; it comes to HERO_TOP_MARGIN, and the raise is never more than HERO_RAISE_MOST.
+ */
+export function heroRaise(treeHeight: number, back: number): number {
+  const half = Math.tan((verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT) * Math.PI) / 360);
+  const roomTop = 0.5 - (treeHeight + TOPPER_ROOM - (treeHeight / 2 + EYE_ABOVE_MIDDLE)) / (2 * back * half);
+  return Math.min(HERO_RAISE_MOST, Math.max(0, roomTop - HERO_TOP_MARGIN));
+}
+
 const px = (v: number): number => (Number.isFinite(v) && v >= 1 ? v : 1);
 
 /** Where a point of the world lands in the frame of a level camera that looks square at the back wall, as shares of the frame from the top left. */
@@ -154,10 +177,11 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
       const wide = 2 * half * aspect;
       return { back, across, left: 0.5 + Math.tan(bearing - spread) / wide, right: 0.5 + Math.tan(bearing + spread) / wide };
     };
-    /** The place of the trunk nearest the hero's that keeps the floor round the tree right of the panel. */
+    /** The place of the trunk nearest the middle of the free area that keeps the floor round the tree right of the panel. */
+    const wanted = free.left + (free.right - free.left) * FREE_TRUNK_AT;
     const trunkFor = (share: number): number => {
-      if (at(share, HERO_TRUNK_AT).left >= leftLimit) return HERO_TRUNK_AT;
-      let lo = HERO_TRUNK_AT;
+      if (at(share, wanted).left >= leftLimit) return wanted;
+      let lo = wanted;
       let hi = 1.5;
       for (let i = 0; i < 60; i++) {
         const mid = (lo + hi) / 2;
@@ -181,7 +205,7 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
       trunkAt = trunkFor(share);
     }
     const { back, across } = at(share, trunkAt);
-    return { layout, free, camera: { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back, shift: [0, 0] } };
+    return { layout, free, camera: { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back, shift: [0, -heroRaise(treeHeight, back)] } };
   }
 
   // A sheet: the camera stands where the hero's does, in the middle, and the lens is as long as fits the tree in.
