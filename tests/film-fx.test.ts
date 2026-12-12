@@ -2339,3 +2339,56 @@ describe('a new colour climbing over the old one', () => {
     }
   });
 });
+
+describe('the room\'s lamps', () => {
+  const s10 = shot('S10');
+  const s19 = shot('S19');
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    expect(draftCase('S19')).toContain(`st.lamp = 1 - ${LAMPS_DOWN.depth} * smooth(lt / ${LAMPS_DOWN.seconds});`);
+    expect(draftCase('S20')).toContain(`case 'S20': { st.lamp = ${LAMPS_DOWN.held};`);
+    // S21 is the draft's last line, which names no shot.
+    expect(draft).toContain(`default: { st.lamp = ${LAMPS_DOWN.held};`);
+    // The end of S10: every light out over two frames, the lamps among them.
+    expect(draftCase('S10')).toContain(`if (lt >= ${RISER.outAt} - 2 / 30 - 1e-6) { const k = clamp((lt - ${RISER.outAt} + 2 / 30 + 1e-6) / (2 / 30)); st.master = 1 - k; st.lamp = 1 - k;`);
+    expect(RISER.outSeconds).toBe(2 / 30);
+    // The state is born with the lamps whole, and no other line sets them.
+    expect(draft).toContain('lamp: 1,');
+    expect(draft.split('st.lamp =').length - 1).toBe(4);
+  });
+
+  it('are the draft\'s on every frame of the film', () => {
+    const smooth = (x: number): number => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+    for (let f = 0; f < tl.frames; f += 1) {
+      const s = tl.shots.find((x) => f >= x.startFrame && f < x.endFrame)!;
+      const lt = (f - s.startFrame) / fps;
+      // The draft's own sums, word for word.
+      const theirs = s.code === 'S10' ? 1 - Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)))
+        : s.code === 'S19' ? 1 - 0.97 * smooth(lt / 1.3)
+        : s.code === 'S20' || s.code === 'S21' ? 0.03
+        : 1;
+      expect(lookAt(f).lamps, `frame ${f}`).toBeCloseTo(theirs, 12);
+    }
+  });
+
+  it('go out with every light at the end of S10 and are whole again on the drop', () => {
+    // 3.5 s less two frames is 103 frames into the shot: half on the next frame, nothing from the one after.
+    const out = s10.startFrame + 3.5 * fps - 2;
+    expect(lookAt(out - 1).lamps).toBe(1);
+    expect(lookAt(out + 1).lamps).toBeCloseTo(0.5, 4);
+    for (let f = out + 2; f < s10.endFrame; f += 1) expect(lookAt(f).lamps, `frame ${f}`).toBe(0);
+    expect(lookAt(s10.endFrame).lamps).toBe(1);
+  });
+
+  it('go down in S19 on the one clock every light of the shot follows, and stand at their lowest from 1.3 s in', () => {
+    expect(lookAt(s19.startFrame).lamps).toBe(1);
+    // 1.3 s is 39 frames: from there the lamps stand 0.97 down.
+    const low = s19.startFrame + Math.ceil(1.3 * fps);
+    expect(low - s19.startFrame).toBe(39);
+    for (let f = s19.startFrame + 1; f < low; f += 1) expect(lookAt(f).lamps, `frame ${f}`).toBeLessThan(lookAt(f - 1).lamps);
+    for (let f = low; f < s19.endFrame; f += 1) expect(lookAt(f).lamps, `frame ${f}`).toBeCloseTo(1 - 0.97, 12);
+    // The shafts of the same shot are a sum of the same going down: they rise as the lamps fall and stop with them.
+    expect(lookAt(low - 1).roomLight.shafts).toBeLessThan(lookAt(low).roomLight.shafts);
+    for (let f = low + 1; f < s19.endFrame; f += 1) expect(lookAt(f).roomLight.shafts, `frame ${f}`).toBe(lookAt(low).roomLight.shafts);
+  });
+});

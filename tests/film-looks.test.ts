@@ -77,11 +77,12 @@ describe('the light cues, read from the timeline', () => {
     expect(lookAt(marks.dropFrame).strands).toEqual([{ colour: null, from: 0, to: 1 }]);
   });
 
-  it('fade the room lamps down from the lights-out landmark and keep them out', () => {
+  it('fade the room lamps down from the lights-out landmark and keep them low', () => {
     expect(lookAt(marks.lightsOutFrame).lamps).toBe(1);
-    expect(lookAt(shot('S19').cues[1]!.frame).lamps).toBe(0);
+    // The approved draft takes the lamps down by 0.97 over 1.3 s and holds them at 0.03 (film.js, `st.lamp`).
+    expect(lookAt(shot('S19').cues[1]!.frame).lamps).toBeCloseTo(1 - 0.97, 12);
     expect(lookAt(marks.lightsOutFrame + 30).lamps).toBeLessThan(1);
-    expect(lookAt(shot('S20').startFrame + 5).lamps).toBe(0);
+    expect(lookAt(shot('S20').startFrame + 5).lamps).toBe(0.03);
   });
 
   it('take the photo on its landmark, hold the picture from there and land the title on the end card', () => {

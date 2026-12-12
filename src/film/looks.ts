@@ -716,8 +716,12 @@ export const BOOST = {
  */
 export const SWAP = { over: 1.2, s13: 0.36 } as const;
 
-/** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
-export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
+/**
+ * The room's lamps, as the approved draft has them (film.js, `st.lamp`), a share of their own setting. S19: down by
+ * `depth` over `seconds` from the shot's first frame. S20 and S21: `held`. At the end of S10 they go out with every
+ * light (RISER). Whole on every other frame, the value the draft's state is born with.
+ */
+export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3, held: 0.03 } as const;
 
 /**
  * The breath of the lights on Fade, as the approved draft has it (film.js, `breath`): `depth` either side of 1, one
@@ -1000,6 +1004,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // down over the shot's first frames (FLASHES.flare).
       look.base = false;
       look.flash = shownFlash(FLASHES.flare.strength * (1 - smooth(local / FLASHES.flare.seconds)));
+      // The room's lamps go out with every light at the shot's end (RISER, LAMPS_DOWN).
+      look.lamps = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
       if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; }
       break;
     case 'S11': {
@@ -1087,14 +1093,16 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.snow = cat.snow[Math.min(Math.max(0, index), cat.snow.length - 1)]!.id;
       break;
     case 'S19':
-      // The room lamps fade down from the switch to the second cue. The lights breathe on Fade.
-      look.lamps = 1 - smooth(ageOf(0) / Math.max(1e-6, gapAfter(0)));
+      // The room lamps go down from the switch, at the draft's depth and pace (LAMPS_DOWN): the one clock every
+      // light of the shot follows. The lights breathe on Fade.
+      look.lamps = 1 - LAMPS_DOWN.depth * smooth(local / LAMPS_DOWN.seconds);
       look.motion = 'fade';
       break;
     case 'S20':
     case 'S21': {
-      // Lights out. The photo is taken on the last cue of S20: a white flash, and the picture holds from there on.
-      look.lamps = 0;
+      // Lights out: the lamps held low (LAMPS_DOWN). The photo is taken on the last cue of S20: a white flash, and
+      // the picture holds from there on.
+      look.lamps = LAMPS_DOWN.held;
       look.motion = 'fade';
       const s20 = timeline.shots.find((x) => x.code === 'S20') ?? shot;
       const snap = (s20.cues.length ? s20.cues[s20.cues.length - 1]!.frame : s20.endFrame) / fps;

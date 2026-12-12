@@ -143,7 +143,9 @@ describe('the film on the scene', () => {
     expect(sheet('title')).toBeUndefined();
     b.setTime((marks.endCardFrame + 40) / fps);
     expect(sheet('title')!.userData).toMatchObject({ standIn: true, kicker: config.name, title: config.film.endTitle, subLine: (shots as unknown as ShotsFile).shots.find((s) => s.code === 'S21')!.card!.subLine });
-    expect(b.lamps).toBe(0);
+    // The lamps are held low under the end card, at the approved draft's 0.03 of the design's own setting (film.js, `st.lamp`).
+    expect(driver((marks.endCardFrame + 40) / fps).design.lamps).toBeGreaterThan(0);
+    expect(b.lamps).toBeCloseTo(driver((marks.endCardFrame + 40) / fps).design.lamps * 0.03, 12);
     // A still's own camera, or no driver, shows the app's picture again.
     b.film = null;
     b.setTime(0);
