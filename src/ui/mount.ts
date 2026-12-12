@@ -354,7 +354,7 @@ export function mountUi(host: UiHost): Ui {
     const solo = !$$('.grp', content).some((g) => !g.classList.contains('bleed') && g.getClientRects().length);
     let k = Math.max(0.82, Math.min(solo ? 2.1 : 1.5, (P + room()) / P));
     const r0 = rows[0]!;
-    const n = r0.children.length;
+    const n = [...r0.children].filter((c) => c.getClientRects().length).length;
     const cs = getComputedStyle(r0);
     const tw = r0.querySelector('.tile')?.getBoundingClientRect().width ?? 0;
     const kFit = tw > 0 ? (r0.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - (parseFloat(cs.columnGap) || 0) * (n - 1)) / (n * tw) : k;
@@ -641,12 +641,16 @@ export function mountUi(host: UiHost): Ui {
   function placeCap(g: { x: number; y: number; width: number; height: number }): void {
     const photo = $('#photo');
     const box = treeBox();
+    // In the frame the approved pictures show at this layout (Tall on an upright screen, Wide on one on its side) the
+    // name stands where they have it, by the window's edge; in the other frames it stands inside the guide.
+    photo.dataset.capAt = host.view().photoFrame === (layout.layout === 'sheet' ? 'Tall' : 'Wide') ? 'window' : 'guide';
     let where: 'foot' | 'head' = 'foot';
     if (!box) where = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
     else {
       // The name is laid at the foot as the style sheet draws it there (one line where the guide has the room), and
       // its words are read where they lie: they stay unless they cross the tree's box.
       photo.dataset.cap = 'foot';
+      photo.style.setProperty('--cap-down', '0px');
       const words = ['#cap-b', '#cap-s'].map((id) => {
         const range = document.createRange();
         range.selectNodeContents($(id));
@@ -656,7 +660,13 @@ export function mountUi(host: UiHost): Ui {
       const r = Math.max(...words.map((r) => r.right));
       const top = Math.min(...words.map((r) => r.top));
       const bottom = Math.max(...words.map((r) => r.bottom));
-      if (r > box.left && l < box.right && bottom > box.top && top < box.bottom) where = 'head';
+      if (r > box.left && l < box.right && bottom > box.top && top < box.bottom) {
+        // At the approved place the words may touch the foot of the tree's box by a few pixels: there the name
+        // steps down clear of it, half a rem at most, and goes to the head only when that is not enough.
+        const down = Math.floor(box.bottom - top) + 1;
+        if (photo.dataset.capAt === 'window' && down <= layout.remPx / 2) photo.style.setProperty('--cap-down', `${down}px`);
+        else where = 'head';
+      }
       photo.dataset.capBy = box.from;
     }
     photo.dataset.cap = where;

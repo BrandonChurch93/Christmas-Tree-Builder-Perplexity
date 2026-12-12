@@ -166,7 +166,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Bars 14.1 to 15.1, frames 780 to 840 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
 - Way in: Cut on the downbeat.
 - Lens: 20 mm at f/4 (53.7 degrees tall, lens opening 5.0 mm).
-- Move: Locked on the floor beside the skirt, 0.2 m up, looking straight up the tree. A small settle as the star seats on beat 3.
+- Move: Locked on the floor beside the stand, 0.2 m up, looking straight up the tree. A small settle as the star seats on beat 3.
 - Framing: The trunk line runs from the bottom centre to the star in the upper middle. The star stays at least 8 percent of the frame width from every edge. Low branches frame both sides.
 - Focus: On the star. The lowest branches near the lens stay soft.
 - Shows: The star topper comes down, seats on beat 3 and lights.
@@ -211,7 +211,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Bars 19.1 to 21.1, frames 1080 to 1200 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
 - Way in: Cut on the downbeat.
 - Lens: 24 mm at f/2.8 (45.7 degrees tall, lens opening 8.6 mm).
-- Move: Low orbit, 0.3 m above the floor, the camera travelling to its right through about 50 degrees.
+- Move: Low orbit, 0.3 m above the floor, the camera travelling to its right through 45 degrees, clear of the armchair and the hearth.
 - Framing: The tree from below its lowest branches to its top, presents sliding past the lens in the foreground.
 - Focus: On the lower third of the tree. The presents nearest the lens stay soft.
 - Shows: The finished tree from below, lights and ornaments turning past, showing two of the light motions: Chase, then Twinkle.
@@ -353,6 +353,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Framing: The title Decorate Your Tree centred over the tree's lights as large soft discs.
 - Focus: Nothing in the picture is sharp. The title is the sharp thing.
 - Shows: The title: Decorate Your Tree.
+- Line under the title: Pick a tree. Dress it. Turn the lights out.
 - Light: Soft lights drift and twinkle behind the title, and one glint runs through the words.
 - Cues:
   - 33.1 (soft): Title lands on the last chord, a glint runs through the words

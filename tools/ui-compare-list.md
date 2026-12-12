@@ -158,6 +158,88 @@ UI-TP7 are named in the compare and not read yet. Largest first:
 2. The ring on UI-TP4: ours 28.8 px, approved 33.6, with another ornament selected.
 3. CLOSED with the laptop's line 4: 400 lights, the thumb at 459.5 against 435 by hand.
 
+## The upright tablet, UI-TP5 to UI-TP7 at 834 by 1194 (MEASURED 9:51 PM MT)
+
+Window, layout (sheet), step and the sheet's top (702; 0 in photo mode) read the same.
+Equal parts: 41 of 44 (TP5), 37 of 42 (TP6), 16 of 24 (TP7).
+
+1. UI-TP5, Base: nothing differs but the ids one page names (`#grab`, `#btn-photo`).
+2. UI-TP6, Room: the same, and the slider's box 44 px high as ruled. The lamps slider
+   draws equal: thumb middle 528.5, gold 142 to 520, grey to 765 on both.
+3. UI-TP7, photo mode in Tall: the look's name stood at the head (201.8 by 119.3 at 149.9,
+   90.4) against the approved foot (763.8 by 53.8 at 35.1, 975.2). Ruled 10:05 PM MT: the
+   approved picture decides. See the next part.
+
+## After main moved to 5365aca (MEASURED 9:56 PM to 10:17 PM MT, merged build)
+
+1. UI-P11, the look's name by the scene's own box of the tree: 250.8 by 38.1 at 24, 672.9
+   against the approved 326 by 49 at 32, 644.6. It stands at the foot now (before the
+   merge at the head, 24, 89.1), 8 px left and 28 px lower, inside the guide.
+2. UI-N2, the laptop tree's place: the hint stands 9.4 px right of the approved one (the
+   trunk within about 10 px; before the merge about 100 px left). Line 2 of the laptop's
+   list is CLOSED by the film builder's place.
+3. UI-D5, the desktop: the hint 58.2 px left of the approved one (before, 70). Ruled: the
+   first view's framing, the film builder's; a request passed on by the lead, the reading
+   kept here.
+4. The ring, read on a Ribbed ball, medium, the one in sight nearest the approved ring's
+   middle (10:17 PM MT). Laptop UI-N1: ours 26.2 px at 915.1, 323.3, approved 39.4 at
+   904.5, 320.3; the tag equal, 204.3 by 29.2. Desktop UI-D5: ours 32.8 at 1271.1, 356.7,
+   approved 47.3 at 1263.7, 384.2; the tag equal, 189.6 by 27.2. Phone UI-P5: equal, 22.4.
+   What the ring is sized by: on both pages its radius is the larger of 1.4 times the
+   ornament's radius on the screen and 0.7 rem. Ours takes the radius from the scene, where
+   a medium ball is 9.4 px on the laptop and 11.7 px on the desktop; the mock takes a number
+   written in its script (`marker: r: 24` in the still's own pixels, 14.1 px on the laptop,
+   16.9 px on the desktop). So ours is two thirds of the approved because the scene's medium
+   ball is two thirds of the mock's written one, not because of the ring's rule. On the
+   phone both are at the floor of 0.7 rem. A difference of the scene's, not the interface's.
+   Ruled 10:46 PM MT: KNOWN DIFFERENCE, the ring's size on the laptop and the desktop. The
+   scene's medium ball follows the kit's 67 mm and the mock's written ball is half as large
+   again; it is settled against S1e when the glass ornaments are built.
+
+## Ruled 10:05 PM MT
+
+1. UI-TP1: the approved picture decides. The tiles stand at the approved size, three in
+   sight, and no row stands under them. None of UI-TP1 to UI-TP7 shows Start over (the
+   mock hides it on the sheet), so on the upright tablet it stands as the last item of the
+   tile row, reached by scrolling the row. KNOWN DIFFERENCE, accepted 10:46 PM MT: Start
+   over as the last item of the Themes row on the upright tablet. MENDED in 38cd5c2 and
+   MEASURED by touch at 10:43 PM MT: a tile 271.8 by 339.7, three in sight, Start over in
+   sight after 2 strokes of a finger along the row.
+2. The look's name in photo mode: the approved picture decides at each size. In the frame
+   the approved pictures show (Wide on a screen on its side, Tall on an upright one) the
+   name stands at their place by the window's edge; in the other frames, which no approved
+   picture shows, it stands inside the guide as before.
+3. Known difference, by name: Scandinavian's height. The approved UI-D9, UI-P9 and UI-TL5
+   read "Noble Fir · 7 ft"; ours reads "Noble Fir · 7.5 ft". The catalogue has two heights,
+   6 ft and 7.5 ft, and stands.
+4. UI-D5, the trunk 58 px left: the film builder's, see above.
+
+## Since the rulings of 10:46 PM MT (MEASURED Dec 11, 11:01 PM to Dec 12, 12:30 AM MT)
+
+1. The look's name in photo mode, mended in 38cd5c2 and read on its build at 11:01 and
+   11:07 PM MT: UI-D12 at 112, 880.4 and UI-TL6 at 84, 647.4, both 0, 0 px off the approved
+   place; UI-TP7 at 35.1, 975.2, equal; UI-P11 326 by 49 at 32, 647.6 against 644.6, 3 px
+   low (the half rem ruled to stand). The caption check reads 0, 0 px off at the desktop,
+   the laptop and both tablets and 0, 2 to 3 px on the phone.
+2. A fault behind the sheet's heading on the upright tablet, Themes. Hard-edged shapes show
+   through the glass over the heading: on main's interface (aa2be12) a darker box from x 367
+   to 734, a step of 13 of 255 at x 366, at rest and after a press; with the tiles at the
+   approved size (38cd5c2, 88e9b4e) also a tile's tree, its garland and star, steps up to 49.
+   No element lies there. It goes with the sheet's blur off and changes with the blur's
+   radius, so it is the browser's own drawing of the blur. It was there before the tiles
+   grew and grew plainer with them.
+   Tried and not a cure: containment on the row, the tile, the content or the sheet; a clip
+   on the picture; the content on a layer of its own (clean at times, 17 to 18 at others).
+   MENDED: the glass and its blur are a layer of their own under the sheet's content
+   (`#panel::before` on the sheet), so nothing the sheet holds is drawn into the blur. The
+   check line (`node tools/ui-check.mjs --heading presses=N`) presses a look N times and
+   reads the band after each press and as soon as the row is moved. The readings are in
+   the report of 12:35 AM MT. UNKNOWN: whether a visitor's browser shows the fault at all;
+   it is read only in the check's own browser, which draws without a graphics card.
+3. The theme names (ordered 11:38 PM MT, agent/ui-label 134b62f): on one line on the card
+   at the three panel sizes; on the phone the tree is drawn whole above a name of two
+   lines. No other tile's name stands on two lines at the five sizes.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names

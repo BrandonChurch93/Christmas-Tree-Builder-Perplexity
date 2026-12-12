@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { root } from './lib/load-ts.mjs';
-import { VIEWS } from './look-views.mjs';
+import { TERM_VIEWS, VIEWS } from './look-views.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -22,8 +22,10 @@ mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch({ channel: 'chromium' });
 try {
   const page = await browser.newPage();
-  for (const v of VIEWS) {
-    if (only && !only.includes(v.id)) continue;
+  // With --only terms: the pictures of the parts of the needles' light (npm run look:views -- --only terms).
+  const terms = only?.includes('terms');
+  for (const v of terms ? TERM_VIEWS : VIEWS) {
+    if (only && !terms && !only.includes(v.id)) continue;
     const ours = join(from, `${v.id}.png`);
     const approved = join(root, 'references', 'approved', `${v.key}.jpg`);
     if (!existsSync(ours)) { console.log(`${v.id}: no picture yet (npm run look:views)`); continue; }
