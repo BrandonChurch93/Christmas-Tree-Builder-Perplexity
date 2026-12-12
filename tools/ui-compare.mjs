@@ -8,6 +8,7 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-compare.mjs [UI-P1 ...]
 // Pictures and compare.json go to out/work/ui/compare/, which is not kept in the repo.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { openCapture, root } from './lib/browser.mjs';
 
@@ -118,12 +119,86 @@ function measure(scope) {
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' };
 const ICONS = `window.lucide = { createIcons() { document.querySelectorAll('i[data-lucide]').forEach((i) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'lucide'); s.setAttribute('width', '24'); s.setAttribute('height', '24'); s.setAttribute('viewBox', '0 0 24 24'); i.replaceWith(s); }); } };`;
+// Run in the page: the mean light of each picture (0 to 255, as a grey picture has it), the mean colour of the left,
+// middle and right third of the first two, and for each piece of type its contrast against the ground of the last
+// picture: against the ground's mean in the type's box and against its brightest pixel there.
+async function lightOf({ shots, type }) {
+  const draw = async (data) => {
+    if (!data) return null;
+    const img = new Image();
+    img.src = data;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = innerWidth;
+    c.height = innerHeight;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return g;
+  };
+  const grey = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+  const lin = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4));
+  const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const n1 = (v) => Math.round(v * 10) / 10;
+  const means = [];
+  const thirds = [];
+  let last = null;
+  for (const [k, data] of shots.entries()) {
+    const g = await draw(data);
+    if (!g) {
+      means.push(null);
+      thirds.push(null);
+      continue;
+    }
+    last = g;
+    const d = g.getImageData(0, 0, innerWidth, innerHeight).data;
+    let sum = 0;
+    const part = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = 0, x = 0; i < d.length; i += 4, x = (x + 1) % innerWidth) {
+      sum += grey(d[i], d[i + 1], d[i + 2]);
+      const t = part[Math.min(2, Math.floor((x * 3) / innerWidth))];
+      t[0] += d[i];
+      t[1] += d[i + 1];
+      t[2] += d[i + 2];
+      t[3] += 1;
+    }
+    means.push(n1(sum / (d.length / 4)));
+    if (k < 2) thirds.push(part.map((t) => [0, 1, 2].map((c) => Math.round(t[c] / t[3]))));
+  }
+  const seen = type.map((t) => {
+    const [x, y, w, h] = t.box.map(Math.round);
+    const d = last.getImageData(Math.max(0, x), Math.max(0, y), Math.max(1, w), Math.max(1, h)).data;
+    const m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(t.colour).slice(1).map((v) => (v === undefined ? 1 : Number(v)));
+    const mean = [0, 0, 0];
+    let top = [0, 0, 0];
+    let topLum = -1;
+    for (let i = 0; i < d.length; i += 4) {
+      for (let c = 0; c < 3; c++) mean[c] += d[i + c];
+      const l = lum(d[i], d[i + 1], d[i + 2]);
+      if (l > topLum) {
+        topLum = l;
+        top = [d[i], d[i + 1], d[i + 2]];
+      }
+    }
+    for (let c = 0; c < 3; c++) mean[c] /= d.length / 4;
+    const against = (ground) => {
+      const ink = [0, 1, 2].map((c) => m[c] * m[3] + ground[c] * (1 - m[3]));
+      const a = lum(...ink);
+      const b = lum(...ground);
+      return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100;
+    };
+    return { sel: t.sel, px: t.px, colour: t.colour, ground: mean.map(Math.round), mean: against(mean), least: against(top) };
+  });
+  return { means, thirds, type: seen };
+}
+
 // A plain picture for every scene and tile picture of the mock (eight pixels of grey).
 const GREY = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAf/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJIAF//Z', 'base64');
 
 const cap = await openCapture({ query: 'scene=blockout', viewport: { width: LAPTOP[0], height: LAPTOP[1] }, mode: 'live' });
 const rows = [];
 const sliders = [];
+const lights = [];
 try {
   const page = cap.page;
   await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
@@ -200,7 +275,20 @@ try {
       await page.addStyleTag({ content: '#loader *{transition:none !important}' });
       await page.waitForTimeout(800);
       const ours = await page.evaluate(measure, '#loader');
-      await page.screenshot({ path: join(out, `${p.key}-ours.jpg`), type: 'jpeg', quality: 88 });
+      const shot = await page.screenshot({ path: join(out, `${p.key}-ours.jpg`), type: 'jpeg', quality: 88 });
+      // The ground's weight: the mean light of the whole picture beside the approved file's, and the contrast of the
+      // small type against the ground behind it (the page drawn once more with its type put away).
+      const type = await page.evaluate(() => ['.ov', '.st', '.tip'].map((sel) => {
+        const el = document.querySelector(`#loader ${sel}`);
+        const r = el.getBoundingClientRect();
+        return { sel, box: [r.left, r.top, r.width, r.height], colour: getComputedStyle(el).color, px: parseFloat(getComputedStyle(el).fontSize) };
+      }));
+      await page.addStyleTag({ content: '#loader .ld,#loader .tip{visibility:hidden !important}' });
+      const bare = await page.screenshot({ type: 'png' });
+      const approved = existsSync(join(root, 'references', 'approved', `${p.key}.jpg`)) ? readFileSync(join(root, 'references', 'approved', `${p.key}.jpg`)) : null;
+      const url = (kind, buf) => `data:image/${kind};base64,${buf.toString('base64')}`;
+      const light = await page.evaluate(lightOf, { shots: [url('jpeg', shot), approved ? url('jpeg', approved) : null, url('png', bare)], type });
+      lights.push({ key: p.key, ours: light.means[0], approved: light.means[1], thirds: light.thirds, type: light.type });
       await mock.setViewportSize({ width, height });
       await mock.goto(`http://mock.test/mock/index.html?${p.mock}&i=1`, { waitUntil: 'load' });
       await mock.waitForFunction(() => window.__ready === true, null, { timeout: 20000 }).catch(() => console.log(`${p.key}: the mock did not say it was ready`));
@@ -342,6 +430,14 @@ for (const r of rows) {
   report.push({ key: r.key, window: r.size, ours: r.ours.info, mock: r.mock.info, same: [...keys].length - lines.length, differ: lines.map((l) => l.say) });
   console.log(`\n${r.key} at ${r.size.join(' by ')}: ours ${JSON.stringify(r.ours.info)}; approved mock ${JSON.stringify(r.mock.info)}; ${lines.length} of ${keys.size} parts differ`);
   for (const l of lines) console.log(`  ${l.say}`);
+}
+if (lights.length) {
+  console.log('\nThe preloader\'s ground: the mean light of the whole picture, 0 to 255, and the mean colour of its left, middle and right third:');
+  for (const l of lights) {
+    const gap = l.approved === null ? null : Math.round((l.ours - l.approved) * 10) / 10;
+    console.log(`  ${l.key}: ours ${l.ours}${l.approved === null ? ', no approved picture' : `, approved ${l.approved}, apart ${gap} (${Math.abs(gap) <= 3 ? 'within 3' : 'NOT within 3'})`}; thirds ours ${JSON.stringify(l.thirds[0])}${l.thirds[1] ? `, approved ${JSON.stringify(l.thirds[1])}` : ''}`);
+    for (const t of l.type) console.log(`    ${t.sel} ${t.px} px ${t.colour} on ground rgb(${t.ground.join(', ')}): contrast ${t.mean} to 1 against the ground's mean, ${t.least} to 1 against its brightest pixel`);
+  }
 }
 console.log('\nWhat the sliders draw, along the track\'s middle line, in CSS pixels from the window\'s left:');
 for (const sl of sliders) console.log(`  ${sl.key}: ours ${JSON.stringify(sl.ours)}; approved ${JSON.stringify(sl.approved)}`);
