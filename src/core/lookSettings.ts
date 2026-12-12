@@ -110,7 +110,7 @@ export const lookSettings = {
       parts: 6,
       bareLeader: true,
       leaderTwig: 0.7,
-      leaderBare: 0.3,
+      leaderBare: 0,
       leaderShoots: 0,
       leaderSplay: 0.8,
       betweenBelow: 0.8,
