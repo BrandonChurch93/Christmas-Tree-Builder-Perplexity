@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BURST, POPS, STAR_RAYS, filmLookAt } from '../src/film/looks';
+import { BURST, POPS, STAR_RAYS, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -197,6 +197,65 @@ describe('the sparkle an ornament lands with (S07)', () => {
     expect(last).toBe(s07.cues[2]!.frame);
     for (let f = last + 1; f < s07.endFrame; f += 1) expect(lookAt(f).fx.pop).toBeLessThan(lookAt(f - 1).fx.pop);
     expect((s07.endFrame - last) / fps).toBeLessThan(0.36);
+  });
+});
+
+describe('the band of light that wipes across the tree on a new theme (S13)', () => {
+  const s13 = shot('S13');
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const line = draftCase('S13');
+    expect(line).toContain('const i = Math.min(3, Math.floor(lt)), k = lt - i,');
+    expect(line).toContain(`wipe: i > 0 ? { u: k / ${WIPE.seconds}, a: ${WIPE.strength} } : null`);
+    // The drawing the values are for: the band stands u of the way from the tree's left to its right, as strong as a sin(pi u).
+    expect(draft).toContain('if (fx.wipe) { const u = clamp(fx.wipe.u); if (u < 1) {');
+    expect(draft).toContain('band(g, lerp(bl.x - 60, br.x + 60, u), (top.y + bl.y) / 2, 0.3, 80, col, fx.wipe.a * Math.sin(Math.PI * u));');
+    // The draft changes the theme every whole second of the shot: the cut's four cues, a second (30 frames) apart.
+    expect(s13.cues.map((c) => c.frame)).toEqual([0, 1, 2, 3].map((i) => s13.startFrame + i * fps));
+    expect(s13.frames).toBe(4 * fps);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on the first 0.45 s of each theme after the first, nothing on every other frame', () => {
+    let frames = 0;
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      expect(Number.isFinite(fx.wipe) && Number.isFinite(fx.wipeAt), `frame ${f}`).toBe(true);
+      // The draft's own sum, word for word, at the seconds into the shot.
+      const lt = (f - s13.startFrame) / fps;
+      const i = Math.min(3, Math.floor(lt));
+      const u = (lt - i) / 0.45;
+      if (f >= s13.startFrame && f < s13.endFrame && i > 0 && u < 1) {
+        frames += 1;
+        expect(fx.wipeAt, `frame ${f}`).toBeCloseTo(u, 12);
+        expect(fx.wipe, `frame ${f}`).toBeCloseTo(0.26 * Math.sin(Math.PI * u), 12);
+      } else {
+        expect([fx.wipe, fx.wipeAt], `frame ${f}`).toEqual([0, 0]);
+      }
+    }
+    // 0.45 s is 13.5 frames: the frames 0 to 13 after each of the three later cues, 14 a theme.
+    expect(0.45 * fps).toBe(13.5);
+    expect(frames).toBe(3 * 14);
+  });
+
+  it('crosses the tree once on each theme after the first, from its left to its right, strongest in the middle', () => {
+    // The first theme is on the tree as the shot opens: no band.
+    for (let f = s13.startFrame; f < s13.cues[1]!.frame; f += 1) expect(lookAt(f).fx.wipe, `frame ${f}`).toBe(0);
+    for (const cue of s13.cues.slice(1)) {
+      // On the cue's own frame the band stands at the left with no strength; it then moves right, frame by frame.
+      expect([lookAt(cue.frame).fx.wipe, lookAt(cue.frame).fx.wipeAt]).toEqual([0, 0]);
+      for (let f = cue.frame + 1; f <= cue.frame + 13; f += 1) {
+        expect(lookAt(f).fx.wipeAt, `frame ${f}`).toBeGreaterThan(lookAt(f - 1).fx.wipeAt);
+        expect(lookAt(f).fx.wipeAt, `frame ${f}`).toBeLessThan(1);
+        expect(lookAt(f).fx.wipe, `frame ${f}`).toBeGreaterThan(0);
+      }
+      // Half way is 6.75 frames in: frame 7 is the nearest and the strongest, within a hundredth of 0.26.
+      const strongest = Math.max(...Array.from({ length: 14 }, (_, k) => lookAt(cue.frame + k).fx.wipe));
+      expect(lookAt(cue.frame + 7).fx.wipe).toBe(strongest);
+      expect(strongest).toBeLessThanOrEqual(0.26);
+      expect(strongest).toBeGreaterThan(0.25);
+      // And the theme on the tree changes on the same frame the band starts.
+      expect(lookAt(cue.frame).theme).not.toBe(lookAt(cue.frame - 1).theme);
+    }
   });
 });
 

@@ -108,6 +108,10 @@ export interface LookFx {
    * A group that landed a step earlier has the same line, read that step later.
    */
   pop: number;
+  /** S13, the band of light that wipes across the tree on a new theme: its strength (the draft's `a * sin(pi u)`). */
+  wipe: number;
+  /** S13, where that band stands across the tree, 0 at its left to 1 at its right (the draft's `fx.wipe.u`). */
+  wipeAt: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -138,6 +142,13 @@ export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, t
  * straight line from 1 to 0.
  */
 export const POPS = { share: 1, seconds: 0.36 } as const;
+
+/**
+ * The band of light that wipes across the tree on a new theme, S13, as the approved draft has it (film.js, case
+ * 'S13' and the line of `fx.wipe`): on every theme after the first the band crosses the tree from left to right in
+ * `seconds`, with a strength of `strength` at the middle of its way that rises and falls as the sine of a half turn.
+ */
+export const WIPE = { seconds: 0.45, strength: 0.26 } as const;
 
 /** How fast the photo's white flash dies away, a second: the approved Film Draft 02's own rate (its film.js). */
 export const PHOTO_FLASH_RATE = 9;
@@ -242,7 +253,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -369,6 +380,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.theme = themeOf(Math.max(0, index));
       look.room = shot.room ?? config.defaults.room;
       look.strands = [{ colour: null, from: 0, to: index > 0 ? clamp01(Math.max(0.0025, age / (until * 0.6))) : 1 }];
+      // The band of light across the tree (WIPE): on each theme after the first, for its 0.45 s.
+      if (index > 0 && age < WIPE.seconds) {
+        look.fx.wipeAt = age / WIPE.seconds;
+        look.fx.wipe = WIPE.strength * exact.sin(Math.PI * look.fx.wipeAt);
+      }
       break;
     }
     case 'S14': {
