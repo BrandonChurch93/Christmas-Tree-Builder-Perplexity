@@ -72,7 +72,7 @@ export const lookSettings = {
      * the silver under sides there (a soft grey green, not white).
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.3, reach: [-0.22, 0.2], liftSway: 20, whorl: 0.6, roll: 25, betweenAt: [0.1, 0.9], foot: { below: 0.15, longer: 0.1, down: 14, edge: 0.14 }, between: 5, silver: 0.65, tint: [1.02, 1.1, 0.84] as Rgb, pale: [0.27, 0.315, 0.235] as Rgb, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.3, reach: [-0.22, 0.2], liftSway: 20, whorl: 0.6, roll: 25, betweenAt: [0.1, 0.9], foot: { below: 0.22, longer: 0.16, down: 22, edge: 0.127 }, between: 5, silver: 0.5, tint: [1.06, 1.15, 0.84] as Rgb, pale: [0.31, 0.35, 0.27] as Rgb, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
     forked: true,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
