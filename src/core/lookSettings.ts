@@ -94,6 +94,8 @@ export const lookSettings = {
       shootGap: 3.5,
       shootSides: 0.5,
       hangAlong: 2,
+      liftCurve: 1.3,
+      shootFrom: 0.05,
       droop: [0.3, 11, 0.3],
       hangOutside: 0.59,
       hangOnTwigs: true,
@@ -113,8 +115,8 @@ export const lookSettings = {
      * Needle sizes in metres, set from T1c and M1: a needle about 10 times as long as it is wide and about 7 times
      * as long as its stem is thick, with a blunt notched tip (kit/02-SUBJECT.md: 12 to 25 mm long, flat).
      */
-    needleLength: [0.016, 0.021],
-    needleWidth: 0.0019,
+    needleLength: [0.019, 0.024],
+    needleWidth: 0.0018,
     needleThick: 0.0009,
     /** How wide a needle is along its length, as shares of its width: a narrow foot, parallel sides, a blunt tip. */
     needleShape: { foot: 0.42, tip: 0.36 },
@@ -134,9 +136,9 @@ export const lookSettings = {
      * How the needles stand round a shoot (T1c, M1): a flat comb to the sides and shorter needles on top. How much
      * of its upward lean a needle on top keeps, the lift every needle has, and how much shorter a needle on top is.
      */
-    combLift: 0.62,
-    combUp: 0.16,
-    topShort: 0.25,
+    combLift: 0.8,
+    combUp: 0.4,
+    topShort: 0.35,
     /** How much a needle on top of the shoot keeps over the stem instead of spreading to the side: it half hides the stem. */
     topOver: 0.6,
     /** How much denser the needles stand at the foot of a shoot than at its tip: 1 is even. */
@@ -147,8 +149,8 @@ export const lookSettings = {
     budRadius: 0.002,
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
-      { density: 880, widen: 1 },
-      { density: 760, widen: 1.1 },
+      { density: 1000, widen: 1 },
+      { density: 860, widen: 1.1 },
       { density: 110, widen: 5.5 },
     ] as readonly TwigLevelRule[],
     /**
@@ -159,10 +161,10 @@ export const lookSettings = {
      * the pale centre line is, and its colour.
      */
     card: {
-      half: 0.018,
+      half: 0.02,
       past: 0.012,
-      under: 0.25,
-      over: 0.7,
+      under: 0.2,
+      over: 0.8,
       /** How much of the stem's own colour a far shoot shows where its picture has stem. */
       line: 0.6,
       /**
@@ -171,7 +173,7 @@ export const lookSettings = {
        * is counted from on a side, and by how many sizes a larger copy is read than the distance asks, so that the
        * rows of needles still show as stripes on a small shoot (the samples of a pixel smooth what that leaves).
        */
-      picture: { along: 256, across: 64, fine: 3, sharper: 1 },
+      picture: { along: 256, across: 72, fine: 3, sharper: 1 },
       /**
        * The near needles' shine on a far shoot. The share of it a far shoot keeps; the mean over a needle's breadth
        * of the near rule's thin shine line; the mean over its breadth of how much of the broad shine the near

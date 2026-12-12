@@ -76,6 +76,10 @@ export interface SpeciesRule {
   shootSides?: number;
   /** How many places along each stretch of a long shoot something can hang: their count is not tied to the shoots'. */
   hangAlong?: number;
+  /** How the limbs' rise grows from the lowest tier to the highest: below 1 the middle tiers rise early, above 1 late. Left out, 1.3. */
+  liftCurve?: number;
+  /** Where along a long shoot limb its needles begin, as a share of its length. Left out, 0.15. */
+  shootFrom?: number;
   /**
    * The lowest limbs hang: below this share of the crown's height a limb points down by up to this many degrees
    * more, each by its own share, and ends short by up to the last share, so the foot of the crown is ragged.
@@ -230,8 +234,8 @@ function growBranch(
   if (shoot) {
     const along = Math.max(1, Math.round((length * 0.85) / rule.twigLen));
     for (let i = 0; i < along; i += 1) {
-      const s0 = lerp(0.15, 1, i / along);
-      const s1 = lerp(0.15, 1, (i + 1) / along);
+      const s0 = lerp(rule.shootFrom ?? 0.15, 1, i / along);
+      const s1 = lerp(rule.shootFrom ?? 0.15, 1, (i + 1) / along);
       const a = at(s0);
       const b = at(s1);
       lists.twig(a, unit(sub(b, a)), exact.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
@@ -354,7 +358,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     const y = lowest + gap * k + (k > 0 && k < tiers - 1 ? rule.jitter * rng.range(-0.15, 0.15) * gap : 0);
     const count = Math.round(lerp(rule.perTier[0], rule.perTier[1], t));
     const turn = k * GOLDEN + rule.jitter * rng.range(-0.2, 0.2);
-    const level = lerp(rule.lift[0], rule.lift[1], exact.pow(t, 1.3)) * RAD;
+    const level = lerp(rule.lift[0], rule.lift[1], exact.pow(t, rule.liftCurve ?? 1.3)) * RAD;
     const hangs = rule.droop && t < rule.droop[0] ? 1 - t / rule.droop[0] : 0;
     let lift = level;
     for (let b = 0; b < count; b += 1) {
