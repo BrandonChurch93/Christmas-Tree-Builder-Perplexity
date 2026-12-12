@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1929,6 +1929,46 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       const beatFrames = beat * fps;
       for (let n = 0; n < 8; n += 1) expect(at(s12.startFrame + n * beatFrames).wavePhase, `beat ${n}`).toBeCloseTo(2 * Math.PI * n, 9);
       expect(at(s12.startFrame).waveK / (2 * Math.PI)).toBeCloseTo(5, 12);
+    });
+  });
+
+  /** The draft's `st.lamp` in S19, word for word (film.js line 145). */
+  const lamp19 = (lt: number): number => 1 - 0.97 * smoothstep(lt / 1.3);
+
+  describe('how wide each bulb\'s glow stands (the draft\'s halo)', () => {
+    // The draft's own sums, word for word (film.js line 145 and 150).
+    const halo: Record<string, (lt: number, t: number) => number> = {
+      S19: (lt) => lerp(3.9, 3, lamp19(lt)),
+      S20: () => 3.9,
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = HALO.by;
+      expect(draftCase('S19')).toContain(`st.lamp = 1 - ${LAMPS_DOWN.depth} * smooth(lt / ${LAMPS_DOWN.seconds});`);
+      expect(draftCase('S19')).toContain(`st.halo = lerp(${P.S19.down}, ${P.S19.up}, st.lamp);`);
+      expect(draftCase('S20')).toContain(`st.halo = ${P.S20.base};`);
+      // No other shot of the draft sets it and no other line changes it, the program's table has these shots and no
+      // other, and where none sets it the program has the value the draft's state is born with.
+      expect(draftCasesSetting('halo')).toEqual(Object.keys(halo));
+      expect(Object.keys(P)).toEqual(Object.keys(halo));
+      expect((draft.match(/st\.halo\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(halo).length);
+      expect(HALO.born).toBe(born('halo'));
+      expect(born('halo')).toBe(3);
+      for (const code of Object.keys(halo)) expect(onDraftSeconds(code), code).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, the value it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.halo, halo, born('halo'));
+    });
+
+    it('widens as the room\'s lamps go down, and stands widest from S20 to the film\'s end', () => {
+      const at = (f: number): number => lookAt(f).treeLight.halo;
+      const s19 = shot('S19');
+      // S19: 3 on the switch, wider every frame for 1.3 s, 39 frames, then 3.9 less 0.03 of the 0.9 between: 3.873.
+      expect(at(s19.startFrame)).toBeCloseTo(3, 12);
+      for (let n = 1; n <= 39; n += 1) expect(at(s19.startFrame + n), `frame ${n}`).toBeGreaterThan(at(s19.startFrame + n - 1));
+      for (let n = 39; n < s19.frames; n += 1) expect(at(s19.startFrame + n), `frame ${n}`).toBeCloseTo(3.873, 12);
+      for (let f = shot('S20').startFrame; f < tl.frames; f += 1) expect(at(f), `frame ${f}`).toBe(3.9);
     });
   });
 });

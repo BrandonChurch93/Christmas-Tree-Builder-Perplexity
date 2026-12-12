@@ -133,6 +133,12 @@ export interface LookTreeLight {
   waveK: number;
   /** How far the bands have climbed, in radians, a whole turn to a band's length: 0 as the draft's state is born (the draft's `st.waveP`). */
   wavePhase: number;
+  /**
+   * How wide each bulb's glow stands, as a multiple of the bulb's size: 3 as the draft's state is born, wider with
+   * the room's lamps down (the draft's `st.halo`). On a shot whose lens is open the draft takes 1 in its place;
+   * that is the drawing's.
+   */
+  halo: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -602,6 +608,19 @@ export const WAVE = {
 } as const;
 
 /**
+ * How wide each bulb's glow stands, as the approved draft has it (film.js, `st.halo`): in S19 from `up` with the
+ * room's lamps up to `down` with them down, by the lamps' own going down (LAMPS_DOWN); in S20 `base`. `born` on
+ * every shot not named, the value the draft's state is born with.
+ */
+export const HALO = {
+  born: 3,
+  by: {
+    S19: { down: 3.9, up: 3 },
+    S20: { base: 3.9 },
+  },
+} as const;
+
+/**
  * The lift of the bulbs above their steady glow, as the approved draft has it (film.js, `st.boost`, less the 1 it
  * is born with): for each shot that sets it a `base` and what the shot's pulse adds (`more`); nothing on every
  * shot not named. The pulse of each shot is the one its spill rides (SPILL: the same bar, rate and step). S03: and
@@ -796,7 +815,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     cardSeconds: 0,
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1, fire: FIRE.born },
-    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase },
+    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase, halo: HALO.born },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -1218,6 +1237,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         look.treeLight.waveK = 2 * Math.PI * W.bands;
         look.treeLight.wavePhase = (2 * Math.PI * local) / beat;
       }
+      /** A value that goes with the room's lamps in S19, from `up` to `down` as they go down, and stands at `base` in S20; null on every other shot. */
+      const byLamps = (table: { S19: { down: number; up: number }; S20: { base: number } }): number | null =>
+        shot.code === 'S19' ? table.S19.down + (table.S19.up - table.S19.down) * (1 - lampsDown) : shot.code === 'S20' ? table.S20.base : null;
+      // How wide each bulb's glow stands (HALO).
+      look.treeLight.halo = byLamps(HALO.by) ?? HALO.born;
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
