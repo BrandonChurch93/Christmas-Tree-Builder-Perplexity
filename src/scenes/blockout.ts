@@ -17,7 +17,9 @@ import { buildTree, type BuiltTree } from '../world/tree/build';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
 import { ROOM_SIZE, roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
-import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
+import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
+import type { BallStats } from '../world/ornaments/balls';
+import { roomSpace } from '../world/ornaments/roomSpace';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
@@ -277,6 +279,8 @@ export interface BlockoutScene extends AppScene {
   setLevel(level: LevelName): void;
   /** The detail the tree was last told (0 to 1), by a change of level or when it was built; null before any tree was told. */
   readonly treeDetail: number | null;
+  /** What the real ornaments drew in the last frame; null while the stand-ins hang. */
+  readonly ornaments: BallStats | null;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
   film: FilmDriver | HeldFilm | null;
   /**
@@ -438,7 +442,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const slot = <T extends StandInPart>(on: THREE.Object3D): Slot<T> => ({ key: '', part: null, on });
   // The snow lies on the tree that stands, so it turns with it.
   const snow = slot<StandInSnow>(turned);
-  const ornaments = slot<StandInOrnaments>(turned);
+  const ornaments = slot<BuiltOrnaments>(turned);
   const garland = slot<StandInPart & { count: number }>(turned);
   const topper = slot<StandInPart>(turned);
   const base = slot<StandInPart>(scene);
@@ -568,6 +572,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
     snow.part?.setLevel(dressed);
     ornaments.part?.setLevel(dressed);
+    ornaments.part?.setTime(time);
+    ornaments.part?.setSpace(roomSpace(r.room ? roomPlan(r.room) : roomPlan('living')));
     garland.part?.setLevel(dressed);
     topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
     // What stands on the floor takes the room's level, and a little from the tree while its bulbs are on.
@@ -643,12 +649,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     if (m.ornaments !== hung || treeKey !== hungOn) {
       const list = m.ornaments;
-      swap(ornaments, `${treeKey}|${list.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}`).join(',')}`, () =>
+      swap(ornaments, `${treeKey}|${list.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}:${o.finish}`).join(',')}`, () =>
         list.length === 0
           ? null
-          : buildStandInOrnaments(
+          : buildOrnaments(
               tree,
-              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat) })),
+              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat), finish: o.finish })),
+              roomSpace(roomPlan(m.room.room)),
             ),
       );
       hung = list;
@@ -905,6 +912,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         detailTold = levelAsk(config.levels, level).detail;
         treeMesh.setDetail(detailTold);
       }
+    },
+    get ornaments() {
+      return ornaments.part?.stats ?? null;
     },
     get treeDetail() {
       return detailTold;

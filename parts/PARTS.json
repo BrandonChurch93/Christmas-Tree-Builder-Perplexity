@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "8be8dd1480d9a311cb655ca98d8468e0245afc6bb3f4686329733842fd7199d9",
+   "standInHash": "b040e1cdd5230d9cedd7334d0efe0f6f0c487f916484879e9b9137c18791af21",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "438711162438c876413f936c59bffc58593112194b16c89776e56e84037597ea",
+   "standInHash": "160cd34b80d7c3dbf77d63d6811d467a4d3293f973e70e4556255c494cab942e",
    "note": "One level that scales the unlit room and tree."
   },
   {

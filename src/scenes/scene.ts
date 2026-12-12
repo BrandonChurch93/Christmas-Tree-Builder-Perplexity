@@ -6,6 +6,7 @@ import type { View } from '../app/view';
 import type { Moment } from './playing';
 import type { ChangeCause } from './transitions';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
+import type { BallStats } from '../world/ornaments/balls';
 
 /** A camera for a still: where it stands, what it looks at, its lens. */
 export interface StillCamera {
@@ -107,6 +108,8 @@ export interface AppScene extends FrameSource {
   readonly level?: LevelName;
   /** The detail the tree was last told (0 to 1); null before any tree was told. Left out: the scene has no such tree. */
   readonly treeDetail?: number | null;
+  /** What the real ornaments drew in the last frame, by level, with the draws of their pictures of the room; null while the stand-ins hang. */
+  readonly ornaments?: BallStats | null;
   /**
    * Row 39: the wait for the light of the room the scene holds now, or null when there is nothing to wait for (the
    * room has no such call, or its light is there). A room built later is asked again, so a caller asks until null.
