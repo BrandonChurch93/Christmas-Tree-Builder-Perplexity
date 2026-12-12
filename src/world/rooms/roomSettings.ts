@@ -220,7 +220,7 @@ export const roomSettings = {
       high: 0.17,
       out: 0.02,
       reach: 0.3,
-      colour: [1.3, 0.7, 0.26] as Rgb,
+      colour: [0.5, 0.28, 0.12] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
     },
   },
