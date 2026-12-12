@@ -66,6 +66,20 @@ export interface UiHost {
   /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
   pick?(x: number, y: number): number | null;
   /**
+   * The box of the whole tree in the window, in CSS pixels: topper tip, crown, base and gifts, as the camera sees them
+   * at the frame drawn last. Null when the scene cannot say; the look's name in photo mode then goes by an estimate.
+   */
+  treeBox?(): { left: number; top: number; right: number; bottom: number } | null;
+  /**
+   * The part of the window the interface leaves to the tree, as shares of the window from its top left, handed to the
+   * scene when the sheet is lowered (its bottom is then the handle's top). Null: the layout's own area again.
+   */
+  setFree?(free: { left: number; top: number; right: number; bottom: number; between?: unknown } | null): void;
+  /** The film on the live page: start at a frame and play that shot, or null to end it and give the view back. */
+  playFilm?(frame: number | null): { frame: number; shot: string; from: number; to: number } | null;
+  /** What the film on the live page shows now, or null when nothing plays. */
+  filmPlaying?(): { frame: number; shot: string; from: number; to: number } | null;
+  /**
    * The film (src/ui/film.ts): the interface is laid out for a window of this size whatever the page's, opens with no
    * preloader, listens to no key and no resize, and runs no timer, transition or animation.
    */
@@ -363,6 +377,7 @@ export function mountUi(host: UiHost): Ui {
     const min = Number(input.min);
     const max = Number(input.max);
     input.style.setProperty('--pct', `${max > min ? ((Number(input.value) - min) / (max - min)) * 100 : 0}%`);
+    input.style.setProperty('--f', String(max > min ? (Number(input.value) - min) / (max - min) : 0));
     const text = liveText(state(), ctx);
     for (const el of $$('[data-em]', content)) {
       const t = text[el.dataset.em ?? ''];
@@ -525,8 +540,74 @@ export function mountUi(host: UiHost): Ui {
     // Where the look's name stands, clear of the tree and its base (the framing rule of src/scenes/framing.ts,
     // `framePhoto`): in a wide guide the tree stands right of the middle and the name keeps to the left of the foot;
     // in a square or tall guide the tree fills the middle and its base the foot, so the name stands at the head.
-    photo.dataset.cap = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
     host.photoFrame?.(g);
+    placeCap(g);
+    // The camera eases to the guide: the name is placed again while the tree comes to rest.
+    for (const t of capTimers) window.clearTimeout(t);
+    capTimers = host.film ? [] : CAP_AGAIN_MS.map((ms) => window.setTimeout(() => guided === mark && host.view().photo && placeCap(g), ms));
+  }
+
+  /**
+   * The tree's box in the window. The scene's own when it has one; until then an estimate: the box of every hang
+   * point the scene places, with room above for a topper and below for the base and the gifts as shares of the
+   * crown's height (read off pictures of the stand-in tree: the gifts end 11 to 17 in 100 of it under the lowest
+   * ornament, a topper 12 in 100 over the highest).
+   */
+  const TOPPER_OVER = 0.12;
+  const FOOT_UNDER = 0.17;
+  function treeBox(): { left: number; top: number; right: number; bottom: number; from: 'scene' | 'estimate' } | null {
+    const real = host.treeBox?.() ?? null;
+    if (real && [real.left, real.top, real.right, real.bottom].every(Number.isFinite)) return { ...real, from: 'scene' };
+    if (!host.place) return null;
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    let found = 0;
+    for (let at = 0, gap = 0; at < 6000 && gap < 600; at++) {
+      const p = host.place(at);
+      if (!p) {
+        gap += 1;
+        continue;
+      }
+      gap = 0;
+      found += 1;
+      left = Math.min(left, p.x - p.r);
+      right = Math.max(right, p.x + p.r);
+      top = Math.min(top, p.y - p.r);
+      bottom = Math.max(bottom, p.y + p.r);
+    }
+    if (found < 20) return null;
+    const tall = bottom - top;
+    return { left, right, top: top - tall * TOPPER_OVER, bottom: bottom + tall * FOOT_UNDER, from: 'estimate' };
+  }
+  /**
+   * Where the look's name stands in photo mode: at the foot left of the guide, as the approved pictures draw it,
+   * when its words lie clear of the tree's box there; at the head left when they would not.
+   */
+  const CAP_AGAIN_MS = [250, 600, 1100, 1800, 2800, 4200];
+  let capTimers: number[] = [];
+  function placeCap(g: { x: number; y: number; width: number; height: number }): void {
+    const photo = $('#photo');
+    const box = treeBox();
+    let where: 'foot' | 'head' = 'foot';
+    if (!box) where = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
+    else {
+      const words = ['#cap-b', '#cap-s'].map((id) => {
+        const range = document.createRange();
+        range.selectNodeContents($(id));
+        return range.getBoundingClientRect();
+      });
+      const l = Math.min(...words.map((r) => r.left));
+      const r = Math.max(...words.map((r) => r.right));
+      const h = Math.max(...words.map((r) => r.bottom)) - Math.min(...words.map((r) => r.top));
+      // The foot place of the style sheet: the name's last line this far above the guide's foot.
+      const bottom = g.y + g.height - (layout.layout === 'sheet' ? 0.9 : 1.25) * layout.remPx;
+      const top = bottom - h;
+      if (r > box.left && l < box.right && bottom > box.top && top < box.bottom) where = 'head';
+      photo.dataset.capBy = box.from;
+    }
+    photo.dataset.cap = where;
   }
 
   function say(text: string, link = ''): void {
@@ -1035,6 +1116,7 @@ export function mountUi(host: UiHost): Ui {
       drawBars();
     },
     dispose() {
+      for (const t of capTimers) window.clearTimeout(t);
       stop();
       app.removeEventListener('click', onClick);
       app.removeEventListener('pointerdown', onGrabDown);

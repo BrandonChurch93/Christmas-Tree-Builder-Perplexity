@@ -1330,7 +1330,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "a5da4981139dbf513c34954b99544ec18f909966fae90c52f53d488462e3a26c",
+   "standInHash": "9594813f382f4b8973eddff8996eb580f99ef04476c436aa1335403f066a1bfe",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1342,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "a5da4981139dbf513c34954b99544ec18f909966fae90c52f53d488462e3a26c",
+   "standInHash": "9594813f382f4b8973eddff8996eb580f99ef04476c436aa1335403f066a1bfe",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "bde19d28233b791ef1d006daada9ead600defb78165cbb0e1310f2bc6ee5c052",
+   "standInHash": "04ecdba32f85a47611a04fd12d7bc95eab9ffba71fe80bece4ab439650e1267c",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "bde19d28233b791ef1d006daada9ead600defb78165cbb0e1310f2bc6ee5c052",
+   "standInHash": "04ecdba32f85a47611a04fd12d7bc95eab9ffba71fe80bece4ab439650e1267c",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "bde19d28233b791ef1d006daada9ead600defb78165cbb0e1310f2bc6ee5c052",
+   "standInHash": "04ecdba32f85a47611a04fd12d7bc95eab9ffba71fe80bece4ab439650e1267c",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "bde19d28233b791ef1d006daada9ead600defb78165cbb0e1310f2bc6ee5c052",
+   "standInHash": "04ecdba32f85a47611a04fd12d7bc95eab9ffba71fe80bece4ab439650e1267c",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
