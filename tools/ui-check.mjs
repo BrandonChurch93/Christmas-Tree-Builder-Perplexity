@@ -955,7 +955,9 @@ async function keysSeen(size = 'laptop') {
               const q = e.getBoundingClientRect();
               return q.width > 0 && r.right > q.left && r.left < q.right && r.bottom > q.top && r.top < q.bottom;
             });
-            return hit ? `over ${hit.id || hit.className}` : `clear, ${Math.round(r.left)} to ${Math.round(r.right)} of ${innerWidth}`;
+            if (!hit) return `clear, ${Math.round(r.left)} to ${Math.round(r.right)} of ${innerWidth}`;
+            const q = hit.getBoundingClientRect();
+            return `over ${hit.id || hit.className}: the hint ${Math.round(r.left)} to ${Math.round(r.right)} across and ${Math.round(r.top)} to ${Math.round(r.bottom)} down, it ${Math.round(q.left)} to ${Math.round(q.right)} across and ${Math.round(q.top)} to ${Math.round(q.bottom)} down, of ${innerWidth} by ${innerHeight}`;
           })(),
         };
       });
@@ -977,7 +979,7 @@ async function keysSeen(size = 'laptop') {
     check('keys: the first arrow puts a marker on the tree and says where it is', a.x !== null && a.said.length > 0, `at ${a.x}, ${a.y}: ${a.said}`);
     // Phase 4, item c: a seen hint for the keys. With a key pressed on the picture the hint is the keys'.
     const HINT = { hang: 'Arrow keys choose a branch, Enter hangs', carry: 'Arrow keys carry it, Enter drops it', pointer: 'Click a branch to hang' };
-    check('keys: after the first key on the picture the hint is the keys\', drawn clear of the panel and the bars', a.hintKeys && a.hint === HINT.hang && a.hintSeen.startsWith('clear'), `before any key "${start.hint}"; after the first arrow "${a.hint}", ${a.hintSeen}`);
+    check('keys: after the first key on the picture the hint is the keys\', drawn clear of the panel and the bars', a.hintKeys && a.hint === HINT.hang && a.hintSeen.startsWith('clear'), `before any key "${start.hint}", ${start.hintSeen}; after the first arrow "${a.hint}", ${a.hintSeen}`);
     // The keyboard is never held on the tree. First of three states: the marker on a hang point.
     const out1 = await press('Tab');
     const in1 = await press('Shift+Tab');
@@ -1609,6 +1611,112 @@ if (process.argv.includes('--carry')) {
 if (process.argv.includes('--busy')) {
   const size = process.argv[process.argv.indexOf('--busy') + 1];
   await busySeen(size in SIZES ? size : 'laptop');
+  finish();
+}
+
+// node tools/ui-check.mjs --hint [size] runs only this: every line the hint can read with a mouse and with keys, each
+// with its place and the place of the pill of the counts at the lower left, in px. A line that reaches the pill fails.
+// With no size it reads at the laptop's 1440 by 900.
+async function hintSeen(size = 'laptop') {
+  const [width, height] = SIZES[size];
+  const name = `the hint at ${width} by ${height}`;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await loaderGone(page);
+    const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    const lines = [];
+    // One line of the hint as it stands now: its words, its box, the box of the counts, and the gap between the two.
+    const read = async (what) => {
+      await frames();
+      const got = await page.evaluate(() => {
+        const box = (e) => {
+          const r = e?.getBoundingClientRect();
+          return r && r.width > 0 ? { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) } : null;
+        };
+        const h = document.getElementById('hint');
+        const m = document.getElementById('marker');
+        const ring = m && !m.hidden ? m.querySelector('.ring')?.getBoundingClientRect() : null;
+        return {
+          words: document.getElementById('hint-t')?.textContent ?? '',
+          keys: h?.hasAttribute('data-keys') ?? false,
+          hint: h && getComputedStyle(h).display !== 'none' ? box(h) : null,
+          pill: box(document.getElementById('stats')),
+          counts: (document.getElementById('stats')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          panel: box(document.getElementById('panel')),
+          said: document.getElementById('say')?.textContent ?? '',
+          ring: ring ? { x: Math.round(ring.left + ring.width / 2), y: Math.round(ring.top + ring.height / 2) } : null,
+        };
+      });
+      lines.push({ what, ...got });
+      return got;
+    };
+    const press = async (key) => {
+      await page.keyboard.press(key);
+      await frames();
+    };
+    const said = () => page.evaluate(() => document.getElementById('say')?.textContent ?? '');
+
+    // 1. The step the page opens on: the pointer's line for turning, then the keys' line where Enter selects.
+    await read('the pointer, a step that hangs nothing');
+    await page.evaluate(() => document.querySelector('canvas').focus());
+    await press('ArrowRight');
+    await read('the keys, a step that hangs nothing');
+    await press('Escape');
+    // 2. Ornaments: the pointer's line for hanging, then the keys'.
+    await page.click('#rail [data-a="step"][data-v="Ornaments"]');
+    await read('the pointer, Ornaments');
+    await page.evaluate(() => document.querySelector('canvas').focus());
+    await press('ArrowRight');
+    await read('the keys, Ornaments');
+    // 3. One ornament hung and selected by keys, then Move by keys: the keys' line for carrying.
+    for (let n = 0; n < 12 && !/Empty/.test(await said()); n += 1) await press(n % 2 ? 'ArrowUp' : 'ArrowLeft');
+    await press('Enter');
+    await press('Enter');
+    const hung = await read('the keys, an ornament selected');
+    await press('Tab');
+    await press('Enter');
+    await read('the keys, Move waiting');
+    await press('Escape');
+    // 4. The marker gone, the same ornament selected by the mouse: Move and Duplicate waiting for a click.
+    await press('Escape');
+    if (hung.ring && (await page.evaluate(() => document.getElementById('marker').hidden))) await page.mouse.click(hung.ring.x, hung.ring.y);
+    await frames();
+    await page.click('#marker [data-a="sel-move"]');
+    await read('the pointer, Move waiting');
+    await page.click('#marker [data-a="sel-move"]');
+    await frames();
+    await page.click('#marker [data-a="sel-copy"]');
+    await read('the pointer, Duplicate waiting');
+    await page.click('#marker [data-a="sel-copy"]');
+
+    const gap = (l) => (l.hint && l.pill && l.hint.b > l.pill.t && l.hint.t < l.pill.b ? l.hint.l - l.pill.r : null);
+    for (const l of lines) {
+      const g = gap(l);
+      check(
+        `${name}: ${l.what}: the line stands clear of the pill of the counts`,
+        !!l.hint && !!l.pill && (g === null || g > 0) && l.hint.l >= (l.panel?.r ?? 0) && l.hint.r <= width,
+        !l.hint
+          ? `"${l.words}": not drawn`
+          : `"${l.words}"${l.keys ? ' (the keys\')' : ''}: the hint ${l.hint.l} to ${l.hint.r} across, ${l.hint.t} to ${l.hint.b} down; the counts ${l.pill ? `${l.pill.l} to ${l.pill.r} across, ${l.pill.t} to ${l.pill.b} down ("${l.counts}")` : 'not drawn'}; ${g === null ? 'not in one band' : g > 0 ? `a gap of ${g} px` : `over it by ${-g} px`}; the panel ends at ${l.panel?.r ?? 'none'}`,
+      );
+    }
+    const words = lines.map((l) => l.words);
+    check(`${name}: the eight lines read are eight different states, seven different lines`, lines.length === 8 && new Set(words).size >= 7, [...new Set(words)].join(' | '));
+    check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+if (process.argv.includes('--hint')) {
+  const size = process.argv[process.argv.indexOf('--hint') + 1];
+  if (size !== undefined && !size.startsWith('--') && !(size in SIZES)) {
+    console.error(`uicheck: no size "${size}"; the sizes are ${Object.keys(SIZES).join(', ')}`);
+    process.exit(2);
+  }
+  await hintSeen(size !== undefined && size in SIZES ? size : 'laptop');
   finish();
 }
 
