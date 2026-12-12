@@ -450,10 +450,11 @@ describe('the print in the film', () => {
       expect(b.lens().focus).toBe(cam.focus);
       // Rolled about the way it looks by the print's tilt, and by nothing else.
       const rolled = upright.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), lens.roll));
-      expect(b.camera.quaternion.angleTo(rolled)).toBeLessThan(1e-9);
+      // An angle between two turns is read through a square root: 64 bit numbers tell it to about 3e-8, no finer.
+      expect(b.camera.quaternion.angleTo(rolled)).toBeLessThan(1e-6);
       // The sheets stand in the plane of focus, upright as the taking camera was.
       const group = sheet('print')!;
-      expect(group.quaternion.angleTo(upright)).toBeLessThan(1e-9);
+      expect(group.quaternion.angleTo(upright)).toBeLessThan(1e-6);
       const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(upright);
       expect(group.position.clone().sub(b.camera.position).dot(forward)).toBeCloseTo(cam.focus, 9);
     }
