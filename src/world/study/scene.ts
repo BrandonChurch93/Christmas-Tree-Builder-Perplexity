@@ -25,7 +25,7 @@ interface StudyCamera {
 }
 
 /** The camera of each study: where it stands, what it looks at, its lens. */
-const CAMERAS: Record<StudyOf, StudyCamera> = {
+export const CAMERAS: Record<StudyOf, StudyCamera> = {
   // At the scale of T1c: the picture is about fourteen needle lengths wide, as T1c is by its own needles.
   // At T1c's scale by the needle: a needle is about a tenth of the picture's width there.
   spray: { position: [-0.062, 0.227, 0.053], target: [-0.062, 0, -0.003], fov: 30, aperture: 0 },
