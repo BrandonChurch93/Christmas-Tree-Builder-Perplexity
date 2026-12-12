@@ -76,6 +76,7 @@ Each has its value at every frame in the look's `fx` (`src/film/looks.ts`, `Look
 | S02, S03, S05, S07, S11, S12, S13, S14, S19, S20 | 120 to 359, 420 to 479, 600 to 719, 960 to 1439, 1680 to 1919 | The fireplace flares through the lens, at the draft's strength for each shot: S02 0.9, S03 0.6, S05 0.4, S07 0.5, S11 1.1, S12 1.3, S13 0.5, S14 0.5, S19 0.5 rising by 0.8 as the lamps go down, S20 1.3 (`film.js`, the word `fire:` in each case). The draft multiplies it by the fire's own flicker and by how clear of the tree the hearth stands; those two belong to the drawing and are not on the timeline | `fx.fire` | Nothing. The draft's drawing: a flare at the hearth, in the living room alone (`film.js` line 214) |
 | S08, S11, S12, S13, S14, S17 | 720 to 779, 960 to 1409, 1560 to 1619 | Glints come and go on the ornaments as the lens or the tree turns, at the draft's strength for each shot: S08 0.5, S11 0.7, S12 1, S13 0.4, S14 0.4 on the three green trees and nothing from frame 1410, where the aluminum tree comes in and its foil sparkles instead, S17 0.6 (`film.js`, the word `glints:` in each case). Each ornament's own flash, by the bearing of the lens and the film's seconds, belongs to the drawing and is not on the timeline | `fx.glints` | Nothing. The draft's drawing: a glint on each ornament that faces the lens, not in the close-ups (`film.js` line 236 to 240) |
 | S14 | 1410 to 1439 | The aluminum tree sparkles in the wheel's colours: from the frame the fourth tree comes in, the foil's sparkle stands at the draft's 1 and the wheel's colour turns by the film's seconds, as in S15 and S16 (`film.js`, case 'S14', `i === 3`: `st.wheel = wheelCol(t)`, `foil: 1`). The ornaments' glints are gone on these frames | `fx.foil`, `fx.wheel` | Nothing. The draft's drawing is S15's sparkle over the tree (`film.js` line 242 to 244) |
+| S01, S02 | 0 to 239 | Dust drifts in the air: 1.7 in S01, 0.5 in S02. In S01 one band of firelight crosses the needles: it comes in at the left at frame 45, is strongest, 0.26, half way over between frames 76 and 77, and is gone at frame 108 (`film.js`, cases 'S01' and 'S02': `dust:`, `sweep: { u: (lt - 1.5) / 2.1, a: 0.26 }`, drawn at `a * sin(pi u)`) | `fx.dust`, `fx.sweep`, `fx.sweepAt` | Nothing. The draft's drawing: 22 motes, and a slanted band in the colour 1, 0.78, 0.5 (`film.js` line 210 to 212) |
 
 ## Cues with no value yet, and nothing drawn
 
@@ -83,8 +84,7 @@ The draft draws each of these in its `drawFx` (`film.js`, about lines 193 to 260
 
 | Shot | Frames | Cue | Value | What draws it today |
 | --- | --- | --- | --- | --- |
-| S01 | 0 to 120 | Dust drifts in the air; one band of firelight crosses the needles at frame 60 (`fx.dust`, `fx.sweep`) | no value yet | Nothing |
-| S02 | 120 to 240 | Moonlight in shafts through the window; dust in the air (`fx.dust`). The fire's flare across the lens has its value now (`fx.fire`, in the table above) | no value yet | Nothing |
+| S02 | 120 to 240 | Moonlight in shafts through the window. The dust in the air and the fire's flare across the lens have their values now (`fx.dust`, `fx.fire`, in the table above) | no value yet | Nothing |
 | S03 | 240 to 300 | A spark leads the chase up the string (`fx.head`) | no value yet | Nothing |
 | S03 | 300 on | The room glows as every bulb pulses | no value yet | In part: the stand-in tree glow follows `lift` |
 | S05 | 420 to 480 | The glow on the walls and floor changes with the colour | no value yet | In part: the stand-in tree glow takes the lights' colour |

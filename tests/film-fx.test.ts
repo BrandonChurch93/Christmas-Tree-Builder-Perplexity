@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, FIRE_FLARE, FOIL_MACRO, GLINTS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FOIL_MACRO, GLINTS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -579,6 +579,58 @@ describe('the glints on the ornaments', () => {
     expect(lookAt(s14.startFrame + 3 * fps - 1).fx.glints).toBe(0.4);
     expect(lookAt(s14.startFrame + 3 * fps).fx.glints).toBe(0);
     expect(lookAt(s14.endFrame - 1).fx.glints).toBe(0);
+  });
+});
+
+/** The draft's plan of its shots, in seconds. */
+const draftShots = (JSON.parse(readFileSync(new URL('../references/drafts/film-draft-02/shots.json', import.meta.url), 'utf8')) as { shots: { code: string; t0: number; t1: number }[] }).shots;
+/** Whether a shot of the cut starts and ends on the draft's seconds. */
+const onDraftSeconds = (code: string): boolean => {
+  const theirs = draftShots.find((x) => x.code === code)!;
+  return shot(code).startFrame / fps === theirs.t0 && shot(code).endFrame / fps === theirs.t1;
+};
+
+describe('the dust in the air and the band of firelight across the needles (S01, S02)', () => {
+  const s01 = shot('S01');
+  const s02 = shot('S02');
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    expect(draftCase('S01')).toContain(`dust: ${DUST.S01}, sweep: { u: (lt - ${SWEEP.from}) / ${SWEEP.seconds}, col: [${SWEEP.colour.join(', ')}], a: ${SWEEP.strength} } };`);
+    expect(draftCase('S02')).toContain(`st.fx = { fire: 0.9, dust: ${DUST.S02} };`);
+    expect(draft).toContain('if (fx.sweep) { const u = clamp(fx.sweep.u); band(g, lerp(-220, 1180, u), 270, 0.42, 190, fx.sweep.col, fx.sweep.a * Math.sin(Math.PI * u)); }');
+    // No other shot of the draft has dust or the band, and both shots are on the draft's seconds.
+    expect(draftCasesWith('dust')).toEqual(['S01', 'S02']);
+    expect(draftCasesWith('sweep')).toEqual(['S01']);
+    expect(Object.keys(DUST)).toEqual(['S01', 'S02']);
+    expect(onDraftSeconds('S01') && onDraftSeconds('S02')).toBe(true);
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of S01 and, for the dust, of S02; nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      if (f >= s01.startFrame && f < s01.endFrame) {
+        // The draft's own sums, word for word, at the seconds into the shot.
+        const lt = (f - s01.startFrame) / fps;
+        const u = Math.min(1, Math.max(0, (lt - 1.5) / 2.1));
+        expect(fx.dust, `frame ${f}`).toBe(1.7);
+        expect(fx.sweepAt, `frame ${f}`).toBeCloseTo(u, 12);
+        expect(fx.sweep, `frame ${f}`).toBeCloseTo(0.26 * Math.sin(Math.PI * u), 12);
+      } else {
+        expect(fx.dust, `frame ${f}`).toBe(f >= s02.startFrame && f < s02.endFrame ? 0.5 : 0);
+        expect([fx.sweep, fx.sweepAt], `frame ${f}`).toEqual([0, 0]);
+      }
+    }
+  });
+
+  it('brings the band in 1.5 s into S01, has it strongest half way over and gone 2.1 s on', () => {
+    // 1.5 s is frame 45 of the shot and 3.6 s is frame 108; half way is 2.55 s, between frames 76 and 77.
+    const at = (n: number) => lookAt(s01.startFrame + n).fx;
+    for (let n = 0; n <= 45; n += 1) expect(at(n).sweep, `frame ${n}`).toBe(0);
+    for (let n = 46; n <= 76; n += 1) expect(at(n).sweep, `frame ${n}`).toBeGreaterThan(at(n - 1).sweep);
+    expect(at(76).sweep).toBeCloseTo(at(77).sweep, 12);
+    expect(at(76).sweep).toBeGreaterThan(0.26 * 0.999);
+    for (let n = 78; n <= 108; n += 1) expect(at(n).sweep, `frame ${n}`).toBeLessThan(at(n - 1).sweep);
+    for (let n = 108; n < s01.frames; n += 1) { expect(at(n).sweep, `frame ${n}`).toBeCloseTo(0, 12); expect(at(n).sweepAt, `frame ${n}`).toBeCloseTo(1, 12); }
   });
 });
 

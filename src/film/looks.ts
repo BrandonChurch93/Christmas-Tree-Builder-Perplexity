@@ -135,6 +135,12 @@ export interface LookFx {
    * ornament's own flash, which the drawing gives it (the draft's `fx.glints`).
    */
   glints: number;
+  /** S01 and S02, the dust that drifts in the air before the lens: its strength (the draft's `fx.dust`). */
+  dust: number;
+  /** S01, the band of firelight that crosses the needles: its strength (the draft's `a * sin(pi u)`). */
+  sweep: number;
+  /** S01, where that band stands across the frame, 0 before it comes in at the left to 1 gone at the right (the draft's `fx.sweep.u`). */
+  sweepAt: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -185,6 +191,16 @@ export const FIRE_FLARE = { by: { S02: 0.9, S03: 0.6, S05: 0.4, S07: 0.5, S11: 1
  * film's seconds; that is the drawing's.
  */
 export const GLINTS = { by: { S08: 0.5, S11: 0.7, S12: 1, S13: 0.4, S14: 0.4, S17: 0.6 }, s14Trees: 3 } as const;
+
+/** The dust that drifts in the air in the first two shots, as the approved draft has it (film.js, `dust:`): its strength in each. */
+export const DUST = { S01: 1.7, S02: 0.5 } as const;
+
+/**
+ * The band of firelight that crosses the needles in S01, as the approved draft has it (film.js, case 'S01' and the
+ * line of `fx.sweep`): it comes in at the left `from` seconds into the shot and crosses the frame in `seconds`, at
+ * `strength` where it is strongest, half way over, in `colour` (red, green, blue from 0 to 1).
+ */
+export const SWEEP = { from: 1.5, seconds: 2.1, strength: 0.26, colour: [1, 0.78, 0.5] } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -350,7 +366,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -380,9 +396,14 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // Picture fades in from black over the first half of the way to the focus cue.
       bare();
       look.dark = 1 - smooth(local / Math.max(1e-6, gapAfter(0) / 2));
+      // Dust in the air, and the band of firelight that crosses the needles (DUST, SWEEP).
+      look.fx.dust = DUST.S01;
+      look.fx.sweepAt = clamp01((local - SWEEP.from) / SWEEP.seconds);
+      look.fx.sweep = SWEEP.strength * exact.sin(Math.PI * look.fx.sweepAt);
       break;
     case 'S02':
       bare();
+      look.fx.dust = DUST.S02;
       break;
     case 'S03':
       // The first bulb lights and the chase climbs to the top by the second cue; every bulb pulses there; then twinkle.
