@@ -23,6 +23,7 @@ uniform sampler2D tTwigs;
 uniform float uEdgeOn;
 uniform sampler2D tList;
 uniform float uModelLength;
+uniform float uKeepNeedles;
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
@@ -47,7 +48,9 @@ void main() {
   vec3 up = cross(level, dir);
   mat3 frame = mat3(level, dir, up);
   float size = a.w / uModelLength;
-  vec3 local = a.xyz + frame * (position * size);
+  // A short shoot keeps the needles of a long one: only its length follows the twig, when the look says so.
+  float wide = mix(size, max(size, 1.0), uKeepNeedles);
+  vec3 local = a.xyz + frame * (position * vec3(wide, size, wide));
   vec4 world = modelMatrix * vec4(local, 1.0);
   mat3 turn = mat3(modelMatrix);
   vWorld = world.xyz;
@@ -91,6 +94,7 @@ uniform vec3 uBand;
 uniform vec3 uThrough;
 uniform vec3 uStem;
 uniform vec3 uStemDark;
+uniform vec3 uCardStem; // the stem's colour where a far shoot's picture has stem
 uniform vec3 uBud;
 uniform vec4 uGloss; // stripe, stripe power, gloss, gloss power
 uniform float uThroughShare;
@@ -236,7 +240,7 @@ void main() {
     gloss *= middle;
     sheen = isTop * middle;
     // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
-    if (card) albedo = mix(albedo * cardTone, uStem * 0.9, cardLine * uCard.w);
+    if (card) albedo = mix(albedo * cardTone, uCardStem, cardLine * uCard.w);
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
     // Woody and grey brown at the foot of the twig, yellow green on its young shoots, with the small dark scars
@@ -599,6 +603,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
   const room = light;
+  // Every twig one shoot alone: the tree forks at its nodes, and its far shoots take that look's needles and stem.
+  const forkedLook = plainAbove === -Infinity;
   const count = twigs.length / TWIG_FLOATS;
   const rows = Math.max(1, Math.ceil(count / ROW));
   // The crown's own shade, from these twigs and this light. Twigs that are not a crown shade nothing.
@@ -649,6 +655,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
+    uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
+    uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
     uTop: { value: v3(F.colour.top) },
     uTopYoung: { value: v3(F.colour.topYoung) },
     uUnder: { value: v3(F.colour.under) },
@@ -669,7 +677,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uEdgeOn: { value: F.edgeOn },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
     uLevel: { value: 1 },
-    uCard: { value: new THREE.Vector4(F.card.shine[1], F.card.shine[2], F.card.picture.sharper, F.card.line) },
+    uCard: { value: new THREE.Vector4(F.card.shine[1], F.card.shine[2], F.card.picture.sharper, forkedLook ? F.limbForks.stemShows : F.card.line) },
     tLean: { value: leanTex },
     uSample: sampleShare,
     uSquarely: { value: new THREE.Vector2(F.card.squarely, F.card.endOn) },

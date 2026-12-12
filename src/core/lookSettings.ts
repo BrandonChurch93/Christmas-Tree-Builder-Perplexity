@@ -64,9 +64,11 @@ export const lookSettings = {
     /**
      * A limb that forks at each year's node, as T1's do: the leader goes on and two side shoots leave, each year's
      * growth one straight stiff shoot turned a little up. The fields are told in the species rule (grow.ts).
+     * needles is how much of a full shoot's needle size a short shoot keeps (1 all of it, 0 it shrinks with its
+     * length); stem is the tan of a young stem on a far shoot and stemShows how much of it shows.
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 0.92, side: 0.75, least: 0.04, up: 0.4 },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 0.9, least: 0.04, up: 0.4, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
     forked: false,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
@@ -411,6 +413,8 @@ export const lookSettings = {
   stand: {
     cupWall: 0.01, cupFoot: 0.02, cupHeight: 0.17, legs: 4, legFrom: 0.62, legKnee: 0.3, reach: 0.235, tube: 0.008,
     screw: 0.004, screwBelow: 0.022, screwOut: 0.035, screwHandle: 0.018, reflect: [0.006, 0.013, 0.01] as Rgb,
+    /** How rough and how much a metal its paint is where a scene's own lights fall on it. */
+    rough: 0.5, metal: 0.3,
   },
   /**
    * The limb study: one middle limb of the 6 ft tree alone on the grey paper, from where the tree study stands.

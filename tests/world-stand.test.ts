@@ -3,7 +3,7 @@
 // is the same shape every time.
 import { describe, expect, it } from 'vitest';
 import { lookSettings } from '../src/core/lookSettings';
-import { standShape } from '../src/world/tree/stand';
+import { standForTree, standShape } from '../src/world/tree/stand';
 
 const TRUNK = 0.036;
 
@@ -54,5 +54,17 @@ describe('the stand under the tree', () => {
     expect(Array.from(a.geometry.getAttribute('position').array)).toEqual(Array.from(b.geometry.getAttribute('position').array));
     a.geometry.dispose();
     b.geometry.dispose();
+  });
+
+  it('gives a scene the stand of a grown tree in one call: the same shape about the trunk of that tree', () => {
+    const limbs = new Float32Array(8);
+    limbs[6] = TRUNK;
+    const stand = standForTree({ limbs });
+    const shape = standShape(TRUNK);
+    expect(stand.triangles).toBe(shape.triangles);
+    expect(stand.height).toBe(shape.height);
+    expect(stand.mesh.geometry.getAttribute('position').count).toBe(shape.triangles * 3);
+    stand.dispose();
+    shape.geometry.dispose();
   });
 });

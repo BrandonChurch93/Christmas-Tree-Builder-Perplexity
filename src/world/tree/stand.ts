@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
+import type { GrownTree } from './grow';
 
 export interface StandShape {
   geometry: THREE.BufferGeometry;
@@ -74,4 +75,35 @@ export function standShape(trunk: number): StandShape {
   const geometry = mergeGeometries(plain, false);
   for (const g of plain) g.dispose();
   return { geometry, triangles: geometry.getAttribute('position').count / 3, reach: S.reach + S.tube, height: rim };
+}
+
+export interface TreeStand {
+  mesh: THREE.Mesh;
+  triangles: number;
+  reach: number;
+  height: number;
+  dispose(): void;
+}
+
+/**
+ * The stand for a grown tree, ready to add to a scene that draws the tree with no base: its shape about the
+ * trunk's foot and its dark green paint under the scene's own lights. The caller adds the mesh where the tree
+ * stands and calls dispose when the scene is let go.
+ */
+export function standForTree(tree: Pick<GrownTree, 'limbs'>): TreeStand {
+  const S = lookSettings.stand;
+  const shape = standShape(tree.limbs[6]!);
+  const material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(S.reflect[0], S.reflect[1], S.reflect[2], THREE.LinearSRGBColorSpace), roughness: S.rough, metalness: S.metal });
+  const mesh = new THREE.Mesh(shape.geometry, material);
+  mesh.name = 'tree stand';
+  return {
+    mesh,
+    triangles: shape.triangles,
+    reach: shape.reach,
+    height: shape.height,
+    dispose() {
+      shape.geometry.dispose();
+      material.dispose();
+    },
+  };
 }
