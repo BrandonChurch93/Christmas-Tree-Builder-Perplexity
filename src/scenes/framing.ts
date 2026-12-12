@@ -276,6 +276,11 @@ export interface PhotoRect {
   y: number;
   width: number;
   height: number;
+  /**
+   * The window the visitor stands in, where the rectangle is drawn in a window of another size: a saved photo is
+   * drawn in a window that is the rectangle, and is seen from the eye of the window its guide was shown in.
+   */
+  standing?: { width: number; height: number };
 }
 
 /** What a window keeps clear at its edges (notches, bars), in CSS pixels. */
@@ -324,7 +329,10 @@ export function framePhoto(window: { width: number; height: number }, rect: Phot
   const rw = Math.min(W, Math.max(1, rect.width));
   const rh = Math.min(H, Math.max(1, rect.height));
   const shape = rw / rh;
-  const eye = HERO_EYE;
+  // One eye a window: opening photo mode does not move where the visitor stands. In an upright window, where the view
+  // stands above a sheet, the photo's eye is that view's; in landscape it is the one eye.
+  const from = rect.standing ?? window;
+  const eye = pickLayout(from.width, from.height).layout === 'sheet' ? treeHeight / 2 + EYE_ABOVE_MIDDLE : HERO_EYE;
   const heroHalf = Math.tan((verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT) * Math.PI) / 360);
   const back = treeHeight / HERO_TREE_SHARE / (2 * heroHalf);
   // The camera for the rectangle alone: where it stands across, half its lens, and its shift inside the rectangle.

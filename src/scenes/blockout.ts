@@ -155,8 +155,10 @@ export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<Vie
   // The arc is held under the ceiling: where the camera would pass VIEW_UNDER_CEILING under it, it comes in toward
   // the height it looks at until it stands at that height and no farther. It does not slide along its line of sight
   // to the letter: the trunk line keeps its place across the picture, as when the view comes closer, so the point
-  // looked at moves sideways with the camera, by 7.3 mm at the most, and the cap takes 0.78 percent of the distance
-  // at the most (tests/view.test.ts states both). The least of two distances that both run without a jump,
+  // looked at moves sideways with the camera by the share the cap takes of how far the camera stands aside. No tree of
+  // the catalogue reaches the cap from the one eye of landscape; from the sheet's eye the taller tree does, and the cap
+  // takes 0.78 percent of the distance at the most. The view above a sheet stands in the middle, so the point does not
+  // move sideways there (tests/view.test.ts states both). The least of two distances that both run without a jump,
   // so the view does not jump as the tilt passes it. Looking level or up, the camera is at the aim's height or under it.
   const asked = back + (nearestFrom(eye, treeHeight, aim) - back) * view.closer;
   const dist = rise > 0 ? Math.min(asked, (ROOM_SIZE.height - VIEW_UNDER_CEILING - aim) / rise) : asked;
@@ -729,7 +731,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       return photoFor;
     },
     setPhotoFrame(rect: PhotoRect | null) {
-      photoFor = rect && rect.width >= 1 && rect.height >= 1 ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
+      const from = rect?.standing;
+      const standing = from && from.width >= 1 && from.height >= 1 ? { standing: { width: from.width, height: from.height } } : {};
+      photoFor = rect && rect.width >= 1 && rect.height >= 1 ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height, ...standing } : null;
     },
     setWindow(size: WindowSize | null) {
       frameFor = size ? { width: size.width, height: size.height } : null;
