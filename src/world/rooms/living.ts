@@ -67,7 +67,7 @@ varying vec3 vN;
 varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
-uniform vec3 uFireReach, uSheetFireCol;
+uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
 uniform vec3 uLampAt[2];
@@ -239,7 +239,7 @@ void main() {
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
   lit += a * uTree; spec += s * uTree;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
-  spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uUp * uLamps + 0.25 * uFireCol * uFire * waver + uTreeCol * uTree);
+  spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
   int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
   if (piece >= 0) {
@@ -257,7 +257,7 @@ void main() {
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
     lit = eF * eF * uSheetRange.x * uSheetGain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + eT * eT * uSheetRange.y * uSheetGain.y * uTreeCol * uTree * rakeT
-      + eL * eL * uSheetRange.z * uSheetGain.z * uLamps * soft
+      + eL * eL * uSheetRange.z * uSheetGain.z * uSheetLampTint * uLamps * soft
       + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
     shade = 1.0;
   }
@@ -452,6 +452,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
+    uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
+    uSheetLampTint: { value: v3(set.baked.lampTint) },
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
