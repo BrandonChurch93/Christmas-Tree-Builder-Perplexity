@@ -578,7 +578,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const [cx, cy] = stone.middle;
       const tall = relief * (0.6 + 0.8 * r(1));
       const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
-      const shade = 0.78 + 0.44 * r(3);
+      const shade = c.shade[0] + c.shade[1] * r(3);
       const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
       // The face is flat and leans a little its own way, so the fire catches each stone differently.
       const tx = c.tilt * (r(4) - 0.5);
