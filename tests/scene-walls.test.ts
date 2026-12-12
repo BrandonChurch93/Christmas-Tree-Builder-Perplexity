@@ -14,8 +14,8 @@ import { ROOM_SIZE, inWorld, roomPlan, wallPieces } from '../src/world/rooms/pla
 const config = raw as unknown as Config;
 const tl = buildTimeline(shots as unknown as ShotsFile, config);
 const plan = roomPlan('living');
-/** A point of the plan in the world. */
-const w = (x: number, y: number, z: number): [number, number, number] => [x - plan.tree[0], y, z - plan.tree[1]];
+/** A point of the plan in the world, by the plan's own call: the room may be turned about the trunk (row 37). */
+const w = (x: number, y: number, z: number): [number, number, number] => inWorld(plan, [x, y, z]) as [number, number, number];
 
 describe('the walls and the lens', () => {
   it('says which sides the lens stands behind, and that the front is open', () => {
@@ -51,9 +51,15 @@ describe('the walls and the lens', () => {
   it('reports the film shot by shot, and after the rule no wall stands between the lens and the tree it looks at', () => {
     const lines = wallChecks(config, tl);
     const s03 = lines.find((l) => l.shot === 'S03')!;
-    expect(s03.behind.map((b) => b.side).sort()).toEqual(['left', 'right']);
-    expect(s03.opened).toContain('right wall');
-    expect(wallWords(s03)).toContain('behind the right wall on frames');
+    // S03 is the orbit. Seen square on (no turn) it passes behind the left wall and the right one. In a room turned
+    // about the trunk to S1e's line of sight (the living plan's 47.5 degrees) the right wall has swung away behind
+    // the tree and the orbit passes behind the left wall only (measure -- --framing, the walls lines).
+    const sides = plan.turn ? ['left'] : ['left', 'right'];
+    expect(s03.behind.map((b) => b.side).sort()).toEqual(sides);
+    for (const side of sides) {
+      expect(s03.opened).toContain(`${side} wall`);
+      expect(wallWords(s03)).toContain(`behind the ${side} wall on frames`);
+    }
     for (const l of lines) {
       const shot = tl.shots.find((s) => s.code === l.shot)!;
       for (const b of l.behind) for (const [a, z] of b.frames) { expect(a).toBeGreaterThanOrEqual(shot.startFrame); expect(z).toBeLessThan(shot.endFrame); }
@@ -73,32 +79,37 @@ describe('the walls and the lens', () => {
       return out;
     };
     const s03 = wallChecks(config, tl).find((l) => l.shot === 'S03')!;
-    const right = s03.behind.find((b) => b.side === 'right')!.frames[0]!;
+    // The wall the orbit passes behind last: the right one in a room seen square on, the left one in a turned room.
+    const side = s03.behind[s03.behind.length - 1]!.side;
+    expect(side).toBe(plan.turn ? 'left' : 'right');
+    const right = s03.behind.find((b) => b.side === side)!.frames[0]!;
     scene.setTime(right[0] / config.film.fps);
-    expect(shown('right wall').length).toBeGreaterThan(0);
-    expect(shown('right wall').every((v) => !v)).toBe(true);
+    expect(shown(`${side} wall`).length).toBeGreaterThan(0);
+    expect(shown(`${side} wall`).every((v) => !v)).toBe(true);
     expect(shown('back wall').some((v) => v)).toBe(true);
     scene.setTime((right[0] - 20) / config.film.fps);
-    expect(shown('right wall').every((v) => v)).toBe(true);
+    expect(shown(`${side} wall`).every((v) => v)).toBe(true);
     // Outside the film everything is drawn.
     scene.setTime(right[0] / config.film.fps);
     scene.film = null;
     scene.setTime(0);
-    expect(shown('right wall').every((v) => v)).toBe(true);
+    expect(shown(`${side} wall`).every((v) => v)).toBe(true);
     scene.dispose();
   });
 
   it('leaves out a thing of the room that stands between the lens and the subject of a macro shot, and only there', () => {
     // The rule itself, on the armchair of the living room: a lens on one side of it, the subject on the other.
     const chair = plan.boxes.find((x) => x.name === 'armchair')!;
-    const c = inWorld(plan, chair.at);
-    const lens: [number, number, number] = [c[0], c[1], c[2] + chair.size[2] / 2 + 0.5];
-    const subject: [number, number, number] = [c[0], c[1], c[2] - chair.size[2] / 2 - 0.5];
+    // The three points are set out in the plan's own measure, before and behind the chair's box, and then put in
+    // the world, so they stand where they are meant to whatever the room's turn.
+    const c = chair.at;
+    const lens = w(c[0], c[1], c[2] + chair.size[2] / 2 + 0.5);
+    const subject = w(c[0], c[1], c[2] - chair.size[2] / 2 - 0.5);
     expect(hiddenFor(plan, lens, subject, subject)).toContain('armchair');
     // A shot that is no macro has no subject, and keeps the armchair.
     expect(hiddenFor(plan, lens, subject, null)).not.toContain('armchair');
     // Once the lens has passed it, it is drawn again.
-    const past: [number, number, number] = [c[0], c[1], c[2] - chair.size[2] / 2 - 0.1];
+    const past = w(c[0], c[1], c[2] - chair.size[2] / 2 - 0.1);
     expect(hiddenFor(plan, past, subject, subject)).not.toContain('armchair');
     // In the film: whatever the rule takes out of a macro shot lies on the line from its lens to its subject in each
     // of the frames named, a shot that is no macro never loses a thing this way, and a wall is never taken out by it.

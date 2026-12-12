@@ -24,6 +24,7 @@ uniform float uEdgeOn;
 uniform sampler2D tList;
 uniform float uModelLength;
 uniform float uKeepNeedles;
+uniform vec4 uThin; // between which two heights the needles of a shoot grow shorter, to what share, and the share the leader's own keep
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
@@ -49,7 +50,11 @@ void main() {
   mat3 frame = mat3(level, dir, up);
   float size = a.w / uModelLength;
   // A short shoot keeps the needles of a long one: only its length follows the twig, when the look says so.
-  float wide = mix(size, max(size, 1.0), uKeepNeedles);
+  // A long shoot of that look keeps them too: it is long and thin, not a broad feather.
+  float wide = mix(size, 1.0, uKeepNeedles);
+  // The young shoots of the top carry shorter needles, and the leader's own are the shortest.
+  wide *= mix(1.0, uThin.z, smoothstep(uThin.x, uThin.y, a.y));
+  if (dot(a.xz, a.xz) < 1e-6 && dir.y > 0.99) wide *= uThin.w;
   vec3 local = a.xyz + frame * (position * vec3(wide, size, wide));
   vec4 world = modelMatrix * vec4(local, 1.0);
   mat3 turn = mat3(modelMatrix);
@@ -104,6 +109,7 @@ uniform vec3 uDeep; // the shade inside the crown: the light left deep inside, a
 uniform vec3 uSilver; // the under sides a brush shows from low beside it: their share, and the sine and cosine of how far they turn up
 uniform vec2 uSilverOut; // between which two shares of a far shoot's half width, out from its middle, the under sides come to show
 uniform vec2 uSilverTo; // between which two leanings of a shoot toward a lamp its under sides come to face that lamp
+uniform vec2 uSilverEnd; // from which share of a shoot's length its under sides fade toward its end, and the share they keep there
 uniform vec3 uSilverFew; // how unevenly shoots show them: the power by which a few show far more than the rest, the least any shoot shows, and the share shown at the foot of a shoot
 uniform float uLevel;
 uniform float uShine;
@@ -278,7 +284,7 @@ void main() {
   float grain = cardTone * cardTone * 0.64;
   // The under sides show on the outer part of the needles, where they stand clear of the shoot: not as a line
   // down its middle.
-  float underSeen = card ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * grain * grain * (1.0 - cardLine) * smoothstep(uSilverOut.x, uSilverOut.y, abs(vNeedle.x)) : 0.0;
+  float underSeen = card ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * mix(1.0, uSilverEnd.y, smoothstep(uSilverEnd.x, 1.0, vOpen.y)) * grain * grain * (1.0 - cardLine) * smoothstep(uSilverOut.x, uSilverOut.y, abs(vNeedle.x)) : 0.0;
   vec3 silver = mix(uUnder, uBand, ${BAND_FAR});
   float low = graze * graze * graze;
   // Where a far shoot's needles face many ways the mean of their facings is short: its shine is spread as wide as
@@ -560,7 +566,9 @@ export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSetti
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const twigs = drawnTwigs(tree, forked);
-  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height);
+  const T = lookSettings.fraser.limbForks.thinTop;
+  const thin: readonly [number, number, number, number] = forked ? [T.from * tree.height, T.to * tree.height, T.share, T.leader] : [1e9, 2e9, 1, 1];
+  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin);
 }
 
 /**
@@ -598,7 +606,7 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
  * each other. `tips` says which twigs carry buds; left out, every twig does.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number] = [1e9, 2e9, 1, 1]): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -652,12 +660,13 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   leanTex.unpackAlignment = 1;
   leanTex.needsUpdate = true;
 
-  // The forked tree's green is warmer than the even growth's, and its pale a soft grey green.
+  // The forked tree's green is deeper and cooler than the even growth's, and its pale a soft grey green.
   const tint = forkedLook ? v3(F.limbForks.tint) : new THREE.Vector3(1, 1, 1);
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
     uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
+    uThin: { value: new THREE.Vector4(thin[0], thin[1], thin[2], thin[3]) },
     uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
     uTop: { value: v3(F.colour.top).multiply(tint) },
     uTopYoung: { value: v3(F.colour.topYoung).multiply(tint) },
@@ -674,7 +683,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uDeep: { value: new THREE.Vector3(F.deepShade.least, F.deepShade.from, F.deepShade.to) },
     uSilverOut: { value: new THREE.Vector2(F.silver.out[0], F.silver.out[1]) },
     uSilverTo: { value: new THREE.Vector2(F.silver.toward[0], F.silver.toward[1]) },
-    uSilverFew: { value: new THREE.Vector3(F.silver.few, F.silver.least, F.silver.foot) },
+    uSilverEnd: { value: forkedLook ? new THREE.Vector2(F.limbForks.silverEnd[0], F.limbForks.silverEnd[1]) : new THREE.Vector2(0.5, 1) },
+    uSilverFew: { value: new THREE.Vector3(forkedLook ? F.limbForks.silverFew : F.silver.few, forkedLook ? F.limbForks.silverLeast : F.silver.least, F.silver.foot) },
     uSilver: { value: new THREE.Vector3(F.silver.share * (forkedLook ? F.limbForks.silver : 1), exact.sin((F.silver.turn * Math.PI) / 180), exact.cos((F.silver.turn * Math.PI) / 180)) },
     uEdgeOn: { value: F.edgeOn },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },

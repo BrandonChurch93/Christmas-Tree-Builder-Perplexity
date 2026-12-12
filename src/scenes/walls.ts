@@ -10,7 +10,8 @@
 //   stands against it (a box of the plan within TOUCH of its inner face), since that would hang in the air.
 // - Nothing else opens. A thing of the room between the lens and what the shot looks at stays, and the check says so.
 import type { RoomPlan } from '../world/rooms/plan';
-import { ROOM_SIZE, wallPieces } from '../world/rooms/plan';
+// A point of the world goes into the plan's own measure by the plan's own call, which knows the room's turn (row 37).
+import { ROOM_SIZE, inPlan, wallPieces } from '../world/rooms/plan';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['film-cameras'] as const;
@@ -21,8 +22,6 @@ export type RoomSide = 'back' | 'left' | 'right' | 'ceiling';
 /** A box of the plan counts as standing against a wall when it comes this near the wall's inner face, in metres. */
 export const TOUCH = 0.05;
 
-/** A point of the world (the trunk at x 0, z 0) in the plan's own measure. */
-const inPlan = (plan: RoomPlan, p: V3): [number, number, number] => [p[0] + plan.tree[0], p[1], p[2] + plan.tree[1]];
 
 /** The sides of a room the lens stands behind, for a lens at a place in the world. */
 export function sidesBehind(plan: RoomPlan, eye: V3): RoomSide[] {
