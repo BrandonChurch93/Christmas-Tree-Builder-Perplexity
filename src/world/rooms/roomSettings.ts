@@ -242,7 +242,10 @@ export const roomSettings = {
       /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
       floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
       board: 0.13,
-      floorGloss: 0.8,
+      /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
+       * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. */
+      floorGloss: 0.46,
+      floorGleamNarrow: 16,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

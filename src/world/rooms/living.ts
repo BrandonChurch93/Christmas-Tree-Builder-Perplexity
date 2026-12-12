@@ -81,7 +81,7 @@ uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uBrickFire, uBrickRoom, uSheen;
+uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickRoom, uSheen;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
@@ -164,7 +164,7 @@ void main() {
     // The seam is a dark line and no more. It had a sunk edge once (height = -gap, bump 0.003): the edge is a few
     // millimetres wide, thinner than a pixel from across the room, so the side of it turned to the fire came out
     // as single bright dots along the seams in the fire's glow.
-    power = 70.0;
+    power = uFloorPower;
     sheen = (1.0 - gap) * (0.55 + 0.6 * grain);
   } else if (uKind == 2) {
     // The joints wander, so no stone has a ruled edge.
@@ -667,6 +667,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
+    uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
     uBrickRoom: { value: set.layers.fire.brickRoom },
     uCandleAt: { value: candleAt },

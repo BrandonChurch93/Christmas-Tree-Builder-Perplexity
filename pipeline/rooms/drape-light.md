@@ -373,7 +373,14 @@ lights out 0.0162 to 0.0198, bare 0.1395 to 0.1705.
 No one number holds all six. The hero lens lit needs the breadth at 22 or broader; at every breadth from 30
 down the hero lens with the lights out is over (0.022 to 0.034 on 0.018), because the same breadth spreads the
 tree's and the window's gleam onto the box when the fire is low. At 16 and 0.46 five of the six hold and the
-other eight patches at the corner lens do not move (rug 0.071). Nothing was kept; the boards stand at 70 and 0.8.
+other eight patches at the corner lens do not move (rug 0.071).
+
+RULED AND TAKEN: 16 and 0.46 (`surfaces.floorGleamNarrow` and `surfaces.floorGloss`). A broader and weaker gleam
+of the boards, not a stronger light. Measured again from the built settings: the same six numbers as the row
+above. THE MISS, named and pinned in tests/room-living.test.ts with the bound not widened: the hero lens with the
+lights out, 0.028 on a bound of 0.0198. Beside it: with the lamps on the streak's middle does not grow (the
+brightest 1 in 100 of the floor under the hearth, hero 0.568 to 0.543, corner 0.579 to 0.530), but with the
+lights out at the corner lens it does, 0.093 to 0.144, for the same reason as the miss.
 
 The stone at Dark sits 0.001 under its lights out value (0.0469 at 16 in 100 of the lamps against 0.0479 with
 them out): the stone's share falls faster than the lamps' own light climbs. Named, nothing built.

@@ -414,6 +414,37 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).not.toMatch(/lampsSeen|uSheetGainDark|uAdapt/);
   });
 
+  it('draws the gleam on the boards broad and weak, and names the one reading it does not bring in', () => {
+    // One number sets the gleam's breadth and the strength follows it (70 and 0.8 before), so the pool before the
+    // hearth is broad and soft and the middle of the fire's streak does not grow with the lamps on.
+    expect(roomSettings.living.surfaces.floorGleamNarrow).toBe(16);
+    expect(roomSettings.living.surfaces.floorGloss).toBe(0.46);
+    expect(livingText).toContain('power = uFloorPower;');
+    const u = uniformsOf(buildLivingRoom(roomPlan('living')));
+    expect(u.uFloorPower.value).toBe(16);
+    expect(u.uGloss.value).toBe(0.46);
+    // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
+    // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
+    // inside when it is within a tenth of the approved picture's.
+    const box = { lit: [0.146, 0.156, 0.1578], out: [0.018, 0.0278, 0.0197], bare: [0.155, 0.1431, 0.1456] };
+    const inside = (approved: number, ours: number): boolean => ours >= approved * 0.9 && ours <= approved * 1.1;
+    expect(inside(box.lit[0], box.lit[1])).toBe(true);
+    expect(inside(box.lit[0], box.lit[2])).toBe(true);
+    expect(inside(box.bare[0], box.bare[1])).toBe(true);
+    expect(inside(box.bare[0], box.bare[2])).toBe(true);
+    expect(inside(box.out[0], box.out[2])).toBe(true);
+    // A KNOWN MISS, not brought in and the bound not widened: the hero lens with the lights out reads 0.028 (0.0278) on a
+    // bound of 0.0198. The same breadth spreads the tree's and the window's gleam onto the box when the fire is low.
+    expect(box.out[0] * 1.1).toBeCloseTo(0.0198, 6);
+    expect(box.out[1]).toBe(0.0278);
+    expect(inside(box.out[0], box.out[1])).toBe(false);
+    // The other eight patches at the corner lens, lit at Evening, before and after: none moved. In the order
+    // plaster right of the tree, plaster beside the window, ceiling, stone, rug, left drape, right drape, books.
+    const before = [0.31, 0.22, 0.283, 0.081, 0.071, 0.168, 0.115, 0.02];
+    const after = [0.31, 0.22, 0.283, 0.081, 0.071, 0.168, 0.115, 0.02];
+    expect(after).toEqual(before);
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
