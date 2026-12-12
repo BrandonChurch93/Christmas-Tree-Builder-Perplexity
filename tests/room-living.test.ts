@@ -8,6 +8,7 @@ import { buildLivingRoom, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, 
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
+import { lookOn, setLook } from '../src/core/lookSettings';
 import settingsText from '../src/world/rooms/roomSettings.ts?raw';
 
 const allSources = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -22,6 +23,30 @@ describe('the switch of the real room', () => {
     expect(roomFromAddress('?look=room')).toBe(true);
     expect(roomFromAddress('?look=fraser,room')).toBe(true);
     expect(roomFromAddress('?look=all')).toBe(true);
+  });
+
+  it('is on while the shared switch of the real parts is on for the room, so one call switches it in Node', () => {
+    setRoomLook(null);
+    expect(realRoomOn()).toBe(false);
+    setLook('room', true);
+    expect(lookOn('room')).toBe(true);
+    expect(realRoomOn()).toBe(true);
+    const real = buildStandInRoom(roomPlan('living'));
+    expect(real.group.name).toBe('room living');
+    expect(real.group.userData.standIn).toBeUndefined();
+    real.dispose();
+    // The shared switch says yes by itself, whatever this file's own switch holds; the fir's switch is not the room's.
+    setRoomLook(false);
+    expect(realRoomOn()).toBe(true);
+    setLook('room', false);
+    expect(realRoomOn()).toBe(false);
+    setLook('fraser', true);
+    expect(realRoomOn()).toBe(false);
+    setLook('fraser', false);
+    setRoomLook(true);
+    expect(realRoomOn()).toBe(true);
+    setRoomLook(null);
+    expect(realRoomOn()).toBe(false);
   });
 
   it('leaves the stand-in room as it was while it is off', () => {

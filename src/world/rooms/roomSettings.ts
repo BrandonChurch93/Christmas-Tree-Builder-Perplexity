@@ -3,12 +3,15 @@
 // Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
 
 import { pow } from '../../core/exact';
+import { lookOn } from '../../core/lookSettings';
 import type { StoneRule } from './fieldstone';
 
 export type Rgb = readonly [number, number, number];
 
 // The switch. The page draws the stand-in room unless its address says ?look=room or ?look=all.
-// A test or a tool sets it by setRoomLook. Null leaves the address to decide.
+// A test or a tool sets it by setRoomLook, or by the shared switch of all the real parts, setLook('room', true) of
+// src/core/lookSettings.ts: one call there switches the room in Node as the address does on a page. Null here
+// leaves the shared switch and the address to decide.
 let asked: boolean | null = null;
 
 /** Switches the real room on or off by hand; null hands the choice back to the page address. */
@@ -24,8 +27,9 @@ export function roomFromAddress(search: string): boolean {
 
 /** True while the real room is drawn in place of the stand-in. */
 export function realRoomOn(): boolean {
+  // The shared switch says yes by itself: while it is on the room is on, whatever this file's own switch holds.
+  if (lookOn('room')) return true;
   if (asked !== null) return asked;
-  // The one line that changes when the shared switch (src/core/lookSettings.ts) learns the name room.
   return typeof location !== 'undefined' && typeof location.search === 'string' && roomFromAddress(location.search);
 }
 
