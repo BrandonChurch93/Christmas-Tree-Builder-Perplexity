@@ -37,6 +37,8 @@ export interface FilmFrame {
 }
 
 export type FilmDriver = (seconds: number) => FilmFrame;
+/** A driver that may leave a time to the scene's own picture, by answering null: the film held on the live page, once it has ended. */
+export type HeldFilm = (seconds: number) => FilmFrame | null;
 
 /**
  * The design the interface over a film frame is set from: what hangs at that frame and what has been chosen by it,

@@ -294,7 +294,8 @@ describe('the view framed for a window', () => {
       for (const [width, height] of windows) expect(viewCamera(h, { tilt: 0, closer: 0 }, { width, height })).toEqual(frameTree(width, height, h).camera);
       // No window is the first view's frame, which is the framing rule's own on the desktop screen.
       expect(viewCamera(h, { tilt: 0, closer: 0 }, null)).toEqual(viewCamera(h, { tilt: 0, closer: 0 }));
-      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual(frameTree(1920, 1080, h).camera);
+      // Brief 8, ruling 1: with no window it stays the film's hero camera; the desktop window's frame is taken in the free area.
+      expect(viewCamera(h, { tilt: 0, closer: 0 })).toEqual({ ...firstViewCamera(h), shift: [0, 0] });
     }
   });
 

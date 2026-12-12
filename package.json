@@ -31,6 +31,7 @@
     "cut": "node tools/cut.mjs",
     "gate": "node tools/gate.mjs",
     "review": "node tools/review.mjs",
+    "reviewcheck": "node tools/review-check.mjs",
     "status": "node tools/status.mjs",
     "parts": "node tools/parts.mjs",
     "fonts": "node tools/fonts.mjs",
