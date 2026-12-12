@@ -43,8 +43,6 @@ npm run look          a counted tuning still for one part
 
 Page modes: `?mode=live` (default), `?mode=capture` (frames drawn on request through `window.__CTB`), `?mode=probe` (frame rate as copyable text), with `?level=high|medium|low`.
 
-Review addresses of the interface, both in the shipped page and neither changing a design: `?loader=62` holds the preloader at that share, so it can be pictured beside the approved one; `?busy=species:noble:40` holds one card as loading at 40 per cent, so the loading state can be pictured (`node tools/ui-check.mjs --busy`).
-
 More are added as the build reaches them (`kit/05-ARCHITECTURE.md`, The helper commands).
 
 ## Credits
