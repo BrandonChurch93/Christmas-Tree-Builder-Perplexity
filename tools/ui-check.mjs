@@ -668,18 +668,38 @@ if (process.argv.includes('--states')) {
 const loaderGone = (page) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
 const titleLine = (page) => page.evaluate(() => document.getElementById('meta')?.textContent ?? '');
 const hashOf = (link) => (link.includes('#') ? link.slice(link.indexOf('#')) : '');
-/** The link the page gives for its design: photo mode, the link button, then what the page shows or has copied. */
+/**
+ * The link the page gives for its design: photo mode, the link button, then what the page hands to the clipboard or
+ * shows in its notice. Both are recorded in the page as they happen, so a notice that stands for 3.2 s is not missed
+ * when a frame of this machine takes longer than that.
+ */
 async function sharedLink(page) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => undefined);
+  await page.evaluate(() => {
+    window.__link = { given: '', notice: '' };
+    const c = navigator.clipboard;
+    if (c && !window.__linkWrite) {
+      window.__linkWrite = c.writeText.bind(c);
+      c.writeText = (text) => {
+        window.__link.given = text;
+        return window.__linkWrite(text);
+      };
+    }
+    if (!window.__linkEye) {
+      const toast = document.getElementById('toast');
+      window.__linkEye = new MutationObserver(() => {
+        if (toast.classList.contains('show')) window.__link.notice = toast.querySelector('input')?.value || toast.textContent || '';
+      });
+      window.__linkEye.observe(toast, { attributes: true, childList: true, subtree: true });
+    }
+  });
   await page.click('#hud-tr [data-a="photo"]');
   await page.click('#photo [data-a="share"]');
-  await page.waitForFunction(() => document.getElementById('toast')?.classList.contains('show'), null, { timeout: 20000 });
-  const shown = await page.evaluate(() => document.querySelector('#toast input')?.value ?? '');
-  const link = shown || (await page.evaluate(() => navigator.clipboard.readText().catch(() => '')));
+  await page.waitForFunction(() => window.__link.notice !== '', null, { timeout: 60000 });
+  const got = await page.evaluate(() => window.__link);
   await page.click('#btn-back');
-  return link;
+  return got.notice.includes('#d=') ? got.notice : got.given;
 }
-/** The page opened anew on an address, in the browser it is in. */
 async function reopen(page, address) {
   const from = Date.now();
   await page.goto('about:blank');
@@ -800,15 +820,16 @@ async function brokenSeen() {
     }, full);
     check('full screen: the button is shown at the desktop size', shown, `${width} by ${height}, layout ${await page.evaluate(() => document.getElementById('app').dataset.layout)}`);
     if (!shown) throw new Error('the full screen button is not on the page at this size');
+    // The button takes its state from the browser's own notice of the change, which comes a frame after the change.
     await page.click(full);
-    await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 15000 }).catch(() => undefined);
+    await page.waitForFunction((q) => document.fullscreenElement !== null && document.querySelector(q)?.getAttribute('aria-pressed') === 'true', full, { timeout: 15000 }).catch(() => undefined);
     const during = await fullNow();
     const inside = await page.evaluate(() => {
       const b = document.getElementById('panel').getBoundingClientRect();
       return b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5;
     });
     await page.click(full);
-    await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 15000 }).catch(() => undefined);
+    await page.waitForFunction((q) => document.fullscreenElement === null && document.querySelector(q)?.getAttribute('aria-pressed') === 'false', full, { timeout: 15000 }).catch(() => undefined);
     const after = await fullNow();
     check('full screen: one press fills the screen, the button says so and the panel stays inside; a second press gives the window back', before === 'false false' && during === 'true true' && inside && after === 'false false', `${before} before, ${during} in full screen, ${after} after; panel inside ${inside}`);
 
