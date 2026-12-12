@@ -13,8 +13,12 @@ import { verticalFovDeg } from '../film/lens';
 import { freeArea, pickLayout, LANDSCAPE_MIN_ASPECT, type FreeArea, type LayoutName } from '../ui/layout';
 import type { StillCamera } from './scene';
 
-/** The hero wide of the cut and the first view of the app: a 28 mm lens on a 16 by 9 frame (cut/shots.json). */
-export const HERO_FOCAL_MM = 28;
+/**
+ * The hero wide of the cut and the first view of the app: the lens of the approved room picture S1e, which sees
+ * 57.8 degrees across a 16 by 9 frame. That is 32.6 mm on the 36 mm sensor: 18 / tan(28.9 degrees) = 32.6
+ * (kit/REQUESTS.md row 38; cut/shots.json gives S02 and S11, which stand at the hero's place, the same lens).
+ */
+export const HERO_FOCAL_MM = 32.6;
 export const HERO_ASPECT = 16 / 9;
 /** The tree fills this share of the frame's height, and its trunk stands this far across the frame (kit/02-SUBJECT.md, Framing checks). */
 export const HERO_TREE_SHARE = 0.7;
