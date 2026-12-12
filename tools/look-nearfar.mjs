@@ -26,6 +26,7 @@ const data = (id) => 'data:image/png;base64,' + readFileSync(at(id)).toString('b
 // whole light of the picture over its ground, in linear light, of the far shoot against its real needles: both
 // pictures hold the same framing, so the mean over all places is the same measure at both sizes.
 // Where the parts of the light have been drawn by themselves, each part's colour is told beside its light.
+// The lenses past its tip and behind its foot are read too where they have been drawn (--only shoot-round).
 if (process.argv.includes('--shoot')) {
   const browser = await chromium.launch();
   try {
@@ -45,11 +46,11 @@ if (process.argv.includes('--shoot')) {
       return sum.map((v) => (v / (d.length / 4)) * 1000);
     }, data(id));
     const say = (l) => `${l[1].toFixed(2)} (red over green ${(l[0] / l[1]).toFixed(2)}, blue over green ${(l[2] / l[1]).toFixed(2)})`;
-    for (const lamp of ['above', 'tip']) for (const lens of ['over20', 'level', 'under20']) {
+    for (const lamp of ['above', 'tip']) for (const lens of ['over20', 'level', 'under20', 'tipfront', 'tipback', 'footfront', 'footback']) {
       const [n, f] = [`shoot-${lamp}-${lens}-near-360`, `shoot-${lamp}-${lens}-far-45`];
       if (!existsSync(at(n)) || !existsSync(at(f))) continue;
       const [a, b] = [await read(n), await read(f)];
-      const where = `lamp ${lamp === 'tip' ? 'past its tip' : 'above'}, lens ${lens === 'level' ? 'level' : lens === 'over20' ? '20 deg over' : '20 deg under'}`;
+      const where = `lamp ${lamp === 'tip' ? 'past its tip' : 'above'}, lens ${{ level: 'level', over20: '20 deg over', under20: '20 deg under', tipfront: 'past its tip, front', tipback: 'past its tip, back', footfront: 'behind its foot, front', footback: 'behind its foot, back' }[lens]}`;
       console.log(`nearfar one shoot, ${where}: green light over the ground, thousandths: real needles ${say(a)}, far shoot ${say(b)}; far over near ${(b[1] / a[1]).toFixed(2)}`);
       // Each part of the light drawn by itself, where it has been (npm run look:views -- --only shoot-level-terms):
       // the part alone on both, and the whole with that part held at 0 (the parts add up in linear light).
