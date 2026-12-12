@@ -4,7 +4,7 @@ import type { Config } from '../src/core/config';
 import { reachAt } from '../src/world/tree/grow';
 import { baseEdge, baseProfile, topperBox } from '../src/world/trim/standin';
 import { freeArea, pickLayout } from '../src/ui/layout';
-import { HERO_TREE_SHARE, HERO_TRUNK_AT, frameTree, type Framed } from '../src/scenes/framing';
+import { FREE_TRUNK_AT, HERO_TREE_SHARE, frameTree, type Framed } from '../src/scenes/framing';
 import { HERO_SHARE, HERO_TRUNK, MACRO_EDGE, dressedShape, framingChecks, framingVerdict, type Framer, type FramingLine } from '../src/scenes/framingChecks';
 import { treeOf } from '../src/scenes/trees';
 
@@ -19,6 +19,12 @@ const moved = (change: (f: Framed, w: number, h: number) => Framed): Framer => (
 const farther = (by: number): Framer => moved((f) => ({ ...f, camera: { ...f.camera, position: [f.camera.position[0], f.camera.position[1], f.camera.position[2] * by] } }));
 const sideways = (by: number): Framer => moved((f) => ({ ...f, camera: { ...f.camera, position: [f.camera.position[0] * by, f.camera.position[1], f.camera.position[2]] } }));
 const shifted = (dx: number, dy: number): Framer => moved((f) => ({ ...f, camera: { ...f.camera, shift: [f.camera.shift[0] + dx, f.camera.shift[1] + dy] } }));
+
+/** Where the trunk stands on the desktop screen, the one wide screen of the config: the middle of its free area (brief 8, ruling 1). */
+const WIDE_TRUNK_AT = ((): number => {
+  const free = freeArea(1920, 1080);
+  return free.left + (free.right - free.left) * FREE_TRUNK_AT;
+})();
 
 describe('the framing checks', () => {
   const lines = framingChecks(config);
@@ -59,7 +65,8 @@ describe('the framing checks', () => {
     expect(now['hero wide']!.detail).toContain(`${cat.species.length * cat.heightsFt.length} trees`);
     // What the hero wide reads is what the framing rule aims for.
     expect(now['hero wide']!.detail).toContain(`fills ${(HERO_TREE_SHARE * 100).toFixed(1)} to ${(HERO_TREE_SHARE * 100).toFixed(1)} percent of the height`);
-    expect(now['hero wide']!.detail).toContain(`stands at ${(HERO_TRUNK_AT * 100).toFixed(1)} to ${(HERO_TRUNK_AT * 100).toFixed(1)} percent of the width`);
+    // Brief 8, ruling 1: the trunk's mark is the middle of the free area of the one wide screen (desktop), not HERO_TRUNK_AT of the window.
+    expect(now['hero wide']!.detail).toContain(`stands at ${(WIDE_TRUNK_AT * 100).toFixed(1)} to ${(WIDE_TRUNK_AT * 100).toFixed(1)} percent of the width`);
     // The panel's edge and the sheet's edge are the layout rule's.
     for (const [name, [w, h]] of screens) {
       const free = freeArea(w, h);
@@ -109,7 +116,7 @@ describe('the framing checks', () => {
 
   it('fails the hero wide for a trunk off its mark, at the kit\'s limits and not before', () => {
     // The trunk's distance from the middle of the frame goes with the camera's distance to the side.
-    const at = (x: number): FramingLine[] => framingChecks(config, sideways((x - 0.5) / (HERO_TRUNK_AT - 0.5)));
+    const at = (x: number): FramingLine[] => framingChecks(config, sideways((x - 0.5) / (WIDE_TRUNK_AT - 0.5)));
     for (const inside of [0.55, 0.6, 0.68]) expect(byName(at(inside))['hero wide']!.ok, `${inside}`).toBe(true);
     for (const outside of [0.5, 0.549, 0.681, 0.75]) {
       const l = byName(at(outside))['hero wide']!;
@@ -129,7 +136,7 @@ describe('the framing checks', () => {
     // until its boughs reach under the panel.
     const nearer = (by: number): Framer => moved((f) => ({ ...f, camera: { ...f.camera, position: [f.camera.position[0] * by, f.camera.position[1], f.camera.position[2] * by] } }));
     expect(byName(framingChecks(config, nearer(0.4)))['panel']!.ok).toBe(false);
-    expect(byName(framingChecks(config, nearer(0.4)))['panel']!.detail).toMatch(/desktop 1920 by 1080: the panel ends at 32\.1 percent of the width and the nearest of any tree stands at (1|2)\d\.\d/);
+    expect(byName(framingChecks(config, nearer(0.4)))['panel']!.detail).toMatch(/desktop 1920 by 1080: the panel ends at 32\.1 percent of the width and the nearest of any tree stands at (2|3)\d\.\d/);
     expect(byName(framingChecks(config, nearer(0.95)))['panel']!.ok).toBe(true);
   });
 

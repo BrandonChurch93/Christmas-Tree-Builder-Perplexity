@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "c1e37c78eb77669d81f51034eca1af08206c047dc68652d2f55ca4409dbb921f",
+   "standInHash": "efc1bcb83d5d8871bcfbdfc53a57f49e25c8c07e11278a073511878217024b37",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "c1e37c78eb77669d81f51034eca1af08206c047dc68652d2f55ca4409dbb921f",
+   "standInHash": "efc1bcb83d5d8871bcfbdfc53a57f49e25c8c07e11278a073511878217024b37",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "a1b13d5f7d87dec5e4bba8935f629fff0e4a45951c62287ed23350a03872280f",
+   "standInHash": "771c8f950d021f5a302ea0e19006726c4a477512070584f63b6d7725c49d719e",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -138,7 +138,7 @@
    "files": [
     "src/world/tree/grow.ts"
    ],
-   "standInHash": "0206d34255dc19d8d1e93f5c7c03bc13916fcd4c06139d05dbcf81168955e7e8",
+   "standInHash": "5af2bc76ad7b04a011002cbf97bd052b1f24f66e52a99584f44c67e7316bede3",
    "note": "Grown from first numbers read off the approved pictures."
   },
   {
@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046",
+   "standInHash": "d6d19d16b93f8c62218ee3c1c3bdebd7a8e3d70ae1fb8ad218143ad2d9828779",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046",
+   "standInHash": "d6d19d16b93f8c62218ee3c1c3bdebd7a8e3d70ae1fb8ad218143ad2d9828779",
    "note": "A plain tapered tube."
   },
   {
@@ -249,7 +249,7 @@
    "files": [
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7e308ef061c64c1cfe1977c649ad86504e957c7ca9b9db16a1b79b5977d74b50",
+   "standInHash": "7d7723a86fd55dc09a8c1e5dd6d96d778b89cc7ffefabf440a41ed4fccacbc9d",
    "note": "Not drawn: the tree does not light the room."
   },
   {
@@ -382,7 +382,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438",
+   "standInHash": "396939fdbc6718d677bf20ce751d287d481b659db7270b14e6914b7b36705539",
    "note": "Plain boxes at the right size with the right openings."
   },
   {
@@ -395,7 +395,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438",
+   "standInHash": "396939fdbc6718d677bf20ce751d287d481b659db7270b14e6914b7b36705539",
    "note": "A plain box shown while its switch is on."
   },
   {
@@ -408,7 +408,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438",
+   "standInHash": "396939fdbc6718d677bf20ce751d287d481b659db7270b14e6914b7b36705539",
    "note": "A plain box shown while its switch is on; nothing falls."
   },
   {
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "6504cce212b23e0a56e15cd7c4c6316b9a3ff492f8d7d11963ffe5d6c667945c",
+   "standInHash": "ed84458c4d9cf5ea49cd0e9bc5d732d6873a4bfc6aab4c2b01d164839ba1880c",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7e308ef061c64c1cfe1977c649ad86504e957c7ca9b9db16a1b79b5977d74b50",
+   "standInHash": "7d7723a86fd55dc09a8c1e5dd6d96d778b89cc7ffefabf440a41ed4fccacbc9d",
    "note": "Not drawn: the room is unlit."
   },
   {
@@ -445,7 +445,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046"
+   "standInHash": "d6d19d16b93f8c62218ee3c1c3bdebd7a8e3d70ae1fb8ad218143ad2d9828779"
   },
   {
    "id": "tree-spruce",
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046"
+   "standInHash": "d6d19d16b93f8c62218ee3c1c3bdebd7a8e3d70ae1fb8ad218143ad2d9828779"
   },
   {
    "id": "tree-aluminum",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046"
+   "standInHash": "d6d19d16b93f8c62218ee3c1c3bdebd7a8e3d70ae1fb8ad218143ad2d9828779"
   },
   {
    "id": "tree-heights",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046"
+   "standInHash": "d6d19d16b93f8c62218ee3c1c3bdebd7a8e3d70ae1fb8ad218143ad2d9828779"
   },
   {
    "id": "tree-snow",
@@ -1270,7 +1270,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438"
+   "standInHash": "396939fdbc6718d677bf20ce751d287d481b659db7270b14e6914b7b36705539"
   },
   {
    "id": "room-studio",
@@ -1282,7 +1282,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438"
+   "standInHash": "396939fdbc6718d677bf20ce751d287d481b659db7270b14e6914b7b36705539"
   },
   {
    "id": "colour-wheel",
@@ -1294,7 +1294,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438",
+   "standInHash": "396939fdbc6718d677bf20ce751d287d481b659db7270b14e6914b7b36705539",
    "note": "A plain box shown while its switch is on; it does not turn."
   },
   {
@@ -1307,7 +1307,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "e9aba72099d477daf936ef3dd9d95586e58d3d0d61f240d599270b1ecf523438"
+   "standInHash": "396939fdbc6718d677bf20ce751d287d481b659db7270b14e6914b7b36705539"
   },
   {
    "id": "ui-preloader",

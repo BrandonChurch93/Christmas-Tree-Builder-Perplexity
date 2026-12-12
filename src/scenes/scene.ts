@@ -5,7 +5,7 @@ import type { Design } from '../app/design';
 import type { View } from '../app/view';
 import type { Moment } from './playing';
 import type { ChangeCause } from './transitions';
-import type { FilmDriver, FilmFrame } from './filmDriver';
+import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** A camera for a still: where it stands, what it looks at, its lens. */
 export interface StillCamera {
@@ -41,6 +41,15 @@ export interface AppScene extends FrameSource {
   readonly window?: WindowSize | null;
   /** Frames the tree for a window by the framing rule for each layout (src/scenes/framing.ts), or for the first view with null. */
   setWindow?(size: WindowSize | null): void;
+  /** The part of the window the interface has said is free, as shares of the window; null while the scene works it out from the window. */
+  readonly free?: { left: number; top: number; right: number; bottom: number; between?: readonly [number, number] } | null;
+  /**
+   * Frames the tree in the part of the window the interface leaves free just now (the sheet lowered to its handle),
+   * gliding there from `at` on the app clock; null goes back to the part worked out from the window. Needs a window.
+   */
+  setFree?(free: { left: number; top: number; right: number; bottom: number; between?: readonly [number, number] } | null, at?: number): void;
+  /** The box of the whole tree in the window as the camera sees it now, in CSS pixels of the window; null without a window. */
+  treeBox?(): { left: number; top: number; right: number; bottom: number } | null;
   /** The rectangle of photo mode's guide the tree is framed for, in CSS pixels of the window; null outside photo mode. */
   readonly photoFrame?: { x: number; y: number; width: number; height: number } | null;
   /**
@@ -60,6 +69,13 @@ export interface AppScene extends FrameSource {
   setReduced?(reduced: boolean): void;
   /** The quality level the scene draws at (src/scenes/levels.ts). Left out: the scene knows no levels. */
   readonly level?: LevelName;
+  /** The detail the tree was last told (0 to 1); null before any tree was told. Left out: the scene has no such tree. */
+  readonly treeDetail?: number | null;
+  /**
+   * Row 39: the wait for the light of the room the scene holds now, or null when there is nothing to wait for (the
+   * room has no such call, or its light is there). A room built later is asked again, so a caller asks until null.
+   */
+  ready?(): Promise<void> | null;
   /**
    * Sets the quality level. A scene sheds only what `levelAsk` names (detail far from the camera, reflections, glow):
    * never the design, an ornament, a light or what a share link shows.
@@ -72,8 +88,12 @@ export interface AppScene extends FrameSource {
   place?(at: number): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree (src/scenes/pointing.ts). */
   pick?(x: number, y: number): number | null;
-  /** The film's driver: while it is set and no still's camera is, the scene draws the film at its time. Scenes that cannot draw the film leave it out. */
-  film?: FilmDriver | null;
+  /**
+   * The film's driver: while it is set and no still's camera is, the scene draws the film at its time. A driver that
+   * answers null for a time (the film held on the live page, at its end) leaves that frame to the scene's own picture.
+   * Scenes that cannot draw the film leave it out.
+   */
+  film?: FilmDriver | HeldFilm | null;
   /** The film frame drawn last, or null when the scene drew its own picture. */
   readonly filmFrame?: FilmFrame | null;
   dispose(): void;

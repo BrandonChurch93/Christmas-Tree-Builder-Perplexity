@@ -8,7 +8,7 @@ import {
   FIRST_VIEW_ABOVE_MIDDLE, FIRST_VIEW_ASPECT, FIRST_VIEW_FOCAL_MM, FIRST_VIEW_TREE_SHARE, FIRST_VIEW_TRUNK_AT, firstViewCamera, inFrame,
 } from '../src/scenes/blockout';
 import {
-  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_HALF, TOPPER_ROOM, frameTree, placeInFrame,
+  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, FREE_TRUNK_AT, HERO_ASPECT, HERO_FOCAL_MM, HERO_RAISE_MOST, HERO_TOP_MARGIN, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_HALF, TOPPER_ROOM, frameTree, placeInFrame,
   type Framed,
 } from '../src/scenes/framing';
 import { freeArea, pickLayout, PANEL_MAX_SHARE, SHEET_MAX_SHARE } from '../src/ui/layout';
@@ -127,7 +127,24 @@ describe('the framing rule', () => {
     for (const t of trees) {
       const f = frameTree(w, h, t.height);
       expect(f.layout).toBe('wide');
-      expect(f.camera, label(t, w, h)).toEqual({ ...firstViewCamera(t.height), shift: [0, 0] });
+      // Brief 8, ruling 1: the hero frame is taken in the free area. The camera keeps the hero's height, distance and
+      // lens; it stands to the side so that the trunk is at the middle of the free area and not at HERO_TRUNK_AT of the
+      // window (the step to the side goes with the trunk's distance from the middle of the frame); and the picture is
+      // raised until the topper's room is HERO_TOP_MARGIN under the top edge. The room's top stands, before the raise,
+      // at 0.5 - HERO_TREE_SHARE * (0.5 + (TOPPER_ROOM - EYE_ABOVE_MIDDLE) / height) of the frame's height.
+      const hero = firstViewCamera(t.height);
+      const free = freeArea(w, h);
+      const by = (free.left + (free.right - free.left) * FREE_TRUNK_AT - 0.5) / (HERO_TRUNK_AT - 0.5);
+      const raise = 0.5 - HERO_TREE_SHARE * (0.5 + (TOPPER_ROOM - EYE_ABOVE_MIDDLE) / t.height) - HERO_TOP_MARGIN;
+      expect(raise, label(t, w, h)).toBeGreaterThan(0);
+      expect(raise, label(t, w, h)).toBeLessThan(HERO_RAISE_MOST);
+      expect(f.camera.position[0], label(t, w, h)).toBeCloseTo(hero.position[0] * by, 9);
+      expect(f.camera.target[0], label(t, w, h)).toBeCloseTo(hero.target[0] * by, 9);
+      expect(f.camera.shift[0], label(t, w, h)).toBe(0);
+      expect(f.camera.shift[1], label(t, w, h)).toBeCloseTo(-raise, 9);
+      expect({ ...f.camera, position: [0, ...f.camera.position.slice(1)], target: [0, ...f.camera.target.slice(1)], shift: [0, 0] }, label(t, w, h)).toEqual({
+        ...hero, position: [0, ...hero.position.slice(1)], target: [0, ...hero.target.slice(1)], shift: [0, 0],
+      });
     }
   });
 
@@ -164,9 +181,10 @@ describe('the framing rule', () => {
         for (const p of [[0, 0, 0], [0.7, 1.2, 0.4], [-0.9, 2.4, -0.8], [0.2, 0.1, 0.95]] as P[]) {
           const mine = placeInFrame(f.camera, w / h, p);
           const theirs = inFrame(f.camera, w / h, p);
-          expect(mine.x, label(t, w, h)).toBeCloseTo(theirs.x, 9);
-          expect(mine.y, label(t, w, h)).toBeCloseTo(theirs.y, 9);
-          const moved = placeInFrame({ ...f.camera, shift: [0.1, -0.2] }, w / h, p);
+          // The scene camera's own place of a point knows no shift (brief 8: the panel layouts carry the raise as one).
+          expect(mine.x - f.camera.shift[0], label(t, w, h)).toBeCloseTo(theirs.x, 9);
+          expect(mine.y - f.camera.shift[1], label(t, w, h)).toBeCloseTo(theirs.y, 9);
+          const moved = placeInFrame({ ...f.camera, shift: [f.camera.shift[0] + 0.1, f.camera.shift[1] - 0.2] }, w / h, p);
           expect(moved.x - mine.x).toBeCloseTo(0.1, 12);
           expect(moved.y - mine.y).toBeCloseTo(-0.2, 12);
         }
@@ -212,11 +230,16 @@ describe('the framing rule', () => {
         // The floor in front of the trunk is not: in the first view of a 6 ft tree the nearest of it lies under the lower edge.
         expect(e.tree.y0, label(t, w, h)).toBeGreaterThan(0.03);
         expect(e.tree.y1, label(t, w, h)).toBeLessThan(0.93);
-        // The trunk never stands left of the hero's place, and the camera never comes nearer than the hero's.
+        // The trunk never stands left of the middle of the free area (brief 8, ruling 1; it was the hero's place in the
+        // window), and the camera never comes nearer than the hero's.
         const f = frameTree(w, h, t.height);
-        expect(placeInFrame(f.camera, w / h, [0, 0, 0]).x, label(t, w, h)).toBeGreaterThanOrEqual(HERO_TRUNK_AT - EPS);
+        expect(placeInFrame(f.camera, w / h, [0, 0, 0]).x, label(t, w, h)).toBeGreaterThanOrEqual(free.left + (free.right - free.left) * FREE_TRUNK_AT - EPS);
         expect(f.camera.position[2], label(t, w, h)).toBeGreaterThanOrEqual(firstViewCamera(t.height).position[2] - EPS);
-        expect(f.camera.shift).toEqual([0, 0]);
+        // The picture is moved up only, and by the rule's sum: the top of the topper's room, placed without the shift,
+        // comes to HERO_TOP_MARGIN, and never more than HERO_RAISE_MOST is taken.
+        const roomTop = placeInFrame({ ...f.camera, shift: [0, 0] }, w / h, [0, t.height + TOPPER_ROOM, 0]).y;
+        expect(f.camera.shift[0]).toBe(0);
+        expect(f.camera.shift[1], label(t, w, h)).toBeCloseTo(-Math.min(HERO_RAISE_MOST, Math.max(0, roomTop - HERO_TOP_MARGIN)), 9);
       }
     }
     expect(n).toBeGreaterThan(80);
