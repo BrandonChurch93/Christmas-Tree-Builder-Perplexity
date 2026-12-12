@@ -270,6 +270,42 @@ The laptop has no approved picture: PL-laptop is our page beside the mock at tha
    approved one is 2 px in at the left and 11 px wider at the right, where its room is bright.
 3. Not measured: the preloader in motion (the count, the bulbs coming on, the fade away).
 
+## The preloader's ground, built to the approved picture (MEASURED Dec 12, 2:50 AM to 3:02 AM MT, the tree of 082a7fe)
+
+Ruled 2:28 AM MT. The ground is now a picture of our own room: the first view of the live
+page at 1920 by 1080 with the real room and the real fir (`look=all`), lamps on, drawn at
+480 by 270 with no interface and brought down to 48 by 27 px (1,308 bytes). It is carried
+in the style sheet itself (`src/ui/loader-ground.css`), so no request goes out for it, and
+scaled up soft by the mock's own rule (cover at 60% 50%, blur 2.4rem, brightness .78,
+saturate 1.15, under the veil). `node tools/ui-ground.mjs` draws it anew.
+It is a stand-in until the room stands on the first view of main: today the room is drawn
+only with the switch in the address. Draw it again when the room is finished.
+
+| Pair | Mean light, ours | Approved | Apart | Parts that differ |
+| --- | --- | --- | --- | --- |
+| PL-A1 | 27.2 | 27.0 | 0.2 | 0 of 22 |
+| PL-A2 | 27.4 | 27.2 | 0.2 | 0 of 21 |
+| PL-A3 | 29.9 | 29.4 | 0.5 | 0 of 22 |
+| PL-A4 | 31.0 | 29.5 | 1.5 | 0 of 22 |
+| PL-A5 | 31.5 | 32.4 | 0.9 under | 0 of 22 |
+| PL-laptop | 28.8 | no approved picture | | 0 of 22 |
+
+All five within 3. The weight is the mock's own (brightness .78); nothing was fitted.
+Mean colour of the left, middle and right third at A1, ours then approved: 28, 18, 11 and
+28, 20, 12; 41, 30, 19 and 41, 30, 17; 34, 28, 24 and 30, 28, 26. The fire is at the left,
+the tree in the middle and the window at the right.
+
+1. Still different to the eye: the fire and the window are fainter in ours. In our first
+   view the fire is small (about 25 px of 480 wide), so after the blur it is a dark red
+   patch where the approved has an orange glow; the window is a darker blue. A stronger
+   colour (saturate 1.7 for 1.15) brings both out and leaves the mean light where it is
+   (worked out off the page: 26.0 to 26.2 at A1). Not done: it is another weight than the
+   mock's, and waits on a ruling.
+2. The type's contrast against the ground behind it, least of the six windows: the small
+   heading (12 to 13.2 px, gold) 8.37 to 1 against the ground's mean and 7.89 to 1 against
+   its brightest pixel; the words under the number (13 to 14.3 px) 7.94 and 7.79; the foot
+   line (13 to 15.1 px) 7.64 and 6.77. All above 4.5 to 1.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names
