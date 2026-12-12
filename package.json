@@ -17,12 +17,14 @@
     "still": "node tools/still.mjs",
     "animatic": "node tools/animatic.mjs",
     "film:check": "node tools/whole-film.mjs",
+    "film:pins": "node tools/film-pins.mjs",
     "look": "node tools/look.mjs",
     "look:views": "node tools/look-views.mjs",
     "look:compare": "node tools/look-compare.mjs",
     "look:time": "node tools/look-time.mjs",
     "look:crown": "node tools/look-crown.mjs",
     "look:rolls": "node tools/look-rolls.mjs",
+    "look:nearfar": "node tools/look-nearfar.mjs",
     "room:views": "node tools/room-views.mjs",
     "room:compare": "node tools/room-compare.mjs",
     "room:bake": "node tools/room-bake.mjs",
@@ -44,7 +46,8 @@
     "uishots": "node tools/ui-shots.mjs",
     "uicheck": "node tools/ui-check.mjs",
     "uifilm": "node tools/ui-film.mjs",
-    "probe": "node tools/ui-probe.mjs"
+    "probe": "node tools/ui-probe.mjs",
+    "ground": "node tools/ui-ground.mjs"
   },
   "engines": {
     "node": ">=20"

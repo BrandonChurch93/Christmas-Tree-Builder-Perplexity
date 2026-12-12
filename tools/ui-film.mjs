@@ -24,8 +24,9 @@ const SHOTS = [
   { code: 'S13', theme: 'scandi', view: { step: 'Themes' }, ui: state({ shot: 'S13', step: 'theme', picked: pick('Scandinavian', 0.6) }) },
   { code: 'S14', theme: 'classic', view: { step: 'Tree' }, ui: state({ shot: 'S14', step: 'tree', picked: pick('Fraser Fir', 0.6) }) },
   { code: 'S19', theme: 'classic', view: { step: 'Themes', lightsOut: true }, ui: state({ shot: 'S19', lightsOut: true }) },
-  { code: 'S20', theme: 'classic', view: { step: 'Themes', lightsOut: true }, ui: state({ shot: 'S20', lightsOut: true, photo: true, pressedFor: 0.5 }) },
-  { code: 'S20-before', theme: 'classic', view: { step: 'Themes', lightsOut: true }, ui: state({ shot: 'S20', lightsOut: true }) },
+  { code: 'S20', theme: 'classic', view: { step: 'Themes', lightsOut: true }, ui: state({ shot: 'S20', lightsOut: true }) },
+  // The first frame after the photo (row 58): the print stands in the picture and the interface draws nothing.
+  { code: 'S20-after', theme: 'classic', view: { step: 'Themes', lightsOut: true }, nothing: true, ui: state({ shot: 'S20', lightsOut: true, photo: true, pressedFor: 1 / 30 }) },
 ];
 
 async function run(viewport, format, save) {
@@ -63,10 +64,18 @@ async function run(viewport, format, save) {
     return { ui, png, hash: sha(png), picture: sha(picture) };
   };
   try {
-    for (const shot of SHOTS.filter((s) => save || ['S05', 'S07', 'S20'].includes(s.code))) {
+    for (const shot of SHOTS.filter((s) => save || ['S05', 'S07', 'S20', 'S20-after'].includes(s.code))) {
       const got = await draw(shot);
       hashes[shot.code] = got;
       if (save) await writeFile(`${OUT}/${shot.code}.png`, got.png);
+      if (shot.nothing) {
+        const gone = await page.evaluate(() => {
+          const app = document.getElementById('app');
+          return { display: app ? getComputedStyle(app).display : 'none', rects: app ? app.getClientRects().length : 0, top: document.elementFromPoint(1800, 60)?.id ?? '' };
+        });
+        check(`${shot.code} at ${viewport.width} by ${viewport.height}: from the first frame after the photo the interface draws nothing, the camera button too`, gone.display === 'none' && gone.rects === 0, `display ${gone.display}; ${gone.rects} boxes; at the camera button's place the page has "${gone.top}"`);
+        continue;
+      }
       const facts = await page.evaluate(() => {
         const app = document.getElementById('app');
         const box = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; };
@@ -76,7 +85,7 @@ async function run(viewport, format, save) {
           film: app.dataset.film, layout: app.dataset.layout, state: app.dataset.state, root: box(app), panel: document.getElementById('panel').getClientRects().length ? box(document.getElementById('panel')) : null,
           seen: seen.map((el) => el.id || el.dataset.a || el.className), moving, anims: document.getAnimations().length,
           tag: document.querySelector('#marker .mk-tag')?.textContent ?? '', tagBox: document.querySelector('#marker').hidden ? null : box(document.querySelector('#marker .ring')),
-          out: document.getElementById('btn-out').getAttribute('aria-checked'), press: getComputedStyle(app).getPropertyValue('--film-press').trim(),
+          out: document.getElementById('btn-out').getAttribute('aria-checked'),
           fonts: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/['"]/g, '')} ${f.weight}`).sort(), faces: [...new Set([...app.querySelectorAll('*')].filter((el) => el.getClientRects().length && el.textContent.trim()).map((el) => getComputedStyle(el).fontFamily.split(',')[0].replace(/['"]/g, '').trim()))],
         };
       });
@@ -87,7 +96,7 @@ async function run(viewport, format, save) {
       } else {
         const only = shot.ui.shot === 'S20' ? ['photo'] : ['btn-out'];
         const rest = facts.seen.filter((s) => !only.includes(s) && !/^pill/.test(String(s)));
-        check(`${name}: only the control the shot is about is drawn, no panel`, facts.panel === null && only.every((s) => facts.seen.includes(s)) && rest.length === 0 && (shot.ui.shot === 'S20' ? facts.press === String(shot.ui.pressedFor === null ? 0 : 1) : facts.out === 'true'), `drawn: ${facts.seen.join(', ')}; lights out switch ${facts.out}; press ${facts.press}`);
+        check(`${name}: only the control the shot is about is drawn, no panel`, facts.panel === null && only.every((s) => facts.seen.includes(s)) && rest.length === 0 && (shot.ui.shot === 'S20' || facts.out === 'true'), `drawn: ${facts.seen.join(', ')}; lights out switch ${facts.out}`);
       }
       if (shot.tag) check(`${name}: the tag sits on the picked ornament with the words of the pick`, facts.tag === shot.ui.picked.words && facts.tagBox && got.ui.picked.at !== null, `tag "${facts.tag}" on hang point ${got.ui.picked.at}; ring ${JSON.stringify(facts.tagBox)}`);
       check(`${name}: nothing is left moving`, facts.moving === 0 && facts.anims === 0, `${facts.moving} elements with a transition or an animation; ${facts.anims} animations running`);

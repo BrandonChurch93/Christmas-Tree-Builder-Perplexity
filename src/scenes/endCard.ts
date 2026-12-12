@@ -177,9 +177,11 @@ export interface EndCard {
   mesh: THREE.Mesh;
   /**
    * Stands the card before a camera, `ahead` metres from the lens, as landed as `shown` says (0 to 1), drawn as it
-   * is `seconds` after it began to land.
+   * is `seconds` after it began to land. `shift` is the shift of the lens's picture in the frame (src/core/shift.ts),
+   * none when left out: the card stands on the middle of the frame, not of the lens, so it covers the frame whole
+   * under a shifted lens too (the print's, while the card lands over it).
    */
-  place(camera: THREE.PerspectiveCamera, ahead: number, shown: number, seconds: number): void;
+  place(camera: THREE.PerspectiveCamera, ahead: number, shown: number, seconds: number, shift?: readonly [number, number]): void;
   dispose(): void;
 }
 
@@ -363,6 +365,8 @@ export function buildEndCard(words: CardWords): EndCard {
   mesh.renderOrder = 998;
   mesh.frustumCulled = false;
   const ahead3 = new THREE.Vector3();
+  const right3 = new THREE.Vector3();
+  const up3 = new THREE.Vector3();
   // The shape of the frame the card's picture was drawn for, as width over height times a thousand, whole, and the
   // time it was drawn at.
   let drawnFor = 0;
@@ -394,12 +398,20 @@ export function buildEndCard(words: CardWords): EndCard {
   };
   return {
     mesh,
-    place(camera, ahead, shown, seconds) {
+    place(camera, ahead, shown, seconds, shift) {
       drawFor(camera.aspect, Number.isFinite(seconds) ? Math.max(0, seconds) : 0);
       const { width, height } = cardSize(camera.fov, camera.aspect, ahead);
       camera.getWorldDirection(ahead3);
       mesh.position.copy(camera.position).addScaledVector(ahead3, ahead);
       mesh.quaternion.copy(camera.quaternion);
+      if (shift && (shift[0] !== 0 || shift[1] !== 0)) {
+        // The point the lens looks straight at stands at 0.5 + shift in the frame, so the frame's middle lies that far
+        // the other way: left of it by the shift across, above it by the shift down, in the frame's own size there.
+        const frameWidth = 2 * ahead * exact.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+        right3.setFromMatrixColumn(camera.matrixWorld, 0);
+        up3.setFromMatrixColumn(camera.matrixWorld, 1);
+        mesh.position.addScaledVector(right3, -shift[0] * frameWidth).addScaledVector(up3, (shift[1] * frameWidth) / camera.aspect);
+      }
       mesh.scale.set(width, height, 1);
       material.opacity = Math.min(1, Math.max(0, shown));
     },

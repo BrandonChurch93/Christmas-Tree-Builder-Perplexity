@@ -31,7 +31,7 @@ import {
   type Outcome,
 } from './actions';
 import { copy } from './copy';
-import { guideOf } from './photo';
+import { crossed, guideOf } from './photo';
 import { icon } from './icons';
 import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, showProgress } from './loader';
@@ -637,6 +637,20 @@ export function mountUi(host: UiHost): Ui {
    * when its words lie clear of the tree's box there; at the head left when they would not.
    */
   const CAP_AGAIN_MS = [250, 600, 1100, 1800, 2800, 4200];
+  /** True when a line of one of the guide's four corner marks runs through the words of the look's name or its line. */
+  function marksCross(photo: HTMLElement): boolean {
+    const words = ['#cap-b', '#cap-s'].flatMap((id) => {
+      const range = document.createRange();
+      range.selectNodeContents($(id));
+      return Array.from(range.getClientRects());
+    });
+    const marks = Array.from(photo.querySelectorAll<HTMLElement>('.corners i')).map((m) => {
+      const r = m.getBoundingClientRect();
+      const cs = getComputedStyle(m);
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, widths: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map((v) => parseFloat(v) || 0) };
+    });
+    return crossed(words, marks);
+  }
   let capTimers: number[] = [];
   function placeCap(g: { x: number; y: number; width: number; height: number }): void {
     const photo = $('#photo');
@@ -644,6 +658,14 @@ export function mountUi(host: UiHost): Ui {
     // In the frame the approved pictures show at this layout (Tall on an upright screen, Wide on one on its side) the
     // name stands where they have it, by the window's edge; in the other frames it stands inside the guide.
     photo.dataset.capAt = host.view().photoFrame === (layout.layout === 'sheet' ? 'Tall' : 'Wide') ? 'window' : 'guide';
+    // The guide has the frame's own shape, so its corner marks need not stand where the approved pictures draw
+    // theirs. Where a mark's line would run through the name's words at the approved place, the name stands inside
+    // the guide instead, as in the other frames.
+    if (photo.dataset.capAt === 'window') {
+      photo.dataset.cap = 'foot';
+      photo.style.setProperty('--cap-down', '0px');
+      if (marksCross(photo)) photo.dataset.capAt = 'guide';
+    }
     let where: 'foot' | 'head' = 'foot';
     if (!box) where = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
     else {
