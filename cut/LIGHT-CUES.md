@@ -1,0 +1,82 @@
+# Light cues
+
+Every light cue the cut names (`cut/shots.json`, the Light line and the cues of each shot), with the frames it holds, the name of its value on the timeline or "no value yet", and what draws it today. Written by hand by the film builder; it is the list item 10 owes. Frames are film frames at 30 a second; a shot's frames run from its first to the one before its last number.
+
+A value is a field of the look the film gives for every frame (`src/film/looks.ts`, `lookAt`). "Stand-in" means a part that flags itself with `STAND_IN_FOR` and is replaced later; the last drawing of the cues that are light over the picture belongs to the post chain (row 53, Phase 3).
+
+The draft is the approved Film Draft 02 (`references/drafts/film-draft-02/src/film.js`); where a number is the draft's own, its line is named.
+
+## Cues with a value on the timeline at every frame
+
+| Shot | Frames | Cue | Value | What draws it today |
+| --- | --- | --- | --- | --- |
+| S01 | 0 to 30 | Picture fades in, over half the way to the second cue | `dark` | Stand-in: a black sheet over the picture, normal blend (`src/scenes/blockout.ts`) |
+| S03 | 240 to 300 | The chase climbs the string to the top | `strands` | Stand-in bulbs (`src/world/lights/standin.ts`) |
+| S03 | 300 on | Every bulb pulses when the chase reaches the top: 0.8, dying at rate 5 | `lift` | Stand-in bulbs, times (1 + lift), and the stand-in tree glow on the room |
+| S03 | 330 on | Sparkle pass: the motion is Twinkle | `motion` | Stand-in bulbs |
+| S04 | 360, 375, 390, 405 | Each bulb flares as its cut lands: 0.9, dying at rate 6 | `lift` | Stand-in bulbs and tree glow |
+| S05 | 435, 450, 465 | Each new colour races up the string over 0.7 of the gap to the next cue | `strands` | Stand-in bulbs |
+| S06 | 510 on | A glint off the glass as the ball seats: 0.25, dying at rate 8 | `flash`, warm white | Stand-in: light added over the picture by the gloss's rule (`flashLight`, `src/scenes/blockout.ts`) |
+| S07 | 600 to 712 | The string lifts a touch on each pop: 0.15, eighths then sixteenths | `lift` | Stand-in bulbs and tree glow |
+| S09 | 810 on | The star lights: a flash of 0.35 dying at rate 5 | `flash`, warm white | Stand-in: light added over the picture |
+| S09 | 810 on | A pulse runs through the tree: 0.6, dying at rate 4 | `lift` | Stand-in bulbs and tree glow (all bulbs at once, not running down) |
+| S10 | 900 to 945 | The lights surge through the bar of the riser, 0 to 1 | `lift` | Stand-in bulbs and tree glow |
+| S10 | 945 to 960 | Every light goes out: one beat of black | `dark`, `strands`, `lift` | Stand-in black sheet |
+| S11 | 960 on | The drop: a flash of 0.9 dying at rate 3.5 | `flash`, warm white | Stand-in: light added over the picture |
+| S11 | 960, 990, 1020, 1050 | A pulse of light on each cue: 0.8 at rate 3.5 on the drop, then 0.5 at rate 7 | `lift` | Stand-in bulbs and tree glow |
+| S12 | 1080 to 1140 | The lights run on Chase | `motion` | Stand-in bulbs |
+| S12 | 1140 on | The lights switch to Twinkle | `motion` | Stand-in bulbs |
+| S13 | 1230, 1260, 1290 | On each theme the new light colour races up the tree over 0.6 of the gap | `strands` | Stand-in bulbs |
+| S14 | 1350, 1380, 1410 | After each swap the lights race back up the new tree in 0.6 s | `strands` | Stand-in bulbs |
+| S15 | 1440 on | The colour wheel's beam flares as the whip pan lands: 0.3, dying at rate 6 | `flash`, warm white | Stand-in: light added over the picture |
+| S17 | 1560 to 1620 | Cool white lights twinkle | `motion` (by the cabin's edit) | Stand-in bulbs |
+| S18 | 1635, 1650 | The snow lifts the lights as each level lands: 0.4, dying at rate 6 | `lift` | Stand-in bulbs and tree glow |
+| S19 | 1680 to 1740 | The room lamps fade down from the switch to the second cue | `lamps` | Stand-in room lamps (`room-lamps`, `src/scenes/blockout.ts`) |
+| S19 to S21 | 1680 to 2040 | The lights breathe on Fade; the lamps stay out from 1800 | `motion`, `lamps` | Stand-in bulbs, stand-in room lamps |
+| S20 | 1890 on | The photo: a white flash dying at rate 9, and the picture holds | `flash`, white; `heldAt` | Stand-in: light added over the picture |
+| S20, S21 | 1891 to 1942 | The frame becomes a print; a gloss of light crosses it from frame 1905 and has crossed by frame 1938 | `print` | Stand-in sheets and gloss (`film-photo-print`, `src/scenes/photoPrint.ts`) |
+| S21 | 1920 to 2040 | The title lands (whole on frame 1943), soft lights drift and twinkle behind it, one glint runs through the words | `card`, `cardSeconds` | Stand-in card (`film-end-card`, `src/scenes/endCard.ts`) |
+| S21 | 1980 to 2040 | Picture fades out | `dark` | Stand-in black sheet |
+
+### The two colours of the flash
+
+Both are the draft's own, from `film.js` line 279, which adds `rgba(255,255,255,fl)` while the picture is held as a photo and `rgba(255,236,200,fl)` otherwise:
+
+- white (255, 255, 255) while the picture is held: the photo of S20;
+- warm white (255, 236, 200) for the cues of S06, S09, S11 and S15.
+
+The look's `flash` is the share of that colour that is added, and the scene adds as much light as shows the draft's value on a black ground (the gloss's rule). Whether the last drawing stands in the scene or after the grade is settled with row 53 in Phase 3; until then it stands in the scene.
+
+## Cues whose value is wrong
+
+| Shot | Frames | Cue | Value | What is wrong |
+| --- | --- | --- | --- | --- |
+| S19, S20 | 1770, 1830, 1890 | The Fade swell is at its brightest, and the photo is taken on the brightest moment | `motion` only | The stand-in lights take the film's bare clock: the swell is 0.3 + 0.7 x (0.5 + 0.5 cos(2 pi t / 4)), brightest at 56, 60 and 64 s and at 0.65 on these three frames (59, 61 and 63 s). The lights' clock in the film is to be the film's own value, worked out from the cut's beats. |
+| S12 | 1080 to 1140 | A band of light climbs the string every beat | `motion` only | The band climbs once in 3 s on the bare clock; the cut asks once a beat, 0.5 s. Mended by the same value. |
+
+## Cues with no value yet, and nothing drawn
+
+The draft draws each of these in its `drawFx` (`film.js`, about lines 193 to 260); the name in brackets is the draft's.
+
+| Shot | Frames | Cue | Value | What draws it today |
+| --- | --- | --- | --- | --- |
+| S01 | 0 to 120 | Dust drifts in the air; one band of firelight crosses the needles at frame 60 (`fx.dust`, `fx.sweep`) | no value yet | Nothing |
+| S02 | 120 to 240 | Moonlight in shafts through the window; the fire throws a streak across the lens (`fx.streaks`, `fx.fire`, `fx.leak`) | no value yet | Nothing |
+| S03 | 240 to 300 | A spark leads the chase up the string (`fx.head`) | no value yet | Nothing |
+| S03 | 300 on | The room glows as every bulb pulses | no value yet | In part: the stand-in tree glow follows `lift` |
+| S05 | 420 to 480 | The glow on the walls and floor changes with the colour | no value yet | In part: the stand-in tree glow takes the lights' colour |
+| S06 | 480 to 600 | The lights behind the ball shimmer as soft discs | no value yet | Nothing |
+| S07 | 600 to 712 | Every ornament lands with a small sparkle (`fx.pops`) | no value yet | Nothing |
+| S08 | 720 to 780 | A spark rides the garland's tip and a shimmer runs along the beads behind it; the garland is drawn on from the top | no value yet | Nothing; the garland shows whole |
+| S09 | 810 on | The star's rays and a streak across the lens (`fx.star`) | no value yet | Nothing |
+| S10 | 900 to 945 | A streak opens across the frame | no value yet | Nothing |
+| S11 | 960 on | Rays of light out of the tree on the drop (`fx.burst`) | no value yet | Nothing |
+| S13 | 1200, 1230, 1260, 1290 | A band of light wipes across the tree on each theme (`fx.wipe`) | no value yet | Nothing |
+| S14 | 1410 to 1440 | The aluminum tree sparkles in the wheel's colours (`fx.foil`) | no value yet | Nothing |
+| S15 | 1440 to 1500 | The colour wheel throws a beam onto the tree, two spots cross from above, the foil sparkles (`fx.wheelFlare`) | no value yet | Nothing but the flash above |
+| S16 | 1500 to 1560 | Glints run along the foil needles in the wheel's colour; the wheel is on red at frame 1500 and reaches green at frame 1530 (`fx.foilMacro`) | no value yet | Nothing |
+| S17 | 1560 to 1620 | Blue moonlight in shafts through the big window; the stove glows (`fx.stove`) | no value yet | Nothing |
+| S18 | 1635, 1650 | The snow sparkles as each level lands, then is still for the hush from frame 1665 (`fx.snow`) | no value yet | Nothing |
+| S19 | 1680 to 1800 | Moonlight shows as the lamps go; the tree lights the walls and floor | no value yet | In part: the stand-in tree glow |
+
+The standing lights of each room (the fire, the moon, the stove) are the rooms builder's; the film owes only their cues.
