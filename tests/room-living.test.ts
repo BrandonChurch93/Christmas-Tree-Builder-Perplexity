@@ -291,6 +291,20 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).not.toMatch(/uSheetGain\.[xyzw]/);
   });
 
+  it('lights the things drawn by rule by the same weights as the baked faces round them', () => {
+    // The books, the logs and the like have no place on the sheets. They take the lamps whole, as the lamps' sheet
+    // is taken in every state, and the tree by the share the tree's sheet is taken at beside the lamps. A thing
+    // that took the tree whole would stand out of a wall that takes a third of it.
+    expect(livingText).toContain('lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;');
+    expect(livingText).toContain('lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom;');
+    // The tree's share stands in the drawing twice and no more: on the tree's gain, which weighs its sheet and its
+    // bounce, and on the tree's light by rule. (Four in the file: with the uniform's line and its entry.)
+    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(4);
+    expect(livingText).toContain('gain.y *= uTreeSeen;');
+    expect(livingText).toContain('uniform float uTreeSeen;');
+    expect(livingText).not.toMatch(/lampsSeen|uSheetGainDark|uAdapt/);
+  });
+
   it('gives the tree its whole weight back on a straight line as the lamps fade, so no place leaves the span of its two ends', () => {
     expect(treeBesideLamps(0)).toBe(1);
     expect(treeBesideLamps(pow(0.62, 1.4))).toBeCloseTo(0.35, 12);
