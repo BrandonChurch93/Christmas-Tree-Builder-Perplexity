@@ -2,6 +2,8 @@
 // Numbers the kit sets (levels, tiers) stay in config/showcase.json.
 // Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
 
+import { pow } from '../../core/exact';
+
 export type Rgb = readonly [number, number, number];
 
 // The switch. The page draws the stand-in room unless its address says ?look=room or ?look=all.
@@ -24,6 +26,15 @@ export function realRoomOn(): boolean {
   if (asked !== null) return asked;
   // The one line that changes when the shared switch (src/core/lookSettings.ts) learns the name room.
   return typeof location !== 'undefined' && typeof location.search === 'string' && roomFromAddress(location.search);
+}
+
+/**
+ * How the lamps dim the room. A share of 0 to 1 from the visitor's slider gives the level out + (1 - out) * share ^ curve,
+ * the rule of roomLevel in src/scenes/blockout.ts, kept here too until the scene hands the share itself.
+ */
+export const lampsRule = { out: 0.12, curve: 1.4 } as const;
+export function lampsLevel(share: number): number {
+  return lampsRule.out + (1 - lampsRule.out) * pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
 }
 
 export const roomSettings = {

@@ -90,3 +90,72 @@ describe('the real living room', () => {
     }
   });
 });
+
+describe('the four names the scene calls on any room', () => {
+  const colours = (room: { group: THREE.Group }): string =>
+    room.group.children.map((c) => `${c.name}:${c.visible}:${((c as THREE.Mesh).material as THREE.MeshBasicMaterial).color?.getHexString() ?? ''}`).join('|');
+
+  it('are safe on the stand-in of every room and leave it as it was', () => {
+    for (const id of ['living', 'cabin', 'studio']) {
+      const plan = roomPlan(id);
+      const room = buildStandInRoom(plan);
+      const untouched = buildStandInRoom(plan);
+      room.setLevel(0.5);
+      untouched.setLevel(0.5);
+      room.setTime(12.5);
+      room.setTreeGlow(0.8, [1, 0.7, 0.4]);
+      room.setTreeGlow(0);
+      expect(colours(room)).toBe(colours(untouched));
+      expect(room.triangles).toBe(untouched.triangles);
+      room.dispose();
+      untouched.dispose();
+    }
+  });
+
+  it('set the lamps of the stand-in as the scene sets its level today', () => {
+    const plan = roomPlan('living');
+    const byShare = buildStandInRoom(plan);
+    const byLevel = buildStandInRoom(plan);
+    for (const lamps of [0, 15, 50, 100]) {
+      byShare.setLamps(lamps / 100);
+      byLevel.setLevel(0.12 + 0.88 * Math.pow(lamps / 100, 1.4));
+      expect(colours(byShare)).toBe(colours(byLevel));
+    }
+    byShare.setLamps(-1);
+    byLevel.setLevel(0.12);
+    expect(colours(byShare)).toBe(colours(byLevel));
+    byShare.dispose();
+    byLevel.dispose();
+  });
+
+  it('find a piece by its name in the plan, in both rooms, and say so when there is none', () => {
+    const plan = roomPlan('living');
+    for (const real of [false, true]) {
+      setRoomLook(real);
+      const room = buildStandInRoom(plan);
+      for (const name of ['floor', 'ceiling', 'back wall', 'left wall', 'right wall', 'hearth', 'armchair', 'rug']) {
+        const piece = room.piece(name);
+        expect(piece, `${name} in the ${real ? 'real room' : 'stand-in'}`).toBeDefined();
+        expect(piece!.name).toBe(`${name} (stand-in)`);
+      }
+      expect(room.piece('no such thing')).toBeUndefined();
+      room.dispose();
+    }
+  });
+
+  it('move the layers of the real room: the clock, the glow of the tree, the lamps by share and by level alike', () => {
+    const room = buildLivingRoom(roomPlan('living'));
+    room.setTime(3.25);
+    room.setTreeGlow(0.6, [1, 0.8, 0.5]);
+    expect(room.layers().tree).toBe(0.6);
+    for (const lamps of [0, 30, 100]) {
+      room.setLamps(lamps / 100);
+      const byShare = room.layers().lamps;
+      room.setLevel(0.12 + 0.88 * Math.pow(lamps / 100, 1.4));
+      expect(room.layers().lamps).toBeCloseTo(byShare, 10);
+    }
+    room.setLamps(2);
+    expect(room.layers().lamps).toBe(1);
+    room.dispose();
+  });
+});

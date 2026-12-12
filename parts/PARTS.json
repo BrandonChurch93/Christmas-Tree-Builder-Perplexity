@@ -249,7 +249,7 @@
    "files": [
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "613e4bbf89601c872bb64f198520a87d98950c7990c12e217278b4fda5132992",
+   "standInHash": "2883ecae8e4045756c1843e5990c3848c49e720d1870c09b8f3d729320114c0b",
    "note": "Not drawn: the tree does not light the room."
   },
   {
@@ -382,7 +382,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "4e556d7715ddc159724c483b2ffe765ac18fa2497acb2e7aaffe2e90c3a56506",
+   "standInHash": "8edc45c8a9bf4bd9d2e95bf08a7030eec03d59b57786d10d8001e0ace66e60c6",
    "note": "Plain boxes at the right size with the right openings."
   },
   {
@@ -395,7 +395,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "4e556d7715ddc159724c483b2ffe765ac18fa2497acb2e7aaffe2e90c3a56506",
+   "standInHash": "8edc45c8a9bf4bd9d2e95bf08a7030eec03d59b57786d10d8001e0ace66e60c6",
    "note": "A plain box shown while its switch is on."
   },
   {
@@ -408,7 +408,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "4e556d7715ddc159724c483b2ffe765ac18fa2497acb2e7aaffe2e90c3a56506",
+   "standInHash": "8edc45c8a9bf4bd9d2e95bf08a7030eec03d59b57786d10d8001e0ace66e60c6",
    "note": "A plain box shown while its switch is on; nothing falls."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "613e4bbf89601c872bb64f198520a87d98950c7990c12e217278b4fda5132992",
+   "standInHash": "2883ecae8e4045756c1843e5990c3848c49e720d1870c09b8f3d729320114c0b",
    "note": "Not drawn: the room is unlit."
   },
   {
@@ -1270,7 +1270,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "4e556d7715ddc159724c483b2ffe765ac18fa2497acb2e7aaffe2e90c3a56506"
+   "standInHash": "8edc45c8a9bf4bd9d2e95bf08a7030eec03d59b57786d10d8001e0ace66e60c6"
   },
   {
    "id": "room-studio",
@@ -1282,7 +1282,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "4e556d7715ddc159724c483b2ffe765ac18fa2497acb2e7aaffe2e90c3a56506"
+   "standInHash": "8edc45c8a9bf4bd9d2e95bf08a7030eec03d59b57786d10d8001e0ace66e60c6"
   },
   {
    "id": "colour-wheel",
@@ -1294,7 +1294,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "4e556d7715ddc159724c483b2ffe765ac18fa2497acb2e7aaffe2e90c3a56506",
+   "standInHash": "8edc45c8a9bf4bd9d2e95bf08a7030eec03d59b57786d10d8001e0ace66e60c6",
    "note": "A plain box shown while its switch is on; it does not turn."
   },
   {
@@ -1307,7 +1307,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "4e556d7715ddc159724c483b2ffe765ac18fa2497acb2e7aaffe2e90c3a56506"
+   "standInHash": "8edc45c8a9bf4bd9d2e95bf08a7030eec03d59b57786d10d8001e0ace66e60c6"
   },
   {
    "id": "ui-preloader",

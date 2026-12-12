@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { buildLivingRoom } from './living';
-import { realRoomOn } from './roomSettings';
+import { lampsLevel, realRoomOn, type Rgb } from './roomSettings';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = [
@@ -20,6 +20,14 @@ export interface StandInRoom {
   setSwitches(switches: readonly [boolean, boolean]): void;
   /** How bright the unlit surfaces are drawn: 1 is their own colour, 0 is dark. What glows is left alone. */
   setLevel(level: number): void;
+  /** The app clock in seconds. The real room's fire wavers and its snow falls by it; the stand-in has nothing that moves. */
+  setTime(seconds: number): void;
+  /** How strong the tree's glow on the room is, 0 to 1 and over, and its colour. The stand-in takes no light. */
+  setTreeGlow(strength: number, colour?: Rgb): void;
+  /** The lamps as the visitor's slider gives them, 0 to 1. The same as setLevel with the level that share stands for. */
+  setLamps(share: number): void;
+  /** A piece of the room by its name in the plan (a wall, a box, an opening's view). A wall cut round an opening is several pieces of one name: this is the first. */
+  piece(name: string): THREE.Object3D | undefined;
   dispose(): void;
 }
 
@@ -82,14 +90,23 @@ export function buildStandInRoom(plan: RoomPlan): StandInRoom {
     if (b.onSwitch !== undefined) switched.push({ mesh, on: b.onSwitch });
   }
 
+  const setLevel = (level: number): void => {
+    for (const s of surfaces) s.material.color.copy(s.colour).multiplyScalar(level);
+  };
   return {
     group,
     triangles,
     setSwitches(switches) {
       for (const s of switched) s.mesh.visible = switches[s.on];
     },
-    setLevel(level) {
-      for (const s of surfaces) s.material.color.copy(s.colour).multiplyScalar(level);
+    setLevel,
+    setTime() {},
+    setTreeGlow() {},
+    setLamps(share) {
+      setLevel(lampsLevel(share));
+    },
+    piece(name) {
+      return group.getObjectByName(`${name} (stand-in)`) ?? group.getObjectByName(name);
     },
     dispose() {
       unit.dispose();

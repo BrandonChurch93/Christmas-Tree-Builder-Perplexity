@@ -7,18 +7,15 @@
 // The bookcases carry books made by rule. The armchair and the rug are still plain shapes with a surface.
 import * as THREE from 'three';
 import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { pow } from '../../core/exact';
 import { hash01 } from '../../core/random';
-import { roomSettings, type Rgb } from './roomSettings';
+import { lampsRule, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
 /** The level the scene hands to setLevel with the lamps out (roomLevel in src/scenes/blockout.ts): the lamps layer is 0 there. */
-export const LEVEL_LAMPS_OUT = 0.12;
+export const LEVEL_LAMPS_OUT = lampsRule.out;
 
 export interface LivingRoom extends StandInRoom {
-  /** The app clock in seconds: the fire wavers and the snow falls by it. */
-  setTime(seconds: number): void;
-  /** How strong the tree's glow on the room is, 0 to 1 and over, and its colour. */
-  setTreeGlow(strength: number, colour?: Rgb): void;
   /** The layers as they stand: lamps, fire, window, tree. */
   layers(): { lamps: number; fire: number; window: number; tree: number };
   drawCalls: number;
@@ -554,6 +551,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     setLevel(level) {
       lamps.value = Math.min(1, Math.max(0, (level - LEVEL_LAMPS_OUT) / (1 - LEVEL_LAMPS_OUT)));
+    },
+    setLamps(share) {
+      lamps.value = pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
+    },
+    piece(name) {
+      return group.getObjectByName(`${name} (stand-in)`) ?? group.getObjectByName(name);
     },
     setTime(seconds) {
       time.value = seconds;
