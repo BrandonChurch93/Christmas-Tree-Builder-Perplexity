@@ -793,15 +793,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     back: hearthFront - Math.min(set.firebox.depth, hearthFront - 0.08),
   };
   const fbMid = (fb.from + fb.to) / 2;
-  const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
+  // The fire's own middle: the mouth's, moved by the settings' measure. The logs, the tall flames and the fire's
+  // light stand by it; the iron and the bed of coals stand by the grate's own middle.
+  const fireMid = fbMid + set.fireOffMiddle;
+  const grateMid = fbMid + set.grate.off;
+  const fireAt = [fireMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
   const brickWay = fb.depth - set.layers.fire.behind;
   // A cheek runs from just behind the stone's face to the back, splayed in by the settings' measure.
   const cheekFront = hearthFront - 0.02;
   const cheekRun = cheekFront - fb.back;
   const cheekLong = Math.sqrt(cheekRun * cheekRun + set.firebox.splay * set.firebox.splay);
-  // The log that lies nearest the mouth, and the grate's width, for the shade the log casts on the hearth stone.
+  // The log that lies nearest the mouth, for the shade it casts on the hearth stone.
   const frontLog = set.grate.logs.reduce((front, log) => (log[2] > front[2] ? log : front));
-  const grateWide = (fb.to - fb.from) * set.grate.wide;
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
   // The mantel's candles: four along its top, their flames so far above it.
@@ -894,8 +897,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uFollow: { value: new THREE.Vector3(set.layers.fire.brickFollow, slabTop + set.flame.sheets[0]!.foot * (fb.head - slabTop), set.flame.sheets[0]!.high * (fb.head - slabTop)) },
     uPulse: { value: new THREE.Vector2(set.grate.bed.pulse.deep, set.grate.bed.pulse.beat) },
     // The front log, the one nearest the mouth, as the hearth stone's shade: where it lies on the grate, as built.
-    uLog: { value: new THREE.Vector4(fbMid + frontLog[0] * grateWide, slabTop + set.grate.up + 0.012 + frontLog[1], fb.back + frontLog[2], frontLog[3]) },
-    uLogLie: { value: new THREE.Vector2((frontLog[4] * grateWide * cos(frontLog[5])) / 2, sin(frontLog[5]) / cos(frontLog[5])) },
+    uLog: { value: new THREE.Vector4(fireMid + frontLog[0], slabTop + set.grate.up + 0.012 + frontLog[1], fb.back + frontLog[2], frontLog[3]) },
+    uLogLie: { value: new THREE.Vector2((frontLog[4] * cos(frontLog[5])) / 2, sin(frontLog[5]) / cos(frontLog[5])) },
     // The stain's two ends: along the cheek from the mouth (a share of the cheek's length) and up from the hearth
     // stone (a share of the mouth's height), told to the surface by its depth and its height in the room.
     uStain: { value: new THREE.Vector4(
@@ -1512,7 +1515,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
     } else if (b.name === 'firebox') {
       // The logs lie in the firebox whether the fire burns or not.
-      const mid = fbMid;
+      const mid = grateMid;
       const z = fb.back;
       const y = slabTop;
       // An iron grate: two rails on feet, and bars across them. The logs lie on it. Its width is a share of the
@@ -1532,7 +1535,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of rails) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
       const base = y + up + 0.012;
       for (const [count, [across, over, before, r, len, turn]] of set.grate.logs.entries()) {
-        const log = add(g, splitLog(count), surface('log'), [r, len * wide, r], [mid + across * wide, base + over, z + before]);
+        const log = add(g, splitLog(count), surface('log'), [r, len, r], [fireMid + across, base + over, z + before]);
         log.rotation.z = Math.PI / 2;
         log.rotation.y = turn;
       }
@@ -1557,7 +1560,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const wide = s.wide * across;
         const high = s.high * tall;
         const foot = slabTop + s.foot * tall;
-        const mesh = add(g, sheet, flame, [wide, high, 1], [fb.from + s.across * across, foot + high / 2, fb.back + s.before * fb.depth]);
+        const mesh = add(g, sheet, flame, [wide, high, 1], [fb.from + s.across * across + (s.onLogs ? set.fireOffMiddle : 0), foot + high / 2, fb.back + s.before * fb.depth]);
         mesh.rotation.y = s.turn;
         flameSheets.push({ mesh, wide, high, foot });
       });

@@ -588,7 +588,22 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(set.flame.sheets.map((f) => f.before)).toEqual([0.825, 0.775, 1.185]);
     expect(set.flame.sheets[0]!.before * set.firebox.depth).toBeLessThan(farthest);
     // The bake's fire box stands with the flame's body, by the same move.
-    expect(set.baked.fire).toEqual({ across: 0.47, wide: 0.48, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 });
+    expect(set.baked.fire).toEqual({ across: 0.4995, wide: 0.421, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 });
+    // The box stands off the mouth's middle with the fire and clears both splayed cheeks' faces by 0.02 m or more
+    // at its back corners, measured square to the cheek, so none of its glowing faces is buried in the brick.
+    {
+      const mouth = plan.boxes.find((b) => b.name === 'firebox')!;
+      const [mouthFrom, mouthTo] = [mouth.at[0] - mouth.size[0] / 2, mouth.at[0] + mouth.size[0] / 2];
+      const run = front - 0.02 - back;
+      const long = Math.hypot(run, set.firebox.splay);
+      const boxBack = back + set.baked.fire.from * set.firebox.depth;
+      const boxFrom = mouthFrom + set.fireOffMiddle + (set.baked.fire.across - set.baked.fire.wide / 2) * mouth.size[0];
+      const boxTo = boxFrom + set.baked.fire.wide * mouth.size[0];
+      expect(boxBack).toBeLessThan(front - 0.02);
+      for (const side of [boxFrom - mouthFrom, mouthTo - boxTo]) {
+        expect((side * run + (boxBack - (front - 0.02)) * set.firebox.splay) / long).toBeGreaterThanOrEqual(0.02);
+      }
+    }
     expect((set.baked.fire.from + set.baked.fire.to) / 2).toBeCloseTo(set.flame.sheets[0]!.before - 0.025, 6);
   });
 
@@ -631,9 +646,44 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const mid = (from + to) / 2;
     const run = front - 0.02 - back;
     const clearAt = (z: number): number => (to - from) / 2 - (set.firebox.splay * (front - 0.02 - z)) / run;
+    // The grate may stand off the mouth's middle: its nearer end is the one that counts.
     const grateHalf = ((to - from) * set.grate.wide) / 2;
-    expect(grateHalf).toBeLessThan(clearAt(back + set.grate.from));
-    expect(grateHalf * set.grate.bed.wide).toBeLessThan(clearAt(back + set.grate.bed.from * set.firebox.depth));
+    const off = Math.abs(set.grate.off);
+    expect(grateHalf + off).toBeLessThan(clearAt(back + set.grate.from));
+    expect(grateHalf * set.grate.bed.wide + off).toBeLessThan(clearAt(back + set.grate.bed.from * set.firebox.depth));
+    // The iron clears each cheek's face by 0.02 m or more at its back rail, measured square to the cheek.
+    const long = Math.hypot(run, set.firebox.splay);
+    const rail = back + set.grate.from + 0.03;
+    expect(((clearAt(rail) - grateHalf - off) * run) / long).toBeGreaterThanOrEqual(0.02);
+    // No log goes into the brick: along its whole length each stays 0.02 m or more clear of both cheeks' faces
+    // and of the back, by its own radius. A log's end may hang over the grate's end before the mouth's line.
+    const fireMid = mid + set.fireOffMiddle;
+    for (const [across, , before, r, len, turn] of set.grate.logs) {
+      for (let i = 0; i <= 20; i++) {
+        const along = (i / 20 - 0.5) * len;
+        const x = fireMid + across + along * Math.cos(turn);
+        const z = back + before - along * Math.sin(turn);
+        expect(z - r - back).toBeGreaterThanOrEqual(0.02);
+        for (const side of [x - from, to - x]) {
+          const clear = z <= front - 0.02 ? (side * run + (z - (front - 0.02)) * set.firebox.splay) / long : Math.hypot(side, z - Math.min(z, front));
+          expect(clear - r).toBeGreaterThanOrEqual(0.02);
+        }
+      }
+    }
+    // The fire's light comes from the fire's own middle, and the flames that stand on the logs stand by it too;
+    // the small flame stays at the grate's far end.
+    const floor = ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+    expect((floor.uFireAt!.value as THREE.Vector3).x).toBeCloseTo(fireMid, 9);
+    const flames: THREE.Mesh[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && m.uniforms && m.uniforms.uReach) flames.push(o as THREE.Mesh);
+    });
+    expect(set.flame.sheets.map((s) => s.onLogs)).toEqual([true, true, false]);
+    flames.forEach((mesh, i) => {
+      const s = set.flame.sheets[i]!;
+      expect(mesh.position.x + plan.tree[0]).toBeCloseTo(from + s.across * (to - from) + (s.onLogs ? set.fireOffMiddle : 0), 9);
+    });
     expect(mid).toBeCloseTo(mouth.at[0], 9);
     expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');
   });
@@ -797,18 +847,18 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const top = slab.at[1] + slab.size[1] / 2;
     const front = hearth.at[2] + hearth.size[2] / 2;
     const back = front - set.firebox.depth;
-    const wide = mouth.size[0] * set.grate.wide;
-    // The front log is the one that lies nearest the mouth; the room hands the surface its place as built.
+    // The front log is the one that lies nearest the mouth; the room hands the surface its place as built: by the
+    // fire's own middle, in metres.
     const log = [...set.grate.logs].sort((a, b) => b[2] - a[2])[0]!;
     const room = buildLivingRoom(plan);
     const u = ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
     const at = u.uLog!.value as THREE.Vector4;
-    expect(at.x).toBeCloseTo(mouth.at[0] + log[0] * wide, 9);
+    expect(at.x).toBeCloseTo(mouth.at[0] + set.fireOffMiddle + log[0], 9);
     expect(at.y).toBeCloseTo(top + set.grate.up + 0.012 + log[1], 9);
     expect(at.z).toBeCloseTo(back + log[2], 9);
     expect(at.w).toBe(log[3]);
     const lie = u.uLogLie!.value as THREE.Vector2;
-    expect(lie.x).toBeCloseTo((log[4] * wide * Math.cos(log[5])) / 2, 9);
+    expect(lie.x).toBeCloseTo((log[4] * Math.cos(log[5])) / 2, 9);
     expect(lie.y).toBeCloseTo(Math.tan(log[5]), 9);
     // The rule as the surface has it, on the hearth stone's piece of the sheet alone, with no number of its own.
     expect(livingText).toContain('if (piece == 8) {');
@@ -844,6 +894,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(tool).toContain('logs: logBoxes(plan, set),');
     // A log's box has the round's own section: a square of side r times the root of pi.
     expect(tool).toContain('const half = r * Math.sqrt(Math.PI) / 2;');
+    // The bake's fire and its log shades stand off the mouth's middle with the fire itself.
+    expect(tool).toContain('const from = mouth.at[0] - mouth.size[0] / 2 + set.fireOffMiddle;');
+    expect(tool).toContain('const mid = mouth.at[0] + set.fireOffMiddle;');
+    expect(tool).toContain('const c = [mid + across, base + over, back + before];');
     const bake = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'bake_room.py'), 'utf8');
     expect(bake).toContain('splay = room.get("fireboxSplay", 0)');
     expect(bake).toContain('prism("cheek left", [(f0, proud - 0.02), (f0 + splay, back), (f0, back)], fy, fh, brick)');

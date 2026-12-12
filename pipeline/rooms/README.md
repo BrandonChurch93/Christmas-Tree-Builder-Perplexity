@@ -47,6 +47,26 @@ dark boxes of their own section (the room file's `logs`), and a wedge of firebri
 bytes. Through the corner lens the hearth stone 0.04 m before the mouth went from 0.443 to 0.314 (approved 0.093) and
 the place right of the grate from 0.367 to 0.199 (approved 0.065): darker, and not yet as the approved picture.
 
+Plan change E set the fire on the iron 0.14 m toward the left cheek as seen from the room, where the approved picture
+has it (`fireOffMiddle`), with the grate 0.05 m the same way and 0.51 m wide, so that the iron and every log stay
+0.02 m or more clear of both cheeks at every depth. The box follows the fire and is narrowed so that it clears the
+left cheek by 0.02 m where the splay comes nearest (`baked.fire` across 0.4995 and wide 0.421: x 3.023 to 3.406 m,
+0.383 by 0.398 by 0.180 m, area 0.5859 m2, strength 103.55). Bake b20 is the first with it and with the four logs of
+the grate, each a dark box by its own middle, thickness and length (a log's turn is left out). All seven masters were
+baked again; the sheets are 236200 bytes. The firebox's brick takes none of the fire's sheet (it is lit from the drawn
+flame's own line), so this bake moved the hearth stone and the room and not the brick: through the corner lens the
+hearth stone 0.04 m before the mouth went from 0.238 to 0.175 (approved 0.093) and the place right of the grate from
+0.142 to 0.103 (approved 0.065).
+
+Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
+is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to
+0.1705, lamps out 0.0124 on 0.0162 to 0.0198): the place holds the fire's bright streak on the boards, which is drawn
+live under the fire and went 0.02 of the picture's width to the left with it; the bake is not in it (the same
+arrangement on b19's sheets reads 0.1239, on b20's 0.1235). The far cheek's middle reads 0.186 on the approved 0.364
+(0.295 before), since the fire went 0.14 m away from it and the brick has no other light. The two places on the back
+left of the flame now have the flame standing in them, so they are read with the flame not drawn (0.286 and 0.418 on
+the approved 0.361 and 0.494) until the flame's own step.
+
 The room the page draws stands open at its front, where the lens is. In the bake it is closed: the unseen half
 (`baked.unseen.depth` metres past the open front) stands there as a plain floor, ceiling and three walls in the room's
 own colours, so that the light a real room sends back from there is not lost. It is never drawn.
