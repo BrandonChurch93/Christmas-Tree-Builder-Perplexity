@@ -1,0 +1,48 @@
+// The pins of the film (cut/pins.json, kept by tools/film-pins.mjs): what Node can say of the file without a browser.
+// That each picture still has its pinned hash is the tool's own work, `npm run film:pins`, which draws.
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import raw from '../config/showcase.json';
+import pinsFile from '../cut/pins.json';
+import pkg from '../package.json';
+import type { Config } from '../src/core/config';
+
+const config = raw as unknown as Config;
+const pins = pinsFile.pins as { frame: number; look: string; tier: string; hash: string; head: string }[];
+
+describe('the pins of the film', () => {
+  it('are rows of a frame of the film, a look, a tier, a hash and the head it was taken at', () => {
+    expect(pinsFile.schema).toBe('film-pins 1');
+    expect(pins.length).toBeGreaterThan(0);
+    for (const p of pins) {
+      expect(Object.keys(p).sort(), `frame ${p.frame}`).toEqual(['frame', 'hash', 'head', 'look', 'tier']);
+      expect(Number.isInteger(p.frame), `frame ${p.frame}`).toBe(true);
+      // A frame of the film: the first is 0 and the last is one less than the count of frames.
+      expect(p.frame, `frame ${p.frame}`).toBeGreaterThanOrEqual(0);
+      expect(p.frame, `frame ${p.frame}`).toBeLessThan(config.film.frames);
+      // A tier the config names.
+      expect(Object.keys(config.tiers), `frame ${p.frame}`).toContain(p.tier);
+      // A picture's hash as the page gives it: sixteen hex digits. A short commit hash: seven or more.
+      expect(p.hash, `frame ${p.frame}`).toMatch(/^[0-9a-f]{16}$/);
+      expect(p.head, `frame ${p.frame}`).toMatch(/^[0-9a-f]{7,40}$/);
+      // The look switches as tools/still.mjs takes them: nothing, or names with commas between.
+      expect(p.look, `frame ${p.frame}`).toMatch(/^([a-z]+(,[a-z]+)*)?$/);
+    }
+  });
+
+  it('pin no frame twice with the same look and tier, and stand in the order of the film', () => {
+    const keys = pins.map((p) => `${p.frame}|${p.look}|${p.tier}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (let i = 1; i < pins.length; i += 1) expect(pins[i]!.frame, `row ${i}`).toBeGreaterThanOrEqual(pins[i - 1]!.frame);
+  });
+
+  it('are kept by one tool with one line in package.json, which exits 1 on a difference', () => {
+    expect((pkg.scripts as Record<string, string>)['film:pins']).toBe('node tools/film-pins.mjs');
+    const tool = readFileSync(new URL('../tools/film-pins.mjs', import.meta.url), 'utf8');
+    // The tool reads this file, takes each pin through the still tool under the lock, and ends on what it found.
+    expect(tool).toContain("join(root, 'cut', 'pins.json')");
+    expect(tool).toContain("join(root, 'tools', 'still.mjs')");
+    expect(tool).toContain("'flock'");
+    expect(tool).toContain('process.exit(differ === 0 && failed === 0 ? 0 : 1)');
+  });
+});

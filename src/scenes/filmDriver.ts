@@ -22,7 +22,10 @@ import { themeDesign } from './themes';
 import { strandBulbs, strandOf, treeOf } from './trees';
 
 export interface FilmFrame {
-  /** The time the scene's own motion (the bulbs) is drawn at: the film's time, or the time the photo holds it at. */
+  /**
+   * The scene's own clock, which the room takes: the film's time, or the time the photo holds it at. The bulbs are
+   * drawn at the look's `lightClock`, which is this but for the motions the cut times to its beats.
+   */
   time: number;
   moment: Moment;
   view: View;
@@ -243,7 +246,7 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
   return (seconds: number): FilmFrame => {
     const shot = shotAtFrame(timeline, frameOfTime(timeline, seconds));
     const local = Math.max(0, seconds - shot.startFrame / timeline.grid.fps);
-    const look = shotLook(timeline, shot, local, config);
+    const look = shotLook(timeline, shot, local, config, seconds);
     const { key, design } = designOf(look);
     let s = subjects.get(key);
     if (!s) { s = filmSubjects(design, config); subjects.set(key, s); }

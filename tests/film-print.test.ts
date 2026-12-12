@@ -10,9 +10,10 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { viewOffset } from '../src/core/shift';
 import type { ShotsFile } from '../src/film/cut';
-import { PHOTO_FLASH_RATE } from '../src/film/looks';
+import { CARD_LANDS_BEATS } from '../src/film/cameras';
+import { FLASH_COLOUR, PHOTO_FLASH_RATE } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
-import { BLOCKOUT_STANDINS, createBlockout } from '../src/scenes/blockout';
+import { BLOCKOUT_STANDINS, createBlockout, flashLight } from '../src/scenes/blockout';
 import { createFilmDriver } from '../src/scenes/filmDriver';
 import { PRINT, type GlossCorner, buildPhotoPrint, printAmount, printGloss, printGlossPieces, printLens, printPlace, printShape, printToFrame } from '../src/scenes/photoPrint';
 import { firstView } from '../src/scenes/themes';
@@ -252,6 +253,89 @@ describe('the gloss on the print', () => {
   });
 });
 
+describe('the flash, by the gloss\'s rule', () => {
+  /**
+   * The picture value a light shows on a black ground, of 255: the screen's own curve (sRGB), 12.92 times the light
+   * up to 0.0031308 and 1.055 * light ^ (1 / 2.4) - 0.055 above it.
+   */
+  const screen = (v: number): number => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  const shown = (light: THREE.Color): number[] => [screen(light.r), screen(light.g), screen(light.b)];
+  const snap = marks.photoSnapFrame;
+  const s20 = shot('S20');
+
+  it('adds as much light as shows the draft\'s value on a black ground: white for the photo, the draft\'s warm white for a cue', () => {
+    // The draft adds its flash to its finished picture ('lighter'), in these two colours, by the share `fl`.
+    const line = film.split('\n').find((l) => l.includes('const fl = photo >= 0'))!;
+    expect(line).toContain("ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = photo >= 0 ? `rgba(255,255,255,${fl})` : `rgba(255,236,200,${clamp(fl)})`; ctx.fillRect(0, 0, W, H);");
+    expect(FLASH_COLOUR.photo).toEqual([255, 255, 255]);
+    expect(FLASH_COLOUR.cue).toEqual([255, 236, 200]);
+    const light = new THREE.Color();
+    for (const share of [0.004, 0.05, 0.165, 0.3, 0.5, 0.9, 1]) {
+      for (const photo of [true, false]) {
+        const colour = photo ? FLASH_COLOUR.photo : FLASH_COLOUR.cue;
+        const got = shown(flashLight(share, photo, light));
+        // Kept in 64 bit numbers through one power and back, with the curve's constants written to ten places: a
+        // ten thousandth of a step of 255 holds it.
+        for (let n = 0; n < 3; n += 1) expect(Math.abs(got[n]! - colour[n]! * share), `share ${share}`).toBeLessThan(1e-4);
+      }
+    }
+    // As light it is far less than the share: 0.165 of white, the photo's flash a fifth of a second on, is 0.165 as a
+    // picture value and ((0.165 + 0.055) / 1.055) ^ 2.4 = 0.0232 as light, where the sheet before mixed in 0.165.
+    expect(flashLight(0.165, true, light).r).toBeCloseTo(Math.pow((0.165 + 0.055) / 1.055, 2.4), 9);
+    expect(flashLight(0.165, true, light).r).toBeLessThan(0.165 / 7);
+    // Nothing asked for is nothing added, and more than the whole is the whole.
+    expect(flashLight(0, true, light).toArray()).toEqual([0, 0, 0]);
+    expect(flashLight(-1, false, light).toArray()).toEqual([0, 0, 0]);
+    expect(flashLight(3, true, light).toArray()).toEqual([1, 1, 1]);
+  });
+
+  it('is drawn by the scene as light added over the picture, and the dark is still a black sheet laid over it', () => {
+    const b = createBlockout(config, firstView(config.catalogue, config.defaults, config.seed));
+    b.film = driver;
+    const sheet = (): THREE.Mesh | undefined => b.scene.children.find((o) => o.userData.part === 'dip') as THREE.Mesh | undefined;
+    const material = (): THREE.MeshBasicMaterial => sheet()!.material as THREE.MeshBasicMaterial;
+    const look = (f: number) => driver(f / fps).look;
+    let flashes = 0;
+    let darks = 0;
+    // The photo and the frames after it, the drop, the star, the first ornament's glint, the studio's beam; the fade
+    // in, the beat of black and the fade out; and frames with neither.
+    const s = (code: string) => shot(code);
+    const frames = [snap - 1, snap, snap + 1, snap + 3, snap + 6, snap + 12, snap + 20, marks.dropFrame, marks.dropFrame + 4, s('S09').cues[1]!.frame, s('S09').cues[1]!.frame + 3, s('S06').cues[1]!.frame + 1, s('S15').startFrame + 2, 0, 10, marks.dropFrame - 5, s('S21').endFrame - 3, s('S12').startFrame + 30];
+    for (const f of frames) {
+      b.setTime(f / fps);
+      const l = look(f);
+      if (l.dark > 0) {
+        darks += 1;
+        expect(material().blending, `frame ${f}`).toBe(THREE.NormalBlending);
+        expect(material().color.toArray(), `frame ${f}`).toEqual([0, 0, 0]);
+        expect(material().opacity, `frame ${f}`).toBe(Math.min(1, l.dark));
+      } else if (l.flash > 0) {
+        flashes += 1;
+        // The photo's flash is the one drawn while the picture is held.
+        const photo = f >= snap && f < s20.endFrame;
+        expect(l.heldAt !== null, `frame ${f}`).toBe(photo);
+        const colour = photo ? FLASH_COLOUR.photo : FLASH_COLOUR.cue;
+        expect(material().blending, `frame ${f}`).toBe(THREE.AdditiveBlending);
+        expect(material().opacity, `frame ${f}`).toBe(1);
+        const got = shown(material().color);
+        for (let n = 0; n < 3; n += 1) expect(Math.abs(got[n]! - colour[n]! * Math.min(1, l.flash)), `frame ${f}`).toBeLessThan(1e-4);
+        // Over everything, as the dark is.
+        expect(sheet()!.renderOrder).toBe(999);
+      } else {
+        expect(sheet(), `frame ${f}`).toBeUndefined();
+      }
+    }
+    // The list held flashes of both colours and darks: the photo's five and five of the cues, and four darks.
+    expect(flashes).toBeGreaterThanOrEqual(10);
+    expect(darks).toBeGreaterThanOrEqual(4);
+    // With no film the sheet is the app's black dip again.
+    b.film = null;
+    b.setTime(0);
+    expect(sheet()).toBeUndefined();
+    b.dispose();
+  });
+});
+
 /** A camera as the renderer sets it: the scene's camera, with the lens's picture shifted in a frame of this size. */
 function framePlace(camera: THREE.PerspectiveCamera, shift: readonly [number, number], point: THREE.Vector3, width = 960, height = 540): { x: number; y: number } {
   const cam = camera.clone();
@@ -431,9 +515,33 @@ describe('the print in the film', () => {
     expect(last.across).toBeLessThan(0.5);
   });
 
-  it('ends with its shot: the end card has its own lens, and no print is drawn under it', () => {
-    for (let f = s21.startFrame; f < s21.endFrame; f += 7) expect(lookAt(f).print, `frame ${f}`).toBeNull();
-    for (const s of tl.shots) if (s.code !== 'S20') expect(lookAt(s.startFrame + Math.floor(s.frames / 2)).print, s.code).toBeNull();
+  it('stays under the end card while the card lands, its own time running on, and is gone from the frame the card is whole', () => {
+    // The card lands over 1.5 beats of half a second: 22.5 frames, so it is whole on the 23rd frame of its shot.
+    expect(CARD_LANDS_BEATS * (60 / tl.grid.bpm) * fps).toBe(22.5);
+    const whole = s21.startFrame + 23;
+    expect(lookAt(whole - 1).card).toBeLessThan(1);
+    expect(lookAt(whole).card).toBe(1);
+    for (let f = s21.startFrame; f < whole; f += 1) {
+      const l = lookAt(f);
+      // No break at the cut: the print's time is the time since the photo, as in S20.
+      expect(l.print, `frame ${f}`).toBeCloseTo((f - snap) / fps, 12);
+      expect(l.heldAt, `frame ${f}`).toBe(snap / fps);
+      expect(l.flash, `frame ${f}`).toBe(0);
+      // The camera is the photo's, whole, so the print's lens is worked out from the same numbers as in S20.
+      expect(driver(f / fps).camera, `frame ${f}`).toEqual(driver(snap / fps).camera);
+    }
+    for (let f = whole; f < s21.endFrame; f += 1) expect(lookAt(f).print, `frame ${f}`).toBeNull();
+    // The gloss ends its crossing under the landing title: 0.5 + 1.1 = 1.6 s after the photo is 48 frames, frame 1938
+    // where the photo is frame 1890. It is on the print one frame before that and off it from that frame.
+    expect(snap).toBe(1890);
+    expect(printGloss((1937 - snap) / fps)).not.toBeNull();
+    expect(printGloss((1938 - snap) / fps)).toBeNull();
+    expect(1938).toBeLessThan(whole);
+    expect(printGloss(lookAt(s21.startFrame).print!)).not.toBeNull();
+    // The print has long settled, so under the card it does not move: the same shape on every frame of the landing.
+    for (let f = s21.startFrame; f < whole; f += 1) expect(printShape(lookAt(f).print!, ASPECT)).toEqual(printShape(lookAt(s20.endFrame - 1).print!, ASPECT));
+    // No other shot draws a print.
+    for (const s of tl.shots) if (s.code !== 'S20' && s.code !== 'S21') expect(lookAt(s.startFrame + Math.floor(s.frames / 2)).print, s.code).toBeNull();
   });
 
   it('is drawn by the scene: the sheets stand before the taking lens and the camera becomes the print\'s', () => {
@@ -473,11 +581,31 @@ describe('the print in the film', () => {
       const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(upright);
       expect(group.position.clone().sub(b.camera.position).dot(forward)).toBeCloseTo(cam.focus, 9);
     }
-    // The end card's shot draws no print, and its camera is as it was.
-    b.setTime((s21.startFrame + 3) / fps);
+    // While the end card lands the print is still drawn under it, through the print's own lens as it is by then.
+    for (const f of [s21.startFrame, s21.startFrame + 3, s21.startFrame + 22]) {
+      b.setTime(f / fps);
+      const lens = printLens((f - snap) / fps, ASPECT, { fov: taken.fov, shift: taken.shift });
+      expect(sheet('print'), `frame ${f}`).toBeDefined();
+      // The card is over it from its second frame: on its first it has not begun to land (0 of it is shown).
+      expect(sheet('title') !== undefined, `frame ${f}`).toBe(f > s21.startFrame);
+      expect(b.camera.position.toArray()).toEqual(taken.position);
+      expect(b.camera.fov, `frame ${f}`).toBeCloseTo(lens.fov, 12);
+      expect(b.lens().shift![0], `frame ${f}`).toBeCloseTo(lens.shift[0], 12);
+      expect(b.lens().shift![1], `frame ${f}`).toBeCloseTo(lens.shift[1], 12);
+      expect(b.lens().focus, `frame ${f}`).toBe(taken.focus);
+      const rolled = upright.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), lens.roll));
+      expect(b.camera.quaternion.angleTo(rolled), `frame ${f}`).toBeLessThan(1e-6);
+      // The gloss is drawn while it still crosses: on the first frames of the landing, gone by its last.
+      expect((sheet('print')!.children[2] as THREE.Mesh).visible, `frame ${f}`).toBe(printGloss((f - snap) / fps) !== null);
+    }
+    expect(printGloss((s21.startFrame + 3 - snap) / fps)).not.toBeNull();
+    expect(printGloss((s21.startFrame + 22 - snap) / fps)).toBeNull();
+    // From the frame the card is whole the shot draws no print, and its camera is its own as it was.
+    b.setTime((s21.startFrame + 23) / fps);
     expect(sheet('print')).toBeUndefined();
     expect(sheet('title')).toBeDefined();
-    expect(b.camera.fov).toBe(driver((s21.startFrame + 3) / fps).camera.fov);
+    expect(b.camera.fov).toBe(driver((s21.startFrame + 23) / fps).camera.fov);
+    expect(b.camera.fov).toBeLessThan(taken.fov);
     expect(b.lens().shift).toEqual([0, 0]);
     // Out of the film the print is gone and the camera is the app's own.
     b.setTime((snap + 20) / fps);

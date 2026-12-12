@@ -198,7 +198,25 @@ describe('the end card on the scene', () => {
       expect([mesh.scale.x, mesh.scale.y], String(after)).toEqual([size.width, size.height]);
       // As tall as the whole field of view at that distance.
       expect(mesh.scale.y, String(after)).toBeCloseTo(2 * ahead * Math.tan((camera.fov * Math.PI) / 360), 9);
-      expect(mesh.position.distanceTo(camera.position), String(after)).toBeCloseTo(ahead, 9);
+      // In the plane of focus: that far before the lens along its line of sight.
+      const forward = camera.getWorldDirection(new THREE.Vector3());
+      const off = mesh.position.clone().sub(camera.position);
+      expect(off.dot(forward), String(after)).toBeCloseTo(ahead, 9);
+      // On the middle of the frame. From the frame the card is whole (the 23rd of its shot) the lens is not shifted,
+      // so that is the lens's own line of sight, as far from the lens as the plane. While the card lands over the
+      // print the lens is the print's, shifted, and the card's middle lies the shift's way off that line: left by the
+      // shift across times the frame's width there, up by the shift down times its height.
+      const shift = b.lens().shift ?? [0, 0];
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      expect(off.dot(right), String(after)).toBeCloseTo(-shift[0] * size.width, 9);
+      expect(off.dot(up), String(after)).toBeCloseTo(shift[1] * size.height, 9);
+      if (after >= 23) {
+        expect(shift, String(after)).toEqual([0, 0]);
+        expect(mesh.position.distanceTo(camera.position), String(after)).toBeCloseTo(ahead, 9);
+      } else {
+        expect(Math.hypot(shift[0], shift[1]), String(after)).toBeGreaterThan(1e-6);
+      }
       // Square to the lens: the camera's own turn, number for number (an angle worked out from the two would carry its own rounding).
       expect(mesh.quaternion.toArray(), String(after)).toEqual(camera.quaternion.toArray());
       expect((mesh.material as THREE.MeshBasicMaterial).opacity, String(after)).toBe(Math.min(1, Math.max(0, driver(t).look.card)));

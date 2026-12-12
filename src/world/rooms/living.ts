@@ -160,7 +160,10 @@ void main() {
     float gap = max(smoothstep(0.95, 0.995, gx), smoothstep(0.996, 0.9995, gz));
     albedo *= 1.0 - 0.75 * gap;
     gloss = uGloss * (1.0 - gap) * (0.7 + 0.5 * grain);
-    power = 70.0; height = -gap; bump = 0.003;
+    // The seam is a dark line and no more. It had a sunk edge once (height = -gap, bump 0.003): the edge is a few
+    // millimetres wide, thinner than a pixel from across the room, so the side of it turned to the fire came out
+    // as single bright dots along the seams in the fire's glow.
+    power = 70.0;
     sheen = (1.0 - gap) * (0.55 + 0.6 * grain);
   } else if (uKind == 2) {
     // The joints wander, so no stone has a ruled edge.
@@ -448,8 +451,24 @@ void main() {
 `;
 
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
+/** How bright a colour is to the eye, by the same weights as the renderer's (src/core/renderer.ts, luma). */
+const luminance = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-/** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
+/** The room's group as the page holds it for the study tool, and the same group as this file remembers it, so
+ * that a room which is left takes back its own hand-over and never a later room's. Nothing in the app reads what the
+ * page holds: it is for tools/room-views.mjs alone. */
+const page = globalThis as { __CTB_ROOM_GROUP?: unknown };
+let handed: unknown = null;
+export function handToPage(group: unknown): void {
+  handed = group;
+  page.__CTB_ROOM_GROUP = group;
+}
+export function takeFromPage(group: unknown): void {
+  if (handed !== group) return;
+  handed = null;
+  page.__CTB_ROOM_GROUP = undefined;
+}
+
 /** The share of the tree's light the room keeps beside its lamps, for the lamps' light as the room draws it (0 with
  * the lights out, lampsRule's curve of the slider otherwise). The picture with the lights out is exposed for the
  * tree alone, and the two with the lamps on for the lamps, so the tree's layer stands whole in a dark room and at
@@ -458,9 +477,19 @@ const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1]
  * and the light made by rule keep one weight in every state, so as the tree's glow grows the room can only gain
  * light, by the glow's own line. */
 export function treeBesideLamps(lamps: number): number {
-  const { tree, lampsAt } = roomSettings.living.baked.beside;
-  const on = Math.min(1, Math.max(0, lamps / pow(lampsAt, lampsRule.curve)));
-  return 1 + (tree - 1) * on;
+  return 1 + (roomSettings.living.baked.beside.tree - 1) * lampsOn(lamps);
+}
+
+/** The straight line treeBesideLamps runs on, by itself: 0 with the lamps out, 1 at the evening setting and at
+ * every setting above it. The fire and its flame run on the same line from their low state to their evening one,
+ * so a fire does not grow when the lamps are turned up past evening. */
+export function lampsOn(lamps: number): number {
+  return Math.min(1, Math.max(0, lamps / lampsAtEvening()));
+}
+
+/** The lamps' light as the room draws it at the evening setting. */
+export function lampsAtEvening(): number {
+  return pow(roomSettings.living.baked.beside.lampsAt, lampsRule.curve);
 }
 
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
@@ -489,6 +518,7 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   };
 }
 
+/** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
 export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const set = roomSettings.living;
   const { width, depth, height } = ROOM_SIZE;
@@ -496,7 +526,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const far = set.beyondFront;
   const group = new THREE.Group();
   // A study tool may leave a wall out as the film does for a lens outside it (tools/room-views.mjs, the views' hide).
-  if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_GROUP?: unknown }).__CTB_ROOM_GROUP = group;
+  if (typeof document !== 'undefined') handToPage(group);
   group.name = `room ${plan.id}`;
   group.userData = { part: 'room', room: plan.id };
   turnGroup(group, plan);
@@ -603,7 +633,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uWinAt: { value: v3(winAt) },
     uWinIn: { value: v3(winIn) },
     uWinCol: { value: v3(set.layers.window.colour) },
-    uWinBounce: { value: v3(set.layers.window.bounce) },
+    uWinBounce: { value: v3(set.layers.window.bounce).multiplyScalar(set.baked.bounce.window) },
     uTreeAt: { value: new THREE.Vector3(plan.tree[0], set.layers.tree.height, plan.tree[1]) },
     uTreeCol: treeColour,
     uStone: { value: new THREE.Vector2(...set.surfaces.stoneSize) },
@@ -630,7 +660,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
     uSheetLampTint: { value: v3(set.baked.lampTint) },
     uTreeOnThings: { value: set.layers.tree.onThings },
-    uTreeBounce: { value: set.layers.tree.bounce },
+    uTreeBounce: { value: set.layers.tree.bounce * set.baked.bounce.tree },
     uChairShine: { value: set.armchair.shine },
     ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
@@ -1400,14 +1430,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The fire burns low while the lamps are out, as the approved lights out picture has it.
   const fireLow = set.layers.fire.lowWithLampsOut;
   const sizeFlames = (): void => {
-    const k = set.flame.low + (set.flame.full - set.flame.low) * lamps.value;
+    const k = set.flame.low + (set.flame.evening - set.flame.low) * lampsOn(lamps.value);
     for (const f of flameSheets) {
       f.mesh.scale.set(f.wide * (0.5 + 0.5 * k), f.high * k, 1);
       f.mesh.position.y = f.foot + (f.high * k) / 2;
     }
   };
   const setFire = (): void => {
-    fire.value = fireOn ? fireLow + (1 - fireLow) * lamps.value : 0;
+    // From the evening setting upward the fire stands at one value, the one it had at evening; below it sinks to
+    // the low fire on the line the tree's share runs on.
+    fire.value = fireOn ? fireLow + (1 - fireLow) * lampsAtEvening() * lampsOn(lamps.value) : 0;
     sizeFlames();
     for (const c of candleFlames) c.visible = lamps.value > 0;
   };
@@ -1448,18 +1480,25 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // strand's colour is taken against that strand's: warm white gives the room's colour exactly. Any other
       // strand shifts it by how far its bulbs differ from warm white, tempered by a power under 1 (a wall gives
       // back a paler colour than the bulb's), and no channel goes above the strand's own strongest.
+      // The whites keep one brightness: a strand whose shifted colour would light the room more than warm white
+      // does (a cool white, by its blue) is scaled down to warm white's luminance. It is a cap only: no strand
+      // gains by it, so a dim strand still dims the room and a plain colour keeps what it had.
       const tree = set.layers.tree;
       const r = tree.colour[0] * pow(Math.max(0, colour.r) / tree.strand[0], tree.follow);
       const g = tree.colour[1] * pow(Math.max(0, colour.g) / tree.strand[1], tree.follow);
       const b = tree.colour[2] * pow(Math.max(0, colour.b) / tree.strand[2], tree.follow);
       const most = Math.max(r, g, b);
       const hold = most > 0 ? Math.min(1, Math.max(colour.r, colour.g, colour.b) / most) : 1;
-      treeColour.value.set(r * hold, g * hold, b * hold);
+      const shifted = luminance(r, g, b);
+      const even = shifted > 0 ? luminance(tree.colour[0], tree.colour[1], tree.colour[2]) / shifted : 1;
+      const keep = Math.min(hold, even);
+      treeColour.value.set(r * keep, g * keep, b * keep);
     },
     layers() {
       return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };
     },
     dispose() {
+      takeFromPage(group);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const t of textures) t.dispose();

@@ -184,6 +184,28 @@ if tl:
         ob.location = at((tx + r * math.cos(turn), 2.3 - down, tz + r * math.sin(turn)))
         scene.collection.objects.link(ob)
         tree_lights.append(ob)
+        # Where the light sits: its bearing round the trunk in degrees (0 looks at the room's open front, 90 at the
+        # right wall, -90 at the left), its height, and its whole light.
+        ob["bearing"] = math.degrees(math.atan2(math.cos(turn), math.sin(turn)))
+        ob["up"] = up
+        ob["whole"] = d.energy
+
+
+def smoothstep(lo, hi, x):
+    t = min(1.0, max(0.0, (x - lo) / (hi - lo)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def tree_side(side, ob):
+    # The tree's lights in two parts that add up to the whole, by where each light sits: tree-room is the lights
+    # low on the tree that look into the room (round the bearing treeSides.toward, whole within spread[0] degrees
+    # of it and none past spread[1]; whole below below[0] metres and none above below[1]), tree-walls is the rest.
+    # The two run into each other, so no line shows on the floor. The pack weighs them by the settings.
+    ts = room["treeSides"]
+    off = abs((ob["bearing"] - ts["toward"] + 180.0) % 360.0 - 180.0)
+    toward = (1.0 - smoothstep(ts["spread"][0], ts["spread"][1], off)) * (1.0 - smoothstep(ts["below"][0], ts["below"][1], ob["up"]))
+    return toward if side == "room" else 1.0 - toward
+
 
 # The window: a pale sheet outside each opening, shining in.
 window_mat = material("window", (0, 0, 0), True)
@@ -241,15 +263,25 @@ res = {"blender": bpy.app.version_string, "size": size, "samples": samples, "see
 bpy.ops.object.select_all(action="DESELECT")
 sheet.select_set(True)
 bpy.context.view_layer.objects.active = sheet
-for layer in layers:
+for name in layers:
+    # A layer named with "-direct" after it (tree-direct, window-direct) is the same layer with the light that comes
+    # straight from its source only, by the same seed and samples: the whole layer less this one is its bounced
+    # light, which the pack may then weigh by itself.
+    layer, direct = (name[:-7], True) if name.endswith("-direct") else (name, False)
+    side = None
+    if layer in ("tree-walls", "tree-room"):
+        layer, side = "tree", layer[5:]
     strength(fire_mat, ON["fire"] if layer == "fire" else 0.0)
     strength(tree_mat, ON["tree"] if layer == "tree" and not tree_lights else 0.0)
     for ob in tree_lights:
-        ob.hide_render = layer != "tree"
+        share = tree_side(side, ob) if side else 1.0
+        ob.data.energy = ob["whole"] * share
+        ob.hide_render = layer != "tree" or share <= 0.0
     strength(window_mat, ON["window"] if layer == "window" else 0.0)
     # The lamps are baked apart: layer lamp0 is the first lamp alone, lamp1 the second, lampx the unseen half's own.
     for ob in lamps:
         ob.hide_render = layer != ob.name.replace(" ", "")
+    layer = name
     img = bpy.data.images.new(f"light-{layer}", size, size, float_buffer=True)
     for m in mats:
         nt = m.node_tree
@@ -257,7 +289,7 @@ for layer in layers:
         tex.image = img
         nt.nodes.active = tex
     t = time.time()
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"})
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT"} if direct else {"DIRECT", "INDIRECT"})
     seconds = round(time.time() - t, 2)
     px = np.empty(size * size * 4, dtype=np.float32)
     img.pixels.foreach_get(px)
