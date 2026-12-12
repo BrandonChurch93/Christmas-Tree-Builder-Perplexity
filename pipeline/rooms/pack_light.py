@@ -25,6 +25,13 @@ for layer in LAYERS:
         m = sum(share * np.load(os.path.join(masters, f"master-{name}.npy")).astype(np.float32) for name, share in parts)
     else:
         m = np.load(os.path.join(masters, f"master-{layer}.npy")).astype(np.float32)
+        # A layer may be packed with its bounced light weighed by itself (the room's settings, baked.bounce): the
+        # light straight from the source, baked apart as <layer>-direct, plus so many times the rest. 1 is the
+        # bake as it is and needs no second master.
+        k = (room.get("bounce") or {}).get(layer, 1)
+        if k != 1:
+            direct = np.load(os.path.join(masters, f"master-{layer}-direct.npy")).astype(np.float32)
+            m = direct + k * np.maximum(m - direct, 0)
     n = m.shape[0] // 2
     half = m.reshape(n, 2, n, 2, 3).mean(axis=(1, 3))
     smooth = np.zeros_like(half)

@@ -241,7 +241,11 @@ res = {"blender": bpy.app.version_string, "size": size, "samples": samples, "see
 bpy.ops.object.select_all(action="DESELECT")
 sheet.select_set(True)
 bpy.context.view_layer.objects.active = sheet
-for layer in layers:
+for name in layers:
+    # A layer named with "-direct" after it (tree-direct, window-direct) is the same layer with the light that comes
+    # straight from its source only, by the same seed and samples: the whole layer less this one is its bounced
+    # light, which the pack may then weigh by itself.
+    layer, direct = (name[:-7], True) if name.endswith("-direct") else (name, False)
     strength(fire_mat, ON["fire"] if layer == "fire" else 0.0)
     strength(tree_mat, ON["tree"] if layer == "tree" and not tree_lights else 0.0)
     for ob in tree_lights:
@@ -250,6 +254,7 @@ for layer in layers:
     # The lamps are baked apart: layer lamp0 is the first lamp alone, lamp1 the second, lampx the unseen half's own.
     for ob in lamps:
         ob.hide_render = layer != ob.name.replace(" ", "")
+    layer = name
     img = bpy.data.images.new(f"light-{layer}", size, size, float_buffer=True)
     for m in mats:
         nt = m.node_tree
@@ -257,7 +262,7 @@ for layer in layers:
         tex.image = img
         nt.nodes.active = tex
     t = time.time()
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"})
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT"} if direct else {"DIRECT", "INDIRECT"})
     seconds = round(time.time() - t, 2)
     px = np.empty(size * size * 4, dtype=np.float32)
     img.pixels.foreach_get(px)

@@ -15,6 +15,9 @@ The recipe, from the repo's root:
 3. `python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room.json out/work/rooms/bake/real public/world/rooms src/world/rooms/livingLight.ts`
    halves each master to 512 px, smooths its grain inside each piece, and writes the 8 bit sheets and
    `src/world/rooms/livingLight.ts` (the plan's key and each layer's range). It prints the bytes and the error in stops.
+   Where `baked.bounce` of the settings is not 1 for the tree or the window, the pack needs that layer's direct
+   light baked apart (`tree-direct`, `window-direct` in the bake's list of layers) and makes the layer as direct
+   plus that many times the rest. It stands at 1 and 1, the bake as it is (`drape-light.md`, the last part).
 
 A sheet's texel holds the square root of the light over the layer's range: light = texel squared times range.
 The sheets are read only when the page's plan has the key they were baked from (`tests/room-light.test.ts`).

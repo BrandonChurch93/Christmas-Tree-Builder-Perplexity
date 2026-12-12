@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
@@ -286,6 +288,17 @@ describe('the four names the scene calls on any room', () => {
     room.setLamps(2);
     expect(room.layers().lamps).toBe(1);
     room.dispose();
+  });
+});
+
+describe('the bounced light of the tree and the window, weighed apart', () => {
+  it('stands at the bake as it is, and the things lit by rule take the same weight as the sheet', () => {
+    // Tried and stopped (pipeline/rooms/drape-light.md): no pair lifts the far side inside the near bound.
+    expect(roomSettings.living.baked.bounce).toEqual({ tree: 1, window: 1 });
+    expect(livingText).toContain('set.layers.tree.bounce * set.baked.bounce.tree');
+    expect(livingText).toContain('v3(set.layers.window.bounce).multiplyScalar(set.baked.bounce.window)');
+    expect(readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'pack_light.py'), 'utf8')).toContain('m = direct + k * np.maximum(m - direct, 0)');
+    expect(readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8')).toContain('bounce: set.baked.bounce,');
   });
 });
 

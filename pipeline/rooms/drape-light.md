@@ -108,3 +108,54 @@ The layers alone do not add up to the whole, since the picture's tone curve is n
    the flanks seen from the lens. What was left was the lamps' 0.685 times 0.12 and the window's.
 4. In the bare state the right drape (0.449) is twice the wall right of the tree (0.204): the near lamp at the dark
    tree's weight of 0.22.
+
+
+## The bounce weighed apart (tried, stopped, standing at 1 and 1)
+
+The question: with the lamps out the approved room is soft and readable far from the tree (the right drape 0.031,
+the rug 0.051) where ours is black (0.008, 0.018). Could more of the tree's and the window's bounced light, and no
+more of their direct light, lift the far side without moving the near side?
+
+How it was weighed. The tree's and the window's layers were baked a second time with the light that comes straight
+from the source only (`bake_room.py`, layers `tree-direct` and `window-direct`, the same seed and samples, 147 s
+for both). The pack (`pack_light.py`) then makes each layer as direct plus k times (whole less direct), by the
+room's settings `baked.bounce`. No new layer, no new channel, no new bytes. Any k but 1 is a named departure from
+the bake's physics: more bounce than the plan's colours give.
+
+What the masters say (the share of each place's light that is bounced, at k 1): the tree's layer on the floor 34%,
+the ceiling 22%, the right wall 18%, the chimney breast 24%, the left drape's face 11%, the right drape's face 31%.
+The window's layer on the right wall and on both drapes' faces 100% (the glass sees none of them), on the floor
+38%, on the ceiling 15%.
+
+The room with the lamps out, corner lens, light of each patch (linear, 0 to 1), drawn at each pair:
+
+| patch                         | approved | k 1, 1 | tree 3, window 1 | tree 1, window 2.7 | tree 1, window 5 |
+|-------------------------------|----------|--------|------------------|--------------------|------------------|
+| plaster right of the tree     | 0.250    | 0.250  | 0.392            | 0.271              | 0.299            |
+| plaster beside the window     | 0.171    | 0.185  | 0.257            | 0.223              | 0.272            |
+| ceiling                       | 0.194    | 0.207  | 0.265            | 0.209              | 0.212            |
+| floor in front of the hearth  | 0.018    | 0.015  | 0.017            | 0.015              | 0.016            |
+| stone above the mantel        | 0.044    | 0.045  | 0.082            | 0.051              | 0.058            |
+| rug                           | 0.051    | 0.018  | 0.036            | 0.023              | 0.032            |
+| left drape                    | 0.136    | 0.137  | 0.184            | 0.150              | 0.169            |
+| right drape                   | 0.031    | 0.008  | 0.013            | 0.015              | 0.029            |
+| books left of the hearth      | 0.005    | 0.004  | 0.004            | 0.004              | 0.005            |
+
+The bounds: no near patch (the wall right of the tree, the left drape, the hearth's floor) moves by more than a
+tenth, so 0.275, 0.151 and 0.017 at most; the far patches come within a quarter of the approved, so the right drape
+0.023 at least and the rug 0.038 at least.
+
+What it says.
+
+1. The window alone, at the edge of the near bound (k 2.7: the left drape 0.150, the wall 0.271): the right drape
+   0.015 and the rug 0.023. Both miss.
+2. The tree's bounce costs more near than it gives far: for each 0.01 it adds to the rug it adds 0.08 to the wall
+   right of the tree, where the window adds 0.035. So no share of the tree's k helps a pair inside the bound.
+3. Past the bound: at window 5 the right drape arrives (0.029) but turns blue (red over blue 0.77, the approved
+   1.65), the rug still misses (0.032), and the wall and the left drape have moved by a fifth and more. At tree 3
+   the rug still misses (0.036) and the wall has moved by more than half.
+4. So no pair of k brings the far patches within a quarter inside the near bound. By the stop rule the two stand
+   at 1 and 1, the sheets are byte for byte the ones before the trial, and no share was changed.
+
+The second masters are not kept in the repository. To weigh again: bake `tree-direct,window-direct` into the
+folder of the masters, set `baked.bounce`, run `node tools/room-bake.mjs` and the pack as in the README.

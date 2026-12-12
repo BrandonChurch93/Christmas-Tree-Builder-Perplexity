@@ -128,6 +128,15 @@ export const roomSettings = {
        * lamps at the setting lampsAt (a share of the slider: 0.62 is Evening, where the approved pictures with
        * the lamps on stand) or above; from there down to lamps out it runs straight up to the whole gain. */
       beside: { tree: 0.35, lampsAt: 0.62 },
+      /** The bounced light of the tree's and the window's layers, weighed apart from the light that comes straight
+       * from the source: the pack takes straight plus this many times bounced, and the things lit by rule take
+       * the same on their bounced part. 1 and 1 are the bake as it is, and that is where they stand. Any other
+       * number is a NAMED DEPARTURE from the bake's physics (more bounce than the plan's colours give), and needs
+       * the two masters baked apart (layers tree-direct, window-direct). It was tried to lift the far side of the
+       * room with the lamps out and stopped: no pair lifts the right drape and the rug to within a quarter of the
+       * approved before the wall beside the tree and the left drape move by more than a tenth
+       * (pipeline/rooms/drape-light.md, "The bounce weighed apart"). */
+      bounce: { tree: 1, window: 1 },
       /** STOPGAP, not the lamps' light done: a light made by rule that stands in every state with the lamps on,
        * the tree dark or lit, until a bake holds the light it stands for, and is struck then. A lamp baked
        * throwing at the unseen ceiling was tried (bake b12) and could not lift the ceiling; it is not to be baked.
