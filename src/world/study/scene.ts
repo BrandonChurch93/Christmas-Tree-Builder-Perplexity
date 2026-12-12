@@ -143,7 +143,7 @@ export interface StudyScene {
 
 export function createStudy(seed: number, asked: string | null): StudyScene {
   const words = (asked ?? '').split('.');
-  const of: StudyOf = asked === 'tree' ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
+  const of: StudyOf = asked === 'tree' || asked === 'tree.tall' ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
@@ -253,7 +253,14 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     disposables.push(spray);
     triangles = Math.round(spray.perTwig[0] * SPRAY.length);
   } else {
-    const grown = growTree('fraser', 6, seed);
+    // The tall study is the 7.5 ft tree, seen from as much farther off as it is taller: the same framing as the 6 ft.
+    const feet = asked === 'tree.tall' ? 7.5 : 6;
+    const grown = growTree('fraser', feet, seed);
+    if (feet !== 6) {
+      const k = feet / 6;
+      const c = CAMERAS.tree;
+      own = { position: [c.position[0] * k, c.position[1] * k, c.position[2] * k], target: [c.target[0] * k, c.target[1] * k, c.target[2] * k], fov: c.fov, aperture: 0 };
+    }
     // The whole tree is photographed at its own exposure, as T1 is: the same lights, each this much stronger.
     const base = lookSettings.roomLight.study;
     const gain = lookSettings.studyTreeGain;
