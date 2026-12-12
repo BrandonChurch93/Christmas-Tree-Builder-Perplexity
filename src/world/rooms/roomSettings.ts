@@ -202,7 +202,7 @@ export const roomSettings = {
       rug: [0.28, 0.15, 0.15] as Rgb,
       rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
-      linen: [0.2, 0.18, 0.155] as Rgb,
+      linen: [0.42, 0.375, 0.325] as Rgb,
       /** The throw over the armchair's back, cream wool (a stand-in). */
       knit: [0.5, 0.44, 0.34] as Rgb,
     },
