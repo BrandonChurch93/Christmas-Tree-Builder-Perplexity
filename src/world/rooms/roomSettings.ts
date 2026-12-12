@@ -3,6 +3,7 @@
 // Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
 
 import { pow } from '../../core/exact';
+import type { StoneRule } from './fieldstone';
 
 export type Rgb = readonly [number, number, number];
 
@@ -52,10 +53,24 @@ export const roomSettings = {
     stone: {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
-      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.025 },
-      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 },
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.025 } as StoneRule,
+      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
+      /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
+      shade: [0.78, 0.44] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
       relief: 0.034,
+      /** A stone's own share of that: the least, and how much more the most. */
+      proud: [0.6, 0.8] as [number, number],
+      /** A wall stone's rough face: how far a bump rises or sinks (metres; 0 leaves the face flat), the size of a
+       * bump (metres), how many rings of points carry it, and how much a hollow darkens. */
+      rough: 0,
+      roughGrain: 0.065,
+      roughRings: 5,
+      roughShade: 0.12,
+      /** How sharp the step between two planes of a rough face is: 1 is a round bump, more is a cleft step. */
+      roughStep: 1,
+      /** How strongly the fine grain of a stone's surface turns its normal. */
+      fine: 0.006,
       reliefFlat: 0.012,
       bulge: 0.1,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
@@ -74,7 +89,18 @@ export const roomSettings = {
     curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
-    baked: { gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 }, rake: 1 },
+    baked: {
+      /** How much of each baked layer the room takes. */
+      gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 },
+      /** How much a stone's own lean changes the fire's and the tree's light on it. */
+      rake: 1,
+      /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
+      fireReach: [50, 60, 1] as [number, number, number],
+      /** The colour of the fire's baked light; none takes the fire layer's own colour at full red. */
+      fireColour: null as Rgb | null,
+      /** A tint on the lamps' baked light, which carries the lamps' own colours. */
+      lampTint: [1, 1, 1] as Rgb,
+    },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
     layers: {
       lamps: {
@@ -89,6 +115,10 @@ export const roomSettings = {
       fire: {
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
+        /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
+/** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
+        brickRoom: 1,
+                lowWithLampsOut: 1,
         onBrick: 0.07,
         above: 0.26,
         behind: 0.08,
@@ -120,6 +150,8 @@ export const roomSettings = {
       floor: [0.062, 0.034, 0.02] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
       floorSheen: 0.09,
+      /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
+      floorSheenOf: [1, 0.25, 1] as Rgb,
       board: 0.13,
       floorGloss: 0.8,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
@@ -169,6 +201,23 @@ export const roomSettings = {
       core: [1.0, 0.82, 0.45] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
+      /** The flame's size with the lamps on and with them out, as a share of its own size: 1 and 1 leave it as it was. */
+      full: 1,
+      low: 1,
+    },
+    /**
+     * The mantel's candles, stand-ins: a strength of 0 is no candles. Where they stand along the mantel (0 its left
+     * end, 1 its right), how high their flames are over its top, how far out from its middle, how far their light
+     * reaches in metres, its colour on the stone, and the colour of the flame itself.
+     */
+    candles: {
+      strength: 0,
+      along: [0.1, 0.27, 0.73, 0.9],
+      high: 0.17,
+      out: 0.02,
+      reach: 0.22,
+      colour: [0.5, 0.3, 0.13] as Rgb,
+      flame: [1.0, 0.78, 0.4] as Rgb,
     },
   },
 } as const;

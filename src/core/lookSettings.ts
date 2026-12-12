@@ -61,6 +61,19 @@ export const lookSettings = {
     modelSeed: 1,
     /** The length of the main shoot the twig model is made for. A grown twig scales the model to its own length. */
     shootLength: 0.115,
+    /**
+     * A limb that forks at each year's node, as T1's do: the leader goes on and two side shoots leave, each year's
+     * growth one straight stiff shoot turned a little up. The fields are told in the species rule (grow.ts).
+     * between is how many limbs stand between one whorl and the next on a tree that forks.
+     * silver is the share of the far shoots' silver a forked tree keeps: its shoots are seen broader.
+     * needles is how much of a full shoot's needle size a short shoot keeps (1 all of it, 0 it shrinks with its
+     * length); stem is the tan of a young stem on a far shoot and stemShows how much of it shows.
+     * tint is what the needle greens are multiplied by on a forked tree (warmer: less blue), pale the colour of
+     * the silver under sides there (a soft grey green, not white).
+     * forked says whether the whole tree grows so; the limb study can ask for it by itself.
+     */
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.3, reach: [-0.22, 0.2], liftSway: 20, whorl: 0.6, roll: 25, betweenAt: [0.1, 0.9], foot: { below: 0.22, longer: 0.16, down: 22, edge: 0.127 }, between: 5, silver: 0.5, tint: [1.06, 1.15, 0.84] as Rgb, pale: [0.31, 0.35, 0.27] as Rgb, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
+    forked: true,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },
@@ -73,7 +86,7 @@ export const lookSettings = {
      */
     growth: {
       across: [0.64, 0.328],
-      tiers: 15,
+      tiers: 14,
       perTier: [8, 5],
       lift: [0, 45],
       taper: 1,
@@ -85,7 +98,7 @@ export const lookSettings = {
       sides: 15,
       twigGap: 0.044,
       twigLen: 0.115,
-      between: 4,
+      between: 3,
       betweenReach: 0.9,
       widest: [0.06, 0.85],
       reachJitter: [-0.3, 0.12],
@@ -103,7 +116,8 @@ export const lookSettings = {
       hangAlong: 2,
       liftCurve: 0.8,
       shootFrom: 0.05,
-      droop: [0.3, 30, 0.3],
+      rootFrom: 0.198,
+      limbHang: { below: 0.55, power: 1.5, leave: 16, stray: 0.45 },
       // Read off T1: half the crown's width at 30, 50 and 70 percent of the crown (0.50, 0.35 and 0.26 of its height),
       // its widest place a little under a third of the way up, the top whorl's short shoots and the thin leader.
       outlineBy: [
@@ -111,14 +125,14 @@ export const lookSettings = {
         [0.2, 0.25],
         [0.3, 0.252],
         [0.383, 0.202],
-        [0.559, 0.138],
+        [0.559, 0.148],
         [0.735, 0.106],
         [0.86, 0.06],
         [0.9, 0.02],
         [1, 0.012],
       ],
       limbInside: [0.08, 0.35],
-      skirtEdge: 0.143,
+      skirtEdge: 0.176,
       hangOutside: 0.5,
       hangOnTwigs: true,
     },
@@ -222,6 +236,11 @@ export const lookSettings = {
        * the brightest among its neighbours, and how many times stronger this difference is than close up.
        */
       among: [0.3, 1, 1],
+      /**
+       * In a crown the foot of a far shoot lies under the tips of the shoots before it: the light left at its
+       * foot, and how far along the shoot the light is whole again. It makes the small hollows between shoots.
+       */
+      foot: [0.44, 0.8],
     },
     /** Thin needles: one triangle a needle, for twigs whose needles are a few pixels wide. */
     thin: { density: 460, widen: 1.5 } as TwigLevelRule,
@@ -312,12 +331,31 @@ export const lookSettings = {
      * box blocks, how many boxes a line skips before it counts twigs (a twig does not shade itself), and the
      * blocking past which a line is taken as dark.
      */
-    shade: { cell: 0.05, block: 13, clear: 1, deep: 6 },
+    shade: { cell: 0.05, block: 20, clear: 1, deep: 6 },
+    /**
+     * The shade by depth into the crown, on top of the crown's own shadow: the light left on a twig deep inside,
+     * and between how many metres in from the outline at its height it falls to that. It makes the hollows
+     * between the whorls dark where the crown is wide and leaves the narrow top open, as on T1.
+     */
+    deepShade: { least: 1, from: 0.04, to: 0.2 },
     /**
      * The sheen on the glossy upper side of a needle: how strong the broad shine from a light is, and how much of
-     * the sky above the upper side mirrors at a low angle.
+     * the sky above the upper side mirrors at a low angle; and how strongly a lamp shines off the upper side when the
+     * needle is seen low along it, as a tree is seen from beside it.
      */
-    sheen: { light: 0.02, sky: 0.03 },
+    sheen: { light: 0.02, sky: 0.03, low: 0 },
+    /**
+     * The silver under sides a brush shows from low beside it: the share of its needles that sweep up on the near
+     * side and show their under side, and how far they turn up (degrees). They are pale where a shoot turns them
+     * to a lamp: at the rising shoots of the top and the upturned tips, as on T1. One shoot is twisted to show
+     * more of them than the next: few is the power by which a few shoots show far more than the rest, least the
+     * share of the full amount that every shoot shows. They show most toward a shoot's tip: foot is the share
+     * shown at its foot. The needles sweep toward the tip, so a lamp sees them on a shoot that points its way:
+     * toward is between which two leanings of the shoot toward the lamp (the cosine of the angle) they come to
+     * face it. out is between which two shares of a far shoot's half width, out from its middle, they come to
+     * show: on the outer part of the needles and not as a line down the shoot.
+     */
+    silver: { share: 6.5, turn: 50, few: 1.5, least: 0.25, foot: 0, toward: [-0.2, 0.6], out: [0.1, 0.55] },
     /** A flat needle seen edge on still shows this share of its width: its thickness. */
     edgeOn: 0.45,
   },
@@ -364,6 +402,32 @@ export const lookSettings = {
    * per metre of the way through it. Only that study reads it.
    */
   studyPaper: { reflect: [0.027, 0.032, 0.038] as Rgb, wallAt: -2.4, crownCover: 7 },
+  /**
+   * How the close study of the first ball (m1) finds its ball and stands its lens: the band of heights it looks in
+   * (shares of the tree's height), how near a drawn twig the hang point must be (metres), how far out in the crown
+   * (share of its reach), how far the lens stands from the ball (metres), how many degrees off level it may aim,
+   * its lens, and how near a drawn twig counts as standing in the sight line (metres).
+   */
+  firstBall: { band: [0.3, 0.7], underTwig: 0.016, outer: 0.75, distance: 0.15, offLevel: 4, fov: 24, aperture: 0.002, sightClear: 0.03 },
+  /**
+   * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
+   * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup and
+   * legKnee where it turns down to its foot, as shares of the cup's height; reflect is the dark green paint (linear, matte).
+   */
+  stand: {
+    cupWall: 0.01, cupFoot: 0.02, cupHeight: 0.17, legs: 4, legFrom: 0.62, legKnee: 0.3, reach: 0.235, tube: 0.008,
+    screw: 0.004, screwBelow: 0.022, screwOut: 0.035, screwHandle: 0.018, reflect: [0.006, 0.013, 0.01] as Rgb,
+    /** How rough and how much a metal its paint is where a scene's own lights fall on it. */
+    rough: 0.5, metal: 0.3,
+  },
+  /**
+   * The limb study: one middle limb of the 6 ft tree alone on the grey paper, from where the tree study stands.
+   * height, band and toward say which limb (the share of the tree's height its twigs lie at, give or take, and the
+   * level direction it points nearest to: x to the right, z to the camera); rows is the
+   * height of its picture in points at the tree study's own scale, and treeRows the height of the tree study's
+   * picture, so the limb is as large as it is there. Drawn three times as large it is the same lens on more points.
+   */
+  limbStudy: { height: 0.45, band: 0.06, toward: [-0.7, 0.7], rows: 300, treeRows: 1200 },
   /**
    * The shoot study: one shoot alone, drawn as a far shoot or with its real needles, under one lamp at a time.
    * The light all round it, the lamp's colour, where each lamp stands (metres from the shoot), where the camera

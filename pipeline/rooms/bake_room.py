@@ -102,8 +102,11 @@ for i, g in enumerate(room["sheet"]["regions"]):
         f.normal_update()
         if sum(x * y for x, y in zip(f.normal, at(g["facing"]))) < 0:
             f.normal_flip()
-        for loop, (_, t) in zip(f.loops, vs):
-            loop[uv].uv = t
+        # Each corner takes its own place on the sheet by its point, not by its turn in the face: turning a face to
+        # look into the room changes the order of its corners, and a place given by order then lands on the wrong one.
+        place = {v: t for v, t in vs}
+        for loop in f.loops:
+            loop[uv].uv = place[loop.vert]
 me = bpy.data.meshes.new("sheet")
 bm.to_mesh(me)
 bm.free()
