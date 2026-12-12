@@ -26,18 +26,23 @@ const same = (id) => {
 };
 const BARE = { lights: 0, ornaments: [], garland: null, gifts: 0 };
 
+// The cameras of the room's own views are written in the room's frame (from the trunk, x right, z to the front). The
+// room is turned about the trunk in the world (the plan's turn), so each is turned with it. With no turn nothing moves.
 // The hearth close follows the plan: it stands 3.4 m out from the breast's face at 1.3 m up and looks at the breast's
 // middle. Where the tree stands in front of the hearth it steps 1.4 m to the side away from the tree.
-const hearthCamera = await withModules(async (load) => {
-  const { ROOM_PLANS } = await load('/src/world/rooms/plan.ts');
+const { hearthCamera, withRoom } = await withModules(async (load) => {
+  const { ROOM_PLANS, roomTurn } = await load('/src/world/rooms/plan.ts');
   const plan = ROOM_PLANS.living;
+  const { cos: c, sin: s } = roomTurn(plan);
+  const turn = (p) => (c === 1 ? p : [p[0] * c + p[2] * s, p[1], p[2] * c - p[0] * s]);
+  const withRoom = (camera) => ({ ...camera, position: turn(camera.position), target: turn(camera.target) });
   const hearth = plan.boxes.find((b) => b.name === 'hearth');
   if (!hearth) throw new Error('room:views: the living room plan has no box named hearth');
   const x = hearth.at[0] - plan.tree[0];
   const z = hearth.at[2] + hearth.size[2] / 2 - plan.tree[1];
   const near = Math.abs(x) < hearth.size[0] / 2 + 1;
   const side = near ? (x <= 0 ? -1.4 : 1.4) : 0.2;
-  return cam([x + side, 1.3, z + 3.4], [x, 1.25, z - 0.2], 44);
+  return { hearthCamera: withRoom(cam([x + side, 1.3, z + 3.4], [x, 1.25, z - 0.2], 44)), withRoom };
 });
 
 /**
@@ -47,14 +52,14 @@ const hearthCamera = await withModules(async (load) => {
  */
 export const VIEWS = [
   // The lens read off S1e (the plan branch): it stands at the front left and looks into the corner where the tree stands.
-  { id: 'corner', key: 'S1e', ...same('hero'), camera: cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2), note: 'the lens read off S1e' },
-  { id: 'corner-out', key: 'S1-out', ...same('out'), camera: cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2), note: 'the lens read off S1e, lights out' },
+  { id: 'corner', key: 'S1e', ...same('hero'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e' },
+  { id: 'corner-out', key: 'S1-out', ...same('out'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e, lights out' },
   { id: 'hero', key: 'S1e', ...same('hero'), note: 'the hero wide, the first view of the scene' },
   { id: 'bare', key: 'S1-bare', ...same('bare'), note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
-  { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30), note: 'the whole room from past its open front (the tree cannot be left out)' },
+  { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
-  { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: cam([1.05, 1.5, 1.5], [1.275, 1.5, -1.2], 40), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
+  { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: withRoom(cam([1.05, 1.5, 1.5], [1.275, 1.5, -1.2], 40)), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
 ];
 
 if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {

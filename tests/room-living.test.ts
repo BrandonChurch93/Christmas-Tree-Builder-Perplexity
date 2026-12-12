@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { roomPlan, wallPieces } from '../src/world/rooms/plan';
+import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { buildLivingRoom, LEVEL_LAMPS_OUT } from '../src/world/rooms/living';
 import { realRoomOn, roomFromAddress, setRoomLook } from '../src/world/rooms/roomSettings';
@@ -103,8 +103,8 @@ describe('the four names the scene calls on any room', () => {
       room.setLevel(0.5);
       untouched.setLevel(0.5);
       room.setTime(12.5);
-      room.setTreeGlow(0.8, [1, 0.7, 0.4]);
-      room.setTreeGlow(0);
+      room.setTreeGlow(0.8, new THREE.Color(1, 0.7, 0.4));
+      room.setTreeGlow(0, new THREE.Color(1, 0.7, 0.4));
       expect(colours(room)).toBe(colours(untouched));
       expect(room.triangles).toBe(untouched.triangles);
       room.dispose();
@@ -134,11 +134,16 @@ describe('the four names the scene calls on any room', () => {
       setRoomLook(real);
       const room = buildStandInRoom(plan);
       for (const name of ['floor', 'ceiling', 'back wall', 'left wall', 'right wall', 'hearth', 'armchair', 'rug']) {
-        const piece = room.piece(name);
-        expect(piece, `${name} in the ${real ? 'real room' : 'stand-in'}`).toBeDefined();
-        expect(piece!.name).toBe(`${name} (stand-in)`);
+        const found = room.piece(name);
+        expect(found, `${name} in the ${real ? 'real room' : 'stand-in'}`).not.toBeNull();
+        const list = Array.isArray(found) ? found : [found!];
+        // Every piece of that plan name: a wall cut round an opening is several.
+        const cut = wallPieces(plan).filter((p) => p.name === name).length;
+        expect(list.length, name).toBe(Math.max(1, cut));
+        expect(Array.isArray(found), name).toBe(list.length > 1);
+        for (const one of list) expect(one.name).toBe(`${name} (stand-in)`);
       }
-      expect(room.piece('no such thing')).toBeUndefined();
+      expect(room.piece('no such thing')).toBeNull();
       room.dispose();
     }
   });
@@ -146,7 +151,16 @@ describe('the four names the scene calls on any room', () => {
   it('move the layers of the real room: the clock, the glow of the tree, the lamps by share and by level alike', () => {
     const room = buildLivingRoom(roomPlan('living'));
     room.setTime(3.25);
-    room.setTreeGlow(0.6, [1, 0.8, 0.5]);
+    const glow = new THREE.Color(1, 0.8, 0.5);
+    room.setTreeGlow(0.6, glow);
+    expect(room.layers().tree).toBe(0.6);
+    // The caller reuses its colour object: the room copied it and does not follow it.
+    glow.setRGB(0, 0, 1);
+    const kept = (room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial;
+    expect((kept.uniforms.uTreeCol!.value as THREE.Vector3).toArray()).toEqual([1, 0.8, 0.5]);
+    // Lights out: the lamps go to nothing and the strand glows on.
+    room.setLamps(0);
+    expect(room.layers().lamps).toBe(0);
     expect(room.layers().tree).toBe(0.6);
     for (const lamps of [0, 30, 100]) {
       room.setLamps(lamps / 100);
@@ -157,5 +171,53 @@ describe('the four names the scene calls on any room', () => {
     room.setLamps(2);
     expect(room.layers().lamps).toBe(1);
     room.dispose();
+  });
+});
+
+describe('the room turned about the trunk', () => {
+  const square = roomPlan('cabin');
+  const turned: RoomPlan = { ...roomPlan('living'), turn: 47.5 };
+
+  it('leaves a plan with no turn where it was, to the last digit', () => {
+    expect(square.turn ?? 0).toBe(0);
+    expect(inWorld(square, [1.25, 0.5, 3])).toEqual([1.25 - square.tree[0], 0.5, 3 - square.tree[1]]);
+    expect(buildStandInRoom(square).group.quaternion.toArray()).toEqual([0, 0, 0, 1]);
+  });
+
+  it('keeps the trunk at the centre and the height, and comes back the other way', () => {
+    expect(inWorld(turned, [turned.tree[0], 1.1, turned.tree[1]])).toEqual([0, 1.1, 0]);
+    for (const at of [[0, 0, 0], [5.5, 2.7, 4.5], [3.62, 1.335, 0.63], [1.2, 0.4, 4.1]] as [number, number, number][]) {
+      const back = inPlan(turned, inWorld(turned, at));
+      for (let k = 0; k < 3; k++) expect(back[k]!).toBeCloseTo(at[k]!, 12);
+    }
+  });
+
+  it('turns the room so that a line of sight 47.5 degrees right of square to the back wall runs down the world z', () => {
+    // In the plan that line runs toward +x and -z. In the world the lens stands at +z and looks down -z.
+    const rad = (47.5 * Math.PI) / 180;
+    const far = inWorld(turned, [turned.tree[0] + 2 * Math.sin(rad), 1, turned.tree[1] - 2 * Math.cos(rad)]);
+    expect(far[0]).toBeCloseTo(0, 12);
+    expect(far[2]).toBeCloseTo(-2, 12);
+  });
+
+  it('turns the stand-in and the real room alike, by the group and not by the pieces', () => {
+    const corner: [number, number, number] = [0, 0, 0];
+    for (const real of [false, true]) {
+      setRoomLook(real);
+      const room = buildStandInRoom(turned);
+      room.group.updateMatrixWorld(true);
+      // The room's back left floor corner as the group carries it, against the plan's own call.
+      const p = new THREE.Vector3(corner[0] - turned.tree[0], 0, corner[2] - turned.tree[1]).applyMatrix4(room.group.matrixWorld);
+      const want = inWorld(turned, corner);
+      expect(p.x).toBeCloseTo(want[0], 6);
+      expect(p.z).toBeCloseTo(want[2], 6);
+      room.dispose();
+    }
+    setRoomLook(false);
+  });
+
+  it('says when it is ready: at once for the stand-in and for the real room where nothing loads', async () => {
+    await expect(buildStandInRoom(square).ready()).resolves.toBeUndefined();
+    await expect(buildLivingRoom(roomPlan('living')).ready()).resolves.toBeUndefined();
   });
 });
