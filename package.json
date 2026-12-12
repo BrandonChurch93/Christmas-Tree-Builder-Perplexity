@@ -43,7 +43,8 @@
     "fonts": "node tools/fonts.mjs",
     "uishots": "node tools/ui-shots.mjs",
     "uicheck": "node tools/ui-check.mjs",
-    "uifilm": "node tools/ui-film.mjs"
+    "uifilm": "node tools/ui-film.mjs",
+    "probe": "node tools/ui-probe.mjs"
   },
   "engines": {
     "node": ">=20"
