@@ -35,6 +35,9 @@ vi.mock('../src/world/rooms/standin', async (original) => {
         seen.byName++;
         return find(name);
       };
+      // The room without the calls is made here, whatever the room part has by now (row 36 gives the stand-in its own).
+      const calls = room as unknown as Partial<Record<'setTime' | 'setTreeGlow' | 'setLamps' | 'piece' | 'ready', unknown>>;
+      for (const call of ['setTime', 'setTreeGlow', 'setLamps', 'piece', 'ready'] as const) delete calls[call];
       if (!seen.withCalls) return room;
       return Object.assign(room, {
         setTime: (seconds: number) => void seen.time.push(seconds),
