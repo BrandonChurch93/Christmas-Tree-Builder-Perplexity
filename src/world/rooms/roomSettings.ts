@@ -475,6 +475,9 @@ export const roomSettings = {
        * coals at their far end, as the approved picture has them before the grate's feet. */
       bed: {
         wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 80, glow: 0.7,
+        /** With the lamps out the coals keep this share of their evening glow (the bed and the logs' undersides,
+         * as drawn; the fire's light sinks further, layers.fire.lowWithLampsOut). */
+        low: 0.9,
         /** The coals pulse, each in its own time: how deep a coal sinks at its lowest (a share of its glow; the
          * mean stays where it was, three quarters) and the slow beat's turns in a second; a second beat 2.3 times
          * as fast rides on it. */
@@ -482,10 +485,16 @@ export const roomSettings = {
       },
       /** A log's shape: how wide the flat face is where it was split (half its angle, radians), how much its bark
        * lumps, how much it tapers, and how much it bends (shares of its radius). */
-      split: { cut: 1.1, lumps: 0.1, taper: 0.14, bend: 0.07 },
-      /** A log's char: the blocks its cracks check it into (to the metre), the share of its tone its top keeps,
-       * how dark a crack is, and how much a crack glows on the underside. */
-      char: { blocks: 38, top: 0.3, crack: 0.6, glow: 1.5 },
+      split: { cut: 0.5, lumps: 0.1, taper: 0.14, bend: 0.07 },
+      /** A log's char: the blocks its cracks check it into (to the metre), its top's tone beside a flame as a
+       * multiple of the char's, how dark a crack is, and how much a crack glows on the underside. round: where
+       * round the log the top's tone begins and where it is whole; under: where the glow is whole and where it
+       * ends (each the lean up of the log's face, -1 straight down to 1 straight up). tint: the top's colour.
+       * far: the top's tone at the log's far ends; reach: how far from a flame's foot the top's tone is whole and
+       * where it has fallen to far (metres). low: the share of the top's tone that stands with the lamps out.
+       * Set beside the approved evening picture (S1e), whose logs take the fire on their tops and are dark on
+       * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78. */
+      char: { blocks: 38, top: 34, crack: 0.6, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25 },
     },
     /** The wood stack (stand-in): a log's radius, metres. */
     woodStack: { log: 0.05 },
