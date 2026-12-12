@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The built interface beside the approved pictures of the laptop and the phone (references/approved/UI-N1, UI-N2,
-// UI-P1 to UI-P11). For each: our page at the same window size in the same state is pictured, and its boxes, type
+// The built interface beside the approved pictures of the laptop, the phone and the desktop (references/approved/
+// UI-N1, UI-N2, UI-P1 to UI-P11, UI-D1 to UI-D12). For each: our page at the same window size in the same state is pictured, and its boxes, type
 // sizes and colours are measured beside the same boxes of the reference mock (references/drafts/mock/, the page the
 // approved pictures show) opened at the same window size in the same state. The mock's scene pictures and icons are
 // not in the repo: a plain picture and empty icons of the same size stand in, so only boxes, type and colours are read.
@@ -13,9 +13,11 @@ import { openCapture, root } from './lib/browser.mjs';
 
 const LAPTOP = [1440, 900];
 const PHONE = [390, 844];
+const DESKTOP = [1920, 1080];
 const text = (page, label) => page.locator('#content button, #content label', { hasText: label }).first();
 // What each approved picture shows: the window, the mock's state, and the presses that bring our page to the same.
 const CLASSIC = 'Classic Red and Gold';
+// The approved Blue Hour Cabin pictures show the Scandinavian look (a noble fir with candles), so that look is worn there.
 // `theme` is the look the approved picture wears, pressed first so no choice of the picture before stays on;
 // `press` are the choices the picture shows as chosen; `select` selects an ornament first, so the presses dress it.
 const PICTURES = [
@@ -29,9 +31,21 @@ const PICTURES = [
   { key: 'UI-P6', size: PHONE, mock: 's=garland', theme: CLASSIC, step: 'Garland', press: ['Crystal Beads', 'Swag'] },
   { key: 'UI-P7', size: PHONE, mock: 's=topper', theme: CLASSIC, step: 'Topper', press: ['Gold Star', 'Medium'] },
   { key: 'UI-P8', size: PHONE, mock: 's=base', theme: CLASSIC, step: 'Base', press: ['Wood Crate'] },
-  { key: 'UI-P9', size: PHONE, mock: 's=room', theme: CLASSIC, step: 'Room', press: ['Blue Hour Cabin'] },
+  { key: 'UI-P9', size: PHONE, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
   { key: 'UI-P10', size: PHONE, mock: 's=room&v=studio', theme: '1950s Vintage', step: 'Room', press: ['Dark Studio'] },
   { key: 'UI-P11', size: PHONE, mock: 's=photo', theme: CLASSIC, step: 'Photo', press: [] },
+  { key: 'UI-D1', size: DESKTOP, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
+  { key: 'UI-D2', size: DESKTOP, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
+  { key: 'UI-D3', size: DESKTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
+  { key: 'UI-D4', size: DESKTOP, mock: 's=lights&v=retro', theme: 'Retro Rainbow', step: 'Lights', press: ['Classic C9', 'Multicolor', 'Twinkle'] },
+  { key: 'UI-D5', size: DESKTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true },
+  { key: 'UI-D6', size: DESKTOP, mock: 's=garland', theme: CLASSIC, step: 'Garland', press: ['Crystal Beads', 'Swag'] },
+  { key: 'UI-D7', size: DESKTOP, mock: 's=topper', theme: CLASSIC, step: 'Topper', press: ['Gold Star', 'Medium'] },
+  { key: 'UI-D8', size: DESKTOP, mock: 's=base', theme: CLASSIC, step: 'Base', press: ['Wood Crate'] },
+  { key: 'UI-D9', size: DESKTOP, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
+  { key: 'UI-D10', size: DESKTOP, mock: 's=room&v=studio', theme: '1950s Vintage', step: 'Room', press: ['Dark Studio'] },
+  { key: 'UI-D11', size: DESKTOP, mock: 's=room&v=living', theme: CLASSIC, step: 'Room', press: ['Fireside Living Room'] },
+  { key: 'UI-D12', size: DESKTOP, mock: 's=photo', theme: CLASSIC, step: 'Photo', frame: 'Wide', press: [] },
 ];
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const list = wanted.length ? PICTURES.filter((p) => wanted.includes(p.key)) : PICTURES;
@@ -129,9 +143,17 @@ try {
           else if (r > 170 && gg > 130 && b < 150 && r - b > 60) gold.push(x);
           else if (r > 50 && Math.abs(r - gg) < 14 && r - b < 30 && r < 120) grey.push(x);
         }
+        // The grey rest of the track runs on from the thumb; the word beside the track is grey too and is left out:
+        // the run ends at the first gap wider than the thumb's ring.
+        const after = grey.filter((x) => x > (light.length ? light[light.length - 1] : -1));
+        let greyEnd = after[0];
+        for (const x of after) {
+          if (x - greyEnd > 8) break;
+          greyEnd = x;
+        }
         const n = (v) => (v === undefined ? null : v + x0);
         // The thumb's ring is gold too: the fill is the gold left of the thumb, less the ring's own width.
-        return { thumbFrom: n(light[0]), thumbTo: n(light[light.length - 1] + 1), thumbMiddle: light.length ? (light[0] + light[light.length - 1] + 1) / 2 + x0 : null, goldFrom: n(gold[0]), goldTo: n(gold[gold.length - 1] + 1), greyTo: n(grey[grey.length - 1] + 1) };
+        return { thumbFrom: n(light[0]), thumbTo: n(light[light.length - 1] + 1), thumbMiddle: light.length ? (light[0] + light[light.length - 1] + 1) / 2 + x0 : null, goldFrom: n(gold[0]), goldTo: n(gold[gold.length - 1] + 1), greyTo: greyEnd === undefined ? null : n(greyEnd + 1) };
       },
       [png.toString('base64'), box.x],
     );
@@ -144,14 +166,15 @@ try {
     // The look of the approved picture first, so every pair starts from the same design.
     await page.click('#rail [data-a="step"][data-v="Themes"]');
     await page.waitForTimeout(300);
+    // At the desktop's size the stand-in scene draws slowly and a press waits for the page to hold still.
     try {
       const look = text(page, p.theme);
-      if ((await look.getAttribute('aria-pressed')) !== 'true') await look.click({ timeout: 4000 });
+      if ((await look.getAttribute('aria-pressed')) !== 'true') await look.click({ timeout: 15000 });
       else if (p.theme !== 'Winter White') {
         // Worn already, but choices of the picture before may have changed it: another look and back puts it on new.
-        await text(page, 'Winter White').click({ timeout: 4000 });
+        await text(page, 'Winter White').click({ timeout: 15000 });
         await page.waitForTimeout(300);
-        await text(page, p.theme).click({ timeout: 4000 });
+        await text(page, p.theme).click({ timeout: 15000 });
       }
     } catch {
       console.log(`${p.key}: the look "${p.theme}" was not found to press on our page`);
@@ -161,7 +184,7 @@ try {
       await page.click('#rail [data-a="step"][data-v="Ornaments"]');
       await page.click('#hud-tr [data-a="photo"]');
       await page.waitForTimeout(500);
-      await page.click('#frames [data-a="frame"][data-v="Tall"]');
+      await page.click(`#frames [data-a="frame"][data-v="${p.frame ?? 'Tall'}"]`);
       if ((await page.getAttribute('#photo [data-a="lightsOut"], [data-a="lightsOut"]', 'aria-checked')) !== 'true') await page.locator('[data-a="lightsOut"]:visible').first().click();
     } else {
       await page.click(`#rail [data-a="step"][data-v="${p.step}"]`);
@@ -200,6 +223,8 @@ try {
     }
     await page.mouse.move(width - 3, height / 2);
     await page.waitForTimeout(1200);
+    // Colours are read when their changes have run out, or after a second and a half at the longest.
+    await page.evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().map((a) => a.finished)), new Promise((r) => setTimeout(r, 1500))]));
     const ours = await page.evaluate(measure);
     const oursSlider = await drawn(page, '#content input[type="range"]');
     await page.screenshot({ path: join(out, `${p.key}-ours.jpg`), type: 'jpeg', quality: 88 });

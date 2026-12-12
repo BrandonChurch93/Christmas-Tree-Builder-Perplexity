@@ -1,9 +1,10 @@
 # The interface beside the approved pictures: what differs
 
 Written anew 8:41 PM MT, December 11, from `node tools/ui-compare.mjs` on the build of
-agent/ui2 at 05c8ad4 (the interface's code is the same at 6c89b13). Laptop and phone were
-read at 8:29 and 8:32 PM MT. The pairs are the pictures of `out/work/ui/compare/` put side
-by side, approved on the left, ours on the right.
+agent/ui2 at 05c8ad4 (the interface's code is the same at 767ad06). Laptop and phone were
+read at 8:29 and 8:32 PM MT, the desktop at 9:03 and 9:15 PM MT. The pairs are the pictures
+of `out/work/ui/compare/` put side by side, approved on the left, ours on the right. The
+lead's rulings of 9:10 PM MT are marked on the lines they close.
 
 How it was measured: our page and the reference mock page (`references/drafts/mock/`) were
 opened at the same window and brought to the same step, and every id and class box, type
@@ -40,36 +41,75 @@ Where the states still are not equal, and why:
 
 ## Differences, largest first
 
-1. UI-P11, the look's name. Ours 131.8 by 83.7 at 24, 89.1 (head left, on three lines);
+1. UI-P11, the look's name. Ruled: waits, the box comes with main's move. Ours 131.8 by 83.7 at 24, 89.1 (head left, on three lines);
    approved 326 by 49 at 32, 644.6 (foot left, one line). The page hands the interface no
    box of the tree, so the name goes by the interface's own estimate, which sends it to the
    head. With a box clear of the foot the name goes to the foot left (MEASURED by a
    stand-in, 250.8 px wide at 24, 670.9). Waits on the scene's box of the tree.
 2. Where the tree stands beside the panel on the laptop (the scene's framing, not the
-   interface's). Ours: the green of the tree from x 668 to 1065 and y 165 to 773, middle at
+   interface's; ruled: the film builder's mend, nothing here). Ours: the green of the tree from x 668 to 1065 and y 165 to 773, middle at
    x 866. The free area right of the panel has its middle at x 966, and the approved tree
    stands near x 971 (read with a grid, give or take 15 px). So ours stands about 100 px
    left of the middle. On the phone both stand at x 195; ours fills y 64 to 361 of the 436
    px above the sheet (the green alone), the approved about y 20 to 415 with star and skirt.
 3. UI-P9, the chosen room's tile. Ours rests at x 75.5, the approved at x 37.5, which is
-   the middle of the window for a tile 314.5 wide. Ours is 38 px right of the middle. Open,
-   mine to mend.
-4. The slider thumbs where the approved page sets them by hand. The track is the same in
+   the middle of the window for a tile 314.5 wide. Ours is 38 px right of the middle. The
+   cause: the compare's press scrolled the half-seen tile whole into sight before pressing
+   it, and a row that is scrolled keeps its place when the step is drawn again, so the
+   fitting's centring was undone. Open, mine to mend: a newly chosen tile rests in the
+   middle. The approved picture also wears another look here (Scandinavian), which the
+   compare now wears too.
+4. CLOSED, ruled: the value rules, ours stands. The slider thumbs where the approved page
+   sets them by hand. The track is the same in
    both: same start, same end, a line 3 px high, a thumb 16 px wide. Ours puts the thumb by
    the value; the mock by a fixed per cent. 5 rows of garland (UI-P6): ours at x 224, three
    steps of seven between 2 and 9; approved at x 249, 55 per cent: 25 px. 400 lights
    (UI-N2, UI-P3): ours at the middle stop, x 298 and 234; approved at 46 per cent, x 288.5
    and 226: 9.5 and 8 px. Equal within 1 px: 200 lights (UI-P4, 187 against 186) and the
    lamps (UI-P9 252 and 252, UI-P10 145 and 145).
-5. The slider's box. Ours is a range input 44 px high, for touch; the approved draws a box
+5. CLOSED, stands as ruled in the ninth brief. The slider's box. Ours is a range input 44 px high, for touch; the approved draws a box
    24 px high on the phone and 25.9 on the laptop. What is drawn is equal; only the area
    that takes a press is taller.
 6. The ring round the selected ornament on the laptop: ours 26.9 px, approved 39.4. Ours
    follows the size of the ornament on the screen, and another ornament is selected. Equal
-   on the phone (22.4). Whether it is equal for the same ornament: UNKNOWN.
-7. UI-P1, Themes on the phone. Ours has a "Start over" row the approved lacks, 390 by 60 at
+   on the phone (22.4). Whether it is equal for the same ornament: UNKNOWN. Ruled: read
+   again after main's move on a Ribbed ball, medium, near the approved one's place.
+7. CLOSED, stands as ruled in the ninth brief. UI-P1, Themes on the phone. Ours has a "Start over" row the approved lacks, 390 by 60 at
    y 770.4, under the tiles and behind the row of steps: it comes into sight when the sheet
    is scrolled. Nothing of it shows in the picture, and the tiles are equal (114 by 130.7).
+
+## The desktop, UI-D1 to UI-D12 at 1920 by 1080 (MEASURED)
+
+Window, layout (wide), step and the panel's top read the same in all twelve pairs. Equal
+parts: 54 of 61 (D1), 51 of 66 (D2), 59 of 75 (D3), 64 of 75 (D4), 68 of 83 (D5), 58 of 67
+(D6), 60 of 67 (D7, D8), 53 of 67 (D9), 58 of 67 (D10, D11), 16 of 24 (D12). Largest first:
+
+1. The hint at the foot. Ours stands in the middle of the part the panel leaves free (its
+   box at x 1163.1 with the words "Drag to rotate"). The approved one stands under the
+   trunk of the tree in its picture: 70 px right of ours on the nine pictures of the living
+   room (at x 1233.1), 135 px in the Blue Hour Cabin (1298.1) and 126 px in the Dark Studio
+   (1289.1). On the laptop the two rules give the same place. Open, mine to mend: the hint under the
+   middle of the scene's box of the tree where the scene gives one.
+2. UI-D12, photo mode in Wide. The look's name: ours 316.7 by 55.6 at 221.3, 876.4,
+   approved the same size at 112, 880.4: ours 109 px right and 4 px up. Ours stands inside
+   the guide of the frame's shape (16 to 9, 1525.3 by 858 at 197.3, 94); the approved
+   stands by the window's edge. Not ruled yet.
+3. The ring on UI-D5: ours 32.3 px, approved 47.3, with another ornament selected, as on
+   the laptop. The tag is 8.4 px narrower for its other words.
+4. CLOSED with the laptop's line 4: the thumbs set by hand. 400 lights 414 against 403,
+   200 lights 347 against 344, 5 rows 398 against 433. Equal: the lamps on D9, D10 and D11
+   (442, 290, 442), and the track's ends on all (548 and 548, 563 against 562).
+5. The count pill: 27.8 px wider on D2 (ours counts 48 ornaments and 400 lights where the
+   approved bare tree counts 0 and 0), 8.5 px on D3, 2.4 px narrower on D9.
+
+States not equal on the desktop: UI-D9 was read with the Classic look on, and the approved
+shows the Scandinavian one (the line under the title reads "Fraser Fir · 7.5 ft" against
+"Noble Fir · 7 ft"); the compare wears Scandinavian there from now. UI-D6: the compare did
+not press the look in the time it gave itself (4 seconds, too short at this size); the
+look was Classic already and the picture shows it, the wait is 15 seconds now. UI-D2: the
+colours of the rail's buttons read the other way round in the numbers while the picture
+taken straight after shows them right; the cause is UNKNOWN, the compare now waits for
+colour changes to run out before it reads.
 
 ## Mended since the list of 5:50 PM MT
 
