@@ -265,7 +265,8 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     lists.twig(a, d, exact.hypot(d[0], d[1], d[2]));
     for (let h = 0; h < places; h += 1) {
       // Under a shoot with no wood of its own a thing hangs nearer the node, where the limb is.
-      const w = ((h + 0.5) / places) * (wood > 0 ? 1 : 0.7);
+      const length = exact.hypot(d[0], d[1], d[2]);
+      const w = wood > 0 ? (h + 0.5) / places : Math.min(((h + 0.5) / places) * 0.7, 0.05 / Math.max(length, 0.05));
       lists.twigHooks.push(lerp(a[0], b[0], w), lerp(a[1], b[1], w) - HANG_DROP, lerp(a[2], b[2], w));
     }
   };
@@ -587,7 +588,8 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   // A fir's leader is clothed to its tip: many short twigs lie close along it, each over the foot of the next.
   // A leader that stands clear is one thin bristly bar: twigs end to end straight up it, to the tip and no further.
   const leaderTwigs = rule.bareLeader ? Math.max(2, Math.ceil((height - highest) / (rule.twigLen * (rule.leaderTwig ?? 1)))) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
-  for (let i = 0; i < leaderTwigs; i += 1) {
+  // The leader of a forked tree is one thin bare shoot: only its tip carries needles.
+  for (let i = rule.forks ? leaderTwigs - 1 : 0; i < leaderTwigs; i += 1) {
     const angle = i * GOLDEN;
     if (rule.bareLeader) lists.twig([0, lerp(highest, height, (i + (rule.leaderBare ?? 0)) / leaderTwigs), 0], [exact.cos(angle) * 0.03, 1, exact.sin(angle) * 0.03], ((height - highest) / leaderTwigs) * (1 - (rule.leaderBare ?? 0)));
     else lists.twig([0, lerp(highest, height, (i + 0.5) / leaderTwigs), 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);

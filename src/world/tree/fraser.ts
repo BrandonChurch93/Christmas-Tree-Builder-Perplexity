@@ -652,16 +652,18 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   leanTex.unpackAlignment = 1;
   leanTex.needsUpdate = true;
 
+  // The forked tree's green is warmer than the even growth's, and its pale a soft grey green.
+  const tint = forkedLook ? v3(F.limbForks.tint) : new THREE.Vector3(1, 1, 1);
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
     uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
     uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
-    uTop: { value: v3(F.colour.top) },
-    uTopYoung: { value: v3(F.colour.topYoung) },
-    uUnder: { value: v3(F.colour.under) },
-    uBand: { value: v3(F.colour.band) },
-    uThrough: { value: v3(F.colour.through) },
+    uTop: { value: v3(F.colour.top).multiply(tint) },
+    uTopYoung: { value: v3(F.colour.topYoung).multiply(tint) },
+    uUnder: { value: v3(F.colour.under).multiply(tint) },
+    uBand: { value: forkedLook ? v3(F.limbForks.pale) : v3(F.colour.band) },
+    uThrough: { value: v3(F.colour.through).multiply(tint) },
     uStem: { value: v3(F.colour.stem) },
     uStemDark: { value: v3(F.colour.stemDark) },
     uBud: { value: v3(F.colour.bud) },
