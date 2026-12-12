@@ -166,10 +166,10 @@ export const lookSettings = {
      * the pale centre line is, and its colour.
      */
     card: {
-      half: 0.023,
+      half: 0.022,
       past: 0.012,
       under: 0.2,
-      over: 0.9,
+      over: 0.7,
       /** How much of the stem's own colour a far shoot shows where its picture has stem. */
       line: 0.6,
       /**
@@ -292,7 +292,7 @@ export const lookSettings = {
      * The sheen on the glossy upper side of a needle: how strong the broad shine from a light is, and how much of
      * the sky above the upper side mirrors at a low angle.
      */
-    sheen: { light: 0.1, sky: 0.03 },
+    sheen: { light: 0.02, sky: 0.03 },
     /** A flat needle seen edge on still shows this share of its width: its thickness. */
     edgeOn: 0.45,
   },
