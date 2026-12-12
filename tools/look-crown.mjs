@@ -65,8 +65,11 @@ try {
       let bottom = -1;
       // The crown: from the first row with needles down to the last before a gap of 2 percent of the picture
       // (the bare trunk over the stand).
+      // A stray speck on the paper is not the tip: the tip is where needles go on for the rows under it.
+      const goesOn = (y) => { let n = 0; for (let j = y; j < Math.min(H, y + 8); j += 1) if (count[j] >= 3) n += 1; return n >= 6; };
       for (let y = Y0; y < H; y += 1) {
-        if (count[y] >= 3) { if (top < 0) top = y; bottom = y; } else if (top >= 0 && y - bottom > H * 0.02) break;
+        if (top < 0) { if (count[y] >= 3 && goesOn(y)) { top = y; bottom = y; } continue; }
+        if (count[y] >= 3) bottom = y; else if (y - bottom > H * 0.02) break;
       }
       const h = bottom - top;
       const cover = (y, l, r) => { let n = 0; for (let x = l; x <= r; x += 1) if (lit(x, y)) n += 1; return n / Math.max(1, r - l + 1); };
