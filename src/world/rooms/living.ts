@@ -183,6 +183,8 @@ void main() {
     albedo = mix(uMortar, st, face);
     height = pow(smoothstep(0.03, 0.5, s.x), 0.55) + 0.4 * rough; bump = 0.022;
   } else if (uKind == 3) {
+    // A splayed cheek's courses are measured along the cheek itself, so its bricks are as long as the back's.
+    if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);
     vec2 b = uv / vec2(0.21, 0.07);
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
@@ -1347,8 +1349,25 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const lining = 0.03;
       span(g, 'brick', [f.from, lo[1]!, lo[2]!], [f.to, f.head, f.back]);
       span(g, 'brick', [f.from, lo[1]!, f.back], [f.to, slabTop, hi[2]!]);
-      span(g, 'brick', [f.from, slabTop, f.back], [f.from + lining, f.head, hi[2]! - 0.02]);
-      span(g, 'brick', [f.to - lining, slabTop, f.back], [f.to, f.head, hi[2]! - 0.02]);
+      // Its two cheeks are splayed to face the fire: each runs from the mouth's side at the front to so far in
+      // from it at the back, so the back is narrower than the mouth. The mouth's own width and height stay.
+      const splay = set.firebox.splay;
+      const cheekFront = hi[2]! - 0.02;
+      const run = cheekFront - f.back;
+      const long = Math.sqrt(run * run + splay * splay);
+      const cheekAt: number[] = [];
+      const cheekNormal: number[] = [];
+      for (const [x0, x1, nx] of [[f.from, f.from + splay, run / long], [f.to, f.to - splay, -run / long]] as [number, number, number][]) {
+        const a: [number, number, number] = [x0, slabTop, cheekFront];
+        const b: [number, number, number] = [x1, slabTop, f.back];
+        const c: [number, number, number] = [x1, f.head, f.back];
+        const d: [number, number, number] = [x0, f.head, cheekFront];
+        for (const q of nx > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) {
+          cheekAt.push(...fromTrunk(plan, q));
+          cheekNormal.push(nx, 0, splay / long);
+        }
+      }
+      mesh(g, 'firebox cheeks', 'brick', cheekAt, cheekNormal);
       span(g, 'brick', [f.from, f.head - lining, f.back], [f.to, f.head, hi[2]! - 0.02]);
       // The stones: on the face left and right of the firebox and over it, and on each cheek where no bookcase hides it.
       const e = set.stone.relief;

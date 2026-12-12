@@ -592,6 +592,52 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect((set.baked.fire.from + set.baked.fire.to) / 2).toBeCloseTo(set.flame.sheets[0]!.before - 0.025, 6);
   });
 
+  it('splays the firebox\'s two cheeks to face the fire: the back narrower, the mouth as the plan has it', () => {
+    const set = roomSettings.living;
+    expect(set.firebox).toEqual({ depth: 0.4, sootFrom: 0.2, splay: 0.25 });
+    const plan = roomPlan('living');
+    const mouth = plan.boxes.find((b) => b.name === 'firebox')!;
+    const hearth = plan.boxes.find((b) => b.name === 'hearth')!;
+    const slab = plan.boxes.find((b) => b.name === 'hearth slab')!;
+    const [from, to] = [mouth.at[0] - mouth.size[0] / 2, mouth.at[0] + mouth.size[0] / 2];
+    const front = hearth.at[2] + hearth.size[2] / 2;
+    const back = front - set.firebox.depth;
+    const room = buildLivingRoom(plan);
+    let cheeks: THREE.Mesh | null = null;
+    room.group.traverse((o) => {
+      if (o.name === 'firebox cheeks') cheeks = o as THREE.Mesh;
+    });
+    expect(cheeks).not.toBeNull();
+    const at = cheeks!.geometry.getAttribute('position');
+    const normal = cheeks!.geometry.getAttribute('normal');
+    expect(at.count).toBe(12);
+    // Each cheek's corners, back in the plan's own measure: at the front they stand at the mouth's sides, at the
+    // back so far in; from the slab's top to the mouth's head; and each face looks into the firebox and forward.
+    const xs: number[] = [];
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i) + plan.tree[0];
+      const z = at.getZ(i) + plan.tree[1];
+      const left = i < 6;
+      const atBack = Math.abs(z - back) < 1e-5;
+      expect(atBack || Math.abs(z - (front - 0.02)) < 1e-5).toBe(true);
+      expect(x).toBeCloseTo(left ? from + (atBack ? set.firebox.splay : 0) : to - (atBack ? set.firebox.splay : 0), 5);
+      expect([slab.at[1] + slab.size[1] / 2, mouth.at[1] + mouth.size[1] / 2].some((y) => Math.abs(at.getY(i) - y) < 1e-5)).toBe(true);
+      expect(normal.getX(i) * (left ? 1 : -1)).toBeGreaterThan(0.8);
+      expect(normal.getZ(i)).toBeGreaterThan(0.5);
+      xs.push(x);
+    }
+    // The back is narrower than the mouth by twice the splay, and the grate and the coals stand between the cheeks.
+    expect(Math.max(...xs.slice(0, 6)) - from).toBeCloseTo(set.firebox.splay, 5);
+    const mid = (from + to) / 2;
+    const run = front - 0.02 - back;
+    const clearAt = (z: number): number => (to - from) / 2 - (set.firebox.splay * (front - 0.02 - z)) / run;
+    const grateHalf = ((to - from) * set.grate.wide) / 2;
+    expect(grateHalf).toBeLessThan(clearAt(back + set.grate.from));
+    expect(grateHalf * set.grate.bed.wide).toBeLessThan(clearAt(back + set.grate.bed.from * set.firebox.depth));
+    expect(mid).toBeCloseTo(mouth.at[0], 9);
+    expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.

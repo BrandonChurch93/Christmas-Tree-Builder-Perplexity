@@ -103,6 +103,10 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
   // them. The flame, the ember bed and the bake's fire box moved forward with it by the same 0.13 m (shares of the
   // firebox's depth in the settings: grate, flame.sheets, baked.fire). No box of the plan moved: the firebox, the
   // slab, the fire tools and the wood stack stand as they stood.
+  // Plan change D: the firebox's two cheeks are splayed to face the fire, as S1e's: each stands 0.25 m in from the
+  // mouth's side at the back (33 degrees from square), so the back is 0.41 m wide behind a mouth of 0.91 m. Read off
+  // S1e: the line where its back meets its far cheek stands 0.456 of the mouth's width from the near side. The
+  // mouth's width and height stay, and no box of the plan moved (the settings hold the splay: firebox.splay).
   living: {
     id: 'living',
     tree: [4.5, 1.65],

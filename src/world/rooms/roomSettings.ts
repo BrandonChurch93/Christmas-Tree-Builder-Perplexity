@@ -46,8 +46,12 @@ export const roomSettings = {
   living: {
     /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
     beyondFront: 4.5,
-    /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. */
-    firebox: { depth: 0.4, sootFrom: 0.2 },
+    /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. splay: how far in from
+     * the mouth's side each cheek stands at the back (metres), so the cheeks face the fire and the back is narrower
+     * than the mouth. Read off the approved lit picture: the line where the back meets the far cheek stands 0.456
+     * of the mouth's width from its near side; a square firebox of this depth has it at 0.71, and 0.25 m puts it at
+     * 0.46 (33 degrees from square). */
+    firebox: { depth: 0.4, sootFrom: 0.2, splay: 0.25 },
     /**
      * The fieldstone of the hearth, laid dry. A course's height and a stone's length, from and to; the width of a
      * joint; how far a stone stands out of the wall and how much its middle bulges past that; the points round a
