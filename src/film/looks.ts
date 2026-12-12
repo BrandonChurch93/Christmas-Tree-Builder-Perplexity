@@ -152,6 +152,24 @@ export interface LookFx {
    * and `st.garland`, kept between 0 and 1). The draft draws no spark at 0, nor at the garland's end once it is whole.
    */
   headAt: number;
+  /**
+   * A soft pool of warm light that leaks into the lens from beyond the frame's edge, or in S10 floods its middle:
+   * its strength, 0 where there is none (the draft's `fx.leak`, its last number). The draft draws it a little
+   * stronger or weaker with the fire's flicker; that is the drawing's.
+   */
+  leak: number;
+  /** Where the pool's middle stands, as shares of the frame's width and height from its top left; it may lie outside the frame. */
+  leakAt: readonly [number, number];
+  /** The pool's radius, as a share of the frame's height. */
+  leakRadius: number;
+  /** The pool's colour: red, green, blue from 0 to 1. */
+  leakColour: readonly [number, number, number];
+  /** S10, the streak that opens across the frame as the lights surge: its strength (the draft's `fx.streaks`, its last number). */
+  streak: number;
+  /** That streak's length, as a share of the frame's width. */
+  streakLength: number;
+  /** That streak's thickness, as a share of the frame's height. */
+  streakThick: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -221,6 +239,35 @@ export const SWEEP = { from: 1.5, seconds: 2.1, strength: 0.26, colour: [1, 0.78
  * a little before the bar; the garland of S08 is drawn on in `garlandSeconds`, slow at both ends.
  */
 export const HEADS = { chaseSeconds: 2, chaseLead: 1.06, garlandSeconds: 1.85 } as const;
+
+/**
+ * The pools of warm light that leak into the lens, as the approved draft has them (film.js, `leak:` in cases
+ * 'S01', 'S06' and 'S10'), in the pixels of the draft's own `frame`: where each pool's middle stands, its radius,
+ * its colour (red, green, blue from 0 to 1) and its strength. S01's stands off the bottom left, the fire's side.
+ * S06's stands off the top right and grows by `seat` as the ball seats `seatAfter` seconds into the shot, dying
+ * at `seatRate`. S10's floods the middle of the frame with the riser (RISER).
+ */
+export const LEAKS = {
+  frame: [960, 540],
+  S01: { at: [-60, 450], radius: 560, colour: [1, 0.55, 0.22], strength: 0.27 },
+  S06: { at: [1040, 60], radius: 460, colour: [1, 0.68, 0.38], strength: 0.1, seat: 0.1, seatAfter: 1, seatRate: 4.5 },
+  S10: { at: [480, 290], radius: 820, colour: [1, 0.8, 0.5], strength: 0.3 },
+} as const;
+
+/**
+ * S10, the bar of the riser, as the approved draft has it (film.js, case 'S10'): from bar `fromBar` the surge
+ * rises as the square of the seconds over `seconds`, the light flickers by `flicker` at `flickerRate` radians a
+ * second of the film, and the leak and the streak go out over the last `outSeconds` before `outAt` seconds into
+ * the shot, where every light goes out.
+ */
+export const RISER = { fromBar: 16, seconds: 1.5, flicker: 0.1, flickerRate: 31, outAt: 3.5, outSeconds: 2 / 30 } as const;
+
+/**
+ * S10, the streak that opens across the frame with the riser, as the approved draft has it (film.js, `streaks:`
+ * in case 'S10'), in the pixels of the draft's frame (LEAKS.frame): its middle, its length and thickness before
+ * the surge and how much the surge adds to each, its colour and its strength.
+ */
+export const STREAK = { at: [480, 300], length: 300, lengthMore: 760, thick: 7, thickMore: 9, colour: [1, 0.86, 0.6], strength: 0.5 } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -386,7 +433,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -645,6 +692,25 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     // The fireplace's flare through the lens (FIRE_FLARE).
     const flare = (FIRE_FLARE.by as Record<string, number>)[shot.code];
     if (flare !== undefined) look.fx.fire = shot.code === 'S19' ? flare + FIRE_FLARE.s19Lamps * lampsDown : flare;
+    // The pools of warm light that leak into the lens, and the streak of the riser (LEAKS, RISER, STREAK).
+    if (shot.code === 'S01' || shot.code === 'S06' || shot.code === 'S10') {
+      const pool = LEAKS[shot.code];
+      look.fx.leakAt = [pool.at[0] / LEAKS.frame[0], pool.at[1] / LEAKS.frame[1]];
+      look.fx.leakRadius = pool.radius / LEAKS.frame[1];
+      look.fx.leakColour = pool.colour;
+      look.fx.leak = pool.strength;
+      if (shot.code === 'S06') look.fx.leak = LEAKS.S06.strength + LEAKS.S06.seat * hitAt(LEAKS.S06.seatAfter, LEAKS.S06.seatRate);
+      if (shot.code === 'S10') {
+        const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds);
+        const surge = rise * rise;
+        const flicker = 1 - RISER.flicker + RISER.flicker * exact.sin(now * RISER.flickerRate);
+        const out = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+        look.fx.leak = LEAKS.S10.strength * surge * flicker * out;
+        look.fx.streak = STREAK.strength * surge * flicker * out;
+        look.fx.streakLength = (STREAK.length + STREAK.lengthMore * surge) / LEAKS.frame[0];
+        look.fx.streakThick = (STREAK.thick + STREAK.thickMore * surge) / LEAKS.frame[1];
+      }
+    }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
     if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;

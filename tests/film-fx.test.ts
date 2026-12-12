@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FOIL_MACRO, GLINTS, HEADS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -684,6 +684,89 @@ describe('the spark that leads the chase up the string (S03) and the garland dow
     for (let n = 1; n <= 55; n += 1) expect(lookAt(s08.startFrame + n).fx.headAt, `frame ${n}`).toBeGreaterThan(lookAt(s08.startFrame + n - 1).fx.headAt);
     expect(lookAt(s08.startFrame + 55).fx.headAt).toBeLessThan(1);
     for (let n = 56; n < s08.frames; n += 1) expect(lookAt(s08.startFrame + n).fx.headAt, `frame ${n}`).toBe(1);
+  });
+});
+
+describe('the warm light that leaks into the lens (S01, S06, S10) and the streak of the riser (S10)', () => {
+  const s01 = shot('S01');
+  const s06 = shot('S06');
+  const s10 = shot('S10');
+  // The draft's own helpers, word for word (film.js line 58 and its util.js).
+  const tb = (bar: number, b = 1): number => ((bar - 1) * 4 + (b - 1)) * beat;
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+  const list = (v: readonly number[]): string => v.join(', ');
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    const { S01, S06, S10 } = LEAKS;
+    expect(draft).toContain(`const W = ${LEAKS.frame[0]}, H = ${LEAKS.frame[1]}`);
+    expect(draftCase('S01')).toContain(`leak: [[${list(S01.at)}, ${S01.radius}, [${list(S01.colour)}], ${S01.strength}]]`);
+    expect(draftCase('S06')).toContain(`const seat = hit(lt, ${S06.seatAfter.toFixed(1)}, ${S06.seatRate});`);
+    expect(draftCase('S06')).toContain(`leak: [[${list(S06.at)}, ${S06.radius}, [${list(S06.colour)}], ${S06.strength} + ${S06.seat} * seat]]`);
+    expect(draftCase('S10')).toContain(`const sk = clamp((t - tb(${RISER.fromBar})) / ${RISER.seconds}), s2 = sk * sk;`);
+    expect(draftCase('S10')).toContain(`const fl = ${1 - RISER.flicker} + ${RISER.flicker} * Math.sin(t * ${RISER.flickerRate});`);
+    expect(draftCase('S10')).toContain(`leak: [[${list(S10.at)}, ${S10.radius}, [${list(S10.colour)}], ${S10.strength} * s2 * fl]]`);
+    expect(draftCase('S10')).toContain(`streaks: [[${list(STREAK.at)}, ${STREAK.length} + ${STREAK.lengthMore} * s2, ${STREAK.thick} + ${STREAK.thickMore} * s2, [${list(STREAK.colour)}], ${STREAK.strength} * s2 * fl]]`);
+    // The last two frames before every light goes out: 2 / 30 is RISER.outSeconds, 3.5 is RISER.outAt.
+    expect(RISER.outSeconds).toBe(2 / 30);
+    expect(draftCase('S10')).toContain(`if (lt >= ${RISER.outAt} - 2 / 30 - 1e-6) { const k = clamp((lt - ${RISER.outAt} + 2 / 30 + 1e-6) / (2 / 30));`);
+    expect(draftCase('S10')).toContain('st.fx.leak[0][4] *= 1 - k; st.fx.streaks[0][5] *= 1 - k; }');
+    // No other shot of the draft has a leak or a streak, and the three shots are on the draft's seconds.
+    expect(draftCasesWith('leak')).toEqual(['S01', 'S06', 'S10']);
+    expect(draftCasesWith('streaks')).toEqual(['S10']);
+    expect(onDraftSeconds('S01') && onDraftSeconds('S06') && onDraftSeconds('S10')).toBe(true);
+    expect(s10.startFrame / fps).toBe(tb(15));
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of S01, S06 and S10, nothing on every other', () => {
+    const near = (got: readonly number[], want: number[], f: number) => want.forEach((w, i) => expect(got[i], `frame ${f}, number ${i}`).toBeCloseTo(w, 12));
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      const t = f / fps;
+      // The draft's own sums, word for word; its pixels are over a frame 960 wide and 540 high.
+      if (f >= s01.startFrame && f < s01.endFrame) {
+        near([fx.leak, ...fx.leakAt, fx.leakRadius, ...fx.leakColour], [0.27, -60 / 960, 450 / 540, 560 / 540, 1, 0.55, 0.22], f);
+        near([fx.streak, fx.streakLength, fx.streakThick], [0, 0, 0], f);
+      } else if (f >= s06.startFrame && f < s06.endFrame) {
+        const seat = hit(t - s06.startFrame / fps, 1.0, 4.5);
+        near([fx.leak, ...fx.leakAt, fx.leakRadius, ...fx.leakColour], [0.1 + 0.1 * seat, 1040 / 960, 60 / 540, 460 / 540, 1, 0.68, 0.38], f);
+        near([fx.streak, fx.streakLength, fx.streakThick], [0, 0, 0], f);
+      } else if (f >= s10.startFrame && f < s10.endFrame) {
+        const lt = t - s10.startFrame / fps;
+        const sk = clamp((t - tb(16)) / 1.5);
+        const s2 = sk * sk;
+        const fl = 0.9 + 0.1 * Math.sin(t * 31);
+        const k = lt >= 3.5 - 2 / 30 - 1e-6 ? clamp((lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)) : 0;
+        near([fx.leak, ...fx.leakAt, fx.leakRadius, ...fx.leakColour], [0.3 * s2 * fl * (1 - k), 480 / 960, 290 / 540, 820 / 540, 1, 0.8, 0.5], f);
+        near([fx.streak, fx.streakLength, fx.streakThick], [0.5 * s2 * fl * (1 - k), (300 + 760 * s2) / 960, (7 + 9 * s2) / 540], f);
+      } else {
+        expect([fx.leak, ...fx.leakAt, fx.leakRadius, ...fx.leakColour], `frame ${f}`).toEqual([0, 0, 0, 0, 0, 0, 0]);
+        expect([fx.streak, fx.streakLength, fx.streakThick], `frame ${f}`).toEqual([0, 0, 0]);
+      }
+    }
+  });
+
+  it('grow where the draft has them grow: S06\'s pool doubles as the ball seats, S10\'s floods in with the riser and is out with the lights', () => {
+    // S06: 0.1 before the seat, 1 s into the shot (frame 30 of it); 0.2 on it; back to within a hundredth of 0.1 by the end.
+    for (let n = 0; n < 30; n += 1) expect(lookAt(s06.startFrame + n).fx.leak, `frame ${n}`).toBeCloseTo(0.1, 12);
+    expect(lookAt(s06.startFrame + 30).fx.leak).toBeCloseTo(0.2, 12);
+    for (let n = 31; n < s06.frames; n += 1) expect(lookAt(s06.startFrame + n).fx.leak, `frame ${n}`).toBeLessThan(lookAt(s06.startFrame + n - 1).fx.leak);
+    expect(lookAt(s06.endFrame - 1).fx.leak).toBeLessThan(0.11);
+    // S10: nothing through bar 15 and on bar 16's first frame (frame 60 of the shot); the streak grows longer and
+    // thicker on every frame from there to 3.5 s (frame 105), at its longest 1.5 s into the bar (frame 105 itself);
+    // the light is out from frame 105 on, where every light goes out.
+    for (let n = 0; n <= 60; n += 1) expect([lookAt(s10.startFrame + n).fx.leak, lookAt(s10.startFrame + n).fx.streak], `frame ${n}`).toEqual([0, 0]);
+    expect(lookAt(s10.startFrame + 60).fx.streakLength).toBeCloseTo(300 / 960, 12);
+    for (let n = 61; n <= 105; n += 1) {
+      expect(lookAt(s10.startFrame + n).fx.streakLength, `frame ${n}`).toBeGreaterThan(lookAt(s10.startFrame + n - 1).fx.streakLength);
+      expect(lookAt(s10.startFrame + n).fx.streakThick, `frame ${n}`).toBeGreaterThan(lookAt(s10.startFrame + n - 1).fx.streakThick);
+    }
+    expect(lookAt(s10.startFrame + 105).fx.streakLength).toBeCloseTo((300 + 760) / 960, 12);
+    for (let n = 61; n <= 103; n += 1) expect(lookAt(s10.startFrame + n).fx.streak, `frame ${n}`).toBeGreaterThan(0);
+    for (let n = 105; n < s10.frames; n += 1) expect([lookAt(s10.startFrame + n).fx.leak, lookAt(s10.startFrame + n).fx.streak], `frame ${n}`).toEqual([0, 0]);
+    // The riser's bar is the cut's own second cue of S10, and the lights go out on its third.
+    expect(s10.cues[1]!.frame).toBe(s10.startFrame + 60);
+    expect(s10.cues[2]!.frame).toBe(s10.startFrame + 105);
   });
 });
 
