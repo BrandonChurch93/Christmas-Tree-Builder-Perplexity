@@ -71,6 +71,8 @@ uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uChairShine, uDrapePiece;
 uniform vec3 uDrapeAlong, uDrapeFree;
+uniform vec2 uCloth;
+uniform vec4 uDrapeFold;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
 uniform vec3 uLampAt[2];
@@ -289,6 +291,19 @@ void main() {
     float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
+    float cloth = 1.0;
+    if (uKind == 12) {
+      // Cloth has a rule of its own, not the stones' lean: a flank turned to the fire or the tree keeps all of
+      // their light, one turned away keeps a share and is never struck out to nothing.
+      rakeF = mix(uCloth.x, 1.0, smoothstep(-0.5, 0.5, dot(n, lf)));
+      rakeT = mix(uCloth.x, 1.0, smoothstep(-0.5, 0.5, dot(n, lt)));
+      soft = 1.0;
+      // And a shade that hangs on no light's direction: the valley of a fold is a little darker than its ridge,
+      // so the folds read in flat light too.
+      float s = dot(p, uDrapeAlong);
+      vec2 fold = s < uDrapeFree.z ? uDrapeFold.xy : uDrapeFold.zw;
+      cloth = mix(uCloth.y, 1.0, 0.5 - 0.5 * cos(6.2832 * (s - fold.x) / fold.y));
+    }
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
     vec3 tT = eT * eT, tW = eW * eW;
@@ -304,6 +319,7 @@ void main() {
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * soft
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
+    lit *= cloth;
     shade = 1.0;
   }
   // The armchair is not a flat piece of the room: it takes the baked light of its own box, the top and the four
@@ -423,18 +439,24 @@ export function adaptOf(strength: number): number {
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const c = roomSettings.living.curtain;
   const hung = drapesOf(plan, c);
-  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) } };
+  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) } };
   if (hung.length === 0) return none;
   const wall = hung[0]!.wall;
   const long = wall === 'back' ? ROOM_SIZE.width : ROOM_SIZE.depth;
   const from = Math.min(...hung.map((d) => d.from));
   const to = Math.max(...hung.map((d) => d.to));
+  // Where each drape's folds start along the wall and how wide one fold is, as the mesh lays them.
+  const first = hung.reduce((m, d) => (d.from < m.from ? d : m));
+  const last = hung.reduce((m, d) => (d.from > m.from ? d : m));
+  const foldOf = (d: { from: number; to: number }): number => (d.to - d.from) / Math.max(2, Math.round((d.to - d.from) / c.fold));
   const a = onWallOf(wall, 0, 0, 0);
   const b = onWallOf(wall, 1, 0, 0);
   return {
     uDrapePiece: { value: wall === 'back' ? 2 : wall === 'left' ? 3 : 4 },
     uDrapeAlong: { value: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]) },
     uDrapeFree: { value: new THREE.Vector3(Math.max(0.05, from - c.beside[0]), Math.min(long - 0.05, to + c.beside[1]), (from + to) / 2) },
+    uCloth: { value: new THREE.Vector2(c.cloth.away, c.cloth.valley) },
+    uDrapeFold: { value: new THREE.Vector4(first.from, foldOf(first), last.from, foldOf(last)) },
   };
 }
 

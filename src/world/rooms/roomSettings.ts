@@ -97,8 +97,11 @@ export const roomSettings = {
     /** deep: how far the deepest fold stands off the wall; fold: how wide one fold is; keep: the reach round the
      * trunk the cloth stays out of (the gifts' 0.966 m and a little more), which thins the folds near the tree. */
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
-    /** beside: how far before the first drape and past the last the cloth looks for its baked light on bare plaster. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], beside: [0.06, 0.45] as [number, number], rings: 7, ring: 0.026 },
+    /** beside: how far before the first drape and past the last the cloth looks for its baked light on bare plaster.
+     * cloth: the cloth's own rule for the fire's and the tree's baked light, in place of the stones' lean: away,
+     * the share a flank turned from the light keeps (one turned to it keeps all); valley, how dark the valley of
+     * a fold is against its ridge under any light. */
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], beside: [0.06, 0.45] as [number, number], cloth: { away: 0.45, valley: 0.5 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
