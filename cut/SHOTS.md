@@ -166,9 +166,9 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Bars 14.1 to 15.1, frames 780 to 840 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
 - Way in: Cut on the downbeat.
 - Lens: 20 mm at f/4 (53.7 degrees tall, lens opening 5.0 mm).
-- Move: Locked on the floor beside the stand, 0.2 m up, looking straight up the tree. A small settle as the star seats on beat 3.
-- Framing: The trunk line runs from the bottom centre to the star in the upper middle. The star stays at least 8 percent of the frame width from every edge. Low branches frame both sides.
-- Focus: On the star. The lowest branches near the lens stay soft.
+- Move: Locked on the floor in front of the tree, 0.2 m up and 2.4 m outside its widest branches, looking up the tree to the star. A small settle as the star seats on beat 3.
+- Framing: The trunk line runs from the bottom centre to the star, which stands in the middle of the width a third of the way down. The star stays at least 8 percent of the frame width from every edge. The whole crown stands under it.
+- Focus: On the star.
 - Shows: The star topper comes down, seats on beat 3 and lights.
 - Light: The star lights with rays and a streak across the lens, and a pulse runs down through the tree.
 - Cues:

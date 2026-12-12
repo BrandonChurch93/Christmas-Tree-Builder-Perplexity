@@ -154,7 +154,7 @@ varying float vLeader;
 uniform float uLeaderKeeps;
 uniform float uLeaderOver; // how far over the leader the lens must stand to see its needles' upper sides
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
-uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky
+uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky; 6 no light: the two faces of the needles in two flat colours
 void main() {
   vec3 N = normalize(vNormal);
   vec3 T = normalize(vAxis);
@@ -220,6 +220,11 @@ void main() {
     // Which way the needles seen here face on the whole, in the shoot's own directions; from behind, its mirror.
     vec4 dr = texture2D(tLean, uv, -uCard.z);
     vec3 n = dr.rgb / max(dr.a, 0.004) * 2.0 - 1.0;
+    // The mean of many facings is shorter than one facing: where a brush's needles face many ways it takes less
+    // of a lamp than one flat leaf would. The light of a far shoot falls by the length of that mean, as the near
+    // needles' light does when each is lit by its own facing. Lit by the mean stretched to full length, far shoots
+    // stood about a twelfth brighter than the near needles they stand for.
+    cardTone *= min(length(n), 1.0);
     // The under side of a shoot shows where the lens stands on its under side: by the sign of the lens's direction
     // against the shoot's upper normal, on the flat card and on the upright one alike. An under side faces the
     // other way than the upper side of its needle, so it takes each lamp by its own facing.
@@ -402,12 +407,15 @@ void main() {
     light += E * c;
   }
   gl_FragColor = vec4(light * shade * uLevel, alpha);
+  // A study may ask for the two faces of the needles in two flat colours, to count through the lens which face
+  // shows: the upper face red, the banded under face blue, wood and buds green. No lamp and no shade is in it.
+  if (uTerm > 5.5) gl_FragColor = vec4(needle ? mix(vec3(0.0, 0.0, 0.6), vec3(0.6, 0.0, 0.0), upperShare) : vec3(0.0, 0.6, 0.0), alpha);
 }`;
 
 const v3 = (c: Rgb): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 
 /** The parts of a needle's light a study can draw by themselves, to see what each gives. */
-export const FRASER_TERMS = ['all', 'body', 'shine', 'through', 'silver', 'sky'] as const;
+export const FRASER_TERMS = ['all', 'body', 'shine', 'through', 'silver', 'sky', 'faces'] as const;
 /** Which part every Fraser fir twig draws: 0 is all of it, and nothing but a study sets another. */
 export const fraserTerm = { value: 0 };
 
