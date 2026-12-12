@@ -96,16 +96,37 @@ describe('the walls and a still camera that is not the film\'s', () => {
     }
     expect(lookSettings.firstBall.distance).toBe(0.15);
     expect(readFileSync(new URL('../src/world/study/firstBall.ts', import.meta.url), 'utf8')).toContain('x.p.z > 0 && x.out >= R.outer');
-    // THE THREE THAT STAND BEHIND THE LEFT WALL TODAY, named to the lead before this rule was pushed.
+    // THE LENSES THAT STAND BEHIND THE LEFT WALL TODAY, named to the lead before this rule was pushed.
     // room:views outside-left and outside-left-back: meant so, and the tool leaves the same pieces out itself.
-    expect(roomViews.split('withRoom(cam([-6.37, 1.4, 1.28],').length - 1).toBe(2);
-    expect(roomViews.split(", hide: 'left wall', note:").length - 1).toBe(2);
+    for (const id of ['outside-left', 'outside-left-back']) {
+      expect(roomViews.split('\n').filter((l) => l.includes(`{ id: '${id}', `) && l.includes('camera: withRoom(cam([-6.37, 1.4, 1.28],') && l.includes(", hide: 'left wall', note:")).length, id).toBe(1);
+    }
     expect(wallsOpenedFor(living, turned(living, [-6.37, 1.4, 1.28]))).toEqual(['left wall']);
     // So their pictures do not move: the names the rule opens for that lens are the names the tool already leaves
     // out (every piece of the room whose name starts with its `hide`), each of them and no other.
     expect(roomViews).toContain('if (child.visible && child.name.startsWith(hide)) { child.visible = false;');
-    const toolLeavesOut = [...new Set([...wallPieces(living).map((p) => p.name), ...living.boxes.map((b) => b.name), ...living.openings.map((o) => `${o.name} view`)].filter((n) => n.startsWith('left wall')))];
-    expect(wallsOpenedFor(living, turned(living, [-6.37, 1.4, 1.28]))).toEqual(toolLeavesOut);
+    const leftOut = (hide: string): string[] => [...new Set([...wallPieces(living).map((p) => p.name), ...living.boxes.map((b) => b.name), ...living.openings.map((o) => `${o.name} view`)].filter((n) => n.startsWith(hide)))];
+    expect(wallsOpenedFor(living, turned(living, [-6.37, 1.4, 1.28]))).toEqual(leftOut('left wall'));
+    // And so for every view of the tool that leaves pieces out, however many the rooms builder writes (the tool's
+    // list is the rooms builder's and grows): the lens is read from the view's own line, turned with the room where
+    // the tool turns it (withRoom) and taken as it stands, in the world, where the tool does not. For each the rule
+    // opens exactly the pieces the tool leaves out, so its picture does not move.
+    const hiding = roomViews.split('\n').filter((l) => /^\s*\{ id: '[^']+', /.test(l) && l.includes('hide:'));
+    const ids: string[] = [];
+    for (const line of hiding) {
+      const id = /\{ id: '([^']+)'/.exec(line)![1]!;
+      const lens = /camera: (withRoom\()?cam\(\[(-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\], /.exec(line);
+      const hide = /, hide: '([^']+)', note:/.exec(line);
+      expect(lens, `${id}: a lens the test can read`).not.toBeNull();
+      expect(hide, `${id}: a hide the test can read`).not.toBeNull();
+      const at: V3 = [Number(lens![2]), Number(lens![3]), Number(lens![4])];
+      expect(leftOut(hide![1]!).length, id).toBeGreaterThan(0);
+      expect(wallsOpenedFor(living, lens![1] ? turned(living, at) : at), id).toEqual(leftOut(hide![1]!));
+      ids.push(id);
+    }
+    // No view that leaves pieces out is missed by the reading above: as many as the text has `, hide: '`.
+    expect(ids.length).toBe(roomViews.split(", hide: '").length - 1);
+    expect(ids).toEqual(expect.arrayContaining(['outside-left', 'outside-left-back']));
     // look:views t1, the whole fir: 0.145 m outside the left wall's line, so the wall stood before its lens.
     expect(lookViews).toContain("id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30)");
     // 6.3 m down the hero's line from a trunk 4.5 m across: 4.5 - 6.3 sin 47.5 degrees.
