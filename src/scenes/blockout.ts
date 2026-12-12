@@ -525,6 +525,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let bulbMaster = 1;
   // The burst of the star's own light as it lights in the film (STAR_BURST_FLOOR); nothing in the app.
   let starBurst = 0;
+  // Where the film has the star as it comes down in S09 (the look's `topperAbove` and `topperTurn`, STAR_FALL): how
+  // far over its seat, in metres, and how far turned about the trunk's line, in radians. On its seat in the app.
+  let starAbove = 0;
+  let starTurn = 0;
   // The clock the film hands the lights (its look's lightClock); null in the app, where the lights take the scene's own.
   let lightsClock: number | null = null;
   let filmFrame: FilmFrame | null = null;
@@ -655,6 +659,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildStandInGarland(tree, g.garland, g.drape, g.rows)));
     const tp = m.topper;
     swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildStandInTopper(tree, tp.topper, tp.topperSize)));
+    // The topper stands on the trunk's line, so its own group is raised and turned whole, its fixing with it.
+    if (topper.part) {
+      topper.part.group.position.y = starAbove;
+      topper.part.group.rotation.y = starTurn;
+    }
     const bs = m.base;
     swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildStandInBase(tree, bs.base)));
     // A tree with no base stands in its stand: the look's with the fir's look switch on, a plain stand-in with it
@@ -928,6 +937,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         bulbMaster = Math.min(1, Math.max(0, f.look.master));
         const burst = f.look.fx.starBurst;
         starBurst = burst >= STAR_BURST_FLOOR ? burst : 0;
+        starAbove = f.look.topperAbove;
+        starTurn = f.look.topperTurn;
         lightsClock = f.look.lightClock;
         view = f.view;
         lampsFrom = null;
@@ -948,6 +959,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         bulbLift = 0;
         bulbMaster = 1;
         starBurst = 0;
+        starAbove = 0;
+        starTurn = 0;
         lightsClock = null;
         dipMaterial.color.setHex(0x000000);
         dipMaterial.blending = THREE.NormalBlending;

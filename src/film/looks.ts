@@ -51,8 +51,22 @@ export interface FilmLook {
   /** The share of the theme's ornaments that hang, from the bottom up. */
   ornaments: number;
   garland: boolean;
+  /** The star is drawn: from the first frame of the shot it comes down in (S09), seated or not. */
   topper: boolean;
+  /** The star's own glow is on: from the frame it seats and lights, not while it comes down. */
   topperGlow: boolean;
+  /**
+   * How far over its seat the star stands, in metres (the draft's `st.starY`; STAR_FALL): 0 where it is seated. In S09
+   * it comes down from STAR_FALL.from, or from as high as the room has over it where that is less (starFallFrom), is
+   * on its seat on the shot's second cue and from there dips under it and springs over it, dying away: under 0 it is
+   * under its seat, by STAR_FALL.bounce at the most.
+   */
+  topperAbove: number;
+  /**
+   * How far the star is turned about the trunk's line from the way it stands seated, in radians (the draft's
+   * `st.starSpin` less its seated 0.34; STAR_FALL): it turns as it comes down and is still on its seat.
+   */
+  topperTurn: number;
   /**
    * The base and its gifts are drawn. They arrive at S11 with everything else, as S02 ("Nothing on it yet") and S11
    * ("Everything at once: ... skirt and presents") say: from S01 through S10 the tree stands in its stand alone.
@@ -336,6 +350,48 @@ const shownFlash = (v: number): number => (v < 1 / 255 ? 0 : v);
  * rays stand turned by `turn` radians on the drop and turn on at `turnRate` radians a second.
  */
 export const BURST = { strength: 0.6, rate: 2.3, pulse: 0.14, strong: 0.55, weak: 0.26, pulseRate: 7, turn: 0.2, turnRate: 0.1 } as const;
+
+/**
+ * The star coming down onto the tree in S09, as the approved draft has it (film.js, line 71 and case 'S09'; tree.js
+ * line 289, which draws the star `st.starY` over its seat and turned by `st.starSpin`), by the lead's ruling of
+ * Dec 12, 12:48 PM MT. With tau the seconds since the star seats (under 0 before it):
+ *   before:  the height over the seat is `from * (1 - (1 + tau) * (1 + tau))` metres: `from` on the shot's first
+ *            frame, `fallSeconds` before the seat, and faster all the way down, like a thing let go; the turn is
+ *            `turn * tau * tau` radians, still as it lands;
+ *   after:   the height is `-bounce * exp(-bounceRate * tau) * sin(bounceTurn * tau)`: under the seat first, then
+ *            over it, never by more than `bounce`, dying away. It goes on by the film's own seconds through the
+ *            shots that follow, as the draft's does, where it is less than a hair.
+ * The draft's `1 + tau` is the seconds since its shot began, the seat being one second in (bar 14, beat 3, at two
+ * seconds a bar); `fallSeconds` is that one, and the cut's own seat is held to it by a test. The draft's seated
+ * turn of 0.34 is not a turn of ours: it faces the draft's flat star to its own lens, which stands
+ * atan(0.62 / 1.75) = 0.34 round the trunk; our star stands seated facing the lens of S09 (src/film/cameras.ts).
+ * The draft's lean of the star toward the lens (`st.starTilt`, 0.62) is not held: it is how the star stands.
+ *
+ * The room governs the room (the lead's ruling of Dec 12, 1:10 PM MT): the star never starts above the ceiling. The
+ * height it starts at is the smaller of the draft's `from` and the room there is over the seated star's top less
+ * `underCeiling` (starFallFrom). The draft's star, 0.55 m over a 2.1 m tree, fits under the draft's own 2.8 m
+ * ceiling; under this room's ceiling the 6 ft tree's star has the draft's 0.55 m and the 7.5 ft tree's has 0.24 m.
+ * The shape of the fall, the turn and the bounce are the draft's at either height.
+ */
+export const STAR_FALL = { from: 0.55, fallSeconds: 1, turn: 9, bounce: 0.03, bounceRate: 7, bounceTurn: 28, underCeiling: 0.024 } as const;
+
+/**
+ * The height over its seat the star starts its fall at, in metres, where there are `over` metres from the seated
+ * star's top to the ceiling of the room it is in: the draft's own, or as high as the room has, less
+ * STAR_FALL.underCeiling. Nothing where the seated star stands that near the ceiling: it is then drawn on its seat.
+ */
+export function starFallFrom(over: number): number {
+  return Math.max(0, Math.min(STAR_FALL.from, over - STAR_FALL.underCeiling));
+}
+
+/**
+ * The star's height over its seat and its turn, `tau` seconds after it seats (under 0: before), falling from `from`
+ * metres over its seat. STAR_FALL's sums, word for word.
+ */
+export function starFall(tau: number, from: number = STAR_FALL.from): { above: number; turn: number } {
+  if (tau < 0) return { above: from * (1 - (STAR_FALL.fallSeconds + tau) * (STAR_FALL.fallSeconds + tau)), turn: STAR_FALL.turn * tau * tau };
+  return { above: -STAR_FALL.bounce * exact.exp(-STAR_FALL.bounceRate * tau) * exact.sin(STAR_FALL.bounceTurn * tau), turn: 0 };
+}
 
 /**
  * The star's rays and its streak across the lens, S09, as the approved draft has them (film.js, line 71 and case
@@ -867,9 +923,12 @@ export function namedIn<T extends { id: string; name: string }>(words: string, l
 
 /**
  * The look of one shot, `local` seconds into it. `seconds` is the film's own time when the caller has it, so that the
- * lights' clock is that very number and loses no digit; left out, it is the shot's start and `local`.
+ * lights' clock is that very number and loses no digit; left out, it is the shot's start and `local`. `overStar`
+ * tells, for a look whose room and tree are set, how many metres there are from the seated star's top to the
+ * ceiling: the scene's driver gives it, since it knows the design, and it is asked only while the star falls. Left
+ * out, the star falls from the draft's own height, as if under no ceiling.
  */
-export function shotLook(timeline: Timeline, shot: TimedShot, local: number, config: Pick<Config, 'catalogue' | 'defaults'>, seconds?: number): FilmLook {
+export function shotLook(timeline: Timeline, shot: TimedShot, local: number, config: Pick<Config, 'catalogue' | 'defaults'>, seconds?: number, overStar?: (look: FilmLook) => number): FilmLook {
   const cat: Catalogue = config.catalogue;
   const fps = timeline.grid.fps;
   const beat = 60 / timeline.grid.bpm;
@@ -899,6 +958,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     garland: true,
     topper: true,
     topperGlow: true,
+    topperAbove: 0,
+    topperTurn: 0,
     base: true,
     lamps: 1,
     dark: 0,
@@ -1009,9 +1070,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.headAt = easeInOut(local / HEADS.garlandSeconds);
       break;
     case 'S09':
-      // The star seats and lights on the second cue, with a pulse through the tree. The flare that takes the cut
-      // into S10 comes up over the shot's last frames (FLASHES.flare).
-      look.topper = ageOf(1) >= 0;
+      // The star comes down from the shot's first frame (STAR_FALL; its height and its turn are given below, with
+      // the bounce that goes on after the shot), seats and lights on the second cue, with a pulse through the tree.
+      // The flare that takes the cut into S10 comes up over the shot's last frames (FLASHES.flare).
+      look.topper = true;
+      look.topperGlow = ageOf(1) >= 0;
       look.base = false;
       {
         const way = clamp01((local - (length - FLASHES.flare.seconds)) / FLASHES.flare.seconds);
@@ -1190,6 +1253,15 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       default: break;
     }
     const seat = timeline.shots.find((x) => x.code === 'S09')?.cues[1];
+    // The star's height over its seat and its turn (STAR_FALL): coming down in S09, and the bounce from the frame it
+    // seats on, in every shot that has the star.
+    if (look.topper && seat && (shot.code === 'S09' || now >= seat.frame / fps)) {
+      const tau = shot.code === 'S09' ? ageOf(1) : now - seat.frame / fps;
+      // Falling, it starts no higher than the room it is in has over it (starFallFrom).
+      const fall = starFall(tau, tau < 0 && overStar ? starFallFrom(overStar(look)) : STAR_FALL.from);
+      look.topperAbove = fall.above;
+      look.topperTurn = fall.turn;
+    }
     if (strength !== null && seat) {
       const seated = now - seat.frame / fps;
       look.fx.star = strength * smooth(seated / STAR_RAYS.rise);

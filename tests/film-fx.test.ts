@@ -201,9 +201,14 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
     expect(0.1 * fps).toBeCloseTo(3, 12);
     for (let f = lit + 1; f < lit + 3; f += 1) { expect(lookAt(f).fx.star).toBeGreaterThan(lookAt(f - 1).fx.star); expect(lookAt(f).fx.star).toBeLessThan(1.5); }
     for (let f = lit + 3; f < s09.endFrame; f += 1) expect(lookAt(f).fx.star, `frame ${f}`).toBeCloseTo(1.5, 12);
-    // The burst only dies away, and the star is on the tree on every frame that has rays.
+    // The burst only dies away. The star is drawn on every frame of the shot, coming down before it seats (the
+    // lead's ruling of Dec 12, 12:48 PM MT), and its own glow is on on the frames that have the burst and no other.
     for (let f = lit + 1; f < s09.endFrame; f += 1) expect(lookAt(f).fx.starBurst, `frame ${f}`).toBeLessThan(lookAt(f - 1).fx.starBurst);
-    for (let f = s09.startFrame; f < s09.endFrame; f += 1) expect(lookAt(f).topper, `frame ${f}`).toBe(lookAt(f).fx.starBurst > 0);
+    for (let f = s09.startFrame; f < s09.endFrame; f += 1) {
+      expect(lookAt(f).topper, `frame ${f}`).toBe(true);
+      expect(lookAt(f).topperGlow, `frame ${f}`).toBe(lookAt(f).fx.starBurst > 0);
+      expect(lookAt(f).fx.starBurst > 0, `frame ${f}`).toBe(f >= lit);
+    }
   });
 });
 
