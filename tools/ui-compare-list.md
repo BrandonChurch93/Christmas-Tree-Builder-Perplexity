@@ -192,13 +192,19 @@ Equal parts: 41 of 44 (TP5), 37 of 42 (TP6), 16 of 24 (TP7).
    16.9 px on the desktop). So ours is two thirds of the approved because the scene's medium
    ball is two thirds of the mock's written one, not because of the ring's rule. On the
    phone both are at the floor of 0.7 rem. A difference of the scene's, not the interface's.
+   Ruled 10:46 PM MT: KNOWN DIFFERENCE, the ring's size on the laptop and the desktop. The
+   scene's medium ball follows the kit's 67 mm and the mock's written ball is half as large
+   again; it is settled against S1e when the glass ornaments are built.
 
 ## Ruled 10:05 PM MT
 
 1. UI-TP1: the approved picture decides. The tiles stand at the approved size, three in
    sight, and no row stands under them. None of UI-TP1 to UI-TP7 shows Start over (the
    mock hides it on the sheet), so on the upright tablet it stands as the last item of the
-   tile row, reached by scrolling the row: a known difference from the approved set.
+   tile row, reached by scrolling the row. KNOWN DIFFERENCE, accepted 10:46 PM MT: Start
+   over as the last item of the Themes row on the upright tablet. MENDED in 38cd5c2 and
+   MEASURED by touch at 10:43 PM MT: a tile 271.8 by 339.7, three in sight, Start over in
+   sight after 2 strokes of a finger along the row.
 2. The look's name in photo mode: the approved picture decides at each size. In the frame
    the approved pictures show (Wide on a screen on its side, Tall on an upright one) the
    name stands at their place by the window's edge; in the other frames, which no approved
