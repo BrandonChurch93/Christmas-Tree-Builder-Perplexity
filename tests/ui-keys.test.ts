@@ -1,0 +1,114 @@
+// The picture of the tree as one stop for the keys (ruled Dec 12): with the picture in focus a plain arrow is the
+// interface's first (it steps the marker for hanging by keys alone), Shift with an arrow turns and tilts the tree, and
+// what the keys do is said once when the picture takes the focus. No browser: a stand-in canvas and window.
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { KEY_TURN } from '../src/app/gestures';
+import { installGestures, type GestureHost } from '../src/app/input';
+import type { View } from '../src/app/view';
+import { copy } from '../src/ui/copy';
+
+type Listener = (e: unknown) => void;
+
+function page(takes: (key: string, shift: boolean) => boolean) {
+  const attrs = new Map<string, string>();
+  const keydown: Listener[] = [];
+  const canvas = {
+    style: {} as Record<string, string>,
+    tabIndex: -1,
+    setAttribute: (k: string, v: string) => void attrs.set(k, v),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  };
+  const body = {};
+  const g = globalThis as unknown as { window?: unknown; document?: unknown };
+  g.window = { addEventListener: (name: string, l: Listener) => name === 'keydown' && keydown.push(l), removeEventListener: () => undefined };
+  g.document = { body };
+  let view = { turn: 0, tilt: 0, closer: 0 } as View;
+  const asked: string[] = [];
+  const host: GestureHost = {
+    view: () => view,
+    show: (v) => {
+      view = v;
+    },
+    size: () => ({ width: 1440, height: 900 }),
+    key: (key, shift) => {
+      asked.push(`${shift ? 'Shift+' : ''}${key}`);
+      return takes(key, shift);
+    },
+  };
+  installGestures(canvas as unknown as HTMLCanvasElement, host, copy.added.treeLabel, 'tree-keys');
+  const press = (key: string, target: unknown, shiftKey = false): boolean => {
+    let stopped = false;
+    const e = { key, shiftKey, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, target, preventDefault: () => void (stopped = true) };
+    for (const l of keydown) l(e);
+    return stopped;
+  };
+  return { attrs, canvas, body, asked, press, turn: () => view.turn };
+}
+
+afterEach(() => {
+  const g = globalThis as unknown as { window?: unknown; document?: unknown };
+  delete g.window;
+  delete g.document;
+});
+
+/** The interface's answer (src/ui/mount.ts, onTreeKey): it takes the plain arrows, and leaves Shift with an arrow. */
+const asTheInterface = (key: string, shift: boolean): boolean => !shift && key.startsWith('Arrow');
+
+describe('the picture of the tree as one stop for the keys', () => {
+  it('is one tab stop with a name, takes its own keys, and points at the words that say what they do', () => {
+    const p = page(asTheInterface);
+    expect(p.canvas.tabIndex).toBe(0);
+    expect(p.attrs.get('aria-label')).toBe(copy.added.treeLabel);
+    expect(p.attrs.get('role')).toBe('application');
+    expect(p.attrs.get('aria-describedby')).toBe('tree-keys');
+  });
+
+  it('says its keys once, at the focus, in the words of copy.ts: the name is short and the keys are the description', () => {
+    expect(copy.added.treeLabel.length).toBeLessThan(20);
+    for (const word of ['arrow keys', 'Enter', 'Shift', 'plus and minus', 'Escape']) expect(copy.added.treeKeys).toContain(word);
+    const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(mount).toContain('<span id="tree-keys" hidden>${esc(copy.added.treeKeys)}</span>');
+    expect(main).toContain("withUi ? 'tree-keys' : undefined");
+    // Nothing else speaks the keys: no live region is written at the focus, so they are heard once.
+    expect(mount).not.toMatch(/speak\(copy\.added\.treeKeys\)/);
+  });
+
+  it('with the picture in focus a plain arrow is the interface\'s and the tree does not turn', () => {
+    const p = page(asTheInterface);
+    expect(p.press('ArrowLeft', p.canvas)).toBe(true);
+    expect(p.asked).toEqual(['ArrowLeft']);
+    expect(p.turn()).toBe(0);
+  });
+
+  it('with the picture in focus Shift with an arrow turns the tree as the arrow did before', () => {
+    const p = page(asTheInterface);
+    expect(p.press('ArrowLeft', p.canvas, true)).toBe(true);
+    expect(p.asked).toEqual(['Shift+ArrowLeft']);
+    expect(p.turn()).toBe(KEY_TURN);
+    p.press('ArrowRight', p.canvas, true);
+    expect(p.turn()).toBe(0);
+  });
+
+  it('with nothing in focus an arrow turns the tree as before and the interface is not asked', () => {
+    const p = page(asTheInterface);
+    expect(p.press('ArrowLeft', p.body)).toBe(true);
+    expect(p.asked).toEqual([]);
+    expect(p.turn()).toBe(KEY_TURN);
+  });
+
+  it('a key inside a control is that control\'s: neither the marker nor the tree moves', () => {
+    const p = page(asTheInterface);
+    expect(p.press('ArrowLeft', { tagName: 'INPUT' })).toBe(false);
+    expect(p.asked).toEqual([]);
+    expect(p.turn()).toBe(0);
+  });
+
+  it('plus and minus are the tree\'s with the picture in focus, as before', () => {
+    const p = page(asTheInterface);
+    expect(p.press('+', p.canvas)).toBe(true);
+    expect(p.asked).toEqual(['+']);
+  });
+});

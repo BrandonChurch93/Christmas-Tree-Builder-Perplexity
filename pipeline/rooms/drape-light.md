@@ -384,3 +384,88 @@ lights out at the corner lens it does, 0.093 to 0.144, for the same reason as th
 
 The stone at Dark sits 0.001 under its lights out value (0.0469 at 16 in 100 of the lamps against 0.0479 with
 them out): the stone's share falls faster than the lamps' own light climbs. Named, nothing built.
+
+## Briefs 16 and 17: the stone's faces, the plan study, option A (bake b17), and the fire
+
+Written at 6:45 AM MT on Dec 12, 2026, from the reports sent to the lead. What is not copied here is said so.
+
+### Brief 16: the stone
+
+The chimney's stones were made smaller to the approved picture's count (bf42d3e), the joints deeper and wider and
+the shoulders rounder (de1cf97), the faces craggier (abe1d0e). The settings as they stand: shade 0.53 to 1.35,
+relief 0.045, rough 0.024, roughGrain 0.085, roughRings 5, roughShade 0.6, roughStep 2, tilt 0.5, joint 0.018 to
+0.030 m, jointColour 0.07, 0.058, 0.045, jointDark 0.25. RULED by the lead at 5:32: no further step by tone; the
+stone rests until the room's light is taken up. The tables (a) and (b) of the 5:29 report (the layers' shares on
+the stone, and the tree to the chimney) are in that report and are not copied here.
+
+### The plan study (by numbers, no browser)
+
+Both lenses were projected by a small model (the hero's lens of the plan, and the lens read off S1e). The model
+met our own pictures to 0.005 of the width. Finding: the trunk (0.600 on 0.598), the bookcase's end (0.538 on
+0.526) and the window (0.768 on 0.762) already stood where S1e has them on the hero lens; the breast did not
+(0.200 to 0.476 on 0.177 to 0.419). The breast was too wide, not the trunk misplaced. The fit of the breast's two
+edges: x 2.61 to 3.99 on the hero lens, 2.77 to 4.18 on the corner lens; the middle, 2.69 to 4.08, was proposed as
+option A and taken by the lead. The gap between the tree's twigs and the bookcase is the tree's reach (ours 0.102
+of the width on 0.129), not the room's.
+
+### Option A as built (8d761e3, da5776e)
+
+| box | before, x edges | after, x edges | how |
+| --- | --- | --- | --- |
+| hearth | 2.74 to 4.50 | 2.69 to 4.08 | the middle of the two lenses' fits |
+| bookshelf left | 0 to 2.74 | 0 to 2.69 | fills the wall to the breast |
+| firebox | 3.02 to 4.22 | 2.90 to 3.81 | read off S1e on its own rows |
+| mantel | 2.70 to 4.54 | 2.57 to 4.18 | read off S1e on its own rows |
+| hearth slab | 2.62 to 4.40 | 2.70 to 4.17 | S1e's front corners; its depth 0.38 kept, not read |
+| bookshelf right | 4.50 to 5.45 | 4.08 to 5.45 | its end stays: it already agreed with S1e |
+| wood stack | 2.45 to 2.95 | 2.25 to 2.75 | where S1e's logs lie; 2.78 met the tree's outline in the film's test |
+| fire tools | at 4.28 | at 4.05 | 0.12 m in from the slab's right end, as before |
+
+The trunk, every lens, the shell, the loop, the armchair, the rug and the gifts did not move. The coursed stones
+are 0.09 to 0.41 m wide (0.11 to 0.52 before) so a line meets 7, 6, 6, 9, 7 across and 6, 6, 6, 6, 7 up on the
+breast above the mantel. All seven masters were baked again into out/work/rooms/bake/b17 (tree 169 s, tree in the
+room 70, fire 93, window 93, the lamps 64, 64, 65) and the four sheets packed from them (ranges: fire 26.46, tree
+1.384, lamps 55.10, window 4.71). No line of the film builder's two tests changed.
+
+The five marks after A, shares of the width (S1e, hero lens, corner lens): breast left 0.177, 0.192, 0.163;
+breast right 0.419, 0.430, 0.408; bookcase end 0.526, 0.538, 0.520; trunk 0.598, 0.600, 0.578; window 0.762,
+0.768, 0.748.
+
+The patches at the corner lens after A (approved, before, after), the three hearth boxes of ours moved with the
+breast, no bound moved:
+
+| patch | lit | lights out | bare |
+| --- | --- | --- | --- |
+| plaster right of the tree | 0.317, 0.310, 0.306 | 0.250, 0.228, 0.224 | 0.222, 0.218, 0.214 |
+| plaster beside the window | 0.210, 0.220, 0.220 | 0.171, 0.187, 0.187 | 0.122, 0.141, 0.141 |
+| ceiling | 0.270, 0.283, 0.281 | 0.194, 0.196, 0.196 | 0.228, 0.218, 0.216 |
+| floor in front of the hearth | 0.146, 0.158, 0.190 | 0.018, 0.020, 0.020 | 0.155, 0.146, 0.183 |
+| stone above the mantel | 0.073, 0.079, 0.072 | 0.044, 0.041, 0.032 | 0.077, 0.077, 0.071 |
+| rug | 0.065, 0.071, 0.071 | 0.051, 0.030, 0.030 | 0.064, 0.053, 0.053 |
+| left drape | 0.156, 0.168, 0.160 | 0.136, 0.127, 0.125 | 0.106, 0.122, 0.114 |
+| right drape | 0.107, 0.115, 0.116 | 0.031, 0.010, 0.010 | 0.105, 0.109, 0.110 |
+| books left of the hearth | 0.012, 0.020, 0.017 | 0.005, 0.004, 0.003 | 0.013, 0.016, 0.014 |
+
+TWO MISSES NEW WITH A, named, not mended. The stone with the lights out, 0.032 on a bound of 0.0397: the breast's
+right edge stands 0.42 m farther from the trunk, and the tree's light with the lamps out falls off too fast with
+distance (the open point). Tone cannot mend it (lit over lights out is 2.25 ours on 1.65 approved). RULED: no
+step by tone, no bound moved; it is cured when the room's light is taken up for the look sample. The floor in
+front of the hearth, lit 0.190 on a bound of 0.161 and bare 0.183 on 0.1705: it is the fire's baked sheet (the
+floor's sheen of the fire is 0.009 of it), so nothing drawn in the firebox moves it.
+
+### The fire (64a5317, 28c9f4d, 1857507, and the low flame)
+
+Read off S1e at full size, as shares of the firebox's mouth: the white body of the fire 0.43 wide and 0.52 high,
+its top 0.35 under the head, its foot 0.87; tongues to about a sixth under the head; the back bricks at the
+flame's height 0.21, the cheek 0.35; the logs a little over half the mouth wide, their top a third of the mouth
+over the slab; a bed of coals under the grate and before it. Ours before: white body 0.31 wide and 0.39 high,
+bricks 0.03, no bed.
+
+Built, each by the plan's firebox by name so a move of the plan carries it: three flame sheets by shares of the
+firebox, each with its own place in the noise, their tops cut into points; the grate a share of the firebox wide
+with lower logs; an ember bed; the firebrick's take of the fire 0.3 to 1.2. Ours after: white body 0.50 wide and
+0.51 high, top 0.38 under the head, foot 0.89, bricks 0.17, the whole mouth 0.237 on 0.309. With the lamps out
+the flame keeps a share of its own brightness (lowGlow 0.22): the mouth reads 0.041 on S1-out's 0.042, where it
+read 0.011. The fire's motion is a function of the app's clock: no random call, no timer. No bake.
+
+Not moved by any of it, because they are the baked sheet's: the floor in front of the hearth and the stone.

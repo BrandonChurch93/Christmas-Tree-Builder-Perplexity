@@ -483,11 +483,24 @@ Settled and closed by a ruling (this phase), nothing waits:
     draw the same thing under another name. Not a difference of the interface; it stays
     in the compare's count of parts.
 
-Open, not a difference from an approved picture:
+13. The small grey text (`--ink-3`). Every pair with a heading over a group, words beside
+    a slider, or Start over in the rail. Ours 54 per cent of the ink, the approved 46.
+    Ruled 5:58 AM MT, the lead's decision: the kit asks at least 4.5 to 1 for text on
+    glass (kit/07-QUALITY-BAR.md, Interface) and 46 per cent reads 3.72 to 4.16 to 1; 54 is
+    the least that meets it over a room of mid grey (4.54 on the panel's head, 5.06 on its
+    foot). Held by `tests/ui-contrast.test.ts`, plain arithmetic, no browser. Known and
+    kept in the same test: over the lightest spot of the approved living room (the fire,
+    240, 211, 175 once blurred) the grey text reads 3.73 on the panel's head and 4.61 on
+    its foot. Not yet read in the compare.
 
-13. Whether the saved photo carries the look's name. The kit does not say (kit/02-SUBJECT
-    "The app", kit/09-QA-GAUNTLET "The product" item 10) and no approved picture shows a
-    saved image. Ours saves the scene's picture alone. Weighed in Phase 4; nothing built.
+Struck, agreeing with both:
+
+14. Whether the saved photo carries the look's name. Ruled 5:58 AM MT: it stays as it is.
+    On the screen the name stands inside the guide's corner marks, as the approved UI-D12,
+    UI-TL6, UI-TP7 and UI-P11 show it (24, 20, 13.2 and 12 px in from the left marks). The
+    saved file is the scene alone, as the film draft's print in S20 is
+    (references/drafts/film-draft-02/src/ui.js, `drawPhoto`: no words on the picture or in
+    its border). The mock saves nothing. No difference.
 
 ## UI-TL4 to UI-TL6 and UI-TP7 read on f528795 (MEASURED Dec 12, 5:23 AM to 5:29 AM MT)
 

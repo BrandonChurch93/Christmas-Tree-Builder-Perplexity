@@ -51,6 +51,46 @@ describe('the states of the controls', () => {
     expect(KINDS.filter((k) => !has(k.base, ':active')).map((k) => k.name)).toEqual([]);
   });
 
+  it('draws the press over the pointer: no rule for the pointer of a kind stands after the rule for its press', () => {
+    // A control pressed with a mouse is under the pointer too. Of two rules of one weight the later is drawn, so a
+    // rule for the pointer that stands after the rule for the press of the same control would hide the press.
+    const bare = (s: string, state: string): string => s.replace(state, '').replace(':not(:disabled)', '');
+    const props = (body: string): string[] => body.split(';').map((d) => d.split(':')[0]?.trim() ?? '').filter(Boolean);
+    const hidden: string[] = [];
+    rules.forEach((press, at) => {
+      for (const s of press.selectors.filter((x) => x.includes(':active'))) {
+        for (const later of rules.slice(at + 1)) {
+          const same = later.selectors.some((x) => x.includes(':hover') && bare(x, ':hover') === bare(s, ':active'));
+          if (same && props(later.body).some((p) => props(press.body).includes(p))) hidden.push(s);
+        }
+      }
+    });
+    expect(hidden).toEqual([]);
+  });
+
+  it('draws a press that is not the same as the pointer over the control', () => {
+    const bare = (s: string, state: string): string => s.replace(state, '').replace(':not(:disabled)', '');
+    // A rule of the press counts as the pointer's when a rule for the pointer on the same piece says the same. A
+    // control is drawn alike in both only when every rule of its press is such a one (a switch row lights its words
+    // in both, and its switch in the press alone).
+    const twin = (s: string, body: string): boolean => {
+      const over = rules.filter((r) => r.selectors.some((x) => x.includes(':hover') && bare(x, ':hover') === bare(s, ':active')));
+      return over.length > 0 && over.every((r) => r.body === body);
+    };
+    const control = (s: string): string => bare(s.slice(0, s.indexOf(':active')), '');
+    const pressed = rules.flatMap((r) => r.selectors.filter((x) => x.includes(':active')).map((s) => ({ s, body: r.body })));
+    const same = [...new Set(pressed.map((p) => control(p.s)))].filter((c) => pressed.filter((p) => control(p.s) === c).every((p) => twin(p.s, p.body)));
+    expect(same).toEqual([]);
+  });
+
+  it('says and draws whether the page fills the screen, on the full screen button', () => {
+    const mount = readFileSync('src/ui/mount.ts', 'utf8');
+    expect(mount.includes("document.addEventListener('fullscreenchange', onFull)")).toBe(true);
+    expect(mount.includes("document.removeEventListener('fullscreenchange', onFull)")).toBe(true);
+    expect(mount.includes(`setAttribute('aria-pressed', String(!!document.fullscreenElement))`)).toBe(true);
+    expect(rules.some((r) => r.selectors.includes('button.ib[aria-pressed="true"]') && r.body.includes('background:'))).toBe(true);
+  });
+
   it('draws the chosen one of every kind that has one', () => {
     const lacking = KINDS.filter((k) => k.selected !== null && !rules.some((r) => r.selectors.some((s) => s.includes(k.selected as string))));
     expect(lacking.map((k) => k.name)).toEqual([]);

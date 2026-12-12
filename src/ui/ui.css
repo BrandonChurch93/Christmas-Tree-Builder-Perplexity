@@ -3,7 +3,11 @@
 :root{
   --ink:#F4ECDD;
   --ink-2:rgba(244,236,221,.70);
-  --ink-3:rgba(244,236,221,.46);
+  /* The mock's .46 reads 3.72 to 4.16 to 1 on the glass; .54 is the least that reads 4.5 to 1 (kit/07-QUALITY-BAR.md, Interface; tests/ui-contrast.test.ts). */
+  --ink-3:rgba(244,236,221,.54);
+  /* The lightest colour of the approved page: the heart of a lit bulb on the preloader. The shutter's flash and the
+     shutter under the pointer take it. No surface of the interface is pure white or pure black (kit/02-SUBJECT.md). */
+  --glow:#FFFBF0;
   --gold:#D9AE6A;
   --gold-hi:#F0CE93;
   --gold-deep:#B8873F;
@@ -208,6 +212,10 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 
 /* marker */
 #marker{position:absolute;left:0;top:0;z-index:11;opacity:0;transition:opacity .4s ease .35s}
+/* The marker the arrow keys step from hang point to hang point (src/ui/reach.ts). It is placed frame by frame and
+   eases nowhere, with reduced motion or without. */
+#cursor{position:absolute;z-index:11;border-radius:50%;border:2px dashed var(--gold-hi);box-shadow:0 0 0 2px rgba(13,11,9,.62),inset 0 0 0 2px rgba(13,11,9,.62);pointer-events:none}
+#cursor[hidden]{display:none}
 #marker.show{opacity:1}
 #marker .ring{position:absolute;border-radius:50%;border:2px solid var(--gold-hi);box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 1.1rem rgba(240,206,147,.75),inset 0 0 .6rem rgba(240,206,147,.4)}
 #marker .ring::after{content:"";position:absolute;left:50%;top:-.75rem;width:1px;height:.6rem;background:var(--gold-hi);opacity:.85}
@@ -550,7 +558,7 @@ button.ib:disabled:hover{background:none}
 #app[data-held] #menu-foot .btn{margin:0;width:auto;min-height:var(--touch,2.75rem);white-space:nowrap}
 #nogl{left:50%;top:50%;transform:translate(-50%,-50%);width:min(30rem,calc(100% - 2rem));padding:2rem 1.75rem;text-align:center}
 #nogl p{margin-bottom:0}
-#flash{position:absolute;inset:0;z-index:35;background:#fff;opacity:0;pointer-events:none}
+#flash{position:absolute;inset:0;z-index:35;background:var(--glow);opacity:0;pointer-events:none}
 #flash.go{animation:flash .32s ease-out}
 @keyframes flash{0%{opacity:.5}100%{opacity:0}}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -579,10 +587,32 @@ label.tile{display:block;position:relative}
 [data-layout="sheet"][data-size="tablet"] .tiles.looks .over-tile svg{width:1.25rem;height:1.25rem}
 [data-layout="sheet"][data-size="phone"] .over-row{height:3.75rem;margin-bottom:-3.75rem;box-sizing:border-box}
 
+/* A card that waits on a load (src/ui/busy.ts): the page sets --load, the share loaded from 0 to 1. A tile's picture
+   dims and a gold line grows along its foot; a chip fills from its left. The card stays a button: the choice is made
+   and the picture of the tree is never frozen for it. */
+.busy{cursor:progress}
+.tile.busy .ph>.art,.tile.busy .ph>img,.tile.busy .ph>svg{opacity:.45}
+.tile.busy .ph::before{content:"";position:absolute;z-index:2;left:0;bottom:0;height:3px;width:calc(var(--load,0) * 100%);background:var(--gold);transition:width .2s ease}
+.chip.busy{background:linear-gradient(90deg,rgba(217,174,106,.3) calc(var(--load,0) * 100%),rgba(217,174,106,0) calc(var(--load,0) * 100%))}
+
 /* Every kind of control answers a press, and a pointer that can hover (kit/02-SUBJECT.md, The app: rest, hover,
    focus, pressed, selected, loading, disabled). The mock draws a press on the two buttons of a step's foot and on the
    shutter alone. A press here changes a colour or a line and never a box, so nothing moves under a finger. The kinds
    are listed in tests/ui-states.test.ts, which fails when one of them has no rule here or above. */
+/* Only where the pointer can hover: after a touch the last control pressed would otherwise stay drawn as hovered.
+   These stand before the rules of the press: a control pressed is under the pointer too, and of two rules of one
+   weight the later is drawn, so the press must come last (tests/ui-states.test.ts). */
+@media (hover:hover){
+  .step button:hover:not(:disabled){background:rgba(244,236,221,.07)}
+  .fin button:hover,.sw button:hover,.sw .any:hover{filter:brightness(1.14)}
+  .tg:hover{color:var(--ink)}
+  button.pill:hover{border-color:rgba(244,236,221,.32)}
+  .shutter:hover i{background:var(--glow)}
+  .sec-act:hover{background:rgba(217,174,106,.12)}
+  .grab:hover{background:rgba(244,236,221,.45)}
+  .sld input[type="range"]:hover::-webkit-slider-thumb{box-shadow:0 0 0 .26rem rgba(217,174,106,.42),0 2px 6px rgba(0,0,0,.55)}
+  .sld input[type="range"]:hover::-moz-range-thumb{box-shadow:0 0 0 .26rem rgba(217,174,106,.42),0 2px 6px rgba(0,0,0,.55)}
+}
 #rail button:active{background:rgba(244,236,221,.07)}
 .tile:active .ph::after{box-shadow:inset 0 0 0 2px var(--gold-hi)}
 .chip:active{background:rgba(244,236,221,.1)}
@@ -593,6 +623,7 @@ label.tile{display:block;position:relative}
 .tg:active .switch{background:rgba(244,236,221,.34)}
 .tg:active .switch.on{background:var(--gold-hi)}
 button.ib:active:not(:disabled){background:rgba(244,236,221,.2)}
+button.ib[aria-pressed="true"]{background:rgba(217,174,106,.22);color:var(--gold-hi)}
 button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.34)}
 .sec-act:active{background:rgba(217,174,106,.2)}
 .grab:active{background:rgba(244,236,221,.55);cursor:grabbing}
@@ -600,18 +631,6 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
 #menu ol button:active{background:rgba(244,236,221,.16)}
 .sld input[type="range"]:active::-webkit-slider-thumb{box-shadow:0 0 0 .3rem rgba(217,174,106,.5),0 2px 6px rgba(0,0,0,.55)}
 .sld input[type="range"]:active::-moz-range-thumb{box-shadow:0 0 0 .3rem rgba(217,174,106,.5),0 2px 6px rgba(0,0,0,.55)}
-/* Only where the pointer can hover: after a touch the last control pressed would otherwise stay drawn as hovered. */
-@media (hover:hover){
-  .step button:hover:not(:disabled){background:rgba(244,236,221,.07)}
-  .fin button:hover,.sw button:hover,.sw .any:hover{filter:brightness(1.14)}
-  .tg:hover{color:var(--ink)}
-  button.pill:hover{border-color:rgba(244,236,221,.32)}
-  .shutter:hover i{background:#FFF8EA}
-  .sec-act:hover{background:rgba(217,174,106,.12)}
-  .grab:hover{background:rgba(244,236,221,.45)}
-  .sld input[type="range"]:hover::-webkit-slider-thumb{box-shadow:0 0 0 .26rem rgba(217,174,106,.42),0 2px 6px rgba(0,0,0,.55)}
-  .sld input[type="range"]:hover::-moz-range-thumb{box-shadow:0 0 0 .26rem rgba(217,174,106,.42),0 2px 6px rgba(0,0,0,.55)}
-}
 
 /* The film (src/ui/film.ts). The interface is laid out in its own window and scaled to the capture; nothing moves by
    itself, and what the shot is not about is not drawn. --film-tag is set from the frame. */
