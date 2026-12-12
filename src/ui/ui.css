@@ -487,7 +487,6 @@ button.ib:disabled:hover{background:none}
 .tile .ph .art{position:absolute;inset:0;background:
   radial-gradient(circle at 50% 44%,var(--a,rgba(217,174,106,.30)) 0,rgba(26,22,18,0) 58%),
   linear-gradient(180deg,#231D17,#15120E)}
-.tile .ph .art.band{background:linear-gradient(90deg,var(--a,#FFD9A0),var(--b,var(--a,#FFD9A0)),var(--c,var(--a,#FFD9A0)),var(--d,var(--a,#FFD9A0)));opacity:.5;-webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 50%,#000,rgba(0,0,0,0));mask-image:radial-gradient(ellipse 80% 60% at 50% 50%,#000,rgba(0,0,0,0))}
 /* A stand-in picture drawn in shapes (src/ui/art.ts) fills the tile, a little dimmed so the name over it reads. */
 .tile .ph svg.art{width:100%;height:100%;background:none;opacity:.88}
 .fin button svg.art{width:100%;height:100%;background:none;border-radius:50%}

@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/core/config';
-import { LIGHT_SET, bulbArt, strandArt, themeArt } from '../src/ui/art';
+import { LIGHT_SET, STRAND_BULBS, bulbArt, strandArt, themeArt } from '../src/ui/art';
 
 const cat = loadConfig().catalogue;
 const allDiffer = (pictures: readonly string[]): boolean => new Set(pictures).size === pictures.length;
@@ -52,13 +53,47 @@ describe('the stand-in pictures on the bulb tiles', () => {
 });
 
 describe('the colours of a strand', () => {
+  const bulbs = (art: string): string[] => [...art.matchAll(/<ellipse class="strand-bulb"[^>]* fill="(#[0-9A-F]{6})"/g)].map((m) => m[1] as string);
+
   it('has a set for every light colour of the catalogue but Custom, and the colour tiles are drawn from it', () => {
     for (const c of cat.lightColours) {
       if (c.id === 'custom') continue;
       expect(LIGHT_SET[c.id]?.length).toBeGreaterThan(0);
-      expect(strandArt(c.id).startsWith('band;--a:#')).toBe(true);
+      expect(strandArt(c.id).startsWith('<svg class="art pic"')).toBe(true);
     }
-    expect(strandArt('multi')).toBe('band;--a:#E0342B;--b:#2E9D52;--c:#2F6FD8;--d:#F0A630');
     expect(strandArt('custom')).toBe('');
+    expect(strandArt('no-such-colour')).toBe('');
+  });
+
+  it('draws a colour tile as four bulbs on one wire, each bulb in the next colour of its own set', () => {
+    expect(STRAND_BULBS).toBe(4);
+    const seen = new Set<string>();
+    for (const c of cat.lightColours) {
+      if (c.id === 'custom') continue;
+      const art = strandArt(c.id);
+      const set = LIGHT_SET[c.id] as readonly string[];
+      expect(art.match(/<path class="strand-wire"/g)?.length).toBe(1);
+      expect(bulbs(art)).toEqual([0, 1, 2, 3].map((i) => set[i % set.length]));
+      seen.add(art);
+    }
+    expect(seen.size).toBe(cat.lightColours.filter((c) => c.id !== 'custom').length);
+    expect(bulbs(strandArt('multi'))).toEqual(['#E0342B', '#2E9D52', '#2F6FD8', '#F0A630']);
+    expect(bulbs(strandArt('warm'))).toEqual(['#FFD9A0', '#FFD9A0', '#FFD9A0', '#FFD9A0']);
+  });
+
+  it('gives its shapes names no rule of the page styles: the preloader moves anything named bulb', () => {
+    const css = readFileSync('src/ui/ui.css', 'utf8');
+    const art = strandArt('multi');
+    const names = new Set([...art.matchAll(/class="([^"]+)"/g)].flatMap((m) => (m[1] as string).split(' ')));
+    names.delete('art');
+    names.delete('pic');
+    expect([...names].sort()).toEqual(['strand-bulb', 'strand-wire']);
+    for (const name of names) expect(css.includes(`.${name}`)).toBe(false);
+  });
+
+  it('spaces the four bulbs evenly across the tile, the wire under them', () => {
+    const xs = [...strandArt('multi').matchAll(/<ellipse class="strand-bulb" cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    expect(xs.map(([x]) => x)).toEqual([11.75, 35.25, 58.75, 82.25]);
+    expect(xs.every(([, y]) => (y as number) < 25)).toBe(true);
   });
 });
