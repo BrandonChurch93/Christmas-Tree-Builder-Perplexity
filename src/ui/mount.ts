@@ -376,7 +376,10 @@ export function mountUi(host: UiHost): Ui {
     // A row that scrolls sideways (the chips, a family's tiles, the colours on the sheet) keeps its place when the
     // step is drawn again, so a press on the sixth tile does not send the row back to its first.
     const rowOf = (el: HTMLElement): string => `${el.className}|${el.dataset.family ?? ''}|${el.getAttribute('aria-label') ?? ''}`;
-    const rows = same ? $$('*', content).filter((el) => el.scrollLeft > 0).map((el) => ({ row: rowOf(el), left: el.scrollLeft })) : [];
+    // On a sheet a row whose chosen tile changed with this drawing is the exception: it rests with the new choice
+    // in its middle, as the fitting leaves it.
+    const chosen = (el: HTMLElement): string => el.querySelector<HTMLElement>('.tile.on')?.dataset.v ?? '';
+    const rows = same ? $$('*', content).filter((el) => el.scrollLeft > 0).map((el) => ({ row: rowOf(el), left: el.scrollLeft, on: chosen(el) })) : [];
     content.innerHTML = html;
     drawn = html;
     drawnStep = s.step;
@@ -388,7 +391,7 @@ export function mountUi(host: UiHost): Ui {
       const all = $$('*', content);
       for (const k of rows) {
         const el = all.find((e) => rowOf(e) === k.row);
-        if (el) el.scrollLeft = k.left;
+        if (el && !(layout.layout === 'sheet' && el.classList.contains('tiles') && chosen(el) !== k.on)) el.scrollLeft = k.left;
       }
     }
     if (key?.a) {
@@ -444,9 +447,7 @@ export function mountUi(host: UiHost): Ui {
     $('#hint .c').innerHTML = icon(hang ? 'click' : 'rotate');
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
-    // The hint stands under the tree: in the middle of what the panel leaves free.
-    const free = freeArea(win().width, win().height);
-    $('#hint').style.left = `${((free.left + free.right) / 2) * 100}%`;
+    placeHint();
     // Photo mode.
     const theme = themeOf(d, ctx);
     $('#cap-b').textContent = (theme && cat.themes.find((t) => t.id === theme)?.name) || copy.product.title;
@@ -523,9 +524,29 @@ export function mountUi(host: UiHost): Ui {
     drawBars();
   }
 
+  // The hint stands under the tree: under the middle of the scene's box of the tree, which is the trunk, where the
+  // scene gives a box, and else in the middle of what the panel leaves free. It is kept whole inside that part.
+  let hintAt = '';
+  function placeHint(): void {
+    if (layout.layout === 'sheet') return;
+    const w = win().width;
+    const free = freeArea(w, win().height);
+    const box = host.treeBox?.() ?? null;
+    let x = ((free.left + free.right) / 2) * w;
+    if (box && Number.isFinite(box.left) && Number.isFinite(box.right)) {
+      const half = $('#hint').offsetWidth / 2 + layout.remPx;
+      x = Math.max(free.left * w + half, Math.min(free.right * w - half, (box.left + box.right) / 2));
+    }
+    const left = `${x.toFixed(1)}px`;
+    if (left === hintAt) return;
+    hintAt = left;
+    $('#hint').style.left = left;
+  }
+
   let seen = '';
   function drawView(force = false): void {
     const v = host.view();
+    if (host.treeBox) placeHint();
     const mark = `${v.step}|${v.selected}|${v.lightsOut}|${v.photo}|${v.photoFrame}|${v.closer.toFixed(3)}`;
     if (v.selected !== null && host.place) drawMarker();
     if (!force && mark === seen) return;

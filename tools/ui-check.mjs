@@ -426,6 +426,116 @@ async function handoffSeen() {
     await cap.close();
   }
 }
+// node tools/ui-check.mjs --rests runs only this: where two things come to rest. At the desktop's size the hint at the
+// foot stands under the trunk (the middle of the scene's box of the tree) and inside the part the panel leaves free;
+// with no box from the scene it stands in the middle of that part. On the phone a tile newly chosen in a row that
+// scrolls rests in the middle of the window, and a row scrolled by hand keeps its place when the step is drawn again
+// for something else. Where the page has no __CTB.treeBox a stand-in box is handed in and the line says so.
+async function rests() {
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1920, height: 1080 }, mode: 'live', ratio: 0.25 });
+  const page = cap.page;
+  try {
+    await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'themes', null, { timeout: 120000 });
+    const frames = (n) => page.evaluate((k) => new Promise((done) => { const step = () => (k-- > 0 ? requestAnimationFrame(step) : done(null)); step(); }), n);
+    const hint = () =>
+      page.evaluate(() => {
+        const h = document.getElementById('hint').getBoundingClientRect();
+        const p = document.getElementById('panel').getBoundingClientRect();
+        return { middle: h.left + h.width / 2, left: h.left, right: h.right, width: h.width, panel: p.right, free: (p.right + innerWidth) / 2, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+      });
+    const real = await page.evaluate(() => typeof window.__CTB.treeBox === 'function');
+    // The page's own call is kept aside and put back at the end.
+    const give = (box) =>
+      page.evaluate((b) => {
+        if (!('__UICHECK_BOX' in window)) window.__UICHECK_BOX = window.__CTB.treeBox;
+        if (b === 'own') {
+          if (window.__UICHECK_BOX) window.__CTB.treeBox = window.__UICHECK_BOX;
+          else delete window.__CTB.treeBox;
+        } else window.__CTB.treeBox = () => b;
+      }, box);
+    const own = real ? await page.evaluate(() => window.__CTB.treeBox()) : null;
+    await frames(3);
+    const asIs = await hint();
+    // A box right of the middle of the free part, as the approved desktop pictures have the tree, then one under the panel.
+    const right = { left: 1188, top: 60, right: 1488, bottom: 1000 };
+    await give(right);
+    await frames(3);
+    const under = await hint();
+    await give({ left: 100, top: 60, right: 400, bottom: 1000 });
+    await frames(3);
+    const kept = await hint();
+    await give(null);
+    await frames(3);
+    const none = await hint();
+    await give('own');
+    await frames(3);
+    // Where the rule puts the hint for a box's middle: there, or as near as leaves it whole in the free part.
+    const due = (mid, h) => Math.max(h.panel + h.width / 2 + h.rem, Math.min(1920 - h.width / 2 - h.rem, mid));
+    const n1 = (v) => v.toFixed(1);
+    check(
+      'the hint at the foot stands under the trunk where the scene gives a box of the tree, and in the middle of the free part where it gives none',
+      Math.abs(under.middle - 1338) <= 1 && Math.abs(none.middle - none.free) <= 14 && (own ? Math.abs(asIs.middle - due((own.left + own.right) / 2, asIs)) <= 14 : Math.abs(asIs.middle - none.middle) <= 1),
+      `at 1920 by 1080; the page as it is (${real ? `its own treeBox, middle x ${own ? n1((own.left + own.right) / 2) : 'null'}` : 'no treeBox on the page'}): the hint's middle at x ${n1(asIs.middle)}; by a stand-in box from x ${right.left} to ${right.right}: the hint's middle at ${n1(under.middle)} (the box's middle is 1338, where the approved desktop pictures have the trunk and the hint); with no box: ${n1(none.middle)}, the panel ends at ${n1(none.panel)} and the middle of the free part is ${n1(none.free)}`,
+    );
+    check(
+      'a box of the tree under the panel leaves the hint whole inside the free part',
+      kept.left >= kept.panel && kept.right <= 1920,
+      `by a stand-in box from x 100 to 400: the hint from x ${n1(kept.left)} to ${n1(kept.right)}, the panel ends at ${n1(kept.panel)}`,
+    );
+
+    await page.setViewportSize({ width: SIZES.phone[0], height: SIZES.phone[1] });
+    await page.waitForFunction(() => document.getElementById('app')?.dataset.layout === 'sheet', null, { timeout: 20000 });
+    await page.click('#rail [data-a="step"][data-v="Room"]');
+    await page.waitForTimeout(600);
+    const row = () =>
+      page.evaluate(() => {
+        const r = [...document.querySelectorAll('#content .tiles')].find((t) => t.scrollWidth > t.clientWidth + 20);
+        if (!r) return null;
+        const tiles = [...r.querySelectorAll('.tile')];
+        const on = tiles.findIndex((t) => t.classList.contains('on'));
+        const b = on < 0 ? null : tiles[on].getBoundingClientRect();
+        return { left: r.scrollLeft, most: r.scrollWidth - r.clientWidth, count: tiles.length, first: [...document.querySelectorAll('#content .tiles .tile')].indexOf(tiles[0]), on, name: on < 0 ? '' : (tiles[on].dataset.v ?? ''), middle: b ? b.left + b.width / 2 : null, width: b ? b.width : null };
+      });
+    const before = await row();
+    // A tile that is neither the first nor the last of its row, and not the chosen one: its rest is not held by an end of the row.
+    const pick = before && before.count > 2 ? [...Array(before.count - 2).keys()].map((i) => i + 1).find((i) => i !== before.on) : undefined;
+    if (!before || pick === undefined) {
+      check('on the phone a tile newly chosen in a row that scrolls rests in the middle of the window', false, `no row of three tiles or more that scrolls was found on the Room step (${JSON.stringify(before)})`);
+    } else {
+      // The press scrolls the tile whole into sight first, as a finger would have to, and then presses it.
+      await page.locator('#content .tiles .tile').nth(before.first + pick).click();
+      await page.waitForTimeout(600);
+      const after = await row();
+      check(
+        'on the phone a tile newly chosen in a row that scrolls rests in the middle of the window',
+        after.on === pick && Math.abs(after.middle - SIZES.phone[0] / 2) <= 1,
+        `Room at ${SIZES.phone.join(' by ')}: tile ${pick + 1} of ${before.count} pressed ("${after.name}", ${n1(after.width)} px wide); before the press the row stood at ${n1(before.left)} of ${n1(before.most)} px with tile ${before.on + 1} chosen; after it at ${n1(after.left)}, the chosen tile's middle at x ${n1(after.middle)}, the window's middle is ${SIZES.phone[0] / 2}`,
+      );
+      // The row is moved by hand, then something else on the step is pressed: the row keeps its place.
+      const moved = await page.evaluate(() => {
+        const r = [...document.querySelectorAll('#content .tiles')].find((t) => t.scrollWidth > t.clientWidth + 20);
+        r.scrollLeft = Math.max(0, r.scrollLeft - 60);
+        return r.scrollLeft;
+      });
+      const sw = page.locator('#content [role="switch"]').first();
+      const was = await sw.getAttribute('aria-checked');
+      await sw.click();
+      await page.waitForTimeout(500);
+      const then = await row();
+      const now = await page.locator('#content [role="switch"]').first().getAttribute('aria-checked');
+      check(
+        'a row moved by hand keeps its place when the step is drawn again for another press',
+        now !== was && Math.abs(then.left - moved) <= 1 && then.on === pick,
+        `the row moved to ${n1(moved)} px; the first switch of the step pressed (${was} then ${now}); the row then at ${n1(then.left)} px, tile ${then.on + 1} still chosen`,
+      );
+    }
+    check('the page of the rest check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the rest check ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
 function finish() {
   for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
   const failed = results.filter((r) => !r.ok).length;
@@ -439,6 +549,10 @@ if (process.argv.includes('--handoff')) {
 if (process.argv.includes('--level')) {
   if (!process.argv.includes('fed')) await levelReal();
   if (!process.argv.includes('real')) await levelStep();
+  finish();
+}
+if (process.argv.includes('--rests')) {
+  await rests();
   finish();
 }
 if (process.argv.includes('--labels')) {
@@ -1768,6 +1882,7 @@ if (WHOLE) {
   } catch (err) {
     check('the label check ran to its end', false, String(err).split('\n')[0]);
   }
+  await rests();
   // The menu once more, here on the tree the page starts with: the one before it was opened on Aluminum.
   await seen(['tiles', 'caption', 'menu', 'nogl']);
   try {
