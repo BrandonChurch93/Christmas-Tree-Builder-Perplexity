@@ -3,6 +3,7 @@
 //   ?study=spray   one spray of the Fraser fir, seen from above its flat side (beside T1c). The default.
 //   ?study=shoot.above.far   one shoot under one lamp (above, side, behind; none measures its cover alone on a
 //                  grey ground), drawn as a far shoot (far) or with its real needles (near).
+//                  A fourth word, slant, points the shoot at the camera, 30 degrees off the line of sight.
 //   ?study=tree    the whole bare Fraser fir at 7.5 ft (beside T1). It follows the look switch as every scene does.
 // A still may bring its own camera; left out, the camera below is used. Nothing here moves with time.
 import * as THREE from 'three';
@@ -68,7 +69,11 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     // One shoot along the picture, its flat side up, the camera half way between above it and beside it.
     const S = lookSettings.shootStudy;
     const length = lookSettings.fraser.shootLength;
-    const twigs = new Float32Array([-length / 2, 0, 0, 1, 0, 0, length]);
+    // A fourth word, slant, turns the shoot to point at the camera, 30 degrees off the line of sight, so it is
+    // seen half as long: the test of a far shoot seen along its length.
+    const slant = words[3] === 'slant';
+    const dir = slant ? [0.5, 0.6124, 0.6124] : [1, 0, 0];
+    const twigs = new Float32Array([(-length / 2) * dir[0]!, (-length / 2) * dir[1]!, (-length / 2) * dir[2]!, dir[0]!, dir[1]!, dir[2]!, length]);
     const lamp = words[1] === 'above' || words[1] === 'side' || words[1] === 'behind' ? S.lamps[words[1]] : null;
     const none: [number, number, number] = [0, 0, 0];
     const base = lookSettings.roomLight.study;

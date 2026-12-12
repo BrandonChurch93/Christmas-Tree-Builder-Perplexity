@@ -138,6 +138,8 @@ export const SHOOT_VIEWS = ['above', 'side', 'behind', 'none'].flatMap((lamp) =>
   { id: `shoot-${lamp}-far-90`, shoot: true, size: [192, 96], study: `shoot.${lamp}.far`, note: 'a far shoot, 90 points long' },
   { id: `shoot-${lamp}-near-360`, shoot: true, size: [768, 384], study: `shoot.${lamp}.near`, note: 'real needles at 8 times 45 points' },
   { id: `shoot-${lamp}-near-720`, shoot: true, size: [1536, 768], study: `shoot.${lamp}.near`, note: 'real needles at 8 times 90 points' },
+  { id: `shoot-${lamp}-far-45-slant`, shoot: true, size: [96, 48], study: `shoot.${lamp}.far.slant`, note: 'a far shoot pointing at the camera, 30 degrees off the line of sight' },
+  { id: `shoot-${lamp}-near-360-slant`, shoot: true, size: [768, 384], study: `shoot.${lamp}.near.slant`, note: 'real needles pointing at the camera, at 8 times the size' },
 ]);
 
 /** The newest source file that is newer than the build in dist/, or null when the build is current. */
