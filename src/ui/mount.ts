@@ -589,7 +589,11 @@ export function mountUi(host: UiHost): Ui {
   const speak = (text: string): void => {
     $('#say').textContent = text;
   };
-  /** Every hang point the scene places now: the near side of the tree, as the lens sees it. */
+  /**
+   * Every hang point the scene places now: the near side of the tree, as the lens sees it. The scene does not tell
+   * how many hang points a tree has, so the numbers are tried until 600 in a row are not placed (today's trees have
+   * 286 and 525). The count is the scene's to tell (kit/REQUESTS.md, row 72); on that day this reads it.
+   */
   function seenPoints(): Seen[] {
     const out: Seen[] = [];
     if (!host.place) return out;
@@ -628,6 +632,21 @@ export function mountUi(host: UiHost): Ui {
     cursor.dataset.at = String(keyAt);
     cursor.hidden = false;
   }
+  /** A carried ornament goes back where it hung: Escape, or the focus leaving the tree while it is carried. */
+  function putBack(): void {
+    if (!keyCarry) return;
+    const from = keyCarry.from;
+    keyCarry = null;
+    armed = null;
+    host.play(store.get(), 'edit');
+    host.changeView({ selected: from });
+    keyAt = from;
+    drawBars();
+    speak(copy.added.keys.putBack);
+  }
+  // The keyboard is never held on the tree: Tab is not one of its keys. A carry that the focus walks away from is
+  // put back, so nothing is left half moved while the visitor is somewhere else.
+  const onFocusIn = (): void => putBack();
   const WAYS: Readonly<Record<string, Way>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
   /** How far the tree turns when the marker is at the edge of the near side and is asked to go on, in degrees. */
   const KEY_TURN = 30;
@@ -639,14 +658,7 @@ export function mountUi(host: UiHost): Ui {
     if (key === 'Escape') {
       // Escape puts a carried ornament back first; then it leaves the tree.
       if (keyCarry) {
-        const from = keyCarry.from;
-        keyCarry = null;
-        armed = null;
-        host.play(store.get(), 'edit');
-        host.changeView({ selected: from });
-        keyAt = from;
-        drawBars();
-        speak(k.putBack);
+        putBack();
         return true;
       }
       if (armed || host.view().selected !== null || keyAt === null) return false;
@@ -942,6 +954,8 @@ export function mountUi(host: UiHost): Ui {
   }
 
   const stop = store.subscribe((design, kind) => {
+    // A change from anywhere else ends a carry by keys: what it showed was made from the design before the change.
+    keyCarry = null;
     host.play(design, kind === 'change' ? cause : kind === 'reset' ? 'theme' : 'edit');
     const active = document.activeElement as HTMLInputElement | null;
     if (active && active.type === 'range' && content.contains(active) && kind === 'change') drawSoft(active);
@@ -1404,6 +1418,7 @@ export function mountUi(host: UiHost): Ui {
     }, 60);
   };
   app.addEventListener('click', onClick);
+  app.addEventListener('focusin', onFocusIn);
   app.addEventListener('pointerdown', onGrabDown);
   app.addEventListener('pointermove', onGrabMove);
   app.addEventListener('pointerup', onGrabUp);
@@ -1509,6 +1524,7 @@ export function mountUi(host: UiHost): Ui {
       for (const t of capTimers) window.clearTimeout(t);
       stop();
       app.removeEventListener('click', onClick);
+      app.removeEventListener('focusin', onFocusIn);
       app.removeEventListener('pointerdown', onGrabDown);
       app.removeEventListener('pointermove', onGrabMove);
       app.removeEventListener('pointerup', onGrabUp);

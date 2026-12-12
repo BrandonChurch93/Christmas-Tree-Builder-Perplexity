@@ -961,6 +961,10 @@ async function keysSeen() {
     check('keys: the tree says what its keys do once, as its description at the focus, and draws no hint for it', stop.role === 'application' && /arrow keys/.test(stop.words) && /Shift/.test(stop.words) && !/arrow/.test(stop.name) && stop.said === '' && !stop.seen, `"${stop.name}", ${stop.role}: ${stop.words.slice(0, 60)}`);
     const a = await press('ArrowRight');
     check('keys: the first arrow puts a marker on the tree and says where it is', a.x !== null && a.said.length > 0, `at ${a.x}, ${a.y}: ${a.said}`);
+    // The keyboard is never held on the tree. First of three states: the marker on a hang point.
+    const out1 = await press('Tab');
+    const in1 = await press('Shift+Tab');
+    check('keys: with the marker on, Tab leaves the picture and the marker goes; Shift with Tab comes back to it', !out1.focus.startsWith('canvas') && out1.x === null && in1.focus.startsWith('canvas') && in1.x === a.x && in1.y === a.y, `Tab went to ${out1.focus}; back on ${in1.focus} with the marker at ${in1.x}, ${in1.y}`);
     const b = await press('ArrowRight');
     check('keys: Right steps the marker to the right at about the same height', b.x !== null && a.x !== null && b.x > a.x && Math.abs(b.y - a.y) <= height * 0.06, `${a.x}, ${a.y} to ${b.x}, ${b.y}: ${b.said}`);
     const c = await press('ArrowUp');
@@ -979,12 +983,22 @@ async function keysSeen() {
     check('keys: Enter on the hung ornament selects it, and the marker stands on the ornament', sel.selected && /selected/.test(sel.said) && on(sel), `${sel.said} Marker ${sel.x}, ${sel.y}; the ornament's ring ${sel.ring ? `${sel.ring.x}, ${sel.ring.y}` : 'not shown'}`);
     await page.keyboard.press('Tab');
     const tab = await now();
-    check('keys: the tag\'s Move button is the next stop after the tree', /Move/.test(tab.focus), tab.focus);
+    check('keys: with an ornament selected, Tab leaves the picture: the tag\'s Move button is the next stop after the tree', /Move/.test(tab.focus) && !tab.focus.startsWith('canvas'), tab.focus);
     const move = await press('Enter');
     check('keys: Move sends the focus back to the tree and says how to carry', move.focus.startsWith('canvas') && /carry/.test(move.said), `${move.focus}: ${move.said}`);
     const carried = await press('ArrowLeft');
     const back = await press('Escape');
     check('keys: an arrow carries the ornament to the next free hang point, and Escape puts it back', carried.x !== null && carried.x < sel.x && carried.count === hung.count && /Put back/.test(back.said) && back.x === sel.x && back.count === hung.count, `carried from ${sel.x}, ${sel.y} to ${carried.x}, ${carried.y}; ${back.said} at ${back.x}, ${back.y}`);
+    // Third state: an ornament carried. Tab leaves the picture, and the ornament is put back where it hung.
+    await page.keyboard.press('Tab');
+    await press('Enter');
+    const held = await press('ArrowLeft');
+    const out3 = await press('Tab');
+    check('keys: with an ornament carried, Tab leaves the picture and the ornament is put back where it hung', held.x !== null && held.x < sel.x && !out3.focus.startsWith('canvas') && /Put back/.test(out3.said) && out3.selected && !!out3.ring && Math.abs(out3.ring.x - sel.x) <= 3 && Math.abs(out3.ring.y - sel.y) <= 3 && out3.count === hung.count, `carried to ${held.x}, ${held.y}; Tab went to ${out3.focus}; ${out3.said} The ring at ${out3.ring ? `${out3.ring.x}, ${out3.ring.y}` : 'not shown'}, where it hung ${sel.x}, ${sel.y}`);
+    // Back to the picture by Shift with Tab, then to the tag's Move button by Tab, all by keys.
+    let home = out3;
+    for (let n = 0; n < 8 && !home.focus.startsWith('canvas'); n += 1) home = await press('Shift+Tab');
+    check('keys: Shift with Tab comes back to the picture', home.focus.startsWith('canvas'), home.focus);
     await page.keyboard.press('Tab');
     await press('Enter');
     const again = await press('ArrowLeft');
@@ -1004,9 +1018,9 @@ async function keysSeen() {
 // node tools/ui-check.mjs --busy runs only this: the loading state of a card as it is drawn (kit/02-SUBJECT.md, The
 // app: a change that needs loading shows progress on the control). The review address holds one card as loading at a
 // share; a tile shows a gold line along the foot of its picture as wide as the share, a chip a fill as wide as the
-// share. Two loads; two pictures go to out/work/ui/busy/.
-async function busySeen() {
-  const [width, height] = SIZES.laptop;
+// share. --busy laptop or --busy phone: two loads each; two pictures of the whole window go to out/work/ui/busy/.
+async function busySeen(size) {
+  const [width, height] = SIZES[size];
   const dir = 'out/work/ui/busy';
   mkdirSync(dir, { recursive: true });
   for (const [kind, step, action, value, percent] of [['tile', 'Tree', 'species', 'noble', 40], ['chip', 'Ornaments', 'family', 'vintage', 60]]) {
@@ -1020,10 +1034,13 @@ async function busySeen() {
         ([a, v]) => {
           const el = document.querySelector(`#content [data-a="${a}"][data-v="${v}"]`);
           if (!el) return null;
+          el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           const ph = el.querySelector('.ph');
           const line = ph ? getComputedStyle(ph, '::before') : null;
           const cs = getComputedStyle(el);
           const others = [...document.querySelectorAll(`#content [data-a="${a}"]`)].filter((x) => x !== el);
+          const b = el.getBoundingClientRect();
+          const mid = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
           return {
             busy: el.classList.contains('busy'),
             aria: el.getAttribute('aria-busy'),
@@ -1033,6 +1050,8 @@ async function busySeen() {
             fill: cs.backgroundImage,
             others: others.filter((x) => x.classList.contains('busy') || x.hasAttribute('aria-busy')).length,
             disabled: el.disabled === true,
+            seen: !!mid && (mid === el || el.contains(mid)) && b.left >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5,
+            layout: document.getElementById('app').dataset.layout,
           };
         },
         [action, value],
@@ -1040,25 +1059,23 @@ async function busySeen() {
       const share = percent / 100;
       const drawn = !got ? false : kind === 'tile' ? !!got.line && Math.abs(got.line.w / got.line.of - share) < 0.02 && got.line.h >= 2 : new RegExp(`${percent}%`).test(got.fill) && /gradient/.test(got.fill);
       check(
-        `loading, a ${kind}: the card is marked as loading at ${percent} per cent and its progress is drawn that wide; no other card is marked`,
-        !!got && got.busy && got.aria === 'true' && Math.abs(Number(got.load) - share) < 0.001 && got.cursor === 'progress' && drawn && got.others === 0 && !got.disabled,
-        got ? `--load ${got.load}, aria-busy ${got.aria}, cursor ${got.cursor}; ${kind === 'tile' ? (got.line ? `line ${got.line.w.toFixed(1)} of ${got.line.of.toFixed(1)} px, ${got.line.h} px high, ${got.line.colour}` : 'no line') : got.fill.slice(0, 90)}; ${got.others} others marked` : 'the card is not on the page',
+        `loading, a ${kind} at the ${size} size: the card is in sight, marked as loading at ${percent} per cent, its progress drawn that wide; no other card is marked`,
+        !!got && got.seen && got.busy && got.aria === 'true' && Math.abs(Number(got.load) - share) < 0.001 && got.cursor === 'progress' && drawn && got.others === 0 && !got.disabled,
+        got ? `${width} by ${height}, layout ${got.layout}; in sight ${got.seen}; --load ${got.load}, aria-busy ${got.aria}, cursor ${got.cursor}; ${kind === 'tile' ? (got.line ? `line ${got.line.w.toFixed(1)} of ${got.line.of.toFixed(1)} px, ${got.line.h} px high, ${got.line.colour}` : 'no line') : got.fill.slice(0, 90)}; ${got.others} others marked` : 'the card is not on the page',
       );
-      const panel = await page.evaluate(() => {
-        const b = document.getElementById('panel').getBoundingClientRect();
-        return { x: b.left, y: b.top, width: b.width, height: b.height };
-      });
-      await page.screenshot({ path: `${dir}/${kind}.jpg`, type: 'jpeg', quality: 92, clip: panel });
-      check(`the page of the loading ${kind} raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+      await page.screenshot({ path: `${dir}/${size}-${kind}.jpg`, type: 'jpeg', quality: 92 });
+      check(`the page of the loading ${kind} at the ${size} size raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
     } catch (err) {
-      check(`loading, a ${kind}: the check ran to its end`, false, String(err).split('\n')[0]);
+      check(`loading, a ${kind} at the ${size} size: the check ran to its end`, false, String(err).split('\n')[0]);
     } finally {
       await cap.close();
     }
   }
 }
 if (process.argv.includes('--busy')) {
-  await busySeen();
+  const size = process.argv[process.argv.indexOf('--busy') + 1];
+  await busySeen(size in SIZES ? size : 'laptop');
   finish();
 }
 

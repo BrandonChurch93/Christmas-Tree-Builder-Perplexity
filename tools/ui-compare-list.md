@@ -539,3 +539,27 @@ that only one page names for a thing both draw (`#grab`, `#btn-photo`, `.corners
 `#frames`, the range input against `.trk`); one `.on` fewer on every page (the mock's scene
 picture carries it); ten colour buttons against eleven on UI-N1, where the eleventh of ours
 is a colour picker under a label and is drawn the same.
+
+
+## Not differences: what the interface still waits for (Dec 12, 7:25 AM MT)
+
+Waits on the scene (kit/REQUESTS.md, rows 71 and 72, open):
+
+1. The loading state of a card is drawn and said (`ui.loading`), and no loader calls it yet.
+   Until row 71 lands it is seen only by the review address `?busy=species:noble:40`.
+2. Hanging by keys steps among the hang points in sight, and at the edge the tree turns 30
+   degrees. With each hang point's height and bearing (row 72) the marker goes round the
+   tree itself.
+3. The interface finds the hang points by trying numbers until 600 in a row are not placed
+   (today's trees have 286 and 525). The count is the scene's to tell; on that day
+   `seenPoints` in `src/ui/mount.ts` reads it.
+
+For Phase 4, with the finished interface:
+
+1. The "link copied" notice stands 3.2 s. At 1920 by 1080 on the build machine a frame can
+   take longer than that.
+2. The small grey text at 54 per cent reads 3.73 to 1 on the panel's head and 4.61 on its
+   foot over the fire of the approved living room; the contrast is read off pictures of the
+   real rooms at the five sizes.
+3. Whether a seen hint for the tree's keys is wanted. Today the keys are said once at the
+   focus and nothing is drawn for them but the marker.
