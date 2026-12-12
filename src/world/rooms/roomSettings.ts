@@ -117,13 +117,13 @@ export const roomSettings = {
         down: [0.19, 0.155, 0.115] as Rgb,
       },
       fire: {
-        /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
-        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
-        /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
-/** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
+        /** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
         brickRoom: 0.12,
-                lowWithLampsOut: 0.08,
+        /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
+        lowWithLampsOut: 0.08,
+        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
         onBrick: 0.3,
+        /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
         colour: [1.5, 0.5, 0.12] as Rgb,
@@ -166,8 +166,8 @@ export const roomSettings = {
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.07, 0.024, 0.011] as Rgb,
-      rug: [0.26, 0.15, 0.125] as Rgb,
-      rugBlue: [0.08, 0.1, 0.17] as Rgb,
+      rug: [0.25, 0.125, 0.095] as Rgb,
+      rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
       linen: [0.36, 0.32, 0.27] as Rgb,
     },
