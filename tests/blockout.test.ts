@@ -4,7 +4,8 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { firstDesign, repairDesign } from '../src/app/design';
 import { growTree } from '../src/world/tree/grow';
-import { BLOCKOUT_STANDINS, createBlockout, FIRST_VIEW_ASPECT, firstViewCamera, inFrame, roomLevel } from '../src/scenes/blockout';
+import { BLOCKOUT_STANDINS, createBlockout, FIRST_VIEW_ASPECT, firstViewCamera, heroFrame, inFrame, roomLevel } from '../src/scenes/blockout';
+import { placeInFrame } from '../src/scenes/framing';
 import { strandBulbs } from '../src/scenes/trees';
 import { layNamedGarland, topperBox } from '../src/world/trim/standin';
 
@@ -153,7 +154,8 @@ describe('the blockout, dressed', () => {
     for (const h of cat.heightsFt) {
       const tree = growTree(first.species, h, config.seed);
       for (const t of cat.toppers) {
-        const top = inFrame(firstViewCamera(tree.height), FIRST_VIEW_ASPECT, [0, topperBox(tree, t, 'Large').top, 0]);
+        // The hero frame, with the move the one eye asks for: without it a 7.5 ft tree's tallest topper would stand 0.013 under the top edge.
+        const top = placeInFrame(heroFrame(tree.height), FIRST_VIEW_ASPECT, [0, topperBox(tree, t, 'Large').top, 0]);
         expect(top.y, `${t}, ${h} ft`).toBeGreaterThan(0.03);
       }
     }
