@@ -251,14 +251,23 @@ Run with `node tools/ui-compare.mjs PL` (or the keys by name). Our page is held 
 shows that number, so each pair is at the same percent. Only the preloader is measured: the
 place, size, type and colour of each of its parts.
 
-| Pair | Window | Percent on the built page | Words under it | Parts that differ |
-| --- | --- | --- | --- | --- |
-| PL-A1 | 1920 by 1080 | 78 | Stoking the fire | 1 of 22 |
-| PL-A2 | 1920 by 1080 | 100 | Ready | 1 of 21 |
-| PL-A3 | 1194 by 834 | 78 | Stoking the fire | 1 of 22 |
-| PL-A4 | 834 by 1194 | 78 | Stoking the fire | 1 of 22 |
-| PL-A5 | 390 by 844 | 78 | Stoking the fire | 1 of 22 |
-| PL-laptop | 1440 by 900 | 78 | Stoking the fire | 1 of 22 |
+| Pair | Window | Percent on the built page | Words under it | Parts that differ, 2:10 AM | Parts that differ, read again 1:10 PM to 1:14 PM |
+| --- | --- | --- | --- | --- | --- |
+| PL-A1 | 1920 by 1080 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+| PL-A2 | 1920 by 1080 | 100 | Ready | 1 of 21 | 0 of 21 |
+| PL-A3 | 1194 by 834 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+| PL-A4 | 834 by 1194 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+| PL-A5 | 390 by 844 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+| PL-laptop | 1440 by 900 | 78 | Stoking the fire | 1 of 22 | 0 of 22 |
+
+The second reading (MEASURED Dec 12, 1:10 PM to 1:14 PM MT) is of the build of 008bf40's tree, where
+the preloader stands in the page from the first paint. PL-A1 was read on the build of 9fa4250 as
+well, at 1:12 PM MT: 0 of 22 there too. So the count is 0 on both builds today, and the standing
+form did not move it. Why the tool counted 1 at 2:10 AM and counts 0 now is UNKNOWN here. The
+tool's own line for the ground in the second reading, mean light of the whole picture, ours then
+approved: A1 27.2 and 27.0, A2 27.4 and 27.2, A3 29.9 and 29.4, A4 31.0 and 29.5, A5 31.5 and 32.4,
+the laptop 28.8 with no approved picture. Points 1 and 2 below are the reading of 2:10 AM and are
+left as they were written.
 
 The laptop has no approved picture: PL-laptop is our page beside the mock at that window.
 
