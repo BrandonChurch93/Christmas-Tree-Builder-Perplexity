@@ -130,6 +130,46 @@ describe('the picture of the tree as one stop for the keys', () => {
     expect(html).toMatch(/<div id="stage"><canvas id="view"><\/canvas><\/div>/);
   });
 
+  it('Move and Duplicate stop waiting at a change of the design or of the step, and say so', () => {
+    const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
+    const body = (name: string): string => {
+      const from = mount.indexOf(name);
+      expect(from).toBeGreaterThan(0);
+      return mount.slice(from, mount.indexOf('\n  }', from));
+    };
+    // Letting go is said by the live region, in the words of copy.ts.
+    const letGo = body('function letGo(): void {');
+    expect(letGo).toContain('if (!armed) return;');
+    expect(letGo).toContain('armed = null;');
+    expect(letGo).toContain("speak(was === 'move' ? copy.added.moveOff : copy.added.copyOff)");
+    expect(copy.added.moveOff).toBe('Move is off.');
+    expect(copy.added.copyOff).toBe('Duplicate is off.');
+    // Every change of the design comes through the store's one listener; the step changes in setStep; photo mode
+    // is opened in two places.
+    expect(body('const stop = store.subscribe(')).toContain('letGo();');
+    expect(body('function setStep(step: string): void {')).toContain('if (step !== host.view().step) letGo();');
+    const opens = mount.split('host.changeView({ photo: true, selected: null });');
+    expect(opens.length).toBe(3);
+    for (const before of opens.slice(0, 2)) expect(before.trimEnd().endsWith('letGo();')).toBe(true);
+    // The move itself and the copy itself let go before they change the design, so neither is said to be off.
+    const onPoint = body('function onPoint(at: number)');
+    for (const made of ['applyMove(d, armed.from, at, ctx);', 'applyHang(d, at, armed ? armed.like : brush, ctx);']) {
+      const at = onPoint.indexOf(made);
+      expect(at).toBeGreaterThan(0);
+      expect(onPoint.slice(at, onPoint.indexOf('commit(o)', at))).toContain('armed = null;');
+    }
+    // Turn, zoom, the lights switch, a chip that pages the panel and the sheet's handle change neither: none lets go.
+    const act = body('function act(el: HTMLElement): void {');
+    for (const name of ['zoom', 'lightsOut', 'sheet', 'family', 'full']) {
+      const from = act.indexOf(`case '${name}':`);
+      expect(from).toBeGreaterThan(0);
+      const arm = act.slice(from, act.indexOf('break;', from));
+      expect(arm).not.toContain('letGo');
+      expect(arm).not.toContain('armed = null');
+      expect(arm).not.toContain('commit(');
+    }
+  });
+
   it('plus and minus are the tree\'s with the picture in focus, as before', () => {
     const p = page(asTheInterface);
     expect(p.press('+', p.canvas)).toBe(true);

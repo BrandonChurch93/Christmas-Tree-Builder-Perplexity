@@ -967,9 +967,23 @@ export function mountUi(host: UiHost): Ui {
     return changed;
   }
 
+  /**
+   * Move or Duplicate stops waiting when something else is asked for: a change of the design or of the step. A click
+   * on a branch after that hangs what the panel shows, as the hint says again. Turn, zoom, the lights switch, a chip
+   * that only pages the panel and the sheet's handle change neither, and leave it waiting. Said, so a reader hears it.
+   */
+  function letGo(): void {
+    if (!armed) return;
+    const was = armed.kind;
+    armed = null;
+    speak(was === 'move' ? copy.added.moveOff : copy.added.copyOff);
+  }
+
   const stop = store.subscribe((design, kind) => {
     // A change from anywhere else ends a carry by keys: what it showed was made from the design before the change.
     keyCarry = null;
+    // The move itself and the copy itself have let go before they change the design: this is every other change.
+    letGo();
     host.play(design, kind === 'change' ? cause : kind === 'reset' ? 'theme' : 'edit');
     const active = document.activeElement as HTMLInputElement | null;
     if (active && active.type === 'range' && content.contains(active) && kind === 'change') drawSoft(active);
@@ -979,6 +993,7 @@ export function mountUi(host: UiHost): Ui {
   });
 
   function setStep(step: string): void {
+    if (step !== host.view().step) letGo();
     host.changeView({ step, photo: false });
     drawView();
   }
@@ -1183,7 +1198,10 @@ export function mountUi(host: UiHost): Ui {
       case 'next': {
         const next = cat.steps[cat.steps.indexOf(view.step) + 1];
         if (next) setStep(next);
-        else host.changeView({ photo: true, selected: null });
+        else {
+          letGo();
+          host.changeView({ photo: true, selected: null });
+        }
         drawView();
         if (next) content.querySelector<HTMLElement>('[data-a="next"]')?.focus({ preventScroll: true });
         else $('#btn-back').focus();
@@ -1200,6 +1218,7 @@ export function mountUi(host: UiHost): Ui {
         drawView();
         break;
       case 'photo':
+        letGo();
         host.changeView({ photo: true, selected: null });
         drawView();
         $('#btn-back').focus();

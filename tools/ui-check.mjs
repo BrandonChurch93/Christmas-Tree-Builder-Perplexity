@@ -1252,6 +1252,47 @@ async function carrySeen(how) {
       on.cursorAt === moved && carrying.focus.startsWith('canvas') && held.cursorAt !== null && held.cursorAt !== moved && same(d4, d2) && /Put back/.test(after3.said) && after3.selected === moved && off < 4 && after3.move === 'false',
       `marker on ${on.cursorAt}; Move by keys, focus on ${carrying.focus}, said "${carrying.said}"; carried to hang point ${held.cursorAt}; pressed ${after3.focus}; said "${after3.said}"; the design is ${same(d4, d2) ? 'the same' : 'changed'} (${shown} ornaments), selected ${after3.selected}, the ring ${Number.isFinite(off) ? `${off.toFixed(1)} px from where it hung` : 'not shown'}, Move ${after3.move}`,
     );
+
+    // 4. Move waits through a control that changes neither the design nor the step (the lights switch), and lets go at
+    // one that changes the design (a colour for the selected ornament) and at one that changes the step. Said each time.
+    const more = () =>
+      page.evaluate(() => ({
+        hint: document.getElementById('hint-t')?.textContent ?? '',
+        step: window.__CTB.info().view.step,
+        colours: window.__CTB.info().design.ornaments.map((o) => `${o.at}:${o.colour}`).join(' '),
+      }));
+    if ((await now()).selected !== moved) {
+      await press(await placeOf(moved));
+      await settle(500);
+    }
+    await pressOn('#marker [data-a="sel-move"]');
+    const armed4 = { ...(await now()), ...(await more()) };
+    await pressOn('#hud-tr [data-a="lightsOut"]');
+    const dark = await now();
+    await pressOn('#hud-tr [data-a="lightsOut"]');
+    await page.evaluate(() => (document.getElementById('say').textContent = ''));
+    await pressOn('#content [data-a="brush-colour"]:not(.on)');
+    const d5 = await ats();
+    const tinted = { ...(await now()), ...(await more()) };
+    check(
+      `${name}: Move waits through the lights switch, and a colour picked for the selected ornament lets it go: the ornament stays where it hangs in its new colour, the hint is the step's again and the page says so`,
+      armed4.move === 'true' && dark.move === 'true' && same(d5, d2) && tinted.colours !== armed4.colours && tinted.move === 'false' && tinted.selected === moved && tinted.hint !== armed4.hint && tinted.said === 'Move is off.',
+      `Move pressed (${armed4.move}), hint "${armed4.hint}"; after the lights switch Move ${dark.move}; pressed ${tinted.focus}; the colours ${tinted.colours !== armed4.colours ? 'changed' : 'did not change'}, ${d5.length} ornaments, the ornament on ${moved}; Move ${tinted.move}, hint "${tinted.hint}", said "${tinted.said}"`,
+    );
+    await pressOn('#marker [data-a="sel-move"]');
+    const armed5 = await now();
+    await page.evaluate(() => (document.getElementById('say').textContent = ''));
+    await pressOn('#rail [data-a="step"]:not([data-v="Ornaments"])');
+    await settle(500);
+    const stepped = { ...(await now()), ...(await more()) };
+    const spot = await bare((await freeSpots(6, byTouch ? 30 : 90)).filter((p) => p.at !== moved));
+    if (spot) await press(spot);
+    const d6 = await ats();
+    check(
+      `${name}: Move, then another step opened, lets Move go and the page says so; a press on a branch after that moves nothing`,
+      armed5.move === 'true' && stepped.step !== 'Ornaments' && stepped.move === 'false' && stepped.said === 'Move is off.' && !!spot && same(d6, d2) && d6.includes(moved),
+      `Move pressed (${armed5.move}); opened ${stepped.step}; Move ${stepped.move}, said "${stepped.said}"; pressed hang point ${spot ? spot.at : 'none'}: ${d6.length} ornaments, the ornament ${d6.includes(moved) ? `still on ${moved}` : `gone from ${moved}`}`,
+    );
     check(`${name}: the page raised no error`, errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (err) {
     check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);

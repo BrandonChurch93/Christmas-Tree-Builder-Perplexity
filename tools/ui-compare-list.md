@@ -216,7 +216,11 @@ Equal parts: 41 of 44 (TP5), 37 of 42 (TP6), 16 of 24 (TP7).
 
 ## Since the rulings of 10:46 PM MT (MEASURED Dec 11, 11:01 PM to Dec 12, 12:30 AM MT)
 
-1. The look's name in photo mode, mended in 38cd5c2 and read on its build at 11:01 and
+1. REPLACED for the desktop and the laptop in Wide by the mend of 3:39 AM MT and the ruling
+   of 3:50 AM MT (6b37f8f, see "The three largest left at the desktop", item 1): there the
+   name stands inside the guide, 109.3 px right and 4 px up on the desktop. What follows is
+   the reading of that night, kept as it was read.
+   The look's name in photo mode, mended in 38cd5c2 and read on its build at 11:01 and
    11:07 PM MT: UI-D12 at 112, 880.4 and UI-TL6 at 84, 647.4, both 0, 0 px off the approved
    place; UI-TP7 at 35.1, 975.2, equal; UI-P11 326 by 49 at 32, 647.6 against 644.6, 3 px
    low (the half rem ruled to stand). The caption check reads 0, 0 px off at the desktop,
@@ -575,6 +579,9 @@ For Phase 4, with the finished interface:
    last tapped drawn as hovered until the next tap. In the rail, on a tile, a chip and a
    segment that control is the selected one, so nothing shows; on an icon button (undo,
    redo, photo) and a foot button it can. Not read on a real phone.
-5. Whether a press on a control that changes the design or the step should let an armed
-   Move go, while turn, zoom and the sheet's grab do not. Today Move waits until a branch,
-   Escape or Move again.
+5. DONE in Phase 4 (a), Dec 12, 9:35 AM MT. Move and Duplicate stop waiting at any change
+   of the design (a colour for the selected ornament, a look, a slider, undo, redo) and at
+   a change of the step or into photo mode; the page says "Move is off." or "Duplicate is
+   off." Turn, zoom, the lights switch, a chip that only pages the panel and the sheet's
+   handle leave it waiting, as do a branch, Escape and Move again as before. Check line:
+   `node tools/ui-check.mjs --carry pointer` and `--carry touch`, readings 4 and 5.
