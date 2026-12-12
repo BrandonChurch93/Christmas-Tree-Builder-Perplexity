@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "51bfe1b3fad699926efac057751ed88a22c5ba69e65e579f388db7c2d30a3e11",
+   "standInHash": "d8cbffded3a9f1d011eb922c3379a885fc465ab8718e9b99dedc59289b3748ce",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "37f4c23fad8f3f0051ce21a66e76b8554d00f59d345e3dff11ae20a90482cc87",
+   "standInHash": "c6f72576ea7486a88e89ac0ece48a40411615a7e2690c7c448238ed737e4c5f3",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {
@@ -1451,8 +1451,8 @@
    "files": [
     "src/film/interfaceCues.ts"
    ],
-   "standInHash": "a71d5aea2c54c9f40af30f3257696cda07dbd9296c3f60c36dd3dd8cbf359df6",
-   "note": "The cues are read into what the interface should show at each frame; the interface itself is not drawn in the film yet."
+   "standInHash": "fd98fe33ff34adec425ba43cf99f65ad4109d80850fa5528a77f6c18611e7b88",
+   "note": "The cues are read into what the interface shows at each frame; the interface is drawn over the film from that reading by src/ui/film.ts."
   },
   {
    "id": "film-end-card",
@@ -1463,8 +1463,8 @@
    "files": [
     "src/scenes/endCard.ts"
    ],
-   "standInHash": "453894b733a61ef52e0c4124497923b0f682dbba364cf99a537d0e7a463937e2",
-   "note": "The card of Film Draft 02 over the whole frame in the plane of focus: dark ground, the small gold line, the title in the display face, the rule and the line under it. Not drawn yet: the soft lights behind the title, the glint through the words, the rule drawing itself in."
+   "standInHash": "5e315da1aa85077169d7eba954888d2a843ea17ac7e904a6841377aa3bff1658",
+   "note": "The card of Film Draft 02 over the whole frame in the plane of focus, drawn from the seconds since it began to land: dark ground and swelling glow, the draft's 44 soft lights drifting and twinkling behind the words, the small gold line, the title in the display face with one glint through it, the rule drawing itself out with a spark at each end, the line under it. Still a stand-in: the lights are the draft's flat discs, not the tree's own bulbs out of focus."
   },
   {
    "id": "film-loop",
@@ -1475,8 +1475,8 @@
    "files": [
     "src/film/loop.ts"
    ],
-   "standInHash": "79abcee6b615c5145cde932015e7d437f1079f9051348ac2ea5891b26a160a4a",
-   "note": "The path of the loop only: the tree turns once in four bars before a still camera; no command draws it yet."
+   "standInHash": "2434607b84a2a03582f61fbf3db053526fdfe1fe50ba0bb59f3b23374ec29cd3",
+   "note": "The path of the loop: the tree turns once in four bars before a still camera. Drawn by npm run animatic -- --loop."
   }
  ]
 }

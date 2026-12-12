@@ -66,6 +66,8 @@ export interface FilmLook {
   heldAt: number | null;
   /** The end title, 0 (not shown) to 1 (landed). */
   card: number;
+  /** Seconds since the end title began to land: the time its lights, its glint and its rule are drawn at. 0 before. */
+  cardSeconds: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -136,6 +138,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     turn: 0,
     heldAt: null,
     card: 0,
+    cardSeconds: 0,
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -285,6 +288,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         // The title lands over the first beat and a half; picture fades out from the second cue to the last frame.
         look.room = s20.room ?? config.defaults.room;
         look.card = smooth(local / (1.5 * beat));
+        look.cardSeconds = Math.max(0, local);
         look.dark = ageOf(1) >= 0 ? smooth(ageOf(1) / Math.max(1e-6, gapAfter(1) - 1 / fps)) : 0;
       }
       break;
