@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { drapeDeep, drapesOf, onWallOf } from './drapes';
-import { fromTrunk, NO_REACH, ROOM_SIZE, roomTurn, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { layFieldstone, type FaceRule } from './fieldstone';
@@ -495,6 +495,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const t = WALL_THICKNESS;
   const far = set.beyondFront;
   const group = new THREE.Group();
+  // A study tool may leave a wall out as the film does for a lens outside it (tools/room-views.mjs, the views' hide).
+  if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_GROUP?: unknown }).__CTB_ROOM_GROUP = group;
   group.name = `room ${plan.id}`;
   group.userData = { part: 'room', room: plan.id };
   turnGroup(group, plan);
@@ -933,9 +935,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   };
 
-  // The shell on the plan's own pieces; the floor, the ceiling and the side walls go on past the open front.
-  // The built room keeps the room's own pieces and its own way past the front until its shell follows row 50.
-  for (const p of wallPieces(plan, NO_REACH)) {
+  // The shell on the plan's own pieces, by the same names. The floor, the ceiling and the side walls go on past the
+  // open front by the room's own measure (beyondFront, no less than the shell's reach of row 50, and closed by a
+  // front wall behind every lens), and the floor, the ceiling and the back wall go on under the left wall's line by
+  // the shell's reach, for the lenses the film sets outside that wall. What is added has no place of its own on the
+  // light sheets: it takes the baked light of the nearest edge of the piece it lengthens.
+  for (const p of wallPieces(plan, { front: 0, left: SHELL_REACH.left })) {
     const g = piece(p.name);
     if (p.name === 'floor' || p.name === 'ceiling') {
       box(g, p.name === 'floor' ? 'floor' : 'ceiling', [p.size[0], p.size[1], p.size[2] + far], [p.at[0], p.at[1], p.at[2] + far / 2]);
@@ -946,7 +951,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
     }
   }
-  span(piece('front wall'), 'plaster', [0, 0, depth + far], [width, height, depth + far + t]);
+  span(piece('front wall'), 'plaster', [-SHELL_REACH.left, 0, depth + far], [width, height, depth + far + t]);
 
   // The window: the night outside on a sheet a little way out, the frame and its bars, the falling snow.
   let snow: THREE.Mesh | null = null;

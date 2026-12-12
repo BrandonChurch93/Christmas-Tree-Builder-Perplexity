@@ -1,9 +1,13 @@
 // The shell's reach (row 50 of kit/REQUESTS.md): the floor, the ceiling and the walls run on past the room itself,
 // so that a lens that stands where the cut puts it, outside the room, does not see the shell end.
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { inWorld, NO_REACH, ROOM_PLANS, ROOM_SIZE, SHELL_REACH, WALL_THICKNESS, wallPieces, type WallPiece } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { between, openedFor } from '../src/scenes/walls';
+import { buildLivingRoom } from '../src/world/rooms/living';
+import { lightSheet } from '../src/world/rooms/lightSheet';
+import { roomSettings } from '../src/world/rooms/roomSettings';
 
 // What the film builder measured for every lens on the plan: the farthest past the open front (8.02 m deep, S03
 // frame 359), the farthest outside the left wall's line (S03 frame 252), how deep the farthest lens of each room
@@ -122,5 +126,55 @@ describe("the shell's reach past the room", () => {
     const floor = wallPieces(plan).find((q) => q.name === 'floor')!;
     expect(-FARTHEST_OUTSIDE_LEFT - lo(floor, 0)).toBeGreaterThanOrEqual(SPARE - 1e-9);
     expect(hi(floor, 2) - (depth + FARTHEST_PAST_FRONT)).toBeGreaterThanOrEqual(SPARE);
+  });
+
+  it('holds in the built room too: the same names, the floor, the ceiling and the back wall under the left wall\'s line, all of it past every lens', () => {
+    const plan = ROOM_PLANS.living;
+    const room = buildLivingRoom(plan);
+    const far = roomSettings.living.beyondFront;
+    expect(far).toBeGreaterThanOrEqual(SHELL_REACH.front);
+    // A piece's reach in the plan's own measure: the corners of its meshes as they are built (from the trunk, before
+    // the room is turned about it), set back to the plan's corner.
+    const trunk = [plan.tree[0], 0, plan.tree[1]];
+    const reachOf = (name: string): { lo: number[]; hi: number[] } => {
+      const g = room.group.getObjectByName(`${name} (stand-in)`);
+      expect(g, name).toBeDefined();
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      g!.traverse((o) => {
+        const at = (o as THREE.Mesh).geometry?.getAttribute('position');
+        if (!at) return;
+        for (let i = 0; i < at.count; i++) for (let k = 0; k < 3; k++) {
+          const v = at.array[i * 3 + k]! + trunk[k]!;
+          if (v < lo[k]!) lo[k] = v;
+          if (v > hi[k]!) hi[k] = v;
+        }
+      });
+      return { lo, hi };
+    };
+    for (const p of wallPieces(plan)) expect(room.group.getObjectByName(`${p.name} (stand-in)`), p.name).toBeDefined();
+    for (const name of ['floor', 'ceiling']) {
+      const r = reachOf(name);
+      expect(r.lo[0], name).toBeCloseTo(-SHELL_REACH.left, 5);
+      expect(r.hi[0], name).toBeCloseTo(width, 5);
+      expect(r.lo[2], name).toBeCloseTo(0, 5);
+      expect(r.hi[2], name).toBeCloseTo(depth + far, 5);
+      expect(r.hi[2], name).toBeGreaterThanOrEqual(DEEPEST_LENS.living + SPARE);
+      expect(-r.lo[0]!, name).toBeGreaterThanOrEqual(FARTHEST_OUTSIDE_LEFT + SPARE);
+    }
+    for (const name of ['left wall', 'right wall']) {
+      const r = reachOf(name);
+      expect(r.hi[2], name).toBeCloseTo(depth + far, 5);
+      expect(r.hi[1], name).toBeCloseTo(height, 5);
+    }
+    // The back wall goes on under the left wall's line, and so does the wall that closes the room behind the lenses.
+    const back = wallPieces(plan).filter((p) => p.name.startsWith('back wall'));
+    expect(Math.min(...back.map((p) => reachOf(p.name).lo[0]!))).toBeCloseTo(-SHELL_REACH.left, 5);
+    const front = reachOf('front wall');
+    expect(front.lo[0]).toBeCloseTo(-SHELL_REACH.left, 5);
+    expect(front.lo[2]).toBeCloseTo(depth + far, 5);
+    // What is added lies outside the room's own size, so it has no place on the light sheets and none is made for it.
+    expect(lightSheet(plan).regions.length).toBe(20);
+    room.dispose();
   });
 });
