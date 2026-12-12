@@ -208,6 +208,24 @@ export const SHOOT_ROUND_TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sk
   return { ...v, id: `shoot-${lamp}-${lens}-${t}-${make}-${size}`, lamp, study: `${v.study}.only.${t}`, note: `${v.note}, the ${t} alone` };
 }));
 
+/**
+ * The hand over from one make of needles to the next (asked for with --only shoot-hand): the same shoot through the
+ * three lenses of shoot-level, under the lamp above it and the lamp past its tip, at the size where a needle is as
+ * wide as the look settings say lighter needles give way to thin ones, drawn as each of the two, and at the size
+ * where thin needles give way to the far shoot, drawn as each of those two. The sizes are worked out from the look
+ * settings' own numbers, so a moved switch size moves the pictures with it. look:nearfar -- --hand reads the pairs.
+ */
+const HAND = (() => {
+  const text = readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8');
+  const num = (name) => Number(new RegExp(`\\b${name}:\\s*([0-9.]+)`).exec(text)?.[1]);
+  // Rows of a picture through the shoot-level lens (10 degrees, 0.7 m off) in which a needle is so many points wide.
+  const rows = (px) => Math.round((px * 2 * 0.7 * Math.tan((5 * Math.PI) / 180)) / num('needleWidth'));
+  return [{ at: num('midAbovePx'), rows: rows(num('midAbovePx')), makes: ['lighter', 'thin'] }, { at: num('cardBelowPx'), rows: rows(num('cardBelowPx')), makes: ['thin', 'far'] }];
+})();
+export const SHOOT_HAND_VIEWS = ['above', 'tip'].flatMap((lamp) => [['level', 0, 0.7], ['over20', 0.2394, 0.6578], ['under20', -0.2394, 0.6578]].flatMap(([lens, y, z]) => HAND.flatMap((h, k) => h.makes.map((make) => (
+  { id: `shoot-${lamp}-${lens}-hand${k + 1}-${make}`, shoot: true, scene: true, hand: h.at, size: [h.rows * 2, h.rows], study: `shoot.${lamp}.${make}`, camera: cam([0, y, z], [0, 0, 0], 10), note: `${make === 'far' ? 'a far shoot' : `${make} needles`} where a needle is ${h.at} points wide, the lens ${lens}` }
+)))));
+
 /** The parts of the needles' light, each drawn by itself on both trees (asked for with --only terms): look:crown reads them. */
 export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap((t) => [
   { id: `tree-${t}`, key: 'T1', size: [896, 1200], study: `tree.only.${t}`, note: `6 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
@@ -284,7 +302,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
+  const wanted = only?.includes('shoot-hand') ? SHOOT_HAND_VIEWS : only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
     const first = await firstBallCamera(arg('look', 'fraser'));
     const found = first.found;
