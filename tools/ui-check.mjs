@@ -1928,6 +1928,9 @@ const SLOW_LINE = { down: 200000, up: 93750, latency: 150 };
 const SLOW_STAND_MS = 100;
 // Text files go over the line gzipped in the packed case, as the host sends them. The faces are packed already.
 const SLOW_PACKED = new Set(['.html', '.js', '.css', '.json', '.svg']);
+// On the address of the real room each light sheet is held this long before it is let on to the line, so the light
+// comes after the faces and the first frames: a page that does not wait for it shows a number past its mark.
+const SLOW_LIGHT_HOLD_MS = 8000;
 
 async function slowSeen(names, cases, room = false) {
   const { chromium } = await import('playwright');
@@ -1989,6 +1992,14 @@ async function slowSeen(names, cases, room = false) {
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Network.enable');
         await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: SLOW_LINE.latency, downloadThroughput: SLOW_LINE.down, uploadThroughput: SLOW_LINE.up });
+        if (room) await page.route(/living-light-[^/]*\.png$/, async (route) => { await new Promise((ok) => setTimeout(ok, SLOW_LIGHT_HOLD_MS)); await route.continue().catch(() => null); });
+        // Every light sheet the page asks for, and whether it has ended: one still on its way when the preloader has
+        // gone is in no list the page keeps.
+        const lights = [];
+        page.on('request', (r) => { if (/living-light-[^/]*\.png$/.test(r.url())) lights.push({ r, ended: false }); });
+        const ended = (r) => { const l = lights.find((x) => x.r === r); if (l) l.ended = true; };
+        page.on('requestfinished', ended);
+        page.on('requestfailed', ended);
         await page.addInitScript(() => {
           const log = [];
           let last = '';
@@ -2051,6 +2062,7 @@ async function slowSeen(names, cases, room = false) {
           try { gone = await page.evaluate(() => { const log = window.__SLOW?.log ?? []; return log.length > 0 && log[log.length - 1].gone; }); } catch { gone = false; }
         }
         await going;
+        const onWay = lights.filter((l) => !l.ended).length;
         let res = null;
         try {
           res = await page.evaluate(() => ({
@@ -2111,6 +2123,7 @@ async function slowSeen(names, cases, room = false) {
         const lightIn = sheets.length ? Math.max(...sheets.map((f) => f.end)) : -Infinity;
         const past = [];
         let high = -1;
+        if (onWay > 0 && sets.some((f) => Number(f.pct) > MARK.faces)) past.push(`${onWay} of ${lights.length} light sheets still on their way when the preloader had gone, and a number past ${MARK.faces} was set`);
         for (const f of sets) {
           const n = Number(f.pct);
           if (!Number.isFinite(n)) { past.push(`${ms(f.t)}: "${f.pct}" is no number`); continue; }
@@ -2138,7 +2151,7 @@ async function slowSeen(names, cases, room = false) {
         check(
           `${name}, ${packed ? 'packed' : 'not packed'}: no number is set past a reached mark, the bulbs, the star and the line are the number's own, no bulb is lit before its ${BULB} ms from the script's end, and the preloader goes only from 100 and the ready word`,
           sets.length > 0 && past.length === 0 && whole && Number.isFinite(BULB) && Object.keys(MARK).length === 5,
-          `${at}: ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${sheets.length} light sheets asked for${sheets.length ? `, the last ended ${ms(lightIn)}` : ''}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
+          `${at}: ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${lights.length} light sheets asked for${sheets.length ? ` and held ${SLOW_LIGHT_HOLD_MS} ms each, the last ended ${ms(lightIn)}, the first number past ${MARK.faces} set ${ms(sets.find((f) => Number(f.pct) > MARK.faces)?.t)}` : ''}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
         );
         check(`${name}, ${packed ? 'packed' : 'not packed'}: no page error under the slowed line`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? ` (${errors[0].slice(0, 160)})` : ''}`);
       }
