@@ -14,6 +14,8 @@
 //          the slow trend (the mean of the rows within 7.5 percent of the band's height either way), as the root
 //          mean square over the band's mean brightness. A measure, not a gate. It moves with the lamps.
 // tone     the 5, 25, 50, 75, 95 and 99 percent of brightness in a fixed centre band of each tree.
+// crown tone  the same five places and the 99 percent, over the places of crown alone in the lamp side box and the
+//          far side box, with the share of each box that is crown. The tone lines of those boxes count paper too.
 // colour   on the lamp's side of the crown (the lamp side box of the tone lines, but only its places of crown, since
 //          that box holds paper too): their brightness at the middle and at 95 percent, the mean colour of the middle
 //          tenth of them by brightness and of the brightest twentieth, each with red over green and blue over green;
@@ -164,6 +166,21 @@ try {
       out.push(`tone   ${name}  ${[5, 25, 50, 75, 95].map((p) => percentile(v, p).toFixed(1)).join(' / ')} at 5 25 50 75 95 percent; 99 percent ${percentile(v, 99).toFixed(1)}  (box ${box.join(' ')})`);
     }
 
+    // The same five places of brightness, over the places of crown in the box alone (lit, and greener than the paper
+    // beside the tree, the rule the colour line has), with the share of the box that is crown. The tone line above
+    // counts the paper in its box too; this one does not.
+    function crownToneOf(name, half, box) {
+      const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
+      const paper = [];
+      for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = half + 6; x < half + 40; x += 2) { const p = at(x, y); paper.push(p[1] - p[2]); }
+      const paperGreen = median(paper);
+      const v = [];
+      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); if (p[1] - p[2] > paperGreen + 5 && (p[0] + p[1] + p[2]) / 3 > 26) v.push(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]); }
+      v.sort((a, b) => a - b);
+      const share = v.length / Math.max(1, (x1 - x0) * (y1 - y0));
+      out.push(`crown tone ${name}  ${[5, 25, 50, 75, 95].map((q) => percentile(v, q).toFixed(1)).join(' / ')} at 5 25 50 75 95 percent; 99 percent ${percentile(v, 99).toFixed(1)}; crown is ${(share * 100).toFixed(0)} percent of the box  (box ${box.join(' ')})`);
+    }
+
     function tiersOf(name, box) {
       const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
       const rows = [];
@@ -257,6 +274,10 @@ try {
     toneOf('T1   far side ', [430, 380, 530, 700]);
     toneOf('ours lamp side', [1030, 380, 1130, 700]);
     toneOf('ours far side ', [1230, 380, 1330, 700]);
+    crownToneOf('T1   lamp side', 0, [230, 380, 330, 700]);
+    crownToneOf('T1   far side ', 0, [430, 380, 530, 700]);
+    crownToneOf('ours lamp side', half + 2, [1030, 380, 1130, 700]);
+    crownToneOf('ours far side ', half + 2, [1230, 380, 1330, 700]);
     colourOf('T1  ', 0, [230, 380, 330, 700], [221, 320, 591, 788]);
     colourOf('ours', half + 2, [1030, 380, 1130, 700], [1021, 320, 1391, 788]);
     palestOf('T1  ', [221, 320, 591, 788]);

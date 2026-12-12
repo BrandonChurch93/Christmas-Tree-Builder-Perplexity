@@ -61,15 +61,27 @@ const PICTURES = [
   { key: 'UI-TP5', size: TABLET_TALL, mock: 's=base', theme: CLASSIC, step: 'Base', press: ['Wood Crate'] },
   { key: 'UI-TP6', size: TABLET_TALL, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
   { key: 'UI-TP7', size: TABLET_TALL, mock: 's=photo', theme: CLASSIC, step: 'Photo', press: [] },
+  // The preloader (PL-A1 to PL-A5): our page held at the share the approved picture shows (?loader=, 78 and for the
+  // ready one 100), beside the mock's preloader at the same share. Only the preloader itself is measured. The approved
+  // set has no picture of the laptop: PL-laptop is the mock at the laptop's window, named so.
+  { key: 'PL-A1', size: DESKTOP, mock: 's=loading&p=78', loader: 78 },
+  { key: 'PL-A2', size: DESKTOP, mock: 's=loading&p=100', loader: 100 },
+  { key: 'PL-A3', size: TABLET_WIDE, mock: 's=loading&p=78', loader: 78 },
+  { key: 'PL-A4', size: TABLET_TALL, mock: 's=loading&p=78', loader: 78 },
+  { key: 'PL-A5', size: PHONE, mock: 's=loading&p=78', loader: 78 },
+  { key: 'PL-laptop', size: LAPTOP, mock: 's=loading&p=78', loader: 78 },
 ];
+// With no key every picture of the interface is compared. The preloader pairs run when named, or all six with the word PL.
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const list = wanted.length ? PICTURES.filter((p) => wanted.includes(p.key)) : PICTURES;
+const list = wanted.length ? PICTURES.filter((p) => wanted.includes(p.key) || (wanted.includes('PL') && p.loader !== undefined)) : PICTURES.filter((p) => p.loader === undefined);
 const out = join(root, 'out', 'work', 'ui', 'compare');
 await mkdir(out, { recursive: true });
 
 /** In either page: the box, type and colours of the first piece in sight for every id, class and named place. */
-function measure() {
-  const app = document.getElementById('app');
+function measure(scope) {
+  const host = document.getElementById('app');
+  // The whole interface, or with `scope` only what lies inside that piece of it (the preloader).
+  const app = scope ? document.querySelector(scope) : host;
   const seen = (el) => {
     if (!el) return false;
     const r = el.getBoundingClientRect();
@@ -84,7 +96,9 @@ function measure() {
   };
   const out = {};
   const named = ['#panel', '.p-head h1', '#meta', '#rail', '#rail button', '#rail button.on', '#rail button svg', '#content', '#content .sec-h', '#content .sec-h h2', '#content .sec-h button', '#content .tiles', '#content .tiles > *', '#content .tiles > * + *', '#content .sw > *', '#content .seg', '#content .seg button', '#content .sw button', '#content .fin button', '#content input[type="range"]', '#content .chips button', '.mk-bar', '.mk-bar button', '.mk-tag', '#marker .ring', '.hud .pill', '.hud .ib', '.hud .ib svg', '#hud-tl', '#hud-tr', '#hud-bl', '#hud-br', '#hint', '#btn-out', '#stats', '#photo .cap', '#frames', '#frames button', '#btn-back', '.grab'];
-  for (const sel of named) {
+  // Inside the preloader: its pieces that have no class of their own, the bulbs that are lit and the one at the head.
+  const inScope = ['h1', '.pct small', '.strand > svg', '.bulb.on', '.bulb.head', '.bulb i', '.bulb.on i', '.star', '.star.on'];
+  for (const sel of scope ? inScope : named) {
     const all = [...app.querySelectorAll(sel)].filter(seen);
     if (all.length) out[sel] = one(all[0], all.length);
   }
@@ -98,7 +112,7 @@ function measure() {
   }
   // The share of the window the picture keeps above a sheet, and the tree where the page can say it.
   const panel = document.getElementById('panel');
-  const info = { window: [innerWidth, innerHeight], layout: app.dataset.layout, state: app.dataset.state, sheetTop: panel ? Math.round(panel.getBoundingClientRect().top) : null };
+  const info = { window: [innerWidth, innerHeight], layout: host.dataset.layout, state: host.dataset.state, sheetTop: panel ? Math.round(panel.getBoundingClientRect().top) : null };
   return { parts: out, info };
 }
 
@@ -173,9 +187,36 @@ try {
       [png.toString('base64'), box.x],
     );
   };
+  const base = page.url();
+  let held = false;
   for (const p of list) {
     const [width, height] = p.size;
     await page.setViewportSize({ width, height });
+    if (p.loader !== undefined) {
+      // The preloader held at the approved picture's share, its changes of colour and light ended, beside the mock's.
+      await page.goto(`${base}&loader=${p.loader}`, { waitUntil: 'load' });
+      held = true;
+      await page.waitForFunction((n) => document.getElementById('pct')?.textContent === String(n), p.loader, { timeout: 120000 });
+      await page.addStyleTag({ content: '#loader *{transition:none !important}' });
+      await page.waitForTimeout(800);
+      const ours = await page.evaluate(measure, '#loader');
+      await page.screenshot({ path: join(out, `${p.key}-ours.jpg`), type: 'jpeg', quality: 88 });
+      await mock.setViewportSize({ width, height });
+      await mock.goto(`http://mock.test/mock/index.html?${p.mock}&i=1`, { waitUntil: 'load' });
+      await mock.waitForFunction(() => window.__ready === true, null, { timeout: 20000 }).catch(() => console.log(`${p.key}: the mock did not say it was ready`));
+      await mock.addStyleTag({ content: '#loader *{transition:none !important}' });
+      await mock.waitForTimeout(700);
+      const theirs = await mock.evaluate(measure, '#loader');
+      await mock.screenshot({ path: join(out, `${p.key}-mock.jpg`), type: 'jpeg', quality: 80 });
+      rows.push({ key: p.key, size: p.size, ours, mock: theirs });
+      continue;
+    }
+    if (held) {
+      // Back from a held preloader to the page as it opens.
+      await page.goto(base, { waitUntil: 'load' });
+      await page.waitForFunction(() => !!window.__CTB && !document.getElementById('loader'), null, { timeout: 120000 });
+      held = false;
+    }
     await page.waitForTimeout(500);
     if (await page.evaluate(() => document.getElementById('app').dataset.state === 'photo')) await page.click('#btn-back');
     // The look of the approved picture first, so every pair starts from the same design.
