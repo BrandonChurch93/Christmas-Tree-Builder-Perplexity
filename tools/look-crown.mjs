@@ -46,6 +46,12 @@
 //          grain: with it, how broad the lit patches draw (a place's breadth is the widest disc that covers it and
 //          lies wholly in its patch), how many lit patches a fifth holds and how large, and how broad the crown
 //          draws against the paper in the two top fifths, where single shoots stand free. In px of the picture read.
+// close    asked for by itself with --close spray[,twig,m1] [--lit 100]: the needles' own colour in a close view,
+//          the approved picture of that view and ours, each off its own file. A place is a needle's when its green
+//          stands over its red by 6 of 255 or more, it is not bluer than green and its brightness is 20 or over.
+//          Brightness at the middle and at 95 percent; emerald as a share of those places; the colour, hue, red over
+//          green and blue over green of all of them, of the lit ones, of the middle tenth by brightness, of the
+//          brightest quarter and of the brightest twentieth.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -57,7 +63,78 @@ const arg = (name, fallback) => {
 };
 const view = arg('view', 'tree');
 const file = arg('file', join(root, 'out', 'work', 'look', 'compare', `${view}-beside-T1.jpg`));
-if (!existsSync(file)) { console.error(`look:crown: no picture at ${file} (npm run look:views and look:compare first)`); process.exit(1); }
+if (!process.argv.includes('--close') && !existsSync(file)) { console.error(`look:crown: no picture at ${file} (npm run look:views and look:compare first)`); process.exit(1); }
+
+if (process.argv.includes('--close')) {
+  // The needles' own colour in a close view, ours beside its approved picture, each read off its own file at its own
+  // size (the approved JPEG, ours as look:views wrote it), not off the compare picture.
+  const { VIEWS } = await import('./look-views.mjs');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const id of arg('close', '').split(',')) {
+      const v = VIEWS.find((q) => q.id === id);
+      const ours = join(root, 'out', 'work', 'look', 'views', `${id}.png`);
+      if (!v || !existsSync(ours)) { console.log(`close ${id}: no such view or no picture yet (npm run look:views -- --only ${id})`); continue; }
+      const approved = join(root, 'references', 'approved', `${v.key}.jpg`);
+      const lines = await page.evaluate(async ({ a, b, key, id, litOver }) => {
+        const load = (from) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = from; });
+        const hue = ([r, g, bl]) => {
+          const hi = Math.max(r, g, bl);
+          const lo = Math.min(r, g, bl);
+          if (hi - lo < 1e-9) return 0;
+          const at = hi === r ? ((g - bl) / (hi - lo)) % 6 : hi === g ? (bl - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4;
+          return (at * 60 + 360) % 360;
+        };
+        const out = [];
+        for (const [name, src] of [[`approved ${key}`, a], [`ours ${id}`, b]]) {
+          const img = await load(src);
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const g = c.getContext('2d');
+          g.drawImage(img, 0, 0);
+          const px = g.getImageData(0, 0, c.width, c.height).data;
+          const list = [];
+          let bluer = 0;
+          for (let o = 0; o < px.length; o += 4) {
+            const p = [px[o], px[o + 1], px[o + 2]];
+            if (p[1] < p[0] + 6 || (p[0] + p[1] + p[2]) / 3 < 20) continue;
+            if (p[2] > p[1]) { bluer += 1; continue; }
+            list.push([(p[0] + p[1] + p[2]) / 3, p[0], p[1], p[2]]);
+          }
+          if (list.length < 100) { out.push(`close ${name}: no needles found`); continue; }
+          list.sort((x, y) => x[0] - y[0]);
+          const meanOf = (from, to) => {
+            const m = [0, 0, 0];
+            const i0 = Math.floor(list.length * from);
+            const i1 = Math.max(i0 + 1, Math.floor(list.length * to));
+            for (let i = i0; i < i1; i += 1) for (let k = 0; k < 3; k += 1) m[k] += list[i][k + 1];
+            return m.map((q) => q / (i1 - i0));
+          };
+          const tell = (m) => `${m.map((q) => q.toFixed(0)).join(' ')}, hue ${hue(m).toFixed(1)} deg, red over green ${(m[0] / m[1]).toFixed(2)}, blue over green ${(m[2] / m[1]).toFixed(2)}`;
+          const firstLit = list.findIndex((q) => q[0] > litOver);
+          const lit = firstLit < 0 ? 0 : (list.length - firstLit) / list.length;
+          let emerald = 0;
+          for (const q of list) if (q[2] > 50 && q[2] >= 1.6 * q[1] && q[2] >= 1.6 * q[3]) emerald += 1;
+          out.push(`close ${name} (${img.width} by ${img.height}): needles' places (green over red by 6 of 255 or more, not bluer than green, brightness 20 or over) ${((list.length / (px.length / 4)) * 100).toFixed(1)} percent of the picture; as green but bluer than green, left out, ${((bluer / (px.length / 4)) * 100).toFixed(1)} percent`);
+          out.push(`close ${name}: brightness ${list[Math.floor(list.length * 0.5)][0].toFixed(1)} at the middle, ${list[Math.floor(list.length * 0.95)][0].toFixed(1)} at 95 percent; emerald ${((emerald / list.length) * 100).toFixed(2)} percent of the needles' places`);
+          out.push(`close ${name}: all the needles' places ${tell(meanOf(0, 1))}`);
+          out.push(`close ${name}: the lit places (brighter than ${litOver}), ${(lit * 100).toFixed(1)} percent of them: ${lit > 0 ? tell(meanOf(1 - lit, 1)) : 'none'}`);
+          out.push(`close ${name}: middle tenth by brightness ${tell(meanOf(0.45, 0.55))}`);
+          out.push(`close ${name}: brightest quarter ${tell(meanOf(0.75, 1))}`);
+          out.push(`close ${name}: brightest twentieth ${tell(meanOf(0.95, 1))}`);
+        }
+        return out;
+      }, { a: 'data:image/jpeg;base64,' + readFileSync(approved).toString('base64'), b: 'data:image/png;base64,' + readFileSync(ours).toString('base64'), key: v.key, id, litOver: Number(arg('lit', 100)) });
+      console.log(`look:crown --close ${id} (${v.note})`);
+      for (const line of lines) console.log(line);
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 
 if (process.argv.includes('--tops')) {
   const browser = await chromium.launch();
