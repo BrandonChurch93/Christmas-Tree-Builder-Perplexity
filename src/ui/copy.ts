@@ -207,6 +207,11 @@ export const copy = {
       shotRow: (code: string, name: string, from: number, to: number): string => `${code} ${name}, frames ${from} to ${to}`,
       noShots: 'This page holds no film',
       jumpWaits: 'A press does not jump to a shot yet',
+      /** Under the shots where the page can play one. */
+      shotPress: 'Press a shot to play it here',
+      /** While a shot plays on the page: "Playing S05, frame 431 of 420 to 539". */
+      shotNow: (code: string, frame: number, from: number, to: number): string => `Playing ${code}, frame ${frame} of ${from} to ${to}`,
+      shotEnd: 'Back to my tree',
     },
   },
 } as const;

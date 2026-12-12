@@ -33,7 +33,7 @@ import {
 import { copy } from './copy';
 import { guideOf } from './photo';
 import { icon } from './icons';
-import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -75,6 +75,8 @@ export interface UiHost {
    * scene when the sheet is lowered (its bottom is then the handle's top). Null: the layout's own area again.
    */
   setFree?(free: { left: number; top: number; right: number; bottom: number; between?: unknown } | null): void;
+  /** Whether the page can play the film on its own loop now. Left out: it can when `playFilm` is there. */
+  filmCan?(): boolean;
   /** The film on the live page: start at a frame and play that shot, or null to end it and give the view back. */
   playFilm?(frame: number | null): { frame: number; shot: string; from: number; to: number } | null;
   /** What the film on the live page shows now, or null when nothing plays. */
@@ -219,12 +221,36 @@ export function mountUi(host: UiHost): Ui {
   // handle, by a tap on it, or by its key. The handle is the only place a drag lowers the sheet from.
   function drawSheet(): void {
     app.dataset.sheet = sheetDown ? 'down' : 'up';
+    handFreeSoon();
     const grab = app.querySelector<HTMLElement>('#grab');
     if (!grab) return;
     const label = sheetDown ? copy.added.sheetRaise : copy.added.sheetLower;
     grab.setAttribute('aria-expanded', String(!sheetDown));
     grab.setAttribute('aria-label', label);
     grab.title = label;
+  }
+  // The scene frames the tree in what the interface leaves free. With the sheet down that is the window down to the
+  // handle's top; with it up, or in a layout with no sheet, the layout's own area, which the scene works out itself
+  // (null). The handle is read again once the sheet has come to rest.
+  let handed = 'null';
+  function handFree(): void {
+    if (!host.setFree || host.film) return;
+    let free: (FreeArea & { bottom: number }) | null = null;
+    if (layout.layout === 'sheet' && sheetDown) {
+      const w = win();
+      const top = app.querySelector<HTMLElement>('#grab')?.getBoundingClientRect().top ?? w.height;
+      free = { ...freeArea(w.width, w.height), bottom: Math.min(1, Math.max(0, top / w.height)) };
+    }
+    const mark = JSON.stringify(free);
+    if (mark === handed) return;
+    handed = mark;
+    host.setFree(free);
+  }
+  function handFreeSoon(): void {
+    handFree();
+    if (host.film) return;
+    requestAnimationFrame(handFree);
+    window.setTimeout(handFree, 400);
   }
   function setSheet(down: boolean): void {
     if (sheetDown === down) return;
@@ -712,18 +738,37 @@ export function mountUi(host: UiHost): Ui {
       [r.lights, noStrand(d) ? r.lightsNotDrawn(d.lights) : String(countsOf(d).lights)],
       [r.undo, `${depth.undo} / ${depth.redo}`],
     ];
-    // The film's shots, read from the page's own outline of the cut. The jump to a shot is not built: the live page
-    // has no way to hold its loop on a film frame, and that lies outside this folder (a row of kit/REQUESTS.md).
+    // The film's shots, read from the page's own outline of the cut. Where the page can play the film on its own loop
+    // (the host's playFilm), a press on a shot plays that shot here and the visitor's view comes back at its end or by
+    // the button under the list. Where it cannot, the list is only read.
     const shots = filmShots();
-    const list = shots.length
-      ? `<ol id="menu-shots">${shots.map((x) => `<li data-shot="${esc(x.code)}">${esc(r.shotRow(x.code, x.name, x.startFrame, x.endFrame))}</li>`).join('')}</ol><p>${esc(r.jumpWaits)}</p>`
-      : `<p>${esc(r.noShots)}</p>`;
+    const can = !!host.playFilm && (host.filmCan?.() ?? true);
+    const now = can ? (host.filmPlaying?.() ?? null) : null;
+    const row = (x: FilmShot): string => {
+      const words = esc(r.shotRow(x.code, x.name, x.startFrame, x.endFrame));
+      return `<li data-shot="${esc(x.code)}"${now && now.shot === x.code ? ' class="on"' : ''}>${can ? `<button type="button" data-a="filmShot" data-v="${x.startFrame}">${words}</button>` : words}</li>`;
+    };
+    const list = shots.length ? `<ol id="menu-shots">${shots.map(row).join('')}</ol>` : '';
+    const foot = !shots.length
+      ? `<p>${esc(r.noShots)}</p>`
+      : !can
+        ? `<p>${esc(r.jumpWaits)}</p>`
+        : now
+          ? `<p id="menu-now">${esc(r.shotNow(now.shot, now.frame, now.from, now.to))}</p><button type="button" class="btn sec" data-a="filmEnd">${esc(r.shotEnd)}</button>`
+          : `<p id="menu-now">${esc(r.shotPress)}</p>`;
     const head = `<h2>${esc(r.title)}</h2><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><h2 class="sh">${esc(r.shots)}</h2>`;
-    // The numbers are drawn again each half second; the list keeps its place while it is read.
-    const at = menu.querySelector('#menu-shots')?.scrollTop ?? 0;
-    menu.innerHTML = head + list;
-    const ol = menu.querySelector('#menu-shots');
-    if (ol) ol.scrollTop = at;
+    // The numbers are drawn again each half second. The list and the button under it are drawn again only when they
+    // change, so a press that began on one of them ends on the same one, and the list keeps its place while it is read.
+    if (!menu.querySelector('#menu-head')) menu.innerHTML = '<div id="menu-head"></div><div id="menu-list"></div><div id="menu-foot"></div>';
+    const parts: [string, string][] = [['#menu-head', head], ['#menu-list', list], ['#menu-foot', foot.replace(/frame \d+ of/, 'frame # of')]];
+    for (const [id, html] of parts) {
+      const el = menu.querySelector<HTMLElement>(id)!;
+      if (el.dataset.html === html) continue;
+      el.dataset.html = html;
+      el.innerHTML = id === '#menu-foot' ? foot : html;
+    }
+    const said = menu.querySelector('#menu-now');
+    if (said && now) said.textContent = r.shotNow(now.shot, now.frame, now.from, now.to);
   }
 
   function act(el: HTMLElement): void {
@@ -855,6 +900,21 @@ export function mountUi(host: UiHost): Ui {
       }
       case 'startOver':
         openAsk(el);
+        break;
+      case 'filmShot': {
+        // The page holds its loop on the film from this shot's first frame to its last, then the view comes back.
+        const frame = Number(v);
+        try {
+          if (Number.isFinite(frame)) host.playFilm?.(frame);
+        } catch {
+          // A scene that cannot draw the film: the menu stays as it was.
+        }
+        drawMenu();
+        break;
+      }
+      case 'filmEnd':
+        host.playFilm?.(null);
+        drawMenu();
         break;
       case 'askNo':
         closeAsk();

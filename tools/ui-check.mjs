@@ -66,9 +66,15 @@ async function levelStep() {
   const n = levels.probeFrames;
   const quick = 1000 / (levels.stepDownBelowFps * 1.5);
   const slow = 1000 / (levels.stepDownBelowFps * 0.6);
-  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 320, height: 240 }, mode: 'live' });
+  // The page has no entry of its own for the meter, so its clock is the one fed: the times the page's loop is called
+  // with. Quick frames through the probe, then one slow stretch that ends inside the meter's next count of
+  // `probeFrames` frames, then quick frames to the end.
+  const slowFrom = n + 3;
+  const slowTo = 2 * n + 1;
+  const last = 4 * n + 12;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live' });
   try {
-    await cap.page.addInitScript(({ n, quick, slow }) => {
+    await cap.page.addInitScript(({ quick, slow, slowFrom, slowTo }) => {
       const real = window.requestAnimationFrame.bind(window);
       let frames = 0;
       let now = 0;
@@ -79,38 +85,220 @@ async function levelStep() {
           if (at !== last) {
             last = at;
             frames += 1;
-            now += frames <= n + 2 ? quick : slow;
+            now += frames >= slowFrom && frames <= slowTo ? slow : quick;
           }
           fn(now);
         });
-    }, { n, quick, slow });
+    }, { quick, slow, slowFrom, slowTo });
     await cap.page.reload();
     await cap.page.waitForFunction(() => window.__CTB && typeof window.__UICHECK_FRAMES === 'function' && window.__UICHECK_FRAMES() > 2, null, { timeout: 120000 });
     const read = () =>
       cap.page.evaluate(() => {
         const c = document.querySelector('canvas');
-        return { frames: window.__UICHECK_FRAMES(), level: window.__CTB.info().level, width: c.width, height: c.height };
+        const info = window.__CTB.info();
+        return { frames: window.__UICHECK_FRAMES(), level: info.level, detail: info.levelAsk?.detail ?? null, ratio: info.levelAsk?.pixelRatio ?? info.levelAsk?.pixelRatioMax ?? null, width: c.width, height: c.height };
       });
     const seen = [await read()];
-    const until = Date.now() + 150000;
+    const until = Date.now() + 160000;
+    let end = seen[0];
     while (Date.now() < until) {
       await cap.page.waitForTimeout(250);
-      const r = await read();
-      if (r.level !== seen[seen.length - 1].level) seen.push(r);
-      if (r.frames > 3 * n + 12 || seen.length >= 3) { seen.push(r); break; }
+      end = await read();
+      if (end.level !== seen[seen.length - 1].level) seen.push(end);
+      if (end.frames > last) break;
     }
     const first = seen[0];
-    const stepped = seen.find((r) => r.level !== first.level);
+    const stepped = seen[1];
     const order = ['high', 'medium', 'low'];
-    const say = (r) => `${r.level} (at most ${levels[r.level].maxTriangles} triangles, pixel ratio at most ${levels[r.level].pixelRatioMax}; picture ${r.width} by ${r.height}) at frame ${r.frames}`;
+    const share = (l) => Math.min(1, levels[l].maxTriangles / levels.high.maxTriangles);
+    const say = (r) => `${r.level} (at most ${levels[r.level].maxTriangles} triangles, pixel ratio at most ${levels[r.level].pixelRatioMax}; the scene's ask of detail ${r.detail === null ? 'not read' : r.detail.toFixed(3)}; picture ${r.width} by ${r.height}) at frame ${r.frames}`;
+    const fed = `at 1440 by 900; frames fed at ${(1000 / quick).toFixed(1)} a second to frame ${slowFrom - 1}, at ${(1000 / slow).toFixed(1)} from frame ${slowFrom} to ${slowTo}, under the ${levels.stepDownBelowFps} of the config, then at ${(1000 / quick).toFixed(1)} again to frame ${end.frames}`;
     check(
       'the quality level steps down once in a slow stretch of the visit, and not before it',
       !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > n && first.frames <= n + 2,
-      `frames fed at ${(1000 / quick).toFixed(1)} a second for ${n + 2}, then at ${(1000 / slow).toFixed(1)}, under the ${levels.stepDownBelowFps} of the config; ${say(first)}${stepped ? `, then ${say(stepped)}` : `, and no step in ${seen[seen.length - 1].frames} frames`}`,
+      `${fed}; ${say(first)}${stepped ? `, then ${say(stepped)}` : `, and no step in ${end.frames} frames`}`,
+    );
+    check(
+      'one slow stretch is one step and not two',
+      seen.length === 2 && end.frames > last,
+      `${seen.length - 1} change${seen.length === 2 ? '' : 's'} of level in ${end.frames} frames: ${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}`,
+    );
+    check(
+      'the scene is told the new level, and its ask of the tree is the lighter detail',
+      !!stepped && stepped.detail !== null && Math.abs(stepped.detail - share(stepped.level)) < 1e-6 && stepped.detail < (first.detail ?? 2),
+      stepped ? `the scene's own level reads ${stepped.level} after ${first.level}; detail asked ${first.detail} then ${stepped.detail} (the config's ${levels[stepped.level].maxTriangles} over ${levels.high.maxTriangles} triangles); the picture went from ${first.width} by ${first.height} to ${stepped.width} by ${stepped.height}` : 'no step was seen',
+    );
+    check(
+      'fast frames after the step do not step the level back up in the same visit',
+      !!stepped && end.level === stepped.level && end.frames >= slowTo + 2 * n,
+      stepped ? `${end.frames - slowTo} quick frames after the slow stretch, two counts of ${n} and more; the level reads ${end.level} at frame ${end.frames}, the picture ${end.width} by ${end.height}` : 'no step was seen',
     );
     check('the page of the level check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
     check('the level check ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+// node tools/ui-check.mjs --handoff runs only this: the interface's side of the three hand-offs with the scene.
+// Where the page has the call (__CTB.setFree, __CTB.playFilm, __CTB.treeBox) the real one is used and each line says
+// so; where it has not, a stand-in of the same shape is put on the page first, and the line says "stand-in".
+async function handoffSeen() {
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.phone[0], height: SIZES.phone[1] }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+    const real = await page.evaluate(() => {
+      const c = window.__CTB;
+      const real = { setFree: typeof c.setFree === 'function', playFilm: typeof c.playFilm === 'function' && typeof c.filmPlaying === 'function', treeBox: typeof c.treeBox === 'function' };
+      window.__HAND = { free: [], film: [] };
+      const setFree = c.setFree?.bind(c);
+      c.setFree = (free, at) => {
+        window.__HAND.free.push(free);
+        return setFree ? setFree(free, at) : free;
+      };
+      if (!real.playFilm) {
+        let run = null;
+        c.playFilm = (frame) => {
+          window.__HAND.film.push(frame);
+          if (frame === null) return (run = null);
+          const shot = c.film().shots.find((x) => frame >= x.startFrame && frame < x.startFrame + x.frames) ?? c.film().shots[0];
+          return (run = { frame, shot: shot.code, from: frame, to: shot.startFrame + shot.frames - 1 });
+        };
+        c.filmPlaying = () => run;
+      }
+      return real;
+    });
+    const by = (k) => (real[k] ? 'the real call' : 'a stand-in');
+
+    // 1. The free area as the sheet moves.
+    const free = () =>
+      page.evaluate(() => {
+        const r = document.getElementById('grab').getBoundingClientRect();
+        const info = window.__CTB.info();
+        return { handle: r.top / innerHeight, handed: window.__HAND.free.slice(), held: info.free ?? null, at: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
+      });
+    const f0 = await free();
+    await page.mouse.click(f0.at.x, f0.at.y);
+    await page.waitForTimeout(1100);
+    const f1 = await free();
+    await page.mouse.click(f1.at.x, f1.at.y);
+    await page.waitForTimeout(1100);
+    const f2 = await free();
+    const downHanded = f1.handed[f1.handed.length - 1] ?? null;
+    const upHanded = f2.handed.length > f1.handed.length ? f2.handed[f2.handed.length - 1] : undefined;
+    const got = real.setFree && !f1.handed.length ? f1.held : downHanded;
+    const n3 = (v) => (typeof v === 'number' ? v.toFixed(3) : String(v));
+    check(
+      'the sheet lowered hands the scene a free area whose foot is the handle\'s top, and raised hands back the area at rest',
+      !!got && Math.abs(got.bottom - f1.handle) < 0.004 && f1.handle > f0.handle + 0.2 && (real.setFree && !f1.handed.length ? JSON.stringify(f2.held) === JSON.stringify(f0.held) : upHanded === null),
+      `by ${by('setFree')}${real.setFree && !f1.handed.length ? ' on the scene' : ''}; at 390 by 844 the handle's top at rest ${n3(f0.handle)} of the window's height, lowered ${n3(f1.handle)}; the area ${real.setFree && !f1.handed.length ? 'the scene holds' : 'handed'} lowered: ${JSON.stringify(got)}; raised: ${real.setFree && !f1.handed.length ? JSON.stringify(f2.held) : String(upHanded)}; before: ${JSON.stringify(f0.held)}`,
+    );
+
+    // 2. The name of the look in photo mode, placed by the tree's box.
+    await page.click('#hud-tr [data-a="photo"]');
+    await page.waitForTimeout(700);
+    await page.click('#frames [data-a="frame"][data-v="Tall"]');
+    await page.waitForTimeout(3200);
+    const name = () =>
+      page.evaluate(() => {
+        const photo = document.getElementById('photo');
+        const rs = ['#cap-b', '#cap-s'].map((id) => {
+          const range = document.createRange();
+          range.selectNodeContents(document.querySelector(id));
+          return range.getBoundingClientRect();
+        });
+        const g = document.getElementById('guide')?.getBoundingClientRect();
+        const n = (v) => Math.round(v * 10) / 10;
+        return {
+          where: photo.dataset.cap, by: photo.dataset.capBy ?? 'none',
+          words: { left: n(Math.min(...rs.map((r) => r.left))), top: n(Math.min(...rs.map((r) => r.top))), right: n(Math.max(...rs.map((r) => r.right))), bottom: n(Math.max(...rs.map((r) => r.bottom))) },
+          guide: g ? { left: n(g.left), top: n(g.top), right: n(g.right), bottom: n(g.bottom) } : null,
+          box: window.__CTB.treeBox?.() ?? null,
+        };
+      });
+    const own = await name();
+    if (process.env.CTB_HAND_PICTURE) await page.screenshot({ path: process.env.CTB_HAND_PICTURE, type: 'jpeg', quality: 88 });
+    // A box handed by the page decides: one clear of the foot place keeps the name at the foot, one over it sends it to the head.
+    const withBox = async (box) => {
+      await page.evaluate((b) => (window.__CTB.treeBox = () => b), box);
+      await page.click('#frames [data-a="frame"][data-v="Square"]');
+      await page.waitForTimeout(300);
+      await page.click('#frames [data-a="frame"][data-v="Tall"]');
+      await page.waitForTimeout(700);
+      return name();
+    };
+    const clear = await withBox({ left: 150, top: 100, right: 300, bottom: 600 });
+    const over = await withBox({ left: 0, top: 100, right: 390, bottom: 844 });
+    const crosses = (a, b) => !!a && !!b && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+    check(
+      'the look\'s name in photo mode is placed by the tree\'s box: at the foot left when it clears the box, at the head when it would not',
+      clear.where === 'foot' && clear.by === 'scene' && over.where === 'head' && over.by === 'scene' && (own.where === 'foot' || own.where === 'head') && (!own.box || !crosses(own.words, own.box)),
+      `Tall at 390 by 844. By the page as it is (${real.treeBox ? 'the real treeBox' : 'no treeBox on the page, so the interface\'s own estimate'}): the name at the ${own.where}, by ${own.by}, words ${JSON.stringify(own.words)}, guide ${JSON.stringify(own.guide)}${own.box ? `, tree box ${JSON.stringify(own.box)}` : ''}. By a stand-in box clear of the foot place: ${clear.where}, by ${clear.by}, words ${JSON.stringify(clear.words)}. By a stand-in box over it: ${over.where}, by ${over.by}`,
+    );
+    await page.evaluate((had) => {
+      if (!had) delete window.__CTB.treeBox;
+    }, real.treeBox);
+    await page.click('#btn-back');
+
+    // 3. The review menu's press holds the page on a shot and gives the view back.
+    await page.setViewportSize({ width: SIZES.laptop[0], height: SIZES.laptop[1] });
+    await page.waitForTimeout(600);
+    const viewOf = () => page.evaluate(() => JSON.stringify(window.__CTB.info().view ?? null));
+    const before = await viewOf();
+    await page.keyboard.press('`');
+    await page.waitForTimeout(900);
+    const menu = () =>
+      page.evaluate(() => {
+        const m = document.getElementById('menu');
+        return {
+          buttons: m.querySelectorAll('[data-a="filmShot"]').length, shots: window.__CTB.film().shots.length, on: m.querySelector('li.on')?.dataset.shot ?? null,
+          foot: document.getElementById('menu-foot')?.textContent ?? '', end: !!m.querySelector('[data-a="filmEnd"]'), playing: window.__CTB.filmPlaying?.() ?? null, calls: window.__HAND.film.slice(),
+          film: window.__CTB.info().filmFrame ?? null,
+        };
+      });
+    const m0 = await menu();
+    const third = page.locator('#menu [data-a="filmShot"]').nth(2);
+    const start = Number(await third.getAttribute('data-v'));
+    const code = await third.evaluate((b) => b.closest('li').dataset.shot);
+    await third.click();
+    await page.waitForTimeout(700);
+    const m1 = await menu();
+    if (process.env.CTB_HAND_PICTURE) await page.screenshot({ path: process.env.CTB_HAND_PICTURE.replace(/\.jpg$/, '-menu.jpg'), type: 'jpeg', quality: 88 });
+    await page.click('#menu [data-a="filmEnd"]');
+    await page.waitForTimeout(700);
+    const m2 = await menu();
+    const after = await viewOf();
+    check(
+      'a press on a shot in the review menu holds the page on that shot, the menu says where it is, and "Back to my tree" gives the view back',
+      m0.buttons === m0.shots && m0.shots > 2 && !m0.end && !!m1.playing && m1.playing.shot === code && m1.playing.from === start && m1.on === code && m1.end && /\d/.test(m1.foot) && m2.playing === null && !m2.end && m2.on === null && after === before,
+      `by ${by('playFilm')}; at 1440 by 900, ${m0.buttons} of ${m0.shots} shots are buttons; pressed the third, ${code} from frame ${start}: playing ${JSON.stringify(m1.playing)}, the menu marks ${m1.on} and says "${m1.foot.trim().slice(0, 90)}"; after "Back to my tree": playing ${JSON.stringify(m2.playing)}, the menu says "${m2.foot.trim().slice(0, 60)}"; the visitor's view ${after === before ? 'reads the same as before the press' : `differs: ${before.slice(0, 120)} then ${after.slice(0, 120)}`}`,
+    );
+    if (real.playFilm) {
+      // The real call ends a shot by itself: the menu sees it and offers the shots again.
+      const lastShot = page.locator('#menu [data-a="filmShot"]');
+      const shots = await page.evaluate(() => window.__CTB.film().shots.map((x) => ({ code: x.code, startFrame: x.startFrame, frames: x.frames })));
+      const short = shots.reduce((a, b) => (b.frames < a.frames ? b : a));
+      await lastShot.nth(shots.indexOf(short)).click();
+      const t0 = Date.now();
+      let m3 = await menu();
+      while (m3.playing && Date.now() - t0 < 40000) {
+        await page.waitForTimeout(500);
+        m3 = await menu();
+      }
+      await page.waitForTimeout(700);
+      m3 = await menu();
+      const ended = await viewOf();
+      check(
+        'a shot that reaches its last frame ends by itself, the menu offers the shots again and the view is the visitor\'s',
+        m3.playing === null && !m3.end && ended === before,
+        `the shortest shot, ${short.code} of ${short.frames} frames, ended ${((Date.now() - t0) / 1000).toFixed(1)} s after the press by the wall clock; the menu says "${m3.foot.trim().slice(0, 60)}"; the view ${ended === before ? 'reads the same as before' : 'differs'}`,
+      );
+    }
+    await page.keyboard.press('`');
+    check('the page of the hand-off check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the hand-off check ran to its end', false, String(err).split('\n')[0]);
   } finally {
     await cap.close();
   }
@@ -120,6 +308,10 @@ function finish() {
   const failed = results.filter((r) => !r.ok).length;
   console.log(`uicheck: ${results.length - failed} of ${results.length} checks hold`);
   process.exit(failed ? 1 : 0);
+}
+if (process.argv.includes('--handoff')) {
+  await handoffSeen();
+  finish();
 }
 if (process.argv.includes('--level')) {
   await levelStep();
@@ -577,8 +769,48 @@ async function touchWalk(page, cdp, size, half = null) {
   );
   if (m1.selected !== hung) return;
   const button = (m, name) => m.buttons.find((b) => b.a === name);
+  // The tag's buttons keep the size the approved page draws and each takes a touch over a larger box: the least
+  // touch height, and across to the midpoint of the gap to its neighbour (the two at the ends reach out to the least
+  // width). The boxes are read from the page point by point: which button a touch at that point goes to.
+  const reach = await page.evaluate(() => {
+    const bar = document.querySelector('#marker .mk-bar');
+    return [...bar.querySelectorAll('button')].map((b) => {
+      const r = b.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const mine = (x, y) => document.elementFromPoint(x, y) === b;
+      let l = cx, rr = cx, t = cy, bt = cy;
+      while (mine(l - 0.5, cy) && cx - l < 90) l -= 0.5;
+      while (mine(rr + 0.5, cy) && rr - cx < 90) rr += 0.5;
+      while (mine(cx, t - 0.5) && cy - t < 90) t -= 0.5;
+      while (mine(cx, bt + 0.5) && bt - cy < 90) bt += 0.5;
+      return { a: b.dataset.a, w: r.width, h: r.height, left: r.left, right: r.right, cx, cy, l, r: rr, t, b: bt };
+    });
+  });
+  const least = JSON.parse(readFileSync('config/showcase.json', 'utf8')).screens.minTouchPx;
+  const rw = (b) => b.r - b.l + 0.5, rh = (b) => b.b - b.t + 0.5;
+  const meet = reach.slice(1).map((b, i) => b.l - reach[i].r);
+  line(
+    "the tag's buttons keep their drawn size and each takes a touch over the least touch size, the boxes meeting and not overlapping",
+    reach.length === 3 && reach.every((b) => rh(b) >= least - 0.6) && rw(reach[0]) >= least - 0.6 && rw(reach[2]) >= least - 0.6 && rw(reach[1]) >= reach[1].w && meet.every((g) => g >= 0 && g <= 1),
+    `drawn ${reach.map((b) => `${b.w.toFixed(1)} by ${b.h.toFixed(1)}`).join(', ')}, middles ${reach.slice(1).map((b, i) => (b.cx - reach[i].cx).toFixed(1)).join(' and ')} px apart; a touch goes to Move over ${rw(reach[0]).toFixed(1)} by ${rh(reach[0]).toFixed(1)} px, to Copy over ${rw(reach[1]).toFixed(1)} by ${rh(reach[1]).toFixed(1)}, to Remove over ${rw(reach[2]).toFixed(1)} by ${rh(reach[2]).toFixed(1)}; between two boxes ${meet.map((g) => g.toFixed(1)).join(' and ')} px (read in half pixels); the least touch size of the config is ${least} px`,
+  );
+  const pressedNow = () => page.evaluate(() => ['sel-move', 'sel-copy'].map((a) => document.querySelector(`#marker [data-a="${a}"]`).getAttribute('aria-pressed')).join(' '));
+  // A tap 5 px outside the drawn edge of Move presses Move.
+  const outside = { x: reach[0].left - 5, y: reach[0].cy };
+  const under = await page.evaluate((p) => document.elementFromPoint(p.x, p.y)?.closest('#marker .mk-bar') ? 'the bar' : document.elementFromPoint(p.x, p.y)?.id ?? 'nothing', outside);
+  await tap(outside);
+  const p1 = await pressedNow();
+  const dOut = await ats();
+  line('a tap 5 px outside the drawn edge of Move presses Move', p1 === 'true false' && JSON.stringify(dOut) === JSON.stringify(d1) && (await info()).view.selected === hung, `tapped ${outside.x.toFixed(1)}, ${outside.y.toFixed(1)}, 5 px left of Move's drawn edge at ${reach[0].left.toFixed(1)}; Move and Copy pressed before "false false", after "${p1}"; ${d1.length} then ${dOut.length} ornaments; selected ${(await info()).view.selected}`);
+  // A tap midway between Move and Copy goes to one of the two and never to the tree.
+  const midway = { x: (reach[0].right + reach[1].left) / 2, y: reach[0].cy };
+  await tap(midway);
+  const p2 = await pressedNow();
+  const dMid = await ats();
+  const selMid = (await info()).view.selected;
+  line('a tap midway between two buttons of the tag goes to one of them and never to the tree', p2 !== p1 && JSON.stringify(dMid) === JSON.stringify(d1) && selMid === hung, `tapped ${midway.x.toFixed(1)}, ${midway.y.toFixed(1)}, the middle of the ${(reach[1].left - reach[0].right).toFixed(1)} px between Move and Copy; Move and Copy pressed "${p1}" before and "${p2}" after (${p2 === 'false false' ? 'it went to Move, which let go' : p2 === 'false true' ? 'it went to Copy' : 'it went to neither'}); ${d1.length} then ${dMid.length} ornaments; selected ${selMid}; (a touch there lies over ${under === 'the bar' ? 'the bar' : 'the picture'} 5 px out)`);
   // Move
-  await tap(button(m1, 'sel-move'));
+  if ((await pressedNow()) !== 'true false') await tap(button(m1, 'sel-move'));
   const armedMove = await page.evaluate(() => document.querySelector('#marker [data-a="sel-move"]').getAttribute('aria-pressed'));
   const to = await bare(spots.slice(1));
   await tap(to);
@@ -807,7 +1039,43 @@ async function touchWalk(page, cdp, size, half = null) {
     moved2.length === 0 && /pan-x/.test(styles.htmlTouch) && /pan-y/.test(styles.htmlTouch) && !/pinch-zoom|auto/.test(styles.htmlTouch) && styles.canvasTouch === 'none' && styles.over === 'none' && styles.select === 'none',
     `${pages.length} readings (after ${pages.map((p) => p.after).join('; ')}): ${moved2.length ? moved2.map((p) => `after ${p.after}: scroll ${p.scroll}, scale ${p.scale.toFixed(3)}, shift ${p.shift.toFixed(1)}, ${p.selected} characters selected`).join('; ') : 'scroll 0, visual viewport scale 1 and unmoved, 0 characters selected in every one'}; touch-action ${styles.htmlTouch} on the page and ${styles.canvasTouch} on the picture, overscroll-behavior ${styles.over}, user-select ${styles.select}; viewport "${styles.meta}"`,
   );
+  // 7. Themes: on the phone the tiles have the approved size, and Start over is under them, reached by scrolling the
+  // sheet's body with a finger; at every size a tap on it asks first.
+  trace('Start over on Themes');
+  await page.locator('#rail [data-a="step"][data-v="Themes"]').tap();
+  await settle(700);
+  const themes = () =>
+    page.evaluate(() => {
+      const c = document.getElementById('content');
+      const cr = c.getBoundingClientRect();
+      const t = c.querySelector('.tiles .tile').getBoundingClientRect();
+      const b = c.querySelector('.over-row [data-a="startOver"]');
+      const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return { tile: [t.width, t.height], scroll: c.scrollTop, most: c.scrollHeight - c.clientHeight, top: cr.top, bottom: cr.bottom, x, y, h: r.height, shown: r.top >= cr.top - 0.5 && r.bottom <= cr.bottom + 0.5 && document.elementFromPoint(x, y)?.closest('[data-a]')?.dataset.a === 'startOver', ask: !document.getElementById('ask').hidden };
+    });
+  const th0 = await themes();
+  const dT = JSON.stringify((await info()).design);
+  if (!th0.shown) await drag({ x: 70, y: th0.bottom - 50 }, { x: 74, y: th0.top + 10 });
+  await settle(500);
+  const th1 = await themes();
+  const sT = await sheet();
+  if (th1.shown) await tap({ x: th1.x, y: th1.y });
+  await settle(400);
+  const th2 = await themes();
+  if (th2.ask) await page.locator('#ask [data-a="askNo"]').tap();
+  await settle(300);
+  const th3 = await themes();
+  const approved = size === 'phone' ? [114, 130.7] : null;
+  line(
+    'on Themes the tiles have the approved size and Start over, under them in the sheet, is reached by a finger and asks first',
+    (!approved || (Math.abs(th0.tile[0] - approved[0]) < 0.6 && Math.abs(th0.tile[1] - approved[1]) < 0.6)) && th1.shown && th1.h >= 43.5 && th2.ask && !th3.ask && JSON.stringify((await info()).design) === dT && sT.state === 'up',
+    `a tile is ${th0.tile[0].toFixed(1)} by ${th0.tile[1].toFixed(1)} px${approved ? ` (approved ${approved[0]} by ${approved[1]})` : ' (the approved phone size is not asked here)'}; Start over ${th0.shown ? 'is in sight with no scroll' : `is under the fold: the body scrolls ${th0.most.toFixed(0)} px, and one finger moved up it brought it from ${th0.scroll.toFixed(0)} to ${th1.scroll.toFixed(0)}`}; in sight then ${th1.shown}, ${th1.h.toFixed(0)} px high; a tap on it opened the question ${th2.ask}; No closed it ${!th3.ask}; the design is the same; the sheet stayed ${sT.state}`,
+  );
+  await note('the scroll of the sheet to Start over');
   if (process.env.CTB_TOUCH_PICTURE) {
+    await page.locator('#rail [data-a="step"][data-v="Ornaments"]').tap();
+    await settle(400);
     await drag(s4.at, { x: s4.at.x, y: s4.at.y + 220 });
     await page.screenshot({ path: process.env.CTB_TOUCH_PICTURE.replace(/(\.\w+)$/, `-${size.replace(/\s+/g, '-')}$1`), type: 'jpeg', quality: 86 });
   }
