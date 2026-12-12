@@ -266,3 +266,73 @@ What it says.
 The lit and the bare room at the kept pair are in the report of brief 13; the bare room does not move at all (the
 tree is dark there and its layer is off).
 
+## Brief 14: the far side with the lights out (tried, not met, nothing kept) and the lit room at Evening
+
+All numbers MEASURED on the corner lens at 1600 wide, light in linear units, after main 7de6b55 was merged.
+
+### Ruling A: the night window counting for more as the lamps go down (one bounded trial, about 4 of 20 minutes)
+
+Lights out. The bounds are the nine of brief 13. Nothing was committed.
+
+| patch | approved | stands | window x2.5 | window x4.5 |
+| --- | --- | --- | --- | --- |
+| plaster right of the tree | 0.250 | 0.228 | 0.247 | 0.272 |
+| plaster beside the window | 0.171 | 0.187 | 0.221 | 0.264 |
+| ceiling | 0.194 | 0.196 | 0.199 | 0.203 |
+| floor before the hearth | 0.018 | 0.016 | 0.018 | 0.021 |
+| stone above the mantel | 0.044 | 0.048 | 0.062 | 0.083 |
+| rug | 0.051 | 0.030 | 0.039 | 0.052 |
+| left drape | 0.136 | 0.127 | 0.138 | 0.156 |
+| right drape (red over blue) | 0.031 (1.65) | 0.010 (2.23) | 0.017 (1.27) | 0.029 (0.88) |
+| books | 0.005 | 0.004 | 0.006 | 0.011 |
+
+What broke: the window lights the plaster beside it, the stone and the books sooner than it lights the far side.
+At 2.5 the rug comes in, and the plaster beside the window, the stone and the books go out; the right drape turns
+too blue (1.27 under 1.3) before it is bright enough. With a lower first weight on the tree (walls 0.8, room 3.7,
+window x1.9): plaster right of the tree 0.210, stone 0.051, left drape 0.119, all three out; rug 0.033; right
+drape 0.013 at 1.45.
+
+The second lever, a low neutral fill tied to the tree being lit (a probe, taken out again), at 0.02 and at 0.05:
+plaster right of the tree 0.244 and 0.269, plaster beside the window 0.203 and 0.227 (out), stone 0.052 and 0.059
+(out), rug 0.034 and 0.040, right drape 0.013 and 0.019, books unmoved. Reckoned on a straight line: the plaster
+beside the window (upper bound) against the plaster right of the tree (lower bound) leaves room for a fill of
+about 0.013, worth 0.002 on the right drape. The nearest point inside the bounds is where the room stands.
+
+### Ruling B: the lit room at Evening, lit too evenly away from the tree and the fire
+
+Which light put 0.033 on the stone above the mantel when the tree came on: the tree's baked layer on the chimney
+breast, about 0.025 (the tree stands 0.88 m right of the hearth's middle and 0.75 m before the slab, so its lights
+shine square on the breast), and the tree's gleam on the fieldstone by rule, about 0.008, which was never weighed
+beside lamps. The lean rule is not it.
+
+What was built, two changes:
+
+1. `baked.besidePlaces` in roomSettings: beside lamps that are on, the ceiling keeps 0.75, the chimney's stone
+   (breast and cheeks, sheet and gleam) 0 and the drapes 0.85 of the tree's share beside lamps. Each runs back to
+   1 with the lamps out on the line that share runs on. A NAMED DEPARTURE from the bake, and three numbers set on
+   three patches, since each patch was ordered in. A share of 0 means the chimney takes none of the tree's light
+   at Evening or above; the slab of the hearth keeps it. The mantel, the garland and the candles on the stone are
+   drawn by rule and still take the tree's share (0.35).
+2. `surfaces.floorSheenOf`: the lamps' sheen on the boards 0.6 to 1.2. The patch before the hearth is lit by the
+   lamps (0.11 of 0.127), not by the fire; a fire 16 in 100 stronger did not move it, and more of the lamps' fill
+   pushed the rug out first.
+
+| patch, lit at Evening | approved | before | after |
+| --- | --- | --- | --- |
+| plaster right of the tree | 0.317 | 0.310 | 0.310 |
+| plaster beside the window | 0.210 | 0.220 | 0.220 |
+| ceiling | 0.270 | 0.304 | 0.283 |
+| floor before the hearth | 0.146 | 0.131 | 0.135 |
+| stone above the mantel | 0.073 | 0.111 | 0.078 |
+| rug | 0.065 | 0.071 | 0.071 |
+| left drape | 0.156 | 0.176 | 0.168 |
+| right drape | 0.107 | 0.116 | 0.115 |
+| books | 0.012 | 0.020 | 0.020 |
+
+Lights out: the same in every pixel as before. Bare at Evening: only the floor before the hearth moves, 0.127 to
+0.131 on 0.155.
+
+NOT MET: the books, 0.020 on 0.012 (bare 0.016 on 0.013). Tried and taken out again: a book taking 0.75 of the
+lamps and 0.15 of the tree's light by rule gives 0.013 lit and 0.011 bare, with the lights out unmoved. It was
+not kept because a standing test holds that the things drawn by rule take the lamps whole and the tree by the one
+share, and that test is not loosened without a ruling.
