@@ -74,8 +74,8 @@ export const lookSettings = {
     growth: {
       across: [0.64, 0.328],
       tiers: 15,
-      perTier: [8, 6],
-      lift: [0, 50],
+      perTier: [8, 5],
+      lift: [0, 45],
       taper: 1,
       skirt: 0.13,
       leader: 0.19,
@@ -109,7 +109,7 @@ export const lookSettings = {
         [0.2, 0.25],
         [0.3, 0.252],
         [0.383, 0.202],
-        [0.559, 0.13],
+        [0.559, 0.138],
         [0.735, 0.116],
         [0.86, 0.06],
         [0.9, 0.02],
@@ -150,6 +150,10 @@ export const lookSettings = {
     topAlong: 0.4,
     /** How much a needle bows upward along its length, as a share of its length. */
     bow: [0.03, 0.14],
+    /** The two silver bands across the under side of a needle: where each edge starts and ends (shares of the width), and the share a far shoot carries. */
+    underBands: { edges: [0.16, 0.3, 0.7, 0.86], farShare: 0.5 },
+    /** The length of a needle along its shoot: this share at the two ends, and this much more in the middle. */
+    shootShape: [0.86, 0.14],
     /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
     curl: [0.07, 0.22],
     /**
@@ -327,14 +331,18 @@ export const lookSettings = {
         { name: 'lamp right', at: [2.2, 1.5, 1.6], colour: [3.6, 2.8, 1.8] as Rgb },
       ],
     },
-    /** The study scene (src/world/study): a soft key from the upper left, a cool fill, a light from behind. */
+    /**
+     * The study scene (src/world/study): a key from the upper left, a cool fill, a light from behind. The fill, the
+     * light behind and the sky stand against the key as the approved picture of the tree shows them: the ground in
+     * the tree's cast shadow against the lit ground beside it is the picture's, measured in both.
+     */
     study: {
-      skyUp: [0.4, 0.4, 0.4] as Rgb,
-      skyDown: [0.08, 0.08, 0.085] as Rgb,
+      skyUp: [0.15, 0.15, 0.15] as Rgb,
+      skyDown: [0.03, 0.03, 0.032] as Rgb,
       lights: [
         { name: 'key', at: [-2.6, 3.6, 3.4], colour: [44, 42, 38] as Rgb },
-        { name: 'fill', at: [3.2, 1.6, 3.0], colour: [4.6, 4.7, 4.9] as Rgb },
-        { name: 'behind', at: [0.6, 3.2, -3.2], colour: [7, 7, 7] as Rgb },
+        { name: 'fill', at: [3.2, 1.6, 3.0], colour: [2.7, 2.76, 2.88] as Rgb },
+        { name: 'behind', at: [0.6, 3.2, -3.2], colour: [3.6, 3.6, 3.6] as Rgb },
         { name: 'none', at: [0, 9, 0], colour: [0, 0, 0] as Rgb },
       ],
     },
@@ -344,6 +352,12 @@ export const lookSettings = {
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
    */
   studyTreeGain: 1.35,
+  /**
+   * The ground and backdrop of the tree study: one matte grey paper of this reflectance (red, green, blue) under the study's lamps,
+   * the backdrop standing this far behind the trunk (metres), the crown taking this share of a lamp's light
+   * per metre of the way through it. Only that study reads it.
+   */
+  studyPaper: { reflect: [0.027, 0.032, 0.038] as Rgb, wallAt: -2.4, crownCover: 7 },
   /**
    * The shoot study: one shoot alone, drawn as a far shoot or with its real needles, under one lamp at a time.
    * The light all round it, the lamp's colour, where each lamp stands (metres from the shoot), where the camera

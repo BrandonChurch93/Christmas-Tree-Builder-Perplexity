@@ -29,15 +29,23 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
 
 /** The tree study's own exposure, read from the look settings so a label names the number in use. */
 const STUDY_GAIN = /studyTreeGain:\s*([0-9.]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? 'unknown';
+/** The tree study's lamps, read from the look settings so a label names them as they stand. */
+const STUDY_LAMPS = (() => {
+  const text = readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8');
+  const study = text.slice(text.indexOf('    study: {'));
+  const first = (name) => new RegExp(`name: '${name}'[^\\n]*colour: \\[([0-9.]+)`).exec(study)?.[1] ?? 'unknown';
+  const sky = /skyUp: \[([0-9.]+)/.exec(study)?.[1] ?? 'unknown';
+  return `key ${first('key')}, fill ${first('fill')}, behind ${first('behind')}, sky ${sky}`;
+})();
 
 // The close cameras (t1c, m2) aim at a twig and at a hang point of the real Fraser fir, grown with the switch on.
 // m1 and close find their place by what hangs there (firstBallCamera below), not by a number.
 /**
  * The camera of m1: it finds the first red glass ball of the design the page shows, as the film finds its first
  * ornament (src/scenes/filmDriver.ts), but among the red glass balls it takes one whose hang point is under a drawn
- * twig between the skirt and the open top, the one with the clearest sight line (the farthest
- * out among equals). It frames as M1 does: the twig across the upper part
- * of the picture, in focus, the hook under it, and the upper half of the ball.
+ * twig between the skirt and the open top, on the side the room's lens sees, the one whose twig runs most nearly
+ * across the view. It frames as M1 does: level with the cap of the ball, the twig across the upper part of the
+ * picture, the hook under it, and the upper half of the ball.
  */
 async function firstBallCamera(look) {
   const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
@@ -59,7 +67,7 @@ async function firstBallCamera(look) {
     const { growTree, hangPoint, reachAt, TWIG_FLOATS } = await load('/src/world/tree/grow.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
     const { ballsOf, pickBall, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
-    const { ornamentCentre } = await load('/src/world/ornaments/standin.ts');
+    const { ornamentCentre, ORNAMENT_WIDTH } = await load('/src/world/ornaments/standin.ts');
     const tree = growTree(design.species, design.heightFt, config.seed);
     const h = tree.height;
     const twigs = on && design.species === 'fraser' ? drawnTwigs(tree) : tree.twigs;
@@ -76,10 +84,6 @@ async function firstBallCamera(look) {
       return best;
     };
     const red = ballsOf(design, config.catalogue, FIRST_COLOUR, null).filter((o) => o.colour === FIRST_COLOUR);
-    // The camera for a hang point: the point sits a third of the way down the picture, the twig above it, the top
-    // of the ball below. It looks in from outside, turned a little to one side.
-    const TURNS = [22, -22, 48, -48];
-    const frame = (p, turn) => outside([p.x, p.y - 0.012, p.z], 0.15, 24, 0.002, turn, -5);
     // How much of the crown stands in the way: the share of the sight line that passes close to a drawn twig.
     const inTheWay = (camera) => {
       let n = 0;
@@ -90,22 +94,51 @@ async function firstBallCamera(look) {
       }
       return n / 10;
     };
+    // The drawn twig nearest a place, and which way it runs.
+    const twigOver = (p) => {
+      let best = Infinity;
+      let dir = [1, 0, 0];
+      for (let o = 0; o < twigs.length; o += TWIG_FLOATS) {
+        const len = twigs[o + 6];
+        if (!(len > 0)) continue;
+        const rx = p.x - twigs[o], ry = p.y - twigs[o + 1], rz = p.z - twigs[o + 2];
+        const t = Math.min(len, Math.max(0, rx * twigs[o + 3] + ry * twigs[o + 4] + rz * twigs[o + 5]));
+        const d = Math.hypot(rx - twigs[o + 3] * t, ry - twigs[o + 4] * t, rz - twigs[o + 5] * t);
+        if (d < best) { best = d; dir = [twigs[o + 3], twigs[o + 4], twigs[o + 5]]; }
+      }
+      return dir;
+    };
+    // M1 is taken level with the cap of the ball, from outside the crown: the lens stands at the cap's height on
+    // the line from the trunk through the ball, and looks at the hook, never more than 4 degrees off level.
+    const level = (p, o) => {
+      const centre = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
+      const cap = centre[1] + ORNAMENT_WIDTH[o.size] / 2;
+      const r = Math.hypot(p.x, p.z);
+      const distance = 0.15;
+      const aim = Math.min(cap + distance * Math.tan((4 * Math.PI) / 180), (cap + p.y) / 2);
+      return cam([p.x + (p.x / r) * distance, cap, p.z + (p.z / r) * distance], [p.x, aim, p.z], 24, 0.002);
+    };
     const under = red
       .map((o) => ({ o, p: hangPoint(tree, o.at) }))
       .map((x) => ({ ...x, out: Math.hypot(x.p.x, x.p.z) / reachAt(tree, x.p.y) }))
-      // Under a drawn twig, between the skirt and the open top, on any side of the tree.
-      .filter((x) => x.p.y >= h * 0.3 && x.p.y <= h * 0.7 && twigGap(x.p) <= 0.016)
-      // Each with its clearest side; then the clearest sight line first, and the farthest out among equals.
+      // In the band between the skirt and the open top, under a drawn twig, on the side of the tree the room's
+      // lens sees (the front half), and on an outer twig: in the outer quarter of the crown.
+      .filter((x) => x.p.y >= h * 0.3 && x.p.y <= h * 0.7 && twigGap(x.p) <= 0.016 && x.p.z > 0 && x.out >= 0.75)
+      // How nearly its twig runs across the view: 1 is square across, 0 is straight at the lens.
       .map((x) => {
-        const sides = TURNS.map((turn) => ({ turn, blocked: inTheWay(frame(x.p, turn)) })).sort((a, b) => a.blocked - b.blocked);
-        return { ...x, ...sides[0] };
+        const r = Math.hypot(x.p.x, x.p.z);
+        const t = twigOver(x.p);
+        return { ...x, turn: 0, across: 1 - Math.abs((t[0] * x.p.x) / r + (t[2] * x.p.z) / r), blocked: inTheWay(level(x.p, x.o)) };
       })
-      .sort((a, b) => a.blocked - b.blocked || b.out - a.out);
+      // The twig most nearly across the view first.
+      .sort((a, b) => b.across - a.across);
+    for (const x of under) console.log(`m1 could take hang point ${x.o.at}: ${x.o.size}, out ${x.out.toFixed(2)}, across ${x.across.toFixed(2)}, in the way ${x.blocked.toFixed(1)}`);
     const ball = under[0]?.o ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 });
     if (!ball) { setLook('fraser', false); throw new Error('look:views: the design hangs no ball for m1 to find'); }
     const p = hangPoint(tree, ball.at);
     const centre = ornamentCentre(tree, { at: ball.at, family: 'glass', size: ball.size });
-    const camera = frame(p, under[0]?.turn ?? TURNS[0]);
+    const camera = level(p, ball);
+    console.log(`m1: hang point ${ball.at}, a ${ball.size} ${ball.colour} ${ball.finish} ball at ${(p.y / h).toFixed(2)} of the height, its twig ${(under[0]?.across ?? 0).toFixed(2)} across the view (1 is square across), ${under.length} to choose from, lens at the cap's height ${camera.position[1].toFixed(3)} m aiming at ${camera.target[1].toFixed(3)} m`);
     const gap = twigGap(p);
     setLook('fraser', false);
     return { camera, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: gap, outShare: under[0]?.out ?? null, turn: under[0]?.turn ?? null, inTheWay: under[0]?.blocked ?? null, candidates: under.length, underTwig: under.length > 0, redBalls: red.length } };
@@ -125,7 +158,7 @@ export const VIEWS = [
   { id: 'spray', key: 'T1c', size: [1600, 893], study: 'spray', note: 'one spray on a dark ground' },
   { id: 'far', key: 'T1c', size: [1600, 893], study: 'far', note: 'the same spray drawn as far shoots, under the same light' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([-0.035, -0.085, 0.095], [-0.065, 0.012, 0.0], 24, 0.002), note: 'a twig of the spray from below, as M1 sees its twig' },
-  { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: `the whole bare 6 ft Fraser fir on a dark ground, the study's own exposure gain ${STUDY_GAIN}` },
+  { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: `the whole bare 6 ft Fraser fir on grey paper, the study's own exposure gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
 ];
 

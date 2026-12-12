@@ -176,7 +176,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const sweep = (lerp(F.sweep[0], F.sweep[1], t * t) * (1 - F.topAlong * onTop) + (r3 - 0.5) * F.sweepJitter[0]) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
     // A little shorter at the base and at the tip of the shoot: its sides run nearly parallel and its end is blunt, as on T1.
-    const shape = 0.86 + 0.14 * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
+    const shape = F.shootShape[0] + F.shootShape[1] * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
     const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop);
     const bow = lerp(F.bow[0], F.bow[1], r1) * length;
     // It leaves the twig steeply and bends forward, toward the tip of the shoot.

@@ -32,9 +32,85 @@ const CAMERAS: Record<StudyOf, StudyCamera> = {
   shoot: { position: [...lookSettings.shootStudy.camera.position], target: [0, 0, 0], fov: lookSettings.shootStudy.camera.fov, aperture: 0 },
 };
 
-/** The ground the part is seen against, and the floor under the whole tree (linear light). */
+/** The ground the part is seen against (linear light). The whole tree stands on lit paper instead. */
 const GROUND = new THREE.Color(0.028, 0.03, 0.034);
-const FLOOR = new THREE.Color(0.02, 0.022, 0.025);
+
+/** The grey paper of the tree study: plain matte, lit by the study's lamps and sky, shaded where the crown stands in a lamp's way. */
+function paperMaterial(room: typeof lookSettings.roomLight.study, gain: number, height: number): THREE.ShaderMaterial {
+  const paper = lookSettings.studyPaper;
+  const outline = lookSettings.fraser.growth.outlineBy;
+  const v3 = (c: readonly [number, number, number], by: number): THREE.Vector3 => new THREE.Vector3(c[0] * by, c[1] * by, c[2] * by);
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uLightAt: { value: room.lights.map((l) => v3(l.at as [number, number, number], 1)) },
+      uLightColour: { value: room.lights.map((l) => v3(l.colour, gain)) },
+      uSkyUp: { value: v3(room.skyUp, gain) },
+      uSkyDown: { value: v3(room.skyDown, gain) },
+      uReflect: { value: v3(paper.reflect, 1) },
+      uCover: { value: paper.crownCover },
+      uHeight: { value: height },
+      uWidest: { value: Math.max(...outline.map((o) => o[1])) * height },
+      uOutline: { value: outline.map((o) => new THREE.Vector2(o[0], o[1])) },
+    },
+    vertexShader: `
+varying vec3 vWorld;
+varying vec3 vNormal;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`,
+    fragmentShader: `
+#define OUTLINE ${outline.length}
+uniform vec3 uLightAt[4];
+uniform vec3 uLightColour[4];
+uniform vec3 uSkyUp;
+uniform vec3 uSkyDown;
+uniform vec3 uReflect;
+uniform float uCover;
+uniform float uHeight;
+uniform float uWidest;
+uniform vec2 uOutline[OUTLINE];
+varying vec3 vWorld;
+varying vec3 vNormal;
+// How far the crown reaches from the trunk at a height, read off the same outline the tree grows to.
+float reach(float y) {
+  float at = y / uHeight;
+  if (at < uOutline[0].x || at > 1.0) return 0.0;
+  float value = uOutline[0].y;
+  for (int i = 1; i < OUTLINE; i += 1) {
+    vec2 a = uOutline[i - 1];
+    vec2 b = uOutline[i];
+    if (at >= a.x) value = at >= b.x ? b.y : mix(a.y, b.y, (at - a.x) / (b.x - a.x));
+  }
+  return value * uHeight;
+}
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y);
+  for (int i = 0; i < 4; i += 1) {
+    vec3 toLight = uLightAt[i] - vWorld;
+    float far = max(dot(toLight, toLight), 0.09);
+    vec3 L = toLight * inversesqrt(dot(toLight, toLight));
+    // The way to the lamp is walked as far as the tree is tall; what lies inside the crown takes its share away.
+    float most = toLight.y > 0.0 ? min(1.0, (uHeight - vWorld.y) / toLight.y) : 1.0;
+    float through = 1.0;
+    // Only a way that passes the trunk nearer than the crown is wide can be shaded.
+    float miss = abs(vWorld.x * toLight.z - vWorld.z * toLight.x) / max(length(toLight.xz), 0.0001);
+    if (most > 0.0 && miss < uWidest && uLightColour[i].g > 0.0) {
+      float pace = most * sqrt(dot(toLight, toLight)) / 16.0;
+      for (int k = 0; k < 16; k += 1) {
+        vec3 q = vWorld + toLight * (most * (float(k) + 0.5) / 16.0);
+        if (length(q.xz) < reach(q.y)) through *= exp(-uCover * pace);
+      }
+    }
+    light += uLightColour[i] / far * max(dot(N, L), 0.0) * through;
+  }
+  gl_FragColor = vec4(light * uReflect, 1.0);
+}`,
+  });
+}
 
 /**
  * The spray: a stem that comes in from the left and its end twig, which parts into three shoots, flat as a fir
@@ -113,13 +189,19 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     disposables.push(tree);
     triangles = tree.triangles;
     standIns = ['tree limbs (stand-in)'];
+    // The ground and the backdrop are one grey paper under the same lamps, and the crown's shadow falls on them.
+    const paper = lookSettings.studyPaper;
     const floorGeometry = new THREE.CircleGeometry(9, 48);
-    const floorMaterial = new THREE.MeshBasicMaterial({ color: FLOOR });
+    const floorMaterial = paperMaterial(base, gain, grown.height);
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
-    disposables.push(floorGeometry, floorMaterial);
-    triangles += 48;
+    const wallGeometry = new THREE.PlaneGeometry(40, 16);
+    const wall = new THREE.Mesh(wallGeometry, floorMaterial);
+    wall.position.set(0, 8, paper.wallAt);
+    scene.add(wall);
+    disposables.push(floorGeometry, wallGeometry, floorMaterial);
+    triangles += 50;
   }
 
   const target = new THREE.Vector3();

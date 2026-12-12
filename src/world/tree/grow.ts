@@ -431,13 +431,12 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
   }
   // The leader carries twigs of its own.
   // A fir's leader is clothed to its tip: many short twigs lie close along it, each over the foot of the next.
-  const leaderTwigs = rule.bareLeader ? Math.max(2, Math.round((height - highest) / (rule.twigLen * 0.14))) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
+  // A leader that stands clear is one thin bristly bar: twigs end to end straight up it, to the tip and no further.
+  const leaderTwigs = rule.bareLeader ? Math.max(2, Math.ceil((height - highest) / rule.twigLen)) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
   for (let i = 0; i < leaderTwigs; i += 1) {
-    // The last of a clothed leader's twigs ends at the tip of the tree, not over it.
-    const y = lerp(highest, rule.bareLeader ? height - rule.twigLen * 0.45 : height, (i + 0.5) / leaderTwigs);
     const angle = i * GOLDEN;
-    if (rule.bareLeader) lists.twig([0, y, 0], [exact.cos(angle), 2.6, exact.sin(angle)], rule.twigLen * 0.45);
-    else lists.twig([0, y, 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
+    if (rule.bareLeader) lists.twig([0, lerp(highest, height, i / leaderTwigs), 0], [exact.cos(angle) * 0.03, 1, exact.sin(angle) * 0.03], (height - highest) / leaderTwigs);
+    else lists.twig([0, lerp(highest, height, (i + 0.5) / leaderTwigs), 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
   }
 
   // Short upright shoots round the foot of the leader, each two twigs long, as a fir's top has them.
