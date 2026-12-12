@@ -302,11 +302,23 @@ export const roomSettings = {
       core: [1.0, 0.82, 0.45] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
-      /** The flame's size at the evening setting of the lamps and above, and with the lamps out, as a share of its
-       * own size. evening is set by the approved lit picture, where the flame's tip stands about a sixth of the
-       * firebox's height under its head; a flame does not grow when the lamps are turned up past evening. */
-      evening: 1.1,
-      low: 0.55,
+      /** The flame's sheets as they stand at the evening setting of the lamps, each by shares of the plan's firebox,
+       * so a move of the plan carries the fire: how wide of the firebox's width, how high of its height from the
+       * slab to its head, where its middle stands across (0 the left side, 1 the right), how high its foot stands
+       * over the slab (share of the height), how far it stands before the firebox's back (share of its depth), and
+       * its turn. Read off the approved lit picture at full size: the white body of the fire is 0.43 of the mouth
+       * wide and 0.52 of it high, its top 0.35 of the height under the head and its foot 0.13 over the slab, and
+       * the tongues reach to about a sixth under the head. A sheet's white body is near 0.45 of the sheet wide and
+       * its lower half high, so the sheets are larger than the body they make. */
+      sheets: [
+        { wide: 0.6, high: 1.15, across: 0.4, foot: 0.12, before: 0.5, turn: 0 },
+        { wide: 0.52, high: 0.95, across: 0.58, foot: 0.12, before: 0.45, turn: 0.35 },
+        { wide: 0.34, high: 0.5, across: 0.5, foot: 0.08, before: 0.86, turn: -0.3 },
+      ],
+      /** The flame's size at the evening setting of the lamps and above, and with the lamps out, as a share of the
+       * sheets' size above. A flame does not grow when the lamps are turned up past evening. */
+      evening: 1,
+      low: 0.5,
     },
     /**
      * The mantel's candles, stand-ins: a strength of 0 is no candles. Where they stand along the mantel (0 its left

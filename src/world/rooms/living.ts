@@ -438,14 +438,15 @@ void main() {
 const FLAME = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
-uniform float uTime, uFire, uBright;
+uniform float uTime, uFire, uBright, uSeed;
 uniform vec3 uCore, uEdge;
 ${NOISE}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
   float y = vUv.y;
-  float n = fbm(vec2(x * 2.5, y * 2.2 - uTime * 1.6));
-  float n2 = vnoise(vec2(x * 7.0 + 3.0, y * 5.0 - uTime * 3.1));
+  // Each sheet reads its own place in the noise, so no two tongues are alike.
+  float n = fbm(vec2(x * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
+  float n2 = vnoise(vec2(x * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
   // The flame narrows as it rises and leans by the noise; tongues break its top.
   float width = (1.0 - y) * (0.5 + 0.5 * n);
   float body = smoothstep(0.0, 0.3, width - abs(x + 0.3 * (n2 - 0.5) * y));
@@ -1269,21 +1270,27 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         log.rotation.y = (x - mid) * 4;
       }
     } else if (b.name === 'fire') {
-      const mid = fbMid;
-      const flame = new THREE.ShaderMaterial({
-        vertexShader: VERTEX,
-        fragmentShader: FLAME,
-        uniforms: { uTurnBack: turnBack, uTime: time, uFire: fire, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
+      // The sheets stand in the plan's firebox by shares of it, so a move of the plan carries the fire.
+      const across = fb.to - fb.from;
+      const tall = fb.head - slabTop;
+      set.flame.sheets.forEach((s, i) => {
+        const flame = new THREE.ShaderMaterial({
+          vertexShader: VERTEX,
+          fragmentShader: FLAME,
+          uniforms: { uTurnBack: turnBack, uTime: time, uFire: fire, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        materials.push(flame);
+        const wide = s.wide * across;
+        const high = s.high * tall;
+        const foot = slabTop + s.foot * tall;
+        const mesh = add(g, sheet, flame, [wide, high, 1], [fb.from + s.across * across, foot + high / 2, fb.back + s.before * fb.depth]);
+        mesh.rotation.y = s.turn;
+        flameSheets.push({ mesh, wide, high, foot });
       });
-      materials.push(flame);
-      const one = add(g, sheet, flame, [0.6, 0.52, 1], [mid, slabTop + 0.42, fb.back + 0.2]);
-      const two = add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, slabTop + 0.36, fb.back + 0.27]);
-      two.rotation.y = 0.5;
-      flameSheets.push({ mesh: one, wide: 0.6, high: 0.52, foot: slabTop + 0.42 - 0.26 }, { mesh: two, wide: 0.45, high: 0.4, foot: slabTop + 0.36 - 0.2 });
       flames = g;
     } else if (b.name === 'armchair') {
       // A club chair inside the plan's box: feet, a base, a seat cushion, two rolled arms, a deep back, and a throw
