@@ -40,6 +40,19 @@
 // with no hand in it, the places that are wholly banded face and wholly upper face. The places stand for the
 // study's lens and twig as they are in src/world/study/under.ts: if either moves, they are placed again.
 // npm run look:sides -- --under
+// --cuts reads the paint of the needle's under side by rule, with no hand in it, the same way on the approved
+// close view (references/approved/M1.jpg) and on our picture of the under study (npm run look:views -- --only
+// under, then -- --only faces,faces-under). Places are tried on a lattice; the needle's own line at a place is taken
+// from the picture's grain there; a cut square to it is kept when it shows pale line, green midrib, pale line, the
+// two lines of like breadth, the better lit of them bright and near neutral, the midrib green. On ours a cut is
+// kept only where the faces picture says banded face under both lines and the midrib. One cut for a needle, the
+// brightest first. Told for each picture: the line's colour (red over green, blue over green), the midrib's green
+// beside it, and line over green in linear light, each as the middle of the cuts, their mean and their range.
+// Our cuts' places are written to out/work/look/cuts/under.json and read again at once; --cuts --again finds
+// nothing and reads our picture at the places last written, so a trial of the paint is read at the same cuts.
+// The boxes and the needle's breadth stand for M1 as it is framed and for the study's lens and twig as they are
+// in src/world/study/under.ts: if either moves, they are set again.
+// npm run look:sides -- --cuts [--again]
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
@@ -138,6 +151,226 @@ if (process.argv.includes('--split')) {
       return out;
     }, { srcs: files.map((f) => 'data:image/png;base64,' + readFileSync(f).toString('base64')), view });
     for (const line of lines) console.log(line);
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
+if (process.argv.includes('--cuts')) {
+  const { chromium } = await import('playwright');
+  const { existsSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const again = process.argv.includes('--again');
+  const m1 = join(root, 'references', 'approved', 'M1.jpg');
+  const lit = join(root, 'out', 'work', 'look', 'views', 'under.png');
+  const flat = join(root, 'out', 'work', 'look', 'views', 'faces-under.png');
+  const kept = join(root, 'out', 'work', 'look', 'cuts', 'under.json');
+  if (!existsSync(lit) || (!again && !existsSync(flat))) { console.error('look:sides --cuts: no picture yet (npm run look:views -- --only under; -- --only faces,faces-under)'); process.exit(1); }
+  if (again && !existsSync(kept)) { console.error('look:sides --cuts --again: no places written yet (npm run look:sides -- --cuts)'); process.exit(1); }
+  // M1: its needles lie in the upper band left of the hook and in the lower left; the ornament, the hook and the
+  // lamps behind are left out. A needle is about 58 places broad there and about 20 on ours.
+  const M1_SET = { boxes: [[0, 0, 1850, 640], [0, 640, 1300, 1300]], breadth: 58, floor: 0.12, lattice: 8, apart: 110, alike: 2.5 };
+  const OURS_SET = { boxes: [[0, 0, 1600, 893]], breadth: 20, floor: 0.12, lattice: 2, apart: 30, alike: 2.5 };
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const pixels = (file, type, key) => page.evaluate(async ({ src, key }) => {
+      const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      window[key] = { d: g.getImageData(0, 0, img.width, img.height).data, w: img.width, h: img.height };
+      return [img.width, img.height];
+    }, { src: `data:image/${type};base64,` + readFileSync(file).toString('base64'), key });
+    // Runs in the page. With no places it finds the cuts; with places it reads the picture again at them.
+    const cutsOf = ({ key, facesKey, set, places }) => {
+      const { d, w: W, h: H } = window[key];
+      const B = set.breadth;
+      const lin = (v) => { const u = v / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      const light = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+      // The picture between its places, by the four around the point.
+      const at = (x, y, k) => {
+        const x0 = Math.floor(x); const y0 = Math.floor(y);
+        const fx = x - x0; const fy = y - y0;
+        const p = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H ? 0 : d[(yy * W + xx) * 4 + k]);
+        return (1 - fy) * ((1 - fx) * p(x0, y0) + fx * p(x0 + 1, y0)) + fy * ((1 - fx) * p(x0, y0 + 1) + fx * p(x0 + 1, y0 + 1));
+      };
+      const step = 0.5;
+      const offs = [0, 1, 2, 3, 4].map((i) => -B * 0.12 + (B * 0.24 * i) / 4);
+      if (places) {
+        // The same cuts on another picture: the middle half of each line and of the midrib, at the places kept.
+        return places.map((k) => {
+          const [cx, cy] = k.c;
+          const pe = k.pe; const ax = [-pe[1], pe[0]];
+          const core = (t0, t1) => {
+            const q = (t1 - t0) / 4;
+            const n = Math.ceil((t1 - q + 0.25 - (t0 + q)) / step);
+            const c = [0, 0, 0];
+            for (const o of offs) {
+              for (let ch = 0; ch < 3; ch += 1) {
+                let sum = 0;
+                for (let i = 0; i < n; i += 1) { const t = t0 + q + i * step; sum += at(cx + pe[0] * t + ax[0] * o, cy + pe[1] * t + ax[1] * o, ch); }
+                c[ch] += sum / n / offs.length;
+              }
+            }
+            return c;
+          };
+          const c1 = core(k.ends[0], k.mid[0] - 0.5); const c2 = core(k.mid[1] + 0.5, k.ends[1]); const cm = core(k.mid[0], k.mid[1]);
+          const line = light(c1) >= light(c2) ? c1 : c2;
+          return { c: k.c, pe: k.pe, ends: k.ends, mid: k.mid, line, green: cm, over: light(line) / light(cm), l: light(line) };
+        });
+      }
+      const lut = new Float64Array(256);
+      for (let i = 0; i < 256; i += 1) lut[i] = lin(i);
+      const L = new Float64Array(W * H);
+      for (let i = 0; i < W * H; i += 1) L[i] = 0.2126 * lut[d[i * 4]] + 0.7152 * lut[d[i * 4 + 1]] + 0.0722 * lut[d[i * 4 + 2]];
+      const bell = (sigma) => {
+        const r = Math.floor(4 * sigma + 0.5);
+        const k = new Float64Array(2 * r + 1);
+        let sum = 0;
+        for (let i = -r; i <= r; i += 1) { k[i + r] = Math.exp((-0.5 * i * i) / (sigma * sigma)); sum += k[i + r]; }
+        for (let i = 0; i < k.length; i += 1) k[i] /= sum;
+        return { k, r };
+      };
+      const fold = (i, n) => (i < 0 ? -i - 1 : i >= n ? 2 * n - i - 1 : i);
+      // The light, smoothed a little (down the picture, then across), and its slope each way.
+      const g = new Float64Array(W * H);
+      {
+        const { k, r } = bell(B * 0.06);
+        const t = new Float64Array(W * H);
+        for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { let v = 0; for (let i = -r; i <= r; i += 1) v += k[i + r] * L[fold(y + i, H) * W + x]; t[y * W + x] = v; }
+        for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { let v = 0; for (let i = -r; i <= r; i += 1) v += k[i + r] * t[y * W + fold(x + i, W)]; g[y * W + x] = v; }
+      }
+      const gx = (x, y) => (x === 0 ? g[y * W + 1] - g[y * W] : x === W - 1 ? g[y * W + x] - g[y * W + x - 1] : (g[y * W + x + 1] - g[y * W + x - 1]) / 2);
+      const gy = (x, y) => (y === 0 ? g[W + x] - g[x] : y === H - 1 ? g[y * W + x] - g[(y - 1) * W + x] : (g[(y + 1) * W + x] - g[(y - 1) * W + x]) / 2);
+      // The grain about a place: the slopes' squares and product, smoothed over about a needle's breadth. Only the
+      // lattice's rows are smoothed down the picture, and only its places across.
+      const rows = new Map();
+      {
+        const { k, r } = bell(B * 0.6);
+        const wanted = new Set();
+        for (const [, y0, , y1] of set.boxes) for (let cy = y0; cy < y1; cy += set.lattice) wanted.add(cy);
+        const GX = new Float64Array(W * H); const GY = new Float64Array(W * H);
+        for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { GX[y * W + x] = gx(x, y); GY[y * W + x] = gy(x, y); }
+        for (const cy of wanted) {
+          if (cy >= H) continue;
+          const xx = new Float64Array(W); const yy = new Float64Array(W); const xy = new Float64Array(W);
+          for (let i = -r; i <= r; i += 1) {
+            const at0 = fold(cy + i, H) * W; const kk = k[i + r];
+            for (let x = 0; x < W; x += 1) { const a = GX[at0 + x]; const b = GY[at0 + x]; xx[x] += kk * a * a; yy[x] += kk * b * b; xy[x] += kk * a * b; }
+          }
+          rows.set(cy, { xx, yy, xy });
+        }
+        rows.k = k; rows.r = r;
+      }
+      const grain = (cx, cy) => {
+        const { xx, yy, xy } = rows.get(cy);
+        let a = 0; let b = 0; let c = 0;
+        for (let i = -rows.r; i <= rows.r; i += 1) { const x = fold(cx + i, W); const kk = rows.k[i + rows.r]; a += kk * xx[x]; b += kk * yy[x]; c += kk * xy[x]; }
+        return [a, b, c];
+      };
+      const half = B * 0.75;
+      const n = Math.ceil((2 * half + step / 2) / step);
+      const faces = facesKey ? window[facesKey] : null;
+      const banded = (x, y) => { const i = (Math.round(y) * faces.w + Math.round(x)) * 4; return faces.d[i + 2] > 150 && faces.d[i] < 110 && faces.d[i + 1] < 110; };
+      const found = [];
+      for (const [x0, y0, x1, y1] of set.boxes) {
+        for (let cy = y0; cy < y1; cy += set.lattice) {
+          for (let cx = x0; cx < x1; cx += set.lattice) {
+            if (!(half + 3 < cx && cx < W - half - 3 && half + 3 < cy && cy < H - half - 3)) continue;
+            // The grain's strongest direction is across the needle.
+            const [jxx, jyy, jxy] = grain(cx, cy);
+            const th = 0.5 * Math.atan2(2 * jxy, jxx - jyy);
+            const pe = [Math.cos(th), Math.sin(th)]; const ax = [-pe[1], pe[0]];
+            if (Math.hypot(jxx - jyy, 2 * jxy) / (jxx + jyy + 1e-12) < 0.6) continue;
+            const pr = [];
+            for (let i = 0; i < n; i += 1) pr.push([0, 0, 0]);
+            for (const o of offs) for (let i = 0; i < n; i += 1) {
+              const t = -half + i * step;
+              const x = cx + pe[0] * t + ax[0] * o; const y = cy + pe[1] * t + ax[1] * o;
+              for (let ch = 0; ch < 3; ch += 1) pr[i][ch] += at(x, y, ch) / offs.length;
+            }
+            const l = pr.map(light);
+            const sorted = [...l].sort((a, b) => a - b);
+            const pct = (q) => { const pos = (q / 100) * (n - 1); const i = Math.floor(pos); return i + 1 < n ? sorted[i] + (sorted[i + 1] - sorted[i]) * (pos - i) : sorted[i]; };
+            const lo = pct(10); const hi = pct(90);
+            if (hi < set.floor || hi < lo * 2.5) continue;
+            const runs = [];
+            for (let i = 0; i < n;) { const up = l[i] > (lo + hi) / 2; let j = i; while (j + 1 < n && (l[j + 1] > (lo + hi) / 2) === up) j += 1; runs.push([up, i, j]); i = j + 1; }
+            // The midrib: the green run nearest the cut's centre with a pale run on each side, each closed by green.
+            let best = null;
+            for (let r = 1; r < runs.length - 1; r += 1) {
+              if (runs[r][0] || !runs[r - 1][0] || !runs[r + 1][0]) continue;
+              if (r - 2 < 0 || r + 2 >= runs.length) continue;
+              const mid = ((runs[r][1] + runs[r][2]) / 2) * step - half;
+              if (best === null || Math.abs(mid) < Math.abs(best[0])) best = [mid, r];
+            }
+            if (best === null || Math.abs(best[0]) > B * 0.12) continue;
+            const len = (q) => (q[2] - q[1] + 1) * step;
+            const p1 = runs[best[1] - 1]; const m = runs[best[1]]; const p2 = runs[best[1] + 1];
+            if (!(0.12 * B < len(p1) && len(p1) < 0.45 * B && 0.12 * B < len(p2) && len(p2) < 0.45 * B && 0.08 * B < len(m) && len(m) < 0.4 * B)) continue;
+            const span = len(p1) + len(m) + len(p2);
+            if (!(0.15 < len(m) / span && len(m) / span < 0.42)) continue;
+            if (Math.max(len(p1), len(p2)) > 1.6 * Math.min(len(p1), len(p2))) continue;
+            const core = (q) => {
+              const cutIn = Math.floor((q[2] - q[1]) / 4);
+              const c = [0, 0, 0];
+              for (let i = q[1] + cutIn; i <= q[2] - cutIn; i += 1) for (let ch = 0; ch < 3; ch += 1) c[ch] += pr[i][ch];
+              return c.map((v) => v / (q[2] - q[1] - 2 * cutIn + 1));
+            };
+            const c1 = core(p1); const c2 = core(p2); const cm = core(m);
+            const l1 = light(c1); const l2 = light(c2);
+            if (Math.max(l1, l2) < set.floor || Math.max(l1, l2) > set.alike * Math.min(l1, l2)) continue;
+            const line = l1 >= l2 ? c1 : c2;
+            if (Math.min(...line) / Math.max(...line) < 0.78) continue;
+            if (!(cm[1] > cm[0] && cm[1] > cm[2])) continue;
+            const one = { c: [cx, cy], pe, line, green: cm, over: light(line) / light(cm), l: light(line), ends: [p1[1] * step - half, p2[2] * step - half], mid: [m[1] * step - half, m[2] * step - half] };
+            if (faces) {
+              const [e0, e1] = one.ends; const [m0, m1] = one.mid;
+              if (![(e0 + m0) / 2, (m0 + m1) / 2, (m1 + e1) / 2].every((t) => banded(cx + pe[0] * t, cy + pe[1] * t))) continue;
+            }
+            found.push(one);
+          }
+        }
+      }
+      found.sort((a, b) => b.l - a.l);
+      const out = [];
+      for (const k of found) if (out.every((o) => Math.hypot(k.c[0] - o.c[0], k.c[1] - o.c[1]) >= set.apart)) out.push(k);
+      return out;
+    };
+    const tell = (name, ks) => {
+      if (ks.length === 0) { console.log(`cuts ${name}: none found`); return; }
+      for (const k of ks) {
+        const col = (c) => c.map((v) => v.toFixed(0).padStart(3)).join(' ');
+        console.log(`cuts ${name} at ${String(k.c[0]).padStart(4)},${String(k.c[1]).padStart(4)}: line ${col(k.line)}, red over green ${(k.line[0] / k.line[1]).toFixed(2)}, blue over green ${(k.line[2] / k.line[1]).toFixed(2)}; green ${col(k.green)}, red over green ${(k.green[0] / k.green[1]).toFixed(2)}, blue over green ${(k.green[2] / k.green[1]).toFixed(2)}; line over green ${k.over.toFixed(1)}`);
+      }
+      const say = (v, digits) => {
+        const s = [...v].sort((a, b) => a - b);
+        const middle = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+        return `middle ${middle.toFixed(digits)}, mean ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(digits)}, from ${s[0].toFixed(digits)} to ${s[s.length - 1].toFixed(digits)}`;
+      };
+      console.log(`cuts ${name}, ${ks.length} cuts: line red over green ${say(ks.map((k) => k.line[0] / k.line[1]), 2)}`);
+      console.log(`cuts ${name}, ${ks.length} cuts: line blue over green ${say(ks.map((k) => k.line[2] / k.line[1]), 2)}`);
+      console.log(`cuts ${name}, ${ks.length} cuts: green red over green ${say(ks.map((k) => k.green[0] / k.green[1]), 2)}`);
+      console.log(`cuts ${name}, ${ks.length} cuts: green blue over green ${say(ks.map((k) => k.green[2] / k.green[1]), 2)}`);
+      console.log(`cuts ${name}, ${ks.length} cuts: line over green in linear light ${say(ks.map((k) => k.over), 2)}`);
+    };
+    console.log('look:sides --cuts (cuts square to lit needles: pale line, green midrib, pale line; the line is the better lit of the two, its middle half; the green is the midrib\'s middle half)');
+    const [w, h] = await pixels(lit, 'png', '__ours');
+    if (w !== 1600 || h !== 893) { console.error(`look:sides --cuts: our picture is ${w} by ${h}, the places stand for 1600 by 893`); process.exit(1); }
+    if (!again) {
+      await pixels(m1, 'jpeg', '__m1');
+      tell('approved M1, found', await page.evaluate(cutsOf, { key: '__m1', facesKey: null, set: M1_SET, places: null }));
+      const [fw, fh] = await pixels(flat, 'png', '__faces');
+      if (fw !== w || fh !== h) { console.error('look:sides --cuts: the two pictures are not of one size'); process.exit(1); }
+      const ours = await page.evaluate(cutsOf, { key: '__ours', facesKey: '__faces', set: OURS_SET, places: null });
+      tell('ours under, found', ours);
+      mkdirSync(join(root, 'out', 'work', 'look', 'cuts'), { recursive: true });
+      writeFileSync(kept, JSON.stringify(ours.map(({ c, pe, ends, mid }) => ({ c, pe, ends, mid })), null, 1));
+    }
+    const places = JSON.parse(readFileSync(kept, 'utf8'));
+    tell(again ? 'ours under, the places last written read again' : 'ours under, the same places read again', await page.evaluate(cutsOf, { key: '__ours', facesKey: null, set: OURS_SET, places }));
   } finally {
     await browser.close();
   }
