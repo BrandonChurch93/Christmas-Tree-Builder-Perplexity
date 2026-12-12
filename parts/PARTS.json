@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "dd29d5d502b33b53fa5c6caf139d3f7259a0c255017dc20707d4de938c1b6950",
+   "standInHash": "3a83f5c33b9d34b0e1135dd8c7dc34a74051c2d3a83d92580d4521f5ac9c003d",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1439,8 +1439,8 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "ded35971b2aac458b84ddd664ac224fcd1c090f3e9d771debc0fa187bac1c60e",
-   "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
+   "standInHash": "a99f17b365707b039cad6ad0c0861b4a0846e9671b3154262db771713cc5db08",
+   "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here."
   },
   {
    "id": "film-interface-cues",

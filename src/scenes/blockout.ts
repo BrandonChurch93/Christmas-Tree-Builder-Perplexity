@@ -29,6 +29,7 @@ import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
 import { buildPhotoPrint, type PhotoPrint } from './photoPrint';
 import { endCardWords, type ShotsFile } from '../film/cut';
+import { FLASH_COLOUR } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
@@ -134,6 +135,18 @@ export function viewNearest(treeHeight: number, aim: number, eye: number = FIRST
  */
 export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
   return viewFrom(firstFrame(treeHeight, size, photo, whole, free), treeHeight, view);
+}
+
+/**
+ * The light the flash adds to the picture, into `into`. The approved draft adds its flash to its finished picture: the
+ * look's share of white for the photo, of a warm white for a cue (FLASH_COLOUR, src/film/looks.ts). Here the light is
+ * added in the scene, before the film's finish, by the gloss's rule (src/scenes/photoPrint.ts): as much light as shows
+ * the draft's value on a black ground. On a lit part of the picture it adds less than the draft does. STAND-IN.
+ */
+export function flashLight(flash: number, photo: boolean, into: THREE.Color): THREE.Color {
+  const colour = photo ? FLASH_COLOUR.photo : FLASH_COLOUR.cue;
+  const share = Math.min(1, Math.max(0, flash));
+  return into.setRGB((colour[0] * share) / 255, (colour[1] * share) / 255, (colour[2] * share) / 255, THREE.SRGBColorSpace);
 }
 
 /**
@@ -826,17 +839,22 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         view = f.view;
         lampsFrom = null;
         draw(f.moment);
-        // The flash is the dip's sheet drawn white. Dark wins where both are asked for. STAND-IN.
+        // The flash is the dip's sheet drawn as light added to the picture. Dark wins where both are asked for. STAND-IN.
         const flash = f.moment.dark > 0 ? 0 : Math.min(1, Math.max(0, f.look.flash));
-        dipMaterial.color.setHex(flash > 0 ? 0xffffff : 0x000000);
         if (flash > 0) {
-          dipMaterial.opacity = flash;
+          flashLight(flash, f.look.heldAt !== null, dipMaterial.color);
+          dipMaterial.blending = THREE.AdditiveBlending;
+          dipMaterial.opacity = 1;
           if (dip.parent === null) scene.add(dip);
+        } else {
+          dipMaterial.color.setHex(0x000000);
+          dipMaterial.blending = THREE.NormalBlending;
         }
       } else {
         time = t;
         bulbLift = 0;
         dipMaterial.color.setHex(0x000000);
+        dipMaterial.blending = THREE.NormalBlending;
         draw(momentNow());
       }
       // A still's own camera is drawn as it is given. The scene's own camera is the view's, framed for the window.

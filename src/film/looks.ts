@@ -83,6 +83,11 @@ const decay = (age: number, rate: number): number => { const v = age >= 0 ? exac
 
 /** How fast the photo's white flash dies away, a second: the approved Film Draft 02's own rate (its film.js). */
 export const PHOTO_FLASH_RATE = 9;
+/**
+ * The flash's colour of 255, as the approved draft adds it to its picture (film.js): white for the photo, a warm white
+ * for a cue. The look's `flash` is the share of it that is added.
+ */
+export const FLASH_COLOUR = { photo: [255, 255, 255], cue: [255, 236, 200] } as const;
 
 /** The Light line of S17 in the cut (cut/SHOTS.md), as far as the strand goes. */
 export const CABIN_LIGHT = 'cool white lights twinkle';
