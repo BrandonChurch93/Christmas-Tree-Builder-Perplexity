@@ -8,10 +8,13 @@ import { openCapture } from './lib/browser.mjs';
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
 
-// node tools/ui-check.mjs --level runs only this: the step down of the quality level, seen in the page. The page is
-// slowed by the frame times its loop is handed, set here and not by the machine: a probe's worth of quick frames,
-// then slow ones, below levels.stepDownBelowFps. The scene's code is as built. Read from the page: the level the
-// scene reports and the size the picture is drawn at, before and after.
+// node tools/ui-check.mjs --level runs only this: the quality levels seen in the page, in two readings.
+// One, by the page's real frame times: the page runs as built, nothing is fed, and the line prints the frame rate
+// measured by the browser's own clock and the level the page's probe chose from it. Two, by fed frame times: the
+// page's loop is handed times set here and not by the machine (a probe's worth of quick frames, then slow ones under
+// levels.stepDownBelowFps, then quick ones), which shows the step down in a visit; every line of it says "fed" and
+// prints the real rate beside. The scene's code, the rule and the page's meter are as built in both. Read from the
+// page: the level the scene reports and the size the picture is drawn at. `--level real` or `--level fed` runs one.
 // node tools/ui-check.mjs --labels runs only this. No name is cut: at each of the five sizes, on every step, every
 // piece of text in the panel (or the sheet) and in the bars lies inside its own box, across and down.
 const SIZES = { desktop: [1920, 1080], laptop: [1440, 900], 'tablet-landscape': [1194, 834], 'tablet-portrait': [834, 1194], phone: [390, 844] };
@@ -62,55 +65,473 @@ async function labels() {
 }
 
 async function levelStep() {
+  const by = 'by fed frame times';
   const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
   const n = levels.probeFrames;
   const quick = 1000 / (levels.stepDownBelowFps * 1.5);
   const slow = 1000 / (levels.stepDownBelowFps * 0.6);
-  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 320, height: 240 }, mode: 'live' });
+  // The page has no entry of its own for the meter, so its clock is the one fed: the times the page's loop is called
+  // with. Quick frames through the probe, then one slow stretch that ends inside the meter's next count of
+  // `probeFrames` frames, then quick frames to the end.
+  const slowFrom = n + 3;
+  const slowTo = 2 * n + 1;
+  const last = 4 * n + 12;
+  // The window is the laptop's, 1440 by 900 CSS pixels; it is drawn at a quarter of a real pixel to a CSS pixel, so
+  // that the software renderer of the check draws the frames inside one hold of the browser. The layout is the laptop's.
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live', ratio: 0.25 });
   try {
-    await cap.page.addInitScript(({ n, quick, slow }) => {
+    await cap.page.addInitScript(({ quick, slow, slowFrom, slowTo }) => {
       const real = window.requestAnimationFrame.bind(window);
       let frames = 0;
       let now = 0;
       let last = -1;
+      // The real times of the frames, by the browser's own clock, are kept beside the fed ones and printed.
+      const took = [0];
       window.__UICHECK_FRAMES = () => frames;
+      // The real time each frame took, in milliseconds, by the browser's own clock; took[k] is frame k.
+      window.__UICHECK_TOOK = () => took;
       window.requestAnimationFrame = (fn) =>
         real((at) => {
-          if (at !== last) {
+          const fresh = at !== last;
+          if (fresh) {
+            took.push(last < 0 ? 0 : at - last);
             last = at;
             frames += 1;
-            now += frames <= n + 2 ? quick : slow;
+            now += frames >= slowFrom && frames <= slowTo ? slow : quick;
           }
           fn(now);
         });
-    }, { n, quick, slow });
+    }, { quick, slow, slowFrom, slowTo });
     await cap.page.reload();
     await cap.page.waitForFunction(() => window.__CTB && typeof window.__UICHECK_FRAMES === 'function' && window.__UICHECK_FRAMES() > 2, null, { timeout: 120000 });
     const read = () =>
       cap.page.evaluate(() => {
         const c = document.querySelector('canvas');
-        return { frames: window.__UICHECK_FRAMES(), level: window.__CTB.info().level, width: c.width, height: c.height };
+        const info = window.__CTB.info();
+        return { frames: window.__UICHECK_FRAMES(), level: info.level, detail: info.levelAsk?.detail ?? null, ratio: info.levelAsk?.pixelRatio ?? info.levelAsk?.pixelRatioMax ?? null, width: c.width, height: c.height };
+      });
+    const seen = [await read()];
+    const until = Date.now() + 160000;
+    let end = seen[0];
+    while (Date.now() < until) {
+      await cap.page.waitForTimeout(100);
+      end = await read();
+      if (end.level !== seen[seen.length - 1].level) seen.push(end);
+      if (end.frames > last) break;
+    }
+    const first = seen[0];
+    const stepped = seen[1];
+    const order = ['high', 'medium', 'low'];
+    const share = (l) => Math.min(1, levels[l].maxTriangles / levels.high.maxTriangles);
+    const say = (r) => `${r.level} (at most ${levels[r.level].maxTriangles} triangles, pixel ratio at most ${levels[r.level].pixelRatioMax}; the scene's ask of detail ${r.detail === null ? 'not read' : r.detail.toFixed(3)}; picture ${r.width} by ${r.height}) at frame ${r.frames}`;
+    const took = await cap.page.evaluate(() => window.__UICHECK_TOOK());
+    // Frames a second by the browser's own clock over a run of frames, by the middle frame time, as the rule reads it.
+    const rate = (from, to) => {
+      const ms = took.slice(from, to + 1).filter((v) => v > 0).sort((a, b) => a - b);
+      return ms.length ? (1000 / ms[ms.length >> 1]).toFixed(1) : 'unknown';
+    };
+    const real = `by the browser's own clock the frames ran at ${rate(Math.ceil(n / 3), slowFrom - 1)} a second to frame ${slowFrom - 1}, at ${rate(slowFrom + 1, slowTo)} from frame ${slowFrom} to ${slowTo}, and at ${rate(slowTo + 2, end.frames)} after it to frame ${end.frames}`;
+    const where = `at 1440 by 900 CSS pixels (${await cap.page.evaluate(() => document.getElementById('app')?.dataset.layout ?? 'no interface')} layout, drawn at a pixel ratio of 0.25)`;
+    const how = `${where}; the frame times are fed to the page's loop by the check and are not the real ones (${real}); frames fed at ${(1000 / quick).toFixed(1)} a second to frame ${slowFrom - 1}, at ${(1000 / slow).toFixed(1)} from frame ${slowFrom} to ${slowTo}, under the ${levels.stepDownBelowFps} of the config, then at ${(1000 / quick).toFixed(1)} again`;
+    check(
+      `${by}: the quality level steps down once in a slow stretch of the visit, and not before it`,
+      !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > n && first.frames <= n + 2,
+      `${how}; ${say(first)}${stepped ? `, then ${say(stepped)}` : `, and no step in ${end.frames} frames`}`,
+    );
+    check(
+      `${by}: one slow stretch is one step and not two`,
+      seen.length === 2 && end.frames > last,
+      `${seen.length - 1} change${seen.length === 2 ? '' : 's'} of level in ${end.frames} frames: ${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}`,
+    );
+    check(
+      `${by}: the scene is told the new level, and its ask of the tree is the lighter detail`,
+      !!stepped && stepped.detail !== null && Math.abs(stepped.detail - share(stepped.level)) < 1e-6 && stepped.detail < (first.detail ?? 2),
+      stepped ? `the scene's own level reads ${stepped.level} after ${first.level}; detail asked ${first.detail} then ${stepped.detail} (the config's ${levels[stepped.level].maxTriangles} over ${levels.high.maxTriangles} triangles); the picture went from ${first.width} by ${first.height} to ${stepped.width} by ${stepped.height}` : 'no step was seen',
+    );
+    check(
+      `${by}: fast frames after the step do not step the level back up in the same visit`,
+      !!stepped && end.level === stepped.level && end.frames >= slowTo + 2 * n,
+      stepped ? `${end.frames - slowTo} quick frames after the slow stretch, two counts of ${n} and more; the level reads ${end.level} at frame ${end.frames}, the picture ${end.width} by ${end.height}` : 'no step was seen',
+    );
+    check(`${by}: the page of the level check raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${by}: the level check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+// The reading by real times. The page is opened as a visitor's, nothing is fed and nothing is slowed: the wrapper
+// around requestAnimationFrame only counts the frames and keeps the browser's own times, and hands them on untouched.
+async function levelReal() {
+  const by = 'by real frame times';
+  const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
+  const n = levels.probeFrames;
+  const order = ['high', 'medium', 'low'];
+  const last = 2 * n + 24;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live', ratio: 0.25 });
+  try {
+    await cap.page.addInitScript(() => {
+      const real = window.requestAnimationFrame.bind(window);
+      let frames = 0;
+      let last = -1;
+      const took = [0];
+      window.__UICHECK_FRAMES = () => frames;
+      window.__UICHECK_TOOK = () => took;
+      window.requestAnimationFrame = (fn) =>
+        real((at) => {
+          if (at !== last) {
+            took.push(last < 0 ? 0 : at - last);
+            last = at;
+            frames += 1;
+          }
+          fn(at);
+        });
+    });
+    await cap.page.reload();
+    await cap.page.waitForFunction(() => window.__CTB && typeof window.__UICHECK_FRAMES === 'function' && window.__UICHECK_FRAMES() > 2, null, { timeout: 120000 });
+    const read = () =>
+      cap.page.evaluate(() => {
+        const c = document.querySelector('canvas');
+        const info = window.__CTB.info();
+        return { frames: window.__UICHECK_FRAMES(), level: info.level, detail: info.levelAsk?.detail ?? null, width: c.width, height: c.height };
       });
     const seen = [await read()];
     const until = Date.now() + 150000;
+    let end = seen[0];
     while (Date.now() < until) {
-      await cap.page.waitForTimeout(250);
-      const r = await read();
-      if (r.level !== seen[seen.length - 1].level) seen.push(r);
-      if (r.frames > 3 * n + 12 || seen.length >= 3) { seen.push(r); break; }
+      await cap.page.waitForTimeout(100);
+      end = await read();
+      if (end.level !== seen[seen.length - 1].level) seen.push(end);
+      if (end.frames > last) break;
+    }
+    const took = await cap.page.evaluate(() => window.__UICHECK_TOOK());
+    // The rate as the page's rule reads it: by the middle frame time, frames longer than half a second not counted,
+    // the first third of the probe left out (src/scenes/levels.ts).
+    const rateOf = (from, to) => {
+      const ms = took.slice(from, to + 1).filter((v) => v > 0 && v <= 500).sort((a, b) => a - b);
+      if (!ms.length) return null;
+      const mid = ms.length >> 1;
+      return 1000 / (ms.length % 2 ? ms[mid] : (ms[mid - 1] + ms[mid]) / 2);
+    };
+    const probe = rateOf(Math.floor(n / 3) + 1, n);
+    const long = took.filter((v) => v > 500).length;
+    // What the config's rule gives for that rate: the probed level at or above the rate, else the best lighter level
+    // that reaches it by the triangles it sheds, else the lightest.
+    let due = 'high';
+    if (probe !== null && probe < levels.stepDownBelowFps) {
+      due = order.slice(1).find((l) => probe * (levels.high.maxTriangles / levels[l].maxTriangles) >= levels.stepDownBelowFps) ?? order[order.length - 1];
     }
     const first = seen[0];
-    const stepped = seen.find((r) => r.level !== first.level);
-    const order = ['high', 'medium', 'low'];
-    const say = (r) => `${r.level} (at most ${levels[r.level].maxTriangles} triangles, pixel ratio at most ${levels[r.level].pixelRatioMax}; picture ${r.width} by ${r.height}) at frame ${r.frames}`;
+    const chose = seen.length > 1 ? seen[1] : first;
+    const where = `at 1440 by 900 CSS pixels (${await cap.page.evaluate(() => document.getElementById('app')?.dataset.layout ?? 'no interface')} layout, drawn at a pixel ratio of 0.25); nothing is fed and nothing is slowed, the page's loop gets the browser's own frame times`;
     check(
-      'the quality level steps down once in a slow stretch of the visit, and not before it',
-      !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > n && first.frames <= n + 2,
-      `frames fed at ${(1000 / quick).toFixed(1)} a second for ${n + 2}, then at ${(1000 / slow).toFixed(1)}, under the ${levels.stepDownBelowFps} of the config; ${say(first)}${stepped ? `, then ${say(stepped)}` : `, and no step in ${seen[seen.length - 1].frames} frames`}`,
+      `${by}: the page's probe chooses the level the config's rule gives for the frame rate measured`,
+      probe !== null && first.level === 'high' && chose.level === due && (due === 'high' ? seen.length === 1 : chose.frames > n - 2),
+      `${where}; frame rate measured ${probe === null ? 'unknown' : probe.toFixed(1)} a second (the middle frame time of frames ${Math.floor(n / 3) + 1} to ${n}; ${long} of ${took.length - 1} frames took longer than half a second and are not counted by the page); the config steps down under ${levels.stepDownBelowFps}; the page began the probe at ${first.level} (picture ${first.width} by ${first.height}) and the probe chose ${chose.level}${seen.length > 1 ? ` at frame ${chose.frames}` : ', with no change'} (the scene's ask of detail ${chose.detail === null ? 'not read' : chose.detail.toFixed(3)}; picture ${chose.width} by ${chose.height}); the rule gives ${due} for that rate`,
     );
-    check('the page of the level check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    const down = seen.every((r, i) => i === 0 || order.indexOf(r.level) > order.indexOf(seen[i - 1].level));
+    check(
+      `${by}: after the probe the level only ever moves lighter in the visit`,
+      down && end.frames > last,
+      `${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}; ${end.level} at the end, frame ${end.frames}; frame rate after the probe ${(rateOf(n + 2, end.frames) ?? 0).toFixed(1)} a second`,
+    );
+    check(`${by}: the page of the level check raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
-    check('the level check ran to its end', false, String(err).split('\n')[0]);
+    check(`${by}: the level check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+// node tools/ui-check.mjs --handoff runs only this: the interface's side of the three hand-offs with the scene.
+// Where the page has the call (__CTB.setFree, __CTB.playFilm, __CTB.treeBox) the real one is used and each line says
+// so; where it has not, a stand-in of the same shape is put on the page first, and the line says "stand-in".
+async function handoffSeen() {
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.phone[0], height: SIZES.phone[1] }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+    const real = await page.evaluate(() => {
+      const c = window.__CTB;
+      const real = { setFree: typeof c.setFree === 'function', playFilm: typeof c.playFilm === 'function' && typeof c.filmPlaying === 'function', treeBox: typeof c.treeBox === 'function' };
+      window.__HAND = { free: [], film: [] };
+      const setFree = c.setFree?.bind(c);
+      c.setFree = (free, at) => {
+        window.__HAND.free.push(free);
+        return setFree ? setFree(free, at) : free;
+      };
+      if (!real.playFilm) {
+        let run = null;
+        c.playFilm = (frame) => {
+          window.__HAND.film.push(frame);
+          if (frame === null) return (run = null);
+          const shots = c.film().shots;
+          const i = Math.max(0, shots.findIndex((x, k) => frame >= x.startFrame && frame < (shots[k + 1]?.startFrame ?? Infinity)));
+          return (run = { frame, shot: shots[i].code, from: frame, to: (shots[i + 1]?.startFrame ?? c.film().frames) - 1 });
+        };
+        c.filmPlaying = () => run;
+      }
+      return real;
+    });
+    const by = (k) => (real[k] ? 'the real call' : 'a stand-in');
+
+    // 1. The free area as the sheet moves.
+    const free = () =>
+      page.evaluate(() => {
+        const r = document.getElementById('grab').getBoundingClientRect();
+        const info = window.__CTB.info();
+        return { handle: r.top / innerHeight, handed: window.__HAND.free.slice(), held: info.free ?? null, at: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
+      });
+    const f0 = await free();
+    await page.mouse.click(f0.at.x, f0.at.y);
+    await page.waitForTimeout(1100);
+    const f1 = await free();
+    await page.mouse.click(f1.at.x, f1.at.y);
+    await page.waitForTimeout(1100);
+    const f2 = await free();
+    const downHanded = f1.handed[f1.handed.length - 1] ?? null;
+    const upHanded = f2.handed.length > f1.handed.length ? f2.handed[f2.handed.length - 1] : undefined;
+    const got = real.setFree && !f1.handed.length ? f1.held : downHanded;
+    const n3 = (v) => (typeof v === 'number' ? v.toFixed(3) : String(v));
+    check(
+      'the sheet lowered hands the scene a free area whose foot is the handle\'s top, and raised hands back the area at rest',
+      !!got && Math.abs(got.bottom - f1.handle) < 0.004 && f1.handle > f0.handle + 0.2 && (real.setFree && !f1.handed.length ? JSON.stringify(f2.held) === JSON.stringify(f0.held) : upHanded === null),
+      `by ${by('setFree')}${real.setFree && !f1.handed.length ? ' on the scene' : ''}; at 390 by 844 the handle's top at rest ${n3(f0.handle)} of the window's height, lowered ${n3(f1.handle)}; the area ${real.setFree && !f1.handed.length ? 'the scene holds' : 'handed'} lowered: ${JSON.stringify(got)}; raised: ${real.setFree && !f1.handed.length ? JSON.stringify(f2.held) : String(upHanded)}; before: ${JSON.stringify(f0.held)}`,
+    );
+
+    // 2. The name of the look in photo mode, placed by the tree's box.
+    await page.click('#hud-tr [data-a="photo"]');
+    await page.waitForTimeout(700);
+    await page.click('#frames [data-a="frame"][data-v="Tall"]');
+    await page.waitForTimeout(3200);
+    const name = () =>
+      page.evaluate(() => {
+        const photo = document.getElementById('photo');
+        const rs = ['#cap-b', '#cap-s'].map((id) => {
+          const range = document.createRange();
+          range.selectNodeContents(document.querySelector(id));
+          return range.getBoundingClientRect();
+        });
+        const g = document.getElementById('guide')?.getBoundingClientRect();
+        const n = (v) => Math.round(v * 10) / 10;
+        return {
+          where: photo.dataset.cap, by: photo.dataset.capBy ?? 'none',
+          words: { left: n(Math.min(...rs.map((r) => r.left))), top: n(Math.min(...rs.map((r) => r.top))), right: n(Math.max(...rs.map((r) => r.right))), bottom: n(Math.max(...rs.map((r) => r.bottom))) },
+          guide: g ? { left: n(g.left), top: n(g.top), right: n(g.right), bottom: n(g.bottom) } : null,
+          box: window.__CTB.treeBox?.() ?? null,
+        };
+      });
+    const own = await name();
+    if (process.env.CTB_HAND_PICTURE) await page.screenshot({ path: process.env.CTB_HAND_PICTURE, type: 'jpeg', quality: 88 });
+    // A box handed by the page decides: one clear of the foot place keeps the name at the foot, one over it sends it to the head.
+    const withBox = async (box) => {
+      await page.evaluate((b) => (window.__CTB.treeBox = () => b), box);
+      await page.click('#frames [data-a="frame"][data-v="Square"]');
+      await page.waitForTimeout(300);
+      await page.click('#frames [data-a="frame"][data-v="Tall"]');
+      await page.waitForTimeout(700);
+      return name();
+    };
+    const clear = await withBox({ left: 150, top: 100, right: 300, bottom: 600 });
+    const over = await withBox({ left: 0, top: 100, right: 390, bottom: 844 });
+    const crosses = (a, b) => !!a && !!b && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+    check(
+      'the look\'s name in photo mode is placed by the tree\'s box: at the foot left when it clears the box, at the head when it would not',
+      clear.where === 'foot' && clear.by === 'scene' && over.where === 'head' && over.by === 'scene' && (own.where === 'foot' || own.where === 'head') && (!own.box || !crosses(own.words, own.box)),
+      `Tall at 390 by 844. By the page as it is (${real.treeBox ? 'the real treeBox' : 'no treeBox on the page, so the interface\'s own estimate'}): the name at the ${own.where}, by ${own.by}, words ${JSON.stringify(own.words)}, guide ${JSON.stringify(own.guide)}${own.box ? `, tree box ${JSON.stringify(own.box)}` : ''}. By a stand-in box clear of the foot place: ${clear.where}, by ${clear.by}, words ${JSON.stringify(clear.words)}. By a stand-in box over it: ${over.where}, by ${over.by}`,
+    );
+    await page.evaluate((had) => {
+      if (!had) delete window.__CTB.treeBox;
+    }, real.treeBox);
+    await page.click('#btn-back');
+
+    // 3. The review menu's press holds the page on a shot and gives the view back.
+    await page.setViewportSize({ width: SIZES.laptop[0], height: SIZES.laptop[1] });
+    await page.waitForTimeout(600);
+    const viewOf = () => page.evaluate(() => JSON.stringify(window.__CTB.info().view ?? null));
+    // The same view: every field equal, the turn inside the tree's own sway (4.1 degrees, as the touch check allows).
+    const sameView = (a, b) => {
+      const x = JSON.parse(a), y = JSON.parse(b);
+      if (!x || !y) return a === b;
+      const turn = Math.abs((((y.turn ?? 0) - (x.turn ?? 0) + 540) % 360) - 180);
+      return turn <= 4.1 && JSON.stringify({ ...x, turn: 0 }) === JSON.stringify({ ...y, turn: 0 });
+    };
+    const before = await viewOf();
+    await page.keyboard.press('`');
+    await page.waitForTimeout(900);
+    const menu = () =>
+      page.evaluate(() => {
+        const m = document.getElementById('menu');
+        return {
+          buttons: m.querySelectorAll('[data-a="filmShot"]').length, shots: window.__CTB.film().shots.length, on: m.querySelector('li.on')?.dataset.shot ?? null,
+          foot: document.getElementById('menu-foot')?.textContent ?? '', end: !!m.querySelector('[data-a="filmEnd"]'), playing: window.__CTB.filmPlaying?.() ?? null, calls: window.__HAND.film.slice(),
+          film: window.__CTB.info().filmFrame ?? null,
+          // What of the interface is in sight: while the page is held on the film, only the menu's line and the way back.
+          inSight: ['#panel', '#hud-tl', '#hud-tr', '#hud-bl', '#hud-br', '#hint', '#menu-head', '#menu-list'].filter((q) => {
+            const el = document.querySelector(q);
+            const r = el?.getBoundingClientRect();
+            return !!el && r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden' && Number(getComputedStyle(el).opacity) > 0.05;
+          }),
+          back: (() => {
+            const b = m.querySelector('[data-a="filmEnd"]');
+            if (!b) return null;
+            const r = b.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top), takes: hit === b || b.contains(hit), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+          })(),
+        };
+      });
+    const m0 = await menu();
+    const third = page.locator('#menu [data-a="filmShot"]').nth(2);
+    const start = Number(await third.getAttribute('data-v'));
+    const code = await third.evaluate((b) => b.closest('li').dataset.shot);
+    await third.click();
+    await page.waitForTimeout(700);
+    const m1 = await menu();
+    if (process.env.CTB_HAND_PICTURE) await page.screenshot({ path: process.env.CTB_HAND_PICTURE.replace(/\.jpg$/, '-menu.jpg'), type: 'jpeg', quality: 88 });
+    await page.click('#menu [data-a="filmEnd"]');
+    await page.waitForTimeout(700);
+    const m2 = await menu();
+    const after = await viewOf();
+    check(
+      'a press on a shot in the review menu holds the page on that shot with the interface stepped back, and "Back to my tree" gives the view and the interface back',
+      m0.buttons === m0.shots && m0.shots > 2 && !m0.end && !!m1.playing && m1.playing.shot === code && m1.playing.from === start && m1.end && m1.inSight.length === 0 && !!m1.back && m1.back.takes && m1.back.inside && m1.back.h >= 44 && m2.inSight.includes('#panel') && m2.inSight.includes('#menu-list') && /\d/.test(m1.foot) && m2.playing === null && !m2.end && m2.on === null && sameView(before, after),
+      `by ${by('playFilm')}; at 1440 by 900, ${m0.buttons} of ${m0.shots} shots are buttons; pressed the third, ${code} from frame ${start}: playing ${JSON.stringify(m1.playing)}, while it plays the interface in sight is ${m1.inSight.length ? m1.inSight.join(', ') : 'none of panel, top and foot buttons, hint or the menu\'s numbers and list'}, the line says "${m1.foot.trim().slice(0, 90)}" and "Back to my tree" is ${m1.back ? `${m1.back.w} by ${m1.back.h} px at ${m1.back.x}, ${m1.back.y}, ${m1.back.takes ? 'taking the press' : 'covered'}` : 'missing'}; after "Back to my tree": playing ${JSON.stringify(m2.playing)}, in sight again ${m2.inSight.join(', ')}, the menu says "${m2.foot.trim().slice(0, 60)}"; the visitor's view ${sameView(before, after) ? 'reads the same as before the press (the turn inside the tree\'s own sway)' : `differs: ${before.slice(0, 160)} then ${after.slice(0, 160)}`}`,
+    );
+    if (real.playFilm) {
+      // The real call ends a shot by itself: the menu sees it and offers the shots again.
+      const lastShot = page.locator('#menu [data-a="filmShot"]');
+      const shots = await page.evaluate(() => window.__CTB.film().shots.map((x, k, all) => ({ code: x.code, startFrame: x.startFrame, frames: (all[k + 1]?.startFrame ?? window.__CTB.film().frames) - x.startFrame })));
+      const short = shots.reduce((a, b) => (b.frames < a.frames ? b : a));
+      await lastShot.nth(shots.indexOf(short)).click();
+      const t0 = Date.now();
+      let m3 = await menu();
+      while (m3.playing && Date.now() - t0 < 40000) {
+        await page.waitForTimeout(500);
+        m3 = await menu();
+      }
+      await page.waitForTimeout(700);
+      m3 = await menu();
+      const ended = await viewOf();
+      check(
+        'a shot that reaches its last frame ends by itself, the menu offers the shots again and the view is the visitor\'s',
+        m3.playing === null && !m3.end && sameView(before, ended),
+        `the shortest shot, ${short.code} of ${short.frames} frames, ended ${((Date.now() - t0) / 1000).toFixed(1)} s after the press by the wall clock; the menu says "${m3.foot.trim().slice(0, 60)}"; the view ${sameView(before, ended) ? 'reads the same as before (the turn inside the tree\'s own sway)' : `differs: ${before.slice(0, 160)} then ${ended.slice(0, 160)}`}`,
+      );
+    }
+    await page.keyboard.press('`');
+    check('the page of the hand-off check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the hand-off check ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+// node tools/ui-check.mjs --rests runs only this: where two things come to rest. At the desktop's size the hint at the
+// foot stands under the trunk (the middle of the scene's box of the tree) and inside the part the panel leaves free;
+// with no box from the scene it stands in the middle of that part. On the phone a tile newly chosen in a row that
+// scrolls rests in the middle of the window, and a row scrolled by hand keeps its place when the step is drawn again
+// for something else. Where the page has no __CTB.treeBox a stand-in box is handed in and the line says so.
+async function rests() {
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1920, height: 1080 }, mode: 'live', ratio: 0.25 });
+  const page = cap.page;
+  try {
+    await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'themes', null, { timeout: 120000 });
+    const frames = (n) => page.evaluate((k) => new Promise((done) => { const step = () => (k-- > 0 ? requestAnimationFrame(step) : done(null)); step(); }), n);
+    const hint = () =>
+      page.evaluate(() => {
+        const h = document.getElementById('hint').getBoundingClientRect();
+        const p = document.getElementById('panel').getBoundingClientRect();
+        return { middle: h.left + h.width / 2, left: h.left, right: h.right, width: h.width, panel: p.right, free: (p.right + innerWidth) / 2, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+      });
+    const real = await page.evaluate(() => typeof window.__CTB.treeBox === 'function');
+    // The page's own call is kept aside and put back at the end.
+    const give = (box) =>
+      page.evaluate((b) => {
+        if (!('__UICHECK_BOX' in window)) window.__UICHECK_BOX = window.__CTB.treeBox;
+        if (b === 'own') {
+          if (window.__UICHECK_BOX) window.__CTB.treeBox = window.__UICHECK_BOX;
+          else delete window.__CTB.treeBox;
+        } else window.__CTB.treeBox = () => b;
+      }, box);
+    const own = real ? await page.evaluate(() => window.__CTB.treeBox()) : null;
+    await frames(3);
+    const asIs = await hint();
+    // A box right of the middle of the free part, as the approved desktop pictures have the tree, then one under the panel.
+    const right = { left: 1188, top: 60, right: 1488, bottom: 1000 };
+    await give(right);
+    await frames(3);
+    const under = await hint();
+    await give({ left: 100, top: 60, right: 400, bottom: 1000 });
+    await frames(3);
+    const kept = await hint();
+    await give(null);
+    await frames(3);
+    const none = await hint();
+    await give('own');
+    await frames(3);
+    // Where the rule puts the hint for a box's middle: there, or as near as leaves it whole in the free part.
+    const due = (mid, h) => Math.max(h.panel + h.width / 2 + h.rem, Math.min(1920 - h.width / 2 - h.rem, mid));
+    const n1 = (v) => v.toFixed(1);
+    check(
+      'the hint at the foot stands under the trunk where the scene gives a box of the tree, and in the middle of the free part where it gives none',
+      Math.abs(under.middle - 1338) <= 1 && Math.abs(none.middle - none.free) <= 14 && (own ? Math.abs(asIs.middle - due((own.left + own.right) / 2, asIs)) <= 14 : Math.abs(asIs.middle - none.middle) <= 1),
+      `at 1920 by 1080; the page as it is (${real ? `its own treeBox, middle x ${own ? n1((own.left + own.right) / 2) : 'null'}` : 'no treeBox on the page'}): the hint's middle at x ${n1(asIs.middle)}; by a stand-in box from x ${right.left} to ${right.right}: the hint's middle at ${n1(under.middle)} (the box's middle is 1338, where the approved desktop pictures have the trunk and the hint); with no box: ${n1(none.middle)}, the panel ends at ${n1(none.panel)} and the middle of the free part is ${n1(none.free)}`,
+    );
+    check(
+      'a box of the tree under the panel leaves the hint whole inside the free part',
+      kept.left >= kept.panel && kept.right <= 1920,
+      `by a stand-in box from x 100 to 400: the hint from x ${n1(kept.left)} to ${n1(kept.right)}, the panel ends at ${n1(kept.panel)}`,
+    );
+
+    await page.setViewportSize({ width: SIZES.phone[0], height: SIZES.phone[1] });
+    await page.waitForFunction(() => document.getElementById('app')?.dataset.layout === 'sheet', null, { timeout: 20000 });
+    await page.click('#rail [data-a="step"][data-v="Room"]');
+    await page.waitForTimeout(600);
+    const row = () =>
+      page.evaluate(() => {
+        const r = [...document.querySelectorAll('#content .tiles')].find((t) => t.scrollWidth > t.clientWidth + 20);
+        if (!r) return null;
+        const tiles = [...r.querySelectorAll('.tile')];
+        const on = tiles.findIndex((t) => t.classList.contains('on'));
+        const b = on < 0 ? null : tiles[on].getBoundingClientRect();
+        return { left: r.scrollLeft, most: r.scrollWidth - r.clientWidth, count: tiles.length, first: [...document.querySelectorAll('#content .tiles .tile')].indexOf(tiles[0]), on, name: on < 0 ? '' : (tiles[on].dataset.v ?? ''), middle: b ? b.left + b.width / 2 : null, width: b ? b.width : null };
+      });
+    const before = await row();
+    // A tile that is neither the first nor the last of its row, and not the chosen one: its rest is not held by an end of the row.
+    const pick = before && before.count > 2 ? [...Array(before.count - 2).keys()].map((i) => i + 1).find((i) => i !== before.on) : undefined;
+    if (!before || pick === undefined) {
+      check('on the phone a tile newly chosen in a row that scrolls rests in the middle of the window', false, `no row of three tiles or more that scrolls was found on the Room step (${JSON.stringify(before)})`);
+    } else {
+      // The press scrolls the tile whole into sight first, as a finger would have to, and then presses it.
+      await page.locator('#content .tiles .tile').nth(before.first + pick).click();
+      await page.waitForTimeout(600);
+      const after = await row();
+      check(
+        'on the phone a tile newly chosen in a row that scrolls rests in the middle of the window',
+        after.on === pick && Math.abs(after.middle - SIZES.phone[0] / 2) <= 1,
+        `Room at ${SIZES.phone.join(' by ')}: tile ${pick + 1} of ${before.count} pressed ("${after.name}", ${n1(after.width)} px wide); before the press the row stood at ${n1(before.left)} of ${n1(before.most)} px with tile ${before.on + 1} chosen; after it at ${n1(after.left)}, the chosen tile's middle at x ${n1(after.middle)}, the window's middle is ${SIZES.phone[0] / 2}`,
+      );
+      // The row is moved by hand, then something else on the step is pressed: the row keeps its place.
+      const moved = await page.evaluate(() => {
+        const r = [...document.querySelectorAll('#content .tiles')].find((t) => t.scrollWidth > t.clientWidth + 20);
+        r.scrollLeft = Math.max(0, r.scrollLeft - 60);
+        return r.scrollLeft;
+      });
+      const sw = page.locator('#content [role="switch"]').first();
+      const was = await sw.getAttribute('aria-checked');
+      await sw.click();
+      await page.waitForTimeout(500);
+      const then = await row();
+      const now = await page.locator('#content [role="switch"]').first().getAttribute('aria-checked');
+      check(
+        'a row moved by hand keeps its place when the step is drawn again for another press',
+        now !== was && Math.abs(then.left - moved) <= 1 && then.on === pick,
+        `the row moved to ${n1(moved)} px; the first switch of the step pressed (${was} then ${now}); the row then at ${n1(then.left)} px, tile ${then.on + 1} still chosen`,
+      );
+    }
+    check('the page of the rest check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the rest check ran to its end', false, String(err).split('\n')[0]);
   } finally {
     await cap.close();
   }
@@ -121,8 +542,17 @@ function finish() {
   console.log(`uicheck: ${results.length - failed} of ${results.length} checks hold`);
   process.exit(failed ? 1 : 0);
 }
+if (process.argv.includes('--handoff')) {
+  await handoffSeen();
+  finish();
+}
 if (process.argv.includes('--level')) {
-  await levelStep();
+  if (!process.argv.includes('fed')) await levelReal();
+  if (!process.argv.includes('real')) await levelStep();
+  finish();
+}
+if (process.argv.includes('--rests')) {
+  await rests();
   finish();
 }
 if (process.argv.includes('--labels')) {
@@ -268,7 +698,10 @@ async function captionSeen(page, config) {
         const y1 = Math.max(...pts.map((p) => p.y + p.r));
         const mid = (x0 + x1) / 2;
         const tall = y1 - y0;
-        const base = { x0: mid - ((x1 - x0) / 2) * 1.15, x1: mid + ((x1 - x0) / 2) * 1.15, y0: y1, y1: y1 + tall * 0.25 };
+        // What stands under the crown: by the scene's own box of the whole tree where the page has it (__CTB.treeBox),
+        // else a quarter of the crown's height, a little wider than the crown.
+        const whole = window.__CTB.treeBox?.() ?? null;
+        const base = whole ? { x0: whole.left, x1: whole.right, y0: y1, y1: whole.bottom } : { x0: mid - ((x1 - x0) / 2) * 1.15, x1: mid + ((x1 - x0) / 2) * 1.15, y0: y1, y1: y1 + tall * 0.25 };
         const onPoint = pts.filter((p) => p.x + p.r > cap.x0 && p.x - p.r < cap.x1 && p.y + p.r > cap.y0 && p.y - p.r < cap.y1).length;
         // The cone: at height y the crown is as wide as its share of the way down from the tip.
         let onCone = 0;
@@ -290,7 +723,7 @@ async function captionSeen(page, config) {
           onBase,
           inGuide,
           words: document.getElementById('cap-b').textContent.length > 0 && cap.x1 - cap.x0 > 8,
-          says: `name ${r(cap.x0)},${r(cap.y0)} to ${r(cap.x1)},${r(cap.y1)}; tree ${r(x0)},${r(y0)} to ${r(x1)},${r(y1)}; base to ${r(base.y1)}; guide ${r(guide.x)},${r(guide.y)} ${r(guide.w)}x${r(guide.h)}`,
+          says: `name ${r(cap.x0)},${r(cap.y0)} to ${r(cap.x1)},${r(cap.y1)}; tree ${r(x0)},${r(y0)} to ${r(x1)},${r(y1)}; base to ${r(base.y1)}${whole ? ' by the scene\'s box' : ''}; guide ${r(guide.x)},${r(guide.y)} ${r(guide.w)}x${r(guide.h)}`,
         };
       });
       read += 1;
@@ -365,14 +798,25 @@ async function menuSeen(page) {
     const openers = [...document.querySelectorAll('[data-a="menu"], [aria-controls="menu"]')].length;
     const inTab = [...menu.querySelectorAll('a, button, input, select, textarea, [tabindex]')].filter((el) => el.tabIndex >= 0).length;
     const r = menu.getBoundingClientRect();
-    return { rows, shots, film, openers, inTab, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+    const info = window.__CTB.info();
+    return { species: info.design.species, lights: info.design.lights, bulbs: info.counts?.bulbs ?? null, rows, shots, film, openers, inTab, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
   });
   const menuRow = (re) => review.rows.find(([k]) => re.test(k))?.[1] ?? '';
+  // The Lights row reads the scene: a bare number on a tree that carries a strand; on a tree that carries none, the
+  // words of the copy (added.review.lightsNotDrawn) with the design's own count.
+  const template = /lightsNotDrawn: \(n: number\): string => `([^`]*)`/.exec(readFileSync('src/ui/copy.ts', 'utf8'))?.[1] ?? null;
+  const notDrawn = template === null ? null : template.replace('${n}', String(review.lights));
+  const lightsRow = menuRow(/lights/i);
+  const bare = /^\d+$/.test(lightsRow);
+  const lightsOk = bare ? review.bulbs === null || review.bulbs > 0 || review.lights === 0 : notDrawn !== null && lightsRow === notDrawn && !review.bulbs;
+  const lightsCase = bare
+    ? `a tree that carries a strand (${review.species}, ${review.bulbs} bulbs drawn): a bare number`
+    : `a tree that carries no strand (${review.species}, ${review.bulbs} bulbs drawn, ${review.lights} in the design): ${lightsRow === notDrawn ? 'the words of the copy' : `not the words of the copy, "${notDrawn}"`}`;
   check(
     'the review menu shows frame rate, quality level, counts and every shot of the film, and no control opens it',
-    /^\d+(\.\d+)?$/.test(menuRow(/frames a second/i)) && /^(high|medium|low)$/.test(menuRow(/quality/i)) && /\d/.test(menuRow(/triangles/i)) && /^\d+$/.test(menuRow(/ornaments/i)) && /^\d+$/.test(menuRow(/lights/i)) &&
+    /^\d+(\.\d+)?$/.test(menuRow(/frames a second/i)) && /^(high|medium|low)$/.test(menuRow(/quality/i)) && /\d/.test(menuRow(/triangles/i)) && /^\d+$/.test(menuRow(/ornaments/i)) && lightsOk &&
       review.film.length > 0 && review.shots.join() === review.film.join() && review.openers === 0 && review.inside,
-    `frame rate ${menuRow(/frames a second/i)}, level ${menuRow(/quality/i)}, triangles ${menuRow(/triangles/i)}, ornaments ${menuRow(/ornaments/i)}, lights ${menuRow(/lights/i)}; ${review.shots.length} of ${review.film.length} shots listed; ${review.openers} controls open it; ${review.inTab} stops in the tab order inside it`,
+    `frame rate ${menuRow(/frames a second/i)}, level ${menuRow(/quality/i)}, triangles ${menuRow(/triangles/i)}, ornaments ${menuRow(/ornaments/i)}, lights "${lightsRow}", met on ${lightsCase}; ${review.shots.length} of ${review.film.length} shots listed; ${review.openers} controls open it; ${review.inTab} stops in the tab order inside it`,
   );
   if (process.env.CTB_MENU_PICTURE) await page.screenshot({ path: process.env.CTB_MENU_PICTURE, type: 'jpeg', quality: 86 });
 }
@@ -414,6 +858,520 @@ async function seen(parts) {
     await cap.close();
   }
 }
+// node tools/ui-check.mjs --touch runs only this. Touch, at the phone and the upright tablet, with the browser's own
+// touch input: a window that has touch, taps by the browser's touchscreen, and drags and the two-finger pinch as
+// touch events sent through the browser's input interface (Input.dispatchTouchEvent), never mouse events. Every line
+// names what it measured. What a real phone adds (its own browser bars, pull to refresh, the home bar) is not seen here.
+async function touchWalk(page, cdp, size, half = null) {
+  const info = () => page.evaluate(() => window.__CTB.info());
+  const ats = async () => (await info()).design.ornaments.map((o) => o.at);
+  const settle = async (ms = 300) => {
+    await page.waitForTimeout(ms);
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(0)))));
+  };
+  // The browser answers a touch once the page has taken it. A touch it never answers is named, not waited on.
+  let doing = 'the start';
+  const trace = (what) => {
+    doing = what;
+    if (process.env.CTB_TOUCH_TRACE) console.error(`${size}: ${what}`);
+  };
+  const touch = (type, points) =>
+    Promise.race([
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, i) => ({ x: Math.round(p.x), y: Math.round(p.y), id: i })) }),
+      new Promise((_, no) => setTimeout(() => no(new Error(`the browser did not answer a touch (${type}) within 15 s, during ${doing}`)), 15000)),
+    ]);
+  // The view comes to rest after a gesture (the turn is played, not set): read only once it stands still.
+  const calm = async () => {
+    let last = '';
+    for (let i = 0; i < 24; i++) {
+      const v = (await info()).view;
+      const now = `${v.turn}|${v.tilt}|${v.closer}`;
+      if (now === last) return v;
+      last = now;
+      await page.waitForTimeout(250);
+    }
+    return (await info()).view;
+  };
+  const tap = async (p) => {
+    await page.touchscreen.tap(p.x, p.y);
+    await settle();
+  };
+  // One finger from a to b in steps, held a moment at the end so a drag is never read as a fling.
+  const drag = async (a, b, steps = 6) => {
+    await touch('touchStart', [a]);
+    for (let i = 1; i <= steps; i++) {
+      await touch('touchMove', [{ x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps }]);
+      await page.waitForTimeout(24);
+    }
+    await page.waitForTimeout(120);
+    await touch('touchEnd', []);
+    await settle();
+  };
+  // Two fingers level with one another round c, from `from` apart to `to` apart.
+  const pinch = async (c, from, to, steps = 6) => {
+    const two = (d) => [{ x: c.x - d / 2, y: c.y }, { x: c.x + d / 2, y: c.y }];
+    await touch('touchStart', two(from));
+    for (let i = 1; i <= steps; i++) {
+      await touch('touchMove', two(from + ((to - from) * i) / steps));
+      await page.waitForTimeout(24);
+    }
+    await page.waitForTimeout(120);
+    await touch('touchEnd', []);
+    await settle();
+  };
+  // What the page itself did: scrolled, zoomed, or selected text.
+  const pageNow = () =>
+    page.evaluate(() => ({
+      scroll: Math.abs(scrollX) + Math.abs(scrollY) + Math.abs(document.scrollingElement.scrollTop) + Math.abs(document.body.scrollTop),
+      scale: visualViewport.scale,
+      shift: Math.abs(visualViewport.offsetTop) + Math.abs(visualViewport.offsetLeft),
+      selected: String(getSelection()).length,
+    }));
+  // Left alone the tree sways a little (src/app/easing.ts, DRIFT_TURN: 2 degrees to each side), so a turn that was
+  // not touched is one that stays inside that swing. A drag across the tree turns it by tens of degrees.
+  const SWAY = 4.1;
+  const turned = (a, b) => Math.abs(((b - a + 540) % 360) - 180);
+  const still = (p) => p.scroll === 0 && Math.abs(p.scale - 1) < 0.001 && p.shift < 0.5 && p.selected === 0;
+  const pages = [];
+  const note = async (after) => {
+    pages.push({ after, ...(await pageNow()) });
+    trace(`after ${after}`);
+  };
+  // Free hang points in sight, on the picture, each the pick of its own middle, clear of one another and of what hangs.
+  const freeSpots = (want, apart) =>
+    page.evaluate(
+      ([n, far]) => {
+        const taken = [...new Set(window.__CTB.info().design.ornaments.map((o) => o.at))].map((t) => window.__CTB.place(t)).filter(Boolean);
+        const out = [];
+        for (let at = 0; at < 4000 && out.length < n; at++) {
+          const p = window.__CTB.place(at);
+          if (!p || window.__CTB.pick(p.x, p.y) !== at) continue;
+          if (document.elementFromPoint(p.x, p.y)?.id !== 'view') continue;
+          if (out.some((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < far * far)) continue;
+          if (taken.some((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 30 * 30)) continue;
+          out.push({ at, x: p.x, y: p.y });
+        }
+        return out;
+      },
+      [want, apart],
+    );
+  const placeOf = (at) => page.evaluate((a) => window.__CTB.place(a), at);
+  // The first of the points that lies bare on the picture now (no tag, no button over it).
+  const bare = (points) => page.evaluate((ps) => ps.find((p) => document.elementFromPoint(p.x, p.y)?.id === 'view') ?? null, points);
+  const marker = () =>
+    page.evaluate(() => {
+      const m = document.getElementById('marker');
+      const buttons = ['sel-move', 'sel-copy', 'sel-remove'].map((a) => {
+        const b = m.querySelector(`[data-a="${a}"]`);
+        const r = b.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return { a, label: b.getAttribute('aria-label'), x, y, w: r.width, h: r.height, hit: document.elementFromPoint(x, y)?.closest('[data-a]')?.dataset.a === a, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+      });
+      return { shown: m.classList.contains('show') && !m.hidden, tag: m.querySelector('.mk-tag').textContent, selected: window.__CTB.info().view.selected, buttons };
+    });
+  const onTree = async () => Number(((await page.evaluate(() => document.getElementById('content').textContent)).match(/(\d+) on tree/) ?? [])[1] ?? NaN);
+  const line = (name, ok, detail) => check(`${size}, by touch: ${name}`, ok, detail);
+
+  await page.locator('#rail [data-a="step"][data-v="Ornaments"]').tap();
+  await settle(700);
+  const layout = await page.evaluate(() => `${document.getElementById('app').dataset.layout} ${innerWidth}x${innerHeight}, touch points ${navigator.maxTouchPoints}, coarse pointer ${matchMedia('(pointer: coarse)').matches}`);
+  const d0 = await ats();
+  const said0 = await onTree();
+  const apart = size === 'phone' ? 26 : 46;
+  const spots = await freeSpots(8, apart);
+  line('the page is a sheet with touch and the scene gives free hang points to tap', /^sheet/.test(layout) && spots.length >= 5, `${layout}; ${spots.length} free hang points in sight; ${d0.length} ornaments hang`);
+  if (spots.length < 5) return;
+
+  let afterPinch = null;
+  if (half !== 'sheet') {
+  // 1. A tap on a free place hangs the chosen ornament.
+  const a = spots[0];
+  await tap(a);
+  const d1 = await ats();
+  const hung = d1.find((x) => !d0.includes(x));
+  const said1 = await onTree();
+  line('a tap on a free place of the tree hangs the chosen ornament', d1.length === d0.length + 1 && hung !== undefined && said1 === said0 + 1, `tapped hang point ${a.at} at ${a.x.toFixed(0)}, ${a.y.toFixed(0)}; the design went from ${d0.length} to ${d1.length} ornaments, the new one on hang point ${hung}; the sheet says ${said0} then ${said1} on tree`);
+  await note('the tap that hangs');
+  if (hung === undefined) return;
+
+  // 2. A tap on a hung ornament selects it; Move, Copy and Remove each work by a tap.
+  const off = await page.evaluate(() => {
+    const ps = [];
+    for (let at = 0; at < 4000; at++) {
+      const p = window.__CTB.place(at);
+      if (p) ps.push(p);
+    }
+    const x0 = Math.min(...ps.map((p) => p.x)), x1 = Math.max(...ps.map((p) => p.x)), y0 = Math.min(...ps.map((p) => p.y)), y1 = Math.max(...ps.map((p) => p.y));
+    for (const [x, y] of [[x1 + 26, (y0 + y1) / 2], [x0 - 26, (y0 + y1) / 2], [x1 + 26, y0 + 30], [x0 - 26, y0 + 30]]) {
+      if (x > 4 && x < innerWidth - 4 && document.elementFromPoint(x, y)?.id === 'view' && window.__CTB.pick(x, y) === null) return { x, y, box: [x0, y0, x1, y1].map(Math.round) };
+    }
+    return null;
+  });
+  if (off) await tap(off);
+  const cleared = (await info()).view.selected;
+  const ph = await placeOf(hung);
+  await tap(ph);
+  await settle(600);
+  const m1 = await marker();
+  const labels = m1.buttons.map((b) => `${b.label} ${b.w.toFixed(0)}x${b.h.toFixed(0)}${b.hit ? '' : ' (covered)'}${b.inside ? '' : ' (off the window)'}`).join(', ');
+  line(
+    'a tap on a hung ornament selects it and its tag shows with Move, Copy and Remove',
+    off !== null && cleared === null && m1.selected === hung && m1.shown && m1.tag.length > 3 && m1.buttons.every((b) => b.hit && b.inside && b.label),
+    `${off ? `a tap beside the tree at ${off.x.toFixed(0)}, ${off.y.toFixed(0)} left selected ${cleared}` : 'no bare place beside the tree to tap'}; a tap on hang point ${hung} selected ${m1.selected}; tag "${m1.tag}"; buttons ${labels}`,
+  );
+  // The tag as a picture, for a report: CTB_TAG_PICTURE=/path/name.jpg.
+  if (process.env.CTB_TAG_PICTURE) await page.screenshot({ path: process.env.CTB_TAG_PICTURE.replace(/(\.\w+)$/, `-${size.replace(/\s+/g, '-')}$1`), type: 'jpeg', quality: 88 });
+  if (m1.selected !== hung) return;
+  const button = (m, name) => m.buttons.find((b) => b.a === name);
+  // The tag's buttons keep the size the approved page draws and each takes a touch over a larger box: the least
+  // touch height, and across to the midpoint of the gap to its neighbour (the two at the ends reach out to the least
+  // width). The boxes are read from the page point by point: which button a touch at that point goes to.
+  const reach = await page.evaluate(() => {
+    const bar = document.querySelector('#marker .mk-bar');
+    return [...bar.querySelectorAll('button')].map((b) => {
+      const r = b.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const mine = (x, y) => document.elementFromPoint(x, y) === b;
+      let l = cx, rr = cx, t = cy, bt = cy;
+      while (mine(l - 0.5, cy) && cx - l < 90) l -= 0.5;
+      while (mine(rr + 0.5, cy) && rr - cx < 90) rr += 0.5;
+      while (mine(cx, t - 0.5) && cy - t < 90) t -= 0.5;
+      while (mine(cx, bt + 0.5) && bt - cy < 90) bt += 0.5;
+      return { a: b.dataset.a, w: r.width, h: r.height, left: r.left, right: r.right, cx, cy, l, r: rr, t, b: bt };
+    });
+  });
+  const least = JSON.parse(readFileSync('config/showcase.json', 'utf8')).screens.minTouchPx;
+  const rw = (b) => b.r - b.l + 0.5, rh = (b) => b.b - b.t + 0.5;
+  const meet = reach.slice(1).map((b, i) => b.l - reach[i].r);
+  line(
+    "the tag's buttons keep their drawn size and each takes a touch over the least touch size, the boxes meeting and not overlapping",
+    reach.length === 3 && reach.every((b) => rh(b) >= least - 0.6) && rw(reach[0]) >= least - 0.6 && rw(reach[2]) >= least - 0.6 && rw(reach[1]) >= reach[1].w && meet.every((g) => g >= 0 && g <= 1),
+    `drawn ${reach.map((b) => `${b.w.toFixed(1)} by ${b.h.toFixed(1)}`).join(', ')}, middles ${reach.slice(1).map((b, i) => (b.cx - reach[i].cx).toFixed(1)).join(' and ')} px apart; a touch goes to Move over ${rw(reach[0]).toFixed(1)} by ${rh(reach[0]).toFixed(1)} px, to Copy over ${rw(reach[1]).toFixed(1)} by ${rh(reach[1]).toFixed(1)}, to Remove over ${rw(reach[2]).toFixed(1)} by ${rh(reach[2]).toFixed(1)}; between two boxes ${meet.map((g) => g.toFixed(1)).join(' and ')} px (read in half pixels); the least touch size of the config is ${least} px`,
+  );
+  const pressedNow = () => page.evaluate(() => ['sel-move', 'sel-copy'].map((a) => document.querySelector(`#marker [data-a="${a}"]`).getAttribute('aria-pressed')).join(' '));
+  // A tap 5 px outside the drawn edge of Move presses Move.
+  const outside = { x: reach[0].left - 5, y: reach[0].cy };
+  const under = await page.evaluate((p) => document.elementFromPoint(p.x, p.y)?.closest('#marker .mk-bar') ? 'the bar' : document.elementFromPoint(p.x, p.y)?.id ?? 'nothing', outside);
+  await tap(outside);
+  const p1 = await pressedNow();
+  const dOut = await ats();
+  line('a tap 5 px outside the drawn edge of Move presses Move', p1 === 'true false' && JSON.stringify(dOut) === JSON.stringify(d1) && (await info()).view.selected === hung, `tapped ${outside.x.toFixed(1)}, ${outside.y.toFixed(1)}, 5 px left of Move's drawn edge at ${reach[0].left.toFixed(1)}; Move and Copy pressed before "false false", after "${p1}"; ${d1.length} then ${dOut.length} ornaments; selected ${(await info()).view.selected}`);
+  // A tap midway between Move and Copy goes to one of the two and never to the tree.
+  const midway = { x: (reach[0].right + reach[1].left) / 2, y: reach[0].cy };
+  await tap(midway);
+  const p2 = await pressedNow();
+  const dMid = await ats();
+  const selMid = (await info()).view.selected;
+  line('a tap midway between two buttons of the tag goes to one of them and never to the tree', p2 !== p1 && JSON.stringify(dMid) === JSON.stringify(d1) && selMid === hung, `tapped ${midway.x.toFixed(1)}, ${midway.y.toFixed(1)}, the middle of the ${(reach[1].left - reach[0].right).toFixed(1)} px between Move and Copy; Move and Copy pressed "${p1}" before and "${p2}" after (${p2 === 'false false' ? 'it went to Move, which let go' : p2 === 'false true' ? 'it went to Copy' : 'it went to neither'}); ${d1.length} then ${dMid.length} ornaments; selected ${selMid}; (a touch there lies over ${under === 'the bar' ? 'the bar' : 'the picture'} 5 px out)`);
+  // Move
+  if ((await pressedNow()) !== 'true false') await tap(button(m1, 'sel-move'));
+  const armedMove = await page.evaluate(() => document.querySelector('#marker [data-a="sel-move"]').getAttribute('aria-pressed'));
+  const to = await bare(spots.slice(1));
+  await tap(to);
+  const d2 = await ats();
+  const moved = d2.find((x) => !d1.includes(x));
+  line('Move, then a tap on a free place, moves the ornament there', armedMove === 'true' && d2.length === d1.length && moved !== undefined && !d2.includes(hung), `Move pressed (aria-pressed ${armedMove}); tapped hang point ${to?.at}; the ornament left ${hung} and hangs on ${moved}; ${d1.length} then ${d2.length} ornaments`);
+  // Copy
+  await settle(500);
+  let m2 = await marker();
+  if (m2.selected !== moved && moved !== undefined) {
+    await tap(await placeOf(moved));
+    await settle(500);
+    m2 = await marker();
+  }
+  await tap(button(m2, 'sel-copy'));
+  const d3a = await ats();
+  const to2 = await bare(spots.slice(1).filter((p) => p.at !== to?.at && !d3a.includes(p.at)));
+  await tap(to2);
+  const all = (await info()).design.ornaments;
+  const src = all.find((o) => o.at === moved);
+  const dup = all.find((o) => !d2.includes(o.at));
+  const same = !!src && !!dup && Object.keys(src).every((k) => k === 'at' || JSON.stringify(src[k]) === JSON.stringify(dup[k]));
+  line('Copy, then a tap on a free place, hangs the same ornament there', d3a.length === d2.length && all.length === d2.length + 1 && same, `Copy pressed with ${m2.selected} selected: ${d3a.length} ornaments, none added by the press; tapped hang point ${to2?.at}; ${all.length} ornaments, the new one on ${dup?.at}, ${same ? 'the same in every field but its place' : 'not the same'}`);
+  // Remove
+  await settle(500);
+  let m3 = await marker();
+  if (m3.selected === null && dup) {
+    await tap(await placeOf(dup.at));
+    await settle(500);
+    m3 = await marker();
+  }
+  const gone = m3.selected;
+  await tap(button(m3, 'sel-remove'));
+  const d4 = await ats();
+  line('Remove takes the selected ornament off', gone !== null && !d4.includes(gone) && d4.length === all.length - 1, `Remove pressed with ${gone} selected; ${all.length} then ${d4.length} ornaments`);
+  await note('the taps on the tag');
+
+  // 3. One finger dragged on the tree turns it and hangs nothing.
+  if (off) await tap(off);
+  const before = await info();
+  const wide = await page.evaluate(() => innerWidth);
+  const free = await bare((await freeSpots(8, apart)).filter((p) => p.x > 110 && p.x < wide - 40));
+  const start = free ?? off;
+  const end = { x: start.x - 90, y: start.y };
+  await drag(start, end);
+  await calm();
+  const after = await info();
+  line(
+    'one finger dragged on the tree turns it and hangs nothing',
+    turned(before.view.turn, after.view.turn) > 3 * SWAY && JSON.stringify(after.design.ornaments) === JSON.stringify(before.design.ornaments) && after.view.selected === null,
+    `dragged from ${start.x.toFixed(0)}, ${start.y.toFixed(0)} to ${end.x.toFixed(0)}, ${end.y.toFixed(0)}; turn ${before.view.turn.toFixed(1)} to ${after.view.turn.toFixed(1)} degrees, tilt ${before.view.tilt.toFixed(2)} to ${after.view.tilt.toFixed(2)}; ornaments ${before.design.ornaments.length} then ${after.design.ornaments.length}, the same list; selected ${after.view.selected}`,
+  );
+  await note('the drag that turns');
+
+  // 4. Two fingers: apart comes closer, together goes back, and neither passes the limits.
+  const box = off?.box ?? [0, 80, 390, 400];
+  const c = { x: wide / 2, y: (box[1] + box[3]) / 2 };
+  const c0 = (await info()).view.closer;
+  await pinch(c, 70, 110);
+  const c1 = (await info()).view.closer;
+  await pinch(c, 40, 280);
+  const c2 = (await info()).view.closer;
+  await pinch(c, 280, 40);
+  const c3 = (await info()).view.closer;
+  await pinch(c, 280, 40);
+  const c4 = (await info()).view.closer;
+  await calm();
+  afterPinch = await info();
+  line(
+    'two fingers moved apart bring the camera closer, moved together take it back, inside its limits',
+    c1 > c0 && c2 >= c1 && c2 <= 1 && c3 < c2 && c4 <= c3 && c4 >= 0 && JSON.stringify(afterPinch.design.ornaments) === JSON.stringify(after.design.ornaments),
+    `closer ${c0.toFixed(3)} at rest; fingers 70 to 110 px apart: ${c1.toFixed(3)}; 40 to 280 px: ${c2.toFixed(3)} (the limit is 1); 280 to 40 px: ${c3.toFixed(3)}; once more: ${c4.toFixed(3)} (the limit is 0); nothing hung (${afterPinch.design.ornaments.length} ornaments)`,
+  );
+  await note('the pinch on the tree');
+
+  }
+  if (half === 'tree') return;
+  if (!afterPinch) {
+    await calm();
+    afterPinch = await info();
+  }
+
+  // 5. The sheet goes down by its handle and comes up again.
+  const sheet = () =>
+    page.evaluate(() => {
+      const r = document.getElementById('panel').getBoundingClientRect();
+      const g = document.getElementById('grab');
+      const at = { x: innerWidth / 2, y: r.top + 12 };
+      const tiles = document.querySelector('#content .tiles');
+      return { top: r.top, height: r.height, state: document.getElementById('app').dataset.sheet, at, hit: document.elementFromPoint(at.x, at.y)?.id === 'grab', label: g?.getAttribute('aria-label'), open: g?.getAttribute('aria-expanded'), tilesSeen: !!tiles && getComputedStyle(tiles).visibility === 'visible' };
+    });
+  const s0 = await sheet();
+  const tree0 = await page.evaluate(() => window.__CTB.place(0) ?? null);
+  await drag(s0.at, { x: s0.at.x, y: s0.at.y + 220 });
+  const s1 = await sheet();
+  const turnDown = (await calm()).turn;
+  await drag(s1.at, { x: s1.at.x, y: s1.at.y - 220 });
+  const s2 = await sheet();
+  await tap(s2.at);
+  const s3 = await sheet();
+  await tap(s3.at);
+  const s4 = await sheet();
+  const h = await page.evaluate(() => innerHeight);
+  line(
+    'the sheet goes down by a drag of its handle and comes up again, and a tap on the handle does the same',
+    s0.hit && s0.state === 'up' && s1.state === 'down' && s1.top > s0.top + 100 && h - s1.top <= 60 && !s1.tilesSeen && s2.state === 'up' && Math.abs(s2.top - s0.top) < 1 && s2.tilesSeen && s3.state === 'down' && s4.state === 'up' && turned(afterPinch.view.turn, turnDown) <= SWAY,
+    `the handle at ${s0.at.x.toFixed(0)}, ${s0.at.y.toFixed(0)} ${s0.hit ? 'takes the touch' : 'is covered'}; sheet top ${s0.top.toFixed(0)} of ${h} px, dragged down 220 px: ${s1.top.toFixed(0)} (${s1.state}, the picture has ${((s1.top / h) * 100).toFixed(0)}% of the window where it had ${((s0.top / h) * 100).toFixed(0)}%, handle says "${s1.label}"); dragged up: ${s2.top.toFixed(0)} (${s2.state}); a tap: ${s3.state}; a tap: ${s4.state}; turn ${afterPinch.view.turn.toFixed(1)} before and ${turnDown.toFixed(1)} with the sheet down (the tree's own sway is 2 degrees to each side)`,
+  );
+  await note('the drags of the handle');
+
+  // A drag that starts on the sheet never turns the tree.
+  const head = await page.evaluate(() => {
+    const el = document.querySelector('#content .sec-h h2') ?? document.querySelector('#content');
+    const r = el.getBoundingClientRect();
+    return { x: r.left + Math.min(40, r.width / 2), y: r.top + r.height / 2 };
+  });
+  await calm();
+  const t0 = await info();
+  await drag(head, { x: head.x + 120, y: Math.max(120, s4.top - 260) });
+  await calm();
+  const t1 = await info();
+  const s5 = await sheet();
+  line(
+    'a drag that starts on the sheet never turns the tree',
+    turned(t0.view.turn, t1.view.turn) <= SWAY && t1.view.tilt === t0.view.tilt && t1.view.closer === t0.view.closer && JSON.stringify(t1.design) === JSON.stringify(t0.design) && s5.state === 'up',
+    `one finger from the sheet's heading at ${head.x.toFixed(0)}, ${head.y.toFixed(0)} up over the tree to ${(head.x + 120).toFixed(0)}, ${Math.max(120, s4.top - 260).toFixed(0)}; turn ${t0.view.turn.toFixed(1)} then ${t1.view.turn.toFixed(1)}, tilt ${t0.view.tilt.toFixed(2)} then ${t1.view.tilt.toFixed(2)}, closer ${t0.view.closer.toFixed(3)} then ${t1.view.closer.toFixed(3)} (the tree's own sway is 2 degrees to each side; the same drag on the tree turns it by tens); the design is the same; the sheet stayed ${s5.state}`,
+  );
+  await note('the drag from the sheet');
+
+  // A sideways drag on a row of tiles scrolls the row and presses nothing.
+  const row = () =>
+    page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#content .tiles')].filter((r) => r.scrollWidth > r.clientWidth + 20);
+      const r = rows[0];
+      if (!r) return null;
+      const b = r.getBoundingClientRect();
+      const pressed = [...document.querySelectorAll('#content [aria-pressed="true"], #content [aria-checked="true"], #content .on')].map((e) => `${e.dataset.a ?? ''}:${e.dataset.v ?? ''}`).join(' ');
+      return { left: r.scrollLeft, most: r.scrollWidth - r.clientWidth, y: b.top + b.height / 2, x: b.right - 50, pressed, tiles: r.querySelectorAll('button').length };
+    });
+  let r0 = await row();
+  let where = 'Ornaments';
+  // Where every tile of the open family is in sight, a longer row is looked for: the other families, then the other steps.
+  if (!r0) {
+    for (const chip of await page.locator('#content [data-a="family"]').all()) {
+      await chip.tap();
+      await settle(400);
+      if ((r0 = await row())) break;
+    }
+  }
+  if (!r0) {
+    for (const step of ['Themes', 'Tree', 'Lights', 'Garland', 'Topper', 'Base', 'Room']) {
+      await page.locator(`#rail [data-a="step"][data-v="${step}"]`).tap();
+      await settle(500);
+      where = step;
+      if ((r0 = await row())) break;
+    }
+  }
+  if (!r0) {
+    // No row is wider than the sheet at this size: nothing to scroll. The drag along a row must still press nothing.
+    const flat = await page.evaluate(() => {
+      const r = document.querySelector('#content .tiles');
+      const b = r.getBoundingClientRect();
+      const pressed = [...document.querySelectorAll('#content [aria-pressed="true"], #content [aria-checked="true"], #content .on')].map((e) => `${e.dataset.a ?? ''}:${e.dataset.v ?? ''}`).join(' ');
+      return { x: b.right - 60, y: b.top + b.height / 2, wide: r.scrollWidth, room: r.clientWidth, pressed };
+    });
+    const u0 = await info();
+    await drag({ x: flat.x, y: flat.y }, { x: flat.x - 200, y: flat.y + 4 });
+    await calm();
+    const u1 = await info();
+    const pressed1 = await page.evaluate(() => [...document.querySelectorAll('#content [aria-pressed="true"], #content [aria-checked="true"], #content .on')].map((e) => `${e.dataset.a ?? ''}:${e.dataset.v ?? ''}`).join(' '));
+    line('a sideways drag on a row of tiles scrolls the row and presses nothing', pressed1 === flat.pressed && JSON.stringify(u1.design) === JSON.stringify(u0.design) && turned(u0.view.turn, u1.view.turn) <= SWAY, `no row of tiles is wider than the sheet at this size on any step or family (the last read: ${flat.wide} px of tiles in ${flat.room} px), so no row scrolls; one finger 200 px to the left along the row pressed nothing: chosen before "${flat.pressed}", after "${pressed1}"; the design is the same and the turn stayed inside the tree's own sway (${u0.view.turn.toFixed(1)} then ${u1.view.turn.toFixed(1)})`);
+  } else {
+    await calm();
+    const u0 = await info();
+    await drag({ x: r0.x, y: r0.y }, { x: r0.x - 200, y: r0.y + 4 });
+    await settle(500);
+    await calm();
+    const r1 = await row();
+    const u1 = await info();
+    line(
+      'a sideways drag on a row of tiles scrolls the row and presses nothing',
+      r1.left > r0.left + 60 && r1.pressed === r0.pressed && JSON.stringify(u1.design) === JSON.stringify(u0.design) && u1.view.step === u0.view.step && turned(u0.view.turn, u1.view.turn) <= SWAY,
+      `on ${where}, one finger 200 px to the left on a row of ${r0.tiles} tiles: the row's scroll went from ${r0.left.toFixed(0)} to ${r1.left.toFixed(0)} px (of ${r0.most.toFixed(0)}); chosen before "${r0.pressed}", after "${r1.pressed}"; the design is the same and the turn stayed inside the tree's own sway (${u0.view.turn.toFixed(1)} then ${u1.view.turn.toFixed(1)})`,
+    );
+  }
+  await note('the drag along the tiles');
+
+  // 6. The page itself: no scroll, no zoom, no selected text, under all of the above and under what asks for them.
+  const styles = await page.evaluate(() => {
+    const cs = (el) => getComputedStyle(el);
+    return { htmlTouch: cs(document.documentElement).touchAction, canvasTouch: cs(document.getElementById('view')).touchAction, over: cs(document.documentElement).overscrollBehaviorY, select: cs(document.body).userSelect, meta: document.querySelector('meta[name="viewport"]')?.content };
+  });
+  // Two fingers moved apart on the sheet, where the scene's own pinch does not answer.
+  const mid = await page.evaluate(() => {
+    const r = document.getElementById('content').getBoundingClientRect();
+    return { x: innerWidth / 2, y: r.top + r.height * 0.75 };
+  });
+  trace('two fingers moved apart on the sheet');
+  await pinch(mid, 60, 260);
+  await note('two fingers moved apart on the sheet');
+  // A pull down from the top of the window, as for a refresh, and a push up from the foot.
+  await drag({ x: 60, y: 110 }, { x: 60, y: 520 });
+  await note('a pull down from the top');
+  await drag({ x: mid.x, y: mid.y }, { x: mid.x, y: 140 });
+  await note('a push up from the sheet');
+  // A long press and a double tap on words.
+  trace('a long press on the heading');
+  const words = await page.evaluate(() => {
+    const el = document.querySelector('#content .sec-h h2') ?? document.querySelector('#content');
+    const r = el.getBoundingClientRect();
+    return { x: r.left + Math.min(40, r.width / 2), y: r.top + r.height / 2 };
+  });
+  await touch('touchStart', [words]);
+  await page.waitForTimeout(900);
+  await touch('touchEnd', []);
+  await settle();
+  await note('a long press on the heading');
+  await page.touchscreen.tap(words.x, words.y);
+  await page.waitForTimeout(90);
+  await page.touchscreen.tap(words.x, words.y);
+  await settle(500);
+  await note('a double tap on the heading');
+  const moved2 = pages.filter((p) => !still(p));
+  line(
+    'the page itself does not scroll, zoom or select text under any of these',
+    moved2.length === 0 && /pan-x/.test(styles.htmlTouch) && /pan-y/.test(styles.htmlTouch) && !/pinch-zoom|auto/.test(styles.htmlTouch) && styles.canvasTouch === 'none' && styles.over === 'none' && styles.select === 'none',
+    `${pages.length} readings (after ${pages.map((p) => p.after).join('; ')}): ${moved2.length ? moved2.map((p) => `after ${p.after}: scroll ${p.scroll}, scale ${p.scale.toFixed(3)}, shift ${p.shift.toFixed(1)}, ${p.selected} characters selected`).join('; ') : 'scroll 0, visual viewport scale 1 and unmoved, 0 characters selected in every one'}; touch-action ${styles.htmlTouch} on the page and ${styles.canvasTouch} on the picture, overscroll-behavior ${styles.over}, user-select ${styles.select}; viewport "${styles.meta}"`,
+  );
+  // 7. Themes: on the phone the tiles have the approved size, and Start over is under them, reached by scrolling the
+  // sheet's body with a finger; at every size a tap on it asks first.
+  trace('Start over on Themes');
+  await page.locator('#rail [data-a="step"][data-v="Themes"]').tap();
+  await settle(700);
+  const themes = () =>
+    page.evaluate(() => {
+      const c = document.getElementById('content');
+      const cr = c.getBoundingClientRect();
+      const t = c.querySelector('.tiles .tile').getBoundingClientRect();
+      const b = c.querySelector('.over-row [data-a="startOver"]');
+      const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return { tile: [t.width, t.height], scroll: c.scrollTop, most: c.scrollHeight - c.clientHeight, top: cr.top, bottom: cr.bottom, x, y, h: r.height, shown: r.top >= cr.top - 0.5 && r.bottom <= cr.bottom + 0.5 && document.elementFromPoint(x, y)?.closest('[data-a]')?.dataset.a === 'startOver', ask: !document.getElementById('ask').hidden };
+    });
+  const th0 = await themes();
+  const dT = JSON.stringify((await info()).design);
+  if (!th0.shown) await drag({ x: 70, y: th0.bottom - 50 }, { x: 74, y: th0.top + 10 });
+  await settle(500);
+  const th1 = await themes();
+  const sT = await sheet();
+  if (th1.shown) await tap({ x: th1.x, y: th1.y });
+  await settle(400);
+  const th2 = await themes();
+  if (th2.ask) await page.locator('#ask [data-a="askNo"]').tap();
+  await settle(300);
+  const th3 = await themes();
+  const approved = size === 'phone' ? [114, 130.7] : null;
+  line(
+    'on Themes the tiles have the approved size and Start over, under them in the sheet, is reached by a finger and asks first',
+    (!approved || (Math.abs(th0.tile[0] - approved[0]) < 0.6 && Math.abs(th0.tile[1] - approved[1]) < 0.6)) && th1.shown && th1.h >= 43.5 && th2.ask && !th3.ask && JSON.stringify((await info()).design) === dT && sT.state === 'up',
+    `a tile is ${th0.tile[0].toFixed(1)} by ${th0.tile[1].toFixed(1)} px${approved ? ` (approved ${approved[0]} by ${approved[1]})` : ' (the approved phone size is not asked here)'}; Start over ${th0.shown ? 'is in sight with no scroll' : `is under the fold: the body scrolls ${th0.most.toFixed(0)} px, and one finger moved up it brought it from ${th0.scroll.toFixed(0)} to ${th1.scroll.toFixed(0)}`}; in sight then ${th1.shown}, ${th1.h.toFixed(0)} px high; a tap on it opened the question ${th2.ask}; No closed it ${!th3.ask}; the design is the same; the sheet stayed ${sT.state}`,
+  );
+  await note('the scroll of the sheet to Start over');
+  if (process.env.CTB_TOUCH_PICTURE) {
+    await page.locator('#rail [data-a="step"][data-v="Ornaments"]').tap();
+    await settle(400);
+    await drag(s4.at, { x: s4.at.x, y: s4.at.y + 220 });
+    await page.screenshot({ path: process.env.CTB_TOUCH_PICTURE.replace(/(\.\w+)$/, `-${size.replace(/\s+/g, '-')}$1`), type: 'jpeg', quality: 86 });
+  }
+}
+// node tools/ui-check.mjs --touch phone (or tablet) runs one size, and with tree or sheet after it one half of the
+// walk (the taps, the drag and the pinch on the tree; or the sheet, the rows and the page), so the browser is held a
+// shorter time.
+async function touchSeen(only = null, half = null) {
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.phone[0], height: SIZES.phone[1] }, mode: 'live' });
+  try {
+    const address = cap.page.url();
+    const browser = cap.page.context().browser();
+    await cap.page.close();
+    for (const [size, [width, height]] of [['phone', SIZES.phone], ['upright tablet', SIZES['tablet-portrait']]]) {
+      if (only && !size.includes(only)) continue;
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+      const errors = [];
+      try {
+        const page = await context.newPage();
+        page.on('pageerror', (e) => errors.push(String(e)));
+        page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+        await page.goto(address, { waitUntil: 'load' });
+        await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
+        await page.evaluate(() => window.__CTB.ready);
+        await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+        const cdp = await context.newCDPSession(page);
+        await touchWalk(page, cdp, size, half);
+      } catch (err) {
+        check(`${size}, by touch: the check ran to its end`, false, String(err).split('\n')[0]);
+      }
+      check(`${size}, by touch: the page raised no error`, errors.length === 0, errors.slice(0, 3).join(' | '));
+      await context.close();
+    }
+  } finally {
+    await cap.close();
+  }
+}
+if (process.argv.includes('--touch')) {
+  await touchSeen(['phone', 'tablet'].find((n) => process.argv.includes(n)) ?? null, ['tree', 'sheet'].find((n) => process.argv.includes(n)) ?? null);
+  finish();
+}
+
 const SEEN = ['tiles', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
 if (SEEN.length) {
   await seen(SEEN);
@@ -924,6 +1882,13 @@ if (WHOLE) {
   } catch (err) {
     check('the label check ran to its end', false, String(err).split('\n')[0]);
   }
-  await seen(['tiles', 'caption', 'nogl']);
+  await rests();
+  // The menu once more, here on the tree the page starts with: the one before it was opened on Aluminum.
+  await seen(['tiles', 'caption', 'menu', 'nogl']);
+  try {
+    await touchSeen();
+  } catch (err) {
+    check('the touch check ran to its end', false, String(err).split('\n')[0]);
+  }
 }
 finish();
