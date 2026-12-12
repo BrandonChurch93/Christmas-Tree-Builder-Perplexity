@@ -39,13 +39,13 @@ From planning: Review 02 Sheets 01 to 11 (`references/approved/sheets/`), Previe
 Last tick of `npm run clock`.
 
 ```
-Clock at Sat, Dec 12, 12:34 AM MT
-Build phase: 2. Build time so far (a measurement, not a limit): 21.89 h (phase 0: 0.67 h, phase 1: 0.18 h, phase 2: 21.04 h)
+Clock at Sat, Dec 12, 12:36 AM MT
+Build phase: 2. Build time so far (a measurement, not a limit): 21.91 h (phase 0: 0.67 h, phase 1: 0.18 h, phase 2: 21.06 h)
 Quality hours: 0 used of 36, 36 left.
 Before the build is finished, 18 h more may be used; the other half is held for the finished film (rule 9).
 Quality work running: no (not started: a placeholder is still in every unit)
 Project reading: none yet (builder's own reading, not reviewed)
-Quality check: not reached. Last status: Sat, Dec 12, 12:34 AM MT.
+Quality check: not reached. Last status: Sat, Dec 12, 12:36 AM MT.
 ```
 
 ## Phases
@@ -239,7 +239,7 @@ none
 
 ## Last report block
 
-Status written Dec 12, 2026, after the clock's tick of 12:34 AM MT (the 12:15 AM run, with the turn of 12:04 AM MT before it): the mend of the theme names merged into the check copy c19 and its check running, the touch phone line red once and exit 0 on a second run by itself, with the cause not found; the look builder's twentieth brief, the rooms builder's ninth with the ruling on the drapes, and the film rulings sent; the interface builder's cure for the darker box behind the heading taken on its readings; the look builder asked once after a failed turn, and at work again; rows 49 and 50 written into `kit/REQUESTS.md`; Screenshots 95 to 98 attached; no decision needed from Brandon; named to him: the live preview still on `5365aca` and main not moved, the darker box behind the heading on main, the fir, the room and the end card as they read beside the approved pictures, the twenty-ninth and the thirtieth compactions with the read missed, and the lead's two faults of the turn (a brief sent as a path the builder could not read, a file stamped with a time before the clock was read).
+Status written Dec 12, 2026, after the clock's ticks of 12:34 AM MT and of 12:36 AM MT (the 12:15 AM run, with the turn of 12:04 AM MT before it): the mend of the theme names merged into the check copy c19 and its check running, the touch phone line red once and exit 0 on a second run by itself, with the cause not found; the look builder's twentieth brief, the rooms builder's ninth with the ruling on the drapes, and the film rulings sent; the interface builder's cure for the darker box behind the heading taken on its readings; the look builder asked once after a failed turn, and at work again; rows 49 and 50 written into `kit/REQUESTS.md`; Screenshots 95 to 98 attached; no decision needed from Brandon; named to him: the live preview still on `5365aca` and main not moved, the darker box behind the heading on main, the fir, the room and the end card as they read beside the approved pictures, the twenty-ninth and the thirtieth compactions with the read missed, and the lead's two faults of the turn (a brief sent as a path the builder could not read, a file stamped with a time before the clock was read).
 
 ## Push log
 
@@ -250,6 +250,7 @@ Newest last. The 155 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for wo
 - Dec 11, 2026, 11:17:50 PM MT. `5782a39` (the clock's tick for the status of the 11:00 PM run).
 - Dec 11, 2026, 11:55:40 PM MT. `870501e` (records of the turn of 11:24 PM MT: the deploy stopped on a theme card's name, the plan green on the lead's Node lines, rows 29 to 48, Screenshots 91 to 94).
 - Dec 11, 2026, 11:59:47 PM MT. `ec6c80d` (records after the push of `870501e`: the twenty-eighth compaction told, c19's first part under Running jobs).
+- Dec 12, 2026, 12:34:47 AM MT. `9775d2b` (records of the turn of 12:04 AM MT and the 12:15 AM run: c19 in check, the touch phone line told, the rulings, rows 49 and 50, Screenshots 95 to 98).
 
 ## Session log
 
