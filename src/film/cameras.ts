@@ -51,6 +51,8 @@ export interface FilmSubjects {
   ball: V3;
   /** How far the tree reaches from its trunk at its widest, in metres: where its skirt ends. */
   treeReach: number;
+  /** Floor to the middle of the topper the design carries, on the trunk line, in metres. */
+  starMiddle: number;
   /** How wide the bulb of the bulb macros is drawn, in metres. */
   bulbWidth: number;
   /** The front end of the room's left wall, in metres from the trunk; null where the room has none. */
@@ -139,12 +141,12 @@ export const STAR_LENS_UP = 0.2;
 /** The lens of S09 stands this far round the trunk from the hero's line, in degrees toward the camera's right: on it, so the star is seen face on and the armchair stands clear of the tree. */
 export const STAR_LENS_BEARING = 0;
 /**
- * Where the tip of the tree stands in the frame of S09: this share of the frame's height below the top edge. The
- * star's middle then stands about 0.35 down in the middle of the width, where Film Draft 02 has it. The lens is a
- * long one (50 mm in the cut list), so the frame holds the tree from about its middle up and the star is about a
- * tenth of the frame's height tall; through it the star's middle stands 0.03 of the frame above the tip.
+ * Where the middle of the star stands in the frame of S09: this share of the frame's height below the top edge, in
+ * the middle of the width (the lead's ruling of Dec 12, 7:27 AM MT; Film Draft 02 has it about 0.35 down). The lens
+ * is 28 mm in the cut list, 39.8 degrees tall, within two degrees of the 38 the draft's own camera has, so the frame
+ * holds the room and the tree under the star as the draft's does.
  */
-export const STAR_FROM_TOP = 0.385;
+export const STAR_DOWN = 0.34;
 
 /** How far a whip may start off its aim, in degrees below 0: no farther than where the left edge of the frame meets a point of the room. */
 function whipFrom(eye: V3, aim: V3, end: V3 | null, fov: number): number {
@@ -259,11 +261,11 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       const out = s.treeReach + STAR_LENS_OUTSIDE;
       const o = orbit(STAR_LENS_BEARING, out, STAR_LENS_UP - settle, h);
       const eye = o.position;
-      const top: V3 = [0, h, 0];
-      // The aim is on the trunk, so far below the tip that the tip stands STAR_FROM_TOP of the frame's height under
-      // the top edge: the star stands a third of the way down and the upper half of the tree under it.
-      const up = exact.atan2(h - eye[1], out) - exact.atan((1 - 2 * STAR_FROM_TOP) * exact.tan((fov * RAD) / 2));
-      return make(eye, [0, eye[1] + out * exact.tan(up), 0], dist(eye, top));
+      const star: V3 = [0, s.starMiddle, 0];
+      // The aim is on the trunk, so far below the star that the star's middle stands STAR_DOWN of the frame's height
+      // under the top edge, with the tree and the room under it. The focus is on the star.
+      const up = exact.atan2(s.starMiddle - eye[1], out) - exact.atan((1 - 2 * STAR_DOWN) * exact.tan((fov * RAD) / 2));
+      return make(eye, [0, eye[1] + out * exact.tan(up), 0], dist(eye, star));
     }
     case 'S10': {
       // Dolly: one long push straight at the ball, from 1.2 m to 10 cm, slowing as it arrives at the beat of black.
