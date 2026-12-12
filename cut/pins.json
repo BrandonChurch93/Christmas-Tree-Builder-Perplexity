@@ -1,0 +1,97 @@
+{
+ "schema": "film-pins 1",
+ "note": "The pins of the film, kept by `npm run film:pins` (tools/film-pins.mjs): for a frame, the hash of its picture at one tier and with one set of look switches (nothing: every part as the page has it by default), and the head of the build it was taken at. A hash is a pin only when this file holds it. Written with --write; a picture that differs from its pin makes the tool exit 1.",
+ "pins": [
+  {
+   "frame": 270,
+   "look": "",
+   "tier": "preview",
+   "hash": "6d0207da233c9f5c",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 990,
+   "look": "",
+   "tier": "preview",
+   "hash": "c46cf15218a1338a",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1100,
+   "look": "",
+   "tier": "preview",
+   "hash": "229d6af913cdf88f",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1770,
+   "look": "",
+   "tier": "preview",
+   "hash": "88621c95b4a38211",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1830,
+   "look": "",
+   "tier": "preview",
+   "hash": "acb2c0f3e6526f8d",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1890,
+   "look": "",
+   "tier": "preview",
+   "hash": "75aadabb5813727d",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1896,
+   "look": "",
+   "tier": "preview",
+   "hash": "0eb6e36bbd0c0659",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1919,
+   "look": "",
+   "tier": "preview",
+   "hash": "edd7590e35f08132",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1925,
+   "look": "",
+   "tier": "preview",
+   "hash": "dccff29c5cf1b89c",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1938,
+   "look": "",
+   "tier": "preview",
+   "hash": "86629aedea34fd5d",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1942,
+   "look": "",
+   "tier": "preview",
+   "hash": "b86517ee921356d0",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1943,
+   "look": "",
+   "tier": "preview",
+   "hash": "6128c34e1889e45e",
+   "head": "c5230a7"
+  },
+  {
+   "frame": 1980,
+   "look": "",
+   "tier": "preview",
+   "hash": "46db40905141ed88",
+   "head": "c5230a7"
+  }
+ ]
+}

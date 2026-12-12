@@ -996,6 +996,8 @@ async function namesSeen(page, config) {
 async function captionSeen(page, config) {
   const over = [];
   const away = [];
+  const struck = [];
+  const moved = [];
   let read = 0;
   for (const [size, [width, height]] of Object.entries(SIZES)) {
     await page.setViewportSize({ width, height });
@@ -1050,6 +1052,24 @@ async function captionSeen(page, config) {
           }
         }
         const inGuide = cap.x0 >= guide.x - 1 && cap.x1 <= guide.x + guide.w + 1 && cap.y0 >= guide.y - 1 && cap.y1 <= guide.y + guide.h + 1;
+        // The guide's corner marks: each line a mark draws, as a box, beside every line of the words.
+        const lines = [];
+        for (const m of photo.querySelectorAll('.corners i')) {
+          const b = m.getBoundingClientRect();
+          const cs = getComputedStyle(m);
+          const w = (n) => parseFloat(cs[n]) || 0;
+          if (w('borderTopWidth')) lines.push([b.left, b.top, b.right, b.top + w('borderTopWidth')]);
+          if (w('borderRightWidth')) lines.push([b.right - w('borderRightWidth'), b.top, b.right, b.bottom]);
+          if (w('borderBottomWidth')) lines.push([b.left, b.bottom - w('borderBottomWidth'), b.right, b.bottom]);
+          if (w('borderLeftWidth')) lines.push([b.left, b.top, b.left + w('borderLeftWidth'), b.bottom]);
+        }
+        const wordRects = ['cap-b', 'cap-s'].flatMap((id) => {
+          const range = document.createRange();
+          range.selectNodeContents(document.getElementById(id));
+          return [...range.getClientRects()];
+        });
+        const struck = lines.filter((l) => wordRects.some((w) => w.width > 0 && w.height > 0 && l[2] > w.left && l[0] < w.right && l[3] > w.top && l[1] < w.bottom));
+        const mark = { lines: lines.length, struck: struck.map((l) => l.map((v) => Math.round(v)).join(',')) };
         // Where the approved pictures have the name, in rem from the window's left and foot (references/drafts/mock/mock.css):
         // UI-D12 on the wide layout, UI-TL6 on the compact one, UI-P11 and UI-TP7 on the sheet.
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -1064,6 +1084,8 @@ async function captionSeen(page, config) {
           onCone,
           onBase,
           inGuide,
+          mark,
+          capAt: photo.dataset.capAt,
           approvedPlace,
           off: off.map((v) => Math.round(v * 10) / 10),
           where: photo.dataset.cap,
@@ -1077,7 +1099,13 @@ async function captionSeen(page, config) {
       if (found.points < 100) why.push(`only ${found.points} hang points read`);
       // The frame the approved pictures show at this size: there the name stands at their place, which may lie outside the guide.
       const shown = frame === (height > width ? 'Tall' : 'Wide');
-      if (shown) {
+      if (found.mark.lines !== 8) struck.push(`${size}, ${frame}: ${found.mark.lines} lines of corner marks read, 8 wanted`);
+      else if (found.mark.struck.length) struck.push(`${size}, ${frame}: a mark's line at ${found.mark.struck.join(' and ')} runs through the words (${found.says})`);
+      // Where a mark would run through the words at the approved place the name stands inside the guide, as in the other frames.
+      if (shown && found.capAt === 'guide') {
+        moved.push(`${size} ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place`);
+        if (!found.inGuide) why.push('moved clear of a mark and outside the guide');
+      } else if (shown) {
         if (!found.approvedPlace) away.push(`${size}, ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place, at the ${found.where} (${found.says})`);
         else away.note = `${away.note ?? ''}${size} ${frame}: ${found.off[0]}, ${found.off[1]} px off. `;
       } else if (!found.inGuide) why.push('outside the guide');
@@ -1091,7 +1119,8 @@ async function captionSeen(page, config) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
-  check("photo mode: in the frame the approved pictures show at each of the five sizes the look's name stands at their place, within 8 px", away.length === 0 && read === 15, away.length ? away.join('; ') : away.note ?? '');
+  check("photo mode: in the frame the approved pictures show at each of the five sizes the look's name stands at their place, within 8 px, or inside the guide where a corner mark would run through it there", away.length === 0 && read === 15, away.length ? away.join('; ') : `${away.note ?? ''}${moved.length ? `Inside the guide: ${moved.join('; ')}.` : 'None moved.'}`);
+  check("photo mode: no line of the guide's corner marks runs through the look's name or the line under it, at the five sizes and the three frames", struck.length === 0 && read === 15, struck.length ? struck.join('; ') : `${read} states read, 8 lines of marks each`);
   check("photo mode: the look's name lies over neither the tree nor its base, and inside the guide in the frames the approved pictures do not show, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
 }
 
