@@ -418,7 +418,7 @@ async function seen(parts) {
 // touch input: a window that has touch, taps by the browser's touchscreen, and drags and the two-finger pinch as
 // touch events sent through the browser's input interface (Input.dispatchTouchEvent), never mouse events. Every line
 // names what it measured. What a real phone adds (its own browser bars, pull to refresh, the home bar) is not seen here.
-async function touchWalk(page, cdp, size) {
+async function touchWalk(page, cdp, size, half = null) {
   const info = () => page.evaluate(() => window.__CTB.info());
   const ats = async () => (await info()).design.ornaments.map((o) => o.at);
   const settle = async (ms = 300) => {
@@ -538,6 +538,8 @@ async function touchWalk(page, cdp, size) {
   line('the page is a sheet with touch and the scene gives free hang points to tap', /^sheet/.test(layout) && spots.length >= 5, `${layout}; ${spots.length} free hang points in sight; ${d0.length} ornaments hang`);
   if (spots.length < 5) return;
 
+  let afterPinch = null;
+  if (half !== 'sheet') {
   // 1. A tap on a free place hangs the chosen ornament.
   const a = spots[0];
   await tap(a);
@@ -644,13 +646,20 @@ async function touchWalk(page, cdp, size) {
   await pinch(c, 280, 40);
   const c4 = (await info()).view.closer;
   await calm();
-  const afterPinch = await info();
+  afterPinch = await info();
   line(
     'two fingers moved apart bring the camera closer, moved together take it back, inside its limits',
     c1 > c0 && c2 >= c1 && c2 <= 1 && c3 < c2 && c4 <= c3 && c4 >= 0 && JSON.stringify(afterPinch.design.ornaments) === JSON.stringify(after.design.ornaments),
     `closer ${c0.toFixed(3)} at rest; fingers 70 to 110 px apart: ${c1.toFixed(3)}; 40 to 280 px: ${c2.toFixed(3)} (the limit is 1); 280 to 40 px: ${c3.toFixed(3)}; once more: ${c4.toFixed(3)} (the limit is 0); nothing hung (${afterPinch.design.ornaments.length} ornaments)`,
   );
   await note('the pinch on the tree');
+
+  }
+  if (half === 'tree') return;
+  if (!afterPinch) {
+    await calm();
+    afterPinch = await info();
+  }
 
   // 5. The sheet goes down by its handle and comes up again.
   const sheet = () =>
@@ -803,8 +812,10 @@ async function touchWalk(page, cdp, size) {
     await page.screenshot({ path: process.env.CTB_TOUCH_PICTURE.replace(/(\.\w+)$/, `-${size.replace(/\s+/g, '-')}$1`), type: 'jpeg', quality: 86 });
   }
 }
-// node tools/ui-check.mjs --touch phone (or tablet) runs one size, so the browser is held a shorter time.
-async function touchSeen(only = null) {
+// node tools/ui-check.mjs --touch phone (or tablet) runs one size, and with tree or sheet after it one half of the
+// walk (the taps, the drag and the pinch on the tree; or the sheet, the rows and the page), so the browser is held a
+// shorter time.
+async function touchSeen(only = null, half = null) {
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.phone[0], height: SIZES.phone[1] }, mode: 'live' });
   try {
     const address = cap.page.url();
@@ -823,7 +834,7 @@ async function touchSeen(only = null) {
         await page.evaluate(() => window.__CTB.ready);
         await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
         const cdp = await context.newCDPSession(page);
-        await touchWalk(page, cdp, size);
+        await touchWalk(page, cdp, size, half);
       } catch (err) {
         check(`${size}, by touch: the check ran to its end`, false, String(err).split('\n')[0]);
       }
@@ -835,7 +846,7 @@ async function touchSeen(only = null) {
   }
 }
 if (process.argv.includes('--touch')) {
-  await touchSeen(['phone', 'tablet'].find((n) => process.argv.includes(n)) ?? null);
+  await touchSeen(['phone', 'tablet'].find((n) => process.argv.includes(n)) ?? null, ['tree', 'sheet'].find((n) => process.argv.includes(n)) ?? null);
   finish();
 }
 

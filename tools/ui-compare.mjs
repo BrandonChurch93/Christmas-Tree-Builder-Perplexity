@@ -80,7 +80,8 @@ const rows = [];
 try {
   const page = cap.page;
   await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
-  const mock = await page.context().newPage();
+  const mockWindow = await page.context().browser().newContext({ viewport: { width: LAPTOP[0], height: LAPTOP[1] } });
+  const mock = await mockWindow.newPage();
   await mock.route('http://mock.test/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     try {
