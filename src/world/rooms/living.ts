@@ -82,7 +82,8 @@ uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec2 uBed;
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickRoom, uSheen;
+uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
+uniform vec4 uBrickLook;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
@@ -185,9 +186,13 @@ void main() {
     vec2 b = uv / vec2(0.21, 0.07);
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
-    float face = 1.0 - max(smoothstep(0.9, 0.97, f.x), smoothstep(0.8, 0.92, f.y));
-    albedo = mix(uMortar * 1.6, uBase * (0.7 + 0.6 * h21(floor(b))) * (0.8 + 0.5 * fbm(uv * 14.0)), face);
-    height = face; bump = 0.008;
+    // The joints: old firebrick's mortar has taken the brick's own colour, so a joint is the brick's tone set a
+    // little back, thin, and its edge hardly catches the light (uBrickLook: the tone's share, how wide of the
+    // joint's first width, the edge's relief).
+    float face = 1.0 - max(smoothstep(1.0 - 0.1 * uBrickLook.y, 1.0 - 0.03 * uBrickLook.y, f.x), smoothstep(1.0 - 0.2 * uBrickLook.y, 1.0 - 0.08 * uBrickLook.y, f.y));
+    float grain = 0.8 + 0.5 * fbm(uv * 14.0);
+    albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);
+    height = face; bump = uBrickLook.z;
     // Soot blackens the firebox toward its head.
     albedo *= mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + 0.06 * fbm(uv * 5.0)));
   } else if (uKind == 13) {
@@ -268,8 +273,11 @@ void main() {
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
   float mouth = (uKind == 3 || uKind == 10 || uKind == 17) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
-  shine(uFireAt, uFireCol, 0.25, p, n, v, gloss, power, a, s);
-  if (uKind == 3 || uKind == 17) a *= uBrickFire;
+  // On the firebrick the fire's light falls off faster with the way from it than in the room (uBrickLook.w), so
+  // the brick glows most behind the flame; uBrickFire holds what the back's nearest brick takes.
+  shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
+  if (uKind == 3) a *= uBrickFire * uBrickHold;
+  if (uKind == 17) a *= uBrickFire;
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
@@ -607,6 +615,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   };
   const fbMid = (fb.from + fb.to) / 2;
   const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
+  const brickWay = fb.depth - set.layers.fire.behind;
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
   // The mantel's candles: four along its top, their flames so far above it.
@@ -685,6 +694,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uGloss: { value: set.surfaces.floorGloss },
     uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
+    // The back's nearest brick stands the firebox's depth less the fire's own setback from the fire: there the
+    // faster falling light is held at what the room's rule gave.
+    uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
+    uBrickLook: { value: new THREE.Vector4(set.surfaces.brickJoint.tone, set.surfaces.brickJoint.wide, set.surfaces.brickJoint.relief, set.layers.fire.brickSoft) },
     uBrickRoom: { value: set.layers.fire.brickRoom },
     uCandleAt: { value: candleAt },
     uCandleCol: { value: v3(set.candles.colour) },

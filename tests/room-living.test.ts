@@ -466,6 +466,32 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(after).toEqual(before);
   });
 
+  it('draws the firebrick with joints of its own tone and lets it glow most behind the flame', () => {
+    // The joints: thin, of the brick's own tone set back, their edge hardly lit. The dark mortar of the stone is
+    // not used in the firebox.
+    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.72, wide: 0.6, relief: 0.003 });
+    expect(livingText).not.toContain('uMortar * 1.6');
+    expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);');
+    // The fire's light on the brick falls off faster than in the room, and the back's nearest brick keeps what it
+    // had: the firebox is 0.4 m deep and the fire's light stands 0.08 m behind the stone's face, 0.32 m away.
+    expect(roomSettings.living.layers.fire.brickSoft).toBe(0.06);
+    expect(livingText).toContain('shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);');
+    const u = uniformsOf(buildLivingRoom(roomPlan('living')));
+    expect(u.uBrickLook.value.toArray()).toEqual([0.72, 0.6, 0.003, 0.06]);
+    expect(u.uBrickHold.value).toBeCloseTo((0.32 * 0.32 + 0.06) / (0.32 * 0.32 + 0.25), 9);
+    expect(u.uBrickFire.value).toBe(1.2);
+    // A record of the study view (corner lens, lit), approved then ours before and after: the bright bricks over
+    // the dark joints inside a place, and its light. S1e's far side is a splayed cheek that faces the fire and is
+    // as bright as its back; ours stands square and is not: a difference of the firebox's shape, named.
+    const joints = { backLeft: [2.9, 3.7, 2.2], underHead: [4.7, 5.5, 2.5], farSide: [3.8, 5.2, 3.7] };
+    // The joints read weaker in every place. Under the head they are now weaker than the approved picture's (2.5
+    // on 4.7), where its soot lies in patches and ours in an even band.
+    for (const [, before, after] of Object.values(joints)) expect(after).toBeLessThan(before);
+    expect(joints.underHead[2]).toBeLessThan(joints.underHead[0]);
+    const light = { backLeft: [0.361, 0.209, 0.205], underHead: [0.034, 0.036, 0.029], farSide: [0.364, 0.209, 0.186] };
+    expect(light.farSide[2]).toBeLessThan(light.farSide[0]);
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.

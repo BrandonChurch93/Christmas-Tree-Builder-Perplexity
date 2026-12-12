@@ -205,6 +205,11 @@ export const roomSettings = {
          * back bricks at the flame's height read 0.21 and ours 0.17 at this value (0.03 at 0.3); the courses still
          * read, so the brick is not burnt out. */
         onBrick: 1.2,
+        /** How fast the fire's light falls off on the firebrick with the way from it: the room's rule has 0.25
+         * (metres squared, added to the way squared), which leaves the brick lit nearly evenly from side to side
+         * and up to the soot; less lets the brick glow most behind the flame. What the back's nearest brick takes
+         * is held. */
+        brickSoft: 0.06,
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
@@ -267,6 +272,10 @@ export const roomSettings = {
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
       brick: [0.34, 0.25, 0.16] as Rgb,
+      /** The firebrick's joints: their tone as a share of the brick's own (old firebrick's mortar has taken the
+       * brick's colour; the dark mortar of the stone read as a hard grid here), how wide of the joint's first
+       * width (1 is 10 to 20 mm), and how much its edge stands out of the brick's face in the light. */
+      brickJoint: { tone: 0.72, wide: 0.6, relief: 0.003 },
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.09, 0.04, 0.021] as Rgb,
