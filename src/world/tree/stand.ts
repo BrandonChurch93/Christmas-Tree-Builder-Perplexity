@@ -47,7 +47,13 @@ export function standShape(trunk: number): StandShape {
     // A leg leaves the cup high, slopes out and down to its knee, turns down to its foot, and a strut ties the foot back to the cup low.
     const high = S.cupFoot + S.cupHeight * S.legFrom;
     const knee = S.cupFoot + S.cupHeight * S.legKnee;
-    pieces.push(tube([out(cup * 0.9, high), out(S.reach * 0.5, (high + knee) / 2 + 0.004), out(S.reach * 0.93, knee), out(S.reach, knee - 0.03), out(S.reach, S.tube)], S.tube, 14));
+    const v = (p: readonly [number, number, number]): THREE.Vector3 => new THREE.Vector3(p[0], p[1], p[2]);
+    const slope = (high - knee) / (S.reach - cup * 0.9);
+    const leg = new THREE.CurvePath<THREE.Vector3>();
+    leg.add(new THREE.LineCurve3(v(out(cup * 0.9, high)), v(out(S.reach * 0.86, knee + slope * S.reach * 0.14))));
+    leg.add(new THREE.QuadraticBezierCurve3(v(out(S.reach * 0.86, knee + slope * S.reach * 0.14)), v(out(S.reach, knee)), v(out(S.reach, knee - 0.035))));
+    leg.add(new THREE.LineCurve3(v(out(S.reach, knee - 0.035)), v(out(S.reach, 0))));
+    pieces.push(new THREE.TubeGeometry(leg, 16, S.tube, 6, false));
     pieces.push(tube([out(S.reach, S.tube * 1.4), out(cup * 0.9, S.cupFoot + S.tube * 1.5)], S.tube, 1));
     // A screw through the cup's wall near the rim, with its cross handle, between two legs.
     const screwTurn = (i / S.legs) * Math.PI * 2;

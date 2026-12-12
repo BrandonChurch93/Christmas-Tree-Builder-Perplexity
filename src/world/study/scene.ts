@@ -106,7 +106,9 @@ void main() {
       float pace = most * sqrt(dot(toLight, toLight)) / 16.0;
       for (int k = 0; k < 16; k += 1) {
         vec3 q = vWorld + toLight * (most * (float(k) + 0.5) / 16.0);
-        if (length(q.xz) < reach(q.y)) through *= exp(-uCover * pace);
+        // The crown thins toward its edge, so its shadow ends in a soft pool and not a hard line.
+        float wide = reach(q.y);
+        if (wide > 0.0) through *= exp(-uCover * pace * (1.0 - smoothstep(0.45 * wide, 1.05 * wide, length(q.xz))));
       }
     }
     light += uLightColour[i] / far * max(dot(N, L), 0.0) * through;
