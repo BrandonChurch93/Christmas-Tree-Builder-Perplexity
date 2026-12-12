@@ -2,17 +2,21 @@
 // can be set beside a studio picture of the real thing (references/approved T1c and T1). Opened with ?scene=study.
 //   ?study=spray   one spray of the Fraser fir, seen from above its flat side (beside T1c). The default.
 //   ?study=shoot.above.far   one shoot under one lamp (above, side, behind, tip; none measures its cover alone on a
-//                  grey ground), drawn as a far shoot (far) or with its real needles (near).
+//                  grey ground), drawn as a far shoot (far) or with its real needles (near), or with the lighter
+//                  or the thin needles that stand between the two (lighter, thin).
 //                  A fourth word, slant, points the shoot at the camera, 30 degrees off the line of sight.
 //   ?study=tree    the whole bare Fraser fir at 6 ft, framed as T1 frames its tree (beside T1). It follows the look switch as every scene does.
+//   ?study=under   one twig seen from a little under it, under that study's own lamp (beside M1). Its lens, lamp
+//                  and twig stand in src/world/study/under.ts.
 // A still may bring its own camera; left out, the camera below is used. Nothing here moves with time.
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm } from '../tree/fraser';
+import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
 import { standShape } from '../tree/stand';
+import { UNDER_STUDY } from './under';
 
 export type StudyOf = 'spray' | 'tree' | 'far' | 'shoot' | 'limb';
 
@@ -173,6 +177,8 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   // tree.near, tree.far, tree.tall.near. The same lens, lamps and paper; only the drawing of the shoots differs.
   const shoots = words[0] === 'tree' ? (words.includes('near') ? 1 : words.includes('far') ? 2 : 0) : 0;
   fraserShoots.value = shoots;
+  // The under study draws its own twig with real needles, under its own lamp and through its own lens.
+  const under = words[0] === 'under';
   const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1 || shoots > 0) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
@@ -201,8 +207,12 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     } as unknown as typeof base;
     if (!lamp) scene.background = new THREE.Color(...S.coverGround);
     const shoot = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, light, false);
-    shoot.setAllFar(words[2] !== 'near');
+    // The third word is the make of the shoot: far (a far shoot), near (full needles), lighter or thin (the two
+    // makes of needles between them, for the reading of the hand over from one make to the next).
+    const make = words[2] === 'lighter' ? LEVEL_MID : words[2] === 'thin' ? LEVEL_THIN : null;
+    shoot.setAllFar(words[2] !== 'near' && make === null);
     shoot.setAllNear(words[2] === 'near');
+    shoot.setAllMake(make);
     scene.add(shoot.mesh);
     disposables.push(shoot);
     triangles = Math.round(shoot.perTwig[0]);
@@ -269,21 +279,27 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const fov = (2 * exact.atan((exact.tan((tree.fov * Math.PI) / 360) * L.rows) / L.treeRows) * 180) / Math.PI;
     own = { position: [...tree.position], target: [cx / n, cy / n, cz / n], fov, aperture: 0 };
   } else if (of !== 'tree') {
-    const twigs = new Float32Array(SPRAY.length * TWIG_FLOATS);
-    SPRAY.forEach((t, i) => {
+    const lines = under ? UNDER_STUDY.twigs : SPRAY;
+    const twigs = new Float32Array(lines.length * TWIG_FLOATS);
+    lines.forEach((t, i) => {
       const n = Math.sqrt(t[3] * t[3] + t[4] * t[4] + t[5] * t[5]);
       twigs.set([t[0], t[1], t[2], t[3] / n, t[4] / n, t[5] / n, t[6]], i * TWIG_FLOATS);
     });
     // The far study draws its shoots as the tree behind the switch draws them: one shoot a twig, with that look's
     // green, pale and stem, so what the study shows is what the tree shows.
-    const spray = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, lookSettings.roomLight.study, false, undefined, of === 'far' ? -Infinity : Infinity);
+    // The under study's lamp is its own: four corners of one broad panel, each a quarter of its strength.
+    const base = lookSettings.roomLight.study;
+    const quarter = [UNDER_STUDY.lamp.colour[0] / 4, UNDER_STUDY.lamp.colour[1] / 4, UNDER_STUDY.lamp.colour[2] / 4];
+    const light = under ? ({ skyUp: UNDER_STUDY.skyUp, skyDown: UNDER_STUDY.skyDown, lights: base.lights.map((l, i) => ({ ...l, at: UNDER_STUDY.lamp.at[i]!, colour: quarter })) } as unknown as typeof base) : base;
+    const spray = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, of === 'far' || under ? -Infinity : Infinity);
     // The far study: the same spray under the same light, every twig drawn as a far shoot.
     spray.setAllFar(of === 'far');
     // The near study is the close branch: every needle in full, whatever its size in the picture.
     spray.setAllNear(of === 'spray');
     scene.add(spray.mesh);
     disposables.push(spray);
-    triangles = Math.round(spray.perTwig[0] * SPRAY.length);
+    triangles = Math.round(spray.perTwig[0] * lines.length);
+    if (under) own = { position: [...UNDER_STUDY.lens.position], target: [...UNDER_STUDY.lens.target], fov: UNDER_STUDY.lens.fov, aperture: UNDER_STUDY.lens.aperture };
   } else {
     // The tall study is the 7.5 ft tree, seen from as much farther off as it is taller: the same framing as the 6 ft.
     const feet = tall ? 7.5 : 6;
