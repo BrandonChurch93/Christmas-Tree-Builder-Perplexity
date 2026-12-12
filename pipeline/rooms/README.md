@@ -31,6 +31,14 @@ order, `lampx` is the unseen half's own. The pack adds them into the lamps' shee
 again and never by a new bake. The lamp near the right wall is weakened there so that it does not burn out the plaster
 and the drape beside it.
 
+The fire in the bake is a glowing box that stands where the drawn flame's white body stands, by shares of the plan's
+firebox (`baked.fire` of the settings; the room file holds its two corners), so the drawn fire and its light agree and
+a move of the plan carries both. Its whole light is held: the bakes up to b17 had a fixed box, 0.44 by 0.28 by 0.18 m
+(area 0.5056 m2) at strength 120; the bake gives the box by shares that strength times the old area over its own, and
+writes both areas and the strength into its notes (`bake-fire-window.json`, under `fire`). In b18, the first bake by
+shares (the hearth slab's top at 0.10 m, the mouth 0.77 m high): the box is 0.437 by 0.398 by 0.180 m, area 0.6480 m2,
+strength 93.63.
+
 The room the page draws stands open at its front, where the lens is. In the bake it is closed: the unseen half
 (`baked.unseen.depth` metres past the open front) stands there as a plain floor, ceiling and three walls in the room's
 own colours, so that the light a real room sends back from there is not lost. It is never drawn.

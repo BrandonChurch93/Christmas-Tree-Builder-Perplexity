@@ -111,6 +111,14 @@ export const roomSettings = {
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
+      /** The fire's light in the bake: a glowing box that stands where the drawn flame's white body stands, by
+       * shares of the plan's firebox, so the drawn fire and its light agree and a move of the plan carries both.
+       * across: its middle across the mouth (0 the left side, 1 the right); wide: its width as a share of the
+       * mouth's; foot and top: over the hearth stone as shares of the mouth's height; from and to: before the
+       * firebox's back as shares of its depth. Its strength is not set here: the bake works it out so that the whole
+       * light of the box stays what the fixed box of the bakes before gave (pipeline/rooms/bake_room.py), and a
+       * change of these shares moves where the fire's light falls and not how much of it there is. */
+      fire: { across: 0.47, wide: 0.48, foot: 0.11, top: 0.62, from: 0.25, to: 0.7 },
       /** The lamps are baked apart, each at its whole light, and packed into the lamps' sheet by these shares, in
        * the lamps' order: a share is weighed on the table without a new bake. The lamp near the right wall stands
        * 0.6 m from it and burnt out the plaster and the drape beside it; it is weakened here and stays where it is
