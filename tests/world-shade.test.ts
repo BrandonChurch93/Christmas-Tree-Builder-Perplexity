@@ -43,8 +43,9 @@ describe('the shade a crown gives itself', () => {
     const y = tree.height * 0.4;
     const r = reachAt(tree, y) * 0.9;
     const n = exact.hypot(lamp[0], lamp[2]);
-    // The near side is asked just outside the outline, where the twig tips end; the far side inside it.
-    const o = reachAt(tree, y) * 1.1;
+    // The near side is asked clear of the crown, half a reach beyond the outline: nearer in, one limb that happens
+    // to rise past the place decides the answer. The far side is asked inside the outline.
+    const o = reachAt(tree, y) * 1.5;
     const near = shadeAt(shade, (lamp[0] / n) * o, y, (lamp[2] / n) * o);
     const far = shadeAt(shade, (-lamp[0] / n) * r, y, (-lamp[2] / n) * r);
     expect(near.lit[1]).toBeGreaterThan(0.5);

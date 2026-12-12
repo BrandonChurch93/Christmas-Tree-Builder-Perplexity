@@ -70,7 +70,7 @@ export const lookSettings = {
       across: [0.64, 0.328],
       tiers: 12,
       perTier: [6, 5],
-      lift: [-9, 46],
+      lift: [0, 50],
       taper: 1,
       skirt: 0.13,
       leader: 0.19,
@@ -80,7 +80,7 @@ export const lookSettings = {
       sides: 15,
       twigGap: 0.046,
       twigLen: 0.115,
-      between: 4,
+      between: 5,
       betweenReach: 0.9,
       widest: [0.06, 0.85],
       reachJitter: [-0.3, 0.12],
@@ -92,9 +92,9 @@ export const lookSettings = {
       betweenBelow: 0.62,
       shootsAbove: 0.6,
       shootGap: 3.5,
-      shootSides: 0.5,
+      shootSides: 0.3,
       hangAlong: 2,
-      liftCurve: 1.3,
+      liftCurve: 0.8,
       shootFrom: 0.05,
       droop: [0.3, 11, 0.3],
       hangOutside: 0.59,
@@ -115,7 +115,7 @@ export const lookSettings = {
      * Needle sizes in metres, set from T1c and M1: a needle about 10 times as long as it is wide and about 7 times
      * as long as its stem is thick, with a blunt notched tip (kit/02-SUBJECT.md: 12 to 25 mm long, flat).
      */
-    needleLength: [0.019, 0.024],
+    needleLength: [0.021, 0.025],
     needleWidth: 0.0018,
     needleThick: 0.0009,
     /** How wide a needle is along its length, as shares of its width: a narrow foot, parallel sides, a blunt tip. */
@@ -123,7 +123,7 @@ export const lookSettings = {
     /** How far a needle is turned about its own length, either way; 0 is every flat top looking the same way. */
     twist: 0.4,
     /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */
-    sweep: [56, 44],
+    sweep: [62, 52],
     /** How much one needle's lean differs from the next, in degrees, and how far it leaves the comb's plane. */
     sweepJitter: [18, 0.2],
     /** How much less a needle on top of the shoot leans away from it: it lies along the stem. */
