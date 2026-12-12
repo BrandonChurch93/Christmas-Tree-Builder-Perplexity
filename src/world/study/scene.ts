@@ -9,7 +9,7 @@
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs, drawnTwigs } from '../tree/fraser';
+import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserTerm } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
 import { standShape } from '../tree/stand';
@@ -153,7 +153,12 @@ export interface StudyScene {
 
 export function createStudy(seed: number, asked: string | null): StudyScene {
   const words = (asked ?? '').split('.');
-  const of: StudyOf = asked === 'tree' || asked === 'tree.tall' ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
+  // The tree study may be asked for with one part of the needles' light by itself: tree.only.shine, tree.tall.only.body.
+  const onlyAt = words.indexOf('only');
+  const term = onlyAt > 0 ? Math.max(0, (FRASER_TERMS as readonly string[]).indexOf(words[onlyAt + 1] ?? '')) : 0;
+  fraserTerm.value = term;
+  const tall = words[0] === 'tree' && words[1] === 'tall';
+  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
@@ -264,7 +269,7 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     triangles = Math.round(spray.perTwig[0] * SPRAY.length);
   } else {
     // The tall study is the 7.5 ft tree, seen from as much farther off as it is taller: the same framing as the 6 ft.
-    const feet = asked === 'tree.tall' ? 7.5 : 6;
+    const feet = tall ? 7.5 : 6;
     const grown = growTree('fraser', feet, seed);
     if (feet !== 6) {
       const k = feet / 6;

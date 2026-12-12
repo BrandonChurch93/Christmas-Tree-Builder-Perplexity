@@ -131,6 +131,12 @@ export const SHOOT_VIEWS = ['above', 'side', 'behind', 'none'].flatMap((lamp) =>
 ]);
 
 /** The newest source file that is newer than the build in dist/, or null when the build is current. */
+/** The parts of the needles' light, each drawn by itself on both trees (asked for with --only terms): look:crown reads them. */
+export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap((t) => [
+  { id: `tree-${t}`, key: 'T1', size: [896, 1200], study: `tree.only.${t}`, note: `6 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: `tree-tall-${t}`, key: 'T1', size: [896, 1200], study: `tree.tall.only.${t}`, note: `7.5 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
+]);
+
 export function staleDist() {
   const built = join(root, 'dist', 'index.html');
   if (!existsSync(built)) return 'nothing: there is no build';
@@ -160,7 +166,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
+  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
   if (wanted.some((v) => v.find)) {
     const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
     for (const v of wanted) if (v.find) v.camera = camera;

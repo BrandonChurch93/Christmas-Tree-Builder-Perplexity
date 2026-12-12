@@ -18,6 +18,12 @@
 //          that box holds paper too): their brightness at the middle and at 95 percent, the mean colour of the middle
 //          tenth of them by brightness and of the brightest twentieth, each with red over green and blue over green;
 //          and the share of the crown's box that is emerald (green over 50, at least 1.6 times the red and the blue).
+// split    the lamp side's brightest twentieth as the body's colour (the middle tenth's colour times a number) plus a
+//          neutral light, in linear light, by the best fit over the three colours; and the green of the middle tenth.
+// terms    ours only, and only when the parts of the needles' light have been drawn by themselves (npm run look:views
+//          -- --only terms, then npm run look:compare): the green each part gives, in linear light, at the places of
+//          the whole picture's brightest twentieth and of its middle tenth. The tone curve is not undone, so the
+//          parts need not add up to the whole; both are printed.
 // palest   the mean colour of the palest 1 percent of the crown's box.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,11 +38,30 @@ const view = arg('view', 'tree');
 const file = arg('file', join(root, 'out', 'work', 'look', 'compare', `${view}-beside-T1.jpg`));
 if (!existsSync(file)) { console.error(`look:crown: no picture at ${file} (npm run look:views and look:compare first)`); process.exit(1); }
 
+// The parts of the needles' light drawn by themselves, where those pictures exist beside the whole one.
+const termSrc = {};
+for (const t of ['body', 'shine', 'through', 'silver', 'sky']) {
+  const f = join(root, 'out', 'work', 'look', 'compare', `${view}-${t}-beside-T1.jpg`);
+  if (existsSync(f) && !process.argv.includes('--file')) termSrc[t] = 'data:image/jpeg;base64,' + readFileSync(f).toString('base64');
+}
+
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  const lines = await page.evaluate(async (src) => {
-    const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+  const lines = await page.evaluate(async ({ src, termSrc }) => {
+    const load = (from) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = from; });
+    const img = await load(src);
+    // The pictures of the parts of the light, when they have been drawn: the same size and framing as the whole.
+    const terms = {};
+    for (const t of Object.keys(termSrc)) {
+      const ti = await load(termSrc[t]);
+      const tc = document.createElement('canvas');
+      tc.width = ti.width;
+      tc.height = ti.height;
+      const tg = tc.getContext('2d');
+      tg.drawImage(ti, 0, 0);
+      if (ti.width === img.width && ti.height === img.height) terms[t] = tg.getImageData(0, 0, ti.width, ti.height).data;
+    }
     const c = document.createElement('canvas');
     c.width = img.width;
     c.height = img.height;
@@ -164,7 +189,7 @@ try {
       for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = half + 6; x < half + 40; x += 2) { const p = at(x, y); paper.push(p[1] - p[2]); }
       const paperGreen = median(paper);
       const list = [];
-      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); if (p[1] - p[2] > paperGreen + 5 && (p[0] + p[1] + p[2]) / 3 > 26) list.push([0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2], p[0], p[1], p[2]]); }
+      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); if (p[1] - p[2] > paperGreen + 5 && (p[0] + p[1] + p[2]) / 3 > 26) list.push([0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2], p[0], p[1], p[2], x, y]); }
       list.sort((a, b) => a[0] - b[0]);
       const meanOf = (from, to) => {
         const sum = [0, 0, 0];
@@ -179,6 +204,34 @@ try {
       let emerald = 0;
       for (let y = cy0; y < cy1; y += 1) for (let x = cx0; x < cx1; x += 1) { const p = at(x, y); if (p[1] > 50 && p[1] >= 1.6 * p[0] && p[1] >= 1.6 * p[2]) emerald += 1; }
       out.push(`colour ${name}  lamp side, crown only: brightness ${list[Math.floor(list.length * 0.5)][0].toFixed(1)} at the middle, ${list[Math.floor(list.length * 0.95)][0].toFixed(1)} at 95 percent; middle tenth ${say(meanOf(0.45, 0.55))}; brightest twentieth ${say(meanOf(0.95, 1))}; emerald ${((100 * emerald) / ((cx1 - cx0) * (cy1 - cy0))).toFixed(2)} percent of the crown's box`);
+      // The split: the brightest twentieth as the body's colour (the middle tenth's, times a number) plus a neutral
+      // light, in linear light (the picture's values taken back through the sRGB curve; the tone curve is not undone).
+      // The best fit over red, green and blue; body is given as its green.
+      const lin = (v) => { const u = v / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      const mid = meanOf(0.45, 0.55).map(lin);
+      const top = meanOf(0.95, 1).map(lin);
+      const mm = mid[0] * mid[0] + mid[1] * mid[1] + mid[2] * mid[2];
+      const m1 = mid[0] + mid[1] + mid[2];
+      const mt = mid[0] * top[0] + mid[1] * top[1] + mid[2] * top[2];
+      const t1 = top[0] + top[1] + top[2];
+      const a = (3 * mt - m1 * t1) / (3 * mm - m1 * m1);
+      const neutral = (t1 - a * m1) / 3;
+      out.push(`split  ${name}  lamp side, linear light: brightest twentieth = body ${(a * mid[1]).toFixed(3)} (green) + neutral ${neutral.toFixed(3)}; green at the middle ${mid[1].toFixed(3)}`);
+      // The terms: each part of the needles' light drawn by itself (npm run look:views -- --only terms, then look:compare),
+      // read at the same places as the whole picture's brightest twentieth and middle tenth, green in linear light.
+      if (name.trim() === 'ours' && Object.keys(terms).length) {
+        const greenOf = (data, from, to) => {
+          const i0 = Math.floor(list.length * from);
+          const i1 = Math.max(i0 + 1, Math.floor(list.length * to));
+          let sum = 0;
+          for (let i = i0; i < i1; i += 1) sum += lin(data[(list[i][5] * W + list[i][4]) * 4 + 1]);
+          return sum / (i1 - i0);
+        };
+        const parts = Object.keys(terms).map((t) => ({ t, top: greenOf(terms[t], 0.95, 1), mid: greenOf(terms[t], 0.45, 0.55) }));
+        const whole = { top: greenOf(px, 0.95, 1), mid: greenOf(px, 0.45, 0.55) };
+        out.push(`terms  ${name}  lamp side, green in linear light, brightest twentieth: ${parts.map((q) => `${q.t} ${q.top.toFixed(3)}`).join(', ')}; their sum ${parts.reduce((v, q) => v + q.top, 0).toFixed(3)}, the whole ${whole.top.toFixed(3)}`);
+        out.push(`terms  ${name}  lamp side, green in linear light, middle tenth: ${parts.map((q) => `${q.t} ${q.mid.toFixed(3)}`).join(', ')}; their sum ${parts.reduce((v, q) => v + q.mid, 0).toFixed(3)}, the whole ${whole.mid.toFixed(3)}`);
+      }
     }
 
     function palestOf(name, box) {
@@ -209,7 +262,7 @@ try {
     palestOf('T1  ', [221, 320, 591, 788]);
     palestOf('ours', [1021, 320, 1391, 788]);
     return out;
-  }, 'data:image/jpeg;base64,' + readFileSync(file).toString('base64'));
+  }, { src: 'data:image/jpeg;base64,' + readFileSync(file).toString('base64'), termSrc });
   console.log(`look:crown ${file.slice(root.length + 1)}`);
   for (const line of lines) console.log(line);
 } finally {
