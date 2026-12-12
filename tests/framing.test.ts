@@ -8,7 +8,7 @@ import {
   FIRST_VIEW_ASPECT, FIRST_VIEW_EYE, FIRST_VIEW_FOCAL_MM, FIRST_VIEW_TREE_SHARE, FIRST_VIEW_TRUNK_AT, firstViewCamera, inFrame,
 } from '../src/scenes/blockout';
 import {
-  FLOOR_RADIUS, FRAME_MARGIN, FREE_TRUNK_AT, HERO_ASPECT, HERO_EYE, HERO_FOCAL_MM, HERO_RAISE_MOST, HERO_TOP_MARGIN, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_HALF, TOPPER_ROOM, frameTree, placeInFrame,
+  EYE_ABOVE_MIDDLE, FLOOR_RADIUS, FRAME_MARGIN, FREE_TRUNK_AT, HERO_ASPECT, HERO_EYE, HERO_FOCAL_MM, HERO_RAISE_MOST, HERO_TOP_MARGIN, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_HALF, TOPPER_ROOM, frameTree, placeInFrame,
   type Framed,
 } from '../src/scenes/framing';
 import { freeArea, pickLayout, PANEL_MAX_SHARE, SHEET_MAX_SHARE } from '../src/ui/layout';
@@ -331,7 +331,8 @@ describe('the framing rule', () => {
       for (const t of trees) {
         const c = frameTree(w, h, t.height).camera;
         const hero = firstViewCamera(t.height);
-        expect(c.position[1], label(t, w, h)).toBe(hero.position[1]);
+        // In landscape the hero's height, the one eye; above a sheet the sheet's own, 0.107 m over the tree's middle.
+        expect(c.position[1], label(t, w, h)).toBe(pickLayout(w, h).layout === 'sheet' ? t.height / 2 + EYE_ABOVE_MIDDLE : hero.position[1]);
         expect(c.target[1], label(t, w, h)).toBe(c.position[1]);
         expect(c.target[0], label(t, w, h)).toBe(c.position[0]);
         expect(c.target[2]).toBe(0);

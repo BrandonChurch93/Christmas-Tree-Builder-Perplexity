@@ -149,11 +149,7 @@ describe('the view in the blockout', () => {
         let last = Infinity;
         for (let tilt = TILT_MIN; tilt <= TILT_MAX; tilt += 1) {
           const a = viewAim(h, { tilt, closer });
-          // Equal carry for equal drag from the one eye: the shorter of the two ways comes to its end sooner and
-          // is held there. So lower at every degree, but for degrees that both stand at an end of the way.
-          const held = (v: number): boolean => Math.abs(v - (eye + closer * (h + TOPPER_ROOM / 2 - eye))) < 1e-12 || Math.abs(v - (eye + closer * (VIEW_AIM_LOW - eye))) < 1e-12;
-          if (held(a) && held(last)) expect(a).toBeCloseTo(last, 12);
-          else expect(a).toBeLessThan(last);
+          expect(a).toBeLessThan(last);
           last = a;
         }
         expect(viewAim(h, { tilt: TILT_MIN, closer }) - eye).toBeCloseTo(closer * (h + TOPPER_ROOM / 2 - eye), 12);
@@ -182,7 +178,7 @@ describe('the view in the blockout', () => {
           for (let tilt = TILT_MIN; tilt <= TILT_MAX; tilt += 1) {
             const c = viewCamera(h, { tilt, closer }, size);
             const d = Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]);
-            const asked = first.position[2] + (viewNearest(h, c.target[1]) - first.position[2]) * closer;
+            const asked = first.position[2] + (viewNearest(h, c.target[1], first.target[1]) - first.position[2]) * closer;
             expect(d).toBeLessThanOrEqual(asked + 1e-9);
             expect(c.position[1]).toBeLessThanOrEqual(ROOM_SIZE.height - VIEW_UNDER_CEILING + 1e-9);
             const share = 1 - d / asked;
@@ -192,25 +188,42 @@ describe('the view in the blockout', () => {
         }
       }
     }
-    // The most it could take is on the taller tree, far out, at the top of the tilt, where the arc is longest:
-    // 1 - (ceiling - 0.1 - eye) / sin(TILT_MAX) / the first view's distance. From the one eye at 1.03 m, with the
-    // 32.6 mm lens, that is 1 - (2.7 - 0.1 - 1.03) / sin(15 degrees) / 5.257 = -0.154: under nothing. The arc tops out
-    // at 1.03 + 5.257 * sin(15 degrees) = 2.39 m, 0.21 m under the cap, so the cap takes nothing from either tree
-    // (from the eye above the tree's middle it took 0.008). The lead's limit is 3 percent.
+    // The most it takes is above a sheet, on the taller tree, far out, at the top of the tilt, where the arc is longest
+    // and starts highest: 1 - (ceiling - 0.1 - eye) / sin(TILT_MAX) / the frame's distance. Above a sheet the eye is the
+    // sheet's own, 0.107 m over the tree's middle, 1.25 m, and with the 32.6 mm lens the sum is
+    // 1 - (2.7 - 0.1 - 1.25) / sin(15 degrees) / 5.257 = 0.008, 4 cm of 5.26 m. The lead's limit is 3 percent.
+    // In landscape, from the one eye at 1.03 m, the same sum is 1 - (2.7 - 0.1 - 1.03) / sin(15 degrees) / 5.257 =
+    // -0.154, under nothing: the arc tops out at 1.03 + 5.257 * sin(15 degrees) = 2.39 m, 0.21 m under the cap.
+    const top = Math.sin((TILT_MAX * Math.PI) / 180);
+    const sum = (c: FramedCamera): number => 1 - (ROOM_SIZE.height - VIEW_UNDER_CEILING - c.target[1]) / top / c.position[2];
     const tall = firstViewCamera(2.286);
-    const worked = 1 - (ROOM_SIZE.height - VIEW_UNDER_CEILING - tall.target[1]) / Math.sin((TILT_MAX * Math.PI) / 180) / tall.position[2];
-    expect(worked).toBeCloseTo(-0.154, 3);
-    expect(most.share, most.what).toBeCloseTo(Math.max(0, worked), 9);
-    expect(tall.target[1] + tall.position[2] * Math.sin((TILT_MAX * Math.PI) / 180)).toBeCloseTo(2.39, 2);
+    const sheet = viewCamera(2.286, { tilt: 0, closer: 0 }, { width: 834, height: 1194 });
+    const worked = sum(sheet);
+    expect(sum({ ...tall, shift: [0, 0] })).toBeCloseTo(-0.154, 3);
+    expect(tall.target[1] + tall.position[2] * top).toBeCloseTo(2.39, 2);
+    expect(most.share, most.what).toBeCloseTo(worked, 9);
+    expect(most.share, most.what).toBeGreaterThan(0);
     expect(most.share, most.what).toBeLessThan(0.03);
     // The departure from a camera that slides along its own line of sight (accepted by the lead): the point looked at
-    // moves sideways by the same share of how far the first view stands to the side. The cap takes nothing from
-    // either tree now, so the point does not move at all (it was 7.3 mm at the most). Under a centimetre everywhere.
-    const farthestAside = Math.max(...windows.map((size) => Math.abs(viewCamera(2.286, { tilt: 0, closer: 0 }, size).target[0])));
-    expect(aside).toBeCloseTo(Math.max(0, worked) * farthestAside, 9);
+    // moves sideways by the same share of how far the frame stands to the side. The cap takes only above a sheet now,
+    // where the camera stands in the middle, so the point does not move sideways at all (it was 7.3 mm at the most).
+    expect(sheet.target[0]).toBe(0);
+    expect(aside).toBeCloseTo(0, 9);
     expect(aside).toBeLessThan(0.01);
-    // No jump as the tilt passes the cap. No tree of the catalogue reaches it from the one eye, so the cap is held
-    // on a tree that does: 2.8 m, whose first view stands 5.257 * 2.8 / 2.286 = 6.439 m back and passes the cap at
+    // No jump as the tilt passes the cap, above the sheet where it is reached: a hundredth of a degree moves the camera
+    // by under 5 mm of distance (the steepest the cap runs is (ceiling - 0.1 - eye) cos / sin squared = 19.5 m a radian,
+    // 3.4 mm a hundredth).
+    const upright = { width: 834, height: 1194 };
+    let was = Math.hypot(...viewCamera(2.286, { tilt: TILT_MAX - 2, closer: 0 }, upright).position.map((v, i) => v - viewCamera(2.286, { tilt: TILT_MAX - 2, closer: 0 }, upright).target[i]!));
+    for (let tilt = TILT_MAX - 2 + 0.01; tilt <= TILT_MAX; tilt += 0.01) {
+      const c = viewCamera(2.286, { tilt, closer: 0 }, upright);
+      const d = Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]);
+      expect(Math.abs(d - was)).toBeLessThan(0.005);
+      was = d;
+    }
+    expect(was).toBeLessThan(sheet.position[2] - 0.03);
+    // And in landscape, where no tree of the catalogue reaches the cap from the one eye, it is held on a tree that
+    // does: 2.8 m, whose first view stands 5.257 * 2.8 / 2.286 = 6.439 m back and passes the cap at
     // asin((2.7 - 0.1 - 1.03) / 6.439) = 14.1 degrees. A hundredth of a degree moves the camera by under 5 mm of
     // distance (the steepest the cap runs is (ceiling - 0.1 - eye) cos / sin squared = 25.6 m a radian there, 4.5 mm
     // a hundredth), the camera stays under the cap, and at the top of the tilt it has come in to 1.57 / sin 15 = 6.066 m.
@@ -389,10 +402,10 @@ describe('the view framed for a window', () => {
           expect(c.shift).toEqual(framed.shift);
           // It looks at the first view's height until it is both tilted and closer, then where the tilt carries it.
           if (v.tilt === 0 || v.closer === 0) expect(c.target[1]).toBe(framed.target[1]);
-          expect(c.target[1]).toBeCloseTo(viewAim(h, v), 12);
+          expect(c.target[1]).toBeCloseTo(viewAim(h, v, framed.target[1]), 12);
           // It comes closer from where that frame's camera stands, to the nearest distance of the height it looks at.
           const dist = Math.hypot(c.position[1] - c.target[1], c.position[2]);
-          expect(dist).toBeCloseTo(framed.position[2] + (viewNearest(h, c.target[1]) - framed.position[2]) * v.closer, 9);
+          expect(dist).toBeCloseTo(framed.position[2] + (viewNearest(h, c.target[1], framed.target[1]) - framed.position[2]) * v.closer, 9);
         }
       }
     }

@@ -71,17 +71,21 @@ export const VIEW_NEAREST = 0.9;
 export const VIEW_AIM_LOW = 0;
 
 /**
- * Equal carry for equal drag: a share of the tilt's way carries the point looked at as far up the tree as the same
- * share carries it down. The eye is one for every tree and no longer near the tree's middle, so the two ways are not
- * of a length: the longer one sets the carry and takes the whole of its tilt, and the shorter one comes to its end
- * sooner and is held there (under a 7.5 ft tree the lower end, the floor; under a 6 ft tree, by a little, the upper).
+ * Equal carry for equal drag, near the level view: a share of the tilt's way carries the point looked at as far up the
+ * tree as the same share carries it down, to begin with. The eye is one for every tree in landscape and not near the
+ * tree's middle, so the two ways are not of a length. The longer one runs straight and sets the carry; the shorter one
+ * starts at the same carry and bends, so that it too comes to its end at the last degree and not before, and is lower
+ * at every degree on the way: way = carry * share - (carry - length) * share squared. (The carry is never more than
+ * twice the shorter way, so the bend never turns back.)
  */
 function aimFrom(eye: number, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): number {
   const up = treeHeight + TOPPER_ROOM / 2 - eye;
   const down = eye - VIEW_AIM_LOW;
-  const carry = Math.max(up, down);
-  const reach = view.tilt < 0 ? Math.min(up, (view.tilt / TILT_MIN) * carry) : -Math.min(down, (view.tilt / TILT_MAX) * carry);
-  return eye + view.closer * reach;
+  const carry = Math.min(Math.max(up, down), 2 * Math.min(up, down));
+  const share = view.tilt < 0 ? view.tilt / TILT_MIN : view.tilt / TILT_MAX;
+  const length = view.tilt < 0 ? up : down;
+  const way = carry * share - (carry - length) * share * share;
+  return eye + view.closer * (view.tilt < 0 ? way : -way);
 }
 
 function nearestFrom(eye: number, treeHeight: number, aim: number): number {
@@ -94,9 +98,10 @@ function nearestFrom(eye: number, treeHeight: number, aim: number): number {
  * person standing near a tree looks up at its topper and down at its gifts: looking up as far as the tilt goes, the
  * closest view looks at the middle of the room kept for a topper; looking down as far as it goes, at VIEW_AIM_LOW.
  * So the topper and the base can be reached at every closeness, and the camera nears neither the ceiling nor the floor.
+ * `eye` is the height the frame it starts from looks at: the first view's in landscape, and above a sheet the sheet's own.
  */
-export function viewAim(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): number {
-  return aimFrom(FIRST_VIEW_EYE, treeHeight, view);
+export function viewAim(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, eye: number = FIRST_VIEW_EYE): number {
+  return aimFrom(eye, treeHeight, view);
 }
 
 /**
@@ -104,8 +109,8 @@ export function viewAim(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>)
  * that is VIEW_NEAREST. Below it the tree, its base and its gifts reach farther out, so the camera keeps the distance it
  * has there from the cone that runs from the edge of the floor disc (FLOOR_RADIUS) to the tip of the tree.
  */
-export function viewNearest(treeHeight: number, aim: number): number {
-  return nearestFrom(FIRST_VIEW_EYE, treeHeight, aim);
+export function viewNearest(treeHeight: number, aim: number, eye: number = FIRST_VIEW_EYE): number {
+  return nearestFrom(eye, treeHeight, aim);
 }
 
 /**

@@ -43,11 +43,17 @@ export const HERO_RAISE_MOST = 0.08;
  */
 export const PHOTO_TREE_SHARE = 0.83;
 /**
- * The camera's eye, in metres above the floor: one eye for every tree, the eye of the approved room picture S1e
- * (ruled by the lead off two stills of the room on the plan, beside S1e). A room seen from one height looks the same
+ * The camera's eye in landscape, in metres above the floor: one eye for every tree, the eye of the approved room
+ * picture S1e (ruled by the lead off two stills of the room on the plan, beside S1e). The first view with no sheet,
+ * the view beside the panel, photo mode and the film's hero frames take it. A room seen from one height looks the same
  * whatever tree stands in it; the picture is moved in the frame for the tree (heroRaise), and the camera stays level.
  */
 export const HERO_EYE = 1.03;
+/**
+ * Above a sheet (an upright tablet, a phone) the camera stands this far above the middle of the tree instead: the
+ * upright views answer to their own approved pictures, and their rule holds its tests at this eye and not at HERO_EYE.
+ */
+export const EYE_ABOVE_MIDDLE = 0.107;
 /** Room kept above the tip of the leader for the tallest topper in its largest size, in metres (the stand-in Glass Spire stands 0.335 m above it). */
 export const TOPPER_ROOM = 0.34;
 /** The widest topper in its largest size reaches this far to either side of the leader, in metres (the stand-in Velvet Bow is 0.30 m wide). */
@@ -174,7 +180,8 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
   const aspect = px(width) / px(height);
   const fov = verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT);
   const half = Math.tan((fov * Math.PI) / 360);
-  const eye = HERO_EYE;
+  // In landscape the one eye; above a sheet the eye a little over the tree's middle, as the upright pictures were tuned.
+  const eye = layout === 'sheet' ? treeHeight / 2 + EYE_ABOVE_MIDDLE : HERO_EYE;
 
   if (layout !== 'sheet') {
     const leftLimit = free.left + FRAME_MARGIN;
