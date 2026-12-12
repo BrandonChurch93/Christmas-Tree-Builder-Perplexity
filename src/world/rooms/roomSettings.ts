@@ -105,7 +105,7 @@ export const roomSettings = {
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
       /** How much of each baked layer the room takes. */
-      gain: { fire: 1.1, tree: 1.25, lamps: 0.12, window: 1.2 },
+      gain: { fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
