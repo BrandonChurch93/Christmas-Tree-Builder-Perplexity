@@ -178,8 +178,26 @@ describe('the four names the scene calls on any room', () => {
     // white strand leaves the plaster near neutral, not blue, and a plain blue one gives blue alone.
     expect(tree.follow).toBe(0.3);
     const cool = new THREE.Color(STANDIN_SET_COLOURS.cool![0]!);
+    const seen = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
     room.setTreeGlow(0.6, cool);
-    for (const [i, value] of [0.6763015372, 0.6762735011, 0.7555104824].entries()) expect(drawn()[i]).toBeCloseTo(value, 9);
+    // The whites keep one brightness: the shift alone would give 0.6763, 0.6763, 0.7555, brighter to the eye than
+    // warm white's 0.75, 0.57, 0.42 by a seventh, so the cool white is scaled down to warm white's luminance.
+    for (const [i, value] of [0.5924457736, 0.5924212138, 0.6618334686].entries()) expect(drawn()[i]).toBeCloseTo(value, 9);
+    expect(seen(drawn())).toBeCloseTo(seen(tree.colour), 12);
+    expect(drawn()[2]! / drawn()[0]!).toBeCloseTo(0.7555104824 / 0.6763015372, 9);
+    // It is a cap and never a gain: no strand of the design lights the room more than warm white does, none more
+    // than the shift alone gave it, and warm white itself is not moved.
+    for (const [name, set] of Object.entries(STANDIN_SET_COLOURS)) {
+      const mean = new THREE.Color(0, 0, 0);
+      for (const c of set) mean.add(new THREE.Color(c));
+      mean.multiplyScalar(1 / set.length);
+      room.setTreeGlow(1, mean);
+      const shift = [mean.r, mean.g, mean.b].map((v, i) => tree.colour[i]! * pow(v / tree.strand[i]!, tree.follow));
+      expect(seen(drawn()), name).toBeLessThanOrEqual(seen(tree.colour) + 1e-12);
+      for (let i = 0; i < 3; i += 1) expect(drawn()[i]!, name).toBeLessThanOrEqual(shift[i]! + 1e-12);
+    }
+    room.setTreeGlow(0.6, warm);
+    expect(drawn()).toEqual([...tree.colour]);
     room.setTreeGlow(0.6, new THREE.Color(0, 0, 1));
     expect(drawn()[0]).toBe(0);
     expect(drawn()[1]).toBe(0);

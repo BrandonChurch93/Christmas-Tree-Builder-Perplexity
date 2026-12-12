@@ -448,6 +448,8 @@ void main() {
 `;
 
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
+/** How bright a colour is to the eye, by the same weights as the renderer's (src/core/renderer.ts, luma). */
+const luminance = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** The room's group as the page holds it for the study tool, and the same group as this file remembers it, so
  * that a room which is left takes back its own hand-over and never a later room's. Nothing in the app reads what the
@@ -1463,13 +1465,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // strand's colour is taken against that strand's: warm white gives the room's colour exactly. Any other
       // strand shifts it by how far its bulbs differ from warm white, tempered by a power under 1 (a wall gives
       // back a paler colour than the bulb's), and no channel goes above the strand's own strongest.
+      // The whites keep one brightness: a strand whose shifted colour would light the room more than warm white
+      // does (a cool white, by its blue) is scaled down to warm white's luminance. It is a cap only: no strand
+      // gains by it, so a dim strand still dims the room and a plain colour keeps what it had.
       const tree = set.layers.tree;
       const r = tree.colour[0] * pow(Math.max(0, colour.r) / tree.strand[0], tree.follow);
       const g = tree.colour[1] * pow(Math.max(0, colour.g) / tree.strand[1], tree.follow);
       const b = tree.colour[2] * pow(Math.max(0, colour.b) / tree.strand[2], tree.follow);
       const most = Math.max(r, g, b);
       const hold = most > 0 ? Math.min(1, Math.max(colour.r, colour.g, colour.b) / most) : 1;
-      treeColour.value.set(r * hold, g * hold, b * hold);
+      const shifted = luminance(r, g, b);
+      const even = shifted > 0 ? luminance(tree.colour[0], tree.colour[1], tree.colour[2]) / shifted : 1;
+      const keep = Math.min(hold, even);
+      treeColour.value.set(r * keep, g * keep, b * keep);
     },
     layers() {
       return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };
