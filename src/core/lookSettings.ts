@@ -177,7 +177,7 @@ export const lookSettings = {
     /** How much a needle bows upward along its length, as a share of its length. */
     bow: [0.03, 0.14],
     /** The two silver bands across the under side of a needle: where each edge starts and ends (shares of the width), and the share a far shoot carries. */
-    underBands: { edges: [0.16, 0.3, 0.7, 0.86], farShare: 0.5 },
+    underBands: { edges: [0.16, 0.3, 0.7, 0.86], farShare: 0.45 },
     /** The length of a needle along its shoot: this share at the two ends, and this much more in the middle. */
     shootShape: [0.86, 0.14],
     /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
@@ -237,6 +237,12 @@ export const lookSettings = {
       shine: [1, 0.24, 0.47, 0.21],
       /** How much the cover of each of a far shoot's two cards follows how squarely the card is seen (0 not at all, 1 fully). */
       squarely: 0.25,
+      /**
+       * The needles sweep up off their shoot, so a lens near the shoot's own plane sees upper sides and under sides
+       * together: how far over or under the shoot the lens must stand (the sine of the angle) before a far shoot
+       * shows upper sides or under sides alone.
+       */
+      sweep: 0.6,
       /** Seen along its length a far shoot is denser by as much as it is shorter in the picture, down to this share of its length. */
       endOn: 0.25,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */

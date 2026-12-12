@@ -133,6 +133,7 @@ uniform sampler2D tLean; // which way its needles face at each place
 uniform float uCut;
 uniform float uSample; // which of the frame's samples this is, from 0 toward 1
 uniform vec2 uSquarely;
+uniform float uSweep; // how far over or under a far shoot the lens must stand before it sees upper or under sides alone
 uniform float uAcross; // the share of a brush's needles that lie across a light's mirror direction and show their shine line
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
 uniform vec2 uCardFoot; // a far shoot in a crown: the light left at its foot, and how far along it the light is whole again
@@ -165,6 +166,11 @@ void main() {
   float cardTop = 0.5;
   float alpha = 1.0;
   vec3 lean = vec3(0.0);
+  // On a far shoot: which way its upper sides and its under sides face on the whole, and how far the lens stands
+  // over the shoot (1) or under it (-1).
+  vec3 leanUpper = vec3(0.0);
+  vec3 leanLower = vec3(0.0);
+  float lensOver = 1.0;
 #ifdef CARD
   // Only the far cards cut pixels away. The needles' own drawing has no cut in it, so a needle hidden behind
   // nearer ones costs nothing.
@@ -213,9 +219,17 @@ void main() {
     // Which way the needles seen here face on the whole, in the shoot's own directions; from behind, its mirror.
     vec4 dr = texture2D(tLean, uv, -uCard.z);
     vec3 n = dr.rgb / max(dr.a, 0.004) * 2.0 - 1.0;
-    lean = upright ? n.x * back * Nc + n.y * Tc - n.z * Bc : n.x * turn * Bc + n.y * Tc + n.z * back * Nc;
+    // The under side of a shoot shows where the lens stands on its under side: by the sign of the lens's direction
+    // against the shoot's upper normal, on the flat card and on the upright one alike. An under side faces the
+    // other way than the upper side of its needle, so it takes each lamp by its own facing.
+    vec3 upper = upright ? -Bc : Nc;
+    lensOver = dot(upper, V);
+    float over = lensOver >= 0.0 ? 1.0 : -1.0;
+    leanUpper = upright ? n.x * back * Nc + n.y * Tc + n.z * upper : n.x * turn * Bc + n.y * Tc + n.z * upper;
+    leanLower = upright ? n.x * back * Nc - n.y * Tc - n.z * upper : -leanUpper;
+    lean = over > 0.0 ? leanUpper : leanLower;
     N = normalize(lean + 1e-4 * back * Nc);
-    side = back;
+    side = over;
     needle = true;
   }
 #else
@@ -236,6 +250,11 @@ void main() {
   float stripe = 0.0;
   float through = 0.0;
   float sheen = 0.0;
+  // How much of this place is the upper side of its needles: wood and buds count as upper sides.
+  float upperShare = 1.0;
+  vec3 albedoUpper;
+  vec3 albedoLower;
+  float stemShare = 0.0;
   if (needle) {
     // Colour by age: a twig is a little younger or older than the next, and so is a needle; young growth is at the tip.
     // On a far card along runs along the shoot, so the tip of a spray is its palest part, as on T1.
@@ -252,10 +271,20 @@ void main() {
     float bands = smoothstep(${BANDS[0]}, ${BANDS[1]}, across) * (1.0 - smoothstep(${BANDS[2]}, ${BANDS[3]}, across)) * smoothstep(0.04, 0.14, along);
     vec3 under = mix(uUnder, uBand, card ? ${BAND_FAR} : bands * 0.9);
     // A far card knows from its picture how much of a place shows upper sides; seen from behind it is the rest.
-    float isTop = card ? (side > 0.0 ? cardTop : 1.0 - cardTop) : smoothstep(-0.35, 0.35, side);
+    // A far card knows from its picture how much of a place shows upper sides when the lens stands well over the
+    // shoot. The needles sweep up off the shoot, so a lens near the shoot's own plane sees upper sides and under
+    // sides together, and only a lens well under it sees under sides alone.
+    float isTop = card ? cardTop * smoothstep(-uSweep, uSweep, lensOver) : smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);
+    albedoUpper = card ? top : albedo;
+    albedoLower = card ? under : albedo;
+    upperShare = isTop;
     // The pale foot of the needle, where it joins the twig.
-    if (!card) albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
+    if (!card) {
+      albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
+      albedoUpper = albedo;
+      albedoLower = albedo;
+    }
     gloss = uGloss.z * uShine * mix(0.35, 1.0, isTop);
     // The shine is a thin line down the middle of the upper side, as on T1c.
     stripe = uGloss.x * uShine * isTop * (card ? uCard.x : 1.0 - smoothstep(0.1, 0.38, across));
@@ -265,16 +294,26 @@ void main() {
     gloss *= middle;
     sheen = isTop * middle;
     // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
-    if (card) albedo = mix(albedo * cardTone, uCardStem, cardLine * uCard.w);
+    if (card) {
+      albedo = mix(albedo * cardTone, uCardStem, cardLine * uCard.w);
+      // The stem is no side of a needle: it takes the lamp as the side of the shoot the lens sees does.
+      albedoUpper *= cardTone;
+      albedoLower *= cardTone;
+      stemShare = cardLine * uCard.w;
+    }
   } else if (vKind < 2.5) {
     // Bark: grey brown with darker rings where old needles sat.
     // Woody and grey brown at the foot of the twig, yellow green on its young shoots, with the small dark scars
     // old needles leave.
     float scar = step(0.84, fract(sin(dot(floor(vec2(along * 120.0, vNeedle.x * 9.0)), vec2(12.9898, 78.233))) * 43758.5453));
     albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.5 * scar);
+    albedoUpper = albedo;
+    albedoLower = albedo;
     gloss = 0.04;
   } else {
     albedo = uBud * (0.7 + 0.6 * vNeedle.w);
+    albedoUpper = albedo;
+    albedoLower = albedo;
     gloss = 0.5;
   }
   // Shade under the brush of a twig.
@@ -325,8 +364,14 @@ void main() {
     vec3 E = uLightColour[i] / far * mix(uInner.y, 1.0, mix(1.0, vLit[i], uCrown.x));
     float facing = dot(Nd, L);
     vec3 H = normalize(L + V);
-    float lit = max(facing * 0.8 + 0.2, 0.0);
-    vec3 c = albedo * lit * part.x;
+    // An upper side takes a lamp a little past its own edge, as a brush of needles does. An under side takes a
+    // lamp by its own facing alone: a lamp on the upper side reaches it only by what comes through the needle.
+    // Real needles carry their own facing. On a far shoot the upper sides and the under sides seen in one place
+    // face opposite ways, and each takes the lamp by its own.
+    float facingUpper = card ? dot(leanUpper, L) : facing;
+    float facingLower = card ? dot(leanLower, L) : facing;
+    vec3 c = albedoUpper * (upperShare * max(facingUpper * 0.8 + 0.2, 0.0)) + albedoLower * ((1.0 - upperShare) * max(facingLower, 0.0));
+    c = mix(c, uCardStem * max(facing * 0.8 + 0.2, 0.0), stemShare) * part.x;
     c += uThrough * through * max(-facing, 0.0) * part.z;
     float th = dot(T, H);
     // The shine line shows on a needle that lies across the mirror direction. A far shoot's needles point many
@@ -721,6 +766,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     tLean: { value: leanTex },
     uSample: sampleShare,
     uSquarely: { value: new THREE.Vector2(F.card.squarely, F.card.endOn) },
+    uSweep: { value: F.card.sweep },
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
