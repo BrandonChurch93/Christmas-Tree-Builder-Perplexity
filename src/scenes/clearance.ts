@@ -21,13 +21,14 @@ export interface CrownOf {
 }
 
 export interface TreeNeeds {
-  /** The widest base's edge from the trunk, on the floor. */
+  /** The widest base's edge from the trunk, on the floor, and the top of the tallest base. */
   base: number;
+  baseTop: number;
   /**
-   * The gifts: the bearings any corner of any gift can take, in radians from the front (+z) toward +x, and the
-   * farthest any corner stands from the trunk.
+   * The gifts: the bearings any corner of any gift can take, in radians from the front (+z) toward +x, the farthest
+   * any corner stands from the trunk, and the top of the tallest gift.
    */
-  gifts: { from: number; to: number; reach: number };
+  gifts: { from: number; to: number; reach: number; top: number };
   /** Every tree of the catalogue's crown. */
   crowns: readonly CrownOf[];
 }
@@ -57,6 +58,8 @@ export function treeNeeds(config: Config): TreeNeeds {
   const cat = config.catalogue;
   const crowns: CrownOf[] = [];
   let base = 0;
+  let baseTop = 0;
+  let giftTop = 0;
   let from = Infinity;
   let to = -Infinity;
   let reach = 0;
@@ -65,10 +68,13 @@ export function treeNeeds(config: Config): TreeNeeds {
       const tree: GrownTree = growTree(s.id, heightFt, config.seed);
       crowns.push({ species: s.id, heightFt, rings: crownRings(tree) });
       for (const name of cat.bases) {
-        const edge = baseEdge(baseProfile(name, tree));
+        const profile = baseProfile(name, tree);
+        const edge = baseEdge(profile);
+        baseTop = Math.max(baseTop, profile.height);
         base = Math.max(base, edge);
         for (let count = cat.gifts.min; count <= cat.gifts.max; count += 1) {
           for (const g of packGifts(tree, edge, count, config.seed)) {
+            giftTop = Math.max(giftTop, g.height);
             for (const [x, z] of corners(g)) {
               const bearing = exact.atan2(x, z);
               from = Math.min(from, bearing);
@@ -80,7 +86,7 @@ export function treeNeeds(config: Config): TreeNeeds {
       }
     }
   }
-  const needs: TreeNeeds = { base, gifts: { from: reach > 0 ? from : 0, to: reach > 0 ? to : 0, reach }, crowns };
+  const needs: TreeNeeds = { base, baseTop, gifts: { from: reach > 0 ? from : 0, to: reach > 0 ? to : 0, reach, top: giftTop }, crowns };
   kept.set(config, needs);
   return needs;
 }

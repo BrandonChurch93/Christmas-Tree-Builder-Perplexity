@@ -34,6 +34,8 @@ describe('what the tree needs of the floor', () => {
     expect(needs.crowns).toHaveLength(cat.species.length * cat.heightsFt.length);
     let widest = 0;
     let bound = 0;
+    let baseTop = 0;
+    let giftTop = 0;
     for (const s of cat.species) {
       for (const h of cat.heightsFt) {
         const tree = growTree(s.id, h, config.seed);
@@ -42,6 +44,7 @@ describe('what the tree needs of the floor', () => {
         for (const base of cat.bases) {
           const edge = baseEdge(baseProfile(base, tree));
           widest = Math.max(widest, edge);
+          baseTop = Math.max(baseTop, baseProfile(base, tree).height);
           for (const g of packGifts(tree, edge, cat.gifts.max, config.seed)) {
             // Every gift stands inside the bearings and inside the reach, by its middle and so by less than its corners.
             const bearing = Math.atan2(g.x, g.z);
@@ -50,11 +53,15 @@ describe('what the tree needs of the floor', () => {
             expect(Math.hypot(g.x, g.z)).toBeLessThan(needs.gifts.reach);
             // No corner stands farther than the middle plus half the gift's diagonal.
             bound = Math.max(bound, Math.hypot(g.x, g.z) + Math.hypot(g.width, g.depth) / 2);
+            giftTop = Math.max(giftTop, g.height);
           }
         }
       }
     }
     expect(needs.base).toBe(widest);
+    // The two tops that say whether a box hangs clear of the base and of the gifts.
+    expect(needs.baseTop).toBe(baseTop);
+    expect(needs.gifts.top).toBe(giftTop);
     expect(needs.gifts.reach).toBeLessThanOrEqual(bound + EPS);
     // The gifts stand in front of the tree: the bearings take in the front and do not go all the way round.
     expect(needs.gifts.from).toBeLessThan(0);
@@ -102,10 +109,11 @@ describe('every room plan leaves the tree its floor', () => {
         const near = nearestOf(footprint(plan, b), needs.gifts.from, needs.gifts.to);
         const foot = b.at[1] - b.size[1] / 2;
         const top = b.at[1] + b.size[1] / 2;
-        // a. Clear of the widest base, all round.
-        expect(near.all, `${what}: the base`).toBeGreaterThanOrEqual(needs.base + FLOOR_MARGIN - EPS);
-        // b. Clear of the farthest gift, where the gifts can stand.
-        expect(near.inside, `${what}: the gifts`).toBeGreaterThanOrEqual(needs.gifts.reach + FLOOR_MARGIN - EPS);
+        // a. Clear of the widest base, all round: held on a box whose lowest point is under the tallest base's top.
+        if (foot < needs.baseTop) expect(near.all, `${what}: the base`).toBeGreaterThanOrEqual(needs.base + FLOOR_MARGIN - EPS);
+        // b. Clear of the farthest gift, where the gifts can stand: held on a box whose lowest point is under the
+        // tallest gift's top. A box that begins above both hangs clear of them and is held by c alone.
+        if (foot < needs.gifts.top) expect(near.inside, `${what}: the gifts`).toBeGreaterThanOrEqual(needs.gifts.reach + FLOOR_MARGIN - EPS);
         if (top > LOW_TOP) {
           // c. Clear of the widest limbs at the heights it spans, needles and all.
           expect(near.all, `${what}: the limbs between ${foot.toFixed(2)} and ${top.toFixed(2)} m`).toBeGreaterThanOrEqual(limbReach(needs, foot, top) - EPS);
