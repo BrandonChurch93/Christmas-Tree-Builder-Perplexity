@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
-import { buildLivingRoom, LEVEL_LAMPS_OUT } from '../src/world/rooms/living';
+import { adaptOf, buildLivingRoom, LEVEL_LAMPS_OUT } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -210,6 +210,87 @@ describe('the four names the scene calls on any room', () => {
     room.setLamps(2);
     expect(room.layers().lamps).toBe(1);
     room.dispose();
+  });
+});
+
+describe('the room weighs its baked layers by the tree\'s glow', () => {
+  const uniformsOf = (room: ReturnType<typeof buildLivingRoom>): THREE.ShaderMaterial['uniforms'] =>
+    ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+  const colour = new THREE.Color(1, 0.7, 0.4);
+
+  it('holds the three approved states: the tree lit with the lamps on, the tree lit with the lamps out, the tree dark', () => {
+    const baked = roomSettings.living.baked;
+    // The weights with the tree lit are those the lit and the lights out pictures were tuned at.
+    expect(baked.gain).toEqual({ fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 });
+    // The weights with the tree dark, and the lamps' light off the ceiling and the walls that comes with them.
+    expect(baked.gainDark).toEqual({ fire: 1.1, lamps: 0.22, window: 1.2 });
+    expect(baked.fillDark).toEqual({ down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] });
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    // The tree's own layer keeps one gain.
+    expect((u.uSheetGainDark!.value as THREE.Vector4).y).toBe((u.uSheetGain!.value as THREE.Vector4).y);
+    // Lit, lamps on: the whole strand at rest, and above it where a shot lifts the bulbs.
+    room.setLamps(1);
+    room.setTreeGlow(1, colour);
+    expect(u.uAdapt!.value).toBe(1);
+    room.setTreeGlow(1.4, colour);
+    expect(u.uAdapt!.value).toBe(1);
+    // Lit, lamps out: the lamps go to nothing and the weights stay those of the lit tree.
+    room.setLamps(0);
+    room.setTreeGlow(1, colour);
+    expect(u.uAdapt!.value).toBe(1);
+    expect(u.uLamps!.value).toBe(0);
+    // Bare: no strand, or none of it drawn.
+    room.setLamps(1);
+    room.setTreeGlow(0, colour);
+    expect(u.uAdapt!.value).toBe(0);
+    expect(u.uLamps!.value).toBe(1);
+  });
+
+  it('runs on the same curve as the tree\'s own light between the two ends, so no place dips on the way', () => {
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    for (let i = 0; i <= 100; i++) {
+      const strength = i / 100;
+      room.setTreeGlow(strength, colour);
+      // The tree's light on the room and the weights of the other layers: one number, one curve.
+      expect(u.uAdapt!.value).toBe(u.uTree!.value);
+      expect(u.uAdapt!.value).toBe(strength);
+    }
+    // The room's drawing knows the glow by these two names and no third.
+    const names = [...new Set([...livingText.matchAll(/uniform [a-z0-9]+ ([^;]+);/g)].flatMap((m) => m[1]!.split(',').map((n) => n.trim())))];
+    expect(names).toContain('uTree');
+    expect(names).toContain('uAdapt');
+    expect(names.filter((n) => /glow|adapt/i.test(n))).toEqual(['uAdapt']);
+  });
+
+  it('moves one way between them as the glow grows, and never turns back', () => {
+    expect(adaptOf(0)).toBe(0);
+    expect(adaptOf(1)).toBe(1);
+    expect(adaptOf(-0.5)).toBe(0);
+    expect(adaptOf(3)).toBe(1);
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    const { gain, gainDark } = roomSettings.living.baked;
+    let last = -1;
+    let lastLamps = gainDark.lamps + 1;
+    for (let i = 0; i <= 240; i++) {
+      const strength = (i / 240) * 1.2;
+      room.setTreeGlow(strength, colour);
+      const adapt = u.uAdapt!.value as number;
+      expect(adapt).toBe(adaptOf(strength));
+      expect(adapt).toBeGreaterThanOrEqual(last);
+      // The lamps' weight as the room draws it: from the dark tree's down to the lit tree's, never back up.
+      const lamps = gainDark.lamps + (gain.lamps - gainDark.lamps) * adapt;
+      expect(lamps).toBeLessThanOrEqual(lastLamps);
+      expect(lamps).toBeGreaterThanOrEqual(gain.lamps);
+      last = adapt;
+      lastLamps = lamps;
+    }
+    expect(last).toBe(1);
+    // The room draws these weights and no others: one mix of the two sets by the one value.
+    expect(livingText).toContain('vec4 gain = mix(uSheetGainDark, uSheetGain, uAdapt);');
+    expect(livingText).not.toMatch(/uSheetGain\.[xyzw]/);
   });
 });
 

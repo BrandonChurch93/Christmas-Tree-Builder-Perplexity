@@ -395,7 +395,7 @@
     "src/world/rooms/standin.ts"
    ],
    "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c",
-   "note": "Plain boxes at the right size with the right openings."
+   "note": "Plain boxes at the right size with the right openings. STOPGAP in the built room: with the tree dark, the light off the ceiling and the walls is made by rule (baked.fillDark), not baked; the bare state is not counted as done until the lamps are baked throwing upward and the rule is struck."
   },
   {
    "id": "room-fire",

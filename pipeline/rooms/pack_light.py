@@ -17,7 +17,14 @@ side = room["sheet"]["side"]
 facts = {}
 total = 0
 for layer in LAYERS:
-    m = np.load(os.path.join(masters, f"master-{layer}.npy")).astype(np.float32)
+    if layer == "lamps":
+        # The lamps were baked apart; the sheet is their sum, each by its share from the room's settings.
+        parts = [(f"lamp{i}", share) for i, share in enumerate(room["lampShare"])]
+        if room.get("unseen") and room["unseen"]["share"] > 0:
+            parts.append(("lampx", room["unseen"]["share"]))
+        m = sum(share * np.load(os.path.join(masters, f"master-{name}.npy")).astype(np.float32) for name, share in parts)
+    else:
+        m = np.load(os.path.join(masters, f"master-{layer}.npy")).astype(np.float32)
     n = m.shape[0] // 2
     half = m.reshape(n, 2, n, 2, 3).mean(axis=(1, 3))
     smooth = np.zeros_like(half)
