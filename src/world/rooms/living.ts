@@ -69,7 +69,7 @@ varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
-uniform float uTreeOnThings, uChairShine, uDrapePiece;
+uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
 uniform vec3 uDrapeAlong, uDrapeFree;
 uniform vec2 uCloth;
 uniform vec4 uDrapeFold;
@@ -262,7 +262,9 @@ void main() {
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
-  lit += a * uTree * inRoom * uTreeOnThings; spec += s * uTree * inRoom;
+  // And its glow that has bounced round the room, as the lamps, the fire and the window have theirs: the share the
+  // bake holds on a face turned from the tree, weighed as the tree's sheet is.
+  lit += (a * uTreeOnThings + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom; spec += s * uTree * inRoom;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
@@ -601,6 +603,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
     uSheetLampTint: { value: v3(set.baked.lampTint) },
     uTreeOnThings: { value: set.layers.tree.onThings },
+    uTreeBounce: { value: set.layers.tree.bounce },
     uChairShine: { value: set.armchair.shine },
     ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },

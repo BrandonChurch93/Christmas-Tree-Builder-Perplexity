@@ -179,6 +179,10 @@ export const roomSettings = {
         /** How much of the tree's glow the things that are not in the baked sheets take (the books, the mantel),
          * by a rule: 1 is the glow as it was. The armchair takes the baked light of its own box instead. */
         onThings: 1,
+        /** The tree's glow that has bounced round the room, for the same things: a share of the tree's baked
+         * layer, weighed by the tree's gain. Read off the sheet on the one face beside the books that is turned
+         * from the tree (the chimney breast's left cheek, 0.010 to 0.014). */
+        bounce: 0.01,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
