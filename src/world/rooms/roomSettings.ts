@@ -112,8 +112,11 @@ export const roomSettings = {
        * the mouth's line (no less than a fifth); reach: how far out it fades to nothing, as a share of the way from
        * the stone's face to the hearth stone's front edge; past: how far past the mouth's two sides, metres; uneven:
        * how much it comes and goes in patches. Set beside the approved lit picture, whose stone before the mouth is
-       * darkest at the mouth's line (light 0.09 at 0.04 m out) and brightest 0.2 to 0.3 m out (0.30, 0.28). */
-      ash: { darkest: 0.2, reach: 0.9, past: 0.25, uneven: 0.3 },
+       * darkest at the mouth's line (light 0.09 at 0.04 m out) and brightest 0.2 to 0.3 m out (0.30, 0.28).
+       * darkest stood at a fifth while the line was read 0.10 m too far out (boxes laid for a flat top; the flags
+       * stand over it). Read by the stone as drawn, a fifth left the line at 0.044 on the picture's 0.093; 0.47
+       * brings it to 0.092. */
+      ash: { darkest: 0.47, reach: 0.9, past: 0.25, uneven: 0.3 },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],

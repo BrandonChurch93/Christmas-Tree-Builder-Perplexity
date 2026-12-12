@@ -495,7 +495,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('lays soot and ash on the hearth stone before the mouth, no darker than a fifth, and names what that leaves', () => {
     // A rule with the lie a hearth has: darkest along the mouth's line across its width, fading toward the stone's
     // front edge and past the mouth's sides, in patches. It is set in the stone's own settings; no bake, no bound.
-    expect(roomSettings.living.stone.ash).toEqual({ darkest: 0.2, reach: 0.9, past: 0.25, uneven: 0.3 });
+    expect(roomSettings.living.stone.ash).toEqual({ darkest: 0.47, reach: 0.9, past: 0.25, uneven: 0.3 });
     expect(roomSettings.living.stone.ash.darkest).toBeGreaterThanOrEqual(0.2);
     expect(livingText).toContain('float ash = (1.0 - smoothstep(0.0, uAsh.y, p.z - uBreast.z)) * (1.0 - smoothstep(0.0, uAsh.z, past));');
     expect(livingText).toContain('albedo *= mix(1.0, uAsh.x, ash);');
@@ -504,10 +504,13 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const hearth = plan.boxes.find((b) => b.name === 'hearth')!;
     const before = slab.at[2] + slab.size[2] / 2 - (hearth.at[2] + hearth.size[2] / 2);
     const u = uniformsOf(buildLivingRoom(plan));
-    expect(u.uAsh.value.x).toBe(0.2);
+    expect(u.uAsh.value.x).toBe(0.47);
     expect(u.uAsh.value.y).toBeCloseTo(0.9 * before, 9);
     // A record of the study view (corner lens, lit): the stone's light 0.04, 0.20 and 0.32 m out from the face and
     // at the place right of the mouth that was a black wedge: approved, ours before, ours after.
+    // WITHDRAWN as readings of those distances, and kept as the record they were: our boxes were laid for a flat
+    // top at the slab's height, and the flags stand up to 0.03 m over it, which through this lens moves a place
+    // about 0.14 m out. The box named 0.04 m lay 0.07 to 0.20 m out, so the line was never five times the picture's.
     const read = { at004: [0.093, 0.61, 0.44], at020: [0.301, 0.435, 0.373], at032: [0.28, 0.279, 0.265], wedge: [0.065, 0.624, 0.365] };
     for (const [approved, was, now] of Object.values(read)) expect(Math.abs(now - approved)).toBeLessThan(Math.abs(was - approved) + 0.02);
     // NOT MET at the floor of a fifth, and named: along the mouth's line the stone is still near five times the
@@ -515,6 +518,25 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // take: the bake's glowing box looks at this stone with its front face from 0.12 m behind the mouth's line.
     expect(read.at004[2] / read.at004[0]).toBeGreaterThan(4);
     expect(read.wedge[2] / read.wedge[0]).toBeGreaterThan(5);
+    // Read by the stone as drawn (the rule itself writes each pixel's distance into two trial pictures), corner
+    // lens, 0.04, 0.20 and 0.32 m out: approved, ours at a fifth, ours at 0.47. The floor moves the line and
+    // 0.20 m, each nearer the approved in the three states; 0.32 m lies past the rule's reach and does not move.
+    const drawn = {
+      lit: { at004: [0.093, 0.0438, 0.0924], at020: [0.301, 0.2338, 0.2596], at032: [0.28, 0.2042, 0.205] },
+      lampsOut: { at004: [0.025, 0.0049, 0.0109], at020: [0.044, 0.0344, 0.0397], at032: [0.043, 0.0522, 0.0524] },
+      treeDark: { at004: [0.095, 0.0404, 0.0856], at020: [0.304, 0.2202, 0.245], at032: [0.3, 0.1836, 0.1842] },
+    };
+    for (const state of Object.values(drawn)) {
+      for (const [approved, was, now] of [state.at004, state.at020]) expect(Math.abs(now - approved)).toBeLessThan(Math.abs(was - approved));
+      expect(Math.abs(state.at032[2] - state.at032[1])).toBeLessThan(0.001);
+    }
+    expect(drawn.lit.at004[2]).toBeGreaterThanOrEqual(0.085);
+    expect(drawn.lit.at004[2]).toBeLessThanOrEqual(0.1);
+    // NOT MET, named: 0.32 m lit is 0.73 of the approved and tree dark 0.61, with the lamps out 1.22; the line
+    // with the lamps out is 0.44 of the approved.
+    expect(drawn.lit.at032[2] / drawn.lit.at032[0]).toBeLessThan(0.8);
+    expect(drawn.treeDark.at032[2] / drawn.treeDark.at032[0]).toBeLessThan(0.8);
+    expect(drawn.lampsOut.at004[2] / drawn.lampsOut.at004[0]).toBeLessThan(0.5);
   });
 
   it('lays split, charred logs in the fire: a flat face each, the top lit beside the flames and dark at its far ends, glowing from below, the same each time', () => {
