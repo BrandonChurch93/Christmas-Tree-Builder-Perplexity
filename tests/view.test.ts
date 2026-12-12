@@ -9,7 +9,7 @@ import { VIEW_AIM_LOW, VIEW_NEAREST, VIEW_UNDER_CEILING, createBlockout, firstVi
 import { FLOOR_RADIUS, HERO_TRUNK_AT, TOPPER_ROOM, frameTree, placeInFrame, type FramedCamera } from '../src/scenes/framing';
 import { firstView } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
-import { ROOM_SIZE } from '../src/world/rooms/plan';
+import { ROOM_SIZE, roomPlan, roomTurn } from '../src/world/rooms/plan';
 import { reachAt } from '../src/world/tree/grow';
 
 const config = raw as unknown as Config;
@@ -291,7 +291,9 @@ describe('the view in the blockout', () => {
     const near = turned.localToWorld(new (turned.position.constructor as typeof THREE.Vector3)(0, 1, 1));
     expect(near.x).toBeCloseTo(1, 9);
     expect(near.z).toBeCloseTo(0, 9);
-    for (const part of ['base', 'gifts', 'room']) expect(b.scene.children.find((o) => o.userData.part === part)!.rotation.y).toBe(0);
+    for (const part of ['base', 'gifts']) expect(b.scene.children.find((o) => o.userData.part === part)!.rotation.y).toBe(0);
+    // The room keeps the turn its plan gives it about the trunk (row 37), whatever the view's turn: the scene leaves it alone.
+    expect(b.scene.children.find((o) => o.userData.part === 'room')!.rotation.y).toBeCloseTo(roomTurn(roomPlan(config.defaults.room)).angle, 12);
     // The camera follows the view's tilt and closeness, and a still's own camera still wins.
     b.setTime(0);
     const want = viewCamera(treeOf(b.design.species, b.design.heightFt, config.seed).height, v);
