@@ -270,8 +270,8 @@ void main() {
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
-  // STOPGAP, not the bare state done: this light is made by rule, not baked, and stands only until the lamps'
-  // layer is baked with lamps that throw upward. Then it is struck.
+  // STOPGAP, not the lamps' light done: this light is made by rule, not baked. It stands in every state with the
+  // lamps on, the tree dark or lit, until a bake holds the light it stands for. Then it is struck.
   // The lamps' light come back off the ceiling and the walls: so much on what
   // looks down (less toward the front of the room), on what stands upright (more toward the ceiling) and on what
   // looks up. It stays whole with the tree lit, as the lamps do.

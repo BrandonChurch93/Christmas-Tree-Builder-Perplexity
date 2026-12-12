@@ -124,8 +124,9 @@ export const roomSettings = {
        * lamps at the setting lampsAt (a share of the slider: 0.62 is Evening, where the approved pictures with
        * the lamps on stand) or above; from there down to lamps out it runs straight up to the whole gain. */
       beside: { tree: 0.35, lampsAt: 0.62 },
-      /** STOPGAP, not the bare state done: a light made by rule that stands until the lamps' layer is baked with
-       * lamps that throw upward, and is struck then.
+      /** STOPGAP, not the lamps' light done: a light made by rule that stands in every state with the lamps on,
+       * the tree dark or lit, until a bake holds the light it stands for, and is struck then. A lamp baked
+       * throwing at the unseen ceiling was tried (bake b12) and could not lift the ceiling; it is not to be baked.
        * The lamps' light come back off the ceiling and the walls, which the bake's lamps (they
        * throw downward) do not hold: on what looks down (the ceiling, at the back wall, the share of it left toward the front of the room and how far from the back wall that is reached, metres), on what
        * stands upright, on what looks up, and its colour.
