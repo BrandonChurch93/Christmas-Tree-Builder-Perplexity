@@ -24,6 +24,7 @@ uniform float uEdgeOn;
 uniform sampler2D tList;
 uniform float uModelLength;
 uniform float uKeepNeedles;
+uniform vec4 uThin; // between which two heights the needles of a shoot grow shorter, to what share, and the share the leader's own keep
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
@@ -49,7 +50,11 @@ void main() {
   mat3 frame = mat3(level, dir, up);
   float size = a.w / uModelLength;
   // A short shoot keeps the needles of a long one: only its length follows the twig, when the look says so.
-  float wide = mix(size, max(size, 1.0), uKeepNeedles);
+  // A long shoot of that look keeps them too: it is long and thin, not a broad feather.
+  float wide = mix(size, 1.0, uKeepNeedles);
+  // The young shoots of the top carry shorter needles, and the leader's own are the shortest.
+  wide *= mix(1.0, uThin.z, smoothstep(uThin.x, uThin.y, a.y));
+  if (dot(a.xz, a.xz) < 1e-6 && dir.y > 0.99) wide *= uThin.w;
   vec3 local = a.xyz + frame * (position * vec3(wide, size, wide));
   vec4 world = modelMatrix * vec4(local, 1.0);
   mat3 turn = mat3(modelMatrix);
@@ -560,7 +565,9 @@ export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSetti
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const twigs = drawnTwigs(tree, forked);
-  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height);
+  const T = lookSettings.fraser.limbForks.thinTop;
+  const thin: readonly [number, number, number, number] = forked ? [T.from * tree.height, T.to * tree.height, T.share, T.leader] : [1e9, 2e9, 1, 1];
+  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin);
 }
 
 /**
@@ -598,7 +605,7 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
  * each other. `tips` says which twigs carry buds; left out, every twig does.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number] = [1e9, 2e9, 1, 1]): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -658,6 +665,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
     uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
+    uThin: { value: new THREE.Vector4(thin[0], thin[1], thin[2], thin[3]) },
     uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
     uTop: { value: v3(F.colour.top).multiply(tint) },
     uTopYoung: { value: v3(F.colour.topYoung).multiply(tint) },
