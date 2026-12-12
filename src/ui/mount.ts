@@ -228,6 +228,10 @@ export function mountUi(host: UiHost): Ui {
   let family = familyOf(brush.design, cat);
   let drawn = '';
   let drawnStep = '';
+  /** What was last done on the picture since it took the focus: a key, a press of the pointer or a finger, or nothing yet. */
+  let treeInput: 'none' | 'keys' | 'pointer' = 'none';
+  /** Whether the picture had the keyboard's focus when the page's focus last moved. */
+  let treeHadFocus = false;
   /** Calls off the wait of the notice that stands now (src/ui/notice.ts). */
   let noticeOff: () => void = () => undefined;
   const noticeClock: NoticeClock = {
@@ -497,8 +501,12 @@ export function mountUi(host: UiHost): Ui {
     $('#zv').textContent = copy.bar.zoom(pow(2, v.closer * PINCH_DOUBLINGS));
     const hang = v.step === 'Ornaments' || armed !== null;
     const waits = armed?.kind === 'move' ? (coarse ? copy.added.moveArmedTouch : copy.added.moveArmed) : armed ? (coarse ? copy.added.copyArmedTouch : copy.added.copyArmed) : null;
-    $('#hint-t').textContent = waits ?? (hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate);
-    $('#hint .c').innerHTML = icon(hang ? 'click' : 'rotate');
+    // With the picture in the keyboard's focus the hint is the keys': what the arrows and Enter do now.
+    const keys = keysOn();
+    const byKeys = !keys ? null : armed?.kind === 'move' ? copy.added.keysHint.carry : hang ? copy.added.keysHint.hang : copy.added.keysHint.select;
+    $('#hint-t').textContent = byKeys ?? waits ?? (hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate);
+    $('#hint .c').innerHTML = icon(keys ? 'keys' : hang ? 'click' : 'rotate');
+    $('#hint').toggleAttribute('data-keys', keys);
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     placeHint();
@@ -545,6 +553,7 @@ export function mountUi(host: UiHost): Ui {
 
   /** A click or a tap on the picture of the tree. Every change it makes is one undo step. */
   function onTree(x: number, y: number): void {
+    treeInput = 'pointer';
     if (!clear()) return;
     const view = host.view();
     const at = host.pick?.(x, y) ?? null;
@@ -663,6 +672,29 @@ export function mountUi(host: UiHost): Ui {
     drawBars();
     speak(copy.added.keys.putBack);
   }
+  /**
+   * Whether the hint is the keys' now: the picture has the focus and the last thing done on it was a key, or nothing
+   * has been done on it yet and the browser draws its focus as one that came by the keyboard. A click on the picture
+   * gives it the focus too, and then the hint stays the pointer's until a key is pressed.
+   */
+  function keysOn(): boolean {
+    if (treeInput === 'pointer' || host.treeFocused?.() !== true) return false;
+    if (treeInput === 'keys') return true;
+    try {
+      return document.activeElement?.matches(':focus-visible') === true;
+    } catch {
+      return false;
+    }
+  }
+  // The picture stands outside the interface, so its focus is heard on the page: the hint is drawn again when the
+  // focus comes to the picture and when it leaves.
+  const onAnyFocus = (): void => {
+    const on = host.treeFocused?.() === true;
+    if (on === treeHadFocus) return;
+    treeHadFocus = on;
+    treeInput = 'none';
+    drawBars();
+  };
   // The keyboard is never held on the tree: Tab is not one of its keys. A carry that the focus walks away from is
   // put back, so nothing is left half moved while the visitor is somewhere else.
   const onFocusIn = (): void => putBack();
@@ -673,6 +705,9 @@ export function mountUi(host: UiHost): Ui {
   /** How far the tree turns when the marker is at the edge of the near side and is asked to go on, in degrees. */
   const KEY_TURN = 30;
   function onTreeKey(key: string, shift: boolean): boolean {
+    // A key on the picture: from here the hint is the keys', also where the focus came by a click.
+    treeInput = 'keys';
+    if (!$('#hint').hasAttribute('data-keys')) drawBars();
     if (!clear() || !host.place) return false;
     const k = copy.added.keys;
     const way = shift ? undefined : WAYS[key];
@@ -1304,6 +1339,9 @@ export function mountUi(host: UiHost): Ui {
         if (armed && keyAt !== null) {
           keyAt = armed.from;
           host.focusTree?.();
+          // Move was pressed by keys: the hint on the tree is the keys' from the first moment.
+          treeInput = 'keys';
+          drawBars();
           speak(copy.added.keys.carrying);
         }
         break;
@@ -1464,6 +1502,8 @@ export function mountUi(host: UiHost): Ui {
   };
   app.addEventListener('click', onClick);
   app.addEventListener('focusin', onFocusIn);
+  document.addEventListener('focusin', onAnyFocus);
+  document.addEventListener('focusout', onAnyFocus);
   app.addEventListener('pointerdown', onPressIn);
   app.addEventListener('pointerdown', onGrabDown);
   app.addEventListener('pointermove', onGrabMove);
@@ -1533,6 +1573,9 @@ export function mountUi(host: UiHost): Ui {
     key: onTreeKey,
     click: onTree,
     grab(x, y) {
+      // A press of the pointer or a finger on the picture: the hint is the pointer's again.
+      treeInput = 'pointer';
+      if ($('#hint').hasAttribute('data-keys')) drawBars();
       if (!clear()) return false;
       const at = host.pick?.(x, y) ?? null;
       if (at === null || !store.get().ornaments.some((o) => o.at === at)) return false;
@@ -1573,6 +1616,8 @@ export function mountUi(host: UiHost): Ui {
       stop();
       app.removeEventListener('click', onClick);
       app.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusin', onAnyFocus);
+      document.removeEventListener('focusout', onAnyFocus);
       app.removeEventListener('pointerdown', onPressIn);
       app.removeEventListener('pointerdown', onGrabDown);
       app.removeEventListener('pointermove', onGrabMove);

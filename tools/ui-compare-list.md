@@ -576,8 +576,20 @@ For Phase 4, with the finished interface:
 2. The small grey text at 54 per cent reads 3.73 to 1 on the panel's head and 4.61 on its
    foot over the fire of the approved living room; the contrast is read off pictures of the
    real rooms at the five sizes.
-3. Whether a seen hint for the tree's keys is wanted. Today the keys are said once at the
-   focus and nothing is drawn for them but the marker.
+3. DONE in Phase 4 (c), Dec 12, 10:25 AM MT. A seen hint for the tree's keys. While the
+   picture has the keyboard's focus and a key was the last thing done on it (or the focus
+   came to it by Tab), the hint at the foot of the picture reads "Arrow keys choose a
+   branch, Enter hangs", "Arrow keys choose a branch, Enter selects" or "Arrow keys carry
+   it, Enter drops it", with a sign of four arrow heads. A press of the mouse or a finger
+   on the picture, or the focus leaving it, gives the hint back to the pointer's words. The
+   long description is still said once at the focus and is still not drawn. Check line:
+   `node tools/ui-check.mjs --keys`, 21 readings where there were 17; on the build before
+   the change the four new ones fail (17 of 21, exit 1, 10:24 AM MT), with it 21 of 21.
+   NAMED LIMIT, not cured in this pass: the sheet layout does not draw the hint at all, so
+   there the keys are said and not shown. The sheet layout holds in every window less than
+   1.2 times as wide as it is high: of the five sizes the upright tablet (834 by 1194) and
+   the phone (390 by 844). The hint is drawn at the desktop (1920 by 1080), the laptop
+   (1440 by 900) and the wide tablet (1194 by 834); the check reads it at the laptop size.
 4. DONE in Phase 4 (d), Dec 12, 10:22 AM MT. The eleven hover rules the approved page wrote
    bare (the rail, a tile, a chip, a segment, the two foot buttons, the icon buttons, the
    menu, the Start over row and tile) each stand where they stood in `src/ui/ui.css`, inside

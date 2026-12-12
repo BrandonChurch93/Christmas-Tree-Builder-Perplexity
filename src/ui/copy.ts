@@ -160,6 +160,12 @@ export const copy = {
     /** What the picture of the tree says once when it takes the focus: its keys. */
     treeKeys:
       'The arrow keys step a marker from branch to branch. Enter hangs the chosen ornament, or selects the one that hangs there. Shift with an arrow key turns the tree, plus and minus move closer, Escape leaves the tree.',
+    /** The hint while the picture has the keyboard's focus: what the keys do now, in one short line. */
+    keysHint: {
+      hang: 'Arrow keys choose a branch, Enter hangs',
+      select: 'Arrow keys choose a branch, Enter selects',
+      carry: 'Arrow keys carry it, Enter drops it',
+    },
     /** Hanging by keys alone: what is said aloud at each step of the marker (src/ui/reach.ts). */
     keys: {
       heights: ['At the top', 'Upper branches', 'Middle branches', 'Lower branches', 'At the foot'],

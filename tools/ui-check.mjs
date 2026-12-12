@@ -943,6 +943,20 @@ async function keysSeen() {
           focus: f ? `${f.tagName.toLowerCase()}${f.getAttribute('aria-label') ? ` "${f.getAttribute('aria-label').slice(0, 24)}"` : ''}` : '',
           selected: !document.getElementById('marker').hidden,
           live: document.getElementById('say')?.getAttribute('aria-live') ?? '',
+          // The hint: its words, whether it is the keys', and whether it is drawn clear of the panel and the bars.
+          hint: document.getElementById('hint-t')?.textContent ?? '',
+          hintKeys: document.getElementById('hint')?.hasAttribute('data-keys') ?? false,
+          hintSeen: (() => {
+            const h = document.getElementById('hint');
+            if (!h || getComputedStyle(h).display === 'none') return 'not drawn';
+            const r = h.getBoundingClientRect();
+            if (r.width < 8 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return `outside the window (${Math.round(r.left)} to ${Math.round(r.right)})`;
+            const hit = [...document.querySelectorAll('#panel, .hud .pill')].find((e) => {
+              const q = e.getBoundingClientRect();
+              return q.width > 0 && r.right > q.left && r.left < q.right && r.bottom > q.top && r.top < q.bottom;
+            });
+            return hit ? `over ${hit.id || hit.className}` : `clear, ${Math.round(r.left)} to ${Math.round(r.right)} of ${innerWidth}`;
+          })(),
         };
       });
     const press = async (key) => {
@@ -958,12 +972,16 @@ async function keysSeen() {
       const d = document.getElementById(c.getAttribute('aria-describedby') ?? '');
       return { role: c.getAttribute('role'), name: c.getAttribute('aria-label'), words: d ? d.textContent : '', said: document.getElementById('say').textContent, seen: d ? getComputedStyle(d).display !== 'none' : false };
     });
-    check('keys: the tree says what its keys do once, as its description at the focus, and draws no hint for it', stop.role === 'application' && /arrow keys/.test(stop.words) && /Shift/.test(stop.words) && !/arrow/.test(stop.name) && stop.said === '' && !stop.seen, `"${stop.name}", ${stop.role}: ${stop.words.slice(0, 60)}`);
+    check('keys: the tree says what its keys do once, as its description at the focus, and the description itself is not drawn (the hint draws the keys in short)', stop.role === 'application' && /arrow keys/.test(stop.words) && /Shift/.test(stop.words) && !/arrow/.test(stop.name) && stop.said === '' && !stop.seen, `"${stop.name}", ${stop.role}: ${stop.words.slice(0, 60)}`);
     const a = await press('ArrowRight');
     check('keys: the first arrow puts a marker on the tree and says where it is', a.x !== null && a.said.length > 0, `at ${a.x}, ${a.y}: ${a.said}`);
+    // Phase 4, item c: a seen hint for the keys. With a key pressed on the picture the hint is the keys'.
+    const HINT = { hang: 'Arrow keys choose a branch, Enter hangs', carry: 'Arrow keys carry it, Enter drops it', pointer: 'Click a branch to hang' };
+    check('keys: after the first key on the picture the hint is the keys\', drawn clear of the panel and the bars', a.hintKeys && a.hint === HINT.hang && a.hintSeen.startsWith('clear'), `before any key "${start.hint}"; after the first arrow "${a.hint}", ${a.hintSeen}`);
     // The keyboard is never held on the tree. First of three states: the marker on a hang point.
     const out1 = await press('Tab');
     const in1 = await press('Shift+Tab');
+    check('keys: when Tab leaves the picture the hint is the pointer\'s again, and when Shift with Tab comes back it is the keys\' before any arrow is pressed', !out1.hintKeys && out1.hint === HINT.pointer && in1.hintKeys && in1.hint === HINT.hang, `away "${out1.hint}"; back "${in1.hint}"`);
     check('keys: with the marker on, Tab leaves the picture and the marker goes; Shift with Tab comes back to it', !out1.focus.startsWith('canvas') && out1.x === null && in1.focus.startsWith('canvas') && in1.x === a.x && in1.y === a.y, `Tab went to ${out1.focus}; back on ${in1.focus} with the marker at ${in1.x}, ${in1.y}`);
     const b = await press('ArrowRight');
     check('keys: Right steps the marker to the right at about the same height', b.x !== null && a.x !== null && b.x > a.x && Math.abs(b.y - a.y) <= height * 0.06, `${a.x}, ${a.y} to ${b.x}, ${b.y}: ${b.said}`);
@@ -988,6 +1006,7 @@ async function keysSeen() {
     check('keys: Move sends the focus back to the tree and says how to carry', move.focus.startsWith('canvas') && /carry/.test(move.said), `${move.focus}: ${move.said}`);
     const carried = await press('ArrowLeft');
     const back = await press('Escape');
+    check('keys: while an ornament is carried the hint says what the keys do with it, and after Escape what they do on a branch', move.hintKeys && move.hint === HINT.carry && carried.hint === HINT.carry && back.hintKeys && back.hint === HINT.hang, `on Move "${move.hint}"; carried "${carried.hint}"; put back "${back.hint}"`);
     check('keys: an arrow carries the ornament to the next free hang point, and Escape puts it back', carried.x !== null && carried.x < sel.x && carried.count === hung.count && /Put back/.test(back.said) && back.x === sel.x && back.count === hung.count, `carried from ${sel.x}, ${sel.y} to ${carried.x}, ${carried.y}; ${back.said} at ${back.x}, ${back.y}`);
     // Third state: an ornament carried. Tab leaves the picture, and the ornament is put back where it hung.
     await page.keyboard.press('Tab');
@@ -1008,6 +1027,20 @@ async function keysSeen() {
     check('keys: Delete removes the selected ornament', gone.count === hung.count - 1 && !gone.selected && /Removed/.test(gone.said), `${gone.count} on the tree: ${gone.said}`);
     const left = await press('Escape');
     check('keys: Escape leaves the tree: the marker goes and the focus is on the open step of the rail', left.x === null && /Left the tree/.test(left.said) && left.focus.startsWith('button'), `${left.focus}: ${left.said}`);
+    // A click of the mouse beside the tree gives the picture the focus too: the hint stays the pointer's until a key.
+    const beside = await page.evaluate(() => {
+      for (let y = 140; y < innerHeight - 200; y += 40) {
+        for (let x = innerWidth - 40; x > innerWidth / 2; x -= 40) {
+          if (document.elementFromPoint(x, y)?.id === 'view' && window.__CTB.pick(x, y) === null) return { x, y };
+        }
+      }
+      return null;
+    });
+    if (beside) await page.mouse.click(beside.x, beside.y);
+    await page.waitForTimeout(300);
+    const byMouse = await now();
+    const keyed = await press('ArrowRight');
+    check('keys: a click of the mouse on the picture leaves the hint the pointer\'s though the picture has the focus, and the next key makes it the keys\'', !!beside && byMouse.focus.startsWith('canvas') && !byMouse.hintKeys && byMouse.hint === HINT.pointer && keyed.hintKeys && keyed.hint === HINT.hang, `${beside ? `clicked ${beside.x}, ${beside.y}` : 'no bare place beside the tree'}; focus on ${byMouse.focus}, "${byMouse.hint}"; after an arrow "${keyed.hint}"`);
     check('the page of the keys check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
     check('the keys check ran to its end', false, String(err).split('\n')[0]);
