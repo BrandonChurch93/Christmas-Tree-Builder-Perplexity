@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCapture, savePng, root } from './lib/browser.mjs';
 import { VIEWS as LOOK_VIEWS, staleDist } from './look-views.mjs';
+import { withModules } from './lib/load-ts.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -25,6 +26,20 @@ const same = (id) => {
 };
 const BARE = { lights: 0, ornaments: [], garland: null, gifts: 0 };
 
+// The hearth close follows the plan: it stands 3.4 m out from the breast's face at 1.3 m up and looks at the breast's
+// middle. Where the tree stands in front of the hearth it steps 1.4 m to the side away from the tree.
+const hearthCamera = await withModules(async (load) => {
+  const { ROOM_PLANS } = await load('/src/world/rooms/plan.ts');
+  const plan = ROOM_PLANS.living;
+  const hearth = plan.boxes.find((b) => b.name === 'hearth');
+  if (!hearth) throw new Error('room:views: the living room plan has no box named hearth');
+  const x = hearth.at[0] - plan.tree[0];
+  const z = hearth.at[2] + hearth.size[2] / 2 - plan.tree[1];
+  const near = Math.abs(x) < hearth.size[0] / 2 + 1;
+  const side = near ? (x <= 0 ? -1.4 : 1.4) : 0.2;
+  return cam([x + side, 1.3, z + 3.4], [x, 1.25, z - 0.2], 44);
+});
+
 /**
  * The fixed views: the approved picture each is set beside, the part of it (crop: left, top, right, bottom as shares)
  * where the view is closer than the picture, the size, the design and the camera.
@@ -38,7 +53,7 @@ export const VIEWS = [
   { id: 'bare', key: 'S1-bare', ...same('bare'), note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30), note: 'the whole room from past its open front (the tree cannot be left out)' },
-  { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: cam([-1.7, 1.3, 2.7], [-1.9, 1.25, -0.9], 44), crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close' },
+  { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
   { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: cam([1.05, 1.5, 1.5], [1.275, 1.5, -1.2], 40), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
 ];
 
