@@ -23,7 +23,7 @@ PATCHES = {
     "ceiling": {"approved": (0.44, 0.005, 0.58, 0.035), "ours": (0.46, 0.005, 0.56, 0.04)},
     "floor in front of the hearth": {"approved": (0.28, 0.88, 0.42, 0.96), "ours": (0.28, 0.88, 0.42, 0.96)},
     "stone above the mantel": {"approved": (0.24, 0.08, 0.40, 0.24), "ours": (0.24, 0.08, 0.40, 0.24)},
-    "rug": {"approved": (0.72, 0.92, 0.80, 0.985), "ours": (0.80, 0.92, 0.92, 0.99)},
+    "rug": {"approved": (0.72, 0.92, 0.80, 0.985), "ours": (0.69, 0.945, 0.79, 0.99)},
 }
 PICTURES = [
     ("S1e", os.path.join(ROOT, "references", "approved", "S1e.jpg"), "approved"),

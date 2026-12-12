@@ -81,8 +81,8 @@ export const roomSettings = {
       jointDark: 0.5,
       jointColour: [0.2, 0.165, 0.125] as Rgb,
       tones: [
-        [0.36, 0.27, 0.16], [0.4, 0.3, 0.165], [0.33, 0.21, 0.115], [0.24, 0.195, 0.135],
-        [0.45, 0.35, 0.21], [0.28, 0.2, 0.12], [0.38, 0.31, 0.21], [0.2, 0.15, 0.095],
+        [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
+        [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
       ] as readonly Rgb[],
     },
     /** The armchair, metres: the feet's height, the seat cushion from and to, the arms' width and top, the back's
@@ -117,13 +117,13 @@ export const roomSettings = {
         down: [0.19, 0.155, 0.115] as Rgb,
       },
       fire: {
-        /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
-        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
-        /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
-/** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
+        /** The share of the room's other light (lamps, window, tree) that reaches into the firebox: 1 leaves it as it was. */
         brickRoom: 0.12,
-                lowWithLampsOut: 0.08,
+        /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
+        lowWithLampsOut: 0.08,
+        /** The share of the fire's light the firebrick gives back: it stands a hand from the flame and is not burnt out. */
         onBrick: 0.3,
+        /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
         colour: [1.5, 0.5, 0.12] as Rgb,
@@ -166,8 +166,8 @@ export const roomSettings = {
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.07, 0.024, 0.011] as Rgb,
-      rug: [0.3, 0.12, 0.09] as Rgb,
-      rugBlue: [0.08, 0.1, 0.17] as Rgb,
+      rug: [0.25, 0.125, 0.095] as Rgb,
+      rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
       linen: [0.36, 0.32, 0.27] as Rgb,
     },
@@ -220,9 +220,21 @@ export const roomSettings = {
       high: 0.17,
       out: 0.02,
       reach: 0.3,
-      colour: [0.5, 0.28, 0.12] as Rgb,
+      colour: [1.0, 0.55, 0.2] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
+      /** The glass round a candle: its radius, its height, how much of it shows (0 to 1); and its colour. */
+      glass: [0.042, 0.2, 0.07] as [number, number, number],
+      glassColour: [0.9, 0.8, 0.6] as Rgb,
     },
+    /** The mantel, a rough beam (stand-in): how round its edges are, metres; its checks, each from and to along the
+     * beam and how far up its face, as shares. */
+    mantel: { round: 0.014, checks: [[0.06, 0.2, 0.3], [0.31, 0.52, 0.62], [0.6, 0.7, 0.25], [0.74, 0.93, 0.7], [0.4, 0.47, 0.85]] as [number, number, number][] },
+    /** The garland on the mantel (stand-in): how many sprigs, a sprig's thickness and length, how far it sags out
+     * over the beam's front at its middle, how far the tail hangs at the left end and at the right (the right one
+     * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
+    garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
+    /** The wood stack (stand-in): a log's radius, metres. */
+    woodStack: { log: 0.05 },
   },
 } as const;
 
