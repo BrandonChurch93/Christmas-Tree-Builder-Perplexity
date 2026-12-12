@@ -239,8 +239,9 @@ export const roomSettings = {
       floor: [0.062, 0.034, 0.02] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
       floorSheen: 0.09,
-      /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
-      floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
+      /** How much of the lamps, the fire and the tree the floor's sheen gives back. The lamps' share was 0.6
+       * and is 1.2: the boards before the hearth are lit by the lamps, and stood under S1e there. */
+      floorSheenOf: [1.2, 0.15, 0.04] as Rgb,
       board: 0.13,
       floorGloss: 0.8,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */

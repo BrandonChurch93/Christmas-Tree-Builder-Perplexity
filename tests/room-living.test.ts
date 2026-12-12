@@ -442,6 +442,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     (u.uPlaceKeeps.value as THREE.Vector3).toArray().forEach((v, i) => expect(v).toBeCloseTo(shares[i], 12));
     // The stone's share weighs the tree's sheet and its gleam; the slab of the hearth keeps the tree's light.
     expect(livingText).toContain('if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uPlaceKeeps.y); }');
+    // The lamps' sheen on the boards, by which the floor before the hearth is lit: weighed by the lamps' level.
+    expect(roomSettings.living.surfaces.floorSheenOf).toEqual([1.2, 0.15, 0.04]);
     room.dispose();
   });
 
