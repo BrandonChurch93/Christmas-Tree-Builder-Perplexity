@@ -17,6 +17,17 @@ export const ROOM_SIZE = { width: 5.5, depth: 4.5, height: 2.7 } as const;
 /** Nothing that stands on the floor may come closer to the trunk than this: the widest tree, its base and its gifts. */
 export const TREE_CLEARANCE = 1.0;
 export const WALL_THICKNESS = 0.1;
+/**
+ * How far the shell runs on past the room itself, in metres (row 50 of kit/REQUESTS.md). The film's lenses stand
+ * where the cut puts them, and some stand outside the room: the farthest 3.52 m past the open front, and one 1.74 m
+ * outside the left wall's line. So that no lens sees the shell end, the floor, the ceiling and the side walls run on
+ * forward past the open front, and the floor, the ceiling and the back wall run on sideways under the left wall's
+ * line, each with half a metre to spare. No lens stands outside the right wall's line. The room itself keeps its
+ * size: where things stand, the clearance and the open front are measured by ROOM_SIZE as before.
+ */
+export const SHELL_REACH = { front: 4.1, left: 2.24 } as const;
+/** The room's own size and no more: the shell as it stood before row 50. */
+export const NO_REACH = { front: 0, left: 0 } as const;
 
 type V3 = [number, number, number];
 
@@ -187,21 +198,26 @@ export interface WallPiece {
 
 /**
  * The three walls of a room cut into plain boxes round their openings, the floor and the ceiling, in plan
- * coordinates. There is no front wall: the camera stands there.
+ * coordinates. There is no front wall: the camera stands there. The pieces are the room's own, by the same names,
+ * made longer by the shell's reach: a wall the lens stands behind is left out whole, with all that was added to it.
  */
-export function wallPieces(plan: RoomPlan): WallPiece[] {
+export function wallPieces(plan: RoomPlan, reach: { front: number; left: number } = SHELL_REACH): WallPiece[] {
   const { width, depth, height } = ROOM_SIZE;
   const t = WALL_THICKNESS;
+  const wide = width + reach.left;
+  const deep = depth + reach.front;
   const out: WallPiece[] = [
-    { name: 'floor', size: [width, t, depth], at: [width / 2, -t / 2, depth / 2] },
-    { name: 'ceiling', size: [width, t, depth], at: [width / 2, height + t / 2, depth / 2] },
+    { name: 'floor', size: [wide, t, deep], at: [width - wide / 2, -t / 2, deep / 2] },
+    { name: 'ceiling', size: [wide, t, deep], at: [width - wide / 2, height + t / 2, deep / 2] },
   ];
-  const walls: { wall: RoomOpening['wall']; length: number }[] = [
-    { wall: 'back', length: width },
-    { wall: 'left', length: depth },
-    { wall: 'right', length: depth },
+  // Each wall from where it starts to where it ends, along itself: the back wall from under the left wall's line,
+  // the side walls on past the open front.
+  const walls: { wall: RoomOpening['wall']; start: number; length: number }[] = [
+    { wall: 'back', start: -reach.left, length: width },
+    { wall: 'left', start: 0, length: deep },
+    { wall: 'right', start: 0, length: deep },
   ];
-  for (const { wall, length } of walls) {
+  for (const { wall, start, length } of walls) {
     // A stretch of wall from a to b along the wall, from y0 to y1.
     const piece = (name: string, a: number, b: number, y0: number, y1: number): void => {
       if (b - a <= 1e-6 || y1 - y0 <= 1e-6) return;
@@ -211,7 +227,7 @@ export function wallPieces(plan: RoomPlan): WallPiece[] {
       else out.push({ name, size: [t, y1 - y0, b - a], at: [wall === 'left' ? -t / 2 : width + t / 2, y, mid] });
     };
     const holes = plan.openings.filter((o) => o.wall === wall).sort((p, q) => p.from - q.from);
-    let from = 0;
+    let from = start;
     for (const hole of holes) {
       piece(`${wall} wall`, from, hole.from, 0, height);
       piece(`${wall} wall under ${hole.name}`, hole.from, hole.to, 0, hole.sill);
