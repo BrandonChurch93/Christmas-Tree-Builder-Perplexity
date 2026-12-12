@@ -86,12 +86,32 @@ describe('the Fraser fir twig model', () => {
 });
 
 describe('the Fraser fir twigs on a tree', () => {
-  // The real fir: grown with the switch on, as the page grows it when the real twigs are drawn.
+  // The real fir with even side shoots: grown with the switch on, the forks asked off by name.
   setLook('fraser', true);
-  const tree = growTree('fraser', 7.5, config.seed);
+  const tree = growTree('fraser', 7.5, config.seed, false);
+  const forkedTree = growTree('fraser', 7.5, config.seed, true);
+  const floors = ([[6, 266], [7.5, 405]] as const).map(([feet, floor]) => ({ feet, floor, even: growTree('fraser', feet, config.seed, false).hangCount, forked: growTree('fraser', feet, config.seed, true).hangCount }));
   setLook('fraser', false);
-  const twigs = drawnTwigs(tree);
+  const twigs = drawnTwigs(tree, false);
   const count = twigs.length / TWIG_FLOATS;
+
+  it('with forks on draws every grown twig first and unchanged, and adds none beside it', () => {
+    const drawn = drawnTwigs(forkedTree, true);
+    expect(drawn.length / TWIG_FLOATS).toBe(forkedTree.twigCount);
+    expect(Array.from(drawn)).toEqual(Array.from(forkedTree.twigs.subarray(0, forkedTree.twigCount * TWIG_FLOATS)));
+    for (let o = 0; o < drawn.length; o += TWIG_FLOATS) {
+      expect(Math.hypot(drawn[o + 3]!, drawn[o + 4]!, drawn[o + 5]!)).toBeCloseTo(1, 4);
+      expect(drawn[o + 6]!).toBeGreaterThan(0.008);
+    }
+  });
+
+  it('keeps the hang point floors with forks on and with forks off: 266 at 6 ft, 405 at 7.5 ft', () => {
+    for (const f of floors) {
+      console.log('@floors', f.feet, 'forked', f.forked, 'even', f.even, 'floor', f.floor);
+      expect(f.forked, `forked ${f.feet} ft`).toBeGreaterThanOrEqual(f.floor);
+      expect(f.even, `even ${f.feet} ft`).toBeGreaterThanOrEqual(f.floor);
+    }
+  });
 
   it('draws every grown twig first and unchanged, and fills beside each', () => {
     expect(count).toBe(tree.twigCount * (1 + F.fill.length));
