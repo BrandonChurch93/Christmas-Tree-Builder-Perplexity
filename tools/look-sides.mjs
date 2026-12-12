@@ -53,6 +53,14 @@
 // The boxes and the needle's breadth stand for M1 as it is framed and for the study's lens and twig as they are
 // in src/world/study/under.ts: if either moves, they are set again.
 // npm run look:sides -- --cuts [--again]
+// --levels tells which make of shoot draws the tree at four lenses, with no picture: the tree study's lens at both
+// heights (T1's framing, 896 by 1200) and the hero lens at both heights at the film's size (config formats.hd).
+// Each shoot in the picture is sorted by the page's own rule (sortTwigs in src/world/tree/fraser.ts): full needles,
+// lighter needles, thin needles or a far shoot. Told for each lens: the shoots of each make by count and by their
+// size in the picture (length times breadth over the distance squared; a shoot hidden behind another counts too),
+// and the width of one needle in pixels at the nearest, the middle and the farthest shoot. The lens of near-lit
+// is told beside them as a close lens, and the size at which a shoot changes its make.
+// npm run look:sides -- --levels
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
@@ -572,6 +580,69 @@ await withModules(async (load) => {
     for (const [ft, floor] of [[6, 266], [7.5, 405]]) {
       const t = growTree('fraser', ft, config.seed);
       console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
+    }
+    return;
+  }
+  // --levels: which make of shoot draws the tree at the tree study's lens and at the hero lens, at both heights.
+  if (process.argv.includes('--levels')) {
+    const { sortTwigs, LEVEL_FULL, LEVEL_MID, LEVEL_THIN, LEVEL_CARD } = await load('/src/world/tree/fraser.ts');
+    const { reachAt } = await load('/src/world/tree/grow.ts');
+    const { firstViewCamera } = await load('/src/scenes/blockout.ts');
+    const F = lookSettings.fraser;
+    const hd = config.formats.hd;
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const lenses = [];
+    for (const ft of [6, 7.5]) {
+      const k = ft / 6;
+      lenses.push({ name: `tree study ${ft} ft`, ft, position: CAMERAS.tree.position.map((v) => v * k), target: CAMERAS.tree.target.map((v) => v * k), fov: CAMERAS.tree.fov, size: [896, 1200] });
+    }
+    for (const ft of [6, 7.5]) {
+      const c = firstViewCamera(growTree('fraser', ft, config.seed).height);
+      lenses.push({ name: `hero lens ${ft} ft`, ft, position: c.position, target: c.target, fov: c.fov, size: [hd.width, hd.height] });
+    }
+    lenses.push({ name: 'near-lit 6 ft (a close lens)', ft: 6, position: [-0.75, 1.12, 1.05], target: [-0.3, 1.05, 0.3], fov: 26, size: [1600, 893] });
+    console.log(`levels: a shoot is full needles where a needle is ${F.fullAbovePx} px wide or more (${F.fullMost} shoots at most), lighter needles from ${F.midAbovePx} px (${F.midMost} at most with the full), thin needles from ${F.cardBelowPx} px (${F.thinMost} at most), a far shoot under that or with more than ${F.hiddenPast} m of crown before it. A needle is ${(F.needleWidth * 1000).toFixed(2)} mm wide.`);
+    for (const lens of lenses) {
+      const tree = growTree('fraser', lens.ft, config.seed);
+      const twigs = drawnTwigs(tree);
+      const count = twigs.length / TWIG_FLOATS;
+      // Rows one, two and four of the projection times the view, columns first, as sortTwigs reads them.
+      const f = unit(sub(lens.target, lens.position));
+      const s = unit(cross(f, [0, 1, 0]));
+      const u = cross(s, f);
+      const cot = 1 / Math.tan((lens.fov * Math.PI) / 360);
+      const aspect = lens.size[0] / lens.size[1];
+      const clip = new Float64Array(16);
+      const row = (r, v, w, by) => { clip[r] = v[0] * by; clip[4 + r] = v[1] * by; clip[8 + r] = v[2] * by; clip[12 + r] = w * by; };
+      row(0, s, -dot(s, lens.position), cot / aspect);
+      row(1, u, -dot(u, lens.position), cot);
+      row(3, f, -dot(f, lens.position), 1);
+      const px = (lens.size[1] * cot) / 2;
+      const levels = new Uint8Array(count);
+      sortTwigs(twigs, count, lens.position, px, levels, 1, { clip, depthOf: (x, y, z) => Math.hypot(x, z) / Math.max(0.08, reachAt(tree, y)) });
+      const makes = [[LEVEL_FULL, 'full'], [LEVEL_MID, 'lighter'], [LEVEL_THIN, 'thin'], [LEVEL_CARD, 'far shoots']];
+      const n = new Map(makes.map(([l]) => [l, 0]));
+      const area = new Map(makes.map(([l]) => [l, 0]));
+      const wide = [];
+      const long = [];
+      for (let i = 0; i < count; i += 1) {
+        if (!n.has(levels[i])) continue;
+        const o = i * TWIG_FLOATS;
+        const half = twigs[o + 6] / 2;
+        const d = Math.hypot(twigs[o] + twigs[o + 3] * half - lens.position[0], twigs[o + 1] + twigs[o + 4] * half - lens.position[1], twigs[o + 2] + twigs[o + 5] * half - lens.position[2]);
+        n.set(levels[i], n.get(levels[i]) + 1);
+        area.set(levels[i], area.get(levels[i]) + (twigs[o + 6] * 2 * F.card.half * px * px) / (d * d));
+        wide.push((F.needleWidth * px) / d);
+        long.push((twigs[o + 6] * px) / d);
+      }
+      wide.sort((a, b) => a - b);
+      long.sort((a, b) => a - b);
+      const all = [...n.values()].reduce((a, b) => a + b, 0);
+      const whole = [...area.values()].reduce((a, b) => a + b, 0);
+      console.log(`levels ${lens.name}, ${lens.size[0]} by ${lens.size[1]}, lens ${lens.position.map((v) => v.toFixed(2)).join(',')} at ${lens.fov.toFixed(1)} deg: ${all} shoots in the picture of ${count}; ${makes.map(([l, name]) => `${name} ${n.get(l)}`).join(', ')}; by their size in the picture ${makes.map(([l, name]) => `${name} ${((100 * area.get(l)) / Math.max(whole, 1e-9)).toFixed(1)}`).join(', ')} percent; a needle is ${wide[wide.length - 1].toFixed(2)} px wide at the nearest shoot, ${wide[wide.length >> 1].toFixed(2)} at the middle one, ${wide[0].toFixed(2)} at the farthest; the middle shoot is ${long[long.length >> 1].toFixed(0)} px long`);
     }
     return;
   }
