@@ -14,6 +14,10 @@
 //          the slow trend (the mean of the rows within 7.5 percent of the band's height either way), as the root
 //          mean square over the band's mean brightness. A measure, not a gate. It moves with the lamps.
 // tone     the 5, 25, 50, 75, 95 and 99 percent of brightness in a fixed centre band of each tree.
+// colour   on the lamp's side of the crown (the lamp side box of the tone lines, but only its places of crown, since
+//          that box holds paper too): their brightness at the middle and at 95 percent, the mean colour of the middle
+//          tenth of them by brightness and of the brightest twentieth, each with red over green and blue over green;
+//          and the share of the crown's box that is emerald (green over 50, at least 1.6 times the red and the blue).
 // palest   the mean colour of the palest 1 percent of the crown's box.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -153,6 +157,30 @@ try {
       out.push(`tiers  ${name}  ${(Math.sqrt(square / rows.length) / (all / rows.length)).toFixed(3)} (row ripple of brightness in the centre band, the slow trend taken out; box ${box.join(' ')})`);
     }
 
+    function colourOf(name, half, box, crown) {
+      const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
+      // Only places of the crown count, by the rule the plates line has: lit, and greener than the paper beside the tree.
+      const paper = [];
+      for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = half + 6; x < half + 40; x += 2) { const p = at(x, y); paper.push(p[1] - p[2]); }
+      const paperGreen = median(paper);
+      const list = [];
+      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); if (p[1] - p[2] > paperGreen + 5 && (p[0] + p[1] + p[2]) / 3 > 26) list.push([0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2], p[0], p[1], p[2]]); }
+      list.sort((a, b) => a[0] - b[0]);
+      const meanOf = (from, to) => {
+        const sum = [0, 0, 0];
+        const a = Math.floor(list.length * from);
+        const b = Math.max(a + 1, Math.floor(list.length * to));
+        for (let i = a; i < b; i += 1) { sum[0] += list[i][1]; sum[1] += list[i][2]; sum[2] += list[i][3]; }
+        return sum.map((v) => v / (b - a));
+      };
+      const say = (c) => `${c.map((v) => Math.round(v)).join(' ')}, red over green ${(c[0] / c[1]).toFixed(2)}, blue over green ${(c[2] / c[1]).toFixed(2)}`;
+      // Emerald: a place whose green is over 50 and at least 1.6 times its red and 1.6 times its blue, as a share of the crown's box.
+      const [cx0, cy0, cx1, cy1] = crown.map((v) => Math.round(v * k1600));
+      let emerald = 0;
+      for (let y = cy0; y < cy1; y += 1) for (let x = cx0; x < cx1; x += 1) { const p = at(x, y); if (p[1] > 50 && p[1] >= 1.6 * p[0] && p[1] >= 1.6 * p[2]) emerald += 1; }
+      out.push(`colour ${name}  lamp side, crown only: brightness ${list[Math.floor(list.length * 0.5)][0].toFixed(1)} at the middle, ${list[Math.floor(list.length * 0.95)][0].toFixed(1)} at 95 percent; middle tenth ${say(meanOf(0.45, 0.55))}; brightest twentieth ${say(meanOf(0.95, 1))}; emerald ${((100 * emerald) / ((cx1 - cx0) * (cy1 - cy0))).toFixed(2)} percent of the crown's box`);
+    }
+
     function palestOf(name, box) {
       const [x0, y0, x1, y1] = box.map((v) => Math.round(v * k1600));
       const green = [];
@@ -176,6 +204,8 @@ try {
     toneOf('T1   far side ', [430, 380, 530, 700]);
     toneOf('ours lamp side', [1030, 380, 1130, 700]);
     toneOf('ours far side ', [1230, 380, 1330, 700]);
+    colourOf('T1  ', 0, [230, 380, 330, 700], [221, 320, 591, 788]);
+    colourOf('ours', half + 2, [1030, 380, 1130, 700], [1021, 320, 1391, 788]);
     palestOf('T1  ', [221, 320, 591, 788]);
     palestOf('ours', [1021, 320, 1391, 788]);
     return out;
