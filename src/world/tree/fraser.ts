@@ -418,6 +418,11 @@ const v3 = (c: Rgb): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 export const FRASER_TERMS = ['all', 'body', 'shine', 'through', 'silver', 'sky', 'faces'] as const;
 /** Which part every Fraser fir twig draws: 0 is all of it, and nothing but a study sets another. */
 export const fraserTerm = { value: 0 };
+/**
+ * How every Fraser fir twig is drawn: 0 by its size in the picture, 1 with its real needles, 2 as a far shoot.
+ * Nothing but a study sets another: it tells what the far shoot's rule gives against the needles it stands for.
+ */
+export const fraserShoots = { value: 0 };
 
 function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
@@ -854,13 +859,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // Several samples a pixel (the live look): a card's edge is coverage. One sample: a plain cut.
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     shared.uCut.value = many ? 0.06 : 0.5;
-    const now = `${clip.elements.join(',')},${px},${detail},${allFar},${allNear}`;
+    const everyFar = allFar || fraserShoots.value === 2;
+    const everyNear = allNear || fraserShoots.value === 1;
+    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear}`;
     if (now === key) return;
     key = now;
     sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail, view);
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
-    if (allFar) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_CARD;
-    if (allNear) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_FULL;
+    if (everyFar) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_CARD;
+    if (everyNear) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_FULL;
     for (const b of batches) b.n = 0;
     // Nearest first, so that what is hidden behind nearer needles is thrown away before it is lit.
     let drawn = 0;

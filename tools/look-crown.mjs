@@ -80,6 +80,7 @@ if (process.argv.includes('--tops')) {
       const Y0 = Math.round((30 * W) / 1600);
       const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
       const out = [];
+      const widths = {};
       for (const [name, x0, x1] of [['T1  ', 0, W >> 1], ['ours', (W >> 1) + 2, W]]) {
         const paper = [];
         for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = x0 + 6; x < x0 + 40; x += 2) { const o = (y * W + x) * 4; paper.push(px[o + 1] - px[o + 2]); }
@@ -132,6 +133,10 @@ if (process.argv.includes('--tops')) {
               if (above) underGap += 1;
             }
           }
+          // The crown's width in this fifth (the mean of its rows, outline to outline) as a share of the crown's height.
+          let wide = 0;
+          for (let y = ya; y < yb; y += 1) wide += right[y] >= left[y] ? right[y] - left[y] + 1 : 0;
+          widths[name.trim()] = [...(widths[name.trim()] ?? []), wide / Math.max(1, yb - ya) / h];
           v.sort((a, b) => a - b);
           const pc = (q) => (v.length ? v[Math.min(v.length - 1, Math.floor((v.length * q) / 100))] : 0).toFixed(0);
           const n = Math.max(1, v.length);
@@ -162,6 +167,8 @@ if (process.argv.includes('--tops')) {
           }
         }
       }
+      const two = (list) => list.map((q) => q.toFixed(2)).join(', ');
+      out.push(`tops width over the crown's own height, by fifths from the top: T1 ${two(widths.T1)}; ours ${two(widths.ours)}; ours over T1 ${two(widths.ours.map((q, i) => q / Math.max(1e-9, widths.T1[i])))}`);
       return out;
     }, {
       src: 'data:image/jpeg;base64,' + readFileSync(file).toString('base64'),
