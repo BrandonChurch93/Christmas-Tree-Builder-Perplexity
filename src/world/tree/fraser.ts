@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { lookSettings, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
-import { reachAt, TWIG_FLOATS, type GrownTree } from './grow';
+import { reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
 import { makeTwig, shootLean, shootPicture, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
@@ -98,6 +98,7 @@ uniform vec2 uInner; // the light left where no sky is seen, and where a light i
 uniform vec3 uSheen; // the broad shine from a light, how much sky the upper side mirrors, and the shine of a lamp seen low along the upper side
 uniform vec3 uDeep; // the shade inside the crown: the light left deep inside, and between which two depths in metres it falls to that
 uniform vec3 uSilver; // the under sides a brush shows from low beside it: their share, and the sine and cosine of how far they turn up
+uniform vec2 uSilverOut; // between which two shares of a far shoot's half width, out from its middle, the under sides come to show
 uniform vec2 uSilverTo; // between which two leanings of a shoot toward a lamp its under sides come to face that lamp
 uniform vec3 uSilverFew; // how unevenly shoots show them: the power by which a few show far more than the rest, the least any shoot shows, and the share shown at the foot of a shoot
 uniform float uLevel;
@@ -271,7 +272,9 @@ void main() {
   // They show most toward the tip of a shoot, where the needles stand up off it, and needle by needle: a far
   // shoot's picture keeps their grain.
   float grain = cardTone * cardTone * 0.64;
-  float underSeen = card ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * grain * grain * (1.0 - cardLine) : 0.0;
+  // The under sides show on the outer part of the needles, where they stand clear of the shoot: not as a line
+  // down its middle.
+  float underSeen = card ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * grain * grain * (1.0 - cardLine) * smoothstep(uSilverOut.x, uSilverOut.y, abs(vNeedle.x)) : 0.0;
   vec3 silver = mix(uUnder, uBand, ${BAND_FAR});
   float low = graze * graze * graze;
   // Where a far shoot's needles face many ways the mean of their facings is short: its shine is spread as wide as
@@ -361,9 +364,10 @@ export interface TwigView {
  * The twigs that are drawn: every grown twig, and beside each the sprays the look settings add to fill the crown.
  * Same layout as a grown tree's twigs (TWIG_FLOATS a twig). The grown twigs come first, in their own order.
  */
-export function drawnTwigs(tree: GrownTree): Float32Array {
+export function drawnTwigs(tree: GrownTree, forked = fraserForks()): Float32Array {
   const F = lookSettings.fraser;
-  const fill = F.fill;
+  // A limb that forks at its nodes is all its own shoots: no sprays are added beside them.
+  const fill = forked ? [] : F.fill;
   const n = tree.twigCount;
   const out = new Float32Array(n * (1 + fill.length) * TWIG_FLOATS);
   out.set(tree.twigs.subarray(0, n * TWIG_FLOATS));
@@ -552,7 +556,7 @@ export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSetti
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living): FraserTwigs {
   const twigs = drawnTwigs(tree);
-  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height);
+  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), fraserForks() ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height);
 }
 
 /**
@@ -658,6 +662,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },
     uSheen: { value: new THREE.Vector3(F.sheen.light, F.sheen.sky, F.sheen.low) },
     uDeep: { value: new THREE.Vector3(F.deepShade.least, F.deepShade.from, F.deepShade.to) },
+    uSilverOut: { value: new THREE.Vector2(F.silver.out[0], F.silver.out[1]) },
     uSilverTo: { value: new THREE.Vector2(F.silver.toward[0], F.silver.toward[1]) },
     uSilverFew: { value: new THREE.Vector3(F.silver.few, F.silver.least, F.silver.foot) },
     uSilver: { value: new THREE.Vector3(F.silver.share, exact.sin((F.silver.turn * Math.PI) / 180), exact.cos((F.silver.turn * Math.PI) / 180)) },

@@ -107,6 +107,14 @@ export interface SpeciesRule {
    * the skirt's edge. The power says how fast that fades up the tree; the last number is each limb's own share either way.
    */
   limbHang?: { below: number; power: number; leave: number; stray: number };
+  /**
+   * A limb that forks at each year's node, as a fir's does, in place of side branches at even steps: at a node the
+   * leader goes on and two side shoots leave, and every year's growth is one straight shoot. year is a year's
+   * growth of a limb in metres; years the fewest and the most a limb shows; angle the side shoots' angle off the
+   * leader in degrees and sway how far it varies; lead and side the length of the next leader and of a side shoot
+   * as shares of the shoot before; least the shortest shoot that still forks; up how much each new shoot turns up.
+   */
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -121,6 +129,9 @@ export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
 };
 
 /** Floats per record in each list of a grown tree. */
+/** True when the real Fraser fir's limbs fork at their nodes over the whole tree (the look settings say so). */
+export const fraserForks = (): boolean => lookSettings.fraser.forked;
+
 export const LIMB_FLOATS = 8; // start x y z, end x y z, radius at start, radius at end
 export const TWIG_FLOATS = 7; // base x y z, direction x y z (unit length), length
 export const HANG_FLOATS = 4; // x y z, clear radius
@@ -138,6 +149,8 @@ export interface GrownTree {
   /** Trunk and branch segments, thick end first. The trunk is the first one. */
   limbs: Float32Array;
   twigs: Float32Array;
+  /** Which main limb each twig grew on, counted from the foot of the tree. Not part of the tree's bytes. */
+  twigLimb: Uint16Array;
   /** Hang points, from the bottom of the tree to the top. An ornament's `at` is a place in this list. */
   hangs: Float32Array;
   limbCount: number;
@@ -186,6 +199,9 @@ export function reachAt(tree: Pick<GrownTree, 'species' | 'height' | 'reach' | '
 class Lists {
   readonly limbs: number[] = [];
   readonly twigs: number[] = [];
+  /** Which main limb each twig grew on, counted from the foot of the tree; the leader's twigs take the last one. */
+  readonly twigLimb: number[] = [];
+  limbNow = 0;
   /** Hang point candidates: x, y, z. */
   readonly hooks: number[] = [];
   /** More candidates, under the middle of each twig: x, y, z. Offered only by a rule that asks for them. */
@@ -198,6 +214,7 @@ class Lists {
   twig(base: readonly number[], dir: readonly number[], length: number): void {
     const n = exact.hypot(dir[0]!, dir[1]!, dir[2]!) || 1;
     this.twigs.push(base[0]!, base[1]!, base[2]!, dir[0]! / n, dir[1]! / n, dir[2]! / n, length);
+    this.twigLimb.push(this.limbNow);
   }
 
   hook(p: readonly number[]): void {
@@ -220,6 +237,52 @@ const unit = (a: Vec): Vec => {
 function onBranch(from: Vec, out: Vec, reach: number, rise: number, sag: number, upturn: number, s: number): Vec {
   const y = rise * s - sag * reach * 4 * s * (1 - s) + upturn * reach * s * s * s;
   return [from[0] + out[0] * reach * s, from[1] + y, from[2] + out[2] * reach * s];
+}
+
+/**
+ * A limb that forks at the year's nodes. Its own axis follows the limb's line from node to node; at each node two
+ * side shoots leave in the limb's flat plane, and each of them forks in its turn while its shoots stay long enough.
+ */
+function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullable<SpeciesRule['forks']>, at: (s: number) => Vec, length: number, thick: number): void {
+  const years = Math.max(forks.years[0]!, Math.min(forks.years[1]!, Math.round(length / forks.year)));
+  const places = rule.hangAlong ?? 1;
+  // One year's growth: a straight shoot with its needles, and something can hang under it.
+  const shoot = (a: Vec, b: Vec, wood: number): void => {
+    const d = sub(b, a);
+    lists.twig(a, d, exact.hypot(d[0], d[1], d[2]));
+    if (wood > 0) lists.limb(a, b, wood, wood * 0.8);
+    for (let h = 0; h < places; h += 1) {
+      const w = (h + 0.5) / places;
+      lists.twigHooks.push(lerp(a[0], b[0], w), lerp(a[1], b[1], w) - HANG_DROP, lerp(a[2], b[2], w));
+    }
+  };
+  const turnedUp = (d: Vec): Vec => unit([d[0], d[1] + forks.up, d[2]]);
+  // The two side shoots at a node, left and right of the shoot that ends there, in the flat of the limb.
+  const sides = (b: Vec, dir: Vec, len: number, left: number): void => {
+    const flat = unit([-dir[2], 0, dir[0]]);
+    for (const hand of [1, -1]) {
+      const angle = (forks.angle + rule.jitter * rng.range(-forks.sway, forks.sway)) * RAD;
+      const c = exact.cos(angle);
+      const s = exact.sin(angle) * hand;
+      grow(b, turnedUp([dir[0] * c + flat[0] * s, dir[1] * c, dir[2] * c + flat[2] * s]), len * forks.side * (1 + rule.jitter * rng.range(-0.15, 0.15)), left);
+    }
+  };
+  // A shoot off a node, and what grew from its own tip in the years after.
+  const grow = (a: Vec, dir: Vec, len: number, left: number): void => {
+    const b = add(a, dir, len);
+    shoot(a, b, left > 0 ? thick * 0.3 : 0);
+    if (left <= 0 || len * forks.side < forks.least) return;
+    lists.hook(b);
+    grow(b, turnedUp(dir), len * forks.lead, left - 1);
+    sides(b, dir, len, left - 1);
+  };
+  for (let j = 0; j < years; j += 1) {
+    const a = at(j / years);
+    const b = at((j + 1) / years);
+    shoot(a, b, lerp(thick, thick * 0.3, j / years));
+    lists.hook(b);
+    if (j + 1 < years) sides(b, unit(sub(b, a)), length / years, years - j - 2);
+  }
 }
 
 function growBranch(
@@ -245,6 +308,11 @@ function growBranch(
     return p;
   };
   const length = exact.hypot(reach, rise);
+  if (depth === 0) lists.limbNow += 1;
+  if (depth === 0 && rule.forks && !shoot) {
+    growForked(lists, rng, rule, rule.forks, at, length, thick);
+    return;
+  }
   const parts = straight ? 1 : depth === 0 ? (rule.parts ?? 4) : rule.parts ? 3 : 2;
   for (let i = 0; i < parts; i += 1) {
     const s0 = i / parts;
@@ -375,10 +443,12 @@ function spaceOut(hooks: readonly number[], gap: number): Float32Array {
 }
 
 /** Grows the tree of a species and height. The same inputs always give the same tree. */
-export function growTree(species: string, heightFt: number, seed: number): GrownTree {
+export function growTree(species: string, heightFt: number, seed: number, forked = fraserForks()): GrownTree {
   const known = species in SPECIES_RULES ? species : 'fraser';
   // The look switch chooses the Fraser fir's growth, here and nowhere else, so Node and the page grow the same tree.
-  const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? lookSettings.fraser.growth : SPECIES_RULES[known]!;
+  // A real Fraser fir's limbs fork at their nodes where that is asked for.
+  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
+  const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
   const rng = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
   const reach = (rule.across[0] + rule.across[1] * height) / 2;
@@ -513,6 +583,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
     highest,
     limbs: new Float32Array(lists.limbs),
     twigs: new Float32Array(lists.twigs),
+    twigLimb: new Uint16Array(lists.twigLimb),
     hangs,
     limbCount: lists.limbs.length / LIMB_FLOATS,
     twigCount: lists.twigs.length / TWIG_FLOATS,

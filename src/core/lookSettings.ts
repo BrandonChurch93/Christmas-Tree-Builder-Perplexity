@@ -61,6 +61,13 @@ export const lookSettings = {
     modelSeed: 1,
     /** The length of the main shoot the twig model is made for. A grown twig scales the model to its own length. */
     shootLength: 0.115,
+    /**
+     * A limb that forks at each year's node, as T1's do: the leader goes on and two side shoots leave, each year's
+     * growth one straight stiff shoot turned a little up. The fields are told in the species rule (grow.ts).
+     * forked says whether the whole tree grows so; the limb study can ask for it by itself.
+     */
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 0.92, side: 0.75, least: 0.04, up: 0.4 },
+    forked: false,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },
@@ -339,9 +346,10 @@ export const lookSettings = {
      * share of the full amount that every shoot shows. They show most toward a shoot's tip: foot is the share
      * shown at its foot. The needles sweep toward the tip, so a lamp sees them on a shoot that points its way:
      * toward is between which two leanings of the shoot toward the lamp (the cosine of the angle) they come to
-     * face it.
+     * face it. out is between which two shares of a far shoot's half width, out from its middle, they come to
+     * show: on the outer part of the needles and not as a line down the shoot.
      */
-    silver: { share: 4.7, turn: 50, few: 1.5, least: 0.25, foot: 0, toward: [-0.2, 0.6] },
+    silver: { share: 6.5, turn: 50, few: 1.5, least: 0.25, foot: 0, toward: [-0.2, 0.6], out: [0.1, 0.55] },
     /** A flat needle seen edge on still shows this share of its width: its thickness. */
     edgeOn: 0.45,
   },
@@ -404,6 +412,14 @@ export const lookSettings = {
     cupWall: 0.01, cupFoot: 0.02, cupHeight: 0.17, legs: 4, legFrom: 0.62, legKnee: 0.3, reach: 0.235, tube: 0.008,
     screw: 0.004, screwBelow: 0.022, screwOut: 0.035, screwHandle: 0.018, reflect: [0.006, 0.013, 0.01] as Rgb,
   },
+  /**
+   * The limb study: one middle limb of the 6 ft tree alone on the grey paper, from where the tree study stands.
+   * height, band and toward say which limb (the share of the tree's height its twigs lie at, give or take, and the
+   * level direction it points nearest to: x to the right, z to the camera); rows is the
+   * height of its picture in points at the tree study's own scale, and treeRows the height of the tree study's
+   * picture, so the limb is as large as it is there. Drawn three times as large it is the same lens on more points.
+   */
+  limbStudy: { height: 0.45, band: 0.06, toward: [-0.7, 0.7], rows: 300, treeRows: 1200 },
   /**
    * The shoot study: one shoot alone, drawn as a far shoot or with its real needles, under one lamp at a time.
    * The light all round it, the lamp's colour, where each lamp stands (metres from the shoot), where the camera
