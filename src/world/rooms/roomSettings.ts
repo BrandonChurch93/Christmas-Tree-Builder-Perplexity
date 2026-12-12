@@ -81,8 +81,8 @@ export const roomSettings = {
       jointDark: 0.5,
       jointColour: [0.2, 0.165, 0.125] as Rgb,
       tones: [
-        [0.36, 0.27, 0.16], [0.4, 0.3, 0.165], [0.33, 0.21, 0.115], [0.24, 0.195, 0.135],
-        [0.45, 0.35, 0.21], [0.28, 0.2, 0.12], [0.38, 0.31, 0.21], [0.2, 0.15, 0.095],
+        [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
+        [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
       ] as readonly Rgb[],
     },
     /** The armchair, metres: the feet's height, the seat cushion from and to, the arms' width and top, the back's
@@ -220,7 +220,7 @@ export const roomSettings = {
       high: 0.17,
       out: 0.02,
       reach: 0.3,
-      colour: [0.5, 0.28, 0.12] as Rgb,
+      colour: [1.0, 0.55, 0.2] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
     },
   },
