@@ -234,7 +234,7 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 #photo .cap{position:absolute;left:calc(var(--gx,5.5rem) + 1.5rem);bottom:calc(100% - var(--gy,5.5rem) - var(--gh,0px) + 1.25rem);max-width:calc(var(--gw,100%) - 3rem);display:flex;flex-direction:column;gap:.3rem;text-shadow:0 1px .75rem rgba(0,0,0,.8)}
 /* The name keeps clear of the tree and its base: it takes the left third of the guide and shrinks with a small guide.
    In a square or tall guide the base fills the foot, so the name stands at the head, beside the tip (mount.ts, drawGuide). */
-#app #photo .cap{max-width:calc(var(--gw,100%) * .36)}
+#app #photo[data-cap="head"] .cap{max-width:calc(var(--gw,100%) * .36)}
 #app #photo[data-cap="head"] .cap{bottom:auto;top:calc(var(--gy,5.5rem) + 1.25rem)}
 #app[data-layout="sheet"] #photo[data-cap="head"] .cap{top:calc(var(--gy,4.75rem) + .9rem)}
 #photo .cap b{font-family:var(--font-display);font-weight:400;font-size:min(2rem,max(1rem,calc(var(--gw,100vw) * .052)));line-height:1.1;letter-spacing:.005em;color:var(--ink)}
@@ -521,6 +521,14 @@ button.ib:disabled:hover{background:none}
 #menu ol button{display:block;width:100%;min-height:var(--touch,2.75rem);padding:.2rem .4rem;border-radius:.4rem;text-align:left;color:inherit;font:inherit}
 #menu ol button:hover,#menu ol li.on button{color:var(--ink);background:rgba(244,236,221,.08)}
 #menu-foot .btn{margin-top:.5rem;width:100%}
+/* The page held on a film shot from the review menu: the picture is the film's, so the interface steps back. Only the
+   line that says where the film is and the way back stay, small, in the corner. */
+#app[data-held] #panel,#app[data-held] #marker,#app[data-held] .hud,#app[data-held] #hint,#app[data-held] #photo,#app[data-held] #toast,#app[data-held] #menu-head,#app[data-held] #menu-list{display:none}
+#app[data-held] #menu{top:var(--inset);width:auto;max-width:calc(100% - 2rem);padding:.5rem .75rem;display:flex;align-items:center;gap:.75rem}
+#app[data-held] #menu[hidden]{display:none}
+#app[data-held] #menu-foot{display:flex;align-items:center;gap:.75rem}
+#app[data-held] #menu-foot p{margin:0;font-variant-numeric:tabular-nums}
+#app[data-held] #menu-foot .btn{margin:0;width:auto;min-height:var(--touch,2.75rem);white-space:nowrap}
 #nogl{left:50%;top:50%;transform:translate(-50%,-50%);width:min(30rem,calc(100% - 2rem));padding:2rem 1.75rem;text-align:center}
 #nogl p{margin-bottom:0}
 #flash{position:absolute;inset:0;z-index:35;background:#fff;opacity:0;pointer-events:none}

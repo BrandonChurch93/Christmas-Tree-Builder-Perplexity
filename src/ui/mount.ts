@@ -580,7 +580,9 @@ export function mountUi(host: UiHost): Ui {
    * ornament, a topper 12 in 100 over the highest).
    */
   const TOPPER_OVER = 0.12;
-  const FOOT_UNDER = 0.17;
+  const FOOT_UNDER = 0.25;
+  /** The base and the gifts stand a little wider than the crown: the estimate's box is this much wider. */
+  const BASE_WIDER = 1.15;
   function treeBox(): { left: number; top: number; right: number; bottom: number; from: 'scene' | 'estimate' } | null {
     const real = host.treeBox?.() ?? null;
     if (real && [real.left, real.top, real.right, real.bottom].every(Number.isFinite)) return { ...real, from: 'scene' };
@@ -605,7 +607,9 @@ export function mountUi(host: UiHost): Ui {
     }
     if (found < 20) return null;
     const tall = bottom - top;
-    return { left, right, top: top - tall * TOPPER_OVER, bottom: bottom + tall * FOOT_UNDER, from: 'estimate' };
+    const mid = (left + right) / 2;
+    const half = ((right - left) / 2) * BASE_WIDER;
+    return { left: mid - half, right: mid + half, top: top - tall * TOPPER_OVER, bottom: bottom + tall * FOOT_UNDER, from: 'estimate' };
   }
   /**
    * Where the look's name stands in photo mode: at the foot left of the guide, as the approved pictures draw it,
@@ -619,6 +623,9 @@ export function mountUi(host: UiHost): Ui {
     let where: 'foot' | 'head' = 'foot';
     if (!box) where = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
     else {
+      // The name is laid at the foot as the style sheet draws it there (one line where the guide has the room), and
+      // its words are read where they lie: they stay unless they cross the tree's box.
+      photo.dataset.cap = 'foot';
       const words = ['#cap-b', '#cap-s'].map((id) => {
         const range = document.createRange();
         range.selectNodeContents($(id));
@@ -626,10 +633,8 @@ export function mountUi(host: UiHost): Ui {
       });
       const l = Math.min(...words.map((r) => r.left));
       const r = Math.max(...words.map((r) => r.right));
-      const h = Math.max(...words.map((r) => r.bottom)) - Math.min(...words.map((r) => r.top));
-      // The foot place of the style sheet: the name's last line this far above the guide's foot.
-      const bottom = g.y + g.height - (layout.layout === 'sheet' ? 0.9 : 1.25) * layout.remPx;
-      const top = bottom - h;
+      const top = Math.min(...words.map((r) => r.top));
+      const bottom = Math.max(...words.map((r) => r.bottom));
       if (r > box.left && l < box.right && bottom > box.top && top < box.bottom) where = 'head';
       photo.dataset.capBy = box.from;
     }
@@ -769,6 +774,22 @@ export function mountUi(host: UiHost): Ui {
     }
     const said = menu.querySelector('#menu-now');
     if (said && now) said.textContent = r.shotNow(now.shot, now.frame, now.from, now.to);
+    // While the page is held on the film the picture is the film's: the interface steps back (the style sheet hides
+    // everything but the line that says where the film is and the button that gives the tree back).
+    if (now) app.dataset.held = now.shot;
+    else delete app.dataset.held;
+  }
+  /** Closes the review menu. A film it holds the page on ends with it, so the way back is never out of reach. */
+  function closeMenu(): void {
+    menu.hidden = true;
+    if (app.dataset.held !== undefined) {
+      try {
+        host.playFilm?.(null);
+      } catch {
+        // Nothing played.
+      }
+      delete app.dataset.held;
+    }
   }
 
   function act(el: HTMLElement): void {
@@ -1055,7 +1076,7 @@ export function mountUi(host: UiHost): Ui {
     const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
     if (e.key === 'Escape') {
       if (!ask.hidden) closeAsk();
-      else if (!menu.hidden) menu.hidden = true;
+      else if (!menu.hidden) closeMenu();
       else if (host.view().photo) act($('#btn-back'));
       else if (armed) {
         armed = null;
@@ -1072,8 +1093,10 @@ export function mountUi(host: UiHost): Ui {
     }
     // The review menu opens with a key, never by a control in the tab order.
     if (e.key === '`' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      menu.hidden = !menu.hidden;
-      if (!menu.hidden) drawMenu();
+      if (menu.hidden) {
+        menu.hidden = false;
+        drawMenu();
+      } else closeMenu();
     }
   };
   let resizeTimer = 0;

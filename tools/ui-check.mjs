@@ -72,7 +72,9 @@ async function levelStep() {
   const slowFrom = n + 3;
   const slowTo = 2 * n + 1;
   const last = 4 * n + 12;
-  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live' });
+  // The window is the laptop's, 1440 by 900 CSS pixels; it is drawn at a quarter of a real pixel to a CSS pixel, so
+  // that the software renderer of the check draws the frames inside one hold of the browser. The layout is the laptop's.
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live', ratio: 0.25 });
   try {
     await cap.page.addInitScript(({ quick, slow, slowFrom, slowTo }) => {
       const real = window.requestAnimationFrame.bind(window);
@@ -112,7 +114,7 @@ async function levelStep() {
     const order = ['high', 'medium', 'low'];
     const share = (l) => Math.min(1, levels[l].maxTriangles / levels.high.maxTriangles);
     const say = (r) => `${r.level} (at most ${levels[r.level].maxTriangles} triangles, pixel ratio at most ${levels[r.level].pixelRatioMax}; the scene's ask of detail ${r.detail === null ? 'not read' : r.detail.toFixed(3)}; picture ${r.width} by ${r.height}) at frame ${r.frames}`;
-    const fed = `at 1440 by 900; frames fed at ${(1000 / quick).toFixed(1)} a second to frame ${slowFrom - 1}, at ${(1000 / slow).toFixed(1)} from frame ${slowFrom} to ${slowTo}, under the ${levels.stepDownBelowFps} of the config, then at ${(1000 / quick).toFixed(1)} again to frame ${end.frames}`;
+    const fed = `at 1440 by 900 CSS pixels (${await cap.page.evaluate(() => document.getElementById('app')?.dataset.layout ?? 'no interface')} layout, drawn at a pixel ratio of 0.25); frames fed at ${(1000 / quick).toFixed(1)} a second to frame ${slowFrom - 1}, at ${(1000 / slow).toFixed(1)} from frame ${slowFrom} to ${slowTo}, under the ${levels.stepDownBelowFps} of the config, then at ${(1000 / quick).toFixed(1)} again to frame ${end.frames}`;
     check(
       'the quality level steps down once in a slow stretch of the visit, and not before it',
       !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > n && first.frames <= n + 2,
@@ -162,8 +164,9 @@ async function handoffSeen() {
         c.playFilm = (frame) => {
           window.__HAND.film.push(frame);
           if (frame === null) return (run = null);
-          const shot = c.film().shots.find((x) => frame >= x.startFrame && frame < x.startFrame + x.frames) ?? c.film().shots[0];
-          return (run = { frame, shot: shot.code, from: frame, to: shot.startFrame + shot.frames - 1 });
+          const shots = c.film().shots;
+          const i = Math.max(0, shots.findIndex((x, k) => frame >= x.startFrame && frame < (shots[k + 1]?.startFrame ?? Infinity)));
+          return (run = { frame, shot: shots[i].code, from: frame, to: (shots[i + 1]?.startFrame ?? c.film().frames) - 1 });
         };
         c.filmPlaying = () => run;
       }
@@ -245,6 +248,13 @@ async function handoffSeen() {
     await page.setViewportSize({ width: SIZES.laptop[0], height: SIZES.laptop[1] });
     await page.waitForTimeout(600);
     const viewOf = () => page.evaluate(() => JSON.stringify(window.__CTB.info().view ?? null));
+    // The same view: every field equal, the turn inside the tree's own sway (4.1 degrees, as the touch check allows).
+    const sameView = (a, b) => {
+      const x = JSON.parse(a), y = JSON.parse(b);
+      if (!x || !y) return a === b;
+      const turn = Math.abs((((y.turn ?? 0) - (x.turn ?? 0) + 540) % 360) - 180);
+      return turn <= 4.1 && JSON.stringify({ ...x, turn: 0 }) === JSON.stringify({ ...y, turn: 0 });
+    };
     const before = await viewOf();
     await page.keyboard.press('`');
     await page.waitForTimeout(900);
@@ -255,6 +265,19 @@ async function handoffSeen() {
           buttons: m.querySelectorAll('[data-a="filmShot"]').length, shots: window.__CTB.film().shots.length, on: m.querySelector('li.on')?.dataset.shot ?? null,
           foot: document.getElementById('menu-foot')?.textContent ?? '', end: !!m.querySelector('[data-a="filmEnd"]'), playing: window.__CTB.filmPlaying?.() ?? null, calls: window.__HAND.film.slice(),
           film: window.__CTB.info().filmFrame ?? null,
+          // What of the interface is in sight: while the page is held on the film, only the menu's line and the way back.
+          inSight: ['#panel', '#hud-tl', '#hud-tr', '#hud-bl', '#hud-br', '#hint', '#menu-head', '#menu-list'].filter((q) => {
+            const el = document.querySelector(q);
+            const r = el?.getBoundingClientRect();
+            return !!el && r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden' && Number(getComputedStyle(el).opacity) > 0.05;
+          }),
+          back: (() => {
+            const b = m.querySelector('[data-a="filmEnd"]');
+            if (!b) return null;
+            const r = b.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top), takes: hit === b || b.contains(hit), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+          })(),
         };
       });
     const m0 = await menu();
@@ -270,14 +293,14 @@ async function handoffSeen() {
     const m2 = await menu();
     const after = await viewOf();
     check(
-      'a press on a shot in the review menu holds the page on that shot, the menu says where it is, and "Back to my tree" gives the view back',
-      m0.buttons === m0.shots && m0.shots > 2 && !m0.end && !!m1.playing && m1.playing.shot === code && m1.playing.from === start && m1.on === code && m1.end && /\d/.test(m1.foot) && m2.playing === null && !m2.end && m2.on === null && after === before,
-      `by ${by('playFilm')}; at 1440 by 900, ${m0.buttons} of ${m0.shots} shots are buttons; pressed the third, ${code} from frame ${start}: playing ${JSON.stringify(m1.playing)}, the menu marks ${m1.on} and says "${m1.foot.trim().slice(0, 90)}"; after "Back to my tree": playing ${JSON.stringify(m2.playing)}, the menu says "${m2.foot.trim().slice(0, 60)}"; the visitor's view ${after === before ? 'reads the same as before the press' : `differs: ${before.slice(0, 120)} then ${after.slice(0, 120)}`}`,
+      'a press on a shot in the review menu holds the page on that shot with the interface stepped back, and "Back to my tree" gives the view and the interface back',
+      m0.buttons === m0.shots && m0.shots > 2 && !m0.end && !!m1.playing && m1.playing.shot === code && m1.playing.from === start && m1.end && m1.inSight.length === 0 && !!m1.back && m1.back.takes && m1.back.inside && m1.back.h >= 44 && m2.inSight.includes('#panel') && m2.inSight.includes('#menu-list') && /\d/.test(m1.foot) && m2.playing === null && !m2.end && m2.on === null && sameView(before, after),
+      `by ${by('playFilm')}; at 1440 by 900, ${m0.buttons} of ${m0.shots} shots are buttons; pressed the third, ${code} from frame ${start}: playing ${JSON.stringify(m1.playing)}, while it plays the interface in sight is ${m1.inSight.length ? m1.inSight.join(', ') : 'none of panel, top and foot buttons, hint or the menu\'s numbers and list'}, the line says "${m1.foot.trim().slice(0, 90)}" and "Back to my tree" is ${m1.back ? `${m1.back.w} by ${m1.back.h} px at ${m1.back.x}, ${m1.back.y}, ${m1.back.takes ? 'taking the press' : 'covered'}` : 'missing'}; after "Back to my tree": playing ${JSON.stringify(m2.playing)}, in sight again ${m2.inSight.join(', ')}, the menu says "${m2.foot.trim().slice(0, 60)}"; the visitor's view ${sameView(before, after) ? 'reads the same as before the press (the turn inside the tree\'s own sway)' : `differs: ${before.slice(0, 160)} then ${after.slice(0, 160)}`}`,
     );
     if (real.playFilm) {
       // The real call ends a shot by itself: the menu sees it and offers the shots again.
       const lastShot = page.locator('#menu [data-a="filmShot"]');
-      const shots = await page.evaluate(() => window.__CTB.film().shots.map((x) => ({ code: x.code, startFrame: x.startFrame, frames: x.frames })));
+      const shots = await page.evaluate(() => window.__CTB.film().shots.map((x, k, all) => ({ code: x.code, startFrame: x.startFrame, frames: (all[k + 1]?.startFrame ?? window.__CTB.film().frames) - x.startFrame })));
       const short = shots.reduce((a, b) => (b.frames < a.frames ? b : a));
       await lastShot.nth(shots.indexOf(short)).click();
       const t0 = Date.now();
@@ -291,8 +314,8 @@ async function handoffSeen() {
       const ended = await viewOf();
       check(
         'a shot that reaches its last frame ends by itself, the menu offers the shots again and the view is the visitor\'s',
-        m3.playing === null && !m3.end && ended === before,
-        `the shortest shot, ${short.code} of ${short.frames} frames, ended ${((Date.now() - t0) / 1000).toFixed(1)} s after the press by the wall clock; the menu says "${m3.foot.trim().slice(0, 60)}"; the view ${ended === before ? 'reads the same as before' : 'differs'}`,
+        m3.playing === null && !m3.end && sameView(before, ended),
+        `the shortest shot, ${short.code} of ${short.frames} frames, ended ${((Date.now() - t0) / 1000).toFixed(1)} s after the press by the wall clock; the menu says "${m3.foot.trim().slice(0, 60)}"; the view ${sameView(before, ended) ? 'reads the same as before (the turn inside the tree\'s own sway)' : `differs: ${before.slice(0, 160)} then ${ended.slice(0, 160)}`}`,
       );
     }
     await page.keyboard.press('`');
@@ -460,7 +483,10 @@ async function captionSeen(page, config) {
         const y1 = Math.max(...pts.map((p) => p.y + p.r));
         const mid = (x0 + x1) / 2;
         const tall = y1 - y0;
-        const base = { x0: mid - ((x1 - x0) / 2) * 1.15, x1: mid + ((x1 - x0) / 2) * 1.15, y0: y1, y1: y1 + tall * 0.25 };
+        // What stands under the crown: by the scene's own box of the whole tree where the page has it (__CTB.treeBox),
+        // else a quarter of the crown's height, a little wider than the crown.
+        const whole = window.__CTB.treeBox?.() ?? null;
+        const base = whole ? { x0: whole.left, x1: whole.right, y0: y1, y1: whole.bottom } : { x0: mid - ((x1 - x0) / 2) * 1.15, x1: mid + ((x1 - x0) / 2) * 1.15, y0: y1, y1: y1 + tall * 0.25 };
         const onPoint = pts.filter((p) => p.x + p.r > cap.x0 && p.x - p.r < cap.x1 && p.y + p.r > cap.y0 && p.y - p.r < cap.y1).length;
         // The cone: at height y the crown is as wide as its share of the way down from the tip.
         let onCone = 0;
@@ -482,7 +508,7 @@ async function captionSeen(page, config) {
           onBase,
           inGuide,
           words: document.getElementById('cap-b').textContent.length > 0 && cap.x1 - cap.x0 > 8,
-          says: `name ${r(cap.x0)},${r(cap.y0)} to ${r(cap.x1)},${r(cap.y1)}; tree ${r(x0)},${r(y0)} to ${r(x1)},${r(y1)}; base to ${r(base.y1)}; guide ${r(guide.x)},${r(guide.y)} ${r(guide.w)}x${r(guide.h)}`,
+          says: `name ${r(cap.x0)},${r(cap.y0)} to ${r(cap.x1)},${r(cap.y1)}; tree ${r(x0)},${r(y0)} to ${r(x1)},${r(y1)}; base to ${r(base.y1)}${whole ? ' by the scene\'s box' : ''}; guide ${r(guide.x)},${r(guide.y)} ${r(guide.w)}x${r(guide.h)}`,
         };
       });
       read += 1;
