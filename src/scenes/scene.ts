@@ -23,6 +23,24 @@ export interface WindowSize {
   height: number;
 }
 
+/**
+ * Row 71: one word from the scene about a part it loads. The part and its value name the card as the panel does
+ * (species and noble, room and cabin, family and vintage).
+ */
+export interface SceneLoad {
+  /** What is loaded. Today only a room has a wait (row 39); a species or a family is built in the turn it is asked for and is never told. */
+  part: 'species' | 'room' | 'family';
+  /** Which one, by the id the design has it under. */
+  value: string;
+  /** How far the load is, from 0 to 1, or null where the part cannot say (the room's wait says only when it is over). */
+  share: number | null;
+  /**
+   * False while it loads; true once, when it is over: the part is there, its load failed (whoever waits on `ready`
+   * hears why), or the scene let the part go before it came. Nothing is told of that load after.
+   */
+  done: boolean;
+}
+
 export interface AppScene extends FrameSource {
   counts: { triangles: number };
   /** The parts of this scene that are stand-ins, by name. */
@@ -76,6 +94,13 @@ export interface AppScene extends FrameSource {
    * room has no such call, or its light is there). A room built later is asked again, so a caller asks until null.
    */
   ready?(): Promise<void> | null;
+  /**
+   * Row 71: the app hands the scene this call, and the scene tells it of each load: once when it starts, again as it
+   * moves on when the part can say how far it is, and once when it ends (`SceneLoad`). A load on its way when the
+   * call is handed in is told at once, so no end comes without its start. Null or left unset: nothing is told. The
+   * scene calls it in its own turn (a start, while it builds what it draws): it must not throw.
+   */
+  loads?: ((load: SceneLoad) => void) | null;
   /**
    * Sets the quality level. A scene sheds only what `levelAsk` names (detail far from the camera, reflections, glow):
    * never the design, an ornament, a light or what a share link shows.

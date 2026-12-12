@@ -22,7 +22,7 @@ import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStan
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
-import type { AppScene, StillCamera, WindowSize } from './scene';
+import type { AppScene, SceneLoad, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
@@ -279,6 +279,13 @@ export interface BlockoutScene extends AppScene {
   readonly treeDetail: number | null;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
   film: FilmDriver | HeldFilm | null;
+  /**
+   * Row 71: the call the app hands in to hear of each load (src/scenes/scene.ts, `SceneLoad`), or null. Today the
+   * one load is the wait for a room's light (row 39): a start when a room with that call is built, an end when its
+   * light is there, has failed, or the room is let go for another before it came. A room without the call, a
+   * species and an ornament family are built in the turn they are asked for, and nothing is told of them.
+   */
+  loads: ((load: SceneLoad) => void) | null;
   /** The film frame drawn last, or null when the scene drew the app's own picture. */
   readonly filmFrame: FilmFrame | null;
 }
@@ -452,15 +459,38 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // Row 39: the wait for the light of the room held now, or null: the room has no such call, or its light is there.
   // The room is asked once, when it is built. A wait that fails stays, so whoever waits for this room is told.
   let roomWait: Promise<void> | null = null;
-  const waitFor = (built: RoomNow): void => {
+  // Row 71: the call the app handed in, and the room whose load it was last told of as on its way (null: none is).
+  // One start and one end a load; the share is null, since the room's wait says only when it is over.
+  let loads: ((load: SceneLoad) => void) | null = null;
+  let loading: { readonly value: string } | null = null;
+  const tellLoad = (value: string, done: boolean): void => loads?.({ part: 'room', value, share: null, done });
+  const endLoad = (): void => {
+    if (!loading) return;
+    const { value } = loading;
+    loading = null;
+    tellLoad(value, true);
+  };
+  const waitFor = (built: RoomNow, id: string): void => {
+    // The room held before is let go: if its light had not come, its load ends here, and its wait says nothing later.
+    endLoad();
     roomWait = null;
     if (!built.ready) return;
-    const wait: Promise<void> = Promise.resolve(built.ready()).then(() => {
+    const asked = Promise.resolve(built.ready());
+    const wait: Promise<void> = asked.then(() => {
       if (roomWait === wait) roomWait = null;
     });
     // A failure is the waiter's to hear (`ready`); it is not left unheard where nobody waits.
     wait.catch(() => undefined);
     roomWait = wait;
+    const load = { value: id };
+    loading = load;
+    tellLoad(id, false);
+    // The end is told beside the wait and not in it, come or failed, so nothing the app's call does can reach whoever
+    // waits on `ready`; and after the wait's own step, so the scene has no wait left when the app hears of a room that came.
+    const over = (): void => {
+      if (loading === load) endLoad();
+    };
+    asked.then(over, over);
   };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
@@ -587,7 +617,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       room = buildStandInRoom(roomPlan(m.room.room));
       scene.add(room.group);
       roomKey = m.room.room;
-      waitFor(room);
+      waitFor(room, roomKey);
     }
     if (m.ornaments !== hung || treeKey !== hungOn) {
       const list = m.ornaments;
@@ -855,6 +885,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     ready() {
       return roomWait;
     },
+    get loads() {
+      return loads;
+    },
+    set loads(call: ((load: SceneLoad) => void) | null) {
+      loads = call;
+      // A load on its way is told to the call handed in now, so its end does not come without a start.
+      if (loading) tellLoad(loading.value, false);
+    },
     setReduced(reduced: boolean) {
       const p = advance(play, time, cat);
       play = settledOn(p.next ? p.next.design : p.to, reduced);
@@ -951,6 +989,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       return { aperture: api.fixedCamera ? api.fixedCamera.aperture : opening, focus, shift };
     },
     dispose() {
+      // Nothing is told once the scene is gone.
+      loads = null;
+      loading = null;
       treeMesh?.dispose();
       for (const s of strands.values()) s.bulbs.dispose();
       strands.clear();
