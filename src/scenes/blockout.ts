@@ -282,8 +282,10 @@ export interface BlockoutScene extends AppScene {
   /**
    * Row 71: the call the app hands in to hear of each load (src/scenes/scene.ts, `SceneLoad`), or null. Today the
    * one load is the wait for a room's light (row 39): a start when a room with that call is built, an end when its
-   * light is there, has failed, or the room is let go for another before it came. A room without the call, a
-   * species and an ornament family are built in the turn they are asked for, and nothing is told of them.
+   * light is there, has failed, or the room is let go for another before it came. A load is told only if it is still
+   * on its way one step after it was asked, and its start is told then: a room whose ready() is over when it is given
+   * back (the stand-in) loads nothing, and nothing is told of it. A room without the call, a species and an ornament
+   * family are built in the turn they are asked for, and nothing is told of them.
    */
   loads: ((load: SceneLoad) => void) | null;
   /** The film frame drawn last, or null when the scene drew the app's own picture. */
@@ -459,16 +461,25 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // Row 39: the wait for the light of the room held now, or null: the room has no such call, or its light is there.
   // The room is asked once, when it is built. A wait that fails stays, so whoever waits for this room is told.
   let roomWait: Promise<void> | null = null;
-  // Row 71: the call the app handed in, and the room whose load it was last told of as on its way (null: none is).
-  // One start and one end a load; the share is null, since the room's wait says only when it is over.
+  // Row 71: the call the app handed in, and the room whose light the scene waits for now (null: none). A load is
+  // told only if it is still on its way one step after it was asked: a room whose ready() is over when it is given
+  // back (the stand-in, which loads nothing) is no load, and nothing is told of it, nor of a room let go within that
+  // step. `past`: that step is behind it. `told`: the call that stands has heard its start, so it will hear its end.
+  // The share is null, since the room's wait says only when it is over.
+  // The limit that stays: a wait that is over two or more steps after it was asked, before anything is drawn, is
+  // still told a start and an end with nothing between.
   let loads: ((load: SceneLoad) => void) | null = null;
-  let loading: { readonly value: string } | null = null;
-  const tellLoad = (value: string, done: boolean): void => loads?.({ part: 'room', value, share: null, done });
+  let loading: { readonly value: string; past: boolean; told: boolean } | null = null;
+  const startLoad = (): void => {
+    if (!loading || !loading.past || !loads) return;
+    loading.told = true;
+    loads({ part: 'room', value: loading.value, share: null, done: false });
+  };
   const endLoad = (): void => {
     if (!loading) return;
-    const { value } = loading;
+    const { value, told } = loading;
     loading = null;
-    tellLoad(value, true);
+    if (told) loads?.({ part: 'room', value, share: null, done: true });
   };
   const waitFor = (built: RoomNow, id: string): void => {
     // The room held before is let go: if its light had not come, its load ends here, and its wait says nothing later.
@@ -482,15 +493,20 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     // A failure is the waiter's to hear (`ready`); it is not left unheard where nobody waits.
     wait.catch(() => undefined);
     roomWait = wait;
-    const load = { value: id };
+    const load = { value: id, past: false, told: false };
     loading = load;
-    tellLoad(id, false);
     // The end is told beside the wait and not in it, come or failed, so nothing the app's call does can reach whoever
     // waits on `ready`; and after the wait's own step, so the scene has no wait left when the app hears of a room that came.
     const over = (): void => {
       if (loading === load) endLoad();
     };
     asked.then(over, over);
+    // One step on, after the end of a wait that was over when it was given back: what is still on its way is a load.
+    void Promise.resolve().then(() => {
+      if (loading !== load) return;
+      load.past = true;
+      startLoad();
+    });
   };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
@@ -890,8 +906,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     set loads(call: ((load: SceneLoad) => void) | null) {
       loads = call;
-      // A load on its way is told to the call handed in now, so its end does not come without a start.
-      if (loading) tellLoad(loading.value, false);
+      // A load on its way is told to the call handed in now, so its end does not come without a start. One still
+      // within its first step is told when that step is behind it, if it is a load at all.
+      if (loading) loading.told = false;
+      startLoad();
     },
     setReduced(reduced: boolean) {
       const p = advance(play, time, cat);

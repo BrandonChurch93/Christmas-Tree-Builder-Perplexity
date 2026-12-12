@@ -96,8 +96,10 @@ export interface AppScene extends FrameSource {
   ready?(): Promise<void> | null;
   /**
    * Row 71: the app hands the scene this call, and the scene tells it of each load: once when it starts, again as it
-   * moves on when the part can say how far it is, and once when it ends (`SceneLoad`). A load on its way when the
-   * call is handed in is told at once, so no end comes without its start. Null or left unset: nothing is told. The
+   * moves on when the part can say how far it is, and once when it ends (`SceneLoad`). A load is what is still on
+   * its way one step after it was asked for, and its start is told then: a part that is there when it is given back
+   * loads nothing, and nothing is told of it. A load on its way when the call is handed in is told at once, so no end
+   * comes without its start. Null or left unset: nothing is told. The
    * scene calls it in its own turn (a start, while it builds what it draws): it must not throw.
    */
   loads?: ((load: SceneLoad) => void) | null;

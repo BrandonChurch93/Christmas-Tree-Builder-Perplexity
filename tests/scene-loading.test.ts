@@ -11,7 +11,7 @@ import { firstView } from '../src/scenes/themes';
 
 /** One room built with the call: its plan's id, and the two ends of the promise its ready() gave. */
 interface Late { id: string; arrive: () => void; fail: (why: Error) => void }
-const seen = vi.hoisted(() => ({ withCall: false, late: [] as Late[] }));
+const seen = vi.hoisted(() => ({ withCall: false, late: [] as Late[], asBuilt: false, builtWithReady: [] as boolean[] }));
 
 vi.mock('../src/world/rooms/standin', async (original) => {
   const real = await original<typeof import('../src/world/rooms/standin')>();
@@ -19,6 +19,11 @@ vi.mock('../src/world/rooms/standin', async (original) => {
     ...real,
     buildStandInRoom: (...args: Parameters<typeof real.buildStandInRoom>) => {
       const room = real.buildStandInRoom(...args);
+      // The stand-in as the room part builds it, untouched: whether it has the call is noted for the test to read.
+      if (seen.asBuilt) {
+        seen.builtWithReady.push(typeof (room as { ready?: unknown }).ready === 'function');
+        return room;
+      }
       // The room without the call is made here, whatever the room part has by now.
       delete (room as { ready?: unknown }).ready;
       if (!seen.withCall) return room;
@@ -38,6 +43,8 @@ const first = firstView(config.catalogue, config.defaults, config.seed);
 /** The room the first view opens in, and two others, by the catalogue's own list. */
 const home = first.room;
 const [away, third] = config.catalogue.rooms.map((r) => r.id).filter((id) => id !== home) as [string, string];
+/** One step: what was due when this was asked has run. */
+const step = (): Promise<void> => Promise.resolve();
 /** Every step already due is let run. */
 const turn = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -54,8 +61,8 @@ function open(): { scene: ReturnType<typeof createBlockout>; told: SceneLoad[] }
 }
 
 beforeEach(() => {
-  seen.withCall = false;
-  seen.late.length = 0;
+  seen.withCall = seen.asBuilt = false;
+  seen.late.length = seen.builtWithReady.length = 0;
 });
 
 describe('the rooms the test moves between', () => {
@@ -76,11 +83,37 @@ describe('a room without ready()', () => {
   });
 });
 
+describe('the stand-in room as the room part builds it', () => {
+  it('has ready() and is there when it is given back: it loads nothing, and the app is told nothing', async () => {
+    seen.asBuilt = true;
+    const { scene, told } = open();
+    expect(told).toEqual([]);
+    await turn();
+    scene.setDesign({ ...first, room: away });
+    expect(told).toEqual([]);
+    await turn();
+    scene.setDesign({ ...first, room: home });
+    await turn();
+    // A call handed in anew is told nothing either: no load is on its way.
+    const later: SceneLoad[] = [];
+    scene.loads = (load) => later.push(load);
+    await turn();
+    expect(told).toEqual([]);
+    expect(later).toEqual([]);
+    // The case is the one meant: each of the three rooms built had the call, and the scene has no wait left.
+    expect(seen.builtWithReady).toEqual([true, true, true]);
+    expect(scene.ready!()).toBeNull();
+    scene.dispose();
+  });
+});
+
 describe('a room with ready()', () => {
   it('is told once as it starts and once when its light is there, in that order, by the name the design has it under', async () => {
     seen.withCall = true;
     const { scene, told } = open();
-    // The first room was built before the call was handed in: its load is told when it is, so the end has its start.
+    // Nothing in the call itself: a load is what is still on its way one step after it was asked, and is told then.
+    expect(told).toEqual([]);
+    await step();
     expect(told).toEqual([start(home)]);
     await turn();
     expect(told).toEqual([start(home)]);
@@ -92,8 +125,10 @@ describe('a room with ready()', () => {
     scene.setDesign({ ...first, ornaments: [] });
     await turn();
     expect(told.length).toBe(2);
-    // The next room chosen: a start when it is built, in the call itself, and an end when its light is there.
+    // The next room chosen: a start one step after it is built, and an end when its light is there.
     scene.setDesign({ ...first, room: away });
+    expect(told.slice(2)).toEqual([]);
+    await step();
     expect(told.slice(2)).toEqual([start(away)]);
     seen.late[1]!.arrive();
     await turn();
@@ -118,8 +153,11 @@ describe('a room with ready()', () => {
   it('ends once when the room is left before its light came, and says nothing when that light comes late', async () => {
     seen.withCall = true;
     const { scene, told } = open();
+    await step();
     scene.setDesign({ ...first, room: away });
-    // The room let go ends before the room taken up starts.
+    // The room let go ends in the call itself, before the room taken up starts one step later.
+    expect(told).toEqual([start(home), end(home)]);
+    await step();
     expect(told).toEqual([start(home), end(home), start(away)]);
     seen.late[0]!.arrive();
     await turn();
@@ -173,8 +211,11 @@ describe('a room with ready()', () => {
     const scene = createBlockout(config, first);
     expect(scene.loads).toBeNull();
     expect(scene.ready!()).not.toBeNull();
+    // The load's first step is behind it and nobody was there to tell: the call handed in now is told at once.
+    await step();
     const told: SceneLoad[] = [];
     scene.loads = (load) => told.push(load);
+    expect(told).toEqual([start(home)]);
     scene.loads = null;
     scene.setDesign({ ...first, room: away });
     expect(scene.ready!()).not.toBeNull();
@@ -190,10 +231,34 @@ describe('a room with ready()', () => {
   it('tells nothing once the scene is gone', async () => {
     seen.withCall = true;
     const { scene, told } = open();
+    await step();
     scene.dispose();
     seen.late[0]!.arrive();
     await turn();
     expect(told).toEqual([start(home)]);
+    // And a scene gone within the first step of its room's load has told nothing at all.
+    const short = open();
+    short.scene.dispose();
+    seen.late[1]!.arrive();
+    await turn();
+    expect(short.told).toEqual([]);
+  });
+
+  it('tells nothing of a room let go within the step it was asked in', async () => {
+    seen.withCall = true;
+    const { scene, told } = open();
+    scene.setDesign({ ...first, room: away });
+    expect(told).toEqual([]);
+    await step();
+    // The first room was never a load to the app: no start, so no end. The room held is told alone.
+    expect(told).toEqual([start(away)]);
+    seen.late[0]!.arrive();
+    await turn();
+    expect(told).toEqual([start(away)]);
+    seen.late[1]!.arrive();
+    await turn();
+    expect(told).toEqual([start(away), end(away)]);
+    scene.dispose();
   });
 });
 
