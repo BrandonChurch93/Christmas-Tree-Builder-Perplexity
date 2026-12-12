@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, SNOW_SPARKLE, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -884,6 +884,58 @@ describe('the flare of the cabin\'s stove through the lens (S17)', () => {
     for (let f = 0; f < tl.frames; f += 1) {
       expect(lookAt(f).fx.stove, `frame ${f}`).toBe(f >= s17.startFrame && f < s17.endFrame ? 0.8 : 0);
     }
+  });
+});
+
+describe('the sparkle of the snow as each level lands (S18)', () => {
+  const s18 = shot('S18');
+  // The draft's own helpers, word for word (film.js line 58 and its util.js).
+  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+  const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const { every, dusting, heavy, ease, burstRate, rate, hushRate, hushAfter } = SNOW_SPARKLE;
+    const two = (2 * every).toFixed(1);
+    expect(draftCase('S18')).toContain(`const lv = lt < ${every} ? 0 : lt < ${two} ? ${dusting} * smooth((lt - ${every}) / ${ease}) : lerp(${dusting}, ${heavy}, smooth((lt - ${two}) / ${ease}));`);
+    expect(draftCase('S18')).toContain(`snow: { level: lv, burst: hit(lt, ${every}, ${burstRate}) + hit(lt, ${two}, ${burstRate}), rate: lt < ${hushAfter} ? ${rate} : ${hushRate} }`);
+    expect(draftCasesWith('snow')).toEqual(['S18']);
+    expect(onDraftSeconds('S18')).toBe(true);
+    // The dusting, the heavy snow and the hush are the cut's own second, third and fourth cues.
+    expect(s18.cues.map((c) => (c.frame - s18.startFrame) / fps)).toEqual([0, every, 2 * every, hushAfter]);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on every frame of S18, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      if (f >= s18.startFrame && f < s18.endFrame) {
+        // The draft's own sums, word for word, by the seconds into the shot.
+        const lt = (f - s18.startFrame) / fps;
+        const lv = lt < 0.5 ? 0 : lt < 1.0 ? 0.45 * smoothstep((lt - 0.5) / 0.1) : lerp(0.45, 1, smoothstep((lt - 1.0) / 0.1));
+        expect(fx.snowLevel, `frame ${f}`).toBeCloseTo(lv, 12);
+        expect(fx.snowBurst, `frame ${f}`).toBeCloseTo(hit(lt, 0.5, 5) + hit(lt, 1.0, 5), 12);
+        expect(fx.snowRate, `frame ${f}`).toBe(lt < 1.5 ? 1 : 0.3);
+      } else {
+        expect([fx.snowLevel, fx.snowBurst, fx.snowRate], `frame ${f}`).toEqual([0, 0, 0]);
+      }
+    }
+  });
+
+  it('lands the dusting and the heavy snow on their cuts, each with a burst, and slows for the hush', () => {
+    const at = (n: number) => lookAt(s18.startFrame + n).fx;
+    // Bare for the first half second (frames 0 to 14 of the shot), and still bare on the dusting's own cut, frame 15.
+    for (let n = 0; n <= 15; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBe(0);
+    for (let n = 0; n < 15; n += 1) expect(at(n).snowBurst, `frame ${n}`).toBe(0);
+    // The dusting is down a tenth of a second on, 3 frames, and holds to the heavy snow's cut, frame 30.
+    for (let n = 18; n <= 30; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBeCloseTo(0.45, 12);
+    // The heavy snow is down 3 frames on and holds to the shot's end.
+    for (let n = 33; n < s18.frames; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBeCloseTo(1, 12);
+    // The bursts: 1 on frame 15; on frame 30 the first has died for half a second at rate 5, and the second is 1.
+    expect(at(15).snowBurst).toBeCloseTo(1, 12);
+    expect(at(30).snowBurst).toBeCloseTo(1 + Math.exp(-0.5 * 5), 12);
+    for (let n = 31; n < s18.frames; n += 1) expect(at(n).snowBurst, `frame ${n}`).toBeLessThan(at(n - 1).snowBurst);
+    // The hush: the shimmer slows on the last beat, 1.5 s in, frame 45.
+    expect(at(44).snowRate).toBe(1);
+    expect(at(45).snowRate).toBe(0.3);
   });
 });
 

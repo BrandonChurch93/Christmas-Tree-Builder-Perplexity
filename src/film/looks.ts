@@ -191,6 +191,15 @@ export interface LookFx {
    * by the stove's own flicker and draws it only while the stove is in the frame; those are the drawing's.
    */
   stove: number;
+  /**
+   * S18, the sparkle of the snow on the needles: how much snow lies, 0 bare to 1 heavy, eased in as each level
+   * lands (the draft's `fx.snow.level`). The draft sparkles only the snow that has landed.
+   */
+  snowLevel: number;
+  /** S18, the burst of sparkle as each level of snow lands: 1 on the cut, dying away (the draft's `fx.snow.burst`). */
+  snowBurst: number;
+  /** S18, how fast the sparkle shimmers: 1, and slow for the hush on the last beat (the draft's `fx.snow.rate`). */
+  snowRate: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -316,6 +325,13 @@ export const BULB_STAR = {
 
 /** The cabin's stove flaring through the lens, as the approved draft has it (film.js, `stove:`): its strength in the one shot that has it. */
 export const STOVE = { S17: 0.8 } as const;
+
+/**
+ * S18, the sparkle of the snow, as the approved draft has it (film.js, `snow:` in case 'S18'): a level `every`
+ * half second, bare, then `dusting`, then `heavy`, each eased in over `ease` seconds with a burst of sparkle
+ * dying at `burstRate`; the shimmer runs at `rate` and at `hushRate` from `hushAfter` seconds into the shot.
+ */
+export const SNOW_SPARKLE = { every: 0.5, dusting: 0.45, heavy: 1, ease: 0.1, burstRate: 5, rate: 1, hushRate: 0.3, hushAfter: 1.5 } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -481,7 +497,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -778,6 +794,13 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     }
     // The cabin's stove through the lens (STOVE).
     if (shot.code === 'S17') look.fx.stove = STOVE.S17;
+    // The sparkle of the snow in S18 (SNOW_SPARKLE).
+    if (shot.code === 'S18') {
+      const { every, dusting, heavy, ease, burstRate, rate, hushRate, hushAfter } = SNOW_SPARKLE;
+      look.fx.snowLevel = local < every ? 0 : local < 2 * every ? dusting * smooth((local - every) / ease) : dusting + (heavy - dusting) * smooth((local - 2 * every) / ease);
+      look.fx.snowBurst = hitAt(every, burstRate) + hitAt(2 * every, burstRate);
+      look.fx.snowRate = local < hushAfter ? rate : hushRate;
+    }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
     if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
