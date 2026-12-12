@@ -1,5 +1,10 @@
 // The outline of the real Fraser fir, measured on the grown tree itself: how wide the crown is at three heights
-// and where its lower edge stands, against the approved picture of the tree (references/approved/T1.jpg).
+// and where its lower edge stands. A guard on the grown tree. Its three widths are the reach of the form kept on
+// Dec 12, 2026: the form whose picture, read beside the approved picture of the tree (references/approved/T1.jpg)
+// by npm run look:crown -- --tops, stands at the approved tree's own width in every fifth. They are the mean of
+// that form's readings at 6 ft and 7.5 ft. The picture reads the same crown narrower than this measure does (it
+// reads rows from one side; this reads the shoots' ends all round, nearly the farthest), so these numbers are not
+// the approved picture's own. The lower edge is the approved picture's.
 import { afterAll, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import * as exact from '../src/core/exact';
@@ -7,8 +12,8 @@ import { lookSettings, setLook } from '../src/core/lookSettings';
 import { drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
-/** The approved tree: width at 30, 50 and 70 percent of the crown as shares of the crown's height, and the lower edge as a share of the tree's height. */
-const APPROVED = { widths: [0.5, 0.35, 0.26], lowerEdge: 0.118 } as const;
+/** The kept form: width at 30, 50 and 70 percent of the crown as shares of the crown's height, and the approved tree's lower edge as a share of the tree's height. */
+const APPROVED = { widths: [0.52, 0.39, 0.32], lowerEdge: 0.118 } as const;
 
 /** The crown of a grown tree as the picture measure reads it: twig ends, each a needle's reach further out. */
 function crownOf(feet: number): { widths: number[]; lowerEdge: number } {
