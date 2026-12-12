@@ -313,12 +313,28 @@ export const lookSettings = {
      * box blocks, how many boxes a line skips before it counts twigs (a twig does not shade itself), and the
      * blocking past which a line is taken as dark.
      */
-    shade: { cell: 0.05, block: 13, clear: 1, deep: 6 },
+    shade: { cell: 0.05, block: 19, clear: 1, deep: 6 },
+    /**
+     * The shade by depth into the crown, on top of the crown's own shadow: the light left on a twig deep inside,
+     * and between how many metres in from the outline at its height it falls to that. It makes the hollows
+     * between the whorls dark where the crown is wide and leaves the narrow top open, as on T1.
+     */
+    deepShade: { least: 1, from: 0.04, to: 0.2 },
     /**
      * The sheen on the glossy upper side of a needle: how strong the broad shine from a light is, and how much of
-     * the sky above the upper side mirrors at a low angle.
+     * the sky above the upper side mirrors at a low angle; and how strongly a lamp shines off the upper side when the
+     * needle is seen low along it, as a tree is seen from beside it.
      */
-    sheen: { light: 0.02, sky: 0.03 },
+    sheen: { light: 0.02, sky: 0.03, low: 0 },
+    /**
+     * The silver under sides a brush shows from low beside it: the share of its needles that sweep up on the near
+     * side and show their under side, and how far they turn up (degrees). They are pale where a shoot turns them
+     * to a lamp: at the rising shoots of the top and the upturned tips, as on T1. One shoot is twisted to show
+     * more of them than the next: few is the power by which a few shoots show far more than the rest, least the
+     * share of the full amount that every shoot shows. They show most toward a shoot's tip: foot is the share
+     * shown at its foot.
+     */
+    silver: { share: 2.4, turn: 50, few: 3, least: 0, foot: 0 },
     /** A flat needle seen edge on still shows this share of its width: its thickness. */
     edgeOn: 0.45,
   },
