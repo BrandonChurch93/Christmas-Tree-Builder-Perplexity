@@ -96,6 +96,11 @@ export interface FilmLook {
 export interface LookRoomLight {
   /** The shafts of light through the window, the moon's: 1 as the room has them, 0 out (the draft's `st.shaft`). */
   shafts: number;
+  /**
+   * How hard the tree's light lands on the walls and the floor: 1 as the room has it, more on a pulse (the draft's
+   * `st.spill`). The draft lands it on its room times 0.7 and 0.3 of its bulbs' own boost; that is the drawing's.
+   */
+  spill: number;
 }
 
 /** The named values of the light over the picture. Each is the approved Film Draft 02's own (its film.js, `st.fx`). */
@@ -352,6 +357,34 @@ export const SNOW_SPARKLE = { every: 0.5, dusting: 0.45, heavy: 1, ease: 0.1, bu
  */
 export const SHAFTS = { by: { S02: 1.3, S11: 1.2, S12: 1.2, S17: 1.4, S18: 1.3, S20: 1.6 }, s19From: 1.1, s19To: 1.6 } as const;
 
+/**
+ * How hard the tree's light lands on the room, as the approved draft has it (film.js, `st.spill`): for each shot
+ * that sets it a `base` and what a pulse adds (`more`), the pulse dying at `rate` a second; 1 on every shot not
+ * named. S03: the pulse as every bulb comes on, on bar `bar`. S05: a pulse on each colour, one `every` half
+ * second. S07: a pulse as each group of ornaments lands, one `every` quarter second and, from bar `fastBar`, one
+ * `everyFast` eighth, dying at `rateFast`. S08: a pulse on the shot's first frame and one `second` seconds in.
+ * S09: the pulse as the star lights, on bar `bar` beat `beat`. S10: the surge of the riser (RISER). S11: `drop` on
+ * the drop dying at `dropRate`, and `pulse` times the beat's pulse of BURST. S12: a pulse on every beat. S13: a
+ * pulse on each theme, one a second. S14: a pulse `after` seconds into the second and the third tree, as its
+ * lights are back up. S17: a pulse `after` seconds in. S19: from `from` to `to` as the lamps go down (LAMPS_DOWN),
+ * times the breath (BREATH). S20: `base` times the breath.
+ */
+export const SPILL = {
+  S03: { base: 1.15, more: 1, rate: 4.5, bar: 6 },
+  S05: { base: 1.3, more: 0.8, rate: 7, every: 0.5 },
+  S07: { base: 1.1, more: 0.45, rate: 9, every: 0.25, fastBar: 12, everyFast: 0.125, rateFast: 14 },
+  S08: { base: 1.1, more: 0.4, rate: 6, second: 1 },
+  S09: { base: 1.1, more: 1.1, rate: 4.5, bar: 14, beat: 3 },
+  S10: { base: 1.1, more: 0.9 },
+  S11: { base: 1.25, drop: 1.7, dropRate: 3.5, pulse: 1.4 },
+  S12: { base: 1.3, more: 0.6, rate: 7 },
+  S13: { base: 1.3, more: 1, rate: 6 },
+  S14: { base: 1.3, more: 0.8, rate: 6, after: 0.5 },
+  S17: { base: 1.5, more: 0.8, rate: 4, after: 0.2 },
+  S19: { from: 1.1, to: 1.45 },
+  S20: { base: 1.45 },
+} as const;
+
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
 
@@ -516,7 +549,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    roomLight: { shafts: 1 },
+    roomLight: { shafts: 1, spill: 1 },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -826,6 +859,38 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     if (shafts !== undefined) look.roomLight.shafts = shafts;
     if (shot.code === 'S19') look.roomLight.shafts = SHAFTS.s19From + (SHAFTS.s19To - SHAFTS.s19From) * lampsDown;
     if (shot.code === 'S10') look.roomLight.shafts = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+    // How hard the tree's light lands on the room (SPILL), by the draft's own sum for each shot.
+    {
+      const P = SPILL;
+      /** A pulse that starts at a second of the film and dies at a rate (the draft's `hit`, on its `t`). */
+      const since = (after: number, rate: number): number => (now < after - 1e-9 ? 0 : exact.exp(-(now - after) * rate));
+      /** S13 and S14: which of the four themes or trees, one a second. */
+      const part = Math.min(3, Math.floor(local));
+      let spill: number | null = null;
+      switch (shot.code) {
+        case 'S03': spill = P.S03.base + P.S03.more * since(barBeat(P.S03.bar, 1), P.S03.rate); break;
+        case 'S05': spill = P.S05.base + P.S05.more * exact.exp(-(local - Math.min(3, Math.floor(local / P.S05.every)) * P.S05.every) * P.S05.rate); break;
+        case 'S07': {
+          const start = shot.startFrame / fps;
+          const fast = barBeat(P.S07.fastBar, 1);
+          const last = now < fast ? start + Math.floor((now - start) / P.S07.every) * P.S07.every : fast + Math.floor((now - fast) / P.S07.everyFast) * P.S07.everyFast;
+          spill = P.S07.base + P.S07.more * exact.exp(-(now - last) * (now < fast ? P.S07.rate : P.S07.rateFast));
+          break;
+        }
+        case 'S08': spill = P.S08.base + P.S08.more * (hitAt(0, P.S08.rate) + hitAt(P.S08.second, P.S08.rate)); break;
+        case 'S09': { const lit = now - barBeat(P.S09.bar, P.S09.beat); spill = P.S09.base + P.S09.more * (lit < 0 ? 0 : exact.exp(-lit * P.S09.rate)); break; }
+        case 'S10': { const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds); spill = P.S10.base + P.S10.more * rise * rise; break; }
+        case 'S11': spill = P.S11.base + P.S11.drop * exact.exp(-local * P.S11.dropRate) + P.S11.pulse * beatPulse; break;
+        case 'S12': spill = P.S12.base + P.S12.more * exact.exp(-((local / beat + 1e-6) % 1) * beat * P.S12.rate); break;
+        case 'S13': spill = P.S13.base + P.S13.more * exact.exp(-(local - part) * P.S13.rate); break;
+        case 'S14': { const into = local - part; spill = P.S14.base + P.S14.more * (part > 0 && part < 3 && into >= P.S14.after - 1e-9 ? exact.exp(-(into - P.S14.after) * P.S14.rate) : 0); break; }
+        case 'S17': spill = P.S17.base + P.S17.more * hitAt(P.S17.after, P.S17.rate); break;
+        case 'S19': spill = (P.S19.from + (P.S19.to - P.S19.from) * lampsDown) * breath; break;
+        case 'S20': spill = P.S20.base * breath; break;
+        default: break;
+      }
+      if (spill !== null) look.roomLight.spill = spill;
+    }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
     if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
