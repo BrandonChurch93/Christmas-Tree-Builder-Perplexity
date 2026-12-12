@@ -70,7 +70,7 @@ export const lookSettings = {
      * length); stem is the tan of a young stem on a far shoot and stemShows how much of it shows.
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.3, tilt: 0.25, between: 3, silver: 0.7, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.45, tilt: 0.4, reach: [-0.25, 0.15], liftSway: 20, whorl: 0.6, roll: 25, betweenAt: [0.1, 0.9], foot: { below: 0.15, longer: 0.1, down: 5, edge: 0.15 }, between: 5, silver: 0.7, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
     forked: true,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
