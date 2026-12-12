@@ -237,6 +237,14 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 #photo .cap{position:absolute;left:calc(var(--gx,5.5rem) + 1.5rem);bottom:calc(100% - var(--gy,5.5rem) - var(--gh,0px) + 1.25rem);max-width:calc(var(--gw,100%) - 3rem);display:flex;flex-direction:column;gap:.3rem;text-shadow:0 1px .75rem rgba(0,0,0,.8)}
 /* The name keeps clear of the tree and its base: it takes the left third of the guide and shrinks with a small guide.
    In a square or tall guide the base fills the foot, so the name stands at the head, beside the tip (mount.ts, drawGuide). */
+/* In the frame the approved pictures show (mount.ts, placeCap) the name stands where they have it, by the window. */
+#app #photo[data-cap-at="window"]:not([data-cap="head"]) .cap{left:7rem;bottom:calc(9rem - var(--cap-down,0px));max-width:none}
+#app #photo[data-cap-at="window"]:not([data-cap="head"]) .cap b{font-size:2rem}
+#app #photo[data-cap-at="window"]:not([data-cap="head"]) .cap span{font-size:.75rem}
+#app[data-layout="compact"] #photo[data-cap-at="window"]:not([data-cap="head"]) .cap{left:5.25rem;bottom:calc(8.6rem - var(--cap-down,0px))}
+#app[data-layout="compact"] #photo[data-cap-at="window"]:not([data-cap="head"]) .cap b{font-size:1.625rem}
+#app[data-layout="sheet"] #photo[data-cap-at="window"]:not([data-cap="head"]) .cap{left:2rem;right:2rem;bottom:calc(9.4rem - var(--cap-down,0px))}
+#app[data-layout="sheet"] #photo[data-cap-at="window"]:not([data-cap="head"]) .cap b{font-size:1.625rem}
 #app #photo[data-cap="head"] .cap{max-width:calc(var(--gw,100%) * .36)}
 #app #photo[data-cap="head"] .cap{bottom:auto;top:calc(var(--gy,5.5rem) + 1.25rem)}
 #app[data-layout="sheet"] #photo[data-cap="head"] .cap{top:calc(var(--gy,4.75rem) + .9rem)}
@@ -369,6 +377,12 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 [data-layout="sheet"] .chip{flex:none;padding:0 1rem;height:2rem}
 [data-layout="sheet"] .tiles{display:flex;gap:.625rem;overflow-x:auto;scrollbar-width:none;padding:0 1rem;margin-top:.6rem}
 [data-layout="sheet"] .tiles::-webkit-scrollbar{display:none}
+/* The sheet blurs what lies behind it. With the blur on the sheet itself, at the large tile size a browser was seen to
+   let hard shapes through behind the heading once a look was pressed or the row was scrolled. So the glass and its
+   blur are a layer of their own under the sheet's content, and nothing the sheet holds is drawn into the blur.
+   Containment on the row, the tile or the sheet did not cure it, and the content on its own layer only at times. */
+[data-layout="sheet"] #panel{-webkit-backdrop-filter:none;backdrop-filter:none;background:none}
+[data-layout="sheet"] #panel::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,var(--glass-a),var(--glass-b));-webkit-backdrop-filter:blur(1.75rem) saturate(1.25);backdrop-filter:blur(1.75rem) saturate(1.25)}
 [data-layout="sheet"] .tiles{--tw:5.75rem}
 [data-layout="sheet"] .tile{flex:none;width:calc(var(--tw) * var(--k,1))}
 [data-layout="sheet"] .tile .nm{margin-top:.32rem}
@@ -562,6 +576,12 @@ label.tile{display:block;position:relative}
 .over-row button.quiet svg{width:1.0625rem;height:1.0625rem}
 /* On the phone the six looks fill the sheet's body as the approved page draws them, and Start over is the row under
    them: it takes no height from the tiles and is reached by scrolling the body. */
+/* On the upright tablet the previews keep the sheet's height: Start over is the last item of their row. */
+.over-tile{display:none}
+[data-layout="sheet"][data-size="tablet"] .over-row{display:none}
+[data-layout="sheet"][data-size="tablet"] .tiles.looks .over-tile{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;width:9rem;border-radius:.5rem;border:1px solid var(--line);color:var(--ink-2);font-size:.875rem;letter-spacing:.02em}
+[data-layout="sheet"][data-size="tablet"] .tiles.looks .over-tile:hover{color:var(--ink);background:rgba(244,236,221,.06)}
+[data-layout="sheet"][data-size="tablet"] .tiles.looks .over-tile svg{width:1.25rem;height:1.25rem}
 [data-layout="sheet"][data-size="phone"] .over-row{height:3.75rem;margin-bottom:-3.75rem;box-sizing:border-box}
 
 /* The film (src/ui/film.ts). The interface is laid out in its own window and scaled to the capture; nothing moves by
