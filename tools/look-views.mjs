@@ -226,6 +226,15 @@ export const SHOOT_HAND_VIEWS = ['above', 'tip'].flatMap((lamp) => [['level', 0,
   { id: `shoot-${lamp}-${lens}-hand${k + 1}-${make}`, shoot: true, scene: true, hand: h.at, size: [h.rows * 2, h.rows], study: `shoot.${lamp}.${make}`, camera: cam([0, y, z], [0, 0, 0], 10), note: `${make === 'far' ? 'a far shoot' : `${make} needles`} where a needle is ${h.at} points wide, the lens ${lens}` }
 )))));
 
+/**
+ * The bare tree in the room through the hero lens, at both heights, turned on its stand by nothing, by a tenth of a
+ * degree and by one degree (asked for with --only motion): look:crown -- --motion reads how far the crown's places
+ * change from one to the next, which is what shimmers when the tree turns.
+ */
+export const MOTION_VIEWS = [[6, '6'], [7.5, '75']].flatMap(([heightFt, name]) => [[0, '0'], [0.1, 'tenth'], [1, '1']].map(([turn, by]) => (
+  { id: `turn-${name}-${by}`, size: [1920, 1080], design: { ...BARE, heightFt }, show: { turn }, heightFt, turn, note: `the bare ${heightFt} ft tree in the room, the hero lens, turned ${turn} degrees` }
+)));
+
 /** The parts of the needles' light, each drawn by itself on both trees (asked for with --only terms): look:crown reads them. */
 export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap((t) => [
   { id: `tree-${t}`, key: 'T1', size: [896, 1200], study: `tree.only.${t}`, note: `6 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
@@ -302,7 +311,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('shoot-hand') ? SHOOT_HAND_VIEWS : only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
+  const wanted = only?.includes('motion') ? MOTION_VIEWS : only?.includes('shoot-hand') ? SHOOT_HAND_VIEWS : only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
     const first = await firstBallCamera(arg('look', 'fraser'));
     const found = first.found;
