@@ -2,7 +2,8 @@
 // npm run look:time -- [--look fraser]
 // Times what a change of tree costs a visitor with the look switched on: the first picture after the height or the
 // species changes, beside the next picture of the same tree, which has nothing left to build. The difference is the
-// build. In Node it times the growing, the sprays and the crown's own shade apart, so the shade's share is known.
+// build. In Node it times the growing, the sprays and the crown's own shade apart, so the shade's share is known,
+// and the far shoot's pictures with the counts of its faces, which are made once for a seed.
 // One browser. Prints milliseconds; writes nothing.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,6 +35,19 @@ await withModules(async (load) => {
     }
     return [best, got];
   };
+  // The far shoot's pictures and the counts of its faces are made once for a seed and kept: three other seeds, the
+  // least kept, and the bytes of every array that stays held.
+  const { shootPicture, shootLean, shootSideFacings } = await load('/src/world/tree/twig.ts');
+  const bytesOf = (v) => (ArrayBuffer.isView(v) ? v.byteLength : Array.isArray(v) ? v.reduce((n, q) => n + bytesOf(q), 0) : v && typeof v === 'object' ? Object.values(v).reduce((n, q) => n + bytesOf(q), 0) : typeof v === 'number' ? 8 : 0);
+  let pictures = Infinity;
+  let held = 0;
+  for (let i = 1; i <= 3; i += 1) {
+    const t = performance.now();
+    const made = [shootPicture(config.seed + i), shootLean(config.seed + i), shootSideFacings(config.seed + i)];
+    pictures = Math.min(pictures, performance.now() - t);
+    held = bytesOf(made);
+  }
+  console.log(`Node  far shoot's pictures and counts, once for a seed: ${pictures.toFixed(1)} ms, ${held} bytes held`);
   for (const feet of [6, 7.5]) {
     const [grow, tree] = least(() => growTree('fraser', feet, config.seed));
     const [sprays, twigs] = least(() => drawnTwigs(tree));

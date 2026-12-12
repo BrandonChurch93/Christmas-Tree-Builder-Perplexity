@@ -183,6 +183,21 @@ export const SHOOT_LEVEL_TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sk
   return { ...v, id: `shoot-${lamp}-${lens}-${t}-${make}-${size}`, lamp, study: `${v.study}.only.${t}`, note: `${v.note}, the ${t} alone` };
 }));
 
+/**
+ * The same shoot from the two ends, as the tree's lens sees a shoot that points toward it or away from it (asked for
+ * with --only shoot-round, and its parts with --only shoot-round-terms, a lamp's name beside it as above): the lens
+ * level, 30 degrees off the shoot's line, past its tip and behind its foot, on the side the level lens stands on
+ * (front) and on the other (back). look:nearfar -- --shoot reads them with the rest.
+ */
+export const SHOOT_ROUND_VIEWS = ['above', 'tip'].flatMap((lamp) => [['tipfront', 0.6062, 0.35], ['tipback', 0.6062, -0.35], ['footfront', -0.6062, 0.35], ['footback', -0.6062, -0.35]].flatMap(([lens, x, z]) => [
+  { id: `shoot-${lamp}-${lens}-far-45`, shoot: true, scene: true, size: [96, 48], study: `shoot.${lamp}.far`, camera: cam([x, 0, z], [0, 0, 0], 10), note: `a far shoot, 45 points long, the lens ${lens}` },
+  { id: `shoot-${lamp}-${lens}-near-360`, shoot: true, scene: true, size: [768, 384], study: `shoot.${lamp}.near`, camera: cam([x, 0, z], [0, 0, 0], 10), note: `real needles at 8 times 45 points, the lens ${lens}` },
+]));
+export const SHOOT_ROUND_TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky', 'faces'].flatMap((t) => SHOOT_ROUND_VIEWS.map((v) => {
+  const [, lamp, lens, make, size] = v.id.split('-');
+  return { ...v, id: `shoot-${lamp}-${lens}-${t}-${make}-${size}`, lamp, study: `${v.study}.only.${t}`, note: `${v.note}, the ${t} alone` };
+}));
+
 /** The parts of the needles' light, each drawn by itself on both trees (asked for with --only terms): look:crown reads them. */
 export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap((t) => [
   { id: `tree-${t}`, key: 'T1', size: [896, 1200], study: `tree.only.${t}`, note: `6 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
@@ -204,7 +219,8 @@ export const NEAR_TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].fla
  * The faces of the needles in two flat colours (asked for with --only faces): the upper face red, the banded under
  * face blue, wood green, with no lamp in it. look:sides -- --drawn counts them, so a needle hidden behind another
  * is not counted. One shoot alone from beside it, level and from 10 degrees under; the lens of m1 on the 7.5 ft
- * tree; the spray from above; the whole tree at both heights.
+ * tree; the spray from above; the whole tree at both heights. Names beside faces draw only those
+ * (--only faces,faces-tree-near).
  */
 export const FACE_VIEWS = [
   { id: 'faces-beside', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, 0, 0.3], [0, 0, 0], 24), note: 'one shoot from beside it, the lens level with it' },
@@ -220,6 +236,9 @@ export const FACE_VIEWS = [
   { id: 'faces-far-mid', size: [448, 250], study: 'tree.only.faces', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: 'the lens of far-mid: every shoot a far shoot' },
   { id: 'faces-tree', size: [896, 1200], study: 'tree.only.faces', note: 'the whole 6 ft tree at the lens of the tree view' },
   { id: 'faces-tree-tall', size: [896, 1200], study: 'tree.tall.only.faces', note: 'the whole 7.5 ft tree at the lens of the tree view' },
+  // The same two with every shoot drawn with its real needles: look:sides -- --split reads them beside tree-near.
+  { id: 'faces-tree-near', size: [896, 1200], study: 'tree.near.only.faces', note: 'the whole 6 ft tree in real needles at the lens of the tree view' },
+  { id: 'faces-tree-tall-near', size: [896, 1200], study: 'tree.tall.near.only.faces', note: 'the whole 7.5 ft tree in real needles at the lens of the tree view' },
 ];
 
 export function staleDist() {
@@ -251,7 +270,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
+  const wanted = only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
     const first = await firstBallCamera(arg('look', 'fraser'));
     const found = first.found;

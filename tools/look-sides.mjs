@@ -24,6 +24,13 @@
 // them. Each place counts by its blue over its red and blue; the edge of a needle against the ground counts by
 // how much of the place it fills.
 // npm run look:views -- --only faces, then npm run look:sides -- --drawn
+// --split [--view tree-near] tells which face the lamp side of the tree shows and which face its light comes off:
+// the whole picture, the body's light alone and the faces in flat colours, all in real needles at one lens
+// (npm run look:views -- --only tree-near; -- --only near-terms,tree-near-body; -- --only faces,faces-tree-near).
+// By brightness of the whole picture (all, darkest quarter, middle tenth, brightest quarter, brightest twentieth):
+// the banded face's share of the faces seen, the body's green light by the face it comes off with each face's
+// colour, and the colour of the places that are nine tenths one face.
+// npm run look:sides -- --split [--view tree-tall-near]
 // --m1 reads the approved close view (references/approved/M1.jpg, 2752 by 1536) at the places the band's tone and
 // the upper face's tone were taken by hand: six places on bands, two on upper faces, each the mean of three rows.
 // npm run look:sides -- --m1
@@ -38,6 +45,98 @@ const arg = (name, fallback) => {
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
 const feet = Number(arg('feet', '6'));
 const far = feet / 6;
+
+if (process.argv.includes('--split')) {
+  // Which face of the needles the lamp side of the tree shows, and which face its light comes from. Three pictures
+  // of one lens and size: the whole (tree-near), the body's light alone (tree-near-body) and the faces in flat
+  // colours (faces-tree-near). The places are the crown's places in the lamp side box of look:crown's colour line.
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const view = arg('view', 'tree-near');
+  const files = [`${view}.png`, `${view}-body.png`, `faces-${view}.png`].map((f) => join(root, 'out', 'work', 'look', 'views', f));
+  const missing = files.find((f) => !existsSync(f));
+  if (missing) { console.error(`look:sides --split: no picture at ${missing.slice(root.length + 1)} (npm run look:views -- --only ${view}; -- --only near-terms,${view}-body; -- --only faces,faces-${view})`); process.exit(1); }
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const lines = await page.evaluate(async ({ srcs, view }) => {
+      const load = async (src) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0);
+        return { w: img.width, h: img.height, d: g.getImageData(0, 0, img.width, img.height).data };
+      };
+      const [whole, body, faces] = await Promise.all(srcs.map(load));
+      if (whole.w !== body.w || whole.w !== faces.w || whole.h !== body.h || whole.h !== faces.h) return ['split: the three pictures are not of one size'];
+      const W = whole.w;
+      const H = whole.h;
+      const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      // The compare picture sets ours 794 wide from 802 across and 28 down: the box of look:crown's colour line there.
+      const kx = W / 794;
+      const ky = H / Math.round((794 * H) / W);
+      const [x0, x1] = [1030, 1130].map((x) => Math.round((x - 802) * kx));
+      const [y0, y1] = [380, 700].map((y) => Math.round((y - 28) * ky));
+      const paper = [];
+      for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = Math.round(6 * kx); x < Math.round(40 * kx); x += 2) { const o = (y * W + x) * 4; paper.push(whole.d[o + 1] - whole.d[o + 2]); }
+      paper.sort((a, b) => a - b);
+      const paperGreen = paper[Math.floor(paper.length / 2)];
+      let top = 0;
+      for (let o = 0; o < faces.d.length; o += 4) top = Math.max(top, lin(faces.d[o]) - lin(faces.d[o + 1]), lin(faces.d[o + 2]) - lin(faces.d[o + 1]));
+      const list = [];
+      for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) {
+        const o = (y * W + x) * 4;
+        const p = [whole.d[o], whole.d[o + 1], whole.d[o + 2]];
+        if (!(p[1] - p[2] > paperGreen + 5 && (p[0] + p[1] + p[2]) / 3 > 26)) continue;
+        const g = lin(faces.d[o + 1]);
+        const upper = Math.max(0, lin(faces.d[o]) - g) / top;
+        const banded = Math.max(0, lin(faces.d[o + 2]) - g) / top;
+        list.push({ tone: 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2], p, upper, banded, body: [lin(body.d[o]), lin(body.d[o + 1]), lin(body.d[o + 2])] });
+      }
+      list.sort((a, b) => a.tone - b.tone);
+      const out = [`split ${view}: ${list.length} places of crown in the lamp side box (${x0} to ${x1} across, ${y0} to ${y1} down, of ${W} by ${H})`];
+      const tell = (name, set) => {
+        let upper = 0;
+        let banded = 0;
+        const colour = [0, 0, 0];
+        const light = { upper: [0, 0, 0], banded: [0, 0, 0], other: [0, 0, 0] };
+        const own = { upper: [0, 0, 0, 0], banded: [0, 0, 0, 0] };
+        for (const q of set) {
+          upper += q.upper;
+          banded += q.banded;
+          const other = Math.max(0, 1 - q.upper - q.banded);
+          for (let k = 0; k < 3; k += 1) {
+            colour[k] += q.p[k];
+            light.upper[k] += q.body[k] * q.upper;
+            light.banded[k] += q.body[k] * q.banded;
+            light.other[k] += q.body[k] * other;
+          }
+          // A place that is nine tenths one face tells that face's own colour as the whole picture draws it.
+          for (const f of ['upper', 'banded']) if (q[f] >= 0.9) { for (let k = 0; k < 3; k += 1) own[f][k] += q.p[k]; own[f][3] += 1; }
+        }
+        const n = set.length;
+        const all = light.upper[1] + light.banded[1] + light.other[1];
+        const ratio = (c) => `red over green ${(c[0] / c[1]).toFixed(2)}, blue over green ${(c[2] / c[1]).toFixed(2)}`;
+        const ownOf = (f) => (own[f][3] ? `${own[f].slice(0, 3).map((v) => (v / own[f][3]).toFixed(0)).join(' ')} (${ratio(own[f])}; ${((own[f][3] / n) * 100).toFixed(1)} percent of the places)` : 'none');
+        out.push(`split ${view} ${name}: colour ${colour.map((v) => (v / n).toFixed(0)).join(' ')}; banded face ${(banded / (upper + banded)).toFixed(2)} of the needle faces seen; needles ${(((upper + banded) / n) * 100).toFixed(0)} percent of the places' area`);
+        out.push(`split ${view} ${name}: the body's green light, by the face it comes off: upper ${(light.upper[1] / all).toFixed(2)}, banded ${(light.banded[1] / all).toFixed(2)}, wood and gaps ${(light.other[1] / all).toFixed(2)}; the body's colour in linear light off the upper faces ${ratio(light.upper)}, off the banded faces ${ratio(light.banded)}`);
+        out.push(`split ${view} ${name}: places nine tenths one face, as the whole picture draws them: upper ${ownOf('upper')}; banded ${ownOf('banded')}`);
+      };
+      const part = (from, to) => list.slice(Math.floor(list.length * from), Math.max(Math.floor(list.length * from) + 1, Math.floor(list.length * to)));
+      tell('all the places', list);
+      tell('darkest quarter', part(0, 0.25));
+      tell('middle tenth', part(0.45, 0.55));
+      tell('brightest quarter', part(0.75, 1));
+      tell('brightest twentieth', part(0.95, 1));
+      return out;
+    }, { srcs: files.map((f) => 'data:image/png;base64,' + readFileSync(f).toString('base64')), view });
+    for (const line of lines) console.log(line);
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 
 if (process.argv.includes('--drawn') || process.argv.includes('--m1')) {
   const { chromium } = await import('playwright');
@@ -56,7 +155,7 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1')) {
       return [img.width, img.height];
     }, `data:image/${type};base64,` + readFileSync(file).toString('base64'));
     if (process.argv.includes('--drawn')) {
-      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-m1-over', 'faces-above', 'faces-near-lit', 'faces-far-lit', 'faces-near-mid', 'faces-far-mid', 'faces-tree', 'faces-tree-tall'];
+      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-m1-over', 'faces-above', 'faces-near-lit', 'faces-far-lit', 'faces-near-mid', 'faces-far-mid', 'faces-tree', 'faces-tree-tall', 'faces-tree-near', 'faces-tree-tall-near'];
       for (const id of ids) {
         const file = join(root, 'out', 'work', 'look', 'views', `${id}.png`);
         if (!existsSync(file)) { console.log(`drawn ${id}: not drawn (npm run look:views -- --only faces first)`); continue; }

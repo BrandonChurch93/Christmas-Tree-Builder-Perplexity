@@ -192,6 +192,9 @@ export const copy = {
     moveArmedTouch: 'Tap a branch to move it there',
     copyArmed: 'Click a branch to hang a copy',
     copyArmedTouch: 'Tap a branch to hang a copy',
+    /** Said when Move or Duplicate stops waiting because the design or the step was changed by another control. */
+    moveOff: 'Move is off.',
+    copyOff: 'Duplicate is off.',
     /** No free hang point is left where this piece fits, anywhere on the tree. */
     noRoom: 'No room left for this one. Take one off, or pick a smaller size.',
     startOverTitle: 'Start over',
