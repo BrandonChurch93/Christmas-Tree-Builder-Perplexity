@@ -73,6 +73,9 @@ export const roomSettings = {
         [0.403, 0.354, 0.25], [0.232, 0.21, 0.15], [0.366, 0.348, 0.28], [0.146, 0.126, 0.09],
       ] as readonly Rgb[],
     },
+    /** The armchair, metres: the feet's height, the seat cushion from and to, the arms' width and top, the back's
+     * depth, how round its edges are, and where along the back the throw lies (from and to). */
+    armchair: { foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
     /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
     curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
