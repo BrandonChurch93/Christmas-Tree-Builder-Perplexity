@@ -65,11 +65,12 @@ export const lookSettings = {
      * A limb that forks at each year's node, as T1's do: the leader goes on and two side shoots leave, each year's
      * growth one straight stiff shoot turned a little up. The fields are told in the species rule (grow.ts).
      * between is how many limbs stand between one whorl and the next on a tree that forks.
+     * silver is the share of the far shoots' silver a forked tree keeps: its shoots are seen broader.
      * needles is how much of a full shoot's needle size a short shoot keeps (1 all of it, 0 it shrinks with its
      * length); stem is the tan of a young stem on a far shoot and stemShows how much of it shows.
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, between: 3, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.3, tilt: 0.25, between: 3, silver: 0.7, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
     forked: false,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [

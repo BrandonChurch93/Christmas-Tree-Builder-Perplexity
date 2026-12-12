@@ -113,9 +113,10 @@ export interface SpeciesRule {
    * growth of a limb in metres; years the fewest and the most a limb shows; angle the side shoots' angle off the
    * leader in degrees and sway how far it varies; lead and side the length of the next leader and of a side shoot
    * as shares of the shoot before; least the shortest shoot that still forks; up how much each new shoot turns up;
-   * green how many years a shoot keeps its needles (older growth is bare wood); deep the most years a side shoot goes on.
+   * green how many years a shoot keeps its needles (older growth is bare wood); deep the most years a side shoot goes on;
+   * spread how far a side shoot leaves the flat of its limb, up or down; tilt how much higher or lower a limb's tip ends than its whorl's, as a share of its length.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -255,7 +256,8 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     if (age > forks.green) return;
     lists.twig(a, d, exact.hypot(d[0], d[1], d[2]));
     for (let h = 0; h < places; h += 1) {
-      const w = (h + 0.5) / places;
+      // Under a shoot with no wood of its own a thing hangs nearer the node, where the limb is.
+      const w = ((h + 0.5) / places) * (wood > 0 ? 1 : 0.7);
       lists.twigHooks.push(lerp(a[0], b[0], w), lerp(a[1], b[1], w) - HANG_DROP, lerp(a[2], b[2], w));
     }
   };
@@ -268,7 +270,9 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
       const angle = (forks.angle + rule.jitter * rng.range(-forks.sway, forks.sway)) * RAD;
       const c = exact.cos(angle);
       const s = exact.sin(angle) * hand;
-      grow(b, turnedUp(unit([dir[0] * c + flat[0] * s, dir[1], dir[2] * c + flat[2] * s]), left), len * forks.side * (1 + rule.jitter * rng.range(-0.15, 0.15)), left);
+      // A side shoot leaves a little above or below the flat of its limb, so a limb is not a plate.
+      const off = forks.spread * rule.jitter * rng.range(-1, 1);
+      grow(b, turnedUp(unit([dir[0] * c + flat[0] * s, dir[1] + off, dir[2] * c + flat[2] * s]), left), len * forks.side * (1 + rule.jitter * rng.range(-0.15, 0.15)), left);
     }
   };
   // A shoot off a node, and what grew from its own tip in the years after.
@@ -280,9 +284,15 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     grow(b, turnedUp(dir, left - 1), len * forks.lead, left - 1);
     sides(b, dir, len, left - 1);
   };
+  // Each limb of a whorl ends a little higher or lower than the next, so a whorl is not a level ring.
+  const tilt = forks.tilt * rule.jitter * rng.range(-1, 1) * length;
+  const on = (w: number): Vec => {
+    const p = at(w);
+    return [p[0], p[1] + tilt * w, p[2]];
+  };
   for (let j = 0; j < years; j += 1) {
-    const a = at(j / years);
-    const b = at((j + 1) / years);
+    const a = on(j / years);
+    const b = on((j + 1) / years);
     shoot(a, b, lerp(thick, thick * 0.3, j / years), years - 1 - j);
     lists.hook(b);
     // A side shoot goes on growing for as many years as its node is old, up to the rule's most.
