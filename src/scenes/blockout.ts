@@ -467,6 +467,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The film: the lens opening of its camera, the lift of its bulbs above their steady glow, the frame drawn last and its title.
   let opening = 0;
   let bulbLift = 0;
+  // The film: how strongly its lit strand shines, as a share of its own light (the look's `master`); 1 in the app.
+  let bulbMaster = 1;
   // The burst of the star's own light as it lights in the film (STAR_BURST_FLOOR); nothing in the app.
   let starBurst = 0;
   // The clock the film hands the lights (its look's lightClock); null in the app, where the lights take the scene's own.
@@ -494,7 +496,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     if (room?.setTreeGlow) {
       const drawn: { count: number; shown: number; mean: THREE.Color }[] = [];
       for (const s of strands.values()) drawn.push({ count: s.bulbs.count, shown: s.bulbs.shown, mean: s.mean });
-      room.setTreeGlow(treeGlow(drawn, bulbLift, glowColour), glowColour);
+      room.setTreeGlow(treeGlow(drawn, bulbLift, glowColour) * bulbMaster, glowColour);
     }
     // The unlit tree takes the room's level, a little more while its own bulbs are on, and what the room's
     // fire, stove or colour wheel throws on it while that switch is on.
@@ -515,7 +517,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     base.part?.setLevel(floor);
     stand.part?.setLevel(floor);
     gifts.part?.setLevel(floor);
-    for (const s of strands.values()) s.bulbs.setTime(lightsClock ?? time, s.motion, 1 + bulbLift);
+    for (const s of strands.values()) s.bulbs.setTime(lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
   };
 
   // Builds what a moment draws. Each part is rebuilt only when what it is made from changes.
@@ -848,6 +850,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (f) {
         time = f.time;
         bulbLift = f.look.lift;
+        bulbMaster = Math.min(1, Math.max(0, f.look.master));
         const burst = f.look.fx.starBurst;
         starBurst = burst >= STAR_BURST_FLOOR ? burst : 0;
         lightsClock = f.look.lightClock;
@@ -868,6 +871,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       } else {
         time = t;
         bulbLift = 0;
+        bulbMaster = 1;
         starBurst = 0;
         lightsClock = null;
         dipMaterial.color.setHex(0x000000);

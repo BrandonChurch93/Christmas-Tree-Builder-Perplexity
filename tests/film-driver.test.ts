@@ -468,13 +468,24 @@ describe('the design the interface is handed in a film frame', () => {
       for (let f = s.startFrame; f < s.endFrame; f += 1) {
         const at = driver(f / fps);
         const shown = shownDesign(at);
+        // The aluminum tree of S14 carries no lit bulb, as the approved draft has it (film.js, `if (i === 3) {
+        // st.master = 0;`): no strand is drawn and the count is 0, whole, never a share.
+        if (code === 'S14' && at.design.species === 'aluminum') {
+          expect(at.look.master, `${code} frame ${f}`).toBe(0);
+          expect(at.moment.strands.length, `${code} frame ${f}`).toBe(0);
+          expect(shown.lights, `${code} frame ${f}`).toBe(0);
+          continue;
+        }
         expect(at.moment.strands.length, `${code} frame ${f}`).toBeGreaterThan(0);
         expect(shown.lights, `${code} frame ${f}`).toBe(at.design.lights);
         // The picture's strand runs up under it: frames where less than the whole strand is lit.
         if (at.moment.strands.reduce((sum, x) => sum + (x.to - x.from), 0) < 0.999) running += 1;
       }
       // On the frame of each cue the count is already that of the design the cue sets.
-      for (const cue of s.cues) expect(shownDesign(driver(cue.frame / fps)).lights, `${code} ${cue.do}`).toBe(driver(cue.frame / fps).design.lights);
+      for (const cue of s.cues) {
+        const at = driver(cue.frame / fps);
+        expect(shownDesign(at).lights, `${code} ${cue.do}`).toBe(code === 'S14' && at.design.species === 'aluminum' ? 0 : at.design.lights);
+      }
     }
     expect(running).toBeGreaterThan(10);
     // The themes of S13 do not all carry the same count, so the line does change, at once, on a cue.

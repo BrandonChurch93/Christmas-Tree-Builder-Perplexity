@@ -2392,3 +2392,155 @@ describe('the room\'s lamps', () => {
     for (let f = low + 1; f < s19.endFrame; f += 1) expect(lookAt(f).roomLight.shafts, `frame ${f}`).toBe(lookAt(low).roomLight.shafts);
   });
 });
+
+describe('the strand as it is lit', () => {
+  const tree = readFileSync(new URL('../references/drafts/film-draft-02/src/tree.js', import.meta.url), 'utf8');
+  const s03 = shot('S03');
+  const s05 = shot('S05');
+  const s10 = shot('S10');
+  const s14 = shot('S14');
+  /** How far up the string the lit part runs, whatever its colours. */
+  const top = (f: number): number => lookAt(f).strands.reduce((most, x) => Math.max(most, x.to), 0);
+  /** The line between the new colour and the old one on a frame of a swap: 0 on a string all old, 1 on one all new. */
+  const lineOf = (f: number, old: string | null): number => {
+    const strands = lookAt(f).strands;
+    if (strands.length === 2) return strands[0]!.to;
+    return strands[0]!.colour === old ? 0 : 1;
+  };
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    // The chase of S03 and the string's master, which is 1 from the first bulb's frame.
+    expect(draft).toContain(`if (t >= tb(5)) { st.master = 1; st.chase = t < tb(6) ? (t - tb(5)) / ${HEADS.chaseSeconds} * ${HEADS.chaseLead} : 1.2; }`);
+    // The draft lights a bulb where its place on the string is at or under the chase, and its first bulb's place is
+    // 0: so the first bulb is lit on the frame the chase stands at 0.
+    expect(tree).toContain('const u = i / (N - 1)');
+    expect(tree).toContain('float on = uMaster * step(aData.x, uChase);');
+    // The swap of a colour: the new one under the line, the old one above it.
+    expect(tree).toContain('vec3 base = aData.x <= uSwap ? uPal[ci] : uPal2[ci];');
+    expect(draftCase('S05')).toContain(`st.swap = i === 0 ? ${SWAP.over} : ${SWAP.over} * clamp(k / ${SWAP.s05});`);
+    expect(draftCase('S05')).toContain('st.pal2 = P5[Math.max(0, i - 1)];');
+    // S14: the lights race back up the second and the third tree; the fourth, the aluminum tree, has its master at 0.
+    expect(draftCase('S14')).toContain(`if (i > 0 && i < 3) st.chase = ${SWAP.over} * clamp(k / ${SWAP.s14});`);
+    expect(draftCase('S14')).toContain(`if (i === ${ALUMINUM_SWAP.swap}) { st.master = 0;`);
+    // S15: no bulb is lit. S16: the draft lights small points in the wheel's colour, which the timeline does not.
+    expect(draftCase('S15')).toContain(`st.palette = 'off'; st.master = 0;`);
+    expect(draftCase('S16')).toContain(`st.palette = 'wheel'; st.master = 1; st.size = 0.015; st.twinkle = ${TWINKLE.by.S16.base};`);
+    // The end of S10: the string goes out over two frames with every light.
+    expect(draftCase('S10')).toContain(`const k = clamp((lt - ${RISER.outAt} + 2 / 30 + 1e-6) / (2 / 30)); st.master = 1 - k;`);
+  });
+
+  it('S03: the first bulb on the shot\'s first frame, then the chase at the draft\'s rate, at the top 57 frames in', () => {
+    expect(s03.startFrame).toBe(config.film.landmarks.firstBulbFrame);
+    // One bulb of the string: the stand-in's smallest share, under any catalogue count of bulbs.
+    expect(top(s03.startFrame)).toBe(0.0025);
+    for (let f = s03.startFrame + 1; f < s03.endFrame; f += 1) {
+      const lt = (f - s03.startFrame) / fps;
+      // The draft's own sum, word for word, to the top of the string and no further.
+      const theirs = Math.min(1, Math.max(0.0025, f < s03.cues[1]!.frame ? (lt / 2) * 1.06 : 1.2));
+      expect(top(f), `frame ${f}`).toBeCloseTo(theirs, 12);
+    }
+    // 1.06 of the string in 2 s: the top after 2 / 1.06 s, which is 56.6 frames, so on the 57th.
+    const at = s03.startFrame + Math.ceil((2 / 1.06) * fps);
+    expect(at - s03.startFrame).toBe(57);
+    expect(top(at - 1)).toBeLessThan(1);
+    expect(top(at)).toBe(1);
+  });
+
+  it('S05: each colour after the first climbs over the one before at the draft\'s rate, at the top 8 frames in', () => {
+    for (const cue of s05.cues.slice(1)) {
+      const old = lookAt(cue.frame - 1).lightColour;
+      const now = lookAt(cue.frame).lightColour;
+      expect(now, cue.do).not.toBe(old);
+      const end = s05.cues[cue.index + 1]?.frame ?? s05.endFrame;
+      for (let f = cue.frame; f < end; f += 1) {
+        const k = (f - cue.frame) / fps;
+        // The draft's own sum, word for word.
+        const theirs = Math.min(1, 1.2 * Math.min(1, Math.max(0, k / 0.3)));
+        expect(lineOf(f, old), `frame ${f}`).toBeCloseTo(theirs, 12);
+        // The string is lit whole on every frame, in one colour or in the two.
+        expect(top(f), `frame ${f}`).toBe(1);
+        expect(lookAt(f).strands.every((x) => x.colour === now || x.colour === old), `frame ${f}`).toBe(true);
+      }
+      // 1.2 times the share of 0.3 s: the top after 0.25 s, which is 7.5 frames, so on the 8th.
+      expect(lineOf(cue.frame + 7, old), cue.do).toBeLessThan(1);
+      expect(lineOf(cue.frame + 8, old), cue.do).toBe(1);
+    }
+    // The first colour is on the whole string from the shot's first frame.
+    expect(lookAt(s05.startFrame).strands).toEqual([{ colour: lookAt(s05.startFrame).lightColour, from: 0, to: 1 }]);
+  });
+
+  it('S14: the lights race back up the second and the third tree at the draft\'s rate, and the aluminum tree has none', () => {
+    for (let f = s14.startFrame; f < s14.endFrame; f += 1) {
+      const lt = (f - s14.startFrame) / fps;
+      const i = Math.min(3, Math.floor(lt + 1e-9));
+      const k = lt - i;
+      if (i === 3) {
+        // The draft's master is 0: no strand, and the look's master with it.
+        expect(lookAt(f).species, `frame ${f}`).toBe('aluminum');
+        expect(lookAt(f).strands, `frame ${f}`).toEqual([]);
+        expect(lookAt(f).master, `frame ${f}`).toBe(0);
+        continue;
+      }
+      expect(lookAt(f).master, `frame ${f}`).toBe(1);
+      // The draft's own sum, word for word; the first bulb is lit on the swap's frame, where the sum is 0.
+      const theirs = i === 0 ? 1 : Math.min(1, Math.max(0.0025, 1.2 * Math.min(1, Math.max(0, k / 0.5))));
+      expect(top(f), `frame ${f}`).toBeCloseTo(theirs, 12);
+      expect(lookAt(f).strands.length, `frame ${f}`).toBe(1);
+    }
+    // 1.2 times the share of 0.5 s: the top after 0.4167 s, which is 12.5 frames, so on the 13th.
+    for (const cue of [s14.cues[1]!, s14.cues[2]!]) {
+      expect(top(cue.frame), cue.do).toBe(0.0025);
+      expect(top(cue.frame + 12), cue.do).toBeLessThan(1);
+      expect(top(cue.frame + 13), cue.do).toBe(1);
+    }
+    expect(s14.cues[ALUMINUM_SWAP.swap]!.frame).toBe(s14.startFrame + 3 * fps);
+  });
+
+  it('S10: the string goes out with every light, through a half on the one frame between', () => {
+    for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+      const lt = (f - s10.startFrame) / fps;
+      // The draft's own sum, word for word.
+      const theirs = 1 - Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)));
+      expect(lookAt(f).master, `frame ${f}`).toBeCloseTo(theirs, 12);
+      expect(lookAt(f).strands, `frame ${f}`).toEqual(theirs > 0 ? [{ colour: null, from: 0, to: 1 }] : []);
+    }
+    // 3.5 s less two frames is frame 103 of the shot: whole there, a half on the next, nothing from the one after.
+    const out = s10.startFrame + Math.round(3.5 * fps);
+    expect(lookAt(out - 2).master).toBeCloseTo(1, 4);
+    expect(lookAt(out - 1).master).toBeCloseTo(0.5, 4);
+    expect(lookAt(out).master).toBe(0);
+  });
+
+  it('the master is the draft\'s on every frame of the film: S15 has no lit bulb, and S16 no bulb to light', () => {
+    // The draft's state is born with the master at 0, and five lines set it.
+    expect(draft).toContain(' master: 0,');
+    expect(draft.split('st.master =').length - 1).toBe(5);
+    const offIn = new Set<string>();
+    for (let f = 0; f < tl.frames; f += 1) {
+      const s = tl.shots.find((x) => f >= x.startFrame && f < x.endFrame)!;
+      const lt = (f - s.startFrame) / fps;
+      const look = lookAt(f);
+      // Where the master is 0 no strand is lit.
+      if (look.master === 0) { expect(look.strands, `frame ${f}`).toEqual([]); offIn.add(s.code); }
+      // The draft's own lines: 0 as born, 1 from the first bulb (`t >= tb(5)`), then what a shot's case sets.
+      const theirs = f < config.film.landmarks.firstBulbFrame ? 0
+        : s.code === 'S10' ? 1 - Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)))
+        : s.code === 'S14' ? (Math.min(3, Math.floor(lt + 1e-9)) === 3 ? 0 : 1)
+        : s.code === 'S15' ? 0
+        : 1;
+      expect(look.master, `frame ${f}`).toBeCloseTo(theirs, 12);
+    }
+    expect([...offIn].sort()).toEqual(['S01', 'S02', 'S10', 'S14', 'S15']);
+    // S16: the draft's master is 1 and its small points are in the wheel's colour. The theme the shot shows, the
+    // catalogue's own for the studio, carries no strand of lights (kit/02-SUBJECT.md, Aluminum 1965: "No strand
+    // of lights; it is lit by a turning colour wheel"), so nothing is drawn; the twinkle for them stays.
+    const s16 = shot('S16');
+    for (let f = s16.startFrame; f < s16.endFrame; f += 1) {
+      const theme = config.catalogue.themes.find((t) => t.id === lookAt(f).theme)!;
+      expect(theme.species, `frame ${f}`).toBe('aluminum');
+      expect(theme.lights, `frame ${f}`).toBe(0);
+      expect(lookAt(f).treeLight.twinkle, `frame ${f}`).toBe(TWINKLE.by.S16.base);
+    }
+    expect(readFileSync(new URL('../kit/02-SUBJECT.md', import.meta.url), 'utf8')).toContain('No strand of lights; it is lit by a turning colour wheel');
+  });
+});

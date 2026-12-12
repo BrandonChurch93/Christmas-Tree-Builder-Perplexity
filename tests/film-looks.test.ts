@@ -23,16 +23,21 @@ describe('the light cues, read from the timeline', () => {
     expect(lookAt(shot('S21').cues[1]!.frame - 1).dark).toBe(0);
   });
 
-  it('light the first bulb on its landmark and reach the top on the next cue', () => {
+  it('light the first bulb on its landmark and reach the top by the next cue', () => {
     expect(lookAt(marks.firstBulbFrame - 1).strands).toEqual([]);
     const first = lookAt(marks.firstBulbFrame).strands;
     expect(first.length).toBe(1);
     expect(first[0]!.to).toBeGreaterThan(0);
     expect(first[0]!.to).toBeLessThan(0.05);
-    const top = shot('S03').cues[1]!.frame;
+    // The chase runs at the approved draft's rate, 1.06 of the string in 2 s (film.js, `st.chase`), so it is at the
+    // top ceil(2 / 1.06 * 30) = 57 frames in, three frames before the next cue, where every bulb pulses.
+    const cue = shot('S03').cues[1]!.frame;
+    const top = marks.firstBulbFrame + Math.ceil((2 / 1.06) * 30);
+    expect(top).toBe(cue - 3);
     expect(lookAt(top - 1).strands[0]!.to).toBeLessThan(1);
     expect(lookAt(top).strands[0]!.to).toBe(1);
-    expect(lookAt(top).lift).toBeGreaterThan(0.5);
+    expect(lookAt(cue).strands[0]!.to).toBe(1);
+    expect(lookAt(cue).lift).toBeGreaterThan(0.5);
   });
 
   it('show the bulb, the colour set, the theme and the tree each cue names', () => {

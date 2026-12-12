@@ -38,6 +38,12 @@ export interface FilmLook {
   /** The strand as it is lit. Empty: no bulb is on. A null colour is the theme's own. */
   strands: LookStrand[];
   /**
+   * How strongly the lit strand shines, as a share of its own light (the approved draft's `st.master`): 0 until
+   * the first bulb lights, 1 from there as a rule; a half on the one frame every light goes out through (S10,
+   * RISER); 0 through the beat of black and on the aluminum tree of S14 and S15. Where it is 0, `strands` is empty.
+   */
+  master: number;
+  /**
    * The light colour chosen at this time: the newest cue's, from that cue's own frame, however little of the strand
    * shows it yet. The press is the cause and the strand the effect. Null is the theme's own.
    */
@@ -712,9 +718,12 @@ export const BOOST = {
  * in the new colour where its place on the string is under the line, in the old colour above it): the line stands
  * `over` times the share of the swap's seconds gone, so it is at the top a little before they are up. S13: each
  * theme after the first over `s13` seconds, the colour of the theme before still lit above the line, so the tree is
- * lit whole on every frame.
+ * lit whole on every frame. S05: each colour after the first over `s05` seconds, the same way. S14: on the second
+ * and the third tree the lights race back up the new tree over `s14` seconds, by the same sum (film.js,
+ * `st.chase`), with nothing lit above the line; the first bulb is lit on the swap's own frame, as the draft's
+ * drawing lights it (`tree.js`, `step(aData.x, uChase)`).
  */
-export const SWAP = { over: 1.2, s13: 0.36 } as const;
+export const SWAP = { over: 1.2, s13: 0.36, s05: 0.3, s14: 0.5 } as const;
 
 /**
  * The room's lamps, as the approved draft has them (film.js, `st.lamp`), a share of their own setting. S19: down by
@@ -849,12 +858,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
   const beat = 60 / timeline.grid.bpm;
   const length = shot.frames / fps;
   const at = (cue: TimedCue): number => (cue.frame - shot.startFrame) / fps;
-  /** The newest cue that has landed, its place in the shot, how long ago it landed and how long until the next. */
+  /** The newest cue that has landed, its place in the shot and how long ago it landed. */
   let index = -1;
   for (const cue of shot.cues) if (at(cue) <= local + 1e-9) index = cue.index;
   const cue = index >= 0 ? shot.cues[index]! : null;
   const age = cue ? local - at(cue) : 0;
-  const until = cue ? (shot.cues[index + 1] ? at(shot.cues[index + 1]!) : length) - at(cue) : length;
   const ageOf = (i: number): number => (shot.cues[i] ? local - at(shot.cues[i]!) : -1);
   const gapAfter = (i: number): number => (shot.cues[i] ? (shot.cues[i + 1] ? at(shot.cues[i + 1]!) : length) - at(shot.cues[i]!) : length);
 
@@ -868,6 +876,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     motion: null,
     edit: null,
     strands: [{ colour: null, from: 0, to: 1 }],
+    master: 1,
     lightColour: null,
     ornaments: 1,
     garland: true,
@@ -888,13 +897,14 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase, halo: HALO.born, ornDim: ORN_DIM.born, wheelAmb: WHEEL_AMB.none, silver: SILVER.none, pop: BULB_POP.born },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
-  const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
+  const bare = (): void => { look.strands = []; look.master = 0; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   /** The newest colour racing up the strand from the bottom, the one before it still lit above the line. */
   const race = (now: string | null, before: string | null, share: number): void => {
     const k = clamp01(share);
     look.lightColour = now;
-    look.strands = k >= 1 || before === now ? [{ colour: now, from: 0, to: 1 }] : k <= 0 ? [{ colour: before, from: 0, to: 1 }] : [{ colour: now, from: 0, to: k }, { colour: before, from: k, to: 1 }];
+    // A line within the rounding of the sums of the top is at the top.
+    look.strands = k >= 1 - 1e-9 || before === now ? [{ colour: now, from: 0, to: 1 }] : k <= 0 ? [{ colour: before, from: 0, to: 1 }] : [{ colour: now, from: 0, to: k }, { colour: before, from: k, to: 1 }];
   };
   /** A room's own theme: the first of the catalogue set in that room. */
   // The cabin's look as the cut asks for it (S17: Shows and Light), which no theme of the catalogue holds whole: the
@@ -926,9 +936,10 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.dust = DUST.S02;
       break;
     case 'S03':
-      // The first bulb lights and the chase climbs to the top by the second cue; every bulb pulses there; then twinkle.
+      // The first bulb lights and the chase climbs the string at the draft's rate, a little ahead of the bar, so it
+      // is at the top just before the second cue (HEADS); every bulb pulses on that cue; then twinkle.
       lit();
-      look.strands = [{ colour: null, from: 0, to: clamp01(Math.max(0.0025, ageOf(0) / Math.max(1e-6, gapAfter(0)))) }];
+      look.strands = [{ colour: null, from: 0, to: clamp01(Math.max(0.0025, (local / HEADS.chaseSeconds) * HEADS.chaseLead)) }];
       if (ageOf(2) >= 0) look.motion = 'twinkle';
       // The spark at the head of the chase, until the chase is at the top on the second cue (HEADS).
       if (ageOf(1) < 0) {
@@ -942,10 +953,10 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.bulb = cue ? (namedIn(cue.do, cat.bulbs, true)?.id ?? cat.bulbs[Math.min(index, cat.bulbs.length - 1)]!.id) : null;
       break;
     case 'S05': {
-      // One colour set a cue, racing up the string from the bottom.
+      // One colour set a cue, racing up the string from the bottom at the draft's rate (SWAP).
       lit();
       const colourOf = (i: number): string | null => (shot.cues[i] ? (namedIn(shot.cues[i]!.do, cat.lightColours)?.id ?? null) : null);
-      race(colourOf(index), index > 0 ? colourOf(index - 1) : colourOf(index), index > 0 ? age / (until * 0.7) : 1);
+      race(colourOf(index), index > 0 ? colourOf(index - 1) : colourOf(index), index > 0 ? SWAP.over * clamp01(age / SWAP.s05) : 1);
       break;
     }
     case 'S06':
@@ -1006,7 +1017,10 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.flash = shownFlash(FLASHES.flare.strength * (1 - smooth(local / FLASHES.flare.seconds)));
       // The room's lamps go out with every light at the shot's end (RISER, LAMPS_DOWN).
       look.lamps = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
-      if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; }
+      // The strand goes out with them, through a half on the one frame between (the draft's `st.master`).
+      look.master = look.lamps;
+      if (look.master <= 0) look.strands = [];
+      if (ageOf(2) >= 0) look.dark = 1;
       break;
     case 'S11': {
       // The drop: a flash out of the tree, then a pulse of light on each cue after it.
@@ -1052,14 +1066,18 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       break;
     }
     case 'S14': {
-      // One tree a cue. The tree turns like a turntable with a fast spin on each swap; the lights race back up it.
+      // One tree a cue. The tree turns like a turntable with a fast spin on each swap; the lights race back up the
+      // second and the third tree at the draft's rate (SWAP). The aluminum tree carries no lit bulb: the draft's
+      // master is 0 there, and its foil is lit by the wheel.
       const named = shot.cues.map((c) => namedIn(c.do, cat.species)?.id ?? null);
       let swaps = -1;
       let since = local;
       shot.cues.forEach((c, i) => { if (named[i] && at(c) <= local + 1e-9) { swaps += 1; since = local - at(c); look.species = named[i]!; } });
       look.turn = 15 * local + 180 * Math.max(0, swaps) + (swaps > 0 ? 180 * (easeOut(since / 0.35) - 1) : 0);
-      look.strands = [{ colour: null, from: 0, to: swaps > 0 ? clamp01(Math.max(0.0025, since / 0.6)) : 1 }];
+      look.strands = [{ colour: null, from: 0, to: swaps > 0 ? clamp01(Math.max(0.0025, SWAP.over * clamp01(since / SWAP.s14))) : 1 }];
       if (swaps >= ALUMINUM_SWAP.swap) {
+        look.strands = [];
+        look.master = 0;
         // The aluminum tree: its foil sparkles in the wheel's colour, which turns by the film's seconds (ALUMINUM_SWAP).
         look.fx.wheel = wheelColour(shot.startFrame / fps + local);
         look.fx.foil = ALUMINUM_SWAP.foil;
@@ -1070,6 +1088,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     case 'S16':
       look.theme = themeOfRoom(look.room);
       if (shot.code === 'S15') {
+        // No bulb is lit: the draft's master is 0, and the aluminum tree is lit by its wheel.
+        look.strands = [];
+        look.master = 0;
         // The wheel's colour, its beam's flare as the pan lands, its glow and the foil's sparkle (STUDIO_WIDE). The
         // star's rays stand at STUDIO_WIDE.star, given with the other shots' after the switch (STAR_LATER).
         look.fx.wheel = wheelColour(shot.startFrame / fps + local);
