@@ -128,14 +128,71 @@ describe('the states of the controls', () => {
     expect(moved.sort()).toEqual(['.btn:active', '.shutter:active']);
   });
 
+  /** The style sheet in two: what stands inside a block for a pointer that can hover, and all the rest. Braces are counted. */
+  const split = (): { inside: string; outside: string; blocks: number } => {
+    const open = '@media (hover:hover){';
+    let inside = '';
+    let outside = '';
+    let blocks = 0;
+    let at = 0;
+    for (;;) {
+      const from = css.indexOf(open, at);
+      if (from < 0) break;
+      outside += css.slice(at, from);
+      let depth = 1;
+      let to = from + open.length;
+      while (depth > 0 && to < css.length) {
+        if (css[to] === '{') depth += 1;
+        else if (css[to] === '}') depth -= 1;
+        to += 1;
+      }
+      expect(depth).toBe(0);
+      inside += `${css.slice(from + open.length, to - 1)}\n`;
+      blocks += 1;
+      at = to;
+    }
+    outside += css.slice(at);
+    return { inside, outside, blocks };
+  };
+
   it('draws the pointer over a control only where a pointer can hover, for the kinds the approved page left bare', () => {
-    const block = /@media \(hover:hover\)\{([\s\S]*?)\n\}/.exec(css);
-    expect(block).not.toBeNull();
-    const inside = block?.[1] ?? '';
+    const { inside, blocks } = split();
+    expect(blocks).toBeGreaterThan(0);
     for (const base of ['.step button', '.fin button', '.sw button', '.sw .any', '.tg', 'button.pill', '.shutter', '.sec-act', '.grab', '.sld input[type="range"]']) {
       const mine = rules.filter((r) => r.selectors.some((s) => s.includes(base) && s.includes(':hover')));
       expect(mine.length, base).toBeGreaterThan(0);
-      for (const r of mine) expect(inside.includes(r.body), `${base} outside the block`).toBe(true);
+      for (const r of mine) expect(inside.includes(`${r.selectors.find((s) => s.includes(base) && s.includes(':hover'))}`) && inside.includes(r.body), `${base} outside the block`).toBe(true);
     }
+  });
+
+  it('draws the pointer over a control nowhere else: after a tap no control stays drawn as hovered (Phase 4, item d)', () => {
+    const { inside, outside, blocks } = split();
+    // Not one rule for the pointer stands outside a block, in the style sheet or in the loader's.
+    expect(outside.includes(':hover')).toBe(false);
+    expect(readFileSync('src/ui/loader-ground.css', 'utf8').includes(':hover')).toBe(false);
+    // The eleven the approved page wrote bare, each wrapped where it stood: the big block and eleven of one rule.
+    const bare = [
+      '#rail button:hover{color:var(--ink)}',
+      '.tile:hover .ph::after{box-shadow:inset 0 0 0 1px rgba(240,206,147,.55)}',
+      '.chip:hover{color:var(--ink);border-color:rgba(244,236,221,.32)}',
+      '.seg button:hover{color:var(--ink)}',
+      '.btn.sec:hover{border-color:var(--ink);background:rgba(244,236,221,.06)}',
+      '.btn.pri:hover{background:var(--gold-hi)}',
+      'button.ib:hover{background:rgba(244,236,221,.1)}',
+      'button.ib:disabled:hover{background:none}',
+      '#menu ol button:hover{color:var(--ink);background:rgba(244,236,221,.08)}',
+      '.over-row button.quiet:hover{color:var(--ink);background:rgba(244,236,221,.06)}',
+      '[data-layout="sheet"][data-size="tablet"] .tiles.looks .over-tile:hover{color:var(--ink);background:rgba(244,236,221,.06)}',
+    ];
+    for (const rule of bare) expect(css.includes(`@media (hover:hover){${rule}}`), rule).toBe(true);
+    expect(blocks).toBe(bare.length + 1);
+    // Every kind of control still has its rule for the pointer, and it is one of those inside.
+    for (const k of KINDS) {
+      const mine = rules.flatMap((r) => r.selectors.filter((s) => s.includes(k.base) && s.includes(':hover')));
+      expect(mine.length, k.name).toBeGreaterThan(0);
+      for (const s of mine) expect(inside.includes(s), `${k.name}: ${s}`).toBe(true);
+    }
+    // The chosen shot of the review menu is drawn without the pointer, as before.
+    expect(outside.includes('#menu ol li.on button{color:var(--ink);background:rgba(244,236,221,.08)}')).toBe(true);
   });
 });

@@ -216,7 +216,11 @@ Equal parts: 41 of 44 (TP5), 37 of 42 (TP6), 16 of 24 (TP7).
 
 ## Since the rulings of 10:46 PM MT (MEASURED Dec 11, 11:01 PM to Dec 12, 12:30 AM MT)
 
-1. The look's name in photo mode, mended in 38cd5c2 and read on its build at 11:01 and
+1. REPLACED for the desktop and the laptop in Wide by the mend of 3:39 AM MT and the ruling
+   of 3:50 AM MT (6b37f8f, see "The three largest left at the desktop", item 1): there the
+   name stands inside the guide, 109.3 px right and 4 px up on the desktop. What follows is
+   the reading of that night, kept as it was read.
+   The look's name in photo mode, mended in 38cd5c2 and read on its build at 11:01 and
    11:07 PM MT: UI-D12 at 112, 880.4 and UI-TL6 at 84, 647.4, both 0, 0 px off the approved
    place; UI-TP7 at 35.1, 975.2, equal; UI-P11 326 by 49 at 32, 647.6 against 644.6, 3 px
    low (the half rem ruled to stand). The caption check reads 0, 0 px off at the desktop,
@@ -562,19 +566,35 @@ Waits on the scene (kit/REQUESTS.md, rows 71 and 72, open):
 
 For Phase 4, with the finished interface:
 
-1. The "link copied" notice stands 3.2 s. At 1920 by 1080 on the build machine a frame can
-   take longer than that.
+1. DONE in Phase 4 (b), Dec 12, 9:52 AM MT. The notice's 3.2 s (12 s with a link to copy
+   by hand) count from the frame that drew it (`src/ui/notice.ts`), not from the press.
+   Check line: `node tools/ui-check.mjs --notice`. On the build before the change, with
+   the page's frames held back 4.5 s after the press, the notice was gone before a frame
+   had drawn it (3 of 4, exit 1, 9:43 AM MT); with the change it is still there and stands
+   its time once frames come again. On this machine at the laptop size, with other jobs
+   running, that is 5.4 to 6.9 s after the press.
 2. The small grey text at 54 per cent reads 3.73 to 1 on the panel's head and 4.61 on its
    foot over the fire of the approved living room; the contrast is read off pictures of the
    real rooms at the five sizes.
 3. Whether a seen hint for the tree's keys is wanted. Today the keys are said once at the
    focus and nothing is drawn for them but the marker.
-4. Eleven hover rules stand as the approved page wrote them, outside the `(hover:hover)` block
-   of `src/ui/ui.css` (the rail, a tile, a chip, a segment, the two foot buttons, the icon
-   buttons, the menu, the Start over row and tile). A phone browser can keep the control
-   last tapped drawn as hovered until the next tap. In the rail, on a tile, a chip and a
-   segment that control is the selected one, so nothing shows; on an icon button (undo,
-   redo, photo) and a foot button it can. Not read on a real phone.
-5. Whether a press on a control that changes the design or the step should let an armed
-   Move go, while turn, zoom and the sheet's grab do not. Today Move waits until a branch,
-   Escape or Move again.
+4. DONE in Phase 4 (d), Dec 12, 10:22 AM MT. The eleven hover rules the approved page wrote
+   bare (the rail, a tile, a chip, a segment, the two foot buttons, the icon buttons, the
+   menu, the Start over row and tile) each stand where they stood in `src/ui/ui.css`, inside
+   `@media (hover:hover)`. Check line: `node tools/ui-check.mjs --hover touch` and
+   `--hover mouse`. On the build before the change, by touch at the wide tablet's size
+   (1194 by 834, where the browser says no pointer can hover), the undo button stayed filled
+   rgba(244, 236, 221, 0.1) after a tap and the browser still held the pointer over it
+   (1 of 2, exit 1, 10:19 AM MT). With the change the browser still holds the pointer over
+   it and it is drawn as at rest; by the mouse at the laptop size the three controls read
+   are lighter under the pointer as before. The two foot buttons were drawn as at rest
+   after a tap on both builds: the panel's content is drawn anew at a press, so this
+   browser holds no pointer over the new button and the check has no teeth for them. A
+   phone and an upright tablet do not draw the two foot buttons at all. Not read on a real
+   phone.
+5. DONE in Phase 4 (a), Dec 12, 9:35 AM MT. Move and Duplicate stop waiting at any change
+   of the design (a colour for the selected ornament, a look, a slider, undo, redo) and at
+   a change of the step or into photo mode; the page says "Move is off." or "Duplicate is
+   off." Turn, zoom, the lights switch, a chip that only pages the panel and the sheet's
+   handle leave it waiting, as do a branch, Escape and Move again as before. Check line:
+   `node tools/ui-check.mjs --carry pointer` and `--carry touch`, readings 4 and 5.
