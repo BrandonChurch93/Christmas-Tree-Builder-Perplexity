@@ -60,7 +60,8 @@ describe('the photo of photo mode', () => {
       const at = drawn[drawn.length - 1]!;
       expect(at.size, name).toEqual({ width: f.width, height: f.height });
       expect(at.window, name).toEqual({ width: f.width, height: f.height });
-      expect(at.photo, name).toEqual({ x: 0, y: 0, width: f.width, height: f.height });
+      // The guide alone, and the window the visitor stands in, so the picture is seen from that window's eye.
+      expect(at.photo, name).toEqual({ x: 0, y: 0, width: f.width, height: f.height, standing: { width: 1440, height: 900 } });
       expect(at.samples).toBe(config.tiers.look.samples);
       expect(shot.png.startsWith('data:image/png')).toBe(true);
     }
