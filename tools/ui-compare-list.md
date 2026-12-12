@@ -214,6 +214,32 @@ Equal parts: 41 of 44 (TP5), 37 of 42 (TP6), 16 of 24 (TP7).
    6 ft and 7.5 ft, and stands.
 4. UI-D5, the trunk 58 px left: the film builder's, see above.
 
+## Since the rulings of 10:46 PM MT (MEASURED Dec 11, 11:01 PM to Dec 12, 12:30 AM MT)
+
+1. The look's name in photo mode, mended in 38cd5c2 and read on its build at 11:01 and
+   11:07 PM MT: UI-D12 at 112, 880.4 and UI-TL6 at 84, 647.4, both 0, 0 px off the approved
+   place; UI-TP7 at 35.1, 975.2, equal; UI-P11 326 by 49 at 32, 647.6 against 644.6, 3 px
+   low (the half rem ruled to stand). The caption check reads 0, 0 px off at the desktop,
+   the laptop and both tablets and 0, 2 to 3 px on the phone.
+2. A fault behind the sheet's heading on the upright tablet, Themes. Hard-edged shapes show
+   through the glass over the heading: on main's interface (aa2be12) a darker box from x 367
+   to 734, a step of 13 of 255 at x 366, at rest and after a press; with the tiles at the
+   approved size (38cd5c2, 88e9b4e) also a tile's tree, its garland and star, steps up to 49.
+   No element lies there. It goes with the sheet's blur off and changes with the blur's
+   radius, so it is the browser's own drawing of the blur. It was there before the tiles
+   grew and grew plainer with them.
+   Tried and not a cure: containment on the row, the tile, the content or the sheet; a clip
+   on the picture; the content on a layer of its own (clean at times, 17 to 18 at others).
+   MENDED: the glass and its blur are a layer of their own under the sheet's content
+   (`#panel::before` on the sheet), so nothing the sheet holds is drawn into the blur. The
+   check line (`node tools/ui-check.mjs --heading presses=N`) presses a look N times and
+   reads the band after each press and as soon as the row is moved. The readings are in
+   the report of 12:35 AM MT. UNKNOWN: whether a visitor's browser shows the fault at all;
+   it is read only in the check's own browser, which draws without a graphics card.
+3. The theme names (ordered 11:38 PM MT, agent/ui-label 134b62f): on one line on the card
+   at the three panel sizes; on the phone the tree is drawn whole above a name of two
+   lines. No other tile's name stands on two lines at the five sizes.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names
