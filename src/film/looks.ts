@@ -109,6 +109,11 @@ export interface LookTreeLight {
    * its tree multiplies the haze round each bulb by). The draft draws no haze on a shot with soft discs.
    */
   haze: number;
+  /**
+   * The glow in the air round the tree: 0.5 as the draft's state is born, more on a pulse (the draft's `st.aura`,
+   * which its rooms multiply the glow about the tree by, with how much of the string is lit).
+   */
+  aura: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -475,6 +480,31 @@ export const HAZE = {
 } as const;
 
 /**
+ * The glow in the air round the tree, as the approved draft has it (film.js, `st.aura`): for each shot that sets
+ * it a `base` and what the shot's pulse adds (`more`), the pulse being the one its spill rides (SPILL); `born` on
+ * every shot not named, the value the draft's state is born with. S10: the surge of the riser, and at the shot's
+ * end it goes out with every light (RISER). S11: `drop` on the drop and `pulse` times the beat's pulse of BURST.
+ * S19: from `from` to `to` as the lamps go down (LAMPS_DOWN), times the breath (BREATH). S20: `base` times the
+ * breath.
+ */
+export const AURA = {
+  born: 0.5,
+  by: {
+    S03: { base: 0.6, more: 0.8 },
+    S05: { base: 0.7, more: 0.5 },
+    S09: { base: 0.6, more: 0.8 },
+    S10: { base: 0.6, more: 0.8 },
+    S11: { base: 0.8, drop: 1.3, pulse: 0.7 },
+    S12: { base: 0.9 },
+    S13: { base: 0.7, more: 0.6 },
+    S14: { base: 0.7 },
+    S17: { base: 0.9 },
+    S19: { from: 0.6, to: 1 },
+    S20: { base: 1 },
+  },
+} as const;
+
+/**
  * The lift of the bulbs above their steady glow, as the approved draft has it (film.js, `st.boost`, less the 1 it
  * is born with): for each shot that sets it a `base` and what the shot's pulse adds (`more`); nothing on every
  * shot not named. The pulse of each shot is the one its spill rides (SPILL: the same bar, rate and step). S03: and
@@ -669,7 +699,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     cardSeconds: 0,
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1 },
-    treeLight: { glow: 1, haze: HAZE.born },
+    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -1054,6 +1084,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.treeLight.glow = ofTree(GLOW) ?? 1;
       // The soft haze about the bulbs (HAZE).
       look.treeLight.haze = ofTree(HAZE.by) ?? HAZE.born;
+      // The glow in the air round the tree (AURA). At the end of S10 it goes out with every light, as the shafts do.
+      look.treeLight.aura = ofTree(AURA.by) ?? AURA.born;
+      if (shot.code === 'S10') look.treeLight.aura *= 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];

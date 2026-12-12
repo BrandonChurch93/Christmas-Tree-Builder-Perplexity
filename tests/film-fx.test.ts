@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1627,6 +1627,75 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // S11: 0.8 and 1.1 on the drop, the film's strongest; nowhere else is it as strong.
       expect(at(s11.startFrame)).toBeCloseTo(1.9, 12);
       for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(1.9);
+    });
+  });
+
+  describe('the glow in the air round the tree (the draft\'s aura)', () => {
+    // The draft's own sums, word for word (film.js, `st.aura = ` in each case, and `st.aura *= 1 - k` at the end of S10).
+    const aura: Record<string, (lt: number, t: number) => number> = {
+      S03: (_lt, t) => 0.6 + 0.8 * k61(t),
+      S05: (lt) => 0.7 + 0.5 * kk05(lt),
+      S09: (_lt, t) => 0.6 + 0.8 * bk(t),
+      S10: (lt, t) => {
+        let a = 0.6 + 0.8 * s2(t);
+        if (lt >= 3.5 - 2 / 30 - 1e-6) { const k = clamp((lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)); a *= 1 - k; }
+        return a;
+      },
+      S11: (lt) => 0.8 + 1.3 * d0(lt) + 0.7 * pu(lt),
+      S12: () => 0.9,
+      S13: (lt) => 0.7 + 0.6 * kk13(lt),
+      S14: () => 0.7,
+      S17: () => 0.9,
+      S19: (lt, t) => lerp(0.6, 1.0, D(lt)) * breath(t),
+      S20: (_lt, t) => 1.0 * breath(t),
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = AURA.by;
+      expect(draftCase('S03')).toContain(`st.aura = ${P.S03.base} + ${P.S03.more} * k61;`);
+      expect(draftCase('S05')).toContain(`st.aura = ${P.S05.base} + ${P.S05.more} * kk;`);
+      expect(draftCase('S09')).toContain(`st.aura = ${P.S09.base} + ${P.S09.more} * bk;`);
+      expect(draftCase('S10')).toContain(`st.aura = ${P.S10.base} + ${P.S10.more} * s2;`);
+      expect(draftCase('S10')).toContain(`if (lt >= ${RISER.outAt} - 2 / 30 - 1e-6) { const k = clamp((lt - ${RISER.outAt} + 2 / 30 + 1e-6) / (2 / 30));`);
+      expect(RISER.outSeconds).toBe(2 / 30);
+      expect(draftCase('S10')).toContain('st.aura *= 1 - k;');
+      expect(draftCase('S11')).toContain(`st.aura = ${P.S11.base} + ${P.S11.drop} * d0 + ${P.S11.pulse} * pu;`);
+      expect(draftCase('S12')).toContain(`st.aura = ${P.S12.base};`);
+      expect(draftCase('S13')).toContain(`st.aura = ${P.S13.base} + ${P.S13.more} * kk;`);
+      expect(draftCase('S14')).toContain(`st.aura = ${P.S14.base};`);
+      expect(draftCase('S17')).toContain(`st.aura = ${P.S17.base};`);
+      expect(draftCase('S19')).toContain(`st.aura = lerp(${P.S19.from}, ${P.S19.to.toFixed(1)}, D) * br;`);
+      expect(draftCase('S20')).toContain(`st.aura = ${P.S20.base.toFixed(1)} * br;`);
+      // No other shot of the draft sets it, one line more changes it (the out of S10), the program's table has these
+      // shots and no other, and where none sets it the program has the value the draft's state is born with.
+      expect(draftCasesSetting('aura')).toEqual(Object.keys(aura));
+      expect(Object.keys(P)).toEqual(Object.keys(aura));
+      expect((draft.match(/st\.aura\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(aura).length + 1);
+      expect(AURA.born).toBe(born('aura'));
+      expect(born('aura')).toBe(0.5);
+      for (const code of Object.keys(aura)) expect(onDraftSeconds(code), code).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, the value it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.aura, aura, born('aura'));
+    });
+
+    it('swells where the cut\'s cues are, and goes out with every light at the end of S10', () => {
+      const at = (f: number): number => lookAt(f).treeLight.aura;
+      const s03 = shot('S03');
+      const s10 = shot('S10');
+      const s11 = shot('S11');
+      // S03: 0.6 while the chase climbs, 0.6 and 0.8 on the frame every bulb is on (the second cue).
+      for (let f = s03.startFrame; f < s03.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.6);
+      expect(at(s03.cues[1]!.frame)).toBeCloseTo(1.4, 12);
+      // S10: 0.6 until the riser starts on the second cue, rising with it, and nothing from the frame every light
+      // is out (the third cue) to the shot's end.
+      for (let f = s10.startFrame; f <= s10.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.6);
+      for (let f = s10.cues[1]!.frame + 1; f < s10.cues[2]!.frame - 2; f += 1) expect(at(f), `frame ${f}`).toBeGreaterThan(at(f - 1));
+      for (let f = s10.cues[2]!.frame; f < s10.endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0);
+      // S11: 0.8 and 1.3 on the drop, the film's strongest; nowhere else is it as strong.
+      expect(at(s11.startFrame)).toBeCloseTo(2.1, 12);
+      for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(2.1);
     });
   });
 });
