@@ -31,17 +31,28 @@ export function litBulbs(percent: number, bulbs: number): number {
   return Math.round((Math.min(100, Math.max(0, percent)) / 100) * bulbs);
 }
 
-/** Draws the strand for a layout. Call again when the window changes. */
-export function buildStrand(el: HTMLElement, layout: Layout): void {
-  const rem = layout.remPx;
-  const phone = layout.layout === 'sheet' && layout.size === 'phone';
-  const HW = (phone ? 5.8 : 7.6) * rem;
-  const HH = (phone ? 13 : 16.5) * rem;
-  const top = 2.7 * rem;
+/** The two strands: the phone's is narrower and shorter and has fewer bulbs. */
+export type StrandKind = 'full' | 'phone';
+
+export function strandKind(layout: Pick<Layout, 'layout' | 'size'>): StrandKind {
+  return layout.layout === 'sheet' && layout.size === 'phone' ? 'phone' : 'full';
+}
+
+const r4 = (v: number): string => String(Number(v.toFixed(4)));
+
+/**
+ * The strand of one kind: its width and height and what stands inside it, every measure in rem. So one piece of
+ * markup is the strand at every window size, and it can stand in index.html before the script is in (stoodHtml).
+ */
+export function strandHtml(kind: StrandKind): { width: string; height: string; html: string } {
+  const phone = kind === 'phone';
+  const HW = phone ? 5.8 : 7.6;
+  const HH = phone ? 13 : 16.5;
+  const top = 2.7;
   const n = 5;
-  const W = HW * 2 + 2 * rem;
+  const W = HW * 2 + 2;
   const cx = W / 2;
-  const Ht = top + HH + 2.2 * rem;
+  const Ht = top + HH + 2.2;
   const pts: [number, number][] = [[cx, top]];
   for (let k = 1; k <= n; k++) pts.push([cx + ((k % 2 ? -1 : 1) * HW * k) / n, top + (HH * k) / n]);
   const poly: [number, number][] = [];
@@ -51,7 +62,7 @@ export function buildStrand(el: HTMLElement, layout: Layout): void {
     const b = pts[i + 1]!;
     const len = hypot(b[0] - a[0], b[1] - a[1]);
     const c: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + len * 0.1];
-    d += (i ? '' : `M${a[0].toFixed(1)},${a[1].toFixed(1)}`) + ` Q${c[0].toFixed(1)},${c[1].toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)}`;
+    d += (i ? '' : `M${r4(a[0])},${r4(a[1])}`) + ` Q${r4(c[0])},${r4(c[1])} ${r4(b[0])},${r4(b[1])}`;
     for (let t = i ? 1 : 0; t <= 24; t++) {
       const u = t / 24;
       const v = 1 - u;
@@ -61,7 +72,7 @@ export function buildStrand(el: HTMLElement, layout: Layout): void {
   const cum = [0];
   for (let i = 1; i < poly.length; i++) cum.push(cum[i - 1]! + hypot(poly[i]![0] - poly[i - 1]![0], poly[i]![1] - poly[i - 1]![1]));
   const total = cum[cum.length - 1]!;
-  const gap = (phone ? 1.16 : 1.34) * rem;
+  const gap = phone ? 1.16 : 1.34;
   const count = Math.floor((total - gap * 0.5) / gap);
   const at = (L: number): [number, number] => {
     let i = 1;
@@ -69,16 +80,46 @@ export function buildStrand(el: HTMLElement, layout: Layout): void {
     const f = (L - cum[i - 1]!) / (cum[i]! - cum[i - 1]! || 1);
     return [poly[i - 1]![0] + (poly[i]![0] - poly[i - 1]![0]) * f, poly[i - 1]![1] + (poly[i]![1] - poly[i - 1]![1]) * f];
   };
-  el.style.width = `${W}px`;
-  el.style.height = `${Ht}px`;
-  let h = `<svg width="${W}" height="${Ht}" viewBox="0 0 ${W} ${Ht}" aria-hidden="true"><path d="${d}" fill="none" stroke="#1D3A29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  // The wire is drawn in rem and keeps its 1.5 px at every size of a rem.
+  let h =
+    `<svg style="width:${r4(W)}rem;height:${r4(Ht)}rem" viewBox="0 0 ${r4(W)} ${r4(Ht)}" aria-hidden="true">` +
+    `<path d="${d}" fill="none" stroke="#1D3A29" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   for (let i = count; i >= 1; i--) {
     const [x, y] = at(i * gap - gap * 0.1);
     const rot = (((i * 37) % 11) - 5) * 2.6;
-    h += `<span class="bulb" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--rot:${rot.toFixed(1)}deg"><i></i></span>`;
+    h += `<span class="bulb" style="left:${r4(x)}rem;top:${r4(y)}rem;--rot:${rot.toFixed(1)}deg"><i></i></span>`;
   }
-  h += `<svg class="star" style="left:${cx}px;top:${top - 0.55 * rem}px" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}"/></svg>`;
-  el.innerHTML = h;
+  h += `<svg class="star" style="left:${r4(cx)}rem;top:${r4(top - 0.55)}rem" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}"/></svg>`;
+  return { width: r4(W), height: r4(Ht), html: h };
+}
+
+/**
+ * Draws the strand for a layout. Call again when the window changes: a strand of the right kind that already stands,
+ * as the one of index.html does, is left as it is, node for node.
+ */
+export function buildStrand(el: HTMLElement, layout: Layout): void {
+  const kind = strandKind(layout);
+  if (el.dataset.strand === kind && el.firstChild) return;
+  const s = strandHtml(kind);
+  el.dataset.strand = kind;
+  el.style.width = `${s.width}rem`;
+  el.style.height = `${s.height}rem`;
+  el.innerHTML = s.html;
+}
+
+/**
+ * The preloader as it stands in index.html from the first paint, before the script is in: the same markup the script
+ * would make, at 0 with the first line, and the two strands as templates of which the page's first lines put one in
+ * place. tools/ui-stood.mjs writes it into index.html; mountUi takes these very nodes over (src/ui/mount.ts).
+ */
+export function stoodHtml(): string {
+  const kept = (kind: StrandKind): string => {
+    const s = strandHtml(kind);
+    return `<template id="strand-${kind}" data-w="${s.width}" data-h="${s.height}">${s.html}</template>`;
+  };
+  // No state yet: the style sheet draws the preloader only in the state "loading", which the page's first lines set once
+  // they have laid it out. So no frame is drawn of a preloader that is not laid out for its window.
+  return `<div id="app">${loaderHtml()}${kept('full')}${kept('phone')}</div>`;
 }
 
 /** Shows a share of the loading on the strand, the number and the line under it. */

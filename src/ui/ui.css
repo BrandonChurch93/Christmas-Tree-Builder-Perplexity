@@ -281,6 +281,9 @@ svg{display:block}
 #loader{position:absolute;inset:0;z-index:50;display:none;place-items:center;background:#0A0806;overflow:hidden;transition:opacity .9s ease}
 #app[data-state="loading"] #loader{display:grid}
 #loader.out{opacity:0;pointer-events:none}
+/* The standing preloader of index.html: its title is not drawn until its own face is in, so it is never seen in a
+   stand-in face and its width never changes (the page's first lines set and lift data-title). */
+#app[data-title="waits"] #loader h1{visibility:hidden}
 #loader .bg{position:absolute;inset:-8%;background-position:60% 50%;background-size:cover;background-repeat:no-repeat;filter:blur(2.4rem) brightness(.78) saturate(1.15)}
 #loader .veil{position:absolute;inset:0;background:radial-gradient(ellipse 85% 80% at 50% 46%,rgba(10,8,6,.34),rgba(10,8,6,.82) 80%)}
 .ld{position:relative;text-align:center;width:min(46rem,88vw);margin-top:-2vh}

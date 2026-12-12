@@ -132,7 +132,7 @@ export interface Ui {
 const EDIT_NAMES = ['species', 'snow', 'bulb', 'lightColour', 'motion', 'drape', 'topper', 'topperSize', 'base', 'paper'] as const;
 const SLIDERS = ['lights', 'rows', 'lamps'] as const;
 
-function shell(): string {
+function shell(withLoader: boolean): string {
   const lo = (id: string, label: string, on: boolean): string =>
     `<button class="pill lo${on ? ' on' : ''}" id="${id}" type="button" role="switch" aria-checked="${on}" aria-label="${esc(copy.added.lightsOutSwitch)}" title="${esc(label)}" data-a="lightsOut">` +
     `<span class="ib">${icon('moon')}</span><span class="txt">${esc(copy.bar.lightsOut)}</span><span class="switch${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
@@ -165,12 +165,14 @@ function shell(): string {
     `<div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-h" hidden><h2 id="ask-h">${esc(copy.added.startOverTitle)}</h2><p>${esc(copy.added.startOverBody)}</p>` +
     `<div class="acts"><button class="btn sec" type="button" data-a="askNo">${esc(copy.added.startOverCancel)}</button><button class="btn pri" type="button" data-a="askYes">${esc(copy.added.startOverConfirm)}</button></div></div>` +
     `<div id="menu" hidden></div>` +
-    loaderHtml()
+    (withLoader ? loaderHtml() : '')
   );
 }
 
 /** The page for a browser that cannot draw the tree. */
 export function showCannotDraw(doc: Document = document): void {
+  // The preloader that stands in index.html says the tree is on its way: it goes.
+  doc.getElementById('app')?.remove();
   const el = doc.createElement('div');
   el.id = 'app';
   el.dataset.layout = 'compact';
@@ -182,10 +184,18 @@ export function mountUi(host: UiHost): Ui {
   const { config, store } = host;
   const cat = config.catalogue;
   const ctx: Ctx = { cat, defaults: config.defaults, seed: config.seed };
-  const app = document.createElement('div');
+  // The preloader stands in index.html from the first paint (stoodHtml, src/ui/loader.ts). The interface is built
+  // round those very nodes: no second preloader is made, and nothing of it moves or is drawn again. The film has no
+  // preloader, and a page without the standing one makes its own as before.
+  const stood = document.getElementById('app');
+  const kept = host.film ? null : (stood?.querySelector<HTMLElement>(':scope > #loader') ?? null);
+  if (stood && !kept) stood.remove();
+  const app = stood && kept ? stood : document.createElement('div');
   app.id = 'app';
   app.dataset.state = 'loading';
-  app.innerHTML = shell();
+  kept?.remove();
+  app.innerHTML = shell(!kept);
+  if (kept) app.appendChild(kept);
   document.body.appendChild(app);
   const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => app.querySelector<T>(sel)!;
   const $$ = <T extends HTMLElement = HTMLElement>(sel: string, el: ParentNode = app): T[] => [...el.querySelectorAll<T>(sel)];

@@ -1718,6 +1718,193 @@ async function hoverSeen(only = '') {
     await cap.close();
   }
 }
+// node tools/ui-check.mjs --stood [size ...] runs only this: the preloader that stands in index.html before the script
+// is in, and its hand over to the interface. The page's script is held back at the door; the standing preloader is
+// measured (every piece and every bulb, to a hundredth of a px) and each of its nodes is marked; the script is let in;
+// once the interface is mounted round it the same pieces are measured again and the marks are looked for. The page is
+// opened with ?loader=0, so it is held at 0 after the hand over as it stood before it. Every frame the page draws
+// from its first on is written down by the page itself, for the title's width and for a frame without a preloader.
+// Last, a page the interface is not mounted on (mode=capture) is opened the same way: no preloader stands there.
+const STOOD_APART_PX = 0.05;
+// How long the standing preloader is waited for with the script held at the door. It is in the page's own bytes, so it is
+// there at the first paint or not at all; a short wait keeps a red reading inside one hold of the browser.
+const STOOD_WAIT_MS = 6000;
+async function stoodSeen(names) {
+  const n2 = (v) => v.toFixed(2);
+  const { chromium } = await import('playwright');
+  const { serveDist } = await import('./lib/browser.mjs');
+  const site = await serveDist();
+  const browser = await chromium.launch({
+    channel: 'chromium',
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
+  });
+  const open = async (width, height, query) => {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    let letIn;
+    const door = new Promise((ok) => { letIn = ok; });
+    await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => { await door; await route.continue(); });
+    await page.addInitScript(() => {
+      const frames = [];
+      window.__STOOD = frames;
+      const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(' '); };
+      const tick = () => {
+        const l = document.getElementById('loader');
+        const h1 = l?.querySelector('h1');
+        const strand = l?.querySelector('#strand');
+        frames.push({
+          loader: !!l && getComputedStyle(l).display !== 'none',
+          mounted: !!document.querySelector('#app > #panel'),
+          title: h1 && getComputedStyle(h1).visibility === 'visible' ? box(h1) : null,
+          strand: strand ? box(strand) : null,
+          pct: l?.querySelector('#pct')?.textContent ?? null,
+        });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.goto(`${site.url}?${query}`, { waitUntil: 'commit' });
+    return { page, errors, letIn };
+  };
+  const frames = (page, n) => page.evaluate((count) => new Promise((ok) => { const step = (k) => (k ? requestAnimationFrame(() => step(k - 1)) : ok()); step(count); }), n);
+  // Run in the page: every piece of the preloader with its box, its type and its mark.
+  const read = (mark) => {
+    const loader = document.getElementById('loader');
+    if (!loader) return null;
+    const named = ['#loader', '.bg', '.veil', '.ld', '.ov', 'h1', '#strand', '#strand > svg', '#strand > svg path', '.star', '.pct', '#pct', '.pct small', '#status', '.tip'];
+    const pieces = [];
+    const take = (name, el) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (mark) el.__stood = name;
+      pieces.push({ name, box: [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100), type: `${cs.fontFamily.split(',')[0]} ${cs.fontWeight} ${Math.round(parseFloat(cs.fontSize) * 100) / 100}px ${cs.color}`, marked: el.__stood === name });
+    };
+    for (const sel of named) { const el = sel === '#loader' ? loader : loader.querySelector(sel); if (el) take(sel, el); }
+    [...loader.querySelectorAll('.bulb')].forEach((el, i) => take(`bulb ${i + 1}`, el));
+    [...loader.querySelectorAll('.bulb i')].forEach((el, i) => take(`glass ${i + 1}`, el));
+    const app = document.getElementById('app');
+    return {
+      pieces,
+      shown: getComputedStyle(loader).display,
+      mounted: !!document.querySelector('#app > #panel'),
+      layout: `${app?.dataset.layout ?? ''} ${app?.dataset.size ?? ''}`.trim(),
+      rem: document.documentElement.style.fontSize,
+      pct: loader.querySelector('#pct')?.textContent ?? null,
+      status: loader.querySelector('#status')?.textContent ?? null,
+      lit: loader.querySelectorAll('.bulb.on, .star.on').length,
+      bulbs: loader.querySelectorAll('.bulb').length,
+      title: getComputedStyle(loader.querySelector('h1')).visibility,
+      faces: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/['"]/g, '')} ${f.weight}`).sort().join(', '),
+      loaders: document.querySelectorAll('#loader').length,
+      apps: document.querySelectorAll('#app').length,
+      kept: document.querySelectorAll('template').length,
+    };
+  };
+  try {
+    for (const name of names) {
+      const [width, height] = SIZES[name];
+      const at = `${name} ${width} by ${height}`;
+      const { page, errors, letIn } = await open(width, height, 'loader=0');
+      let before = null;
+      try {
+        await page.waitForFunction(() => { const l = document.getElementById('loader'); return !!l && getComputedStyle(l).display !== 'none' && !document.getElementById('app').dataset.title; }, null, { timeout: STOOD_WAIT_MS });
+        await page.evaluate(() => document.fonts.ready);
+        await frames(page, 3);
+        before = await page.evaluate(read, true);
+      } catch (err) {
+        before = null;
+      }
+      const stands = !!before && !before.mounted && before.shown === 'grid' && before.pct === '0' && before.lit === 0 && before.title === 'visible' && before.pieces[0].box.join(' ') === `0 0 ${width} ${height}`;
+      check(
+        `${name}: before the script is in the preloader stands, whole, at 0 with its first line and no bulb lit`,
+        stands,
+        before
+          ? `${at}: the script held at the door; layout ${before.layout}, one rem ${before.rem}; the preloader ${before.pieces[0].box.slice(2).join(' by ')} px, "${before.pct}", "${before.status}", ${before.lit} of ${before.bulbs} bulbs and the star lit; the title ${before.title} in ${before.pieces.find((p) => p.name === 'h1').type}; faces in: ${before.faces}`
+          : `${at}: with the script held at the door no preloader was in sight within ${STOOD_WAIT_MS / 1000} s`,
+      );
+      letIn();
+      let after = null;
+      try {
+        await page.waitForFunction(() => !!document.querySelector('#app > #panel') && document.getElementById('pct')?.textContent === '0', null, { timeout: 120000 });
+        await page.evaluate(() => document.fonts.ready);
+        await frames(page, 3);
+        after = await page.evaluate(read, false);
+      } catch (err) {
+        after = null;
+      }
+      const lost = after && before ? after.pieces.filter((p) => !p.marked).map((p) => p.name) : [];
+      check(
+        `${name}: the interface is mounted round the very nodes that stood: one preloader, none made again`,
+        !!before && !!after && after.mounted && lost.length === 0 && after.pieces.length === before.pieces.length && after.loaders === 1 && after.apps === 1 && after.kept === 0,
+        after && before
+          ? `${at}: ${after.pieces.length - lost.length} of ${before.pieces.length} marked pieces are the same nodes after the hand over${lost.length ? ` (not the same: ${lost.slice(0, 6).join(', ')})` : ''}; ${after.loaders} preloader, ${after.apps} #app, ${after.kept} strand kept aside`
+          : `${at}: ${before ? 'the interface was not mounted within 120 s' : 'nothing stood to take over'}`,
+      );
+      let far = 0;
+      let farAt = '';
+      const typed = [];
+      if (before && after) {
+        for (const b of before.pieces) {
+          const a = after.pieces.find((p) => p.name === b.name);
+          if (!a) continue;
+          for (let i = 0; i < 4; i += 1) { const gap = Math.abs(a.box[i] - b.box[i]); if (gap > far) { far = gap; farAt = `${b.name} (${b.box.join(' ')} to ${a.box.join(' ')})`; } }
+          if (a.type !== b.type) typed.push(`${b.name}: ${b.type} to ${a.type}`);
+        }
+      }
+      check(
+        `${name}: nothing of the preloader moves or changes size or type at the hand over`,
+        !!before && !!after && far <= STOOD_APART_PX && typed.length === 0 && after.pct === before.pct && after.status === before.status && after.lit === before.lit && after.layout === before.layout && after.rem === before.rem,
+        before && after
+          ? `${at}: ${before.pieces.length} pieces measured before and after; farthest apart ${n2(far)} px${farAt ? ` at ${farAt}` : ''}, limit ${STOOD_APART_PX}; ${typed.length} changes of type${typed.length ? ` (${typed.slice(0, 3).join('; ')})` : ''}; after: "${after.pct}", "${after.status}", layout ${after.layout}, one rem ${after.rem}`
+          : `${at}: not measured`,
+      );
+      const drawn = await page.evaluate(() => window.__STOOD);
+      const from = drawn.findIndex((f) => f.loader);
+      const seen = from < 0 ? [] : drawn.slice(from);
+      const without = seen.filter((f) => !f.loader).length;
+      const titles = [...new Set(seen.filter((f) => f.title).map((f) => f.title.split(' ').slice(2).join(' by ')))];
+      const strands = [...new Set(seen.map((f) => f.strand))];
+      check(
+        `${name}: in every drawn frame from the first the preloader is there, and the title and the strand keep one size`,
+        from >= 0 && without === 0 && titles.length === 1 && strands.length === 1 && seen.some((f) => f.mounted),
+        `${at}: ${seen.length} frames drawn from the first with a preloader (${seen.filter((f) => !f.mounted).length} before the interface was mounted, ${seen.filter((f) => f.mounted).length} after); ${without} without a preloader; the title drawn in ${seen.filter((f) => f.title).length} of them at ${titles.join(' and ') || 'no size'} px; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}`,
+      );
+      check(`${name}: no page error`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? `: ${errors.slice(0, 2).join(' | ').slice(0, 200)}` : ''}`);
+      await page.close();
+    }
+    // A page the interface is not mounted on has no preloader, before the script or after it.
+    {
+      const [width, height] = SIZES.laptop;
+      const { page, letIn } = await open(width, height, 'mode=capture');
+      await page.waitForFunction(() => document.readyState !== 'loading', null, { timeout: 20000 });
+      await frames(page, 3);
+      const before = await page.evaluate(() => ({ app: document.querySelectorAll('#app').length, loader: document.querySelectorAll('#loader').length, kept: document.querySelectorAll('template').length, rem: document.documentElement.style.fontSize }));
+      letIn();
+      await page.waitForFunction(() => !!window.__CTB, null, { timeout: 120000 });
+      await page.evaluate(() => window.__CTB.ready);
+      const after = await page.evaluate(() => ({ app: document.querySelectorAll('#app').length, loader: document.querySelectorAll('#loader').length }));
+      const drawn = await page.evaluate(() => window.__STOOD);
+      check(
+        'a page the interface is not mounted on (mode=capture) has no preloader in any frame',
+        before.app === 0 && before.loader === 0 && before.kept === 0 && before.rem === '' && after.loader === 0 && drawn.every((f) => !f.loader),
+        `laptop ${width} by ${height}: with the script held at the door ${before.app} #app, ${before.loader} preloader, ${before.kept} strand kept aside, the root's type size "${before.rem}"; once the page is ready ${after.app} #app, ${after.loader} preloader; ${drawn.filter((f) => f.loader).length} of ${drawn.length} drawn frames with a preloader`,
+      );
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await site.close();
+  }
+}
+
+if (process.argv.includes('--stood')) {
+  const asked = process.argv.slice(process.argv.indexOf('--stood') + 1).filter((a) => a in SIZES);
+  await stoodSeen(asked.length ? asked : Object.keys(SIZES));
+  finish();
+}
+
 if (process.argv.includes('--hover')) {
   const half = process.argv[process.argv.indexOf('--hover') + 1];
   await hoverSeen(half === 'mouse' || half === 'touch' ? half : '');
