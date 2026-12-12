@@ -2,7 +2,8 @@
 // can be set beside a studio picture of the real thing (references/approved T1c and T1). Opened with ?scene=study.
 //   ?study=spray   one spray of the Fraser fir, seen from above its flat side (beside T1c). The default.
 //   ?study=shoot.above.far   one shoot under one lamp (above, side, behind, tip; none measures its cover alone on a
-//                  grey ground), drawn as a far shoot (far) or with its real needles (near).
+//                  grey ground), drawn as a far shoot (far) or with its real needles (near), or with the lighter
+//                  or the thin needles that stand between the two (lighter, thin).
 //                  A fourth word, slant, points the shoot at the camera, 30 degrees off the line of sight.
 //   ?study=tree    the whole bare Fraser fir at 6 ft, framed as T1 frames its tree (beside T1). It follows the look switch as every scene does.
 //   ?study=under   one twig seen from a little under it, under that study's own lamp (beside M1). Its lens, lamp
@@ -11,7 +12,7 @@
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm } from '../tree/fraser';
+import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
 import { standShape } from '../tree/stand';
@@ -206,8 +207,12 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     } as unknown as typeof base;
     if (!lamp) scene.background = new THREE.Color(...S.coverGround);
     const shoot = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, light, false);
-    shoot.setAllFar(words[2] !== 'near');
+    // The third word is the make of the shoot: far (a far shoot), near (full needles), lighter or thin (the two
+    // makes of needles between them, for the reading of the hand over from one make to the next).
+    const make = words[2] === 'lighter' ? LEVEL_MID : words[2] === 'thin' ? LEVEL_THIN : null;
+    shoot.setAllFar(words[2] !== 'near' && make === null);
     shoot.setAllNear(words[2] === 'near');
+    shoot.setAllMake(make);
     scene.add(shoot.mesh);
     disposables.push(shoot);
     triangles = Math.round(shoot.perTwig[0]);
