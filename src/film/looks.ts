@@ -150,6 +150,28 @@ export const BURST = { strength: 0.6, rate: 2.3, pulse: 0.14, strong: 0.55, weak
 export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, turn: 0.26, turnRate: 0.22 } as const;
 
 /**
+ * The star's rays on the shots after the one it seats in, as the approved draft has them (film.js, `star:` in the
+ * cases 'S11' to 'S20'): the strength the rays stand at, shot by shot, the star being lit whole by then. S11 adds
+ * `s11Drop` on the drop dying at `s11DropRate` a second, and the beat's pulse of BURST whole; S12 adds `s12Beat` on
+ * every beat dying at `s12BeatRate` a second; S13 adds `s13Theme` on each of its four themes, a second apart, dying
+ * at `s13ThemeRate`; S15 has its own (STUDIO_WIDE.star); S17 adds `s17Hit` at `s17After` seconds into the shot
+ * dying at `s17Rate`; S19 goes from `s19From` to `s19To` as the lamps go down (LAMPS_DOWN)
+ * and breathes (BREATH), and S20 holds `s20` and breathes. The burst and the turn go on by STAR_RAYS from the
+ * frame the star seated.
+ */
+export const STAR_LATER = { s11: 1, s11Drop: 1.2, s11DropRate: 3.5, s12: 1.1, s12Beat: 0.4, s12BeatRate: 7, s13: 0.8, s13Theme: 0.8, s13ThemeRate: 6, s14: 0.8, s17: 1, s17Hit: 0.6, s17After: 0.2, s17Rate: 4, s19From: 0.8, s19To: 1.5, s20: 1.5 } as const;
+
+/** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
+export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
+
+/**
+ * The breath of the lights on Fade, as the approved draft has it (film.js, `breath`): `depth` either side of 1, one
+ * swell every `seconds` seconds, at its height on bar `fullBar` beat `fullBeat`, eased in over `ease` seconds from
+ * bar `fromBar` beat `fromBeat`.
+ */
+export const BREATH = { depth: 0.16, seconds: 2, fullBar: 30, fullBeat: 3, fromBar: 29, fromBeat: 3, ease: 1.5 } as const;
+
+/**
  * The sparkle an ornament lands with, S07, as the approved draft has it (film.js, case 'S07' and the line of
  * `fx.pops`): `share` of the ornaments sparkle, each for `seconds` from the moment it lands, the sparkle falling in a
  * straight line from 1 to 0.
@@ -319,6 +341,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
   const dusting = cat.snow[Math.min(1, cat.snow.length - 1)]!.id;
   const themeOfRoom = (room: string): string => cat.themes.find((t) => t.room === room)?.id ?? config.defaults.theme;
 
+  /** S11, the pulse of light on the beat (BURST), which the star's rays take whole (STAR_LATER). */
+  let beatPulse = 0;
   switch (shot.code) {
     case 'S01':
       // Picture fades in from black over the first half of the way to the focus cue.
@@ -409,6 +433,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       const sinceBeat = local - beatNow * beat;
       const onCue = shot.cues.some((c) => Math.abs(at(c) - beatNow * beat) < 1e-6);
       const pulse = beatNow === 0 ? 0 : (onCue ? BURST.strong : BURST.weak) * exact.exp(-sinceBeat * BURST.pulseRate);
+      beatPulse = pulse;
       look.fx.burst = BURST.strength * exact.exp(-local * BURST.rate) + BURST.pulse * pulse;
       look.fx.burstTurn = BURST.turn + BURST.turnRate * local;
       break;
@@ -445,17 +470,12 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.theme = themeOfRoom(look.room);
       look.flash = shot.code === 'S15' ? 0.3 * decay(ageOf(0), 6) : 0;
       if (shot.code === 'S15') {
-        // The wheel's colour, its beam's flare as the pan lands, its glow, the foil's sparkle and the star's rays
-        // (STUDIO_WIDE). The star seated in S09: its rays stand whole here and its burst has long died away.
-        const now = shot.startFrame / fps + local;
-        const seated = now - (timeline.shots.find((x) => x.code === 'S09')?.cues[1]?.frame ?? shot.startFrame) / fps;
-        look.fx.wheel = wheelColour(now);
+        // The wheel's colour, its beam's flare as the pan lands, its glow and the foil's sparkle (STUDIO_WIDE). The
+        // star's rays stand at STUDIO_WIDE.star, given with the other shots' after the switch (STAR_LATER).
+        look.fx.wheel = wheelColour(shot.startFrame / fps + local);
         look.fx.beamFlare = local < STUDIO_WIDE.beamAfter - 1e-9 ? 0 : STUDIO_WIDE.beamFlare * exact.exp(-(local - STUDIO_WIDE.beamAfter) * STUDIO_WIDE.beamRate);
         look.fx.wheelFlare = STUDIO_WIDE.wheelFlare;
         look.fx.foil = STUDIO_WIDE.foil;
-        look.fx.star = STUDIO_WIDE.star * smooth(seated / STAR_RAYS.rise);
-        look.fx.starBurst = STAR_RAYS.burst * exact.exp(-STAR_RAYS.burstRate * seated);
-        look.fx.starTurn = STAR_RAYS.turn + STAR_RAYS.turnRate * now;
       } else {
         // The glints along the foil needles (FOIL_MACRO), in the wheel's colour, which turns on by the film's seconds.
         look.fx.wheel = wheelColour(shot.startFrame / fps + local);
@@ -508,6 +528,32 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     }
     default:
       break;
+  }
+  // The star's rays on the shots after the one it seats in (STAR_LATER), by the film's own seconds.
+  {
+    const now = shot.startFrame / fps + local;
+    const barBeat = (bar: number, b: number): number => ((bar - 1) * 4 + (b - 1)) * beat;
+    const breath = 1 + BREATH.depth * exact.cos((2 * Math.PI * (now - barBeat(BREATH.fullBar, BREATH.fullBeat))) / BREATH.seconds) * smooth((now - barBeat(BREATH.fromBar, BREATH.fromBeat)) / BREATH.ease);
+    const hitAt = (after: number, rate: number): number => (local < after - 1e-9 ? 0 : exact.exp(-(local - after) * rate));
+    let strength: number | null = null;
+    switch (shot.code) {
+      case 'S11': strength = STAR_LATER.s11 + STAR_LATER.s11Drop * exact.exp(-local * STAR_LATER.s11DropRate) + beatPulse; break;
+      case 'S12': strength = STAR_LATER.s12 + STAR_LATER.s12Beat * exact.exp(-((local / beat + 1e-6) % 1) * beat * STAR_LATER.s12BeatRate); break;
+      case 'S13': strength = STAR_LATER.s13 + STAR_LATER.s13Theme * exact.exp(-(local - Math.min(3, Math.floor(local))) * STAR_LATER.s13ThemeRate); break;
+      case 'S14': strength = STAR_LATER.s14; break;
+      case 'S15': strength = STUDIO_WIDE.star; break;
+      case 'S17': strength = STAR_LATER.s17 + STAR_LATER.s17Hit * hitAt(STAR_LATER.s17After, STAR_LATER.s17Rate); break;
+      case 'S19': { const down = LAMPS_DOWN.depth * smooth(local / LAMPS_DOWN.seconds); strength = (STAR_LATER.s19From + (STAR_LATER.s19To - STAR_LATER.s19From) * down) * breath; break; }
+      case 'S20': strength = STAR_LATER.s20 * breath; break;
+      default: break;
+    }
+    const seat = timeline.shots.find((x) => x.code === 'S09')?.cues[1];
+    if (strength !== null && seat) {
+      const seated = now - seat.frame / fps;
+      look.fx.star = strength * smooth(seated / STAR_RAYS.rise);
+      look.fx.starBurst = STAR_RAYS.burst * exact.exp(-STAR_RAYS.burstRate * seated);
+      look.fx.starTurn = STAR_RAYS.turn + STAR_RAYS.turnRate * now;
+    }
   }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
   const filmNow = look.heldAt ?? seconds ?? shot.startFrame / fps + local;

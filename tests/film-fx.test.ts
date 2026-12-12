@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BURST, FOIL_MACRO, POPS, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { BREATH, BURST, FOIL_MACRO, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -85,6 +85,21 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
   const tb = (bar: number, b = 1): number => ((bar - 1) * 4 + (b - 1)) * beat;
   /** The draft's `smooth` (its util.js): 3u² − 2u³ of u held between 0 and 1. */
   const smooth = (u: number): number => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k); };
+  // The draft's own helpers and sums for the later shots, word for word (film.js line 58, 60 and the cases named).
+  const hit = (x: number, x0: number, k: number): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+  const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+  const breath = (t: number): number => 1 + 0.16 * Math.cos((Math.PI * 2 * (t - tb(30, 3))) / 2) * smooth((t - tb(29, 3)) / 1.5);
+  /** The strength of the star's rays on a later shot, by the seconds into the shot and the film's seconds. */
+  const later: Record<string, (lt: number, t: number) => number> = {
+    S11: (lt) => { const bi = Math.floor(lt / beat + 1e-6), pu = bi === 0 ? 0 : (bi % 2 === 0 ? 0.55 : 0.26) * Math.exp(-(lt - bi * beat) * 7), d0 = Math.exp(-lt * 3.5); return 1 + 1.2 * d0 + pu; },
+    S12: (lt) => { const pk = Math.exp(-((lt / beat + 1e-6) % 1) * beat * 7); return 1.1 + 0.4 * pk; },
+    S13: (lt) => { const i = Math.min(3, Math.floor(lt)), k = lt - i, kk = Math.exp(-k * 6); return 0.8 + 0.8 * kk; },
+    S14: () => 0.8,
+    S15: () => 1,
+    S17: (lt) => { const kk = hit(lt, 0.2, 4); return 1 + 0.6 * kk; },
+    S19: (lt, t) => { const lamp = 1 - 0.97 * smooth(lt / 1.3), D = 1 - lamp, br = breath(t); return lerp(0.8, 1.5, D) * br; },
+    S20: (_lt, t) => { const br = breath(t); return 1.5 * br; },
+  };
 
   it('have the approved draft\'s own numbers, read from its source', () => {
     expect(draft).toContain('const tb = (bar, beat = 1) => ((bar - 1) * 4 + (beat - 1)) * BEAT;');
@@ -101,8 +116,37 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
     expect(s09.cues[1]!.frame / fps).toBe(tb(14, 3));
   });
 
-  it('have a value at every frame of the film: the draft\'s from the frame the star seats to the end of S09 and on every frame of S15, nothing on every other', () => {
-    const s15 = shot('S15');
+  it('have the approved draft\'s own numbers on the later shots, read from its source', () => {
+    const L = STAR_LATER;
+    expect(draftCase('S11')).toContain(`d0 = Math.exp(-lt * ${L.s11DropRate});`);
+    expect(draftCase('S11')).toContain(`star: ${L.s11} + ${L.s11Drop} * d0 + pu, fire: 1.1, glints: 0.7 };`);
+    expect(draftCase('S12')).toContain(`pk = Math.exp(-((lt / BEAT + 1e-6) % 1) * BEAT * ${L.s12BeatRate});`);
+    expect(draftCase('S12')).toContain(`st.fx = { star: ${L.s12} + ${L.s12Beat} * pk, fire: 1.3, glints: 1 };`);
+    expect(draftCase('S13')).toContain(`const i = Math.min(3, Math.floor(lt)), k = lt - i, TH = ['classic', 'winter', 'rustic', 'retro'], kk = Math.exp(-k * ${L.s13ThemeRate});`);
+    expect(draftCase('S13')).toContain(`star: ${L.s13} + ${L.s13Theme} * kk, fire: 0.5 };`);
+    expect(draftCase('S14')).toContain(`star: ${L.s14}, fire: 0.5 };`);
+    expect(draftCase('S15')).toContain(`star: ${STUDIO_WIDE.star}, wheelFlare: 1 };`);
+    expect(draftCase('S17')).toContain(`const kk = hit(lt, ${L.s17After}, ${L.s17Rate});`);
+    expect(draftCase('S17')).toContain(`st.fx = { star: ${L.s17} + ${L.s17Hit} * kk, stove: 0.8, glints: 0.6 };`);
+    expect(draftCase('S19')).toContain(`st.lamp = 1 - ${LAMPS_DOWN.depth} * smooth(lt / ${LAMPS_DOWN.seconds});`);
+    expect(draftCase('S19')).toContain('const D = 1 - st.lamp, br = breath(t);');
+    expect(draftCase('S19')).toContain(`st.fx = { star: lerp(${L.s19From}, ${L.s19To}, D) * br,`);
+    expect(draftCase('S20')).toContain('const br = breath(t);');
+    expect(draftCase('S20')).toContain(`st.fx = { star: ${L.s20} * br, fire: 1.3 };`);
+    expect(draft).toContain(`const breath = (t) => 1 + ${BREATH.depth} * Math.cos(TAU * (t - tb(${BREATH.fullBar}, ${BREATH.fullBeat})) / ${BREATH.seconds}) * smooth((t - tb(${BREATH.fromBar}, ${BREATH.fromBeat})) / ${BREATH.ease});`);
+    expect(draft).toContain('const TAU = Math.PI * 2;');
+    // No other shot of the draft has the star's rays: its word `star:` stands in these cases and in S09's alone.
+    const withStar = [...draft.matchAll(/case '(S\d\d)':/g)].map((m) => m[1]!).filter((code) => /\bstar: /.test(draftCase(code)));
+    expect(withStar).toEqual(['S09', ...Object.keys(later)]);
+    // The draft's shots start where the cut's do: every later shot on the same second.
+    const plan = JSON.parse(readFileSync(new URL('../references/drafts/film-draft-02/shots.json', import.meta.url), 'utf8')) as { shots: { code: string; t0: number; t1: number }[] };
+    for (const code of Object.keys(later)) {
+      const theirs = plan.shots.find((x) => x.code === code)!;
+      expect([shot(code).startFrame / fps, shot(code).endFrame / fps], code).toEqual([theirs.t0, theirs.t1]);
+    }
+  });
+
+  it('have a value at every frame of the film: the draft\'s from the frame the star seats to the end of S09 and on every frame of the later shots the draft gives them, nothing on every other', () => {
     const lit = s09.cues[1]!.frame;
     expect(lit).toBeGreaterThan(s09.startFrame);
     expect(lit).toBeLessThan(s09.endFrame);
@@ -116,15 +160,16 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
         expect(fx.star, `frame ${f}`).toBeCloseTo(smooth(tau / 0.1) * 1.5, 12);
         expect(fx.starBurst, `frame ${f}`).toBeCloseTo(1.5 * Math.exp(-5 * tau), 12);
         expect(fx.starTurn, `frame ${f}`).toBeCloseTo(0.26 + t * 0.22, 12);
-      } else if (f >= s15.startFrame && f < s15.endFrame) {
-        // S15 has the same rays at the draft's `star: 1`: the star seated 21 s before, so its light is whole
-        // (smooth of more than 1 is 1) and its burst, 1.5 exp(-5 tau), is still worked out and is nothing to see.
+      } else if (later[lookAt(f).shot]) {
+        // A later shot has the same rays at the draft's own strength for it: the star seated seconds before, so
+        // its light is whole (smooth of more than 1 is 1) and its burst, 1.5 exp(-5 tau), is next to nothing.
+        const code = lookAt(f).shot;
         const t = f / fps;
         const tau = t - tb(14, 3);
-        expect(tau).toBeGreaterThanOrEqual(21);
-        expect(fx.star, `frame ${f}`).toBe(1);
+        expect(tau, `frame ${f}`).toBeGreaterThanOrEqual(5);
+        expect(fx.star, `frame ${f}`).toBeCloseTo(later[code]!((f - shot(code).startFrame) / fps, t), 12);
         expect(fx.starBurst, `frame ${f}`).toBeCloseTo(1.5 * Math.exp(-5 * tau), 12);
-        expect(fx.starBurst, `frame ${f}`).toBeLessThan(1e-40);
+        expect(fx.starBurst, `frame ${f}`).toBeLessThan(1e-10);
         expect(fx.starTurn, `frame ${f}`).toBeCloseTo(0.26 + t * 0.22, 12);
       } else {
         expect([fx.star, fx.starBurst, fx.starTurn], `frame ${f}`).toEqual([0, 0, 0]);
