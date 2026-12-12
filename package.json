@@ -26,6 +26,7 @@
     "determinism": "node tools/determinism.mjs",
     "hostcheck": "node tools/hostcheck.mjs",
     "livecheck": "node tools/livecheck.mjs",
+    "livesizes": "node tools/live-sizes.mjs",
     "measure": "node tools/measure.mjs",
     "cut": "node tools/cut.mjs",
     "gate": "node tools/gate.mjs",
