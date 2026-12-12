@@ -247,6 +247,23 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(u.uLamps!.value).toBe(1);
   });
 
+  it('runs on the same curve as the tree\'s own light between the two ends, so no place dips on the way', () => {
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    for (let i = 0; i <= 100; i++) {
+      const strength = i / 100;
+      room.setTreeGlow(strength, colour);
+      // The tree's light on the room and the weights of the other layers: one number, one curve.
+      expect(u.uAdapt!.value).toBe(u.uTree!.value);
+      expect(u.uAdapt!.value).toBe(strength);
+    }
+    // The room's drawing knows the glow by these two names and no third.
+    const names = [...new Set([...livingText.matchAll(/uniform [a-z0-9]+ ([^;]+);/g)].flatMap((m) => m[1]!.split(',').map((n) => n.trim())))];
+    expect(names).toContain('uTree');
+    expect(names).toContain('uAdapt');
+    expect(names.filter((n) => /glow|adapt/i.test(n))).toEqual(['uAdapt']);
+  });
+
   it('moves one way between them as the glow grows, and never turns back', () => {
     expect(adaptOf(0)).toBe(0);
     expect(adaptOf(1)).toBe(1);

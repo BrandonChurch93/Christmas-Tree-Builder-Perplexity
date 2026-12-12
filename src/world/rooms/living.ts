@@ -448,10 +448,12 @@ const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1]
 
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
 /** How far the room has gone from its layers' weights with the tree dark (0) to those with the tree lit (1): the
- * tree's glow, held between nothing and its whole strand, eased at both ends. It never turns back as the glow grows. */
+ * tree's glow itself, held between nothing and its whole strand. The tree's own light on the room grows by the
+ * same line, so between the two ends every term that hangs on the glow runs on one curve, and a place in the room
+ * can only go from its tone at one end to its tone at the other. An eased curve here let the lamps' weight fall
+ * ahead of the tree's light, and three places dipped on the way. */
 export function adaptOf(strength: number): number {
-  const t = Math.min(1, Math.max(0, strength));
-  return t * t * (3 - 2 * t);
+  return Math.min(1, Math.max(0, strength));
 }
 
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
