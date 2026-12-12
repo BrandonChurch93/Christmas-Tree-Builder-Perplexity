@@ -2132,6 +2132,24 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       }
     });
   });
+
+  describe('the spill and the shafts where no shot\'s line sets them', () => {
+    it('stand at the value the draft\'s state is born with, read off its own line, on every frame of a shot that does not set them', () => {
+      expect(born('spill')).toBe(1);
+      expect(born('shaft')).toBe(1);
+      const sets = { spill: draftCasesSetting('spill'), shaft: draftCasesSetting('shaft') };
+      const frames = { spill: 0, shaft: 0 };
+      for (let f = 0; f < tl.frames; f += 1) {
+        const { code } = drawn(f);
+        if (!sets.spill.includes(code)) { expect(lookAt(f).roomLight.spill, `frame ${f}`).toBe(born('spill')); frames.spill += 1; }
+        if (!sets.shaft.includes(code)) { expect(lookAt(f).roomLight.shafts, `frame ${f}`).toBe(born('shaft')); frames.shaft += 1; }
+      }
+      // The shots that set no spill: S01, S02 and S06 of 120 frames, S04, S15, S16 and S18 of 60: 3 x 120 + 4 x 60.
+      expect(frames.spill).toBe(3 * 120 + 4 * 60);
+      // The shots that set no shaft: S01, S03, S06, S07, S13 and S14 of 120 frames, S04, S05, S08, S09, S15 and S16 of 60.
+      expect(frames.shaft).toBe(6 * 120 + 6 * 60);
+    });
+  });
 });
 
 describe('the light over the picture', () => {
