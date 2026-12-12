@@ -44,9 +44,10 @@ export function standShape(trunk: number): StandShape {
     const c = exact.cos(turn);
     const s = exact.sin(turn);
     const out = (r: number, y: number): [number, number, number] => [c * r, y, s * r];
-    // A leg leaves the cup high, runs out, turns down to its foot, and a strut ties the foot back to the cup low.
+    // A leg leaves the cup high, slopes out and down to its knee, turns down to its foot, and a strut ties the foot back to the cup low.
     const high = S.cupFoot + S.cupHeight * S.legFrom;
-    pieces.push(tube([out(cup * 0.9, high), out(S.reach * 0.55, high - 0.004), out(S.reach * 0.9, high - 0.014), out(S.reach, high - 0.05), out(S.reach, S.tube)], S.tube, 14));
+    const knee = S.cupFoot + S.cupHeight * S.legKnee;
+    pieces.push(tube([out(cup * 0.9, high), out(S.reach * 0.5, (high + knee) / 2 + 0.004), out(S.reach * 0.93, knee), out(S.reach, knee - 0.03), out(S.reach, S.tube)], S.tube, 14));
     pieces.push(tube([out(S.reach, S.tube * 1.4), out(cup * 0.9, S.cupFoot + S.tube * 1.5)], S.tube, 1));
     // A screw through the cup's wall near the rim, with its cross handle, between two legs.
     const screwTurn = (i / S.legs) * Math.PI * 2;

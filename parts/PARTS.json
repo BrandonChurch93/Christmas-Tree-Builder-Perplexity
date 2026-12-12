@@ -196,12 +196,12 @@
    "name": "Stand",
    "group": "fraser-fir",
    "unit": "look",
-   "state": "stand-in",
+   "state": "built",
    "files": [
-    "src/world/trim/standin.ts"
+    "src/world/tree/stand.ts"
    ],
    "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153",
-   "note": "Not drawn: only its size is used, so a base can hide it."
+   "note": "A dark green steel cup with its screws on four bent tube legs, as the approved picture T1 has it. Drawn in the tree study, where no base covers it. The film's scenes do not draw it yet."
   },
   {
    "id": "micro-strand",
