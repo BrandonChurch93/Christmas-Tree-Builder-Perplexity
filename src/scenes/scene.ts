@@ -72,6 +72,11 @@ export interface AppScene extends FrameSource {
   /** The detail the tree was last told (0 to 1); null before any tree was told. Left out: the scene has no such tree. */
   readonly treeDetail?: number | null;
   /**
+   * Row 39: the wait for the light of the room the scene holds now, or null when there is nothing to wait for (the
+   * room has no such call, or its light is there). A room built later is asked again, so a caller asks until null.
+   */
+  ready?(): Promise<void> | null;
+  /**
    * Sets the quality level. A scene sheds only what `levelAsk` names (detail far from the camera, reflections, glow):
    * never the design, an ornament, a light or what a share link shows.
    */

@@ -246,6 +246,11 @@ export interface RoomCalls {
   setLamps(share: number): void;
   /** The piece or pieces of the room of a plan name ("back wall"), or nothing when the room has none of that name. */
   piece(name: string): THREE.Object3D | readonly THREE.Object3D[] | null | undefined;
+  /**
+   * Row 39: the room's light is there (its baked sheets are loaded). A room that has the call is waited for before
+   * the scene says it is ready and before a film frame is drawn; a room without it is not, and nothing is loaded.
+   */
+  ready(): Promise<unknown>;
 }
 /** The room as the scene holds it: today's room, with each of the calls where the room has it. */
 export type RoomNow = StandInRoom & Partial<RoomCalls>;
@@ -371,6 +376,19 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   };
   let treeKey = '';
   let roomKey = '';
+  // Row 39: the wait for the light of the room held now, or null: the room has no such call, or its light is there.
+  // The room is asked once, when it is built. A wait that fails stays, so whoever waits for this room is told.
+  let roomWait: Promise<void> | null = null;
+  const waitFor = (built: RoomNow): void => {
+    roomWait = null;
+    if (!built.ready) return;
+    const wait: Promise<void> = Promise.resolve(built.ready()).then(() => {
+      if (roomWait === wait) roomWait = null;
+    });
+    // A failure is the waiter's to hear (`ready`); it is not left unheard where nobody waits.
+    wait.catch(() => undefined);
+    roomWait = wait;
+  };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
   let hungOn = '';
@@ -488,6 +506,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       room = buildStandInRoom(roomPlan(m.room.room));
       scene.add(room.group);
       roomKey = m.room.room;
+      waitFor(room);
     }
     if (m.ornaments !== hung || treeKey !== hungOn) {
       const list = m.ornaments;
@@ -734,6 +753,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     get treeDetail() {
       return detailTold;
+    },
+    ready() {
+      return roomWait;
     },
     setReduced(reduced: boolean) {
       const p = advance(play, time, cat);

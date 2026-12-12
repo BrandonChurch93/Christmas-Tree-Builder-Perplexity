@@ -270,6 +270,14 @@ export function installApi(parts: ApiParts): CtbApi {
     return { ...stats, ms, hash: pixelHash(renderer.gl) };
   };
 
+  // Row 39: waits for the light of the room the scene holds, and of any room it builds while it waits. A scene without
+  // the call, and a room without it, is not waited for: the loop ends at once and nothing is loaded.
+  const roomLight = async (): Promise<void> => {
+    for (let wait = scene.ready?.() ?? null; wait; wait = scene.ready?.() ?? null) await wait;
+  };
+  // The same, or null where there is nothing to wait for now: a call that draws then draws in its own turn, as before.
+  const lightWait = (): Promise<void> | null => (scene.ready?.() ? roomLight() : null);
+
   let levelNow: LevelName = (LEVEL_ORDER as readonly string[]).includes(level) ? (level as LevelName) : 'high';
   // The function that shows the interface over a film frame; null until the page's interface hands one in.
   let showInterface: FilmInterface | null = null;
@@ -300,7 +308,8 @@ export function installApi(parts: ApiParts): CtbApi {
   const playingNow = (): FilmPlaying | null => (held ? { frame: held.frame, shot: shotAtFrame(timeline, held.frame).code, from: held.run.from, to: held.run.to } : null);
 
   const api: CtbApi = {
-    ready: Promise.resolve(),
+    // The scene is ready when the light of its first room is there (row 39); at once for a room that has none to load.
+    ready: lightWait() ?? Promise.resolve(),
     info() {
       const ctx = renderer.gl.getContext() as WebGL2RenderingContext;
       return {
@@ -434,6 +443,8 @@ export function installApi(parts: ApiParts): CtbApi {
       scene.setPhotoFrame?.(n(r.x) && n(r.y) && n(r.width) && n(r.height) && r.width >= 1 && r.height >= 1 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null);
     },
     async photo(format, tier = 'look', time = 0) {
+      const light = lightWait();
+      if (light) await light;
       endHeld();
       endFilmWindow();
       const size = typeof format === 'string' ? config.formats[format] : format;
@@ -471,6 +482,8 @@ export function installApi(parts: ApiParts): CtbApi {
       return scene.moment ? { ...momentReport(scene.moment), lamps: scene.lamps ?? null } : null;
     },
     async still(spec = {}) {
+      const light = lightWait();
+      if (light) await light;
       endHeld();
       endFilmWindow();
       const samples = spec.samples ?? config.tiers[spec.tier ?? 'final'].samples;
@@ -490,6 +503,17 @@ export function installApi(parts: ApiParts): CtbApi {
       if (driver) scene.film = driver;
       const shutter = film.shutterDegrees / 360 / film.fps;
       const seconds = index / film.fps;
+      // Row 39: a frame in a room whose light is still on its way is not drawn before it is there. The scene is set to
+      // the frame's time first, which builds the frame's room; a run or a still asked for meanwhile is ended again.
+      if (scene.ready) {
+        scene.setTime(seconds);
+        if (scene.ready()) {
+          await roomLight();
+          endHeld();
+          scene.fixedCamera = null;
+          if (driver) scene.film = driver;
+        }
+      }
       const out = draw(seconds, shutter, config.tiers[tier].samples, index);
       // In an interface shot the scene is told the size of the picture in CSS pixels before the interface is drawn, so
       // the interface can ask where an ornament stands in it (`place`). The window of before comes back with the next
@@ -512,6 +536,8 @@ export function installApi(parts: ApiParts): CtbApi {
       showInterface = show;
     },
     async loop(index, tier = 'preview') {
+      const light = lightWait();
+      if (light) await light;
       endHeld();
       endFilmWindow();
       const loop = loopOf(config);
