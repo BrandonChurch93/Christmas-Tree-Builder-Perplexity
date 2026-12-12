@@ -311,10 +311,17 @@ const easeInOut = (x: number): number => { const u = clamp01(x); const v = -2 * 
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
 /**
  * The black over the picture, as the approved draft has it (film.js, `st.fade` and `fadeOut`, which are 1 less the
- * dark). S01: the picture fades in over `inSeconds`. S10: as every light goes out the black comes to `riser` less
- * than whole over the two frames of RISER and stands there through the beat, never whole: the room shows through
- * it with every light of its own at nothing. S21: the picture fades out from `outFrom` seconds into the shot over
- * `outSeconds`. The draft draws no black thinner than `shown` (its test `< 0.999`), and neither does the timeline.
+ * dark). S01: the picture fades in over `inSeconds`. S21: the picture fades out from `outFrom` seconds into the shot
+ * over `outSeconds`. The draft draws no black thinner than `shown` (its test `< 0.999`), and neither does the
+ * timeline.
+ *
+ * S10, the beat where every light goes out, is whole black: 1 less the lamps, so a half on the one frame between
+ * and 1 through the beat (RISER). `riser` is the draft's own number for that beat (its `st.fade = lerp(1, 0.22, k)`),
+ * kept here by name and NOT USED by the timeline. What was approved is the draft's picture and the kit's line ("one
+ * beat of black", kit/01-BRIEF.md), not the draft's number. The draft's 0.22 lets through a picture drawn straight
+ * to the screen whose room stands at 0.085, which is 5 of 255 and black to the eye. The same 0.22 over a picture
+ * that goes through the screen's curve lets through 21 to 34 of 255, a ball that is seen. Whole black gives the
+ * draft's picture whatever stands under it, on the stand-ins and on the look that replaces them.
  */
 export const FADES = { inSeconds: 1.6, riser: 0.22, outFrom: 2.0, outSeconds: 1.9, shown: 0.001 } as const;
 /** The dark as it is shown: nothing at or under the draft's own floor (FADES). */
@@ -1030,8 +1037,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // The strand goes out with them, through a half on the one frame between (the draft's `st.master`).
       look.master = look.lamps;
       if (look.master <= 0) look.strands = [];
-      // The black comes over the same two frames and stands through the beat, never whole (FADES).
-      look.dark = shownDark((1 - FADES.riser) * (1 - look.lamps));
+      // The black comes over the same two frames and is whole through the beat: 1 less the lamps (FADES).
+      look.dark = shownDark(1 - look.lamps);
       break;
     case 'S11': {
       // The drop: a flash out of the tree, then a pulse of light on each cue after it.

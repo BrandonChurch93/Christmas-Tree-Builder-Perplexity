@@ -72,15 +72,15 @@ describe('the light cues, read from the timeline', () => {
 
   it('go black for one beat before the drop, and flash on it', () => {
     const beat = (60 / config.film.bpm) * fps;
-    // The approved draft's black for the beat is 1 less 0.22, never whole, over a room with every light of its own
-    // at nothing (film.js, `st.fade = lerp(1, 0.22, k)`); it comes over two frames, so the frame before the beat
-    // stands half way, 0.78 / 2, and the one before that is clear.
+    // The beat is whole black ("one beat of black", kit/01-BRIEF.md), over a room with every light of its own at
+    // nothing. The black is 1 less the lamps, which go out over two frames, so the frame before the beat stands
+    // half way, 1 / 2, and the one before that is clear.
     for (let f = marks.dropFrame - beat; f < marks.dropFrame; f += 1) {
-      expect(lookAt(f).dark).toBeCloseTo(1 - 0.22, 12);
+      expect(lookAt(f).dark).toBe(1);
       expect(lookAt(f).strands).toEqual([]);
       expect(lookAt(f).lamps).toBe(0);
     }
-    expect(lookAt(marks.dropFrame - beat - 1).dark).toBeCloseTo((1 - 0.22) / 2, 4);
+    expect(lookAt(marks.dropFrame - beat - 1).dark).toBeCloseTo(1 / 2, 4);
     expect(lookAt(marks.dropFrame - beat - 2).dark).toBe(0);
     expect(lookAt(marks.dropFrame).dark).toBe(0);
     expect(lookAt(marks.dropFrame).flash).toBeGreaterThan(0.8);

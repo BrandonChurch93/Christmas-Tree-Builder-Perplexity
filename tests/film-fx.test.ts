@@ -2565,20 +2565,34 @@ describe('the black over the picture', () => {
     expect(1 - FADES.shown).toBe(0.999);
   });
 
-  it('is the draft\'s on every frame of the film', () => {
+  it('is the draft\'s on every frame of the film but the beat where every light goes out, where it is whole', () => {
+    const whole: number[] = [];
     for (let f = 0; f < tl.frames; f += 1) {
       const s = tl.shots.find((x) => f >= x.startFrame && f < x.endFrame)!;
       const lt = (f - s.startFrame) / fps;
-      // The draft's own sums, word for word: its fade in a shot's case, its fade out in S21.
+      // The draft's own sums, word for word: its fade in a shot's case, its fade out in S21. `k` is the draft's
+      // own share of the way out for every light (its master, lamp, fireK and shaft are 1 less it).
+      const k = s.code === 'S10' && lt >= 3.5 - 2 / 30 - 1e-6 ? Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30))) : 0;
       const fade = s.code === 'S01' ? smooth(lt / 1.6)
-        : s.code === 'S10' && lt >= 3.5 - 2 / 30 - 1e-6 ? 1 + (0.22 - 1) * Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)))
+        : s.code === 'S10' && lt >= 3.5 - 2 / 30 - 1e-6 ? 1 + (0.22 - 1) * k
         : s.code === 'S21' ? 1 - smooth((lt - 2.0) / 1.9)
         : 1;
       // No black is drawn where the fade is 0.999 or more.
       const theirs = fade < 0.999 ? 1 - fade : 0;
-      expect(lookAt(f).dark, `frame ${f}`).toBeCloseTo(theirs, 12);
-      if (theirs === 0) expect(lookAt(f).dark, `frame ${f}`).toBe(0);
+      // The named difference: where the draft puts every light out, the black is that share itself and not 0.78
+      // of it, so the beat is whole black (kit/01-BRIEF.md, "one beat of black"; FADES says why).
+      const ours = k > 0.001 ? k : theirs;
+      if (ours !== theirs) whole.push(f);
+      expect(lookAt(f).dark, `frame ${f}`).toBeCloseTo(ours, 12);
+      if (ours === 0) expect(lookAt(f).dark, `frame ${f}`).toBe(0);
     }
+    // The frames that differ are the one frame between and the beat: from 3.5 s into S10, less one frame, to the
+    // shot's end at 4 s. That is 1 and 0.5 s of frames, 16 at 30 a second.
+    const s10At = shot('S10');
+    expect(whole[0]).toBe(s10At.startFrame + Math.round(3.5 * fps) - 1);
+    expect(whole[whole.length - 1]).toBe(s10At.endFrame - 1);
+    expect(whole.length).toBe(1 + Math.round(0.5 * fps));
+    expect(s10At.endFrame - s10At.startFrame).toBe(4 * fps);
   });
 
   it('S01 is clear 48 frames in; S21 is whole black from frame 117 of the shot to the film\'s end', () => {
@@ -2598,14 +2612,15 @@ describe('the black over the picture', () => {
     expect(lookAt(s21.startFrame + 2 * fps + 2).dark).toBeGreaterThan(0.001);
   });
 
-  it('S10: the beat of black is never whole, and under it every light of the room and the tree is at nothing', () => {
+  it('S10: the beat of black is whole, and under it every light of the room and the tree is at nothing', () => {
     const out = s10.startFrame + Math.round(3.5 * fps);
     expect(lookAt(out - 2).dark).toBe(0);
-    // Half way on the one frame between: 0.78 / 2.
-    expect(lookAt(out - 1).dark).toBeCloseTo((1 - 0.22) / 2, 4);
+    // Half way on the one frame between: 1 less the lamps, which are a half there.
+    expect(lookAt(out - 1).dark).toBeCloseTo(1 / 2, 4);
+    expect(lookAt(out - 1).dark).toBe(1 - lookAt(out - 1).lamps);
     for (let f = out; f < s10.endFrame; f += 1) {
       const look = lookAt(f);
-      expect(look.dark, `frame ${f}`).toBeCloseTo(1 - 0.22, 12);
+      expect(look.dark, `frame ${f}`).toBe(1);
       // What the draft puts out with it: its master, its lamp, its fireK, its shaft and its aura.
       expect(look.master, `frame ${f}`).toBe(0);
       expect(look.strands, `frame ${f}`).toEqual([]);
