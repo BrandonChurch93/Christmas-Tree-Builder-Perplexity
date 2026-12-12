@@ -135,7 +135,7 @@ export const lookSettings = {
      * Needle sizes in metres, set from T1c and M1: a needle about 10 times as long as it is wide and about 7 times
      * as long as its stem is thick, with a blunt notched tip (kit/02-SUBJECT.md: 12 to 25 mm long, flat).
      */
-    needleLength: [0.018, 0.021],
+    needleLength: [0.021, 0.024],
     needleWidth: 0.00225,
     needleThick: 0.0009,
     /** How wide a needle is along its length, as shares of its width: a narrow foot, parallel sides, a blunt tip. */
@@ -143,7 +143,7 @@ export const lookSettings = {
     /** How far a needle is turned about its own length, either way; 0 is every flat top looking the same way. */
     twist: 0.4,
     /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */
-    sweep: [74, 66],
+    sweep: [64, 50],
     /** How much one needle's lean differs from the next, in degrees, and how far it leaves the comb's plane. */
     sweepJitter: [24, 0.3],
     /** How much less a needle on top of the shoot leans away from it: it lies along the stem. */
@@ -157,23 +157,27 @@ export const lookSettings = {
     /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
     curl: [0.07, 0.22],
     /**
-     * How the needles stand round a shoot (T1c, M1): a flat comb to the sides and shorter needles on top. How much
+     * How the needles stand round a shoot (T1c, M1): a brush round the upper side and the sides, shorter on top. How much
      * of its upward lean a needle on top keeps, the lift every needle has, and how much shorter a needle on top is.
      */
     combLift: 0.8,
+    /** How far up a needle that starts under the shoot turns on its own side, in degrees from level: from, to. */
+    underFan: [-12, 52],
     combUp: 0.4,
     topShort: 0.2,
     /** How much a needle on top of the shoot keeps over the stem instead of spreading to the side: it half hides the stem. */
-    topOver: 0.6,
+    topOver: 0.35,
+    /** The least a needle on top leans to its own side: the parting down the top of a shoot through which T1c's stem shows. */
+    topPart: 0.5,
     /** How much denser the needles stand at the foot of a shoot than at its tip: 1 is even. */
     footDense: 1.25,
     /** Share of needles that are missing. */
     missing: 0.04,
     stemRadius: [0.0017, 0.0014],
-    budRadius: 0.002,
+    budRadius: 0.0027,
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
-      { density: 700, widen: 1 },
+      { density: 800, widen: 1 },
       { density: 600, widen: 1.1 },
       { density: 110, widen: 5.5 },
     ] as readonly TwigLevelRule[],
@@ -282,14 +286,14 @@ export const lookSettings = {
       under: [0.036, 0.062, 0.038] as Rgb,
       band: [0.3, 0.34, 0.31] as Rgb,
       through: [0.045, 0.12, 0.03] as Rgb,
-      stem: [0.175, 0.128, 0.066] as Rgb,
+      stem: [0.115, 0.088, 0.066] as Rgb,
       stemDark: [0.085, 0.07, 0.058] as Rgb,
       bud: [0.17, 0.08, 0.03] as Rgb,
     },
     /** The glossy stripe along the top of a needle, and the plain highlight. */
     stripe: 0.12,
     stripePower: 70,
-    gloss: 0.1,
+    gloss: 0.15,
     glossPower: 26,
     /** How much of the stripe and the highlight each level of detail keeps: small far needles would sparkle. */
     shine: [1, 0.3, 0.16],

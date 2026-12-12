@@ -164,13 +164,15 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const phi = turn + i * GOLDEN + (r2 - 0.5) * 0.5;
     const cs = exact.cos(phi);
     const sn = exact.sin(phi);
-    // Needles that start under the shoot turn out to the sides, into a flat comb; those on top stand up less than
-    // they would and are shorter, so the top of the twig is a low brush.
+    // Needles stand all round the upper side and the sides of the shoot. One that starts under it turns out to
+    // its own side and up by its own amount, anywhere from a little under level to well above it, so the sides
+    // are a brush and no two rows lie flat. Those on top stand up and are shorter.
     const onTop = Math.max(sn, 0);
-    // A needle on top keeps over the stem and half hides it.
-    const outSide = cs * (sn < 0 ? 1.3 : 1 - F.topOver * onTop);
+    const fan = lerp(F.underFan[0], F.underFan[1], r5) * RAD;
+    // A needle on top keeps over the stem, but the top parts a little down the middle and the stem shows from above.
+    const outSide = sn < 0 ? (cs < 0 ? -1 : 1) * exact.cos(fan) : (cs < 0 ? -1 : 1) * Math.max(Math.abs(cs) * (1 - F.topOver * onTop), F.topPart);
     // No two needles leave in quite the same plane.
-    const outUp = (sn > 0 ? sn * F.combLift : sn * 0.15) + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
+    const outUp = sn < 0 ? exact.sin(fan) : sn * F.combLift + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
     // A needle on top of the shoot lies more along it.
     const sweep = (lerp(F.sweep[0], F.sweep[1], t * t) * (1 - F.topAlong * onTop) + (r3 - 0.5) * F.sweepJitter[0]) * RAD;

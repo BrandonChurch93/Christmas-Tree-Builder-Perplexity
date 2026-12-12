@@ -25,7 +25,8 @@ interface StudyCamera {
 /** The camera of each study: where it stands, what it looks at, its lens. */
 const CAMERAS: Record<StudyOf, StudyCamera> = {
   // At the scale of T1c: the picture is about fourteen needle lengths wide, as T1c is by its own needles.
-  spray: { position: [-0.045, 0.34, 0.08], target: [-0.045, 0, -0.004], fov: 30, aperture: 0 },
+  // At T1c's scale by the needle: a needle is about a tenth of the picture's width there.
+  spray: { position: [-0.062, 0.227, 0.053], target: [-0.062, 0, -0.003], fov: 30, aperture: 0 },
   far: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
   // As T1 is framed: the tip of the leader and the lowest needles stand about where T1's do.
   tree: { position: [0, 1.04, 4.35], target: [0, 0.856, 0], fov: 30, aperture: 0 },
@@ -175,6 +176,8 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const spray = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, lookSettings.roomLight.study, false);
     // The far study: the same spray under the same light, every twig drawn as a far shoot.
     spray.setAllFar(of === 'far');
+    // The near study is the close branch: every needle in full, whatever its size in the picture.
+    spray.setAllNear(of === 'spray');
     scene.add(spray.mesh);
     disposables.push(spray);
     triangles = Math.round(spray.perTwig[0] * SPRAY.length);
