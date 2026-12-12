@@ -38,7 +38,7 @@ import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea,
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
-import { busyName, busyOf, busySaid, withBusy, type Busy, type BusyNames } from './busy';
+import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
 
@@ -108,9 +108,10 @@ export interface Ui {
   redraw(tag?: string | null): void;
   /**
    * A card chosen for the first time waits on a load: the card named by its action and its value (species and noble,
-   * room and cabin, family and vintage) shows the share loaded, from 0 to 1. Null: it is there, and the card is as before.
+   * room and cabin, family and vintage) shows the share loaded, from 0 to 1. `unmeasured`: a load that cannot say how
+   * far it is; the card shows a piece that travels, with no width. Null: the load is over, and the card is as before.
    */
-  loading(action: string, value: string, share: number | null): void;
+  loading(action: string, value: string, share: Share | null): void;
   /**
    * A key pressed with the picture of the tree in focus (hanging by keys alone). True when the interface took it: the
    * arrows step a marker from hang point to hang point, Enter and Space hang or select there, Delete and Backspace
@@ -212,6 +213,11 @@ export function mountUi(host: UiHost): Ui {
     garland: plain(cat.garlands),
     topper: plain(cat.toppers),
     base: plain(cat.bases),
+  };
+  /** What the design holds for each part it keeps one choice of: a load of another value was let go by the scene. */
+  const held = (): BusyHeld => {
+    const d = store.get();
+    return { species: d.species, room: d.room, garland: d.garland, topper: d.topper, base: d.base };
   };
   // The words the film puts on the selection tag in place of the ornament's own.
   let filmTag: string | null = null;
@@ -414,9 +420,16 @@ export function mountUi(host: UiHost): Ui {
       if (share === null) {
         el.removeAttribute('aria-busy');
         el.style.removeProperty('--load');
+        delete el.dataset.load;
+      } else if (share === 'unmeasured') {
+        // No width can say how far it is: the style sheet draws a piece that travels (src/ui/ui.css, --load-pass).
+        el.setAttribute('aria-busy', 'true');
+        el.style.removeProperty('--load');
+        el.dataset.load = 'unmeasured';
       } else {
         el.setAttribute('aria-busy', 'true');
         el.style.setProperty('--load', share.toFixed(3));
+        delete el.dataset.load;
       }
     }
   }
@@ -1566,7 +1579,8 @@ export function mountUi(host: UiHost): Ui {
       markBusy();
       // Said once at the start and once at the end, by the card's name from the lists: the card may be on a step
       // that is not open (a theme starts the load of a tree; the visitor walks on while a room loads).
-      const said = busySaid(before, share);
+      // An end is said only if the design still holds the card: the scene ends a load it let go the same way.
+      const said = busySaid(before, share, busyStill(held(), action, value));
       const name = said ? busyName(busyNames, action, value) : '';
       if (said && name) $('#say').textContent = said === 'start' ? copy.added.cardLoading(name) : copy.added.cardReady(name);
     },

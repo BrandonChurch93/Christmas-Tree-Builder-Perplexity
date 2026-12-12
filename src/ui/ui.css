@@ -22,6 +22,8 @@
   --rail-w:11.5rem;
   --inset:1.5rem;
   --sheet-h:25rem;
+  /* One pass of the piece that travels along a card whose load cannot be measured (.busy[data-load="unmeasured"]). */
+  --load-pass:1.2s;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{font-size:16px;-webkit-text-size-adjust:none;text-size-adjust:none}
@@ -595,6 +597,17 @@ label.tile{display:block;position:relative}
 .tile.busy .ph>.art,.tile.busy .ph>img,.tile.busy .ph>svg{opacity:.45}
 .tile.busy .ph::before{content:"";position:absolute;z-index:2;left:0;bottom:0;height:3px;width:calc(var(--load,0) * 100%);background:var(--gold);transition:width .2s ease}
 .chip.busy{background:linear-gradient(90deg,rgba(217,174,106,.3) calc(var(--load,0) * 100%),rgba(217,174,106,0) calc(var(--load,0) * 100%))}
+/* A load that cannot be measured (the page marks the card data-load="unmeasured" and sets no share): no width can say
+   how far it is, so a gold piece one third of the card wide travels along the tile's foot, left to right, again and
+   again, and a chip's wash travels the same way. One pass takes --load-pass, at an even pace. Where nothing may move
+   the piece stands in the middle third, neither empty nor full, on the dimmed card: with reduced motion, where the
+   loop is stopped by name (the rule for every animation above only shortens one, which does not stop a loop), and in
+   the film, which stops every animation of the interface, so a film frame is the same picture however it is reached. */
+.tile.busy[data-load="unmeasured"] .ph::before{left:33.333%;width:33.333%;transition:none;animation:load-pass var(--load-pass) linear infinite}
+.chip.busy[data-load="unmeasured"]{background:linear-gradient(rgba(217,174,106,.3),rgba(217,174,106,.3)) 50% 0/33.333% 100% no-repeat;animation:load-band var(--load-pass) linear infinite}
+@keyframes load-pass{from{transform:translateX(-200%)}to{transform:translateX(200%)}}
+@keyframes load-band{from{background-position:-50% 0}to{background-position:150% 0}}
+@media (prefers-reduced-motion:reduce){.tile.busy[data-load="unmeasured"] .ph::before,.chip.busy[data-load="unmeasured"]{animation:none !important}}
 
 /* Every kind of control answers a press, and a pointer that can hover (kit/02-SUBJECT.md, The app: rest, hover,
    focus, pressed, selected, loading, disabled). The mock draws a press on the two buttons of a step's foot and on the

@@ -1053,12 +1053,17 @@ async function keysSeen(size = 'laptop') {
 // node tools/ui-check.mjs --busy runs only this: the loading state of a card as it is drawn (kit/02-SUBJECT.md, The
 // app: a change that needs loading shows progress on the control). The review address holds one card as loading at a
 // share; a tile shows a gold line along the foot of its picture as wide as the share, a chip a fill as wide as the
-// share. --busy laptop or --busy phone: two loads each; two pictures of the whole window go to out/work/ui/busy/.
-async function busySeen(size) {
+// share. A third load cannot be measured (busy=room:cabin:unmeasured, as the scene tells a room's wait): no share is
+// set, a piece one third of the tile wide travels along its foot at one pass in --load-pass, and it stands in the
+// middle third where nothing may move, with reduced motion and under the film's class.
+// --busy laptop or --busy phone: three loads each; --busy laptop measured: the two with a share; --busy laptop
+// unmeasured: the third alone. The pictures of the whole window go to out/work/ui/busy/.
+async function busySeen(size, only = '') {
   const [width, height] = SIZES[size];
   const dir = 'out/work/ui/busy';
   mkdirSync(dir, { recursive: true });
-  for (const [kind, step, action, value, percent] of [['tile', 'Tree', 'species', 'noble', 40], ['chip', 'Ornaments', 'family', 'vintage', 60]]) {
+  const loads = [['tile', 'Tree', 'species', 'noble', 40], ['chip', 'Ornaments', 'family', 'vintage', 60], ['tile', 'Room', 'room', 'cabin', 'unmeasured']];
+  for (const [kind, step, action, value, percent] of loads.filter((l) => only === '' || (l[4] === 'unmeasured') === (only === 'unmeasured'))) {
     const cap = await openCapture({ query: `scene=blockout&busy=${action}:${value}:${percent}`, viewport: { width, height }, mode: 'live' });
     try {
       const page = cap.page;
@@ -1083,6 +1088,7 @@ async function busySeen(size) {
             busy: el.classList.contains('busy'),
             aria: el.getAttribute('aria-busy'),
             load: el.style.getPropertyValue('--load'),
+            word: el.dataset.load ?? '',
             cursor: cs.cursor,
             line: line && ph ? { w: parseFloat(line.width), h: parseFloat(line.height), of: ph.getBoundingClientRect().width, colour: line.backgroundColor } : null,
             fill: cs.backgroundImage,
@@ -1094,6 +1100,11 @@ async function busySeen(size) {
         },
         [action, value],
       );
+      if (percent === 'unmeasured') {
+        await busyUnmeasured(page, size, [width, height], action, value, got, heard, step, dir);
+        check(`the page of the loading card with no measure at the ${size} size raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+        continue;
+      }
       const share = percent / 100;
       const drawn = !got ? false : kind === 'tile' ? !!got.line && Math.abs(got.line.w / got.line.of - share) < 0.02 && got.line.h >= 2 : new RegExp(`${percent}%`).test(got.fill) && /gradient/.test(got.fill);
       check(
@@ -1119,6 +1130,91 @@ async function busySeen(size) {
       await cap.close();
     }
   }
+}
+// The third load of --busy: a card whose load cannot be measured. Read three times: as it runs (the piece is one
+// third wide, its loop runs evenly and without end at the pace the sheet names, and it is somewhere else a few frames
+// later), with reduced motion, and under the film's class (in both the loop is off and the piece stands in the middle
+// third, the card still marked). A frame of this machine can take over a second, so the waits are counted in frames.
+async function busyUnmeasured(page, size, [width, height], action, value, got, heard, step, dir) {
+  const frames = (n) => page.evaluate((k) => new Promise((done) => { const go = (i) => (i <= 0 ? done() : requestAnimationFrame(() => go(i - 1))); go(k); }), n);
+  const read = () =>
+    page.evaluate(
+      ([a, v]) => {
+        const el = document.querySelector(`#content [data-a="${a}"][data-v="${v}"]`);
+        const ph = el?.querySelector('.ph');
+        if (!el || !ph) return null;
+        const c = getComputedStyle(ph, '::before');
+        const of = ph.getBoundingClientRect().width;
+        const run = document.getAnimations().filter((x) => x.animationName === 'load-pass');
+        return {
+          w: parseFloat(c.width) / of,
+          left: parseFloat(c.left) / of,
+          h: parseFloat(c.height),
+          colour: c.backgroundColor,
+          name: c.animationName,
+          time: c.animationDuration,
+          pace: c.animationTimingFunction,
+          count: c.animationIterationCount,
+          x: c.transform === 'none' ? null : new DOMMatrix(c.transform).m41 / of,
+          running: run.filter((x) => x.playState === 'running').length,
+          pass: getComputedStyle(document.documentElement).getPropertyValue('--load-pass').trim(),
+          dim: getComputedStyle(ph.querySelector('.art, img, svg') ?? ph).opacity,
+          busy: el.classList.contains('busy'),
+          aria: el.getAttribute('aria-busy'),
+          word: el.dataset.load ?? '',
+          load: el.style.getPropertyValue('--load'),
+        };
+      },
+      [action, value],
+    );
+  const third = (n) => Math.abs(n - 1 / 3) < 0.02;
+  const pct = (n) => (n === null ? 'none' : `${(n * 100).toFixed(1)} per cent`);
+  const marked = (r) => !!r && r.busy && r.aria === 'true' && r.word === 'unmeasured' && r.load === '';
+  const a = await read();
+  await frames(3);
+  const b = await read();
+  check(
+    `loading with no measure, a tile at the ${size} size: the card is in sight and marked as loading with no share; no other card is marked`,
+    !!got && got.seen && got.busy && got.aria === 'true' && got.word === 'unmeasured' && got.load === '' && got.cursor === 'progress' && got.others === 0 && !got.disabled && marked(a),
+    got ? `${width} by ${height}, layout ${got.layout}; in sight ${got.seen}; data-load "${got.word}", --load "${got.load}", aria-busy ${got.aria}, cursor ${got.cursor}; picture at ${a ? a.dim : '?'}; ${got.others} others marked` : 'the card is not on the page',
+  );
+  check(
+    `loading with no measure, a tile at the ${size} size: a gold piece one third of the tile wide travels along its foot, evenly and without end, one pass in the sheet's --load-pass, and is elsewhere three frames later`,
+    !!a && !!b && third(a.w) && a.h >= 2 && a.name === 'load-pass' && a.pass !== '' && a.time === a.pass && a.pace === 'linear' && a.count === 'infinite' && a.running === 1 && b.running === 1 && a.x !== null && b.x !== null && Math.abs(a.x - b.x) > 0.005,
+    a && b ? `piece ${pct(a.w)} of the tile wide, ${a.h} px high, ${a.colour}; ${a.name} ${a.time} ${a.pace} ${a.count} (--load-pass ${a.pass}), ${a.running} running; moved by ${pct(a.x)} of the tile, then by ${pct(b.x)}` : 'not read',
+  );
+  check(
+    `loading with no measure, a tile at the ${size} size: the page says the card's name once at the start, in its polite live region, with another step open`,
+    !!got && got.name.length > 0 && heard.said === `Loading ${got.name}` && heard.live === 'polite' && heard.step !== step.toLowerCase(),
+    `said "${heard.said}" (${heard.live}) with the step ${heard.step} open; the card is drawn as "${got ? got.name : ''}"`,
+  );
+  await page.mouse.move(Math.round(width / 2), 4);
+  await frames(2);
+  await page.screenshot({ path: `${dir}/${size}-unmeasured.jpg`, type: 'jpeg', quality: 92 });
+  // Standing: the loop is off, nothing is moved, the piece is the middle third, and the card is still marked.
+  const stands = (r, s) => marked(r) && marked(s) && r.name === 'none' && r.x === null && s.x === null && r.running === 0 && s.running === 0 && third(r.w) && third(r.left) && r.h >= 2 && r.left === s.left;
+  const told = (r) => (r ? `animation ${r.name}, ${r.running} running, moved by ${pct(r.x)}; the piece from ${pct(r.left)} to ${pct(r.left + r.w)} of the tile, ${r.h} px high; aria-busy ${r.aria}, data-load "${r.word}"` : 'not read');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await frames(2);
+  const c = await read();
+  await frames(3);
+  const d = await read();
+  check(`loading with no measure, a tile at the ${size} size: with reduced motion the loop is off and the piece stands in the middle third, the card still marked as loading, the same three frames later`, stands(c, d), told(c));
+  await page.screenshot({ path: `${dir}/${size}-unmeasured-standing.jpg`, type: 'jpeg', quality: 92 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await frames(2);
+  const back = await read();
+  await page.evaluate(() => document.getElementById('app').classList.add('film'));
+  await frames(2);
+  const e = await read();
+  await frames(3);
+  const f = await read();
+  await page.evaluate(() => document.getElementById('app').classList.remove('film'));
+  check(
+    `loading with no measure, a tile at the ${size} size: under the film's class the loop is off and the piece stands in the middle third, as with reduced motion; it ran again between the two`,
+    stands(e, f) && !!back && back.name === 'load-pass' && back.running === 1 && !!c && !!e && c.left === e.left && c.w === e.w,
+    `${told(e)}; between the two: ${back ? `${back.name}, ${back.running} running` : 'not read'}`,
+  );
 }
 // node tools/ui-check.mjs --carry pointer (or touch) runs only this. A carried ornament is put back when the focus
 // leaves the tree (src/ui/mount.ts, a focusin on the whole app). That rule must not undo a move made with the pointer
@@ -1610,7 +1706,8 @@ if (process.argv.includes('--carry')) {
 
 if (process.argv.includes('--busy')) {
   const size = process.argv[process.argv.indexOf('--busy') + 1];
-  await busySeen(size in SIZES ? size : 'laptop');
+  const part = process.argv[process.argv.indexOf('--busy') + 2];
+  await busySeen(size in SIZES ? size : 'laptop', part === 'measured' || part === 'unmeasured' ? part : '');
   finish();
 }
 

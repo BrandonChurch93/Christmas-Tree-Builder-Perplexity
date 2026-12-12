@@ -555,8 +555,25 @@ the zoom control at the desktop; the approved page draws the same words without 
 
 Waits on the scene (kit/REQUESTS.md, rows 71 and 72, open):
 
-1. The loading state of a card is drawn and said (`ui.loading`), and no loader calls it yet.
-   Until row 71 lands it is seen only by the review address `?busy=species:noble:40`.
+1. The loading state of a card is drawn and said (`ui.loading`), and no loader calls it on
+   this branch yet: the scene's call is row 71's one line of `src/main.ts`, which comes
+   with the next checked copy. Until then it is seen only by the review address. A load
+   with a share: `?busy=species:noble:40` (a gold line as wide as the share). A load the
+   scene cannot measure, as a room's wait is (Dec 12, 12:14 PM MT):
+   `?busy=room:cabin:unmeasured`. The card's picture dims as for any load, and a gold piece
+   one third of the tile wide and 3 px high travels along its foot, left to right, again
+   and again, one pass in 1.2 s at an even pace (`--load-pass` in `src/ui/ui.css`, one
+   value, to be tuned beside the approved pictures). No per cent is drawn or said. With
+   reduced motion and in the film the piece stands in the middle third (33.3 to 66.7 per
+   cent of the tile), the card still marked as loading. Read by
+   `node tools/ui-check.mjs --busy laptop unmeasured` (and `phone`): 1 of 6 on the page
+   before at the laptop size, 6 of 6 after at both sizes.
+   Until row 71's line hands in the word `unmeasured` in place of 0, a room's wait would
+   be drawn at a true 0: a dimmed card with no line.
+   The end of a load: the ready line is said only if the design still holds that value for
+   that part, so a load the scene let go (another room pressed before this one came) ends
+   in silence. NAMED LIMIT until row 76 lands: the scene ends a load that failed as it ends
+   one that came, so a failed load of the room still chosen is said ready.
 2. Hanging by keys steps among the hang points in sight, and at the edge the tree turns 30
    degrees. With each hang point's height and bearing (row 72) the marker goes round the
    tree itself.
