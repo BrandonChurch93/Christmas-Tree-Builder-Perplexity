@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BREATH, BURST, FIRE_FLARE, FOIL_MACRO, GLINTS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, FIRE_FLARE, FOIL_MACRO, GLINTS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -349,7 +349,14 @@ describe('the colour wheel, its beam, the foil and the star in the studio (S15)'
     expect(s15.frames).toBe(2 * fps);
   });
 
-  it('have a value at every frame of the film: the draft\'s on every frame of S15, nothing on every other', () => {
+  it('have a value at every frame of the film: the draft\'s on every frame of S15 and, for the wheel\'s colour and the foil, on the aluminum tree of S14; nothing on every other', () => {
+    const s14 = shot('S14');
+    // The draft's S14 gives the aluminum tree, its fourth, the wheel's colour and a foil of 1; the cut brings that
+    // tree in on its fourth cue, 3 s into the shot, as the draft does (`i = Math.min(3, Math.floor(lt))`).
+    expect(draftCase('S14')).toContain('if (i === 3) { st.master = 0; st.wheel = wheelCol(t);');
+    expect(draftCase('S14')).toContain(`foil: i === ${ALUMINUM_SWAP.swap} ? ${ALUMINUM_SWAP.foil} : 0,`);
+    expect(s14.cues[ALUMINUM_SWAP.swap]!.do).toBe('Aluminum 1965');
+    expect(s14.cues[ALUMINUM_SWAP.swap]!.frame).toBe(s14.startFrame + 3 * fps);
     for (let f = 0; f < tl.frames; f += 1) {
       const fx = lookAt(f).fx;
       expect([...fx.wheel, fx.beamFlare, fx.wheelFlare, fx.foil].every(Number.isFinite), `frame ${f}`).toBe(true);
@@ -362,6 +369,13 @@ describe('the colour wheel, its beam, the foil and the star in the studio (S15)'
         expect(fx.beamFlare, `frame ${f}`).toBeCloseTo(1 + 0.9 * hit(lt, 0.2, 4) - 1, 12);
         expect(fx.wheelFlare, `frame ${f}`).toBe(1);
         expect(fx.foil, `frame ${f}`).toBe(1.4);
+      } else if (f >= s14.startFrame + 3 * fps && f < s14.endFrame) {
+        // The aluminum tree of S14, the draft's own sums: the wheel by the film's seconds, the foil at 1, and no
+        // beam and no glow at the wheel, which is not in the living room.
+        const wheel = wheelCol(f / fps);
+        for (const c of [0, 1, 2]) expect(fx.wheel[c], `frame ${f}, colour ${c}`).toBeCloseTo(wheel[c]!, 12);
+        expect(fx.foil, `frame ${f}`).toBe(1);
+        expect([fx.beamFlare, fx.wheelFlare], `frame ${f}`).toEqual([0, 0]);
       } else {
         // The wheel turns on through S16, the shot after (its own lines are below); it is black on every other frame.
         if (f < s16.startFrame || f >= s16.endFrame) expect(fx.wheel, `frame ${f}`).toEqual([0, 0, 0]);

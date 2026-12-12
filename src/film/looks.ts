@@ -113,15 +113,15 @@ export interface LookFx {
   /** S13, where that band stands across the tree, 0 at its left to 1 at its right (the draft's `fx.wipe.u`). */
   wipeAt: number;
   /**
-   * S15 and S16, the colour wheel's colour as red, green and blue from 0 to 1 (the draft's `st.wheel`); black where
-   * the wheel is not in the shot.
+   * The aluminum tree of S14, S15 and S16: the colour wheel's colour as red, green and blue from 0 to 1 (the
+   * draft's `st.wheel`); black where the wheel is not in the shot.
    */
   wheel: [number, number, number];
   /** S15, the flare of the wheel's beam as the whip pan lands, over its standing strength of 1 (the draft's `st.beam - 1`). */
   beamFlare: number;
   /** S15, the glow and the streak at the colour wheel, with the streaks at the two spots above (the draft's `fx.wheelFlare`). */
   wheelFlare: number;
-  /** S15, the sparkle of the foil needles over the whole tree: its strength (the draft's `fx.foil`). */
+  /** The aluminum tree of S14 and S15, the sparkle of the foil needles over the whole tree: its strength (the draft's `fx.foil`). */
   foil: number;
   /** S16, the glints that run along the foil needles of the close-up: their strength (the draft's `fx.foilMacro`). */
   foilMacro: number;
@@ -233,6 +233,13 @@ export function wheelColour(seconds: number): [number, number, number] {
  * a second; the foil sparkles at `foil`, the star's rays stand at `star` and the wheel's own glow at `wheelFlare`.
  */
 export const STUDIO_WIDE = { beamFlare: 0.9, beamAfter: 0.2, beamRate: 4, foil: 1.4, star: 1, wheelFlare: 1 } as const;
+
+/**
+ * The aluminum tree as it comes in at the end of S14, as the approved draft has it (film.js, case 'S14', `i === 3`):
+ * from the swap numbered `swap`, the first tree being 0, the foil sparkles at `foil` in the wheel's colour of the
+ * frame, and the ornaments' glints are gone (GLINTS).
+ */
+export const ALUMINUM_SWAP = { swap: 3, foil: 1 } as const;
 
 /**
  * The close-up of the foil needles, S16, as the approved draft has it (film.js, case 'S16'): glints run along the
@@ -488,6 +495,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       shot.cues.forEach((c, i) => { if (named[i] && at(c) <= local + 1e-9) { swaps += 1; since = local - at(c); look.species = named[i]!; } });
       look.turn = 15 * local + 180 * Math.max(0, swaps) + (swaps > 0 ? 180 * (easeOut(since / 0.35) - 1) : 0);
       look.strands = [{ colour: null, from: 0, to: swaps > 0 ? clamp01(Math.max(0.0025, since / 0.6)) : 1 }];
+      if (swaps >= ALUMINUM_SWAP.swap) {
+        // The aluminum tree: its foil sparkles in the wheel's colour, which turns by the film's seconds (ALUMINUM_SWAP).
+        look.fx.wheel = wheelColour(shot.startFrame / fps + local);
+        look.fx.foil = ALUMINUM_SWAP.foil;
+      }
       break;
     }
     case 'S15':
