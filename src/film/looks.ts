@@ -130,6 +130,11 @@ export interface LookFx {
    * the tree's cover of the hearth, which the drawing gives it (the draft's `fx.fire`).
    */
   fire: number;
+  /**
+   * The glints that come and go on the ornaments as the lens or the tree turns: their strength before each
+   * ornament's own flash, which the drawing gives it (the draft's `fx.glints`).
+   */
+  glints: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -172,6 +177,14 @@ export const STAR_LATER = { s11: 1, s11Drop: 1.2, s11DropRate: 3.5, s12: 1.1, s1
  * multiplies it by the fire's flicker and by how clear of the tree the hearth stands; those are the drawing's.
  */
 export const FIRE_FLARE = { by: { S02: 0.9, S03: 0.6, S05: 0.4, S07: 0.5, S11: 1.1, S12: 1.3, S13: 0.5, S14: 0.5, S19: 0.5, S20: 1.3 }, s19Lamps: 0.8 } as const;
+
+/**
+ * The glints on the ornaments, as the approved draft has them (film.js, `glints:` in each case): their strength
+ * shot by shot. In S14 they stand on the first `s14Trees` trees, a second each, and are gone on the aluminum tree,
+ * whose foil sparkles instead. The draft gives each ornament its own flash by the bearing of the lens and the
+ * film's seconds; that is the drawing's.
+ */
+export const GLINTS = { by: { S08: 0.5, S11: 0.7, S12: 1, S13: 0.4, S14: 0.4, S17: 0.6 }, s14Trees: 3 } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -330,7 +343,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -571,6 +584,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     // The fireplace's flare through the lens (FIRE_FLARE).
     const flare = (FIRE_FLARE.by as Record<string, number>)[shot.code];
     if (flare !== undefined) look.fx.fire = shot.code === 'S19' ? flare + FIRE_FLARE.s19Lamps * lampsDown : flare;
+    // The glints on the ornaments (GLINTS).
+    const glints = (GLINTS.by as Record<string, number>)[shot.code];
+    if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
   }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
   const filmNow = look.heldAt ?? seconds ?? shot.startFrame / fps + local;

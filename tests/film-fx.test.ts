@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BREATH, BURST, FIRE_FLARE, FOIL_MACRO, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { BREATH, BURST, FIRE_FLARE, FOIL_MACRO, GLINTS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -519,6 +519,52 @@ describe('the flare of the fireplace through the lens (the living room)', () => 
     expect(lookAt(s19.startFrame + 39).fx.fire).toBeCloseTo(0.5 + 0.8 * 0.97, 12);
     expect(lookAt(s19.endFrame - 1).fx.fire).toBeCloseTo(0.5 + 0.8 * 0.97, 12);
     for (let f = s19.startFrame + 1; f <= s19.startFrame + 39; f += 1) expect(lookAt(f).fx.fire, `frame ${f}`).toBeGreaterThan(lookAt(f - 1).fx.fire);
+  });
+});
+
+describe('the glints on the ornaments', () => {
+  // The draft's own sums, word for word, by the seconds into the shot.
+  const glints: Record<string, (lt: number) => number> = {
+    S08: () => 0.5,
+    S11: () => 0.7,
+    S12: () => 1,
+    S13: () => 0.4,
+    S14: (lt) => { const i = Math.min(3, Math.floor(lt)); return i === 3 ? 0 : 0.4; },
+    S17: () => 0.6,
+  };
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    const by = GLINTS.by;
+    expect(draftCase('S08')).toContain(`st.fx = { head: 'garland', glints: ${by.S08} };`);
+    expect(draftCase('S11')).toContain(`fire: 1.1, glints: ${by.S11} };`);
+    expect(draftCase('S12')).toContain(`fire: 1.3, glints: ${by.S12} };`);
+    expect(draftCase('S13')).toContain(`pops: 0.38, glints: ${by.S13}, star:`);
+    expect(draftCase('S14')).toContain(`st.fx = { glints: i === ${GLINTS.s14Trees} ? 0 : ${by.S14}, foil:`);
+    expect(draftCase('S14')).toContain('const i = Math.min(3, Math.floor(lt)); st.species = [\'fraser\', \'noble\', \'spruce\', \'aluminum\'][i];');
+    expect(draftCase('S17')).toContain(`stove: 0.8, glints: ${by.S17} };`);
+    // No other shot of the draft has the glints, and the program's table has these shots and no other.
+    expect(draftCasesWith('glints')).toEqual(Object.keys(glints));
+    expect(Object.keys(by)).toEqual(Object.keys(glints));
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of the shots the draft gives them, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const look = lookAt(f);
+      const sum = glints[look.shot];
+      if (sum) expect(look.fx.glints, `frame ${f}`).toBe(sum((f - shot(look.shot).startFrame) / fps));
+      else expect(look.fx.glints, `frame ${f}`).toBe(0);
+    }
+  });
+
+  it('stand on the three green trees of S14 and are gone on the frame the aluminum tree comes in', () => {
+    const s14 = shot('S14');
+    // The cut brings each tree in on the same frames as the draft: a second apart, the aluminum one 3 s in.
+    expect(s14.cues.slice(0, 4).map((c) => c.frame - s14.startFrame)).toEqual([0, 1 * fps, 2 * fps, 3 * fps]);
+    expect(s14.cues[3]!.do).toBe('Aluminum 1965');
+    expect(lookAt(s14.startFrame).fx.glints).toBe(0.4);
+    expect(lookAt(s14.startFrame + 3 * fps - 1).fx.glints).toBe(0.4);
+    expect(lookAt(s14.startFrame + 3 * fps).fx.glints).toBe(0);
+    expect(lookAt(s14.endFrame - 1).fx.glints).toBe(0);
   });
 });
 
