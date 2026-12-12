@@ -10,7 +10,7 @@ import { installStubInterface, openCapture, openFilm } from './lib/browser.mjs';
 import { createHash } from 'node:crypto';
 import { withModules } from './lib/load-ts.mjs';
 import { deep, nodePlays } from './lib/plays.mjs';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from './lib/load-ts.mjs';
 
@@ -100,7 +100,10 @@ async function filmInterface(shown, clean) {
       for (const f of list) {
         const res = await cap.page.evaluate(({ f, tier }) => window.__CTB.frame(f, tier), { f, tier });
         const shot = await cap.page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide', scale: 'device' });
-        out.push({ frame: f, hash: res.hash, interface: res.interface, page: createHash('sha256').update(shot).digest('hex').slice(0, 16) });
+        // Row 40: the page's picture and the canvas of the shown frame are held on this side in every run, so the run
+        // in which the takes differ can write them out. The canvas is read after the page's picture is taken.
+        const canvas = f === shown ? await cap.page.evaluate(() => document.querySelector('canvas')?.toDataURL('image/png') ?? null) : null;
+        out.push({ frame: f, hash: res.hash, interface: res.interface, page: createHash('sha256').update(shot).digest('hex').slice(0, 16), shot, canvas });
       }
       if (cap.errors.length) throw new Error(cap.errors.join('\n'));
       return out;
@@ -113,6 +116,18 @@ async function filmInterface(shown, clean) {
   const bare = (await sitting([clean], false))[0];
   const alike = together[0].page === alone.page && together[2].page === alone.page && together[0].hash === alone.hash;
   const over = together[0].interface === true && alone.interface === true;
+  // Row 40: when the three takes are not one picture (or with --takes, to see them), the three page pictures and the
+  // three canvas pictures are written under out/ and the folder is printed. The exit code is as it was.
+  let kept = null;
+  if (!alike || process.argv.includes('--takes')) {
+    kept = join(root, 'out', 'work', 'determinism-takes', `${new Date().toISOString().replace(/[:.]/g, '-')}-frame-${shown}`);
+    mkdirSync(kept, { recursive: true });
+    const three = [['1-with-other-frames-first', together[0]], ['2-with-other-frames-after-the-clean-frame', together[2]], ['3-alone-on-a-fresh-load', alone]];
+    for (const [name, take] of three) {
+      writeFileSync(join(kept, `page-${name}-${take.page}.png`), take.shot);
+      if (take.canvas) writeFileSync(join(kept, `canvas-${name}-${take.hash}.png`), Buffer.from(take.canvas.split(',')[1], 'base64'));
+    }
+  }
   const cleanStays = together[1].interface === false && together[1].page === bare.page && together[1].hash === bare.hash;
   return {
     what: `a film frame with the interface over it (frame ${shown}, page picture ${alone.page}; ${own ? 'the interface the page hands in' : 'a stand-in box until the real interface is on the page'}) is the same picture of the page on a fresh load and after other frames, and a clean frame (frame ${clean}) holds no pixel of it`,
@@ -120,6 +135,7 @@ async function filmInterface(shown, clean) {
     alike, over, cleanStays,
     // The takes behind "the same picture", one by one, so a difference can be told apart: the page's picture and the
     // canvas of the shown frame in the sitting with other frames (first, and again after the clean frame) and alone.
+    kept,
     takes: [
       `page picture of frame ${shown}: with other frames, first ${together[0].page}; with other frames, after the clean frame ${together[2].page}; alone on a fresh load ${alone.page}`,
       `canvas of frame ${shown}: with other frames, first ${together[0].hash}; with other frames, after the clean frame ${together[2].hash}; alone on a fresh load ${alone.hash}`,
@@ -217,6 +233,7 @@ if (process.argv.includes('--film')) {
   console.log(`${over.pass ? 'PASS' : 'FAIL'}  ${over.what}`);
   if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
   for (const t of over.takes) console.log(`      ${t}`);
+  if (over.kept) console.log(`      the three page pictures and the three canvas pictures of that frame are written to ${over.kept}`);
   const green = film.pass && over.pass;
   console.log(`determinism of the film (${format}, ${tier} tier): ${green ? 'green' : 'RED'}`);
   process.exit(green ? 0 : 1);
@@ -458,6 +475,7 @@ const over = await filmInterface(...interfaceFrames());
 lines.push([over.what, over.pass]);
 if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
 for (const t of over.takes) console.log(`      ${t}`);
+if (over.kept) console.log(`      the three page pictures and the three canvas pictures of that frame are written to ${over.kept}`);
 // Last, the same with the look switch on: the film's first checked frame, and the trees the switch changes.
 const real = await lookOn(film.alone[0].frame, film.alone[0].hash, here);
 lines.push(...real.lines);
