@@ -80,10 +80,12 @@ uniform vec3 uLampCol[2];
 uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol, uWinBounce, uTreeAt, uTreeCol;
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
-uniform vec2 uBed;
+uniform vec2 uBed, uSpill;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
-uniform vec4 uBrickLook, uAsh;
+uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain;
+uniform vec3 uStainLook;
+uniform vec2 uCheek;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
@@ -155,7 +157,7 @@ void main() {
   vec2 uv = an.y > 0.6 ? p.xz : (an.x > 0.6 ? p.zy : p.xy);
   vec3 albedo = uBase;
   vec3 glow = vec3(0.0);
-  float gloss = 0.0, power = 24.0, height = 0.0, bump = 0.0, sheen = 0.0;
+  float gloss = 0.0, power = 24.0, height = 0.0, bump = 0.0, sheen = 0.0, cheek = 0.0;
   if (uKind == 1) {
     // Boards run toward the open front; each has its own tone, grain and length.
     float bi = floor(p.x / uBoard);
@@ -183,6 +185,9 @@ void main() {
     albedo = mix(uMortar, st, face);
     height = pow(smoothstep(0.03, 0.5, s.x), 0.55) + 0.4 * rough; bump = 0.022;
   } else if (uKind == 3) {
+    // A splayed cheek's courses are measured along the cheek itself, so its bricks are as long as the back's.
+    cheek = (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) ? 1.0 : 0.0;
+    if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);
     vec2 b = uv / vec2(0.21, 0.07);
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
@@ -193,8 +198,29 @@ void main() {
     float grain = 0.8 + 0.5 * fbm(uv * 14.0);
     albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);
     height = face; bump = uBrickLook.z;
-    // Soot blackens the firebox toward its head.
-    albedo *= mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + 0.06 * fbm(uv * 5.0)));
+    // Soot blackens the firebox toward its head: the back and the head wholly, a cheek by a share (uCheek.x),
+    // since a cheek faces the fire and burns clean.
+    float smudge = 0.06 * fbm(uv * 5.0);
+    float keeps = mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + smudge) * mix(1.0, uCheek.x, cheek));
+    // The back is sooted behind and above the flame: from so high at the flame's middle, higher the farther to a
+    // side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
+    // what height it comes on).
+    if (cheek < 0.5 && an.z > 0.6) {
+      float from = uBackSoot.y + uBackSoot.z * abs(p.x - uFireAt.x);
+      keeps = min(keeps, mix(1.0, uBackSoot.x, smoothstep(from, from + uBackSoot.w, p.y + smudge)));
+    }
+    // The far cheek carries a slanted stain, from low by the mouth up toward the back, narrowing and fading as it
+    // climbs (uStain: its two ends, along the cheek and up; uStainLook: the tone kept, how wide, the cheek's
+    // length over its depth).
+    if (cheek > 0.5 && n.x < 0.0) {
+      vec2 q = vec2(p.z * uStainLook.z, p.y);
+      vec2 run = uStain.zw - uStain.xy;
+      float t = clamp(dot(q - uStain.xy, run) / dot(run, run), 0.0, 1.0);
+      float wide = uStainLook.y * mix(1.0, 0.5, t);
+      float off = length(q - uStain.xy - run * t) + 0.5 * wide * (fbm(uv * 11.0) - 0.5);
+      keeps *= mix(1.0, uStainLook.x, (1.0 - smoothstep(0.4 * wide, wide, off)) * (1.0 - smoothstep(0.6, 1.0, t)));
+    }
+    albedo *= keeps;
   } else if (uKind == 13) {
     // A fieldstone: real relief carries its shape, this is its own tone and its fine surface.
     float rough = fbm(uv * 11.0);
@@ -228,12 +254,19 @@ void main() {
     vec3 band = mix(uRugBlue, uBase * 1.8, step(0.5, fract(edge * 22.0)));
     albedo = mix(field, band, smoothstep(0.8, 0.82, edge)) * (0.7 + 0.6 * vnoise(p.xz * 180.0));
   } else if (uKind == 10) {
+    // A log in the fire is charred: checked into small blocks by cracks, blackest on top where it has burnt
+    // longest, and it glows from below, in patches and in its cracks (uChar: the blocks to the metre, the top's
+    // share of the log's tone, how dark a crack is, how much a crack glows).
     float bark = fbm(uv * vec2(8.0, 60.0));
-    albedo *= 0.5 + bark;
-    glow = uEmber * smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) * uFire * (1.0 - smoothstep(-0.6, 0.3, n.y));
+    float crack = 1.0 - smoothstep(0.0, 0.14, stones(uv * uChar.x).x);
+    float under = 1.0 - smoothstep(-0.6, 0.3, n.y);
+    albedo *= (0.5 + bark) * mix(1.0, uChar.y, smoothstep(-0.3, 0.5, n.y)) * (1.0 - uChar.z * crack);
+    glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uFire * under;
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They breathe slowly.
     float coal = fbm((p.xz + p.y * vec2(0.37, 0.61)) * uBed.x);
+    // Before the mouth's line the bed thins to single coals on the slab: uSpill holds that line and the bed's end.
+    if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;
     albedo *= 0.6 + 0.8 * coal;
     glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (0.75 + 0.25 * sin(uTime * 1.3 + coal * 12.0)) * uFire;
   } else if (uKind == 11) {
@@ -284,7 +317,11 @@ void main() {
   float mouth = (uKind == 3 || uKind == 10 || uKind == 17) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
   // On the firebrick the fire's light falls off faster with the way from it than in the room (uBrickLook.w), so
   // the brick glows most behind the flame; uBrickFire holds what the back's nearest brick takes.
-  shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
+  // A cheek is lit by the flame as it stands, a column so tall over the fire's place (uCheek.y), not by the one place.
+  vec3 fireFrom = uFireAt;
+  if (cheek > 0.5) fireFrom.y = clamp(p.y, uFireAt.y, uFireAt.y + uCheek.y);
+  if (cheek > 0.5) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
+  else shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
   if (uKind == 3) a *= uBrickFire * uBrickHold;
   if (uKind == 17) a *= uBrickFire;
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
@@ -468,6 +505,9 @@ precision highp float;
 varying vec2 vUv;
 uniform float uTime, uFlame, uBright, uSeed;
 uniform vec3 uCore, uEdge;
+uniform vec4 uThin;
+uniform vec3 uLean;
+uniform vec2 uReach;
 ${NOISE}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
@@ -483,8 +523,26 @@ void main() {
   float comb = vnoise(vec2(x * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
   tongues *= smoothstep(-0.12, 0.12, comb - (y - 0.3) * 1.3);
   float f = body * tongues * smoothstep(0.0, 0.06, y);
+  // The outer tongues: the same flame drawn wider and taller, thin enough to see the brick through. uThin holds
+  // how much wider, how strong, how much taller (a share under 1 stretches it up) and what the body's own rim keeps.
+  float yo = y * uThin.z;
+  // They lean out from the flame's middle as they rise, and sway by a slow noise that changes with the height, so
+  // they curl; they are read from the noise at the leaned place, so their streaks lean with them (uLean: how far
+  // out at the sheet's top, how far the sway, how much sooner than the body's points they part from one another).
+  float xl = x - (uLean.x * clamp(x * 3.0, -1.0, 1.0) + uLean.y * (vnoise(vec2(uSeed * 5.1 + y * 2.0, uTime * 0.9)) - 0.5)) * y;
+  float nl = fbm(vec2(xl * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
+  float n2l = vnoise(vec2(xl * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
+  float combl = vnoise(vec2(xl * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
+  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
+  float tonguesOut = smoothstep(0.3, 0.7, nl + 0.35 * n2l - yo * 0.95 + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - 0.3 + uLean.z) * 1.3);
+  float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y);
+  // No tongue reaches the firebox's head: each ends in a point at or under the sheet's height uReach.x, sooner
+  // where its comb is low, fading over uReach.y, so the flame's top is ragged and never cut flat.
+  veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);
+  f *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - comb), uReach.x - uReach.y * (1.0 - comb), y);
   vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - 0.55 * y)));
-  gl_FragColor = vec4(c * f * uBright * uFlame, 1.0);
+  float dense = f * mix(uThin.w, 1.0, f) + uThin.y * veil * (1.0 - f);
+  gl_FragColor = vec4(c * dense * uBright * uFlame, 1.0);
 }
 `;
 
@@ -583,6 +641,74 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const sheet = new THREE.PlaneGeometry(1, 1);
   const round = new THREE.CylinderGeometry(1, 1, 1, 14);
   const geometries: THREE.BufferGeometry[] = [unit, sheet, round];
+  /**
+   * A split log, one unit long along y and one unit in radius, as a cylinder is, so a size and a turn place it.
+   * Bark runs round most of it and one flat face is where it was split; it has lumps, it tapers, it bends a
+   * little, and its ends are ragged. Every number comes from the log's own count, so it is the same each time.
+   */
+  const splitLog = (count: number): THREE.BufferGeometry => {
+    const sp = set.grate.split;
+    const h = (a: number, b: number): number => {
+      const v = sin(count * 127.1 + a * 311.7 + b * 74.7 + 1.3) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const sides = 12;
+    const rings = 7;
+    const cutAt = (0.15 + 0.7 * h(90, 1)) * Math.PI;
+    const flat = (i: number): boolean => {
+      const a = ((i % sides) / sides) * 2 * Math.PI;
+      const d = Math.abs(((a - cutAt + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+      return d < sp.cut;
+    };
+    const point = (i: number, j: number): number[] => {
+      const a = ((i % sides) / sides) * 2 * Math.PI;
+      const d = ((a - cutAt + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+      const along = j / (rings - 1);
+      let r = Math.abs(d) < sp.cut ? cos(sp.cut) / cos(d) : 1 + sp.lumps * (2 * h(i % sides, j) - 1);
+      r *= 1 - sp.taper * h(50, j) - (j === 0 || j === rings - 1 ? 0.12 : 0);
+      const end = j === 0 ? -1 : j === rings - 1 ? 1 : 0;
+      return [
+        r * cos(a) + sp.bend * (2 * h(60, j) - 1),
+        along - 0.5 + end * 0.04 * (2 * h(i % sides, 70) - 1),
+        r * sin(a) + sp.bend * (2 * h(61, j) - 1),
+      ];
+    };
+    const at: number[] = [];
+    const normal: number[] = [];
+    const put = (q: number[], n: number[]): void => {
+      at.push(q[0]!, q[1]!, q[2]!);
+      normal.push(n[0]!, n[1]!, n[2]!);
+    };
+    const out = (i: number): number[] => {
+      const a = ((i % sides) / sides) * 2 * Math.PI;
+      return [cos(a), 0, sin(a)];
+    };
+    const cutOut = [cos(cutAt), 0, sin(cutAt)];
+    for (let j = 0; j < rings - 1; j++) {
+      for (let i = 0; i < sides; i++) {
+        // The split face is flat and its edge is sharp; the bark is round.
+        const face = flat(i) && flat(i + 1);
+        const n0 = face ? cutOut : out(i);
+        const n1 = face ? cutOut : out(i + 1);
+        const [a, b, c, d] = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)];
+        put(a, n0); put(c, n1); put(b, n1);
+        put(a, n0); put(d, n0); put(c, n1);
+      }
+    }
+    for (const [j, side] of [[0, -1], [rings - 1, 1]] as const) {
+      const mid = [sp.bend * (2 * h(60, j) - 1), side * 0.47, sp.bend * (2 * h(61, j) - 1)];
+      for (let i = 0; i < sides; i++) {
+        const [a, b] = [point(i, j), point(i + 1, j)];
+        if (side > 0) { put(mid, [0, 1, 0]); put(b, [0, 1, 0]); put(a, [0, 1, 0]); } else { put(mid, [0, -1, 0]); put(a, [0, -1, 0]); put(b, [0, -1, 0]); }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((at.length / 3) * 2).fill(0), 2));
+    geometries.push(geometry);
+    return geometry;
+  };
   const materials: THREE.Material[] = [];
   let triangles = 0;
   let drawCalls = 0;
@@ -625,6 +751,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fbMid = (fb.from + fb.to) / 2;
   const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
   const brickWay = fb.depth - set.layers.fire.behind;
+  // A cheek runs from just behind the stone's face to the back, splayed in by the settings' measure.
+  const cheekFront = hearthFront - 0.02;
+  const cheekRun = cheekFront - fb.back;
+  const cheekLong = Math.sqrt(cheekRun * cheekRun + set.firebox.splay * set.firebox.splay);
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
   // The mantel's candles: four along its top, their flames so far above it.
@@ -698,6 +828,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugBlue: { value: v3(set.surfaces.rugBlue) },
     uEmber: { value: v3(set.flame.ember) },
     uBed: { value: new THREE.Vector2(set.grate.bed.grain, set.grate.bed.glow) },
+    uSpill: { value: new THREE.Vector2(hearthFront, fb.back + set.grate.bed.to * fb.depth) },
     uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
@@ -708,6 +839,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
     uBrickLook: { value: new THREE.Vector4(set.surfaces.brickJoint.tone, set.surfaces.brickJoint.wide, set.surfaces.brickJoint.relief, set.layers.fire.brickSoft) },
     uBrickRoom: { value: set.layers.fire.brickRoom },
+    uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + set.fireboxSoot.back.from, set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
+    uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekTall) },
+    // The stain's two ends: along the cheek from the mouth (a share of the cheek's length) and up from the hearth
+    // stone (a share of the mouth's height), told to the surface by its depth and its height in the room.
+    uStain: { value: new THREE.Vector4(
+      (cheekFront - set.fireboxSoot.stain.from[0] * cheekRun) * cheekLong / cheekRun, slabTop + set.fireboxSoot.stain.from[1] * (fb.head - slabTop),
+      (cheekFront - set.fireboxSoot.stain.to[0] * cheekRun) * cheekLong / cheekRun, slabTop + set.fireboxSoot.stain.to[1] * (fb.head - slabTop)) },
+    uStainLook: { value: new THREE.Vector3(set.fireboxSoot.stain.tone, set.fireboxSoot.stain.wide, cheekLong / cheekRun) },
     uCandleAt: { value: candleAt },
     uCandleCol: { value: v3(set.candles.colour) },
     uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
@@ -737,6 +876,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand
     // out of its face: the last two are read off the stones as they are laid, below.
     uFlags: { value: new THREE.Vector4(fb.from + 0.01, fb.to - 0.01, 0.03, 0.1) },
+    uChar: { value: new THREE.Vector4(set.grate.char.blocks, set.grate.char.top, set.grate.char.crack, set.grate.char.glow) },
     // The soot before the mouth reaches a share of the way from the stone's face to the hearth stone's front edge.
     uAsh: { value: new THREE.Vector4(set.stone.ash.darkest, set.stone.ash.reach * (slabBox ? slabBox.at[2] + slabBox.size[2] / 2 - hearthFront : 0.3), set.stone.ash.past, set.stone.ash.uneven) },
     uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
@@ -1262,8 +1402,24 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const lining = 0.03;
       span(g, 'brick', [f.from, lo[1]!, lo[2]!], [f.to, f.head, f.back]);
       span(g, 'brick', [f.from, lo[1]!, f.back], [f.to, slabTop, hi[2]!]);
-      span(g, 'brick', [f.from, slabTop, f.back], [f.from + lining, f.head, hi[2]! - 0.02]);
-      span(g, 'brick', [f.to - lining, slabTop, f.back], [f.to, f.head, hi[2]! - 0.02]);
+      // Its two cheeks are splayed to face the fire: each runs from the mouth's side at the front to so far in
+      // from it at the back, so the back is narrower than the mouth. The mouth's own width and height stay.
+      const splay = set.firebox.splay;
+      const run = cheekRun;
+      const long = cheekLong;
+      const cheekAt: number[] = [];
+      const cheekNormal: number[] = [];
+      for (const [x0, x1, nx] of [[f.from, f.from + splay, run / long], [f.to, f.to - splay, -run / long]] as [number, number, number][]) {
+        const a: [number, number, number] = [x0, slabTop, cheekFront];
+        const b: [number, number, number] = [x1, slabTop, f.back];
+        const c: [number, number, number] = [x1, f.head, f.back];
+        const d: [number, number, number] = [x0, f.head, cheekFront];
+        for (const q of nx > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) {
+          cheekAt.push(...fromTrunk(plan, q));
+          cheekNormal.push(nx, 0, splay / long);
+        }
+      }
+      mesh(g, 'firebox cheeks', 'brick', cheekAt, cheekNormal);
       span(g, 'brick', [f.from, f.head - lining, f.back], [f.to, f.head, hi[2]! - 0.02]);
       // The stones: on the face left and right of the firebox and over it, and on each cheek where no bookcase hides it.
       const e = set.stone.relief;
@@ -1308,15 +1464,20 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // plan's firebox, so a move of the plan carries it.
       const wide = (fb.to - fb.from) * set.grate.wide;
       const up = set.grate.up;
-      for (const at of [z + 0.1, z + 0.3]) span(g, 'darkPaint', [mid - wide / 2, y + up - 0.015, at - 0.01], [mid + wide / 2, y + up, at + 0.01]);
+      // It stands at the front of the firebox: its bars begin so far before the back and their front ends turn up
+      // before the front log, which lies on the mouth's line.
+      const bars = [z + set.grate.from, z + set.grate.from + set.grate.deep];
+      const rails = [bars[0]! + 0.04, bars[1]! - 0.04];
+      for (const at of rails) span(g, 'darkPaint', [mid - wide / 2, y + up - 0.015, at - 0.01], [mid + wide / 2, y + up, at + 0.01]);
       for (let i = 0; i < 7; i++) {
         const x = mid - wide / 2 + (wide * (i + 0.5)) / 7;
-        span(g, 'darkPaint', [x - 0.008, y + up, z + 0.06], [x + 0.008, y + up + 0.012, z + 0.34]);
+        span(g, 'darkPaint', [x - 0.008, y + up, bars[0]!], [x + 0.008, y + up + 0.012, bars[1]!]);
+        span(g, 'darkPaint', [x - 0.008, y + up + 0.012, bars[1]! - 0.014], [x + 0.008, y + up + 0.012 + set.grate.tip, bars[1]!]);
       }
-      for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of [z + 0.1, z + 0.3]) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
+      for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of rails) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
       const base = y + up + 0.012;
-      for (const [across, over, before, r, len, turn] of set.grate.logs) {
-        const log = add(g, round, surface('log'), [r, len * wide, r], [mid + across * wide, base + over, z + before]);
+      for (const [count, [across, over, before, r, len, turn]] of set.grate.logs.entries()) {
+        const log = add(g, splitLog(count), surface('log'), [r, len * wide, r], [mid + across * wide, base + over, z + before]);
         log.rotation.z = Math.PI / 2;
         log.rotation.y = turn;
       }
@@ -1331,7 +1492,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) } },
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
