@@ -359,6 +359,15 @@ export const roomSettings = {
        * (a share of the body's light), how much taller (the share of the sheet's height the body's top is drawn at,
        * under 1 is taller), and what the body's own rim keeps of its light, so its edge fades and is not cut. */
       thin: { wider: 1.25, strong: 0.26, taller: 0.64, rim: 0.4 },
+      /** The outer tongues lean and part, as the approved lit picture's do: how far out from the flame's middle a
+       * tongue stands at its sheet's top (a share of the sheet's half width), how far it sways to a side as it
+       * climbs (the same share; the sway changes with the height, so a tongue curls), and how much sooner than the
+       * body's points the tongues part from one another (a share of the sheet's height). */
+      lean: { out: 0.35, sway: 0.5, part: 0.12 },
+      /** No tongue reaches the firebox's head: the highest may end so far under it (a share of the mouth's height;
+       * the approved lit picture's highest tongue ends 0.15 under), and a tongue fades to its point over so much
+       * of its sheet's height. */
+      reach: { under: 0.12, fade: 0.2 },
       /** The flame's sheets as they stand at the evening setting of the lamps, each by shares of the plan's firebox,
        * so a move of the plan carries the fire: how wide of the firebox's width, how high of its height from the
        * slab to its head, where its middle stands across (0 the left side, 1 the right), how high its foot stands

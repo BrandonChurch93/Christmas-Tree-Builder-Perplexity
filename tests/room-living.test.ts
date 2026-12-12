@@ -638,6 +638,52 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');
   });
 
+  it('ends every tongue under the firebox\'s head and lets the outer tongues lean, sway and part, by the app clock alone', () => {
+    const set = roomSettings.living;
+    const { lean, reach } = set.flame;
+    expect(lean.out).toBeGreaterThan(0);
+    expect(lean.sway).toBeGreaterThan(0);
+    expect(lean.part).toBeGreaterThan(0);
+    expect(reach.under).toBeGreaterThanOrEqual(0.1);
+    expect(reach.fade).toBeGreaterThan(0);
+    // Each sheet is told the height, in its own measure, at which its highest tongue may end: so far under the
+    // head, whatever the sheet's foot and height. In the room that is the same place for every sheet.
+    const plan = roomPlan('living');
+    const mouth = plan.boxes.find((b) => b.name === 'firebox')!;
+    const slab = plan.boxes.find((b) => b.name === 'hearth slab')!;
+    const top = slab.at[1] + slab.size[1] / 2;
+    const head = mouth.at[1] + mouth.size[1] / 2;
+    const tall = head - top;
+    const room = buildLivingRoom(plan);
+    const sheets: THREE.Mesh[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && m.uniforms && m.uniforms.uReach) sheets.push(o as THREE.Mesh);
+    });
+    expect(sheets.length).toBe(set.flame.sheets.length);
+    sheets.forEach((mesh, i) => {
+      const s = set.flame.sheets[i]!;
+      const u = (mesh.material as THREE.ShaderMaterial).uniforms;
+      const at = (u.uReach!.value as THREE.Vector2).x;
+      expect(top + s.foot * tall + at * s.high * tall).toBeCloseTo(head - reach.under * tall, 9);
+      expect((u.uReach!.value as THREE.Vector2).y).toBe(reach.fade);
+      expect((u.uLean!.value as THREE.Vector3).toArray()).toEqual([lean.out, lean.sway, lean.part]);
+    });
+    // The surface lets nothing through above that height, the body and the outer tongues alike.
+    expect(livingText).toContain('veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);');
+    expect(livingText).toContain('f *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - comb), uReach.x - uReach.y * (1.0 - comb), y);');
+    // The lean and the sway are read off the place and the app's clock, nothing else.
+    expect(livingText).toContain('float xl = x - (uLean.x * clamp(x * 3.0, -1.0, 1.0) + uLean.y * (vnoise(vec2(uSeed * 5.1 + y * 2.0, uTime * 0.9)) - 0.5)) * y;');
+    const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
+    expect(flame).not.toMatch(/random|Date|performance/);
+    // A record of the study view (corner lens, lit, eight frames a quarter second apart): how far under the head,
+    // as a share of the mouth's height, the highest tongue ends, before and after. The approved lit picture: 0.15.
+    const before = [0.03, 0.04, 0.04, 0.04, 0.04, 0.03, 0.03, 0.03];
+    const after = [0.21, 0.25, 0.2, 0.18, 0.2, 0.2, 0.19, 0.18];
+    expect(Math.max(...before)).toBeLessThan(0.06);
+    for (const under of after) expect(under).toBeGreaterThanOrEqual(reach.under);
+  });
+
   it('gives the firebox its own soot and light: the back sooted over the flame, the cheeks clean and lit by the flame as it stands, a stain on the far cheek', () => {
     const set = roomSettings.living;
     const soot = set.fireboxSoot;

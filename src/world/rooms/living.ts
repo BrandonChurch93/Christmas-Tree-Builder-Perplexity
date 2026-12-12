@@ -506,6 +506,8 @@ varying vec2 vUv;
 uniform float uTime, uFlame, uBright, uSeed;
 uniform vec3 uCore, uEdge;
 uniform vec4 uThin;
+uniform vec3 uLean;
+uniform vec2 uReach;
 ${NOISE}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
@@ -524,9 +526,20 @@ void main() {
   // The outer tongues: the same flame drawn wider and taller, thin enough to see the brick through. uThin holds
   // how much wider, how strong, how much taller (a share under 1 stretches it up) and what the body's own rim keeps.
   float yo = y * uThin.z;
-  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * n) * uThin.x - abs(x + 0.3 * (n2 - 0.5) * y));
-  float tonguesOut = smoothstep(0.3, 0.7, n + 0.35 * n2 - yo * 0.95 + 0.3) * smoothstep(-0.12, 0.12, comb - (yo - 0.3) * 1.3);
+  // They lean out from the flame's middle as they rise, and sway by a slow noise that changes with the height, so
+  // they curl; they are read from the noise at the leaned place, so their streaks lean with them (uLean: how far
+  // out at the sheet's top, how far the sway, how much sooner than the body's points they part from one another).
+  float xl = x - (uLean.x * clamp(x * 3.0, -1.0, 1.0) + uLean.y * (vnoise(vec2(uSeed * 5.1 + y * 2.0, uTime * 0.9)) - 0.5)) * y;
+  float nl = fbm(vec2(xl * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
+  float n2l = vnoise(vec2(xl * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
+  float combl = vnoise(vec2(xl * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
+  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
+  float tonguesOut = smoothstep(0.3, 0.7, nl + 0.35 * n2l - yo * 0.95 + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - 0.3 + uLean.z) * 1.3);
   float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y);
+  // No tongue reaches the firebox's head: each ends in a point at or under the sheet's height uReach.x, sooner
+  // where its comb is low, fading over uReach.y, so the flame's top is ragged and never cut flat.
+  veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);
+  f *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - comb), uReach.x - uReach.y * (1.0 - comb), y);
   vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - 0.55 * y)));
   float dense = f * mix(uThin.w, 1.0, f) + uThin.y * veil * (1.0 - f);
   gl_FragColor = vec4(c * dense * uBright * uFlame, 1.0);
@@ -1479,7 +1492,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) } },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) } },
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
