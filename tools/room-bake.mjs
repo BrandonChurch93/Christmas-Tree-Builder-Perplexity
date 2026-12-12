@@ -24,6 +24,8 @@ await withModules(async (load) => {
     openings: plan.openings.map((o) => ({ name: o.name, wall: o.wall, from: o.from, to: o.to, sill: o.sill, head: o.head })),
     fireboxDepth: set.firebox.depth,
     lamps: set.layers.lamps.lights,
+    lampShare: set.layers.lamps.lights.map((_, i) => set.baked.lampShare[i] ?? 1),
+    unseen: set.baked.unseen,
     ...(set.baked.treeLights ? { treeLights: set.baked.treeLights } : {}),
     drapes: drapeBoxes(plan, set.curtain),
     sheet: lightSheet(plan),

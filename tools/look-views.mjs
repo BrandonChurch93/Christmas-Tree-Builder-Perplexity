@@ -35,7 +35,11 @@ const STUDY_LAMPS = (() => {
   const study = text.slice(text.indexOf('    study: {'));
   const first = (name) => new RegExp(`name: '${name}'[^\\n]*colour: \\[([0-9.]+)`).exec(study)?.[1] ?? 'unknown';
   const sky = /skyUp: \[([0-9.]+)/.exec(study)?.[1] ?? 'unknown';
-  return `key ${first('key')}, fill ${first('fill')}, behind ${first('behind')}, sky ${sky}`;
+  // The whole tree study's key stands in two halves: the label says how far left of the lens each stands, in degrees.
+  const halves = /studyTreeKey: \{ at: \[\[([-0-9., ]+)\], \[([-0-9., ]+)\]\]/.exec(text);
+  const left = (at) => { const [x, , z] = at.split(',').map(Number); return Math.round((Math.atan2(-x, z) * 180) / Math.PI); };
+  const key = halves ? `key ${first('key')} in halves ${left(halves[1])}, ${left(halves[2])} deg left` : `key ${first('key')}`;
+  return `${key}, fill ${first('fill')}, behind ${first('behind')}, sky ${sky}`;
 })();
 
 // The close cameras (t1c, m2) aim at a twig and at a hang point of the real Fraser fir, grown with the switch on.
@@ -104,7 +108,7 @@ export const VIEWS = [
   { id: 'far', key: 'T1c', size: [1600, 893], study: 'far', note: 'the same spray drawn as far shoots, under the same light' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([-0.035, -0.085, 0.095], [-0.065, 0.012, 0.0], 24, 0.002), note: 'a twig of the spray from below, as M1 sees its twig' },
   { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: `6 ft Fraser fir, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
-  { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, all 1.25 times as far, gain ${STUDY_GAIN}, sky 0.15, lamps 1.56 times key 44, fill 2.7, behind 3.6` },
+  { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // One middle limb alone, at the size it has in the tree view and at three times that.
   ...['even', 'forked'].flatMap((kind) => [
@@ -127,6 +131,12 @@ export const SHOOT_VIEWS = ['above', 'side', 'behind', 'none'].flatMap((lamp) =>
 ]);
 
 /** The newest source file that is newer than the build in dist/, or null when the build is current. */
+/** The parts of the needles' light, each drawn by itself on both trees (asked for with --only terms): look:crown reads them. */
+export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap((t) => [
+  { id: `tree-${t}`, key: 'T1', size: [896, 1200], study: `tree.only.${t}`, note: `6 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: `tree-tall-${t}`, key: 'T1', size: [896, 1200], study: `tree.tall.only.${t}`, note: `7.5 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
+]);
+
 export function staleDist() {
   const built = join(root, 'dist', 'index.html');
   if (!existsSync(built)) return 'nothing: there is no build';
@@ -156,7 +166,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
+  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
   if (wanted.some((v) => v.find)) {
     const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
     for (const v of wanted) if (v.find) v.camera = camera;
