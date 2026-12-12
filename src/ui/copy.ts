@@ -181,6 +181,8 @@ export const copy = {
     leftOff: (n: number): string => `${plural(n, 'ornament', 'ornaments')} left off. Undo brings them back.`,
     /** The Lights step on a tree that carries no strand. */
     noStrand: 'This tree carries no strand. The color wheel lights it.',
+    sheetLower: 'Lower the options',
+    sheetRaise: 'Raise the options',
     noGarland: 'None',
     lightsOutSwitch: 'Room lights out',
     photoFile: (name: string, width: number, height: number): string => `${name} - Photo - ${width}x${height}.png`,
@@ -197,6 +199,8 @@ export const copy = {
       triangles: 'Triangles',
       ornaments: 'Ornaments',
       lights: 'Lights',
+      /** The Lights line on a tree that carries no strand: "36 in the design, none drawn". */
+      lightsNotDrawn: (n: number): string => `${n} in the design, none drawn`,
       undo: 'Undo steps',
       shots: 'Film shots',
       /** One shot of the film in the review menu: "S05 Lights, frames 420 to 539". */

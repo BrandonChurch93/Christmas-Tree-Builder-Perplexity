@@ -23,6 +23,7 @@ import {
   applySurprise,
   applyTheme,
   countsOf,
+  noStrand,
   noRoomWords,
   themeOf,
   type Cause,
@@ -106,7 +107,7 @@ function shell(): string {
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.move)}" title="${esc(copy.ornaments.move)}" data-a="sel-move">${icon('move')}</button>` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
     `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
-    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><div class="grab" aria-hidden="true"></div><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
+    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><button class="grab" id="grab" type="button" aria-expanded="true" aria-controls="content" aria-label="${esc(copy.added.sheetLower)}" title="${esc(copy.added.sheetLower)}" data-a="sheet"></button><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
     `<nav id="rail" aria-label="${esc(copy.panel.railLabel)}"></nav><section id="content"></section></aside>` +
     `<div class="hud" id="hud-tl">${undo}</div>` +
     `<div class="hud" id="hud-tr">${undo.replace('class="pill"', 'class="pill only-land"')}${lo('btn-out', copy.bar.lightsOutTurnOff, false)}` +
@@ -172,6 +173,8 @@ export function mountUi(host: UiHost): Ui {
   let turn = 0;
   // Move or Copy pressed on the tag: the next click on the tree moves that ornament there, or hangs one like it.
   let armed: { kind: 'move'; from: number } | { kind: 'copy'; like: Kind } | null = null;
+  /** The sheet is lowered to its handle, so the picture has the whole window. Only a sheet layout lowers it. */
+  let sheetDown = false;
   // The ornament a pointer has taken hold of, and where the drag has carried it so far (not kept until it is dropped).
   let carried: { from: number; to: number; design: Design } | null = null;
   let brush: Kind = defaultOrnament(cat);
@@ -193,7 +196,66 @@ export function mountUi(host: UiHost): Ui {
     document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
     app.dataset.layout = layout.layout;
     app.dataset.size = layout.size;
+    if (layout.layout !== 'sheet') sheetDown = false;
+    drawSheet();
   }
+
+  // ---------- the sheet's handle ----------
+  // The sheet is lowered by its handle so the picture has the whole window, and raised again: by a drag of the
+  // handle, by a tap on it, or by its key. The handle is the only place a drag lowers the sheet from.
+  function drawSheet(): void {
+    app.dataset.sheet = sheetDown ? 'down' : 'up';
+    const grab = app.querySelector<HTMLElement>('#grab');
+    if (!grab) return;
+    const label = sheetDown ? copy.added.sheetRaise : copy.added.sheetLower;
+    grab.setAttribute('aria-expanded', String(!sheetDown));
+    grab.setAttribute('aria-label', label);
+    grab.title = label;
+  }
+  function setSheet(down: boolean): void {
+    if (sheetDown === down) return;
+    sheetDown = down;
+    drawSheet();
+    if (!down) fit();
+  }
+  /** How far, in CSS pixels, the handle is dragged before the sheet goes down or comes up. */
+  const SHEET_PULL = 24;
+  let pull: { id: number; y: number; moved: boolean } | null = null;
+  let pulled = false;
+  const onGrabDown = (e: PointerEvent): void => {
+    if (!(e.target as HTMLElement | null)?.closest('#grab') || layout.layout !== 'sheet' || pull) return;
+    pull = { id: e.pointerId, y: e.clientY, moved: false };
+    pulled = false;
+    (e.target as HTMLElement).closest<HTMLElement>('#grab')?.setPointerCapture?.(e.pointerId);
+  };
+  const onGrabMove = (e: PointerEvent): void => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const dy = e.clientY - pull.y;
+    const panel = $('#panel');
+    if (!sheetDown) {
+      // The sheet follows the finger down, and goes down for good past the pull.
+      panel.style.transform = dy > 0 ? `translateY(${dy.toFixed(1)}px)` : '';
+      if (dy > SHEET_PULL) pull.moved = true;
+    } else if (dy < -SHEET_PULL) {
+      pull.moved = true;
+      pulled = true;
+      setSheet(false);
+    }
+  };
+  const onGrabUp = (e: PointerEvent): void => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const dy = e.clientY - pull.y;
+    const was = pull;
+    pull = null;
+    $('#panel').style.transform = '';
+    if (e.type === 'pointercancel') return;
+    if (!sheetDown && was.moved && dy > SHEET_PULL) {
+      pulled = true;
+      setSheet(true);
+    }
+    // A mouse ends its drag with a click and a finger does not: the mark is dropped either way.
+    if (pulled) window.setTimeout(() => (pulled = false), 350);
+  };
 
   /** The mock's own fitting: the fade and the bar of a list that scrolls, and the picture rows of a sheet sized to fill it. */
   function fit(): void {
@@ -565,7 +627,8 @@ export function mountUi(host: UiHost): Ui {
       [r.layout, `${layoutLabel(layout)} ${innerWidth}x${innerHeight}`],
       [r.triangles, s.triangles.toLocaleString('en-US')],
       [r.ornaments, String(d.ornaments.length)],
-      [r.lights, String(d.lights)],
+      // The scene draws no strand on a tree that carries none, and the design keeps its count for a tree that does.
+      [r.lights, noStrand(d) ? r.lightsNotDrawn(d.lights) : String(countsOf(d).lights)],
       [r.undo, `${depth.undo} / ${depth.redo}`],
     ];
     // The film's shots, read from the page's own outline of the cut. The jump to a shot is not built: the live page
@@ -595,6 +658,11 @@ export function mountUi(host: UiHost): Ui {
     switch (a) {
       case 'step':
         setStep(v);
+        break;
+      case 'sheet':
+        // A drag of the handle has done its work already: the press that ends it is not a second one.
+        if (pulled) pulled = false;
+        else setSheet(!sheetDown);
         break;
       case 'theme':
         commit(applyTheme(v, ctx));
@@ -881,6 +949,10 @@ export function mountUi(host: UiHost): Ui {
     }, 60);
   };
   app.addEventListener('click', onClick);
+  app.addEventListener('pointerdown', onGrabDown);
+  app.addEventListener('pointermove', onGrabMove);
+  app.addEventListener('pointerup', onGrabUp);
+  app.addEventListener('pointercancel', onGrabUp);
   app.addEventListener('input', onInput);
   app.addEventListener('change', onChange);
   if (!host.film) {
@@ -965,6 +1037,10 @@ export function mountUi(host: UiHost): Ui {
     dispose() {
       stop();
       app.removeEventListener('click', onClick);
+      app.removeEventListener('pointerdown', onGrabDown);
+      app.removeEventListener('pointermove', onGrabMove);
+      app.removeEventListener('pointerup', onGrabUp);
+      app.removeEventListener('pointercancel', onGrabUp);
       app.removeEventListener('input', onInput);
       app.removeEventListener('change', onChange);
       window.removeEventListener('keydown', onKey);

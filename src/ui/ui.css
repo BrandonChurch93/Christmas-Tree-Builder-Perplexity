@@ -21,6 +21,10 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{font-size:16px;-webkit-text-size-adjust:none;text-size-adjust:none}
 html,body{height:100%;overflow:hidden;background:#0B0907}
+/* The page is one picture: it does not scroll past its edge, pinch larger, or select its words under a finger. A list
+   inside it still scrolls, and a field still takes text. */
+html,body{overscroll-behavior:none;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input[type="text"],textarea{-webkit-user-select:text;user-select:text}
 body{font-family:var(--font-ui);font-size:1rem;line-height:1.3;color:var(--ink);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 img{display:block}
@@ -327,7 +331,12 @@ button.ib:hover{background:rgba(244,236,221,.1)}
 [data-layout="sheet"] #panel{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--sheet-h);display:flex;flex-direction:column;border-radius:1.25rem 1.25rem 0 0;border-width:1px 0 0 0;
   box-shadow:0 -1rem 3rem rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
 [data-layout="sheet"] .p-head{display:none}
-[data-layout="sheet"] .grab{display:block;flex:none;width:2.5rem;height:.25rem;border-radius:2px;background:rgba(244,236,221,.3);margin:.55rem auto .2rem}
+[data-layout="sheet"] .grab{display:block;flex:none;width:2.5rem;height:.25rem;border-radius:2px;background:rgba(244,236,221,.3);margin:.55rem auto .2rem;padding:0;border:0;cursor:grab;touch-action:none}
+/* The handle is pressed and dragged in a box a finger fits, over the middle of the sheet's top edge. */
+[data-layout="sheet"] .grab::after{content:"";position:absolute;z-index:3;left:50%;top:0;width:6rem;margin-left:-3rem;height:var(--touch,2.75rem);touch-action:none}
+[data-layout="sheet"] .grab:focus-visible{outline:2px solid var(--gold-hi);outline-offset:4px}
+[data-layout="sheet"][data-sheet="down"] #panel{height:calc(var(--touch,2.75rem) + env(safe-area-inset-bottom,0px))}
+[data-layout="sheet"][data-sheet="down"] #content,[data-layout="sheet"][data-sheet="down"] #rail{visibility:hidden}
 [data-layout="sheet"] #content{order:1;flex:1 1 auto;padding:.4rem 0 .7rem;overflow:hidden auto;scrollbar-width:none;justify-content:space-between}
 [data-layout="sheet"] #content::-webkit-scrollbar{display:none}
 [data-layout="sheet"] #content.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0));mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0))}
