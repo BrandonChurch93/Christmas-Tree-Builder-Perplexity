@@ -900,7 +900,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         if (!card) card = buildEndCard(endCardWords(config.name, config.film, shotsFile as unknown as ShotsFile));
         if (card.mesh.parent === null) scene.add(card.mesh);
         camera.updateMatrixWorld(true);
-        card.place(camera, focus, shown, f ? f.look.cardSeconds : 0);
+        // Over the print the lens is shifted: the card stands on the middle of the frame all the same.
+        card.place(camera, focus, shown, f ? f.look.cardSeconds : 0, shift);
       } else if (card && card.mesh.parent !== null) scene.remove(card.mesh);
     },
     lens() {

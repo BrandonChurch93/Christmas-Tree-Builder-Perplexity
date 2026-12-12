@@ -10,6 +10,7 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { viewOffset } from '../src/core/shift';
 import type { ShotsFile } from '../src/film/cut';
+import { CARD_LANDS_BEATS } from '../src/film/cameras';
 import { FLASH_COLOUR, PHOTO_FLASH_RATE } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 import { BLOCKOUT_STANDINS, createBlockout, flashLight } from '../src/scenes/blockout';
@@ -514,9 +515,33 @@ describe('the print in the film', () => {
     expect(last.across).toBeLessThan(0.5);
   });
 
-  it('ends with its shot: the end card has its own lens, and no print is drawn under it', () => {
-    for (let f = s21.startFrame; f < s21.endFrame; f += 7) expect(lookAt(f).print, `frame ${f}`).toBeNull();
-    for (const s of tl.shots) if (s.code !== 'S20') expect(lookAt(s.startFrame + Math.floor(s.frames / 2)).print, s.code).toBeNull();
+  it('stays under the end card while the card lands, its own time running on, and is gone from the frame the card is whole', () => {
+    // The card lands over 1.5 beats of half a second: 22.5 frames, so it is whole on the 23rd frame of its shot.
+    expect(CARD_LANDS_BEATS * (60 / tl.grid.bpm) * fps).toBe(22.5);
+    const whole = s21.startFrame + 23;
+    expect(lookAt(whole - 1).card).toBeLessThan(1);
+    expect(lookAt(whole).card).toBe(1);
+    for (let f = s21.startFrame; f < whole; f += 1) {
+      const l = lookAt(f);
+      // No break at the cut: the print's time is the time since the photo, as in S20.
+      expect(l.print, `frame ${f}`).toBeCloseTo((f - snap) / fps, 12);
+      expect(l.heldAt, `frame ${f}`).toBe(snap / fps);
+      expect(l.flash, `frame ${f}`).toBe(0);
+      // The camera is the photo's, whole, so the print's lens is worked out from the same numbers as in S20.
+      expect(driver(f / fps).camera, `frame ${f}`).toEqual(driver(snap / fps).camera);
+    }
+    for (let f = whole; f < s21.endFrame; f += 1) expect(lookAt(f).print, `frame ${f}`).toBeNull();
+    // The gloss ends its crossing under the landing title: 0.5 + 1.1 = 1.6 s after the photo is 48 frames, frame 1938
+    // where the photo is frame 1890. It is on the print one frame before that and off it from that frame.
+    expect(snap).toBe(1890);
+    expect(printGloss((1937 - snap) / fps)).not.toBeNull();
+    expect(printGloss((1938 - snap) / fps)).toBeNull();
+    expect(1938).toBeLessThan(whole);
+    expect(printGloss(lookAt(s21.startFrame).print!)).not.toBeNull();
+    // The print has long settled, so under the card it does not move: the same shape on every frame of the landing.
+    for (let f = s21.startFrame; f < whole; f += 1) expect(printShape(lookAt(f).print!, ASPECT)).toEqual(printShape(lookAt(s20.endFrame - 1).print!, ASPECT));
+    // No other shot draws a print.
+    for (const s of tl.shots) if (s.code !== 'S20' && s.code !== 'S21') expect(lookAt(s.startFrame + Math.floor(s.frames / 2)).print, s.code).toBeNull();
   });
 
   it('is drawn by the scene: the sheets stand before the taking lens and the camera becomes the print\'s', () => {
@@ -556,11 +581,31 @@ describe('the print in the film', () => {
       const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(upright);
       expect(group.position.clone().sub(b.camera.position).dot(forward)).toBeCloseTo(cam.focus, 9);
     }
-    // The end card's shot draws no print, and its camera is as it was.
-    b.setTime((s21.startFrame + 3) / fps);
+    // While the end card lands the print is still drawn under it, through the print's own lens as it is by then.
+    for (const f of [s21.startFrame, s21.startFrame + 3, s21.startFrame + 22]) {
+      b.setTime(f / fps);
+      const lens = printLens((f - snap) / fps, ASPECT, { fov: taken.fov, shift: taken.shift });
+      expect(sheet('print'), `frame ${f}`).toBeDefined();
+      // The card is over it from its second frame: on its first it has not begun to land (0 of it is shown).
+      expect(sheet('title') !== undefined, `frame ${f}`).toBe(f > s21.startFrame);
+      expect(b.camera.position.toArray()).toEqual(taken.position);
+      expect(b.camera.fov, `frame ${f}`).toBeCloseTo(lens.fov, 12);
+      expect(b.lens().shift![0], `frame ${f}`).toBeCloseTo(lens.shift[0], 12);
+      expect(b.lens().shift![1], `frame ${f}`).toBeCloseTo(lens.shift[1], 12);
+      expect(b.lens().focus, `frame ${f}`).toBe(taken.focus);
+      const rolled = upright.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), lens.roll));
+      expect(b.camera.quaternion.angleTo(rolled), `frame ${f}`).toBeLessThan(1e-6);
+      // The gloss is drawn while it still crosses: on the first frames of the landing, gone by its last.
+      expect((sheet('print')!.children[2] as THREE.Mesh).visible, `frame ${f}`).toBe(printGloss((f - snap) / fps) !== null);
+    }
+    expect(printGloss((s21.startFrame + 3 - snap) / fps)).not.toBeNull();
+    expect(printGloss((s21.startFrame + 22 - snap) / fps)).toBeNull();
+    // From the frame the card is whole the shot draws no print, and its camera is its own as it was.
+    b.setTime((s21.startFrame + 23) / fps);
     expect(sheet('print')).toBeUndefined();
     expect(sheet('title')).toBeDefined();
-    expect(b.camera.fov).toBe(driver((s21.startFrame + 3) / fps).camera.fov);
+    expect(b.camera.fov).toBe(driver((s21.startFrame + 23) / fps).camera.fov);
+    expect(b.camera.fov).toBeLessThan(taken.fov);
     expect(b.lens().shift).toEqual([0, 0]);
     // Out of the film the print is gone and the camera is the app's own.
     b.setTime((snap + 20) / fps);

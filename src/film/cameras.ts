@@ -99,6 +99,16 @@ function panned(position: V3, target: V3, yawDeg: number): V3 {
 
 /** The end card focuses this near, in metres, so nothing of the room is sharp; the title stands in that plane. */
 export const CARD_FOCUS = 0.3;
+/**
+ * The end card lands over this many beats from the first frame of its shot. Until it has landed it does not cover the
+ * picture, and what is under it is the photo's print (the cut: "Dissolve from the photo"): through those frames the
+ * film keeps the photo's own lens, focus and shift. From the first frame the card is whole the shot has its own lens.
+ */
+export const CARD_LANDS_BEATS = 1.5;
+/** How far the end card has landed, `local` seconds into its shot: 0 to 1, and 1 from the frame it is whole. */
+export function cardLanded(local: number, beat: number): number {
+  return clamp01(local / (CARD_LANDS_BEATS * beat));
+}
 
 /** The whip pans start this far off the tree, in degrees, and land inside this share of a beat. */
 export const WHIP_FROM_DEG = -70;
@@ -149,7 +159,8 @@ function cueAt(shot: TimedShot, index: number, fps: number): number {
 
 /**
  * The camera of one shot, `local` seconds into it. `beat` is the length of a beat in seconds. S20 holds still from
- * its photo cue on, and S21 keeps that place: `timeline` gives both their shots.
+ * its photo cue on, and S21 keeps that place: `timeline` gives both their shots. While its card lands S21 keeps the
+ * whole of the photo's camera, and its own lens from the frame the card is whole (CARD_LANDS_BEATS).
  */
 export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmSubjects): FilmCamera {
   const fps = timeline.grid.fps;
@@ -307,8 +318,13 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       const eye = mix(mix(near, wide, k), mix(wide, high, k), k);
       const aim = mix(s.ornament, [s.panel.target[0], h * 0.46, 0], smooth(k * 1.6));
       const shift: [number, number] = [s.panel.shift[0] * k, s.panel.shift[1] * k];
-      // The title stands in the plane of focus, in the middle of the frame, so the card's picture is not moved.
-      if (shot.code === 'S21') return make(eye, aim, CARD_FOCUS, [0, 0]);
+      if (shot.code === 'S21') {
+        // While the card lands the print is under it, so the camera is the photo's own, whole: the lens of S20 where
+        // it stopped, its focus and its shift. S20 holds from its photo on, so its last moment is that camera.
+        if (cardLanded(local, beat) < 1 && s20 !== shot) return shotCamera(timeline, s20, s20.frames / fps, s);
+        // The card whole: the title stands in the plane of focus, in the middle of the frame, so its picture is not moved.
+        return make(eye, aim, CARD_FOCUS, [0, 0]);
+      }
       // The focus holds on the branch's ornament for the first bar, then follows back to the whole tree.
       const follow = smooth((now - length / 2) / (length / 2));
       return make(eye, aim, lerp(dist(eye, s.ornament), dist(eye, [0, h / 2, 0]), shot.code === 'S19' ? follow : 1), shift);

@@ -4,7 +4,7 @@
 // catalogue (a colour set, a bulb, a theme, a tree), from its words.
 import * as exact from '../core/exact';
 import type { Config } from '../core/config';
-import { frameOfTime } from './cameras';
+import { cardLanded, frameOfTime } from './cameras';
 import { type TimedCue, type TimedShot, type Timeline, shotAtFrame } from './timeline';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -66,7 +66,7 @@ export interface FilmLook {
   heldAt: number | null;
   /**
    * Seconds since the photo was taken, while the picture is drawn as a print (src/scenes/photoPrint.ts): S20 from
-   * the frame after the photo to its end. Null when no print is drawn.
+   * the frame after the photo to its end, and S21 while its card lands over the print. Null when no print is drawn.
    */
   print: number | null;
   /** The end title, 0 (not shown) to 1 (landed). */
@@ -302,10 +302,15 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         look.flash = decay(now - snap, PHOTO_FLASH_RATE);
         look.print = now > snap ? now - snap : null;
       } else {
-        // The card's shot has its own lens and nothing sharp in it (cut/SHOTS.md, S21), so the print ends with S20.
-        // The title lands over the first beat and a half; picture fades out from the second cue to the last frame.
+        // The card dissolves in from the photo (cut/SHOTS.md, S21): the title lands over the first beat and a half,
+        // and until it is whole the print stays under it, its own time running on, so the gloss ends its crossing
+        // under the landing title. From the frame the card is whole it covers all, the print is gone and the shot
+        // has its own lens with nothing sharp in it (src/film/cameras.ts, CARD_LANDS_BEATS). The picture fades out
+        // from the second cue to the last frame.
         look.room = s20.room ?? config.defaults.room;
-        look.card = smooth(local / (1.5 * beat));
+        const landed = cardLanded(local, beat);
+        look.card = smooth(landed);
+        look.print = landed < 1 && now > snap ? now - snap : null;
         look.cardSeconds = Math.max(0, local);
         look.dark = ageOf(1) >= 0 ? smooth(ageOf(1) / Math.max(1e-6, gapAfter(1) - 1 / fps)) : 0;
       }

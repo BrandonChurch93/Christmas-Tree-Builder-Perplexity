@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "3a83f5c33b9d34b0e1135dd8c7dc34a74051c2d3a83d92580d4521f5ac9c003d",
+   "standInHash": "8e197f43d4a51c6eaf653287283a7e3fa40a31544cbd93c16c2608baa194b569",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "18da863b3819d1dc115d96daa5870c7ae49ce230d4ee3c196117fcfcf57353d8",
+   "standInHash": "58a96ec810efb8f98dfcedb6db8cddda9bd09ad56be97219984cea018f022d6d",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "a99f17b365707b039cad6ad0c0861b4a0846e9671b3154262db771713cc5db08",
+   "standInHash": "ff9e26515b6df1550ab5dd38016cba714a3e4a8ef66c64747f99943fe1b50da7",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here."
   },
   {
@@ -1463,8 +1463,8 @@
    "files": [
     "src/scenes/endCard.ts"
    ],
-   "standInHash": "5e315da1aa85077169d7eba954888d2a843ea17ac7e904a6841377aa3bff1658",
-   "note": "The card of Film Draft 02 over the whole frame in the plane of focus, drawn from the seconds since it began to land: dark ground and swelling glow, the draft's 44 soft lights drifting and twinkling behind the words, the small gold line, the title in the display face with one glint through it, the rule drawing itself out with a spark at each end, the line under it. Still a stand-in: the lights are the draft's flat discs, not the tree's own bulbs out of focus. Known difference from the draft: the card is drawn in the scene, so the film's finish acts on it; its ground comes out near black where the draft's is warm brown, the lights at about half the draft's strength and the title whiter with a halo. By the lead's ruling of Dec 12, 2026 the card is to go after the grade and before the grain and dither, row 53; until then it stands as it is."
+   "standInHash": "2f14d3577fff08332251124b6eb5fd9c73ae09242f376270cb65379d78f3bea8",
+   "note": "The card of Film Draft 02 over the whole frame in the plane of focus (on the middle of the frame under a shifted lens too, as while it lands over the print), drawn from the seconds since it began to land: dark ground and swelling glow, the draft's 44 soft lights drifting and twinkling behind the words, the small gold line, the title in the display face with one glint through it, the rule drawing itself out with a spark at each end, the line under it. Still a stand-in: the lights are the draft's flat discs, not the tree's own bulbs out of focus. Known difference from the draft: the card is drawn in the scene, so the film's finish acts on it; its ground comes out near black where the draft's is warm brown, the lights at about half the draft's strength and the title whiter with a halo. By the lead's ruling of Dec 12, 2026 the card is to go after the grade and before the grain and dither, row 53; until then it stands as it is."
   },
   {
    "id": "film-photo-print",
@@ -1476,7 +1476,7 @@
     "src/scenes/photoPrint.ts"
    ],
    "standInHash": "bec5302ce47c08c67c37d1f26979dd2e2b92582456a629f01ccbe454bb893eaf",
-   "note": "The photo of S20 as Film Draft 02 shows it, stood in the scene and not on a flat layer: from the frame after the photo the held picture draws back in 0.45 s to 84 percent of the frame, turned 0.035 radians with its right side up and raised 8 of 540, on cream paper with a border of 14 and 30 more below, on a dark ground; a leaning band of light crosses it from 0.5 s after the photo, over 1.1 s. The paper and the ground are sheets in the plane of focus before the taking lens, round the frame that lens saw; the film's camera widens, rolls and shifts to see that frame where the draft puts the picture. Every number is the draft's, read against its source by tests/film-print.test.ts. Still a stand-in: flat sheets and a flat band, no paper grain, no sheen of the room on the print. Known differences from the draft: the paper's shadow on the ground is not drawn; the film's finish acts on the paper, the ground and the gloss, so their colours on the screen are not the draft's numbers; the gloss is added as light before the finish, as much as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does. The print ends with S20, the gloss 42 percent of its way across, as in the draft; the draft holds the settled print under the landing end card and ours does not, since S21 has its own lens (cut/SHOTS.md)."
+   "note": "The photo of S20 as Film Draft 02 shows it, stood in the scene and not on a flat layer: from the frame after the photo the held picture draws back in 0.45 s to 84 percent of the frame, turned 0.035 radians with its right side up and raised 8 of 540, on cream paper with a border of 14 and 30 more below, on a dark ground; a leaning band of light crosses it from 0.5 s after the photo, over 1.1 s. The paper and the ground are sheets in the plane of focus before the taking lens, round the frame that lens saw; the film's camera widens, rolls and shifts to see that frame where the draft puts the picture. Every number is the draft's, read against its source by tests/film-print.test.ts. Still a stand-in: flat sheets and a flat band, no paper grain, no sheen of the room on the print. Known differences from the draft: the paper's shadow on the ground is not drawn; the film's finish acts on the paper, the ground and the gloss, so their colours on the screen are not the draft's numbers; the gloss is added as light before the finish, as much as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does. By the lead's ruling of Dec 12, 2026 the print stays under the end card while the card lands (the cut: Dissolve from the photo): from frame 1920 to frame 1942 the film keeps the photo's lens, focus and shift and the print's sheets, the print's own time runs on, and the gloss ends its crossing under the landing title at frame 1938; the draft drops the gloss at the cut and that is not copied. From frame 1943, the first frame the card is whole and covers all, the print is gone and S21 has the cut's own lens (src/film/cameras.ts, CARD_LANDS_BEATS)."
   },
   {
    "id": "film-loop",
