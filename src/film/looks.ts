@@ -124,6 +124,15 @@ export interface LookTreeLight {
    * by which its tree flares each bulb white for a moment on a time of its own, and swells its glow).
    */
   spark: number;
+  /**
+   * The band of light that climbs the string on Chase: how far the bulbs follow it, 0 not at all as the draft's
+   * state is born, to 1 (the draft's `st.wave`).
+   */
+  wave: number;
+  /** How close the bands stand along the string, in radians over the whole string: 31.4 as the draft's state is born, five bands (the draft's `st.waveK`). */
+  waveK: number;
+  /** How far the bands have climbed, in radians, a whole turn to a band's length: 0 as the draft's state is born (the draft's `st.waveP`). */
+  wavePhase: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -582,6 +591,17 @@ export const SPARK = {
 } as const;
 
 /**
+ * The band of light that climbs the string on Chase, as the approved draft has it (film.js, case 'S12', `st.wave`,
+ * `st.waveK` and `st.waveP`): in S12 the bulbs follow it by `depth`, in over the shot's first `in` seconds and out
+ * over `out` seconds from `outAt`, before Twinkle; `bands` bands stand on the string and each climbs its own length
+ * every beat. `born` on every other shot, the values the draft's state is born with.
+ */
+export const WAVE = {
+  born: { wave: 0, waveK: 31.4, wavePhase: 0 },
+  S12: { depth: 0.92, in: 0.15, outAt: 1.85, out: 0.15, bands: 5 },
+} as const;
+
+/**
  * The lift of the bulbs above their steady glow, as the approved draft has it (film.js, `st.boost`, less the 1 it
  * is born with): for each shot that sets it a `base` and what the shot's pulse adds (`more`); nothing on every
  * shot not named. The pulse of each shot is the one its spill rides (SPILL: the same bar, rate and step). S03: and
@@ -776,7 +796,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     cardSeconds: 0,
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1, fire: FIRE.born },
-    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born },
+    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -1191,6 +1211,13 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // The sparks on the bulbs (SPARK). In S18 they fall to the hush with the snow's sparkle (SNOW_SPARKLE).
       look.treeLight.spark = riding(SPARK.by) ?? SPARK.born;
       if (shot.code === 'S18' && local >= SNOW_SPARKLE.hushAfter) look.treeLight.spark = SPARK.by.S18.hush;
+      // The band of light that climbs the string in S12 (WAVE).
+      if (shot.code === 'S12') {
+        const W = WAVE.S12;
+        look.treeLight.wave = W.depth * smooth(local / W.in) * (1 - smooth((local - W.outAt) / W.out));
+        look.treeLight.waveK = 2 * Math.PI * W.bands;
+        look.treeLight.wavePhase = (2 * Math.PI * local) / beat;
+      }
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];

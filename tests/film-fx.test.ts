@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1880,6 +1880,55 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // S18: 0.8 until the hush on the fourth cue, 0.2 from it.
       for (let f = s18.startFrame; f < s18.cues[3]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.8);
       for (let f = s18.cues[3]!.frame; f < s18.endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.2);
+    });
+  });
+
+  describe('the band of light that climbs the string on Chase (the draft\'s wave, waveK and waveP)', () => {
+    // The draft's own sums, word for word (film.js line 116 and 117; its TAU is Math.PI * 2 and its BEAT the beat).
+    const e1 = (lt: number): number => smoothstep(lt / 0.15) * (1 - smoothstep((lt - 1.85) / 0.15));
+    const wave: Record<string, (lt: number, t: number) => number> = { S12: (lt) => 0.92 * e1(lt) };
+    const waveK: Record<string, (lt: number, t: number) => number> = { S12: () => Math.PI * 2 * 5 };
+    const waveP: Record<string, (lt: number, t: number) => number> = { S12: (lt) => (Math.PI * 2 * lt) / beat };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const W = WAVE.S12;
+      expect(draftCase('S12')).toContain(`const e1 = smooth(lt / ${W.in}) * (1 - smooth((lt - ${W.outAt}) / ${W.out})),`);
+      expect(draftCase('S12')).toContain(`st.wave = ${W.depth} * e1; st.waveK = TAU * ${W.bands}; st.waveP = TAU * lt / BEAT;`);
+      expect(draft).toContain('const TAU = Math.PI * 2;');
+      expect(draft).toContain('BEAT = PLAN.beat_s;');
+      expect(draftPlan.beat_s).toBe(beat);
+      // No other shot of the draft sets any of the three and no other line changes them, and where none sets them
+      // the program has the values the draft's state is born with.
+      for (const word of ['wave', 'waveK', 'waveP']) {
+        expect(draftCasesSetting(word), word).toEqual(['S12']);
+        expect((draft.match(new RegExp(`st\\.${word}\\s*[-+*/]?=(?!=)`, 'g')) ?? []).length, word).toBe(1);
+      }
+      expect(WAVE.born.wave).toBe(born('wave'));
+      expect(born('wave')).toBe(0);
+      expect(WAVE.born.waveK).toBe(born('waveK'));
+      expect(born('waveK')).toBe(31.4);
+      expect(WAVE.born.wavePhase).toBe(born('waveP'));
+      expect(born('waveP')).toBe(0);
+      expect(onDraftSeconds('S12')).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of S12, the values it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.wave, wave, born('wave'));
+      everyFrame((f) => lookAt(f).treeLight.waveK, waveK, born('waveK'));
+      everyFrame((f) => lookAt(f).treeLight.wavePhase, waveP, born('waveP'));
+    });
+
+    it('stands through the bar of Chase, is gone as Twinkle comes, and climbs a band\'s length every beat', () => {
+      const s12 = shot('S12');
+      const at = (f: number) => lookAt(f).treeLight;
+      // Nothing on the cut; whole from 0.15 s in, 5 frames, to 1.85 s in, the 55th frame; nothing from the second cue.
+      expect(at(s12.startFrame).wave).toBe(0);
+      for (let n = 5; n <= 55; n += 1) expect(at(s12.startFrame + n).wave, `frame ${n}`).toBeCloseTo(0.92, 12);
+      for (let f = s12.cues[1]!.frame; f < s12.endFrame; f += 1) expect(at(f).wave, `frame ${f}`).toBe(0);
+      // Five bands on the string; each climbs its own length, one whole turn, every beat.
+      const beatFrames = beat * fps;
+      for (let n = 0; n < 8; n += 1) expect(at(s12.startFrame + n * beatFrames).wavePhase, `beat ${n}`).toBeCloseTo(2 * Math.PI * n, 9);
+      expect(at(s12.startFrame).waveK / (2 * Math.PI)).toBeCloseTo(5, 12);
     });
   });
 });
