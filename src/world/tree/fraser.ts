@@ -220,6 +220,11 @@ void main() {
     // Which way the needles seen here face on the whole, in the shoot's own directions; from behind, its mirror.
     vec4 dr = texture2D(tLean, uv, -uCard.z);
     vec3 n = dr.rgb / max(dr.a, 0.004) * 2.0 - 1.0;
+    // The mean of many facings is shorter than one facing: where a brush's needles face many ways it takes less
+    // of a lamp than one flat leaf would. The light of a far shoot falls by the length of that mean, as the near
+    // needles' light does when each is lit by its own facing. Lit by the mean stretched to full length, far shoots
+    // stood about a twelfth brighter than the near needles they stand for.
+    cardTone *= min(length(n), 1.0);
     // The under side of a shoot shows where the lens stands on its under side: by the sign of the lens's direction
     // against the shoot's upper normal, on the flat card and on the upright one alike. An under side faces the
     // other way than the upper side of its needle, so it takes each lamp by its own facing.
