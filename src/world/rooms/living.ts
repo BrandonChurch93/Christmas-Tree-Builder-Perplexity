@@ -79,7 +79,7 @@ uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uBrickFire, uSheen;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
-uniform float uBaked, uSheetSide, uRake;
+uniform float uBaked, uSheetSide, uRake, uStoneBump;
 uniform vec4 uSheetRange, uSheetGain, uBreast;
 uniform vec3 uRegAt[9];
 uniform vec3 uRegU[9];
@@ -166,7 +166,7 @@ void main() {
     // A fieldstone: real relief carries its shape, this is its own tone and its fine surface.
     float rough = fbm(uv * 11.0);
     albedo = vTint * (0.7 + 0.6 * rough) * (0.85 + 0.3 * fbm(uv * 47.0));
-    height = rough + 0.5 * fbm(uv * 60.0); bump = 0.006;
+    height = rough + 0.5 * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
@@ -452,6 +452,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
+    uStoneBump: { value: set.stone.fine },
     uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
     uSheetLampTint: { value: v3(set.baked.lampTint) },
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
@@ -613,7 +614,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
       const N = stone.outline.length;
       const [cx, cy] = stone.middle;
-      const tall = relief * (0.6 + 0.8 * r(1));
+      const tall = relief * (c.proud[0] + c.proud[1] * r(1));
       const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
       const shade = c.shade[0] + c.shade[1] * r(3);
       const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
@@ -643,13 +644,71 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         stoneColour.push(...p.cl);
       };
       const top = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint };
+      if (flat || c.rough <= 0) {
+        for (let i = 0; i < N; i++) {
+          for (let level = 0; level < 2; level++) {
+            const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
+            push(p0); push(p1); push(q1);
+            push(p0); push(q1); push(q0);
+          }
+          push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
+        }
+        continue;
+      }
+      // A rough face: rings from the shoulder in to the middle, each point lifted or sunk by a field of bumps of the
+      // stone's own, and its normal taken from that field's slope, so light from the side shows the roughness.
+      const grain = c.roughGrain;
+      const bump = (x: number, y: number): number => {
+        let sum = 0;
+        let amp = 1;
+        let cell = grain;
+        for (let o = 0; o < 2; o++) {
+          const gx = x / cell + 31.7 * (o + 1);
+          const gy = y / cell + 17.3 * (o + 1);
+          const ix = Math.floor(gx), iy = Math.floor(gy);
+          let fx = gx - ix, fy = gy - iy;
+          fx = fx * fx * (3 - 2 * fx);
+          fy = fy * fy * (3 - 2 * fy);
+          const v = (i: number, j: number): number => hash01(seed * 977 + stone.id, (ix + i) * 4099 + (iy + j), 90 + o);
+          sum += amp * ((v(0, 0) * (1 - fx) + v(1, 0) * fx) * (1 - fy) + (v(0, 1) * (1 - fx) + v(1, 1) * fx) * fy - 0.5);
+          amp *= 0.5;
+          cell *= 0.45;
+        }
+        return sum * 2 * c.rough;
+      };
+      const RINGS = c.roughRings;
+      const inner = (i: number, ring: number): { at: number[]; nm: number[]; cl: number[] } => {
+        // Ring 0 is the shoulder's top (level 2); the last ring is the middle.
+        const q = stone.outline[i % N]!;
+        const dx = q[0] - cx;
+        const dy = q[1] - cy;
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        const keep0 = Math.max(0.5, 1 - c.edge[1] / Math.max(l, 0.3 * reach));
+        const k = keep0 * (1 - ring / RINGS);
+        const x = cx + dx * k;
+        const y = cy + dy * k;
+        const fade = ring === 0 ? 0.35 : 1;
+        const z = Math.max(0.3 * tall, tall * (1 + c.bulge * (ring / RINGS)) + tx * (x - cx) + ty * (y - cy) + fade * bump(x, y));
+        const e = 0.004;
+        const sx = (bump(x + e, y) - bump(x - e, y)) / (2 * e);
+        const sy = (bump(x, y + e) - bump(x, y - e)) / (2 * e);
+        const out = ring === 0 ? 0.22 : 0;
+        const shadeHere = 1 + c.roughShade * (bump(x, y) / (2 * c.rough));
+        return { at: place(x, y, z), nm: lean((dx / l) * out - tx - fade * sx, (dy / l) * out - ty - fade * sy, 1), cl: [tint[0]! * shadeHere, tint[1]! * shadeHere, tint[2]! * shadeHere] };
+      };
       for (let i = 0; i < N; i++) {
         for (let level = 0; level < 2; level++) {
-          const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
+          const p0 = pt(i, level), p1 = pt(i + 1, level);
+          const q0 = level === 1 ? inner(i, 0) : pt(i, 1), q1 = level === 1 ? inner(i + 1, 0) : pt(i + 1, 1);
           push(p0); push(p1); push(q1);
           push(p0); push(q1); push(q0);
         }
-        push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
+        for (let ring = 0; ring + 1 < RINGS; ring++) {
+          const p0 = inner(i, ring), p1 = inner(i + 1, ring), q0 = inner(i, ring + 1), q1 = inner(i + 1, ring + 1);
+          push(p0); push(p1); push(q1);
+          push(p0); push(q1); push(q0);
+        }
+        push(inner(i, RINGS - 1)); push(inner(i + 1, RINGS - 1)); push(inner(i, RINGS));
       }
     }
   };

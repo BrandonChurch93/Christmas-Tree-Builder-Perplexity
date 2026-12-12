@@ -53,12 +53,22 @@ export const roomSettings = {
     stone: {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
-      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.024, coursed: { height: [0.13, 0.23], width: [0.14, 0.52], joint: [0.02, 0.025], rough: 0.004, tall: 0.14 } } as StoneRule,
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.04, coursed: { height: [0.15, 0.25], width: [0.13, 0.56], joint: [0.012, 0.022], move: 0.03, arc: 3, tall: 0.14 } } as StoneRule,
       flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
       /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
       shade: [0.62, 0.8] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
-      relief: 0.042,
+      relief: 0.04,
+      /** A stone's own share of that: the least, and how much more the most. */
+      proud: [0.8, 0.45] as [number, number],
+      /** A wall stone's rough face: how far a bump rises or sinks (metres; 0 leaves the face flat), the size of a
+       * bump (metres), how many rings of points carry it, and how much a hollow darkens. */
+      rough: 0.012,
+      roughGrain: 0.065,
+      roughRings: 5,
+      roughShade: 0.12,
+      /** How strongly the fine grain of a stone's surface turns its normal. */
+      fine: 0.013,
       reliefFlat: 0.012,
       bulge: 0.1,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
@@ -66,11 +76,11 @@ export const roomSettings = {
       /** How much a stone's face leans its own way. */
       tilt: 0.34,
       /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
-      jointDark: 0.22,
-      jointColour: [0.045, 0.04, 0.035] as Rgb,
+      jointDark: 0.35,
+      jointColour: [0.1, 0.085, 0.065] as Rgb,
       tones: [
-        [0.305, 0.282, 0.215], [0.329, 0.27, 0.175], [0.268, 0.198, 0.125], [0.183, 0.172, 0.135],
-        [0.403, 0.354, 0.25], [0.232, 0.21, 0.15], [0.366, 0.348, 0.28], [0.146, 0.126, 0.09],
+        [0.33, 0.27, 0.185], [0.36, 0.285, 0.18], [0.3, 0.215, 0.135], [0.2, 0.175, 0.135],
+        [0.42, 0.345, 0.235], [0.25, 0.205, 0.145], [0.37, 0.33, 0.26], [0.16, 0.13, 0.095],
       ] as readonly Rgb[],
     },
     /** The armchair, metres: the feet's height, the seat cushion from and to, the arms' width and top, the back's
