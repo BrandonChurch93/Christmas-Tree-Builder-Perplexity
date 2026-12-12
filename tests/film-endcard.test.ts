@@ -1,6 +1,6 @@
 // The end card (src/scenes/endCard.ts) is the approved Film Draft 02's card: its words come from the config and the
-// cut, and its measures and colours are the draft's own. Both are read here against the draft's source, so nothing
-// on the card is made up and nothing drifts from the approved picture unseen.
+// cut, and its measures, colours and times are the draft's own. All are read here against the draft's source, so
+// nothing on the card is made up and nothing drifts from the approved picture unseen.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ import type { Config } from '../src/core/config';
 import { LANDMARK_SHOTS, endCardWords, type ShotsFile } from '../src/film/cut';
 import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
-import { CARD, CARD_POINTS, buildEndCard, cardLayout, cardSize } from '../src/scenes/endCard';
+import { CARD, CARD_GLINT, CARD_LIGHTS, CARD_POINTS, CARD_RULE_SPARK, CARD_TIMES, buildEndCard, cardGlint, cardLightAt, cardLights, cardLayout, cardRule, cardSize, cardSwell } from '../src/scenes/endCard';
 import { createFilmDriver } from '../src/scenes/filmDriver';
 import { firstView } from '../src/scenes/themes';
 import { DISPLAY_FAMILY, FACES, UI_FAMILY } from '../src/ui/fonts';
@@ -21,6 +21,10 @@ const words = endCardWords(config.name, config.film, cut);
 /** The approved draft's own drawing of the card. */
 const draft = readFileSync(new URL('../references/drafts/film-draft-02/src/ui.js', import.meta.url), 'utf8');
 const card = draft.slice(draft.indexOf('export function drawCard'), draft.indexOf('// Review-only labels'));
+/** The draft's own generator of numbers, run from its source, so the lights are checked against the draft and not against a copy. */
+const util = readFileSync(new URL('../references/drafts/film-draft-02/src/util.js', import.meta.url), 'utf8');
+const rngSource = util.slice(util.indexOf('export function rng(seed)'), util.indexOf('export const hash'));
+const draftRng = new Function(`${rngSource.replace('export function rng', 'function rng')}; return rng;`)() as (seed: number) => () => number;
 
 describe('the words of the end card', () => {
   it('come from the config and the cut: the project name, the end title, and the line of the shot the card starts on', () => {
@@ -56,14 +60,90 @@ describe('the measures of the end card', () => {
     expect(card).toContain(`txt(g, '${words.title}', ${middle}, ${CARD.title.y}, { size: ${CARD.title.size}, align: 'center', font: '${DISPLAY_FAMILY}', w: ${CARD.title.weight} });`);
     expect(card).toContain(`g.fillStyle = GOLD; g.fillRect(${middle} - ${CARD.rule.width / 2} * rule, ${CARD.rule.y}, ${CARD.rule.width} * rule, ${CARD.rule.thick});`);
     expect(card).toContain(`txt(g, '${words.subLine}', ${middle}, ${CARD.subLine.y}, { size: ${CARD.subLine.size}, align: 'center', col: ink(${CARD.subLine.ink}), w: ${CARD.subLine.weight} });`);
-    // The glow: where it lies, and its strength at the middle of the draft's swell (0.85 + 0.15 sin: from 0.70 to 1.00).
+    // The glow: where it lies, its full strength, and the draft's swell (0.85 + 0.15 sin: from 0.70 to 1.00).
     const g = CARD.glow;
+    const w = CARD_TIMES.swell;
     expect(card).toContain(`g.createRadialGradient(${g.at.x}, ${g.at.y}, ${g.from}, ${g.at.x}, ${g.at.y}, ${g.to})`);
-    expect(card).toContain('const swell = 0.85 + 0.15 * Math.sin(lt * 1.6);');
-    expect(card).toContain('rgba(217,174,106,${(0.2 * swell).toFixed(3)})');
-    expect(g.strength).toBeCloseTo(0.2 * 0.85, 12);
+    expect(card).toContain(`const swell = ${w.mid} + ${w.span} * Math.sin(lt * ${w.rate});`);
+    expect(card).toContain(`rgba(217,174,106,\${(${g.strength} * swell).toFixed(3)})`);
+    for (const lt of [0, 0.4, 1, 2, 3.97]) expect(cardSwell(lt), String(lt)).toBeCloseTo(0.85 + 0.15 * Math.sin(lt * 1.6), 12);
     expect([0xd9, 0xae, 0x6a]).toEqual([217, 174, 106]);
     expect(CARD.gold.toLowerCase()).toBe('#d9ae6a');
+  });
+
+  it('has the soft lights of the draft: each where the draft puts it, as strong, drifting and twinkling as the draft has it', () => {
+    const L = CARD_LIGHTS;
+    const list = (c: readonly number[]): string => `[${c.join(', ')}]`;
+    // The draft's lines, with our numbers written into them.
+    expect(card).toContain(`const r = rng(${L.seed}), COL = [${L.colours.map(list).join(', ')}];`);
+    expect(card).toContain(`for (let i = 0; i < ${L.count}; i++) { const x0 = r() * W, y0 = r() * H, s = ${L.size.least} + r() * ${L.size.span}, ph = r() * ${L.phaseSpan}, sp = ${L.speed.least} + r() * ${L.speed.span}, c = COL[i % ${L.colours.length}], near = Math.abs(y0 - ${L.quiet.at.y}) < ${L.quiet.halfHeight} && Math.abs(x0 - ${L.quiet.at.x}) < ${L.quiet.halfWidth} ? ${L.quiet.share} : 1;`);
+    expect(card).toContain(`const al = (${L.strength.least} + r() * ${L.strength.span}) * near * (${L.twinkle.floor} + ${L.twinkle.span} * Math.pow(0.5 + 0.5 * Math.sin(lt * sp + ph), 2)), x = x0 + ${L.sway.reach} * Math.sin(lt * ${L.sway.rate} + i), y = y0 - lt * (${L.rise.least} + ${L.rise.span} * r());`);
+    expect(card).toContain(`\${(al * ${L.ring}).toFixed(3)})\`; g.lineWidth = 1; g.stroke();`);
+    expect(card).toContain(`if (i % ${L.flare.every} === ${L.flare.at}) glint(g, x, y, ${L.flare.reach} + ${L.flare.swing} * Math.sin(lt * sp + ph), c, al * ${L.flare.gain}, ${L.flare.turn});`);
+    // The draft's own sum, run with the draft's own generator, beside ours at five times of the card.
+    const lights = cardLights();
+    expect(lights.length).toBe(44);
+    for (const lt of [0, 0.5, 1.1, 2, 3.9]) {
+      const r = draftRng(77);
+      for (let i = 0; i < 44; i += 1) {
+        const x0 = r() * 960, y0 = r() * 540, size = 9 + r() * 38, ph = r() * 6.28, sp = 0.7 + r() * 1.6;
+        const near = Math.abs(y0 - 280) < 105 && Math.abs(x0 - 480) < 330 ? 0.35 : 1;
+        const al = (0.05 + r() * 0.1) * near * (0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(lt * sp + ph), 2));
+        const x = x0 + 7 * Math.sin(lt * 0.4 + i), y = y0 - lt * (1.5 + 3 * r());
+        const ours = cardLightAt(lights[i]!, i, lt);
+        const at = `light ${i} at ${lt}`;
+        expect(lights[i]!.size, at).toBe(size);
+        expect(lights[i]!.colour, at).toEqual([[1, 0.78, 0.47], [1, 0.47, 0.35], [0.78, 0.86, 1], [1, 0.86, 0.6]][i % 4]);
+        expect(ours.x, at).toBeCloseTo(x, 9);
+        expect(ours.y, at).toBeCloseTo(y, 9);
+        expect(ours.strength, at).toBeCloseTo(al, 12);
+        expect(ours.flare, at).toBeCloseTo(i % 9 === 4 ? 12 + 10 * Math.sin(lt * sp + ph) : 0, 9);
+      }
+    }
+    // Five of the 44 flare (4, 13, 22, 31, 40), and a light behind the words is quieter than the brightest light can be dim.
+    expect(lights.filter((l) => l.flares).length).toBe(5);
+    expect(lights.some((l) => Math.abs(l.y - 280) < 105 && Math.abs(l.x - 480) < 330)).toBe(true);
+    for (const l of lights) if (Math.abs(l.y - 280) < 105 && Math.abs(l.x - 480) < 330) expect(l.strength).toBeLessThanOrEqual((0.05 + 0.1) * 0.35);
+  });
+
+  it('draws the rule out from its middle and runs one glint through the title, at the draft times', () => {
+    const middle = CARD.frame.width / 2;
+    const T = CARD_TIMES;
+    // The rule: eased from 0.35 s over 0.8 s, a spark at each end while it grows.
+    expect(card).toContain(`const rule = smooth((lt - ${T.rule.from}) / ${T.rule.over});`);
+    const K = CARD_RULE_SPARK;
+    const spark = (sign: string): string => `glint(g, ${middle} ${sign} ${CARD.rule.width / 2} * rule, ${K.y}, ${K.reach}, [${K.colour.join(', ')}], ${K.strength}, ${K.turn});`;
+    expect(card).toContain(`if (rule > ${K.from} && rule < ${K.to}) { g.globalCompositeOperation = 'lighter'; ${spark('+')} ${spark('-')}`);
+    expect(cardRule(0)).toBe(0);
+    expect(cardRule(0.35)).toBe(0);
+    // Half way through its 0.8 s the eased rule is half drawn: 0.5 * 0.5 * (3 - 2 * 0.5) = 0.5.
+    expect(cardRule(0.35 + 0.4)).toBeCloseTo(0.5, 12);
+    expect(cardRule(0.35 + 0.8)).toBe(1);
+    expect(cardRule(3.9)).toBe(1);
+    // The glint: once, at an even pace, from 0.55 s over 1.25 s, so it has left by 1.8 s.
+    const G = CARD_GLINT;
+    expect(card).toContain(`const u = clamp((lt - ${T.glint.from}) / ${T.glint.over}); if (u > 0 && u < 1)`);
+    expect(card).toContain(`tg.translate(lerp(${G.from}, ${G.to}, u), ${G.y}); tg.rotate(${G.lean}); const lg = tg.createLinearGradient(-${G.halfWidth}, 0, ${G.halfWidth}, 0);`);
+    expect(card).toContain(`lg.addColorStop(0, 'rgba(${G.edge.join(',')},0)'); lg.addColorStop(0.5, 'rgba(${G.core.join(',')},${G.coreStrength})'); lg.addColorStop(1, 'rgba(${G.edge.join(',')},0)');`);
+    expect(card).toContain(`glow(g, lerp(${G.from}, ${G.to}, u), ${G.glow.y}, ${G.glow.reach}, [${G.glow.colour.join(', ')}], ${G.glow.strength} * Math.sin(Math.PI * u));`);
+    expect(cardGlint(0)).toBeNull();
+    expect(cardGlint(0.55)).toBeNull();
+    expect(cardGlint(0.55 + 1.25 / 4)).toBeCloseTo(0.25, 12);
+    expect(cardGlint(0.55 + 1.25)).toBeNull();
+    expect(cardGlint(3.9)).toBeNull();
+  });
+
+  it('is drawn at the seconds since it began to land, and begins on the end card landmark', () => {
+    const tl = buildTimeline(cut, config);
+    const driver = createFilmDriver(config, tl);
+    const fps = config.film.fps;
+    const start = config.film.landmarks.endCardFrame;
+    expect(driver((start - 1) / fps).look.cardSeconds).toBe(0);
+    for (const after of [0, 1, 17, 60, 119]) expect(driver((start + after) / fps).look.cardSeconds, String(after)).toBeCloseTo(after / fps, 9);
+    // The glint and the rule are both over before the picture begins to fade: the fade starts on the shot's second cue.
+    const fade = tl.shots.find((x) => x.code === LANDMARK_SHOTS.endCardFrame!.shot)!.cues[1]!.frame;
+    expect((fade - start) / fps).toBeGreaterThanOrEqual(CARD_TIMES.glint.from + CARD_TIMES.glint.over);
+    expect((fade - start) / fps).toBeGreaterThanOrEqual(CARD_TIMES.rule.from + CARD_TIMES.rule.over);
   });
 
   it('letters only in faces the app serves', () => {
