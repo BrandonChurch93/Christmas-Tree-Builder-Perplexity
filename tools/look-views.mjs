@@ -155,6 +155,22 @@ export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap(
   { id: `tree-tall-${t}`, key: 'T1', size: [896, 1200], study: `tree.tall.only.${t}`, note: `7.5 ft, the ${t} alone, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
 ]);
 
+/**
+ * The faces of the needles in two flat colours (asked for with --only faces): the upper face red, the banded under
+ * face blue, wood green, with no lamp in it. look:sides -- --drawn counts them, so a needle hidden behind another
+ * is not counted. One shoot alone from beside it, level and from 10 degrees under; the lens of m1 on the 7.5 ft
+ * tree; the spray from above; the whole tree at both heights.
+ */
+export const FACE_VIEWS = [
+  { id: 'faces-beside', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, 0, 0.3], [0, 0, 0], 24), note: 'one shoot from beside it, the lens level with it' },
+  { id: 'faces-under10', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, -0.0521, 0.2954], [0, 0, 0], 24), note: 'one shoot from beside it, the lens 10 degrees under it' },
+  { id: 'faces-over10', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, 0.0521, 0.2954], [0, 0, 0], 24), note: 'one shoot from beside it, the lens 10 degrees over it' },
+  { id: 'faces-m1', size: [1600, 893], study: 'tree.tall.only.faces', find: 'ball', sharp: true, note: 'the lens of m1 on the bare 7.5 ft tree' },
+  { id: 'faces-above', size: [1600, 893], study: 'spray.only.faces', note: 'the spray from above, as T1c' },
+  { id: 'faces-tree', size: [896, 1200], study: 'tree.only.faces', note: 'the whole 6 ft tree at the lens of the tree view' },
+  { id: 'faces-tree-tall', size: [896, 1200], study: 'tree.tall.only.faces', note: 'the whole 7.5 ft tree at the lens of the tree view' },
+];
+
 export function staleDist() {
   const built = join(root, 'dist', 'index.html');
   if (!existsSync(built)) return 'nothing: there is no build';
@@ -184,10 +200,10 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
+  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
   if (wanted.some((v) => v.find)) {
     const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
-    for (const v of wanted) if (v.find) v.camera = camera;
+    for (const v of wanted) if (v.find) v.camera = v.sharp ? { ...camera, aperture: 0 } : camera;
     console.log(`m1 finds ${JSON.stringify(found)}`);
     console.log(`m1 lens at ${camera.position.map((v) => v.toFixed(3)).join(',')} looking at ${camera.target.map((v) => v.toFixed(3)).join(',')}, ${camera.fov} degrees`);
   }

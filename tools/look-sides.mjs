@@ -12,6 +12,14 @@
 // needles are counted too, and the crown's own shade is not.
 // npm run look:sides -- --needles [--spray] [--lens x,y,z --target x,y,z --fov 26 --aspect 1.79]
 // --spray reads the spray study's spray and its key; without it the 6 ft tree (or --feet) and the tree study's key.
+// --drawn counts the same share off pictures, so a needle hidden behind another is not counted: the views of
+// npm run look:views -- --only faces draw the upper face red and the banded face blue with no lamp, and this reads
+// them. Each place counts by its blue over its red and blue; the edge of a needle against the ground counts by
+// how much of the place it fills.
+// npm run look:views -- --only faces, then npm run look:sides -- --drawn
+// --m1 reads the approved close view (references/approved/M1.jpg, 2752 by 1536) at the places the band's tone and
+// the upper face's tone were taken by hand: six places on bands, two on upper faces, each the mean of three rows.
+// npm run look:sides -- --m1
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
@@ -23,6 +31,77 @@ const arg = (name, fallback) => {
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
 const feet = Number(arg('feet', '6'));
 const far = feet / 6;
+
+if (process.argv.includes('--drawn') || process.argv.includes('--m1')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const pixels = (file, type) => page.evaluate(async (src) => {
+      const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      window.__d = g.getImageData(0, 0, img.width, img.height).data;
+      window.__w = img.width;
+      return [img.width, img.height];
+    }, `data:image/${type};base64,` + readFileSync(file).toString('base64'));
+    if (process.argv.includes('--drawn')) {
+      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-above', 'faces-tree', 'faces-tree-tall'];
+      for (const id of ids) {
+        const file = join(root, 'out', 'work', 'look', 'views', `${id}.png`);
+        if (!existsSync(file)) { console.log(`drawn ${id}: not drawn (npm run look:views -- --only faces first)`); continue; }
+        const [w, h] = await pixels(file, 'png');
+        const sum = await page.evaluate(() => {
+          const d = window.__d;
+          const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+          // The fullest red and the fullest blue of the picture: a place of one face alone reads so.
+          let top = 0;
+          for (let o = 0; o < d.length; o += 4) top = Math.max(top, lin(d[o]) - lin(d[o + 1]), lin(d[o + 2]) - lin(d[o + 1]));
+          let upper = 0;
+          let banded = 0;
+          let wood = 0;
+          for (let o = 0; o < d.length; o += 4) {
+            const g = lin(d[o + 1]);
+            const r = Math.max(0, lin(d[o]) - g);
+            const b = Math.max(0, lin(d[o + 2]) - g);
+            upper += r / top;
+            banded += b / top;
+            if (d[o + 1] > d[o] + 40 && d[o + 1] > d[o + 2] + 40) wood += 1;
+          }
+          return { upper, banded, wood };
+        });
+        const all = sum.upper + sum.banded;
+        console.log(`drawn ${id.padEnd(15)} banded face ${(sum.banded / Math.max(1e-9, all)).toFixed(2)} of the needle faces seen; needles fill ${((all / (w * h)) * 100).toFixed(1)} percent of the picture (${w} by ${h}), wood ${((sum.wood / (w * h)) * 100).toFixed(1)} percent`);
+      }
+    } else {
+      const [w, h] = await pixels(join(root, 'references', 'approved', 'M1.jpg'), 'jpeg');
+      const places = [
+        ['band ', 300, 1247, 1262], ['band ', 300, 1280, 1292], ['band ', 420, 1021, 1036], ['band ', 420, 1054, 1063], ['band ', 500, 454, 463], ['band ', 640, 302, 311],
+        ['upper, lit', 300, 1019, 1067], ['upper, out of its shine', 420, 985, 1009],
+      ];
+      const read = await page.evaluate((places) => places.map(([, row, x0, x1]) => {
+        const s = [0, 0, 0];
+        let n = 0;
+        for (let y = row - 1; y <= row + 1; y += 1) for (let x = x0; x <= x1; x += 1) { const o = (y * window.__w + x) * 4; for (let k = 0; k < 3; k += 1) s[k] += window.__d[o + k]; n += 1; }
+        return s.map((v) => v / n);
+      }), places);
+      const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+      console.log(`m1 approved picture ${w} by ${h}`);
+      places.forEach((p, i) => console.log(`m1 ${p[0].padEnd(24)} row ${p[1]} x ${p[2]} to ${p[3]}: ${read[i].map((v) => v.toFixed(0)).join(' ')}, red over green ${(read[i][0] / read[i][1]).toFixed(2)}, blue over green ${(read[i][2] / read[i][1]).toFixed(2)}, linear light ${lum(read[i]).toFixed(3)}`));
+      const bands = [0, 1, 2].map((k) => read.slice(0, 6).reduce((a, c) => a + c[k], 0) / 6);
+      const linear = [0, 1, 2].map((k) => lin(bands[k]));
+      console.log(`m1 bands, mean of six: ${bands.map((v) => v.toFixed(0)).join(' ')}, red over green ${(bands[0] / bands[1]).toFixed(2)}, blue over green ${(bands[2] / bands[1]).toFixed(2)}; in linear light red over green ${(linear[0] / linear[1]).toFixed(2)}, blue over green ${(linear[2] / linear[1]).toFixed(2)}`);
+      console.log(`m1 band over upper face in linear light: ${(lum(bands) / lum(read[6])).toFixed(1)} against the lit upper face, ${(lum(bands) / lum(read[7])).toFixed(1)} against the upper face out of its shine`);
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 
 await withModules(async (load) => {
   const { lookSettings, setLook } = await load('/src/core/lookSettings.ts');
