@@ -107,18 +107,20 @@ void main() {
     gloss = uGloss * (1.0 - gap) * (0.7 + 0.5 * grain);
     power = 70.0; height = -gap; bump = 0.003;
   } else if (uKind == 2) {
-    vec3 s = stones(uv / uStone);
-    float face = smoothstep(0.02, 0.07, s.x);
-    float rough = fbm(uv * 28.0);
+    // The joints wander, so no stone has a ruled edge.
+    vec2 bent = uv + 0.045 * vec2(fbm(uv * 6.0), fbm(uv * 6.0 + 5.2)) + 0.012 * vec2(fbm(uv * 23.0 + 1.3), fbm(uv * 23.0 + 8.1));
+    vec3 s = stones(bent / uStone);
+    float face = smoothstep(0.05, 0.13, s.x);
+    float rough = fbm(uv * 9.0);
     vec3 st = uBase * (0.6 + 0.75 * s.y) * mix(vec3(1.06, 1.0, 0.92), vec3(0.92, 0.98, 1.06), s.z) * (0.75 + 0.6 * rough);
     albedo = mix(uMortar, st, face);
-    height = smoothstep(0.0, 0.2, s.x) + 0.3 * rough; bump = 0.018;
+    height = pow(smoothstep(0.03, 0.5, s.x), 0.55) + 0.4 * rough; bump = 0.022;
   } else if (uKind == 3) {
     vec2 b = uv / vec2(0.21, 0.07);
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
     float face = 1.0 - max(smoothstep(0.9, 0.97, f.x), smoothstep(0.8, 0.92, f.y));
-    albedo = mix(uMortar * 1.6, uBase * (0.7 + 0.6 * h21(floor(b))) * (0.8 + 0.5 * fbm(uv * 40.0)), face);
+    albedo = mix(uMortar * 1.6, uBase * (0.7 + 0.6 * h21(floor(b))) * (0.8 + 0.5 * fbm(uv * 14.0)), face);
     height = face; bump = 0.008;
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
@@ -128,7 +130,7 @@ void main() {
     float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
     albedo *= 0.6 + 0.9 * g; height = g; bump = 0.004; gloss = 0.05;
   } else if (uKind == 6) {
-    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.25; power = 18.0; height = fbm(uv * 60.0); bump = 0.002;
+    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.25; power = 18.0;
   } else if (uKind == 7) {
     vec2 q = (p.xz - uRugAt.xy) / uRugAt.zw;
     float edge = max(abs(q.x), abs(q.y));
@@ -169,7 +171,7 @@ void main() {
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
   float mouth = (uKind == 3 || uKind == 10) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
-  shine(uFireAt, uFireCol, 0.06, p, n, v, gloss, power, a, s);
+  shine(uFireAt, uFireCol, 0.25, p, n, v, gloss, power, a, s);
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);

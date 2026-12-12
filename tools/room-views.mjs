@@ -35,7 +35,7 @@ export const VIEWS = [
   { id: 'bare', key: 'S1-bare', ...same('bare'), note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: cam([-0.95, 1.3, 2.3], [-2.35, 1.05, -1.2], 30), crop: [0, 0, 0.56, 1], note: 'the room alone, seen from beside the tree' },
-  { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: cam([-1.55, 0.95, 1.9], [-1.9, 0.85, -0.9], 38), crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close' },
+  { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: cam([-1.7, 1.3, 2.7], [-1.9, 1.25, -0.9], 44), crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close' },
   { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: cam([1.05, 1.5, 1.5], [1.275, 1.5, -1.2], 40), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
 ];
 

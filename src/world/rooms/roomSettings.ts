@@ -40,14 +40,14 @@ export const roomSettings = {
           { at: [4.9, 1.9, 4.3], colour: [0.8, 0.6, 0.38] as Rgb },
         ],
         /** The lamps' light that has bounced round the room: from above and from below. */
-        up: [0.11, 0.092, 0.068] as Rgb,
-        down: [0.04, 0.032, 0.024] as Rgb,
+        up: [0.5, 0.43, 0.33] as Rgb,
+        down: [0.19, 0.155, 0.115] as Rgb,
       },
       fire: {
         at: [1.65, 0.42, 0.42],
-        colour: [5.0, 1.8, 0.42] as Rgb,
+        colour: [1.5, 0.5, 0.12] as Rgb,
         /** The fire's light that has bounced round the room. */
-        bounce: [0.03, 0.012, 0.004] as Rgb,
+        bounce: [0.012, 0.005, 0.0016] as Rgb,
         /** How much the fire's light wavers, and how fast (turns a second). */
         waver: [0.12, 1.7],
       },
@@ -70,18 +70,18 @@ export const roomSettings = {
       plaster: [0.5, 0.45, 0.38] as Rgb,
       ceiling: [0.55, 0.52, 0.47] as Rgb,
       /** The dark wood floor: its brown, the width of a board, how shiny it is. */
-      floor: [0.052, 0.026, 0.014] as Rgb,
+      floor: [0.045, 0.026, 0.016] as Rgb,
       board: 0.13,
       floorGloss: 0.8,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
-      mortar: [0.13, 0.115, 0.1] as Rgb,
-      brick: [0.42, 0.2, 0.09] as Rgb,
+      mortar: [0.06, 0.052, 0.045] as Rgb,
+      brick: [0.3, 0.13, 0.06] as Rgb,
       darkPaint: [0.016, 0.017, 0.02] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.07, 0.024, 0.011] as Rgb,
-      rug: [0.2, 0.05, 0.04] as Rgb,
+      rug: [0.1, 0.03, 0.025] as Rgb,
       rugBlue: [0.04, 0.06, 0.13] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
     },
@@ -96,7 +96,7 @@ export const roomSettings = {
     },
     /** The flames: how bright the core is, and its colours from the core to the edge. */
     flame: {
-      bright: 9,
+      bright: 6,
       core: [1.0, 0.82, 0.45] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
