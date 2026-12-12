@@ -4,7 +4,7 @@
 //   ?study=shoot.above.far   one shoot under one lamp (above, side, behind; none measures its cover alone on a
 //                  grey ground), drawn as a far shoot (far) or with its real needles (near).
 //                  A fourth word, slant, points the shoot at the camera, 30 degrees off the line of sight.
-//   ?study=tree    the whole bare Fraser fir at 7.5 ft (beside T1). It follows the look switch as every scene does.
+//   ?study=tree    the whole bare Fraser fir at 6 ft, framed as T1 frames its tree (beside T1). It follows the look switch as every scene does.
 // A still may bring its own camera; left out, the camera below is used. Nothing here moves with time.
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
@@ -27,7 +27,8 @@ const CAMERAS: Record<StudyOf, StudyCamera> = {
   // As T1c is framed: the picture is about nine needle lengths wide, the stem comes in from the left.
   spray: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
   far: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
-  tree: { position: [0, 1.25, 6.0], target: [0, 1.0, 0], fov: 30, aperture: 0 },
+  // As T1 is framed: the tip of the leader and the lowest needles stand about where T1's do.
+  tree: { position: [0, 1.04, 4.35], target: [0, 0.856, 0], fov: 30, aperture: 0 },
   shoot: { position: [...lookSettings.shootStudy.camera.position], target: [0, 0, 0], fov: lookSettings.shootStudy.camera.fov, aperture: 0 },
 };
 
@@ -102,7 +103,7 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     disposables.push(spray);
     triangles = Math.round(spray.perTwig[0] * SPRAY.length);
   } else {
-    const grown = growTree('fraser', 7.5, seed);
+    const grown = growTree('fraser', 6, seed);
     // The whole tree is photographed at its own exposure, as T1 is: the same lights, each this much stronger.
     const base = lookSettings.roomLight.study;
     const gain = lookSettings.studyTreeGain;

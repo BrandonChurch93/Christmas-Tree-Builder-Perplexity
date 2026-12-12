@@ -249,8 +249,14 @@ void main() {
   // The glossy upper side mirrors the sky at a low angle: a lit spray reads silver green.
   float graze = 1.0 - max(dot(N, V), 0.0);
   light += uSkyUp * (uSheen.y * sheen * graze * graze * graze * open);
-  // A far shoot keeps the needles' shine line and their broad shine. Their small sharp highlight is left out:
-  // spread over needles that face many ways it is too faint to see, and it is the dearest part to work out.
+  // Where a far shoot's needles face many ways the mean of their facings is short: its shine is spread as wide as
+  // they are, and as much weaker, so the whole of it stays what the needles one by one would give.
+  vec2 glossWide = vec2(uGloss.w, 1.0);
+  if (card) {
+    float len = min(length(lean), 1.0);
+    glossWide.x = uGloss.w * len / mix(uGloss.w, 1.0, len);
+    glossWide.y = (1.0 + glossWide.x) / (1.0 + uGloss.w);
+  }
   for (int i = 0; i < 4; i += 1) {
     vec3 toLight = uLightAt[i] - vWorld;
     float far = max(dot(toLight, toLight), 0.09);
@@ -271,9 +277,7 @@ void main() {
     c += vec3(stripe * pow(sqrt(max(1.0 - th * th, 0.0)), uGloss.y) * max(facing, 0.0));
 #endif
     float nh = max(dot(N, H), 0.0);
-#ifndef CARD
-    c += vec3(gloss * pow(nh, uGloss.w) * step(0.0, facing));
-#endif
+    c += vec3(gloss * glossWide.y * pow(nh, glossWide.x) * step(0.0, facing));
     // The broad shine: the eighth power, by three squarings. It is broad enough to serve a far shoot as it is.
     nh *= nh; nh *= nh; nh *= nh;
     c += vec3(uSheen.x * sheen * nh * max(facing, 0.0));
