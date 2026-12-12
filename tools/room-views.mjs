@@ -68,6 +68,12 @@ export const VIEWS = [
   // The window stands in the right wall (plan z 2.2 to 3.3, sill 0.55, head 2.3) since the plan followed S1e. This
   // lens stands 3.3 m in from that wall, square to it, at the window's middle.
   { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: withRoom(cam([-2.3, 1.43, 1.1], [1.0, 1.43, 1.1], 40)), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
+  // The floor close, where the fire's glow lies on the boards before the hearth (the hearth's middle stands 0.88 m
+  // left of the trunk, its slab's front 0.75 m behind it): from above, low along the boards toward the fire, and
+  // the boards between the lit tree and the hearth.
+  { id: 'floor-hearth', key: 'S1e', size: [1200, 800], design: BARE, camera: withRoom(cam([-1.5, 0.9, 0.9], [-0.99, 0, -0.45], 42)), note: 'the boards before the hearth, from above' },
+  { id: 'floor-low', key: 'S1e', size: [1200, 800], design: BARE, camera: withRoom(cam([-1.6, 0.2, 1.6], [-0.99, 0.1, -0.75], 36)), note: 'low along the boards toward the fire' },
+  { id: 'floor-tree', key: 'S1e', ...same('hero'), size: [1200, 800], camera: withRoom(cam([-2.0, 1.0, 1.2], [-0.9, 0, 0.2], 40)), note: 'the boards between the lit tree and the hearth' },
 ];
 
 if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
