@@ -66,6 +66,8 @@ export interface SpeciesRule {
   skirtEdge?: number;
   /** True for a leader that is bare but for short needles close to it. */
   bareLeader?: boolean;
+  /** How long each twig of a bare leader is, as a share of a twig's length: short twigs carry short needles, so the leader is thin. */
+  leaderTwig?: number;
   /**
    * Only hang points this far out are offered: the distance from the trunk line as a share of the outline's reach
    * at that height (reachAt). A ball must hang where a visitor sees it.
@@ -432,7 +434,7 @@ export function growTree(species: string, heightFt: number, seed: number): Grown
   // The leader carries twigs of its own.
   // A fir's leader is clothed to its tip: many short twigs lie close along it, each over the foot of the next.
   // A leader that stands clear is one thin bristly bar: twigs end to end straight up it, to the tip and no further.
-  const leaderTwigs = rule.bareLeader ? Math.max(2, Math.ceil((height - highest) / rule.twigLen)) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
+  const leaderTwigs = rule.bareLeader ? Math.max(2, Math.ceil((height - highest) / (rule.twigLen * (rule.leaderTwig ?? 1)))) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
   for (let i = 0; i < leaderTwigs; i += 1) {
     const angle = i * GOLDEN;
     if (rule.bareLeader) lists.twig([0, lerp(highest, height, i / leaderTwigs), 0], [exact.cos(angle) * 0.03, 1, exact.sin(angle) * 0.03], (height - highest) / leaderTwigs);
