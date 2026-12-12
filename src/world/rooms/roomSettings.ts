@@ -114,7 +114,9 @@ export const roomSettings = {
        * itself, so the room weighs the lamps, the fire and the window by the tree's glow as an eye adapts, moving
        * one way from these to those above as the glow grows. The tree's own layer keeps its one gain. */
       gainDark: { fire: 1.1, lamps: 0.22, window: 1.2 },
-      /** With the tree dark, the lamps' light come back off the ceiling and the walls, which the bake's lamps (they
+      /** STOPGAP, not the bare state done: a light made by rule that stands until the lamps' layer is baked with
+       * lamps that throw upward, and is struck then.
+       * With the tree dark, the lamps' light come back off the ceiling and the walls, which the bake's lamps (they
        * throw downward) do not hold: on what looks down (the ceiling, at the back wall, the share of it left toward the front of the room and how far from the back wall that is reached, metres), on what
        * stands upright, on what looks up, and its colour.
        * It leaves as the tree's glow comes up, by the same path as the gains. */
