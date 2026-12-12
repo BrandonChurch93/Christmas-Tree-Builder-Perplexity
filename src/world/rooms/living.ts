@@ -7,8 +7,9 @@
 // The bookcases carry books made by rule. The armchair and the rug are still plain shapes with a surface.
 import * as THREE from 'three';
 import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
-import { cos, pow, sin } from '../../core/exact';
+import { pow } from '../../core/exact';
 import { hash01 } from '../../core/random';
+import { layFieldstone } from './fieldstone';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -453,69 +454,53 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false): void => {
     const c = set.stone;
     const relief = flat ? c.reliefFlat : c.relief;
-    const course = flat ? c.courseFlat : c.course;
-    const long = flat ? c.longFlat : c.long;
-    const N = c.points;
     const place = (x: number, y: number, z: number): number[] => inWorld(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
     const lean = (x: number, y: number, z: number): number[] => {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
     };
-    let y = 0;
-    for (let row = 0; y < h - 1e-6; row++) {
-      let ch = course[0] + (course[1] - course[0]) * hash01(seed, row, 1);
-      if (h - y - ch < course[0] * 0.7) ch = h - y;
-      let x = 0;
-      for (let k = 0; x < w - 1e-6; k++) {
-        const r = (i: number): number => hash01(seed * 977 + row * 131 + k, i, 7);
-        let cw = long[0] + (long[1] - long[0]) * r(0);
-        if (w - x - cw < long[0] * 0.7) cw = w - x;
-        const a = Math.max(0.01, cw / 2 - c.joint / 2);
-        const b = Math.max(0.01, ch / 2 - c.joint / 2);
-        const cx = x + cw / 2;
-        const cy = y + ch / 2 + (flat ? 0 : c.wander * (r(6) - 0.5));
-        const tall = relief * (0.65 + 0.7 * r(1));
-        const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
-        const shade = 0.75 + 0.5 * r(3);
-        const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
-        // The ring of the stone's outline: a rectangle with its corners rounded off, each point a little out of true.
-        const ring: [number, number, number, number][] = [];
-        for (let i = 0; i < N; i++) {
-          const turn = ((i + 0.5 + 0.5 * (r(10 + i) - 0.5)) / N) * 2 * Math.PI;
-          const cs = cos(turn);
-          const sn = sin(turn);
-          const out = c.fit[0] + (c.fit[1] - c.fit[0]) * r(30 + i);
-          const px = a * Math.sign(cs) * Math.sqrt(Math.sqrt(Math.abs(cs))) * out;
-          const py = b * Math.sign(sn) * Math.sqrt(Math.sqrt(Math.abs(sn))) * out;
-          const l = Math.sqrt(cs * cs + sn * sn) || 1;
-          ring.push([px, py, cs / l, sn / l]);
+    for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall)) {
+      const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
+      const N = stone.outline.length;
+      const [cx, cy] = stone.middle;
+      const tall = relief * (0.6 + 0.8 * r(1));
+      const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
+      const shade = 0.78 + 0.44 * r(3);
+      const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
+      // The face is flat and leans a little its own way, so the fire catches each stone differently.
+      const tx = c.tilt * (r(4) - 0.5);
+      const ty = c.tilt * (r(5) - 0.5);
+      const reach = Math.sqrt(stone.area);
+      const levels: [number, number, number, number, number][] = [
+        // how far in toward the middle (metres), how high, how much the normal leans out, how much it faces us, how light
+        [0, 0, 0.95, 0.3, c.jointDark], [c.edge[0], 0.6, 0.75, 0.65, 0.85], [c.edge[1], 1, 0.22, 0.97, 1],
+      ];
+      const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
+        const q = stone.outline[i % N]!;
+        const [inward, high, outward, facing, light] = levels[level]!;
+        const dx = q[0] - cx;
+        const dy = q[1] - cy;
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        const keep = Math.max(0.5, 1 - inward / Math.max(l, 0.3 * reach));
+        const x = cx + dx * keep;
+        const y = cy + dy * keep;
+        const z = high * Math.max(0.3 * tall, tall + (level === 2 ? tx * (x - cx) + ty * (y - cy) : 0));
+        return { at: place(x, y, z), nm: lean((dx / l) * outward - (level === 2 ? tx : 0), (dy / l) * outward - (level === 2 ? ty : 0), facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light] };
+      };
+      const push = (p: { at: number[]; nm: number[]; cl: number[] }): void => {
+        stoneAt.push(...p.at);
+        stoneNormal.push(...p.nm);
+        stoneColour.push(...p.cl);
+      };
+      const top = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint };
+      for (let i = 0; i < N; i++) {
+        for (let level = 0; level < 2; level++) {
+          const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
+          push(p0); push(p1); push(q1);
+          push(p0); push(q1); push(q0);
         }
-        const levels: [number, number, number, number, number][] = [
-          // how far in toward the middle, how high, how much the normal leans out, how much it faces us, how light
-          [1, 0, 0.9, 0.35, c.jointDark], [0.97, tall * 0.55, 0.8, 0.6, 0.8], [0.8, tall, 0.35, 0.95, 1],
-        ];
-        const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
-          const q = ring[i % N]!;
-          const [inx, z, outward, facing, light] = levels[level]!;
-          return { at: place(cx + q[0] * inx, cy + q[1] * inx, z), nm: lean(q[2] * outward, q[3] * outward, facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light] };
-        };
-        const push = (p: { at: number[]; nm: number[]; cl: number[] }): void => {
-          stoneAt.push(...p.at);
-          stoneNormal.push(...p.nm);
-          stoneColour.push(...p.cl);
-        };
-        const top = { at: place(cx + a * 0.15 * (r(4) - 0.5), cy + b * 0.15 * (r(5) - 0.5), tall * (1 + c.bulge)), nm: lean(0, 0, 1), cl: tint };
-        for (let i = 0; i < N; i++) {
-          for (let level = 0; level < 2; level++) {
-            const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
-            push(p0); push(p1); push(q1);
-            push(p0); push(q1); push(q0);
-          }
-          push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
-        }
-        x += cw;
+        push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
       }
-      y += ch;
     }
   };
 
@@ -573,9 +558,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const c = set.curtain;
       const left = Math.max(0.01, o.from - c.wide);
       const right = Math.min(long - 0.01, o.to + c.wide);
-      on('linen', [left, 0.04, 0.03], [o.from + c.over, top, 0.09]);
-      on('linen', [o.to - c.over, 0.04, 0.03], [right, top, 0.09]);
-      on('darkPaint', [Math.max(0.01, left - 0.06), top, 0.05], [Math.min(long - 0.01, right + 0.06), top + 0.025, 0.075]);
+      on('linen', [left, 0.04, c.proud[0]], [o.from + c.over, top, c.proud[1]]);
+      on('linen', [o.to - c.over, 0.04, c.proud[0]], [right, top, c.proud[1]]);
+      on('darkPaint', [Math.max(0.01, left - 0.06), top, c.proud[0] + 0.005], [Math.min(long - 0.01, right + 0.06), top + 0.025, c.proud[1] + 0.01]);
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
