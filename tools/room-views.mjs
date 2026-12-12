@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -158,7 +158,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         if (!window.__CTB_ROOM_LEFT_OUT.length) throw new Error(`the room has no piece whose name starts with ${hide}`);
       }, v.hide ?? null);
       const started = Date.now();
-      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, windowed }) => {
+      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, windowed, at }) => {
         const api = window.__CTB;
         api.setFormat(size);
         // With a size asked for (--size, the formats) the scene is told its window too, and that the photo frame is
@@ -173,12 +173,12 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         api.setTheme('classic');
         if (v.design || strand || lamps !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}) });
         api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
-        const out = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+        const out = await api.still({ tier, time: at, ...(v.camera ? { camera: v.camera } : {}) });
         // How much of the picture's height the whole tree's box takes (the topper's tip to the base and the gifts),
         // where the scene can say (it can with a window).
         const box = windowed ? api.treeBox() : null;
         return { ...out, treeShare: box ? (box.bottom - box.top) / size.height : null };
-      }, { v, size, tier, strand, lamps, windowed: sized ? frame : '' });
+      }, { v, size, tier, strand, lamps, windowed: sized ? frame : '', at: Number(arg('time', '0')) });
       const file = join(dir, `${v.id}.png`);
       await savePng(cap.page, file);
       const seconds = (Date.now() - started) / 1000;

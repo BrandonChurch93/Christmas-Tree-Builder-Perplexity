@@ -9,7 +9,7 @@ import { lookSettings, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
-import { makeTwig, shootLean, shootPicture, type TwigModel } from './twig';
+import { makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
 
 /** Twigs in a row of the twig texture and of a list texture. */
@@ -134,6 +134,9 @@ uniform float uCut;
 uniform float uSample; // which of the frame's samples this is, from 0 toward 1
 uniform vec2 uSquarely;
 uniform float uSweep; // how far over or under a far shoot the lens must stand before it sees upper or under sides alone
+uniform vec3 uSideUpper; // a far shoot seen from its side: the mean facing of the upper sides seen (side, along, up)
+uniform vec3 uSideUnder; // and of the under sides seen
+uniform mat3 uSideAcross; // and which way the breadth of those needles lies: the mean of across times across
 uniform float uAcross; // the share of a brush's needles that lie across a light's mirror direction and show their shine line
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
 uniform vec2 uCardFoot; // a far shoot in a crown: the light left at its foot, and how far along it the light is whole again
@@ -165,6 +168,10 @@ void main() {
   float cardLine = 0.0;
   float cardTone = 1.0;
   float cardTop = 0.5;
+  float cardBody = 1.0;
+  bool cardUpright = false;
+  // The upright card's own directions (toward the lens, along the shoot, up), to tell where a lamp stands in them.
+  mat3 cardFrame = mat3(1.0);
   float alpha = 1.0;
   vec3 lean = vec3(0.0);
   // On a far shoot: which way its upper sides and its under sides face on the whole, and how far the lens stands
@@ -215,6 +222,8 @@ void main() {
     }
     float share = 1.0 / max(px.a, 0.004);
     cardTone = min(px.r * share, 1.0) * 1.25;
+    cardBody = cardTone;
+    cardUpright = upright;
     cardLine = min(px.g * share, 1.0);
     cardTop = min(px.b * share, 1.0);
     // Which way the needles seen here face on the whole, in the shoot's own directions; from behind, its mirror.
@@ -224,7 +233,12 @@ void main() {
     // of a lamp than one flat leaf would. The light of a far shoot falls by the length of that mean, as the near
     // needles' light does when each is lit by its own facing. Lit by the mean stretched to full length, far shoots
     // stood about a twelfth brighter than the near needles they stand for.
-    cardTone *= min(length(n), 1.0);
+    // The upright card's picture is the shoot seen from its side, where upper sides and under sides show together
+    // and face nearly opposite ways: the mean of both is short and tells neither. There each kind takes a lamp by
+    // its own mean facing, whose own length carries the fall, so the body's tone is not shortened again; the other
+    // parts of its light fall by the length of the two kinds' own means.
+    cardTone *= upright ? mix(length(uSideUnder), length(uSideUpper), cardTop) : min(length(n), 1.0);
+    if (!upright) cardBody = cardTone;
     // The under side of a shoot shows where the lens stands on its under side: by the sign of the lens's direction
     // against the shoot's upper normal, on the flat card and on the upright one alike. An under side faces the
     // other way than the upper side of its needle, so it takes each lamp by its own facing.
@@ -234,9 +248,12 @@ void main() {
     // tip: a lens beside it or below it sees their under sides.
     if (vLeader > 0.5 && uLeaderKeeps < 1.0) lensOver = V.y - uLeaderOver;
     float over = lensOver >= 0.0 ? 1.0 : -1.0;
-    leanUpper = upright ? n.x * back * Nc + n.y * Tc + n.z * upper : n.x * turn * Bc + n.y * Tc + n.z * upper;
-    leanLower = upright ? n.x * back * Nc - n.y * Tc - n.z * upper : -leanUpper;
-    lean = over > 0.0 ? leanUpper : leanLower;
+    vec3 held = upright ? n.x * back * Nc + n.y * Tc + n.z * upper : n.x * turn * Bc + n.y * Tc + n.z * upper;
+    vec3 turned = upright ? n.x * back * Nc - n.y * Tc - n.z * upper : -held;
+    leanUpper = upright ? uSideUpper.x * back * Nc + uSideUpper.y * Tc + uSideUpper.z * upper : held;
+    leanLower = upright ? uSideUnder.x * back * Nc + uSideUnder.y * Tc + uSideUnder.z * upper : turned;
+    lean = over > 0.0 ? held : turned;
+    cardFrame = mat3(back * Nc, Tc, upper);
     N = normalize(lean + 1e-4 * back * Nc);
     side = over;
     needle = true;
@@ -285,7 +302,11 @@ void main() {
     // A far card knows from its picture how much of a place shows upper sides when the lens stands well over the
     // shoot. The needles sweep up off the shoot, so a lens near the shoot's own plane sees upper sides and under
     // sides together, and only a lens well under it sees under sides alone.
-    float isTop = card ? cardTop * smoothstep(-uSweep, uSweep, lensOver) : smoothstep(-0.35, 0.35, side);
+    // The flat card's picture is seen from above, so its share of upper sides is what a lens well over the shoot
+    // sees. The upright card's picture is seen from beside the shoot: its share is what a level lens sees, more
+    // as the lens rises over the shoot and less as it sinks under it.
+    float sweepUp = smoothstep(0.0, uSweep, abs(lensOver));
+    float isTop = card ? (cardUpright ? (lensOver > 0.0 ? mix(cardTop, 1.0, sweepUp) : cardTop * (1.0 - sweepUp)) : cardTop * smoothstep(-uSweep, uSweep, lensOver)) : smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);
     albedoUpper = card ? top : albedo;
     albedoLower = card ? under : albedo;
@@ -308,8 +329,8 @@ void main() {
     if (card) {
       albedo = mix(albedo * cardTone, uCardStem, cardLine * uCard.w);
       // The stem is no side of a needle: it takes the lamp as the side of the shoot the lens sees does.
-      albedoUpper *= cardTone;
-      albedoLower *= cardTone;
+      albedoUpper *= cardBody;
+      albedoLower *= cardBody;
       stemShare = cardLine * uCard.w;
     }
   } else if (vKind < 2.5) {
@@ -381,9 +402,23 @@ void main() {
     // face opposite ways, and each takes the lamp by its own.
     float facingUpper = card ? dot(leanUpper, L) : facing;
     float facingLower = card ? dot(leanLower, L) : facing;
-    vec3 c = albedoUpper * (upperShare * max(facingUpper * 0.8 + 0.2, 0.0)) + albedoLower * ((1.0 - upperShare) * max(facingLower, 0.0));
+    float lowerLight = max(facingLower, 0.0);
+    float behind = max(-facing, 0.0);
+    if (cardUpright) {
+      // A needle is round across: its edges take a lamp that its flat face is turned from. With the lamp at a
+      // toward the face and b toward the breadth, the light over a half round seen face on is
+      // ((pi - phi) a + b) / pi of a flat face squarely lit, phi the angle of (a, b) off the face.
+      vec3 Ls = L * cardFrame;
+      float b = sqrt(max(dot(Ls, uSideAcross * Ls), 0.0));
+      float phi = acos(clamp(facingLower / max(sqrt(facingLower * facingLower + b * b), 1e-4), -1.0, 1.0));
+      lowerLight = max(((3.14159265 - phi) * facingLower + b) / 3.14159265, 0.0);
+      // Each kind of face lets a lamp behind it through by its own facing, under the shade its picture holds, and
+      // as a half round does: a quarter of pi of what a flat face lets through.
+      behind = (upperShare * max(-facingUpper, 0.0) + (1.0 - upperShare) * max(-facingLower, 0.0)) * cardBody * 0.7854;
+    }
+    vec3 c = albedoUpper * (upperShare * max(facingUpper * 0.8 + 0.2, 0.0)) + albedoLower * ((1.0 - upperShare) * lowerLight);
     c = mix(c, uCardStem * max(facing * 0.8 + 0.2, 0.0), stemShare) * part.x;
-    c += uThrough * through * max(-facing, 0.0) * part.z;
+    c += uThrough * through * behind * part.z;
     float th = dot(T, H);
     // The shine line shows on a needle that lies across the mirror direction. A far shoot's needles point many
     // ways, so a steady share of them show it whatever the light's place.
@@ -798,6 +833,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uSample: sampleShare,
     uSquarely: { value: new THREE.Vector2(F.card.squarely, F.card.endOn) },
     uSweep: { value: F.card.sweep },
+    uSideUpper: { value: new THREE.Vector3(...shootSideFacings(seed).upper) },
+    uSideUnder: { value: new THREE.Vector3(...shootSideFacings(seed).under) },
+    uSideAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed).underAcross) },
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
