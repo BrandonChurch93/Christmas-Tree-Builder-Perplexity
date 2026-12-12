@@ -1001,6 +1001,67 @@ async function keysSeen() {
     await cap.close();
   }
 }
+// node tools/ui-check.mjs --busy runs only this: the loading state of a card as it is drawn (kit/02-SUBJECT.md, The
+// app: a change that needs loading shows progress on the control). The review address holds one card as loading at a
+// share; a tile shows a gold line along the foot of its picture as wide as the share, a chip a fill as wide as the
+// share. Two loads; two pictures go to out/work/ui/busy/.
+async function busySeen() {
+  const [width, height] = SIZES.laptop;
+  const dir = 'out/work/ui/busy';
+  mkdirSync(dir, { recursive: true });
+  for (const [kind, step, action, value, percent] of [['tile', 'Tree', 'species', 'noble', 40], ['chip', 'Ornaments', 'family', 'vintage', 60]]) {
+    const cap = await openCapture({ query: `scene=blockout&busy=${action}:${value}:${percent}`, viewport: { width, height }, mode: 'live' });
+    try {
+      const page = cap.page;
+      await loaderGone(page);
+      await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+      const got = await page.evaluate(
+        ([a, v]) => {
+          const el = document.querySelector(`#content [data-a="${a}"][data-v="${v}"]`);
+          if (!el) return null;
+          const ph = el.querySelector('.ph');
+          const line = ph ? getComputedStyle(ph, '::before') : null;
+          const cs = getComputedStyle(el);
+          const others = [...document.querySelectorAll(`#content [data-a="${a}"]`)].filter((x) => x !== el);
+          return {
+            busy: el.classList.contains('busy'),
+            aria: el.getAttribute('aria-busy'),
+            load: el.style.getPropertyValue('--load'),
+            cursor: cs.cursor,
+            line: line && ph ? { w: parseFloat(line.width), h: parseFloat(line.height), of: ph.getBoundingClientRect().width, colour: line.backgroundColor } : null,
+            fill: cs.backgroundImage,
+            others: others.filter((x) => x.classList.contains('busy') || x.hasAttribute('aria-busy')).length,
+            disabled: el.disabled === true,
+          };
+        },
+        [action, value],
+      );
+      const share = percent / 100;
+      const drawn = !got ? false : kind === 'tile' ? !!got.line && Math.abs(got.line.w / got.line.of - share) < 0.02 && got.line.h >= 2 : new RegExp(`${percent}%`).test(got.fill) && /gradient/.test(got.fill);
+      check(
+        `loading, a ${kind}: the card is marked as loading at ${percent} per cent and its progress is drawn that wide; no other card is marked`,
+        !!got && got.busy && got.aria === 'true' && Math.abs(Number(got.load) - share) < 0.001 && got.cursor === 'progress' && drawn && got.others === 0 && !got.disabled,
+        got ? `--load ${got.load}, aria-busy ${got.aria}, cursor ${got.cursor}; ${kind === 'tile' ? (got.line ? `line ${got.line.w.toFixed(1)} of ${got.line.of.toFixed(1)} px, ${got.line.h} px high, ${got.line.colour}` : 'no line') : got.fill.slice(0, 90)}; ${got.others} others marked` : 'the card is not on the page',
+      );
+      const panel = await page.evaluate(() => {
+        const b = document.getElementById('panel').getBoundingClientRect();
+        return { x: b.left, y: b.top, width: b.width, height: b.height };
+      });
+      await page.screenshot({ path: `${dir}/${kind}.jpg`, type: 'jpeg', quality: 92, clip: panel });
+      check(`the page of the loading ${kind} raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    } catch (err) {
+      check(`loading, a ${kind}: the check ran to its end`, false, String(err).split('\n')[0]);
+    } finally {
+      await cap.close();
+    }
+  }
+}
+if (process.argv.includes('--busy')) {
+  await busySeen();
+  finish();
+}
+
 if (process.argv.includes('--keys')) {
   await keysSeen();
   finish();
