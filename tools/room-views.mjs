@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--set name=values;name=values]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -70,6 +70,8 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   // --set uSheetGain=1,0,0,0;uFireReach=1,2,0.1 tries values on the room's uniforms for this run only. What is kept
   // is written into src/world/rooms/roomSettings.ts by hand.
   const tries = (arg('set', '') || '').split(';').filter(Boolean).map((t) => { const [name, v] = t.split('='); return { name, values: v.split(',').map(Number) }; });
+  // --size 1080x1920 draws every view asked for at that size and not at its own, to see one view at the film's sizes.
+  const sized = arg('size', '') ? arg('size', '').split('x').map(Number) : null;
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
   const stale = staleDist();
@@ -82,7 +84,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   try {
     for (const v of VIEWS) {
       if (only && !only.includes(v.id)) continue;
-      const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
+      const size = sized ? { width: sized[0], height: sized[1] } : { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
       // The room's baked light sheets load after the page opens: wait until none is still on its way.
       await cap.page.waitForFunction(() => !window.__CTB_ROOM_LIGHT || window.__CTB_ROOM_LIGHT.pending === 0, { timeout: 15000 }).catch(() => {});
       if (tries.length) {

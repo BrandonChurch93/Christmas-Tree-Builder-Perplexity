@@ -382,7 +382,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "c5c356de006f8b0ffeae935e6d9c72df7cfb391df6f2ecd16c1bba3c756a13c0",
+   "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c",
    "note": "Plain boxes at the right size with the right openings."
   },
   {
@@ -395,7 +395,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "c5c356de006f8b0ffeae935e6d9c72df7cfb391df6f2ecd16c1bba3c756a13c0",
+   "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c",
    "note": "A plain box shown while its switch is on."
   },
   {
@@ -408,7 +408,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "c5c356de006f8b0ffeae935e6d9c72df7cfb391df6f2ecd16c1bba3c756a13c0",
+   "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c",
    "note": "A plain box shown while its switch is on; nothing falls."
   },
   {
@@ -1270,7 +1270,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "c5c356de006f8b0ffeae935e6d9c72df7cfb391df6f2ecd16c1bba3c756a13c0"
+   "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c"
   },
   {
    "id": "room-studio",
@@ -1282,7 +1282,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "c5c356de006f8b0ffeae935e6d9c72df7cfb391df6f2ecd16c1bba3c756a13c0"
+   "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c"
   },
   {
    "id": "colour-wheel",
@@ -1294,7 +1294,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "c5c356de006f8b0ffeae935e6d9c72df7cfb391df6f2ecd16c1bba3c756a13c0",
+   "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c",
    "note": "A plain box shown while its switch is on; it does not turn."
   },
   {
@@ -1307,7 +1307,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "c5c356de006f8b0ffeae935e6d9c72df7cfb391df6f2ecd16c1bba3c756a13c0"
+   "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c"
   },
   {
    "id": "ui-preloader",
