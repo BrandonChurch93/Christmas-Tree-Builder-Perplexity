@@ -63,7 +63,7 @@ export const VIEWS = [
   // the back wall must go on under it. The height and the angle are this tool's, not the film's.
   { id: 'outside-left', key: 'S1e', ...same('hero'), camera: withRoom(cam([-6.37, 1.4, 1.28], [0, 1.1, 0], 40)), hide: 'left wall', note: 'from outside the left wall, where the shell goes on' },
   { id: 'outside-left-back', key: 'S1e', ...same('hero'), camera: withRoom(cam([-6.37, 1.4, 1.28], [-4.2, 1.2, -1.65], 60)), hide: 'left wall', note: 'from the same place, toward the back wall where it goes on under the left wall\'s line' },
-  // The card's loop (src/film/loop.ts, row 66): a still lens on the hero's line, 7.79 m before the trunk for the
+  // The card's loop (src/film/loop.ts): a still lens on the hero's line, 7.79 m before the trunk for the
   // film's 7.5 ft tree, eye at half of 1.16 times the tree's height, 50 mm at 16 to 9 (22.9 degrees up and down).
   // By the plan it stands 6.91 m deep and 1.24 m outside the left wall's line, so the long left wall stands
   // between it and the tree. Drawn as the room stands, and with the left wall left out as the film leaves it out.
