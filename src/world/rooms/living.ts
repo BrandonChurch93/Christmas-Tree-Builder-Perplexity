@@ -69,7 +69,8 @@ varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
-uniform float uTreeOnThings, uChairShine;
+uniform float uTreeOnThings, uChairShine, uDrapePiece;
+uniform vec3 uDrapeAlong, uDrapeFree;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
 uniform vec3 uLampAt[2];
@@ -98,6 +99,7 @@ int pieceOf(vec3 p, vec3 n) {
   if (uKind == 1 || uKind == 7) return 0;
   if (uKind == 8) return 1;
   if (uKind == 0) return abs(n.z) > 0.6 ? 2 : (p.x < uRoom.x * 0.5 ? 3 : 4);
+  if (uKind == 12 && uDrapePiece >= 0.0) return int(uDrapePiece + 0.5);
   if (uKind == 13 || uKind == 14 || uKind == 2) {
     if (p.y < uBreast.w + 0.03 && p.z > uBreast.z + 0.001) return 8;
     if (p.x < uBreast.x - 0.001) return 6;
@@ -258,7 +260,14 @@ void main() {
 
   int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
   if (piece >= 0) {
-    vec3 d = p - uRegAt[piece];
+    // A drape takes the light of the bare plaster beside it at its own height, not of the wall it hides, which
+    // lies in its own shade in the bake: the drape toward the tree from the tree's side, the other from past it.
+    vec3 q = p;
+    if (uKind == 12) {
+      float s = dot(p, uDrapeAlong);
+      q += uDrapeAlong * ((s < uDrapeFree.z ? min(s, uDrapeFree.x) : max(s, uDrapeFree.y)) - s);
+    }
+    vec3 d = q - uRegAt[piece];
     vec2 on = clamp(vec2(dot(d, uRegU[piece]), dot(d, uRegV[piece])), vec2(0.0), uRegSize[piece]);
     vec2 st = (uRegSheet[piece] + on) / uSheetSide;
     vec3 eF = texture2D(uSheetFire, st).rgb, eT = texture2D(uSheetTree, st).rgb, eL = texture2D(uSheetLamps, st).rgb, eW = texture2D(uSheetWindow, st).rgb;
@@ -379,6 +388,27 @@ void main() {
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
+/** Where a drape looks for its baked light: which wall's sheet, which way the wall runs, and the two places of
+ * bare plaster, one before the first drape and one past the last (past the shade its folds throw), with the
+ * middle between the drapes. No window, no drapes: the cloth keeps the rule. */
+function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
+  const c = roomSettings.living.curtain;
+  const hung = drapesOf(plan, c);
+  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) } };
+  if (hung.length === 0) return none;
+  const wall = hung[0]!.wall;
+  const long = wall === 'back' ? ROOM_SIZE.width : ROOM_SIZE.depth;
+  const from = Math.min(...hung.map((d) => d.from));
+  const to = Math.max(...hung.map((d) => d.to));
+  const a = onWallOf(wall, 0, 0, 0);
+  const b = onWallOf(wall, 1, 0, 0);
+  return {
+    uDrapePiece: { value: wall === 'back' ? 2 : wall === 'left' ? 3 : 4 },
+    uDrapeAlong: { value: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]) },
+    uDrapeFree: { value: new THREE.Vector3(Math.max(0.05, from - c.beside[0]), Math.min(long - 0.05, to + c.beside[1]), (from + to) / 2) },
+  };
+}
+
 export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const set = roomSettings.living;
   const { width, depth, height } = ROOM_SIZE;
@@ -518,6 +548,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetLampTint: { value: v3(set.baked.lampTint) },
     uTreeOnThings: { value: set.layers.tree.onThings },
     uChairShine: { value: set.armchair.shine },
+    ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
