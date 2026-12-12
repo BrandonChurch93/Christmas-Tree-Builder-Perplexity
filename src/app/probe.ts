@@ -388,6 +388,8 @@ export function runProbe(parts: ProbeParts): void {
     });
     box.append(button, block);
     box.dataset.state = 'done';
+    // The one thing to do next is under the keys at once.
+    button.focus({ preventScroll: true });
     document.body.dataset.probe = 'done';
   };
 
