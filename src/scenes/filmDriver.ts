@@ -5,13 +5,13 @@
 import type { Config } from '../core/config';
 import { familyOf, type Catalogue, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
-import { type FilmCamera, type FilmSubjects, type V3, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
+import { type FilmCamera, type FilmFraming, type FilmSubjects, type V3, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
 import { type InterfaceState, shotInterface } from '../film/interfaceCues';
 import { type FilmLook, shotLook } from '../film/looks';
 import { type Timeline, shotAtFrame } from '../film/timeline';
 import { STANDIN_BULB_WIDTH } from '../world/lights/standin';
 import { BULB_FLOATS } from '../world/lights/strand';
-import { ROOM_SIZE, inWorld, roomPlan } from '../world/rooms/plan';
+import { ROOM_SIZE, type RoomPlan, inPlan, inWorld, roomPlan, roomTurn } from '../world/rooms/plan';
 import { ornamentCentre } from '../world/ornaments/standin';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { heroFrame } from './blockout';
@@ -165,12 +165,13 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
   const hero = heroFrame(h);
+  const plan = roomPlan(design.room);
   // The interface shots are framed for the wide layout at the film's full size.
   const panel = frameTree(config.formats.hd.width, config.formats.hd.height, h).camera;
   return {
     treeHeight: h,
-    hero: { position: hero.position, target: hero.target, shift: hero.shift },
-    panel: { position: panel.position, target: panel.target, shift: panel.shift },
+    hero: insideLeftWall(plan, { position: hero.position, target: hero.target, shift: hero.shift }),
+    panel: insideLeftWall(plan, { position: panel.position, target: panel.target, shift: panel.shift }),
     twig,
     bulb,
     ornament,
@@ -179,8 +180,40 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     treeReach: tree.reach,
     // The width the lights part draws a bulb of this style at: the stand-in's today.
     bulbWidth: STANDIN_BULB_WIDTH[design.bulb] ?? STANDIN_BULB_WIDTH.micro!,
-    leftEnd: inWorld(roomPlan(design.room), [0, 0, ROOM_SIZE.depth]),
+    leftEnd: inWorld(plan, [0, 0, ROOM_SIZE.depth]),
   };
+}
+
+/** The film's lens stands at least this far inside the line of the room's left wall, in metres. */
+export const LENS_INSIDE_LEFT_WALL = 0.05;
+
+/**
+ * The lens belongs in the room. A framing that would stand less than LENS_INSIDE_LEFT_WALL inside the line of the
+ * room's left wall, or outside it, is brought to that far inside along the wall's normal, and no farther. The point it
+ * looks at goes with it: the lens turns about the up axis until the trunk line stands where it stood across the
+ * picture, to the last digit, and the point keeps its height and its distance in front of the trunk (its z). The
+ * turn is small (under half a degree for the 5.5 cm the widest frame asks for). A framing that stands inside is
+ * given back as it came.
+ */
+export function insideLeftWall(plan: RoomPlan, framing: FilmFraming): FilmFraming {
+  const short = LENS_INSIDE_LEFT_WALL - inPlan(plan, framing.position)[0];
+  if (!(short > 0)) return framing;
+  const { cos: c, sin: s } = roomTurn(plan);
+  const [cx, cy, cz] = framing.position;
+  const [tx, ty, tz] = framing.target;
+  // The wall's normal into the room is the plan's x, which lies along [cos, 0, -sin] of the world.
+  const px = cx + short * c;
+  const pz = cz - short * s;
+  // The trunk stands on the up axis. Its place across the picture is the tangent of the angle, about that axis,
+  // from the line of sight to the line from the lens to the trunk: cross over dot of the two, on the floor's plane.
+  const fx = tx - cx;
+  const fz = tz - cz;
+  const tangent = (fx * -cz - fz * -cx) / (fx * -cx + fz * -cz);
+  // The line of sight from the new place: the line to the trunk, turned back by that angle.
+  const gx = -px + -pz * tangent;
+  const gz = -pz - -px * tangent;
+  const by = (tz - pz) / gz;
+  return { position: [px, cy, pz], target: [px + gx * by, ty, tz], shift: framing.shift };
 }
 
 /** The driver of the film for a config and its timeline. Designs, subjects and ornament lists are kept, so a frame asked for again costs nothing new. */
