@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -767,6 +767,59 @@ describe('the warm light that leaks into the lens (S01, S06, S10) and the streak
     // The riser's bar is the cut's own second cue of S10, and the lights go out on its third.
     expect(s10.cues[1]!.frame).toBe(s10.startFrame + 60);
     expect(s10.cues[2]!.frame).toBe(s10.startFrame + 105);
+  });
+});
+
+describe('the glint off the glass of the red ball (S06, S19)', () => {
+  const s06 = shot('S06');
+  const s19 = shot('S19');
+  // The draft's own helper, word for word (film.js line 58).
+  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const { S06, S19 } = BALL_GLINT;
+    expect(draftCase('S06')).toContain(`const seat = hit(lt, ${LEAKS.S06.seatAfter.toFixed(1)}, ${LEAKS.S06.seatRate});`);
+    expect(draftCase('S06')).toContain(`ballGlint: { a: ${S06.strength} + ${S06.seat} * seat, r: ${S06.radius} + ${S06.radiusSeat} * seat }`);
+    expect(draftCase('S19')).toContain(`ballGlint: { a: ${S19.strength} * (1 - smooth(u / ${S19.over})), r: ${S19.radius} }`);
+    // The draft's `u` is the share of the shot that has run, and its frame is 540 px high.
+    expect(draft).toContain('const s = shotAt(t), dur = s.t1 - s.t0, lt = t - s.t0, u = lt / dur;');
+    expect(draft).toContain(`const W = ${LEAKS.frame[0]}, H = ${LEAKS.frame[1]}`);
+    // No other shot of the draft has it, and both shots are on the draft's seconds.
+    expect(draftCasesWith('ballGlint')).toEqual(['S06', 'S19']);
+    expect(onDraftSeconds('S06') && onDraftSeconds('S19')).toBe(true);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on every frame of S06 and S19, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      // The draft's own sums, word for word, by the seconds into the shot.
+      if (f >= s06.startFrame && f < s06.endFrame) {
+        const seat = hit((f - s06.startFrame) / fps, 1.0, 4.5);
+        expect(fx.ballGlint, `frame ${f}`).toBeCloseTo(0.3 + 0.9 * seat, 12);
+        expect(fx.ballGlintRadius, `frame ${f}`).toBeCloseTo((20 + 46 * seat) / 540, 12);
+      } else if (f >= s19.startFrame && f < s19.endFrame) {
+        const u = (f - s19.startFrame) / fps / ((s19.endFrame - s19.startFrame) / fps);
+        expect(fx.ballGlint, `frame ${f}`).toBeCloseTo(0.45 * (1 - smoothstep(u / 0.45)), 12);
+        expect(fx.ballGlintRadius, `frame ${f}`).toBeCloseTo(30 / 540, 12);
+      } else {
+        expect([fx.ballGlint, fx.ballGlintRadius], `frame ${f}`).toEqual([0, 0]);
+      }
+    }
+  });
+
+  it('flares as the ball seats in S06 and dies away as the lens pulls back in S19', () => {
+    // S06: 0.3 and 20 px before the seat, 1 s into the shot (frame 30 of it); 1.2 and 66 px on it; then down on every frame.
+    for (let n = 0; n < 30; n += 1) expect(lookAt(s06.startFrame + n).fx.ballGlint, `frame ${n}`).toBeCloseTo(0.3, 12);
+    expect(lookAt(s06.startFrame + 30).fx.ballGlint).toBeCloseTo(1.2, 12);
+    expect(lookAt(s06.startFrame + 30).fx.ballGlintRadius).toBeCloseTo(66 / 540, 12);
+    for (let n = 31; n < s06.frames; n += 1) expect(lookAt(s06.startFrame + n).fx.ballGlint, `frame ${n}`).toBeLessThan(lookAt(s06.startFrame + n - 1).fx.ballGlint);
+    // The seat is the cut's own second cue of S06.
+    expect(s06.cues[1]!.frame).toBe(s06.startFrame + 30);
+    // S19 is 4 s long, so 0.45 of it is 1.8 s, frame 54 of the shot: 0.45 on its first frame, down on every frame to there, nothing after.
+    expect(s19.frames / fps).toBe(4);
+    expect(lookAt(s19.startFrame).fx.ballGlint).toBe(0.45);
+    for (let n = 1; n <= 54; n += 1) expect(lookAt(s19.startFrame + n).fx.ballGlint, `frame ${n}`).toBeLessThan(lookAt(s19.startFrame + n - 1).fx.ballGlint);
+    for (let n = 54; n < s19.frames; n += 1) expect(lookAt(s19.startFrame + n).fx.ballGlint, `frame ${n}`).toBeCloseTo(0, 12);
   });
 });
 

@@ -170,6 +170,13 @@ export interface LookFx {
   streakLength: number;
   /** That streak's thickness, as a share of the frame's height. */
   streakThick: number;
+  /**
+   * S06 and S19, the glint off the glass of the red ball, with a short streak through it: its strength (the
+   * draft's `fx.ballGlint.a`). The draft draws it on the ball's upper left, only while the ball is in the frame.
+   */
+  ballGlint: number;
+  /** That glint's radius, as a share of the frame's height (the draft's `fx.ballGlint.r`, of its 540 px). */
+  ballGlintRadius: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -268,6 +275,18 @@ export const RISER = { fromBar: 16, seconds: 1.5, flicker: 0.1, flickerRate: 31,
  * the surge and how much the surge adds to each, its colour and its strength.
  */
 export const STREAK = { at: [480, 300], length: 300, lengthMore: 760, thick: 7, thickMore: 9, colour: [1, 0.86, 0.6], strength: 0.5 } as const;
+
+/**
+ * The glint off the glass of the red ball, as the approved draft has it (film.js, `ballGlint:` in cases 'S06' and
+ * 'S19'), its radius in the pixels of the draft's frame (LEAKS.frame). In S06 it stands at `strength` and grows by
+ * `seat` in strength and `radiusSeat` in radius as the ball seats, by the same seat as the leak's (LEAKS.S06,
+ * `seatAfter` and `seatRate`). In S19 it starts at `strength` and is gone, smoothly, `over` of the way through
+ * the shot, as the lens pulls back from the ball.
+ */
+export const BALL_GLINT = {
+  S06: { strength: 0.3, seat: 0.9, radius: 20, radiusSeat: 46 },
+  S19: { strength: 0.45, over: 0.45, radius: 30 },
+} as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
@@ -433,7 +452,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -710,6 +729,16 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         look.fx.streakLength = (STREAK.length + STREAK.lengthMore * surge) / LEAKS.frame[0];
         look.fx.streakThick = (STREAK.thick + STREAK.thickMore * surge) / LEAKS.frame[1];
       }
+    }
+    // The glint off the glass of the red ball (BALL_GLINT).
+    if (shot.code === 'S06') {
+      const seat = hitAt(LEAKS.S06.seatAfter, LEAKS.S06.seatRate);
+      look.fx.ballGlint = BALL_GLINT.S06.strength + BALL_GLINT.S06.seat * seat;
+      look.fx.ballGlintRadius = (BALL_GLINT.S06.radius + BALL_GLINT.S06.radiusSeat * seat) / LEAKS.frame[1];
+    }
+    if (shot.code === 'S19') {
+      look.fx.ballGlint = BALL_GLINT.S19.strength * (1 - smooth(local / length / BALL_GLINT.S19.over));
+      look.fx.ballGlintRadius = BALL_GLINT.S19.radius / LEAKS.frame[1];
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
