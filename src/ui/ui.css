@@ -3,7 +3,8 @@
 :root{
   --ink:#F4ECDD;
   --ink-2:rgba(244,236,221,.70);
-  --ink-3:rgba(244,236,221,.46);
+  /* The mock's .46 reads 3.72 to 4.16 to 1 on the glass; .54 is the least that reads 4.5 to 1 (kit/07-QUALITY-BAR.md, Interface; tests/ui-contrast.test.ts). */
+  --ink-3:rgba(244,236,221,.54);
   --gold:#D9AE6A;
   --gold-hi:#F0CE93;
   --gold-deep:#B8873F;
