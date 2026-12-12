@@ -23,6 +23,7 @@ import {
   applySurprise,
   applyTheme,
   countsOf,
+  noStrand,
   noRoomWords,
   themeOf,
   type Cause,
@@ -32,7 +33,7 @@ import {
 import { copy } from './copy';
 import { guideOf } from './photo';
 import { icon } from './icons';
-import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -64,6 +65,22 @@ export interface UiHost {
   place?(at: number): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
   pick?(x: number, y: number): number | null;
+  /**
+   * The box of the whole tree in the window, in CSS pixels: topper tip, crown, base and gifts, as the camera sees them
+   * at the frame drawn last. Null when the scene cannot say; the look's name in photo mode then goes by an estimate.
+   */
+  treeBox?(): { left: number; top: number; right: number; bottom: number } | null;
+  /**
+   * The part of the window the interface leaves to the tree, as shares of the window from its top left, handed to the
+   * scene when the sheet is lowered (its bottom is then the handle's top). Null: the layout's own area again.
+   */
+  setFree?(free: { left: number; top: number; right: number; bottom: number; between?: unknown } | null): void;
+  /** Whether the page can play the film on its own loop now. Left out: it can when `playFilm` is there. */
+  filmCan?(): boolean;
+  /** The film on the live page: start at a frame and play that shot, or null to end it and give the view back. */
+  playFilm?(frame: number | null): { frame: number; shot: string; from: number; to: number } | null;
+  /** What the film on the live page shows now, or null when nothing plays. */
+  filmPlaying?(): { frame: number; shot: string; from: number; to: number } | null;
   /**
    * The film (src/ui/film.ts): the interface is laid out for a window of this size whatever the page's, opens with no
    * preloader, listens to no key and no resize, and runs no timer, transition or animation.
@@ -106,7 +123,7 @@ function shell(): string {
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.move)}" title="${esc(copy.ornaments.move)}" data-a="sel-move">${icon('move')}</button>` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
     `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
-    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><div class="grab" aria-hidden="true"></div><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
+    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><button class="grab" id="grab" type="button" aria-expanded="true" aria-controls="content" aria-label="${esc(copy.added.sheetLower)}" title="${esc(copy.added.sheetLower)}" data-a="sheet"></button><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
     `<nav id="rail" aria-label="${esc(copy.panel.railLabel)}"></nav><section id="content"></section></aside>` +
     `<div class="hud" id="hud-tl">${undo}</div>` +
     `<div class="hud" id="hud-tr">${undo.replace('class="pill"', 'class="pill only-land"')}${lo('btn-out', copy.bar.lightsOutTurnOff, false)}` +
@@ -172,6 +189,8 @@ export function mountUi(host: UiHost): Ui {
   let turn = 0;
   // Move or Copy pressed on the tag: the next click on the tree moves that ornament there, or hangs one like it.
   let armed: { kind: 'move'; from: number } | { kind: 'copy'; like: Kind } | null = null;
+  /** The sheet is lowered to its handle, so the picture has the whole window. Only a sheet layout lowers it. */
+  let sheetDown = false;
   // The ornament a pointer has taken hold of, and where the drag has carried it so far (not kept until it is dropped).
   let carried: { from: number; to: number; design: Design } | null = null;
   let brush: Kind = defaultOrnament(cat);
@@ -193,7 +212,90 @@ export function mountUi(host: UiHost): Ui {
     document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
     app.dataset.layout = layout.layout;
     app.dataset.size = layout.size;
+    if (layout.layout !== 'sheet') sheetDown = false;
+    drawSheet();
   }
+
+  // ---------- the sheet's handle ----------
+  // The sheet is lowered by its handle so the picture has the whole window, and raised again: by a drag of the
+  // handle, by a tap on it, or by its key. The handle is the only place a drag lowers the sheet from.
+  function drawSheet(): void {
+    app.dataset.sheet = sheetDown ? 'down' : 'up';
+    handFreeSoon();
+    const grab = app.querySelector<HTMLElement>('#grab');
+    if (!grab) return;
+    const label = sheetDown ? copy.added.sheetRaise : copy.added.sheetLower;
+    grab.setAttribute('aria-expanded', String(!sheetDown));
+    grab.setAttribute('aria-label', label);
+    grab.title = label;
+  }
+  // The scene frames the tree in what the interface leaves free. With the sheet down that is the window down to the
+  // handle's top; with it up, or in a layout with no sheet, the layout's own area, which the scene works out itself
+  // (null). The handle is read again once the sheet has come to rest.
+  let handed = 'null';
+  function handFree(): void {
+    if (!host.setFree || host.film) return;
+    let free: (FreeArea & { bottom: number }) | null = null;
+    if (layout.layout === 'sheet' && sheetDown) {
+      const w = win();
+      const top = app.querySelector<HTMLElement>('#grab')?.getBoundingClientRect().top ?? w.height;
+      free = { ...freeArea(w.width, w.height), bottom: Math.min(1, Math.max(0, top / w.height)) };
+    }
+    const mark = JSON.stringify(free);
+    if (mark === handed) return;
+    handed = mark;
+    host.setFree(free);
+  }
+  function handFreeSoon(): void {
+    handFree();
+    if (host.film) return;
+    requestAnimationFrame(handFree);
+    window.setTimeout(handFree, 400);
+  }
+  function setSheet(down: boolean): void {
+    if (sheetDown === down) return;
+    sheetDown = down;
+    drawSheet();
+    if (!down) fit();
+  }
+  /** How far, in CSS pixels, the handle is dragged before the sheet goes down or comes up. */
+  const SHEET_PULL = 24;
+  let pull: { id: number; y: number; moved: boolean } | null = null;
+  let pulled = false;
+  const onGrabDown = (e: PointerEvent): void => {
+    if (!(e.target as HTMLElement | null)?.closest('#grab') || layout.layout !== 'sheet' || pull) return;
+    pull = { id: e.pointerId, y: e.clientY, moved: false };
+    pulled = false;
+    (e.target as HTMLElement).closest<HTMLElement>('#grab')?.setPointerCapture?.(e.pointerId);
+  };
+  const onGrabMove = (e: PointerEvent): void => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const dy = e.clientY - pull.y;
+    const panel = $('#panel');
+    if (!sheetDown) {
+      // The sheet follows the finger down, and goes down for good past the pull.
+      panel.style.transform = dy > 0 ? `translateY(${dy.toFixed(1)}px)` : '';
+      if (dy > SHEET_PULL) pull.moved = true;
+    } else if (dy < -SHEET_PULL) {
+      pull.moved = true;
+      pulled = true;
+      setSheet(false);
+    }
+  };
+  const onGrabUp = (e: PointerEvent): void => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const dy = e.clientY - pull.y;
+    const was = pull;
+    pull = null;
+    $('#panel').style.transform = '';
+    if (e.type === 'pointercancel') return;
+    if (!sheetDown && was.moved && dy > SHEET_PULL) {
+      pulled = true;
+      setSheet(true);
+    }
+    // A mouse ends its drag with a click and a finger does not: the mark is dropped either way.
+    if (pulled) window.setTimeout(() => (pulled = false), 350);
+  };
 
   /** The mock's own fitting: the fade and the bar of a list that scrolls, and the picture rows of a sheet sized to fill it. */
   function fit(): void {
@@ -274,7 +376,10 @@ export function mountUi(host: UiHost): Ui {
     // A row that scrolls sideways (the chips, a family's tiles, the colours on the sheet) keeps its place when the
     // step is drawn again, so a press on the sixth tile does not send the row back to its first.
     const rowOf = (el: HTMLElement): string => `${el.className}|${el.dataset.family ?? ''}|${el.getAttribute('aria-label') ?? ''}`;
-    const rows = same ? $$('*', content).filter((el) => el.scrollLeft > 0).map((el) => ({ row: rowOf(el), left: el.scrollLeft })) : [];
+    // On a sheet a row whose chosen tile changed with this drawing is the exception: it rests with the new choice
+    // in its middle, as the fitting leaves it.
+    const chosen = (el: HTMLElement): string => el.querySelector<HTMLElement>('.tile.on')?.dataset.v ?? '';
+    const rows = same ? $$('*', content).filter((el) => el.scrollLeft > 0).map((el) => ({ row: rowOf(el), left: el.scrollLeft, on: chosen(el) })) : [];
     content.innerHTML = html;
     drawn = html;
     drawnStep = s.step;
@@ -286,7 +391,7 @@ export function mountUi(host: UiHost): Ui {
       const all = $$('*', content);
       for (const k of rows) {
         const el = all.find((e) => rowOf(e) === k.row);
-        if (el) el.scrollLeft = k.left;
+        if (el && !(layout.layout === 'sheet' && el.classList.contains('tiles') && chosen(el) !== k.on)) el.scrollLeft = k.left;
       }
     }
     if (key?.a) {
@@ -301,6 +406,7 @@ export function mountUi(host: UiHost): Ui {
     const min = Number(input.min);
     const max = Number(input.max);
     input.style.setProperty('--pct', `${max > min ? ((Number(input.value) - min) / (max - min)) * 100 : 0}%`);
+    input.style.setProperty('--f', String(max > min ? (Number(input.value) - min) / (max - min) : 0));
     const text = liveText(state(), ctx);
     for (const el of $$('[data-em]', content)) {
       const t = text[el.dataset.em ?? ''];
@@ -341,9 +447,7 @@ export function mountUi(host: UiHost): Ui {
     $('#hint .c').innerHTML = icon(hang ? 'click' : 'rotate');
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
-    // The hint stands under the tree: in the middle of what the panel leaves free.
-    const free = freeArea(win().width, win().height);
-    $('#hint').style.left = `${((free.left + free.right) / 2) * 100}%`;
+    placeHint();
     // Photo mode.
     const theme = themeOf(d, ctx);
     $('#cap-b').textContent = (theme && cat.themes.find((t) => t.id === theme)?.name) || copy.product.title;
@@ -420,9 +524,29 @@ export function mountUi(host: UiHost): Ui {
     drawBars();
   }
 
+  // The hint stands under the tree: under the middle of the scene's box of the tree, which is the trunk, where the
+  // scene gives a box, and else in the middle of what the panel leaves free. It is kept whole inside that part.
+  let hintAt = '';
+  function placeHint(): void {
+    if (layout.layout === 'sheet') return;
+    const w = win().width;
+    const free = freeArea(w, win().height);
+    const box = host.treeBox?.() ?? null;
+    let x = ((free.left + free.right) / 2) * w;
+    if (box && Number.isFinite(box.left) && Number.isFinite(box.right)) {
+      const half = $('#hint').offsetWidth / 2 + layout.remPx;
+      x = Math.max(free.left * w + half, Math.min(free.right * w - half, (box.left + box.right) / 2));
+    }
+    const left = `${x.toFixed(1)}px`;
+    if (left === hintAt) return;
+    hintAt = left;
+    $('#hint').style.left = left;
+  }
+
   let seen = '';
   function drawView(force = false): void {
     const v = host.view();
+    if (host.treeBox) placeHint();
     const mark = `${v.step}|${v.selected}|${v.lightsOut}|${v.photo}|${v.photoFrame}|${v.closer.toFixed(3)}`;
     if (v.selected !== null && host.place) drawMarker();
     if (!force && mark === seen) return;
@@ -463,8 +587,79 @@ export function mountUi(host: UiHost): Ui {
     // Where the look's name stands, clear of the tree and its base (the framing rule of src/scenes/framing.ts,
     // `framePhoto`): in a wide guide the tree stands right of the middle and the name keeps to the left of the foot;
     // in a square or tall guide the tree fills the middle and its base the foot, so the name stands at the head.
-    photo.dataset.cap = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
     host.photoFrame?.(g);
+    placeCap(g);
+    // The camera eases to the guide: the name is placed again while the tree comes to rest.
+    for (const t of capTimers) window.clearTimeout(t);
+    capTimers = host.film ? [] : CAP_AGAIN_MS.map((ms) => window.setTimeout(() => guided === mark && host.view().photo && placeCap(g), ms));
+  }
+
+  /**
+   * The tree's box in the window. The scene's own when it has one; until then an estimate: the box of every hang
+   * point the scene places, with room above for a topper and below for the base and the gifts as shares of the
+   * crown's height (read off pictures of the stand-in tree: the gifts end 11 to 17 in 100 of it under the lowest
+   * ornament, a topper 12 in 100 over the highest).
+   */
+  const TOPPER_OVER = 0.12;
+  const FOOT_UNDER = 0.25;
+  /** The base and the gifts stand a little wider than the crown: the estimate's box is this much wider. */
+  const BASE_WIDER = 1.15;
+  function treeBox(): { left: number; top: number; right: number; bottom: number; from: 'scene' | 'estimate' } | null {
+    const real = host.treeBox?.() ?? null;
+    if (real && [real.left, real.top, real.right, real.bottom].every(Number.isFinite)) return { ...real, from: 'scene' };
+    if (!host.place) return null;
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    let found = 0;
+    for (let at = 0, gap = 0; at < 6000 && gap < 600; at++) {
+      const p = host.place(at);
+      if (!p) {
+        gap += 1;
+        continue;
+      }
+      gap = 0;
+      found += 1;
+      left = Math.min(left, p.x - p.r);
+      right = Math.max(right, p.x + p.r);
+      top = Math.min(top, p.y - p.r);
+      bottom = Math.max(bottom, p.y + p.r);
+    }
+    if (found < 20) return null;
+    const tall = bottom - top;
+    const mid = (left + right) / 2;
+    const half = ((right - left) / 2) * BASE_WIDER;
+    return { left: mid - half, right: mid + half, top: top - tall * TOPPER_OVER, bottom: bottom + tall * FOOT_UNDER, from: 'estimate' };
+  }
+  /**
+   * Where the look's name stands in photo mode: at the foot left of the guide, as the approved pictures draw it,
+   * when its words lie clear of the tree's box there; at the head left when they would not.
+   */
+  const CAP_AGAIN_MS = [250, 600, 1100, 1800, 2800, 4200];
+  let capTimers: number[] = [];
+  function placeCap(g: { x: number; y: number; width: number; height: number }): void {
+    const photo = $('#photo');
+    const box = treeBox();
+    let where: 'foot' | 'head' = 'foot';
+    if (!box) where = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
+    else {
+      // The name is laid at the foot as the style sheet draws it there (one line where the guide has the room), and
+      // its words are read where they lie: they stay unless they cross the tree's box.
+      photo.dataset.cap = 'foot';
+      const words = ['#cap-b', '#cap-s'].map((id) => {
+        const range = document.createRange();
+        range.selectNodeContents($(id));
+        return range.getBoundingClientRect();
+      });
+      const l = Math.min(...words.map((r) => r.left));
+      const r = Math.max(...words.map((r) => r.right));
+      const top = Math.min(...words.map((r) => r.top));
+      const bottom = Math.max(...words.map((r) => r.bottom));
+      if (r > box.left && l < box.right && bottom > box.top && top < box.bottom) where = 'head';
+      photo.dataset.capBy = box.from;
+    }
+    photo.dataset.cap = where;
   }
 
   function say(text: string, link = ''): void {
@@ -565,21 +760,57 @@ export function mountUi(host: UiHost): Ui {
       [r.layout, `${layoutLabel(layout)} ${innerWidth}x${innerHeight}`],
       [r.triangles, s.triangles.toLocaleString('en-US')],
       [r.ornaments, String(d.ornaments.length)],
-      [r.lights, String(d.lights)],
+      // The scene draws no strand on a tree that carries none, and the design keeps its count for a tree that does.
+      [r.lights, noStrand(d) ? r.lightsNotDrawn(d.lights) : String(countsOf(d).lights)],
       [r.undo, `${depth.undo} / ${depth.redo}`],
     ];
-    // The film's shots, read from the page's own outline of the cut. The jump to a shot is not built: the live page
-    // has no way to hold its loop on a film frame, and that lies outside this folder (a row of kit/REQUESTS.md).
+    // The film's shots, read from the page's own outline of the cut. Where the page can play the film on its own loop
+    // (the host's playFilm), a press on a shot plays that shot here and the visitor's view comes back at its end or by
+    // the button under the list. Where it cannot, the list is only read.
     const shots = filmShots();
-    const list = shots.length
-      ? `<ol id="menu-shots">${shots.map((x) => `<li data-shot="${esc(x.code)}">${esc(r.shotRow(x.code, x.name, x.startFrame, x.endFrame))}</li>`).join('')}</ol><p>${esc(r.jumpWaits)}</p>`
-      : `<p>${esc(r.noShots)}</p>`;
+    const can = !!host.playFilm && (host.filmCan?.() ?? true);
+    const now = can ? (host.filmPlaying?.() ?? null) : null;
+    const row = (x: FilmShot): string => {
+      const words = esc(r.shotRow(x.code, x.name, x.startFrame, x.endFrame));
+      return `<li data-shot="${esc(x.code)}"${now && now.shot === x.code ? ' class="on"' : ''}>${can ? `<button type="button" data-a="filmShot" data-v="${x.startFrame}">${words}</button>` : words}</li>`;
+    };
+    const list = shots.length ? `<ol id="menu-shots">${shots.map(row).join('')}</ol>` : '';
+    const foot = !shots.length
+      ? `<p>${esc(r.noShots)}</p>`
+      : !can
+        ? `<p>${esc(r.jumpWaits)}</p>`
+        : now
+          ? `<p id="menu-now">${esc(r.shotNow(now.shot, now.frame, now.from, now.to))}</p><button type="button" class="btn sec" data-a="filmEnd">${esc(r.shotEnd)}</button>`
+          : `<p id="menu-now">${esc(r.shotPress)}</p>`;
     const head = `<h2>${esc(r.title)}</h2><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><h2 class="sh">${esc(r.shots)}</h2>`;
-    // The numbers are drawn again each half second; the list keeps its place while it is read.
-    const at = menu.querySelector('#menu-shots')?.scrollTop ?? 0;
-    menu.innerHTML = head + list;
-    const ol = menu.querySelector('#menu-shots');
-    if (ol) ol.scrollTop = at;
+    // The numbers are drawn again each half second. The list and the button under it are drawn again only when they
+    // change, so a press that began on one of them ends on the same one, and the list keeps its place while it is read.
+    if (!menu.querySelector('#menu-head')) menu.innerHTML = '<div id="menu-head"></div><div id="menu-list"></div><div id="menu-foot"></div>';
+    const parts: [string, string][] = [['#menu-head', head], ['#menu-list', list], ['#menu-foot', foot.replace(/frame \d+ of/, 'frame # of')]];
+    for (const [id, html] of parts) {
+      const el = menu.querySelector<HTMLElement>(id)!;
+      if (el.dataset.html === html) continue;
+      el.dataset.html = html;
+      el.innerHTML = id === '#menu-foot' ? foot : html;
+    }
+    const said = menu.querySelector('#menu-now');
+    if (said && now) said.textContent = r.shotNow(now.shot, now.frame, now.from, now.to);
+    // While the page is held on the film the picture is the film's: the interface steps back (the style sheet hides
+    // everything but the line that says where the film is and the button that gives the tree back).
+    if (now) app.dataset.held = now.shot;
+    else delete app.dataset.held;
+  }
+  /** Closes the review menu. A film it holds the page on ends with it, so the way back is never out of reach. */
+  function closeMenu(): void {
+    menu.hidden = true;
+    if (app.dataset.held !== undefined) {
+      try {
+        host.playFilm?.(null);
+      } catch {
+        // Nothing played.
+      }
+      delete app.dataset.held;
+    }
   }
 
   function act(el: HTMLElement): void {
@@ -595,6 +826,11 @@ export function mountUi(host: UiHost): Ui {
     switch (a) {
       case 'step':
         setStep(v);
+        break;
+      case 'sheet':
+        // A drag of the handle has done its work already: the press that ends it is not a second one.
+        if (pulled) pulled = false;
+        else setSheet(!sheetDown);
         break;
       case 'theme':
         commit(applyTheme(v, ctx));
@@ -706,6 +942,21 @@ export function mountUi(host: UiHost): Ui {
       }
       case 'startOver':
         openAsk(el);
+        break;
+      case 'filmShot': {
+        // The page holds its loop on the film from this shot's first frame to its last, then the view comes back.
+        const frame = Number(v);
+        try {
+          if (Number.isFinite(frame)) host.playFilm?.(frame);
+        } catch {
+          // A scene that cannot draw the film: the menu stays as it was.
+        }
+        drawMenu();
+        break;
+      }
+      case 'filmEnd':
+        host.playFilm?.(null);
+        drawMenu();
         break;
       case 'askNo':
         closeAsk();
@@ -846,7 +1097,7 @@ export function mountUi(host: UiHost): Ui {
     const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
     if (e.key === 'Escape') {
       if (!ask.hidden) closeAsk();
-      else if (!menu.hidden) menu.hidden = true;
+      else if (!menu.hidden) closeMenu();
       else if (host.view().photo) act($('#btn-back'));
       else if (armed) {
         armed = null;
@@ -863,8 +1114,10 @@ export function mountUi(host: UiHost): Ui {
     }
     // The review menu opens with a key, never by a control in the tab order.
     if (e.key === '`' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      menu.hidden = !menu.hidden;
-      if (!menu.hidden) drawMenu();
+      if (menu.hidden) {
+        menu.hidden = false;
+        drawMenu();
+      } else closeMenu();
     }
   };
   let resizeTimer = 0;
@@ -881,6 +1134,10 @@ export function mountUi(host: UiHost): Ui {
     }, 60);
   };
   app.addEventListener('click', onClick);
+  app.addEventListener('pointerdown', onGrabDown);
+  app.addEventListener('pointermove', onGrabMove);
+  app.addEventListener('pointerup', onGrabUp);
+  app.addEventListener('pointercancel', onGrabUp);
   app.addEventListener('input', onInput);
   app.addEventListener('change', onChange);
   if (!host.film) {
@@ -963,8 +1220,13 @@ export function mountUi(host: UiHost): Ui {
       drawBars();
     },
     dispose() {
+      for (const t of capTimers) window.clearTimeout(t);
       stop();
       app.removeEventListener('click', onClick);
+      app.removeEventListener('pointerdown', onGrabDown);
+      app.removeEventListener('pointermove', onGrabMove);
+      app.removeEventListener('pointerup', onGrabUp);
+      app.removeEventListener('pointercancel', onGrabUp);
       app.removeEventListener('input', onInput);
       app.removeEventListener('change', onChange);
       window.removeEventListener('keydown', onKey);

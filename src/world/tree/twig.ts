@@ -147,7 +147,7 @@ type NeedleFrame = (u: number) => { c: V3; a: V3; w: V3; n: V3 };
 function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: NeedleFrame, half: number, seed: number) => void): number {
   const F = lookSettings.fraser;
   // A traced shoot carries its needles at their true number and width: it is the picture a far shoot is drawn from.
-  const rule = trace ? { density: F.card.picture.density, widen: 1 } : level === 3 ? F.thin : F.levels[level]!;
+  const rule = trace ? F.levels[0]! : level === 3 ? F.thin : F.levels[level]!;
   const count = Math.max(4, Math.round(s.length * rule.density));
   const turn = rng.next() * Math.PI * 2;
   const RINGS = rings();
@@ -164,19 +164,21 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const phi = turn + i * GOLDEN + (r2 - 0.5) * 0.5;
     const cs = exact.cos(phi);
     const sn = exact.sin(phi);
-    // Needles that start under the shoot turn out to the sides, into a flat comb; those on top stand up less than
-    // they would and are shorter, so the top of the twig is a low brush.
+    // Needles stand all round the upper side and the sides of the shoot. One that starts under it turns out to
+    // its own side and up by its own amount, anywhere from a little under level to well above it, so the sides
+    // are a brush and no two rows lie flat. Those on top stand up and are shorter.
     const onTop = Math.max(sn, 0);
-    // A needle on top keeps over the stem and half hides it.
-    const outSide = cs * (sn < 0 ? 1.3 : 1 - F.topOver * onTop);
+    const fan = lerp(F.underFan[0], F.underFan[1], r5) * RAD;
+    // A needle on top keeps over the stem, but the top parts a little down the middle and the stem shows from above.
+    const outSide = sn < 0 ? (cs < 0 ? -1 : 1) * exact.cos(fan) : (cs < 0 ? -1 : 1) * Math.max(Math.abs(cs) * (1 - F.topOver * onTop), F.topPart);
     // No two needles leave in quite the same plane.
-    const outUp = (sn > 0 ? sn * F.combLift : sn * 0.15) + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
+    const outUp = sn < 0 ? exact.sin(fan) : sn * F.combLift + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
     // A needle on top of the shoot lies more along it.
     const sweep = (lerp(F.sweep[0], F.sweep[1], t * t) * (1 - F.topAlong * onTop) + (r3 - 0.5) * F.sweepJitter[0]) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
-    // Shorter at the base and at the tip of the shoot.
-    const shape = 0.72 + 0.28 * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
+    // A little shorter at the base and at the tip of the shoot: its sides run nearly parallel and its end is blunt, as on T1.
+    const shape = F.shootShape[0] + F.shootShape[1] * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
     const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop);
     const bow = lerp(F.bow[0], F.bow[1], r1) * length;
     // It leaves the twig steeply and bends forward, toward the tip of the shoot.
@@ -350,6 +352,22 @@ export interface ShootPictureLevel {
  * Pure numbers: the same seed always gives the same bytes.
  */
 export function shootPicture(seed: number): ShootPictureLevel[] {
+  return shootPictures(seed).tone;
+}
+
+/**
+ * The second picture of a far shoot, place for place with the first: which way the needles seen at each place
+ * face on the whole (red to the shoot's side, green along it, blue up, each from -1 to 1 held as 0 to 1, times the
+ * cover). Where needles face many ways the mean is short, and the light on the far shoot is evened out by as much.
+ */
+export function shootLean(seed: number): ShootPictureLevel[] {
+  return shootPictures(seed).lean;
+}
+
+let kept: { seed: number; tone: ShootPictureLevel[]; lean: ShootPictureLevel[] } | null = null;
+
+function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[] } {
+  if (kept && kept.seed === seed) return kept;
   const F = lookSettings.fraser;
   const P = F.card.picture;
   const W = P.along * P.fine;
@@ -361,7 +379,8 @@ export function shootPicture(seed: number): ShootPictureLevel[] {
   const near = [new Float32Array(W * H).fill(-1e9), new Float32Array(W * H).fill(-1e9)];
   const what = [new Uint8Array(W * H), new Uint8Array(W * H)];
   const tone = [new Float32Array(W * H), new Float32Array(W * H)];
-  const put = (view: 0 | 1, p: V3, k: number, t: number): void => {
+  const face = [new Float32Array(W * H * 3), new Float32Array(W * H * 3)];
+  const put = (view: 0 | 1, p: V3, k: number, t: number, n: V3): void => {
     const i = Math.floor((p[1] / length) * W);
     const j = Math.floor(((view === 0 ? p[0] : p[2]) / half) * 0.5 * H + 0.5 * H);
     if (i < 0 || i >= W || j < 0 || j >= H) return;
@@ -371,6 +390,11 @@ export function shootPicture(seed: number): ShootPictureLevel[] {
     near[view]![o] = d;
     what[view]![o] = k;
     tone[view]![o] = t;
+    // The side of the thing that is seen: its normal turned toward this view.
+    const flip = (view === 0 ? n[2] : n[0]) >= 0 ? 1 : -1;
+    face[view]![o * 3] = n[0] * flip;
+    face[view]![o * 3 + 1] = n[1] * flip;
+    face[view]![o * 3 + 2] = n[2] * flip;
   };
   const RINGS = rings();
   const widthAt = (u: number): number => {
@@ -397,8 +421,8 @@ export function shootPicture(seed: number): ShootPictureLevel[] {
       const t = (0.55 + 0.45 * k * k * (3 - 2 * k)) * (0.75 + 0.5 * r);
       for (let b = 0; b <= nw; b += 1) {
         const p = add(f.c, f.w, ((b / nw) * 2 - 1) * halfWide * wide);
-        put(0, p, f.n[2] >= 0 ? 1 : 2, t);
-        put(1, p, f.n[0] >= 0 ? 1 : 2, t);
+        put(0, p, f.n[2] >= 0 ? 1 : 2, t, f.n);
+        put(1, p, f.n[0] >= 0 ? 1 : 2, t, f.n);
       }
     }
   });
@@ -411,14 +435,17 @@ export function shootPicture(seed: number): ShootPictureLevel[] {
     for (let b = 0; b <= nq; b += 1) {
       const q = (b / nq) * 2 - 1;
       const rise = radius * Math.sqrt(Math.max(0, 1 - q * q));
-      put(0, [c[0] + q * radius, c[1], c[2] + rise], 3, 0.9);
-      put(1, [c[0] + rise, c[1], c[2] + q * radius], 3, 0.9);
+      put(0, [c[0] + q * radius, c[1], c[2] + rise], 3, 0.9, [q, 0, rise / radius]);
+      put(1, [c[0] + rise, c[1], c[2] + q * radius], 3, 0.9, [rise / radius, 0, q]);
     }
   }
   // The largest size: the mean over each place's fine places, the two views one above the other.
-  let width: number = P.along;
-  let height: number = P.across * 2;
-  let sums = new Float32Array(width * height * 4);
+  const width: number = P.along;
+  const height: number = P.across * 2;
+  const width0 = width;
+  const height0 = height;
+  const sums = new Float32Array(width * height * 4);
+  const leanSums = new Float32Array(width * height * 4);
   const fine = P.fine * P.fine;
   for (let view = 0; view < 2; view += 1) {
     for (let j = 0; j < H; j += 1) {
@@ -430,32 +457,41 @@ export function shootPicture(seed: number): ShootPictureLevel[] {
         if (k === 3) sums[o + 1] = sums[o + 1]! + 1 / fine;
         if (k === 1) sums[o + 2] = sums[o + 2]! + 1 / fine;
         sums[o + 3] = sums[o + 3]! + 1 / fine;
+        for (let c = 0; c < 3; c += 1) leanSums[o + c] = leanSums[o + c]! + (0.5 + 0.5 * face[view]![(j * W + i) * 3 + c]!) / fine;
+        leanSums[o + 3] = leanSums[o + 3]! + 1 / fine;
       }
     }
   }
-  const levels: ShootPictureLevel[] = [];
-  for (;;) {
-    const data = new Uint8Array(width * height * 4);
-    for (let i = 0; i < data.length; i += 1) data[i] = Math.max(0, Math.min(255, Math.round(sums[i]! * 255)));
-    levels.push({ data, width, height });
-    if (width === 1 && height === 1) break;
-    const w2 = Math.max(1, width >> 1);
-    const h2 = Math.max(1, height >> 1);
-    const next = new Float32Array(w2 * h2 * 4);
-    for (let j = 0; j < h2; j += 1) {
-      for (let i = 0; i < w2; i += 1) {
-        for (let c = 0; c < 4; c += 1) {
-          const i0 = Math.min(width - 1, i * 2);
-          const i1 = Math.min(width - 1, i * 2 + 1);
-          const j0 = Math.min(height - 1, j * 2);
-          const j1 = Math.min(height - 1, j * 2 + 1);
-          next[(j * w2 + i) * 4 + c] = (sums[(j0 * width + i0) * 4 + c]! + sums[(j0 * width + i1) * 4 + c]! + sums[(j1 * width + i0) * 4 + c]! + sums[(j1 * width + i1) * 4 + c]!) / 4;
+  const sizes = (first: Float32Array): ShootPictureLevel[] => {
+    let sums = first;
+    let width = width0;
+    let height = height0;
+    const levels: ShootPictureLevel[] = [];
+    for (;;) {
+      const data = new Uint8Array(width * height * 4);
+      for (let i = 0; i < data.length; i += 1) data[i] = Math.max(0, Math.min(255, Math.round(sums[i]! * 255)));
+      levels.push({ data, width, height });
+      if (width === 1 && height === 1) break;
+      const w2 = Math.max(1, width >> 1);
+      const h2 = Math.max(1, height >> 1);
+      const next = new Float32Array(w2 * h2 * 4);
+      for (let j = 0; j < h2; j += 1) {
+        for (let i = 0; i < w2; i += 1) {
+          for (let c = 0; c < 4; c += 1) {
+            const i0 = Math.min(width - 1, i * 2);
+            const i1 = Math.min(width - 1, i * 2 + 1);
+            const j0 = Math.min(height - 1, j * 2);
+            const j1 = Math.min(height - 1, j * 2 + 1);
+            next[(j * w2 + i) * 4 + c] = (sums[(j0 * width + i0) * 4 + c]! + sums[(j0 * width + i1) * 4 + c]! + sums[(j1 * width + i0) * 4 + c]! + sums[(j1 * width + i1) * 4 + c]!) / 4;
+          }
         }
       }
+      sums = next;
+      width = w2;
+      height = h2;
     }
-    sums = next;
-    width = w2;
-    height = h2;
-  }
-  return levels;
+    return levels;
+  };
+  kept = { seed, tone: sizes(sums), lean: sizes(leanSums) };
+  return kept;
 }

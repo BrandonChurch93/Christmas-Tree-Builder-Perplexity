@@ -159,6 +159,15 @@ function start(): void {
   }
   const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
+  /** The page's own entry (window.__CTB) as the film builder's calls stand on it; each may be missing. */
+  interface FilmRun { frame: number; shot: string; from: number; to: number }
+  interface PageCalls {
+    setFree?(free: unknown, at?: number): unknown;
+    treeBox?(): { left: number; top: number; right: number; bottom: number } | null;
+    playFilm?(frame: number | null, upTo?: 'shot' | 'film'): FilmRun | null;
+    filmPlaying?(): FilmRun | null;
+  }
+  const page = (): PageCalls => (window as unknown as { __CTB?: PageCalls }).__CTB ?? {};
   let ui: Ui | null = null;
   let fps = 0;
   let clock = 0;
@@ -188,6 +197,18 @@ function start(): void {
       // Where a hang point is in the window, and which one is under a point of it (src/scenes/pointing.ts).
       place: (at) => scene.place?.(at) ?? null,
       pick: (x, y) => scene.pick?.(x, y) ?? null,
+      // Three hand-offs to the scene and the film, each by its call on the scene or on the page's own entry
+      // (window.__CTB). Where a call is not there yet the interface does without: the tree keeps the framing of the
+      // sheet at rest, the review menu only lists the shots, and the look's name goes by an estimate of the tree's box.
+      setFree: (free) => {
+        const own = (scene as { setFree?: (free: unknown, at?: number) => unknown }).setFree;
+        if (typeof own === 'function') own.call(scene, free);
+        else page().setFree?.(free);
+      },
+      treeBox: () => page().treeBox?.() ?? null,
+      filmCan: () => typeof page().playFilm === 'function',
+      playFilm: (frame) => page().playFilm?.(frame) ?? null,
+      filmPlaying: () => page().filmPlaying?.() ?? null,
     });
     ui.progress(40);
     // The app opens once every face is in. A face that cannot be had does not keep a visitor out: the fallback shows.

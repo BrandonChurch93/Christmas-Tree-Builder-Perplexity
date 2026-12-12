@@ -1,15 +1,20 @@
 // The study scene: a part alone on a dark grey ground, with its camera and its light fixed here, so a picture of it
 // can be set beside a studio picture of the real thing (references/approved T1c and T1). Opened with ?scene=study.
 //   ?study=spray   one spray of the Fraser fir, seen from above its flat side (beside T1c). The default.
-//   ?study=tree    the whole bare Fraser fir at 7.5 ft (beside T1). It follows the look switch as every scene does.
+//   ?study=shoot.above.far   one shoot under one lamp (above, side, behind; none measures its cover alone on a
+//                  grey ground), drawn as a far shoot (far) or with its real needles (near).
+//                  A fourth word, slant, points the shoot at the camera, 30 degrees off the line of sight.
+//   ?study=tree    the whole bare Fraser fir at 6 ft, framed as T1 frames its tree (beside T1). It follows the look switch as every scene does.
 // A still may bring its own camera; left out, the camera below is used. Nothing here moves with time.
+import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs } from '../tree/fraser';
-import { growTree, TWIG_FLOATS } from '../tree/grow';
+import { buildTwigs, drawnTwigs } from '../tree/fraser';
+import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
+import { standShape } from '../tree/stand';
 
-export type StudyOf = 'spray' | 'tree' | 'far';
+export type StudyOf = 'spray' | 'tree' | 'far' | 'shoot' | 'limb';
 
 interface StudyCamera {
   position: [number, number, number];
@@ -21,15 +26,100 @@ interface StudyCamera {
 
 /** The camera of each study: where it stands, what it looks at, its lens. */
 const CAMERAS: Record<StudyOf, StudyCamera> = {
-  // As T1c is framed: the picture is about nine needle lengths wide, the stem comes in from the left.
-  spray: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
+  // At the scale of T1c: the picture is about fourteen needle lengths wide, as T1c is by its own needles.
+  // At T1c's scale by the needle: a needle is about a tenth of the picture's width there.
+  spray: { position: [-0.062, 0.227, 0.053], target: [-0.062, 0, -0.003], fov: 30, aperture: 0 },
   far: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
-  tree: { position: [0, 1.25, 6.0], target: [0, 1.0, 0], fov: 30, aperture: 0 },
+  // As T1 is framed: the tip of the leader and the lowest needles stand about where T1's do.
+  tree: { position: [0, 1.04, 4.35], target: [0, 0.856, 0], fov: 30, aperture: 0 },
+  // The limb study sets its own camera on the limb it picks: this one only fills the place.
+  limb: { position: [0, 1.04, 4.35], target: [0, 0.856, 0], fov: 30, aperture: 0 },
+  shoot: { position: [...lookSettings.shootStudy.camera.position], target: [0, 0, 0], fov: lookSettings.shootStudy.camera.fov, aperture: 0 },
 };
 
-/** The ground the part is seen against, and the floor under the whole tree (linear light). */
+/** The ground the part is seen against (linear light). The whole tree stands on lit paper instead. */
 const GROUND = new THREE.Color(0.028, 0.03, 0.034);
-const FLOOR = new THREE.Color(0.02, 0.022, 0.025);
+
+/** The grey paper of the tree study: plain matte, lit by the study's lamps and sky, shaded where the crown stands in a lamp's way. */
+function paperMaterial(room: typeof lookSettings.roomLight.study, gain: number, height: number, paint?: readonly [number, number, number]): THREE.ShaderMaterial {
+  const paper = lookSettings.studyPaper;
+  // The stand is not paper: it takes the same lamps and the crown's shade with its own paint, under its own name.
+  const reflect = paint ? 'uPaint' : 'uReflect';
+  const outline = lookSettings.fraser.growth.outlineBy;
+  const v3 = (c: readonly [number, number, number], by: number): THREE.Vector3 => new THREE.Vector3(c[0] * by, c[1] * by, c[2] * by);
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uLightAt: { value: room.lights.map((l) => v3(l.at as [number, number, number], 1)) },
+      uLightColour: { value: room.lights.map((l) => v3(l.colour, gain)) },
+      uSkyUp: { value: v3(room.skyUp, gain) },
+      uSkyDown: { value: v3(room.skyDown, gain) },
+      [reflect]: { value: v3(paint ?? paper.reflect, 1) },
+      uCover: { value: paper.crownCover },
+      uHeight: { value: height },
+      uWidest: { value: Math.max(...outline.map((o) => o[1])) * height },
+      uOutline: { value: outline.map((o) => new THREE.Vector2(o[0], o[1])) },
+    },
+    vertexShader: `
+varying vec3 vWorld;
+varying vec3 vNormal;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`,
+    fragmentShader: `
+#define OUTLINE ${outline.length}
+uniform vec3 uLightAt[4];
+uniform vec3 uLightColour[4];
+uniform vec3 uSkyUp;
+uniform vec3 uSkyDown;
+uniform vec3 ${reflect};
+uniform float uCover;
+uniform float uHeight;
+uniform float uWidest;
+uniform vec2 uOutline[OUTLINE];
+varying vec3 vWorld;
+varying vec3 vNormal;
+// How far the crown reaches from the trunk at a height, read off the same outline the tree grows to.
+float reach(float y) {
+  float at = y / uHeight;
+  if (at < uOutline[0].x || at > 1.0) return 0.0;
+  float value = uOutline[0].y;
+  for (int i = 1; i < OUTLINE; i += 1) {
+    vec2 a = uOutline[i - 1];
+    vec2 b = uOutline[i];
+    if (at >= a.x) value = at >= b.x ? b.y : mix(a.y, b.y, (at - a.x) / (b.x - a.x));
+  }
+  return value * uHeight;
+}
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * N.y);
+  for (int i = 0; i < 4; i += 1) {
+    vec3 toLight = uLightAt[i] - vWorld;
+    float far = max(dot(toLight, toLight), 0.09);
+    vec3 L = toLight * inversesqrt(dot(toLight, toLight));
+    // The way to the lamp is walked as far as the tree is tall; what lies inside the crown takes its share away.
+    float most = toLight.y > 0.0 ? min(1.0, (uHeight - vWorld.y) / toLight.y) : 1.0;
+    float through = 1.0;
+    // Only a way that passes the trunk nearer than the crown is wide can be shaded.
+    float miss = abs(vWorld.x * toLight.z - vWorld.z * toLight.x) / max(length(toLight.xz), 0.0001);
+    if (most > 0.0 && miss < uWidest && uLightColour[i].g > 0.0) {
+      float pace = most * sqrt(dot(toLight, toLight)) / 16.0;
+      for (int k = 0; k < 16; k += 1) {
+        vec3 q = vWorld + toLight * (most * (float(k) + 0.5) / 16.0);
+        // The crown thins toward its edge, so its shadow ends in a soft pool and not a hard line.
+        float wide = reach(q.y);
+        if (wide > 0.0) through *= exp(-uCover * pace * (1.0 - smoothstep(0.45 * wide, 1.05 * wide, length(q.xz))));
+      }
+    }
+    light += uLightColour[i] / far * max(dot(N, L), 0.0) * through;
+  }
+  gl_FragColor = vec4(light * ${reflect}, 1.0);
+}`,
+  });
+}
 
 /**
  * The spray: a stem that comes in from the left and its end twig, which parts into three shoots, flat as a fir
@@ -52,15 +142,103 @@ export interface StudyScene {
 }
 
 export function createStudy(seed: number, asked: string | null): StudyScene {
-  const of: StudyOf = asked === 'tree' ? 'tree' : asked === 'far' ? 'far' : 'spray';
+  const words = (asked ?? '').split('.');
+  const of: StudyOf = asked === 'tree' ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
   const disposables: { dispose(): void }[] = [];
   let triangles = 0;
   let standIns: readonly string[] = [];
+  let own: StudyCamera | null = null;
 
-  if (of !== 'tree') {
+  if (of === 'shoot') {
+    // One shoot along the picture, its flat side up, the camera half way between above it and beside it.
+    const S = lookSettings.shootStudy;
+    const length = lookSettings.fraser.shootLength;
+    // A fourth word, slant, turns the shoot to point at the camera, 30 degrees off the line of sight, so it is
+    // seen half as long: the test of a far shoot seen along its length.
+    const slant = words[3] === 'slant';
+    const dir = slant ? [0.5, 0.6124, 0.6124] : [1, 0, 0];
+    const twigs = new Float32Array([(-length / 2) * dir[0]!, (-length / 2) * dir[1]!, (-length / 2) * dir[2]!, dir[0]!, dir[1]!, dir[2]!, length]);
+    const lamp = words[1] === 'above' || words[1] === 'side' || words[1] === 'behind' ? S.lamps[words[1]] : null;
+    const none: [number, number, number] = [0, 0, 0];
+    const base = lookSettings.roomLight.study;
+    const light = {
+      skyUp: lamp ? S.sky : none,
+      skyDown: lamp ? S.sky : none,
+      lights: base.lights.map((l, i) => ({ ...l, at: i === 0 && lamp ? lamp : l.at, colour: i === 0 && lamp ? S.lamp : none })),
+    } as unknown as typeof base;
+    if (!lamp) scene.background = new THREE.Color(...S.coverGround);
+    const shoot = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, light, false);
+    shoot.setAllFar(words[2] !== 'near');
+    shoot.setAllNear(words[2] === 'near');
+    scene.add(shoot.mesh);
+    disposables.push(shoot);
+    triangles = Math.round(shoot.perTwig[0]);
+  } else if (of === 'limb') {
+    // One middle limb of the 6 ft tree alone on the grey paper, under the tree study's lamps at its exposure,
+    // seen from where the tree study sees it and at the tree study's scale.
+    // A second word, forked or even, asks for the limb that forks at its nodes or the one with even side shoots,
+    // whichever the whole tree grows.
+    const forked = words[1] === 'forked' ? true : words[1] === 'even' ? false : fraserForks();
+    const grown = growTree('fraser', 6, seed, forked);
+    const L = lookSettings.limbStudy;
+    // The limb: of those whose twigs lie near the asked height, the one that points nearest the asked way.
+    const sums = new Map<number, [number, number, number, number]>();
+    for (let i = 0; i < grown.twigCount; i += 1) {
+      const sum = sums.get(grown.twigLimb[i]!) ?? [0, 0, 0, 0];
+      sum[0] += grown.twigs[i * TWIG_FLOATS]!;
+      sum[1] += grown.twigs[i * TWIG_FLOATS + 1]!;
+      sum[2] += grown.twigs[i * TWIG_FLOATS + 2]!;
+      sum[3] += 1;
+      sums.set(grown.twigLimb[i]!, sum);
+    }
+    let pick = -1;
+    let best = -Infinity;
+    for (const [limb, sum] of sums) {
+      if (Math.abs(sum[1] / sum[3] / grown.height - L.height) > L.band) continue;
+      const left = (sum[0] * L.toward[0] + sum[2] * L.toward[1]) / Math.max(1e-6, exact.hypot(sum[0], sum[2]));
+      // A long limb before a short one: the count of its twigs weighs with its direction.
+      if (left * sum[3] > best) {
+        best = left * sum[3];
+        pick = limb;
+      }
+    }
+    const kept: number[] = [];
+    for (let i = 0; i < grown.twigCount; i += 1) if (grown.twigLimb[i] === pick) for (let k = 0; k < TWIG_FLOATS; k += 1) kept.push(grown.twigs[i * TWIG_FLOATS + k]!);
+    const alone = { ...grown, twigs: new Float32Array(kept), twigCount: kept.length / TWIG_FLOATS };
+    const base = lookSettings.roomLight.study;
+    const gain = lookSettings.studyTreeGain;
+    const more = (c: readonly [number, number, number]): [number, number, number] => [c[0] * gain, c[1] * gain, c[2] * gain];
+    const light = { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base;
+    const limb = buildTwigs(drawnTwigs(alone, forked), () => 1, lookSettings.fraser.modelSeed, light, false, undefined, forked ? -Infinity : Infinity);
+    // Every shoot is drawn as the far shoot it is in the tree view, at both sizes: the study is of that drawing.
+    limb.setAllFar(true);
+    scene.add(limb.mesh);
+    disposables.push(limb);
+    triangles = Math.round(limb.perTwig[2] * (kept.length / TWIG_FLOATS));
+    // The paper stands behind the limb as it stands behind the tree; nothing shades it here.
+    const wallGeometry = new THREE.PlaneGeometry(40, 16);
+    const wallMaterial = paperMaterial(base, gain, 0.001);
+    const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+    wall.position.set(0, 8, lookSettings.studyPaper.wallAt);
+    scene.add(wall);
+    disposables.push(wallGeometry, wallMaterial);
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (let i = 0; i < kept.length; i += TWIG_FLOATS) {
+      cx += kept[i]! + kept[i + 3]! * kept[i + 6]! * 0.5;
+      cy += kept[i + 1]! + kept[i + 4]! * kept[i + 6]! * 0.5;
+      cz += kept[i + 2]! + kept[i + 5]! * kept[i + 6]! * 0.5;
+    }
+    const n = Math.max(1, kept.length / TWIG_FLOATS);
+    const tree = CAMERAS.tree;
+    // The same place to stand, the same pixels to a metre: only the picture is smaller, so the lens is narrower.
+    const fov = (2 * exact.atan((exact.tan((tree.fov * Math.PI) / 360) * L.rows) / L.treeRows) * 180) / Math.PI;
+    own = { position: [...tree.position], target: [cx / n, cy / n, cz / n], fov, aperture: 0 };
+  } else if (of !== 'tree') {
     const twigs = new Float32Array(SPRAY.length * TWIG_FLOATS);
     SPRAY.forEach((t, i) => {
       const n = Math.sqrt(t[3] * t[3] + t[4] * t[4] + t[5] * t[5]);
@@ -69,11 +247,13 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const spray = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, lookSettings.roomLight.study, false);
     // The far study: the same spray under the same light, every twig drawn as a far shoot.
     spray.setAllFar(of === 'far');
+    // The near study is the close branch: every needle in full, whatever its size in the picture.
+    spray.setAllNear(of === 'spray');
     scene.add(spray.mesh);
     disposables.push(spray);
     triangles = Math.round(spray.perTwig[0] * SPRAY.length);
   } else {
-    const grown = growTree('fraser', 7.5, seed);
+    const grown = growTree('fraser', 6, seed);
     // The whole tree is photographed at its own exposure, as T1 is: the same lights, each this much stronger.
     const base = lookSettings.roomLight.study;
     const gain = lookSettings.studyTreeGain;
@@ -83,13 +263,25 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     disposables.push(tree);
     triangles = tree.triangles;
     standIns = ['tree limbs (stand-in)'];
+    // The ground and the backdrop are one grey paper under the same lamps, and the crown's shadow falls on them.
+    const paper = lookSettings.studyPaper;
     const floorGeometry = new THREE.CircleGeometry(9, 48);
-    const floorMaterial = new THREE.MeshBasicMaterial({ color: FLOOR });
+    const floorMaterial = paperMaterial(base, gain, grown.height);
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
-    disposables.push(floorGeometry, floorMaterial);
-    triangles += 48;
+    const wallGeometry = new THREE.PlaneGeometry(40, 16);
+    const wall = new THREE.Mesh(wallGeometry, floorMaterial);
+    wall.position.set(0, 8, paper.wallAt);
+    scene.add(wall);
+    disposables.push(floorGeometry, wallGeometry, floorMaterial);
+    triangles += 50;
+    // No base covers the foot here, so the stand is drawn: the same lamps, shaded by the crown as the paper is.
+    const stand = standShape(grown.limbs[6]!);
+    const standMaterial = paperMaterial(base, gain, grown.height, lookSettings.stand.reflect);
+    scene.add(new THREE.Mesh(stand.geometry, standMaterial));
+    disposables.push(stand.geometry, standMaterial);
+    triangles += stand.triangles;
   }
 
   const target = new THREE.Vector3();
@@ -101,7 +293,7 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     standIns,
     fixedCamera: null,
     setTime() {
-      const c = api.fixedCamera ?? CAMERAS[of];
+      const c = api.fixedCamera ?? own ?? CAMERAS[of];
       camera.position.set(...c.position);
       target.set(...c.target);
       camera.fov = c.fov;
@@ -111,7 +303,7 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
       focus = c.focus ?? camera.position.distanceTo(target);
     },
     lens() {
-      return { aperture: (api.fixedCamera ?? CAMERAS[of]).aperture, focus };
+      return { aperture: (api.fixedCamera ?? own ?? CAMERAS[of]).aperture, focus };
     },
     dispose() {
       for (const d of disposables) d.dispose();
