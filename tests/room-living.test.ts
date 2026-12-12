@@ -564,6 +564,14 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
     expect(flame).not.toMatch(/random|Date|performance/);
     expect(flame).toContain('uTime');
+    // A sheet is gathered at its foot, swells to its whole breadth a quarter up, and fades to nothing before its
+    // own side: body and outer tongues alike, so no flame ends in a straight edge.
+    expect(roomSettings.living.flame.form).toEqual({ foot: 0.1, swell: 0.25, side: 0.2 });
+    expect(flame).toContain('float gather = mix(uForm.x, 1.0, smoothstep(0.0, uForm.y, y));');
+    expect(flame).toContain('float side = 1.0 - smoothstep(1.0 - uForm.z, 1.0, abs(x));');
+    expect(flame).toContain('float width = (1.0 - y) * (0.5 + 0.5 * n) * gather;');
+    expect(flame).toContain('float f = body * tongues * smoothstep(0.0, 0.06, y) * side;');
+    expect(flame).toContain('float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;');
   });
 
   it('stands the grate at the front of the firebox: the front log on the mouth\'s line, coals spilled before it', () => {
@@ -585,7 +593,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(set.grate.bed.to).toBeGreaterThan(1);
     expect(back + set.grate.bed.to * set.firebox.depth).toBeLessThan(slab.at[2] + slab.size[2] / 2 - 0.2);
     expect(livingText).toContain('if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;');
-    expect(set.flame.sheets.map((f) => f.before)).toEqual([0.825, 0.775, 1.185]);
+    expect(set.flame.sheets.map((f) => f.before)).toEqual([0.825, 0.775, 0.8125]);
     expect(set.flame.sheets[0]!.before * set.firebox.depth).toBeLessThan(farthest);
     // The bake's fire box stands with the flame's body, by the same move.
     expect(set.baked.fire).toEqual({ across: 0.4995, wide: 0.421, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 });
@@ -670,8 +678,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
         }
       }
     }
-    // The fire's light comes from the fire's own middle, and the flames that stand on the logs stand by it too;
-    // the small flame stays at the grate's far end.
+    // The fire's light comes from the fire's own middle, and the flames stand by it too: all three stand on the
+    // logs, the small one as a tongue of the same fire at the logs' right ends.
     const floor = ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
     expect((floor.uFireAt!.value as THREE.Vector3).x).toBeCloseTo(fireMid, 9);
     const flames: THREE.Mesh[] = [];
@@ -679,10 +687,31 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
       if (m && m.uniforms && m.uniforms.uReach) flames.push(o as THREE.Mesh);
     });
-    expect(set.flame.sheets.map((s) => s.onLogs)).toEqual([true, true, false]);
+    expect(set.flame.sheets.map((s) => s.onLogs)).toEqual([true, true, true]);
     flames.forEach((mesh, i) => {
       const s = set.flame.sheets[i]!;
       expect(mesh.position.x + plan.tree[0]).toBeCloseTo(from + s.across * (to - from) + (s.onLogs ? set.fireOffMiddle : 0), 9);
+    });
+    // With the lamps out the fire is one low flame: each sheet keeps the low share of its height and the low share
+    // of its breadth, and stands that same share of its distance from the fire's middle. Back at evening every
+    // sheet is where the settings have it.
+    expect(set.flame.low).toBe(0.8);
+    expect(set.flame.lowWide).toBe(0.25);
+    room.setLamps(0.62);
+    const high = flames.map((mesh) => mesh.scale.y);
+    room.setLamps(0);
+    flames.forEach((mesh, i) => {
+      const s = set.flame.sheets[i]!;
+      const off = from + s.across * (to - from) + set.fireOffMiddle - fireMid;
+      expect(mesh.position.x + plan.tree[0]).toBeCloseTo(fireMid + off * set.flame.lowWide, 9);
+      expect(mesh.scale.x).toBeCloseTo(s.wide * (to - from) * set.flame.lowWide, 9);
+      expect(mesh.scale.y).toBeCloseTo(high[i]! * set.flame.low, 9);
+    });
+    room.setLamps(0.62);
+    flames.forEach((mesh, i) => {
+      const s = set.flame.sheets[i]!;
+      expect(mesh.position.x + plan.tree[0]).toBeCloseTo(from + s.across * (to - from) + set.fireOffMiddle, 9);
+      expect(mesh.scale.x).toBeCloseTo(s.wide * (to - from), 9);
     });
     expect(mid).toBeCloseTo(mouth.at[0], 9);
     expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');

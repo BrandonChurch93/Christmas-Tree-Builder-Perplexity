@@ -379,6 +379,12 @@ export const roomSettings = {
        * climbs (the same share; the sway changes with the height, so a tongue curls), and how much sooner than the
        * body's points the tongues part from one another (a share of the sheet's height). */
       lean: { out: 0.35, sway: 0.5, part: 0.12 },
+      /** A sheet's outline: gathered at its foot and swelling over the wood. The share of its full breadth it has at
+       * its foot, the share of its height at which it has all of it, and the share of its half breadth over which it
+       * fades to nothing toward its own side. Read off the approved lit picture at full size: the white body is a
+       * sixth as broad one step over its foot as where it is broadest, at 0.35 of the mouth's height, which is a
+       * quarter up a tall sheet. */
+      form: { foot: 0.1, swell: 0.25, side: 0.2 },
       /** No tongue reaches the firebox's head: the highest may end so far under it (a share of the mouth's height;
        * the approved lit picture's highest tongue ends 0.15 under), and a tongue fades to its point over so much
        * of its sheet's height. */
@@ -390,16 +396,23 @@ export const roomSettings = {
        * its turn. Read off the approved lit picture at full size: the white body of the fire is 0.43 of the mouth
        * wide and 0.52 of it high, its top 0.35 of the height under the head and its foot 0.13 over the slab, and
        * the tongues reach to about a sixth under the head. A sheet's white body is near 0.45 of the sheet wide and
-       * its lower half high, so the sheets are larger than the body they make. */
+       * its lower half high, so the sheets are larger than the body they make. The two tall sheets overlap, so
+       * their bodies read as one whose middle stands within 0.03 m of the fire's own middle. The third is a tongue
+       * of the same fire at the logs' right ends, its foot under the logs' top, where the picture's licks up
+       * between them; all three stand on the logs and move with the fire. */
       sheets: [
-        { wide: 0.54, high: 1.15, across: 0.4, foot: 0.12, before: 0.825, turn: 0, onLogs: true },
+        { wide: 0.54, high: 1.15, across: 0.44, foot: 0.12, before: 0.825, turn: 0, onLogs: true },
         { wide: 0.46, high: 0.95, across: 0.57, foot: 0.12, before: 0.775, turn: 0.35, onLogs: true },
-        { wide: 0.22, high: 0.36, across: 0.6, foot: 0.08, before: 1.185, turn: -0.3, onLogs: false },
+        { wide: 0.16, high: 0.36, across: 0.79, foot: 0.18, before: 0.8125, turn: -0.3, onLogs: true },
       ],
       /** The flame's size at the evening setting of the lamps and above, and with the lamps out, as a share of the
-       * sheets' size above. A flame does not grow when the lamps are turned up past evening. */
+       * sheets' size above. A flame does not grow when the lamps are turned up past evening. lowWide: the share of
+       * its evening breadth a sheet keeps with the lamps out, on the same line as its height. The approved lights
+       * out picture has one slim flame whose top stands at half the mouth's height: about four fifths as high as
+       * the lit body from the same foot, and a sixth to three tenths as broad. */
       evening: 1,
-      low: 0.5,
+      low: 0.8,
+      lowWide: 0.25,
       /** What the flame keeps of its own brightness with the lamps out, on top of the fire's low share: a low fire
        * is small, not dim. The approved lights out picture has a small flame with a white heart. From the evening
        * setting upward nothing is added. */

@@ -548,23 +548,28 @@ varying vec2 vUv;
 uniform float uTime, uFlame, uBright, uSeed;
 uniform vec3 uCore, uEdge;
 uniform vec4 uThin;
-uniform vec3 uLean;
+uniform vec3 uLean, uForm;
 uniform vec2 uReach;
 ${NOISE}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
   float y = vUv.y;
+  // A flame rises out of the wood gathered and swells over it: at its foot a sheet has uForm.x of its breadth, at
+  // the share uForm.y of its height all of it. Toward its own side a sheet fades to nothing over the share uForm.z
+  // of its half breadth, so no flame ends in a straight edge.
+  float gather = mix(uForm.x, 1.0, smoothstep(0.0, uForm.y, y));
+  float side = 1.0 - smoothstep(1.0 - uForm.z, 1.0, abs(x));
   // Each sheet reads its own place in the noise, so no two tongues are alike.
   float n = fbm(vec2(x * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2 = vnoise(vec2(x * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
-  // The flame narrows as it rises and leans by the noise; tongues break its top.
-  float width = (1.0 - y) * (0.5 + 0.5 * n);
+  // Over the swell the flame narrows as it rises and leans by the noise; tongues break its top.
+  float width = (1.0 - y) * (0.5 + 0.5 * n) * gather;
   float body = smoothstep(0.0, 0.3, width - abs(x + 0.3 * (n2 - 0.5) * y));
   float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * 0.95 + 0.3);
   // Above its lower third the flame is cut into points by a finer noise that rises with it.
   float comb = vnoise(vec2(x * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
   tongues *= smoothstep(-0.12, 0.12, comb - (y - 0.3) * 1.3);
-  float f = body * tongues * smoothstep(0.0, 0.06, y);
+  float f = body * tongues * smoothstep(0.0, 0.06, y) * side;
   // The outer tongues: the same flame drawn wider and taller, thin enough to see the brick through. uThin holds
   // how much wider, how strong, how much taller (a share under 1 stretches it up) and what the body's own rim keeps.
   float yo = y * uThin.z;
@@ -575,9 +580,9 @@ void main() {
   float nl = fbm(vec2(xl * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2l = vnoise(vec2(xl * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
   float combl = vnoise(vec2(xl * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
-  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
+  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * gather * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
   float tonguesOut = smoothstep(0.3, 0.7, nl + 0.35 * n2l - yo * 0.95 + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - 0.3 + uLean.z) * 1.3);
-  float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y);
+  float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;
   // No tongue reaches the firebox's head: each ends in a point at or under the sheet's height uReach.x, sooner
   // where its comb is low, fading over uReach.y, so the flame's top is ragged and never cut flat.
   veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);
@@ -1444,7 +1449,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // fire is small and not dim.
   const flameGlow = { value: 1 };
   // The flame's sheets, each with its size and where its foot stands: they grow and sink with the lamps.
-  const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number }[] = [];
+  const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number; mid: number; off: number }[] = [];
   for (const b of plan.boxes) {
     const lo = [b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[2] - b.size[2] / 2];
     const hi = [b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, b.at[2] + b.size[2] / 2];
@@ -1550,7 +1555,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) } },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) } },
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
@@ -1560,9 +1565,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const wide = s.wide * across;
         const high = s.high * tall;
         const foot = slabTop + s.foot * tall;
-        const mesh = add(g, sheet, flame, [wide, high, 1], [fb.from + s.across * across + (s.onLogs ? set.fireOffMiddle : 0), foot + high / 2, fb.back + s.before * fb.depth]);
+        const at = fb.from + s.across * across + (s.onLogs ? set.fireOffMiddle : 0);
+        const mesh = add(g, sheet, flame, [wide, high, 1], [at, foot + high / 2, fb.back + s.before * fb.depth]);
         mesh.rotation.y = s.turn;
-        flameSheets.push({ mesh, wide, high, foot });
+        // How far the sheet stands from the fire's own middle, and where that middle is in the sheet's own measure.
+        flameSheets.push({ mesh, wide, high, foot, mid: mesh.position.x - (at - fireMid), off: at - fireMid });
       });
       flames = g;
     } else if (b.name === 'armchair') {
@@ -1738,8 +1745,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const k = set.flame.low + (set.flame.evening - set.flame.low) * lampsOn(lamps.value);
     flameSize.value = k;
     flameGlow.value = fire.value + (fireOn ? set.flame.lowGlow * (1 - lampsOn(lamps.value)) : 0);
+    // A low fire is slimmer than it is short: the breadth runs from its own low share to the whole on the same line,
+    // and the sheets draw together toward the fire's middle by the same share, so the low fire is one flame.
+    const broad = set.flame.lowWide + (1 - set.flame.lowWide) * lampsOn(lamps.value);
     for (const f of flameSheets) {
-      f.mesh.scale.set(f.wide * (0.5 + 0.5 * k), f.high * k, 1);
+      f.mesh.scale.set(f.wide * broad, f.high * k, 1);
+      f.mesh.position.x = f.mid + f.off * broad;
       f.mesh.position.y = f.foot + (f.high * k) / 2;
     }
   };
