@@ -444,7 +444,7 @@ void main() {
 const FLAME = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
-uniform float uTime, uFire, uBright, uSeed;
+uniform float uTime, uFlame, uBright, uSeed;
 uniform vec3 uCore, uEdge;
 ${NOISE}
 void main() {
@@ -462,7 +462,7 @@ void main() {
   tongues *= smoothstep(-0.12, 0.12, comb - (y - 0.3) * 1.3);
   float f = body * tongues * smoothstep(0.0, 0.06, y);
   vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - 0.55 * y)));
-  gl_FragColor = vec4(c * f * uBright * uFire, 1.0);
+  gl_FragColor = vec4(c * f * uBright * uFlame, 1.0);
 }
 `;
 
@@ -1204,6 +1204,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
 
   // The things of the plan. The hearth is stone round a brick firebox; the armchair and the rug keep plain shapes for now.
   let flames: THREE.Group | null = null;
+  // How bright the flame itself is drawn: the fire's own share, and with the lamps down a share more, since a low
+  // fire is small and not dim.
+  const flameGlow = { value: 1 };
   // The flame's sheets, each with its size and where its foot stands: they grow and sink with the lamps.
   const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number }[] = [];
   for (const b of plan.boxes) {
@@ -1290,7 +1293,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFire: fire, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
@@ -1474,6 +1477,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fireLow = set.layers.fire.lowWithLampsOut;
   const sizeFlames = (): void => {
     const k = set.flame.low + (set.flame.evening - set.flame.low) * lampsOn(lamps.value);
+    flameGlow.value = fire.value + (fireOn ? set.flame.lowGlow * (1 - lampsOn(lamps.value)) : 0);
     for (const f of flameSheets) {
       f.mesh.scale.set(f.wide * (0.5 + 0.5 * k), f.high * k, 1);
       f.mesh.position.y = f.foot + (f.high * k) / 2;

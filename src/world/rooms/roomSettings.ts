@@ -321,6 +321,10 @@ export const roomSettings = {
        * sheets' size above. A flame does not grow when the lamps are turned up past evening. */
       evening: 1,
       low: 0.5,
+      /** What the flame keeps of its own brightness with the lamps out, on top of the fire's low share: a low fire
+       * is small, not dim. The approved lights out picture has a small flame with a white heart. From the evening
+       * setting upward nothing is added. */
+      lowGlow: 0.22,
     },
     /**
      * The mantel's candles, stand-ins: a strength of 0 is no candles. Where they stand along the mantel (0 its left
