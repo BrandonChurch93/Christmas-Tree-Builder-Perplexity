@@ -24,8 +24,8 @@ interface StudyCamera {
 
 /** The camera of each study: where it stands, what it looks at, its lens. */
 const CAMERAS: Record<StudyOf, StudyCamera> = {
-  // As T1c is framed: the picture is about nine needle lengths wide, the stem comes in from the left.
-  spray: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
+  // At the scale of T1c: the picture is about fourteen needle lengths wide, as T1c is by its own needles.
+  spray: { position: [-0.045, 0.34, 0.08], target: [-0.045, 0, -0.004], fov: 30, aperture: 0 },
   far: { position: [-0.045, 0.17, 0.04], target: [-0.045, 0, -0.002], fov: 30, aperture: 0 },
   // As T1 is framed: the tip of the leader and the lowest needles stand about where T1's do.
   tree: { position: [0, 1.04, 4.35], target: [0, 0.856, 0], fov: 30, aperture: 0 },
