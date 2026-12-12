@@ -245,8 +245,10 @@ function onBranch(from: Vec, out: Vec, reach: number, rise: number, sag: number,
  * A limb that forks at the year's nodes. Its own axis follows the limb's line from node to node; at each node two
  * side shoots leave in the limb's flat plane, and each of them forks in its turn while its shoots stay long enough.
  */
-function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullable<SpeciesRule['forks']>, at: (s: number) => Vec, length: number, thick: number): void {
-  const years = Math.max(forks.years[0]!, Math.min(forks.years[1]!, Math.round(length / forks.year)));
+function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullable<SpeciesRule['forks']>, at: (s: number) => Vec, length: number, thick: number, age = Infinity): void {
+  // A limb is as many years long as its length asks, and never older than the whorl it grew in: the top whorl is
+  // one year's shoots, the next has forked once, the next twice, and so down into the crown.
+  const years = Math.max(1, Math.min(age, Math.max(forks.years[0]!, Math.min(forks.years[1]!, Math.round(length / forks.year)))));
   const places = rule.hangAlong ?? 1;
   // One year's growth: a straight shoot with its needles, and something can hang under it.
   // Older growth has shed its needles and is bare wood, as inside a fir's crown.
@@ -312,6 +314,7 @@ function growBranch(
   depth: 0 | 1,
   shoot = false,
   drop = 0,
+  age = Infinity,
 ): void {
   const straight = rule.sides === 0;
   const sag = depth === 0 ? rule.sag : rule.sag * 0.5;
@@ -325,7 +328,7 @@ function growBranch(
   const length = exact.hypot(reach, rise);
   if (depth === 0) lists.limbNow += 1;
   if (depth === 0 && rule.forks && !shoot) {
-    growForked(lists, rng, rule, rule.forks, at, length, thick);
+    growForked(lists, rng, rule, rule.forks, at, length, thick, age);
     return;
   }
   const parts = straight ? 1 : depth === 0 ? (rule.parts ?? 4) : rule.parts ? 3 : 2;
@@ -519,7 +522,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       // A limb that bends ends where a straight one would, less its fall to the skirt's edge, and leaves the trunk steeper.
       const own = hang && bend > 0 ? 1 + hang.stray * rng.range(-1, 1) : 1;
       const sink = fall * bend * own;
-      const whole = rule.forks !== undefined && !(rule.shootsAbove !== undefined && y > rule.shootsAbove * height);
+      const whole = rule.forks !== undefined;
       let tipReach = outline(y, whole);
       for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + exact.tan(lift) * tipReach - sink, whole);
       tipReach *= 1 + rule.jitter * (rule.reachJitter ? rng.range(rule.reachJitter[0], rule.reachJitter[1]) : rng.range(-0.12, 0.08));
@@ -536,7 +539,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       const thick = lerp(0.011, 0.004, t) * (known === 'aluminum' ? 0.35 : 1);
       // A hanging limb's tip turns up only a little.
       const limbRule: SpeciesRule = rule.skirtEdge !== undefined && hangs > 0 ? { ...rule, upturn: rule.upturn * (1 - hangs) } : bend > 0 ? { ...rule, upturn: rule.upturn * (1 - 0.3 * bend) } : rule;
-      growBranch(lists, rng, limbRule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0, rule.shootsAbove !== undefined && y > rule.shootsAbove * height, drop);
+      growBranch(lists, rng, limbRule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0, !rule.forks && rule.shootsAbove !== undefined && y > rule.shootsAbove * height, drop, tiers - k);
     }
     // Shorter branches between this whorl and the next, as a fir grows them.
     if (rule.between && k < tiers - 1 && t < (rule.betweenBelow ?? 2)) {
@@ -545,14 +548,14 @@ export function growTree(species: string, heightFt: number, seed: number, forked
         const angle = rng.range(0, Math.PI * 2);
         const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
         const sink = fall * bend;
-        const whole = rule.forks !== undefined && !(rule.shootsAbove !== undefined && yb > rule.shootsAbove * height);
+        const whole = rule.forks !== undefined;
         let tipReach = outline(yb, whole);
         for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yb + exact.tan(lift) * tipReach - sink, whole);
         tipReach *= (rule.betweenReach ?? 0.6) * (1 + rule.jitter * rng.range(-0.25, 0.25));
         // A limb between whorls bends as the whorl under it does.
         const leave = hang && bend > 0 ? lift + hang.leave * bend * RAD : lift;
         const bow = hang && bend > 0 ? (exact.tan(leave) - exact.tan(lift)) * tipReach + sink : 0;
-        growBranch(lists, rng, rule, add([0, yb, 0], out, trunk * 0.5), out, tipReach, exact.tan(leave) * tipReach, lerp(0.007, 0.003, t), 0, rule.shootsAbove !== undefined && yb > rule.shootsAbove * height, bow);
+        growBranch(lists, rng, rule, add([0, yb, 0], out, trunk * 0.5), out, tipReach, exact.tan(leave) * tipReach, lerp(0.007, 0.003, t), 0, !rule.forks && rule.shootsAbove !== undefined && yb > rule.shootsAbove * height, bow, Math.max(1, tiers - 1 - k));
       }
     }
   }
