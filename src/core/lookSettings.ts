@@ -339,7 +339,7 @@ export const lookSettings = {
      * box blocks, how many boxes a line skips before it counts twigs (a twig does not shade itself), and the
      * blocking past which a line is taken as dark.
      */
-    shade: { cell: 0.05, block: 20, clear: 1, deep: 6 },
+    shade: { cell: 0.05, block: 10, clear: 1, deep: 6 },
     /**
      * The shade by depth into the crown, on top of the crown's own shadow: the light left on a twig deep inside,
      * and between how many metres in from the outline at its height it falls to that. It makes the hollows
