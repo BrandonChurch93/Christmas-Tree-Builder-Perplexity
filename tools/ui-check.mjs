@@ -1102,13 +1102,13 @@ async function captionSeen(page, config) {
       if (found.mark.lines !== 8) struck.push(`${size}, ${frame}: ${found.mark.lines} lines of corner marks read, 8 wanted`);
       else if (found.mark.struck.length) struck.push(`${size}, ${frame}: a mark's line at ${found.mark.struck.join(' and ')} runs through the words (${found.says})`);
       // Where a mark would run through the words at the approved place the name stands inside the guide, as in the other frames.
-      if (shown && found.capAt === 'guide') {
-        moved.push(`${size} ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place`);
-        if (!found.inGuide) why.push('moved clear of a mark and outside the guide');
-      } else if (shown) {
+      if (shown && found.capAt === 'guide') moved.push(`${size} ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place, at the ${found.where}`);
+      else if (shown) {
         if (!found.approvedPlace) away.push(`${size}, ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place, at the ${found.where} (${found.says})`);
         else away.note = `${away.note ?? ''}${size} ${frame}: ${found.off[0]}, ${found.off[1]} px off. `;
-      } else if (!found.inGuide) why.push('outside the guide');
+      }
+      // One rule for every window and every frame: the name and its line lie inside the guide.
+      if (!found.inGuide) why.push('outside the guide');
       if (found.onPoint) why.push(`over ${found.onPoint} hang points`);
       if (found.onCone) why.push('over the crown');
       if (found.onBase) why.push('over the base');
@@ -1119,9 +1119,9 @@ async function captionSeen(page, config) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
-  check("photo mode: in the frame the approved pictures show at each of the five sizes the look's name stands at their place, within 8 px, or inside the guide where a corner mark would run through it there", away.length === 0 && read === 15, away.length ? away.join('; ') : `${away.note ?? ''}${moved.length ? `Inside the guide: ${moved.join('; ')}.` : 'None moved.'}`);
+  check("photo mode: in the frame the approved pictures show at each of the five sizes the look's name stands at their place, within 8 px, or inside the guide where the approved place lies outside it or a corner mark would run through it there", away.length === 0 && read === 15, away.length ? away.join('; ') : `${away.note ?? ''}${moved.length ? `Inside the guide: ${moved.join('; ')}.` : 'None moved.'}`);
   check("photo mode: no line of the guide's corner marks runs through the look's name or the line under it, at the five sizes and the three frames", struck.length === 0 && read === 15, struck.length ? struck.join('; ') : `${read} states read, 8 lines of marks each`);
-  check("photo mode: the look's name lies over neither the tree nor its base, and inside the guide in the frames the approved pictures do not show, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
+  check("photo mode: the look's name lies over neither the tree nor its base, and inside the guide, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
 }
 
 // No WebGL: the plain page shows. The page is loaded again with the browser refusing a WebGL2 context.

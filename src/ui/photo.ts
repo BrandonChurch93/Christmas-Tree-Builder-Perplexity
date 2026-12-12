@@ -56,3 +56,10 @@ export function crossed(words: readonly Box[], marks: readonly CornerMark[]): bo
   const lines = marks.flatMap(markLines);
   return words.some((w) => w.right > w.left && w.bottom > w.top && lines.some((l) => l.right > w.left && l.left < w.right && l.bottom > w.top && l.top < w.bottom));
 }
+
+/** True when every box of words lies inside the guide, give or take `slack` pixels. Words with no size are not counted. */
+export function insideGuide(words: readonly Box[], guide: PhotoRect, slack = 1): boolean {
+  return words
+    .filter((w) => w.right > w.left && w.bottom > w.top)
+    .every((w) => w.left >= guide.x - slack && w.right <= guide.x + guide.width + slack && w.top >= guide.y - slack && w.bottom <= guide.y + guide.height + slack);
+}
