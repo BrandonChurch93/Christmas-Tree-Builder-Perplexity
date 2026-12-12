@@ -114,6 +114,16 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   // back behind the flame can then be read as painted, the fire's light on them unchanged. A study switch, not a
   // setting: nothing in the app asks for it.
   const noFlame = process.argv.includes('--noflame');
+  // --nudge 0.00175 moves the lens of every view that has its own so many metres to its right, the target with it, so
+  // the whole picture slides by that much: two stills a part of a pixel apart show what crawls when the lens moves.
+  const nudge = Number(arg('nudge', '0'));
+  const sideways = (camera, by) => {
+    const f = camera.target.map((t, i) => t - camera.position[i]);
+    const r = [-f[2], 0, f[0]];
+    const l = Math.hypot(r[0], r[2]) || 1;
+    const move = (at) => [at[0] + (r[0] / l) * by, at[1], at[2] + (r[2] / l) * by];
+    return { ...camera, position: move(camera.position), target: move(camera.target) };
+  };
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
   const stale = staleDist();
@@ -124,8 +134,9 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const record = [];
   const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
   try {
-    for (const v of VIEWS) {
-      if (only && !only.includes(v.id)) continue;
+    for (const view of VIEWS) {
+      if (only && !only.includes(view.id)) continue;
+      const v = nudge && view.camera ? { ...view, camera: sideways(view.camera, nudge) } : view;
       const size = sized ? { width: sized[0], height: sized[1] } : { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
       // The room's baked light sheets load after the page opens: wait until none is still on its way.
       await cap.page.waitForFunction(() => !window.__CTB_ROOM_LIGHT || window.__CTB_ROOM_LIGHT.pending === 0, { timeout: 15000 }).catch(() => {});
