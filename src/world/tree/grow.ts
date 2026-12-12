@@ -123,13 +123,14 @@ export interface SpeciesRule {
    * limbs between two whorls stand; foot makes the lowest limbs longer and slants them down: below which share of the
    * crown, by what share longer and by how many degrees, most at the lowest whorl, and edge is the share of the
    * tree's height the deepest limb's own line reaches; few is the power by which only a few limbs dip far; sway is the share of the limbs' unlike rise the foot keeps.
+   * topWhorl is the top whorl: the length of its shoots as a share of the tree's height, and between which two angles they rise, in degrees.
    * liftMost is the steepest a limb may rise, in degrees.
    * whorlSpread is the share of the gap between two whorls by which a limb of a whorl may stand above or below it.
    * hangWithin is the share of the crown's reach at its height beyond which no hang point is offered;
    * hangAbove is the share of the tree's height below which none is, so no ball hangs under the crown.
    * betweenTop is the share of the limbs between two whorls that the top of the tree keeps.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number }; betweenTop: number; hangWithin: number; hangAbove: number; whorlSpread: number; liftMost: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number }; betweenTop: number; hangWithin: number; hangAbove: number; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] } };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -563,6 +564,11 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yl + exact.tan(lift) * tipReach - sink, whole);
       if (rule.forks) tipReach *= (1 + rng.range(rule.forks.reach[0]!, rule.forks.reach[1]!)) * (1 + rule.forks.foot.longer * foot);
       else tipReach *= 1 + rule.jitter * (rule.reachJitter ? rng.range(rule.reachJitter[0], rule.reachJitter[1]) : rng.range(-0.12, 0.08));
+      // The top whorl of a forked tree is a ring of long shoots that stand up round the leader, with air between them.
+      if (rule.forks && k === tiers - 1) {
+        lift = Math.min(Math.max(lift, rule.forks.topWhorl.lift[0]! * RAD), rule.forks.topWhorl.lift[1]! * RAD);
+        tipReach = Math.max(tipReach, rule.forks.topWhorl.shoot * height * exact.cos(lift));
+      }
       if (rule.droop && hangs > 0) tipReach *= 1 - rule.droop[2] * hangs * rng.range(0, 1);
       // A hanging limb sweeps down to the skirt's edge and no lower, and its tip does not turn up again.
       if (rule.skirtEdge !== undefined && hangs > 0) lift = Math.max(lift, exact.atan2(rule.skirtEdge * height - y, tipReach));
