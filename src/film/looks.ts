@@ -101,6 +101,13 @@ export interface LookFx {
   starBurst: number;
   /** S09, the turn of the star's rays in radians, by the film's own seconds (the draft's `0.26 + t * 0.22`). */
   starTurn: number;
+  /** S07, the share of the ornaments that land with a sparkle, 0 to 1 (the draft's `fx.pops`). */
+  pops: number;
+  /**
+   * S07, the sparkle on the ornaments that landed last: 1 as they land, falling to 0 (the draft's `1 - tau / 0.36`).
+   * A group that landed a step earlier has the same line, read that step later.
+   */
+  pop: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -124,6 +131,13 @@ export const BURST = { strength: 0.6, rate: 2.3, pulse: 0.14, strong: 0.55, weak
  * `turnRate` radians a second of the film.
  */
 export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, turn: 0.26, turnRate: 0.22 } as const;
+
+/**
+ * The sparkle an ornament lands with, S07, as the approved draft has it (film.js, case 'S07' and the line of
+ * `fx.pops`): `share` of the ornaments sparkle, each for `seconds` from the moment it lands, the sparkle falling in a
+ * straight line from 1 to 0.
+ */
+export const POPS = { share: 1, seconds: 0.36 } as const;
 
 /** How fast the photo's white flash dies away, a second: the approved Film Draft 02's own rate (its film.js). */
 export const PHOTO_FLASH_RATE = 9;
@@ -228,7 +242,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -296,6 +310,15 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       const landed = ageOf(1) >= 0 ? first + Math.min(second, Math.floor(ageOf(1) / (beat / 4) + 1e-6) + 1) : Math.min(first, Math.floor(Math.max(0, ageOf(0)) / (beat / 2) + 1e-6) + 1);
       look.ornaments = ageOf(2) >= 0 ? 1 : clamp01(landed / (first + second + 1));
       look.lift = 0.15 * decay(ageOf(1) >= 0 ? ageOf(1) % (beat / 4) : Math.max(0, ageOf(0)) % (beat / 2), 12);
+      // The sparkle of landing (POPS): the seconds since the last group landed, on the same grid as `landed`. The
+      // last group lands on the third cue and nothing lands after it.
+      if (ageOf(0) >= 0) {
+        const step = ageOf(1) >= 0 ? beat / 4 : beat / 2;
+        const onGrid = ageOf(1) >= 0 ? ageOf(1) : ageOf(0);
+        const since = ageOf(2) >= 0 ? ageOf(2) : Math.max(0, onGrid - Math.floor(onGrid / step + 1e-6) * step);
+        look.fx.pops = POPS.share;
+        look.fx.pop = Math.max(0, 1 - since / POPS.seconds);
+      }
       break;
     }
     case 'S08':

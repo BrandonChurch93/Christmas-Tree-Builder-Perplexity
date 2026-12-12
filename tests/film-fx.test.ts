@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BURST, STAR_RAYS, filmLookAt } from '../src/film/looks';
+import { BURST, POPS, STAR_RAYS, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -133,6 +133,70 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
     // The burst only dies away, and the star is on the tree on every frame that has rays.
     for (let f = lit + 1; f < s09.endFrame; f += 1) expect(lookAt(f).fx.starBurst, `frame ${f}`).toBeLessThan(lookAt(f - 1).fx.starBurst);
     for (let f = s09.startFrame; f < s09.endFrame; f += 1) expect(lookAt(f).topper, `frame ${f}`).toBe(lookAt(f).fx.starBurst > 0);
+  });
+});
+
+describe('the sparkle an ornament lands with (S07)', () => {
+  const s07 = shot('S07');
+  // When the groups land, by the cut: one an eighth from the first cue to the second, one a sixteenth from the second
+  // to the third, and the last on the third (the Do lines of the three cues). In seconds of the film.
+  const [c0, c1, c2] = s07.cues.map((c) => c.frame / fps) as [number, number, number];
+  const landings = [
+    ...Array.from({ length: Math.round((c1 - c0) / (beat / 2)) }, (_, k) => c0 + (k * beat) / 2),
+    ...Array.from({ length: Math.round((c2 - c1) / (beat / 4)) }, (_, k) => c1 + (k * beat) / 4),
+    c2,
+  ];
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    expect(draftCase('S07')).toContain(`st.fx = { pops: ${POPS.share}, fire: 0.5 };`);
+    expect(draft).toContain(`if (fx.pops && tau < ${POPS.seconds}) { if (o.rnd < fx.pops) { const e = 1 - tau / ${POPS.seconds};`);
+    // The draft lands its ornaments on the same grid: eighths (0.25 s) from bar 11, sixteenths (0.125 s) from bar 12.
+    expect(draft).toContain('const T11 = tb(11), T12 = tb(12)');
+    expect(draft).toContain('const ornAppear = (o) => o.order < 24 ? T11 + Math.floor(o.order / 3) * 0.25 : T12 + Math.floor((o.order - 24) * 16 / 86) * 0.125;');
+    // Bars 11 and 12 start 40 and 44 beats in: 20 s and 22 s, the cut's first two cues.
+    expect([c0, c1]).toEqual([(11 - 1) * 4 * beat, (12 - 1) * 4 * beat]);
+    expect([beat / 2, beat / 4]).toEqual([0.25, 0.125]);
+    expect(s07.cues.map((c) => c.do)).toEqual(['Ornaments start popping on, one group per eighth', 'Pops double to sixteenths', 'Last ornaments land']);
+    // 8 groups an eighth apart, 14 a sixteenth apart, and the last: 23 landings, from 20 s to the third cue. That
+    // cue is written at 23.75 s, which is frame 712.5: the timeline gives it frame 712, and the last group lands there.
+    expect(landings.length).toBe(8 + 14 + 1);
+    expect(23.75 * fps).toBe(712.5);
+    expect(s07.cues[2]!.frame).toBe(712);
+    expect([landings[0], landings[landings.length - 1]]).toEqual([20, 712 / fps]);
+  });
+
+  it('has a value at every frame of the film: the draft\'s line from the last landing on every frame of S07, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      expect(Number.isFinite(fx.pops) && Number.isFinite(fx.pop), `frame ${f}`).toBe(true);
+      if (f >= s07.startFrame && f < s07.endFrame) {
+        const t = f / fps;
+        // The draft's `tau` for the ornaments that landed last, and its line: 1 - tau / 0.36, nothing after 0.36 s.
+        const tau = t - Math.max(...landings.filter((at) => at <= t + 1e-9));
+        expect(fx.pops, `frame ${f}`).toBe(1);
+        expect(fx.pop, `frame ${f}`).toBeCloseTo(tau < 0.36 ? 1 - tau / 0.36 : 0, 9);
+      } else {
+        expect([fx.pops, fx.pop], `frame ${f}`).toEqual([0, 0]);
+      }
+    }
+  });
+
+  it('sparkles whole on the frame a group lands, and a new group lands as often as the tree gains ornaments', () => {
+    // A landing that falls on a whole frame: the sparkle is 1 there. (An eighth is 7.5 frames, so every second one does.)
+    const whole = landings.filter((at) => Number.isInteger(Math.round(at * fps * 1e6) / 1e6));
+    expect(whole.length).toBeGreaterThan(4);
+    for (const at of whole) expect(lookAt(Math.round(at * fps)).fx.pop, `${at} s`).toBeCloseTo(1, 9);
+    // Between two frames the sparkle rises only when a group has landed, and then the tree shows more ornaments.
+    for (let f = s07.startFrame + 1; f < s07.endFrame; f += 1) {
+      const landed = landings.some((at) => at > (f - 1) / fps + 1e-9 && at <= f / fps + 1e-9);
+      expect(lookAt(f).fx.pop > lookAt(f - 1).fx.pop, `frame ${f}`).toBe(landed);
+      expect(lookAt(f).ornaments > lookAt(f - 1).ornaments, `frame ${f}`).toBe(landed);
+    }
+    // After the last landing nothing lands: the sparkle falls for 0.36 s, which is past the shot's last frame.
+    const last = Math.round(landings[landings.length - 1]! * fps);
+    expect(last).toBe(s07.cues[2]!.frame);
+    for (let f = last + 1; f < s07.endFrame; f += 1) expect(lookAt(f).fx.pop).toBeLessThan(lookAt(f - 1).fx.pop);
+    expect((s07.endFrame - last) / fps).toBeLessThan(0.36);
   });
 });
 
