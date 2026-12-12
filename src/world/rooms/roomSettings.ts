@@ -311,9 +311,9 @@ export const roomSettings = {
        * the tongues reach to about a sixth under the head. A sheet's white body is near 0.45 of the sheet wide and
        * its lower half high, so the sheets are larger than the body they make. */
       sheets: [
-        { wide: 0.6, high: 1.15, across: 0.4, foot: 0.12, before: 0.5, turn: 0 },
-        { wide: 0.52, high: 0.95, across: 0.58, foot: 0.12, before: 0.45, turn: 0.35 },
-        { wide: 0.34, high: 0.5, across: 0.5, foot: 0.08, before: 0.86, turn: -0.3 },
+        { wide: 0.54, high: 1.15, across: 0.4, foot: 0.12, before: 0.5, turn: 0 },
+        { wide: 0.46, high: 0.95, across: 0.57, foot: 0.12, before: 0.45, turn: 0.35 },
+        { wide: 0.22, high: 0.36, across: 0.6, foot: 0.08, before: 0.86, turn: -0.3 },
       ],
       /** The flame's size at the evening setting of the lamps and above, and with the lamps out, as a share of the
        * sheets' size above. A flame does not grow when the lamps are turned up past evening. */
@@ -344,6 +344,26 @@ export const roomSettings = {
      * over the beam's front at its middle, how far the tail hangs at the left end and at the right (the right one
      * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
     garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
+    /**
+     * The grate, the logs and the ember bed in the firebox, by the plan's firebox. grate: how wide of the firebox's
+     * width, how high its bars stand over the slab (metres). logs: for each, its middle across the grate (share of
+     * the grate's width from its middle), its height over the bars, how far it lies before the firebox's back, its
+     * radius (all metres), its length as a share of the grate's width, and its turn. bed: how wide of the grate's
+     * width, from where to where before the back (shares of the firebox's depth), how thick (metres), how fine its
+     * coals are (to the metre), and how bright they glow. Read off the approved lit picture: the logs span a little
+     * over half the mouth and their top stands a third of the mouth's height over the slab, with a bed of coals
+     * under the grate that reaches before it.
+     */
+    grate: {
+      wide: 0.62,
+      up: 0.055,
+      logs: [
+        [-0.04, 0.05, 0.13, 0.05, 0.92, -0.12],
+        [0.05, 0.045, 0.27, 0.045, 0.9, 0.16],
+        [-0.2, 0.126, 0.17, 0.036, 0.5, 0.5],
+      ] as [number, number, number, number, number, number][],
+      bed: { wide: 1.1, from: 0.1, to: 0.96, thick: 0.03, grain: 80, glow: 0.7 },
+    },
     /** The wood stack (stand-in): a log's radius, metres. */
     woodStack: { log: 0.05 },
   },

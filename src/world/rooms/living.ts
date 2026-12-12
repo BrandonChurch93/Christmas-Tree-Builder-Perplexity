@@ -26,7 +26,7 @@ export interface LivingRoom extends StandInRoom {
   drawCalls: number;
 }
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -80,6 +80,7 @@ uniform vec3 uLampCol[2];
 uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol, uWinBounce, uTreeAt, uTreeCol;
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
+uniform vec2 uBed;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickRoom, uSheen;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
@@ -211,6 +212,11 @@ void main() {
     float bark = fbm(uv * vec2(8.0, 60.0));
     albedo *= 0.5 + bark;
     glow = uEmber * smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) * uFire * (1.0 - smoothstep(-0.6, 0.3, n.y));
+  } else if (uKind == 17) {
+    // The ember bed: ash, and coals that glow through it where the noise runs high. They breathe slowly.
+    float coal = fbm((p.xz + p.y * vec2(0.37, 0.61)) * uBed.x);
+    albedo *= 0.6 + 0.8 * coal;
+    glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (0.75 + 0.25 * sin(uTime * 1.3 + coal * 12.0)) * uFire;
   } else if (uKind == 11) {
     // A book: its own colour, and gilt bands across its spine.
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
@@ -251,14 +257,14 @@ void main() {
   shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
   shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
   // The firebox stands in its own shadow: of the room's other light it takes a share only.
-  float inRoom = uKind == 3 ? uBrickRoom : 1.0;
+  float inRoom = (uKind == 3 || uKind == 17) ? uBrickRoom : 1.0;
   lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
   // Layer 2, the fire: it shines out of the firebox's mouth, and wavers.
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
-  float mouth = (uKind == 3 || uKind == 10) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
+  float mouth = (uKind == 3 || uKind == 10 || uKind == 17) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
   shine(uFireAt, uFireCol, 0.25, p, n, v, gloss, power, a, s);
-  if (uKind == 3) a *= uBrickFire;
+  if (uKind == 3 || uKind == 17) a *= uBrickFire;
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
@@ -451,6 +457,9 @@ void main() {
   float width = (1.0 - y) * (0.5 + 0.5 * n);
   float body = smoothstep(0.0, 0.3, width - abs(x + 0.3 * (n2 - 0.5) * y));
   float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * 0.95 + 0.3);
+  // Above its lower third the flame is cut into points by a finer noise that rises with it.
+  float comb = vnoise(vec2(x * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
+  tongues *= smoothstep(-0.12, 0.12, comb - (y - 0.3) * 1.3);
   float f = body * tongues * smoothstep(0.0, 0.06, y);
   vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - 0.55 * y)));
   gl_FragColor = vec4(c * f * uBright * uFire, 1.0);
@@ -665,6 +674,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uMortar: { value: v3(set.surfaces.mortar) },
     uRugBlue: { value: v3(set.surfaces.rugBlue) },
     uEmber: { value: v3(set.flame.ember) },
+    uBed: { value: new THREE.Vector2(set.grate.bed.grain, set.grate.bed.glow) },
     uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
@@ -709,7 +719,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour, knit: set.surfaces.knit,
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022],
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -1253,9 +1263,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const mid = fbMid;
       const z = fb.back;
       const y = slabTop;
-      // An iron grate: two rails on feet, and bars across them. The logs lie on it.
-      const wide = Math.min(0.62, (fb.to - fb.from) * 0.7);
-      const up = 0.07;
+      // An iron grate: two rails on feet, and bars across them. The logs lie on it. Its width is a share of the
+      // plan's firebox, so a move of the plan carries it.
+      const wide = (fb.to - fb.from) * set.grate.wide;
+      const up = set.grate.up;
       for (const at of [z + 0.1, z + 0.3]) span(g, 'darkPaint', [mid - wide / 2, y + up - 0.015, at - 0.01], [mid + wide / 2, y + up, at + 0.01]);
       for (let i = 0; i < 7; i++) {
         const x = mid - wide / 2 + (wide * (i + 0.5)) / 7;
@@ -1263,12 +1274,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of [z + 0.1, z + 0.3]) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
       const base = y + up + 0.012;
-      const logs: [number, number, number, number, number][] = [[mid - 0.03, base + 0.06, z + 0.14, 0.06, wide * 0.95], [mid + 0.04, base + 0.055, z + 0.27, 0.055, wide * 0.85], [mid, base + 0.16, z + 0.2, 0.05, wide * 0.75]];
-      for (const [x, y, z, r, len] of logs) {
-        const log = add(g, round, surface('log'), [r, len, r], [x, y, z]);
+      for (const [across, over, before, r, len, turn] of set.grate.logs) {
+        const log = add(g, round, surface('log'), [r, len * wide, r], [mid + across * wide, base + over, z + before]);
         log.rotation.z = Math.PI / 2;
-        log.rotation.y = (x - mid) * 4;
+        log.rotation.y = turn;
       }
+      // The ember bed lies on the firebox's floor under the grate and reaches before it.
+      const bed = set.grate.bed;
+      span(g, 'ember', [mid - (wide * bed.wide) / 2, y, z + bed.from * fb.depth], [mid + (wide * bed.wide) / 2, y + bed.thick, z + bed.to * fb.depth]);
     } else if (b.name === 'fire') {
       // The sheets stand in the plan's firebox by shares of it, so a move of the plan carries the fire.
       const across = fb.to - fb.from;
