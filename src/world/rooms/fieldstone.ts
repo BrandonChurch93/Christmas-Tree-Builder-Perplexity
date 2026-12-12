@@ -1,8 +1,9 @@
 // Fieldstone laid dry on a flat face, by rule: the outline of every stone. The face is shared out among scattered
 // middles, each stone taking what lies nearest its own (wider than tall), so the stones are of many sizes and shapes
 // and fit each other tight; each is then drawn in by half a joint and its corners are taken off.
-// With a coursed rule the face is laid as coursed rubble instead: squarer blocks in rough courses of unequal height,
-// the blocks of unequal width, a few standing two courses high, no upright joint over the one below it.
+// With a coursed rule the face is laid as rubble in rough courses instead: courses of unequal height, blocks of unequal
+// width, a few standing two courses high, no upright joint over the one below it; then every point where joints meet is
+// moved its own way, so the stones are irregular shapes of four to six sides that still fit each other tight.
 // Pure numbers: the room builds the relief from these outlines, and tools/room-stones.mjs measures them.
 import { hash01 } from '../../core/random';
 
@@ -28,10 +29,12 @@ export interface CourseRule {
   readonly height: readonly [number, number];
   /** The width of a block, metres: from and to. */
   readonly width: readonly [number, number];
-  /** The joint at its narrowest, metres: from and to. */
+  /** The width of the joint, metres: from and to. */
   readonly joint: readonly [number, number];
-  /** How far a block's edge wanders in from its line, metres: the joint widens by up to twice this. */
-  readonly rough: number;
+  /** How far a point where joints meet is moved from its place on the courses, metres, each way. */
+  readonly move: number;
+  /** How many pieces a rounded corner is drawn with. */
+  readonly arc: number;
   /** The share of the blocks that stand two courses high. */
   readonly tall: number;
 }
@@ -43,6 +46,8 @@ export interface Stone {
   readonly area: number;
   /** The number of the stone's middle on its grid: its own for the random choices made about it. */
   readonly id: number;
+  /** How many sides the stone has, where the rule counts them. */
+  readonly sides?: number;
 }
 
 /** What is left of a polygon on the side of a line where a * x + b * y is at most c. */
@@ -92,8 +97,11 @@ function finish(poly: P2[], seed: number, id: number, corner: number): Stone {
   return { outline: round, middle: [mx / round.length, my / round.length], area: polygonArea(round), id };
 }
 
-/** Coursed rubble on a face w wide and h high. */
-function layCoursed(w: number, h: number, seed: number, rule: StoneRule, c: CourseRule): Stone[] {
+/** A block of a course before it is fitted: its box and its own number. */
+interface Block { x0: number; x1: number; y0: number; y1: number; id: number }
+
+/** The blocks of coursed rubble on a face w wide and h high: courses of unequal height, blocks of unequal width. */
+function courseBlocks(w: number, h: number, seed: number, c: CourseRule): Block[] {
   // The courses: heights drawn one by one until the face is full, then stretched to fit it.
   const heights: number[] = [];
   let sum = 0;
@@ -105,14 +113,12 @@ function layCoursed(w: number, h: number, seed: number, rule: StoneRule, c: Cour
   const lines: number[] = [0];
   for (const t of heights) lines.push(lines[lines.length - 1]! + (t * h) / sum);
   const [w0, w1] = c.width;
-  const stones: Stone[] = [];
+  const blocks: Block[] = [];
   /** The blocks kept for the course above: where a two course block of this one stands. */
   let kept: [number, number][] = [];
   /** The upright joints of the course below. */
   let below: number[] = [];
   for (let j = 0; j < heights.length; j++) {
-    const y0 = lines[j]!;
-    const y1 = lines[j + 1]!;
     const free: [number, number][] = [];
     let x = 0;
     for (const k of kept) { if (k[0] - x > 1e-6) free.push([x, k[0]]); x = k[1]; }
@@ -127,47 +133,106 @@ function layCoursed(w: number, h: number, seed: number, rule: StoneRule, c: Cour
         const id = j * 1000 + n++;
         const u = hash01(seed, id, 52);
         // Many small blocks and a few long ones.
-        let wide = w0 + (w1 - w0) * (0.5 * u + 0.5 * u * u);
-        let to = at + wide;
+        let to = at + w0 + (w1 - w0) * (0.5 * u + 0.5 * u * u);
         // No upright joint over the one below it.
         if (below.some((q) => Math.abs(q - to) < 0.04)) to += 0.055;
         if (b - to < 0.9 * w0) to = b;
         if (to - at > 1.25 * w1) to = at + (b - at) / 2;
-        wide = to - at;
-        const tall: boolean = !lastTall && j + 1 < heights.length && wide < 0.5 * (w0 + w1) && hash01(seed, id, 53) < c.tall;
+        const tall: boolean = !lastTall && j + 1 < heights.length && to - at < 0.5 * (w0 + w1) && hash01(seed, id, 53) < c.tall;
         lastTall = tall;
         if (tall) keptNext.push([at, to]);
         if (to < w - 1e-6) cuts.push(to);
         if (at > 1e-6) cuts.push(at);
-        const top = tall ? lines[j + 2]! : y1;
-        // Drawn in by half a joint on every side, each side by its own, and the edge left to wander inward.
-        const r = (i: number): number => hash01(seed, id, 60 + i);
-        const half = (i: number): number => (c.joint[0] + (c.joint[1] - c.joint[0]) * r(i)) / 2;
-        const l = at + half(0), rt = to - half(1), bt = y0 + half(2), tp = top - half(3);
-        if (rt - l < 0.02 || tp - bt < 0.02) { at = to; continue; }
-        const g = (i: number): number => c.rough * r(i);
-        const poly: P2[] = [];
-        const edge = (p: P2, q: P2, inx: number, iny: number, i: number): void => {
-          poly.push(p);
-          const len = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]);
-          const parts = len > 0.3 ? 3 : len > 0.15 ? 2 : 1;
-          for (let k = 1; k < parts; k++) {
-            const f = (k + 0.4 * (r(i + k) - 0.5)) / parts;
-            const d = c.rough * r(i + 4 + k);
-            poly.push([p[0] + (q[0] - p[0]) * f + inx * d, p[1] + (q[1] - p[1]) * f + iny * d]);
-          }
-        };
-        const A: P2 = [l + g(4), bt + g(5)], B: P2 = [rt - g(6), bt + g(7)], C: P2 = [rt - g(8), tp - g(9)], D: P2 = [l + g(10), tp - g(11)];
-        edge(A, B, 0, 1, 12);
-        edge(B, C, -1, 0, 20);
-        edge(C, D, 0, -1, 28);
-        edge(D, A, 1, 0, 36);
-        stones.push(finish(poly, seed, id, rule.corner));
+        blocks.push({ x0: at, x1: to, y0: lines[j]!, y1: tall ? lines[j + 2]! : lines[j + 1]!, id });
         at = to;
       }
     }
     below = cuts;
     kept = keptNext;
+  }
+  return blocks;
+}
+
+/**
+ * Coursed rubble fitted tight. The blocks of the courses share their meeting points; every meeting point is moved its
+ * own way, so no two edges stay parallel and a block that another butts against gains a fifth or a sixth side. Each
+ * stone is then drawn in by half its joint and its corners are rounded.
+ */
+function layCoursed(w: number, h: number, seed: number, rule: StoneRule, c: CourseRule): Stone[] {
+  const blocks = courseBlocks(w, h, seed, c);
+  const eps = 1e-5;
+  const corners: P2[] = [];
+  for (const b of blocks) corners.push([b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]);
+  // A meeting point moves by the place it stands at, so every block that shares it sees it move alike. On the face's
+  // rim it slides along the rim only.
+  const moved = (p: P2): P2 => {
+    const key = Math.round(p[0] * 1000) * 7919 + Math.round(p[1] * 1000);
+    const dx = p[0] < eps || p[0] > w - eps ? 0 : c.move * (2 * hash01(seed, key, 71) - 1);
+    const dy = p[1] < eps || p[1] > h - eps ? 0 : c.move * (2 * hash01(seed, key, 72) - 1);
+    return [p[0] + dx, p[1] + dy];
+  };
+  const stones: Stone[] = [];
+  for (const b of blocks) {
+    // The block's own corners and every other block's corner that lies on its edges, counter clockwise.
+    const ring: P2[] = [];
+    const walk = (from: P2, to: P2): void => {
+      const along: P2[] = [from];
+      for (const q of corners) {
+        const t = Math.abs(to[0] - from[0]) > eps ? (q[0] - from[0]) / (to[0] - from[0]) : (q[1] - from[1]) / (to[1] - from[1]);
+        const off = Math.abs(to[0] - from[0]) > eps ? Math.abs(q[1] - from[1]) : Math.abs(q[0] - from[0]);
+        if (off < eps && t > 1e-4 && t < 1 - 1e-4 && !along.some((a) => Math.abs(a[0] - q[0]) < eps && Math.abs(a[1] - q[1]) < eps)) along.push(q);
+      }
+      along.sort((p, q) => (p[0] - q[0]) * (to[0] - from[0]) + (p[1] - q[1]) * (to[1] - from[1]));
+      ring.push(...along);
+    };
+    walk([b.x0, b.y0], [b.x1, b.y0]);
+    walk([b.x1, b.y0], [b.x1, b.y1]);
+    walk([b.x1, b.y1], [b.x0, b.y1]);
+    walk([b.x0, b.y1], [b.x0, b.y0]);
+    const poly = ring.map(moved);
+    const N = poly.length;
+    // Drawn in by half a joint: every corner goes in along the mean of its two edges' inward normals.
+    const half = (c.joint[0] + (c.joint[1] - c.joint[0]) * hash01(seed, b.id, 60)) / 2;
+    const normalOf = (p: P2, q: P2): P2 => {
+      const dx = q[0] - p[0];
+      const dy = q[1] - p[1];
+      const l = Math.sqrt(dx * dx + dy * dy) || 1;
+      return [-dy / l, dx / l];
+    };
+    const inset: P2[] = [];
+    for (let i = 0; i < N; i++) {
+      const n1 = normalOf(poly[(i + N - 1) % N]!, poly[i]!);
+      const n2 = normalOf(poly[i]!, poly[(i + 1) % N]!);
+      const k = half / Math.max(0.35, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
+      inset.push([poly[i]![0] + (n1[0] + n2[0]) * k, poly[i]![1] + (n1[1] + n2[1]) * k]);
+    }
+    if (polygonArea(inset) < 0.0006) continue;
+    // The corners rounded: an arc from a little way back on one edge to a little way along the next.
+    const round: P2[] = [];
+    let sides = 0;
+    for (let i = 0; i < N; i++) {
+      const p = inset[i]!;
+      const a = inset[(i + N - 1) % N]!;
+      const q = inset[(i + 1) % N]!;
+      const la = Math.sqrt((a[0] - p[0]) * (a[0] - p[0]) + (a[1] - p[1]) * (a[1] - p[1]));
+      const lb = Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]));
+      if (la < 0.004 || lb < 0.004) { round.push(p); continue; }
+      const turn = ((p[0] - a[0]) * (q[0] - p[0]) + (p[1] - a[1]) * (q[1] - p[1])) / (la * lb);
+      // A point where the edge hardly turns is no corner.
+      if (turn > 0.985) { round.push(p); continue; }
+      sides += 1;
+      const t = Math.min(rule.corner * (0.6 + 0.8 * hash01(seed, b.id, 10 + i)), 0.45 * la, 0.45 * lb);
+      const from: P2 = [p[0] + ((a[0] - p[0]) / la) * t, p[1] + ((a[1] - p[1]) / la) * t];
+      const to: P2 = [p[0] + ((q[0] - p[0]) / lb) * t, p[1] + ((q[1] - p[1]) / lb) * t];
+      for (let k = 0; k <= c.arc; k++) {
+        const u = k / c.arc;
+        const e = 1 - u;
+        round.push([e * e * from[0] + 2 * e * u * p[0] + u * u * to[0], e * e * from[1] + 2 * e * u * p[1] + u * u * to[1]]);
+      }
+    }
+    let mx = 0, my = 0;
+    for (const p of round) { mx += p[0]; my += p[1]; }
+    stones.push({ outline: round, middle: [mx / round.length, my / round.length], area: polygonArea(round), id: b.id, sides });
   }
   return stones;
 }

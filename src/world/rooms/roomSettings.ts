@@ -59,6 +59,16 @@ export const roomSettings = {
       shade: [0.78, 0.44] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
       relief: 0.034,
+      /** A stone's own share of that: the least, and how much more the most. */
+      proud: [0.6, 0.8] as [number, number],
+      /** A wall stone's rough face: how far a bump rises or sinks (metres; 0 leaves the face flat), the size of a
+       * bump (metres), how many rings of points carry it, and how much a hollow darkens. */
+      rough: 0,
+      roughGrain: 0.065,
+      roughRings: 5,
+      roughShade: 0.12,
+      /** How strongly the fine grain of a stone's surface turns its normal. */
+      fine: 0.006,
       reliefFlat: 0.012,
       bulge: 0.1,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
