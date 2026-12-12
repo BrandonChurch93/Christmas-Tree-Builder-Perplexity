@@ -122,12 +122,12 @@ export interface SpeciesRule {
    * gap; roll how many degrees a limb's flat is turned about the limb; betweenAt between which two shares of the gap the
    * limbs between two whorls stand; foot makes the lowest limbs longer and slants them down: below which share of the
    * crown, by what share longer and by how many degrees, most at the lowest whorl, and edge is the share of the
-   * tree's height the deepest limb's own line reaches; few is the power by which only a few limbs dip far.
+   * tree's height the deepest limb's own line reaches; few is the power by which only a few limbs dip far; sway is the share of the limbs' unlike rise the foot keeps.
    * hangWithin is the share of the crown's reach at its height beyond which no hang point is offered;
    * hangAbove is the share of the tree's height below which none is, so no ball hangs under the crown.
    * betweenTop is the share of the limbs between two whorls that the top of the tree keeps.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number }; betweenTop: number; hangWithin: number; hangAbove: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number }; betweenTop: number; hangWithin: number; hangAbove: number };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -545,7 +545,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       // A limb of a forked tree leaves the trunk at its own angle, so a whorl is not a plate.
       // At the foot single limbs dip, each to its own depth: most a little, a few far, so the crown has no level lower edge.
       const dip = rule.forks ? exact.pow(rng.range(0, 1), rule.forks.foot.few) : 0;
-      if (rule.forks) lift = level + (rule.forks.liftSway * rng.range(-1, 1) - rule.forks.foot.down * foot * dip) * RAD;
+      if (rule.forks) lift = level + (rule.forks.liftSway * lerp(1, rule.forks.foot.sway, foot) * rng.range(-1, 1) - rule.forks.foot.down * foot * dip) * RAD;
       const lowY = rule.forks ? lerp((rule.skirtEdge ?? rule.skirt) * height, rule.forks.foot.edge * height, dip) : -Infinity;
       // The branch ends on the outline of the tree. Its tip is higher than its start by its rise, and the
       // outline is narrower up there, so the reach is found in a few passes.
