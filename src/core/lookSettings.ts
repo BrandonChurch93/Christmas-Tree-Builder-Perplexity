@@ -171,6 +171,8 @@ export const lookSettings = {
     needleThick: 0.0009,
     /** How wide a needle is along its length, as shares of its width: a narrow foot, parallel sides, a blunt tip. */
     needleShape: { foot: 0.42, tip: 0.36 },
+    /** Which way a needle's flat upper face looks before it is squared to the needle's own line: up, out from the shoot on the needle's side, along the shoot toward its tip. */
+    needleFace: [0.7, 0.45, 0.35],
     /** How far a needle is turned about its own length, either way; 0 is every flat top looking the same way. */
     twist: 0.4,
     /** How far a needle leans away from its shoot, at the shoot's base and at its tip. */

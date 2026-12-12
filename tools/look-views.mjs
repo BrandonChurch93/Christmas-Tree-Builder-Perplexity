@@ -167,6 +167,11 @@ export const FACE_VIEWS = [
   { id: 'faces-over10', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, 0.0521, 0.2954], [0, 0, 0], 24), note: 'one shoot from beside it, the lens 10 degrees over it' },
   { id: 'faces-m1', size: [1600, 893], study: 'tree.tall.only.faces', find: 'ball', sharp: true, note: 'the lens of m1 on the bare 7.5 ft tree' },
   { id: 'faces-above', size: [1600, 893], study: 'spray.only.faces', note: 'the spray from above, as T1c' },
+  // The two near and far pairs of the 6 ft crown, to tell whether a far shoot shows the faces its real needles show.
+  { id: 'faces-near-lit', size: [1600, 893], study: 'tree.only.faces', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: 'the lens of near-lit' },
+  { id: 'faces-far-lit', size: [448, 250], study: 'tree.only.faces', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: 'the lens of far-lit: every shoot a far shoot' },
+  { id: 'faces-near-mid', size: [1600, 893], study: 'tree.only.faces', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: 'the lens of near-mid' },
+  { id: 'faces-far-mid', size: [448, 250], study: 'tree.only.faces', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: 'the lens of far-mid: every shoot a far shoot' },
   { id: 'faces-tree', size: [896, 1200], study: 'tree.only.faces', note: 'the whole 6 ft tree at the lens of the tree view' },
   { id: 'faces-tree-tall', size: [896, 1200], study: 'tree.tall.only.faces', note: 'the whole 7.5 ft tree at the lens of the tree view' },
 ];

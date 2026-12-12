@@ -12,6 +12,7 @@
 // needles are counted too, and the crown's own shade is not.
 // npm run look:sides -- --needles [--spray] [--lens x,y,z --target x,y,z --fov 26 --aspect 1.79]
 // --spray reads the spray study's spray and its key; without it the 6 ft tree (or --feet) and the tree study's key.
+// --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
 // --drawn counts the same share off pictures, so a needle hidden behind another is not counted: the views of
 // npm run look:views -- --only faces draw the upper face red and the banded face blue with no lamp, and this reads
 // them. Each place counts by its blue over its red and blue; the edge of a needle against the ground counts by
@@ -49,7 +50,7 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1')) {
       return [img.width, img.height];
     }, `data:image/${type};base64,` + readFileSync(file).toString('base64'));
     if (process.argv.includes('--drawn')) {
-      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-above', 'faces-tree', 'faces-tree-tall'];
+      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-above', 'faces-near-lit', 'faces-far-lit', 'faces-near-mid', 'faces-far-mid', 'faces-tree', 'faces-tree-tall'];
       for (const id of ids) {
         const file = join(root, 'out', 'work', 'look', 'views', `${id}.png`);
         if (!existsSync(file)) { console.log(`drawn ${id}: not drawn (npm run look:views -- --only faces first)`); continue; }
@@ -113,6 +114,14 @@ await withModules(async (load) => {
   const curve = arg('curve', '');
   if (lift) lookSettings.fraser.limbForks.over.lift = lift.split(',').map(Number);
   if (curve) lookSettings.fraser.limbForks.over.liftCurve = Number(curve);
+  // --set name=value (more than once) sets a number or a list of the Fraser fir's settings for this run of the tool
+  // alone, to try the needles' stance by the count before any picture is drawn: --set twist=0 --set underFan=[-12,30]
+  const sets = process.argv.flatMap((w, i) => (w === '--set' ? [process.argv[i + 1] ?? ''] : []));
+  for (const one of sets) {
+    const [name, value] = one.split('=');
+    if (!(name in lookSettings.fraser)) { console.error(`look:sides: the Fraser fir has no setting ${name}`); process.exit(1); }
+    lookSettings.fraser[name] = JSON.parse(value);
+  }
   const spray = process.argv.includes('--spray');
   const lens = arg('lens', '') ? arg('lens', '').split(',').map(Number) : spray ? [...CAMERAS.spray.position] : CAMERAS.tree.position.map((v) => v * far);
   const halves = lookSettings.studyTreeKey.at;
@@ -200,7 +209,7 @@ await withModules(async (load) => {
       }
     });
     const share = (a, b) => (a / Math.max(1e-12, a + b)).toFixed(2);
-    console.log(`needles ${spray ? 'the spray of the spray study' : `${feet} ft tree`}: lens at ${lens.map((v) => v.toFixed(3)).join(' ')} looking at ${target.map((v) => v.toFixed(3)).join(' ')}, ${fov} degrees, ${sum.twigs} twigs in view; key at ${key.map((v) => v.toFixed(2)).join(' ')}`);
+    console.log(`needles ${sets.length ? `TRIAL ${sets.join(' ')} ` : ''}${spray ? 'the spray of the spray study' : `${feet} ft tree`}: lens at ${lens.map((v) => v.toFixed(3)).join(' ')} looking at ${target.map((v) => v.toFixed(3)).join(' ')}, ${fov} degrees, ${sum.twigs} twigs in view; key at ${key.map((v) => v.toFixed(2)).join(' ')}`);
     console.log(`needles banded face over all flat faces turned to the lens ${share(sum.lensUnder, sum.lensUpper)}; turned to the key ${share(sum.keyUnder, sum.keyUpper)}; of the banded faces the lens sees, lit by the key from the front ${(sum.both / Math.max(1e-12, sum.seen)).toFixed(2)}`);
     return;
   }
