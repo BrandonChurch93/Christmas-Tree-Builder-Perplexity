@@ -54,6 +54,7 @@ export const VIEWS = [
   // The lens read off S1e (the plan branch): it stands at the front left and looks into the corner where the tree stands.
   { id: 'corner', key: 'S1e', ...same('hero'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e' },
   { id: 'corner-out', key: 'S1-out', ...same('out'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e, lights out' },
+  { id: 'corner-bare', key: 'S1-bare', ...same('bare'), camera: withRoom(cam([-4.15, 1.03, 3.2], [0.272, 0.958, -0.856], 34.2)), note: 'the lens read off S1e, the tree bare and dark' },
   { id: 'hero', key: 'S1e', ...same('hero'), note: 'the hero wide, the first view of the scene' },
   { id: 'bare', key: 'S1-bare', ...same('bare'), note: 'the bare tree in the room' },
   { id: 'out', key: 'S1-out', ...same('out'), note: 'lights out' },
