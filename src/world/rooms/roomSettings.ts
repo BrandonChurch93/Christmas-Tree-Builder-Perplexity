@@ -67,6 +67,8 @@ export const roomSettings = {
       roughGrain: 0.065,
       roughRings: 5,
       roughShade: 0.12,
+      /** How sharp the step between two planes of a rough face is: 1 is a round bump, more is a cleft step. */
+      roughStep: 1,
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.006,
       reliefFlat: 0.012,
