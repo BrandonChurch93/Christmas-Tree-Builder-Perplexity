@@ -71,7 +71,7 @@ export const lookSettings = {
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
     limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.3, tilt: 0.25, between: 3, silver: 0.7, needles: 1, stem: [0.3, 0.2, 0.11] as Rgb, stemShows: 1 },
-    forked: false,
+    forked: true,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },
