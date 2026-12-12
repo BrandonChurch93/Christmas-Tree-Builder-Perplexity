@@ -481,7 +481,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   const known = species in SPECIES_RULES ? species : 'fraser';
   // The look switch chooses the Fraser fir's growth, here and nowhere else, so Node and the page grow the same tree.
   // A real Fraser fir's limbs fork at their nodes where that is asked for.
-  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
+  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, ...lookSettings.fraser.limbForks.over, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
   const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
   const rng = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
@@ -577,7 +577,8 @@ export function growTree(species: string, heightFt: number, seed: number, forked
         const whole = rule.forks !== undefined;
         let tipReach = outline(yb, whole);
         for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yb + exact.tan(lift) * tipReach - sink, whole);
-        tipReach *= (rule.betweenReach ?? 0.6) * (1 + rule.jitter * rng.range(-0.25, 0.25));
+        // On a forked tree a limb between two whorls reaches the outline as a whorl's limb does.
+        tipReach *= (rule.betweenReach ?? 0.6) * (1 + (rule.forks ? rng.range(rule.forks.reach[0]!, rule.forks.reach[1]!) : rule.jitter * rng.range(-0.25, 0.25)));
         // A limb between whorls bends as the whorl under it does.
         const leave = hang && bend > 0 ? lift + hang.leave * bend * RAD : lift;
         const bow = hang && bend > 0 ? (exact.tan(leave) - exact.tan(lift)) * tipReach + sink : 0;

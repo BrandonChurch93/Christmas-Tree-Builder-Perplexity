@@ -143,5 +143,7 @@ export function shadeAt(shade: CrownShade, x: number, y: number, z: number): { s
     sky += (w * shade.sky[i]!) / 255;
     for (let l = 0; l < 4; l += 1) lit[l]! += (w * shade.lit[i * 4 + l]!) / 255;
   }
-  return { sky, lit };
+  // Eight weights add up to one but for the last bit of a number: no share is over all.
+  for (let l = 0; l < 4; l += 1) lit[l] = Math.min(1, lit[l]!);
+  return { sky: Math.min(1, sky), lit };
 }
