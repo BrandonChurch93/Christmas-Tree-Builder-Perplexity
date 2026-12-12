@@ -88,7 +88,7 @@ describe('the film on the scene', () => {
     expect(sheet('dip')).toBeUndefined();
     expect(sheet('title')).toBeUndefined();
     b.setTime((marks.endCardFrame + 40) / fps);
-    expect(sheet('title')!.userData).toMatchObject({ standIn: true, title: config.film.endTitle });
+    expect(sheet('title')!.userData).toMatchObject({ standIn: true, kicker: config.name, title: config.film.endTitle, subLine: (shots as unknown as ShotsFile).shots.find((s) => s.code === 'S21')!.card!.subLine });
     expect(b.lamps).toBe(0);
     // A still's own camera, or no driver, shows the app's picture again.
     b.film = null;
@@ -99,9 +99,49 @@ describe('the film on the scene', () => {
     b.dispose();
   });
 
-  it('sizes the title as a share of the frame in the plane it stands in', () => {
-    const { width } = cardSize(40, 16 / 9, 0.3);
+  it('keeps the base and the gifts away from S01 through S10 and brings them on the first frame of S11, to stay', () => {
+    const codes = tl.shots.map((s) => s.code);
+    const before = codes.slice(0, codes.indexOf('S11'));
+    expect(before).toEqual(['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08', 'S09', 'S10']);
+    for (const s of tl.shots) {
+      const early = before.includes(s.code);
+      // The first frame, the middle and the last frame of every shot.
+      for (const f of [s.startFrame, s.startFrame + Math.floor(s.frames / 2), s.endFrame - 1]) {
+        const fr = driver(f / fps);
+        expect(fr.look.base, `${s.code} f${f}`).toBe(!early);
+        if (early) expect(fr.moment.base, `${s.code} f${f}`).toBeNull();
+        else expect(fr.moment.base, `${s.code} f${f}`).toBe(fr.design);
+      }
+    }
+    // The design of the drop does carry gifts, so the line above says something about them too.
+    const drop = driver(shot('S11').startFrame / fps);
+    expect(drop.design.gifts).toBeGreaterThan(0);
+    expect(driver((shot('S11').startFrame - 1) / fps).moment.base).toBeNull();
+  });
+
+  it('draws the tree of S01 to S10 in its stand with no base and no gifts, and the base and the gifts from S11 with no stand', () => {
+    const b = createBlockout(config, firstView(config.catalogue, config.defaults, config.seed));
+    b.film = driver;
+    const parts = (part: string): number => b.scene.children.filter((o) => o.userData.part === part).length;
+    for (const code of ['S02', 'S03', 'S07', 'S09']) {
+      const s = shot(code);
+      b.setTime((s.startFrame + Math.floor(s.frames / 2)) / fps);
+      expect([parts('stand'), parts('base'), parts('gifts')], code).toEqual([1, 0, 0]);
+    }
+    for (const code of ['S11', 'S12', 'S20']) {
+      const s = shot(code);
+      b.setTime((s.startFrame + Math.floor(s.frames / 2)) / fps);
+      expect([parts('stand'), parts('base'), parts('gifts')], code).toEqual([0, 1, 1]);
+    }
+    b.dispose();
+  });
+
+  it('sizes the end card as a share of the frame in the plane it stands in: the whole frame', () => {
+    const { width, height } = cardSize(40, 16 / 9, 0.3);
     expect(width).toBeCloseTo(2 * 0.3 * Math.tan((20 * Math.PI) / 180) * (16 / 9) * CARD_WIDTH, 12);
+    // The card fills the frame: as wide as the frame is in that plane, and as tall.
+    expect(CARD_WIDTH).toBe(1);
+    expect(height).toBeCloseTo(2 * 0.3 * Math.tan((20 * Math.PI) / 180), 12);
   });
 
   it('shows the cabin as the cut asks: the Winter White theme with its blue spruce and cool white strand, edited into the cabin with a dusting of snow and Twinkle', () => {
@@ -170,7 +210,7 @@ describe('the film on the scene', () => {
     expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
   });
 
-  it('puts the lens of S09 beside the skirt, with the star near the top of the frame and the tree filling it', () => {
+  it('puts the lens of S09 beside the stand, with the star near the top of the frame and the tree filling it', () => {
     const s09 = shot('S09');
     const fr = driver(s09.startFrame / fps);
     const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);

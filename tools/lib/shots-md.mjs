@@ -49,6 +49,7 @@ export function renderShotsMd(shots, film, lens) {
     lines.push(`- Framing: ${l.framing}`);
     lines.push(`- Focus: ${l.focus}`);
     lines.push(`- Shows: ${s.shows}`);
+    if (s.card?.subLine) lines.push(`- Line under the title: ${s.card.subLine}`);
     lines.push(`- Light: ${s.light}`);
     if (s.ui) lines.push(`- Interface: ${s.ui}.`);
     lines.push('- Cues:');

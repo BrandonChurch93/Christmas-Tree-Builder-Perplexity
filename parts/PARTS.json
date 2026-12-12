@@ -204,6 +204,18 @@
    "note": "Not drawn by the app: only its size is used, so a base can hide it. The real stand is ready in src/world/tree/stand.ts and is drawn in the tree study alone."
   },
   {
+   "id": "scene-bare-stand",
+   "name": "Stand under a bare stand-in tree",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/scenes/bareStand.ts"
+   ],
+   "standInHash": "10e4eb5abdc970db38517a43a2c40c93bd3832da416a0fb0fccc15b2c4bfb3ef",
+   "note": "A plain drum of the stand's kept size (0.24 m out, 0.10 m high) in the colour of Film Draft 02's stand, drawn by the scene under a tree with no base while the Fraser fir's look switch is off, so the trunk does not end bare on the floor. With the switch on the look's own stand is drawn there instead."
+  },
+  {
    "id": "micro-strand",
    "name": "Micro strand",
    "group": "micro-lights",
@@ -420,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "a9e5ad361fbca32dea533c38e217c9b208c8b9157097e31990b2d6c2f7172416",
+   "standInHash": "51bfe1b3fad699926efac057751ed88a22c5ba69e65e579f388db7c2d30a3e11",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1415,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "77acfcbdb7642490e906565e9cc1f7e8d4216c1bfd88b9a5f9e239f31cf7fcee",
+   "standInHash": "c77c767e696183a5e90c55388fd55719f6b03a9dcd924091276a83119c2fe133",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
@@ -1427,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "77f47140a791d43c16332ea5a665e37bb4a949cf058faa9bed10a5a4bc84246d",
+   "standInHash": "37f4c23fad8f3f0051ce21a66e76b8554d00f59d345e3dff11ae20a90482cc87",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {
@@ -1451,8 +1463,8 @@
    "files": [
     "src/scenes/endCard.ts"
    ],
-   "standInHash": "1aaad60f72387e07b5e026d0cdb0e650a0d16eb4af15470d365bed5d14c24d98",
-   "note": "The title is plain text on a sheet in the plane of focus, in a stand-in typeface."
+   "standInHash": "453894b733a61ef52e0c4124497923b0f682dbba364cf99a537d0e7a463937e2",
+   "note": "The card of Film Draft 02 over the whole frame in the plane of focus: dark ground, the small gold line, the title in the display face, the rule and the line under it. Not drawn yet: the soft lights behind the title, the glint through the words, the rule drawing itself in."
   },
   {
    "id": "film-loop",
