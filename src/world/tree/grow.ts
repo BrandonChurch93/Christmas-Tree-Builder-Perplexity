@@ -115,15 +115,22 @@ export interface SpeciesRule {
    * as shares of the shoot before; least the shortest shoot that still forks; up how much each new shoot turns up;
    * green how many years a shoot keeps its needles (older growth is bare wood); deep the most years a side shoot goes on;
    * spread how far a side shoot leaves the flat of its limb, up or down; tilt how much higher or lower a limb's tip ends than its whorl's, as a share of its length.
+   * leaderTip is the trunk's thickness at its tip as a share of its foot's; bud the length and the radius of the bud there, in metres.
    * cup is how far every side shoot rises above its limb's own line, so a limb seen end on is a shallow V and not a line.
    * reach is between which two shares a limb is shorter or longer than the outline asks; liftSway how many degrees a limb
    * leaves the trunk above or below its whorl's angle; whorl how far a whorl stands off its even place, as a share of the
    * gap; roll how many degrees a limb's flat is turned about the limb; betweenAt between which two shares of the gap the
    * limbs between two whorls stand; foot makes the lowest limbs longer and slants them down: below which share of the
    * crown, by what share longer and by how many degrees, most at the lowest whorl, and edge is the share of the
-   * tree's height no limb's own line goes below.
+   * tree's height the deepest limb's own line reaches; few is the power by which only a few limbs dip far; sway is the share of the limbs' unlike rise the foot keeps.
+   * topWhorl is the top whorl: the length of its shoots as a share of the tree's height, and between which two angles they rise, in degrees.
+   * liftMost is the steepest a limb may rise, in degrees.
+   * whorlSpread is the share of the gap between two whorls by which a limb of a whorl may stand above or below it.
+   * hangWithin is the share of the crown's reach at its height beyond which no hang point is offered;
+   * hangAbove is the share of the tree's height below which none is, so no ball hangs under the crown.
+   * betweenTop is the share of the limbs between two whorls that the top of the tree keeps.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number } };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number }; betweenTop: number; hangWithin: number; hangAbove: number; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] } };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -481,7 +488,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   const known = species in SPECIES_RULES ? species : 'fraser';
   // The look switch chooses the Fraser fir's growth, here and nowhere else, so Node and the page grow the same tree.
   // A real Fraser fir's limbs fork at their nodes where that is asked for.
-  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
+  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, ...lookSettings.fraser.limbForks.over, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
   const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
   const rng = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
@@ -493,7 +500,9 @@ export function growTree(species: string, heightFt: number, seed: number, forked
 
   // The trunk: a pole from the floor to the tip.
   const trunk = known === 'aluminum' ? 0.016 : 0.045 * (height / TALL);
-  lists.limb([0, 0, 0], [0, height, 0], trunk, trunk * 0.18);
+  // The leader of a forked tree is thin, and ends in a bud.
+  lists.limb([0, 0, 0], [0, height, 0], trunk, trunk * (rule.forks ? rule.forks.leaderTip : 0.18));
+  if (rule.forks) lists.limb([0, height - rule.forks.bud[0]!, 0], [0, height, 0], rule.forks.bud[1]!, rule.forks.bud[1]! * 0.5);
 
   // The outline while growing: a skirt that hangs straight down below the lowest whorl, never less than a hand's width.
   const widest = rule.widest;
@@ -534,26 +543,37 @@ export function growTree(species: string, heightFt: number, seed: number, forked
     for (let b = 0; b < count; b += 1) {
       const angle = turn + (b / count) * Math.PI * 2 + rule.jitter * rng.range(-0.12, 0.12);
       const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
+      // On a forked tree each limb of a whorl leaves the trunk a little above or below the whorl, by its own share
+      // of the gap to the next: the limbs of one year do not end in one ring.
+      const yl = rule.forks && k > 0 && k < tiers - 1 ? y + gap * rule.forks.whorlSpread * rng.range(-1, 1) : y;
       // A low limb hangs by its own share, so no two end at one height.
       if (rule.droop && hangs > 0) lift = level - rule.droop[1] * hangs * rng.range(0.45, 1) * RAD;
       // A limb of a forked tree leaves the trunk at its own angle, so a whorl is not a plate.
-      if (rule.forks) lift = level + (rule.forks.liftSway * rng.range(-1, 1) - rule.forks.foot.down * foot) * RAD;
-      const lowY = rule.forks ? rule.forks.foot.edge * height : -Infinity;
+      // At the foot single limbs dip, each to its own depth: most a little, a few far, so the crown has no level lower edge.
+      const dip = rule.forks ? exact.pow(rng.range(0, 1), rule.forks.foot.few) : 0;
+      // No limb stands steeper than liftMost: none shoots up beside the leader.
+      if (rule.forks) lift = Math.min(rule.forks.liftMost * RAD, level + (rule.forks.liftSway * lerp(1, rule.forks.foot.sway, foot) * rng.range(-1, 1) - rule.forks.foot.down * foot * dip) * RAD);
+      const lowY = rule.forks ? lerp((rule.skirtEdge ?? rule.skirt) * height, rule.forks.foot.edge * height, dip) : -Infinity;
       // The branch ends on the outline of the tree. Its tip is higher than its start by its rise, and the
       // outline is narrower up there, so the reach is found in a few passes.
       // A limb that bends ends where a straight one would, less its fall to the skirt's edge, and leaves the trunk steeper.
       const own = hang && bend > 0 ? 1 + hang.stray * rng.range(-1, 1) : 1;
       const sink = fall * bend * own;
       const whole = rule.forks !== undefined;
-      let tipReach = outline(y, whole);
-      for (let pass = 0; pass < 3; pass += 1) tipReach = outline(y + exact.tan(lift) * tipReach - sink, whole);
+      let tipReach = outline(yl, whole);
+      for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yl + exact.tan(lift) * tipReach - sink, whole);
       if (rule.forks) tipReach *= (1 + rng.range(rule.forks.reach[0]!, rule.forks.reach[1]!)) * (1 + rule.forks.foot.longer * foot);
       else tipReach *= 1 + rule.jitter * (rule.reachJitter ? rng.range(rule.reachJitter[0], rule.reachJitter[1]) : rng.range(-0.12, 0.08));
+      // The top whorl of a forked tree is a ring of long shoots that stand up round the leader, with air between them.
+      if (rule.forks && k === tiers - 1) {
+        lift = Math.min(Math.max(lift, rule.forks.topWhorl.lift[0]! * RAD), rule.forks.topWhorl.lift[1]! * RAD);
+        tipReach = Math.max(tipReach, rule.forks.topWhorl.shoot * height * exact.cos(lift));
+      }
       if (rule.droop && hangs > 0) tipReach *= 1 - rule.droop[2] * hangs * rng.range(0, 1);
       // A hanging limb sweeps down to the skirt's edge and no lower, and its tip does not turn up again.
       if (rule.skirtEdge !== undefined && hangs > 0) lift = Math.max(lift, exact.atan2(rule.skirtEdge * height - y, tipReach));
       // A limb of a forked tree ends no lower than the crown's lower edge.
-      if (rule.forks) lift = Math.max(lift, exact.atan2(lowY + sink - y, tipReach));
+      if (rule.forks) lift = Math.max(lift, exact.atan2(lowY + sink - yl, tipReach));
       let rise = exact.tan(lift) * tipReach;
       drop = 0;
       if (hang && bend > 0) {
@@ -564,24 +584,27 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       const thick = lerp(0.011, 0.004, t) * (known === 'aluminum' ? 0.35 : 1);
       // A hanging limb's tip turns up only a little.
       const limbRule: SpeciesRule = rule.skirtEdge !== undefined && hangs > 0 ? { ...rule, upturn: rule.upturn * (1 - hangs) } : bend > 0 ? { ...rule, upturn: rule.upturn * (1 - 0.3 * bend) } : rule;
-      growBranch(lists, rng, limbRule, add([0, y, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0, !rule.forks && rule.shootsAbove !== undefined && y > rule.shootsAbove * height, drop, tiers - k, lowY);
+      growBranch(lists, rng, limbRule, add([0, yl, 0], out, trunk * 0.5), out, tipReach, rise, thick, 0, !rule.forks && rule.shootsAbove !== undefined && y > rule.shootsAbove * height, drop, tiers - k, lowY);
     }
     // Shorter branches between this whorl and the next, as a fir grows them.
     if (rule.between && k < tiers - 1 && t < (rule.betweenBelow ?? 2)) {
-      for (let b = 0; b < rule.between; b += 1) {
+      // Toward the top fewer limbs stand between the whorls: the top of a fir is open.
+      const between = rule.forks ? Math.max(1, Math.round(rule.between * lerp(1, rule.forks.betweenTop, t))) : rule.between;
+      for (let b = 0; b < between; b += 1) {
         const yb = y + gap * (rule.forks ? rng.range(rule.forks.betweenAt[0]!, rule.forks.betweenAt[1]!) : rng.range(0.3, 0.7));
-        if (rule.forks) lift = Math.max(level + rule.forks.liftSway * rng.range(-1, 1) * RAD, exact.atan2(rule.forks.foot.edge * height + fall * bend - yb, outline(yb, true)));
+        if (rule.forks) lift = Math.max(Math.min(rule.forks.liftMost * RAD, level + rule.forks.liftSway * rng.range(-1, 1) * RAD), exact.atan2((rule.skirtEdge ?? rule.skirt) * height + fall * bend - yb, outline(yb, true)));
         const angle = rng.range(0, Math.PI * 2);
         const out: Vec = [exact.cos(angle), 0, exact.sin(angle)];
         const sink = fall * bend;
         const whole = rule.forks !== undefined;
         let tipReach = outline(yb, whole);
         for (let pass = 0; pass < 3; pass += 1) tipReach = outline(yb + exact.tan(lift) * tipReach - sink, whole);
-        tipReach *= (rule.betweenReach ?? 0.6) * (1 + rule.jitter * rng.range(-0.25, 0.25));
+        // On a forked tree a limb between two whorls reaches the outline as a whorl's limb does.
+        tipReach *= (rule.betweenReach ?? 0.6) * (1 + (rule.forks ? rng.range(rule.forks.reach[0]!, rule.forks.reach[1]!) : rule.jitter * rng.range(-0.25, 0.25)));
         // A limb between whorls bends as the whorl under it does.
         const leave = hang && bend > 0 ? lift + hang.leave * bend * RAD : lift;
         const bow = hang && bend > 0 ? (exact.tan(leave) - exact.tan(lift)) * tipReach + sink : 0;
-        growBranch(lists, rng, rule, add([0, yb, 0], out, trunk * 0.5), out, tipReach, exact.tan(leave) * tipReach, lerp(0.007, 0.003, t), 0, !rule.forks && rule.shootsAbove !== undefined && yb > rule.shootsAbove * height, bow, Math.max(1, tiers - 1 - k), rule.forks ? rule.forks.foot.edge * height : -Infinity);
+        growBranch(lists, rng, rule, add([0, yb, 0], out, trunk * 0.5), out, tipReach, exact.tan(leave) * tipReach, lerp(0.007, 0.003, t), 0, !rule.forks && rule.shootsAbove !== undefined && yb > rule.shootsAbove * height, bow, Math.max(1, tiers - 1 - k), rule.forks ? (rule.skirtEdge ?? rule.skirt) * height : -Infinity);
       }
     }
   }
@@ -589,8 +612,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   // A fir's leader is clothed to its tip: many short twigs lie close along it, each over the foot of the next.
   // A leader that stands clear is one thin bristly bar: twigs end to end straight up it, to the tip and no further.
   const leaderTwigs = rule.bareLeader ? Math.max(2, Math.ceil((height - highest) / (rule.twigLen * (rule.leaderTwig ?? 1)))) : Math.max(2, Math.round((height - highest) / rule.twigGap / 2));
-  // The leader of a forked tree is one thin bare shoot: only its tip carries needles.
-  for (let i = rule.forks ? leaderTwigs - 1 : 0; i < leaderTwigs; i += 1) {
+  for (let i = 0; i < leaderTwigs; i += 1) {
     const angle = i * GOLDEN;
     if (rule.bareLeader) lists.twig([0, lerp(highest, height, (i + (rule.leaderBare ?? 0)) / leaderTwigs), 0], [exact.cos(angle) * 0.03, 1, exact.sin(angle) * 0.03], ((height - highest) / leaderTwigs) * (1 - (rule.leaderBare ?? 0)));
     else lists.twig([0, lerp(highest, height, (i + 0.5) / leaderTwigs), 0], [exact.cos(angle), 0.9, exact.sin(angle)], rule.twigLen * 0.8);
@@ -617,7 +639,11 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       const x = hooks[i]!;
       const y = hooks[i + 1]!;
       const z = hooks[i + 2]!;
-      if (exact.hypot(x, z) >= rule.hangOutside * reachAt(shape, y)) outer.push(x, y, z);
+      const far = exact.hypot(x, z);
+      const edge = reachAt(shape, y);
+      // A long limb's outer end stands beyond the crown, and the lowest limbs dip under it: a ball hung there
+      // would hang in the air beside or below the tree.
+      if (far >= rule.hangOutside * edge && (!rule.forks || (far <= rule.forks.hangWithin * edge && y >= rule.forks.hangAbove * height))) outer.push(x, y, z);
     }
     hooks = outer;
   }

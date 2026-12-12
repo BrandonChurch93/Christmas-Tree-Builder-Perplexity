@@ -51,12 +51,12 @@ export interface AppScene extends FrameSource {
   /** The box of the whole tree in the window as the camera sees it now, in CSS pixels of the window; null without a window. */
   treeBox?(): { left: number; top: number; right: number; bottom: number } | null;
   /** The rectangle of photo mode's guide the tree is framed for, in CSS pixels of the window; null outside photo mode. */
-  readonly photoFrame?: { x: number; y: number; width: number; height: number } | null;
+  readonly photoFrame?: { x: number; y: number; width: number; height: number; standing?: { width: number; height: number } } | null;
   /**
    * Frames the tree for a rectangle inside the window with no panel and no sheet over the picture (photo mode), by
    * `framePhoto` in src/scenes/framing.ts; null goes back to the framing rule of the layout. Needs a window (`setWindow`).
    */
-  setPhotoFrame?(rect: { x: number; y: number; width: number; height: number } | null): void;
+  setPhotoFrame?(rect: { x: number; y: number; width: number; height: number; standing?: { width: number; height: number } } | null): void;
   /** What the scene draws at its time: a design whole, or the parts of a change in play. */
   readonly moment?: Moment;
   /** The lamp setting the room is drawn at, from 0 to 100: on its way while the lamps fade. */

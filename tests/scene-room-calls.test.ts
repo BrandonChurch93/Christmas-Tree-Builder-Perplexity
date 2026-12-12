@@ -121,15 +121,19 @@ describe('the blockout and a room', () => {
 
   it('finds the pieces to leave out by the call of a room that has it, and by name in a room that has not: the same pieces go', () => {
     const s03 = wallChecks(config, tl).find((l) => l.shot === 'S03')!;
-    const frame = s03.behind.find((b) => b.side === 'right')!.frames[0]![0];
+    // The wall the orbit passes behind last: the right one in a room seen square on, the left one in a room turned
+    // about the trunk (row 37). Either way a wall is left out in that frame, and that is what is watched here.
+    const behind = s03.behind[s03.behind.length - 1]!;
+    const frame = behind.frames[0]![0];
     reset(false);
     const before = drawnAt(frame);
     expect(seen.byName).toBeGreaterThan(0);
     expect(seen.pieces).toEqual([]);
-    expect(before).toContain('right wall (stand-in):false');
+    expect(['left', 'right']).toContain(behind.side);
+    expect(before).toContain(`${behind.side} wall (stand-in):false`);
     reset(true);
     const after = drawnAt(frame);
-    expect(seen.pieces).toContain('right wall');
+    expect(seen.pieces).toContain(`${behind.side} wall`);
     expect(seen.byName).toBe(0);
     expect(after).toBe(before);
     reset(false);
