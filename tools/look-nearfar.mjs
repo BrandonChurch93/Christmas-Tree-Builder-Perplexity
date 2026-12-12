@@ -29,34 +29,65 @@ if (process.argv.includes('--shoot')) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
+    const read = (id) => page.evaluate(async (src) => {
+      const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+      const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, img.width, img.height).data;
+      // The ground is the picture's upper left corner, where no needle stands.
+      const ground = [0, 1, 2].map((k) => lin(d[(2 * img.width + 2) * 4 + k]));
+      const sum = [0, 0, 0];
+      for (let o = 0; o < d.length; o += 4) for (let k = 0; k < 3; k += 1) sum[k] += lin(d[o + k]) - ground[k];
+      return sum.map((v) => (v / (d.length / 4)) * 1000);
+    }, data(id));
+    const say = (l) => `${l[1].toFixed(2)} (red over green ${(l[0] / l[1]).toFixed(2)}, blue over green ${(l[2] / l[1]).toFixed(2)})`;
     for (const lamp of ['above', 'tip']) for (const lens of ['over20', 'level', 'under20']) {
       const [n, f] = [`shoot-${lamp}-${lens}-near-360`, `shoot-${lamp}-${lens}-far-45`];
       if (!existsSync(at(n)) || !existsSync(at(f))) continue;
-      const line = await page.evaluate(async ({ near, far }) => {
-        const load = (from) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = from; });
-        const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
-        const read = async (src) => {
-          const img = await load(src);
+      const [a, b] = [await read(n), await read(f)];
+      const where = `lamp ${lamp === 'tip' ? 'past its tip' : 'above'}, lens ${lens === 'level' ? 'level' : lens === 'over20' ? '20 deg over' : '20 deg under'}`;
+      console.log(`nearfar one shoot, ${where}: green light over the ground, thousandths: real needles ${say(a)}, far shoot ${say(b)}; far over near ${(b[1] / a[1]).toFixed(2)}`);
+      // Each part of the light drawn by itself, where it has been (npm run look:views -- --only shoot-level-terms):
+      // the part alone on both, and the whole with that part held at 0 (the parts add up in linear light).
+      const parts = [];
+      for (const t of ['body', 'shine', 'through', 'silver', 'sky']) {
+        const [tn, tf] = [`shoot-${lamp}-${lens}-${t}-near-360`, `shoot-${lamp}-${lens}-${t}-far-45`];
+        if (!existsSync(at(tn)) || !existsSync(at(tf))) continue;
+        parts.push({ t, near: (await read(tn))[1], far: (await read(tf))[1] });
+      }
+      // The faces in two flat colours, where they have been drawn: of the faces seen, the share that is upper face.
+      const [fn, ff] = [`shoot-${lamp}-${lens}-faces-near-360`, `shoot-${lamp}-${lens}-faces-far-45`];
+      if (existsSync(at(fn)) && existsSync(at(ff))) {
+        // Counted over the places where a face stands: the red is the upper face, the blue the under face.
+        const share = (id) => page.evaluate(async (src) => {
+          const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+          const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
           const c = document.createElement('canvas');
           c.width = img.width; c.height = img.height;
           const g = c.getContext('2d', { willReadFrequently: true });
           g.drawImage(img, 0, 0);
           const d = g.getImageData(0, 0, img.width, img.height).data;
-          // The ground is the picture's upper left corner, where no needle stands.
-          const ground = [0, 1, 2].map((k) => lin(d[(2 * img.width + 2) * 4 + k]));
-          const sum = [0, 0, 0];
-          let lit = 0;
-          for (let o = 0; o < d.length; o += 4) {
-            for (let k = 0; k < 3; k += 1) sum[k] += lin(d[o + k]) - ground[k];
-            if (lin(d[o + 1]) > ground[1] + 0.004) lit += 1;
-          }
-          return { light: sum.map((v) => v / (d.length / 4)), cover: lit / (d.length / 4) };
-        };
-        const [a, b] = [await read(near), await read(far)];
-        const say = (r) => `${(r.light[1] * 1000).toFixed(2)} (red over green ${(r.light[0] / r.light[1]).toFixed(2)}, blue over green ${(r.light[2] / r.light[1]).toFixed(2)})`;
-        return `real needles ${say(a)}, far shoot ${say(b)}; far over near ${(b.light[1] / a.light[1]).toFixed(2)}`;
-      }, { near: data(n), far: data(f) });
-      console.log(`nearfar one shoot, lamp ${lamp === 'tip' ? 'past its tip' : 'above'}, lens ${lens === 'level' ? 'level' : lens === 'over20' ? '20 deg over' : '20 deg under'}: green light over the ground, thousandths: ${line}`);
+          let red = 0;
+          let blue = 0;
+          for (let o = 0; o < d.length; o += 4) if (lin(d[o]) + lin(d[o + 2]) > 0.15 && lin(d[o + 1]) < 0.1) { red += lin(d[o]); blue += lin(d[o + 2]); }
+          return red / Math.max(1e-9, red + blue);
+        }, data(id));
+        console.log(`nearfar one shoot, ${where}: of the faces seen, upper face: real needles ${(await share(fn)).toFixed(2)}, far shoot ${(await share(ff)).toFixed(2)}`);
+      }
+      if (parts.length) {
+        // A picture of one part holds that part's light less the ground the shoot hides (the other parts are
+        // black there), and the whole holds every part's light less the same: so with n parts the hidden ground is
+        // (the parts' sum less the whole) over n less 1, and each part's own light is its picture plus that.
+        const sum = (k) => parts.reduce((v, q) => v + q[k], 0);
+        const hid = { near: (sum('near') - a[1]) / (parts.length - 1), far: (sum('far') - b[1]) / (parts.length - 1) };
+        const own = parts.map((q) => ({ t: q.t, near: q.near - hid.near, far: q.far - hid.far }));
+        const all = { near: a[1] - hid.near, far: b[1] - hid.far };
+        console.log(`nearfar one shoot, ${where}: the needles' own light (the hidden ground given back: ${(-hid.near).toFixed(2)} and ${(-hid.far).toFixed(2)}), real needles then far shoot: whole ${all.near.toFixed(2)} ${all.far.toFixed(2)} (far over near ${(all.far / all.near).toFixed(2)}); ${own.map((q) => `${q.t} ${q.near.toFixed(2)} ${q.far.toFixed(2)}`).join(', ')}`);
+        console.log(`nearfar one shoot, ${where}: far over near with one part held at 0: ${own.map((q) => `${q.t} ${((all.far - q.far) / Math.max(1e-9, all.near - q.near)).toFixed(2)}`).join(', ')}; with none held ${(all.far / all.near).toFixed(2)}`);
+      }
     }
   } finally {
     await browser.close();

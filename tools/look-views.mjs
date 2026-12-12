@@ -165,12 +165,23 @@ export const SHOOT_VIEWS = ['above', 'side', 'behind', 'none'].flatMap((lamp) =>
 /**
  * One shoot as the tree's lens sees a shoot on the lamp's side of the crown (asked for with --only shoot-level): the
  * lens level beside it and 20 degrees over and under it, the lamp above it and past its tip, as a far shoot 45
- * points long and with its real needles at 8 times that. look:nearfar -- --shoot reads the pairs.
+ * points long and with its real needles at 8 times that. look:nearfar -- --shoot reads the pairs. They are drawn
+ * as the scene's own light, before the finish, so that the light adds up: no tone curve, no vignette, no grain.
  */
 export const SHOOT_LEVEL_VIEWS = ['above', 'tip'].flatMap((lamp) => [['level', 0, 0.7], ['over20', 0.2394, 0.6578], ['under20', -0.2394, 0.6578]].flatMap(([lens, y, z]) => [
-  { id: `shoot-${lamp}-${lens}-far-45`, shoot: true, size: [96, 48], study: `shoot.${lamp}.far`, camera: cam([0, y, z], [0, 0, 0], 10), note: `a far shoot, 45 points long, the lens ${lens}` },
-  { id: `shoot-${lamp}-${lens}-near-360`, shoot: true, size: [768, 384], study: `shoot.${lamp}.near`, camera: cam([0, y, z], [0, 0, 0], 10), note: `real needles at 8 times 45 points, the lens ${lens}` },
+  { id: `shoot-${lamp}-${lens}-far-45`, shoot: true, scene: true, size: [96, 48], study: `shoot.${lamp}.far`, camera: cam([0, y, z], [0, 0, 0], 10), note: `a far shoot, 45 points long, the lens ${lens}` },
+  { id: `shoot-${lamp}-${lens}-near-360`, shoot: true, scene: true, size: [768, 384], study: `shoot.${lamp}.near`, camera: cam([0, y, z], [0, 0, 0], 10), note: `real needles at 8 times 45 points, the lens ${lens}` },
 ]));
+
+/**
+ * The same shoot with each part of its light drawn by itself (asked for with --only shoot-level-terms, and a lamp's
+ * name beside it draws that lamp's alone: --only shoot-level-terms,tip). look:nearfar -- --shoot reads them too.
+ * The last of them is no part of the light: the two faces in two flat colours, the upper face red, the under blue.
+ */
+export const SHOOT_LEVEL_TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky', 'faces'].flatMap((t) => SHOOT_LEVEL_VIEWS.map((v) => {
+  const [, lamp, lens, make, size] = v.id.split('-');
+  return { ...v, id: `shoot-${lamp}-${lens}-${t}-${make}-${size}`, lamp, study: `${v.study}.only.${t}`, note: `${v.note}, the ${t} alone` };
+}));
 
 /** The parts of the needles' light, each drawn by itself on both trees (asked for with --only terms): look:crown reads them. */
 export const TERM_VIEWS = ['body', 'shine', 'through', 'silver', 'sky'].flatMap((t) => [
@@ -240,7 +251,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
+  const wanted = only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
     const first = await firstBallCamera(arg('look', 'fraser'));
     const found = first.found;
@@ -275,7 +286,8 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
         const result = await cap.page.evaluate(({ v, size, tier }) => {
           const api = window.__CTB;
           api.setFormat(size);
-          api.setDiagnostic('final');
+          // A view may ask for the scene's own light, before the finish: no tone curve, no vignette, no grain.
+          api.setDiagnostic(v.scene ? 'scene' : 'final');
           if (!v.study) {
             api.setTheme('classic');
             if (v.design) api.setDesign({ ...api.info().design, ...v.design });
