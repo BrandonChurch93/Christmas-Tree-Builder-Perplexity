@@ -64,6 +64,11 @@ export interface FilmLook {
   turn: number;
   /** The time the picture is held at, in seconds, once the photo is taken; null while it runs. */
   heldAt: number | null;
+  /**
+   * Seconds since the photo was taken, while the picture is drawn as a print (src/scenes/photoPrint.ts): S20 from
+   * the frame after the photo to its end. Null when no print is drawn.
+   */
+  print: number | null;
   /** The end title, 0 (not shown) to 1 (landed). */
   card: number;
   /** Seconds since the end title began to land: the time its lights, its glint and its rule are drawn at. 0 before. */
@@ -75,6 +80,9 @@ const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 
 const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
+
+/** How fast the photo's white flash dies away, a second: the approved Film Draft 02's own rate (its film.js). */
+export const PHOTO_FLASH_RATE = 9;
 
 /** The Light line of S17 in the cut (cut/SHOTS.md), as far as the strand goes. */
 export const CABIN_LIGHT = 'cool white lights twinkle';
@@ -137,6 +145,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     lift: 0,
     turn: 0,
     heldAt: null,
+    print: null,
     card: 0,
     cardSeconds: 0,
   };
@@ -283,8 +292,12 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       const snap = (s20.cues.length ? s20.cues[s20.cues.length - 1]!.frame : s20.endFrame) / fps;
       const now = shot.startFrame / fps + local;
       if (now >= snap) look.heldAt = snap;
-      if (shot.code === 'S20') look.flash = decay(now - snap, 6);
-      else {
+      if (shot.code === 'S20') {
+        // The flash dies away at the approved draft's own rate, and under it the held picture becomes a print.
+        look.flash = decay(now - snap, PHOTO_FLASH_RATE);
+        look.print = now > snap ? now - snap : null;
+      } else {
+        // The card's shot has its own lens and nothing sharp in it (cut/SHOTS.md, S21), so the print ends with S20.
         // The title lands over the first beat and a half; picture fades out from the second cue to the last frame.
         look.room = s20.room ?? config.defaults.room;
         look.card = smooth(local / (1.5 * beat));
