@@ -65,6 +65,17 @@ export function openedFor(plan: RoomPlan, eye: V3): string[] {
   return [...names];
 }
 
+/**
+ * The pieces not drawn for a still camera that is not the film's (the card's loop, a still with a camera of its own):
+ * the walls of each side the lens stands behind, with the views through their openings, and the ceiling when the lens
+ * stands above it. It is the film's own rule (`openedFor`) with every thing of the plan kept: no piece of furniture
+ * is left out for such a camera, also not one that stands against an opened wall. A lens inside the room opens nothing.
+ */
+export function wallsOpenedFor(plan: RoomPlan, eye: V3): string[] {
+  const things = new Set(plan.boxes.map((b) => b.name));
+  return openedFor(plan, eye).filter((n) => !things.has(n));
+}
+
 /** Whether the straight line between two points of the plan passes through a box. */
 function crosses(a: V3, b: V3, box: Box): boolean {
   let t0 = 0, t1 = 1;
