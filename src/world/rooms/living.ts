@@ -90,6 +90,7 @@ uniform float uBaked, uSheetSide, uRake, uStoneBump;
 uniform vec4 uSheetRange, uSheetGain, uSheetGainDark, uBreast;
 uniform float uAdapt;
 uniform vec2 uLampFillFront;
+uniform vec4 uCeilingTakes;
 uniform vec3 uLampFill, uLampFillTint;
 uniform vec3 uRegAt[14];
 uniform vec3 uRegU[14];
@@ -290,10 +291,18 @@ void main() {
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
+    vec3 tT = eT * eT, tW = eW * eW;
+    if (piece == 1) {
+      // The ceiling: the tree's light on it is spread, less at its strongest right above the tree's top and more
+      // away from it, and of the night's blue through the window it keeps a share.
+      float most = max(max(tT.r, tT.g), max(tT.b, 0.00001));
+      tT *= uCeilingTakes.x * pow(most / uCeilingTakes.y, uCeilingTakes.z - 1.0);
+      tW *= uCeilingTakes.w;
+    }
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
-      + eT * eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
+      + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * soft
-      + eW * eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
+      + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
     shade = 1.0;
   }
@@ -578,6 +587,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uAdapt: adapt,
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
+    uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
     uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
     uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },

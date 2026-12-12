@@ -116,6 +116,10 @@ export const roomSettings = {
        * stands upright, on what looks up, and its colour.
        * It leaves as the tree's glow comes up, by the same path as the gains. */
       fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] as Rgb },
+      /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
+       * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
+       * is less and wider. Of the window's light it keeps this share. */
+      ceiling: { tree: 1, pivot: 0.31, power: 0.25, window: 0.3 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
