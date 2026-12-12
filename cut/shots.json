@@ -514,9 +514,9 @@
     "focalMm": 20,
     "fStop": 4,
     "rig": "Locked",
-    "move": "Locked on the floor beside the stand, 0.2 m up, looking straight up the tree. A small settle as the star seats on beat 3.",
-    "framing": "The trunk line runs from the bottom centre to the star in the upper middle. The star stays at least 8 percent of the frame width from every edge. Low branches frame both sides.",
-    "focus": "On the star. The lowest branches near the lens stay soft."
+    "move": "Locked on the floor in front of the tree, 0.2 m up and 2.4 m outside its widest branches, looking up the tree to the star. A small settle as the star seats on beat 3.",
+    "framing": "The trunk line runs from the bottom centre to the star, which stands in the middle of the width a third of the way down. The star stays at least 8 percent of the frame width from every edge. The whole crown stands under it.",
+    "focus": "On the star."
    }
   },
   {

@@ -210,7 +210,7 @@ describe('the film on the scene', () => {
     expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
   });
 
-  it('puts the lens of S09 beside the stand, with the star near the top of the frame and the tree filling it', () => {
+  it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the tree under it', () => {
     const s09 = shot('S09');
     const fr = driver(s09.startFrame / fps);
     const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
@@ -220,12 +220,17 @@ describe('the film on the scene', () => {
     const star = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height, 0])!;
     expect(star.x).toBeCloseTo(0.5, 9);
     expect(star.y).toBeCloseTo(STAR_FROM_TOP, 6);
-    // The aim is on the trunk, and low enough that the bottom edge of the frame meets the trunk under the middle of the tree.
+    // The aim is on the trunk, and low enough that the whole crown stands in the frame under the star (the lead's
+    // ruling 5 of Dec 12, 5:01 AM MT: the star a third of the way down, so with this lens the frame no longer cuts
+    // the tree at a quarter of its height): the middle of the tree is under the middle of the frame, and the tips
+    // of the lowest branches are in the frame's lowest fifth, above its bottom edge.
     expect(fr.camera.target[0]).toBe(0);
     expect(fr.camera.target[2]).toBe(0);
-    expect(fr.camera.target[1]).toBeLessThan(tree.height * 0.6);
-    const foot = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height * 0.25, 0])!;
-    expect(foot.y).toBeGreaterThan(0.9);
+    const half = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height / 2, 0])!;
+    expect(half.y).toBeGreaterThan(0.5);
+    const low = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.lowest, 0])!;
+    expect(low.y).toBeGreaterThan(0.8);
+    expect(low.y).toBeLessThan(1);
   });
 
   it('starts the whip of S17 on the room: the left edge of its first frame is on the left wall, not past its front end', () => {
