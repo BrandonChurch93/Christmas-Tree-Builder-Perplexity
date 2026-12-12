@@ -3,7 +3,10 @@
 // corners still read, each face of a box carries a fixed shade by the way it looks (up brightest, down darkest).
 // The real sets replace these meshes in Phases 3 and 4.
 import * as THREE from 'three';
-import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { piecesOf, turnGroup } from './pieces';
+import { fromTrunk, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { buildLivingRoom } from './living';
+import { lampsLevel, realRoomOn } from './roomSettings';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = [
@@ -18,10 +21,32 @@ export interface StandInRoom {
   setSwitches(switches: readonly [boolean, boolean]): void;
   /** How bright the unlit surfaces are drawn: 1 is their own colour, 0 is dark. What glows is left alone. */
   setLevel(level: number): void;
+  /** The app clock in seconds. The real room's fire wavers and its snow falls by it; the stand-in has nothing that moves. */
+  setTime(seconds: number): void;
+  /**
+   * The tree's glow on the room. Strength 1 is the tree's whole strand at its steady glow, 0 is no strand lit. The
+   * colour is linear; the caller may hand the same object every frame, so it is copied and never kept.
+   * The lamps going out do not change it: with the lights out the strand glows on. The stand-in takes no light.
+   */
+  setTreeGlow(strength: number, colour: THREE.Color): void;
+  /** The lamps as the visitor's slider gives them, 0 to 1. The same as setLevel with the level that share stands for. */
+  setLamps(share: number): void;
+  /**
+   * Every piece of the room that carries a name of the plan (a wall, a box, an opening's view): the one piece, a list
+   * where a wall cut round an opening is several pieces of one name, or null where the room has no such piece.
+   */
+  piece(name: string): THREE.Object3D | THREE.Object3D[] | null;
+  /**
+   * Settles when the room has everything it draws with (the real room's baked light). The stand-in loads nothing
+   * and is ready at once. A scene that waits for it draws the same first frame on every load.
+   */
+  ready(): Promise<void>;
   dispose(): void;
 }
 
 export function buildStandInRoom(plan: RoomPlan): StandInRoom {
+  // The real room takes the stand-in's place while its switch is on (?look=room). Off, the default, nothing changes.
+  if (plan.id === 'living' && realRoomOn()) return buildLivingRoom(plan);
   const unit = new THREE.BoxGeometry(1, 1, 1);
   // The box's faces come in the order +x, -x, +y, -y, +z, -z, four corners each.
   const shades = [0.8, 0.68, 1, 0.5, 0.9, 0.6];
@@ -33,6 +58,7 @@ export function buildStandInRoom(plan: RoomPlan): StandInRoom {
   const group = new THREE.Group();
   group.name = `room ${plan.id} (stand-in)`;
   group.userData = { standIn: true, part: 'room', room: plan.id };
+  turnGroup(group, plan);
   const switched: { mesh: THREE.Mesh; on: 0 | 1 }[] = [];
   let triangles = 0;
 
@@ -40,7 +66,7 @@ export function buildStandInRoom(plan: RoomPlan): StandInRoom {
     const mesh = new THREE.Mesh(unit, material);
     mesh.name = `${name} (stand-in)`;
     mesh.scale.set(size[0]!, size[1]!, size[2]!);
-    mesh.position.set(...inWorld(plan, at));
+    mesh.position.set(...fromTrunk(plan, at));
     group.add(mesh);
     triangles += 12;
     return mesh;
@@ -78,14 +104,26 @@ export function buildStandInRoom(plan: RoomPlan): StandInRoom {
     if (b.onSwitch !== undefined) switched.push({ mesh, on: b.onSwitch });
   }
 
+  const setLevel = (level: number): void => {
+    for (const s of surfaces) s.material.color.copy(s.colour).multiplyScalar(level);
+  };
   return {
     group,
     triangles,
     setSwitches(switches) {
       for (const s of switched) s.mesh.visible = switches[s.on];
     },
-    setLevel(level) {
-      for (const s of surfaces) s.material.color.copy(s.colour).multiplyScalar(level);
+    setLevel,
+    setTime() {},
+    setTreeGlow() {},
+    setLamps(share) {
+      setLevel(lampsLevel(share));
+    },
+    piece(name) {
+      return piecesOf(group, name);
+    },
+    ready() {
+      return Promise.resolve();
     },
     dispose() {
       unit.dispose();
