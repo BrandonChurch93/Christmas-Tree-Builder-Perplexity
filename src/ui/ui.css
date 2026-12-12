@@ -541,6 +541,14 @@ button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}
    panel. In photo mode, where no panel stands, it keeps the window's middle. */
 [data-layout="wide"] #toast,[data-layout="compact"] #toast{left:calc(var(--inset) + var(--panel-w));max-width:calc(100% - var(--inset) - var(--panel-w) - 2rem)}
 #app[data-state="photo"] #toast{left:0;max-width:calc(100% - 2rem)}
+/* In photo mode the notice stands at the head on every layout, clear of the bar at the foot and of the look's name.
+   Where a panel stands beside the scene it goes on the row of the back button and the switch, on their middle line:
+   a pill is 2.875rem tall, a notice of one line 2.5375rem and its two borders (1.4rem of padding, a line of
+   1.1375rem). A sheet's layout keeps its own place under them. */
+#app[data-state="photo"][data-layout="wide"] #toast,#app[data-state="photo"][data-layout="compact"] #toast{bottom:auto;top:calc(var(--inset) + (2.875rem - 2.5375rem - 2px) / 2)}
+/* The notice that shows a link is two rows tall: it hangs from nearer the window's top, so its foot ends over the
+   look's name where a square guide carries the name at its head. A browser that does not know :has leaves it on the row. */
+#app[data-state="photo"][data-layout="wide"] #toast:has(input),#app[data-state="photo"][data-layout="compact"] #toast:has(input){top:.5rem}
 
 /* The question before starting over, the review menu and the page for a browser that cannot draw. */
 #ask,#menu,#nogl{position:absolute;z-index:60;border-radius:.875rem;border:1px solid var(--line);background:linear-gradient(180deg,var(--glass-a),var(--glass-b));

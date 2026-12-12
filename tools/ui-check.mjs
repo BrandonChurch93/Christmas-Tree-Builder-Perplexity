@@ -2357,7 +2357,7 @@ async function noticePlace(sizes) {
         `the middle at ${Math.round(mid * 100) / 100}; ${rows.map((r) => `${r.key} ${r.width} px (its line ${r.own} px, ${r.lines} line${r.lines === 1 ? '' : 's'}, middle ${Math.round((r.left + r.right) * 50) / 100})`).join('; ')}`);
       check(`${name}: no notice's box meets the hint's or the count's at the foot`, rows.every((r) => r.beside.hint && r.beside.count && !meets(r.beside.hint) && !meets(r.beside.count)),
         rows.map((r) => `${r.key} ${r.beside.hint ? r.beside.hint.down : '?'} px above the hint, ${r.beside.count ? r.beside.count.down : '?'} px above the count`).join('; '));
-      // Photo mode: no panel stands, and the notices it raises keep the window's middle, clear of its bar.
+      // Photo mode: no panel stands, and the notices it raises keep the window's middle.
       await page.click('#hud-tr [data-a="photo"]');
       await page.waitForFunction(() => document.getElementById('app').dataset.state === 'photo', null, { timeout: 20000 });
       const inPhoto = [];
@@ -2365,11 +2365,128 @@ async function noticePlace(sizes) {
         inPhoto.push(await put(page, n, { panel: '#panel', bar: '#photo .bar' }));
         if (n.key === 'photoSaved') await page.screenshot({ path: `out/work/ui/notice/${size}-photo-saved.png` });
       }
-      // How it stands by the bar at the foot is told as a number here, not held: its height in photo mode is not this check's.
+      // Where it stands in photo mode and what it meets there is held by --notice photo; the bar's gap is only told here.
       check(`${name}: in photo mode, where no panel stands, the notice keeps the window's middle, as wide as its own line`,
         inPhoto.length === 3 && inPhoto.every((r) => r.shown === '1' && !r.beside.panel && Math.abs((r.left + r.right) / 2 - r.window / 2) <= 0.5 && Math.abs(r.width - r.own) <= 0.5 && r.lines === 1),
         inPhoto.map((r) => `${r.key} ${r.left} to ${r.right} (middle ${Math.round((r.left + r.right) * 50) / 100}), ${r.beside.panel ? 'a panel stands' : 'no panel'}, ${r.beside.bar ? `${r.beside.bar.down} px above the bar` : 'no bar'}`).join('; '));
       await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
+      check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    } catch (err) {
+      check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+    } finally {
+      await cap.close();
+    }
+  }
+}
+
+// node tools/ui-check.mjs --notice photo [size ...] runs only this, at all five sizes unless sizes are named. In photo
+// mode every notice of src/ui/copy.ts is put into the notice's box the way the mount puts it, in each of the three
+// frames with the look's name at rest, and its box is read beside the back button's, the Lights out switch's, the
+// bar's, the name's and the four corner marks' of the guide. It stands at the head in the window's middle and meets
+// none of the four; where a panel stands beside the scene it is on the row of the back button and the switch, on a
+// sheet's layout under them. A corner mark is the frame's guide, no control and no words: the notices that lie on one
+// are named here with their numbers, and any other that comes to lie on one is red.
+// Named (the lead's word of 3:23 PM MT, Dec 12, 2026): the notice that shows a link is two rows tall and in the Tall
+// frame at the laptop and the tablet on its side it lies on the guide's two top marks; at the phone in the Tall frame
+// the two notices of two lines do.
+const NOTICE_ON_MARK = ['laptop Tall linkShown', 'tablet-landscape Tall linkShown', 'phone Tall noRoom', 'phone Tall lightFailed'];
+async function noticePhoto(sizes) {
+  const src = readFileSync('src/ui/copy.ts', 'utf8');
+  const word = (key) => new RegExp(`\\b${key}: (?:'([^']+)'|"([^"]+)")`).exec(src)?.slice(1).find(Boolean) ?? '';
+  const NOTICES = ['linkCopied', 'photoSaved', 'treeFull', 'noRoom', 'lightFailed', 'linkShown']
+    .map((key) => ({ key, words: word(key), link: key === 'linkShown' ? 'https://christmas-tree-builder.example/?look=room#d=' + 'k7Qm2xZp'.repeat(14) : '' }));
+  check('the notice in photo mode: the words of every notice are read from src/ui/copy.ts', NOTICES.every((n) => n.words.length > 0), NOTICES.map((n) => `${n.key} "${n.words}"`).join('; '));
+  mkdirSync('out/work/ui/notice', { recursive: true });
+  const THINGS = { back: '#photo .pill.back', switch: '#photo .pill.lo', bar: '#photo .bar', name: '#photo .cap', mark1: '#photo .corners i:nth-child(1)', mark2: '#photo .corners i:nth-child(2)', mark3: '#photo .corners i:nth-child(3)', mark4: '#photo .corners i:nth-child(4)' };
+  const FOUR = ['back', 'switch', 'bar', 'name'];
+  const MARKS = ['mark1', 'mark2', 'mark3', 'mark4'];
+  const stand = (page, n) => page.evaluate(async ({ n, things }) => {
+    const t = document.getElementById('toast');
+    const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    t.innerHTML = esc(n.words) + (n.link ? `<input type="text" readonly value="${esc(n.link)}" aria-label="${esc(n.words)}">` : '');
+    t.classList.add('show');
+    // Its coming up and its rise run on the page's frames, which the scene can make seconds long on this machine: both
+    // are waited for, 20 s at most, and the box is read at rest.
+    const began = performance.now();
+    const risen = () => getComputedStyle(t).opacity === '1' && ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(t).transform);
+    while (!risen() && performance.now() - began < 20000) await new Promise((ok) => requestAnimationFrame(ok));
+    const two = (v) => Math.round(v * 100) / 100;
+    const b = t.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(t.firstChild);
+    const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
+    const beside = {};
+    for (const [name, sel] of Object.entries(things)) {
+      const el = document.querySelector(sel);
+      const q = el?.getBoundingClientRect();
+      const seen = !!q && q.width > 0 && q.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+      // How far apart the two boxes stand: the gap across and the gap up and down; they meet when both are under 0.
+      beside[name] = seen ? { left: two(q.left), right: two(q.right), top: two(q.top), bottom: two(q.bottom), across: two(Math.max(b.left - q.right, q.left - b.right)), down: two(Math.max(b.top - q.bottom, q.top - b.bottom)) } : null;
+    }
+    return { key: n.key, shown: getComputedStyle(t).opacity, left: two(b.left), right: two(b.right), top: two(b.top), bottom: two(b.bottom), lines, window: innerWidth, beside };
+  }, { n, things: THINGS });
+  const meets = (q) => !!q && q.across < 0 && q.down < 0;
+  const two = (v) => Math.round(v * 100) / 100;
+  for (const size of sizes) {
+    const [width, height] = SIZES[size];
+    const name = `the notice in photo mode at ${size} ${width} by ${height}`;
+    const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+    try {
+      const page = cap.page;
+      await loaderGone(page);
+      await page.click('#hud-tr [data-a="photo"]');
+      await page.waitForFunction(() => document.getElementById('app').dataset.state === 'photo', null, { timeout: 20000 });
+      const layout = await page.evaluate(() => document.getElementById('app').dataset.layout);
+      const frames = await page.evaluate(() => [...document.querySelectorAll('#frames [data-a="frame"]')].map((b) => b.dataset.v));
+      const rows = [];
+      for (const frame of frames) {
+        await page.click(`#frames [data-a="frame"][data-v="${frame}"]`);
+        // The camera eases to the guide and the name is placed again as the tree comes to rest, the last time 4.2 s
+        // after the frame was asked for (src/ui/mount.ts, CAP_AGAIN_MS): that is waited out, then the guide and the
+        // name are read until they stand the same for three frames, 20 s at most.
+        await page.waitForTimeout(4400);
+        await page.evaluate(async () => {
+          const read = () => [...document.querySelectorAll('#photo .cap, #photo .corners i')].map((el) => { const q = el.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom].map((v) => v.toFixed(1)).join(' '); }).join('|');
+          const began = performance.now();
+          let last = read();
+          let same = 0;
+          while (same < 3 && performance.now() - began < 20000) {
+            await new Promise((ok) => requestAnimationFrame(ok));
+            const now = read();
+            same = now === last ? same + 1 : 0;
+            last = now;
+          }
+        });
+        for (const n of NOTICES) {
+          rows.push({ frame, ...(await stand(page, n)) });
+          if (frame === 'Tall' && ['photoSaved', 'linkShown', 'noRoom'].includes(n.key)) await page.screenshot({ path: `out/work/ui/notice/photo-${size}-Tall-${n.key}.png` });
+        }
+      }
+      await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
+      const least = (thing) => rows.reduce((best, r) => { const q = r.beside[thing]; if (!q) return best; const gap = Math.max(q.across, q.down); return !best || gap < best.gap ? { gap, r } : best; }, null);
+      check(`${name}: three frames; in each the back button, the switch, the bar and the look's name are seen and every notice comes up`,
+        frames.length === 3 && rows.length === 18 && rows.every((r) => r.shown === '1' && FOUR.every((k) => r.beside[k])),
+        `layout ${layout}; frames ${frames.join(', ')}; ${rows.length} notices read; the name ${frames.map((f) => { const q = rows.find((r) => r.frame === f)?.beside.name; return `in ${f} ${q ? `${q.left}, ${q.top} to ${q.right}, ${q.bottom}` : 'not seen'}`; }).join('; ')}`);
+      const met = rows.flatMap((r) => FOUR.filter((k) => meets(r.beside[k])).map((k) => `${r.frame} ${r.key} lies on the ${k} (${two(-r.beside[k].across)} px across, ${two(-r.beside[k].down)} px down; the notice ${r.left}, ${r.top} to ${r.right}, ${r.bottom}; the ${k} ${r.beside[k].left}, ${r.beside[k].top} to ${r.beside[k].right}, ${r.beside[k].bottom})`));
+      check(`${name}: no notice's box meets the back button's, the switch's, the bar's or the name's`, rows.length === 18 && met.length === 0,
+        met.length ? met.join('; ') : `the least gap of the 18 to each: ${FOUR.map((k) => { const l = least(k); return l ? `the ${k} ${two(l.gap)} px (${l.r.frame} ${l.r.key})` : `the ${k} not seen`; }).join(', ')}`);
+      check(`${name}: every notice stands in the window's middle`, rows.length === 18 && rows.every((r) => Math.abs((r.left + r.right) / 2 - r.window / 2) <= 0.5),
+        `the middle at ${two(width / 2)}; ${NOTICES.map((n) => { const r = rows.find((x) => x.key === n.key); return r ? `${n.key} ${r.left} to ${r.right} (middle ${two((r.left + r.right) / 2)}), top ${r.top}, foot ${r.bottom}, ${r.lines} line${r.lines === 1 ? '' : 's'}` : `${n.key} not read`; }).join('; ')}`);
+      const one = rows.filter((r) => r.lines === 1 && r.key !== 'linkShown');
+      const row = (r) => ({ notice: (r.top + r.bottom) / 2, back: (r.beside.back.top + r.beside.back.bottom) / 2, sw: (r.beside.switch.top + r.beside.switch.bottom) / 2 });
+      if (layout === 'sheet') {
+        check(`${name}: on a sheet's layout every notice stands under the back button and the switch`, rows.length === 18 && rows.every((r) => r.beside.back && r.beside.switch && r.top >= r.beside.back.bottom && r.top >= r.beside.switch.bottom),
+          `the notice's top ${[...new Set(rows.map((r) => r.top))].join(', ')}; the back button ends at ${rows[0]?.beside.back?.bottom}, the switch at ${rows[0]?.beside.switch?.bottom}`);
+      } else {
+        check(`${name}: a notice of one line stands on the row of the back button and the switch, its middle line within 1 px of theirs`,
+          one.length >= 15 && one.every((r) => r.beside.back && r.beside.switch && Math.abs(row(r).notice - row(r).back) <= 1 && Math.abs(row(r).notice - row(r).sw) <= 1),
+          one.length ? `${one.length} notices of one line; top ${[...new Set(one.map((r) => r.top))].join(', ')}, foot ${[...new Set(one.map((r) => r.bottom))].join(', ')}, middle line ${[...new Set(one.map((r) => two(row(r).notice)))].join(', ')}; the back button ${one[0].beside.back?.top} to ${one[0].beside.back?.bottom} (middle ${one[0].beside.back ? two(row(one[0]).back) : '?'}), the switch ${one[0].beside.switch?.top} to ${one[0].beside.switch?.bottom} (middle ${one[0].beside.switch ? two(row(one[0]).sw) : '?'})` : 'no notice of one line');
+      }
+      const onMark = rows.filter((r) => MARKS.some((k) => meets(r.beside[k])));
+      const told = (r) => `${r.frame} ${r.key} (${MARKS.filter((k) => meets(r.beside[k])).map((k) => `${k} ${two(-r.beside[k].across)} px across, ${two(-r.beside[k].down)} px down`).join('; ')})`;
+      const fresh = onMark.filter((r) => !NOTICE_ON_MARK.includes(`${size} ${r.frame} ${r.key}`));
+      check(`${name}: no notice lies on a corner mark of the guide but the ones named`, rows.length === 18 && fresh.length === 0,
+        `named for this size: ${NOTICE_ON_MARK.filter((x) => x.startsWith(size + ' ')).map((x) => x.slice(size.length + 1)).join(', ') || 'none'}; on a mark now: ${onMark.map(told).join(', ') || 'none'}${fresh.length ? `; NOT NAMED: ${fresh.map(told).join(', ')}` : ''}`);
       check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
     } catch (err) {
       check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
@@ -2387,6 +2504,9 @@ if (process.argv.includes('--notice')) {
   } else if (rest[0] === 'place') {
     const named = rest.slice(1).filter((x) => x in SIZES);
     await noticePlace(named.length ? named : WIDE_SIZES);
+  } else if (rest[0] === 'photo') {
+    const named = rest.slice(1).filter((x) => x in SIZES);
+    await noticePhoto(named.length ? named : Object.keys(SIZES));
   } else await noticeSeen();
   finish();
 }
