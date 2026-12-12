@@ -2166,3 +2166,119 @@ describe('the light over the picture', () => {
     }
   });
 });
+
+describe('every name of the draft\'s state has its line in the cue list', () => {
+  const cues = readFileSync(new URL('../cut/LIGHT-CUES.md', import.meta.url), 'utf8');
+  const section = cues.slice(cues.indexOf('## Every name of the draft\'s state'));
+  /** Where the bracket that opens at `from` closes: the index after it. */
+  const closes = (s: string, from: number): number => {
+    let depth = 0;
+    for (let j = from; j < s.length; j += 1) {
+      if ('{[('.includes(s[j]!)) depth += 1;
+      else if ('}])'.includes(s[j]!)) { depth -= 1; if (depth === 0) return j + 1; }
+    }
+    throw new Error('a bracket is left open');
+  };
+  /** The parts of an object's own level, split at its own commas. */
+  const parts = (body: string): string[] => {
+    const out: string[] = [];
+    let depth = 0, start = 0;
+    for (let j = 0; j < body.length; j += 1) {
+      if ('{[('.includes(body[j]!)) depth += 1;
+      else if ('}])'.includes(body[j]!)) depth -= 1;
+      else if (body[j] === ',' && depth === 0) { out.push(body.slice(start, j)); start = j + 1; }
+    }
+    out.push(body.slice(start));
+    return out.map((p) => p.split(/\s+/).join(' ').trim()).filter((p) => p !== '');
+  };
+  const lineOf = (at: number): number => draft.slice(0, at).split('\n').length;
+  const note = (map: Map<string, number[]>, name: string, line: number): void => {
+    const lines = map.get(name) ?? [];
+    if (!lines.includes(line)) lines.push(line);
+    map.set(name, lines);
+  };
+
+  // The names the state is born with, each with its value as the birth line writes it (a bare word is itself).
+  const birth = draft.indexOf('const st = {');
+  const born = new Map<string, string>();
+  for (const p of parts(draft.slice(birth + 'const st = {'.length, closes(draft, birth + 'const st = '.length) - 1))) {
+    const m = /^([A-Za-z_]\w*)\s*(?::\s*(.*))?$/.exec(p)!;
+    born.set(m[1]!, m[2] ?? 'itself');
+  }
+  // The names a line sets, with the lines; `fx` apart.
+  const set = new Map<string, number[]>();
+  for (const m of draft.matchAll(/\bst\.([A-Za-z_]\w*)\s*[-+*/]?=(?!=)/g)) if (m[1] !== 'fx') note(set, m[1]!, lineOf(m.index));
+  const names = [...new Set([...born.keys(), ...set.keys()])].filter((n) => n !== 'fx').sort();
+  // The names under `fx`: the words of its own level wherever a line sets it whole, and the words set one by one.
+  // A word inside the braces of one of those is not a name.
+  const fx = new Map<string, number[]>();
+  const inside = new Set<string>();
+  for (const m of draft.matchAll(/\bst\.fx\s*=\s*\{/g)) {
+    const open = m.index + m[0].length - 1;
+    for (const p of parts(draft.slice(open + 1, closes(draft, open) - 1))) {
+      const own = /^([A-Za-z_]\w*)\s*(?::\s*(.*))?$/.exec(p)!;
+      note(fx, own[1]!, lineOf(m.index));
+      if ((own[2] ?? '').includes('{')) for (const w of own[2]!.matchAll(/(?<![\w.?])([A-Za-z_]\w*)\s*:/g)) inside.add(w[1]!);
+    }
+  }
+  for (const m of draft.matchAll(/\bst\.fx\.([A-Za-z_]\w*)\s*[-+*/]?=(?!=)/g)) note(fx, m[1]!, lineOf(m.index));
+  const fxNames = [...fx.keys()].sort();
+  const words = [...inside].filter((w) => !fx.has(w)).sort();
+
+  const rows = section.split('\n').map((l) => /^\| `([A-Za-z_]\w*)` \| ([^|]*) \| ([^|]*) \| ([^|]*) \| ([^|]*) \| ([^|]*) \|$/.exec(l)).filter((m) => m !== null);
+  const fxRows = section.split('\n').map((l) => /^\| `fx\.([A-Za-z_]\w*)` \| ([^|]*) \| ([^|]*) \|$/.exec(l)).filter((m) => m !== null);
+  const kinds = ['Light', 'The cut\'s own cue', 'Lens', 'Picture', 'Interface', 'Constant', 'Worked out', 'Clock'];
+  /** The timeline's value of a word such as `treeLight.aura`, on the film's first frame. */
+  const valueAt = (path: string): unknown => path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | null | undefined)?.[k], lookAt(0));
+  const paths = (cell: string): string[] => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
+
+  it('lists every name the draft\'s state is born with or a line sets, once each, and no other', () => {
+    expect(rows.map((r) => r[1]!).sort()).toEqual(names);
+    // The count the list states is the sweep's: the born names less `fx`, and those a line sets that are not born.
+    expect(names.length).toBe(born.size - 1 + [...set.keys()].filter((n) => !born.has(n)).length);
+    expect(section).toContain(`finds ${names.length} names on \`st\` beside \`fx\``);
+  });
+
+  it('gives each name the value the birth line gives it and the lines that set it, as the draft\'s source has them', () => {
+    for (const r of rows) {
+      const name = r[1]!;
+      expect(r[2], name).toBe(born.has(name) ? `\`${born.get(name)}\`` : 'not born');
+      expect(r[3], name).toBe(set.has(name) ? set.get(name)!.join(', ') : 'none');
+      // A name is born, or set, or both.
+      expect(born.has(name) || set.has(name), name).toBe(true);
+    }
+  });
+
+  it('names for each a value of the timeline that is there, or says no and gives the reason', () => {
+    let onTimeline = 0;
+    for (const r of rows) {
+      const name = r[1]!;
+      expect(kinds, name).toContain(r[4]);
+      if (r[5] === 'no') {
+        expect(r[6]!.length, name).toBeGreaterThan(20);
+        continue;
+      }
+      onTimeline += 1;
+      expect(paths(r[5]!).length, name).toBeGreaterThan(0);
+      for (const path of paths(r[5]!)) expect(valueAt(path), `${name}: ${path}`).not.toBe(undefined);
+    }
+    // No light of the draft's state and no cue of the cut's own is without a value.
+    for (const r of rows) if (r[4] === 'Light' || r[4] === 'The cut\'s own cue') expect(r[5], r[1]).not.toBe('no');
+    expect(section).toContain(`${onTimeline} of the ${names.length} have a value on the timeline`);
+    for (const kind of ['Light', 'The cut\'s own cue']) expect(rows.filter((r) => r[4] === kind).length, kind).toBeGreaterThan(0);
+    expect(section).toContain(`${rows.filter((r) => r[4] === 'Light').length} that are light, ${rows.filter((r) => r[4] === 'The cut\'s own cue').length} that are the cut's own cues`);
+  });
+
+  it('lists every name under fx with a value of the timeline that is there, and tells the words inside a name\'s braces apart', () => {
+    expect(fxRows.map((r) => r[1]!)).toEqual(fxNames);
+    for (const r of fxRows) {
+      expect(r[2], r[1]).toBe(fx.get(r[1]!)!.join(', '));
+      expect(paths(r[3]!).length, r[1]).toBeGreaterThan(0);
+      for (const path of paths(r[3]!)) {
+        expect(path.startsWith('fx.'), path).toBe(true);
+        expect(valueAt(path), `${r[1]}: ${path}`).not.toBe(undefined);
+      }
+    }
+    expect(section).toContain(`the sweep finds ${fxNames.length} names, each with a value on the timeline, and ${words.length} more words that are not names but stand inside a name's own braces (${words.join(', ')})`);
+  });
+});
