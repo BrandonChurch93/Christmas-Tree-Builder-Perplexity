@@ -787,6 +787,55 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(u.uFlameSize!.value).toBe(set.flame.low);
   });
 
+  it('shades the hearth stone before the mouth by the front log, by the share of the flame a place sees past it', () => {
+    const set = roomSettings.living;
+    const plan = roomPlan('living');
+    const box = (name: string) => plan.boxes.find((b) => b.name === name)!;
+    const [hearth, mouth, slab] = [box('hearth'), box('firebox'), box('hearth slab')];
+    const top = slab.at[1] + slab.size[1] / 2;
+    const front = hearth.at[2] + hearth.size[2] / 2;
+    const back = front - set.firebox.depth;
+    const wide = mouth.size[0] * set.grate.wide;
+    // The front log is the one that lies nearest the mouth; the room hands the surface its place as built.
+    const log = [...set.grate.logs].sort((a, b) => b[2] - a[2])[0]!;
+    const room = buildLivingRoom(plan);
+    const u = ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+    const at = u.uLog!.value as THREE.Vector4;
+    expect(at.x).toBeCloseTo(mouth.at[0] + log[0] * wide, 9);
+    expect(at.y).toBeCloseTo(top + set.grate.up + 0.012 + log[1], 9);
+    expect(at.z).toBeCloseTo(back + log[2], 9);
+    expect(at.w).toBe(log[3]);
+    const lie = u.uLogLie!.value as THREE.Vector2;
+    expect(lie.x).toBeCloseTo((log[4] * wide * Math.cos(log[5])) / 2, 9);
+    expect(lie.y).toBeCloseTo(Math.tan(log[5]), 9);
+    // The rule as the surface has it, on the hearth stone's piece of the sheet alone, with no number of its own.
+    expect(livingText).toContain('if (piece == 8) {');
+    expect(livingText).toContain('float body = uCheek.y * uFollow.z * uFlameSize;');
+    expect(livingText).toContain('float toward = atan(toLog.y, toLog.x), spread = asin(min(uLog.w / length(toLog), 1.0));');
+    expect(livingText).toContain('float hid = (clamp(hidTo, uFollow.y, uFollow.y + body) - clamp(hidFrom, uFollow.y, uFollow.y + body)) / body;');
+    expect(livingText).toContain('eF *= sqrt(1.0 - hid);');
+    // The same rule worked here at the log's middle: right before the mouth the stone lies under the log and sees
+    // next to nothing of the flame; farther out it sees more and more of it over the log.
+    const follow = u.uFollow!.value as THREE.Vector3;
+    const fireZ = (u.uFireAt!.value as THREE.Vector3).z;
+    const body = set.layers.fire.cheekBody * follow.z;
+    const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+    const seen = (out: number): number => {
+      const z = front + out;
+      const run = z - fireZ;
+      const to = [z - at.z, at.y - top] as const;
+      const toward = Math.atan2(to[1], to[0]);
+      const spread = Math.asin(Math.min(at.w / Math.hypot(to[0], to[1]), 1));
+      const from = toward - spread < 1.55 ? top + Math.tan(Math.max(toward - spread, 0)) * run : 1000;
+      const till = toward + spread < 1.55 ? top + Math.tan(toward + spread) * run : 1000;
+      return 1 - (clamp(till, follow.y, follow.y + body) - clamp(from, follow.y, follow.y + body)) / body;
+    };
+    expect(seen(0.04)).toBeLessThan(0.1);
+    expect(seen(0.2)).toBeGreaterThan(0.5);
+    expect(seen(0.32)).toBeGreaterThan(seen(0.2));
+    expect(seen(0.32)).toBeLessThan(1);
+  });
+
   it('tells the bake of the splayed cheeks and of the logs, so both stand in the baked light as shades', () => {
     const tool = readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8');
     expect(tool).toContain('fireboxSplay: set.firebox.splay,');

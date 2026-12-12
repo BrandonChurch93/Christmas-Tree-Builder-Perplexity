@@ -85,6 +85,8 @@ uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain;
 uniform vec3 uStainLook, uFollow;
+uniform vec4 uLog;
+uniform vec2 uLogLie;
 uniform vec2 uCheek, uPulse;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
@@ -372,6 +374,25 @@ void main() {
     vec2 on = clamp(vec2(dot(d, uRegU[piece]), dot(d, uRegV[piece])), vec2(0.0), uRegSize[piece]);
     vec2 st = (uRegSheet[piece] + on) / uSheetSide;
     vec3 eF = texture2D(uSheetFire, st).rgb, eT = texture2D(uSheetTree, st).rgb, eL = texture2D(uSheetLamps, st).rgb, eW = texture2D(uSheetWindow, st).rgb;
+    // The front log shades the hearth stone before it. The sheet's cells are too coarse to hold the shade under a
+    // log, so it is found here: of the flame's white body, the same line of light the cheek takes, a place on the
+    // stone keeps the share it sees past the log, which lies along the mouth (uLog: the middle of its axis and its
+    // radius; uLogLie: half its length along the mouth and how far its axis runs back to the metre). The sheet
+    // holds the root of the light, so the root of the share is taken.
+    if (piece == 8) {
+      float run = max(p.z - uFireAt.z, 0.001);
+      float body = uCheek.y * uFollow.z * uFlameSize;
+      vec2 toLog = vec2(p.z - (uLog.z - (p.x - uLog.x) * uLogLie.y), uLog.y - p.y);
+      float toward = atan(toLog.y, toLog.x), spread = asin(min(uLog.w / length(toLog), 1.0));
+      float logLow = toward - spread, logHigh = toward + spread;
+      float hidFrom = logLow < 1.55 ? p.y + tan(max(logLow, 0.0)) * run : 1000.0;
+      float hidTo = logHigh < 1.55 ? p.y + tan(logHigh) * run : 1000.0;
+      float hid = (clamp(hidTo, uFollow.y, uFollow.y + body) - clamp(hidFrom, uFollow.y, uFollow.y + body)) / body;
+      // Past the log's two ends the stone sees the whole flame; the edge is as soft as the log is thick.
+      float crossAt = p.x + (uFireAt.x - p.x) * clamp(toLog.x / run, 0.0, 1.0);
+      hid *= 1.0 - smoothstep(uLogLie.x - uLog.w, uLogLie.x + uLog.w, abs(crossAt - uLog.x));
+      eF *= sqrt(1.0 - hid);
+    }
     // A stone that leans toward the fire or the tree takes more of it than the flat face the sheet holds, one that leans away less.
     vec3 face = uRegFacing[piece];
     vec3 lf = normalize(uFireAt - p), lt = normalize(uTreeAt - p);
@@ -775,6 +796,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const cheekFront = hearthFront - 0.02;
   const cheekRun = cheekFront - fb.back;
   const cheekLong = Math.sqrt(cheekRun * cheekRun + set.firebox.splay * set.firebox.splay);
+  // The log that lies nearest the mouth, and the grate's width, for the shade the log casts on the hearth stone.
+  const frontLog = set.grate.logs.reduce((front, log) => (log[2] > front[2] ? log : front));
+  const grateWide = (fb.to - fb.from) * set.grate.wide;
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
   // The mantel's candles: four along its top, their flames so far above it.
@@ -866,6 +890,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // The tall sheet of the flame, the first: its foot and its height in the room at the evening setting.
     uFollow: { value: new THREE.Vector3(set.layers.fire.brickFollow, slabTop + set.flame.sheets[0]!.foot * (fb.head - slabTop), set.flame.sheets[0]!.high * (fb.head - slabTop)) },
     uPulse: { value: new THREE.Vector2(set.grate.bed.pulse.deep, set.grate.bed.pulse.beat) },
+    // The front log, the one nearest the mouth, as the hearth stone's shade: where it lies on the grate, as built.
+    uLog: { value: new THREE.Vector4(fbMid + frontLog[0] * grateWide, slabTop + set.grate.up + 0.012 + frontLog[1], fb.back + frontLog[2], frontLog[3]) },
+    uLogLie: { value: new THREE.Vector2((frontLog[4] * grateWide * cos(frontLog[5])) / 2, sin(frontLog[5]) / cos(frontLog[5])) },
     // The stain's two ends: along the cheek from the mouth (a share of the cheek's length) and up from the hearth
     // stone (a share of the mouth's height), told to the surface by its depth and its height in the room.
     uStain: { value: new THREE.Vector4(
