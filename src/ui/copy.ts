@@ -221,6 +221,7 @@ export const copy = {
       running: (part: number, of: number): string => `Measuring how fast this device draws the tree. Keep this page in front. Part ${part} of ${of}.`,
       done: 'Done. Copy the result and paste it into the chat.',
       failed: 'The check stopped early. Copy what is below and paste it into the chat.',
+      cannotDraw: 'This browser cannot draw the tree, so nothing was measured. Copy what is below and paste it into the chat.',
       copy: 'Copy result',
       copied: 'Copied',
       refused: 'Copying was not allowed here. The result is selected: copy it by hand and paste it into the chat.',

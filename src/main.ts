@@ -15,7 +15,7 @@ import { copy } from './ui/copy';
 import { startingDesign } from './app/design';
 import { createDesignStore, type DesignStore } from './app/history';
 import { changeView } from './app/view';
-import { runProbe } from './app/probe';
+import { runProbe, showProbeCannotDraw } from './app/probe';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
@@ -64,6 +64,8 @@ function start(): void {
     if (withUi && !document.createElement('canvas').getContext('webgl2')) throw new Error('no WebGL2');
     renderer = new Renderer(canvas, { keepBuffer: mode === 'capture' });
   } catch (err) {
+    // The probe page says in its own text that nothing could be measured (src/app/probe.ts).
+    if (mode === 'probe') return showProbeCannotDraw(config, canvas);
     if (!withUi) throw err;
     canvas.remove();
     showCannotDraw();

@@ -143,6 +143,8 @@ export interface ProbeLevel {
   frameMs: readonly number[];
   /** How many frames were asked for. */
   wanted: number;
+  /** Warm-up frames drawn before them and not counted. */
+  warmUp: number;
   /** True when the level ended at the bound. */
   stopped: boolean;
   /** Triangles of the last frame: drawn by the scene pass and the shadow pass after culling, and held by the scene. */
@@ -206,21 +208,23 @@ export function probeText(r: ProbeResult, levels: Levels): string {
       l.frameMs.length
         ? `Frames a second: ${one(perSecond(mid))} middle (${one(mid)} ms), ${one(perSecond(slow))} slowest twentieth (${one(slow)} ms)`
         : 'Frames a second: none counted',
-      `Frames counted: ${l.frameMs.length} of ${l.wanted}${l.stopped ? `, stopped at ${short(r.boundSeconds)} seconds` : ''}`,
+      `Frames counted: ${l.frameMs.length} of ${l.wanted}, after ${l.warmUp} warm-up frames not counted${l.stopped ? `, stopped at ${short(r.boundSeconds)} seconds` : ''}`,
       `Triangles: ${whole(l.trianglesDrawn)} drawn, ${whole(l.trianglesScene)} in the scene`,
       `Draw calls: ${whole(l.drawCalls)}`,
     );
   }
   const s = r.start;
   const floor = `the floor is ${levels.stepDownBelowFps}`;
-  const from = s.frames < s.wanted ? `, from ${s.frames} of ${s.wanted} frames` : '';
+  // The frames the live page's rule rests on: of the level's first frames of 500 ms or less, those after its warm-up share.
+  const rests = `on frames ${Math.floor(s.frames * WARM_UP_SHARE) + 1} to ${s.frames} of that level`;
+  const from = s.frames < s.wanted ? `, it asks for ${s.wanted} frames` : '';
   lines.push(
     '',
     s.named
       ? `Live page: stays at ${s.level}, the level named in the address`
       : s.level === null
         ? `Live page would start at: not decided, no frame of ${LONGEST_FRAME_MS} ms or less at ${s.probed}`
-        : `Live page would start at: ${s.level} (timed at ${s.probed}: ${one(s.fps)} frames a second by its rule, ${floor}${from})`,
+        : `Live page would start at: ${s.level} (timed at ${s.probed}: ${one(s.fps)} frames a second by its rule ${rests}, ${floor}${from})`,
   );
   const stopped = r.levels.filter((l) => l.stopped).map((l) => l.level);
   const missing = LEVEL_ORDER.filter((name) => !r.levels.some((l) => l.level === name));
@@ -233,6 +237,28 @@ export function probeText(r: ProbeResult, levels: Levels): string {
     'How to read it: middle means half the frames were quicker. Slowest twentieth means one frame in twenty was slower. Frames come at the rate of the screen, so 60 or 120 means the device kept up.',
   );
   return lines.join('\n');
+}
+
+/** What the page knows of a browser that gave no WebGL2. */
+export interface ProbeCannotDraw {
+  commit: string | null;
+  address: string;
+  browser: string;
+  window: { width: number; height: number; pixelRatio: number };
+}
+
+/** The result of a browser that gave no WebGL2: the same head, and one line that says nothing was measured. */
+export function probeCannotDrawText(r: ProbeCannotDraw): string {
+  return [
+    PROBE_HEAD,
+    `Build: ${r.commit ?? 'not told its commit'}`,
+    `Address: ${r.address || 'no switches'}`,
+    'Graphics: none, this browser gave no WebGL2',
+    `Browser: ${r.browser}`,
+    `Window: ${r.window.width} by ${r.window.height}, pixel ratio ${short(r.window.pixelRatio)}`,
+    '',
+    'Run: nothing was measured, this browser gave no WebGL2',
+  ].join('\n');
 }
 
 /** What a result text holds, read back from it: for the tests and for the check in the browser. */
@@ -305,6 +331,78 @@ function buildCommit(): string | null {
   return typeof told === 'string' && told.trim() ? told.trim() : null;
 }
 
+/** The page's own pieces: the title and the one line. The canvas stays under them while the levels are timed. */
+function probePage(): { box: HTMLDivElement; say: HTMLParagraphElement } {
+  const style = document.createElement('style');
+  style.textContent = STYLE;
+  document.head.appendChild(style);
+  const box = document.createElement('div');
+  box.id = 'probe';
+  box.dataset.state = 'loading';
+  const title = document.createElement('h1');
+  title.textContent = copy.added.probe.title;
+  const say = document.createElement('p');
+  say.setAttribute('role', 'status');
+  say.textContent = copy.added.probe.loading;
+  box.append(title, say);
+  document.body.appendChild(box);
+  document.body.dataset.probe = 'loading';
+  return { box, say };
+}
+
+/** The end of the page: the line, the Copy button and the block of text, with the canvas taken out of sight. */
+function probeEnd(page: { box: HTMLDivElement; say: HTMLParagraphElement }, canvas: HTMLCanvasElement, text: string, line: string, touchPx: number): void {
+  const words = copy.added.probe;
+  const { box, say } = page;
+  canvas.style.display = 'none';
+  say.textContent = line;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = words.copy;
+  button.style.minHeight = `${touchPx}px`;
+  const block = document.createElement('pre');
+  block.tabIndex = 0;
+  block.textContent = text;
+  const refused = (): void => {
+    // The text stays on the page and is selected, so a person copies it by hand.
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    const range = document.createRange();
+    range.selectNodeContents(block);
+    sel?.addRange(range);
+    say.textContent = words.refused;
+  };
+  button.addEventListener('click', () => {
+    const clip = navigator.clipboard;
+    if (!clip || typeof clip.writeText !== 'function') {
+      refused();
+      return;
+    }
+    clip.writeText(text).then(() => {
+      button.textContent = words.copied;
+    }, refused);
+  });
+  box.append(button, block);
+  box.dataset.state = 'done';
+  // The one thing to do next is under the keys at once.
+  button.focus({ preventScroll: true });
+  document.body.dataset.probe = 'done';
+}
+
+/**
+ * The probe page of a browser that gave no WebGL2: the same page with the same Copy button, and a text that says
+ * nothing was measured. Called by src/main.ts where the renderer could not be made.
+ */
+export function showProbeCannotDraw(config: Config, canvas: HTMLCanvasElement): void {
+  const text = probeCannotDrawText({
+    commit: buildCommit(),
+    address: location.search,
+    browser: navigator.userAgent,
+    window: { width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio || 1 },
+  });
+  probeEnd(probePage(), canvas, text, copy.added.probe.cannotDraw, config.screens.minTouchPx);
+}
+
 /** Runs the probe on the page and shows its result. Called once, by src/main.ts, in place of the page's own loop. */
 export function runProbe(parts: ProbeParts): void {
   const { config, canvas, renderer, scene } = parts;
@@ -313,20 +411,8 @@ export function runProbe(parts: ProbeParts): void {
   const asked = new URLSearchParams(location.search).get('level');
   const named = (LEVEL_ORDER as readonly string[]).includes(asked ?? '') ? (asked as LevelName) : null;
 
-  const style = document.createElement('style');
-  style.textContent = STYLE;
-  document.head.appendChild(style);
-  const box = document.createElement('div');
-  box.id = 'probe';
-  box.dataset.state = 'loading';
-  const title = document.createElement('h1');
-  title.textContent = words.title;
-  const say = document.createElement('p');
-  say.setAttribute('role', 'status');
-  say.textContent = words.loading;
-  box.append(title, say);
-  document.body.appendChild(box);
-  document.body.dataset.probe = 'loading';
+  const page = probePage();
+  const { box, say } = page;
 
   let hiddenSince = document.hidden;
   let hiddenTimes = 0;
@@ -357,40 +443,7 @@ export function runProbe(parts: ProbeParts): void {
       boundSeconds: plan.boundMs / 1000,
       error,
     };
-    const text = probeText(result, config.levels);
-    canvas.style.display = 'none';
-    say.textContent = error === null ? words.done : words.failed;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = words.copy;
-    button.style.minHeight = `${config.screens.minTouchPx}px`;
-    const block = document.createElement('pre');
-    block.tabIndex = 0;
-    block.textContent = text;
-    const refused = (): void => {
-      // The text stays on the page and is selected, so a person copies it by hand.
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      const range = document.createRange();
-      range.selectNodeContents(block);
-      sel?.addRange(range);
-      say.textContent = words.refused;
-    };
-    button.addEventListener('click', () => {
-      const clip = navigator.clipboard;
-      if (!clip || typeof clip.writeText !== 'function') {
-        refused();
-        return;
-      }
-      clip.writeText(text).then(() => {
-        button.textContent = words.copied;
-      }, refused);
-    });
-    box.append(button, block);
-    box.dataset.state = 'done';
-    // The one thing to do next is under the keys at once.
-    button.focus({ preventScroll: true });
-    document.body.dataset.probe = 'done';
+    probeEnd(page, canvas, probeText(result, config.levels), error === null ? words.done : words.failed, config.screens.minTouchPx);
   };
 
   let at = 0;
@@ -433,6 +486,7 @@ export function runProbe(parts: ProbeParts): void {
           canvas: renderer.size,
           frameMs: count.frameMs,
           wanted: plan.counted,
+          warmUp: count.warm.length,
           stopped: count.stopped,
           trianglesDrawn: stats.trianglesDrawn,
           trianglesScene: scene.counts.triangles,

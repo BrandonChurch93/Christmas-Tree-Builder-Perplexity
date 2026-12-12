@@ -8,6 +8,7 @@ import {
   middle,
   perSecond,
   probePlan,
+  probeCannotDrawText,
   probeStart,
   probeText,
   readProbeText,
@@ -42,6 +43,7 @@ function level(name: ProbeLevel['level'], frameMs: number[], more: Partial<Probe
     canvas: { width: Math.floor(390 * ratio), height: Math.floor(844 * ratio) },
     frameMs,
     wanted: plan.counted,
+    warmUp: plan.warmUp,
     stopped: false,
     trianglesDrawn: 1234567,
     trianglesScene: 987654,
@@ -203,7 +205,7 @@ describe('the probe page: the form of its result', () => {
     for (const l of read.levels) {
       expect(Object.keys(l.lines)).toEqual(['Pixel ratio', 'Frames a second', 'Frames counted', 'Triangles', 'Draw calls']);
       expect(l.lines['Frames a second']).toBe('60.0 middle (16.7 ms), 60.0 slowest twentieth (16.7 ms)');
-      expect(l.lines['Frames counted']).toBe(`${L.probeFrames} of ${L.probeFrames}`);
+      expect(l.lines['Frames counted']).toBe(`${L.probeFrames} of ${L.probeFrames}, after ${plan.warmUp} warm-up frames not counted`);
       expect(l.lines.Triangles).toBe('1,234,567 drawn, 987,654 in the scene');
       expect(l.lines['Draw calls']).toBe('120');
     }
@@ -214,7 +216,7 @@ describe('the probe page: the form of its result', () => {
   });
 
   it('ends on the level the live page would start at and on how the run ended', () => {
-    expect(read.live).toBe(`Live page would start at: high (timed at high: 60.0 frames a second by its rule, the floor is ${L.stepDownBelowFps})`);
+    expect(read.live).toBe(`Live page would start at: high (timed at high: 60.0 frames a second by its rule on frames ${plan.warmUp + 1} to ${L.probeFrames} of that level, the floor is ${L.stepDownBelowFps})`);
     expect(read.run).toBe('Run: ended whole in 6.0 seconds');
     expect(text.split('\n').at(-1)).toMatch(/^How to read it: /);
   });
@@ -237,10 +239,10 @@ describe('the probe page: the form of its result', () => {
     expect(r.head.Build).toBe('not told its commit');
     expect(r.head.Tree).toBe('stand-in shapes');
     expect(r.head['Tab hidden during the run']).toBe('yes, 2 times, 3 frames left out');
-    expect(r.levels[0]!.lines['Frames counted']).toBe(`45 of ${L.probeFrames}, stopped at ${PROBE_BOUND_SECONDS} seconds`);
+    expect(r.levels[0]!.lines['Frames counted']).toBe(`45 of ${L.probeFrames}, after ${plan.warmUp} warm-up frames not counted, stopped at ${PROBE_BOUND_SECONDS} seconds`);
     expect(r.levels[0]!.lines['Frames a second']).toBe('4.0 middle (250.0 ms), 4.0 slowest twentieth (250.0 ms)');
     expect(r.levels[2]!.lines['Frames a second']).toBe('none counted');
-    expect(r.live).toBe(`Live page would start at: low (timed at high: 4.0 frames a second by its rule, the floor is ${L.stepDownBelowFps}, from 60 of ${L.probeFrames} frames)`);
+    expect(r.live).toBe(`Live page would start at: low (timed at high: 4.0 frames a second by its rule on frames 21 to 60 of that level, the floor is ${L.stepDownBelowFps}, it asks for ${L.probeFrames} frames)`);
     expect(r.run).toBe(`Run: ended in 41.3 seconds, stopped at the bound of ${PROBE_BOUND_SECONDS} seconds on high, low`);
     const once = readProbeText(probeText(result({ hidden: { times: 1, frames: 1 } }), L))!;
     expect(once.head['Tab hidden during the run']).toBe('yes, 1 time, 1 frame left out');
@@ -254,6 +256,23 @@ describe('the probe page: the form of its result', () => {
     const early = readProbeText(probeText(result({ levels: [level('high', at(60, plan.counted))], error: 'An error while drawing: lost context', seconds: 2.5 }), L))!;
     expect(early.levels.map((l) => l.level)).toEqual(['high']);
     expect(early.run).toBe('Run: stopped early after 2.5 seconds, not timed: medium, low. An error while drawing: lost context');
+  });
+
+  it('says in the same form that a browser gave no WebGL2 and that nothing was measured', () => {
+    const t = probeCannotDrawText({ commit: 'abc1234', address: '?mode=probe', browser: 'Mozilla/5.0 (X11; Linux x86_64)', window: { width: 390, height: 844, pixelRatio: 3 } });
+    const r = readProbeText(t)!;
+    expect(r.head).toEqual({
+      Build: 'abc1234',
+      Address: '?mode=probe',
+      Graphics: 'none, this browser gave no WebGL2',
+      Browser: 'Mozilla/5.0 (X11; Linux x86_64)',
+      Window: '390 by 844, pixel ratio 3',
+    });
+    expect(r.levels).toEqual([]);
+    expect(r.live).toBeNull();
+    expect(r.run).toBe('Run: nothing was measured, this browser gave no WebGL2');
+    expect(t).not.toMatch(/[\u2014\u2013!\t]/);
+    expect(readProbeText(probeCannotDrawText({ commit: null, address: '', browser: 'x', window: { width: 1, height: 1, pixelRatio: 1 } }))!.head.Build).toBe('not told its commit');
   });
 
   it('is plain text: no em dash, no exclamation point, no tab, no line longer than a phone wraps well', () => {

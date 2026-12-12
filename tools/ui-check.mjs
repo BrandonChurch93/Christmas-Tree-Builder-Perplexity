@@ -2,7 +2,7 @@
 // npm run uicheck. A walk through the controls of the built interface, as checks: one line for each, and exit 1
 // when any fails. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { openCapture } from './lib/browser.mjs';
 import { withModules } from './lib/load-ts.mjs';
 
@@ -635,6 +635,8 @@ async function probeSeen() {
       };
     });
     if (process.env.CTB_PROBE_PICTURE) await page.screenshot({ path: process.env.CTB_PROBE_PICTURE, type: 'jpeg', quality: 88 });
+    // CTB_PROBE_TEXT=<file> keeps the block as the page gave it.
+    if (process.env.CTB_PROBE_TEXT) writeFileSync(process.env.CTB_PROBE_TEXT, f.text);
     const read = readProbeText(f.text);
     const bad = [];
     if (!read) bad.push('the block does not start as a result does');
@@ -649,7 +651,7 @@ async function probeSeen() {
         const ratio = Math.min(f.window[2], levels[l.level]?.pixelRatioMax ?? 0);
         const want = `${ratio}, canvas ${Math.floor(f.window[0] * ratio)} by ${Math.floor(f.window[1] * ratio)}`;
         if (l.lines['Pixel ratio'] !== want) bad.push(`${l.level}: pixel ratio ${l.lines['Pixel ratio']}, wanted ${want}`);
-        const counted = /^(\d+) of (\d+)(, stopped at \d+ seconds)?$/.exec(l.lines['Frames counted'] ?? '');
+        const counted = /^(\d+) of (\d+), after \d+ warm-up frames not counted(, stopped at \d+ seconds)?$/.exec(l.lines['Frames counted'] ?? '');
         if (!counted || Number(counted[2]) !== levels.probeFrames) bad.push(`${l.level}: frames counted ${l.lines['Frames counted']}`);
         else if (Number(counted[1]) < levels.probeFrames && !counted[3]) bad.push(`${l.level}: short of its frames and not said to be stopped`);
         if (counted && Number(counted[1]) > 0 && !/^[\d.]+ middle \([\d.]+ ms\), [\d.]+ slowest twentieth \([\d.]+ ms\)$/.test(l.lines['Frames a second'] ?? '')) bad.push(`${l.level}: ${l.lines['Frames a second']}`);
@@ -689,6 +691,39 @@ async function probeSeen() {
     const refused = await page.evaluate(() => ({ say: document.querySelector('#probe p').textContent, picked: String(window.getSelection()), text: document.querySelector('#probe pre').textContent }));
     check('the probe page: with the clipboard refused the block stays, is selected, and the line says to copy it by hand', refused.say === words.refused && refused.picked.trim() === refused.text.trim() && refused.text === f.text, refused.say === words.refused ? `${refused.picked.length} characters selected` : `line "${refused.say}"`);
     check('the probe page: no error on the page', cap.errors.length === 0, cap.errors.slice(0, 2).join(' | '));
+    // A browser that gives no WebGL2: the same page, the same button, and a text that says nothing was measured.
+    await page.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        return /webgl/.test(String(kind)) ? null : real.call(this, kind, ...rest);
+      };
+    });
+    await page.reload({ waitUntil: 'load' });
+    let plain = true;
+    try {
+      await page.waitForFunction(() => document.body.dataset.probe === 'done', null, { timeout: 30000 });
+    } catch {
+      plain = false;
+    }
+    const g = plain
+      ? await page.evaluate(() => ({ text: document.querySelector('#probe pre').textContent, say: document.querySelector('#probe p').textContent, buttons: document.querySelectorAll('#probe button').length, agent: navigator.userAgent, window: [innerWidth, innerHeight, devicePixelRatio] }))
+      : null;
+    const none = g ? readProbeText(g.text) : null;
+    const lost = [];
+    if (!g) lost.push('the page did not end');
+    else if (!none) lost.push('the block does not start as a result does');
+    else {
+      if (none.run !== 'Run: nothing was measured, this browser gave no WebGL2') lost.push(`run: ${none.run}`);
+      if (none.head.Graphics !== 'none, this browser gave no WebGL2') lost.push(`graphics: ${none.head.Graphics}`);
+      if (none.head.Browser !== g.agent) lost.push('the browser line is not the browser\'s own');
+      if (none.head.Window !== `${g.window[0]} by ${g.window[1]}, pixel ratio ${g.window[2]}`) lost.push(`window: ${none.head.Window}`);
+      if (!none.head.Build) lost.push('no Build line');
+      if (none.levels.length) lost.push('levels are named');
+      if (g.say !== words.cannotDraw) lost.push(`line "${g.say}"`);
+      if (g.buttons !== 1) lost.push(`${g.buttons} buttons`);
+    }
+    if (process.env.CTB_PROBE_PICTURE && g) await page.screenshot({ path: process.env.CTB_PROBE_PICTURE.replace(/\.jpg$/, '-nogl.jpg'), type: 'jpeg', quality: 88 });
+    check('the probe page with no WebGL2: the same page says that nothing was measured, with the build, the browser, the window and the Copy button', lost.length === 0, lost.length ? lost.join('; ') : `"${none.run}"`);
   } catch (err) {
     check('the probe check ran to its end', false, String(err).split('\n')[0]);
   } finally {
