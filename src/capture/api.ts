@@ -86,6 +86,12 @@ export interface CtbApi {
    */
   setFree(free: unknown, at?: number): { left: number; top: number; right: number; bottom: number; between?: readonly [number, number] } | null;
   /**
+   * The box of the whole tree as the camera sees it in the frame drawn last, in CSS pixels of the canvas from its left
+   * and its top: `{ left, top, right, bottom }` round the tip of the topper, the crown, the base and the gifts, whatever
+   * the tree's turn. It may reach past the canvas where the tree does. Null without `setWindow` and for a scene with no tree.
+   */
+  treeBox(): { left: number; top: number; right: number; bottom: number } | null;
+  /**
    * Sets the quality level ('high', 'medium' or 'low') and hands back what it asks (src/scenes/levels.ts). The scene
    * sheds what it can; the page sizes its canvas by `pixelRatioMax`. The design and the share link never change.
    */
@@ -416,6 +422,9 @@ export function installApi(parts: ApiParts): CtbApi {
     setFree(free, at) {
       scene.setFree?.(repairFree(free), clock(at));
       return scene.free ?? null;
+    },
+    treeBox() {
+      return scene.treeBox?.() ?? null;
     },
     setPhotoFrame(rect) {
       const r = (typeof rect === 'object' && rect !== null ? rect : {}) as { x?: unknown; y?: unknown; width?: unknown; height?: unknown };

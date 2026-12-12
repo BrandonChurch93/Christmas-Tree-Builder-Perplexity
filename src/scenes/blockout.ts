@@ -19,7 +19,7 @@ import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
 import { EYE_ABOVE_MIDDLE, FLOOR_RADIUS, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
-import { photoWholeOf } from './whole';
+import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
 import type { AppScene, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
@@ -191,6 +191,12 @@ export interface BlockoutScene extends AppScene {
    * photo mode's guide do not ask for it.
    */
   setFree(free: FreeArea | null, at?: number): void;
+  /**
+   * The box of the whole tree in the window as the camera sees it now, in CSS pixels of the window from its left and
+   * its top: the tip of the topper, the crown, the base and the gifts, whatever the tree's turn. In a frame of the
+   * film it is counted in the film camera's picture. It may reach past the window; null without a window.
+   */
+  treeBox(): ScreenBox | null;
   /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
   readonly moment: Moment;
   /** The lamp setting the room is drawn at now, from 0 to 100: the one asked for, or on its way there while the lamps fade. */
@@ -517,6 +523,19 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     return frameBetween(freeGlide.from, to, share);
   };
   const ownCamera = (): FramedCamera => viewFrom(firstNow(), tree.height, view);
+  // The whole tree as rings about the trunk, for its box in the window. Measured again only when the tree or what it carries changes.
+  let ringsKey = '';
+  let ringsKept: Ring[] | null = null;
+  const ringsNow = (): Ring[] => {
+    const tp = moment.topper;
+    const bs = moment.base;
+    const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
+    if (key !== ringsKey || !ringsKept) {
+      ringsKept = wholeRings(tree, tp, bs, config.seed);
+      ringsKey = key;
+    }
+    return ringsKept;
+  };
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
   const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
   const sightNow = (): Sight | null => {
@@ -589,6 +608,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       freeFor = next;
       // A time ahead of the frame drawn last is taken as that frame's: the scene's clock never stands before a glide's start.
       freeGlide = from ? { from, at: Number.isFinite(at) ? Math.min(at, time) : time } : null;
+    },
+    treeBox() {
+      if (!frameFor) return null;
+      const seen = api.fixedCamera ? { ...api.fixedCamera, shift: [0, 0] as [number, number] } : api.film && filmFrame ? filmFrame.camera : ownCamera();
+      return screenBoxOf(ringsNow(), seen, frameFor);
     },
     get moment() {
       return moment;
