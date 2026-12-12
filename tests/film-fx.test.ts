@@ -952,6 +952,40 @@ describe('the sparkle of the snow as each level lands (S18)', () => {
     expect(at(44).snowRate).toBe(1);
     expect(at(45).snowRate).toBe(0.3);
   });
+
+  // The falling flakes (the lead's ruling of Dec 12, 12:48 PM MT): the draft shows them while snow lies on the
+  // twig, and the timeline holds that as one value, for the snow's own unit to draw.
+  it('has the flakes falling on the frames snow lies on the twig and on no other, as the draft\'s source has it', () => {
+    // The draft's own word, in the close-up's subject and in no other shot, and the line that draws by it.
+    expect(draftCase('S18')).toContain("st.hero = { cluster: 'fir', anchor: 'A', snow: lv, flakes: lv > 0 }");
+    expect([...draft.matchAll(/case '(S\d\d)':/g)].map((m) => m[1]!).filter((code) => draftCase(code).includes('flakes:'))).toEqual(['S18']);
+    expect(draft).toContain('flakes.visible = !!h.flakes;');
+    let on = 0;
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      if (f >= s18.startFrame && f < s18.endFrame) {
+        // The draft's own sum for the level, word for word, by the seconds into the shot: the flakes are on where it is over nothing.
+        const lt = (f - s18.startFrame) / fps;
+        const lv = lt < 0.5 ? 0 : lt < 1.0 ? 0.45 * smoothstep((lt - 0.5) / 0.1) : lerp(0.45, 1, smoothstep((lt - 1.0) / 0.1));
+        expect(fx.snowFlakes, `frame ${f}`).toBe(lv > 0);
+        expect(fx.snowFlakes, `frame ${f}`).toBe(fx.snowLevel > 0);
+        if (fx.snowFlakes) on += 1;
+      } else {
+        expect(fx.snowFlakes, `frame ${f}`).toBe(false);
+      }
+    }
+    // Off through the bare half second and on the dusting's own cut, frame 15 of the shot, where the level is
+    // 0.45 * smooth(0) = 0; on from the frame after it to the shot's end: 60 - 16 = 44 frames.
+    const at = (n: number) => lookAt(s18.startFrame + n).fx;
+    for (let n = 0; n <= 15; n += 1) expect(at(n).snowFlakes, `frame ${n}`).toBe(false);
+    for (let n = 16; n < s18.frames; n += 1) expect(at(n).snowFlakes, `frame ${n}`).toBe(true);
+    expect(s18.frames).toBe(60);
+    expect(on).toBe(60 - 16);
+    expect([s18.startFrame + 16, s18.endFrame - 1]).toEqual([1636, 1679]);
+    // The cue list has its row, with those frames.
+    const cueList = readFileSync(new URL('../cut/LIGHT-CUES.md', import.meta.url), 'utf8');
+    expect(cueList.split('\n').filter((l) => l.startsWith('| S18 | 1636 to 1679 | Flakes fall') && l.includes('| `fx.snowFlakes` |')).length).toBe(1);
+  });
 });
 
 describe('the light over the picture, from the photo on', () => {

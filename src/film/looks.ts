@@ -314,6 +314,12 @@ export interface LookFx {
   snowBurst: number;
   /** S18, how fast the sparkle shimmers: 1, and slow for the hush on the last beat (the draft's `fx.snow.rate`). */
   snowRate: number;
+  /**
+   * S18, flakes fall past the twig: on while snow lies on it, so from the frame after the dusting's cut to the shot's
+   * end, and off everywhere else (the draft's `st.hero.flakes`, film.js line 142: `flakes: lv > 0`, drawn by its
+   * line 180). The flakes themselves, how many, how fast and where, are the snow's own unit's to draw.
+   */
+  snowFlakes: boolean;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -973,7 +979,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1, fire: FIRE.born },
     treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born, spark: SPARK.born, wave: WAVE.born.wave, waveK: WAVE.born.waveK, wavePhase: WAVE.born.wavePhase, halo: HALO.born, ornDim: ORN_DIM.born, wheelAmb: WHEEL_AMB.none, silver: SILVER.none, pop: BULB_POP.born },
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0, snowFlakes: false },
   };
   const bare = (): void => { look.strands = []; look.master = 0; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -1315,6 +1321,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.snowLevel = local < every ? 0 : local < 2 * every ? dusting * smooth((local - every) / ease) : dusting + (heavy - dusting) * smooth((local - 2 * every) / ease);
       look.fx.snowBurst = hitAt(every, burstRate) + hitAt(2 * every, burstRate);
       look.fx.snowRate = local < hushAfter ? rate : hushRate;
+      // The flakes fall while snow lies (the draft's `flakes: lv > 0`).
+      look.fx.snowFlakes = look.fx.snowLevel > 0;
     }
     // The shafts of light through the window (SHAFTS).
     const shafts = (SHAFTS.by as Record<string, number>)[shot.code];
