@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BURST, POPS, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { BURST, FOIL_MACRO, POPS, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -272,6 +272,7 @@ describe('the band of light that wipes across the tree on a new theme (S13)', ()
 
 describe('the colour wheel, its beam, the foil and the star in the studio (S15)', () => {
   const s15 = shot('S15');
+  const s16 = shot('S16');
   // The draft's own helpers, word for word (its util.js and film.js line 42, 51 and 58).
   const clamp = (x: number): number => Math.min(1, Math.max(0, x));
   const smooth = (x: number): number => { const u = clamp(x); return u * u * (3 - 2 * u); };
@@ -310,7 +311,9 @@ describe('the colour wheel, its beam, the foil and the star in the studio (S15)'
         expect(fx.wheelFlare, `frame ${f}`).toBe(1);
         expect(fx.foil, `frame ${f}`).toBe(1.4);
       } else {
-        expect([fx.wheel, fx.beamFlare, fx.wheelFlare, fx.foil], `frame ${f}`).toEqual([[0, 0, 0], 0, 0, 0]);
+        // The wheel turns on through S16, the shot after (its own lines are below); it is black on every other frame.
+        if (f < s16.startFrame || f >= s16.endFrame) expect(fx.wheel, `frame ${f}`).toEqual([0, 0, 0]);
+        expect([fx.beamFlare, fx.wheelFlare, fx.foil], `frame ${f}`).toEqual([0, 0, 0]);
       }
     }
   });
@@ -348,6 +351,60 @@ describe('the colour wheel, its beam, the foil and the star in the studio (S15)'
         expect(got).not.toEqual([...WH[n]!]);
       }
     }
+  });
+});
+
+describe('the glints along the foil needles (S16)', () => {
+  const s16 = shot('S16');
+  // The draft's own helpers, word for word (its util.js and film.js line 50 and 51).
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const smooth = (x: number): number => { const u = clamp(x); return u * u * (3 - 2 * u); };
+  const WH = [[1, 0.22, 0.16], [1, 0.68, 0.16], [0.2, 1, 0.38], [0.25, 0.42, 1]] as const;
+  const wheelCol = (t: number): number[] => {
+    const p = t / 0.5 + 1e-4, i = Math.floor(p), k = smooth(clamp((p - i - 0.72) / 0.28));
+    return [0, 1, 2].map((c) => WH[i % 4]![c]! + (WH[(i + 1) % 4]![c]! - WH[i % 4]![c]!) * k);
+  };
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    const line = draftCase('S16');
+    expect(line).toContain(`st.fx = { foilMacro: ${FOIL_MACRO.foilMacro} };`);
+    expect(line).toContain('st.wheel = wheelCol(t);');
+    // The draft's S16 is the cut's: 2 s from bar 26, and the cut's S16 starts 50 s in and runs 2 s.
+    expect(s16.startFrame / fps).toBe((26 - 1) * 4 * beat);
+    expect(s16.frames).toBe(2 * fps);
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of S16, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      expect(Number.isFinite(fx.foilMacro), `frame ${f}`).toBe(true);
+      if (f >= s16.startFrame && f < s16.endFrame) {
+        // The draft's own sum, word for word, at the film's seconds.
+        const wheel = wheelCol(f / fps);
+        for (const c of [0, 1, 2]) expect(fx.wheel[c], `frame ${f}, colour ${c}`).toBeCloseTo(wheel[c]!, 12);
+        expect(fx.foilMacro, `frame ${f}`).toBe(1);
+        // The close-up has none of the wide shot's light: no beam flare, no glow at the wheel, no sparkle over the tree.
+        expect([fx.beamFlare, fx.wheelFlare, fx.foil, fx.star], `frame ${f}`).toEqual([0, 0, 0, 0]);
+      } else {
+        expect(fx.foilMacro, `frame ${f}`).toBe(0);
+      }
+    }
+  });
+
+  it('are red as the shot opens and green a second on, as the cut list says', () => {
+    // S16 starts 50 s in: 100 half seconds, 0 round four, red. A second on is 102 half seconds, 2 round four, green.
+    expect(s16.startFrame / fps / 0.5).toBe(100);
+    for (const c of [0, 1, 2]) {
+      expect(lookAt(s16.startFrame).fx.wheel[c]).toBeCloseTo(WH[0]![c]!, 12);
+      expect(lookAt(s16.startFrame + fps).fx.wheel[c]).toBeCloseTo(WH[2]![c]!, 12);
+    }
+    // The frame before, the last of S15, is blue on its way to red: 14 frames of the 15 into its half second, so
+    // (14 / 15 + 0.0001 - 0.72) / 0.28 of the ease, 0.762, which the smooth step takes to 0.857 of the way.
+    const k = smooth((14 / 15 + 1e-4 - 0.72) / 0.28);
+    expect(k).toBeGreaterThan(0.85);
+    expect(k).toBeLessThan(0.86);
+    const before = lookAt(s16.startFrame - 1).fx.wheel;
+    for (const c of [0, 1, 2]) expect(before[c], `colour ${c}`).toBeCloseTo(WH[3]![c]! + (WH[0]![c]! - WH[3]![c]!) * k, 9);
   });
 });
 

@@ -113,8 +113,8 @@ export interface LookFx {
   /** S13, where that band stands across the tree, 0 at its left to 1 at its right (the draft's `fx.wipe.u`). */
   wipeAt: number;
   /**
-   * S15, the colour wheel's colour as red, green and blue from 0 to 1 (the draft's `st.wheel`); black where the wheel
-   * is not in the shot.
+   * S15 and S16, the colour wheel's colour as red, green and blue from 0 to 1 (the draft's `st.wheel`); black where
+   * the wheel is not in the shot.
    */
   wheel: [number, number, number];
   /** S15, the flare of the wheel's beam as the whip pan lands, over its standing strength of 1 (the draft's `st.beam - 1`). */
@@ -123,6 +123,8 @@ export interface LookFx {
   wheelFlare: number;
   /** S15, the sparkle of the foil needles over the whole tree: its strength (the draft's `fx.foil`). */
   foil: number;
+  /** S16, the glints that run along the foil needles of the close-up: their strength (the draft's `fx.foilMacro`). */
+  foilMacro: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -184,6 +186,12 @@ export function wheelColour(seconds: number): [number, number, number] {
  * a second; the foil sparkles at `foil`, the star's rays stand at `star` and the wheel's own glow at `wheelFlare`.
  */
 export const STUDIO_WIDE = { beamFlare: 0.9, beamAfter: 0.2, beamRate: 4, foil: 1.4, star: 1, wheelFlare: 1 } as const;
+
+/**
+ * The close-up of the foil needles, S16, as the approved draft has it (film.js, case 'S16'): glints run along the
+ * needles at a strength of `foilMacro`, in the wheel's colour of the frame.
+ */
+export const FOIL_MACRO = { foilMacro: 1 } as const;
 
 /** How fast the photo's white flash dies away, a second: the approved Film Draft 02's own rate (its film.js). */
 export const PHOTO_FLASH_RATE = 9;
@@ -288,7 +296,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -448,6 +456,10 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         look.fx.star = STUDIO_WIDE.star * smooth(seated / STAR_RAYS.rise);
         look.fx.starBurst = STAR_RAYS.burst * exact.exp(-STAR_RAYS.burstRate * seated);
         look.fx.starTurn = STAR_RAYS.turn + STAR_RAYS.turnRate * now;
+      } else {
+        // The glints along the foil needles (FOIL_MACRO), in the wheel's colour, which turns on by the film's seconds.
+        look.fx.wheel = wheelColour(shot.startFrame / fps + local);
+        look.fx.foilMacro = FOIL_MACRO.foilMacro;
       }
       break;
     case 'S17':
