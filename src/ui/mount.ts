@@ -40,6 +40,7 @@ import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, 
 import { amountForBulb, lightStops } from './amount';
 import { busyName, busyOf, busySaid, withBusy, type Busy, type BusyNames } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
+import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -227,7 +228,14 @@ export function mountUi(host: UiHost): Ui {
   let family = familyOf(brush.design, cat);
   let drawn = '';
   let drawnStep = '';
-  let toastTimer = 0;
+  /** Calls off the wait of the notice that stands now (src/ui/notice.ts). */
+  let noticeOff: () => void = () => undefined;
+  const noticeClock: NoticeClock = {
+    frame: (run) => requestAnimationFrame(run),
+    dropFrame: (id) => cancelAnimationFrame(id),
+    later: (run, ms) => window.setTimeout(run, ms),
+    dropLater: (id) => window.clearTimeout(id),
+  };
   let askFrom: HTMLElement | null = null;
 
   const state = (): PanelState => {
@@ -950,11 +958,15 @@ export function mountUi(host: UiHost): Ui {
     photo.dataset.cap = where;
   }
 
+  /**
+   * The short line said once. Its time counts from the frame that drew it (src/ui/notice.ts): where one frame of the
+   * scene takes longer than the notice stands, a clock started here would take it away before it was seen.
+   */
   function say(text: string, link = ''): void {
     toast.innerHTML = esc(text) + (link ? `<input type="text" readonly value="${esc(link)}" aria-label="${esc(text)}">` : '');
     toast.classList.add('show');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove('show'), link ? 12000 : 3200);
+    noticeOff();
+    noticeOff = standThenGo(noticeClock, link ? NOTICE_LINK_MS : NOTICE_MS, () => toast.classList.remove('show'));
   }
 
   // ---------- changes ----------
@@ -967,9 +979,23 @@ export function mountUi(host: UiHost): Ui {
     return changed;
   }
 
+  /**
+   * Move or Duplicate stops waiting when something else is asked for: a change of the design or of the step. A click
+   * on a branch after that hangs what the panel shows, as the hint says again. Turn, zoom, the lights switch, a chip
+   * that only pages the panel and the sheet's handle change neither, and leave it waiting. Said, so a reader hears it.
+   */
+  function letGo(): void {
+    if (!armed) return;
+    const was = armed.kind;
+    armed = null;
+    speak(was === 'move' ? copy.added.moveOff : copy.added.copyOff);
+  }
+
   const stop = store.subscribe((design, kind) => {
     // A change from anywhere else ends a carry by keys: what it showed was made from the design before the change.
     keyCarry = null;
+    // The move itself and the copy itself have let go before they change the design: this is every other change.
+    letGo();
     host.play(design, kind === 'change' ? cause : kind === 'reset' ? 'theme' : 'edit');
     const active = document.activeElement as HTMLInputElement | null;
     if (active && active.type === 'range' && content.contains(active) && kind === 'change') drawSoft(active);
@@ -979,6 +1005,7 @@ export function mountUi(host: UiHost): Ui {
   });
 
   function setStep(step: string): void {
+    if (step !== host.view().step) letGo();
     host.changeView({ step, photo: false });
     drawView();
   }
@@ -1183,7 +1210,10 @@ export function mountUi(host: UiHost): Ui {
       case 'next': {
         const next = cat.steps[cat.steps.indexOf(view.step) + 1];
         if (next) setStep(next);
-        else host.changeView({ photo: true, selected: null });
+        else {
+          letGo();
+          host.changeView({ photo: true, selected: null });
+        }
         drawView();
         if (next) content.querySelector<HTMLElement>('[data-a="next"]')?.focus({ preventScroll: true });
         else $('#btn-back').focus();
@@ -1200,6 +1230,7 @@ export function mountUi(host: UiHost): Ui {
         drawView();
         break;
       case 'photo':
+        letGo();
         host.changeView({ photo: true, selected: null });
         drawView();
         $('#btn-back').focus();
@@ -1537,6 +1568,7 @@ export function mountUi(host: UiHost): Ui {
       drawBars();
     },
     dispose() {
+      noticeOff();
       for (const t of capTimers) window.clearTimeout(t);
       stop();
       app.removeEventListener('click', onClick);

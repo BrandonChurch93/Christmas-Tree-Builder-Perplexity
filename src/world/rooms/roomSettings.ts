@@ -53,17 +53,18 @@ export const roomSettings = {
      * 0.46 (33 degrees from square). */
     firebox: { depth: 0.4, sootFrom: 0.2, splay: 0.25 },
     /**
-     * The firebox's own soot, read off the approved lit picture. back: the back is sooted behind and above the
-     * flame: the share of its tone the brick keeps there, how high over the hearth stone the soot begins at the
-     * flame's middle, how much higher it begins a metre to a side (so the back's low corners still glow), and over
-     * what height it comes on, metres. cheek: the share of the head's soot a cheek takes; a cheek faces the fire and
+     * The firebox's own soot, read off the approved lit picture. back: the back is sooted above the flame:
+     * the share of its tone the brick keeps there, how much higher the soot begins a metre to a side (so the back's
+     * low corners still glow), and over what height it comes on, metres. Where it begins at the flame's middle is
+     * not set here: it begins where the flame's white body ends (layers.fire.cheekBody), since the body burns the
+     * brick behind it clean. cheek: the share of the head's soot a cheek takes; a cheek faces the fire and
      * burns clean, and in the picture the far cheek is nearly as bright under the head as at the grate. stain: the
      * slanted stain on the far cheek, from low by the mouth up toward the back: its two ends (along the cheek from
      * the mouth as a share of the cheek's length, up from the hearth stone as a share of the mouth's height), how
      * wide at its foot (metres; it narrows to half as it climbs) and the share of its tone the brick keeps in it.
      */
     fireboxSoot: {
-      back: { tone: 0.3, from: 0.2, rise: 1.2, band: 0.25 },
+      back: { tone: 0.3, rise: 1.2, band: 0.25 },
       cheek: 0.3,
       stain: { from: [0.12, 0.14] as [number, number], to: [0.67, 0.6] as [number, number], wide: 0.06, tone: 0.35 },
     },
@@ -235,9 +236,15 @@ export const roomSettings = {
          * and up to the soot; less lets the brick glow most behind the flame. What the back's nearest brick takes
          * is held. */
         brickSoft: 0.06,
-        /** A cheek of the firebox is lit by the flame as it stands: a column so tall over the fire's place, metres.
-         * The flame's tallest tongue ends 0.56 m over the hearth stone and the fire's place is 0.26 m over it. */
-        cheekTall: 0.2,
+        /** A cheek of the firebox is lit by the flame's white body as it stands now, a line of light from the tall
+         * sheet's foot up this share of the sheet's present height (a sheet's white body is its lower half), so the
+         * cheek's light falls with the height over the fire as the light of a flame of that height does: a rule,
+         * with no tone of its own. With the lamps out the flame is half as high and the cheek darkens sooner. */
+        cheekBody: 0.5,
+        /** How much the firebrick's glow follows the flame: where the tall sheet of the flame is wide at a height,
+         * the brick at that height takes so much more of the fire's light at the most, and so much less where the
+         * flame is thin. 0 leaves the brick's glow still but for the waver. */
+        brickFollow: 0.3,
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
@@ -441,7 +448,13 @@ export const roomSettings = {
       ] as [number, number, number, number, number, number][],
       /** The bed's to is over 1: the coals spill before the mouth's line onto the slab, thinning to single
        * coals at their far end, as the approved picture has them before the grate's feet. */
-      bed: { wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 80, glow: 0.7 },
+      bed: {
+        wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 80, glow: 0.7,
+        /** The coals pulse, each in its own time: how deep a coal sinks at its lowest (a share of its glow; the
+         * mean stays where it was, three quarters) and the slow beat's turns in a second; a second beat 2.3 times
+         * as fast rides on it. */
+        pulse: { deep: 0.5, beat: 0.6 },
+      },
       /** A log's shape: how wide the flat face is where it was split (half its angle, radians), how much its bark
        * lumps, how much it tapers, and how much it bends (shares of its radius). */
       split: { cut: 1.1, lumps: 0.1, taper: 0.14, bend: 0.07 },
