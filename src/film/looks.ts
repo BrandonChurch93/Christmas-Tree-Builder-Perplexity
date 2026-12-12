@@ -226,6 +226,8 @@ const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
 const easeInOut = (x: number): number => { const u = clamp01(x); const v = -2 * u + 2; return u < 0.5 ? 4 * u * u * u : 1 - (v * v * v) / 2; };
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
+/** A flash as it is shown: nothing under one step of an 8 bit picture. */
+const shownFlash = (v: number): number => (v < 1 / 255 ? 0 : v);
 
 /**
  * The rays out of the tree on the drop, S11, as the approved draft has them (film.js, case 'S11'): a strength of
@@ -242,6 +244,19 @@ export const BURST = { strength: 0.6, rate: 2.3, pulse: 0.14, strong: 0.55, weak
  * `turnRate` radians a second of the film.
  */
 export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, turn: 0.26, turnRate: 0.22 } as const;
+
+/**
+ * The flash of the whole frame, where the approved draft's source sets it and nowhere else, with the draft's numbers
+ * (film.js, `st.flash`: lines 103, 107, 113 and 120; the photo's is PHOTO_FLASH_RATE). `flare`: the flare from the
+ * star that takes the cut from S09 into S10 (cut/shots.json, S10's transition): it comes up to `strength` over the
+ * last `seconds` of S09 by the cube of the share of the way (the draft's `easeIn`, util.js) and goes down from it
+ * over the first `seconds` of S10 by the draft's `smooth`. `drop`: the drop, S11, `strength` on its first frame dying
+ * at `rate` a second. `theme`: each theme of S13 after the first, one a second, `strength` dying at `rate`. A cue the
+ * draft draws at its place (the glint on the ball, the wheel's beam, the star's rays, streak and pulse) has its own
+ * value in `fx` and no flash of the whole frame. Under one step of an 8 bit picture a flash is nothing (the draft
+ * draws none under 0.004).
+ */
+export const FLASHES = { flare: { strength: 0.85, seconds: 0.14 }, drop: { strength: 0.9, rate: 8 }, theme: { strength: 0.07, rate: 12 } } as const;
 
 /**
  * The star's rays on the shots after the one it seats in, as the approved draft has them (film.js, `star:` in the
@@ -615,10 +630,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       break;
     }
     case 'S06':
-      // The first ornament seats on its cue with a glint off the glass.
+      // The first ornament seats on its cue with a glint off the glass (BALL_GLINT, after the switch).
       lit();
       look.ornaments = ageOf(1) >= 0 ? 1e-6 : 0;
-      look.flash = 0.25 * decay(ageOf(1), 8);
       break;
     case 'S07': {
       // Ornaments pop on: a group every eighth up to the second cue, every sixteenth after it, the last on the third.
@@ -649,10 +663,14 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.headAt = easeInOut(local / HEADS.garlandSeconds);
       break;
     case 'S09':
-      // The star seats and lights on the second cue, with a pulse through the tree.
+      // The star seats and lights on the second cue, with a pulse through the tree. The flare that takes the cut
+      // into S10 comes up over the shot's last frames (FLASHES.flare).
       look.topper = ageOf(1) >= 0;
       look.base = false;
-      look.flash = 0.35 * decay(ageOf(1), 5);
+      {
+        const way = clamp01((local - (length - FLASHES.flare.seconds)) / FLASHES.flare.seconds);
+        look.flash = shownFlash(FLASHES.flare.strength * way * way * way);
+      }
       look.lift = 0.6 * decay(ageOf(1), 4);
       // The star's rays and streak (STAR_RAYS): nothing until the star seats, then up in a tenth of a second.
       if (ageOf(1) >= 0) {
@@ -663,14 +681,16 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       break;
     case 'S10':
       // The lights surge all through the bar of the riser, then every light goes out: one beat of black.
-      // The base and the gifts are still to come: they arrive on the drop, with S11.
+      // The base and the gifts are still to come: they arrive on the drop, with S11. The flare from the star goes
+      // down over the shot's first frames (FLASHES.flare).
       look.base = false;
+      look.flash = shownFlash(FLASHES.flare.strength * (1 - smooth(local / FLASHES.flare.seconds)));
       if (ageOf(1) >= 0) look.lift = clamp01(ageOf(1) / Math.max(1e-6, gapAfter(1)));
       if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; look.lift = 0; }
       break;
     case 'S11': {
       // The drop: a flash out of the tree, then a pulse of light on each cue after it.
-      look.flash = 0.9 * decay(ageOf(0), 3.5);
+      look.flash = FLASHES.drop.strength * decay(local, FLASHES.drop.rate);
       look.lift = index > 0 ? 0.5 * decay(age, 7) : 0.8 * decay(age, 3.5);
       // The rays out of the tree (BURST): strongest on the drop, with a pulse on every beat of the grid after the
       // first, a strong one where a cue lands on the beat and a weak one between two cues.
@@ -693,6 +713,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.theme = themeOf(Math.max(0, index));
       look.room = shot.room ?? config.defaults.room;
       look.strands = [{ colour: null, from: 0, to: index > 0 ? clamp01(Math.max(0.0025, age / (until * 0.6))) : 1 }];
+      // A small flash on each theme after the first, one a second (FLASHES.theme).
+      {
+        const part = Math.min(3, Math.floor(local));
+        look.flash = part > 0 ? shownFlash(FLASHES.theme.strength * exact.exp(-(local - part) * FLASHES.theme.rate)) : 0;
+      }
       // The band of light across the tree (WIPE): on each theme after the first, for its 0.45 s.
       if (index > 0 && age < WIPE.seconds) {
         look.fx.wipeAt = age / WIPE.seconds;
@@ -718,7 +743,6 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     case 'S15':
     case 'S16':
       look.theme = themeOfRoom(look.room);
-      look.flash = shot.code === 'S15' ? 0.3 * decay(ageOf(0), 6) : 0;
       if (shot.code === 'S15') {
         // The wheel's colour, its beam's flare as the pan lands, its glow and the foil's sparkle (STUDIO_WIDE). The
         // star's rays stand at STUDIO_WIDE.star, given with the other shots' after the switch (STAR_LATER).
