@@ -239,7 +239,8 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
       ornaments,
       garland: look.garland ? design : null,
       topper: look.topper ? (design.topperGlow === look.topperGlow ? design : { ...design, topperGlow: look.topperGlow }) : null,
-      base: design,
+      // The base and its gifts come with S11 (the look says when): before it the tree stands in its stand alone.
+      base: look.base ? design : null,
       come: ALL_ON,
       turn: look.turn,
       dark: look.dark,

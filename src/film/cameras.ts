@@ -108,7 +108,7 @@ export const WHIP_BEATS = 0.8;
 export const BULB_SHARE = 0.45;
 export const BULB_NEAREST = 0.06;
 
-/** The lens of S09 stands this far outside the skirt, in metres, and this high off the floor. */
+/** The lens of S09 stands beside the stand: this far outside the tree's widest reach, in metres, and this high off the floor. */
 export const STAR_LENS_OUTSIDE = 0.5;
 export const STAR_LENS_UP = 0.2;
 /** Where the star stands in the frame of S09: this share of the frame's height below the top edge. */
@@ -218,10 +218,11 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       return make(o.position, o.target);
     }
     case 'S09': {
-      // Locked on the floor by the skirt, 0.2 m up, looking up the tree. A small settle as the star seats on its cue.
+      // Locked on the floor beside the stand, 0.2 m up, looking up the tree. A small settle as the star seats on its cue.
       const since = local - cueAt(shot, 1, fps);
       const settle = since >= 0 ? 0.02 * exact.exp(-since * 8) : 0;
-      // Beside the skirt: just outside the tree's widest reach, on the line the lens stood on before.
+      // Beside the stand, where it stood when the cut said the skirt: just outside the tree's widest reach, on the line
+      // the lens stood on before. No skirt lies there before S11.
       const out = s.treeReach + STAR_LENS_OUTSIDE;
       const side = exact.hypot(0.62, 1.75);
       const eye: V3 = [(0.62 / side) * out, STAR_LENS_UP - settle, (1.75 / side) * out];

@@ -47,6 +47,11 @@ export interface FilmLook {
   garland: boolean;
   topper: boolean;
   topperGlow: boolean;
+  /**
+   * The base and its gifts are drawn. They arrive at S11 with everything else, as S02 ("Nothing on it yet") and S11
+   * ("Everything at once: ... skirt and presents") say: from S01 through S10 the tree stands in its stand alone.
+   */
+  base: boolean;
   /** The room lamps as a share of the design's own setting: 1 is as designed, 0 is lights out. */
   lamps: number;
   /** How dark the whole picture is drawn, 0 to 1: the fade in, the beat of black, the fade out. */
@@ -123,6 +128,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     garland: true,
     topper: true,
     topperGlow: true,
+    base: true,
     lamps: 1,
     dark: 0,
     flash: 0,
@@ -131,8 +137,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     heldAt: null,
     card: 0,
   };
-  const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; };
-  const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; };
+  const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
+  const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   /** The newest colour racing up the strand from the bottom, the one before it still lit above the line. */
   const race = (now: string | null, before: string | null, share: number): void => {
     const k = clamp01(share);
@@ -191,6 +197,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // Ornaments pop on: a group every eighth up to the second cue, every sixteenth after it, the last on the third.
       look.garland = false;
       look.topper = false;
+      look.base = false;
       const first = Math.max(1, Math.round(gapAfter(0) / (beat / 2)));
       const second = Math.max(1, Math.round(gapAfter(1) / (beat / 4)));
       const landed = ageOf(1) >= 0 ? first + Math.min(second, Math.floor(ageOf(1) / (beat / 4) + 1e-6) + 1) : Math.min(first, Math.floor(Math.max(0, ageOf(0)) / (beat / 2) + 1e-6) + 1);
@@ -200,15 +207,19 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     }
     case 'S08':
       look.topper = false;
+      look.base = false;
       break;
     case 'S09':
       // The star seats and lights on the second cue, with a pulse through the tree.
       look.topper = ageOf(1) >= 0;
+      look.base = false;
       look.flash = 0.35 * decay(ageOf(1), 5);
       look.lift = 0.6 * decay(ageOf(1), 4);
       break;
     case 'S10':
       // The lights surge all through the bar of the riser, then every light goes out: one beat of black.
+      // The base and the gifts are still to come: they arrive on the drop, with S11.
+      look.base = false;
       if (ageOf(1) >= 0) look.lift = clamp01(ageOf(1) / Math.max(1e-6, gapAfter(1)));
       if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; look.lift = 0; }
       break;

@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "5a05dd3edbd893d28cba2977a056ec470914528638d783e4d74554bdbe5c1b66",
+   "standInHash": "92bdfba3f5bd15cd888a4fce56f00bc50cf5eaaf81b4c42141a5d1304740572b",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "77f47140a791d43c16332ea5a665e37bb4a949cf058faa9bed10a5a4bc84246d",
+   "standInHash": "37f4c23fad8f3f0051ce21a66e76b8554d00f59d345e3dff11ae20a90482cc87",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {
