@@ -272,7 +272,25 @@ The laptop has no approved picture: PL-laptop is our page beside the mock at tha
    at the foot. The box around all bright things (the lit bulbs and the words), ours against
    the approved file brought to the window's size: equal within 1 px on A1 to A4; on A5 the
    approved one is 2 px in at the left and 11 px wider at the right, where its room is bright.
-3. Not measured: the preloader in motion (the count, the bulbs coming on, the fade away).
+3. The preloader in motion, read once under a slowed load (MEASURED Dec 12, 12:36 PM to
+   12:40 PM MT, the build of 9fa4250). Slowed by the browser's own network switch: 200,000
+   bytes a second down, 93,750 up, 150 ms of latency; software drawing, 2 CPUs. The page
+   wrote down what each drawn frame held; a second run a size took a picture each second.
+   Laptop, 1440 by 900: to 0.85 s the browser's empty window; 0.85 to 6.0 s the dark ground
+   alone (10, 9, 7), no word and no mark; 6.03 s the preloader for the first time, already
+   at 40 with 12 of 31 bulbs, the title in the browser's own serif, 491 px wide; 7.73 s 70,
+   for one frame, the title in its own face, 454 px wide; 7.75 s 100 and the star, held
+   1.0 s; 8.78 s the fade begins; 9.26 s gone. Phone, 390 by 844: 6.03 s at 40 with 11 of 27
+   bulbs; 7.08 s 70; 7.39 s 100; 7.93 s the fade; 8.54 s gone. Why: the script is 1,038,402
+   bytes and came from 0.19 to 5.81 s, and the preloader is made by it; the six faces were
+   asked for only at 6.02 s; 40, 70 and 100 are the only shares ever set. So for 6.0 s of
+   9.3 s there is no preloader, three numbers are ever drawn (0 never), three of the six
+   lines under the number are never seen, and the title changes face. Short of the plan
+   (kit/02-SUBJECT.md line 105). Ruled 12:47 PM MT: the standing form goes into index.html
+   from the first paint, the faces of the first paint are asked for in the head and the
+   title waits for its own, the marks are tied to real steps, and the reading becomes a
+   check. UNKNOWN: the fade on a real machine (2 to 3 frames drawn in it here), whether
+   the host packs the script (306,445 bytes with gzip), reduced motion, a real phone.
 
 ## The preloader's ground, built to the approved picture (MEASURED Dec 12, 2:50 AM to 3:02 AM MT, the tree of 082a7fe)
 
