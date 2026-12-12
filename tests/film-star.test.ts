@@ -174,6 +174,26 @@ describe('S09, the star', () => {
       }
     });
 
+    it(`${heightFt} ft: the star is about a tenth of the frame's height tall, and the frame holds the tree from about its middle up`, () => {
+      // The lead's ruling of Dec 12, 5:58 AM MT: from the same place a longer lens, until the frame holds the tree
+      // from about its middle up. Through the 20 mm lens the star was 4 in 100 of the frame's height on the 7.5 ft
+      // tree and the frame held the whole tree.
+      for (let f = seats; f < s09.endFrame; f += 1) {
+        const fr = driver(f / fps);
+        const y = (h: number): number => placeInFilmFrame(fr.camera, ASPECT, [0, h, 0])!.y;
+        // The star from its foot to its top, as a share of the frame's height: more than 9 in 100, under 20.
+        const tall = y(top.bottom) - y(top.top);
+        expect(tall, `frame ${f}`).toBeGreaterThan(0.09);
+        expect(tall, `frame ${f}`).toBeLessThan(0.2);
+        // The tree's middle stands at the frame's bottom edge, within 0.15 of the frame's height of it, and its
+        // lowest branches are under the frame.
+        expect(Math.abs(y(tree.height / 2) - 1), `frame ${f}`).toBeLessThan(0.15);
+        expect(y(tree.lowest), `frame ${f}`).toBeGreaterThan(1);
+      }
+      // The lens is the cut list's own, and long: under half the 53.7 degrees of the 20 mm lens it had.
+      expect(first.camera.fov).toBeLessThan(53.7 / 2);
+    });
+
     it(`${heightFt} ft: the star is seen over the twigs round the top of the leader, and from beside the stand it was not`, () => {
       const tris = trianglesOf([twigGeometry(tree), limbGeometry(tree)], tree.height / 2);
       const face = starFace(top);

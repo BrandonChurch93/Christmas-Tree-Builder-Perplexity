@@ -140,9 +140,11 @@ export const STAR_LENS_UP = 0.2;
 export const STAR_LENS_BEARING = 0;
 /**
  * Where the tip of the tree stands in the frame of S09: this share of the frame's height below the top edge. The
- * star's middle then stands about 0.35 down in the middle of the width, where Film Draft 02 has it.
+ * star's middle then stands about 0.35 down in the middle of the width, where Film Draft 02 has it. The lens is a
+ * long one (50 mm in the cut list), so the frame holds the tree from about its middle up and the star is about a
+ * tenth of the frame's height tall; through it the star's middle stands 0.03 of the frame above the tip.
  */
-export const STAR_FROM_TOP = 0.36;
+export const STAR_FROM_TOP = 0.385;
 
 /** How far a whip may start off its aim, in degrees below 0: no farther than where the left edge of the frame meets a point of the room. */
 function whipFrom(eye: V3, aim: V3, end: V3 | null, fov: number): number {
@@ -259,7 +261,7 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       const eye = o.position;
       const top: V3 = [0, h, 0];
       // The aim is on the trunk, so far below the tip that the tip stands STAR_FROM_TOP of the frame's height under
-      // the top edge: the star stands a third of the way down and the tree under it.
+      // the top edge: the star stands a third of the way down and the upper half of the tree under it.
       const up = exact.atan2(h - eye[1], out) - exact.atan((1 - 2 * STAR_FROM_TOP) * exact.tan((fov * RAD) / 2));
       return make(eye, [0, eye[1] + out * exact.tan(up), 0], dist(eye, top));
     }

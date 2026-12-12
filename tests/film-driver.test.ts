@@ -210,7 +210,7 @@ describe('the film on the scene', () => {
     expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
   });
 
-  it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the tree under it', () => {
+  it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the upper half of the tree under it', () => {
     const s09 = shot('S09');
     const fr = driver(s09.startFrame / fps);
     const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
@@ -220,17 +220,16 @@ describe('the film on the scene', () => {
     const star = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height, 0])!;
     expect(star.x).toBeCloseTo(0.5, 9);
     expect(star.y).toBeCloseTo(STAR_FROM_TOP, 6);
-    // The aim is on the trunk, and low enough that the whole crown stands in the frame under the star (the lead's
-    // ruling 5 of Dec 12, 5:01 AM MT: the star a third of the way down, so with this lens the frame no longer cuts
-    // the tree at a quarter of its height): the middle of the tree is under the middle of the frame, and the tips
-    // of the lowest branches are in the frame's lowest fifth, above its bottom edge.
+    // The aim is on the trunk, and the lens is a long one (the lead's ruling of Dec 12, 5:58 AM MT: the star a
+    // third of the way down and the frame holding the tree from about its middle up): the middle of the tree
+    // stands at the frame's bottom edge, within 0.15 of the frame's height of it, and the tips of the lowest
+    // branches are under the frame.
     expect(fr.camera.target[0]).toBe(0);
     expect(fr.camera.target[2]).toBe(0);
     const half = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height / 2, 0])!;
-    expect(half.y).toBeGreaterThan(0.5);
+    expect(Math.abs(half.y - 1)).toBeLessThan(0.15);
     const low = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.lowest, 0])!;
-    expect(low.y).toBeGreaterThan(0.8);
-    expect(low.y).toBeLessThan(1);
+    expect(low.y).toBeGreaterThan(1);
   });
 
   it('starts the whip of S17 on the room: the left edge of its first frame is on the left wall, not past its front end', () => {
