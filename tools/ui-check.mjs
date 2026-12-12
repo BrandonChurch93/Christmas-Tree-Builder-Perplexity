@@ -2176,8 +2176,8 @@ if (process.argv.includes('--hover')) {
   finish();
 }
 
-// node tools/ui-check.mjs --notice width [size ...] runs only this. Every notice is as wide as its own line, up to the
-// window less 2 rem, and stands in the middle. Each notice of src/ui/copy.ts is put into the notice's box the way the
+// node tools/ui-check.mjs --notice width [size ...] runs only this. Every notice is as wide as its own line, up to its
+// room less 2 rem, and stands in the middle of its room: the window, or beside a panel the part of it right of the panel. Each notice of src/ui/copy.ts is put into the notice's box the way the
 // mount puts it (its words, and for the link shown its field) at each size, and its box is read: its width beside the
 // width of its line unbroken, its lines, its place, and the field inside the box. A picture of the longest at the
 // phone size goes to out/work/ui/notice/.
@@ -2221,10 +2221,12 @@ async function noticeWidth(sizes) {
           const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
           t.innerHTML = esc(n.words) + (n.link ? `<input type="text" readonly value="${esc(n.link)}" aria-label="${esc(n.words)}">` : '');
           t.classList.add('show');
-          // Its coming up runs on the page's frames, which the scene can make long: wait for it to end, 6 s at most.
+          // Its coming up runs on the page's frames, which the scene can make long: wait for it to end, 20 s at most.
           const began = performance.now();
-          while (getComputedStyle(t).opacity !== '1' && performance.now() - began < 6000) await new Promise((ok) => requestAnimationFrame(ok));
+          while (getComputedStyle(t).opacity !== '1' && performance.now() - began < 20000) await new Promise((ok) => requestAnimationFrame(ok));
           const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          // Its room: the window, or beside a panel the part of the window right of the panel.
+          const from = document.getElementById('app').dataset.layout === 'sheet' ? 0 : document.getElementById('panel').getBoundingClientRect().right;
           // The line unbroken: the box with no limit on its width, read and put back.
           t.style.width = 'max-content';
           t.style.maxWidth = 'none';
@@ -2241,7 +2243,7 @@ async function noticeWidth(sizes) {
           const two = (v) => Math.round(v * 100) / 100;
           return {
             key: n.key, short: !!n.short, own: two(own), width: two(b.width), left: two(b.left), right: two(b.right), top: two(b.top), height: two(b.height), lines,
-            room: two(innerWidth - 2 * rem), window: innerWidth, shown: getComputedStyle(t).opacity,
+            room: two(innerWidth - from - 2 * rem), from: two(from), window: innerWidth, shown: getComputedStyle(t).opacity,
             field: f ? { left: two(f.left), right: two(f.right), top: two(f.top), bottom: two(f.bottom), inside: f.left >= b.left - 0.5 && f.right <= b.right + 0.5 && f.top >= b.top - 0.5 && f.bottom <= b.bottom + 0.5 } : null,
           };
         }, n));
@@ -2251,13 +2253,13 @@ async function noticeWidth(sizes) {
       await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
       const room = rows[0].room;
       const say = (r) => `${r.key} ${r.width} px (its line ${r.own} px, ${r.lines} line${r.lines === 1 ? '' : 's'}, left ${r.left}${r.shown === '1' ? '' : `, opacity ${r.shown}`})`;
-      check(`${name}: every notice is shown, no wider than the window less 2 rem (${room} px), and stands in the middle`,
-        rows.every((r) => r.shown === '1' && r.width <= r.room + 0.5 && Math.abs((r.left + r.right) / 2 - r.window / 2) <= 0.5), `${rows.map(say).join('; ')}; frames came ${calm.ok ? '' : 'not '}evenly ${calm.ms} ms after the page opened`);
+      check(`${name}: every notice is shown, no wider than its room less 2 rem (${room} px), and stands in the middle of its room`,
+        rows.every((r) => r.shown === '1' && r.width <= r.room + 0.5 && Math.abs((r.left + r.right) / 2 - (r.from + r.window) / 2) <= 0.5), `its room ${rows[0].from} to ${rows[0].window}; ${rows.map(say).join('; ')}; frames came ${calm.ok ? '' : 'not '}evenly ${calm.ms} ms after the page opened`);
       const fits = rows.filter((r) => r.own <= r.room + 0.01);
-      check(`${name}: every notice whose line fits in the window less 2 rem is as wide as its own line, on one line`,
+      check(`${name}: every notice whose line fits in its room less 2 rem is as wide as its own line, on one line`,
         fits.every((r) => Math.abs(r.width - r.own) <= 0.5 && r.lines === 1), `${fits.length} of ${rows.length} fit: ${fits.map(say).join('; ')}`);
       const long = rows.filter((r) => r.own > r.room + 0.01);
-      check(`${name}: a notice whose line does not fit takes the whole of the window less 2 rem and breaks into two lines or fewer`,
+      check(`${name}: a notice whose line does not fit takes the whole of its room less 2 rem and breaks into two lines or fewer`,
         long.every((r) => Math.abs(r.width - r.room) <= 0.5 && r.lines <= 2), long.length ? long.map(say).join('; ') : 'none: every line fits');
       const shorts = rows.filter((r) => r.short);
       check(`${name}: the two short notices are as wide as their own lines`, shorts.length === 2 && shorts.every((r) => Math.abs(r.width - r.own) <= 0.5 && r.lines === 1), shorts.map(say).join('; '));
@@ -2272,11 +2274,119 @@ async function noticeWidth(sizes) {
   }
 }
 
+// node tools/ui-check.mjs --notice place [size ...] runs only this, at the three sizes where a panel stands beside the
+// scene unless sizes are named. Each notice of src/ui/copy.ts is put into the notice's box the way the mount puts it and
+// its box is read beside the panel's, the hint's and the count's at the foot: no notice lies over the panel, each is as
+// wide as its own line and stands in the middle of the part of the window right of the panel, and each is clear of the
+// hint and of the count. In photo mode, where no panel stands, the notice keeps the window's middle.
+const WIDE_SIZES = ['desktop', 'laptop', 'tablet-landscape'];
+async function noticePlace(sizes) {
+  const src = readFileSync('src/ui/copy.ts', 'utf8');
+  const word = (key) => new RegExp(`\\b${key}: (?:'([^']+)'|"([^"]+)")`).exec(src)?.slice(1).find(Boolean) ?? '';
+  const NOTICES = ['linkCopied', 'photoSaved', 'treeFull', 'noRoom', 'lightFailed', 'linkShown']
+    .map((key) => ({ key, words: word(key), link: key === 'linkShown' ? 'https://christmas-tree-builder.example/?look=room#d=' + 'k7Qm2xZp'.repeat(14) : '' }));
+  check('the notice\'s place: the words of every notice are read from src/ui/copy.ts', NOTICES.every((n) => n.words.length > 0), NOTICES.map((n) => `${n.key} "${n.words}"`).join('; '));
+  mkdirSync('out/work/ui/notice', { recursive: true });
+  // The notice is put up as the mount puts it, waited for, and read with the boxes named.
+  const put = (page, n, others) => page.evaluate(async ({ n, others }) => {
+    const t = document.getElementById('toast');
+    const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    t.innerHTML = esc(n.words) + (n.link ? `<input type="text" readonly value="${esc(n.link)}" aria-label="${esc(n.words)}">` : '');
+    t.classList.add('show');
+    // Its coming up and its rise run on the page's frames, which the scene can make seconds long on this machine: both
+    // are waited for, 20 s at most, and the box is read at rest.
+    const began = performance.now();
+    const risen = () => getComputedStyle(t).opacity === '1' && ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(t).transform);
+    while (!risen() && performance.now() - began < 20000) await new Promise((ok) => requestAnimationFrame(ok));
+    const two = (v) => Math.round(v * 100) / 100;
+    t.style.width = 'max-content';
+    t.style.maxWidth = 'none';
+    t.style.whiteSpace = 'nowrap';
+    const own = t.getBoundingClientRect().width;
+    t.style.width = '';
+    t.style.maxWidth = '';
+    t.style.whiteSpace = '';
+    const b = t.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(t.firstChild);
+    const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
+    const beside = {};
+    for (const [name, sel] of Object.entries(others)) {
+      const el = document.querySelector(sel);
+      const q = el?.getBoundingClientRect();
+      const seen = !!q && q.width > 0 && q.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+      // How far apart the two boxes stand: the gap across and the gap up and down; they meet when both are under 0.
+      beside[name] = seen ? { left: two(q.left), right: two(q.right), top: two(q.top), bottom: two(q.bottom), across: two(Math.max(b.left - q.right, q.left - b.right)), down: two(Math.max(b.top - q.bottom, q.top - b.bottom)) } : null;
+    }
+    return { key: n.key, shown: getComputedStyle(t).opacity, own: two(own), width: two(b.width), left: two(b.left), right: two(b.right), top: two(b.top), bottom: two(b.bottom), lines, window: innerWidth,
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize), beside };
+  }, { n, others });
+  const meets = (q) => !!q && q.across < 0 && q.down < 0;
+  for (const size of sizes) {
+    const [width, height] = SIZES[size];
+    const name = `the notice's place at ${size} ${width} by ${height}`;
+    const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+    try {
+      const page = cap.page;
+      await loaderGone(page);
+      await page.evaluate(async () => {
+        const began = performance.now();
+        let last = began;
+        let run = 0;
+        while (run < 3 && performance.now() - began < 30000) {
+          const now = await new Promise((ok) => requestAnimationFrame(() => ok(performance.now())));
+          run = now - last < 1000 ? run + 1 : 0;
+          last = now;
+        }
+      });
+      const layout = await page.evaluate(() => document.getElementById('app').dataset.layout);
+      const rows = [];
+      for (const n of NOTICES) {
+        rows.push(await put(page, n, { panel: '#panel', hint: '#hint', count: '#hud-bl' }));
+        if (size === 'tablet-landscape' && n.key === 'linkShown') await page.screenshot({ path: 'out/work/ui/notice/tablet-landscape-link-shown.png' });
+      }
+      await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
+      const panel = rows[0].beside.panel;
+      check(`${name}: a panel stands beside the scene, with the hint and the count at the foot`, layout !== 'sheet' && rows.every((r) => r.shown === '1' && r.beside.panel && r.beside.hint && r.beside.count),
+        `layout ${layout}; the panel ${panel ? `${panel.left} to ${panel.right}` : 'not seen'}; the hint ${rows[0].beside.hint ? 'seen' : 'not seen'}; the count ${rows[0].beside.count ? 'seen' : 'not seen'}`);
+      check(`${name}: no notice's box meets the panel's`, rows.every((r) => r.beside.panel && !meets(r.beside.panel) && r.beside.panel.across >= 0),
+        rows.map((r) => `${r.key} ${r.left} to ${r.right}, ${r.beside.panel ? `${r.beside.panel.across} px right of the panel` : 'no panel'}`).join('; '));
+      const mid = panel ? (panel.right + rows[0].window) / 2 : 0;
+      check(`${name}: every notice is as wide as its own line, on one line, in the middle of the part of the window right of the panel, 1 rem or more from the window's edge`,
+        rows.every((r) => Math.abs(r.width - r.own) <= 0.5 && r.lines === 1 && Math.abs((r.left + r.right) / 2 - mid) <= 0.5 && r.right <= r.window - r.rem + 0.5),
+        `the middle at ${Math.round(mid * 100) / 100}; ${rows.map((r) => `${r.key} ${r.width} px (its line ${r.own} px, ${r.lines} line${r.lines === 1 ? '' : 's'}, middle ${Math.round((r.left + r.right) * 50) / 100})`).join('; ')}`);
+      check(`${name}: no notice's box meets the hint's or the count's at the foot`, rows.every((r) => r.beside.hint && r.beside.count && !meets(r.beside.hint) && !meets(r.beside.count)),
+        rows.map((r) => `${r.key} ${r.beside.hint ? r.beside.hint.down : '?'} px above the hint, ${r.beside.count ? r.beside.count.down : '?'} px above the count`).join('; '));
+      // Photo mode: no panel stands, and the notices it raises keep the window's middle, clear of its bar.
+      await page.click('#hud-tr [data-a="photo"]');
+      await page.waitForFunction(() => document.getElementById('app').dataset.state === 'photo', null, { timeout: 20000 });
+      const inPhoto = [];
+      for (const n of NOTICES.filter((x) => ['photoSaved', 'linkCopied', 'linkShown'].includes(x.key))) {
+        inPhoto.push(await put(page, n, { panel: '#panel', bar: '#photo .bar' }));
+        if (n.key === 'photoSaved') await page.screenshot({ path: `out/work/ui/notice/${size}-photo-saved.png` });
+      }
+      // How it stands by the bar at the foot is told as a number here, not held: its height in photo mode is not this check's.
+      check(`${name}: in photo mode, where no panel stands, the notice keeps the window's middle, as wide as its own line`,
+        inPhoto.length === 3 && inPhoto.every((r) => r.shown === '1' && !r.beside.panel && Math.abs((r.left + r.right) / 2 - r.window / 2) <= 0.5 && Math.abs(r.width - r.own) <= 0.5 && r.lines === 1),
+        inPhoto.map((r) => `${r.key} ${r.left} to ${r.right} (middle ${Math.round((r.left + r.right) * 50) / 100}), ${r.beside.panel ? 'a panel stands' : 'no panel'}, ${r.beside.bar ? `${r.beside.bar.down} px above the bar` : 'no bar'}`).join('; '));
+      await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
+      check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    } catch (err) {
+      check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+    } finally {
+      await cap.close();
+    }
+  }
+}
+
 if (process.argv.includes('--notice')) {
   const rest = process.argv.slice(process.argv.indexOf('--notice') + 1);
   if (rest[0] === 'width') {
     const named = rest.slice(1).filter((x) => x in SIZES);
     await noticeWidth(named.length ? named : Object.keys(SIZES));
+  } else if (rest[0] === 'place') {
+    const named = rest.slice(1).filter((x) => x in SIZES);
+    await noticePlace(named.length ? named : WIDE_SIZES);
   } else await noticeSeen();
   finish();
 }

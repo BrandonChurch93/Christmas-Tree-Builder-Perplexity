@@ -537,6 +537,10 @@ button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}
 #toast.show{opacity:1;transform:translate(0,0)}
 #toast input{display:block;margin-top:.5rem;width:min(26rem,70vw);font:inherit;font-size:.8125rem;color:var(--ink);background:rgba(244,236,221,.08);border:1px solid var(--line);border-radius:.375rem;padding:.4rem .6rem;pointer-events:auto}
 [data-layout="sheet"] #toast{bottom:auto;top:4.25rem}
+/* Beside a panel the notice stands in the middle of the part of the window right of it, so no notice lies over the
+   panel. In photo mode, where no panel stands, it keeps the window's middle. */
+[data-layout="wide"] #toast,[data-layout="compact"] #toast{left:calc(var(--inset) + var(--panel-w));max-width:calc(100% - var(--inset) - var(--panel-w) - 2rem)}
+#app[data-state="photo"] #toast{left:0;max-width:calc(100% - 2rem)}
 
 /* The question before starting over, the review menu and the page for a browser that cannot draw. */
 #ask,#menu,#nogl{position:absolute;z-index:60;border-radius:.875rem;border:1px solid var(--line);background:linear-gradient(180deg,var(--glass-a),var(--glass-b));
