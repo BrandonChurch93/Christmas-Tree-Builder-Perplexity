@@ -3,12 +3,15 @@
 // Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
 
 import { pow } from '../../core/exact';
+import { lookOn } from '../../core/lookSettings';
 import type { StoneRule } from './fieldstone';
 
 export type Rgb = readonly [number, number, number];
 
 // The switch. The page draws the stand-in room unless its address says ?look=room or ?look=all.
-// A test or a tool sets it by setRoomLook. Null leaves the address to decide.
+// A test or a tool sets it by setRoomLook, or by the shared switch of all the real parts, setLook('room', true) of
+// src/core/lookSettings.ts: one call there switches the room in Node as the address does on a page. Null here
+// leaves the shared switch and the address to decide.
 let asked: boolean | null = null;
 
 /** Switches the real room on or off by hand; null hands the choice back to the page address. */
@@ -24,8 +27,9 @@ export function roomFromAddress(search: string): boolean {
 
 /** True while the real room is drawn in place of the stand-in. */
 export function realRoomOn(): boolean {
+  // The shared switch says yes by itself: while it is on the room is on, whatever this file's own switch holds.
+  if (lookOn('room')) return true;
   if (asked !== null) return asked;
-  // The one line that changes when the shared switch (src/core/lookSettings.ts) learns the name room.
   return typeof location !== 'undefined' && typeof location.search === 'string' && roomFromAddress(location.search);
 }
 
@@ -124,6 +128,26 @@ export const roomSettings = {
        * lamps at the setting lampsAt (a share of the slider: 0.62 is Evening, where the approved pictures with
        * the lamps on stand) or above; from there down to lamps out it runs straight up to the whole gain. */
       beside: { tree: 0.35, lampsAt: 0.62 },
+      /** The bounced light of the tree's and the window's layers, weighed apart from the light that comes straight
+       * from the source: the pack takes straight plus this many times bounced, and the things lit by rule take
+       * the same on their bounced part. 1 and 1 are the bake as it is, and that is where they stand. Any other
+       * number is a NAMED DEPARTURE from the bake's physics (more bounce than the plan's colours give), and needs
+       * the two masters baked apart (layers tree-direct, window-direct). It was tried to lift the far side of the
+       * room with the lamps out and stopped: no pair lifts the right drape and the rug to within a quarter of the
+       * approved before the wall beside the tree and the left drape move by more than a tenth
+       * (pipeline/rooms/drape-light.md, "The bounce weighed apart"). */
+      bounce: { tree: 1, window: 1 },
+      /** A NAMED DEPARTURE from the bake's physics: the strand weighs more toward the room than toward the walls.
+       * The tree's lights are weighed by where they sit. The room's part is the lights low on the tree that look
+       * into the room: round the bearing "toward" (degrees round the trunk: 0 looks at the open front, -90 at the
+       * left wall), whole within spread[0] degrees of it and none past spread[1], whole below below[0] metres and
+       * none above below[1]. It is baked again by itself (layer tree-room) and weighs "room"; all the other
+       * lights weigh "walls". 1 and 1 are the bake as it is. With the lamps out the approved room has the tree's
+       * light on the rug, the armchair and the floor, where an even strand fitted on the wall behind it left
+       * them dark. Fitted with the lamps out on the nine patches (pipeline/rooms/drape-light.md, "The tree's
+       * lights weighed by where they sit"): the pair that keeps the seven near patches inside a tenth and
+       * brings the rug nearest. It does not bring the rug or the right drape all the way. */
+      treeSides: { toward: -45, spread: [22.5, 45] as readonly number[], below: [0.63, 0.9] as readonly number[], walls: 0.9, room: 3.7 },
       /** STOPGAP, not the lamps' light done: a light made by rule that stands in every state with the lamps on,
        * the tree dark or lit, until a bake holds the light it stands for, and is struck then. A lamp baked
        * throwing at the unseen ceiling was tried (bake b12) and could not lift the ceiling; it is not to be baked.
@@ -267,8 +291,10 @@ export const roomSettings = {
       core: [1.0, 0.82, 0.45] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
-      /** The flame's size with the lamps on and with them out, as a share of its own size: 1 and 1 leave it as it was. */
-      full: 1.35,
+      /** The flame's size at the evening setting of the lamps and above, and with the lamps out, as a share of its
+       * own size. evening is set by the approved lit picture, where the flame's tip stands about a sixth of the
+       * firebox's height under its head; a flame does not grow when the lamps are turned up past evening. */
+      evening: 1.1,
       low: 0.55,
     },
     /**
