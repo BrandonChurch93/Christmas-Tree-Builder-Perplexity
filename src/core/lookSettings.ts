@@ -69,16 +69,19 @@ export const lookSettings = {
      * needles is how much of a full shoot's needle size a short shoot keeps (1 all of it, 0 it shrinks with its
      * length); stem is the tan of a young stem on a far shoot and stemShows how much of it shows.
      * thinTop makes the young shoots of the top thin: from which share of the height to which their needles grow
-     * shorter, to what share, and the share of that the leader's own needles keep.
+     * shorter, to what share, and the share of that the leader's own needles keep. leaderOver is how far over the
+     * leader the lens must stand (the sine of its height above level) before it sees the upper sides of the
+     * leader's needles: they rise off an upright stem, so from beside it their under sides show.
      * over is what a forked tree's growth sets otherwise than the even growth's: limbs that rise more and straighter,
      * limbs between the whorls as long as the whorls' own and up to the top, the bend under a limb's weight only low down.
      * tint is what the needle greens are multiplied by on a forked tree (warmer: less blue), pale the colour of
      * the silver under sides there (a soft grey green, not white).
      * youngBark is where the trunk's young pale bark stands on a forked tree: how far under the highest whorl it
      * begins (m) and how far above that whorl the bark is all young, so the trunk between the top whorls is pale as T1's.
+     * youngWood is the same two lengths for the wood of the limbs there: the shoots of the top whorls are young and tan.
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.4, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.3, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.1, lift: [35, 58] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: -0.1, down: 36, edge: 0.12, few: 1.3, sway: 0.45 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.5 }, over: { outlineBy: [[0.1, 0.18], [0.2, 0.256], [0.3, 0.244], [0.383, 0.202], [0.559, 0.148], [0.735, 0.106], [0.86, 0.06], [0.9, 0.02], [1, 0.012]], lift: [4, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [45, 60], between: 0, bare: 0.34, limbs: 0.7, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.38, 0.46, 0.42] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02] as readonly [number, number] },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.1, lift: [35, 58] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: -0.1, down: 36, edge: 0.12, few: 1.3, sway: 0.45 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.5, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.18], [0.2, 0.256], [0.3, 0.244], [0.383, 0.202], [0.559, 0.148], [0.735, 0.106], [0.86, 0.06], [0.9, 0.02], [1, 0.012]], lift: [4, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [45, 60], between: 0, bare: 0.34, limbs: 0.7, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.38, 0.46, 0.42] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
     forked: true,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
@@ -150,6 +153,8 @@ export const lookSettings = {
       dark: [0.035, 0.022, 0.015] as Rgb,
       /** The young bark of the leader above the top whorl: a pale straw green, as T1's leader is. */
       leader: [0.36, 0.33, 0.19] as Rgb,
+      /** The young wood of the shoots of the top whorls on a forked tree: a pale tan, as the shoots round T1's leader are. */
+      youngWood: [0.27, 0.22, 0.12] as Rgb,
       innerShade: 0.3,
       /** The share of a light that still reaches a limb where the crown hides the light, so a limb shows in a dark gap. */
       innerLit: 0.14,
@@ -177,7 +182,7 @@ export const lookSettings = {
     /** How much a needle bows upward along its length, as a share of its length. */
     bow: [0.03, 0.14],
     /** The two silver bands across the under side of a needle: where each edge starts and ends (shares of the width), and the share a far shoot carries. */
-    underBands: { edges: [0.16, 0.3, 0.7, 0.86], farShare: 0.5 },
+    underBands: { edges: [0.16, 0.3, 0.7, 0.86], farShare: 0.45 },
     /** The length of a needle along its shoot: this share at the two ends, and this much more in the middle. */
     shootShape: [0.86, 0.14],
     /** How much a needle bends forward toward the tip of its shoot along its length, as a share of its length. */
@@ -237,6 +242,12 @@ export const lookSettings = {
       shine: [1, 0.24, 0.47, 0.21],
       /** How much the cover of each of a far shoot's two cards follows how squarely the card is seen (0 not at all, 1 fully). */
       squarely: 0.25,
+      /**
+       * The needles sweep up off their shoot, so a lens near the shoot's own plane sees upper sides and under sides
+       * together: how far over or under the shoot the lens must stand (the sine of the angle) before a far shoot
+       * shows upper sides or under sides alone.
+       */
+      sweep: 0.6,
       /** Seen along its length a far shoot is denser by as much as it is shorter in the picture, down to this share of its length. */
       endOn: 0.25,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */

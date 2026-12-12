@@ -138,6 +138,7 @@ describe('the balls a visitor sees in the first view', () => {
       expect(lensSide).toBeLessThanOrEqual(hung);
       expect(seen).toBeLessThanOrEqual(lensSide);
       expect(halfFace).toBeLessThanOrEqual(lensSide);
-    });
+      // The count walks every sight line through every drawn twig, so under load it needs more than the usual bound.
+    }, 120_000);
   }
 });

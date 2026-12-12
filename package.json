@@ -24,6 +24,7 @@
     "look:time": "node tools/look-time.mjs",
     "look:crown": "node tools/look-crown.mjs",
     "look:rolls": "node tools/look-rolls.mjs",
+    "look:nearfar": "node tools/look-nearfar.mjs",
     "room:views": "node tools/room-views.mjs",
     "room:compare": "node tools/room-compare.mjs",
     "room:bake": "node tools/room-bake.mjs",
