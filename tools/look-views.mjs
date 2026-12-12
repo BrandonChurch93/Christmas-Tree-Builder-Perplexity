@@ -121,6 +121,9 @@ export const VIEWS = [
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same lens and lamps on a picture so small that every shoot is a far shoot: near against far on one part of the crown.
   { id: 'far-lit', key: 'T1c', size: [448, 250], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown as far shoots, the lens of near-lit, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The same pair at mid crown on the lamp's side.
+  { id: 'near-mid', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: `the lamp side of the 6 ft crown at mid height from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'far-mid', key: 'T1c', size: [448, 250], study: 'tree', camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: `the lamp side of the 6 ft crown at mid height as far shoots, the lens of near-mid, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The top of the 6 ft tree from near: the leader, its bud and the first whorl under it.
   { id: 'top-near', key: 'T1', size: [800, 1000], study: 'tree', camera: cam([0, 1.72, 1.25], [0, 1.66, 0], 24), note: `the top of the 6 ft tree from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same middle limb seen along its own line from beyond its tip, level with it: how far its side shoots rise out of its flat.
