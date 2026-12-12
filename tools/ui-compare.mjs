@@ -14,6 +14,8 @@ import { openCapture, root } from './lib/browser.mjs';
 const LAPTOP = [1440, 900];
 const PHONE = [390, 844];
 const DESKTOP = [1920, 1080];
+const TABLET_WIDE = [1194, 834];
+const TABLET_TALL = [834, 1194];
 const text = (page, label) => page.locator('#content button, #content label', { hasText: label }).first();
 // What each approved picture shows: the window, the mock's state, and the presses that bring our page to the same.
 const CLASSIC = 'Classic Red and Gold';
@@ -46,6 +48,19 @@ const PICTURES = [
   { key: 'UI-D10', size: DESKTOP, mock: 's=room&v=studio', theme: '1950s Vintage', step: 'Room', press: ['Dark Studio'] },
   { key: 'UI-D11', size: DESKTOP, mock: 's=room&v=living', theme: CLASSIC, step: 'Room', press: ['Fireside Living Room'] },
   { key: 'UI-D12', size: DESKTOP, mock: 's=photo', theme: CLASSIC, step: 'Photo', frame: 'Wide', press: [] },
+  { key: 'UI-TL1', size: TABLET_WIDE, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
+  { key: 'UI-TL2', size: TABLET_WIDE, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
+  { key: 'UI-TL3', size: TABLET_WIDE, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
+  { key: 'UI-TL4', size: TABLET_WIDE, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true },
+  { key: 'UI-TL5', size: TABLET_WIDE, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
+  { key: 'UI-TL6', size: TABLET_WIDE, mock: 's=photo', theme: CLASSIC, step: 'Photo', frame: 'Wide', press: [] },
+  { key: 'UI-TP1', size: TABLET_TALL, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
+  { key: 'UI-TP2', size: TABLET_TALL, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
+  { key: 'UI-TP3', size: TABLET_TALL, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
+  { key: 'UI-TP4', size: TABLET_TALL, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed'], marks: ['Mirror', 'Gold'], select: true },
+  { key: 'UI-TP5', size: TABLET_TALL, mock: 's=base', theme: CLASSIC, step: 'Base', press: ['Wood Crate'] },
+  { key: 'UI-TP6', size: TABLET_TALL, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
+  { key: 'UI-TP7', size: TABLET_TALL, mock: 's=photo', theme: CLASSIC, step: 'Photo', press: [] },
 ];
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const list = wanted.length ? PICTURES.filter((p) => wanted.includes(p.key)) : PICTURES;
