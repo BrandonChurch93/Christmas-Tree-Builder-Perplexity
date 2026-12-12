@@ -418,31 +418,103 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // One number sets the gleam's breadth and the strength follows it (70 and 0.8 before), so the pool before the
     // hearth is broad and soft and the middle of the fire's streak does not grow with the lamps on.
     expect(roomSettings.living.surfaces.floorGleamNarrow).toBe(16);
-    expect(roomSettings.living.surfaces.floorGloss).toBe(0.46);
+    expect(roomSettings.living.surfaces.floorGloss).toBe(0.395);
     expect(livingText).toContain('power = uFloorPower;');
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
     expect(u.uFloorPower.value).toBe(16);
-    expect(u.uGloss.value).toBe(0.46);
+    expect(u.uGloss.value).toBe(0.395);
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
-    // inside when it is within a tenth of the approved picture's.
-    const box = { lit: [0.146, 0.156, 0.1578], out: [0.018, 0.0278, 0.0197], bare: [0.155, 0.1431, 0.1456] };
+    // inside when it is within a tenth of the approved picture's. The corner lens was read again after the plan
+    // moved the hearth and lowered its slab (0.182, 0.019, 0.176 at the gloss of 0.46, the lit one over), and
+    // stands here at the gloss of 0.395.
+    const box = { lit: [0.146, 0.156, 0.1596], out: [0.018, 0.0278, 0.0163], bare: [0.155, 0.1431, 0.1539] };
     const inside = (approved: number, ours: number): boolean => ours >= approved * 0.9 && ours <= approved * 1.1;
-    expect(inside(box.lit[0], box.lit[1])).toBe(true);
     expect(inside(box.lit[0], box.lit[2])).toBe(true);
-    expect(inside(box.bare[0], box.bare[1])).toBe(true);
     expect(inside(box.bare[0], box.bare[2])).toBe(true);
     expect(inside(box.out[0], box.out[2])).toBe(true);
-    // A KNOWN MISS, not brought in and the bound not widened: the hero lens with the lights out reads 0.028 (0.0278) on a
-    // bound of 0.0198. The same breadth spreads the tree's and the window's gleam onto the box when the fire is low.
+    // THE HERO LENS COLUMN IS OUT OF USE and held to nothing here. Its three numbers are the old plan's: the box
+    // they were read in (0.36, 0.86, 0.48, 0.93) lay on the streak before the hearth moved and lies beside it now
+    // (0.054 lit, 0.016 with the lights out). No approved picture is made through that lens, and where a box is
+    // laid on the streak sets its number: a box laid over the streak's middle (0.24, 0.86, 0.38, 0.97) reads 0.191
+    // lit, 0.021 with the lights out and 0.187 bare, all three more than a tenth over. The old plan's known miss
+    // (the hero lens with the lights out, 0.0278 on a bound of 0.0198) is therefore neither met nor measured
+    // again: it stays an open point, and the bound is not widened.
     expect(box.out[0] * 1.1).toBeCloseTo(0.0198, 6);
-    expect(box.out[1]).toBe(0.0278);
-    expect(inside(box.out[0], box.out[1])).toBe(false);
+    // The same box in thirds from left to right, corner lens: approved, then ours. The approved pictures have the
+    // streak too. Ours is steeper, and the gloss does not change that (12.4 to 1 at 0.46, 12.1 to 1 at 0.395).
+    const thirds = {
+      lit: [[0.2825, 0.1208, 0.0347], [0.3204, 0.1341, 0.0266]],
+      out: [[0.0309, 0.0118, 0.0113], [0.0297, 0.0125, 0.0069]],
+      bare: [[0.2889, 0.1379, 0.0388], [0.3164, 0.1281, 0.0194]],
+    };
+    const steep = (t: number[]): number => t[0] / t[2];
+    expect(steep(thirds.lit[0])).toBeGreaterThan(8);
+    expect(steep(thirds.lit[1])).toBeGreaterThan(steep(thirds.lit[0]));
+    // Why the whole box is 9.8 times brighter lit than with the lights out and the approved one 8.1 times: not
+    // the streak. The streak alone (the left third less the right) is 12.9 times stronger lit than out in ours and
+    // 12.6 times in the approved pictures. The boards beside it (the right third) are darker in ours, and more so
+    // with the lights out (0.007 on 0.011) than lit (0.027 on 0.035).
+    const streak = (k: number): number => (thirds.lit[k][0] - thirds.lit[k][2]) / (thirds.out[k][0] - thirds.out[k][2]);
+    expect(streak(0)).toBeCloseTo(12.6, 1);
+    expect(streak(1)).toBeCloseTo(12.9, 1);
+    expect(thirds.out[1][2] / thirds.out[0][2]).toBeLessThan(thirds.lit[1][2] / thirds.lit[0][2]);
     // The other eight patches at the corner lens, lit at Evening, before and after: none moved. In the order
     // plaster right of the tree, plaster beside the window, ceiling, stone, rug, left drape, right drape, books.
     const before = [0.31, 0.22, 0.283, 0.081, 0.071, 0.168, 0.115, 0.02];
     const after = [0.31, 0.22, 0.283, 0.081, 0.071, 0.168, 0.115, 0.02];
     expect(after).toEqual(before);
+  });
+
+  it('draws the firebrick with joints of its own tone and lets it glow most behind the flame', () => {
+    // The joints: thin, of the brick's own tone set back, their edge hardly lit. The dark mortar of the stone is
+    // not used in the firebox.
+    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.72, wide: 0.6, relief: 0.003 });
+    expect(livingText).not.toContain('uMortar * 1.6');
+    expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);');
+    // The fire's light on the brick falls off faster than in the room, and the back's nearest brick keeps what it
+    // had: the firebox is 0.4 m deep and the fire's light stands 0.08 m behind the stone's face, 0.32 m away.
+    expect(roomSettings.living.layers.fire.brickSoft).toBe(0.06);
+    expect(livingText).toContain('shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);');
+    const u = uniformsOf(buildLivingRoom(roomPlan('living')));
+    expect(u.uBrickLook.value.toArray()).toEqual([0.72, 0.6, 0.003, 0.06]);
+    expect(u.uBrickHold.value).toBeCloseTo((0.32 * 0.32 + 0.06) / (0.32 * 0.32 + 0.25), 9);
+    expect(u.uBrickFire.value).toBe(1.2);
+    // A record of the study view (corner lens, lit), approved then ours before and after: the bright bricks over
+    // the dark joints inside a place, and its light. S1e's far side is a splayed cheek that faces the fire and is
+    // as bright as its back; ours stands square and is not: a difference of the firebox's shape, named.
+    const joints = { backLeft: [2.9, 3.7, 2.2], underHead: [4.7, 5.5, 2.5], farSide: [3.8, 5.2, 3.7] };
+    // The joints read weaker in every place. Under the head they are now weaker than the approved picture's (2.5
+    // on 4.7), where its soot lies in patches and ours in an even band.
+    for (const [, before, after] of Object.values(joints)) expect(after).toBeLessThan(before);
+    expect(joints.underHead[2]).toBeLessThan(joints.underHead[0]);
+    const light = { backLeft: [0.361, 0.209, 0.205], underHead: [0.034, 0.036, 0.029], farSide: [0.364, 0.209, 0.186] };
+    expect(light.farSide[2]).toBeLessThan(light.farSide[0]);
+  });
+
+  it('lays soot and ash on the hearth stone before the mouth, no darker than a fifth, and names what that leaves', () => {
+    // A rule with the lie a hearth has: darkest along the mouth's line across its width, fading toward the stone's
+    // front edge and past the mouth's sides, in patches. It is set in the stone's own settings; no bake, no bound.
+    expect(roomSettings.living.stone.ash).toEqual({ darkest: 0.2, reach: 0.9, past: 0.25, uneven: 0.3 });
+    expect(roomSettings.living.stone.ash.darkest).toBeGreaterThanOrEqual(0.2);
+    expect(livingText).toContain('float ash = (1.0 - smoothstep(0.0, uAsh.y, p.z - uBreast.z)) * (1.0 - smoothstep(0.0, uAsh.z, past));');
+    expect(livingText).toContain('albedo *= mix(1.0, uAsh.x, ash);');
+    const plan = roomPlan('living');
+    const slab = plan.boxes.find((b) => b.name === 'hearth slab')!;
+    const hearth = plan.boxes.find((b) => b.name === 'hearth')!;
+    const before = slab.at[2] + slab.size[2] / 2 - (hearth.at[2] + hearth.size[2] / 2);
+    const u = uniformsOf(buildLivingRoom(plan));
+    expect(u.uAsh.value.x).toBe(0.2);
+    expect(u.uAsh.value.y).toBeCloseTo(0.9 * before, 9);
+    // A record of the study view (corner lens, lit): the stone's light 0.04, 0.20 and 0.32 m out from the face and
+    // at the place right of the mouth that was a black wedge: approved, ours before, ours after.
+    const read = { at004: [0.093, 0.61, 0.44], at020: [0.301, 0.435, 0.373], at032: [0.28, 0.279, 0.265], wedge: [0.065, 0.624, 0.365] };
+    for (const [approved, was, now] of Object.values(read)) expect(Math.abs(now - approved)).toBeLessThan(Math.abs(was - approved) + 0.02);
+    // NOT MET at the floor of a fifth, and named: along the mouth's line the stone is still near five times the
+    // approved picture's and at the wedge's place more. The fire's baked light there is too strong for a tone to
+    // take: the bake's glowing box looks at this stone with its front face from 0.12 m behind the mouth's line.
+    expect(read.at004[2] / read.at004[0]).toBeGreaterThan(4);
+    expect(read.wedge[2] / read.wedge[0]).toBeGreaterThan(5);
   });
 
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {

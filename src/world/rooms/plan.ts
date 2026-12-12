@@ -93,6 +93,11 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
   // are read off S1e the same way, each on its own rows; the bookcases fill the wall to either side, the right one
   // ending where it did; the fire tools keep their place from the slab's right end, and the wood stack lies where
   // S1e's logs lie, before the slab's left end (x 2.31 to 2.70 by the same reading).
+  // The hearth slab is low, its top 0.10 m over the floor, as S1e's reads by two ways (straight off the picture's
+  // rows through the lens read off S1e, and by spans as shares of the mouth's width). The firebox's foot stands on
+  // it, so the mouth is 0.77 m high as S1e's; the mantel and the firebox's head already stood as S1e's. S1e's slab
+  // also reaches 0.6 to 0.7 m out from the wall, and its logs lie on its left end. That depth is not taken: the
+  // slab's front would stand where gifts may stand (tests/clearance.test.ts). A named difference.
   living: {
     id: 'living',
     tree: [4.5, 1.65],
@@ -105,15 +110,15 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
     boxes: [
       { name: 'bookshelf left', size: [2.69, 2.7, 0.4], at: [1.345, 1.35, 0.2], colour: 0x3a3835 },
       { name: 'hearth', size: [1.39, 2.7, 0.52], at: [3.385, 1.35, 0.26], colour: 0x74706b },
-      { name: 'firebox', size: [0.91, 0.66, 0.04], at: [3.355, 0.55, 0.54], colour: 0x1c1a19 },
-      { name: 'fire', size: [0.6, 0.3, 0.04], at: [3.355, 0.42, 0.57], colour: 0xff8a3c, glow: 5, onSwitch: 0 },
-      { name: 'hearth slab', size: [1.47, 0.21, 0.38], at: [3.435, 0.105, 0.71], colour: 0x66625d },
+      { name: 'firebox', size: [0.91, 0.77, 0.04], at: [3.355, 0.495, 0.54], colour: 0x1c1a19 },
+      { name: 'fire', size: [0.6, 0.3, 0.04], at: [3.355, 0.31, 0.57], colour: 0xff8a3c, glow: 5, onSwitch: 0 },
+      { name: 'hearth slab', size: [1.47, 0.1, 0.38], at: [3.435, 0.05, 0.71], colour: 0x66625d },
       { name: 'mantel', size: [1.61, 0.15, 0.22], at: [3.375, 1.335, 0.63], colour: 0x5a4c40 },
       { name: 'bookshelf right', size: [1.37, 2.6, 0.38], at: [4.765, 1.3, 0.19], colour: 0x3a3835 },
       { name: 'armchair', size: [1.2, 0.8, 1.2], at: [4.8, 0.4, 3.45], colour: 0x5d4b3f },
       { name: 'rug', size: [2.54, 0.012, 1.6], at: [2.75, 0.006, 3.7], colour: 0x6b5852, flat: true },
       { name: 'wood stack', size: [0.5, 0.3, 0.35], at: [2.5, 0.15, 1.095], colour: 0x6a4a30 },
-      { name: 'fire tools', size: [0.16, 0.7, 0.16], at: [4.05, 0.56, 0.62], colour: 0x1c1b1a },
+      { name: 'fire tools', size: [0.16, 0.7, 0.16], at: [4.05, 0.45, 0.62], colour: 0x1c1b1a },
       { name: 'snowfall', size: [0.02, 1.7, 1.05], at: [5.7, 1.425, 2.75], colour: 0x9fb6de, glow: 0.22, onSwitch: 1 },
     ],
     switches: ['the fire glows in the firebox', 'a pale sheet stands outside the window'],

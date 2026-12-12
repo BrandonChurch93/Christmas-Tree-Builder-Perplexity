@@ -16,6 +16,22 @@ await withModules(async (load) => {
   const { drapeBoxes } = await load('/src/world/rooms/drapes.ts');
   const plan = ROOM_PLANS.living;
   const set = roomSettings.living;
+  // The bake's fire: a box by shares of the plan's firebox (the settings say which), in the plan's own measure.
+  const fireBox = (plan, set) => {
+    const box = (name) => plan.boxes.find((b) => b.name === name);
+    const [hearth, mouth, slab] = [box('hearth'), box('firebox'), box('hearth slab')];
+    if (!hearth || !mouth) return null;
+    const f = set.baked.fire;
+    const front = hearth.at[2] + hearth.size[2] / 2;
+    const depth = Math.min(set.firebox.depth, front - 0.08);
+    const back = front - depth;
+    const from = mouth.at[0] - mouth.size[0] / 2;
+    const head = mouth.at[1] + mouth.size[1] / 2;
+    const foot = slab ? slab.at[1] + slab.size[1] / 2 : mouth.at[1] - mouth.size[1] / 2;
+    const lo = [from + (f.across - f.wide / 2) * mouth.size[0], foot + f.foot * (head - foot), back + f.from * depth];
+    const hi = [from + (f.across + f.wide / 2) * mouth.size[0], foot + f.top * (head - foot), back + f.to * depth];
+    return { lo, hi };
+  };
   const room = {
     key: lightKey(plan),
     size: ROOM_SIZE,
@@ -23,6 +39,7 @@ await withModules(async (load) => {
     boxes: plan.boxes.filter((b) => !b.flat && b.name !== 'snowfall' && b.name !== 'fire').map((b) => ({ name: b.name, size: b.size, at: b.at })),
     openings: plan.openings.map((o) => ({ name: o.name, wall: o.wall, from: o.from, to: o.to, sill: o.sill, head: o.head })),
     fireboxDepth: set.firebox.depth,
+    fire: fireBox(plan, set),
     lamps: set.layers.lamps.lights,
     lampShare: set.layers.lamps.lights.map((_, i) => set.baked.lampShare[i] ?? 1),
     unseen: set.baked.unseen,

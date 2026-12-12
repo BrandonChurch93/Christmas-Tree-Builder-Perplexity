@@ -90,6 +90,20 @@ export interface FilmLook {
    * draw; nothing reads these yet (cut/LIGHT-CUES.md).
    */
   roomLight: LookRoomLight;
+  /**
+   * How strong the light the tree's own bulbs throw is on this frame, with the approved draft's own numbers at every
+   * frame. The look draws it in its own time; nothing reads these yet (cut/LIGHT-CUES.md).
+   */
+  treeLight: LookTreeLight;
+}
+
+/** The strengths of the light the tree's bulbs throw. Each is the approved Film Draft 02's own (its film.js, `st`). */
+export interface LookTreeLight {
+  /**
+   * The glow the bulbs lay on the needles and the boughs about them: 1 as the tree has it, more on a pulse (the
+   * draft's `st.glowK`, which its tree multiplies the bulbs' glow on the foliage by).
+   */
+  glow: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -226,6 +240,8 @@ const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
 const easeInOut = (x: number): number => { const u = clamp01(x); const v = -2 * u + 2; return u < 0.5 ? 4 * u * u * u : 1 - (v * v * v) / 2; };
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
 const decay = (age: number, rate: number): number => { const v = age >= 0 ? exact.exp(-age * rate) : 0; return v < 1 / 255 ? 0 : v; };
+/** A flash as it is shown: nothing under one step of an 8 bit picture. */
+const shownFlash = (v: number): number => (v < 1 / 255 ? 0 : v);
 
 /**
  * The rays out of the tree on the drop, S11, as the approved draft has them (film.js, case 'S11'): a strength of
@@ -242,6 +258,28 @@ export const BURST = { strength: 0.6, rate: 2.3, pulse: 0.14, strong: 0.55, weak
  * `turnRate` radians a second of the film.
  */
 export const STAR_RAYS = { strength: 1.5, rise: 0.1, burst: 1.5, burstRate: 5, turn: 0.26, turnRate: 0.22 } as const;
+
+/**
+ * The flash of the whole frame, where the approved draft's source sets it and nowhere else, with the draft's numbers
+ * (film.js, `st.flash`: lines 103, 107, 113 and 120; the photo's is PHOTO_FLASH_RATE). `flare`: the flare from the
+ * star that takes the cut from S09 into S10 (cut/shots.json, S10's transition): it comes up to `strength` over the
+ * last `seconds` of S09 by the cube of the share of the way (the draft's `easeIn`, util.js) and goes down from it
+ * over the first `seconds` of S10 by the draft's `smooth`. `drop`: the drop, S11, `strength` on its first frame dying
+ * at `rate` a second. `theme`: each theme of S13 after the first, one a second, `strength` dying at `rate`. A cue the
+ * draft draws at its place (the glint on the ball, the wheel's beam, the star's rays, streak and pulse) has its own
+ * value in `fx` and no flash of the whole frame. Under one step of an 8 bit picture a flash is nothing (the draft
+ * draws none under 0.004).
+ */
+export const FLASHES = { flare: { strength: 0.85, seconds: 0.14 }, drop: { strength: 0.9, rate: 8 }, theme: { strength: 0.07, rate: 12 } } as const;
+
+/**
+ * The lift of the bulbs in S09, as the approved draft has it (film.js line 102,
+ * `st.boost = 1 + 0.2 * hit(lt, 0, 6) + 0.9 * bk` with `bk` dying at 4.5 a second from the moment the star lights):
+ * `first` on the shot's first frame, dying at `firstRate` a second, and the pulse through the tree, `strength` on
+ * the frame the star lights, dying at `rate`. Each dies to nothing under one step in 255 of its own strength, as
+ * every dying lift of the timeline does.
+ */
+export const STAR_PULSE = { first: 0.2, firstRate: 6, strength: 0.9, rate: 4.5 } as const;
 
 /**
  * The star's rays on the shots after the one it seats in, as the approved draft has them (film.js, `star:` in the
@@ -383,6 +421,27 @@ export const SPILL = {
   S17: { base: 1.5, more: 0.8, rate: 4, after: 0.2 },
   S19: { from: 1.1, to: 1.45 },
   S20: { base: 1.45 },
+} as const;
+
+/**
+ * The glow the bulbs lay on the tree about them, as the approved draft has it (film.js, `st.glowK`): for each shot
+ * that sets it a `base` and what the shot's pulse adds (`more`); 1 on every shot not named. The pulse of each shot
+ * is the one its spill rides (SPILL: the same bar, rate and step). S10: the surge of the riser. S11: `drop` on the
+ * drop and `pulse` times the beat's pulse of BURST. S19: from `from` to `to` as the lamps go down (LAMPS_DOWN),
+ * times the breath (BREATH). S20: `base` times the breath.
+ */
+export const GLOW = {
+  S03: { base: 1, more: 0.35 },
+  S05: { base: 1, more: 0.2 },
+  S09: { base: 1, more: 0.3 },
+  S10: { base: 1, more: 0.35 },
+  S11: { base: 1, drop: 0.45, pulse: 0.4 },
+  S12: { base: 1.05, more: 0.15 },
+  S13: { base: 1, more: 0.1 },
+  S14: { base: 1, more: 0.2 },
+  S17: { base: 1.05, more: 0.2 },
+  S19: { from: 1, to: 1.06 },
+  S20: { base: 1.06 },
 } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
@@ -550,6 +609,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     cardSeconds: 0,
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1 },
+    treeLight: { glow: 1 },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -615,10 +675,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       break;
     }
     case 'S06':
-      // The first ornament seats on its cue with a glint off the glass.
+      // The first ornament seats on its cue with a glint off the glass (BALL_GLINT, after the switch).
       lit();
       look.ornaments = ageOf(1) >= 0 ? 1e-6 : 0;
-      look.flash = 0.25 * decay(ageOf(1), 8);
       break;
     case 'S07': {
       // Ornaments pop on: a group every eighth up to the second cue, every sixteenth after it, the last on the third.
@@ -649,11 +708,15 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.headAt = easeInOut(local / HEADS.garlandSeconds);
       break;
     case 'S09':
-      // The star seats and lights on the second cue, with a pulse through the tree.
+      // The star seats and lights on the second cue, with a pulse through the tree. The flare that takes the cut
+      // into S10 comes up over the shot's last frames (FLASHES.flare).
       look.topper = ageOf(1) >= 0;
       look.base = false;
-      look.flash = 0.35 * decay(ageOf(1), 5);
-      look.lift = 0.6 * decay(ageOf(1), 4);
+      {
+        const way = clamp01((local - (length - FLASHES.flare.seconds)) / FLASHES.flare.seconds);
+        look.flash = shownFlash(FLASHES.flare.strength * way * way * way);
+      }
+      look.lift = STAR_PULSE.first * decay(local, STAR_PULSE.firstRate) + STAR_PULSE.strength * decay(ageOf(1), STAR_PULSE.rate);
       // The star's rays and streak (STAR_RAYS): nothing until the star seats, then up in a tenth of a second.
       if (ageOf(1) >= 0) {
         look.fx.star = STAR_RAYS.strength * smooth(ageOf(1) / STAR_RAYS.rise);
@@ -663,14 +726,16 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       break;
     case 'S10':
       // The lights surge all through the bar of the riser, then every light goes out: one beat of black.
-      // The base and the gifts are still to come: they arrive on the drop, with S11.
+      // The base and the gifts are still to come: they arrive on the drop, with S11. The flare from the star goes
+      // down over the shot's first frames (FLASHES.flare).
       look.base = false;
+      look.flash = shownFlash(FLASHES.flare.strength * (1 - smooth(local / FLASHES.flare.seconds)));
       if (ageOf(1) >= 0) look.lift = clamp01(ageOf(1) / Math.max(1e-6, gapAfter(1)));
       if (ageOf(2) >= 0) { look.dark = 1; look.strands = []; look.lift = 0; }
       break;
     case 'S11': {
       // The drop: a flash out of the tree, then a pulse of light on each cue after it.
-      look.flash = 0.9 * decay(ageOf(0), 3.5);
+      look.flash = FLASHES.drop.strength * decay(local, FLASHES.drop.rate);
       look.lift = index > 0 ? 0.5 * decay(age, 7) : 0.8 * decay(age, 3.5);
       // The rays out of the tree (BURST): strongest on the drop, with a pulse on every beat of the grid after the
       // first, a strong one where a cue lands on the beat and a weak one between two cues.
@@ -693,6 +758,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.theme = themeOf(Math.max(0, index));
       look.room = shot.room ?? config.defaults.room;
       look.strands = [{ colour: null, from: 0, to: index > 0 ? clamp01(Math.max(0.0025, age / (until * 0.6))) : 1 }];
+      // A small flash on each theme after the first, one a second (FLASHES.theme).
+      {
+        const part = Math.min(3, Math.floor(local));
+        look.flash = part > 0 ? shownFlash(FLASHES.theme.strength * exact.exp(-(local - part) * FLASHES.theme.rate)) : 0;
+      }
       // The band of light across the tree (WIPE): on each theme after the first, for its 0.45 s.
       if (index > 0 && age < WIPE.seconds) {
         look.fx.wipeAt = age / WIPE.seconds;
@@ -718,7 +788,6 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     case 'S15':
     case 'S16':
       look.theme = themeOfRoom(look.room);
-      look.flash = shot.code === 'S15' ? 0.3 * decay(ageOf(0), 6) : 0;
       if (shot.code === 'S15') {
         // The wheel's colour, its beam's flare as the pan lands, its glow and the foil's sparkle (STUDIO_WIDE). The
         // star's rays stand at STUDIO_WIDE.star, given with the other shots' after the switch (STAR_LATER).
@@ -867,29 +936,43 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       /** S13 and S14: which of the four themes or trees, one a second. */
       const part = Math.min(3, Math.floor(local));
       let spill: number | null = null;
+      /** The shot's own pulse, what `more` multiplies (the draft's k61, kk, bk, s2, pk; in S11 its d0, the drop). */
+      let pulse = 0;
       switch (shot.code) {
-        case 'S03': spill = P.S03.base + P.S03.more * since(barBeat(P.S03.bar, 1), P.S03.rate); break;
-        case 'S05': spill = P.S05.base + P.S05.more * exact.exp(-(local - Math.min(3, Math.floor(local / P.S05.every)) * P.S05.every) * P.S05.rate); break;
+        case 'S03': pulse = since(barBeat(P.S03.bar, 1), P.S03.rate); spill = P.S03.base + P.S03.more * pulse; break;
+        case 'S05': pulse = exact.exp(-(local - Math.min(3, Math.floor(local / P.S05.every)) * P.S05.every) * P.S05.rate); spill = P.S05.base + P.S05.more * pulse; break;
         case 'S07': {
           const start = shot.startFrame / fps;
           const fast = barBeat(P.S07.fastBar, 1);
           const last = now < fast ? start + Math.floor((now - start) / P.S07.every) * P.S07.every : fast + Math.floor((now - fast) / P.S07.everyFast) * P.S07.everyFast;
-          spill = P.S07.base + P.S07.more * exact.exp(-(now - last) * (now < fast ? P.S07.rate : P.S07.rateFast));
+          pulse = exact.exp(-(now - last) * (now < fast ? P.S07.rate : P.S07.rateFast));
+          spill = P.S07.base + P.S07.more * pulse;
           break;
         }
-        case 'S08': spill = P.S08.base + P.S08.more * (hitAt(0, P.S08.rate) + hitAt(P.S08.second, P.S08.rate)); break;
-        case 'S09': { const lit = now - barBeat(P.S09.bar, P.S09.beat); spill = P.S09.base + P.S09.more * (lit < 0 ? 0 : exact.exp(-lit * P.S09.rate)); break; }
-        case 'S10': { const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds); spill = P.S10.base + P.S10.more * rise * rise; break; }
-        case 'S11': spill = P.S11.base + P.S11.drop * exact.exp(-local * P.S11.dropRate) + P.S11.pulse * beatPulse; break;
-        case 'S12': spill = P.S12.base + P.S12.more * exact.exp(-((local / beat + 1e-6) % 1) * beat * P.S12.rate); break;
-        case 'S13': spill = P.S13.base + P.S13.more * exact.exp(-(local - part) * P.S13.rate); break;
-        case 'S14': { const into = local - part; spill = P.S14.base + P.S14.more * (part > 0 && part < 3 && into >= P.S14.after - 1e-9 ? exact.exp(-(into - P.S14.after) * P.S14.rate) : 0); break; }
-        case 'S17': spill = P.S17.base + P.S17.more * hitAt(P.S17.after, P.S17.rate); break;
+        case 'S08': pulse = hitAt(0, P.S08.rate) + hitAt(P.S08.second, P.S08.rate); spill = P.S08.base + P.S08.more * pulse; break;
+        case 'S09': { const lit = now - barBeat(P.S09.bar, P.S09.beat); pulse = lit < 0 ? 0 : exact.exp(-lit * P.S09.rate); spill = P.S09.base + P.S09.more * pulse; break; }
+        case 'S10': { const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds); pulse = rise * rise; spill = P.S10.base + P.S10.more * pulse; break; }
+        case 'S11': pulse = exact.exp(-local * P.S11.dropRate); spill = P.S11.base + P.S11.drop * pulse + P.S11.pulse * beatPulse; break;
+        case 'S12': pulse = exact.exp(-((local / beat + 1e-6) % 1) * beat * P.S12.rate); spill = P.S12.base + P.S12.more * pulse; break;
+        case 'S13': pulse = exact.exp(-(local - part) * P.S13.rate); spill = P.S13.base + P.S13.more * pulse; break;
+        case 'S14': { const into = local - part; pulse = part > 0 && part < 3 && into >= P.S14.after - 1e-9 ? exact.exp(-(into - P.S14.after) * P.S14.rate) : 0; spill = P.S14.base + P.S14.more * pulse; break; }
+        case 'S17': pulse = hitAt(P.S17.after, P.S17.rate); spill = P.S17.base + P.S17.more * pulse; break;
         case 'S19': spill = (P.S19.from + (P.S19.to - P.S19.from) * lampsDown) * breath; break;
         case 'S20': spill = P.S20.base * breath; break;
         default: break;
       }
       if (spill !== null) look.roomLight.spill = spill;
+      /** A value of the tree's own light by its table: the draft's sum for the shot, or null where the draft leaves it be. */
+      const ofTree = (table: Record<string, { base?: number; more?: number; drop?: number; pulse?: number; from?: number; to?: number }>): number | null => {
+        const row = table[shot.code];
+        if (!row) return null;
+        if (shot.code === 'S19') return (row.from! + (row.to! - row.from!) * lampsDown) * breath;
+        if (shot.code === 'S20') return row.base! * breath;
+        if (shot.code === 'S11') return row.base! + row.drop! * pulse + row.pulse! * beatPulse;
+        return row.more === undefined ? row.base! : row.base! + row.more * pulse;
+      };
+      // The glow the bulbs lay on the tree about them (GLOW).
+      look.treeLight.glow = ofTree(GLOW) ?? 1;
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
@@ -903,6 +986,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       const photo = shotLook(timeline, s20, look.heldAt - s20.startFrame / fps, config, look.heldAt);
       look.fx = photo.fx;
       look.roomLight = photo.roomLight;
+      look.treeLight = photo.treeLight;
     }
   }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.

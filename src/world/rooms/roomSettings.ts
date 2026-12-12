@@ -84,6 +84,12 @@ export const roomSettings = {
       /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
       jointDark: 0.25,
       jointColour: [0.07, 0.058, 0.045] as Rgb,
+      /** Soot and ash on the hearth stone before the mouth. darkest: the share of its own tone a stone keeps along
+       * the mouth's line (no less than a fifth); reach: how far out it fades to nothing, as a share of the way from
+       * the stone's face to the hearth stone's front edge; past: how far past the mouth's two sides, metres; uneven:
+       * how much it comes and goes in patches. Set beside the approved lit picture, whose stone before the mouth is
+       * darkest at the mouth's line (light 0.09 at 0.04 m out) and brightest 0.2 to 0.3 m out (0.30, 0.28). */
+      ash: { darkest: 0.2, reach: 0.9, past: 0.25, uneven: 0.3 },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
@@ -111,6 +117,14 @@ export const roomSettings = {
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
+      /** The fire's light in the bake: a glowing box that stands where the drawn flame's white body stands, by
+       * shares of the plan's firebox, so the drawn fire and its light agree and a move of the plan carries both.
+       * across: its middle across the mouth (0 the left side, 1 the right); wide: its width as a share of the
+       * mouth's; foot and top: over the hearth stone as shares of the mouth's height; from and to: before the
+       * firebox's back as shares of its depth. Its strength is not set here: the bake works it out so that the whole
+       * light of the box stays what the fixed box of the bakes before gave (pipeline/rooms/bake_room.py), and a
+       * change of these shares moves where the fire's light falls and not how much of it there is. */
+      fire: { across: 0.47, wide: 0.48, foot: 0.11, top: 0.62, from: 0.25, to: 0.7 },
       /** The lamps are baked apart, each at its whole light, and packed into the lamps' sheet by these shares, in
        * the lamps' order: a share is weighed on the table without a new bake. The lamp near the right wall stands
        * 0.6 m from it and burnt out the plaster and the drape beside it; it is weakened here and stays where it is
@@ -197,6 +211,11 @@ export const roomSettings = {
          * back bricks at the flame's height read 0.21 and ours 0.17 at this value (0.03 at 0.3); the courses still
          * read, so the brick is not burnt out. */
         onBrick: 1.2,
+        /** How fast the fire's light falls off on the firebrick with the way from it: the room's rule has 0.25
+         * (metres squared, added to the way squared), which leaves the brick lit nearly evenly from side to side
+         * and up to the soot; less lets the brick glow most behind the flame. What the back's nearest brick takes
+         * is held. */
+        brickSoft: 0.06,
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
@@ -245,14 +264,24 @@ export const roomSettings = {
       floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
       board: 0.13,
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
-       * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. */
-      floorGloss: 0.46,
+       * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
+       * the hearth that the study views measure is the fire's streak on the boards for 93 parts in 100 (with the
+       * gloss at 0 it reads 0.012 of 0.182); the fire's baked sheet and the sheen are 4 and 5 in 100 of it. After
+       * the plan moved the hearth and lowered its slab the streak read over its bound with the lamps on (0.182 on
+       * 0.160) at the gloss of 0.46. With the lamps on it wants a gloss of 0.40 or less, with the lights out
+       * 0.392 or more: the streak is 9.8 times stronger lit than with the lights out, in the approved pictures
+       * 8.1 times. 0.395 holds all three states inside a tenth, two of them at the edge. */
+      floorGloss: 0.395,
       floorGleamNarrow: 16,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
       brick: [0.34, 0.25, 0.16] as Rgb,
+      /** The firebrick's joints: their tone as a share of the brick's own (old firebrick's mortar has taken the
+       * brick's colour; the dark mortar of the stone read as a hard grid here), how wide of the joint's first
+       * width (1 is 10 to 20 mm), and how much its edge stands out of the brick's face in the light. */
+      brickJoint: { tone: 0.72, wide: 0.6, relief: 0.003 },
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.09, 0.04, 0.021] as Rgb,
