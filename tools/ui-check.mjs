@@ -917,8 +917,8 @@ async function pressSeen(half) {
 // marker; Enter hangs; Enter on the hung one selects it; its Move button sends the focus back to the tree, the arrows
 // carry it, Enter drops it; Delete removes it; Escape leaves the tree. Each step is read from the page: where the
 // marker is, how many ornaments hang, what the polite live region says, where the focus is.
-async function keysSeen() {
-  const [width, height] = SIZES.laptop;
+async function keysSeen(size = 'laptop') {
+  const [width, height] = SIZES[size];
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
   try {
     const page = cap.page;
@@ -1613,7 +1613,14 @@ if (process.argv.includes('--busy')) {
 }
 
 if (process.argv.includes('--keys')) {
-  await keysSeen();
+  // A size may follow the flag (desktop, laptop, tablet-landscape, tablet-portrait, phone). With none it is the
+  // laptop's 1440 by 900, as it always was.
+  const size = process.argv[process.argv.indexOf('--keys') + 1];
+  if (size !== undefined && !size.startsWith('--') && !(size in SIZES)) {
+    console.error(`uicheck: no size "${size}"; the sizes are ${Object.keys(SIZES).join(', ')}`);
+    process.exit(2);
+  }
+  await keysSeen(size !== undefined && size in SIZES ? size : 'laptop');
   finish();
 }
 
