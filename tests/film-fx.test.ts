@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -820,6 +820,50 @@ describe('the glint off the glass of the red ball (S06, S19)', () => {
     expect(lookAt(s19.startFrame).fx.ballGlint).toBe(0.45);
     for (let n = 1; n <= 54; n += 1) expect(lookAt(s19.startFrame + n).fx.ballGlint, `frame ${n}`).toBeLessThan(lookAt(s19.startFrame + n - 1).fx.ballGlint);
     for (let n = 54; n < s19.frames; n += 1) expect(lookAt(s19.startFrame + n).fx.ballGlint, `frame ${n}`).toBeCloseTo(0, 12);
+  });
+});
+
+describe('the star of light on each bulb as its cut lands (S04)', () => {
+  const s04 = shot('S04');
+  const list = (v: readonly number[]): string => v.join(', ');
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const { every, rate, colours, radii } = BULB_STAR;
+    expect(draftCase('S04')).toContain(`const i = Math.min(3, Math.floor(lt / ${every})), k = (lt - i * ${every}) / ${every},`);
+    // The draft's `k` is the share of the half second that has run, so `k * 0.5` is the seconds since the bulb's cut.
+    expect(draftCase('S04')).toContain(`bulbStar: { a: Math.exp(-k * ${every} * ${rate}), col: [${colours.map((c) => `[${list(c)}]`).join(', ')}][i], r: [${list(radii)}][i] }`);
+    expect(draftCasesWith('bulbStar')).toEqual(['S04']);
+    expect(onDraftSeconds('S04')).toBe(true);
+    // Four bulbs, a half second each, fill the shot, and each is one of the cut's own cues.
+    expect(s04.frames / fps).toBe(4 * every);
+    expect(s04.cues.map((c) => (c.frame - s04.startFrame) / fps)).toEqual([0, 0.5, 1, 1.5]);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on every frame of S04, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      if (f >= s04.startFrame && f < s04.endFrame) {
+        // The draft's own sums, word for word, by the seconds into the shot; its frame is 540 px high.
+        const lt = (f - s04.startFrame) / fps;
+        const i = Math.min(3, Math.floor(lt / 0.5));
+        const k = (lt - i * 0.5) / 0.5;
+        expect(fx.bulbStar, `frame ${f}`).toBeCloseTo(Math.exp(-k * 0.5 * 7), 12);
+        expect(fx.bulbStarRadius, `frame ${f}`).toBeCloseTo([70, 120, 110, 120][i]! / 540, 12);
+        expect(fx.bulbStarColour, `frame ${f}`).toEqual([[1, 0.8, 0.5], [1, 0.3, 0.2], [1, 0.84, 0.56], [1, 0.66, 0.26]][i]);
+      } else {
+        expect([fx.bulbStar, fx.bulbStarRadius, ...fx.bulbStarColour], `frame ${f}`).toEqual([0, 0, 0, 0, 0]);
+      }
+    }
+  });
+
+  it('is whole on each bulb\'s cut and dies away until the next', () => {
+    // A half second is 15 frames: whole on frames 0, 15, 30 and 45 of the shot, down on each of the 14 frames after.
+    for (let bulb = 0; bulb < 4; bulb += 1) {
+      expect(lookAt(s04.startFrame + bulb * 15).fx.bulbStar, `bulb ${bulb}`).toBe(1);
+      for (let n = 1; n < 15; n += 1) {
+        expect(lookAt(s04.startFrame + bulb * 15 + n).fx.bulbStar, `bulb ${bulb}, frame ${n}`).toBeLessThan(lookAt(s04.startFrame + bulb * 15 + n - 1).fx.bulbStar);
+      }
+    }
   });
 });
 

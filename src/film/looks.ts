@@ -177,6 +177,15 @@ export interface LookFx {
   ballGlint: number;
   /** That glint's radius, as a share of the frame's height (the draft's `fx.ballGlint.r`, of its 540 px). */
   ballGlintRadius: number;
+  /**
+   * S04, the star of light on the bulb in the close-up, with a streak through it: 1 as each bulb's cut lands,
+   * dying away until the next (the draft's `fx.bulbStar.a`). The draft draws it on the one bulb in the frame.
+   */
+  bulbStar: number;
+  /** That star's radius at its strongest, as a share of the frame's height (the draft's `fx.bulbStar.r`, of its 540 px). */
+  bulbStarRadius: number;
+  /** That star's colour, one for each bulb: red, green, blue from 0 to 1. */
+  bulbStarColour: readonly [number, number, number];
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -286,6 +295,18 @@ export const STREAK = { at: [480, 300], length: 300, lengthMore: 760, thick: 7, 
 export const BALL_GLINT = {
   S06: { strength: 0.3, seat: 0.9, radius: 20, radiusSeat: 46 },
   S19: { strength: 0.45, over: 0.45, radius: 30 },
+} as const;
+
+/**
+ * S04, the star of light on each bulb as its cut lands, as the approved draft has it (film.js, `bulbStar:` in case
+ * 'S04'): a bulb `every` half second, four of them, each star dying at `rate` from its cut, with the colour and
+ * the radius (in the pixels of the draft's frame, LEAKS.frame) the draft gives each bulb in turn.
+ */
+export const BULB_STAR = {
+  every: 0.5,
+  rate: 7,
+  colours: [[1, 0.8, 0.5], [1, 0.3, 0.2], [1, 0.84, 0.56], [1, 0.66, 0.26]],
+  radii: [70, 120, 110, 120],
 } as const;
 
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
@@ -452,7 +473,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0 },
+    fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0] },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -739,6 +760,13 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     if (shot.code === 'S19') {
       look.fx.ballGlint = BALL_GLINT.S19.strength * (1 - smooth(local / length / BALL_GLINT.S19.over));
       look.fx.ballGlintRadius = BALL_GLINT.S19.radius / LEAKS.frame[1];
+    }
+    // The star of light on each bulb of S04 as its cut lands (BULB_STAR).
+    if (shot.code === 'S04') {
+      const bulb = Math.min(BULB_STAR.radii.length - 1, Math.floor(local / BULB_STAR.every));
+      look.fx.bulbStar = exact.exp(-(local - bulb * BULB_STAR.every) * BULB_STAR.rate);
+      look.fx.bulbStarRadius = BULB_STAR.radii[bulb]! / LEAKS.frame[1];
+      look.fx.bulbStarColour = BULB_STAR.colours[bulb]!;
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
