@@ -130,6 +130,296 @@ if (process.argv.includes('--labels')) {
   finish();
 }
 
+// node tools/ui-check.mjs --tiles, --caption, --menu, --nogl run only these, each read in the browser itself; the whole check
+// runs all three in one window of their own.
+// The tiles, at laptop and phone size: every tile of every group holds a drawn picture (not the plain glow), no two
+// tiles of one group hold the same picture, and an ornament tile's picture changes with the brush colour. A group is
+// one set of tiles in sight: on the Ornaments step each family chip is pressed, so every family is read as it shows.
+// A light colour tile's picture is its band of bulb colours; the tile that opens the colour picker is not a choice.
+async function tilesSeen(page, config) {
+  const steps = config.catalogue.steps;
+  for (const size of ['laptop', 'phone']) {
+    const [width, height] = SIZES[size];
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    const groups = new Map();
+    const read = async (step) => {
+      const found = await page.evaluate(() => {
+        const out = [];
+        const picture = (t) => {
+          const svg = t.querySelector('svg.art.pic');
+          if (svg) {
+            const r = svg.getBoundingClientRect();
+            return svg.querySelectorAll('path, circle, rect, polygon, polyline, ellipse, line, text').length >= 2 && r.width >= 12 && r.height >= 12 ? svg.innerHTML : null;
+          }
+          const band = t.querySelector('span.art.band');
+          return band && (band.getAttribute('style') ?? '').includes('#') ? `band ${band.getAttribute('style')}` : null;
+        };
+        document.querySelectorAll('#content .tiles, #content .fin').forEach((g, i) => {
+          if (!g.getClientRects().length) return;
+          const family = g.closest('[data-family]')?.dataset.family;
+          const kind = g.querySelector('[data-a]')?.dataset.a ?? '';
+          const tiles = [...g.querySelectorAll(':scope > button')].filter((t) => !t.classList.contains('custom'));
+          if (!tiles.length) return;
+          out.push({ key: family ? `family ${family}` : `${kind || `group ${i}`}`, tiles: tiles.map((t) => ({ name: t.dataset.v ?? '', pic: picture(t) })) });
+        });
+        return out;
+      });
+      for (const g of found) groups.set(`${step}, ${g.key}`, g.tiles);
+    };
+    for (const step of steps) {
+      await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(250);
+      if (step === 'Ornaments') {
+        for (const f of config.catalogue.ornamentFamilies) {
+          await page.click(`#content [data-a="family"][data-v="${f.id}"]`);
+          await page.waitForTimeout(200);
+          await read(step);
+        }
+      } else await read(step);
+    }
+    const tiles = [...groups.values()].reduce((n, g) => n + g.length, 0);
+    const plain = [];
+    const alike = [];
+    for (const [key, list] of groups) {
+      for (const t of list) if (t.pic === null) plain.push(`${key}: "${t.name}"`);
+      const by = new Map();
+      for (const t of list) {
+        if (t.pic === null) continue;
+        if (by.has(t.pic)) alike.push(`${key}: "${by.get(t.pic)}" and "${t.name}"`);
+        else by.set(t.pic, t.name);
+      }
+    }
+    const families = [...groups.keys()].filter((k) => k.includes('family ')).length;
+    const designs = config.catalogue.ornamentFamilies.reduce((n, f) => n + f.designs.length, 0);
+    const readDesigns = [...groups].filter(([k]) => k.includes('family ')).reduce((n, [, g]) => n + g.length, 0);
+    check(
+      `${size}: every tile of every group holds a drawn picture, not the plain glow`,
+      plain.length === 0 && families === config.catalogue.ornamentFamilies.length && readDesigns === designs,
+      plain.length ? `${plain.length} with no picture: ${plain.slice(0, 10).join('; ')}` : `${tiles} tiles in ${groups.size} groups, ${readDesigns} of ${designs} ornament designs in ${families} families`,
+    );
+    check(`${size}: no two tiles of one group hold the same picture`, alike.length === 0, alike.length ? `${alike.length} alike: ${alike.slice(0, 10).join('; ')}` : `${groups.size} groups: ${[...groups].map(([k, g]) => `${k.replace(/^.*, /, '')} ${g.length}`).join(', ')}`);
+
+    // The brush colour: every design of every family and every finish, read before and after another colour is pressed.
+    await page.click('#rail [data-a="step"][data-v="Ornaments"]');
+    await page.waitForTimeout(250);
+    const brush = () =>
+      page.evaluate(() => ({
+        colour: document.querySelector('#content [data-a="brush-colour"].on')?.dataset.v ?? '',
+        pics: [...document.querySelectorAll('#content [data-family] .tile, #content .fin button')].map((t) => ({ name: `${t.dataset.a === 'brush-finish' ? 'finish ' : ''}${t.dataset.v}`, pic: t.querySelector('svg.art.pic')?.innerHTML ?? null })),
+      }));
+    const before = await brush();
+    const other = await page.evaluate(() => [...document.querySelectorAll('#content [data-a="brush-colour"]')].find((b) => !b.classList.contains('on'))?.dataset.v ?? null);
+    await page.click(`#content [data-a="brush-colour"][data-v="${other}"]`);
+    await page.waitForTimeout(250);
+    const after = await brush();
+    const same = before.pics.filter((t, i) => t.pic === null || t.pic === after.pics[i]?.pic).map((t) => `"${t.name}"`);
+    check(
+      `${size}: an ornament tile's picture changes with the brush colour`,
+      before.pics.length >= designs && after.colour === other && before.colour !== other && same.length === 0,
+      same.length ? `${same.length} did not change from ${before.colour} to ${other}: ${same.slice(0, 10).join(', ')}` : `${before.pics.length} pictures (designs and finishes) changed from ${before.colour} to ${after.colour}`,
+    );
+    if (before.colour) await page.click(`#content [data-a="brush-colour"][data-v="${before.colour}"]`);
+    await page.click(`#rail [data-a="step"][data-v="${steps[0]}"]`);
+  }
+}
+
+// Photo mode's name: at the five sizes and the three frames the look's name and its line lie inside the guide and over
+// neither the tree nor its base. The tree is read from the page: every hang point with its radius, and the cone from
+// the highest of them to the widest row. The base is not handed out by the scene, so it is taken as the box under the
+// lowest hang points, as wide as the crown and 15 in 100 more, down by a quarter of the crown's height.
+async function captionSeen(page, config) {
+  const over = [];
+  let read = 0;
+  for (const [size, [width, height]] of Object.entries(SIZES)) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    await page.click('#hud-tr [data-a="photo"]');
+    for (const frame of config.catalogue.photoFrames) {
+      await page.click(`#frames [data-a="frame"][data-v="${frame}"]`);
+      await page.mouse.move(width / 2, 2);
+      // The camera eases to the frame: wait until the tree stands still.
+      let last = null;
+      for (let i = 0; i < 40; i++) {
+        await page.waitForTimeout(150);
+        const p = await page.evaluate(() => window.__CTB.place(0));
+        if (last && p && Math.abs(p.x - last.x) < 0.25 && Math.abs(p.y - last.y) < 0.25 && Math.abs(p.r - last.r) < 0.05) break;
+        last = p;
+      }
+      const found = await page.evaluate(() => {
+        const photo = document.getElementById('photo');
+        const css = (n) => parseFloat(photo.style.getPropertyValue(n));
+        const guide = { x: css('--gx'), y: css('--gy'), w: css('--gw'), h: css('--gh') };
+        const boxes = ['cap-b', 'cap-s'].map((id) => {
+          const range = document.createRange();
+          range.selectNodeContents(document.getElementById(id));
+          return range.getBoundingClientRect();
+        });
+        const cap = { x0: Math.min(...boxes.map((b) => b.left)), y0: Math.min(...boxes.map((b) => b.top)), x1: Math.max(...boxes.map((b) => b.right)), y1: Math.max(...boxes.map((b) => b.bottom)) };
+        const pts = [];
+        for (let at = 0; at < 4000; at++) {
+          const p = window.__CTB.place(at);
+          if (p) pts.push(p);
+        }
+        const x0 = Math.min(...pts.map((p) => p.x - p.r));
+        const x1 = Math.max(...pts.map((p) => p.x + p.r));
+        const y0 = Math.min(...pts.map((p) => p.y - p.r));
+        const y1 = Math.max(...pts.map((p) => p.y + p.r));
+        const mid = (x0 + x1) / 2;
+        const tall = y1 - y0;
+        const base = { x0: mid - ((x1 - x0) / 2) * 1.15, x1: mid + ((x1 - x0) / 2) * 1.15, y0: y1, y1: y1 + tall * 0.25 };
+        const onPoint = pts.filter((p) => p.x + p.r > cap.x0 && p.x - p.r < cap.x1 && p.y + p.r > cap.y0 && p.y - p.r < cap.y1).length;
+        // The cone: at height y the crown is as wide as its share of the way down from the tip.
+        let onCone = 0;
+        let onBase = 0;
+        for (let i = 0; i <= 12; i++) {
+          for (let j = 0; j <= 6; j++) {
+            const x = cap.x0 + ((cap.x1 - cap.x0) * i) / 12;
+            const y = cap.y0 + ((cap.y1 - cap.y0) * j) / 6;
+            if (y >= y0 && y <= y1 && Math.abs(x - mid) <= ((x1 - x0) / 2) * ((y - y0) / tall)) onCone += 1;
+            if (x >= base.x0 && x <= base.x1 && y >= base.y0 && y <= base.y1) onBase += 1;
+          }
+        }
+        const inGuide = cap.x0 >= guide.x - 1 && cap.x1 <= guide.x + guide.w + 1 && cap.y0 >= guide.y - 1 && cap.y1 <= guide.y + guide.h + 1;
+        const r = (n) => Math.round(n);
+        return {
+          points: pts.length,
+          onPoint,
+          onCone,
+          onBase,
+          inGuide,
+          words: document.getElementById('cap-b').textContent.length > 0 && cap.x1 - cap.x0 > 8,
+          says: `name ${r(cap.x0)},${r(cap.y0)} to ${r(cap.x1)},${r(cap.y1)}; tree ${r(x0)},${r(y0)} to ${r(x1)},${r(y1)}; base to ${r(base.y1)}; guide ${r(guide.x)},${r(guide.y)} ${r(guide.w)}x${r(guide.h)}`,
+        };
+      });
+      read += 1;
+      const why = [];
+      if (!found.words) why.push('no name drawn');
+      if (found.points < 100) why.push(`only ${found.points} hang points read`);
+      if (!found.inGuide) why.push('outside the guide');
+      if (found.onPoint) why.push(`over ${found.onPoint} hang points`);
+      if (found.onCone) why.push('over the crown');
+      if (found.onBase) why.push('over the base');
+      if (why.length) over.push(`${size}, ${frame}: ${why.join(', ')} (${found.says})`);
+      else if (size === 'phone' || size === 'desktop') over.note = `${over.note ?? ''}${size} ${frame}: ${found.says}. `;
+    }
+    await page.click(`#frames [data-a="frame"][data-v="${config.catalogue.photoFrames[0]}"]`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
+  check("photo mode: the look's name lies inside the guide and over neither the tree nor its base, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
+}
+
+// No WebGL: the plain page shows. The page is loaded again with the browser refusing a WebGL2 context.
+async function noWebglSeen(page, cap) {
+  const before = cap.errors.length;
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      return /webgl/.test(String(kind)) ? null : real.call(this, kind, ...rest);
+    };
+  });
+  const bad = [];
+  let said = '';
+  for (const size of ['laptop', 'phone']) {
+    const [width, height] = SIZES[size];
+    await page.setViewportSize({ width, height });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('#nogl', { timeout: 60000 });
+    await page.waitForTimeout(300);
+    const f = await page.evaluate(() => {
+      const box = document.getElementById('nogl');
+      const r = box.getBoundingClientRect();
+      const shown = (id) => !!document.getElementById(id) && document.getElementById(id).getClientRects().length > 0;
+      return {
+        title: box.querySelector('h1')?.textContent ?? '',
+        line: box.querySelector('p')?.textContent ?? '',
+        inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.width > 100,
+        canvas: document.querySelectorAll('canvas').length,
+        controls: ['panel', 'rail', 'hud-tr', 'loader'].filter(shown),
+      };
+    });
+    said = `"${f.title}" | "${f.line}"`;
+    if (!f.title || !f.line) bad.push(`${size}: no words`);
+    if (!f.inside) bad.push(`${size}: the page does not fit the window`);
+    if (f.canvas) bad.push(`${size}: ${f.canvas} canvas left`);
+    if (f.controls.length) bad.push(`${size}: still shown: ${f.controls.join(', ')}`);
+    if (process.env.CTB_NOGL_PICTURE) await page.screenshot({ path: `${process.env.CTB_NOGL_PICTURE}-${size}.jpg`, type: 'jpeg', quality: 86 });
+  }
+  const errors = cap.errors.slice(before);
+  check('no WebGL: the plain page shows its title and its sentence, with no controls, at laptop and phone size', bad.length === 0 && errors.length === 0, bad.length || errors.length ? [...bad, ...errors.slice(0, 2)].join('; ') : said);
+}
+
+// What the kit asks of the review menu (kit/02-SUBJECT.md, line 126): opened by a key not in the tab order; frame
+// rate, quality level, counts, and the film's shots. The jump to a shot is not built, and no line here says it is.
+// The menu is open when this is called. node tools/ui-check.mjs --menu runs it alone.
+async function menuSeen(page) {
+  // What the kit asks of the menu (kit/02-SUBJECT.md, line 126): opened by a key not in the tab order; frame rate,
+  // quality level, counts, and the film's shots. The jump to a shot is not built, and no line here says it is.
+  const review = await page.evaluate(() => {
+    const menu = document.getElementById('menu');
+    const rows = [...menu.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent ?? '']);
+    const shots = [...menu.querySelectorAll('#menu-shots li')].map((li) => li.dataset.shot);
+    const film = window.__CTB.film().shots.map((x) => x.code);
+    const openers = [...document.querySelectorAll('[data-a="menu"], [aria-controls="menu"]')].length;
+    const inTab = [...menu.querySelectorAll('a, button, input, select, textarea, [tabindex]')].filter((el) => el.tabIndex >= 0).length;
+    const r = menu.getBoundingClientRect();
+    return { rows, shots, film, openers, inTab, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+  });
+  const menuRow = (re) => review.rows.find(([k]) => re.test(k))?.[1] ?? '';
+  check(
+    'the review menu shows frame rate, quality level, counts and every shot of the film, and no control opens it',
+    /^\d+(\.\d+)?$/.test(menuRow(/frames a second/i)) && /^(high|medium|low)$/.test(menuRow(/quality/i)) && /\d/.test(menuRow(/triangles/i)) && /^\d+$/.test(menuRow(/ornaments/i)) && /^\d+$/.test(menuRow(/lights/i)) &&
+      review.film.length > 0 && review.shots.join() === review.film.join() && review.openers === 0 && review.inside,
+    `frame rate ${menuRow(/frames a second/i)}, level ${menuRow(/quality/i)}, triangles ${menuRow(/triangles/i)}, ornaments ${menuRow(/ornaments/i)}, lights ${menuRow(/lights/i)}; ${review.shots.length} of ${review.film.length} shots listed; ${review.openers} controls open it; ${review.inTab} stops in the tab order inside it`,
+  );
+  if (process.env.CTB_MENU_PICTURE) await page.screenshot({ path: process.env.CTB_MENU_PICTURE, type: 'jpeg', quality: 86 });
+}
+
+async function seen(parts) {
+  const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+    for (const [name, part] of [['tiles', () => tilesSeen(page, config)], ['caption', () => captionSeen(page, config)]]) {
+      if (!parts.includes(name)) continue;
+      try {
+        await part();
+      } catch (err) {
+        check(`the ${name} check ran to its end`, false, String(err).split('\n')[0]);
+      }
+    }
+    if (parts.includes('menu')) {
+      try {
+        await page.setViewportSize({ width: SIZES.laptop[0], height: SIZES.laptop[1] });
+        await page.keyboard.press('`');
+        await page.waitForTimeout(900);
+        await menuSeen(page);
+        await page.keyboard.press('`');
+      } catch (err) {
+        check('the menu check ran to its end', false, String(err).split('\n')[0]);
+      }
+    }
+    check('the page of the tile and photo name checks raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    if (parts.includes('nogl')) {
+      try {
+        await noWebglSeen(page, cap);
+      } catch (err) {
+        check('the no WebGL check ran to its end', false, String(err).split('\n')[0]);
+      }
+    }
+  } finally {
+    await cap.close();
+  }
+}
+const SEEN = ['tiles', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
+if (SEEN.length) {
+  await seen(SEEN);
+  finish();
+}
+
 const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1194, height: 834 }, mode: 'live' });
 const page = cap.page;
 const facts = () =>
@@ -561,6 +851,7 @@ try {
   await settle(700);
   const menu = await page.evaluate(() => (document.getElementById('menu').hidden ? '' : document.getElementById('menu').innerText.replace(/\n+/g, ' | ')));
   check('the backquote key opens the review menu', /\d/.test(menu) && menu.length > 40, menu.slice(0, 160));
+  await menuSeen(page);
   await page.keyboard.press('`');
 
   // On the compact layout the rail has no room for Start over: it is the last row of the Themes step, and it can be reached.
@@ -626,12 +917,13 @@ try {
 } finally {
   await cap.close();
 }
-// The whole check ends on the labels, in a window of their own.
+// The whole check ends on the labels, then on the tiles, photo mode's name and the page for no WebGL, in windows of their own.
 if (WHOLE) {
   try {
     await labels();
   } catch (err) {
     check('the label check ran to its end', false, String(err).split('\n')[0]);
   }
+  await seen(['tiles', 'caption', 'nogl']);
 }
 finish();

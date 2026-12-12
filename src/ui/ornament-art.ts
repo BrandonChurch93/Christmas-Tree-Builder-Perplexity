@@ -36,6 +36,28 @@ const rays = (cx: number, cy: number, count: number, from: number, long: number,
   }
   return out.join(' ');
 };
+/** A notch cut into the end of each of `count` rays, so a broad ray ends in a fork. */
+const forks = (cx: number, cy: number, count: number, at: number, deep: number): string => {
+  const out: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const a = (2 * Math.PI * i) / count - Math.PI / 2;
+    const side = 1.9;
+    const tip = [cx + (at - deep) * cos(a), cy + (at - deep) * sin(a)];
+    const end = [cx + (at + 0.6) * cos(a), cy + (at + 0.6) * sin(a)];
+    out.push(`M${n1(tip[0])},${n1(tip[1])} L${n1(end[0] - side * sin(a))},${n1(end[1] + side * cos(a))} L${n1(end[0] + side * sin(a))},${n1(end[1] - side * cos(a))} Z`);
+  }
+  return out.join(' ');
+};
+/** A bead on a ring of `count` places, the first at the top. */
+const beads = (cx: number, cy: number, count: number, at: number, r: number, fill: string): string => {
+  let out = '';
+  for (let i = 0; i < count; i += 1) {
+    const a = (2 * Math.PI * i) / count - Math.PI / 2;
+    out += `<circle cx="${n1(cx + at * cos(a))}" cy="${n1(cy + at * sin(a))}" r="${r}" fill="${fill}"/>`;
+  }
+  return out;
+};
+const YEAR_PLACEHOLDER = '2026';
 /** Lines across a ball of radius r at an angle, each ending on the ball's edge. */
 const chords = (r: number, deg: number, offsets: readonly number[]): string => {
   const a = (deg * Math.PI) / 180;
@@ -90,19 +112,28 @@ const DESIGNS: Readonly<Record<string, Readonly<Record<string, Draw>>>> = {
     Cinnamon: (c) => `<rect x="6" y="15" width="28" height="4.4" rx="2.2" fill="${c}"/><rect x="6" y="20" width="28" height="4.4" rx="2.2" fill="${c}"/><rect x="6" y="25" width="28" height="4.4" rx="2.2" fill="${c}"/><path d="M8,17.2 L32,17.2 M8,22.2 L32,22.2 M8,27.2 L32,27.2" ${lineLo(0.3, 0.7)}/><rect x="18" y="13.6" width="4" height="17.2" ${hi(0.75)}/>`,
     Berries: (c) => `<path d="M20,13 Q10,2 6,12 Q11,17 20,13 Z" fill="#3F7A4B"/><path d="M20,13 Q30,2 34,12 Q29,17 20,13 Z" fill="#3F7A4B"/><circle cx="14.5" cy="24.5" r="6" fill="${c}"/><circle cx="25.5" cy="24.5" r="6" fill="${c}"/><circle cx="20" cy="17.5" r="6" fill="${c}"/><circle cx="12.6" cy="22.6" r="1.3" ${hi(0.7)}/><circle cx="23.6" cy="22.6" r="1.3" ${hi(0.7)}/><circle cx="18.2" cy="15.6" r="1.3" ${hi(0.7)}/>`,
     'Wood Star': (c) => `<polygon points="${star(20, 22, 15, 6.4)}" fill="${c}"/><path d="M11,19.5 Q20,17.5 29,19.5 M12.5,24 Q20,22 27.5,24 M15,28.5 Q20,27 25,28.5" ${lineLo(0.36, 0.7)}/>`,
-    'Straw Star': (c) => `<path d="${rays(20, 21, 12, 0, 15, 10)}" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round"/><circle cx="20" cy="21" r="2.4" fill="#D23B2E"/>`,
+    // Broad straws laid across one another and bound by a thread, each end cut to a fork: not the thin rays of Starburst.
+    'Straw Star': (c) =>
+      `<path d="${rays(20, 21, 8, 2, 15.5)}" fill="none" stroke="${c}" stroke-width="3.4"/><path d="${rays(20, 21, 8, 3, 15)}" ${lineHi(0.4, 0.7)}/>` +
+      `<path d="${forks(20, 21, 8, 15.5, 2.3)}" fill="${GROUND}"/><circle cx="20" cy="21" r="6.2" fill="none" stroke="#F3E3C0" stroke-width="1"/><circle cx="20" cy="21" r="2" ${lo(0.45)}/>`,
   },
   vintage: {
     Reflector: (c) => CAP + ball(c) + `<circle cx="20" cy="23" r="6.6" ${lo(0.4)}/><path d="${rays(20, 23, 10, 2.6, 6.2)}" ${lineHi(0.75, 0.8)}/><circle cx="20" cy="23" r="2.2" ${hi(0.85)}/>`,
     Stencil: (c) => CAP + ball(c) + `<path d="${chords(11, 0, [-4.2, 4.2])}" ${lineHi(0.8, 0.9)}/>` + [12.5, 17.5, 22.5, 27.5].map((x) => `<polygon points="${star(x, 23, 2.4, 1, 4)}" ${hi(0.85)}/>`).join(''),
-    Starburst: (c) => `<path d="${rays(20, 21, 16, 0, 16, 10)}" fill="none" stroke="${c}" stroke-width="1.3" stroke-linecap="round"/><circle cx="20" cy="21" r="4" fill="${c}"/><circle cx="18.8" cy="19.8" r="1.2" ${hi(0.7)}/>`,
+    // Thin wires of two lengths with a bead on the end of each long one.
+    Starburst: (c) =>
+      `<path d="${rays(20, 21, 16, 0, 14, 9)}" fill="none" stroke="${c}" stroke-width="1" stroke-linecap="round"/>${beads(20, 21, 8, 14.6, 1.7, c)}` +
+      `<circle cx="20" cy="21" r="3.2" fill="${c}"/><circle cx="19" cy="20" r="1" ${hi(0.7)}/>`,
     'Clip Bird': (c) => `<path d="M11,20 L2,13 M11,21 L1.5,21 M11,22 L3,28" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="19" cy="21" rx="9.5" ry="5.6" fill="${c}"/><circle cx="28.5" cy="16.5" r="4.4" fill="${c}"/><polygon points="32.4,15.4 37.5,16.8 32.4,18.4" fill="${BRASS}"/><circle cx="29.6" cy="15.6" r=".9" ${lo(0.8)}/><rect x="15" y="26.4" width="9" height="2.6" fill="${BRASS}"/><rect x="17.4" y="29" width="4.2" height="6.5" fill="${BRASS}"/>`,
     'Striped Top': (c) => `<path d="M20,5 L22,11 L31,17 Q33,22 20,37 Q7,22 9,17 L18,11 Z" fill="${c}"/><path d="M9.6,18.5 L30.4,18.5 M11.6,23.5 L28.4,23.5 M15.4,28.5 L24.6,28.5" ${lineHi(0.8, 1.5)}/>`,
     'Glass Cone': (c) => `<rect x="17.6" y="5" width="4.8" height="3.6" rx=".8" fill="${BRASS}"/><polygon points="10.5,9.5 29.5,9.5 20,38" fill="${c}"/><path d="M12.2,14.5 L27.8,14.5 M13.9,19.5 L26.1,19.5 M15.6,24.5 L24.4,24.5 M17.2,29.5 L22.8,29.5" ${lineLo(0.42, 0.9)}/><path d="M14.5,11.5 L18.6,27" ${lineHi(0.4, 1)}/>`,
   },
   personal: {
     'Photo Frame': (c) => `<rect x="8.5" y="8" width="23" height="27" rx="2" fill="${c}"/><rect x="12" y="11.5" width="16" height="20" fill="#2B241D"/><circle cx="20" cy="19" r="3.4" ${hi(0.6)}/><path d="M13.5,31.5 Q20,20.5 26.5,31.5 Z" ${hi(0.6)}/>`,
-    Year: (c) => `<circle cx="20" cy="21" r="13.5" fill="${c}"/><rect x="5" y="17" width="30" height="8.4" ${hi(0.92)}/><rect x="9" y="18.8" width="3.6" height="4.8" ${lo(0.7)}/><rect x="15" y="18.8" width="3.6" height="4.8" ${lo(0.7)}/><rect x="21" y="18.8" width="3.6" height="4.8" ${lo(0.7)}/><rect x="27" y="18.8" width="3.6" height="4.8" ${lo(0.7)}/>`,
+    // A flat disc with its year across the middle. The number is a neutral placeholder (kit/02-SUBJECT.md, O7).
+    Year: (c) =>
+      `<circle cx="20" cy="21" r="13.5" fill="${c}"/><circle cx="20" cy="21" r="11.3" ${lineHi(0.5, 0.7)}/>` +
+      `<text x="20" y="24.4" text-anchor="middle" font-size="9.5" font-weight="700" letter-spacing=".3" ${hi(0.95)}>${YEAR_PLACEHOLDER}</text>`,
     'First Christmas': (c) => `<circle cx="20" cy="23" r="12.5" fill="${c}"/><polygon points="20,9.5 13,5.5 13,13" ${hi(0.85)}/><polygon points="20,9.5 27,5.5 27,13" ${hi(0.85)}/><path d="M20,31 C12.5,25.5 13,18.5 17,18 C19,18 20,19.4 20,20.8 C20,19.4 21,18 23,18 C27,18.5 27.5,25.5 20,31 Z" ${hi(0.9)}/>`,
     'Tiny Globe': (c) => `<polygon points="12,30 28,30 26,36.5 14,36.5" fill="${BRASS}"/><circle cx="20" cy="19.5" r="12" fill="${c}" fill-opacity=".34"/><circle cx="20" cy="19.5" r="12" ${lineHi(0.6, 0.9)}/><polygon points="20,11 25,24 15,24" fill="${c}"/><path d="M10.6,27 Q20,22.5 29.4,27 Z" ${hi(0.9)}/>` + [[13, 15], [26.5, 14], [24, 9.5], [14.5, 21]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" ${hi(0.9)}/>`).join(''),
     Handprint: (c) => `<circle cx="20" cy="21" r="14" fill="${c}"/><ellipse cx="20" cy="26" rx="5.6" ry="5" ${hi(0.9)}/><path d="M15.6,23.4 L11.4,19 M17,21.6 L15,13 M20,21 L20,11 M23,21.6 L25,13 M24.6,24.6 L29.4,22" ${lineHi(0.9, 2.6)}/>`,
