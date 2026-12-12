@@ -12,7 +12,7 @@
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN } from '../tree/fraser';
+import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN, takeWithFarFir } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
 import { standShape } from '../tree/stand';
@@ -179,7 +179,10 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   fraserShoots.value = shoots;
   // The under study draws its own twig with real needles, under its own lamp and through its own lens.
   const under = words[0] === 'under';
-  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1 || shoots > 0) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
+  // The tree study may also take a small picture of itself before every frame it draws (tree.picture), with the
+  // word that draws every twig as a far shoot for that picture alone, as a mirror ball's picture of the room does.
+  const picture = words[0] === 'tree' && words.includes('picture');
+  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1 || shoots > 0 || picture) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
@@ -322,6 +325,38 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     disposables.push(tree);
     triangles = tree.triangles;
     standIns = ['tree limbs (stand-in)'];
+    if (picture) {
+      // The taker stands in the scene as a thing that draws nothing. Before each frame its turn comes first: it
+      // takes a square picture of the scene from the edge of the crown on the lamp's side, looking at the trunk,
+      // with the word given, and hands the frame back its own target. The frame drawn after it must be, byte for
+      // byte, the frame drawn with no picture taken (look:views -- --only near-lit,near-lit-picture).
+      const takerGeometry = new THREE.BufferGeometry();
+      takerGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+      const takerMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+      const taker = new THREE.Mesh(takerGeometry, takerMaterial);
+      taker.frustumCulled = false;
+      taker.renderOrder = -1;
+      const taken = new THREE.WebGLRenderTarget(256, 256);
+      const lens = new THREE.PerspectiveCamera(90, 1, 0.02, 60);
+      lens.position.set(-0.45 * by, 1.0 * by, 0.45 * by);
+      lens.lookAt(0, 1.0 * by, 0);
+      let taking = false;
+      taker.onBeforeRender = (renderer) => {
+        if (taking) return;
+        taking = true;
+        const before = renderer.getRenderTarget();
+        const reset = renderer.info.autoReset;
+        // The picture's draws are counted with the frame's, so the count tells that the picture was taken.
+        renderer.info.autoReset = false;
+        renderer.setRenderTarget(taken);
+        takeWithFarFir(() => renderer.render(scene, lens));
+        renderer.setRenderTarget(before);
+        renderer.info.autoReset = reset;
+        taking = false;
+      };
+      scene.add(taker);
+      disposables.push(takerGeometry, takerMaterial, taken);
+    }
     // The ground and the backdrop are one grey paper under the same lamps, and the crown's shadow falls on them.
     const paper = lookSettings.studyPaper;
     const floorGeometry = new THREE.CircleGeometry(9 * by, 48);
