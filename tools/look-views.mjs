@@ -64,74 +64,19 @@ async function firstBallCamera(look) {
     const { setLook } = await load('/src/core/lookSettings.ts');
     const on = look === 'fraser';
     setLook('fraser', on);
-    const { growTree, hangPoint, reachAt, TWIG_FLOATS } = await load('/src/world/tree/grow.ts');
+    const { growTree, hangPoint } = await load('/src/world/tree/grow.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
     const { ballsOf, pickBall, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
-    const { ornamentCentre, ORNAMENT_WIDTH } = await load('/src/world/ornaments/standin.ts');
+    const { ornamentCentre } = await load('/src/world/ornaments/standin.ts');
+    const { firstBallChoices, levelCamera, nearestTwig } = await load('/src/world/study/firstBall.ts');
     const tree = growTree(design.species, design.heightFt, config.seed);
     const h = tree.height;
     const twigs = on && design.species === 'fraser' ? drawnTwigs(tree) : tree.twigs;
-    // How far a place is from the nearest drawn twig, along the twig's own line.
-    const twigGap = (p) => {
-      let best = Infinity;
-      for (let o = 0; o < twigs.length; o += TWIG_FLOATS) {
-        const len = twigs[o + 6];
-        if (!(len > 0)) continue;
-        const rx = p.x - twigs[o], ry = p.y - twigs[o + 1], rz = p.z - twigs[o + 2];
-        const t = Math.min(len, Math.max(0, rx * twigs[o + 3] + ry * twigs[o + 4] + rz * twigs[o + 5]));
-        best = Math.min(best, Math.hypot(rx - twigs[o + 3] * t, ry - twigs[o + 4] * t, rz - twigs[o + 5] * t));
-      }
-      return best;
-    };
     const red = ballsOf(design, config.catalogue, FIRST_COLOUR, null).filter((o) => o.colour === FIRST_COLOUR);
-    // How much of the crown stands in the way: the share of the sight line that passes close to a drawn twig.
-    const inTheWay = (camera) => {
-      let n = 0;
-      for (let i = 1; i <= 10; i++) {
-        const t = i / 13;
-        const q = { x: camera.position[0] + (camera.target[0] - camera.position[0]) * t, y: camera.position[1] + (camera.target[1] - camera.position[1]) * t, z: camera.position[2] + (camera.target[2] - camera.position[2]) * t };
-        if (twigGap(q) < 0.03) n++;
-      }
-      return n / 10;
-    };
-    // The drawn twig nearest a place, and which way it runs.
-    const twigOver = (p) => {
-      let best = Infinity;
-      let dir = [1, 0, 0];
-      for (let o = 0; o < twigs.length; o += TWIG_FLOATS) {
-        const len = twigs[o + 6];
-        if (!(len > 0)) continue;
-        const rx = p.x - twigs[o], ry = p.y - twigs[o + 1], rz = p.z - twigs[o + 2];
-        const t = Math.min(len, Math.max(0, rx * twigs[o + 3] + ry * twigs[o + 4] + rz * twigs[o + 5]));
-        const d = Math.hypot(rx - twigs[o + 3] * t, ry - twigs[o + 4] * t, rz - twigs[o + 5] * t);
-        if (d < best) { best = d; dir = [twigs[o + 3], twigs[o + 4], twigs[o + 5]]; }
-      }
-      return dir;
-    };
-    // M1 is taken level with the cap of the ball, from outside the crown: the lens stands at the cap's height on
-    // the line from the trunk through the ball, and looks at the hook, never more than 4 degrees off level.
-    const level = (p, o) => {
-      const centre = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
-      const cap = centre[1] + ORNAMENT_WIDTH[o.size] / 2;
-      const r = Math.hypot(p.x, p.z);
-      const distance = 0.15;
-      const aim = Math.min(cap + distance * Math.tan((4 * Math.PI) / 180), (cap + p.y) / 2);
-      return cam([p.x + (p.x / r) * distance, cap, p.z + (p.z / r) * distance], [p.x, aim, p.z], 24, 0.002);
-    };
-    const under = red
-      .map((o) => ({ o, p: hangPoint(tree, o.at) }))
-      .map((x) => ({ ...x, out: Math.hypot(x.p.x, x.p.z) / reachAt(tree, x.p.y) }))
-      // In the band between the skirt and the open top, under a drawn twig, on the side of the tree the room's
-      // lens sees (the front half), and on an outer twig: in the outer quarter of the crown.
-      .filter((x) => x.p.y >= h * 0.3 && x.p.y <= h * 0.7 && twigGap(x.p) <= 0.016 && x.p.z > 0 && x.out >= 0.75)
-      // How nearly its twig runs across the view: 1 is square across, 0 is straight at the lens.
-      .map((x) => {
-        const r = Math.hypot(x.p.x, x.p.z);
-        const t = twigOver(x.p);
-        return { ...x, turn: 0, across: 1 - Math.abs((t[0] * x.p.x) / r + (t[2] * x.p.z) / r), blocked: inTheWay(level(x.p, x.o)) };
-      })
-      // The twig most nearly across the view first.
-      .sort((a, b) => b.across - a.across);
+    // The rule itself lives in src/world/study/firstBall.ts, where tests/world-first-ball.test.ts holds it.
+    const twigGap = (p) => nearestTwig(twigs, p).gap;
+    const level = (p, o) => levelCamera(tree, p, o);
+    const under = firstBallChoices(tree, twigs, red);
     for (const x of under) console.log(`m1 could take hang point ${x.o.at}: ${x.o.size}, out ${x.out.toFixed(2)}, across ${x.across.toFixed(2)}, in the way ${x.blocked.toFixed(1)}`);
     const ball = under[0]?.o ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 });
     if (!ball) { setLook('fraser', false); throw new Error('look:views: the design hangs no ball for m1 to find'); }

@@ -366,6 +366,13 @@ export const lookSettings = {
    */
   studyPaper: { reflect: [0.027, 0.032, 0.038] as Rgb, wallAt: -2.4, crownCover: 7 },
   /**
+   * How the close study of the first ball (m1) finds its ball and stands its lens: the band of heights it looks in
+   * (shares of the tree's height), how near a drawn twig the hang point must be (metres), how far out in the crown
+   * (share of its reach), how far the lens stands from the ball (metres), how many degrees off level it may aim,
+   * its lens, and how near a drawn twig counts as standing in the sight line (metres).
+   */
+  firstBall: { band: [0.3, 0.7], underTwig: 0.016, outer: 0.75, distance: 0.15, offLevel: 4, fov: 24, aperture: 0.002, sightClear: 0.03 },
+  /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
    * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup and
    * legKnee where it turns down to its foot, as shares of the cup's height; reflect is the dark green paint (linear, matte).
