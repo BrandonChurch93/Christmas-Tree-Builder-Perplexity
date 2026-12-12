@@ -1,7 +1,7 @@
 // The blockout: the scene built from a design, on stand-ins (kit/08-BUILD-ORDER.md, Phase 2).
 // Every part it draws is a stand-in from src/world/ and is named in `standIns`. Nothing here is the look.
 // One part is not a stand-in: the tree's stand, the look's own, drawn where no base is and only with the fir's look
-// switch on (./stand.ts).
+// switch on (./stand.ts). With the switch off a plain stand-in stand is drawn there instead (./bareStand.ts).
 // It draws the tree and the snow on it, the strand's bulbs, the room, the ornaments a design carries, the garland, the
 // topper, the base and the gifts. Each is rebuilt only when what it is made from changes. A change of design that is handed in to be
 // played is drawn moment by moment, as src/scenes/playing.ts says: the scene is built from a moment, not from a design.
@@ -30,6 +30,7 @@ import { buildEndCard, type EndCard } from './endCard';
 import { endCardWords, type ShotsFile } from '../film/cut';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
+import { bareStandShown, buildBareStand } from './bareStand';
 import { pickAt, placeOf, type Sight } from './pointing';
 import { hiddenFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
@@ -38,7 +39,7 @@ import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 export const STAND_IN_FOR = ['room-lamps'] as const;
 
 const NO_WALLS: readonly string[] = [];
-export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'gifts', 'dip', 'flash', 'title'] as const;
+export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'stand', 'gifts', 'dip', 'flash', 'title'] as const;
 
 // The first view is the hero framing of the framing rule, and its numbers are stated there, once (src/scenes/framing.ts).
 /** The first view's lens: a 28 mm, the hero wide of the cut (cut/shots.json). */
@@ -380,7 +381,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const garland = slot<StandInPart & { count: number }>(turned);
   const topper = slot<StandInPart>(turned);
   const base = slot<StandInPart>(scene);
-  // The tree's stand, drawn only where no base is (./stand.ts): it stays on the floor while the tree turns.
+  // The tree's stand, drawn only where no base is: the look's with the fir's switch on (./stand.ts), a plain
+  // stand-in with it off (./bareStand.ts). It stays on the floor while the tree turns.
   const stand = slot<SceneStand>(scene);
   const gifts = slot<StandInPart & { count: number }>(scene);
   const swap = <T extends StandInPart>(s: Slot<T>, key: string, make: () => T | null): void => {
@@ -548,9 +550,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildStandInTopper(tree, tp.topper, tp.topperSize)));
     const bs = m.base;
     swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildStandInBase(tree, bs.base)));
-    // A tree with no base stands in its stand (with the fir's look switch on only): the stand goes when a base comes.
-    const standNow = standShown(bs);
-    swap(stand, `${treeKey}|${standNow ? 'stand' : 'none'}`, () => (standNow ? buildSceneStand(tree) : null));
+    // A tree with no base stands in its stand: the look's with the fir's look switch on, a plain stand-in with it
+    // off, so the trunk never ends bare on the floor. The stand goes when a base comes.
+    const standNow = standShown(bs) ? 'look' : bareStandShown(bs) ? 'stand-in' : 'none';
+    swap(stand, `${treeKey}|${standNow}`, () => (standNow === 'look' ? buildSceneStand(tree) : standNow === 'stand-in' ? buildBareStand() : null));
     swap(gifts, `${treeKey}|${bs ? `${bs.base}|${bs.gifts}|${bs.paper}` : 'none'}`, () => {
       if (bs === null || bs.gifts <= 0) return null;
       const paper = cat.papers.find((q) => q[0] === bs.paper) ?? cat.papers[0]!;

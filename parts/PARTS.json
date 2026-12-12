@@ -204,6 +204,18 @@
    "note": "Not drawn by the app: only its size is used, so a base can hide it. The real stand is ready in src/world/tree/stand.ts and is drawn in the tree study alone."
   },
   {
+   "id": "scene-bare-stand",
+   "name": "Stand under a bare stand-in tree",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/scenes/bareStand.ts"
+   ],
+   "standInHash": "10e4eb5abdc970db38517a43a2c40c93bd3832da416a0fb0fccc15b2c4bfb3ef",
+   "note": "A plain drum of the stand's kept size (0.24 m out, 0.10 m high) in the colour of Film Draft 02's stand, drawn by the scene under a tree with no base while the Fraser fir's look switch is off, so the trunk does not end bare on the floor. With the switch on the look's own stand is drawn there instead."
+  },
+  {
    "id": "micro-strand",
    "name": "Micro strand",
    "group": "micro-lights",
@@ -420,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "fcc687a54a270ef437a2774bab3293eebc0f3854eea6d68e03f28f5f4e2bd3c3",
+   "standInHash": "160b739d4f6c3947b0836379d27f39c8a66b01686362836f3b8c1dd1dd331c30",
    "note": "One level that scales the unlit room and tree."
   },
   {
