@@ -23,6 +23,7 @@ await withModules(async (load) => {
     openings: plan.openings.map((o) => ({ name: o.name, wall: o.wall, from: o.from, to: o.to, sill: o.sill, head: o.head })),
     fireboxDepth: set.firebox.depth,
     lamps: set.layers.lamps.lights,
+    ...(set.baked.treeLights ? { treeLights: set.baked.treeLights } : {}),
     sheet: lightSheet(plan),
   };
   const file = `${process.argv[2] ?? 'room'}.json`;

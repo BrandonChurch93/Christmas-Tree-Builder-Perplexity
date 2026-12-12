@@ -134,7 +134,7 @@ if breast and mouth:
     boxes("fire", [((mid - 0.22, fy + 0.02, back + 0.1), (mid + 0.22, fy + 0.3, back + 0.28))], fire_mat)
 if slab:
     boxes("slab", [((slab[0][0] + IN, 0, slab[0][2]), (slab[1][0] - IN, slab[1][1] - IN, slab[1][2] - IN))], material("slab", STONE))
-TONE = {"mantel": (0.2, 0.12, 0.07), "armchair": (0.15, 0.07, 0.04)}
+TONE = {"mantel": (0.2, 0.12, 0.07), "armchair": (0.15, 0.07, 0.04), "wood stack": (0.3, 0.2, 0.11)}
 for b in room["boxes"]:
     if b["name"] in ("hearth", "firebox", "hearth slab"):
         continue
@@ -154,6 +154,26 @@ for k in range(24):
     bm.faces.new([tip, ring[k], ring[(k + 1) % 24]])
 bm.faces.new(ring)
 link("tree", bm, [tree_mat])
+
+# The tree's own lights, where the room's settings give them: many small lights spread evenly over the cone's skin
+# from the lowest limbs to near the top, a little way off it, each shining all round and falling off with the
+# distance. The cone is then dark in every layer and shades the far side. With no such settings the skin shines.
+tree_lights = []
+tl = room.get("treeLights")
+if tl:
+    far, near = 2.3 - tl["low"], 2.3 - tl["high"]
+    for i in range(tl["count"]):
+        u = (i + 0.5) / tl["count"]
+        down = math.sqrt(far * far - u * (far * far - near * near))
+        r = 0.8 * down / 2.05 + tl["out"]
+        turn = i * 2.39996323
+        d = bpy.data.lights.new(f"tree light {i}", "POINT")
+        d.energy = tl["watts"] / tl["count"]
+        d.shadow_soft_size = 0.02
+        ob = bpy.data.objects.new(f"tree light {i}", d)
+        ob.location = at((tx + r * math.cos(turn), 2.3 - down, tz + r * math.sin(turn)))
+        scene.collection.objects.link(ob)
+        tree_lights.append(ob)
 
 # The window: a pale sheet outside each opening, shining in.
 window_mat = material("window", (0, 0, 0), True)
@@ -186,7 +206,9 @@ sheet.select_set(True)
 bpy.context.view_layer.objects.active = sheet
 for layer in layers:
     strength(fire_mat, ON["fire"] if layer == "fire" else 0.0)
-    strength(tree_mat, ON["tree"] if layer == "tree" else 0.0)
+    strength(tree_mat, ON["tree"] if layer == "tree" and not tree_lights else 0.0)
+    for ob in tree_lights:
+        ob.hide_render = layer != "tree"
     strength(window_mat, ON["window"] if layer == "window" else 0.0)
     for ob in lamps:
         ob.hide_render = layer != "lamps"

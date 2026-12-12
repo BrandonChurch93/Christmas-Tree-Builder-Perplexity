@@ -45,8 +45,8 @@ describe('the lens shift', () => {
     }
     // The two upright screens carry a shift, so its sign and its size are held here and not only its absence.
     // Brief 8, ruling 1: the three screens beside a panel carry one too, the raise of the first view. Its sum for the
-    // two trees: 0.5 - 0.7 * (0.5 + (0.34 - 0.107) / 1.8288) - 0.03 = 0.031 and, with 2.286, 0.049 of the height, both
-    // above 0. So every screen is counted for both trees, where it was the two upright ones (4).
+    // two trees, from the one eye at 1.03 m: 0.5 - 0.7 * (1.8288 + 0.34 - 1.03) / 1.8288 - 0.03 = 0.034 of the height
+    // upward and, with 2.286, 0.019 downward; neither is 0. So every screen is counted for both trees.
     expect(shifted).toEqual([
       '1920 by 1080, 1.8288 m', '1440 by 900, 1.8288 m', '1194 by 834, 1.8288 m', '834 by 1194, 1.8288 m', '390 by 844, 1.8288 m',
       '1920 by 1080, 2.286 m', '1440 by 900, 2.286 m', '1194 by 834, 2.286 m', '834 by 1194, 2.286 m', '390 by 844, 2.286 m',
