@@ -37,7 +37,10 @@
 //          brightness at 25, 50 and 90 percent; the lit places (brighter than --lit, 100 of 255 unless told), as a
 //          share of the fifth's places and of its light (linear); the dark places (under 30); and how the lit places
 //          lie: the share of them that have a dark place within 3 percent of the crown's height under them (a lit
-//          top over a dark gap), against the share with one as near over them.
+//          top over a dark gap), against the share with one as near over them. The lit places' colour and hue by
+//          fifth and over the whole crown; and for ours, when the parts of the light are drawn (npm run look:views --
+//          --only terms, then look:compare -- --only terms, and no --file), each part's own light in the lit places
+//          by channel and the lit places' hue with one part taken out at a time.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -79,6 +82,15 @@ if (process.argv.includes('--tops')) {
       const px = g.getImageData(0, 0, W, H).data;
       const Y0 = Math.round((30 * W) / 1600);
       const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      // The hue of a colour in degrees round the colour wheel: 60 is yellow, 120 green, 180 blue green, 240 blue.
+      const hue = ([r, g, b]) => {
+        const hi = Math.max(r, g, b);
+        const lo = Math.min(r, g, b);
+        if (hi - lo < 1e-9) return 0;
+        const at = hi === r ? ((g - b) / (hi - lo)) % 6 : hi === g ? (b - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4;
+        return (at * 60 + 360) % 360;
+      };
+      const enc = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(Math.max(0, v), 1 / 2.4) - 0.055);
       const out = [];
       const widths = {};
       for (const [name, x0, x1] of [['T1  ', 0, W >> 1], ['ours', (W >> 1) + 2, W]]) {
@@ -102,6 +114,13 @@ if (process.argv.includes('--tops')) {
         const near = Math.max(2, Math.round(h * 0.03));
         const Y = (x, y) => { const o = (y * W + x) * 4; return 0.2126 * px[o] + 0.7152 * px[o + 1] + 0.0722 * px[o + 2]; };
         const inside = (x, y) => y >= top && y <= bottom && x >= left[y] && x <= right[y];
+        // The lit places of the whole crown: their colour as drawn, the same in linear light, and (ours, when the
+        // parts are drawn) each part's own light in them by channel.
+        const litAll = [0, 0, 0];
+        const litLin = [0, 0, 0];
+        const litShared = [0, 0, 0];
+        const litOwn = Object.fromEntries(Object.keys(part).map((t) => [t, [0, 0, 0]]));
+        let litN = 0;
         for (let f = 0; f < 5; f += 1) {
           const ya = Math.round(top + (h * f) / 5);
           const yb = Math.round(top + (h * (f + 1)) / 5);
@@ -122,7 +141,21 @@ if (process.argv.includes('--tops')) {
             if (b > litOver) {
               lit += 1;
               litLight += l;
-              { const o = (y * W + x) * 4; litColour[0] += px[o]; litColour[1] += px[o + 1]; litColour[2] += px[o + 2]; }
+              {
+                const o = (y * W + x) * 4;
+                litN += 1;
+                for (let c = 0; c < 3; c += 1) {
+                  litColour[c] += px[o + c];
+                  litAll[c] += px[o + c];
+                  litLin[c] += lin(px[o + c]);
+                  if (name === 'ours') {
+                    let least = 1;
+                    for (const t of Object.keys(part)) least = Math.min(least, lin(part[t][o + c]));
+                    for (const t of Object.keys(part)) litOwn[t][c] += lin(part[t][o + c]) - least;
+                    litShared[c] += Object.keys(part).length ? least : 0;
+                  }
+                }
+              }
               let below = false;
               let above = false;
               for (let j = 1; j <= near; j += 1) {
@@ -140,7 +173,7 @@ if (process.argv.includes('--tops')) {
           v.sort((a, b) => a - b);
           const pc = (q) => (v.length ? v[Math.min(v.length - 1, Math.floor((v.length * q) / 100))] : 0).toFixed(0);
           const n = Math.max(1, v.length);
-          out.push(`tops ${name} fifth ${f + 1}${f === 0 ? ' (top)' : f === 4 ? ' (foot)' : ''}: brightness ${pc(25)} / ${pc(50)} / ${pc(90)} at 25 50 90 percent; lit ${((lit / n) * 100).toFixed(1)} percent of its places, ${((litLight / Math.max(1e-9, light)) * 100).toFixed(0)} percent of its light; dark ${((dark / n) * 100).toFixed(0)} percent; of the lit, over a dark gap ${((overGap / Math.max(1, lit)) * 100).toFixed(0)} percent, under one ${((underGap / Math.max(1, lit)) * 100).toFixed(0)} percent; the lit's colour ${litColour.map((q) => (q / Math.max(1, lit)).toFixed(0)).join(' ')}`);
+          out.push(`tops ${name} fifth ${f + 1}${f === 0 ? ' (top)' : f === 4 ? ' (foot)' : ''}: brightness ${pc(25)} / ${pc(50)} / ${pc(90)} at 25 50 90 percent; lit ${((lit / n) * 100).toFixed(1)} percent of its places, ${((litLight / Math.max(1e-9, light)) * 100).toFixed(0)} percent of its light; dark ${((dark / n) * 100).toFixed(0)} percent; of the lit, over a dark gap ${((overGap / Math.max(1, lit)) * 100).toFixed(0)} percent, under one ${((underGap / Math.max(1, lit)) * 100).toFixed(0)} percent; the lit's colour ${litColour.map((q) => (q / Math.max(1, lit)).toFixed(0)).join(' ')}, hue ${hue(litColour).toFixed(0)} deg`);
           if (name === 'ours' && Object.keys(part).length) {
             // Each part's picture draws the wood and the paper whole, so the least of the parts at a place is what
             // they share (wood, or paper seen through the crown), and a part's own light is what it has over that.
@@ -164,6 +197,22 @@ if (process.argv.includes('--tops')) {
               return `${names.map((t) => `${t} ${(sum[t] / d).toFixed(3)}`).join(', ')}, wood and paper ${(shared / d).toFixed(3)}, the whole ${(whole / d).toFixed(3)}`;
             };
             out.push(`tops ours fifth ${f + 1} by part, green in linear light: over the whole fifth ${split(false)}; over its lit places ${split(true)}`);
+          }
+        }
+        {
+          const d = Math.max(1, litN);
+          const mean = litAll.map((q) => q / d);
+          out.push(`tops ${name} the lit places of the whole crown: colour ${mean.map((q) => q.toFixed(0)).join(' ')}, hue ${hue(mean).toFixed(1)} deg, red over green ${(mean[0] / mean[1]).toFixed(3)}, blue over green ${(mean[2] / mean[1]).toFixed(3)}, colour over grey ${((Math.max(...mean) - Math.min(...mean)) / Math.max(...mean)).toFixed(3)}`);
+          const names = Object.keys(part);
+          if (name === 'ours' && names.length) {
+            // One part taken out at a time, in linear light: the whole less that part's own light, and the hue of what is left.
+            const whole = litLin.map((q) => q / d);
+            const three = (v) => v.map((q) => q.toFixed(3)).join(' ');
+            const own = (t) => litOwn[t].map((q) => q / d);
+            const summed = [0, 1, 2].map((c) => litShared[c] / d + names.reduce((a, t) => a + own(t)[c], 0));
+            out.push(`tops ours lit places by part, linear light, red green blue: ${names.map((t) => `${t} ${three(own(t))} (red over green ${(own(t)[0] / Math.max(1e-9, own(t)[1])).toFixed(2)}, blue over green ${(own(t)[2] / Math.max(1e-9, own(t)[1])).toFixed(2)})`).join('; ')}; wood and paper ${three(litShared.map((q) => q / d))}; the whole ${three(whole)}; the parts with the shared come to ${three(summed.map((q, c) => q / Math.max(1e-9, whole[c])))} of the whole`);
+            const hueOf = (v) => hue(v.map(enc)).toFixed(1);
+            out.push(`tops ours the lit places' hue with one part taken out: none ${hueOf(whole)} deg; ${names.map((t) => `${t} ${hueOf(whole.map((q, c) => q - own(t)[c]))}`).join('; ')}`);
           }
         }
       }
