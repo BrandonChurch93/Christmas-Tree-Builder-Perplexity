@@ -740,7 +740,7 @@ if (process.argv.includes('--probe')) {
 // The tiles, at laptop and phone size: every tile of every group holds a drawn picture (not the plain glow), no two
 // tiles of one group hold the same picture, and an ornament tile's picture changes with the brush colour. A group is
 // one set of tiles in sight: on the Ornaments step each family chip is pressed, so every family is read as it shows.
-// A light colour tile's picture is its band of bulb colours; the tile that opens the colour picker is not a choice.
+// A light colour tile's picture is a drawn sign of four bulbs on a wire; the tile that opens the colour picker is not a choice.
 async function tilesSeen(page, config) {
   const steps = config.catalogue.steps;
   for (const size of ['laptop', 'phone']) {
@@ -757,8 +757,7 @@ async function tilesSeen(page, config) {
             const r = svg.getBoundingClientRect();
             return svg.querySelectorAll('path, circle, rect, polygon, polyline, ellipse, line, text').length >= 2 && r.width >= 12 && r.height >= 12 ? svg.innerHTML : null;
           }
-          const band = t.querySelector('span.art.band');
-          return band && (band.getAttribute('style') ?? '').includes('#') ? `band ${band.getAttribute('style')}` : null;
+          return null;
         };
         document.querySelectorAll('#content .tiles, #content .fin').forEach((g, i) => {
           if (!g.getClientRects().length) return;
@@ -797,6 +796,39 @@ async function tilesSeen(page, config) {
         else by.set(t.pic, t.name);
       }
     }
+    // The colour tiles of the Lights step: four bulbs on one wire, in colours, and no two tiles in the same four.
+    await page.click('#rail [data-a="step"][data-v="Lights"]');
+    await page.waitForTimeout(250);
+    const strands = await page.evaluate(() =>
+      [...document.querySelectorAll('#content .tile[data-a="lightColour"]')].map((t) => {
+        const svg = t.querySelector('svg.art.pic');
+        const box = svg?.getBoundingClientRect();
+        const bulbs = [...(svg?.querySelectorAll('ellipse.strand-bulb') ?? [])].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { fill: b.getAttribute('fill') ?? '', x: r.left + r.width / 2, y: r.top + r.height / 2, in: box ? r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom : false };
+        });
+        const wire = svg?.querySelector('path.strand-wire')?.getBoundingClientRect();
+        return { name: t.dataset.v ?? '', bulbs, wires: svg?.querySelectorAll('path.strand-wire').length ?? 0, wireY: wire ? wire.top + wire.height / 2 : null, width: box?.width ?? 0 };
+      }),
+    );
+    const strandBad = [];
+    for (const t of strands) {
+      const why = [];
+      if (t.bulbs.length !== 4) why.push(`${t.bulbs.length} bulbs`);
+      if (t.wires !== 1) why.push(`${t.wires} wires`);
+      if (t.bulbs.some((b) => !/^#[0-9A-Fa-f]{6}$/.test(b.fill))) why.push('a bulb with no colour');
+      if (t.bulbs.some((b) => !b.in)) why.push('a bulb outside the tile');
+      if (t.wireY !== null && t.bulbs.some((b) => b.y >= t.wireY)) why.push('a bulb under the wire');
+      const steps = t.bulbs.slice(1).map((b, i) => b.x - t.bulbs[i].x);
+      if (steps.some((d) => Math.abs(d - t.width / 4) > 2)) why.push(`bulbs not a quarter of the tile apart (${steps.map((d) => d.toFixed(1)).join(', ')} of ${t.width.toFixed(1)})`);
+      if (why.length) strandBad.push(`"${t.name}": ${why.join(', ')}`);
+    }
+    const strandSets = new Set(strands.map((t) => t.bulbs.map((b) => b.fill).join(' ')));
+    check(
+      `${size}: on Lights every colour tile is a drawn sign of four bulbs on one wire, a quarter of the tile apart, and no two tiles in the same four colours`,
+      strands.length === config.catalogue.lightColours.filter((c) => c.id !== 'custom').length && strandBad.length === 0 && strandSets.size === strands.length,
+      strandBad.length ? strandBad.join('; ') : `${strands.length} tiles: ${strands.map((t) => `${t.name} ${[...new Set(t.bulbs.map((b) => b.fill))].join(' ')}`).join('; ')}`,
+    );
     const families = [...groups.keys()].filter((k) => k.includes('family ')).length;
     const designs = config.catalogue.ornamentFamilies.reduce((n, f) => n + f.designs.length, 0);
     const readDesigns = [...groups].filter(([k]) => k.includes('family ')).reduce((n, [, g]) => n + g.length, 0);
@@ -1102,13 +1134,13 @@ async function captionSeen(page, config) {
       if (found.mark.lines !== 8) struck.push(`${size}, ${frame}: ${found.mark.lines} lines of corner marks read, 8 wanted`);
       else if (found.mark.struck.length) struck.push(`${size}, ${frame}: a mark's line at ${found.mark.struck.join(' and ')} runs through the words (${found.says})`);
       // Where a mark would run through the words at the approved place the name stands inside the guide, as in the other frames.
-      if (shown && found.capAt === 'guide') {
-        moved.push(`${size} ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place`);
-        if (!found.inGuide) why.push('moved clear of a mark and outside the guide');
-      } else if (shown) {
+      if (shown && found.capAt === 'guide') moved.push(`${size} ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place, at the ${found.where}`);
+      else if (shown) {
         if (!found.approvedPlace) away.push(`${size}, ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place, at the ${found.where} (${found.says})`);
         else away.note = `${away.note ?? ''}${size} ${frame}: ${found.off[0]}, ${found.off[1]} px off. `;
-      } else if (!found.inGuide) why.push('outside the guide');
+      }
+      // One rule for every window and every frame: the name and its line lie inside the guide.
+      if (!found.inGuide) why.push('outside the guide');
       if (found.onPoint) why.push(`over ${found.onPoint} hang points`);
       if (found.onCone) why.push('over the crown');
       if (found.onBase) why.push('over the base');
@@ -1119,9 +1151,9 @@ async function captionSeen(page, config) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
-  check("photo mode: in the frame the approved pictures show at each of the five sizes the look's name stands at their place, within 8 px, or inside the guide where a corner mark would run through it there", away.length === 0 && read === 15, away.length ? away.join('; ') : `${away.note ?? ''}${moved.length ? `Inside the guide: ${moved.join('; ')}.` : 'None moved.'}`);
+  check("photo mode: in the frame the approved pictures show at each of the five sizes the look's name stands at their place, within 8 px, or inside the guide where the approved place lies outside it or a corner mark would run through it there", away.length === 0 && read === 15, away.length ? away.join('; ') : `${away.note ?? ''}${moved.length ? `Inside the guide: ${moved.join('; ')}.` : 'None moved.'}`);
   check("photo mode: no line of the guide's corner marks runs through the look's name or the line under it, at the five sizes and the three frames", struck.length === 0 && read === 15, struck.length ? struck.join('; ') : `${read} states read, 8 lines of marks each`);
-  check("photo mode: the look's name lies over neither the tree nor its base, and inside the guide in the frames the approved pictures do not show, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
+  check("photo mode: the look's name lies over neither the tree nor its base, and inside the guide, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
 }
 
 // No WebGL: the plain page shows. The page is loaded again with the browser refusing a WebGL2 context.

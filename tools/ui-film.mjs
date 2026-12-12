@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The interface in the film, by hand and through the film's own hook (--hook runs that part alone): opens the capture page, draws a still,
+// The interface in the film, by hand and through the film's own hook (--hand and --hook run one part alone): opens the capture page, draws a still,
 // calls the film's show (src/ui/film.ts) with a state written here for each of the six interface shots, and pictures
 // the page. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-film.mjs
@@ -209,7 +209,8 @@ if (!process.argv.includes('--hook')) {
   await run({ width: 1920, height: 1080 }, 'hd', true);
   if (process.argv.includes('--half')) await run({ width: 960, height: 540 }, 'preview', false);
 }
-for (const format of argOf('formats', 'preview,hd').split(',')) await hook(format, Number(argOf('runs', '1')), Number(argOf('cycles', '1')), argOf('css', ''));
+// --hand runs the part by hand alone, so each half fits one short hold of the browser's lock on a loaded machine.
+if (!process.argv.includes('--hand')) for (const format of argOf('formats', 'preview,hd').split(',')) await hook(format, Number(argOf('runs', '1')), Number(argOf('cycles', '1')), argOf('css', ''));
 for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
 const failed = results.filter((r) => !r.ok).length;
 console.log(`uifilm: ${results.length - failed} of ${results.length} checks hold`);

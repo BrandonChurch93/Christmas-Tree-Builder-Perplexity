@@ -11,6 +11,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { openCapture, root } from './lib/browser.mjs';
+import { withModules } from './lib/load-ts.mjs';
 
 const LAPTOP = [1440, 900];
 const PHONE = [390, 844];
@@ -23,12 +24,15 @@ const CLASSIC = 'Classic Red and Gold';
 // The approved Blue Hour Cabin pictures show the Scandinavian look (a noble fir with candles), so that look is worn there.
 // `theme` is the look the approved picture wears, pressed first so no choice of the picture before stays on;
 // `press` are the choices the picture shows as chosen; `select` selects an ornament first, so the presses dress it.
+// `counts` are the ornaments and lights on the tree the approved picture shows where they are not the look's own (the
+// bare tree on the Tree step, lights alone on the Lights step): our page is opened again on the look's design with
+// that many of each, as a visit opens on its saved design, so the count at the foot reads as the approved one does.
 const PICTURES = [
   { key: 'UI-N1', size: LAPTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [924, 340] },
-  { key: 'UI-N2', size: LAPTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
+  { key: 'UI-N2', size: LAPTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'], counts: [0, 400] },
   { key: 'UI-P1', size: PHONE, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
-  { key: 'UI-P2', size: PHONE, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
-  { key: 'UI-P3', size: PHONE, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
+  { key: 'UI-P2', size: PHONE, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'], counts: [0, 0] },
+  { key: 'UI-P3', size: PHONE, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'], counts: [0, 400] },
   { key: 'UI-P4', size: PHONE, mock: 's=lights&v=retro', theme: 'Retro Rainbow', step: 'Lights', press: ['Classic C9', 'Multicolor', 'Twinkle'] },
   { key: 'UI-P5', size: PHONE, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed'], marks: ['Mirror', 'Gold'], select: true, near: [173, 177] },
   { key: 'UI-P6', size: PHONE, mock: 's=garland', theme: CLASSIC, step: 'Garland', press: ['Crystal Beads', 'Swag'] },
@@ -38,8 +42,8 @@ const PICTURES = [
   { key: 'UI-P10', size: PHONE, mock: 's=room&v=studio', theme: '1950s Vintage', step: 'Room', press: ['Dark Studio'] },
   { key: 'UI-P11', size: PHONE, mock: 's=photo', theme: CLASSIC, step: 'Photo', press: [] },
   { key: 'UI-D1', size: DESKTOP, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
-  { key: 'UI-D2', size: DESKTOP, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
-  { key: 'UI-D3', size: DESKTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
+  { key: 'UI-D2', size: DESKTOP, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'], counts: [0, 0] },
+  { key: 'UI-D3', size: DESKTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'], counts: [0, 400] },
   { key: 'UI-D4', size: DESKTOP, mock: 's=lights&v=retro', theme: 'Retro Rainbow', step: 'Lights', press: ['Classic C9', 'Multicolor', 'Twinkle'] },
   { key: 'UI-D5', size: DESKTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [1287, 408] },
   { key: 'UI-D6', size: DESKTOP, mock: 's=garland', theme: CLASSIC, step: 'Garland', press: ['Crystal Beads', 'Swag'] },
@@ -50,15 +54,15 @@ const PICTURES = [
   { key: 'UI-D11', size: DESKTOP, mock: 's=room&v=living', theme: CLASSIC, step: 'Room', press: ['Fireside Living Room'] },
   { key: 'UI-D12', size: DESKTOP, mock: 's=photo', theme: CLASSIC, step: 'Photo', frame: 'Wide', press: [] },
   { key: 'UI-TL1', size: TABLET_WIDE, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
-  { key: 'UI-TL2', size: TABLET_WIDE, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
-  { key: 'UI-TL3', size: TABLET_WIDE, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
+  { key: 'UI-TL2', size: TABLET_WIDE, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'], counts: [0, 0] },
+  { key: 'UI-TL3', size: TABLET_WIDE, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'], counts: [0, 400] },
   { key: 'UI-TL4', size: TABLET_WIDE, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [786, 315] },
   { key: 'UI-TL5', size: TABLET_WIDE, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
   { key: 'UI-TL6', size: TABLET_WIDE, mock: 's=photo', theme: CLASSIC, step: 'Photo', frame: 'Wide', press: [] },
   { key: 'UI-TP1', size: TABLET_TALL, mock: 's=themes', theme: 'Winter White', step: 'Themes', press: [] },
-  { key: 'UI-TP2', size: TABLET_TALL, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'] },
-  { key: 'UI-TP3', size: TABLET_TALL, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'] },
-  { key: 'UI-TP4', size: TABLET_TALL, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed'], marks: ['Mirror', 'Gold'], select: true, near: [381, 280] },
+  { key: 'UI-TP2', size: TABLET_TALL, mock: 's=tree', theme: CLASSIC, step: 'Tree', press: ['Fraser Fir'], counts: [0, 0] },
+  { key: 'UI-TP3', size: TABLET_TALL, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'], counts: [0, 400] },
+  { key: 'UI-TP4', size: TABLET_TALL, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [381, 280] },
   { key: 'UI-TP5', size: TABLET_TALL, mock: 's=base', theme: CLASSIC, step: 'Base', press: ['Wood Crate'] },
   { key: 'UI-TP6', size: TABLET_TALL, mock: 's=room', theme: 'Scandinavian', step: 'Room', press: ['Blue Hour Cabin'] },
   { key: 'UI-TP7', size: TABLET_TALL, mock: 's=photo', theme: CLASSIC, step: 'Photo', press: [] },
@@ -194,6 +198,15 @@ async function lightOf({ shots, type }) {
 
 // A plain picture for every scene and tile picture of the mock (eight pixels of grey).
 const GREY = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAf/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJIAF//Z', 'base64');
+
+// The app's own writer of a saved design, so a state the approved picture shows can be opened on our page.
+const saved = list.some((p) => p.counts)
+  ? await withModules(async (load) => {
+      const { encodeDesign, SAVE_KEY } = await load('/src/app/design.ts');
+      const catalogue = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).catalogue;
+      return { key: SAVE_KEY, code: (design) => encodeDesign(design, catalogue) };
+    })
+  : null;
 
 const cap = await openCapture({ query: 'scene=blockout', viewport: { width: LAPTOP[0], height: LAPTOP[1] }, mode: 'live' });
 const rows = [];
@@ -338,6 +351,21 @@ try {
       console.log(`${p.key}: the look "${p.theme}" was not found to press on our page`);
     }
     await page.waitForTimeout(600);
+    if (p.counts) {
+      // The look's design with the approved picture's counts, saved as the page saves it, and the page opened on it.
+      const [ornaments, lights] = p.counts;
+      const design = await page.evaluate(() => window.__CTB.info().design);
+      const code = saved.code({ ...design, ornaments: design.ornaments.slice(0, ornaments), lights });
+      await page.evaluate(([key, value]) => localStorage.setItem(key, value), [saved.key, code]);
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => !!window.__CTB && !document.getElementById('loader'), null, { timeout: 120000 });
+      await page.waitForTimeout(500);
+      const now = await page.evaluate(() => {
+        const d = window.__CTB.info().design;
+        return [d.ornaments.length, d.lights];
+      });
+      if (now[0] !== ornaments || now[1] !== lights) console.log(`${p.key}: our page did not open on the approved counts (${ornaments} ornaments, ${lights} lights): it holds ${now[0]} and ${now[1]}`);
+    }
     if (p.step === 'Photo') {
       await page.click('#rail [data-a="step"][data-v="Ornaments"]');
       await page.click('#hud-tr [data-a="photo"]');

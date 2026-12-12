@@ -127,11 +127,22 @@ export const BULB_NEAREST = 0.06;
  */
 export const S12_ARC = { from: -40, to: 5 } as const;
 
-/** The lens of S09 stands beside the stand: this far outside the tree's widest reach, in metres, and this high off the floor. */
-export const STAR_LENS_OUTSIDE = 0.5;
+/**
+ * The lens of S09 stands on the floor in front of the tree, on the hero's line: this far outside the tree's widest
+ * reach, in metres, and this high off the floor. It stood 0.5 m outside, beside the stand, and from there the sight
+ * line to the star climbed at about 60 degrees, through the twigs that stand round the top of the leader: of the
+ * star's face 14 points in 100 were seen on the 7.5 ft tree, and it was 22 pixels tall in a frame 540 high. From
+ * here the line climbs at about 35 degrees and passes over them. `tests/film-star.test.ts` holds what is seen.
+ */
+export const STAR_LENS_OUTSIDE = 2.4;
 export const STAR_LENS_UP = 0.2;
-/** Where the star stands in the frame of S09: this share of the frame's height below the top edge. */
-export const STAR_FROM_TOP = 0.15;
+/** The lens of S09 stands this far round the trunk from the hero's line, in degrees toward the camera's right: on it, so the star is seen face on and the armchair stands clear of the tree. */
+export const STAR_LENS_BEARING = 0;
+/**
+ * Where the tip of the tree stands in the frame of S09: this share of the frame's height below the top edge. The
+ * star's middle then stands about 0.35 down in the middle of the width, where Film Draft 02 has it.
+ */
+export const STAR_FROM_TOP = 0.36;
 
 /** How far a whip may start off its aim, in degrees below 0: no farther than where the left edge of the frame meets a point of the room. */
 function whipFrom(eye: V3, aim: V3, end: V3 | null, fov: number): number {
@@ -238,17 +249,17 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       return make(o.position, o.target);
     }
     case 'S09': {
-      // Locked on the floor beside the stand, 0.2 m up, looking up the tree. A small settle as the star seats on its cue.
+      // Locked on the floor in front of the tree, 0.2 m up, looking up it to the star. A small settle as the star seats on its cue.
       const since = local - cueAt(shot, 1, fps);
       const settle = since >= 0 ? 0.02 * exact.exp(-since * 8) : 0;
-      // Beside the stand, where it stood when the cut said the skirt: just outside the tree's widest reach, on the line
-      // the lens stood on before. No skirt lies there before S11.
+      // Far enough outside the tree's widest reach that the star is seen over the top branches (STAR_LENS_OUTSIDE).
+      // No skirt and no gift lies there before S11.
       const out = s.treeReach + STAR_LENS_OUTSIDE;
-      const side = exact.hypot(0.62, 1.75);
-      const eye: V3 = [(0.62 / side) * out, STAR_LENS_UP - settle, (1.75 / side) * out];
+      const o = orbit(STAR_LENS_BEARING, out, STAR_LENS_UP - settle, h);
+      const eye = o.position;
       const top: V3 = [0, h, 0];
-      // The aim is on the trunk, so far below the star that the star stands STAR_FROM_TOP of the frame's height
-      // under the top edge: the tree then fills the frame from its lower branches to its star.
+      // The aim is on the trunk, so far below the tip that the tip stands STAR_FROM_TOP of the frame's height under
+      // the top edge: the star stands a third of the way down and the tree under it.
       const up = exact.atan2(h - eye[1], out) - exact.atan((1 - 2 * STAR_FROM_TOP) * exact.tan((fov * RAD) / 2));
       return make(eye, [0, eye[1] + out * exact.tan(up), 0], dist(eye, top));
     }

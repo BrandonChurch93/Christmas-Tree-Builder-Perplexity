@@ -26,7 +26,18 @@
 //          -- --only terms, then npm run look:compare): the green each part gives, in linear light, at the places of
 //          the whole picture's brightest twentieth and of its middle tenth. The tone curve is not undone, so the
 //          parts need not add up to the whole; both are printed.
+// lean     how far the lamp side's middle leans on the paper's tone: a place counts as crown when it is greener than
+//          the paper beside the tree, so the middle is printed again with that paper read 3 lower and 3 higher.
 // palest   the mean colour of the palest 1 percent of the crown's box.
+// paper    the mean brightness of six boxes of bare paper (the lit floor in front of the stand, the floor at the left
+//          edge, the wall high and in the middle at both edges), and how many places of the half stand above 250.
+//          The boxes are placed for the 6 ft picture.
+// tops     asked for by itself with --tops [--lit 100]: the crown in fifths of its height, from the top down, for T1
+//          and for ours. Every place inside the crown's outline counts, the dark gaps too. For each fifth: the
+//          brightness at 25, 50 and 90 percent; the lit places (brighter than --lit, 100 of 255 unless told), as a
+//          share of the fifth's places and of its light (linear); the dark places (under 30); and how the lit places
+//          lie: the share of them that have a dark place within 3 percent of the crown's height under them (a lit
+//          top over a dark gap), against the share with one as near over them.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -39,6 +50,130 @@ const arg = (name, fallback) => {
 const view = arg('view', 'tree');
 const file = arg('file', join(root, 'out', 'work', 'look', 'compare', `${view}-beside-T1.jpg`));
 if (!existsSync(file)) { console.error(`look:crown: no picture at ${file} (npm run look:views and look:compare first)`); process.exit(1); }
+
+if (process.argv.includes('--tops')) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const lines = await page.evaluate(async ({ src, litOver, parts }) => {
+      const open = (from) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = from; });
+      const img = await open(src);
+      // The parts of ours' light drawn by themselves, when they have been (npm run look:views -- --only terms, then
+      // npm run look:compare -- --only terms): the same size and framing as the whole.
+      const part = {};
+      for (const t of Object.keys(parts)) {
+        const ti = await open(parts[t]);
+        if (ti.width !== img.width || ti.height !== img.height) continue;
+        const tc = document.createElement('canvas');
+        tc.width = ti.width; tc.height = ti.height;
+        const tg = tc.getContext('2d');
+        tg.drawImage(ti, 0, 0);
+        part[t] = tg.getImageData(0, 0, ti.width, ti.height).data;
+      }
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const W = c.width;
+      const H = c.height;
+      const px = g.getImageData(0, 0, W, H).data;
+      const Y0 = Math.round((30 * W) / 1600);
+      const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      const out = [];
+      for (const [name, x0, x1] of [['T1  ', 0, W >> 1], ['ours', (W >> 1) + 2, W]]) {
+        const paper = [];
+        for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = x0 + 6; x < x0 + 40; x += 2) { const o = (y * W + x) * 4; paper.push(px[o + 1] - px[o + 2]); }
+        paper.sort((a, b) => a - b);
+        const paperGreen = paper[paper.length >> 1];
+        const crown = (x, y) => { const o = (y * W + x) * 4; return px[o + 1] - px[o + 2] > paperGreen + 5 && (px[o] + px[o + 1] + px[o + 2]) / 3 > 26; };
+        const left = new Array(H).fill(1e9);
+        const right = new Array(H).fill(-1);
+        const count = new Array(H).fill(0);
+        for (let y = Y0; y < H; y += 1) for (let x = x0; x < x1; x += 1) if (crown(x, y)) { count[y] += 1; if (x < left[y]) left[y] = x; if (x > right[y]) right[y] = x; }
+        let top = -1;
+        let bottom = -1;
+        const goesOn = (y) => { let n = 0; for (let j = y; j < Math.min(H, y + 8); j += 1) if (count[j] >= 3) n += 1; return n >= 6; };
+        for (let y = Y0; y < H; y += 1) {
+          if (top < 0) { if (count[y] >= 3 && goesOn(y)) { top = y; bottom = y; } continue; }
+          if (count[y] >= 3) bottom = y; else if (y - bottom > H * 0.02) break;
+        }
+        const h = bottom - top;
+        const near = Math.max(2, Math.round(h * 0.03));
+        const Y = (x, y) => { const o = (y * W + x) * 4; return 0.2126 * px[o] + 0.7152 * px[o + 1] + 0.0722 * px[o + 2]; };
+        const inside = (x, y) => y >= top && y <= bottom && x >= left[y] && x <= right[y];
+        for (let f = 0; f < 5; f += 1) {
+          const ya = Math.round(top + (h * f) / 5);
+          const yb = Math.round(top + (h * (f + 1)) / 5);
+          const v = [];
+          let lit = 0;
+          let dark = 0;
+          let light = 0;
+          let litLight = 0;
+          let overGap = 0;
+          let underGap = 0;
+          const litColour = [0, 0, 0];
+          for (let y = ya; y < yb; y += 1) for (let x = left[y]; x <= right[y]; x += 1) {
+            const b = Y(x, y);
+            const l = lin(b);
+            v.push(b);
+            light += l;
+            if (b < 30) dark += 1;
+            if (b > litOver) {
+              lit += 1;
+              litLight += l;
+              { const o = (y * W + x) * 4; litColour[0] += px[o]; litColour[1] += px[o + 1]; litColour[2] += px[o + 2]; }
+              let below = false;
+              let above = false;
+              for (let j = 1; j <= near; j += 1) {
+                if (!below && inside(x, y + j) && Y(x, y + j) < 30) below = true;
+                if (!above && inside(x, y - j) && Y(x, y - j) < 30) above = true;
+              }
+              if (below) overGap += 1;
+              if (above) underGap += 1;
+            }
+          }
+          v.sort((a, b) => a - b);
+          const pc = (q) => (v.length ? v[Math.min(v.length - 1, Math.floor((v.length * q) / 100))] : 0).toFixed(0);
+          const n = Math.max(1, v.length);
+          out.push(`tops ${name} fifth ${f + 1}${f === 0 ? ' (top)' : f === 4 ? ' (foot)' : ''}: brightness ${pc(25)} / ${pc(50)} / ${pc(90)} at 25 50 90 percent; lit ${((lit / n) * 100).toFixed(1)} percent of its places, ${((litLight / Math.max(1e-9, light)) * 100).toFixed(0)} percent of its light; dark ${((dark / n) * 100).toFixed(0)} percent; of the lit, over a dark gap ${((overGap / Math.max(1, lit)) * 100).toFixed(0)} percent, under one ${((underGap / Math.max(1, lit)) * 100).toFixed(0)} percent; the lit's colour ${litColour.map((q) => (q / Math.max(1, lit)).toFixed(0)).join(' ')}`);
+          if (name === 'ours' && Object.keys(part).length) {
+            // Each part's picture draws the wood and the paper whole, so the least of the parts at a place is what
+            // they share (wood, or paper seen through the crown), and a part's own light is what it has over that.
+            const names = Object.keys(part);
+            const split = (onlyLit) => {
+              const sum = Object.fromEntries(names.map((t) => [t, 0]));
+              let shared = 0;
+              let whole = 0;
+              let m = 0;
+              for (let y = ya; y < yb; y += 1) for (let x = left[y]; x <= right[y]; x += 1) {
+                if (onlyLit && !(Y(x, y) > litOver)) continue;
+                const o = (y * W + x) * 4 + 1;
+                let least = 1;
+                for (const t of names) least = Math.min(least, lin(part[t][o]));
+                for (const t of names) sum[t] += lin(part[t][o]) - least;
+                shared += least;
+                whole += lin(px[o]);
+                m += 1;
+              }
+              const d = Math.max(1, m);
+              return `${names.map((t) => `${t} ${(sum[t] / d).toFixed(3)}`).join(', ')}, wood and paper ${(shared / d).toFixed(3)}, the whole ${(whole / d).toFixed(3)}`;
+            };
+            out.push(`tops ours fifth ${f + 1} by part, green in linear light: over the whole fifth ${split(false)}; over its lit places ${split(true)}`);
+          }
+        }
+      }
+      return out;
+    }, {
+      src: 'data:image/jpeg;base64,' + readFileSync(file).toString('base64'),
+      litOver: Number(arg('lit', '100')),
+      parts: Object.fromEntries(['body', 'shine', 'through', 'silver', 'sky'].map((t) => [t, join(root, 'out', 'work', 'look', 'compare', `${view}-${t}-beside-T1.jpg`)]).filter(([, f]) => existsSync(f) && !process.argv.includes('--file')).map(([t, f]) => [t, 'data:image/jpeg;base64,' + readFileSync(f).toString('base64')])),
+    });
+    for (const l of lines) console.log(l);
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 
 // The parts of the needles' light drawn by themselves, where those pictures exist beside the whole one.
 const termSrc = {};
@@ -221,6 +356,15 @@ try {
       let emerald = 0;
       for (let y = cy0; y < cy1; y += 1) for (let x = cx0; x < cx1; x += 1) { const p = at(x, y); if (p[1] > 50 && p[1] >= 1.6 * p[0] && p[1] >= 1.6 * p[2]) emerald += 1; }
       out.push(`colour ${name}  lamp side, crown only: brightness ${list[Math.floor(list.length * 0.5)][0].toFixed(1)} at the middle, ${list[Math.floor(list.length * 0.95)][0].toFixed(1)} at 95 percent; middle tenth ${say(meanOf(0.45, 0.55))}; brightest twentieth ${say(meanOf(0.95, 1))}; emerald ${((100 * emerald) / ((cx1 - cx0) * (cy1 - cy0))).toFixed(2)} percent of the crown's box`);
+      // The lean: a place counts as crown by the paper beside the tree, so the crown's reading leans on the paper's
+      // tone. The middle is read again with the paper taken 3 lower and 3 higher, to show by how much.
+      const midWith = (shift) => {
+        const v = [];
+        for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); if (p[1] - p[2] > paperGreen + 5 + shift && (p[0] + p[1] + p[2]) / 3 > 26) v.push(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]); }
+        v.sort((i, j) => i - j);
+        return v.length ? v[Math.floor(v.length * 0.5)].toFixed(1) : 'none';
+      };
+      out.push(`lean   ${name}  the paper beside the tree reads green less blue ${paperGreen.toFixed(0)}; the lamp side's middle is ${midWith(0)} by it, ${midWith(-3)} with the paper read 3 lower, ${midWith(3)} with it 3 higher`);
       // The split: the brightest twentieth as the body's colour (the middle tenth's, times a number) plus a neutral
       // light, in linear light (the picture's values taken back through the sRGB curve; the tone curve is not undone).
       // The best fit over red, green and blue; body is given as its green.
@@ -249,6 +393,24 @@ try {
         out.push(`terms  ${name}  lamp side, green in linear light, brightest twentieth: ${parts.map((q) => `${q.t} ${q.top.toFixed(3)}`).join(', ')}; their sum ${parts.reduce((v, q) => v + q.top, 0).toFixed(3)}, the whole ${whole.top.toFixed(3)}`);
         out.push(`terms  ${name}  lamp side, green in linear light, middle tenth: ${parts.map((q) => `${q.t} ${q.mid.toFixed(3)}`).join(', ')}; their sum ${parts.reduce((v, q) => v + q.mid, 0).toFixed(3)}, the whole ${whole.mid.toFixed(3)}`);
       }
+    }
+
+    // The bare paper beside the tree: the mean brightness of six boxes that hold no crown, stand or cast shadow in
+    // either picture (the lit floor in front of the stand, the floor at the left edge, the wall high and in the
+    // middle at both edges), and how many places of the whole half stand above 250 on any channel.
+    function paperOf(name, left) {
+      const boxes = [['floor front', 246, 1040, 554, 1080], ['floor left', 25, 960, 148, 1070], ['wall upper left', 25, 74, 148, 246], ['wall middle left', 25, 430, 148, 600], ['wall upper right', 652, 74, 775, 246], ['wall middle right', 652, 430, 775, 600]];
+      const say = boxes.map(([label, bx0, by0, bx1, by1]) => {
+        const [x0, y0, x1, y1] = [bx0 + left, by0, bx1 + left, by1].map((v) => Math.round(v * k1600));
+        let sum = 0;
+        let n = 0;
+        for (let y = y0; y < Math.min(y1, H); y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); sum += 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; n += 1; }
+        return `${label} ${(sum / Math.max(1, n)).toFixed(1)}`;
+      });
+      let over = 0;
+      const [hx0, hx1] = [left + 4, left + 796].map((v) => Math.round(v * k1600));
+      for (let y = Math.round(30 * k1600); y < H; y += 1) for (let x = hx0; x < hx1; x += 1) { const p = at(x, y); if (Math.max(p[0], p[1], p[2]) > 250) over += 1; }
+      out.push(`paper  ${name}  ${say.join('; ')}; places above 250: ${over}`);
     }
 
     function palestOf(name, box) {
@@ -282,6 +444,8 @@ try {
     colourOf('ours', half + 2, [1030, 380, 1130, 700], [1021, 320, 1391, 788]);
     palestOf('T1  ', [221, 320, 591, 788]);
     palestOf('ours', [1021, 320, 1391, 788]);
+    paperOf('T1  ', 0);
+    paperOf('ours', 800);
     return out;
   }, { src: 'data:image/jpeg;base64,' + readFileSync(file).toString('base64'), termSrc });
   console.log(`look:crown ${file.slice(root.length + 1)}`);
