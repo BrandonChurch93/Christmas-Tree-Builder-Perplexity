@@ -1,11 +1,11 @@
 // Written by pipeline/rooms/pack_light.py: what the baked light sheets in public/world/rooms/ hold. Not edited by hand.
 /** The plan the sheets were baked from (lightKey in ./lightSheet.ts); the page reads them only when its plan has this key. */
-export const LIVING_LIGHT_KEY = "3.550,1.200|bookshelf left:0.900,2.500,0.400@0.450,1.250,0.200|hearth:1.500,2.700,0.500@1.650,1.350,0.250|firebox:0.750,0.650,0.040@1.650,0.500,0.520|hearth slab:1.800,0.160,0.550@1.650,0.080,0.775|mantel:1.600,0.100,0.220@1.650,1.380,0.610|bookshelf right:0.450,2.500,0.380@2.625,1.250,0.190|armchair:0.950,0.850,0.900@4.975,0.425,2.150|window:back:4.350,5.300,0.800,2.300";
+export const LIVING_LIGHT_KEY = "4.500,1.650|bookshelf left:2.740,2.700,0.400@1.370,1.350,0.200|hearth:1.760,2.700,0.520@3.620,1.350,0.260|firebox:1.200,0.660,0.040@3.620,0.550,0.540|hearth slab:1.780,0.210,0.480@3.510,0.105,0.760|mantel:1.840,0.150,0.220@3.620,1.335,0.630|bookshelf right:0.950,2.600,0.380@4.975,1.300,0.190|armchair:0.900,0.850,0.900@5.000,0.425,3.450|window:right:2.200,3.300,0.550,2.300";
 export const LIVING_LIGHT_SIZE = 512;
 /** Each layer's file and the light a full texel stands for: light = (texel squared) times range. */
 export const LIVING_LIGHT = {
-  fire: { file: 'living-light-fire.png', range: 27.674633 },
-  tree: { file: 'living-light-tree.png', range: 2.760052 },
-  lamps: { file: 'living-light-lamps.png', range: 55.734146 },
-  window: { file: 'living-light-window.png', range: 1.117326 },
+  fire: { file: 'living-light-fire.png', range: 26.005564 },
+  tree: { file: 'living-light-tree.png', range: 2.840415 },
+  lamps: { file: 'living-light-lamps.png', range: 55.676792 },
+  window: { file: 'living-light-window.png', range: 0.813793 },
 } as const;
