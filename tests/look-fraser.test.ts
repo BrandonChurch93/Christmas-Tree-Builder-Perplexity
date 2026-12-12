@@ -214,13 +214,25 @@ describe('the Fraser fir twigs on a tree', () => {
   });
 
   it('keeps the tree inside every quality level when all its twigs are far, and a close frame near three wide ones', () => {
-    const built = buildFraserTwigs(tree, F.modelSeed);
+    const built = buildFraserTwigs(tree, F.modelSeed, undefined, false);
     expect(built.trianglesFar).toBeLessThan(config.levels.low.maxTriangles * 0.7);
     // The needles of the closest frame there can be: every cap full.
     const needles = F.fullMost * built.perTwig[0] + (F.midMost - F.fullMost) * built.perTwig[1] + F.thinMost * built.perTwigThin;
     const most = needles + (count - F.midMost - F.thinMost) * built.perTwig[2];
     expect(most).toBeLessThan(config.levels.high.maxTriangles * 0.85);
     // Beside the whole tree far away. A close frame leaves most of the far twigs out of the picture.
+    expect(needles / built.trianglesFar).toBeLessThan(3);
+    expect(most / built.trianglesFar).toBeLessThan(3.8);
+    built.dispose();
+  });
+
+  it('keeps the forked tree inside every quality level when all its twigs are far, and a close frame near three wide ones', () => {
+    const built = buildFraserTwigs(forkedTree, F.modelSeed, undefined, true);
+    expect(built.trianglesFar).toBeLessThan(config.levels.low.maxTriangles * 0.7);
+    const needles = F.fullMost * built.perTwig[0] + (F.midMost - F.fullMost) * built.perTwig[1] + F.thinMost * built.perTwigThin;
+    const most = needles + (forkedTree.twigCount - F.midMost - F.thinMost) * built.perTwig[2];
+    console.log('@forkedTriangles far', built.trianglesFar, 'close', Math.round(most), 'needles', Math.round(needles));
+    expect(most).toBeLessThan(config.levels.high.maxTriangles * 0.85);
     expect(needles / built.trianglesFar).toBeLessThan(3);
     expect(most / built.trianglesFar).toBeLessThan(3.8);
     built.dispose();

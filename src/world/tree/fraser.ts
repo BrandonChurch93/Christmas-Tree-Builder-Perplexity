@@ -558,9 +558,9 @@ export function shadeTextures(shade?: CrownShade): ShadeTextures {
 export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSettings.roomLight];
 
 /** Every twig of a grown Fraser fir, as real needles. */
-export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living): FraserTwigs {
-  const twigs = drawnTwigs(tree);
-  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), fraserForks() ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height);
+export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
+  const twigs = drawnTwigs(tree, forked);
+  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height);
 }
 
 /**
