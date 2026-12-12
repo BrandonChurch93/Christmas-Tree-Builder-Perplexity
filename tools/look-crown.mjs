@@ -26,6 +26,8 @@
 //          -- --only terms, then npm run look:compare): the green each part gives, in linear light, at the places of
 //          the whole picture's brightest twentieth and of its middle tenth. The tone curve is not undone, so the
 //          parts need not add up to the whole; both are printed.
+// lean     how far the lamp side's middle leans on the paper's tone: a place counts as crown when it is greener than
+//          the paper beside the tree, so the middle is printed again with that paper read 3 lower and 3 higher.
 // palest   the mean colour of the palest 1 percent of the crown's box.
 // paper    the mean brightness of six boxes of bare paper (the lit floor in front of the stand, the floor at the left
 //          edge, the wall high and in the middle at both edges), and how many places of the half stand above 250.
@@ -224,6 +226,15 @@ try {
       let emerald = 0;
       for (let y = cy0; y < cy1; y += 1) for (let x = cx0; x < cx1; x += 1) { const p = at(x, y); if (p[1] > 50 && p[1] >= 1.6 * p[0] && p[1] >= 1.6 * p[2]) emerald += 1; }
       out.push(`colour ${name}  lamp side, crown only: brightness ${list[Math.floor(list.length * 0.5)][0].toFixed(1)} at the middle, ${list[Math.floor(list.length * 0.95)][0].toFixed(1)} at 95 percent; middle tenth ${say(meanOf(0.45, 0.55))}; brightest twentieth ${say(meanOf(0.95, 1))}; emerald ${((100 * emerald) / ((cx1 - cx0) * (cy1 - cy0))).toFixed(2)} percent of the crown's box`);
+      // The lean: a place counts as crown by the paper beside the tree, so the crown's reading leans on the paper's
+      // tone. The middle is read again with the paper taken 3 lower and 3 higher, to show by how much.
+      const midWith = (shift) => {
+        const v = [];
+        for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const p = at(x, y); if (p[1] - p[2] > paperGreen + 5 + shift && (p[0] + p[1] + p[2]) / 3 > 26) v.push(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]); }
+        v.sort((i, j) => i - j);
+        return v.length ? v[Math.floor(v.length * 0.5)].toFixed(1) : 'none';
+      };
+      out.push(`lean   ${name}  the paper beside the tree reads green less blue ${paperGreen.toFixed(0)}; the lamp side's middle is ${midWith(0)} by it, ${midWith(-3)} with the paper read 3 lower, ${midWith(3)} with it 3 higher`);
       // The split: the brightest twentieth as the body's colour (the middle tenth's, times a number) plus a neutral
       // light, in linear light (the picture's values taken back through the sRGB curve; the tone curve is not undone).
       // The best fit over red, green and blue; body is given as its green.
