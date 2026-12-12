@@ -34,7 +34,7 @@ import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
 import { pickAt, placeOf, type Sight } from './pointing';
-import { hiddenFor } from './walls';
+import { hiddenFor, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -896,8 +896,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       camera.getWorldDirection(ahead);
       dip.position.copy(camera.position).addScaledVector(ahead, DIP_AHEAD);
       dip.quaternion.copy(camera.quaternion);
-      // In the film a wall the lens stands behind is not drawn in that frame (walls.ts). Outside the film all is drawn.
-      openWalls(f ? hiddenFor(roomPlan(moment.room.room), f.camera.position, f.camera.target, f.subject, moment.room.switches) : NO_WALLS);
+      // In the film a wall the lens stands behind is not drawn in that frame (walls.ts). A still camera that is not
+      // the film's (the loop's, a still's own) opens the walls it stands behind and keeps every thing of the room.
+      // With no such camera, the visitor's own view, all is drawn.
+      openWalls(
+        f ? hiddenFor(roomPlan(moment.room.room), f.camera.position, f.camera.target, f.subject, moment.room.switches)
+          : api.fixedCamera ? wallsOpenedFor(roomPlan(moment.room.room), api.fixedCamera.position) : NO_WALLS,
+      );
       // The end card stands in the plane of focus, over the whole frame, while the film shows it.
       const shown = f ? f.look.card : 0;
       if (shown > 0) {
