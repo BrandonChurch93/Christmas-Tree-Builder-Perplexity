@@ -563,3 +563,9 @@ For Phase 4, with the finished interface:
    real rooms at the five sizes.
 3. Whether a seen hint for the tree's keys is wanted. Today the keys are said once at the
    focus and nothing is drawn for them but the marker.
+4. Eleven hover rules stand as the approved page wrote them, outside the `(hover:hover)` block
+   of `src/ui/ui.css` (the rail, a tile, a chip, a segment, the two foot buttons, the icon
+   buttons, the menu, the Start over row and tile). A phone browser can keep the control
+   last tapped drawn as hovered until the next tap. In the rail, on a tile, a chip and a
+   segment that control is the selected one, so nothing shows; on an icon button (undo,
+   redo, photo) and a foot button it can. Not read on a real phone.

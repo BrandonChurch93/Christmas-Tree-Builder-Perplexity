@@ -38,7 +38,7 @@ import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea,
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
-import { busyOf, busySaid, withBusy, type Busy } from './busy';
+import { busyName, busyOf, busySaid, withBusy, type Busy, type BusyNames } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
@@ -201,6 +201,17 @@ export function mountUi(host: UiHost): Ui {
   let layout: Layout = pickLayout(win().width, win().height);
   let loading = true;
   let busy: Busy = new Map();
+  /** The cards that can wait on a load, by the action and value the panel gives them, each with the name it draws. */
+  const plain = (list: readonly string[]): { id: string; name: string }[] => list.map((n) => ({ id: n, name: n }));
+  const busyNames: BusyNames = {
+    theme: cat.themes,
+    species: cat.species,
+    room: cat.rooms,
+    family: cat.ornamentFamilies,
+    garland: plain(cat.garlands),
+    topper: plain(cat.toppers),
+    base: plain(cat.bases),
+  };
   // The words the film puts on the selection tag in place of the ornament's own.
   let filmTag: string | null = null;
   let percent = 0;
@@ -1478,9 +1489,10 @@ export function mountUi(host: UiHost): Ui {
       const before = busyOf(busy, action, value);
       busy = withBusy(busy, action, value, share);
       markBusy();
+      // Said once at the start and once at the end, by the card's name from the lists: the card may be on a step
+      // that is not open (a theme starts the load of a tree; the visitor walks on while a room loads).
       const said = busySaid(before, share);
-      const card = said ? $$('[data-a][data-v]', content).find((el) => el.dataset.a === action && el.dataset.v === value) : null;
-      const name = card ? ((card.querySelector('.nm, .cp b') ?? card).textContent ?? '').trim() : '';
+      const name = said ? busyName(busyNames, action, value) : '';
       if (said && name) $('#say').textContent = said === 'start' ? copy.added.cardLoading(name) : copy.added.cardReady(name);
     },
     key: onTreeKey,

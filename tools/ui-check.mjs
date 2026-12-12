@@ -1064,6 +1064,10 @@ async function busySeen(size) {
         got ? `${width} by ${height}, layout ${got.layout}; in sight ${got.seen}; --load ${got.load}, aria-busy ${got.aria}, cursor ${got.cursor}; ${kind === 'tile' ? (got.line ? `line ${got.line.w.toFixed(1)} of ${got.line.of.toFixed(1)} px, ${got.line.h} px high, ${got.line.colour}` : 'no line') : got.fill.slice(0, 90)}; ${got.others} others marked` : 'the card is not on the page',
       );
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+      // The pointer that pressed the step is taken off the controls: left where it pressed, it draws whatever the bar
+      // scrolled under it as hovered (Garland, in the first phone picture), which no phone would show.
+      await page.mouse.move(Math.round(width / 2), 4);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       await page.screenshot({ path: `${dir}/${size}-${kind}.jpg`, type: 'jpeg', quality: 92 });
       check(`the page of the loading ${kind} at the ${size} size raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
     } catch (err) {
@@ -1073,6 +1077,186 @@ async function busySeen(size) {
     }
   }
 }
+// node tools/ui-check.mjs --carry pointer (or touch) runs only this. A carried ornament is put back when the focus
+// leaves the tree (src/ui/mount.ts, a focusin on the whole app). That rule must not undo a move made with the pointer
+// or a finger, where the picture takes the focus at the press that places the ornament. Three readings, at the laptop
+// size by the mouse or at the phone size by touch:
+//   Move, then a press on a branch: the ornament hangs there and nothing is said to be put back;
+//   Move, then a press on a panel button: by the pointer Move lifts nothing, so the ornament stays hung, and Move
+//     still waits until Escape;
+//   carried by the arrow keys, then a press on a panel button: it is put back where it hung and the page says so.
+async function carrySeen(how) {
+  const byTouch = how === 'touch';
+  const [width, height] = byTouch ? SIZES.phone : SIZES.laptop;
+  const name = byTouch ? 'carry, by touch at the phone size' : 'carry, by the pointer at the laptop size';
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  let context = null;
+  const errors = byTouch ? [] : cap.errors;
+  try {
+    let page = cap.page;
+    if (byTouch) {
+      const address = page.url();
+      const browser = page.context().browser();
+      await page.close();
+      context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+      page = await context.newPage();
+      page.on('pageerror', (e) => errors.push(String(e)));
+      page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+      await page.goto(address, { waitUntil: 'load' });
+      await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
+      await page.evaluate(() => window.__CTB.ready);
+    }
+    await loaderGone(page);
+    const settle = async (ms = 350) => {
+      await page.waitForTimeout(ms);
+      await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(0)))));
+    };
+    const press = async (p) => {
+      if (byTouch) await page.touchscreen.tap(p.x, p.y);
+      else await page.mouse.click(p.x, p.y);
+      await settle();
+    };
+    const pressOn = async (selector) => {
+      const b = await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, selector);
+      if (!b) throw new Error(`no ${selector} on the page`);
+      await settle(150);
+      const again = await page.evaluate((sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, selector);
+      await press(again);
+    };
+    const ats = () => page.evaluate(() => window.__CTB.info().design.ornaments.map((o) => o.at));
+    const placeOf = (at) => page.evaluate((a) => window.__CTB.place(a), at);
+    const freeSpots = (want, apart) =>
+      page.evaluate(
+        ([n, far]) => {
+          const taken = [...new Set(window.__CTB.info().design.ornaments.map((o) => o.at))].map((t) => window.__CTB.place(t)).filter(Boolean);
+          const out = [];
+          for (let at = 0; at < 4000 && out.length < n; at++) {
+            const p = window.__CTB.place(at);
+            if (!p || window.__CTB.pick(p.x, p.y) !== at) continue;
+            if (document.elementFromPoint(p.x, p.y)?.id !== 'view') continue;
+            if (out.some((q) => (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y) < far * far)) continue;
+            if (taken.some((q) => (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y) < 32 * 32)) continue;
+            out.push({ at, x: p.x, y: p.y });
+          }
+          return out;
+        },
+        [want, apart],
+      );
+    // The first of the points that lies bare on the picture now (no tag, no button over it).
+    const bare = (points) => page.evaluate((ps) => ps.find((p) => document.elementFromPoint(p.x, p.y)?.id === 'view') ?? null, points);
+    const now = () =>
+      page.evaluate(() => {
+        const m = document.getElementById('marker');
+        const r = m && !m.hidden ? m.querySelector('.ring')?.getBoundingClientRect() : null;
+        const c = document.getElementById('cursor');
+        const f = document.activeElement;
+        return {
+          said: document.getElementById('say')?.textContent ?? '',
+          move: m.querySelector('[data-a="sel-move"]')?.getAttribute('aria-pressed') ?? '',
+          selected: window.__CTB.info().view.selected,
+          ring: r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null,
+          cursorAt: c && !c.hidden ? Number(c.dataset.at) : null,
+          focus: f ? `${f.tagName.toLowerCase()}${f.getAttribute('aria-label') ? ` "${f.getAttribute('aria-label').slice(0, 24)}"` : f.dataset?.a ? ` ${f.dataset.a} ${f.dataset.v ?? ''}` : ''}` : '',
+        };
+      });
+    const key = async (k) => {
+      await page.keyboard.press(k);
+      await settle(200);
+      return now();
+    };
+    const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+
+    await pressOn('#rail [data-a="step"][data-v="Ornaments"]');
+    await settle(600);
+    const d0 = await ats();
+    const spots = await freeSpots(6, byTouch ? 30 : 90);
+    if (spots.length < 3) throw new Error(`only ${spots.length} free hang points in sight`);
+    await press(spots[0]);
+    const d1 = await ats();
+    const hung = d1.find((x) => !d0.includes(x));
+    if (hung === undefined) throw new Error('the first press hung nothing');
+
+    // 1. Move, then a press on a branch.
+    await press(await placeOf(hung));
+    await settle(500);
+    await pressOn('#marker [data-a="sel-move"]');
+    const armed1 = await now();
+    const to = await bare(spots.slice(1));
+    if (!to) throw new Error('no free hang point lies bare beside the tag');
+    await press(to);
+    const d2 = await ats();
+    const moved = d2.find((x) => !d1.includes(x));
+    const after1 = await now();
+    check(
+      `${name}: Move, then a press on a branch, places the ornament; the picture taking the focus does not put it back`,
+      armed1.move === 'true' && armed1.selected === hung && d2.length === d1.length && moved !== undefined && !d2.includes(hung) && !/Put back/.test(after1.said),
+      `Move pressed (aria-pressed ${armed1.move}); pressed hang point ${to.at}; the ornament left ${hung} and hangs on ${moved}; ${d1.length} then ${d2.length} ornaments; focus on ${after1.focus}; said "${after1.said}"`,
+    );
+    if (moved === undefined) throw new Error('the ornament did not move, so the next two readings cannot be made');
+
+    // 2. Move, then a press on a panel button: the ornament has not left its place, so there is nothing to put back.
+    const chip = '#content [data-a="family"]:not(.on)';
+    await press(await placeOf(moved));
+    await settle(500);
+    await pressOn('#marker [data-a="sel-move"]');
+    const armed2 = await now();
+    await pressOn(chip);
+    const d3 = await ats();
+    const after2 = await now();
+    const freed = await key('Escape');
+    check(
+      `${name}: Move, then a press on a panel button, leaves the ornament where it hangs (Move lifts nothing until a branch is pressed); Move still waits, and Escape lets it go`,
+      armed2.move === 'true' && same(d3, d2) && d3.includes(moved) && !/Put back/.test(after2.said) && freed.move === 'false' && same(await ats(), d2),
+      `Move pressed (${armed2.move}); pressed ${after2.focus}; the design is ${same(d3, d2) ? 'the same' : 'changed'}, the ornament on ${moved}; Move after the press ${after2.move}, selected ${after2.selected}; said "${after2.said}"; after Escape Move ${freed.move}`,
+    );
+
+    // 3. Carried by the arrow keys, then a press on a panel button: put back, and said.
+    if ((await now()).selected !== moved) {
+      await press(await placeOf(moved));
+      await settle(500);
+    }
+    const home = await placeOf(moved);
+    await page.evaluate(() => document.querySelector('canvas').focus());
+    const on = await key('ArrowRight');
+    await page.evaluate(() => document.querySelector('#marker [data-a="sel-move"]').focus());
+    const carrying = await key('Enter');
+    let held = carrying;
+    for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      if (held.cursorAt !== null && held.cursorAt !== moved) break;
+      held = await key(k);
+    }
+    const shown = await page.evaluate(() => window.__CTB.info().design.ornaments.length);
+    await pressOn(chip);
+    const d4 = await ats();
+    const after3 = await now();
+    const off = after3.ring ? Math.sqrt((after3.ring.x - home.x) * (after3.ring.x - home.x) + (after3.ring.y - home.y) * (after3.ring.y - home.y)) : NaN;
+    check(
+      `${name}: carried by the arrow keys, then a press on a panel button: the ornament is put back where it hung and the page says so`,
+      on.cursorAt === moved && carrying.focus.startsWith('canvas') && held.cursorAt !== null && held.cursorAt !== moved && same(d4, d2) && /Put back/.test(after3.said) && after3.selected === moved && off < 4 && after3.move === 'false',
+      `marker on ${on.cursorAt}; Move by keys, focus on ${carrying.focus}, said "${carrying.said}"; carried to hang point ${held.cursorAt}; pressed ${after3.focus}; said "${after3.said}"; the design is ${same(d4, d2) ? 'the same' : 'changed'} (${shown} ornaments), selected ${after3.selected}, the ring ${Number.isFinite(off) ? `${off.toFixed(1)} px from where it hung` : 'not shown'}, Move ${after3.move}`,
+    );
+    check(`${name}: the page raised no error`, errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    if (context) await context.close();
+    await cap.close();
+  }
+}
+if (process.argv.includes('--carry')) {
+  await carrySeen(process.argv.includes('touch') ? 'touch' : 'pointer');
+  finish();
+}
+
 if (process.argv.includes('--busy')) {
   const size = process.argv[process.argv.indexOf('--busy') + 1];
   await busySeen(size in SIZES ? size : 'laptop');

@@ -35,6 +35,18 @@ export function busySaid(before: number | null, after: number | null): 'start' |
   return null;
 }
 
+/** The lists a card's name is read from: for each action, its values with the name the panel draws. */
+export type BusyNames = Readonly<Record<string, readonly { readonly id: string; readonly name: string }[]>>;
+
+/**
+ * The name a waiting card is said by, read from the lists of the panel and never from the page, so the words are said
+ * whichever step is open (a theme can start the load of a tree whose card is on another step). Nothing for a card the
+ * lists do not know.
+ */
+export function busyName(names: BusyNames, action: string, value: string): string {
+  return names[action]?.find((x) => x.id === value)?.name ?? '';
+}
+
 /** The review address `busy=species:noble:40` (a card held as loading at 40 per cent, to be pictured), or null. */
 export function busyFromAddress(text: string | null): { action: string; value: string; share: number } | null {
   if (!text) return null;
