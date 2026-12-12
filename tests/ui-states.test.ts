@@ -83,6 +83,14 @@ describe('the states of the controls', () => {
     expect(same).toEqual([]);
   });
 
+  it('says and draws whether the page fills the screen, on the full screen button', () => {
+    const mount = readFileSync('src/ui/mount.ts', 'utf8');
+    expect(mount.includes("document.addEventListener('fullscreenchange', onFull)")).toBe(true);
+    expect(mount.includes("document.removeEventListener('fullscreenchange', onFull)")).toBe(true);
+    expect(mount.includes(`setAttribute('aria-pressed', String(!!document.fullscreenElement))`)).toBe(true);
+    expect(rules.some((r) => r.selectors.includes('button.ib[aria-pressed="true"]') && r.body.includes('background:'))).toBe(true);
+  });
+
   it('draws the chosen one of every kind that has one', () => {
     const lacking = KINDS.filter((k) => k.selected !== null && !rules.some((r) => r.selectors.some((s) => s.includes(k.selected as string))));
     expect(lacking.map((k) => k.name)).toEqual([]);

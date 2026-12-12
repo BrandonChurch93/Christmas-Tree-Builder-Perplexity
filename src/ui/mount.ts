@@ -1199,9 +1199,15 @@ export function mountUi(host: UiHost): Ui {
   app.addEventListener('pointercancel', onGrabUp);
   app.addEventListener('input', onInput);
   app.addEventListener('change', onChange);
+  // The full screen button says whether the page fills the screen, however it came to (the button, a key, Escape).
+  const onFull = (): void => {
+    app.querySelector('[data-a="full"]')?.setAttribute('aria-pressed', String(!!document.fullscreenElement));
+  };
   if (!host.film) {
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    document.addEventListener('fullscreenchange', onFull);
+    onFull();
   }
 
   setLayout();
@@ -1299,6 +1305,7 @@ export function mountUi(host: UiHost): Ui {
       app.removeEventListener('change', onChange);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', onFull);
       app.remove();
     },
   };

@@ -2,7 +2,7 @@
 // npm run uicheck. A walk through the controls of the built interface, as checks: one line for each, and exit 1
 // when any fails. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { openCapture } from './lib/browser.mjs';
 import { withModules } from './lib/load-ts.mjs';
 
@@ -542,6 +542,121 @@ function finish() {
   const failed = results.filter((r) => !r.ok).length;
   console.log(`uicheck: ${results.length - failed} of ${results.length} checks hold`);
   process.exit(failed ? 1 : 0);
+}
+// node tools/ui-check.mjs --states runs only this: the states of the controls as the browser draws them, at the desktop
+// size on the Ornaments step. For one control of each kind in sight the drawing is read at rest, with the pointer over
+// it and with the button held down on it: the pointer and the press must each change what is drawn, the press must
+// move no box (but the foot's button, which the approved page moves by 1 px), and with the pointer gone the control
+// must be drawn as at rest again. A disabled button changes for neither. tests/ui-states.test.ts holds the rules as
+// written; this holds them as drawn. Two pictures go to out/work/ui/states/.
+async function states() {
+  const KINDS = [
+    ['a step of the rail', '#rail button[data-a="step"]:not(.on)'],
+    ['a chip', '#panel .chip:not(.on)'],
+    ['a tile', '#panel .tile:not(.on)'],
+    ['a finish', '#panel .fin button:not(.on)'],
+    ['a colour', '#panel .sw button:not(.on)'],
+    ['a segment', '#panel .seg button:not(.on)'],
+    ['a button of the foot', '#panel .btn.sec'],
+    ['a round button', '#hud-tr button.ib[data-a="photo"]'],
+    ['the lights out pill', '#hud-tr button.pill'],
+  ];
+  const [width, height] = SIZES.desktop;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+    await page.click('#rail [data-a="step"][data-v="Ornaments"]');
+    await page.mouse.move(width / 2, 2);
+    await page.waitForTimeout(400);
+    // The easing is switched off for the reading: on a machine that draws by software an easing the browser hands to
+    // its compositor starts seconds late, and the reading would be of the state before. What is read is the rule.
+    await page.addStyleTag({ content: '*,*::before,*::after{transition:none !important}' });
+    // What is drawn is read in the page. A change of state eases in over some frames, and on a slow machine a frame
+    // is long: a reading waits until the control is in the state asked for and what is drawn has stood still for two
+    // frames, not for a set time.
+    await page.evaluate(() => {
+      const drawn = (node, pseudo) => {
+        const c = getComputedStyle(node, pseudo);
+        return [c.color, c.backgroundColor, c.borderTopColor, c.boxShadow, c.filter, c.opacity].join(' | ');
+      };
+      const find = (q) => [...document.querySelectorAll(q)].find((e) => e.getClientRects().length && !e.disabled) ?? document.querySelector(q);
+      const all = (el) => {
+        const inner = el.querySelector('.ph, .switch');
+        return [drawn(el), drawn(el, '::after'), inner ? drawn(inner) : '', inner ? drawn(inner, '::after') : ''].join(' || ');
+      };
+      const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+      window.__states = async (q, state) => {
+        const el = find(q);
+        if (!el) return null;
+        const from = performance.now();
+        const is = () => !state || (state.startsWith('!') ? !el.matches(state.slice(1)) : el.matches(state));
+        while (!is() && performance.now() - from < 6000) await frame();
+        const since = performance.now();
+        let last = all(el);
+        let same = 0;
+        while ((same < 2 || performance.now() - since < 260) && performance.now() - since < 6000) {
+          await frame();
+          const now = all(el);
+          same = now === last ? same + 1 : 0;
+          last = now;
+        }
+        const b = el.getBoundingClientRect();
+        return { drawn: last, is: is(), ms: Math.round(performance.now() - from), box: [b.left, b.top, b.width, b.height].map((n) => Math.round(n * 100) / 100), at: [b.left + b.width / 2, b.top + b.height / 2] };
+      };
+    });
+    const read = (sel, state = '') => page.evaluate(([q, st]) => window.__states(q, st), [sel, state]);
+    const dir = 'out/work/ui/states';
+    mkdirSync(dir, { recursive: true });
+    const panel = await page.evaluate(() => {
+      const b = document.getElementById('panel').getBoundingClientRect();
+      return { x: b.left, y: b.top, width: b.width, height: b.height };
+    });
+    for (const [name, sel] of KINDS) {
+      const rest = await read(sel);
+      if (!rest) {
+        check(`drawn states, ${name}: one is in sight on Ornaments at the desktop size`, false, sel);
+        continue;
+      }
+      await page.mouse.move(rest.at[0], rest.at[1]);
+      const hover = await read(sel, ':hover');
+      if (name === 'a colour') await page.screenshot({ path: `${dir}/hover.jpg`, type: 'jpeg', quality: 92, clip: panel });
+      await page.mouse.down();
+      const pressed = await read(sel, ':active');
+      if (name === 'a tile') await page.screenshot({ path: `${dir}/pressed.jpg`, type: 'jpeg', quality: 92, clip: panel });
+      // The button comes up off the control, so nothing is chosen and the page stays as it was.
+      await page.mouse.move(width / 2, 2);
+      await page.mouse.up();
+      const after = await read(sel, '!:hover');
+      check(`drawn states, ${name}: the page took the pointer and the press`, hover.is && pressed.is && after.is, `over it after ${hover.ms} ms, pressed after ${pressed.ms} ms, left after ${after.ms} ms`);
+      const moves = name === 'a button of the foot';
+      const still = rest.box.every((n, i) => Math.abs(n - pressed.box[i]) < 0.05);
+      check(`drawn states, ${name}: the pointer over it changes what is drawn`, hover.drawn !== rest.drawn, hover.drawn === rest.drawn ? rest.drawn.slice(0, 120) : '');
+      check(`drawn states, ${name}: the press changes what is drawn`, pressed.drawn !== rest.drawn && (pressed.drawn !== hover.drawn || !still), pressed.drawn === rest.drawn ? rest.drawn.slice(0, 120) : '');
+      check(`drawn states, ${name}: the press moves no box${moves ? ' but its own by 1 px, as on the approved page' : ''}`, moves ? Math.abs(pressed.box[1] - rest.box[1]) <= 1.05 && pressed.box[2] === rest.box[2] : still, `${rest.box.join(', ')} at rest, ${pressed.box.join(', ')} pressed`);
+      check(`drawn states, ${name}: with the pointer gone it is drawn as at rest`, after.drawn === rest.drawn && rest.box.every((n, i) => Math.abs(n - after.box[i]) < 0.05), after.drawn === rest.drawn ? '' : `${after.drawn.slice(0, 100)} against ${rest.drawn.slice(0, 100)}`);
+    }
+    // Redo has nothing to do on a page just opened: it is disabled, and neither the pointer nor a press lights it.
+    const off = '#hud-tr button.ib[data-a="redo"]';
+    const isOff = await page.evaluate((q) => document.querySelector(q)?.disabled === true, off);
+    const rest = await read(off);
+    await page.mouse.move(rest.at[0], rest.at[1]);
+    const hover = await read(off, ':hover');
+    await page.mouse.down();
+    const pressed = await read(off);
+    await page.mouse.move(width / 2, 2);
+    await page.mouse.up();
+    check('drawn states, a disabled button: Redo is disabled on a page just opened, and the pointer and the press change nothing', isOff && hover.drawn === rest.drawn && pressed.drawn === rest.drawn, `${isOff ? 'disabled' : 'not disabled'}; ${rest.drawn.slice(0, 80)}`);
+    check('the page of the states check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the states check ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+if (process.argv.includes('--states')) {
+  await states();
+  finish();
 }
 if (process.argv.includes('--handoff')) {
   await handoffSeen();
