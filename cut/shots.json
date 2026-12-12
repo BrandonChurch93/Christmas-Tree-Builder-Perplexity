@@ -1078,6 +1078,9 @@
    "transition": "Dissolve from the photo",
    "look": [],
    "shows": "The title: Decorate Your Tree.",
+   "card": {
+    "subLine": "Pick a tree. Dress it. Turn the lights out."
+   },
    "ui": "",
    "light": "Soft lights drift and twinkle behind the title, and one glint runs through the words.",
    "cues": [

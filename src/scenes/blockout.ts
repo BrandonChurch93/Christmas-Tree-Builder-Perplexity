@@ -27,6 +27,8 @@ import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
+import { endCardWords, type ShotsFile } from '../film/cut';
+import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { pickAt, placeOf, type Sight } from './pointing';
 import { hiddenFor } from './walls';
@@ -832,10 +834,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       dip.quaternion.copy(camera.quaternion);
       // In the film a wall the lens stands behind is not drawn in that frame (walls.ts). Outside the film all is drawn.
       openWalls(f ? hiddenFor(roomPlan(moment.room.room), f.camera.position, f.camera.target, f.subject, moment.room.switches) : NO_WALLS);
-      // The end title stands in the plane of focus while the film shows it.
+      // The end card stands in the plane of focus, over the whole frame, while the film shows it.
       const shown = f ? f.look.card : 0;
       if (shown > 0) {
-        if (!card) card = buildEndCard(config.film.endTitle);
+        if (!card) card = buildEndCard(endCardWords(config.name, config.film, shotsFile as unknown as ShotsFile));
         if (card.mesh.parent === null) scene.add(card.mesh);
         camera.updateMatrixWorld(true);
         card.place(camera, focus, shown);

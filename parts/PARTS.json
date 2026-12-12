@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "9a305f755f029a658f71e01d63df9171b77345c83fe9a798359d72bee861e4ba",
+   "standInHash": "fcc687a54a270ef437a2774bab3293eebc0f3854eea6d68e03f28f5f4e2bd3c3",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1451,8 +1451,8 @@
    "files": [
     "src/scenes/endCard.ts"
    ],
-   "standInHash": "1aaad60f72387e07b5e026d0cdb0e650a0d16eb4af15470d365bed5d14c24d98",
-   "note": "The title is plain text on a sheet in the plane of focus, in a stand-in typeface."
+   "standInHash": "453894b733a61ef52e0c4124497923b0f682dbba364cf99a537d0e7a463937e2",
+   "note": "The card of Film Draft 02 over the whole frame in the plane of focus: dark ground, the small gold line, the title in the display face, the rule and the line under it. Not drawn yet: the soft lights behind the title, the glint through the words, the rule drawing itself in."
   },
   {
    "id": "film-loop",

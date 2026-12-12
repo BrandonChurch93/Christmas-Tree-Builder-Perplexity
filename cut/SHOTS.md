@@ -353,6 +353,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Framing: The title Decorate Your Tree centred over the tree's lights as large soft discs.
 - Focus: Nothing in the picture is sharp. The title is the sharp thing.
 - Shows: The title: Decorate Your Tree.
+- Line under the title: Pick a tree. Dress it. Turn the lights out.
 - Light: Soft lights drift and twinkle behind the title, and one glint runs through the words.
 - Cues:
   - 33.1 (soft): Title lands on the last chord, a glint runs through the words
