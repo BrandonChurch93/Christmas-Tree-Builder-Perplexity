@@ -339,8 +339,8 @@ export const FLASHES = { flare: { strength: 0.85, seconds: 0.14 }, drop: { stren
  * The lift of the bulbs in S09, as the approved draft has it (film.js line 102,
  * `st.boost = 1 + 0.2 * hit(lt, 0, 6) + 0.9 * bk` with `bk` dying at 4.5 a second from the moment the star lights):
  * `first` on the shot's first frame, dying at `firstRate` a second, and the pulse through the tree, `strength` on
- * the frame the star lights, dying at `rate`. Each dies to nothing under one step in 255 of its own strength. The
- * lift of every other shot is BOOST, the draft's sum whole.
+ * the frame the star lights, dying at `rate`. The sum is the draft's whole, no part of it dropped however small,
+ * as the lift of every other shot is (BOOST).
  */
 export const STAR_PULSE = { first: 0.2, firstRate: 6, strength: 0.9, rate: 4.5 } as const;
 
@@ -976,7 +976,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         const way = clamp01((local - (length - FLASHES.flare.seconds)) / FLASHES.flare.seconds);
         look.flash = shownFlash(FLASHES.flare.strength * way * way * way);
       }
-      look.lift = STAR_PULSE.first * decay(local, STAR_PULSE.firstRate) + STAR_PULSE.strength * decay(ageOf(1), STAR_PULSE.rate);
+      // The draft's sum whole, no part of it dropped however small (the same rule as BOOST).
+      look.lift = STAR_PULSE.first * exact.exp(-local * STAR_PULSE.firstRate) + (ageOf(1) >= 0 ? STAR_PULSE.strength * exact.exp(-ageOf(1) * STAR_PULSE.rate) : 0);
       // The star's rays and streak (STAR_RAYS): nothing until the star seats, then up in a tenth of a second.
       if (ageOf(1) >= 0) {
         look.fx.star = STAR_RAYS.strength * smooth(ageOf(1) / STAR_RAYS.rise);
