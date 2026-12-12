@@ -43,20 +43,15 @@ describe('the room plans', () => {
     }
   });
 
-  it('leaves the tree its floor: nothing that stands up comes near the trunk, and the walls are clear of the widest tree', () => {
+  it('leaves the tree its floor: every wall stands at least the clearance from the trunk', () => {
     for (const plan of Object.values(ROOM_PLANS)) {
       const [tx, tz] = plan.tree;
-      expect(tx).toBeGreaterThan(TREE_CLEARANCE);
-      expect(ROOM_SIZE.width - tx).toBeGreaterThan(TREE_CLEARANCE);
-      expect(tz).toBeGreaterThan(TREE_CLEARANCE);
-      expect(ROOM_SIZE.depth - tz).toBeGreaterThan(TREE_CLEARANCE);
-      for (const b of plan.boxes) {
-        if (b.flat || b.name === 'snowfall') continue;
-        // The nearest point of the box to the trunk, on the floor plan.
-        const nx = Math.min(Math.max(tx, b.at[0] - b.size[0] / 2), b.at[0] + b.size[0] / 2);
-        const nz = Math.min(Math.max(tz, b.at[2] - b.size[2] / 2), b.at[2] + b.size[2] / 2);
-        expect(Math.hypot(nx - tx, nz - tz), `${plan.id} ${b.name}`).toBeGreaterThanOrEqual(TREE_CLEARANCE);
-      }
+      expect(tx).toBeGreaterThanOrEqual(TREE_CLEARANCE);
+      expect(ROOM_SIZE.width - tx).toBeGreaterThanOrEqual(TREE_CLEARANCE);
+      expect(tz).toBeGreaterThanOrEqual(TREE_CLEARANCE);
+      expect(ROOM_SIZE.depth - tz).toBeGreaterThanOrEqual(TREE_CLEARANCE);
+      // The boxes that stand on the floor are held by tests/clearance.test.ts from here on: the widest base, the
+      // gifts' reach inside their bearings, and the limbs at the heights a box spans.
     }
   });
 
