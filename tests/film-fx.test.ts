@@ -171,6 +171,13 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
         expect(fx.starBurst, `frame ${f}`).toBeCloseTo(1.5 * Math.exp(-5 * tau), 12);
         expect(fx.starBurst, `frame ${f}`).toBeLessThan(1e-10);
         expect(fx.starTurn, `frame ${f}`).toBeCloseTo(0.26 + t * 0.22, 12);
+        if (code === 'S15') {
+          // S15's own three lines stand as they stood before the other shots came in: the star seated 21 s
+          // before (48 s less 27 s), its rays are 1 to the last bit, and 1.5 exp(-105) is under 1e-40.
+          expect(tau, `frame ${f}`).toBeGreaterThanOrEqual(21);
+          expect(fx.star, `frame ${f}`).toBe(1);
+          expect(fx.starBurst, `frame ${f}`).toBeLessThan(1e-40);
+        }
       } else {
         expect([fx.star, fx.starBurst, fx.starTurn], `frame ${f}`).toEqual([0, 0, 0]);
       }
