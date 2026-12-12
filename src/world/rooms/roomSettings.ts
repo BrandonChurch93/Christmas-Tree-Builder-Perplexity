@@ -89,16 +89,17 @@ export const roomSettings = {
      * depth, how round its edges are, and where along the back the throw lies (from and to). turn is how far
      * its seat is turned toward the hearth, degrees, 0 not at all; own is its own size along and across when it is
      * turned (the plan's box must hold it: at 45 degrees a 0.84 chair needs 1.19 m). */
-    armchair: { turn: 0 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
-    /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
+    armchair: { turn: 50 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
+    /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
+     * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
-    curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
+    curtain: { wide: 0.34, wideLeft: 0.56, over: 0.04, proud: [0.015, 0.04] },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
-      treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
+      treeLights: { count: 160, low: 0.48, high: 2.1, out: 0.04, watts: 60 },
       /** How much of each baked layer the room takes. */
       gain: { fire: 1.1, tree: 0.8, lamps: 0.15, window: 1.2 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
@@ -146,6 +147,9 @@ export const roomSettings = {
         /** The tree's glow, from this height on the trunk line. */
         height: 1.0,
         colour: [0.75, 0.57, 0.42] as Rgb,
+        /** How much of the tree's glow the things that are not in the baked sheets take (the chair, the books, the
+         * mantel), by a rule: 1 is the glow as it was. */
+        onThings: 3,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
@@ -185,6 +189,10 @@ export const roomSettings = {
       side: 0.035,
       board: 0.03,
       cupboard: 0.92,
+      /** The cupboard's doors (stand-ins): about how wide one is, how wide its frame is, and the knob's colour. */
+      door: 0.46,
+      rail: 0.055,
+      knob: [0.5, 0.33, 0.1] as Rgb,
       shelves: 4,
       gaps: 0.07,
       thick: [0.022, 0.05],

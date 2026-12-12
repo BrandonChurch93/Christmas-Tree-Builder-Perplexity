@@ -68,6 +68,7 @@ varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
+uniform float uTreeOnThings;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
 uniform vec3 uLampAt[2];
@@ -246,7 +247,7 @@ void main() {
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
-  lit += a * uTree * inRoom; spec += s * uTree * inRoom;
+  lit += a * uTree * inRoom * uTreeOnThings; spec += s * uTree * inRoom;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
@@ -489,6 +490,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uStoneBump: { value: set.stone.fine },
     uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
     uSheetLampTint: { value: v3(set.baked.lampTint) },
+    uTreeOnThings: { value: set.layers.tree.onThings },
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
@@ -835,13 +837,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       on('darkPaint', [o.from, o.sill + (h * i) / 6 - half, -0.075], [o.to, o.sill + (h * i) / 6 + half, -0.035]);
     }
     if (o.name === 'window') {
-      // Linen curtains on a rod, one each side, as far as the wall lets them.
+      // Drapes on a rod, one each side and down to the floor, as far as the wall lets them: the one on the side of
+      // the tree is the broader. Stand-ins: flat cloth with painted folds.
       const top = o.head + 0.2;
       const c = set.curtain;
-      const left = Math.max(0.01, o.from - c.wide);
+      const left = Math.max(0.01, o.from - c.wideLeft);
       const right = Math.min(long - 0.01, o.to + c.wide);
-      on('linen', [left, 0.04, c.proud[0]], [o.from + c.over, top, c.proud[1]]);
-      on('linen', [o.to - c.over, 0.04, c.proud[0]], [right, top, c.proud[1]]);
+      on('linen', [left, 0.015, c.proud[0]], [o.from + c.over, top, c.proud[1]]);
+      on('linen', [o.to - c.over, 0.015, c.proud[0]], [right, top, c.proud[1]]);
       on('darkPaint', [Math.max(0.01, left - 0.06), top, c.proud[0] + 0.005], [Math.min(long - 0.01, right + 0.06), top + 0.025, c.proud[1] + 0.01]);
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
@@ -866,9 +869,29 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     span(g, 'darkPaint', lo, [hi[0], hi[1], lo[2] + 0.02]);
     span(g, 'darkPaint', [lo[0], top, lo[2]], hi);
     span(g, 'darkPaint', lo, [hi[0], c.cupboard, hi[2]]);
-    const mid = (lo[0] + hi[0]) / 2;
-    span(g, 'darkPaint', [lo[0] + 0.04, lo[1] + 0.1, hi[2]], [mid - 0.005, c.cupboard - 0.06, hi[2] + 0.012]);
-    span(g, 'darkPaint', [mid + 0.005, lo[1] + 0.1, hi[2]], [hi[0] - 0.04, c.cupboard - 0.06, hi[2] + 0.012]);
+    // The cupboard's doors, stand-ins: so many across, each a slab with a raised frame round a sunk panel and a
+    // brass knob at its meeting edge.
+    const doors = Math.max(2, 2 * Math.round((hi[0] - lo[0]) / (2 * c.door)));
+    const wide = (hi[0] - lo[0] - 0.08) / doors;
+    const knobAt: number[] = [];
+    const knobNormal: number[] = [];
+    for (let i = 0; i < doors; i++) {
+      const x0 = lo[0] + 0.04 + i * wide + 0.005;
+      const x1 = lo[0] + 0.04 + (i + 1) * wide - 0.005;
+      const y0 = lo[1] + 0.1;
+      const y1 = c.cupboard - 0.06;
+      const z = hi[2];
+      span(g, 'darkPaint', [x0, y0, z], [x1, y1, z + 0.012]);
+      span(g, 'darkPaint', [x0, y0, z + 0.012], [x0 + c.rail, y1, z + 0.024]);
+      span(g, 'darkPaint', [x1 - c.rail, y0, z + 0.012], [x1, y1, z + 0.024]);
+      span(g, 'darkPaint', [x0 + c.rail, y0, z + 0.012], [x1 - c.rail, y0 + c.rail, z + 0.024]);
+      span(g, 'darkPaint', [x0 + c.rail, y1 - c.rail, z + 0.012], [x1 - c.rail, y1, z + 0.024]);
+      const kx = i % 2 === 0 ? x1 - c.rail / 2 : x0 + c.rail / 2;
+      pillow(knobAt, knobNormal, [kx - 0.014, (y0 + y1) / 2 + 0.05, z + 0.024], [kx + 0.014, (y0 + y1) / 2 + 0.078, z + 0.046], 0.012);
+    }
+    const brass: number[] = [];
+    for (let i = 0; i < knobAt.length; i += 3) brass.push(c.knob[0], c.knob[1], c.knob[2]);
+    mesh(g, 'cupboard knobs', 'book', knobAt, knobNormal, brass);
     const pitch = (top - c.cupboard) / c.shelves;
     const at: number[] = [];
     const normal: number[] = [];
