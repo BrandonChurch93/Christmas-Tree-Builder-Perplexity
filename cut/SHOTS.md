@@ -19,7 +19,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 | Shot | Bars | Frames | Kind | Room | Lens | Move |
 | --- | --- | --- | --- | --- | --- | --- |
 | S01 Needles, first light | 1.1 to 3.1 | 0 to 120 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Slider |
-| S02 The bare tree | 3.1 to 5.1 | 120 to 240 | clean | Fireside Living Room | 28 mm, f/4, 39.8 degrees | Crane |
+| S02 The bare tree | 3.1 to 5.1 | 120 to 240 | clean | Fireside Living Room | 32.6 mm, f/4, 34.5 degrees | Crane |
 | S03 Lights on | 5.1 to 7.1 | 240 to 360 | clean | Fireside Living Room | 35 mm, f/2.8, 32.3 degrees | Rising orbit |
 | S04 Bulb styles | 7.1 to 8.1 | 360 to 420 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Locked |
 | S05 Light colours | 8.1 to 9.1 | 420 to 480 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Dolly |
@@ -28,7 +28,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 | S08 Garland | 13.1 to 14.1 | 720 to 780 | clean | Fireside Living Room | 24 mm, f/4, 45.7 degrees | High spiral |
 | S09 The star | 14.1 to 15.1 | 780 to 840 | clean | Fireside Living Room | 20 mm, f/4, 53.7 degrees | Locked |
 | S10 Into the gold ball | 15.1 to 17.1 | 840 to 960 | clean | Fireside Living Room | 60 mm, f/4, 19.2 degrees | Dolly |
-| S11 The tree | 17.1 to 19.1 | 960 to 1080 | clean | Fireside Living Room | 28 mm, f/4, 39.8 degrees | Dolly |
+| S11 The tree | 17.1 to 19.1 | 960 to 1080 | clean | Fireside Living Room | 32.6 mm, f/4, 34.5 degrees | Dolly |
 | S12 Hero orbit | 19.1 to 21.1 | 1080 to 1200 | clean | Fireside Living Room | 24 mm, f/2.8, 45.7 degrees | Low orbit |
 | S13 Themes | 21.1 to 23.1 | 1200 to 1320 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Locked |
 | S14 Tree types | 23.1 to 25.1 | 1320 to 1440 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Locked |
@@ -58,7 +58,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 
 - Bars 3.1 to 5.1, frames 120 to 240 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1-bare.
 - Way in: Cut on the downbeat.
-- Lens: 28 mm at f/4 (39.8 degrees tall, lens opening 7.0 mm).
+- Lens: 32.6 mm at f/4 (34.5 degrees tall, lens opening 8.2 mm).
 - Move: Crane. Starts 0.35 m above the floor at the stand and rises to 1.35 m, tilting down as it climbs, and settles on the hero framing by 4.3.
 - Framing: Hero wide at the end: the tree fills 62 to 78 percent of the frame height and its trunk line sits between 55 and 68 percent of the frame width. The arm of the chair passes the lower left corner on the way up.
 - Focus: On the trunk at half height. Deep: the whole tree is sharp, the far wall slightly soft.
@@ -194,7 +194,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 
 - Bars 17.1 to 19.1, frames 960 to 1080 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e, S1-G.
 - Way in: Smash cut out of black on the drop.
-- Lens: 28 mm at f/4 (39.8 degrees tall, lens opening 7.0 mm).
+- Lens: 32.6 mm at f/4 (34.5 degrees tall, lens opening 8.2 mm).
 - Move: Dolly. A slow push in on the hero wide.
 - Framing: Hero wide with the whole room in frame: the tree fills 62 to 78 percent of the frame height and its trunk line sits between 55 and 68 percent of the frame width. The arm of the chair holds the lower left corner.
 - Focus: On the tree at half height. Deep.
