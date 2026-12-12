@@ -73,6 +73,12 @@ export interface FilmLook {
   card: number;
   /** Seconds since the end title began to land: the time its lights, its glint and its rule are drawn at. 0 before. */
   cardSeconds: number;
+  /**
+   * The clock the lights are drawn at, in seconds of their own motion: the film's, handed to them at the film's call
+   * (src/scenes/blockout.ts). It is the film's time, or the time the photo holds it at, but for two motions the cut
+   * times to its beats: Fade (`fadeClock`) and Chase (a climb of the band a beat, from the first frame of its shot).
+   */
+  lightClock: number;
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
@@ -88,6 +94,33 @@ export const PHOTO_FLASH_RATE = 9;
  * for a cue. The look's `flash` is the share of it that is added.
  */
 export const FLASH_COLOUR = { photo: [255, 255, 255], cue: [255, 236, 200] } as const;
+
+/**
+ * The stand-in lights' own measures, in seconds of the clock they are handed (src/world/lights/standin.ts,
+ * motionLevel): one swell of Fade, which is at its brightest where the clock is a whole number of them, and one climb
+ * of the Chase's band, which is at the bottom of the string where the clock is a whole number of them.
+ */
+export const FADE_SWELL_CLOCK = 4;
+export const CHASE_CLIMB_CLOCK = 3;
+
+/**
+ * The Fade's clock at a time of the film, in seconds of the lights' own motion. The cut asks for the swell at its
+ * brightest on the photo and on the cue before it in the photo's shot (cut/SHOTS.md, S19 and S20), so one swell lasts
+ * from that cue to the photo, a bar, and the photo is the clock's 0. Before the first swell that fits whole between
+ * the first frame of the Fade (S19) and the photo, the clock waits at that swell's start, the lights at their
+ * brightest, so no light drops on the cut into S19. Nothing here types a frame: both times are the timeline's.
+ */
+export function fadeClock(timeline: Timeline, seconds: number): number {
+  const fps = timeline.grid.fps;
+  const s20 = timeline.shots.find((x) => x.code === 'S20');
+  if (!s20 || s20.cues.length < 2) return seconds;
+  const snap = s20.cues[s20.cues.length - 1]!.frame / fps;
+  const swell = snap - s20.cues[s20.cues.length - 2]!.frame / fps;
+  if (!(swell > 0)) return seconds;
+  const from = (timeline.shots.find((x) => x.code === 'S19') ?? s20).startFrame / fps;
+  const first = snap - Math.floor((snap - from) / swell + 1e-9) * swell;
+  return (FADE_SWELL_CLOCK * (Math.min(snap, Math.max(first, seconds)) - snap)) / swell;
+}
 
 /** The Light line of S17 in the cut (cut/SHOTS.md), as far as the strand goes. */
 export const CABIN_LIGHT = 'cool white lights twinkle';
@@ -112,8 +145,11 @@ export function namedIn<T extends { id: string; name: string }>(words: string, l
   return best;
 }
 
-/** The look of one shot, `local` seconds into it. */
-export function shotLook(timeline: Timeline, shot: TimedShot, local: number, config: Pick<Config, 'catalogue' | 'defaults'>): FilmLook {
+/**
+ * The look of one shot, `local` seconds into it. `seconds` is the film's own time when the caller has it, so that the
+ * lights' clock is that very number and loses no digit; left out, it is the shot's start and `local`.
+ */
+export function shotLook(timeline: Timeline, shot: TimedShot, local: number, config: Pick<Config, 'catalogue' | 'defaults'>, seconds?: number): FilmLook {
   const cat: Catalogue = config.catalogue;
   const fps = timeline.grid.fps;
   const beat = 60 / timeline.grid.bpm;
@@ -153,6 +189,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     print: null,
     card: 0,
     cardSeconds: 0,
+    lightClock: 0,
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
   const lit = (): void => { look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -319,11 +356,14 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     default:
       break;
   }
+  // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
+  const filmNow = look.heldAt ?? seconds ?? shot.startFrame / fps + local;
+  look.lightClock = look.motion === 'fade' ? fadeClock(timeline, filmNow) : look.motion === 'chase' ? CHASE_CLIMB_CLOCK * (local / beat) : filmNow;
   return look;
 }
 
 /** The film's look at a time in seconds. The shot is the one the time's frame belongs to. */
 export function filmLookAt(timeline: Timeline, seconds: number, config: Pick<Config, 'catalogue' | 'defaults'>): FilmLook {
   const shot = shotAtFrame(timeline, frameOfTime(timeline, seconds));
-  return shotLook(timeline, shot, Math.max(0, seconds - shot.startFrame / timeline.grid.fps), config);
+  return shotLook(timeline, shot, Math.max(0, seconds - shot.startFrame / timeline.grid.fps), config, seconds);
 }

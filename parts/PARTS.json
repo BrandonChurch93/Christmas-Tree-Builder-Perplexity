@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "8e197f43d4a51c6eaf653287283a7e3fa40a31544cbd93c16c2608baa194b569",
+   "standInHash": "9d70cdcd68f7836c0364734de12dc4c00bdb3ae8e27153e072294be11369395b",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1439,8 +1439,8 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "ff9e26515b6df1550ab5dd38016cba714a3e4a8ef66c64747f99943fe1b50da7",
-   "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here."
+   "standInHash": "7c279b8e2b5564db25d0e8089c31a6b2643530803d07e8db9f862b42747e0b0b",
+   "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here. The lights' clock in the film is the film's: the look's lightClock, a value at every frame, handed to the stand-in lights at the film's call (src/scenes/blockout.ts), so the Fade is at its brightest on frames 1770, 1830 and on the photo and the Chase's band climbs once a beat in S12; the app keeps its own clock (tests/film-lightclock.test.ts). Every cue with its value's name is listed in cut/LIGHT-CUES.md."
   },
   {
    "id": "film-interface-cues",

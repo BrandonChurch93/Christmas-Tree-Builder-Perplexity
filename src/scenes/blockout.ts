@@ -459,6 +459,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The film: the lens opening of its camera, the lift of its bulbs above their steady glow, the frame drawn last and its title.
   let opening = 0;
   let bulbLift = 0;
+  // The clock the film hands the lights (its look's lightClock); null in the app, where the lights take the scene's own.
+  let lightsClock: number | null = null;
   let filmFrame: FilmFrame | null = null;
   let card: EndCard | null = null;
   let print: PhotoPrint | null = null;
@@ -503,7 +505,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     base.part?.setLevel(floor);
     stand.part?.setLevel(floor);
     gifts.part?.setLevel(floor);
-    for (const s of strands.values()) s.bulbs.setTime(time, s.motion, 1 + bulbLift);
+    for (const s of strands.values()) s.bulbs.setTime(lightsClock ?? time, s.motion, 1 + bulbLift);
   };
 
   // Builds what a moment draws. Each part is rebuilt only when what it is made from changes.
@@ -836,6 +838,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (f) {
         time = f.time;
         bulbLift = f.look.lift;
+        lightsClock = f.look.lightClock;
         view = f.view;
         lampsFrom = null;
         draw(f.moment);
@@ -853,6 +856,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       } else {
         time = t;
         bulbLift = 0;
+        lightsClock = null;
         dipMaterial.color.setHex(0x000000);
         dipMaterial.blending = THREE.NormalBlending;
         draw(momentNow());

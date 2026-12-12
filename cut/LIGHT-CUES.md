@@ -47,12 +47,18 @@ Both are the draft's own, from `film.js` line 279, which adds `rgba(255,255,255,
 
 The look's `flash` is the share of that colour that is added, and the scene adds as much light as shows the draft's value on a black ground (the gloss's rule). Whether the last drawing stands in the scene or after the grade is settled with row 53 in Phase 3; until then it stands in the scene.
 
-## Cues whose value is wrong
+## The lights' clock
 
-| Shot | Frames | Cue | Value | What is wrong |
+The lights' clock in the film is the film's. The stand-in lights are a function of the clock they are handed (`src/world/lights/standin.ts`); the app hands them its own, and the film hands them the look's `lightClock`, a value at every frame worked out from the cut's beats (`src/film/looks.ts`), at its own call in `src/scenes/blockout.ts`. It is the film's time, held from the photo on, but for two motions:
+
+| Shot | Frames | Cue | Value | What draws it today |
 | --- | --- | --- | --- | --- |
-| S19, S20 | 1770, 1830, 1890 | The Fade swell is at its brightest, and the photo is taken on the brightest moment | `motion` only | The stand-in lights take the film's bare clock: the swell is 0.3 + 0.7 x (0.5 + 0.5 cos(2 pi t / 4)), brightest at 56, 60 and 64 s and at 0.65 on these three frames (59, 61 and 63 s). The lights' clock in the film is to be the film's own value, worked out from the cut's beats. |
-| S12 | 1080 to 1140 | A band of light climbs the string every beat | `motion` only | The band climbs once in 3 s on the bare clock; the cut asks once a beat, 0.5 s. Mended by the same value. |
+| S12 | 1080 to 1140 | A band of light climbs the string every beat: at the bottom on frames 1080, 1095, 1110 and 1125, at the top a beat later | `lightClock`, with `motion` | Stand-in bulbs |
+| S19, S20 | 1710 to 1890 | The Fade swell, one a bar, at its brightest on frames 1770 and 1830 and on the photo, frame 1890 | `lightClock`, with `motion` | Stand-in bulbs |
+| S19 | 1680 to 1710 | The lights wait at their brightest until the first whole swell before the photo starts, so no light drops on the cut | `lightClock` | Stand-in bulbs |
+| S20, S21 | 1890 to 2040 | The lights stop with the photo, at their brightest | `lightClock`, `heldAt` | Stand-in bulbs |
+
+Known and not mended: the stand-in's swell goes down to 0.3 of the bulbs' glow, where the draft's (`film.js` line 60) goes 0.16 either side of 1 and eases in over 1.5 s from frame 1710; the depth is the stand-in's own and is not the film's to change.
 
 ## Cues with no value yet, and nothing drawn
 
