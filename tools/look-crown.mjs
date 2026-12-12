@@ -190,7 +190,8 @@ if (process.argv.includes('--tops')) {
         const goesOn = (y) => { let n = 0; for (let j = y; j < Math.min(H, y + 8); j += 1) if (count[j] >= 3) n += 1; return n >= 6; };
         for (let y = Y0; y < H; y += 1) {
           if (top < 0) { if (count[y] >= 3 && goesOn(y)) { top = y; bottom = y; } continue; }
-          if (count[y] >= 3) bottom = y; else if (y - bottom > H * 0.02) break;
+          // A stray row of bark on the bare trunk is not the foot going on: past a few empty rows the needles must go on.
+          if (count[y] >= 3 && (y - bottom <= 6 || goesOn(y))) bottom = y; else if (y - bottom > H * 0.02) break;
         }
         const h = bottom - top;
         const near = Math.max(2, Math.round(h * 0.03));
@@ -505,7 +506,8 @@ try {
       const goesOn = (y) => { let n = 0; for (let j = y; j < Math.min(H, y + 8); j += 1) if (count[j] >= 3) n += 1; return n >= 6; };
       for (let y = Y0; y < H; y += 1) {
         if (top < 0) { if (count[y] >= 3 && goesOn(y)) { top = y; bottom = y; } continue; }
-        if (count[y] >= 3) bottom = y; else if (y - bottom > H * 0.02) break;
+        // Nor is a stray row of bark on the bare trunk the foot going on: past a few empty rows the needles must go on.
+        if (count[y] >= 3 && (y - bottom <= 6 || goesOn(y))) bottom = y; else if (y - bottom > H * 0.02) break;
       }
       const h = bottom - top;
       const cover = (y, l, r) => { let n = 0; for (let x = l; x <= r; x += 1) if (lit(x, y)) n += 1; return n / Math.max(1, r - l + 1); };
