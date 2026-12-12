@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "22cc2eab48e8956bfa42484aae4a9b9394dc54290f42b2bc4d03c6509293e0ed",
+   "standInHash": "6f561a52c6fa24fef0cbd59b88516547849a20a8ccbd62cdb63365443d9a326e",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "4c7e8d4ca90475b68dff28aa6763b710acd0e7725f579bbaef3dca1816dc3a77",
+   "standInHash": "594282de300c9f8774564c3b0a320afb4053c404bc38cb5d5579dadb9e808620",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "4c7e8d4ca90475b68dff28aa6763b710acd0e7725f579bbaef3dca1816dc3a77",
+   "standInHash": "594282de300c9f8774564c3b0a320afb4053c404bc38cb5d5579dadb9e808620",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "4c7e8d4ca90475b68dff28aa6763b710acd0e7725f579bbaef3dca1816dc3a77",
+   "standInHash": "594282de300c9f8774564c3b0a320afb4053c404bc38cb5d5579dadb9e808620",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1402,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "4c7e8d4ca90475b68dff28aa6763b710acd0e7725f579bbaef3dca1816dc3a77",
+   "standInHash": "594282de300c9f8774564c3b0a320afb4053c404bc38cb5d5579dadb9e808620",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "22d6277d32e8c93a5f593044e14a14ddd79a49ea048feaee0331e604cd337122",
+   "standInHash": "2a2b01c92ebceb4ef9c2d1ae5812a450b97164a2432a023d7f236ba7fa8b6fea",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "07bbac9b3c0c3fd163a9807afe34730f71831096b214edf90143cc707d455a48",
+   "standInHash": "7d998f30a497948e27c51c661f3ea9b7e3807ce16a67f3b3e00d344207ba02ba",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here. The lights' clock in the film is the film's: the look's lightClock, a value at every frame, handed to the stand-in lights at the film's call (src/scenes/blockout.ts), so the Fade is at its brightest on frames 1770, 1830 and on the photo and the Chase's band climbs once a beat in S12; the app keeps its own clock (tests/film-lightclock.test.ts). Every cue with its value's name is listed in cut/LIGHT-CUES.md."
   },
   {

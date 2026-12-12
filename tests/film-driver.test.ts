@@ -4,17 +4,19 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
 import { buildTimeline } from '../src/film/timeline';
-import { createBlockout } from '../src/scenes/blockout';
+import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
-import { BULB_SHARE, STAR_FROM_TOP, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
+import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
 import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
+import { topperBox } from '../src/world/trim/standin';
 import { ROOM_SIZE, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
+import { STAR_RAYS } from '../src/film/looks';
 import { firstView } from '../src/scenes/themes';
 
 const config = raw as unknown as Config;
@@ -68,6 +70,58 @@ describe('the film on the scene', () => {
     }
     expect(driver((shot('S16').startFrame + 1) / fps).moment.tree.species).toBe('aluminum');
     expect(driver((shot('S14').endFrame - 1) / fps).moment.tree.species).toBe('aluminum');
+  });
+
+  it('draws the star\'s own light by the burst as it lights: (1 + burst) times its glow from the frame it seats to the end of S09, and as it was on every other frame', () => {
+    const b = createBlockout(config, firstView(config.catalogue, config.defaults, config.seed));
+    b.film = driver;
+    // How bright the topper is drawn: its material's colour, one number for the three channels.
+    const level = (): number | null => {
+      let found: number | null = null;
+      b.scene.traverse((o) => {
+        if (o.userData.part !== 'topper') return;
+        o.traverse((m) => {
+          const material = (m as { material?: { color?: { r: number } } }).material;
+          if (material?.color) found = material.color.r;
+        });
+      });
+      return found;
+    };
+    const s09 = shot('S09');
+    const lit = s09.cues[1]!.frame;
+    b.setTime((lit - 1) / fps);
+    expect(level()).toBeNull();
+    // The glow's own level: the star is drawn at least TOPPER_GLOW_LEVEL bright, and what hangs on the tree is never
+    // drawn over 1, so without the burst it is between the two.
+    for (let f = lit; f < s09.endFrame; f += 1) {
+      b.setTime(f / fps);
+      // The draft's burst (film.js line 71): 1.5 on the frame, dying at 5 a second.
+      const burst = 1.5 * Math.exp((-5 * (f - lit)) / fps);
+      expect(burst, `frame ${f}`).toBeGreaterThan(STAR_BURST_FLOOR);
+      expect(b.filmFrame!.look.fx.starBurst, `frame ${f}`).toBeCloseTo(burst, 12);
+      const base = level()! / (1 + burst);
+      expect(base, `frame ${f}`).toBeGreaterThanOrEqual(TOPPER_GLOW_LEVEL - 1e-12);
+      expect(base, `frame ${f}`).toBeLessThanOrEqual(1 + 1e-12);
+    }
+    // On the frame it lights the star is drawn over twice its glow: 1 + 1.5.
+    b.setTime(lit / fps);
+    expect(level()!).toBeGreaterThanOrEqual(TOPPER_GLOW_LEVEL * (1 + STAR_RAYS.burst) - 1e-12);
+    // After S09 the burst has died or is not on the timeline, and the star is drawn by its glow alone: on the first
+    // frame of every later shot that has the star, and at the film's end.
+    for (const code of ['S11', 'S12', 'S13', 'S14', 'S17', 'S19', 'S20']) {
+      b.setTime(shot(code).startFrame / fps);
+      expect(b.filmFrame!.look.fx.starBurst, code).toBeLessThan(STAR_BURST_FLOOR);
+      const at = level();
+      expect(at, code).not.toBeNull();
+      expect(at!, code).toBeGreaterThanOrEqual(TOPPER_GLOW_LEVEL);
+      expect(at!, code).toBeLessThanOrEqual(1);
+    }
+    // And in the app, with no film, the star has no burst.
+    b.film = null;
+    b.setTime(lit / fps);
+    const app = level();
+    expect(app).not.toBeNull();
+    expect(app!).toBeLessThanOrEqual(1);
   });
 
   it('is drawn by the blockout: the camera of the shot, the dark, the flash and the title', () => {
@@ -210,27 +264,28 @@ describe('the film on the scene', () => {
     expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
   });
 
-  it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the tree under it', () => {
+  it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the tree and the room under it', () => {
     const s09 = shot('S09');
     const fr = driver(s09.startFrame / fps);
     const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
     const [x, y, z] = fr.camera.position;
     expect(Math.hypot(x, z)).toBeCloseTo(tree.reach + STAR_LENS_OUTSIDE, 9);
     expect(y).toBeCloseTo(0.2, 9);
-    const star = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height, 0])!;
+    // The star's middle, as the trim part stands the topper on this tree.
+    const box = topperBox(tree, fr.design.topper, fr.design.topperSize);
+    const star = placeInFilmFrame(fr.camera, 16 / 9, [0, (box.bottom + box.top) / 2, 0])!;
     expect(star.x).toBeCloseTo(0.5, 9);
-    expect(star.y).toBeCloseTo(STAR_FROM_TOP, 6);
-    // The aim is on the trunk, and low enough that the whole crown stands in the frame under the star (the lead's
-    // ruling 5 of Dec 12, 5:01 AM MT: the star a third of the way down, so with this lens the frame no longer cuts
-    // the tree at a quarter of its height): the middle of the tree is under the middle of the frame, and the tips
-    // of the lowest branches are in the frame's lowest fifth, above its bottom edge.
+    expect(star.y).toBeCloseTo(STAR_DOWN, 6);
+    // The aim is on the trunk, and the lens is the draft's field (the lead's ruling of Dec 12, 7:27 AM MT: 28 mm,
+    // the star's middle 0.34 down, the room and the tree under it): the middle of the tree stands in the lower
+    // half of the frame, and the tips of the lowest branches are under the frame.
     expect(fr.camera.target[0]).toBe(0);
     expect(fr.camera.target[2]).toBe(0);
     const half = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height / 2, 0])!;
     expect(half.y).toBeGreaterThan(0.5);
+    expect(half.y).toBeLessThan(1);
     const low = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.lowest, 0])!;
-    expect(low.y).toBeGreaterThan(0.8);
-    expect(low.y).toBeLessThan(1);
+    expect(low.y).toBeGreaterThan(1);
   });
 
   it('starts the whip of S17 on the room: the left edge of its first frame is on the left wall, not past its front end', () => {

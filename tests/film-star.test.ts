@@ -1,14 +1,16 @@
 // S09, the star (the lead's ruling 5 of Dec 12, 5:01 AM MT): the star is the shot. From the frame it seats to the
 // shot's end it stands inside the frame, in the middle of the width and about a third of the way down, where Film
-// Draft 02 has it, on the 6 ft tree and on the 7.5 ft tree; and it is seen: the lens stands where its sight line
+// Draft 02 has it, on the 6 ft tree and on the 7.5 ft tree, through the draft's own field of view (the lead's ruling
+// of Dec 12, 7:27 AM MT: 28 mm); and it is seen: the lens stands where its sight line
 // passes over the twigs round the top of the leader, not through them. Every frame is asked of the film's own
 // driver; what is seen is worked out here from the tree's own twigs and limbs, not read off a render.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type * as THREE from 'three';
 import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
-import { STAR_FROM_TOP, STAR_LENS_BEARING, STAR_LENS_OUTSIDE, STAR_LENS_UP, placeInFilmFrame, type FilmCamera } from '../src/film/cameras';
+import { STAR_DOWN, STAR_LENS_BEARING, STAR_LENS_OUTSIDE, STAR_LENS_UP, placeInFilmFrame, type FilmCamera } from '../src/film/cameras';
 import type { ShotsFile } from '../src/film/cut';
 import { buildTimeline } from '../src/film/timeline';
 import { createFilmDriver } from '../src/scenes/filmDriver';
@@ -169,8 +171,54 @@ describe('S09, the star', () => {
           expect(q.y, `frame ${f}`).toBeGreaterThan(edge * ASPECT);
           expect(q.y, `frame ${f}`).toBeLessThan(1 - edge * ASPECT);
         }
-        // The tip of the tree stands where the camera's own number puts it.
-        expect(at([0, tree.height, 0]).y, `frame ${f}`).toBeCloseTo(STAR_FROM_TOP, 6);
+        // The star's middle stands where the camera's own number puts it, and that number is the ruling's 0.34.
+        expect(middle.y, `frame ${f}`).toBeCloseTo(STAR_DOWN, 6);
+        expect(STAR_DOWN).toBe(0.34);
+      }
+    });
+
+    it(`${heightFt} ft: the lens is 28 mm, the draft's field within two degrees, and the frame holds the tree from under three tenths of its height up`, () => {
+      // The lead's ruling of Dec 12, 7:27 AM MT: 28 mm at f/4 from the place that stands, the star's middle 0.34 of
+      // the height down. Not the 20 mm first listed (53.7 degrees tall) and not the 50 mm of the ruling of 5:58 AM
+      // (22.9): the approved frame is the draft's, whose own camera is 38 degrees tall.
+      // A frame 36 mm wide at 16 to 9 is 36 * 9 / 16 = 20.25 mm tall, so 28 mm sees 2 * atan(10.125 / 28) = 39.76
+      // degrees up and down.
+      const fov = (2 * Math.atan((36 * 9) / 16 / 2 / 28) * 180) / Math.PI;
+      expect(s09.lens.focalMm).toBe(28);
+      expect(s09.lens.fStop).toBe(4);
+      expect(first.camera.fov).toBeCloseTo(fov, 9);
+      // The draft's own number, read off its own line.
+      const line = /case 'S09': \{ c = \{[^}]*fov: ([0-9.]+) \}/.exec(readFileSync('references/drafts/film-draft-02/src/film.js', 'utf8'));
+      expect(line, "the draft's camera of S09").not.toBeNull();
+      expect(Number(line![1])).toBe(38);
+      expect(Math.abs(first.camera.fov - Number(line![1]))).toBeLessThan(2);
+      for (let f = seats; f < s09.endFrame; f += 1) {
+        const fr = driver(f / fps);
+        const y = (h: number): number => placeInFilmFrame(fr.camera, ASPECT, [0, h, 0])!.y;
+        // The star from its foot to its top, as a share of the frame's height, worked out here from the lens's
+        // place alone: a point on the trunk line h up stands atan((h - eye) / out) over the level, the lens looks
+        // up by the angle that puts the star's middle 0.34 down, and a point a degrees over the lens's own line
+        // stands tan(a) / (2 tan(fov / 2)) of the frame's height over its middle.
+        const [ex, ey, ez] = fr.camera.position;
+        const out = Math.hypot(ex, ez);
+        const half = Math.tan((fov * Math.PI) / 360);
+        const over = (h: number): number => Math.atan((h - ey) / out);
+        const up = over(mid) - Math.atan((1 - 2 * 0.34) * half);
+        const down = (h: number): number => 0.5 - Math.tan(over(h) - up) / (2 * half);
+        const tall = y(top.bottom) - y(top.top);
+        expect(tall, `frame ${f}`).toBeCloseTo(down(top.bottom) - down(top.top), 9);
+        // The stand-in's Medium star is 0.19 m: over 5 in 100 of the frame's height and under 8 at both heights
+        // (the draft's is about 11.5 by the lead's read; the star itself is the topper unit's, row 74).
+        expect(tall, `frame ${f}`).toBeGreaterThan(0.05);
+        expect(tall, `frame ${f}`).toBeLessThan(0.08);
+        // The frame holds the tree from under three tenths of its height up: the room and the tree under the star
+        // are the shot. The tree's middle stands in the lower half of the frame, and its lowest branches are
+        // under the frame.
+        expect(y(tree.height * 0.3), `frame ${f}`).toBeLessThan(1);
+        expect(y(tree.height * 0.3), `frame ${f}`).toBeCloseTo(down(tree.height * 0.3), 9);
+        expect(y(tree.height / 2), `frame ${f}`).toBeGreaterThan(0.5);
+        expect(y(tree.height / 2), `frame ${f}`).toBeLessThan(1);
+        expect(y(tree.lowest), `frame ${f}`).toBeGreaterThan(1);
       }
     });
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // npm run look:views -- [--only t1c,m1] [--tier preview] [--scale 1] [--out out/work/look/views]
+// With --only m1 (or another view that finds the first ball): --lens x,y,z --target x,y,z stands the lens at a told place.
 // Draws the fixed study views of the look unit (kit/shared/quality-bar.md, rule 51): one fixed design, the Classic
 // Red and Gold theme in the Fireside Living Room, and fixed cameras that match the framing of the approved pictures.
 // The cameras are in metres, the tree at the origin, y up. They do not follow the film's shots.
@@ -118,6 +119,10 @@ export const VIEWS = [
   // The 6 ft tree on the study's paper from the height of the app's first view, at the study's own distance.
   { id: 'tree-first', key: 'T1', size: [896, 1200], study: 'tree', camera: cam([0, 1.03, 4.35], [0, 0.856, 0], 30), note: `6 ft from 103 cm over the floor at 4.35 m, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
+  // The 6 ft tree at the same lens with every shoot drawn with its real needles, and with every one as a far shoot:
+  // what the far shoot's rule gives against the needles it stands for. Drawn only when asked for by name.
+  { id: 'tree-near', key: 'T1', size: [896, 1200], study: 'tree.near', asked: true, note: `6 ft, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'tree-far', key: 'T1', size: [896, 1200], study: 'tree.far', asked: true, note: `6 ft, every shoot a far shoot, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // The lamp's side of the 6 ft crown from near, in the tree study's lamps: the lens stands 30 degrees toward the key.
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
@@ -208,9 +213,14 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
+  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
-    const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
+    const first = await firstBallCamera(arg('look', 'fraser'));
+    const found = first.found;
+    // --lens x,y,z --target x,y,z stands the lens of these views at a told place instead of the found one (the same
+    // field and opening): one lens on two trials of the growth, so that only the tree differs between two pictures.
+    const told = arg('lens', '') && arg('target', '') ? cam(arg('lens', '').split(',').map(Number), arg('target', '').split(',').map(Number), first.camera.fov, first.camera.aperture) : null;
+    const camera = told ?? first.camera;
     // A view may ask for the lens to stand some degrees over the twig the ball hangs from: the same place over the
     // floor, the same aim and field, only higher. The twig is the hang point's height and its gap to the twig.
     const over = (c, degrees) => {

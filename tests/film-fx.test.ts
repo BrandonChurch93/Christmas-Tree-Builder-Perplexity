@@ -1,4 +1,4 @@
-// The light over the picture that no part draws yet (src/film/looks.ts, `fx`; cut/LIGHT-CUES.md): each cue's value on
+// The light over the picture that no part draws yet, but for the burst of the star's own light (src/film/looks.ts, `fx`; cut/LIGHT-CUES.md): each cue's value on
 // the timeline at every frame, as the approved Film Draft 02 has it. The numbers are read from the draft's own source
 // and the values are worked out here again from the draft's words, with the plain Math of this test.
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { BREATH, BURST, FIRE_FLARE, FOIL_MACRO, GLINTS, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -78,6 +78,14 @@ describe('the rays out of the tree on the drop (S11)', () => {
   });
 
 });
+
+/** The second the photo is taken: the draft's `SNAP`, 3 s into S20 (film.js line 262). */
+const snap = shot('S20').startFrame / fps + 3.0;
+/**
+ * The shot and the film's second the draft asks its state at, for a frame: its own, and from the photo on S20 at
+ * the photo's second, to the film's end (film.js, `tg = SNAP` in `frame`).
+ */
+const drawn = (f: number): { code: string; t: number } => (f / fps >= snap ? { code: 'S20', t: snap } : { code: lookAt(f).shot, t: f / fps });
 
 describe('the star\'s rays and its streak across the lens (S09)', () => {
   const s09 = shot('S09');
@@ -160,11 +168,11 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
         expect(fx.star, `frame ${f}`).toBeCloseTo(smooth(tau / 0.1) * 1.5, 12);
         expect(fx.starBurst, `frame ${f}`).toBeCloseTo(1.5 * Math.exp(-5 * tau), 12);
         expect(fx.starTurn, `frame ${f}`).toBeCloseTo(0.26 + t * 0.22, 12);
-      } else if (later[lookAt(f).shot]) {
+      } else if (later[drawn(f).code]) {
         // A later shot has the same rays at the draft's own strength for it: the star seated seconds before, so
         // its light is whole (smooth of more than 1 is 1) and its burst, 1.5 exp(-5 tau), is next to nothing.
-        const code = lookAt(f).shot;
-        const t = f / fps;
+        // From the photo on the draft holds its state at the photo's second (`drawn`), and the rays with it.
+        const { code, t } = drawn(f);
         const tau = t - tb(14, 3);
         expect(tau, `frame ${f}`).toBeGreaterThanOrEqual(5);
         expect(fx.star, `frame ${f}`).toBeCloseTo(later[code]!((f - shot(code).startFrame) / fps, t), 12);
@@ -349,7 +357,14 @@ describe('the colour wheel, its beam, the foil and the star in the studio (S15)'
     expect(s15.frames).toBe(2 * fps);
   });
 
-  it('have a value at every frame of the film: the draft\'s on every frame of S15, nothing on every other', () => {
+  it('have a value at every frame of the film: the draft\'s on every frame of S15 and, for the wheel\'s colour and the foil, on the aluminum tree of S14; nothing on every other', () => {
+    const s14 = shot('S14');
+    // The draft's S14 gives the aluminum tree, its fourth, the wheel's colour and a foil of 1; the cut brings that
+    // tree in on its fourth cue, 3 s into the shot, as the draft does (`i = Math.min(3, Math.floor(lt))`).
+    expect(draftCase('S14')).toContain('if (i === 3) { st.master = 0; st.wheel = wheelCol(t);');
+    expect(draftCase('S14')).toContain(`foil: i === ${ALUMINUM_SWAP.swap} ? ${ALUMINUM_SWAP.foil} : 0,`);
+    expect(s14.cues[ALUMINUM_SWAP.swap]!.do).toBe('Aluminum 1965');
+    expect(s14.cues[ALUMINUM_SWAP.swap]!.frame).toBe(s14.startFrame + 3 * fps);
     for (let f = 0; f < tl.frames; f += 1) {
       const fx = lookAt(f).fx;
       expect([...fx.wheel, fx.beamFlare, fx.wheelFlare, fx.foil].every(Number.isFinite), `frame ${f}`).toBe(true);
@@ -362,6 +377,13 @@ describe('the colour wheel, its beam, the foil and the star in the studio (S15)'
         expect(fx.beamFlare, `frame ${f}`).toBeCloseTo(1 + 0.9 * hit(lt, 0.2, 4) - 1, 12);
         expect(fx.wheelFlare, `frame ${f}`).toBe(1);
         expect(fx.foil, `frame ${f}`).toBe(1.4);
+      } else if (f >= s14.startFrame + 3 * fps && f < s14.endFrame) {
+        // The aluminum tree of S14, the draft's own sums: the wheel by the film's seconds, the foil at 1, and no
+        // beam and no glow at the wheel, which is not in the living room.
+        const wheel = wheelCol(f / fps);
+        for (const c of [0, 1, 2]) expect(fx.wheel[c], `frame ${f}, colour ${c}`).toBeCloseTo(wheel[c]!, 12);
+        expect(fx.foil, `frame ${f}`).toBe(1);
+        expect([fx.beamFlare, fx.wheelFlare], `frame ${f}`).toEqual([0, 0]);
       } else {
         // The wheel turns on through S16, the shot after (its own lines are below); it is black on every other frame.
         if (f < s16.startFrame || f >= s16.endFrame) expect(fx.wheel, `frame ${f}`).toEqual([0, 0, 0]);
@@ -506,8 +528,10 @@ describe('the flare of the fireplace through the lens (the living room)', () => 
   it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft gives it, nothing on every other', () => {
     for (let f = 0; f < tl.frames; f += 1) {
       const look = lookAt(f);
-      const sum = fire[look.shot];
-      if (sum) expect(look.fx.fire, `frame ${f}`).toBeCloseTo(sum((f - shot(look.shot).startFrame) / fps), 12);
+      // From the photo on the draft holds its state at the photo's second (`drawn`), and the flare with it.
+      const { code, t } = drawn(f);
+      const sum = fire[code];
+      if (sum) expect(look.fx.fire, `frame ${f}`).toBeCloseTo(sum(t - shot(code).startFrame / fps), 12);
       else expect(look.fx.fire, `frame ${f}`).toBe(0);
     }
   });
@@ -568,10 +592,878 @@ describe('the glints on the ornaments', () => {
   });
 });
 
+/** The draft's plan of its shots, in seconds. */
+const draftShots = (JSON.parse(readFileSync(new URL('../references/drafts/film-draft-02/shots.json', import.meta.url), 'utf8')) as { shots: { code: string; t0: number; t1: number }[] }).shots;
+/** Whether a shot of the cut starts and ends on the draft's seconds. */
+const onDraftSeconds = (code: string): boolean => {
+  const theirs = draftShots.find((x) => x.code === code)!;
+  return shot(code).startFrame / fps === theirs.t0 && shot(code).endFrame / fps === theirs.t1;
+};
+
+describe('the dust in the air and the band of firelight across the needles (S01, S02)', () => {
+  const s01 = shot('S01');
+  const s02 = shot('S02');
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    expect(draftCase('S01')).toContain(`dust: ${DUST.S01}, sweep: { u: (lt - ${SWEEP.from}) / ${SWEEP.seconds}, col: [${SWEEP.colour.join(', ')}], a: ${SWEEP.strength} } };`);
+    expect(draftCase('S02')).toContain(`st.fx = { fire: 0.9, dust: ${DUST.S02} };`);
+    expect(draft).toContain('if (fx.sweep) { const u = clamp(fx.sweep.u); band(g, lerp(-220, 1180, u), 270, 0.42, 190, fx.sweep.col, fx.sweep.a * Math.sin(Math.PI * u)); }');
+    // No other shot of the draft has dust or the band, and both shots are on the draft's seconds.
+    expect(draftCasesWith('dust')).toEqual(['S01', 'S02']);
+    expect(draftCasesWith('sweep')).toEqual(['S01']);
+    expect(Object.keys(DUST)).toEqual(['S01', 'S02']);
+    expect(onDraftSeconds('S01') && onDraftSeconds('S02')).toBe(true);
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of S01 and, for the dust, of S02; nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      if (f >= s01.startFrame && f < s01.endFrame) {
+        // The draft's own sums, word for word, at the seconds into the shot.
+        const lt = (f - s01.startFrame) / fps;
+        const u = Math.min(1, Math.max(0, (lt - 1.5) / 2.1));
+        expect(fx.dust, `frame ${f}`).toBe(1.7);
+        expect(fx.sweepAt, `frame ${f}`).toBeCloseTo(u, 12);
+        expect(fx.sweep, `frame ${f}`).toBeCloseTo(0.26 * Math.sin(Math.PI * u), 12);
+      } else {
+        expect(fx.dust, `frame ${f}`).toBe(f >= s02.startFrame && f < s02.endFrame ? 0.5 : 0);
+        expect([fx.sweep, fx.sweepAt], `frame ${f}`).toEqual([0, 0]);
+      }
+    }
+  });
+
+  it('brings the band in 1.5 s into S01, has it strongest half way over and gone 2.1 s on', () => {
+    // 1.5 s is frame 45 of the shot and 3.6 s is frame 108; half way is 2.55 s, between frames 76 and 77.
+    const at = (n: number) => lookAt(s01.startFrame + n).fx;
+    for (let n = 0; n <= 45; n += 1) expect(at(n).sweep, `frame ${n}`).toBe(0);
+    for (let n = 46; n <= 76; n += 1) expect(at(n).sweep, `frame ${n}`).toBeGreaterThan(at(n - 1).sweep);
+    expect(at(76).sweep).toBeCloseTo(at(77).sweep, 12);
+    expect(at(76).sweep).toBeGreaterThan(0.26 * 0.999);
+    for (let n = 78; n <= 108; n += 1) expect(at(n).sweep, `frame ${n}`).toBeLessThan(at(n - 1).sweep);
+    for (let n = 108; n < s01.frames; n += 1) { expect(at(n).sweep, `frame ${n}`).toBeCloseTo(0, 12); expect(at(n).sweepAt, `frame ${n}`).toBeCloseTo(1, 12); }
+  });
+});
+
+describe('the spark that leads the chase up the string (S03) and the garland down the tree (S08)', () => {
+  const s03 = shot('S03');
+  const s08 = shot('S08');
+  // The draft's own helpers, word for word (film.js line 58 and its util.js).
+  const tb = (bar: number, b = 1): number => ((bar - 1) * 4 + (b - 1)) * beat;
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const easeInOut = (x: number): number => { const u = clamp(x); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
+  const util = readFileSync(new URL('../references/drafts/film-draft-02/src/util.js', import.meta.url), 'utf8');
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    expect(draft).toContain(`if (t >= tb(5)) { st.master = 1; st.chase = t < tb(6) ? (t - tb(5)) / ${HEADS.chaseSeconds} * ${HEADS.chaseLead} : 1.2; }`);
+    expect(draft).toContain(`st.garland = t < tb(13) ? 0 : t < tb(14) ? easeInOut((t - tb(13)) / ${HEADS.garlandSeconds}) : 1;`);
+    expect(draftCase('S03')).toContain("st.fx = { head: t < tb(6) ? 'chase' : null, fire: 0.6 };");
+    expect(draftCase('S08')).toContain("st.fx = { head: 'garland', glints: 0.5 };");
+    expect(draftCasesWith('head')).toEqual(['S03', 'S08']);
+    expect(util).toContain('export const easeInOut = (u) => { u = clamp(u); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };');
+    // The draft's bars are the cut's shots: S03 from bar 5 with its second cue on bar 6, S08 from bar 13 to bar 14.
+    expect(s03.startFrame / fps).toBe(tb(5));
+    expect(s03.cues[1]!.frame / fps).toBe(tb(6));
+    expect([s08.startFrame / fps, s08.endFrame / fps]).toEqual([tb(13), tb(14)]);
+  });
+
+  it('have a value at every frame of the film: the draft\'s in S03 until the chase is at the top and on every frame of S08, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      const t = f / fps;
+      if (f >= s03.startFrame && t < tb(6)) {
+        expect(fx.head, `frame ${f}`).toBe('chase');
+        expect(fx.headAt, `frame ${f}`).toBeCloseTo(clamp(((t - tb(5)) / 2) * 1.06), 12);
+      } else if (f >= s08.startFrame && f < s08.endFrame) {
+        expect(fx.head, `frame ${f}`).toBe('garland');
+        expect(fx.headAt, `frame ${f}`).toBeCloseTo(clamp(easeInOut((t - tb(13)) / 1.85)), 12);
+      } else {
+        expect(fx.head, `frame ${f}`).toBeNull();
+        expect(fx.headAt, `frame ${f}`).toBe(0);
+      }
+    }
+  });
+
+  it('climb and come down once: the chase is at the top from 2 s over 1.06, the garland is whole 1.85 s in', () => {
+    // The chase: nothing lit on the shot's first frame; at the top from 1.887 s, which is frame 57 of the shot (1.9 s).
+    expect(lookAt(s03.startFrame).fx.headAt).toBe(0);
+    for (let n = 1; n <= 57; n += 1) expect(lookAt(s03.startFrame + n).fx.headAt, `frame ${n}`).toBeGreaterThan(lookAt(s03.startFrame + n - 1).fx.headAt);
+    expect(lookAt(s03.startFrame + 56).fx.headAt).toBeLessThan(1);
+    for (let n = 57; n < 60; n += 1) expect(lookAt(s03.startFrame + n).fx.headAt, `frame ${n}`).toBe(1);
+    // The garland: nothing drawn on the shot's first frame; whole from 1.85 s, which is frame 56 of the shot (1.867 s).
+    expect(lookAt(s08.startFrame).fx.headAt).toBe(0);
+    for (let n = 1; n <= 55; n += 1) expect(lookAt(s08.startFrame + n).fx.headAt, `frame ${n}`).toBeGreaterThan(lookAt(s08.startFrame + n - 1).fx.headAt);
+    expect(lookAt(s08.startFrame + 55).fx.headAt).toBeLessThan(1);
+    for (let n = 56; n < s08.frames; n += 1) expect(lookAt(s08.startFrame + n).fx.headAt, `frame ${n}`).toBe(1);
+  });
+});
+
+describe('the warm light that leaks into the lens (S01, S06, S10) and the streak of the riser (S10)', () => {
+  const s01 = shot('S01');
+  const s06 = shot('S06');
+  const s10 = shot('S10');
+  // The draft's own helpers, word for word (film.js line 58 and its util.js).
+  const tb = (bar: number, b = 1): number => ((bar - 1) * 4 + (b - 1)) * beat;
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+  const list = (v: readonly number[]): string => v.join(', ');
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    const { S01, S06, S10 } = LEAKS;
+    expect(draft).toContain(`const W = ${LEAKS.frame[0]}, H = ${LEAKS.frame[1]}`);
+    expect(draftCase('S01')).toContain(`leak: [[${list(S01.at)}, ${S01.radius}, [${list(S01.colour)}], ${S01.strength}]]`);
+    expect(draftCase('S06')).toContain(`const seat = hit(lt, ${S06.seatAfter.toFixed(1)}, ${S06.seatRate});`);
+    expect(draftCase('S06')).toContain(`leak: [[${list(S06.at)}, ${S06.radius}, [${list(S06.colour)}], ${S06.strength} + ${S06.seat} * seat]]`);
+    expect(draftCase('S10')).toContain(`const sk = clamp((t - tb(${RISER.fromBar})) / ${RISER.seconds}), s2 = sk * sk;`);
+    expect(draftCase('S10')).toContain(`const fl = ${1 - RISER.flicker} + ${RISER.flicker} * Math.sin(t * ${RISER.flickerRate});`);
+    expect(draftCase('S10')).toContain(`leak: [[${list(S10.at)}, ${S10.radius}, [${list(S10.colour)}], ${S10.strength} * s2 * fl]]`);
+    expect(draftCase('S10')).toContain(`streaks: [[${list(STREAK.at)}, ${STREAK.length} + ${STREAK.lengthMore} * s2, ${STREAK.thick} + ${STREAK.thickMore} * s2, [${list(STREAK.colour)}], ${STREAK.strength} * s2 * fl]]`);
+    // The last two frames before every light goes out: 2 / 30 is RISER.outSeconds, 3.5 is RISER.outAt.
+    expect(RISER.outSeconds).toBe(2 / 30);
+    expect(draftCase('S10')).toContain(`if (lt >= ${RISER.outAt} - 2 / 30 - 1e-6) { const k = clamp((lt - ${RISER.outAt} + 2 / 30 + 1e-6) / (2 / 30));`);
+    expect(draftCase('S10')).toContain('st.fx.leak[0][4] *= 1 - k; st.fx.streaks[0][5] *= 1 - k; }');
+    // No other shot of the draft has a leak or a streak, and the three shots are on the draft's seconds.
+    expect(draftCasesWith('leak')).toEqual(['S01', 'S06', 'S10']);
+    expect(draftCasesWith('streaks')).toEqual(['S10']);
+    expect(onDraftSeconds('S01') && onDraftSeconds('S06') && onDraftSeconds('S10')).toBe(true);
+    expect(s10.startFrame / fps).toBe(tb(15));
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of S01, S06 and S10, nothing on every other', () => {
+    const near = (got: readonly number[], want: number[], f: number) => want.forEach((w, i) => expect(got[i], `frame ${f}, number ${i}`).toBeCloseTo(w, 12));
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      const t = f / fps;
+      // The draft's own sums, word for word; its pixels are over a frame 960 wide and 540 high.
+      if (f >= s01.startFrame && f < s01.endFrame) {
+        near([fx.leak, ...fx.leakAt, fx.leakRadius, ...fx.leakColour], [0.27, -60 / 960, 450 / 540, 560 / 540, 1, 0.55, 0.22], f);
+        near([fx.streak, fx.streakLength, fx.streakThick], [0, 0, 0], f);
+      } else if (f >= s06.startFrame && f < s06.endFrame) {
+        const seat = hit(t - s06.startFrame / fps, 1.0, 4.5);
+        near([fx.leak, ...fx.leakAt, fx.leakRadius, ...fx.leakColour], [0.1 + 0.1 * seat, 1040 / 960, 60 / 540, 460 / 540, 1, 0.68, 0.38], f);
+        near([fx.streak, fx.streakLength, fx.streakThick], [0, 0, 0], f);
+      } else if (f >= s10.startFrame && f < s10.endFrame) {
+        const lt = t - s10.startFrame / fps;
+        const sk = clamp((t - tb(16)) / 1.5);
+        const s2 = sk * sk;
+        const fl = 0.9 + 0.1 * Math.sin(t * 31);
+        const k = lt >= 3.5 - 2 / 30 - 1e-6 ? clamp((lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)) : 0;
+        near([fx.leak, ...fx.leakAt, fx.leakRadius, ...fx.leakColour], [0.3 * s2 * fl * (1 - k), 480 / 960, 290 / 540, 820 / 540, 1, 0.8, 0.5], f);
+        near([fx.streak, fx.streakLength, fx.streakThick], [0.5 * s2 * fl * (1 - k), (300 + 760 * s2) / 960, (7 + 9 * s2) / 540], f);
+      } else {
+        expect([fx.leak, ...fx.leakAt, fx.leakRadius, ...fx.leakColour], `frame ${f}`).toEqual([0, 0, 0, 0, 0, 0, 0]);
+        expect([fx.streak, fx.streakLength, fx.streakThick], `frame ${f}`).toEqual([0, 0, 0]);
+      }
+    }
+  });
+
+  it('grow where the draft has them grow: S06\'s pool doubles as the ball seats, S10\'s floods in with the riser and is out with the lights', () => {
+    // S06: 0.1 before the seat, 1 s into the shot (frame 30 of it); 0.2 on it; back to within a hundredth of 0.1 by the end.
+    for (let n = 0; n < 30; n += 1) expect(lookAt(s06.startFrame + n).fx.leak, `frame ${n}`).toBeCloseTo(0.1, 12);
+    expect(lookAt(s06.startFrame + 30).fx.leak).toBeCloseTo(0.2, 12);
+    for (let n = 31; n < s06.frames; n += 1) expect(lookAt(s06.startFrame + n).fx.leak, `frame ${n}`).toBeLessThan(lookAt(s06.startFrame + n - 1).fx.leak);
+    expect(lookAt(s06.endFrame - 1).fx.leak).toBeLessThan(0.11);
+    // S10: nothing through bar 15 and on bar 16's first frame (frame 60 of the shot); the streak grows longer and
+    // thicker on every frame from there to 3.5 s (frame 105), at its longest 1.5 s into the bar (frame 105 itself);
+    // the light is out from frame 105 on, where every light goes out.
+    for (let n = 0; n <= 60; n += 1) expect([lookAt(s10.startFrame + n).fx.leak, lookAt(s10.startFrame + n).fx.streak], `frame ${n}`).toEqual([0, 0]);
+    expect(lookAt(s10.startFrame + 60).fx.streakLength).toBeCloseTo(300 / 960, 12);
+    for (let n = 61; n <= 105; n += 1) {
+      expect(lookAt(s10.startFrame + n).fx.streakLength, `frame ${n}`).toBeGreaterThan(lookAt(s10.startFrame + n - 1).fx.streakLength);
+      expect(lookAt(s10.startFrame + n).fx.streakThick, `frame ${n}`).toBeGreaterThan(lookAt(s10.startFrame + n - 1).fx.streakThick);
+    }
+    expect(lookAt(s10.startFrame + 105).fx.streakLength).toBeCloseTo((300 + 760) / 960, 12);
+    for (let n = 61; n <= 103; n += 1) expect(lookAt(s10.startFrame + n).fx.streak, `frame ${n}`).toBeGreaterThan(0);
+    for (let n = 105; n < s10.frames; n += 1) expect([lookAt(s10.startFrame + n).fx.leak, lookAt(s10.startFrame + n).fx.streak], `frame ${n}`).toEqual([0, 0]);
+    // The riser's bar is the cut's own second cue of S10, and the lights go out on its third.
+    expect(s10.cues[1]!.frame).toBe(s10.startFrame + 60);
+    expect(s10.cues[2]!.frame).toBe(s10.startFrame + 105);
+  });
+});
+
+describe('the glint off the glass of the red ball (S06, S19)', () => {
+  const s06 = shot('S06');
+  const s19 = shot('S19');
+  // The draft's own helper, word for word (film.js line 58).
+  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const { S06, S19 } = BALL_GLINT;
+    expect(draftCase('S06')).toContain(`const seat = hit(lt, ${LEAKS.S06.seatAfter.toFixed(1)}, ${LEAKS.S06.seatRate});`);
+    expect(draftCase('S06')).toContain(`ballGlint: { a: ${S06.strength} + ${S06.seat} * seat, r: ${S06.radius} + ${S06.radiusSeat} * seat }`);
+    expect(draftCase('S19')).toContain(`ballGlint: { a: ${S19.strength} * (1 - smooth(u / ${S19.over})), r: ${S19.radius} }`);
+    // The draft's `u` is the share of the shot that has run, and its frame is 540 px high.
+    expect(draft).toContain('const s = shotAt(t), dur = s.t1 - s.t0, lt = t - s.t0, u = lt / dur;');
+    expect(draft).toContain(`const W = ${LEAKS.frame[0]}, H = ${LEAKS.frame[1]}`);
+    // No other shot of the draft has it, and both shots are on the draft's seconds.
+    expect(draftCasesWith('ballGlint')).toEqual(['S06', 'S19']);
+    expect(onDraftSeconds('S06') && onDraftSeconds('S19')).toBe(true);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on every frame of S06 and S19, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      // The draft's own sums, word for word, by the seconds into the shot.
+      if (f >= s06.startFrame && f < s06.endFrame) {
+        const seat = hit((f - s06.startFrame) / fps, 1.0, 4.5);
+        expect(fx.ballGlint, `frame ${f}`).toBeCloseTo(0.3 + 0.9 * seat, 12);
+        expect(fx.ballGlintRadius, `frame ${f}`).toBeCloseTo((20 + 46 * seat) / 540, 12);
+      } else if (f >= s19.startFrame && f < s19.endFrame) {
+        const u = (f - s19.startFrame) / fps / ((s19.endFrame - s19.startFrame) / fps);
+        expect(fx.ballGlint, `frame ${f}`).toBeCloseTo(0.45 * (1 - smoothstep(u / 0.45)), 12);
+        expect(fx.ballGlintRadius, `frame ${f}`).toBeCloseTo(30 / 540, 12);
+      } else {
+        expect([fx.ballGlint, fx.ballGlintRadius], `frame ${f}`).toEqual([0, 0]);
+      }
+    }
+  });
+
+  it('flares as the ball seats in S06 and dies away as the lens pulls back in S19', () => {
+    // S06: 0.3 and 20 px before the seat, 1 s into the shot (frame 30 of it); 1.2 and 66 px on it; then down on every frame.
+    for (let n = 0; n < 30; n += 1) expect(lookAt(s06.startFrame + n).fx.ballGlint, `frame ${n}`).toBeCloseTo(0.3, 12);
+    expect(lookAt(s06.startFrame + 30).fx.ballGlint).toBeCloseTo(1.2, 12);
+    expect(lookAt(s06.startFrame + 30).fx.ballGlintRadius).toBeCloseTo(66 / 540, 12);
+    for (let n = 31; n < s06.frames; n += 1) expect(lookAt(s06.startFrame + n).fx.ballGlint, `frame ${n}`).toBeLessThan(lookAt(s06.startFrame + n - 1).fx.ballGlint);
+    // The seat is the cut's own second cue of S06.
+    expect(s06.cues[1]!.frame).toBe(s06.startFrame + 30);
+    // S19 is 4 s long, so 0.45 of it is 1.8 s, frame 54 of the shot: 0.45 on its first frame, down on every frame to there, nothing after.
+    expect(s19.frames / fps).toBe(4);
+    expect(lookAt(s19.startFrame).fx.ballGlint).toBe(0.45);
+    for (let n = 1; n <= 54; n += 1) expect(lookAt(s19.startFrame + n).fx.ballGlint, `frame ${n}`).toBeLessThan(lookAt(s19.startFrame + n - 1).fx.ballGlint);
+    for (let n = 54; n < s19.frames; n += 1) expect(lookAt(s19.startFrame + n).fx.ballGlint, `frame ${n}`).toBeCloseTo(0, 12);
+  });
+});
+
+describe('the star of light on each bulb as its cut lands (S04)', () => {
+  const s04 = shot('S04');
+  const list = (v: readonly number[]): string => v.join(', ');
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const { every, rate, colours, radii } = BULB_STAR;
+    expect(draftCase('S04')).toContain(`const i = Math.min(3, Math.floor(lt / ${every})), k = (lt - i * ${every}) / ${every},`);
+    // The draft's `k` is the share of the half second that has run, so `k * 0.5` is the seconds since the bulb's cut.
+    expect(draftCase('S04')).toContain(`bulbStar: { a: Math.exp(-k * ${every} * ${rate}), col: [${colours.map((c) => `[${list(c)}]`).join(', ')}][i], r: [${list(radii)}][i] }`);
+    expect(draftCasesWith('bulbStar')).toEqual(['S04']);
+    expect(onDraftSeconds('S04')).toBe(true);
+    // Four bulbs, a half second each, fill the shot, and each is one of the cut's own cues.
+    expect(s04.frames / fps).toBe(4 * every);
+    expect(s04.cues.map((c) => (c.frame - s04.startFrame) / fps)).toEqual([0, 0.5, 1, 1.5]);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on every frame of S04, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      if (f >= s04.startFrame && f < s04.endFrame) {
+        // The draft's own sums, word for word, by the seconds into the shot; its frame is 540 px high.
+        const lt = (f - s04.startFrame) / fps;
+        const i = Math.min(3, Math.floor(lt / 0.5));
+        const k = (lt - i * 0.5) / 0.5;
+        expect(fx.bulbStar, `frame ${f}`).toBeCloseTo(Math.exp(-k * 0.5 * 7), 12);
+        expect(fx.bulbStarRadius, `frame ${f}`).toBeCloseTo([70, 120, 110, 120][i]! / 540, 12);
+        expect(fx.bulbStarColour, `frame ${f}`).toEqual([[1, 0.8, 0.5], [1, 0.3, 0.2], [1, 0.84, 0.56], [1, 0.66, 0.26]][i]);
+      } else {
+        expect([fx.bulbStar, fx.bulbStarRadius, ...fx.bulbStarColour], `frame ${f}`).toEqual([0, 0, 0, 0, 0]);
+      }
+    }
+  });
+
+  it('is whole on each bulb\'s cut and dies away until the next', () => {
+    // A half second is 15 frames: whole on frames 0, 15, 30 and 45 of the shot, down on each of the 14 frames after.
+    for (let bulb = 0; bulb < 4; bulb += 1) {
+      expect(lookAt(s04.startFrame + bulb * 15).fx.bulbStar, `bulb ${bulb}`).toBe(1);
+      for (let n = 1; n < 15; n += 1) {
+        expect(lookAt(s04.startFrame + bulb * 15 + n).fx.bulbStar, `bulb ${bulb}, frame ${n}`).toBeLessThan(lookAt(s04.startFrame + bulb * 15 + n - 1).fx.bulbStar);
+      }
+    }
+  });
+});
+
+describe('the flare of the cabin\'s stove through the lens (S17)', () => {
+  const s17 = shot('S17');
+
+  it('has the approved draft\'s own number, read from its source', () => {
+    expect(draftCase('S17')).toContain(`st.fx = { star: 1 + 0.6 * kk, stove: ${STOVE.S17}, glints: 0.6 };`);
+    expect(draftCasesWith('stove')).toEqual(['S17']);
+    expect(Object.keys(STOVE)).toEqual(['S17']);
+    expect(onDraftSeconds('S17')).toBe(true);
+    // The draft draws it only in the cabin, which is where S17 of the cut is set.
+    expect(draft).toContain("if (fx.stove && st.room === 'cabin')");
+    expect(s17.room).toBe(config.catalogue.rooms.find((r) => r.name === 'Blue Hour Cabin')!.id);
+  });
+
+  it('has a value at every frame of the film: 0.8 on every frame of S17, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      expect(lookAt(f).fx.stove, `frame ${f}`).toBe(f >= s17.startFrame && f < s17.endFrame ? 0.8 : 0);
+    }
+  });
+});
+
+describe('the sparkle of the snow as each level lands (S18)', () => {
+  const s18 = shot('S18');
+  // The draft's own helpers, word for word (film.js line 58 and its util.js).
+  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+  const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const { every, dusting, heavy, ease, burstRate, rate, hushRate, hushAfter } = SNOW_SPARKLE;
+    const two = (2 * every).toFixed(1);
+    expect(draftCase('S18')).toContain(`const lv = lt < ${every} ? 0 : lt < ${two} ? ${dusting} * smooth((lt - ${every}) / ${ease}) : lerp(${dusting}, ${heavy}, smooth((lt - ${two}) / ${ease}));`);
+    expect(draftCase('S18')).toContain(`snow: { level: lv, burst: hit(lt, ${every}, ${burstRate}) + hit(lt, ${two}, ${burstRate}), rate: lt < ${hushAfter} ? ${rate} : ${hushRate} }`);
+    expect(draftCasesWith('snow')).toEqual(['S18']);
+    expect(onDraftSeconds('S18')).toBe(true);
+    // The dusting, the heavy snow and the hush are the cut's own second, third and fourth cues.
+    expect(s18.cues.map((c) => (c.frame - s18.startFrame) / fps)).toEqual([0, every, 2 * every, hushAfter]);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on every frame of S18, nothing on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const fx = lookAt(f).fx;
+      if (f >= s18.startFrame && f < s18.endFrame) {
+        // The draft's own sums, word for word, by the seconds into the shot.
+        const lt = (f - s18.startFrame) / fps;
+        const lv = lt < 0.5 ? 0 : lt < 1.0 ? 0.45 * smoothstep((lt - 0.5) / 0.1) : lerp(0.45, 1, smoothstep((lt - 1.0) / 0.1));
+        expect(fx.snowLevel, `frame ${f}`).toBeCloseTo(lv, 12);
+        expect(fx.snowBurst, `frame ${f}`).toBeCloseTo(hit(lt, 0.5, 5) + hit(lt, 1.0, 5), 12);
+        expect(fx.snowRate, `frame ${f}`).toBe(lt < 1.5 ? 1 : 0.3);
+      } else {
+        expect([fx.snowLevel, fx.snowBurst, fx.snowRate], `frame ${f}`).toEqual([0, 0, 0]);
+      }
+    }
+  });
+
+  it('lands the dusting and the heavy snow on their cuts, each with a burst, and slows for the hush', () => {
+    const at = (n: number) => lookAt(s18.startFrame + n).fx;
+    // Bare for the first half second (frames 0 to 14 of the shot), and still bare on the dusting's own cut, frame 15.
+    for (let n = 0; n <= 15; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBe(0);
+    for (let n = 0; n < 15; n += 1) expect(at(n).snowBurst, `frame ${n}`).toBe(0);
+    // The dusting is down a tenth of a second on, 3 frames, and holds to the heavy snow's cut, frame 30.
+    for (let n = 18; n <= 30; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBeCloseTo(0.45, 12);
+    // The heavy snow is down 3 frames on and holds to the shot's end.
+    for (let n = 33; n < s18.frames; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBeCloseTo(1, 12);
+    // The bursts: 1 on frame 15; on frame 30 the first has died for half a second at rate 5, and the second is 1.
+    expect(at(15).snowBurst).toBeCloseTo(1, 12);
+    expect(at(30).snowBurst).toBeCloseTo(1 + Math.exp(-0.5 * 5), 12);
+    for (let n = 31; n < s18.frames; n += 1) expect(at(n).snowBurst, `frame ${n}`).toBeLessThan(at(n - 1).snowBurst);
+    // The hush: the shimmer slows on the last beat, 1.5 s in, frame 45.
+    expect(at(44).snowRate).toBe(1);
+    expect(at(45).snowRate).toBe(0.3);
+  });
+});
+
+describe('the light over the picture, from the photo on', () => {
+  const s20 = shot('S20');
+  const s21 = shot('S21');
+  const photo = s20.cues[s20.cues.length - 1]!.frame;
+
+  it('is held where the approved draft holds it: its state is asked at the photo\'s second to the film\'s end', () => {
+    expect(draft).toContain('const thumbs = {}; const S20 = byCode.S20, SNAP = S20.t0 + 3.0;');
+    expect(draft).toContain("if (s.code === 'S20' && t >= SNAP) { tg = SNAP; photo = t - SNAP; }");
+    expect(draft).toContain("if (s.code === 'S21') { tg = SNAP; photo = 2;");
+    expect(draft).toContain('const st = state(tg), needGL = card < 1;');
+    expect(draft).toContain('drawFx(pctx, st, tg);');
+    // The draft's photo is the cut's: the last cue of S20, 3 s into the shot, and S21 is the film's last shot.
+    expect(onDraftSeconds('S20') && onDraftSeconds('S21')).toBe(true);
+    expect(photo / fps).toBe(snap);
+    expect(s21.startFrame).toBe(s20.endFrame);
+    expect(s21.endFrame).toBe(tl.frames);
+  });
+
+  it('has, on every frame from the photo to the film\'s end, the values of the photo\'s own frame', () => {
+    const held = lookAt(photo).fx;
+    // The photo's frame is not empty: the star's rays and the fire's flare stand on it, at the draft's strengths
+    // for S20 (1.5 times the breath, which is at its fullest, 1.16, on the photo; and 1.3).
+    expect(held.star).toBeCloseTo(1.5 * 1.16, 3);
+    expect(held.fire).toBe(1.3);
+    for (let f = photo; f < tl.frames; f += 1) {
+      expect(lookAt(f).heldAt, `frame ${f}`).toBe(snap);
+      expect(lookAt(f).fx, `frame ${f}`).toEqual(held);
+      expect(lookAt(f).roomLight, `frame ${f}`).toEqual(lookAt(photo).roomLight);
+    }
+    // Before the photo the light still runs: the star's rays turn on from frame to frame.
+    for (let f = s20.startFrame + 1; f <= photo; f += 1) expect(lookAt(f).fx.starTurn, `frame ${f}`).toBeGreaterThan(lookAt(f - 1).fx.starTurn);
+  });
+});
+
+/** The shots of the draft that set a word of its state, as `shaft` in `st.shaft = `. */
+const draftCasesSetting = (word: string): string[] =>
+  [...draft.matchAll(/case '(S\d\d)':/g)].map((m) => m[1]!).filter((code) => draftCase(code).includes(`st.${word} = `));
+
+describe('the shafts of light through the window, shot by shot', () => {
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+  // The draft's own sums, word for word, by the seconds into the shot.
+  const shaft: Record<string, (lt: number) => number> = {
+    S02: () => 1.3,
+    S10: (lt) => (lt >= 3.5 - 2 / 30 - 1e-6 ? 1 - clamp((lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)) : 1),
+    S11: () => 1.2,
+    S12: () => 1.2,
+    S17: () => 1.4,
+    S18: () => 1.3,
+    S19: (lt) => { const lamp = 1 - 0.97 * smoothstep(lt / 1.3), D = 1 - lamp; return lerp(1.1, 1.6, D); },
+    S20: () => 1.6,
+  };
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    const by = SHAFTS.by;
+    for (const code of ['S02', 'S11', 'S12', 'S17', 'S18', 'S20'] as const) expect(draftCase(code), code).toContain(`st.shaft = ${by[code]};`);
+    expect(Object.keys(by)).toEqual(['S02', 'S11', 'S12', 'S17', 'S18', 'S20']);
+    expect(draftCase('S19')).toContain(`st.shaft = lerp(${SHAFTS.s19From}, ${SHAFTS.s19To}, D);`);
+    expect(draftCase('S19')).toContain('st.lamp = 1 - 0.97 * smooth(lt / 1.3);');
+    expect(draftCase('S19')).toContain('const D = 1 - st.lamp,');
+    // S10: out with every light over the last two frames before 3.5 s, by the same `k` as the leak and the streak.
+    expect(draftCase('S10')).toContain('if (lt >= 3.5 - 2 / 30 - 1e-6) { const k = clamp((lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30));');
+    expect(draftCase('S10')).toContain('st.shaft = 1 - k;');
+    // No other shot of the draft sets them, they stand at 1 where none does, and they are the room's own light.
+    expect(draftCasesSetting('shaft')).toEqual(Object.keys(shaft));
+    expect(draft).toContain('spill: 1, fireK: 1, shaft: 1,');
+    expect(draft).toContain('fireK: st.fireK, shaft: st.shaft, aura: st.aura');
+    for (const code of Object.keys(shaft)) expect(onDraftSeconds(code), code).toBe(true);
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of the shots the draft sets them in, held from the photo on, 1 on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      // From the photo on the draft holds its state at the photo's second (`drawn`), and the shafts with it.
+      const { code, t } = drawn(f);
+      const sum = shaft[code];
+      if (sum) expect(lookAt(f).roomLight.shafts, `frame ${f}`).toBeCloseTo(sum(t - shot(code).startFrame / fps), 12);
+      else expect(lookAt(f).roomLight.shafts, `frame ${f}`).toBe(1);
+    }
+  });
+
+  it('rise as the lamps go down in S19, and are out for the beat of black at the end of S10', () => {
+    const s10 = shot('S10');
+    const s19 = shot('S19');
+    // S10: whole to frame 103 of the shot (3.433 s, where the draft's k is next to nothing), out from frame 105 (3.5 s) to its end.
+    for (let n = 0; n < 103; n += 1) expect(lookAt(s10.startFrame + n).roomLight.shafts, `frame ${n}`).toBe(1);
+    expect(lookAt(s10.startFrame + 103).roomLight.shafts).toBeGreaterThan(0.9999);
+    expect(lookAt(s10.startFrame + 104).roomLight.shafts).toBeCloseTo(0.5, 4);
+    for (let n = 105; n < s10.frames; n += 1) expect(lookAt(s10.startFrame + n).roomLight.shafts, `frame ${n}`).toBe(0);
+    // S19: 1.1 as the shot opens; the lamps are down 1.3 s in, frame 39 of the shot, and there the shafts hold
+    // 1.1 and 0.5 times 0.97, which is 1.585.
+    expect(lookAt(s19.startFrame).roomLight.shafts).toBe(1.1);
+    for (let n = 1; n <= 39; n += 1) expect(lookAt(s19.startFrame + n).roomLight.shafts, `frame ${n}`).toBeGreaterThan(lookAt(s19.startFrame + n - 1).roomLight.shafts);
+    for (let n = 39; n < s19.frames; n += 1) expect(lookAt(s19.startFrame + n).roomLight.shafts, `frame ${n}`).toBeCloseTo(1.585, 12);
+    // From the photo on, S20's 1.6 to the film's last frame.
+    expect(lookAt(tl.frames - 1).roomLight.shafts).toBe(1.6);
+  });
+});
+
+describe('how hard the tree\'s light lands on the room, shot by shot', () => {
+  // The draft's own helpers, word for word (film.js line 54, 58 and 60, and its util.js).
+  const tb = (bar: number, b = 1): number => ((bar - 1) * 4 + (b - 1)) * beat;
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+  const breath = (t: number): number => 1 + 0.16 * Math.cos((Math.PI * 2 * (t - tb(30, 3))) / 2) * smoothstep((t - tb(29, 3)) / 1.5);
+  const T11 = tb(11);
+  const T12 = tb(12);
+  // The draft's own sums, word for word, by the seconds into the shot and the film's seconds.
+  const spill: Record<string, (lt: number, t: number) => number> = {
+    S03: (_lt, t) => { const k61 = hit(t, tb(6), 4.5); return 1.15 + 1.0 * k61; },
+    S05: (lt) => { const i = Math.min(3, Math.floor(lt / 0.5)), k = lt - i * 0.5, kk = Math.exp(-k * 7); return 1.3 + 0.8 * kk; },
+    S07: (_lt, t) => {
+      const pi = t < T12 ? Math.floor((t - T11) / 0.25) : 8 + Math.floor((t - T12) / 0.125), last = t < T12 ? T11 + pi * 0.25 : T12 + (pi - 8) * 0.125;
+      const kk = Math.exp(-(t - last) * (t < T12 ? 9 : 14));
+      return 1.1 + 0.45 * kk;
+    },
+    S08: (lt) => { const kk = hit(lt, 0, 6) + hit(lt, 1.0, 6); return 1.1 + 0.4 * kk; },
+    S09: (_lt, t) => { const tau = t - tb(14, 3), bk = tau < 0 ? 0 : Math.exp(-tau * 4.5); return 1.1 + 1.1 * bk; },
+    S10: (_lt, t) => { const sk = clamp((t - tb(16)) / 1.5), s2 = sk * sk; return 1.1 + 0.9 * s2; },
+    S11: (lt) => { const bi = Math.floor(lt / beat + 1e-6), pu = bi === 0 ? 0 : (bi % 2 === 0 ? 0.55 : 0.26) * Math.exp(-(lt - bi * beat) * 7), d0 = Math.exp(-lt * 3.5); return 1.25 + 1.7 * d0 + 1.4 * pu; },
+    S12: (lt) => { const pk = Math.exp(-((lt / beat + 1e-6) % 1) * beat * 7); return 1.3 + 0.6 * pk; },
+    S13: (lt) => { const i = Math.min(3, Math.floor(lt)), k = lt - i, kk = Math.exp(-k * 6); return 1.3 + 1.0 * kk; },
+    S14: (lt) => { const i = Math.min(3, Math.floor(lt)), k = lt - i, kk = i > 0 && i < 3 ? hit(k, 0.5, 6) : 0; return 1.3 + 0.8 * kk; },
+    S17: (lt) => { const kk = hit(lt, 0.2, 4); return 1.5 + 0.8 * kk; },
+    S19: (lt, t) => { const lamp = 1 - 0.97 * smoothstep(lt / 1.3), D = 1 - lamp, br = breath(t); return lerp(1.1, 1.45, D) * br; },
+    S20: (_lt, t) => { const br = breath(t); return 1.45 * br; },
+  };
+
+  it('has the approved draft\'s own numbers, read from its source', () => {
+    const P = SPILL;
+    // Each shot's own line of `st.spill`, with the program's numbers in it.
+    expect(draftCase('S03')).toContain(`st.spill = ${P.S03.base} + ${P.S03.more.toFixed(1)} * k61;`);
+    expect(draftCase('S05')).toContain(`st.spill = ${P.S05.base} + ${P.S05.more} * kk;`);
+    expect(draftCase('S07')).toContain(`st.spill = ${P.S07.base} + ${P.S07.more} * kk;`);
+    expect(draftCase('S08')).toContain(`st.spill = ${P.S08.base} + ${P.S08.more} * kk;`);
+    expect(draftCase('S09')).toContain(`st.spill = ${P.S09.base} + ${P.S09.more} * bk;`);
+    expect(draftCase('S10')).toContain(`st.spill = ${P.S10.base} + ${P.S10.more} * s2;`);
+    expect(draftCase('S11')).toContain(`st.spill = ${P.S11.base} + ${P.S11.drop} * d0 + ${P.S11.pulse} * pu;`);
+    expect(draftCase('S12')).toContain(`st.spill = ${P.S12.base} + ${P.S12.more} * pk;`);
+    expect(draftCase('S13')).toContain(`st.spill = ${P.S13.base} + ${P.S13.more.toFixed(1)} * kk;`);
+    expect(draftCase('S14')).toContain(`st.spill = ${P.S14.base} + ${P.S14.more} * kk;`);
+    expect(draftCase('S17')).toContain(`st.spill = ${P.S17.base} + ${P.S17.more} * kk;`);
+    expect(draftCase('S19')).toContain(`st.spill = lerp(${P.S19.from}, ${P.S19.to}, D) * br;`);
+    expect(draftCase('S20')).toContain(`st.spill = ${P.S20.base} * br;`);
+    // The pulse each of those lines names, with the program's rate and place in it.
+    expect(draftCase('S03')).toContain(`const k61 = hit(t, tb(${P.S03.bar}), ${P.S03.rate}),`);
+    expect(draftCase('S05')).toContain(`const i = Math.min(3, Math.floor(lt / ${P.S05.every})), k = lt - i * ${P.S05.every},`);
+    expect(draftCase('S05')).toContain(`kk = Math.exp(-k * ${P.S05.rate});`);
+    expect(draft).toContain(`const T11 = tb(11), T12 = tb(${P.S07.fastBar}),`);
+    expect(draftCase('S07')).toContain(`const pi = t < T12 ? Math.floor((t - T11) / ${P.S07.every}) : 8 + Math.floor((t - T12) / ${P.S07.everyFast}), last = t < T12 ? T11 + pi * ${P.S07.every} : T12 + (pi - 8) * ${P.S07.everyFast};`);
+    expect(draftCase('S07')).toContain(`const kk = Math.exp(-(t - last) * (t < T12 ? ${P.S07.rate} : ${P.S07.rateFast}));`);
+    expect(shot('S07').startFrame / fps).toBe(T11);
+    expect(draftCase('S08')).toContain(`const kk = hit(lt, 0, ${P.S08.rate}) + hit(lt, ${P.S08.second.toFixed(1)}, ${P.S08.rate});`);
+    expect(draftCase('S09')).toContain(`const tau = t - tb(${P.S09.bar}, ${P.S09.beat});`);
+    expect(draftCase('S09')).toContain(`const bk = tau < 0 ? 0 : Math.exp(-tau * ${P.S09.rate});`);
+    expect(draftCase('S10')).toContain('const sk = clamp((t - tb(16)) / 1.5), s2 = sk * sk;');
+    expect(draftCase('S11')).toContain('const bi = Math.floor(lt / BEAT + 1e-6), pu = bi === 0 ? 0 : (bi % 2 === 0 ? 0.55 : 0.26) * Math.exp(-(lt - bi * BEAT) * 7),');
+    expect(draftCase('S11')).toContain(`d0 = Math.exp(-lt * ${P.S11.dropRate});`);
+    expect(draftCase('S12')).toContain(`pk = Math.exp(-((lt / BEAT + 1e-6) % 1) * BEAT * ${P.S12.rate});`);
+    expect(draftCase('S13')).toContain('const i = Math.min(3, Math.floor(lt)), k = lt - i,');
+    expect(draftCase('S13')).toContain(`kk = Math.exp(-k * ${P.S13.rate});`);
+    expect(draftCase('S14')).toContain('const i = Math.min(3, Math.floor(lt));');
+    expect(draftCase('S14')).toContain(`const k = lt - i, kk = i > 0 && i < 3 ? hit(k, ${P.S14.after}, ${P.S14.rate}) : 0;`);
+    expect(draftCase('S17')).toContain(`const kk = hit(lt, ${P.S17.after}, ${P.S17.rate});`);
+    expect(draftCase('S19')).toContain('const D = 1 - st.lamp, br = breath(t);');
+    expect(draftCase('S20')).toContain('const br = breath(t);');
+    expect(draft).toContain('const breath = (t) => 1 + 0.16 * Math.cos(TAU * (t - tb(30, 3)) / 2) * smooth((t - tb(29, 3)) / 1.5);');
+    // No other shot of the draft sets it, it stands at 1 where none does, and the program's table has these shots and no other.
+    expect(draftCasesSetting('spill')).toEqual(Object.keys(spill));
+    expect(Object.keys(P)).toEqual(Object.keys(spill));
+    expect(draft).toContain('glowK: 1, spill: 1, fireK: 1,');
+    // The draft lands it on its room with its bulbs' boost; that product is the drawing's and is not on the timeline.
+    expect(draft).toContain('spill: st.spill * (0.7 + 0.3 * st.boost),');
+    for (const code of Object.keys(spill)) expect(onDraftSeconds(code), code).toBe(true);
+  });
+
+  it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, 1 on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      // From the photo on the draft holds its state at the photo's second (`drawn`), and the spill with it.
+      const { code, t } = drawn(f);
+      const sum = spill[code];
+      if (sum) expect(lookAt(f).roomLight.spill, `frame ${f}`).toBeCloseTo(sum(t - shot(code).startFrame / fps, t), 12);
+      else expect(lookAt(f).roomLight.spill, `frame ${f}`).toBe(1);
+    }
+  });
+
+  it('pulses where the cut\'s cues are: every bulb on in S03, each colour of S05, the star of S09, the drop of S11', () => {
+    const at = (f: number): number => lookAt(f).roomLight.spill;
+    const s03 = shot('S03');
+    const s05 = shot('S05');
+    const s09 = shot('S09');
+    const s11 = shot('S11');
+    // S03: 1.15 while the chase climbs, 2.15 on the frame every bulb is on (the second cue), dying from there.
+    for (let f = s03.startFrame; f < s03.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(1.15);
+    expect(at(s03.cues[1]!.frame)).toBeCloseTo(2.15, 12);
+    for (let f = s03.cues[1]!.frame + 1; f < s03.endFrame; f += 1) expect(at(f), `frame ${f}`).toBeLessThan(at(f - 1));
+    // S05: 2.1 on each colour's own cue, a half second apart.
+    expect(s05.cues.length).toBe(4);
+    for (const c of s05.cues) expect(at(c.frame), `frame ${c.frame}`).toBeCloseTo(1.3 + 0.8, 12);
+    // S09: 1.1 until the star lights on the second cue, 2.2 on that frame.
+    for (let f = s09.startFrame; f < s09.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(1.1);
+    expect(at(s09.cues[1]!.frame)).toBeCloseTo(2.2, 12);
+    // S11: 1.25 and 1.7 on the drop, the film's strongest; nowhere else is it as strong.
+    expect(at(s11.startFrame)).toBeCloseTo(2.95, 12);
+    for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(2.95);
+  });
+});
+
+describe('the soft discs of the close-ups: no value of the draft\'s, and the reason in the cue list', () => {
+  // The draft's own numbers for its blur, shot by shot, and the cut's lens beside them, as cut/LIGHT-CUES.md has them.
+  const blur: Record<string, { dof: string; aperture: string | null; row: string[]; focalMm: number; fStop: number; opening: string }> = {
+    S01: { dof: '{ div: 8, spread: 1.6 }', aperture: null, row: ['div 8, spread 1.6', 'aperture not set (0)'], focalMm: 100, fStop: 2.8, opening: '35.7 mm' },
+    S04: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = d;', row: ['div 8, spread 1.5', 'aperture 0.03'], focalMm: 100, fStop: 2.8, opening: '35.7 mm' },
+    S06: { dof: '{ div: 8, spread: 1.4 }', aperture: 'st.aperture = 0.032; st.focus = d;', row: ['div 8, spread 1.4', 'aperture 0.032'], focalMm: 85, fStop: 2.8, opening: '30.4 mm' },
+    S10: { dof: '{ div: 4, spread: 1.6 }', aperture: 'st.aperture = 0.03; st.focus = d;', row: ['div 4, spread 1.6', 'aperture 0.03'], focalMm: 60, fStop: 4, opening: '15 mm' },
+    S16: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = 0.17;', row: ['div 8, spread 1.5', 'aperture 0.03', 'focus 17 cm'], focalMm: 100, fStop: 2.8, opening: '35.7 mm' },
+    S18: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = 0.2;', row: ['div 8, spread 1.5', 'aperture 0.03', 'focus 20 cm'], focalMm: 100, fStop: 4, opening: '25 mm' },
+  };
+  const list = readFileSync(new URL('../cut/LIGHT-CUES.md', import.meta.url), 'utf8');
+  const section = list.slice(list.indexOf('## Cues with no value of the draft\'s on the timeline, and the reason'));
+  const rowOf = (code: string): string => section.split('\n').find((l) => l.startsWith(`| ${code} |`)) ?? '';
+
+  it('the draft blurs these six shots and no other, with the numbers the list gives', () => {
+    expect(draftCasesSetting('dof')).toEqual(Object.keys(blur));
+    for (const [code, b] of Object.entries(blur)) {
+      expect(draftCase(code), code).toContain(`st.dof = ${b.dof};`);
+      if (b.aperture) expect(draftCase(code), code).toContain(b.aperture);
+      else expect(draftCase(code), code).not.toContain('st.aperture');
+      for (const words of b.row) expect(rowOf(code), code).toContain(words);
+    }
+    expect(draftCase('S01')).toContain('st.blur = 12 * (1 - smooth(lt / 2.0));');
+    // The two tricks the list describes are the draft's own lines.
+    expect(draft).toContain('const w = Math.round(W / st.dof.div), h = Math.round(H / st.dof.div);');
+    expect(draft).toContain('qMat.uniforms.uPx.value.set(st.dof.spread / w, st.dof.spread / h);');
+    const tree = readFileSync(new URL('../references/drafts/film-draft-02/src/tree.js', import.meta.url), 'utf8');
+    expect(tree).toContain('float coc = uAperture * abs(d - uFocus) / max(d, 0.02);');
+  });
+
+  it('the list gives the cut\'s own lens for each, and the opening is the focal length over the f-number', () => {
+    for (const [code, b] of Object.entries(blur)) {
+      const lens = shot(code).lens;
+      expect([lens.focalMm, lens.fStop], code).toEqual([b.focalMm, b.fStop]);
+      expect(rowOf(code), code).toContain(`${b.focalMm} mm at f/${b.fStop}, opening ${b.opening}`);
+      // The opening in the row is the sum to a tenth of a millimetre: 100 / 2.8 is 35.7, 85 / 2.8 is 30.4, 60 / 4 is 15, 100 / 4 is 25.
+      expect(Number.parseFloat(b.opening), code).toBeCloseTo(b.focalMm / b.fStop, 1);
+      expect([shot(code).startFrame, shot(code).endFrame - 1].join(' to '), code).toBe(rowOf(code).split('|')[2]!.trim());
+    }
+  });
+});
+
+describe('the flash of the whole frame: where the approved draft sets it, with its numbers, and nowhere else', () => {
+  const F = FLASHES;
+  const s09 = shot('S09');
+  const lit = s09.cues[1]!.frame;
+  const photo = Math.round(snap * fps);
+  /** The draft's `easeIn` (its util.js): the cube of u held between 0 and 1. */
+  const easeIn = (u: number): number => Math.pow(Math.min(1, Math.max(0, u)), 3);
+  // The draft's own lines, word for word, by the seconds into the shot (lt) and the shot's length (dur).
+  const sums: Record<string, (lt: number, dur: number) => number> = {
+    S09: (lt, dur) => 0.85 * easeIn((lt - (dur - 0.14)) / 0.14),
+    S10: (lt) => 0.85 * (1 - smoothstep(lt / 0.14)),
+    S11: (lt) => 0.9 * Math.exp(-lt * 8),
+    S13: (lt) => { const i = Math.min(3, Math.floor(lt)), k = lt - i; return i > 0 ? 0.07 * Math.exp(-k * 12) : 0; },
+  };
+  /** The draft's flash at a frame before the photo, as it is shown: nothing under one step of an 8 bit picture (the draft draws none under 0.004). */
+  const want = (f: number): number => {
+    const code = lookAt(f).shot;
+    const s = shot(code);
+    const v = sums[code] ? sums[code]!((f - s.startFrame) / fps, (s.endFrame - s.startFrame) / fps) : 0;
+    return v < 1 / 255 ? 0 : v;
+  };
+
+  it('has the draft\'s own numbers, read from its source: these four shots set it and no other', () => {
+    expect(draftCasesSetting('flash')).toEqual(Object.keys(sums));
+    expect(draftCase('S09')).toContain(`st.flash = ${F.flare.strength} * easeIn((lt - (dur - ${F.flare.seconds})) / ${F.flare.seconds});`);
+    expect(draftCase('S10')).toContain(`st.flash = ${F.flare.strength} * (1 - smooth(lt / ${F.flare.seconds}));`);
+    expect(draftCase('S11')).toContain(`st.flash = ${F.drop.strength} * Math.exp(-lt * ${F.drop.rate});`);
+    expect(draftCase('S13')).toContain('const i = Math.min(3, Math.floor(lt)), k = lt - i,');
+    expect(draftCase('S13')).toContain(`st.flash = i > 0 ? ${F.theme.strength} * Math.exp(-k * ${F.theme.rate}) : 0;`);
+    const util = readFileSync(new URL('../references/drafts/film-draft-02/src/util.js', import.meta.url), 'utf8');
+    expect(util).toContain('export const easeIn = (u) => Math.pow(clamp(u), 3);');
+    expect(util).toContain('export const smooth = (u) => { u = clamp(u); return u * u * (3 - 2 * u); };');
+    // The one line that draws it: the photo's flash apart, the shot's own, and none under 0.004.
+    expect(draft).toContain('const fl = photo >= 0 ? Math.exp(-photo * 9) : st.flash; if (fl > 0.004) {');
+    // The four shots stand on the draft's own seconds, so a second into the shot is the same second.
+    for (const code of Object.keys(sums)) expect(onDraftSeconds(code), code).toBe(true);
+    // The cut's own words for the flare: it is the way into S10.
+    expect(shot('S10').transition).toBe('Flare from the star');
+  });
+
+  it('is the draft\'s sum at every frame of the film before the photo, and nothing where the draft sets none', () => {
+    for (let f = 0; f < photo; f += 1) expect(lookAt(f).flash, `frame ${f}`).toBeCloseTo(want(f), 12);
+  });
+
+  it('shows on these frames and no others before the photo', () => {
+    const shown: number[] = [];
+    for (let f = 0; f < photo; f += 1) if (lookAt(f).flash > 0) shown.push(f);
+    const span = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    // The flare: 0.14 s is 4.2 frames. Up: on 836 the sum is 0.85 * (0.2 / 4.2)^3, about 0.0001, under a step, so
+    // 837 to 839. Down: 0.85 on S10's first frame, 840, and on 844 still 0.85 * (1 - smooth(4 / 4.2)), about 0.006.
+    // The drop: 0.9 * exp(-8 lt) is under 1 / 255 from lt = ln(0.9 * 255) / 8 = 0.68 s, 20.4 frames: 960 to 980.
+    // A theme: 0.07 * exp(-12 k) is under 1 / 255 from k = ln(0.07 * 255) / 12 = 0.24 s, 7.2 frames: eight frames
+    // from each of the second, third and fourth theme, a second apart.
+    const s10 = shot('S10').startFrame, s11 = shot('S11').startFrame, s13 = shot('S13').startFrame;
+    expect(shown).toEqual([...span(s10 - 3, s10 - 1), ...span(s10, s10 + 4), ...span(s11, s11 + 20), ...span(s13 + fps, s13 + fps + 7), ...span(s13 + 2 * fps, s13 + 2 * fps + 7), ...span(s13 + 3 * fps, s13 + 3 * fps + 7)]);
+    // The flare rises to the cut and falls from it: its most is S10's first frame.
+    expect(lookAt(s10 - 1).flash).toBeCloseTo(0.85 * Math.pow(3.2 / 4.2, 3), 9);
+    expect(lookAt(s10).flash).toBe(0.85);
+    expect(lookAt(s10 - 2).flash).toBeLessThan(lookAt(s10 - 1).flash);
+    expect(lookAt(s10 + 1).flash).toBeLessThan(lookAt(s10).flash);
+    expect(lookAt(s11).flash).toBe(0.9);
+    expect(lookAt(s13 + fps).flash).toBe(0.07);
+  });
+
+  it('leaves the star\'s lighting to its rays, its streak and the pulse through the tree, each with a value from that frame', () => {
+    // The cut's cue names those three and no flash of the whole frame.
+    expect(s09.cues[1]!.do).toBe('Star seats and lights: rays, a streak across the lens, a pulse through the tree');
+    expect(lookAt(lit - 1).flash).toBe(0);
+    expect(lookAt(lit).flash).toBe(0);
+    // The rays and the streak: one strength for both, and the burst on the frame (STAR_RAYS).
+    expect(lookAt(lit - 1).fx.star).toBe(0);
+    expect(lookAt(lit).fx.starBurst).toBe(STAR_RAYS.burst);
+    expect(lookAt(lit + 3).fx.star).toBe(STAR_RAYS.strength);
+    // The pulse through the tree: the bulbs' lift, from nothing to its most on the frame.
+    expect(lookAt(lit - 1).lift).toBe(0);
+    expect(lookAt(lit).lift).toBeGreaterThan(0);
+    for (let f = lit + 1; f < s09.endFrame; f += 1) expect(lookAt(f).lift, `frame ${f}`).toBeLessThanOrEqual(lookAt(f - 1).lift);
+  });
+
+  it('leaves the glint on the ball and the wheel\'s beam to their own values, drawn at their place', () => {
+    // S06: the ball seats on the second cue. The glint is at its most there (BALL_GLINT) and the frame has no flash.
+    const seats = shot('S06').cues[1]!.frame;
+    expect(lookAt(seats).flash).toBe(0);
+    expect(lookAt(seats).fx.ballGlint).toBeGreaterThan(lookAt(seats - 1).fx.ballGlint);
+    // S15: the beam flares a fifth of a second in, as the pan lands (STUDIO_WIDE), and the frame has no flash.
+    const lands = shot('S15').startFrame + Math.round(0.2 * fps);
+    expect(lookAt(shot('S15').startFrame).flash).toBe(0);
+    expect(lookAt(lands).flash).toBe(0);
+    expect(lookAt(lands).fx.beamFlare).toBeGreaterThan(lookAt(lands - 1).fx.beamFlare);
+  });
+});
+
+describe('the lift of the bulbs in S09: a touch on the shot\'s first frame and the pulse through the tree as the star lights', () => {
+  const s09 = shot('S09');
+  const lit = s09.cues[1]!.frame;
+
+  it('has the draft\'s own numbers: 0.2 on the shot\'s first frame dying at 6 a second, and 0.9 on the frame the star lights dying at 4.5', () => {
+    expect(draftCase('S09')).toContain(`const bk = tau < 0 ? 0 : Math.exp(-tau * ${STAR_PULSE.rate});`);
+    expect(draftCase('S09')).toContain(`st.boost = 1 + ${STAR_PULSE.first} * hit(lt, 0, ${STAR_PULSE.firstRate}) + ${STAR_PULSE.strength} * bk;`);
+    expect(STAR_PULSE).toEqual({ first: 0.2, firstRate: 6, strength: 0.9, rate: 4.5 });
+    // The draft's `hit` is 1 at its moment and dies by exp at its rate (film.js line 58).
+    expect(draft).toContain('const hit = (x, x0, k = 8) => x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k);');
+  });
+
+  it('is the bulbs\' lift at every frame of the shot: the whole sum of the draft\'s line, boost less 1', () => {
+    // A dying part is nothing once it is under one step in 255 of its own strength (the timeline's rule for every
+    // dying lift).
+    const dying = (v: number): number => (v < 1 / 255 ? 0 : v);
+    const firstGone: number[] = [];
+    for (let f = s09.startFrame; f < s09.endFrame; f += 1) {
+      // Seconds into the shot, and seconds since the star lit: boost - 1 = 0.2 * exp(-6 * lt) + 0.9 * bk, with
+      // bk = exp(-4.5 * tau) from tau = 0 on and nothing before.
+      const lt = (f - s09.startFrame) / fps;
+      const tau = (f - lit) / fps;
+      const first = Math.exp(-6 * lt);
+      const bk = tau < 0 ? 0 : Math.exp(-4.5 * tau);
+      expect(lookAt(f).lift, `frame ${f}`).toBeCloseTo(0.2 * dying(first) + 0.9 * dying(bk), 12);
+      // Against the draft's sum with nothing left out: never further off than one step in 255 of the 0.2.
+      expect(Math.abs(lookAt(f).lift - (0.2 * first + 0.9 * bk)), `frame ${f}`).toBeLessThan(0.2 / 255);
+      if (dying(first) === 0) firstGone.push(f);
+    }
+    // The first frame has the 0.2 whole, and the frame the star lights the 0.9 whole.
+    expect(lookAt(s09.startFrame).lift).toBe(0.2);
+    expect(lookAt(lit).lift).toBe(0.9);
+    // The touch of the first frame has died before the star lights: exp(-6 * lt) is under 1 / 255 from
+    // lt = ln(255) / 6 = 0.924 s on, the 28th frame of the shot, and the star lights on the 30th.
+    expect(firstGone[0]).toBe(s09.startFrame + Math.ceil((Math.log(255) / 6) * fps));
+    expect(firstGone[0]).toBeLessThan(lit);
+    expect(lookAt(lit - 1).lift).toBe(0);
+    // On the shot's last frame the pulse is still there: 29 frames on, 0.9 * exp(-4.5 * 29 / 30) is a little over 0.01.
+    expect(lookAt(s09.endFrame - 1).lift).toBeGreaterThan(0.01);
+  });
+});
+
+describe('the light the tree\'s own bulbs throw, shot by shot', () => {
+  // The draft's own helpers, word for word (film.js line 54, 58 and 60, and its util.js).
+  const tb = (bar: number, b = 1): number => ((bar - 1) * 4 + (b - 1)) * beat;
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
+  const breath = (t: number): number => 1 + 0.16 * Math.cos((Math.PI * 2 * (t - tb(30, 3))) / 2) * smoothstep((t - tb(29, 3)) / 1.5);
+  // The draft's own pulses, word for word, by the seconds into the shot and the film's seconds: what its lines name
+  // k61 (S03), kk (S05, S13, S14, S17), bk (S09), s2 (S10), d0 and pu (S11), pk (S12), D and br (S19), br (S20).
+  const k61 = (t: number): number => hit(t, tb(6), 4.5);
+  const kk05 = (lt: number): number => { const i = Math.min(3, Math.floor(lt / 0.5)), k = lt - i * 0.5; return Math.exp(-k * 7); };
+  const bk = (t: number): number => { const tau = t - tb(14, 3); return tau < 0 ? 0 : Math.exp(-tau * 4.5); };
+  const s2 = (t: number): number => { const sk = clamp((t - tb(16)) / 1.5); return sk * sk; };
+  const pu = (lt: number): number => { const bi = Math.floor(lt / beat + 1e-6); return bi === 0 ? 0 : (bi % 2 === 0 ? 0.55 : 0.26) * Math.exp(-(lt - bi * beat) * 7); };
+  const d0 = (lt: number): number => Math.exp(-lt * 3.5);
+  const pk = (lt: number): number => Math.exp(-((lt / beat + 1e-6) % 1) * beat * 7);
+  const kk13 = (lt: number): number => { const i = Math.min(3, Math.floor(lt)), k = lt - i; return Math.exp(-k * 6); };
+  const kk14 = (lt: number): number => { const i = Math.min(3, Math.floor(lt)), k = lt - i; return i > 0 && i < 3 ? hit(k, 0.5, 6) : 0; };
+  const kk17 = (lt: number): number => hit(lt, 0.2, 4);
+  const D = (lt: number): number => { const lamp = 1 - 0.97 * smoothstep(lt / 1.3); return 1 - lamp; };
+  /** The value the draft's `st` is born with, read off its own line (film.js line 66 to 68): what a word stands at where no shot's line sets it. */
+  const born = (word: string): number => {
+    const birth = draft.slice(draft.indexOf('const st = { s, lt, u,'), draft.indexOf('fx: {} };'));
+    const found = birth.match(new RegExp(`\\b${word}: (-?\\d+(?:\\.\\d+)?),`));
+    return found ? Number(found[1]) : NaN;
+  };
+  /** Every frame of the film against a table of the draft's sums: the sum where the draft sets the word, held from the photo on, the draft's birth value on every other frame. */
+  const everyFrame = (read: (f: number) => number, sums: Record<string, (lt: number, t: number) => number>, born: number): void => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      const { code, t } = drawn(f);
+      const sum = sums[code];
+      if (sum) expect(read(f), `frame ${f}`).toBeCloseTo(sum(t - shot(code).startFrame / fps, t), 12);
+      else expect(read(f), `frame ${f}`).toBe(born);
+    }
+  };
+
+  it('names each pulse as the draft does', () => {
+    expect(draftCase('S03')).toContain('const k61 = hit(t, tb(6), 4.5),');
+    expect(draftCase('S05')).toContain('const i = Math.min(3, Math.floor(lt / 0.5)), k = lt - i * 0.5,');
+    expect(draftCase('S05')).toContain('kk = Math.exp(-k * 7);');
+    expect(draftCase('S09')).toContain('const tau = t - tb(14, 3);');
+    expect(draftCase('S09')).toContain('const bk = tau < 0 ? 0 : Math.exp(-tau * 4.5);');
+    expect(draftCase('S10')).toContain('const sk = clamp((t - tb(16)) / 1.5), s2 = sk * sk;');
+    expect(draftCase('S11')).toContain('const bi = Math.floor(lt / BEAT + 1e-6), pu = bi === 0 ? 0 : (bi % 2 === 0 ? 0.55 : 0.26) * Math.exp(-(lt - bi * BEAT) * 7), d0 = Math.exp(-lt * 3.5);');
+    expect(draftCase('S12')).toContain('pk = Math.exp(-((lt / BEAT + 1e-6) % 1) * BEAT * 7);');
+    expect(draftCase('S13')).toContain('const i = Math.min(3, Math.floor(lt)), k = lt - i,');
+    expect(draftCase('S13')).toContain('kk = Math.exp(-k * 6);');
+    expect(draftCase('S14')).toContain('const k = lt - i, kk = i > 0 && i < 3 ? hit(k, 0.5, 6) : 0;');
+    expect(draftCase('S17')).toContain('const kk = hit(lt, 0.2, 4);');
+    expect(draftCase('S19')).toContain('st.lamp = 1 - 0.97 * smooth(lt / 1.3);');
+    expect(draftCase('S19')).toContain('const D = 1 - st.lamp, br = breath(t);');
+    expect(draftCase('S20')).toContain('const br = breath(t);');
+    expect(draft).toContain('const hit = (x, x0, k = 8) => x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k);');
+    expect(draft).toContain('const breath = (t) => 1 + 0.16 * Math.cos(TAU * (t - tb(30, 3)) / 2) * smooth((t - tb(29, 3)) / 1.5);');
+  });
+
+  describe('the glow the bulbs lay on the tree about them (the draft\'s glowK)', () => {
+    // The draft's own sums, word for word (film.js, `st.glowK = ` in each case).
+    const glowK: Record<string, (lt: number, t: number) => number> = {
+      S03: (_lt, t) => 1 + 0.35 * k61(t),
+      S05: (lt) => 1 + 0.2 * kk05(lt),
+      S09: (_lt, t) => 1 + 0.3 * bk(t),
+      S10: (_lt, t) => 1 + 0.35 * s2(t),
+      S11: (lt) => 1 + 0.45 * d0(lt) + 0.4 * pu(lt),
+      S12: (lt) => 1.05 + 0.15 * pk(lt),
+      S13: (lt) => 1 + 0.1 * kk13(lt),
+      S14: (lt) => 1 + 0.2 * kk14(lt),
+      S17: (lt) => 1.05 + 0.2 * kk17(lt),
+      S19: (lt, t) => lerp(1, 1.06, D(lt)) * breath(t),
+      S20: (_lt, t) => 1.06 * breath(t),
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = GLOW;
+      expect(draftCase('S03')).toContain(`st.glowK = ${P.S03.base} + ${P.S03.more} * k61;`);
+      expect(draftCase('S05')).toContain(`st.glowK = ${P.S05.base} + ${P.S05.more} * kk;`);
+      expect(draftCase('S09')).toContain(`st.glowK = ${P.S09.base} + ${P.S09.more} * bk;`);
+      expect(draftCase('S10')).toContain(`st.glowK = ${P.S10.base} + ${P.S10.more} * s2;`);
+      expect(draftCase('S11')).toContain(`st.glowK = ${P.S11.base} + ${P.S11.drop} * d0 + ${P.S11.pulse} * pu;`);
+      expect(draftCase('S12')).toContain(`st.glowK = ${P.S12.base} + ${P.S12.more} * pk;`);
+      expect(draftCase('S13')).toContain(`st.glowK = ${P.S13.base} + ${P.S13.more} * kk;`);
+      expect(draftCase('S14')).toContain(`st.glowK = ${P.S14.base} + ${P.S14.more} * kk;`);
+      expect(draftCase('S17')).toContain(`st.glowK = ${P.S17.base} + ${P.S17.more} * kk;`);
+      expect(draftCase('S19')).toContain(`st.glowK = lerp(${P.S19.from}, ${P.S19.to}, D) * br;`);
+      expect(draftCase('S20')).toContain(`st.glowK = ${P.S20.base} * br;`);
+      // No other shot of the draft sets it, no line changes it but by `=`, it is born at 1, and the program's table has these shots and no other.
+      expect(draftCasesSetting('glowK')).toEqual(Object.keys(glowK));
+      expect(Object.keys(P)).toEqual(Object.keys(glowK));
+      expect((draft.match(/st\.glowK\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(glowK).length);
+      expect(draft).toContain('shift: 0, glowK: 1, spill: 1,');
+      expect(born('glowK')).toBe(1);
+      // The birth line is read whole: its first word and its last number are found, and a word it has not is not.
+      expect(born('lamp')).toBe(1);
+      expect(born('bulbPop')).toBe(1);
+      expect(born('waveK')).toBe(31.4);
+      expect(born('glowK2')).toBeNaN();
+      for (const code of Object.keys(glowK)) expect(onDraftSeconds(code), code).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, the value it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.glow, glowK, born('glowK'));
+    });
+
+    it('swells where the cut\'s cues are: every bulb on in S03, the star of S09, the drop of S11', () => {
+      const at = (f: number): number => lookAt(f).treeLight.glow;
+      const s03 = shot('S03');
+      const s09 = shot('S09');
+      const s11 = shot('S11');
+      // S03: 1 while the chase climbs, 1 and 0.35 on the frame every bulb is on (the second cue), dying from there.
+      for (let f = s03.startFrame; f < s03.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(1);
+      expect(at(s03.cues[1]!.frame)).toBeCloseTo(1.35, 12);
+      for (let f = s03.cues[1]!.frame + 1; f < s03.endFrame; f += 1) expect(at(f), `frame ${f}`).toBeLessThan(at(f - 1));
+      // S09: 1 until the star lights on the second cue, 1 and 0.3 on that frame.
+      for (let f = s09.startFrame; f < s09.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(1);
+      expect(at(s09.cues[1]!.frame)).toBeCloseTo(1.3, 12);
+      // S11: 1 and 0.45 on the drop, the film's strongest; nowhere else is it as strong.
+      expect(at(s11.startFrame)).toBeCloseTo(1.45, 12);
+      for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(1.45);
+    });
+  });
+});
+
 describe('the light over the picture', () => {
-  it('is not drawn yet: no scene reads the values, so the picture is as it was', () => {
+  it('is not drawn yet, but for the burst of the star\'s own light: no scene reads any other value, so the rest of the picture is as it was', () => {
     for (const file of ['blockout.ts', 'filmDriver.ts', 'photoPrint.ts', 'endCard.ts']) {
-      expect(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8'), file).not.toMatch(/\.fx\b/);
+      const source = readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8');
+      // The blockout reads one value, once: the star's burst (the lead's ruling of Dec 12, 7:27 AM MT).
+      const reads = source.match(/\.fx\b[.\w]*/g) ?? [];
+      expect(reads, file).toEqual(file === 'blockout.ts' ? ['.fx.starBurst'] : []);
+      expect(source, file).not.toMatch(/\.roomLight\b/);
+      expect(source, file).not.toMatch(/\.treeLight\b/);
     }
   });
 });

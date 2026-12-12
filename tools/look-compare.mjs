@@ -26,6 +26,7 @@ try {
   const terms = only?.includes('terms');
   for (const v of terms ? TERM_VIEWS : VIEWS) {
     if (only && !terms && !only.includes(v.id)) continue;
+    if (!only && v.asked) continue;
     const ours = join(from, `${v.id}.png`);
     const approved = join(root, 'references', 'approved', `${v.key}.jpg`);
     if (!existsSync(ours)) { console.log(`${v.id}: no picture yet (npm run look:views)`); continue; }

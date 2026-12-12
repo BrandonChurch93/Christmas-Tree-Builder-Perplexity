@@ -297,10 +297,11 @@ describe('the flash, by the gloss\'s rule', () => {
     const look = (f: number) => driver(f / fps).look;
     let flashes = 0;
     let darks = 0;
-    // The photo and the frames after it, the drop, the star, the first ornament's glint, the studio's beam; the fade
+    // The photo and the frames after it, the drop, the flare from the star on the last two frames of its shot and
+    // the first of the next, a theme's small flash; the fade
     // in, the beat of black and the fade out; and frames with neither.
     const s = (code: string) => shot(code);
-    const frames = [snap - 1, snap, snap + 1, snap + 3, snap + 6, snap + 12, snap + 20, marks.dropFrame, marks.dropFrame + 4, s('S09').cues[1]!.frame, s('S09').cues[1]!.frame + 3, s('S06').cues[1]!.frame + 1, s('S15').startFrame + 2, 0, 10, marks.dropFrame - 5, s('S21').endFrame - 3, s('S12').startFrame + 30];
+    const frames = [snap - 1, snap, snap + 1, snap + 3, snap + 6, snap + 12, snap + 20, marks.dropFrame, marks.dropFrame + 4, s('S09').endFrame - 2, s('S09').endFrame - 1, s('S10').startFrame, s('S13').cues[1]!.frame, 0, 10, marks.dropFrame - 5, s('S21').endFrame - 3, s('S12').startFrame + 30];
     for (const f of frames) {
       b.setTime(f / fps);
       const l = look(f);
@@ -325,8 +326,9 @@ describe('the flash, by the gloss\'s rule', () => {
         expect(sheet(), `frame ${f}`).toBeUndefined();
       }
     }
-    // The list held flashes of both colours and darks: the photo's five and five of the cues, and four darks.
-    expect(flashes).toBeGreaterThanOrEqual(10);
+    // The list held flashes of both colours and darks: the photo's five and six of the cues (the drop's two, the
+    // flare's three, the theme's one), and four darks.
+    expect(flashes).toBeGreaterThanOrEqual(11);
     expect(darks).toBeGreaterThanOrEqual(4);
     // With no film the sheet is the app's black dip again.
     b.film = null;
