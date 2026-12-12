@@ -67,6 +67,7 @@ varying vec3 vN;
 varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
+uniform vec3 uFireReach, uSheetFireCol;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
 uniform vec3 uLampAt[2];
@@ -252,7 +253,9 @@ void main() {
     float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
-    lit = eF * eF * uSheetRange.x * uSheetGain.x * (uFireCol / max(uFireCol.r, 0.001)) * uFire * waver * rakeF
+    // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
+    float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
+    lit = eF * eF * uSheetRange.x * uSheetGain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + eT * eT * uSheetRange.y * uSheetGain.y * uTreeCol * uTree * rakeT
       + eL * eL * uSheetRange.z * uSheetGain.z * uLamps * soft
       + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
@@ -449,6 +452,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
+    uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
+    uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
     uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
@@ -459,6 +464,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRegSheet: { value: lightAt.regions.map((g) => new THREE.Vector2(g.sheet[0], g.sheet[1])) },
     uRegSize: { value: lightAt.regions.map((g) => new THREE.Vector2(longOf(g.u), longOf(g.v))) },
   };
+  // A study tool may try a value on the page before it is written into roomSettings.ts (tools/room-views.mjs, --set).
+  if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_UNIFORMS?: unknown }).__CTB_ROOM_UNIFORMS = shared;
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
@@ -830,21 +837,28 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour);
 
   let fireOn = true;
+  // The fire burns low while the lamps are out, as the approved lights out picture has it.
+  const fireLow = set.layers.fire.lowWithLampsOut;
+  const setFire = (): void => {
+    fire.value = fireOn ? fireLow + (1 - fireLow) * lamps.value : 0;
+  };
   return {
     group,
     triangles,
     drawCalls,
     setSwitches(switches) {
       fireOn = switches[0];
-      fire.value = fireOn ? 1 : 0;
+      setFire();
       if (flames) flames.visible = fireOn;
       if (snow?.parent) snow.parent.visible = switches[1];
     },
     setLevel(level) {
       lamps.value = Math.min(1, Math.max(0, (level - LEVEL_LAMPS_OUT) / (1 - LEVEL_LAMPS_OUT)));
+      setFire();
     },
     setLamps(share) {
       lamps.value = pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
+      setFire();
     },
     piece(name) {
       return piecesOf(group, name);
