@@ -1905,6 +1905,181 @@ if (process.argv.includes('--stood')) {
   finish();
 }
 
+// The preloader under a slowed line (row E of the lead's ruling of 12:47 PM MT, Dec 12, 2026). The marks are named
+// here and ruled by the lead. The line's speed is the one the first reading was taken at: 1.6 Mbit a second down.
+const SLOW_LINE = { down: 200000, up: 93750, latency: 150 };
+// The preloader is in a made frame no later than this after the browser's first paint: the first thing seen is it.
+const SLOW_STAND_MS = 100;
+// Text files go over the line gzipped in the packed case, as the host sends them. The faces are packed already.
+const SLOW_PACKED = new Set(['.html', '.js', '.css', '.json', '.svg']);
+
+async function slowSeen(names, cases) {
+  const { chromium } = await import('playwright');
+  const { dist } = await import('./lib/browser.mjs');
+  const { createServer } = await import('node:http');
+  const { gzipSync } = await import('node:zlib');
+  const { readFile, stat } = await import('node:fs/promises');
+  const { join, normalize, extname, sep } = await import('node:path');
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+  const serve = async (packed, sent) => {
+    const server = createServer(async (req, res) => {
+      try {
+        const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+        let file = normalize(join(dist, path));
+        if (file !== dist && !file.startsWith(dist + sep)) { res.writeHead(403).end(); return; }
+        if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
+        const raw = await readFile(file);
+        const pack = packed && SLOW_PACKED.has(extname(file));
+        const body = pack ? gzipSync(raw, { level: 6 }) : raw;
+        sent.push({ name: file.slice(file.lastIndexOf(sep) + 1), raw: raw.length, line: body.length });
+        res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'content-length': body.length, ...(pack ? { 'content-encoding': 'gzip' } : {}) });
+        res.end(body);
+      } catch {
+        res.writeHead(404).end('not found');
+      }
+    });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    return { url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((ok) => server.close(ok)) };
+  };
+  // The six lines and the last word, read from the interface's own copy.
+  const copyText = readFileSync('src/ui/copy.ts', 'utf8');
+  const stages = [...copyText.matchAll(/\{ from: (\d+), text: '([^']+)' \}/g)].map((m) => ({ from: Number(m[1]), text: m[2] }));
+  const readyWord = /ready: '([^']+)'/.exec(copyText)?.[1] ?? '';
+  const lineOf = (n) => (n >= 100 ? readyWord : stages.reduce((text, s) => (n >= s.from ? s.text : text), stages[0]?.text ?? ''));
+  const browser = await chromium.launch({
+    channel: 'chromium',
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
+  });
+  try {
+    for (const name of names) {
+      for (const packed of cases) {
+        const [width, height] = SIZES[name];
+        const at = `${name} ${width} by ${height}, bytes ${packed ? 'packed' : 'not packed'}`;
+        const sent = [];
+        const site = await serve(packed, sent);
+        const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(String(e)));
+        page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: SLOW_LINE.latency, downloadThroughput: SLOW_LINE.down, uploadThroughput: SLOW_LINE.up });
+        await page.addInitScript(() => {
+          const log = [];
+          let last = '';
+          let frames = 0;
+          window.__SLOW = { log, frames: () => frames };
+          const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(' '); };
+          const tick = () => {
+            frames += 1;
+            const app = document.getElementById('app');
+            const l = document.getElementById('loader');
+            const shown = !!l && getComputedStyle(l).display !== 'none';
+            const h1 = l?.querySelector('h1');
+            const strand = l?.querySelector('#strand');
+            const seen = shown && !!h1 && getComputedStyle(h1).visibility === 'visible';
+            const now = {
+              loader: !l ? 'none' : !shown ? 'not drawn' : l.classList.contains('out') ? 'fading' : 'there',
+              gone: !!app && !!app.querySelector('#panel') && !l,
+              mounted: !!document.querySelector('#app > #panel'),
+              pct: shown ? (l.querySelector('#pct')?.textContent ?? null) : null,
+              lit: shown ? l.querySelectorAll('.bulb.on').length : null,
+              bulbs: shown ? l.querySelectorAll('.bulb').length : null,
+              star: shown ? !!l.querySelector('.star.on') : null,
+              status: shown ? (l.querySelector('#status')?.textContent ?? null) : null,
+              title: seen ? box(h1).split(' ').slice(2).join(' by ') : null,
+              titleFace: document.fonts.check("300 1em 'Boska'"),
+              strand: shown && strand ? box(strand) : null,
+              faces: [...document.fonts].filter((f) => f.status === 'loaded').length,
+            };
+            const s = JSON.stringify(now);
+            if (s !== last) { last = s; log.push({ t: Math.round(performance.now()), ...now }); }
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+        const t0 = Date.now();
+        const going = page.goto(`${site.url}`, { waitUntil: 'commit' }).catch(() => null);
+        let gone = false;
+        while (!gone && Date.now() - t0 < 30000) {
+          await new Promise((ok) => setTimeout(ok, 400));
+          try { gone = await page.evaluate(() => { const log = window.__SLOW?.log ?? []; return log.length > 0 && log[log.length - 1].gone; }); } catch { gone = false; }
+        }
+        await going;
+        let res = null;
+        try {
+          res = await page.evaluate(() => ({
+            log: window.__SLOW.log,
+            frames: window.__SLOW.frames(),
+            paint: Math.round(performance.getEntriesByType('paint').find((p) => p.name === 'first-paint')?.startTime ?? -1),
+            files: performance.getEntriesByType('resource').map((r) => ({ name: r.name.replace(/^.*\//, ''), start: Math.round(r.startTime), end: Math.round(r.responseEnd) })),
+          }));
+        } catch { res = null; }
+        await page.close();
+        await site.close();
+        const ms = (v) => (v === null || v === undefined || v < 0 ? 'never' : `${(v / 1000).toFixed(2)} s`);
+        const log = res?.log ?? [];
+        const first = log.find((f) => f.loader === 'there');
+        const mount = log.find((f) => f.mounted);
+        const end = log.find((f) => f.gone);
+        const script = res?.files.find((f) => /^index-.*\.js$/.test(f.name));
+        const onLine = sent.find((f) => /^index-.*\.js$/.test(f.name));
+        const before = log.filter((f) => f.loader === 'there' && !f.mounted);
+        const stands = !!res && res.paint >= 0 && !!first && first.t <= res.paint + SLOW_STAND_MS && before.length > 0 && before.every((f) => f.pct === '0' && f.lit === 0 && f.status === lineOf(0));
+        check(
+          `${name}, ${packed ? 'packed' : 'not packed'}: under the slowed line the preloader stands within ${SLOW_STAND_MS} ms of the first paint, at 0 with its first line until the interface is mounted`,
+          stands,
+          res
+            ? `${at}: ${SLOW_LINE.down} bytes a second down, ${SLOW_LINE.latency} ms; first paint ${ms(res.paint)}; the preloader in a made frame from ${ms(first?.t)}${first && res.paint >= 0 ? ` (${first.t - res.paint} ms from the first paint, limit ${SLOW_STAND_MS})` : ''}; before the mount ${before.length} changes, numbers ${[...new Set(before.map((f) => f.pct))].join(', ') || 'none'}; the script ${onLine ? `${onLine.line} bytes on the line of ${onLine.raw}` : 'not sent'}${script ? `, ${ms(script.start)} to ${ms(script.end)}` : ''}; mounted ${ms(mount?.t)}; gone ${ms(end?.t)}; ${res.frames} frames made`
+            : `${at}: the page gave no reading`,
+        );
+        const seen = log.filter((f) => f.title !== null);
+        const widths = [...new Set(seen.map((f) => f.title))];
+        const early = seen.filter((f) => !f.titleFace);
+        const strands = [...new Set(log.filter((f) => f.strand !== null).map((f) => f.strand))];
+        check(
+          `${name}, ${packed ? 'packed' : 'not packed'}: the title is seen at one size in every frame and in none before its own face is in; the strand keeps one box`,
+          seen.length > 0 && widths.length === 1 && early.length === 0 && strands.length === 1,
+          `${at}: the title seen from ${ms(seen[0]?.t)} at ${widths.join(' and ') || 'no size'} px; ${early.length} changes with the title seen and its face not in${early.length ? ` (first at ${ms(early[0].t)})` : ''}; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}${strands.length ? ` (${strands[0]})` : ''}`,
+        );
+        // Today's marks (src/main.ts): above 0 only once the interface is mounted, 70 only once every face is in. The
+        // number never goes back, the bulbs lit are its share of the strand (litBulbs, src/ui/loader.ts), the star is
+        // lit only at 100 and the line is the number's own.
+        const drawn = log.filter((f) => f.pct !== null);
+        const past = [];
+        let high = -1;
+        for (const f of drawn) {
+          const n = Number(f.pct);
+          if (!Number.isFinite(n)) { past.push(`${ms(f.t)}: "${f.pct}" is no number`); continue; }
+          if (n > 0 && !f.mounted) past.push(`${ms(f.t)}: ${n} before the interface is mounted`);
+          if (n >= 70 && f.faces < 6) past.push(`${ms(f.t)}: ${n} with ${f.faces} of 6 faces in`);
+          if (n < high) past.push(`${ms(f.t)}: ${n} after ${high}`);
+          if (f.lit !== Math.round((n / 100) * f.bulbs)) past.push(`${ms(f.t)}: ${f.lit} of ${f.bulbs} bulbs lit at ${n}`);
+          if (f.star !== (n >= 100)) past.push(`${ms(f.t)}: the star ${f.star ? 'lit' : 'unlit'} at ${n}`);
+          if (f.status !== lineOf(n)) past.push(`${ms(f.t)}: "${f.status}" at ${n}`);
+          high = Math.max(high, n);
+        }
+        check(
+          `${name}, ${packed ? 'packed' : 'not packed'}: no number is drawn past a reached mark, and the bulbs, the star and the line are the number's own`,
+          drawn.length > 0 && past.length === 0,
+          `${at}: numbers drawn ${[...new Set(drawn.map((f) => f.pct))].join(', ') || 'none'}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; the last drawn "${drawn.length ? drawn[drawn.length - 1].status : ''}"`,
+        );
+        check(`${name}, ${packed ? 'packed' : 'not packed'}: no page error under the slowed line`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? ` (${errors[0].slice(0, 160)})` : ''}`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv.includes('--slow')) {
+  const rest = process.argv.slice(process.argv.indexOf('--slow') + 1);
+  const asked = rest.filter((a) => a in SIZES);
+  const cases = rest.includes('packed') ? [true] : rest.includes('unpacked') ? [false] : [true, false];
+  await slowSeen(asked.length ? asked : ['laptop', 'phone'], cases);
+  finish();
+}
+
 if (process.argv.includes('--hover')) {
   const half = process.argv[process.argv.indexOf('--hover') + 1];
   await hoverSeen(half === 'mouse' || half === 'touch' ? half : '');
