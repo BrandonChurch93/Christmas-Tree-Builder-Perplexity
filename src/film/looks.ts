@@ -125,6 +125,11 @@ export interface LookRoomLight {
    * `st.spill`). The draft lands it on its room times 0.7 and 0.3 of its bulbs' own boost; that is the drawing's.
    */
   spill: number;
+  /**
+   * How strong the room's fire burns: 1 as the room has it, 0 out (the draft's `st.fireK`, which its rooms multiply
+   * the fire's own light and its flicker by).
+   */
+  fire: number;
 }
 
 /** The named values of the light over the picture. Each is the approved Film Draft 02's own (its film.js, `st.fx`). */
@@ -505,6 +510,24 @@ export const AURA = {
 } as const;
 
 /**
+ * How strong the room's fire burns, as the approved draft has it (film.js, `st.fireK`): for each shot that sets it
+ * a `base`; `born` on every shot not named, the value the draft's state is born with. S11: `drop` more on the drop,
+ * dying at the drop's rate (SPILL). S19: from `from` to `to` as the lamps go down (LAMPS_DOWN). At the end of S10,
+ * which sets none before, it goes out with every light (RISER).
+ */
+export const FIRE = {
+  born: 1,
+  by: {
+    S01: { base: 1.3 },
+    S02: { base: 1.2 },
+    S11: { base: 1.15, drop: 0.5 },
+    S12: { base: 1.2 },
+    S19: { from: 1.1, to: 1 },
+    S20: { base: 1 },
+  },
+} as const;
+
+/**
  * The lift of the bulbs above their steady glow, as the approved draft has it (film.js, `st.boost`, less the 1 it
  * is born with): for each shot that sets it a `base` and what the shot's pulse adds (`more`); nothing on every
  * shot not named. The pulse of each shot is the one its spill rides (SPILL: the same bar, rate and step). S03: and
@@ -698,7 +721,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
-    roomLight: { shafts: 1, spill: 1 },
+    roomLight: { shafts: 1, spill: 1, fire: FIRE.born },
     treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
@@ -1087,6 +1110,12 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // The glow in the air round the tree (AURA). At the end of S10 it goes out with every light, as the shafts do.
       look.treeLight.aura = ofTree(AURA.by) ?? AURA.born;
       if (shot.code === 'S10') look.treeLight.aura *= 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+      // How strong the room's fire burns (FIRE). At the end of S10 it goes out with every light, as the shafts do.
+      {
+        const row = (FIRE.by as Record<string, { base?: number; drop?: number; from?: number; to?: number }>)[shot.code];
+        if (row) look.roomLight.fire = shot.code === 'S19' ? row.from! + (row.to! - row.from!) * lampsDown : row.base! + (row.drop ?? 0) * pulse;
+        if (shot.code === 'S10' && local >= RISER.outAt - RISER.outSeconds - 1e-6) look.roomLight.fire = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+      }
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];

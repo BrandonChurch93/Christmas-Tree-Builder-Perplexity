@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1696,6 +1696,63 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // S11: 0.8 and 1.3 on the drop, the film's strongest; nowhere else is it as strong.
       expect(at(s11.startFrame)).toBeCloseTo(2.1, 12);
       for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(2.1);
+    });
+  });
+
+  describe('how strong the room\'s fire burns (the draft\'s fireK)', () => {
+    // The draft's own sums, word for word (film.js, `st.fireK = ` in each case; in S10 it is set at the out alone).
+    const fireK: Record<string, (lt: number, t: number) => number> = {
+      S01: () => 1.3,
+      S02: () => 1.2,
+      S10: (lt) => {
+        let v = born('fireK');
+        if (lt >= 3.5 - 2 / 30 - 1e-6) { const k = clamp((lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)); v = 1 - k; }
+        return v;
+      },
+      S11: (lt) => 1.15 + 0.5 * d0(lt),
+      S12: () => 1.2,
+      S19: (lt) => lerp(1.1, 1.0, D(lt)),
+      S20: () => 1.0,
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = FIRE.by;
+      expect(draftCase('S01')).toContain(`st.fireK = ${P.S01.base};`);
+      expect(draftCase('S02')).toContain(`st.fireK = ${P.S02.base};`);
+      expect(draftCase('S10')).toContain(`if (lt >= ${RISER.outAt} - 2 / 30 - 1e-6) { const k = clamp((lt - ${RISER.outAt} + 2 / 30 + 1e-6) / (2 / 30));`);
+      expect(RISER.outSeconds).toBe(2 / 30);
+      expect(draftCase('S10')).toContain('st.fireK = 1 - k;');
+      expect(draftCase('S11')).toContain(`st.fireK = ${P.S11.base} + ${P.S11.drop} * d0;`);
+      expect(draftCase('S12')).toContain(`st.fireK = ${P.S12.base};`);
+      expect(draftCase('S19')).toContain(`st.fireK = lerp(${P.S19.from}, ${P.S19.to.toFixed(1)}, D);`);
+      expect(draftCase('S20')).toContain(`st.fireK = ${P.S20.base.toFixed(1)};`);
+      // No other shot of the draft sets it and no other line changes it; the program's table has these shots but
+      // for S10, whose one line is the out; and where none sets it the program has the value the draft's state is
+      // born with.
+      expect(draftCasesSetting('fireK')).toEqual(Object.keys(fireK));
+      expect([...Object.keys(P), 'S10'].sort()).toEqual(Object.keys(fireK));
+      expect((draft.match(/st\.fireK\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(fireK).length);
+      expect(FIRE.born).toBe(born('fireK'));
+      expect(born('fireK')).toBe(1);
+      for (const code of Object.keys(fireK)) expect(onDraftSeconds(code), code).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, the value it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).roomLight.fire, fireK, born('fireK'));
+    });
+
+    it('burns up on the drop and goes out with every light at the end of S10', () => {
+      const at = (f: number): number => lookAt(f).roomLight.fire;
+      const s10 = shot('S10');
+      const s11 = shot('S11');
+      // S10: as the room has it until the out, half on the frame after the out starts, nothing from the frame every
+      // light is out (the third cue) to the shot's end.
+      for (let f = s10.startFrame; f < s10.cues[2]!.frame - 2; f += 1) expect(at(f), `frame ${f}`).toBe(1);
+      expect(at(s10.cues[2]!.frame - 1)).toBeCloseTo(0.5, 4);
+      for (let f = s10.cues[2]!.frame; f < s10.endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0);
+      // S11: 1.15 and 0.5 on the drop, the film's strongest; nowhere else is it as strong.
+      expect(at(s11.startFrame)).toBeCloseTo(1.65, 12);
+      for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(1.65);
     });
   });
 });
