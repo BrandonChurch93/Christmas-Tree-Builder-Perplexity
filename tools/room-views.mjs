@@ -63,6 +63,12 @@ export const VIEWS = [
   // the back wall must go on under it. The height and the angle are this tool's, not the film's.
   { id: 'outside-left', key: 'S1e', ...same('hero'), camera: withRoom(cam([-6.37, 1.4, 1.28], [0, 1.1, 0], 40)), hide: 'left wall', note: 'from outside the left wall, where the shell goes on' },
   { id: 'outside-left-back', key: 'S1e', ...same('hero'), camera: withRoom(cam([-6.37, 1.4, 1.28], [-4.2, 1.2, -1.65], 60)), hide: 'left wall', note: 'from the same place, toward the back wall where it goes on under the left wall\'s line' },
+  // The card's loop (src/film/loop.ts, row 66): a still lens on the hero's line, 7.79 m before the trunk for the
+  // film's 7.5 ft tree, eye at half of 1.16 times the tree's height, 50 mm at 16 to 9 (22.9 degrees up and down).
+  // By the plan it stands 6.91 m deep and 1.24 m outside the left wall's line, so the long left wall stands
+  // between it and the tree. Drawn as the room stands, and with the left wall left out as the film leaves it out.
+  { id: 'loop', key: 'S1e', ...same('hero'), size: [1600, 900], camera: cam([0, 1.326, 7.79], [0, 1.326, 0], 22.9), note: 'the loop\'s still lens, the room as it stands' },
+  { id: 'loop-open', key: 'S1e', ...same('hero'), size: [1600, 900], camera: cam([0, 1.326, 7.79], [0, 1.326, 0], 22.9), hide: 'left wall', note: 'the loop\'s still lens, the left wall left out' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
   // The window stands in the right wall (plan z 2.2 to 3.3, sill 0.55, head 2.3) since the plan followed S1e. This
