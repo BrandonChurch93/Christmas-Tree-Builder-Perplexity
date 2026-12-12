@@ -27,6 +27,7 @@ import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
+import { buildPhotoPrint, type PhotoPrint } from './photoPrint';
 import { endCardWords, type ShotsFile } from '../film/cut';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
@@ -39,7 +40,7 @@ import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 export const STAND_IN_FOR = ['room-lamps'] as const;
 
 const NO_WALLS: readonly string[] = [];
-export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'stand', 'gifts', 'dip', 'flash', 'title'] as const;
+export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'stand', 'gifts', 'dip', 'flash', 'title', 'print'] as const;
 
 // The first view is the hero framing of the framing rule, and its numbers are stated there, once (src/scenes/framing.ts).
 /** The first view's lens: a 28 mm, the hero wide of the cut (cut/shots.json). */
@@ -423,6 +424,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let bulbLift = 0;
   let filmFrame: FilmFrame | null = null;
   let card: EndCard | null = null;
+  let print: PhotoPrint | null = null;
 
   const counts: BlockoutCounts = { triangles: 0, meshes: 0, limbs: 0, twigs: 0, hangs: 0, snow: 0, bulbs: 0, ornaments: 0, garland: 0, gifts: 0, species: '', heightFt: 0, room: '' };
 
@@ -831,6 +833,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       camera.fov = fc.fov;
       camera.lookAt(target);
       focus = fc.focus ?? Math.max(0.2, camera.position.distanceTo(target));
+      // The print: the held picture of the photo on its paper. Its sheets stand in the plane of focus round the frame
+      // the taking lens saw, and the camera widens, rolls and shifts to see that frame where the print puts it. STAND-IN.
+      const printed = f ? f.look.print : null;
+      if (printed !== null && printed > 0) {
+        if (!print) print = buildPhotoPrint();
+        if (print.group.parent === null) scene.add(print.group);
+        const lens = print.place(camera, frameFor ? frameFor.width / frameFor.height : camera.aspect, focus, shift, printed);
+        camera.fov = lens.fov;
+        camera.rotateZ(lens.roll);
+        shift = lens.shift;
+      } else if (print && print.group.parent !== null) scene.remove(print.group);
       // The dip's sheet stands square before the lens, wherever the camera is.
       camera.getWorldDirection(ahead);
       dip.position.copy(camera.position).addScaledVector(ahead, DIP_AHEAD);
@@ -858,6 +871,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       dip.geometry.dispose();
       dipMaterial.dispose();
       card?.dispose();
+      print?.dispose();
     },
   };
   draw(moment);
