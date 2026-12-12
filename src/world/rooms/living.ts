@@ -181,7 +181,7 @@ void main() {
     float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
     albedo *= 0.6 + 0.9 * g; height = g; bump = 0.004; gloss = 0.05;
   } else if (uKind == 6) {
-    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.25; power = 18.0;
+    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.1; power = 7.0;
   } else if (uKind == 7) {
     vec2 q = (p.xz - uRugAt.xy) / uRugAt.zw;
     float edge = max(abs(q.x), abs(q.y));
