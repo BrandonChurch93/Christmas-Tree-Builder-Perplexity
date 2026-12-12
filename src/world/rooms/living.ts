@@ -6,7 +6,8 @@
 // Nothing here reads a clock: the time is handed in by setTime.
 // The bookcases carry books made by rule. The armchair and the rug are still plain shapes with a surface.
 import * as THREE from 'three';
-import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { piecesOf, turnGroup } from './pieces';
+import { fromTrunk, ROOM_SIZE, roomTurn, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { pow } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { layFieldstone } from './fieldstone';
@@ -42,15 +43,18 @@ varying vec3 vP;
 varying vec3 vN;
 varying vec2 vUv;
 varying vec3 vTint;
+// The room is turned about the trunk in the world. The light is worked out in the room's own frame, so the place
+// and the normal are turned back into it.
+uniform mat3 uTurnBack;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
-  vP = w.xyz;
+  vP = uTurnBack * w.xyz;
 #ifdef USE_COLOR
   vTint = color;
 #else
   vTint = vec3(1.0);
 #endif
-  vN = normalize(mat3(modelMatrix) * normal);
+  vN = uTurnBack * normalize(mat3(modelMatrix) * normal);
   vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
@@ -64,6 +68,7 @@ varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
+uniform mat3 uTurnBack;
 uniform vec3 uLampAt[2];
 uniform vec3 uLampCol[2];
 uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol, uWinBounce, uTreeAt, uTreeCol;
@@ -209,7 +214,7 @@ void main() {
   }
   if (uKind == 1 || uKind == 7) shade *= 1.0 - uUnder.x * exp(-dot(vP.xz, vP.xz) / (uUnder.y * uUnder.y));
 
-  vec3 v = normalize(cameraPosition + uOff - p);
+  vec3 v = normalize(uTurnBack * cameraPosition + uOff - p);
   vec3 lit = vec3(0.0), spec = vec3(0.0);
   // Layer 1, the lamps.
   vec3 a = vec3(0.0), s = vec3(0.0);
@@ -330,6 +335,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const group = new THREE.Group();
   group.name = `room ${plan.id}`;
   group.userData = { part: 'room', room: plan.id };
+  turnGroup(group, plan);
+  const turned = roomTurn(plan);
+  // World to the room's own frame: the turn undone.
+  const turnBack = { value: new THREE.Matrix3().set(turned.cos, 0, -turned.sin, 0, 1, 0, turned.sin, 0, turned.cos) };
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const sheet = new THREE.PlaneGeometry(1, 1);
   const round = new THREE.CylinderGeometry(1, 1, 1, 14);
@@ -375,7 +384,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const baked = { value: 0 };
   const sheets: Record<'fire' | 'tree' | 'lamps' | 'window', { value: THREE.Texture | null }> = { fire: { value: null }, tree: { value: null }, lamps: { value: null }, window: { value: null } };
   const textures: THREE.Texture[] = [];
+  // Settles when every light sheet has come or has failed; at once where none is asked for.
+  let lightSettled: () => void = () => {};
+  let lightReady: Promise<void> = Promise.resolve();
   if (typeof document !== 'undefined' && lightKey(plan) === LIVING_LIGHT_KEY) {
+    lightReady = new Promise<void>((done) => { lightSettled = done; });
+    let waiting = 4;
+    const settle = (): void => {
+      waiting -= 1;
+      if (waiting === 0) lightSettled();
+    };
     const loader = new THREE.TextureLoader();
     let left = 4;
     // A tool that takes pictures waits until nothing is still on its way (tools/room-views.mjs).
@@ -392,10 +410,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         left -= 1;
         state.pending -= 1;
         if (left === 0) baked.value = 1;
-      }, undefined, () => { state.pending -= 1; });
+        settle();
+      }, undefined, () => { state.pending -= 1; settle(); });
     }
   }
   const shared = {
+    uTurnBack: turnBack,
     uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
     uRoom: { value: new THREE.Vector3(width, height, depth) },
     uLamps: lamps, uFire: fire, uWindow: windowLight, uTree: treeGlow, uTime: time,
@@ -472,7 +492,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const add = (to: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, size: readonly number[], at: readonly number[]): THREE.Mesh => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.scale.set(size[0]!, size[1]!, size[2]!);
-    mesh.position.set(...inWorld(plan, [at[0]!, at[1]!, at[2]!]));
+    mesh.position.set(...fromTrunk(plan, [at[0]!, at[1]!, at[2]!]));
     to.add(mesh);
     triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
     drawCalls += 1;
@@ -518,7 +538,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           for (const [n, corners] of BOX_FACES) {
             for (const i of [0, 1, 2, 0, 2, 3]) {
               const q = corners[i]!;
-              at.push(...inWorld(plan, [b[0]! + (b[3]! - b[0]!) * q[0]!, b[1]! + (b[4]! - b[1]!) * q[1]!, b[2]! + (b[5]! - b[2]!) * q[2]!]));
+              at.push(...fromTrunk(plan, [b[0]! + (b[3]! - b[0]!) * q[0]!, b[1]! + (b[4]! - b[1]!) * q[1]!, b[2]! + (b[5]! - b[2]!) * q[2]!]));
               normal.push(...n);
             }
           }
@@ -538,7 +558,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false): void => {
     const c = set.stone;
     const relief = flat ? c.reliefFlat : c.relief;
-    const place = (x: number, y: number, z: number): number[] => inWorld(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
+    const place = (x: number, y: number, z: number): number[] => fromTrunk(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
     const lean = (x: number, y: number, z: number): number[] => {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
@@ -621,7 +641,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const outside = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: OUTSIDE,
-      uniforms: { uHigh: { value: v3(set.outside.skyHigh) }, uLow: { value: v3(set.outside.skyLow) }, uGround: { value: v3(set.outside.ground) }, uWindow: windowLight },
+      uniforms: { uTurnBack: turnBack, uHigh: { value: v3(set.outside.skyHigh) }, uLow: { value: v3(set.outside.skyLow) }, uGround: { value: v3(set.outside.ground) }, uWindow: windowLight },
     });
     materials.push(outside);
     add(g, sheet, outside, [w + 3.2, h + 1.6, 1], onWall(o.wall, mid, y, -t - 0.9)).rotation.y = turn;
@@ -648,7 +668,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
-        uniforms: { uTime: time, uFlake: { value: set.outside.flake }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
+        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -681,7 +701,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]],
     ];
     const book = (a: number[], b: number[], tint: readonly number[]): void => {
-      const world = (q: number[]): number[] => inWorld(plan, [a[0]! + (b[0]! - a[0]!) * q[0]!, a[1]! + (b[1]! - a[1]!) * q[1]!, a[2]! + (b[2]! - a[2]!) * q[2]!]);
+      const world = (q: number[]): number[] => fromTrunk(plan, [a[0]! + (b[0]! - a[0]!) * q[0]!, a[1]! + (b[1]! - a[1]!) * q[1]!, a[2]! + (b[2]! - a[2]!) * q[2]!]);
       for (const [n, corners] of FACES) {
         for (const i of [0, 1, 2, 0, 2, 3]) {
           at.push(...world(corners[i]!));
@@ -774,7 +794,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const flame = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FLAME,
-        uniforms: { uTime: time, uFire: fire, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
+        uniforms: { uTurnBack: turnBack, uTime: time, uFire: fire, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -827,14 +847,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       lamps.value = pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
     },
     piece(name) {
-      return group.getObjectByName(`${name} (stand-in)`) ?? group.getObjectByName(name);
+      return piecesOf(group, name);
+    },
+    ready() {
+      return lightReady;
     },
     setTime(seconds) {
       time.value = seconds;
     },
     setTreeGlow(strength, colour) {
       treeGlow.value = strength;
-      if (colour) treeColour.value.set(colour[0], colour[1], colour[2]);
+      // The caller's colour object is reused each frame: its numbers are copied, the object is not kept.
+      treeColour.value.set(colour.r, colour.g, colour.b);
     },
     layers() {
       return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };
