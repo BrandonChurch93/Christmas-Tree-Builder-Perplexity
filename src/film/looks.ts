@@ -114,6 +114,11 @@ export interface LookTreeLight {
    * which its rooms multiply the glow about the tree by, with how much of the string is lit).
    */
   aura: number;
+  /**
+   * How deep each bulb twinkles, as a share of its light: 0.28 as the draft's state is born, deeper on a sparkle
+   * pass (the draft's `st.twinkle`, by which its tree dims each bulb on a time of its own).
+   */
+  twinkle: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -527,6 +532,31 @@ export const FIRE = {
   },
 } as const;
 
+/** S12, the Twinkle of its second bar, as the approved draft has it (film.js, case 'S12', `e2`): in from `at` seconds into the shot, over `over`. */
+export const S12_TWINKLE = { at: 2.0, over: 0.2 } as const;
+
+/**
+ * How deep each bulb twinkles, as the approved draft has it (film.js, `st.twinkle`): for each shot that sets it a
+ * `base`, and `more` times what rides it: in S03 the sparkle pass (BOOST), in S10 the riser's share of its bar, not
+ * squared (RISER), in S12 the Twinkle of its second bar (S12_TWINKLE). `born` on every shot not named, the value the
+ * draft's state is born with.
+ */
+export const TWINKLE = {
+  born: 0.28,
+  by: {
+    S03: { base: 0.28, more: 0.4 },
+    S04: { base: 0.45 },
+    S06: { base: 0.5 },
+    S10: { base: 0.5, more: 0.3 },
+    S12: { base: 0.28, more: 0.4 },
+    S16: { base: 0.85 },
+    S17: { base: 0.45 },
+    S18: { base: 0.45 },
+    S19: { base: 0.2 },
+    S20: { base: 0.2 },
+  },
+} as const;
+
 /**
  * The lift of the bulbs above their steady glow, as the approved draft has it (film.js, `st.boost`, less the 1 it
  * is born with): for each shot that sets it a `base` and what the shot's pulse adds (`more`); nothing on every
@@ -722,7 +752,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     cardSeconds: 0,
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1, fire: FIRE.born },
-    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born },
+    treeLight: { glow: 1, haze: HAZE.born, aura: AURA.born, twinkle: TWINKLE.born },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -1116,6 +1146,24 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         if (row) look.roomLight.fire = shot.code === 'S19' ? row.from! + (row.to! - row.from!) * lampsDown : row.base! + (row.drop ?? 0) * pulse;
         if (shot.code === 'S10' && local >= RISER.outAt - RISER.outSeconds - 1e-6) look.roomLight.fire = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
       }
+      /**
+       * What the bulbs' twinkle and their sparks ride: the sparkle pass of S03 (BOOST; the draft's `pass`), the
+       * riser's share of its bar in S10, not squared (RISER; its `sk`), the Twinkle of S12's second bar (S12_TWINKLE;
+       * its `e2`).
+       */
+      let rider = 0;
+      if (shot.code === 'S03') {
+        const pass = now - barBeat(BOOST.S03.passBar, BOOST.S03.passBeat);
+        rider = pass < 0 ? 0 : smooth(pass / BOOST.S03.passIn) * (1 - smooth((pass - BOOST.S03.passHold) / BOOST.S03.passOut));
+      } else if (shot.code === 'S10') rider = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds);
+      else if (shot.code === 'S12') rider = smooth((local - S12_TWINKLE.at) / S12_TWINKLE.over);
+      /** A value by its table: the shot's `base` and `more` times what rides it, or null where the draft leaves it be. */
+      const riding = (table: Record<string, { base: number; more?: number }>): number | null => {
+        const row = table[shot.code];
+        return row ? row.base + (row.more ?? 0) * rider : null;
+      };
+      // How deep each bulb twinkles (TWINKLE).
+      look.treeLight.twinkle = riding(TWINKLE.by) ?? TWINKLE.born;
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];

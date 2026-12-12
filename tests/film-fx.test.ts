@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1753,6 +1753,72 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // S11: 1.15 and 0.5 on the drop, the film's strongest; nowhere else is it as strong.
       expect(at(s11.startFrame)).toBeCloseTo(1.65, 12);
       for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(1.65);
+    });
+  });
+
+  // What the draft's twinkle and sparks ride, word for word: `pass` (S03), `sk` (S10), `e2` (S12).
+  const pass = (t: number): number => { const tp = t - tb(6, 3); return tp < 0 ? 0 : smoothstep(tp / 0.12) * (1 - smoothstep((tp - 0.6) / 0.4)); };
+  const sk = (t: number): number => clamp((t - tb(16)) / 1.5);
+  const e2 = (lt: number): number => smoothstep((lt - 2.0) / 0.2);
+
+  describe('how deep each bulb twinkles (the draft\'s twinkle)', () => {
+    // The draft's own sums, word for word (film.js, `st.twinkle = ` in each case).
+    const twinkle: Record<string, (lt: number, t: number) => number> = {
+      S03: (_lt, t) => 0.28 + 0.4 * pass(t),
+      S04: () => 0.45,
+      S06: () => 0.5,
+      S10: (_lt, t) => 0.5 + 0.3 * sk(t),
+      S12: (lt) => 0.28 + 0.4 * e2(lt),
+      S16: () => 0.85,
+      S17: () => 0.45,
+      S18: () => 0.45,
+      S19: () => 0.2,
+      S20: () => 0.2,
+    };
+
+    it('has the approved draft\'s own numbers, read from its source', () => {
+      const P = TWINKLE.by;
+      expect(draftCase('S03')).toContain(`tp = t - tb(${BOOST.S03.passBar}, ${BOOST.S03.passBeat}), pass = tp < 0 ? 0 : smooth(tp / ${BOOST.S03.passIn}) * (1 - smooth((tp - ${BOOST.S03.passHold}) / ${BOOST.S03.passOut}));`);
+      expect(draftCase('S10')).toContain(`const sk = clamp((t - tb(${RISER.fromBar})) / ${RISER.seconds}),`);
+      expect(draftCase('S12')).toContain(`e2 = smooth((lt - ${S12_TWINKLE.at.toFixed(1)}) / ${S12_TWINKLE.over}),`);
+      expect(draftCase('S03')).toContain(`st.twinkle = ${P.S03.base} + ${P.S03.more} * pass;`);
+      expect(draftCase('S04')).toContain(`st.twinkle = ${P.S04.base};`);
+      expect(draftCase('S06')).toContain(`st.twinkle = ${P.S06.base};`);
+      expect(draftCase('S10')).toContain(`st.twinkle = ${P.S10.base} + ${P.S10.more} * sk;`);
+      expect(draftCase('S12')).toContain(`st.twinkle = ${P.S12.base} + ${P.S12.more} * e2;`);
+      expect(draftCase('S16')).toContain(`st.twinkle = ${P.S16.base};`);
+      expect(draftCase('S17')).toContain(`st.twinkle = ${P.S17.base};`);
+      expect(draftCase('S18')).toContain(`st.twinkle = ${P.S18.base};`);
+      expect(draftCase('S19')).toContain(`st.twinkle = ${P.S19.base};`);
+      expect(draftCase('S20')).toContain(`st.twinkle = ${P.S20.base};`);
+      // No other shot of the draft sets it and no other line changes it, the program's table has these shots and no
+      // other, and where none sets it the program has the value the draft's state is born with.
+      expect(draftCasesSetting('twinkle')).toEqual(Object.keys(twinkle));
+      expect(Object.keys(P)).toEqual(Object.keys(twinkle));
+      expect((draft.match(/st\.twinkle\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(twinkle).length);
+      expect(TWINKLE.born).toBe(born('twinkle'));
+      expect(born('twinkle')).toBe(0.28);
+      for (const code of Object.keys(twinkle)) expect(onDraftSeconds(code), code).toBe(true);
+    });
+
+    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, the value it is born with on every other', () => {
+      everyFrame((f) => lookAt(f).treeLight.twinkle, twinkle, born('twinkle'));
+    });
+
+    it('deepens where the cut\'s cues say Sparkle and Twinkle', () => {
+      const at = (f: number): number => lookAt(f).treeLight.twinkle;
+      const s03 = shot('S03');
+      const s12 = shot('S12');
+      // S03: 0.28 until the sparkle pass on the third cue, then deeper, 0.28 and 0.4 at the most.
+      for (let f = s03.startFrame; f <= s03.cues[2]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.28);
+      expect(at(s03.cues[2]!.frame + 1)).toBeGreaterThan(0.28);
+      expect(Math.max(...Array.from({ length: s03.frames }, (_, n) => at(s03.startFrame + n)))).toBeCloseTo(0.68, 12);
+      // S12: 0.28 through the bar of Chase, to the second cue; 0.68 from a fifth of a second after it, 6 frames.
+      for (let f = s12.startFrame; f <= s12.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.28);
+      for (let f = s12.cues[1]!.frame + 6; f < s12.endFrame; f += 1) expect(at(f), `frame ${f}`).toBeCloseTo(0.68, 12);
+      // The film's deepest is the foil close-up, S16: 0.85.
+      expect(Math.max(...Array.from({ length: tl.frames }, (_, f) => at(f)))).toBe(0.85);
+      expect(at(shot('S16').startFrame)).toBe(0.85);
     });
   });
 });
