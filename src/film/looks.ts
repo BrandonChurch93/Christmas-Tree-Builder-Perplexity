@@ -84,6 +84,18 @@ export interface FilmLook {
    * value at every frame, 0 where the cue is not on; the drawing is the post chain's, in its own time.
    */
   fx: LookFx;
+  /**
+   * How strong the room's own standing lights are on this frame, each a multiplier of the light as the room has
+   * it: 1 where the approved draft leaves it be. The standing lights are the rooms builder's and the look's to
+   * draw; nothing reads these yet (cut/LIGHT-CUES.md).
+   */
+  roomLight: LookRoomLight;
+}
+
+/** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
+export interface LookRoomLight {
+  /** The shafts of light through the window, the moon's: 1 as the room has them, 0 out (the draft's `st.shaft`). */
+  shafts: number;
 }
 
 /** The named values of the light over the picture. Each is the approved Film Draft 02's own (its film.js, `st.fx`). */
@@ -333,6 +345,13 @@ export const STOVE = { S17: 0.8 } as const;
  */
 export const SNOW_SPARKLE = { every: 0.5, dusting: 0.45, heavy: 1, ease: 0.1, burstRate: 5, rate: 1, hushRate: 0.3, hushAfter: 1.5 } as const;
 
+/**
+ * The shafts of light through the window, as the approved draft has them (film.js, `st.shaft`): their strength
+ * shot by shot, as a multiplier of the room's own; 1 on every shot not named. In S19 they rise from `s19From` to
+ * `s19To` as the room's lamps go down (LAMPS_DOWN), and at the end of S10 they go out with every light (RISER).
+ */
+export const SHAFTS = { by: { S02: 1.3, S11: 1.2, S12: 1.2, S17: 1.4, S18: 1.3, S20: 1.6 }, s19From: 1.1, s19To: 1.6 } as const;
+
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
 
@@ -497,6 +516,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     card: 0,
     cardSeconds: 0,
     lightClock: 0,
+    roomLight: { shafts: 1 },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -801,15 +821,24 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.snowBurst = hitAt(every, burstRate) + hitAt(2 * every, burstRate);
       look.fx.snowRate = local < hushAfter ? rate : hushRate;
     }
+    // The shafts of light through the window (SHAFTS).
+    const shafts = (SHAFTS.by as Record<string, number>)[shot.code];
+    if (shafts !== undefined) look.roomLight.shafts = shafts;
+    if (shot.code === 'S19') look.roomLight.shafts = SHAFTS.s19From + (SHAFTS.s19To - SHAFTS.s19From) * lampsDown;
+    if (shot.code === 'S10') look.roomLight.shafts = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
     if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
   }
-  // From the photo on the picture is held, and the light over it is held with it: the approved draft asks for its
+  // From the photo on the picture is held, and the light over it and the room's lights with it: the draft asks for its
   // whole state at the photo's own second from there to the film's end (film.js, `tg = SNAP` and `state(tg)`).
   if (look.heldAt !== null && shot.startFrame / fps + local > look.heldAt + 1e-9) {
     const s20 = timeline.shots.find((x) => x.code === 'S20');
-    if (s20) look.fx = shotLook(timeline, s20, look.heldAt - s20.startFrame / fps, config, look.heldAt).fx;
+    if (s20) {
+      const photo = shotLook(timeline, s20, look.heldAt - s20.startFrame / fps, config, look.heldAt);
+      look.fx = photo.fx;
+      look.roomLight = photo.roomLight;
+    }
   }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
   const filmNow = look.heldAt ?? seconds ?? shot.startFrame / fps + local;

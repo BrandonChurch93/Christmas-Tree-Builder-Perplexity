@@ -62,7 +62,7 @@ Known and not mended: the stand-in's swell goes down to 0.3 of the bulbs' glow, 
 
 ## Cues with a value on the timeline, and nothing to draw them yet
 
-Each has its value at every frame in the look's `fx` (`src/film/looks.ts`, `LookFx`), 0 where the cue is not on, with the draft's own numbers and a test (`tests/film-fx.test.ts`). Nothing draws them: the drawing is the post chain's (row 53, Phase 3), and the draft's own drawing is named for it.
+Each has its value at every frame in the look's `fx` (`src/film/looks.ts`, `LookFx`), 0 where the cue is not on, or in the look's `roomLight`, 1 where the draft leaves the room's light be, with the draft's own numbers and a test (`tests/film-fx.test.ts`). Nothing draws them: the drawing is the post chain's (row 53, Phase 3), and the draft's own drawing is named for it.
 
 | Shot | Frames | Cue | Value | What draws it today |
 | --- | --- | --- | --- | --- |
@@ -84,6 +84,7 @@ Each has its value at every frame in the look's `fx` (`src/film/looks.ts`, `Look
 | S17 | 1560 to 1619 | The cabin's stove flares through the lens, at 0.8 (`film.js`, `stove:` in case 'S17'). The draft multiplies it by the stove's own flicker; that is the drawing's | `fx.stove` | Nothing. The draft's drawing: a flare at the stove's place, only in the cabin and only while the stove is in the frame (`film.js` line 215) |
 | S18 | 1620 to 1679 | The snow sparkles as each level lands: no snow for the first half second, a dusting, 0.45, from frame 1635 and heavy snow, 1, from frame 1650, each eased in over a tenth of a second with a burst of sparkle on its cut dying at rate 5; the shimmer runs at 1 and slows to 0.3 for the hush from frame 1665 (`film.js`, `snow:` in case 'S18') | `fx.snowLevel`, `fx.snowBurst`, `fx.snowRate` | Nothing. The draft's drawing: a glint on each point of snow that has landed, by a noise of the film's seconds times the rate, plus the burst (`film.js` line 257 and 258) |
 | S20, S21 | 1890 to 2039 | From the photo on the light over the picture is held with the picture: every value in `fx` stands as it stood on the photo's frame, 1890, to the film's end, so the star's rays (1.5 times the breath at its fullest) and the fire's flare (1.3) neither turn nor breathe on under the print and the card (`film.js`, `tg = SNAP` and `state(tg)` in `frame`) | every value in `fx`, with `heldAt` | Nothing |
+| S02, S10, S11, S12, S17, S18, S19, S20, S21 | 120 to 239, 943 to 1139, 1560 to 2039 | Moonlight in shafts through the window, as a multiplier of the room's own shafts: S02 1.3; S11 and S12 1.2; S17 1.4 and S18 1.3, the cabin's big window; S19 1.1 rising to 1.585 as the lamps go down, by frame 1719; S20 1.6, held from the photo to the film's end. At the end of S10 they go out with every light, over frames 943 and 944, and stay out for the beat of black to frame 959. 1 on every other frame (`film.js`, `st.shaft` in each case; `rooms.js` line 162 draws them) | `roomLight.shafts` | Nothing: the stand-in rooms have no shafts. The standing shafts are the rooms builder's; the draft's are five sheets of light in the living room and eight in the cabin, each with a slow flicker of its own, a fifth weaker with the lamps on (`rooms.js` line 101, 142, 162) |
 
 ## Cues with no value yet, and nothing drawn
 
@@ -91,11 +92,9 @@ The draft draws each of these in its `drawFx` (`film.js`, about lines 193 to 260
 
 | Shot | Frames | Cue | Value | What draws it today |
 | --- | --- | --- | --- | --- |
-| S02 | 120 to 240 | Moonlight in shafts through the window. The dust in the air and the fire's flare across the lens have their values now (`fx.dust`, `fx.fire`, in the table above) | no value yet | Nothing |
 | S03 | 300 on | The room glows as every bulb pulses | no value yet | In part: the stand-in tree glow follows `lift` |
 | S05 | 420 to 480 | The glow on the walls and floor changes with the colour | no value yet | In part: the stand-in tree glow takes the lights' colour |
 | S06 | 480 to 600 | The lights behind the ball shimmer as soft discs | no value yet | Nothing |
-| S17 | 1560 to 1620 | Blue moonlight in shafts through the big window. The stove's flare has its value now (`fx.stove`, in the table above) | no value yet | Nothing |
-| S19 | 1680 to 1800 | Moonlight shows as the lamps go; the tree lights the walls and floor | no value yet | In part: the stand-in tree glow |
+| S19 | 1680 to 1800 | The tree lights the walls and floor as the lamps go. The moonlight has its value now (`roomLight.shafts`, in the table above) | no value yet | In part: the stand-in tree glow |
 
 The standing lights of each room (the fire, the moon, the stove) are the rooms builder's; the film owes only their cues.

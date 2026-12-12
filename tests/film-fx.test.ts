@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, SNOW_SPARKLE, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, BREATH, BURST, DUST, FIRE_FLARE, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HEADS, LEAKS, RISER, SHAFTS, SNOW_SPARKLE, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -976,9 +976,74 @@ describe('the light over the picture, from the photo on', () => {
     for (let f = photo; f < tl.frames; f += 1) {
       expect(lookAt(f).heldAt, `frame ${f}`).toBe(snap);
       expect(lookAt(f).fx, `frame ${f}`).toEqual(held);
+      expect(lookAt(f).roomLight, `frame ${f}`).toEqual(lookAt(photo).roomLight);
     }
     // Before the photo the light still runs: the star's rays turn on from frame to frame.
     for (let f = s20.startFrame + 1; f <= photo; f += 1) expect(lookAt(f).fx.starTurn, `frame ${f}`).toBeGreaterThan(lookAt(f - 1).fx.starTurn);
+  });
+});
+
+/** The shots of the draft that set a word of its state, as `shaft` in `st.shaft = `. */
+const draftCasesSetting = (word: string): string[] =>
+  [...draft.matchAll(/case '(S\d\d)':/g)].map((m) => m[1]!).filter((code) => draftCase(code).includes(`st.${word} = `));
+
+describe('the shafts of light through the window, shot by shot', () => {
+  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
+  const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+  // The draft's own sums, word for word, by the seconds into the shot.
+  const shaft: Record<string, (lt: number) => number> = {
+    S02: () => 1.3,
+    S10: (lt) => (lt >= 3.5 - 2 / 30 - 1e-6 ? 1 - clamp((lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)) : 1),
+    S11: () => 1.2,
+    S12: () => 1.2,
+    S17: () => 1.4,
+    S18: () => 1.3,
+    S19: (lt) => { const lamp = 1 - 0.97 * smoothstep(lt / 1.3), D = 1 - lamp; return lerp(1.1, 1.6, D); },
+    S20: () => 1.6,
+  };
+
+  it('have the approved draft\'s own numbers, read from its source', () => {
+    const by = SHAFTS.by;
+    for (const code of ['S02', 'S11', 'S12', 'S17', 'S18', 'S20'] as const) expect(draftCase(code), code).toContain(`st.shaft = ${by[code]};`);
+    expect(Object.keys(by)).toEqual(['S02', 'S11', 'S12', 'S17', 'S18', 'S20']);
+    expect(draftCase('S19')).toContain(`st.shaft = lerp(${SHAFTS.s19From}, ${SHAFTS.s19To}, D);`);
+    expect(draftCase('S19')).toContain('st.lamp = 1 - 0.97 * smooth(lt / 1.3);');
+    expect(draftCase('S19')).toContain('const D = 1 - st.lamp,');
+    // S10: out with every light over the last two frames before 3.5 s, by the same `k` as the leak and the streak.
+    expect(draftCase('S10')).toContain('if (lt >= 3.5 - 2 / 30 - 1e-6) { const k = clamp((lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30));');
+    expect(draftCase('S10')).toContain('st.shaft = 1 - k;');
+    // No other shot of the draft sets them, they stand at 1 where none does, and they are the room's own light.
+    expect(draftCasesSetting('shaft')).toEqual(Object.keys(shaft));
+    expect(draft).toContain('spill: 1, fireK: 1, shaft: 1,');
+    expect(draft).toContain('fireK: st.fireK, shaft: st.shaft, aura: st.aura');
+    for (const code of Object.keys(shaft)) expect(onDraftSeconds(code), code).toBe(true);
+  });
+
+  it('have a value at every frame of the film: the draft\'s on every frame of the shots the draft sets them in, held from the photo on, 1 on every other', () => {
+    for (let f = 0; f < tl.frames; f += 1) {
+      // From the photo on the draft holds its state at the photo's second (`drawn`), and the shafts with it.
+      const { code, t } = drawn(f);
+      const sum = shaft[code];
+      if (sum) expect(lookAt(f).roomLight.shafts, `frame ${f}`).toBeCloseTo(sum(t - shot(code).startFrame / fps), 12);
+      else expect(lookAt(f).roomLight.shafts, `frame ${f}`).toBe(1);
+    }
+  });
+
+  it('rise as the lamps go down in S19, and are out for the beat of black at the end of S10', () => {
+    const s10 = shot('S10');
+    const s19 = shot('S19');
+    // S10: whole to frame 103 of the shot (3.433 s, where the draft's k is next to nothing), out from frame 105 (3.5 s) to its end.
+    for (let n = 0; n < 103; n += 1) expect(lookAt(s10.startFrame + n).roomLight.shafts, `frame ${n}`).toBe(1);
+    expect(lookAt(s10.startFrame + 103).roomLight.shafts).toBeGreaterThan(0.9999);
+    expect(lookAt(s10.startFrame + 104).roomLight.shafts).toBeCloseTo(0.5, 4);
+    for (let n = 105; n < s10.frames; n += 1) expect(lookAt(s10.startFrame + n).roomLight.shafts, `frame ${n}`).toBe(0);
+    // S19: 1.1 as the shot opens; the lamps are down 1.3 s in, frame 39 of the shot, and there the shafts hold
+    // 1.1 and 0.5 times 0.97, which is 1.585.
+    expect(lookAt(s19.startFrame).roomLight.shafts).toBe(1.1);
+    for (let n = 1; n <= 39; n += 1) expect(lookAt(s19.startFrame + n).roomLight.shafts, `frame ${n}`).toBeGreaterThan(lookAt(s19.startFrame + n - 1).roomLight.shafts);
+    for (let n = 39; n < s19.frames; n += 1) expect(lookAt(s19.startFrame + n).roomLight.shafts, `frame ${n}`).toBeCloseTo(1.585, 12);
+    // From the photo on, S20's 1.6 to the film's last frame.
+    expect(lookAt(tl.frames - 1).roomLight.shafts).toBe(1.6);
   });
 });
 
@@ -986,6 +1051,7 @@ describe('the light over the picture', () => {
   it('is not drawn yet: no scene reads the values, so the picture is as it was', () => {
     for (const file of ['blockout.ts', 'filmDriver.ts', 'photoPrint.ts', 'endCard.ts']) {
       expect(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8'), file).not.toMatch(/\.fx\b/);
+      expect(readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8'), file).not.toMatch(/\.roomLight\b/);
     }
   });
 });
