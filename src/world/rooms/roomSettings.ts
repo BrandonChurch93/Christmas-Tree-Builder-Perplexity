@@ -89,7 +89,7 @@ export const roomSettings = {
      * depth, how round its edges are, and where along the back the throw lies (from and to). turn is how far
      * its seat is turned toward the hearth, degrees, 0 not at all; own is its own size along and across when it is
      * turned (the plan's box must hold it: at 45 degrees a 0.84 chair needs 1.19 m). */
-    armchair: { turn: 50 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
+    armchair: { turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
