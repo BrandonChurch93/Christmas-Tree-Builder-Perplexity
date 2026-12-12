@@ -58,7 +58,7 @@ The lights' clock in the film is the film's. The stand-in lights are a function 
 | S19 | 1680 to 1710 | The lights wait at their brightest until the first whole swell before the photo starts, so no light drops on the cut | `lightClock` | Stand-in bulbs |
 | S20, S21 | 1890 to 2040 | The lights stop with the photo, at their brightest | `lightClock`, `heldAt` | Stand-in bulbs |
 
-Known and not mended: the stand-in's swell goes down to 0.3 of the bulbs' glow, where the draft's (`film.js` line 60) goes 0.16 either side of 1 and eases in over 1.5 s from frame 1710; the depth is the stand-in's own and is not the film's to change.
+Known and not mended: the stand-in's swell goes down to 0.3 of the bulbs' glow, where the draft's (`film.js` line 60) goes 0.16 either side of 1 and eases in over 1.5 s from frame 1710; the depth is the stand-in's own and stands as a known difference, with no change asked of the stand-in. When the real lights are built their Fade takes its depth from the cue; that is the look sample's work.
 
 ## Cues with no value yet, and nothing drawn
 
