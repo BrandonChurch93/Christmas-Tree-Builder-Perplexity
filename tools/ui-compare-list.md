@@ -419,6 +419,99 @@ stands 6.7 px right; the ring is the known difference.
    A line of four pairs with three of them opened again did not end in 175 s at a load of
    4 to 6 (exit 124, 4:48 AM MT): such lines hold three pairs at the most.
 
+## The known differences by name, as they stand (Dec 12, 5:25 AM MT, head f528795)
+
+One line each: the name, the pairs it shows on, the latest reading, the cause, and when it
+is settled. "This phase" means it waits on nothing and is settled or closed in the
+interface's own building. "Finished interface" means it waits on a built unit or on the
+scene's framing and is weighed when the interface is finished (Phase 4).
+
+Waiting on something built (finished interface):
+
+1. The hint's place. Pairs: UI-D1 to UI-D11, UI-N1, UI-N2, UI-TL1 to UI-TL5. Ours 60.5 to
+   61.9 px left of the approved on the nine desktop pairs of the living room, 126.1 px
+   left in the Blue Hour Cabin (UI-D9), 114.6 px left in the Dark Studio (UI-D10); 6.7 px
+   right on the laptop; 6.1 to 7.5 px right on the tablet on its side. Equal on the phone and
+   the upright tablet. The interface's rule is the approved one (under the trunk, by the
+   scene's box of the tree); the trunk stands elsewhere in the scene's first view. The
+   film builder's framing.
+2. The ring round the selected ornament. Pairs: UI-N1 (26.2 px against 39.4), UI-D5 (32.5
+   to 32.8 against 47.3), UI-TL4 (24.3 against 36.5), UI-TP4 (24.6 against 33.6). Equal on
+   the phone (22.4). Ours follows the scene's medium ball, the kit's 67 mm; the mock's
+   written ball is half as large again. Settled against S1e when the glass ornaments are
+   built. With it the bar over the selected ball, 2.2 px on UI-TP4, since another ball is
+   selected.
+3. The colour tiles as drawn signs. Pairs: UI-D3, UI-D4, UI-N2, UI-TL3, UI-TP3, UI-P3,
+   UI-P4. Ours four drawn bulbs on a wire in the set's colours (cbf119d), the approved a
+   picture of lit bulbs. Boxes and names equal. The picture waits on the built lights.
+4. The other tile pictures as drawn signs. Pairs: the looks (UI-D1, UI-P1, UI-TL1, UI-TP1),
+   the bulbs (the Lights pairs), the ornaments and the eight finishes (UI-D5, UI-N1, UI-P5,
+   UI-TL4, UI-TP4), garland, topper and base (UI-D6 to UI-D8, UI-P6 to UI-P8, UI-TP5), the
+   rooms (UI-D9 to UI-D11, UI-P9, UI-P10, UI-TL5, UI-TP6). Boxes and names equal; only
+   what is drawn in them differs. Not measured in pixels. They wait on the built looks,
+   ornaments and rooms.
+5. The preloader's ground. Pairs: PL-A1 to PL-A5 and PL-laptop. A stand-in drawn from our
+   own room. The mean light is within 3 of the approved on every pair (PL-A1 27.2 against
+   27, read 5:09 AM MT); the colour differs (a paler patch where the approved has an
+   orange glow, a darker blue window). Drawn again on the lead's word when the room's
+   tuning has reached main, and once more at the freeze.
+6. The tree, the room and the gifts behind the interface, on every pair: the stand-in
+   scene's. Not the interface's.
+
+Settled and closed by a ruling (this phase), nothing waits:
+
+7. The look's name in photo mode, and the guide's size. Pairs: UI-D12 (109.3 px right and
+   4 px up; the guide's marks 109 px further in at each side), the laptop in Wide (40.8
+   px right and 2.6 px up; no approved picture), UI-TP7 (114.8 px right and 26.4 px down),
+   UI-P11 (0, 2 px; the guide 366 by 650.7 against the approved marks' 350 by 632),
+   UI-TL6 (0, 0). One rule, ruled 3:50 AM MT: the name stands inside the guide, and the
+   guide is the shape of what Save image saves.
+8. Start over. Pairs: UI-TP1 (the last item of the Themes row on the upright tablet),
+   UI-P1 and UI-TL1 (a row of ours the approved lacks, 390 by 60 and 328 by 60).
+9. Scandinavian's height. Pairs: UI-D9, UI-P9, UI-TL5, UI-TP6. Ours 7.5 ft, the approved
+   7 ft. The catalogue has 6 ft and 7.5 ft and stands.
+10. The slider thumbs. Pairs: UI-N2, UI-P3, UI-D3, UI-TL3 (400 lights: 8 to 11 px right),
+    UI-D4 (200 lights: 3 px right), UI-P6 and UI-D6 (5 rows: 25 and 35 px left). Ours by
+    the value, the mock by a per cent written by hand. Equal on the lamps (UI-D9 to
+    UI-D11, UI-P9).
+11. The slider's box. Every pair with a slider. Ours 44 px high for touch, the approved 24
+    to 25.9; what is drawn is equal.
+12. The names only one page has. Every pair. `.art` (the drawn tile pictures), `#grab`,
+    `#btn-photo`, `.corners`, `#frames`, the range input against `.trk`, `.over-row` and
+    `.quiet` (Start over), one `.on` fewer, one `.no-sheet` fewer on the Ornaments pairs,
+    ten colour buttons against eleven. Both pages
+    draw the same thing under another name. Not a difference of the interface; it stays
+    in the compare's count of parts.
+
+Open, not a difference from an approved picture:
+
+13. Whether the saved photo carries the look's name. The kit does not say (kit/02-SUBJECT
+    "The app", kit/09-QA-GAUNTLET "The product" item 10) and no approved picture shows a
+    saved image. Ours saves the scene's picture alone. Weighed in Phase 4; nothing built.
+
+## UI-TL4 to UI-TL6 and UI-TP7 read on f528795 (MEASURED Dec 12, 5:23 AM to 5:29 AM MT)
+
+Two lines of two pairs, both exit 0, on the build of f528795, one in the queue at a time.
+Window, layout, step and the panel's top read the same in all four pairs. Every line is
+one of the known differences by name; nothing new.
+
+1. UI-TL4, Ornaments: 14 of 75 parts differ. The ring 24.3 px against 36.5, 9.8 px right
+   and 2.5 px down (another ball selected); the tag 3.8 px right and 9.8 px up, equal in
+   size (189.6 by 27.2); the bar over the ball 3.8 px right and 2.5 px down; the hint 6.1
+   px right. The rest are names only one page has.
+2. UI-TL5, Room: 10 of 61. The hint 7.5 px right; "Noble Fir · 7.5 ft · Blue Hour Cabin"
+   against "7 ft". The lamps slider equal: the thumb's middle at 300 on both.
+3. UI-TL6, photo mode in Wide: 6 of 24, all of them names only one page has. The look's
+   name stands at 84, 647.4, the approved place: 0, 0 px off. The guide 1130.7 by 636 at
+   31.7, 78.
+4. UI-TP7, photo mode in Tall: 8 of 24. The look's name 114.8 px right and 26.4 px down,
+   inside the guide (560.5 by 996.5 at 136.7, 74.6), as accepted 4:35 AM MT. The rest are
+   names only one page has.
+
+A fault of the builder's: the tablet touch walk's sheet half was cut at 178 s (exit 124, 6
+of 7, the one red the cut's own) at 5:22 AM MT, a fourth hold of the lock for no whole
+reading. Its tree half read 12 of 12, exit 0. The walk is read whole on the lead's copy.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names
