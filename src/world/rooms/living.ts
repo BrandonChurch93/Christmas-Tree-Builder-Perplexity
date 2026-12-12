@@ -87,7 +87,10 @@ uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
-uniform vec4 uSheetRange, uSheetGain, uBreast;
+uniform vec4 uSheetRange, uSheetGain, uSheetGainDark, uBreast;
+uniform float uAdapt;
+uniform vec2 uLampFillFront;
+uniform vec3 uLampFill, uLampFillTint;
 uniform vec3 uRegAt[14];
 uniform vec3 uRegU[14];
 uniform vec3 uRegV[14];
@@ -130,6 +133,8 @@ void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, f
   spec += e * gloss * pow(max(dot(n, normalize(l + v)), 0.0), power) * step(0.0, dot(n, l)) * 4.0;
 }
 void main() {
+  // The room weighs its baked layers by the tree's glow, as an eye does: one set with the tree dark, one with it lit.
+  vec4 gain = mix(uSheetGainDark, uSheetGain, uAdapt);
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   vec3 p = vP + uOff;
@@ -258,6 +263,12 @@ void main() {
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
 
+  // With the tree dark the eye opens to the lamps' light come back off the ceiling and the walls: so much on what
+  // looks down (less toward the front of the room), on what stands upright (more toward the ceiling) and on what
+  // looks up. It is gone with the tree lit.
+  float fillUpright = uLampFill.y * (0.6 + 0.4 * clamp(p.y / uRoom.y, 0.0, 1.0));
+  float fillCeiling = uLampFill.x * mix(1.0, uLampFillFront.x, smoothstep(0.0, uLampFillFront.y, p.z));
+  vec3 fill = uLampFillTint * uLamps * (1.0 - uAdapt) * (n.y < 0.0 ? mix(fillUpright, fillCeiling, -n.y) : mix(fillUpright, uLampFill.z, n.y));
   int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
   if (piece >= 0) {
     // A drape takes the light of the bare plaster beside it at its own height, not of the wall it hides, which
@@ -279,10 +290,11 @@ void main() {
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
-    lit = eF * eF * uSheetRange.x * uSheetGain.x * uSheetFireCol * uFire * waver * rakeF * reach
-      + eT * eT * uSheetRange.y * uSheetGain.y * uTreeCol * uTree * rakeT
-      + eL * eL * uSheetRange.z * uSheetGain.z * uSheetLampTint * uLamps * soft
-      + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
+    lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
+      + eT * eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
+      + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * soft
+      + eW * eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
+      + fill;
     shade = 1.0;
   }
   // The armchair is not a flat piece of the room: it takes the baked light of its own box, the top and the four
@@ -300,10 +312,11 @@ void main() {
       vec3 f = texture2D(uSheetFire, st).rgb, t = texture2D(uSheetTree, st).rgb, l = texture2D(uSheetLamps, st).rgb, q = texture2D(uSheetWindow, st).rgb;
       eF += w * f * f; eT += w * t * t; eL += w * l * l; eW += w * q * q;
     }
-    lit = eF * uSheetRange.x * uSheetGain.x * uSheetFireCol * uFire * waver
-      + eT * uSheetRange.y * uSheetGain.y * uTreeCol * uTree
-      + eL * uSheetRange.z * uSheetGain.z * uSheetLampTint * uLamps
-      + eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow;
+    lit = eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver
+      + eT * uSheetRange.y * gain.y * uTreeCol * uTree
+      + eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
+      + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow
+      + fill;
     spec *= uChairShine;
   }
   // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
@@ -388,6 +401,13 @@ void main() {
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
+/** How far the room has gone from its layers' weights with the tree dark (0) to those with the tree lit (1): the
+ * tree's glow, held between nothing and its whole strand, eased at both ends. It never turns back as the glow grows. */
+export function adaptOf(strength: number): number {
+  const t = Math.min(1, Math.max(0, strength));
+  return t * t * (3 - 2 * t);
+}
+
 /** Where a drape looks for its baked light: which wall's sheet, which way the wall runs, and the two places of
  * bare plaster, one before the first drape and one past the last (past the shade its folds throw), with the
  * middle between the drapes. No window, no drapes: the cloth keeps the rule. */
@@ -434,6 +454,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fire = { value: 1 };
   const windowLight = { value: 1 };
   const treeGlow = { value: 1 };
+  const adapt = { value: 1 };
   const time = { value: 0 };
   const treeColour = { value: v3(set.layers.tree.colour) };
   const rug = plan.boxes.find((b) => b.name === 'rug');
@@ -553,6 +574,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
     uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
+    uSheetGainDark: { value: new THREE.Vector4(set.baked.gainDark.fire, set.baked.gain.tree, set.baked.gainDark.lamps, set.baked.gainDark.window) },
+    uAdapt: adapt,
+    uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
+    uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
+    uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
     uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
     uRegU: { value: lightAt.regions.map((g) => v3(unitOf(g.u))) },
@@ -1344,6 +1370,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     setTreeGlow(strength, colour) {
       treeGlow.value = strength;
+      adapt.value = adaptOf(strength);
       // The caller's colour object is reused each frame: its numbers are taken, the object is not kept.
       // The room's own colour for the glow was set beside the approved room under the warm white strand, so the
       // strand's colour is taken against that strand's: warm white gives the room's colour exactly. Any other

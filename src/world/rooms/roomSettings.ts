@@ -105,8 +105,17 @@ export const roomSettings = {
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
-      /** How much of each baked layer the room takes. */
+      /** How much of each baked layer the room takes while the tree is lit (its whole strand at its steady glow). */
       gain: { fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 },
+      /** The same with the tree dark. The three approved pictures (lit, lights out, bare) are each exposed for
+       * itself, so the room weighs the lamps, the fire and the window by the tree's glow as an eye adapts, moving
+       * one way from these to those above as the glow grows. The tree's own layer keeps its one gain. */
+      gainDark: { fire: 1.1, lamps: 0.22, window: 1.2 },
+      /** With the tree dark, the lamps' light come back off the ceiling and the walls, which the bake's lamps (they
+       * throw downward) do not hold: on what looks down (the ceiling, at the back wall, the share of it left toward the front of the room and how far from the back wall that is reached, metres), on what
+       * stands upright, on what looks up, and its colour.
+       * It leaves as the tree's glow comes up, by the same path as the gains. */
+      fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] as Rgb },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
