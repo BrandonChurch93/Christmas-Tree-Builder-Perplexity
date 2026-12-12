@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "c1e37c78eb77669d81f51034eca1af08206c047dc68652d2f55ca4409dbb921f",
+   "standInHash": "efc1bcb83d5d8871bcfbdfc53a57f49e25c8c07e11278a073511878217024b37",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "c1e37c78eb77669d81f51034eca1af08206c047dc68652d2f55ca4409dbb921f",
+   "standInHash": "efc1bcb83d5d8871bcfbdfc53a57f49e25c8c07e11278a073511878217024b37",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "a1b13d5f7d87dec5e4bba8935f629fff0e4a45951c62287ed23350a03872280f",
+   "standInHash": "771c8f950d021f5a302ea0e19006726c4a477512070584f63b6d7725c49d719e",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -138,7 +138,7 @@
    "files": [
     "src/world/tree/grow.ts"
    ],
-   "standInHash": "0206d34255dc19d8d1e93f5c7c03bc13916fcd4c06139d05dbcf81168955e7e8",
+   "standInHash": "c81a43bb6415a432e2c715ce056e434d8d1978a8f2e63497ab647e607a6a48f2",
    "note": "Grown from first numbers read off the approved pictures."
   },
   {
@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046",
+   "standInHash": "c8934f9443720061834ab3411350fb1defab2832fd330271c78cbfb47ab6b6b0",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046",
+   "standInHash": "c8934f9443720061834ab3411350fb1defab2832fd330271c78cbfb47ab6b6b0",
    "note": "A plain tapered tube."
   },
   {
@@ -201,7 +201,7 @@
     "src/world/trim/standin.ts"
    ],
    "standInHash": "37af40c9935851d4f8aa4d982ec8e68c01870fed8b8b178433775d5e8187a153",
-   "note": "Not drawn: only its size is used, so a base can hide it."
+   "note": "Not drawn by the app: only its size is used, so a base can hide it. The real stand is ready in src/world/tree/stand.ts and is drawn in the tree study alone."
   },
   {
    "id": "micro-strand",
@@ -420,7 +420,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "6504cce212b23e0a56e15cd7c4c6316b9a3ff492f8d7d11963ffe5d6c667945c",
+   "standInHash": "d02cc8c9b4a9c7f0170cff6ce4bc2282ba37c4268cd093af8bde083346b0979d",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -445,7 +445,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046"
+   "standInHash": "c8934f9443720061834ab3411350fb1defab2832fd330271c78cbfb47ab6b6b0"
   },
   {
    "id": "tree-spruce",
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046"
+   "standInHash": "c8934f9443720061834ab3411350fb1defab2832fd330271c78cbfb47ab6b6b0"
   },
   {
    "id": "tree-aluminum",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046"
+   "standInHash": "c8934f9443720061834ab3411350fb1defab2832fd330271c78cbfb47ab6b6b0"
   },
   {
    "id": "tree-heights",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "b6625ca33570f77231c593c1e5fbcf51e3d3949c3921d9bc90705510b5675046"
+   "standInHash": "c8934f9443720061834ab3411350fb1defab2832fd330271c78cbfb47ab6b6b0"
   },
   {
    "id": "tree-snow",
@@ -1330,7 +1330,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "a5da4981139dbf513c34954b99544ec18f909966fae90c52f53d488462e3a26c",
+   "standInHash": "9594813f382f4b8973eddff8996eb580f99ef04476c436aa1335403f066a1bfe",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1342,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "a5da4981139dbf513c34954b99544ec18f909966fae90c52f53d488462e3a26c",
+   "standInHash": "9594813f382f4b8973eddff8996eb580f99ef04476c436aa1335403f066a1bfe",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "21db7b28c8dc734c59412273811c0d035b7823d6e3b68eb5dd27d0e700d92a6d",
+   "standInHash": "dc9ad9460f6285753755c6a4c4fae530c874351817008b1f25092fb45af0d742",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "21db7b28c8dc734c59412273811c0d035b7823d6e3b68eb5dd27d0e700d92a6d",
+   "standInHash": "dc9ad9460f6285753755c6a4c4fae530c874351817008b1f25092fb45af0d742",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "21db7b28c8dc734c59412273811c0d035b7823d6e3b68eb5dd27d0e700d92a6d",
+   "standInHash": "dc9ad9460f6285753755c6a4c4fae530c874351817008b1f25092fb45af0d742",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "21db7b28c8dc734c59412273811c0d035b7823d6e3b68eb5dd27d0e700d92a6d",
+   "standInHash": "dc9ad9460f6285753755c6a4c4fae530c874351817008b1f25092fb45af0d742",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {

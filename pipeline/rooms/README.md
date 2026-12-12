@@ -20,3 +20,7 @@ A sheet's texel holds the square root of the light over the layer's range: light
 The sheets are read only when the page's plan has the key they were baked from (`tests/room-light.test.ts`).
 
 `bake_probe.py` is the first probe (brief 2): one layer on plain boxes, to learn the seconds a layer costs.
+
+The sheets on agent/rooms (the old plan) were baked before the script gave each corner of a turned face its own
+place: on four pieces (the floor, the left wall, the breast's right cheek, the hearth slab) their light lies mirrored
+across the piece. They are left as they are on that branch and are mended on agent/rooms-plan only.

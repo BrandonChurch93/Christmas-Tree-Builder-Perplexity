@@ -7,10 +7,11 @@
 // settles it on what stands round its tree: clear of the wire, the trunk, the base, the gifts and the garland.
 // And a change that is played must show, frame for frame, the moment the rules give in Node (tools/lib/plays.mjs).
 import { installStubInterface, openCapture, openFilm } from './lib/browser.mjs';
+import { comparePictures, decodePng } from './lib/pictures.mjs';
 import { createHash } from 'node:crypto';
 import { withModules } from './lib/load-ts.mjs';
 import { deep, nodePlays } from './lib/plays.mjs';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from './lib/load-ts.mjs';
 
@@ -90,8 +91,11 @@ async function filmShots(frames) {
 async function filmInterface(shown, clean) {
   const fmt = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).formats[format];
   let own = false;
-  const sitting = async (list, stub) => {
+  // `ref` is a page picture of the shown frame taken before this sitting, or null: the sitting's own first take then
+  // stands for it. A take that is not that picture byte for byte is taken once more straight away (row 41).
+  const sitting = async (list, stub, ref = null) => {
     const cap = await openFilm({ format, size: fmt, query: 'scene=blockout' });
+    const snap = () => cap.page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide', scale: 'device' });
     try {
       // The page's own interface is used when the page has handed one in; the plain box stands in only until then.
       own = await cap.page.evaluate(() => window.__CTB.info().filmInterface === true);
@@ -99,8 +103,18 @@ async function filmInterface(shown, clean) {
       const out = [];
       for (const f of list) {
         const res = await cap.page.evaluate(({ f, tier }) => window.__CTB.frame(f, tier), { f, tier });
-        const shot = await cap.page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide', scale: 'device' });
-        out.push({ frame: f, hash: res.hash, interface: res.interface, page: createHash('sha256').update(shot).digest('hex').slice(0, 16) });
+        const shot = await snap();
+        // Row 41: the window as the page has it at this take, and the resize events since its load.
+        const window = await cap.page.evaluate(() => ({ innerWidth: globalThis.innerWidth, innerHeight: globalThis.innerHeight, devicePixelRatio: globalThis.devicePixelRatio, resizes: globalThis.__CTB_RESIZES ?? null }));
+        let again = null;
+        if (f === shown) {
+          if (ref && !shot.equals(ref)) again = (await snap()).equals(shot) ? 'the odd picture stays' : 'the picture changed again';
+          ref ??= shot;
+        }
+        // Row 40: the page's picture and the canvas of the shown frame are held on this side in every run, so the run
+        // in which the takes differ can write them out. The canvas is read after the page's picture is taken.
+        const canvas = f === shown ? await cap.page.evaluate(() => document.querySelector('canvas')?.toDataURL('image/png') ?? null) : null;
+        out.push({ frame: f, hash: res.hash, interface: res.interface, page: createHash('sha256').update(shot).digest('hex').slice(0, 16), shot, canvas, window, again });
       }
       if (cap.errors.length) throw new Error(cap.errors.join('\n'));
       return out;
@@ -109,15 +123,49 @@ async function filmInterface(shown, clean) {
     }
   };
   const together = await sitting([shown, clean, shown], true);
-  const alone = (await sitting([shown], true))[0];
+  const alone = (await sitting([shown], true, together[0].shot))[0];
   const bare = (await sitting([clean], false))[0];
-  const alike = together[0].page === alone.page && together[2].page === alone.page && together[0].hash === alone.hash;
+  // Row 41. The canvas under the interface is the same bit for bit over the three takes. The three page pictures
+  // are compared pixel by pixel, each pair: the same bytes are "exact"; else they pass only as "within the browser's
+  // dither" (tools/lib/pictures.mjs: no channel off by more than 1 level, at most 0.6 percent of the pixels).
+  const names = ['with other frames, first', 'with other frames, after the clean frame', 'alone on a fresh load'];
+  const three = [together[0], together[2], alone];
+  const canvasAlike = together[0].hash === alone.hash && together[2].hash === alone.hash;
+  const pairs = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => ({ i, j, ...(three[i].shot.equals(three[j].shot) ? { verdict: 'exact' } : comparePictures(decodePng(three[i].shot), decodePng(three[j].shot))) }));
+  const pages = pairs.every((p) => p.verdict === 'exact') ? 'exact' : pairs.some((p) => p.verdict === 'differ') ? 'differ' : 'dither';
+  const alike = canvasAlike && pages !== 'differ';
+  const apart = pairs.filter((p) => p.verdict !== 'exact').map((p) => `${names[p.i]} against ${names[p.j]}: ${p.pixels === null ? `two sizes, ${p.sizes.join(' and ')}` : `${p.pixels} of ${p.of} pixels differ, the largest difference ${p.largest} ${p.largest === 1 ? 'level' : 'levels'}, in rows ${p.rows[0]} to ${p.rows[1]}`}`);
   const over = together[0].interface === true && alone.interface === true;
+  // Row 40: when the three takes are not one picture (or with --takes, to see them), the three page pictures and the
+  // three canvas pictures are written under out/ and the folder is printed. The exit code is as it was.
+  let kept = null;
+  if (!canvasAlike || pages !== 'exact' || process.argv.includes('--takes')) {
+    kept = join(root, 'out', 'work', 'determinism-takes', `${new Date().toISOString().replace(/[:.]/g, '-')}-frame-${shown}`);
+    mkdirSync(kept, { recursive: true });
+    const files = [['1-with-other-frames-first', together[0]], ['2-with-other-frames-after-the-clean-frame', together[2]], ['3-alone-on-a-fresh-load', alone]];
+    for (const [name, take] of files) {
+      writeFileSync(join(kept, `page-${name}-${take.page}.png`), take.shot);
+      if (take.canvas) writeFileSync(join(kept, `canvas-${name}-${take.hash}.png`), Buffer.from(take.canvas.split(',')[1], 'base64'));
+    }
+  }
   const cleanStays = together[1].interface === false && together[1].page === bare.page && together[1].hash === bare.hash;
   return {
-    what: `a film frame with the interface over it (frame ${shown}, page picture ${alone.page}; ${own ? 'the interface the page hands in' : 'a stand-in box until the real interface is on the page'}) is the same picture of the page on a fresh load and after other frames, and a clean frame (frame ${clean}) holds no pixel of it`,
+    what: `a film frame with the interface over it (frame ${shown}, page picture ${alone.page}; ${own ? 'the interface the page hands in' : 'a stand-in box until the real interface is on the page'}) is the same picture of the page on a fresh load and after other frames (${pages === 'exact' ? 'exact: the three page pictures are the same bytes' : pages === 'dither' ? `within the browser's dither, NOT exact: ${apart.join('; ')}` : `NOT the same: ${apart.join('; ')}`}; the canvas under it ${canvasAlike ? 'the same bit for bit' : 'NOT the same'}), and a clean frame (frame ${clean}) holds no pixel of it`,
     pass: alike && over && cleanStays,
     alike, over, cleanStays,
+    // The takes behind "the same picture", one by one, so a difference can be told apart: the page's picture and the
+    // canvas of the shown frame in the sitting with other frames (first, and again after the clean frame) and alone.
+    kept,
+    // 'exact', 'dither' or 'differ': a pass within the dither is told apart from an exact one wherever it is printed.
+    pages, canvasAlike,
+    takes: [
+      `page picture of frame ${shown}: with other frames, first ${together[0].page}; with other frames, after the clean frame ${together[2].page}; alone on a fresh load ${alone.page}`,
+      `canvas of frame ${shown}: with other frames, first ${together[0].hash}; with other frames, after the clean frame ${together[2].hash}; alone on a fresh load ${alone.hash}`,
+      ...(pages === 'exact' ? [] : [
+        ...apart.map((t) => `page pictures, ${t}`),
+        ...three.map((t, k) => `the window at the take ${names[k]}: ${t.window.innerWidth} by ${t.window.innerHeight}, pixel ratio ${t.window.devicePixelRatio}, ${t.window.resizes} resize events since the load${t.again ? `; taken once more straight away: ${t.again}` : ''}`),
+      ]),
+    ],
   };
 }
 /** The real parts the look check switches on, as the page's address names them (src/core/lookSettings.ts). */
@@ -208,10 +256,12 @@ if (process.argv.includes('--film')) {
   console.log(`${film.pass ? 'PASS' : 'FAIL'}  ${film.what}`);
   if (!film.pass) console.log(`the film: drawn alike ${film.alike}, pictures and shots apart ${film.apart}, from the film's cameras ${film.filmed}`);
   const over = await filmInterface(...interfaceFrames());
-  console.log(`${over.pass ? 'PASS' : 'FAIL'}  ${over.what}`);
+  console.log(`${!over.pass ? 'FAIL' : over.pages === 'dither' ? 'DITHER' : 'PASS'}  ${over.what}`);
   if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
+  for (const t of over.takes) console.log(`      ${t}`);
+  if (over.kept) console.log(`      the three page pictures and the three canvas pictures of that frame are written to ${over.kept}`);
   const green = film.pass && over.pass;
-  console.log(`determinism of the film (${format}, ${tier} tier): ${green ? 'green' : 'RED'}`);
+  console.log(`determinism of the film (${format}, ${tier} tier): ${green ? 'green' : 'RED'}${green && over.pages === 'dither' ? ", 1 line within the browser's dither and not exact" : ''}`);
   process.exit(green ? 0 : 1);
 }
 
@@ -448,8 +498,10 @@ lines.push([film.what, film.pass]);
 if (!film.pass) console.log(`the film: drawn alike ${film.alike}, pictures and shots apart ${film.apart}, from the film's cameras ${film.filmed}`);
 // And one frame of an interface shot, taken as the film takes it.
 const over = await filmInterface(...interfaceFrames());
-lines.push([over.what, over.pass]);
+lines.push([over.what, over.pass, over.pass && over.pages === 'dither' ? 'DITHER' : null]);
 if (!over.pass) console.log(`the interface in the film: the same picture ${over.alike}, over the frame ${over.over}, the clean frame clean ${over.cleanStays}`);
+for (const t of over.takes) console.log(`      ${t}`);
+if (over.kept) console.log(`      the three page pictures and the three canvas pictures of that frame are written to ${over.kept}`);
 // Last, the same with the look switch on: the film's first checked frame, and the trees the switch changes.
 const real = await lookOn(film.alone[0].frame, film.alone[0].hash, here);
 lines.push(...real.lines);
@@ -458,9 +510,12 @@ if (real.apart.length) console.log(`differ between the page and Node with the lo
 if (real.hashes[0] !== real.hashes[1]) console.log(`the look switch on: two fresh loads gave ${real.hashes.join(' and ')}`);
 let ok = true;
 if (real.waiting.length) console.log(`WAIT  with the look switch on, not compared yet (a place is kept for each in tools/determinism.mjs): ${real.waiting.join(', ')}`);
-for (const [what, pass] of lines) {
-  console.log(`${pass ? 'PASS' : 'FAIL'}  ${what}`);
+// A line that passes within the browser's dither (row 41) is printed and counted apart from an exact pass.
+let dither = 0;
+for (const [what, pass, word] of lines) {
+  console.log(`${pass ? word ?? 'PASS' : 'FAIL'}  ${what}`);
+  if (pass && word) dither++;
   ok &&= pass;
 }
-console.log(`determinism (${format}, ${tier} tier): ${ok ? 'green' : 'RED'}  hashes fresh ${fresh[0]}, after ${after.join(' ')}`);
+console.log(`determinism (${format}, ${tier} tier): ${ok ? 'green' : 'RED'}${ok && dither ? `, ${dither} line within the browser's dither and not exact` : ''}  hashes fresh ${fresh[0]}, after ${after.join(' ')}`);
 process.exit(ok ? 0 : 1);

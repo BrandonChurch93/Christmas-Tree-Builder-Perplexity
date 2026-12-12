@@ -86,12 +86,32 @@ describe('the Fraser fir twig model', () => {
 });
 
 describe('the Fraser fir twigs on a tree', () => {
-  // The real fir: grown with the switch on, as the page grows it when the real twigs are drawn.
+  // The real fir with even side shoots: grown with the switch on, the forks asked off by name.
   setLook('fraser', true);
-  const tree = growTree('fraser', 7.5, config.seed);
+  const tree = growTree('fraser', 7.5, config.seed, false);
+  const forkedTree = growTree('fraser', 7.5, config.seed, true);
+  const floors = ([[6, 266], [7.5, 405]] as const).map(([feet, floor]) => ({ feet, floor, even: growTree('fraser', feet, config.seed, false).hangCount, forked: growTree('fraser', feet, config.seed, true).hangCount }));
   setLook('fraser', false);
-  const twigs = drawnTwigs(tree);
+  const twigs = drawnTwigs(tree, false);
   const count = twigs.length / TWIG_FLOATS;
+
+  it('with forks on draws every grown twig first and unchanged, and adds none beside it', () => {
+    const drawn = drawnTwigs(forkedTree, true);
+    expect(drawn.length / TWIG_FLOATS).toBe(forkedTree.twigCount);
+    expect(Array.from(drawn)).toEqual(Array.from(forkedTree.twigs.subarray(0, forkedTree.twigCount * TWIG_FLOATS)));
+    for (let o = 0; o < drawn.length; o += TWIG_FLOATS) {
+      expect(Math.hypot(drawn[o + 3]!, drawn[o + 4]!, drawn[o + 5]!)).toBeCloseTo(1, 4);
+      expect(drawn[o + 6]!).toBeGreaterThan(0.008);
+    }
+  });
+
+  it('keeps the hang point floors with forks on and with forks off: 266 at 6 ft, 405 at 7.5 ft', () => {
+    for (const f of floors) {
+      console.log('@floors', f.feet, 'forked', f.forked, 'even', f.even, 'floor', f.floor);
+      expect(f.forked, `forked ${f.feet} ft`).toBeGreaterThanOrEqual(f.floor);
+      expect(f.even, `even ${f.feet} ft`).toBeGreaterThanOrEqual(f.floor);
+    }
+  });
 
   it('draws every grown twig first and unchanged, and fills beside each', () => {
     expect(count).toBe(tree.twigCount * (1 + F.fill.length));
@@ -194,13 +214,25 @@ describe('the Fraser fir twigs on a tree', () => {
   });
 
   it('keeps the tree inside every quality level when all its twigs are far, and a close frame near three wide ones', () => {
-    const built = buildFraserTwigs(tree, F.modelSeed);
+    const built = buildFraserTwigs(tree, F.modelSeed, undefined, false);
     expect(built.trianglesFar).toBeLessThan(config.levels.low.maxTriangles * 0.7);
     // The needles of the closest frame there can be: every cap full.
     const needles = F.fullMost * built.perTwig[0] + (F.midMost - F.fullMost) * built.perTwig[1] + F.thinMost * built.perTwigThin;
     const most = needles + (count - F.midMost - F.thinMost) * built.perTwig[2];
     expect(most).toBeLessThan(config.levels.high.maxTriangles * 0.85);
     // Beside the whole tree far away. A close frame leaves most of the far twigs out of the picture.
+    expect(needles / built.trianglesFar).toBeLessThan(3);
+    expect(most / built.trianglesFar).toBeLessThan(3.8);
+    built.dispose();
+  });
+
+  it('keeps the forked tree inside every quality level when all its twigs are far, and a close frame near three wide ones', () => {
+    const built = buildFraserTwigs(forkedTree, F.modelSeed, undefined, true);
+    expect(built.trianglesFar).toBeLessThan(config.levels.low.maxTriangles * 0.7);
+    const needles = F.fullMost * built.perTwig[0] + (F.midMost - F.fullMost) * built.perTwig[1] + F.thinMost * built.perTwigThin;
+    const most = needles + (forkedTree.twigCount - F.midMost - F.thinMost) * built.perTwig[2];
+    console.log('@forkedTriangles far', built.trianglesFar, 'close', Math.round(most), 'needles', Math.round(needles));
+    expect(most).toBeLessThan(config.levels.high.maxTriangles * 0.85);
     expect(needles / built.trianglesFar).toBeLessThan(3);
     expect(most / built.trianglesFar).toBeLessThan(3.8);
     built.dispose();

@@ -43,8 +43,9 @@ describe('the shade a crown gives itself', () => {
     const y = tree.height * 0.4;
     const r = reachAt(tree, y) * 0.9;
     const n = exact.hypot(lamp[0], lamp[2]);
-    // The near side is asked just outside the outline, where the twig tips end; the far side inside it.
-    const o = reachAt(tree, y) * 1.1;
+    // The near side is asked clear of the crown, half a reach beyond the outline: nearer in, one limb that happens
+    // to rise past the place decides the answer. The far side is asked inside the outline.
+    const o = reachAt(tree, y) * 1.5;
     const near = shadeAt(shade, (lamp[0] / n) * o, y, (lamp[2] / n) * o);
     const far = shadeAt(shade, (-lamp[0] / n) * r, y, (-lamp[2] / n) * r);
     expect(near.lit[1]).toBeGreaterThan(0.5);
@@ -73,12 +74,13 @@ describe('the hang points of the real Fraser fir', () => {
       const before = growTree('fraser', feet, config.seed).hangCount;
       setLook('fraser', true);
       const real = growTree('fraser', feet, config.seed);
-      setLook('fraser', false);
       expect(real.hangCount).toBeGreaterThanOrEqual(before);
+      // The real tree's own outline is read with the switch on, as the page reads it.
       for (let i = 0; i < real.hangCount; i += 1) {
         const p = hangPoint(real, i);
         expect(exact.hypot(p.x, p.z) / reachAt(real, p.y)).toBeGreaterThanOrEqual(outside - 1e-6);
       }
+      setLook('fraser', false);
     }
   });
 });

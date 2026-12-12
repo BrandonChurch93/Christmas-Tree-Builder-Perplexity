@@ -74,6 +74,11 @@ export async function openCapture({ query = '', viewport = { width: 1280, height
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
   });
   const page = await browser.newPage({ viewport, deviceScaleFactor: ratio });
+  // Row 41: every page counts the resize events since its load, for the check that compares page pictures.
+  await page.addInitScript(() => {
+    window.__CTB_RESIZES = 0;
+    window.addEventListener('resize', () => { window.__CTB_RESIZES += 1; });
+  });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
