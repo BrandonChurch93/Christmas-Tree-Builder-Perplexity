@@ -1,7 +1,7 @@
 // The interface cues: for any moment of the film, what the interface shows in an interface shot, read from the
 // timeline (cut/cues.json): which step of the panel is open, which choice the newest cue picked, the Lights Out
-// switch and the camera button. This is the reading only. The interface itself is built in src/ui/ and is driven from
-// here once it is on the main branch: the scene hands `step`, `lightsOut` and `photo` to the view (src/scenes/filmDriver.ts).
+// switch and the camera button. This is the reading only. The interface itself is built in src/ui/ and is drawn over
+// the film from this reading (src/ui/film.ts): the scene hands `step`, `lightsOut` and `photo` to the view (src/scenes/filmDriver.ts).
 import type { Config } from '../core/config';
 import { frameOfTime } from './cameras';
 import { namedIn } from './looks';

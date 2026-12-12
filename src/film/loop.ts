@@ -2,7 +2,7 @@
 // card. The tree turns once on the spot before a still camera that looks straight at its trunk, so the frame after
 // the last one is the first one again, and the tree stays inside the centred crops the card is cut to.
 // Its length is a whole number of bars of the film, the most that fit the seconds the config allows for the card.
-// A stand-in: the path is here and is measured, but no command draws the loop yet.
+// A stand-in: the path is here and is measured, and `npm run animatic -- --loop` draws it.
 import * as exact from '../core/exact';
 import type { Config } from '../core/config';
 import type { FilmCamera } from './cameras';
