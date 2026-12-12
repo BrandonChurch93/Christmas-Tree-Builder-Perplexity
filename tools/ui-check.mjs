@@ -655,6 +655,78 @@ async function tilesSeen(page, config) {
   }
 }
 
+// The names on the tiles at the five sizes, each step opened and each ornament family pressed. In the panel (desktop,
+// laptop, tablet on its side) every look's name stands on one line, as the approved Themes pictures show. On the sheet
+// (upright tablet, phone), where a name may take two lines, the drawing of a look's tree ends at or above the name, so
+// the name lies on the ground and not on the tree's foot. Every other name on more than one line is named in the line.
+async function namesSeen(page, config) {
+  const steps = config.catalogue.steps;
+  // With the word allnames every step is walked at the five sizes (about a minute more); without it only Themes.
+  const ALL_NAMES = process.argv.includes('allnames');
+  const panelBad = [];
+  const sheetBad = [];
+  const others = [];
+  const looks = [];
+  const feet = [];
+  for (const size of ['desktop', 'laptop', 'tablet-landscape', 'tablet-portrait', 'phone']) {
+    const [width, height] = SIZES[size];
+    const sheet = size === 'tablet-portrait' || size === 'phone';
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    const read = async (step) => {
+      const found = await page.evaluate(() => {
+        const out = [];
+        document.querySelectorAll('#content .tiles > .tile').forEach((t) => {
+          const el = t.querySelector('.cp b') ?? t.querySelector('.nm');
+          if (!el || !el.getClientRects().length || !el.firstChild) return;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const tops = [];
+          for (const r of range.getClientRects()) if (r.width > 0 && !tops.some((y) => Math.abs(y - r.top) < r.height / 2)) tops.push(r.top);
+          const base = t.closest('.looks') ? t.querySelector('svg.art.pic')?.children[2] : null;
+          const box = t.getBoundingClientRect();
+          out.push({ name: el.textContent ?? '', lines: tops.length, top: Math.min(...tops), foot: base ? base.getBoundingClientRect().bottom : null, look: !!t.closest('.looks'), wide: box.width });
+        });
+        return out;
+      });
+      for (const f of found) {
+        if (f.look) {
+          if (!sheet && f.lines !== 1) panelBad.push(`${size}: "${f.name}" on ${f.lines} lines in a card ${f.wide.toFixed(1)} px wide`);
+          if (sheet && (f.foot === null || f.foot > f.top + 0.5)) sheetBad.push(`${size}: "${f.name}" lies ${f.foot === null ? 'over a drawing with no foot to read' : `${(f.foot - f.top).toFixed(1)} px over the tree's foot`}`);
+          if (sheet && f.foot !== null) feet.push(`${size} "${f.name}" ${f.lines} ${f.lines === 1 ? 'line' : 'lines'}, ${(f.top - f.foot).toFixed(1)} px under the foot`);
+          if (!sheet && f.name.length >= 18) looks.push(`${size} ${f.wide.toFixed(1)} px`);
+          if (sheet && f.lines > 1 && size !== 'phone') others.push(`${size}, ${step}: "${f.name}"`);
+        } else if (f.lines > 1) others.push(`${size}, ${step}: "${f.name}"`);
+      }
+      return found.filter((f) => f.look).length;
+    };
+    let seen = 0;
+    for (const step of ALL_NAMES ? steps : ['Themes']) {
+      await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(250);
+      if (step === 'Ornaments') {
+        for (const f of config.catalogue.ornamentFamilies) {
+          await page.click(`#content [data-a="family"][data-v="${f.id}"]`);
+          await page.waitForTimeout(200);
+          await read(step);
+        }
+      } else seen += await read(step);
+    }
+    if (seen !== config.catalogue.themes.length) (sheet ? sheetBad : panelBad).push(`${size}: ${seen} looks read, not ${config.catalogue.themes.length}`);
+  }
+  check(
+    'panel: every look\'s name stands on one line on its card at the three panel sizes',
+    panelBad.length === 0,
+    panelBad.length ? panelBad.join('; ') : `${config.catalogue.themes.length} names on one line each; the card of the longest name: ${looks.join(', ')}. ${ALL_NAMES ? `Other names on more than one line at the five sizes, every step walked: ${others.length ? [...new Set(others)].join('; ') : 'none'}` : 'The other steps are walked with the word allnames'}`,
+  );
+  check(
+    'sheet: on the upright tablet and the phone the drawing of a look ends at or above its name, so no name lies over the tree\'s foot',
+    sheetBad.length === 0,
+    sheetBad.length ? sheetBad.join('; ') : feet.join('; '),
+  );
+}
+
 // Photo mode's name: at the five sizes and the three frames the look's name and its line lie inside the guide and over
 // neither the tree nor its base. The tree is read from the page: every hang point with its radius, and the cone from
 // the highest of them to the widest row. The base is not handed out by the scene, so it is taken as the box under the
@@ -827,7 +899,7 @@ async function seen(parts) {
   try {
     const page = cap.page;
     await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
-    for (const [name, part] of [['tiles', () => tilesSeen(page, config)], ['caption', () => captionSeen(page, config)]]) {
+    for (const [name, part] of [['tiles', () => tilesSeen(page, config)], ['names', () => namesSeen(page, config)], ['caption', () => captionSeen(page, config)]]) {
       if (!parts.includes(name)) continue;
       try {
         await part();
@@ -1372,7 +1444,7 @@ if (process.argv.includes('--touch')) {
   finish();
 }
 
-const SEEN = ['tiles', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
+const SEEN = ['tiles', 'names', 'caption', 'menu', 'nogl'].filter((n) => process.argv.includes(`--${n}`));
 if (SEEN.length) {
   await seen(SEEN);
   finish();
@@ -1884,7 +1956,7 @@ if (WHOLE) {
   }
   await rests();
   // The menu once more, here on the tree the page starts with: the one before it was opened on Aluminum.
-  await seen(['tiles', 'caption', 'menu', 'nogl']);
+  await seen(['tiles', 'names', 'caption', 'menu', 'nogl']);
   try {
     await touchSeen();
   } catch (err) {

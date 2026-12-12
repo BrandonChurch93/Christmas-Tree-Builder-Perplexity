@@ -24,6 +24,7 @@ uniform sampler3D tSky;
 uniform vec3 uShadeMin;
 uniform vec3 uShadeSize;
 uniform vec2 uInnerLit;
+uniform vec2 uClear;
 uniform vec3 uBark;
 uniform vec3 uBarkDark;
 uniform vec3 uLeader;
@@ -62,6 +63,10 @@ void main() {
   vec3 box = (vOwn - uShadeMin) / uShadeSize;
   vec4 lit = texture(tLit, box);
   float open = mix(uInner, 1.0, texture(tSky, box).r);
+  // Under the lowest limbs the trunk stands clear of the needles, and the lamps reach it from the side.
+  float clear = uClear.y * (1.0 - smoothstep(uShape.y - uClear.x, uShape.y, vOwn.y));
+  lit = mix(lit, vec4(1.0), clear);
+  open = mix(open, 1.0, clear);
   // The leader's young bark is paler.
   float leader = smoothstep(uShape.w, uShape.w + 0.08, vOwn.y) * (1.0 - smoothstep(0.0, 0.03, length(vOwn.xz)));
   albedo = mix(albedo, uLeader * (0.8 + 0.4 * bark), leader);
@@ -101,6 +106,7 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uShape: { value: new THREE.Vector4(tree.reach, tree.lowest, tree.height, tree.highest) },
       uInner: { value: B.innerShade },
       uInnerLit: { value: new THREE.Vector2(B.innerShade, B.innerLit) },
+      uClear: { value: new THREE.Vector2(B.clear.over, B.clear.share) },
       tLit: { value: shadow.lit },
       tSky: { value: shadow.sky },
       uShadeMin: { value: shadow.min },

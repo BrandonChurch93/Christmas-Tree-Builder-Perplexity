@@ -13,6 +13,7 @@ await withModules(async (load) => {
   const { ROOM_PLANS, ROOM_SIZE } = await load('/src/world/rooms/plan.ts');
   const { lightSheet, lightKey } = await load('/src/world/rooms/lightSheet.ts');
   const { roomSettings } = await load('/src/world/rooms/roomSettings.ts');
+  const { drapeBoxes } = await load('/src/world/rooms/drapes.ts');
   const plan = ROOM_PLANS.living;
   const set = roomSettings.living;
   const room = {
@@ -24,6 +25,7 @@ await withModules(async (load) => {
     fireboxDepth: set.firebox.depth,
     lamps: set.layers.lamps.lights,
     ...(set.baked.treeLights ? { treeLights: set.baked.treeLights } : {}),
+    drapes: drapeBoxes(plan, set.curtain),
     sheet: lightSheet(plan),
   };
   const file = `${process.argv[2] ?? 'room'}.json`;
