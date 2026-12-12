@@ -784,7 +784,8 @@ if (process.argv.includes('--link')) {
 }
 
 async function brokenSeen() {
-  const [width, height] = SIZES.laptop;
+  // The full screen button stands in the wide layout only (the desktop size); a laptop's bar has no room for it.
+  const [width, height] = SIZES.desktop;
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
   try {
     const page = cap.page;
@@ -793,6 +794,12 @@ async function brokenSeen() {
     const full = '#hud-tr [data-a="full"]';
     const fullNow = () => page.evaluate((q) => [document.fullscreenElement !== null, document.querySelector(q)?.getAttribute('aria-pressed') ?? ''].join(' '), full);
     const before = await fullNow();
+    const shown = await page.evaluate((q) => {
+      const b = document.querySelector(q)?.getBoundingClientRect();
+      return !!b && b.width > 0 && b.height > 0;
+    }, full);
+    check('full screen: the button is shown at the desktop size', shown, `${width} by ${height}, layout ${await page.evaluate(() => document.getElementById('app').dataset.layout)}`);
+    if (!shown) throw new Error('the full screen button is not on the page at this size');
     await page.click(full);
     await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 15000 }).catch(() => undefined);
     const during = await fullNow();
