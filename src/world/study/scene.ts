@@ -262,7 +262,11 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
       own = { position: [c.position[0] * k, c.position[1] * k, c.position[2] * k], target: [c.target[0] * k, c.target[1] * k, c.target[2] * k], fov: c.fov, aperture: 0 };
     }
     // The whole tree is photographed at its own exposure, as T1 is: the same lights, each this much stronger.
-    const base = lookSettings.roomLight.study;
+    // A taller tree has its lamps and its paper placed by its height: each lamp as much farther off as the tree is
+    // taller and stronger by the square of that, so the light on the crown is the light the 6 ft tree stands in.
+    const by = feet / 6;
+    const study = lookSettings.roomLight.study;
+    const base = (by === 1 ? study : { ...study, lights: study.lights.map((l) => ({ ...l, at: [l.at[0] * by, l.at[1] * by, l.at[2] * by], colour: [l.colour[0] * by * by, l.colour[1] * by * by, l.colour[2] * by * by] })) }) as unknown as typeof study;
     const gain = lookSettings.studyTreeGain;
     const more = (c: readonly [number, number, number]): [number, number, number] => [c[0] * gain, c[1] * gain, c[2] * gain];
     const tree = buildTree(grown, { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base);
@@ -272,14 +276,14 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     standIns = ['tree limbs (stand-in)'];
     // The ground and the backdrop are one grey paper under the same lamps, and the crown's shadow falls on them.
     const paper = lookSettings.studyPaper;
-    const floorGeometry = new THREE.CircleGeometry(9, 48);
+    const floorGeometry = new THREE.CircleGeometry(9 * by, 48);
     const floorMaterial = paperMaterial(base, gain, grown.height);
     const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
-    const wallGeometry = new THREE.PlaneGeometry(40, 16);
+    const wallGeometry = new THREE.PlaneGeometry(40 * by, 16 * by);
     const wall = new THREE.Mesh(wallGeometry, floorMaterial);
-    wall.position.set(0, 8, paper.wallAt);
+    wall.position.set(0, 8 * by, paper.wallAt * by);
     scene.add(wall);
     disposables.push(floorGeometry, wallGeometry, floorMaterial);
     triangles += 50;

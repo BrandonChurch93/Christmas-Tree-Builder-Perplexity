@@ -104,7 +104,7 @@ export const VIEWS = [
   { id: 'far', key: 'T1c', size: [1600, 893], study: 'far', note: 'the same spray drawn as far shoots, under the same light' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([-0.035, -0.085, 0.095], [-0.065, 0.012, 0.0], 24, 0.002), note: 'a twig of the spray from below, as M1 sees its twig' },
   { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: `6 ft Fraser fir, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
-  { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, 1.25 times as far, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, all 1.25 times as far, gain ${STUDY_GAIN}, sky 0.15, lamps 1.56 times key 44, fill 2.7, behind 3.6` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // One middle limb alone, at the size it has in the tree view and at three times that.
   ...['even', 'forked'].flatMap((kind) => [
