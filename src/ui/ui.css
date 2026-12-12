@@ -664,6 +664,9 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
 #app.film #panel{border-color:transparent}
 #app.film #panel::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border:1px solid var(--line);border-radius:calc(.875rem - 1px)}
 #app.film #marker.show{opacity:var(--film-tag,1)}
+/* The picked card's ring lands over the page's own .16 s, worked out from the frame: the width and the colour are set
+   by src/ui/film.ts on the pick's frame and the four after it, and the card is marked on those frames only. */
+#app.film .tile.on[data-land] .ph::after{box-shadow:inset 0 0 0 var(--film-ring-w,2px) var(--film-ring-c,var(--gold))}
 #app[data-film="lightsOut"] #panel,#app[data-film="lightsOut"] #marker,#app[data-film="lightsOut"] #hud-tl,#app[data-film="lightsOut"] #hud-bl,#app[data-film="lightsOut"] #hud-br{display:none}
 /* A control drawn alone keeps its own place in the full bar: the others keep their room and are not drawn. */
 #app[data-film="lightsOut"] #hud-tr>:not(#btn-out),#app[data-film="photoButton"] #hud-tr>:not(:last-child){visibility:hidden}
