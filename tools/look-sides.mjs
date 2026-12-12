@@ -50,7 +50,7 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1')) {
       return [img.width, img.height];
     }, `data:image/${type};base64,` + readFileSync(file).toString('base64'));
     if (process.argv.includes('--drawn')) {
-      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-above', 'faces-near-lit', 'faces-far-lit', 'faces-near-mid', 'faces-far-mid', 'faces-tree', 'faces-tree-tall'];
+      const ids = ['faces-beside', 'faces-under10', 'faces-over10', 'faces-m1', 'faces-m1-over', 'faces-above', 'faces-near-lit', 'faces-far-lit', 'faces-near-mid', 'faces-far-mid', 'faces-tree', 'faces-tree-tall'];
       for (const id of ids) {
         const file = join(root, 'out', 'work', 'look', 'views', `${id}.png`);
         if (!existsSync(file)) { console.log(`drawn ${id}: not drawn (npm run look:views -- --only faces first)`); continue; }

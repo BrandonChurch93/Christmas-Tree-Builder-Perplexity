@@ -104,6 +104,8 @@ export const VIEWS = [
   { id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30), note: 'the whole Fraser fir' },
   { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.414, 0.736, 0.449], 0.3, 34, 0.003, 20, 48), note: 'the close branch' },
   { id: 'm1', key: 'M1', size: [1600, 893], find: 'ball', note: 'the first red glass ball on its twig' },
+  // A trial lens for m1, as M1 stands: the same place, distance and field, but 4 degrees over the twig it looks at, so the cap is seen a little from above.
+  { id: 'm1-over', key: 'M1', size: [1600, 893], find: 'ball', over: 4, note: 'the first red glass ball, the lens 4 degrees over its twig (a trial lens; m1 itself stands at the cap\'s height)' },
   { id: 'm2', key: 'M2', size: [1600, 893], camera: outside([0.228, 0.79, 0.327], 0.24, 30, 0.006, 10, 4), note: 'the room in a gold ball' },
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only' },
   { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room' },
@@ -166,6 +168,7 @@ export const FACE_VIEWS = [
   { id: 'faces-under10', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, -0.0521, 0.2954], [0, 0, 0], 24), note: 'one shoot from beside it, the lens 10 degrees under it' },
   { id: 'faces-over10', size: [1600, 893], study: 'shoot.above.near.only.faces', camera: cam([0, 0.0521, 0.2954], [0, 0, 0], 24), note: 'one shoot from beside it, the lens 10 degrees over it' },
   { id: 'faces-m1', size: [1600, 893], study: 'tree.tall.only.faces', find: 'ball', sharp: true, note: 'the lens of m1 on the bare 7.5 ft tree' },
+  { id: 'faces-m1-over', size: [1600, 893], study: 'tree.tall.only.faces', find: 'ball', sharp: true, over: 4, note: 'the lens of m1 raised to stand 4 degrees over its twig, on the bare 7.5 ft tree' },
   { id: 'faces-above', size: [1600, 893], study: 'spray.only.faces', note: 'the spray from above, as T1c' },
   // The two near and far pairs of the 6 ft crown, to tell whether a far shoot shows the faces its real needles show.
   { id: 'faces-near-lit', size: [1600, 893], study: 'tree.only.faces', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: 'the lens of near-lit' },
@@ -205,10 +208,22 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
+  const wanted = only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => !only || only.includes(v.id));
   if (wanted.some((v) => v.find)) {
     const { camera, found } = await firstBallCamera(arg('look', 'fraser'));
-    for (const v of wanted) if (v.find) v.camera = v.sharp ? { ...camera, aperture: 0 } : camera;
+    // A view may ask for the lens to stand some degrees over the twig the ball hangs from: the same place over the
+    // floor, the same aim and field, only higher. The twig is the hang point's height and its gap to the twig.
+    const over = (c, degrees) => {
+      const twig = found.hang[1] + found.twigGap;
+      const off = Math.hypot(c.position[0] - found.hang[0], c.position[2] - found.hang[2]);
+      const position = [c.position[0], twig + off * Math.tan((degrees * Math.PI) / 180), c.position[2]];
+      return { ...c, position, focus: Math.hypot(position[0] - c.target[0], position[1] - c.target[1], position[2] - c.target[2]) };
+    };
+    for (const v of wanted) if (v.find) {
+      v.camera = v.over ? over(camera, v.over) : camera;
+      if (v.sharp) v.camera = { ...v.camera, aperture: 0 };
+      if (v.over) console.log(`${v.id}: the twig stands at ${(found.hang[1] + found.twigGap).toFixed(3)} m, the cap at ${camera.position[1].toFixed(3)} m; lens at ${v.camera.position.map((x) => x.toFixed(3)).join(',')} looking at ${v.camera.target.map((x) => x.toFixed(3)).join(',')}`);
+    }
     console.log(`m1 finds ${JSON.stringify(found)}`);
     console.log(`m1 lens at ${camera.position.map((v) => v.toFixed(3)).join(',')} looking at ${camera.target.map((v) => v.toFixed(3)).join(',')}, ${camera.fov} degrees`);
   }
