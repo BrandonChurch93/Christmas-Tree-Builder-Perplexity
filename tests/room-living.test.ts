@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
@@ -6,7 +6,7 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
-import { buildLivingRoom, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt } from '../src/world/rooms/living';
+import { buildLivingRoom, type RoomLight, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -495,7 +495,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('lays soot and ash on the hearth stone before the mouth, no darker than a fifth, and names what that leaves', () => {
     // A rule with the lie a hearth has: darkest along the mouth's line across its width, fading toward the stone's
     // front edge and past the mouth's sides, in patches. It is set in the stone's own settings; no bake, no bound.
-    expect(roomSettings.living.stone.ash).toEqual({ darkest: 0.2, reach: 0.9, past: 0.25, uneven: 0.3 });
+    expect(roomSettings.living.stone.ash).toEqual({ darkest: 0.47, reach: 0.9, past: 0.25, uneven: 0.3 });
     expect(roomSettings.living.stone.ash.darkest).toBeGreaterThanOrEqual(0.2);
     expect(livingText).toContain('float ash = (1.0 - smoothstep(0.0, uAsh.y, p.z - uBreast.z)) * (1.0 - smoothstep(0.0, uAsh.z, past));');
     expect(livingText).toContain('albedo *= mix(1.0, uAsh.x, ash);');
@@ -504,10 +504,13 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const hearth = plan.boxes.find((b) => b.name === 'hearth')!;
     const before = slab.at[2] + slab.size[2] / 2 - (hearth.at[2] + hearth.size[2] / 2);
     const u = uniformsOf(buildLivingRoom(plan));
-    expect(u.uAsh.value.x).toBe(0.2);
+    expect(u.uAsh.value.x).toBe(0.47);
     expect(u.uAsh.value.y).toBeCloseTo(0.9 * before, 9);
     // A record of the study view (corner lens, lit): the stone's light 0.04, 0.20 and 0.32 m out from the face and
     // at the place right of the mouth that was a black wedge: approved, ours before, ours after.
+    // WITHDRAWN as readings of those distances, and kept as the record they were: our boxes were laid for a flat
+    // top at the slab's height, and the flags stand up to 0.03 m over it, which through this lens moves a place
+    // about 0.14 m out. The box named 0.04 m lay 0.07 to 0.20 m out, so the line was never five times the picture's.
     const read = { at004: [0.093, 0.61, 0.44], at020: [0.301, 0.435, 0.373], at032: [0.28, 0.279, 0.265], wedge: [0.065, 0.624, 0.365] };
     for (const [approved, was, now] of Object.values(read)) expect(Math.abs(now - approved)).toBeLessThan(Math.abs(was - approved) + 0.02);
     // NOT MET at the floor of a fifth, and named: along the mouth's line the stone is still near five times the
@@ -515,13 +518,29 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // take: the bake's glowing box looks at this stone with its front face from 0.12 m behind the mouth's line.
     expect(read.at004[2] / read.at004[0]).toBeGreaterThan(4);
     expect(read.wedge[2] / read.wedge[0]).toBeGreaterThan(5);
+    // Read by the stone as drawn (the rule itself writes each pixel's distance into two trial pictures), corner
+    // lens, 0.04, 0.20 and 0.32 m out: approved, ours at a fifth, ours at 0.47. The floor moves the line and
+    // 0.20 m, each nearer the approved in the three states; 0.32 m lies past the rule's reach and does not move.
+    const drawn = {
+      lit: { at004: [0.093, 0.0438, 0.0924], at020: [0.301, 0.2338, 0.2596], at032: [0.28, 0.2042, 0.205] },
+      lampsOut: { at004: [0.025, 0.0049, 0.0109], at020: [0.044, 0.0344, 0.0397], at032: [0.043, 0.0522, 0.0524] },
+      treeDark: { at004: [0.095, 0.0404, 0.0856], at020: [0.304, 0.2202, 0.245], at032: [0.3, 0.1836, 0.1842] },
+    };
+    for (const state of Object.values(drawn)) {
+      for (const [approved, was, now] of [state.at004, state.at020]) expect(Math.abs(now - approved)).toBeLessThan(Math.abs(was - approved));
+      expect(Math.abs(state.at032[2] - state.at032[1])).toBeLessThan(0.001);
+    }
+    expect(drawn.lit.at004[2]).toBeGreaterThanOrEqual(0.085);
+    expect(drawn.lit.at004[2]).toBeLessThanOrEqual(0.1);
+    // NOT MET, named: 0.32 m lit is 0.73 of the approved and tree dark 0.61, with the lamps out 1.22; the line
+    // with the lamps out is 0.44 of the approved.
+    expect(drawn.lit.at032[2] / drawn.lit.at032[0]).toBeLessThan(0.8);
+    expect(drawn.treeDark.at032[2] / drawn.treeDark.at032[0]).toBeLessThan(0.8);
+    expect(drawn.lampsOut.at004[2] / drawn.lampsOut.at004[0]).toBeLessThan(0.5);
   });
 
-  it('lays split, charred logs in the fire: a flat face each, black on top, glowing from below, the same each time', () => {
-    expect(roomSettings.living.grate.split).toEqual({ cut: 1.1, lumps: 0.1, taper: 0.14, bend: 0.07 });
-    expect(roomSettings.living.grate.char).toEqual({ blocks: 38, top: 0.3, crack: 0.6, glow: 1.5 });
-    expect(livingText).toContain('albedo *= (0.5 + bark) * mix(1.0, uChar.y, smoothstep(-0.3, 0.5, n.y)) * (1.0 - uChar.z * crack);');
-    expect(livingText).toContain('glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uFire * under;');
+  it('lays split, charred logs in the fire: a flat face each, the top lit beside the flames and dark at its far ends, glowing from below, the same each time', () => {
+    expect(roomSettings.living.grate.split).toEqual({ cut: 0.5, lumps: 0.1, taper: 0.14, bend: 0.07 });
     const logsOf = (room: ReturnType<typeof buildLivingRoom>): THREE.Mesh[] => {
       const found: THREE.Mesh[] = [];
       room.group.traverse((o) => {
@@ -531,26 +550,108 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       });
       return found;
     };
+    // The side corners of a log that stand on its split face. Round the bark a corner's normal points along one of
+    // the log's twelve sides, a whole step of 30 degrees; on the split face every corner takes the face's own
+    // normal, which lies between two steps.
+    const flatOf = (log: THREE.Mesh): number => {
+      const normal = log.geometry.getAttribute('normal');
+      let flat = 0;
+      for (let k = 0; k < normal.count; k++) {
+        if (Math.abs(normal.getY(k)) > 0.5) continue;
+        const step = Math.atan2(normal.getZ(k), normal.getX(k)) / (Math.PI / 6);
+        if (Math.abs(step - Math.round(step)) > 1e-3) flat += 1;
+      }
+      return flat;
+    };
     const logs = logsOf(buildLivingRoom(roomPlan('living')));
     expect(logs.length).toBe(roomSettings.living.grate.logs.length);
     const again = logsOf(buildLivingRoom(roomPlan('living')));
     const shapes = new Set<string>();
     logs.forEach((log, i) => {
       const at = log.geometry.getAttribute('position');
-      // No log is a plain tube: its corners do not all stand one radius from its line, and no two logs are alike.
-      let least = Infinity;
+      // No log is a plain tube: it has one flat face, no corner stands far out from its line, and no two logs are
+      // alike.
       let most = 0;
-      for (let k = 0; k < at.count; k++) {
-        const r = Math.sqrt(at.getX(k) * at.getX(k) + at.getZ(k) * at.getZ(k));
-        if (r > 0.2) least = Math.min(least, r);
-        most = Math.max(most, r);
-      }
-      expect(least).toBeLessThan(0.6);
+      for (let k = 0; k < at.count; k++) most = Math.max(most, Math.sqrt(at.getX(k) * at.getX(k) + at.getZ(k) * at.getZ(k)));
+      // The split is narrow, as the approved evening picture's logs are (S1e): mostly round bark with one flat
+      // face. A narrow split does not bring a corner nearer the log's line than the bark's own lumps and taper
+      // do, so the flat face is read off the normals: one face six rings long, six corners a ring.
+      expect(flatOf(log)).toBeGreaterThanOrEqual(36);
       expect(most).toBeLessThan(1.3);
       expect(Array.from(again[i]!.geometry.getAttribute('position').array)).toEqual(Array.from(at.array));
       shapes.add(Array.from(at.array.slice(0, 60)).join(','));
     });
     expect(shapes.size).toBe(logs.length);
+    // The same maker with no cut lays round logs, and the reading above finds no flat face on any of them.
+    const split = roomSettings.living.grate.split as { cut: number };
+    const cut = split.cut;
+    let round: number[] = [];
+    try {
+      split.cut = 0;
+      round = logsOf(buildLivingRoom(roomPlan('living'))).map(flatOf);
+    } finally {
+      split.cut = cut;
+    }
+    expect(round).toEqual([0, 0, 0, 0]);
+    expect(roomSettings.living.grate.split.cut).toBe(0.5);
+    // The char. A log's top takes the fire warm, whole beside a flame's foot and fallen to a dark brown 0.12 m
+    // along the log from it; its faces stay char; it glows from below only, by the coals' own level.
+    const char = roomSettings.living.grate.char;
+    expect(char).toEqual({ blocks: 38, top: 34, crack: 0.6, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
+    expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
+    expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
+    expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
+    expect(livingText).toContain('glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uCoals * under;');
+    const plan = roomPlan('living');
+    const room = buildLivingRoom(plan);
+    const u = uniformsOf(room);
+    expect(u.uChar.value.toArray()).toEqual([char.blocks, char.top, char.crack, char.glow]);
+    expect(u.uLogLook.value.toArray()).toEqual([...char.round, ...char.under]);
+    expect(u.uLogLit.value.toArray()).toEqual([char.far, ...char.reach]);
+    expect(u.uLogTint.value.toArray()).toEqual([...char.tint]);
+    // The top knows where the flames stand: each sheet's own place in the plan's measure, and its height as a
+    // share of the tallest. With the lamps out the feet draw in with the sheets.
+    const flames: THREE.Mesh[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && m.uniforms && m.uniforms.uReach) flames.push(o as THREE.Mesh);
+    });
+    const sheets = roomSettings.living.flame.sheets;
+    const tallest = Math.max(...sheets.map((sheet) => sheet.high));
+    const feet = u.uFlameFeet.value as THREE.Vector3[];
+    expect(feet.length).toBe(3);
+    expect(flames.length).toBe(3);
+    for (const lamps of [0.62, 0]) {
+      room.setLamps(lamps);
+      flames.forEach((mesh, i) => {
+        expect(feet[i]!.x).toBeCloseTo(mesh.position.x + plan.tree[0], 9);
+        expect(feet[i]!.y).toBeCloseTo(mesh.position.z + plan.tree[1], 9);
+        expect(feet[i]!.z).toBeCloseTo(sheets[i]!.high / tallest, 9);
+      });
+    }
+    // The coals have their own level and the top its own share, both by the lamps' setting alone. From evening
+    // upward the coals stand at the fire's level and the top's tone is whole; with the lamps out the coals keep
+    // 0.9 of their evening glow where the fire's light falls to its low share, and the top keeps a quarter of
+    // its tone, so the logs are dark shapes against the bed (S1-out). With the fire off nothing glows.
+    expect(roomSettings.living.grate.bed.low).toBe(0.9);
+    const low = roomSettings.living.layers.fire.lowWithLampsOut;
+    const evening = low + (1 - low) * lampsAtEvening();
+    for (const lamps of [0.62, 0.8, 1]) {
+      room.setLamps(lamps);
+      expect(room.layers().fire).toBe(evening);
+      expect(u.uCoals.value).toBe(evening);
+      expect(u.uLogTop.value).toBe(1);
+    }
+    room.setLamps(0);
+    expect(room.layers().fire).toBe(low);
+    expect(u.uCoals.value).toBeCloseTo(0.9 * evening, 12);
+    expect(u.uLogTop.value).toBe(0.25);
+    room.setSwitches([false, true]);
+    expect(u.uCoals.value).toBe(0);
+    room.setSwitches([true, true]);
+    room.setLamps(0.62);
+    expect(u.uCoals.value).toBe(evening);
+    expect(u.uLogTop.value).toBe(1);
   });
 
   it('draws thin outer tongues round the flame, wider and taller than its body and weaker, by the app clock alone', () => {
@@ -564,6 +665,14 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
     expect(flame).not.toMatch(/random|Date|performance/);
     expect(flame).toContain('uTime');
+    // A sheet is gathered at its foot, swells to its whole breadth a quarter up, and fades to nothing before its
+    // own side: body and outer tongues alike, so no flame ends in a straight edge.
+    expect(roomSettings.living.flame.form).toEqual({ foot: 0.1, swell: 0.25, side: 0.2 });
+    expect(flame).toContain('float gather = mix(uForm.x, 1.0, smoothstep(0.0, uForm.y, y));');
+    expect(flame).toContain('float side = 1.0 - smoothstep(1.0 - uForm.z, 1.0, abs(x));');
+    expect(flame).toContain('float width = (1.0 - y) * (0.5 + 0.5 * n) * gather;');
+    expect(flame).toContain('float f = body * tongues * smoothstep(0.0, 0.06, y) * side;');
+    expect(flame).toContain('float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;');
   });
 
   it('stands the grate at the front of the firebox: the front log on the mouth\'s line, coals spilled before it', () => {
@@ -585,10 +694,25 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(set.grate.bed.to).toBeGreaterThan(1);
     expect(back + set.grate.bed.to * set.firebox.depth).toBeLessThan(slab.at[2] + slab.size[2] / 2 - 0.2);
     expect(livingText).toContain('if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;');
-    expect(set.flame.sheets.map((f) => f.before)).toEqual([0.825, 0.775, 1.185]);
+    expect(set.flame.sheets.map((f) => f.before)).toEqual([0.825, 0.775, 0.8125]);
     expect(set.flame.sheets[0]!.before * set.firebox.depth).toBeLessThan(farthest);
     // The bake's fire box stands with the flame's body, by the same move.
-    expect(set.baked.fire).toEqual({ across: 0.47, wide: 0.48, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 });
+    expect(set.baked.fire).toEqual({ across: 0.4995, wide: 0.421, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 });
+    // The box stands off the mouth's middle with the fire and clears both splayed cheeks' faces by 0.02 m or more
+    // at its back corners, measured square to the cheek, so none of its glowing faces is buried in the brick.
+    {
+      const mouth = plan.boxes.find((b) => b.name === 'firebox')!;
+      const [mouthFrom, mouthTo] = [mouth.at[0] - mouth.size[0] / 2, mouth.at[0] + mouth.size[0] / 2];
+      const run = front - 0.02 - back;
+      const long = Math.hypot(run, set.firebox.splay);
+      const boxBack = back + set.baked.fire.from * set.firebox.depth;
+      const boxFrom = mouthFrom + set.fireOffMiddle + (set.baked.fire.across - set.baked.fire.wide / 2) * mouth.size[0];
+      const boxTo = boxFrom + set.baked.fire.wide * mouth.size[0];
+      expect(boxBack).toBeLessThan(front - 0.02);
+      for (const side of [boxFrom - mouthFrom, mouthTo - boxTo]) {
+        expect((side * run + (boxBack - (front - 0.02)) * set.firebox.splay) / long).toBeGreaterThanOrEqual(0.02);
+      }
+    }
     expect((set.baked.fire.from + set.baked.fire.to) / 2).toBeCloseTo(set.flame.sheets[0]!.before - 0.025, 6);
   });
 
@@ -631,9 +755,65 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const mid = (from + to) / 2;
     const run = front - 0.02 - back;
     const clearAt = (z: number): number => (to - from) / 2 - (set.firebox.splay * (front - 0.02 - z)) / run;
+    // The grate may stand off the mouth's middle: its nearer end is the one that counts.
     const grateHalf = ((to - from) * set.grate.wide) / 2;
-    expect(grateHalf).toBeLessThan(clearAt(back + set.grate.from));
-    expect(grateHalf * set.grate.bed.wide).toBeLessThan(clearAt(back + set.grate.bed.from * set.firebox.depth));
+    const off = Math.abs(set.grate.off);
+    expect(grateHalf + off).toBeLessThan(clearAt(back + set.grate.from));
+    expect(grateHalf * set.grate.bed.wide + off).toBeLessThan(clearAt(back + set.grate.bed.from * set.firebox.depth));
+    // The iron clears each cheek's face by 0.02 m or more at its back rail, measured square to the cheek.
+    const long = Math.hypot(run, set.firebox.splay);
+    const rail = back + set.grate.from + 0.03;
+    expect(((clearAt(rail) - grateHalf - off) * run) / long).toBeGreaterThanOrEqual(0.02);
+    // No log goes into the brick: along its whole length each stays 0.02 m or more clear of both cheeks' faces
+    // and of the back, by its own radius. A log's end may hang over the grate's end before the mouth's line.
+    const fireMid = mid + set.fireOffMiddle;
+    for (const [across, , before, r, len, turn] of set.grate.logs) {
+      for (let i = 0; i <= 20; i++) {
+        const along = (i / 20 - 0.5) * len;
+        const x = fireMid + across + along * Math.cos(turn);
+        const z = back + before - along * Math.sin(turn);
+        expect(z - r - back).toBeGreaterThanOrEqual(0.02);
+        for (const side of [x - from, to - x]) {
+          const clear = z <= front - 0.02 ? (side * run + (z - (front - 0.02)) * set.firebox.splay) / long : Math.hypot(side, z - Math.min(z, front));
+          expect(clear - r).toBeGreaterThanOrEqual(0.02);
+        }
+      }
+    }
+    // The fire's light comes from the fire's own middle, and the flames stand by it too: all three stand on the
+    // logs, the small one as a tongue of the same fire at the logs' right ends.
+    const floor = ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+    expect((floor.uFireAt!.value as THREE.Vector3).x).toBeCloseTo(fireMid, 9);
+    const flames: THREE.Mesh[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && m.uniforms && m.uniforms.uReach) flames.push(o as THREE.Mesh);
+    });
+    expect(set.flame.sheets.map((s) => s.onLogs)).toEqual([true, true, true]);
+    flames.forEach((mesh, i) => {
+      const s = set.flame.sheets[i]!;
+      expect(mesh.position.x + plan.tree[0]).toBeCloseTo(from + s.across * (to - from) + (s.onLogs ? set.fireOffMiddle : 0), 9);
+    });
+    // With the lamps out the fire is one low flame: each sheet keeps the low share of its height and the low share
+    // of its breadth, and stands that same share of its distance from the fire's middle. Back at evening every
+    // sheet is where the settings have it.
+    expect(set.flame.low).toBe(0.8);
+    expect(set.flame.lowWide).toBe(0.25);
+    room.setLamps(0.62);
+    const high = flames.map((mesh) => mesh.scale.y);
+    room.setLamps(0);
+    flames.forEach((mesh, i) => {
+      const s = set.flame.sheets[i]!;
+      const off = from + s.across * (to - from) + set.fireOffMiddle - fireMid;
+      expect(mesh.position.x + plan.tree[0]).toBeCloseTo(fireMid + off * set.flame.lowWide, 9);
+      expect(mesh.scale.x).toBeCloseTo(s.wide * (to - from) * set.flame.lowWide, 9);
+      expect(mesh.scale.y).toBeCloseTo(high[i]! * set.flame.low, 9);
+    });
+    room.setLamps(0.62);
+    flames.forEach((mesh, i) => {
+      const s = set.flame.sheets[i]!;
+      expect(mesh.position.x + plan.tree[0]).toBeCloseTo(from + s.across * (to - from) + set.fireOffMiddle, 9);
+      expect(mesh.scale.x).toBeCloseTo(s.wide * (to - from), 9);
+    });
     expect(mid).toBeCloseTo(mouth.at[0], 9);
     expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');
   });
@@ -708,7 +888,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(1 - pulse.deep / 2).toBe(0.75);
     expect(pulse.beat).toBeGreaterThan(0.2);
     expect(u.uPulse.value.toArray()).toEqual([pulse.deep, pulse.beat]);
-    expect(livingText).toContain('(1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uFire;');
+    expect(livingText).toContain('(1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;');
     // Nothing in the room's surfaces moves by anything but the app's clock.
     const surfaces = livingText.slice(livingText.indexOf('const SURFACE'), livingText.indexOf('const FLAME'));
     expect(surfaces).not.toMatch(/Math\.random|Date\.now|performance\.now|setInterval|setTimeout/);
@@ -797,18 +977,18 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const top = slab.at[1] + slab.size[1] / 2;
     const front = hearth.at[2] + hearth.size[2] / 2;
     const back = front - set.firebox.depth;
-    const wide = mouth.size[0] * set.grate.wide;
-    // The front log is the one that lies nearest the mouth; the room hands the surface its place as built.
+    // The front log is the one that lies nearest the mouth; the room hands the surface its place as built: by the
+    // fire's own middle, in metres.
     const log = [...set.grate.logs].sort((a, b) => b[2] - a[2])[0]!;
     const room = buildLivingRoom(plan);
     const u = ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
     const at = u.uLog!.value as THREE.Vector4;
-    expect(at.x).toBeCloseTo(mouth.at[0] + log[0] * wide, 9);
+    expect(at.x).toBeCloseTo(mouth.at[0] + set.fireOffMiddle + log[0], 9);
     expect(at.y).toBeCloseTo(top + set.grate.up + 0.012 + log[1], 9);
     expect(at.z).toBeCloseTo(back + log[2], 9);
     expect(at.w).toBe(log[3]);
     const lie = u.uLogLie!.value as THREE.Vector2;
-    expect(lie.x).toBeCloseTo((log[4] * wide * Math.cos(log[5])) / 2, 9);
+    expect(lie.x).toBeCloseTo((log[4] * Math.cos(log[5])) / 2, 9);
     expect(lie.y).toBeCloseTo(Math.tan(log[5]), 9);
     // The rule as the surface has it, on the hearth stone's piece of the sheet alone, with no number of its own.
     expect(livingText).toContain('if (piece == 8) {');
@@ -844,6 +1024,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(tool).toContain('logs: logBoxes(plan, set),');
     // A log's box has the round's own section: a square of side r times the root of pi.
     expect(tool).toContain('const half = r * Math.sqrt(Math.PI) / 2;');
+    // The bake's fire and its log shades stand off the mouth's middle with the fire itself.
+    expect(tool).toContain('const from = mouth.at[0] - mouth.size[0] / 2 + set.fireOffMiddle;');
+    expect(tool).toContain('const mid = mouth.at[0] + set.fireOffMiddle;');
+    expect(tool).toContain('const c = [mid + across, base + over, back + before];');
     const bake = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'bake_room.py'), 'utf8');
     expect(bake).toContain('splay = room.get("fireboxSplay", 0)');
     expect(bake).toContain('prism("cheek left", [(f0, proud - 0.02), (f0 + splay, back), (f0, back)], fy, fh, brick)');
@@ -992,8 +1176,105 @@ describe('the room turned about the trunk', () => {
     }
   });
 
-  it('says when it is ready: at once for the stand-in and for the real room where nothing loads', async () => {
-    await expect(buildStandInRoom(square).ready()).resolves.toBeUndefined();
-    await expect(buildLivingRoom(roomPlan('living')).ready()).resolves.toBeUndefined();
+  it('says when it is ready: at once for the stand-in and for the real room where nothing loads, with no sheet asked for', async () => {
+    const none: RoomLight = { asked: 0, came: 0, failed: 0 };
+    await expect(buildStandInRoom(square).ready()).resolves.toEqual(none);
+    await expect(buildLivingRoom(roomPlan('living')).ready()).resolves.toEqual(none);
+    expect(Object.isFrozen(await buildStandInRoom(square).ready())).toBe(true);
+    expect(Object.isFrozen(await buildLivingRoom(roomPlan('living')).ready())).toBe(true);
+  });
+
+  it('says a word on its baked light and never rejects: four sheets asked for; with one failed it says so and draws by its plain light', async () => {
+    // A page: the room asks for its sheets only where there is a document. The loader is stood in for, so no
+    // file is read: it hands a sheet over, or fails the sheets named, a moment later as a page would.
+    const page = globalThis as { __CTB_ROOM_LIGHT?: { pending: number }; __CTB_ROOM_UNIFORMS?: unknown };
+    const asked: string[] = [];
+    let failing: readonly string[] = [];
+    vi.stubGlobal('document', {});
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url, onLoad, _onProgress, onError) => {
+      asked.push(url);
+      const sheet = new THREE.Texture() as THREE.Texture<HTMLImageElement>;
+      queueMicrotask(() => {
+        if (failing.some((name) => url.includes(name))) onError?.(new Error(`no such sheet: ${url}`));
+        else onLoad?.(sheet);
+      });
+      return sheet;
+    });
+    try {
+      const bakedOf = (room: ReturnType<typeof buildLivingRoom>): number =>
+        ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uBaked!.value as number;
+      // Every sheet comes: four asked for, four come, the room draws by its baked light.
+      const whole = buildLivingRoom(roomPlan('living'));
+      expect(bakedOf(whole)).toBe(0);
+      await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      expect(asked.length).toBe(4);
+      expect(bakedOf(whole)).toBe(1);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      whole.dispose();
+      // One sheet fails: the wait still ends, with a word and no rejection, and the room keeps its plain light.
+      failing = ['fire'];
+      const short = buildLivingRoom(roomPlan('living'));
+      const word = await short.ready();
+      expect(word).toEqual({ asked: 4, came: 3, failed: 1 });
+      expect(word.came + word.failed).toBe(word.asked);
+      expect(bakedOf(short)).toBe(0);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      // Asked again it says the same, and no caller can change what the next one reads.
+      expect(Object.isFrozen(word)).toBe(true);
+      await expect(short.ready()).resolves.toEqual({ asked: 4, came: 3, failed: 1 });
+      short.dispose();
+      // Every sheet fails: still a word.
+      failing = ['.'];
+      const dark = buildLivingRoom(roomPlan('living'));
+      await expect(dark.ready()).resolves.toEqual({ asked: 4, came: 0, failed: 4 });
+      expect(bakedOf(dark)).toBe(0);
+      dark.dispose();
+      // A room taken down before its sheets came still settles, at once: no promise is left hanging, though the
+      // loader never answers. The sheets still on their way are counted as failed. One that comes late is let
+      // go and changes nothing; one that fails late changes nothing either.
+      const late: { sheet: THREE.Texture; come: () => void; fail: () => void }[] = [];
+      load.mockImplementation((_url, onLoad, _onProgress, onError) => {
+        const sheet = new THREE.Texture() as THREE.Texture<HTMLImageElement>;
+        late.push({ sheet, come: () => onLoad?.(sheet), fail: () => onError?.(new Error('late')) });
+        return sheet;
+      });
+      const early = buildLivingRoom(roomPlan('living'));
+      expect(late.length).toBe(4);
+      late[0]!.come();
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(3);
+      let settled = false;
+      void early.ready().then(() => { settled = true; });
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      early.dispose();
+      await expect(early.ready()).resolves.toEqual({ asked: 4, came: 1, failed: 3 });
+      expect(settled).toBe(true);
+      let letGo = 0;
+      late[1]!.sheet.addEventListener('dispose', () => { letGo += 1; });
+      late[1]!.come();
+      late[2]!.fail();
+      late[3]!.come();
+      expect(letGo).toBe(1);
+      expect(bakedOf(early)).toBe(0);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      await expect(early.ready()).resolves.toEqual({ asked: 4, came: 1, failed: 3 });
+      // A room taken down after every sheet came keeps its word.
+      whole.dispose();
+      await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      load.mockImplementation((url) => { asked.push(url); return new THREE.Texture() as THREE.Texture<HTMLImageElement>; });
+      // A plan the sheets were not baked from asks for none, on a page as in Node.
+      const before = asked.length;
+      const plan = roomPlan('living');
+      const moved = buildLivingRoom({ ...plan, tree: [plan.tree[0] + 0.5, plan.tree[1]] });
+      await expect(moved.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
+      expect(asked.length).toBe(before);
+      moved.dispose();
+    } finally {
+      load.mockRestore();
+      vi.unstubAllGlobals();
+      delete page.__CTB_ROOM_LIGHT;
+      delete page.__CTB_ROOM_UNIFORMS;
+    }
+    expect(typeof document).toBe('undefined');
   });
 });

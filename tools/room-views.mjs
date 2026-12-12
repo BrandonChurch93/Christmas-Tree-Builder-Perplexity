@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -110,6 +110,10 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const lamps = lampsAsked === '' ? null : Number(lampsAsked);
   if (lamps !== null && !(lamps >= 0 && lamps <= 100)) throw new Error(`room:views: --lamps takes a number from 0 to 100, not ${lampsAsked}`);
   const glow = arg('glow', '') === '' ? null : Number(arg('glow', ''));
+  // --noflame draws every view asked for with the fire's flame sheets not drawn, for this run only: the brick and the
+  // back behind the flame can then be read as painted, the fire's light on them unchanged. A study switch, not a
+  // setting: nothing in the app asks for it.
+  const noFlame = process.argv.includes('--noflame');
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
   const stale = staleDist();
@@ -157,6 +161,19 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         for (const child of g.children) if (child.visible && child.name.startsWith(hide)) { child.visible = false; window.__CTB_ROOM_LEFT_OUT.push(child); }
         if (!window.__CTB_ROOM_LEFT_OUT.length) throw new Error(`the room has no piece whose name starts with ${hide}`);
       }, v.hide ?? null);
+      if (noFlame) {
+        const hidden = await cap.page.evaluate(() => {
+          const g = window.__CTB_ROOM_GROUP;
+          if (!g) throw new Error('the room hands over no pieces to leave out: is the switch on');
+          let n = 0;
+          g.traverse((child) => {
+            const u = child.material && child.material.uniforms;
+            if (u && u.uFlame && u.uSeed && u.uThin) { child.visible = false; n += 1; }
+          });
+          return n;
+        });
+        if (!hidden) throw new Error('room:views: --noflame found no flame sheet to leave out');
+      }
       const started = Date.now();
       const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, windowed, at }) => {
         const api = window.__CTB;
