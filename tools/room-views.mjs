@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values] [--strand cool] [--glow 0.5]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -83,6 +83,11 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   // --strand cool draws every view asked for under that colour set of the lights and not under the design's own
   // (warm white), to see what a strand of another colour does to the room.
   const strand = arg('strand', '');
+  // --lamps 100 draws every view asked for at that setting of the visitor's lamps (0 to 100; Dark 8, Evening 62,
+  // Bright 100 in src/app/design.ts) and not at the design's own. A view with the lights out has no lamps at any setting.
+  const lampsAsked = arg('lamps', '');
+  const lamps = lampsAsked === '' ? null : Number(lampsAsked);
+  if (lamps !== null && !(lamps >= 0 && lamps <= 100)) throw new Error(`room:views: --lamps takes a number from 0 to 100, not ${lampsAsked}`);
   const glow = arg('glow', '') === '' ? null : Number(arg('glow', ''));
   const dir = arg('out', join(root, 'out', 'work', 'rooms', 'views'));
   mkdirSync(dir, { recursive: true });
@@ -132,7 +137,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         if (!window.__CTB_ROOM_LEFT_OUT.length) throw new Error(`the room has no piece whose name starts with ${hide}`);
       }, v.hide ?? null);
       const started = Date.now();
-      const result = await cap.page.evaluate(({ v, size, tier, strand, windowed }) => {
+      const result = await cap.page.evaluate(({ v, size, tier, strand, lamps, windowed }) => {
         const api = window.__CTB;
         api.setFormat(size);
         // With a size asked for (--size, the formats) the scene is told its window too, so that a view with no camera
@@ -141,10 +146,10 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         if (windowed) api.setWindow(size);
         api.setDiagnostic('final');
         api.setTheme('classic');
-        if (v.design || strand) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}) });
+        if (v.design || strand || lamps !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}) });
         api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
         return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
-      }, { v, size, tier, strand, windowed: Boolean(sized) });
+      }, { v, size, tier, strand, lamps, windowed: Boolean(sized) });
       const file = join(dir, `${v.id}.png`);
       await savePng(cap.page, file);
       const seconds = (Date.now() - started) / 1000;
