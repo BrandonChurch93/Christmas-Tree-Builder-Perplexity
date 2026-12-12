@@ -707,6 +707,15 @@ export const BOOST = {
   S20: { base: 0.35 },
 } as const;
 
+/**
+ * A new colour's climb over the old one, as the approved draft has it (film.js, `st.swap`; `tree.js` draws a bulb
+ * in the new colour where its place on the string is under the line, in the old colour above it): the line stands
+ * `over` times the share of the swap's seconds gone, so it is at the top a little before they are up. S13: each
+ * theme after the first over `s13` seconds, the colour of the theme before still lit above the line, so the tree is
+ * lit whole on every frame.
+ */
+export const SWAP = { over: 1.2, s13: 0.36 } as const;
+
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
 
@@ -1012,11 +1021,18 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.motion = ageOf(1) >= 0 ? 'twinkle' : 'chase';
       break;
     case 'S13': {
-      // One theme a cue; its light colour races up the tree.
+      // One theme a cue. Its light colour climbs the string over the colour of the theme before, which stays lit
+      // above the line (SWAP), so the tree is lit whole on every frame.
       const themeOf = (i: number): string => (shot.cues[i] ? (namedIn(shot.cues[i]!.do, cat.themes)?.id ?? cat.themes[Math.min(i, cat.themes.length - 1)]!.id) : config.defaults.theme);
       look.theme = themeOf(Math.max(0, index));
       look.room = shot.room ?? config.defaults.room;
-      look.strands = [{ colour: null, from: 0, to: index > 0 ? clamp01(Math.max(0.0025, age / (until * 0.6))) : 1 }];
+      {
+        const colourOf = (id: string): string | null => cat.themes.find((t) => t.id === id)?.colour ?? null;
+        const before = colourOf(themeOf(Math.max(0, index - 1)));
+        const line = index > 0 ? clamp01(SWAP.over * clamp01(age / SWAP.s13)) : 1;
+        // A line within the rounding of the sums of the top is at the top.
+        look.strands = line >= 1 - 1e-9 || before === colourOf(look.theme) ? [{ colour: null, from: 0, to: 1 }] : line <= 0 ? [{ colour: before, from: 0, to: 1 }] : [{ colour: null, from: 0, to: line }, { colour: before, from: line, to: 1 }];
+      }
       // A small flash on each theme after the first, one a second (FLASHES.theme).
       {
         const part = Math.min(3, Math.floor(local));

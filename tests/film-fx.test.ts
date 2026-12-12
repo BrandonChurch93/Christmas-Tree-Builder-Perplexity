@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, SILVER, BULB_POP, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, SILVER, BULB_POP, SWAP, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -2280,5 +2280,62 @@ describe('every name of the draft\'s state has its line in the cue list', () => 
       }
     }
     expect(section).toContain(`the sweep finds ${fxNames.length} names, each with a value on the timeline, and ${words.length} more words that are not names but stand inside a name's own braces (${words.join(', ')})`);
+  });
+});
+
+describe('a new colour climbing over the old one', () => {
+  const s13 = shot('S13');
+  const themeColour = (id: string | null): string => config.catalogue.themes.find((t) => t.id === id)!.colour;
+  /** How far up the string the new colour stands: the top of the first strand of two, the whole of one in the new colour, nothing of one in the old. */
+  const lineOf = (f: number, old: string): number => {
+    const strands = lookAt(f).strands;
+    if (strands.length === 2) return strands[0]!.to;
+    return strands[0]!.colour === old ? 0 : 1;
+  };
+
+  it('has the approved draft\'s own numbers for the themes of S13, read from its source', () => {
+    expect(draftCase('S13')).toContain(`st.swap = i === 0 ? ${SWAP.over} : ${SWAP.over} * clamp(k / ${SWAP.s13})`);
+    // The draft keeps the colour set of the theme before for the bulbs above the line.
+    expect(draftCase('S13')).toContain('st.pal2 = THEMES[TH[Math.max(0, i - 1)]].lights');
+  });
+
+  it('S13: the line is the draft\'s on every frame, the old theme\'s colour lit above it, the tree lit whole', () => {
+    let two = 0;
+    for (let f = s13.startFrame; f < s13.endFrame; f += 1) {
+      const lt = (f - s13.startFrame) / fps;
+      const i = Math.min(3, Math.floor(lt + 1e-9));
+      const k = lt - i;
+      // The draft's own sum, word for word; a line past the top is the top.
+      const swap = i === 0 ? 1.2 : 1.2 * Math.min(1, Math.max(0, k / 0.36));
+      const look = lookAt(f);
+      const old = themeColour(lookAt(s13.cues[Math.max(0, i - 1)]!.frame).theme);
+      expect(lineOf(f, old), `frame ${f}`).toBeCloseTo(Math.min(1, swap), 12);
+      // Lit whole: the strands of the frame cover the string from its foot to its top with no gap.
+      expect(look.strands[0]!.from, `frame ${f}`).toBe(0);
+      expect(look.strands[look.strands.length - 1]!.to, `frame ${f}`).toBe(1);
+      if (look.strands.length === 2) {
+        two += 1;
+        expect(look.strands[1]!.from, `frame ${f}`).toBe(look.strands[0]!.to);
+        // Below the line the theme's own colour (null), above it the colour of the theme before.
+        expect(look.strands[0]!.colour, `frame ${f}`).toBe(null);
+        expect(look.strands[1]!.colour, `frame ${f}`).toBe(old);
+        expect(old, `frame ${f}`).not.toBe(themeColour(look.theme));
+      }
+    }
+    // The line is between the foot and the top while 0 < 1.2 * k / 0.36 < 1: k of 1 to 8 frames, on each of the
+    // three themes after the first: 3 x 8 frames with two colours.
+    expect(two).toBe(3 * 8);
+  });
+
+  it('S13: the whole string is the old colour on the frame of each change and the new one from 9 frames in', () => {
+    for (const cue of s13.cues.slice(1)) {
+      const old = themeColour(lookAt(cue.frame - 1).theme);
+      expect(lookAt(cue.frame).strands, cue.do).toEqual([{ colour: old, from: 0, to: 1 }]);
+      // 1.2 * k / 0.36 reaches 1 at k = 0.3 s, which is 9 frames at 30 a second.
+      const top = cue.frame + Math.ceil((0.36 / 1.2) * fps - 1e-9);
+      expect(top - cue.frame).toBe(9);
+      expect(lookAt(top - 1).strands.length, cue.do).toBe(2);
+      expect(lookAt(top).strands, cue.do).toEqual([{ colour: null, from: 0, to: 1 }]);
+    }
   });
 });
