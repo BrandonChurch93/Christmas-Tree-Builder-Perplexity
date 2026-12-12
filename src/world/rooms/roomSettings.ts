@@ -175,7 +175,7 @@ export const roomSettings = {
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.042, 0.019, 0.012] as Rgb,
-      rug: [0.33, 0.17, 0.17] as Rgb,
+      rug: [0.27, 0.125, 0.13] as Rgb,
       rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
       linen: [0.2, 0.172, 0.14] as Rgb,
