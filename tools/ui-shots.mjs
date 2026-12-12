@@ -2,9 +2,12 @@
 // npm run uishots. Pictures of the built interface at the five screen sizes, for the look check beside the approved
 // pictures, and a measure of the touch target of every control on each.
 // Run after npm run build, one browser job at a time:
-//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-shots.mjs [size ...] [--steps Themes,Lights,Photo] [--loader] [--no-pictures]
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-shots.mjs [size ...] [--steps Themes,Lights,Photo] [--loader] [--no-pictures] [--families] [--frames]
 // Sizes: desktop, laptop, tablet-landscape, tablet-portrait, phone (all five when none is named), or a window as 1356x848.
 // --loader pictures the preloader held at a share (the page's ?loader= address) in place of the steps.
+// --families: on the Ornaments step each family chip is pressed in turn and pictured (<size>-ornaments-<family>.jpg);
+// where tiles of the family lie out of sight the row is scrolled on and pictured again (-2, -3), so every design is seen.
+// --frames: in photo mode each of the three frames is pressed and pictured (<size>-photo-<frame>.jpg).
 // Pictures and touch.json go to out/work/ui/, which is not kept in the repo.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -62,6 +65,7 @@ function measureTouch(least) {
 
 const report = [];
 const touch = [];
+const families = [];
 for (const name of sizes) {
   const [width, height] = SIZES[name];
   if (flag('--loader')) {
@@ -100,6 +104,48 @@ for (const name of sizes) {
       const worst = small.reduce((w, r) => (!w || Math.min(...r.reach) < Math.min(...w.reach) ? r : w), null);
       touch.push({ size: name, step, controls: rows.length, under: small.length, rows: small });
       report.push({ name, step, ...facts, controls: rows.length, under: small.length, smallest: worst ? `${worst.reach[0]}x${worst.reach[1]} ${worst.kind} "${worst.name}"` : '' });
+      if (step === 'Ornaments' && flag('--families')) {
+        for (const family of config.catalogue.ornamentFamilies) {
+          await page.click(`#content [data-a="family"][data-v="${family.id}"]`);
+          await page.mouse.move(width / 2, 2);
+          await page.waitForTimeout(700);
+          const seen = new Set();
+          for (let n = 1; n <= 4; n++) {
+            // The designs whose whole picture is in sight now, and the first that is not.
+            const now = await page.evaluate((id) => {
+              const inSight = (t) => {
+                const r = t.querySelector('.ph').getBoundingClientRect();
+                const at = (x, y) => t.contains(document.elementFromPoint(x, y));
+                return r.width > 0 && at(r.left + 3, r.top + 3) && at(r.right - 3, r.top + 3) && at(r.left + 3, r.bottom - 3) && at(r.right - 3, r.bottom - 3);
+              };
+              const tiles = [...document.querySelectorAll(`#content [data-family="${id}"] .tile`)];
+              return { all: tiles.length, shown: tiles.filter(inSight).map((t) => t.dataset.v) };
+            }, family.id);
+            const fresh = now.shown.filter((v) => !seen.has(v));
+            if (n > 1 && !fresh.length) break;
+            for (const v of now.shown) seen.add(v);
+            const file = `${name}-ornaments-${family.id}${n > 1 ? `-${n}` : ''}.jpg`;
+            if (!flag('--no-pictures')) await page.screenshot({ path: join(out, file), type: 'jpeg', quality: 86 });
+            families.push({ name, family: family.id, file, shown: now.shown });
+            if (seen.size >= now.all) break;
+            await page.evaluate(({ id, done }) => {
+              const next = [...document.querySelectorAll(`#content [data-family="${id}"] .tile`)].find((t) => !done.includes(t.dataset.v));
+              next?.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'instant' });
+            }, { id: family.id, done: [...seen] });
+            await page.waitForTimeout(500);
+          }
+          families.push({ name, family: family.id, missed: family.designs.filter((d) => !seen.has(d)) });
+        }
+      }
+      if (step === 'Photo' && flag('--frames')) {
+        for (const frame of config.catalogue.photoFrames) {
+          await page.click(`#frames [data-a="frame"][data-v="${frame}"]`);
+          await page.mouse.move(width / 2, 2);
+          await page.waitForTimeout(900);
+          if (!flag('--no-pictures')) await page.screenshot({ path: join(out, `${name}-photo-${frame.toLowerCase()}.jpg`), type: 'jpeg', quality: 82 });
+        }
+        await page.click(`#frames [data-a="frame"][data-v="${config.catalogue.photoFrames[0]}"]`);
+      }
       if (step === 'Photo') await page.click('#btn-back');
     }
     if (cap.errors.length) report.push({ name, errors: cap.errors.slice(0, 5) });
@@ -112,6 +158,10 @@ for (const r of report) {
   if (r.errors?.length) console.log(`${r.name}: page errors: ${r.errors.join(' | ')}`);
   if (r.loader !== undefined) console.log(`${r.name} preloader at ${r.loader}`);
   else if (r.step) console.log(`${r.name.padEnd(17)} ${r.step.padEnd(10)} ${String(r.layout).padEnd(8)} rem ${String(r.rem).padEnd(10)} fonts ${r.font ? 'in' : 'MISSING'}  controls ${String(r.controls).padStart(3)}  under ${least} px: ${String(r.under).padStart(2)}  ${r.smallest}`);
+}
+for (const f of families) {
+  if (f.file) console.log(`${f.name.padEnd(17)} ${f.family.padEnd(9)} ${f.file}: ${f.shown.join(', ')}`);
+  else if (f.missed.length) console.log(`${f.name.padEnd(17)} ${f.family.padEnd(9)} NOT PICTURED: ${f.missed.join(', ')}`);
 }
 const under = touch.reduce((a, t) => a + t.under, 0);
 console.log(`uishots: ${report.filter((r) => r.step || r.loader !== undefined).length} screens in out/work/ui${flag('--loader') ? '' : `; ${under} touch targets under ${least} px (out/work/ui/touch.json)`}`);

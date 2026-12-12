@@ -32,7 +32,7 @@ import {
 import { copy } from './copy';
 import { guideOf } from './photo';
 import { icon } from './icons';
-import { freeArea, layoutLabel, pickLayout, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type Layout } from './layout';
 import { buildStrand, loaderHtml, showProgress } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -271,6 +271,10 @@ export function mountUi(host: UiHost): Ui {
     const same = s.step === drawnStep;
     const top = same ? (content.querySelector('.scroll')?.scrollTop ?? 0) : 0;
     const sheetTop = same ? content.scrollTop : 0;
+    // A row that scrolls sideways (the chips, a family's tiles, the colours on the sheet) keeps its place when the
+    // step is drawn again, so a press on the sixth tile does not send the row back to its first.
+    const rowOf = (el: HTMLElement): string => `${el.className}|${el.dataset.family ?? ''}|${el.getAttribute('aria-label') ?? ''}`;
+    const rows = same ? $$('*', content).filter((el) => el.scrollLeft > 0).map((el) => ({ row: rowOf(el), left: el.scrollLeft })) : [];
     content.innerHTML = html;
     drawn = html;
     drawnStep = s.step;
@@ -278,6 +282,13 @@ export function mountUi(host: UiHost): Ui {
     const scroll = content.querySelector('.scroll');
     if (scroll && layout.layout !== 'sheet') scroll.scrollTop = top;
     if (layout.layout === 'sheet') content.scrollTop = sheetTop;
+    if (rows.length) {
+      const all = $$('*', content);
+      for (const k of rows) {
+        const el = all.find((e) => rowOf(e) === k.row);
+        if (el) el.scrollLeft = k.left;
+      }
+    }
     if (key?.a) {
       const again = $$('[data-a]', content).find((el) => el.dataset.a === key.a && el.dataset.v === key.v && el.getAttribute('aria-label') === key.label);
       if (again && !(again as HTMLButtonElement).disabled) again.focus({ preventScroll: true });
@@ -449,6 +460,10 @@ export function mountUi(host: UiHost): Ui {
     photo.style.setProperty('--gy', `${g.y}px`);
     photo.style.setProperty('--gw', `${g.width}px`);
     photo.style.setProperty('--gh', `${g.height}px`);
+    // Where the look's name stands, clear of the tree and its base (the framing rule of src/scenes/framing.ts,
+    // `framePhoto`): in a wide guide the tree stands right of the middle and the name keeps to the left of the foot;
+    // in a square or tall guide the tree fills the middle and its base the foot, so the name stands at the head.
+    photo.dataset.cap = g.width / g.height >= LANDSCAPE_MIN_ASPECT ? 'foot' : 'head';
     host.photoFrame?.(g);
   }
 
@@ -518,6 +533,27 @@ export function mountUi(host: UiHost): Ui {
     askFrom = null;
   }
 
+  interface FilmShot {
+    code: string;
+    name: string;
+    startFrame: number;
+    endFrame: number;
+  }
+  let shotList: FilmShot[] | null = null;
+  function filmShots(): FilmShot[] {
+    if (shotList) return shotList;
+    const page = (window as unknown as { __CTB?: { film?: () => { shots?: unknown } } }).__CTB;
+    let found: unknown;
+    try {
+      found = page?.film?.().shots;
+    } catch {
+      found = null;
+    }
+    shotList = Array.isArray(found)
+      ? found.filter((x): x is FilmShot => !!x && typeof x.code === 'string' && typeof x.name === 'string' && Number.isFinite(x.startFrame) && Number.isFinite(x.endFrame))
+      : [];
+    return shotList;
+  }
   function drawMenu(): void {
     const s = host.stats();
     const d = store.get();
@@ -532,7 +568,18 @@ export function mountUi(host: UiHost): Ui {
       [r.lights, String(d.lights)],
       [r.undo, `${depth.undo} / ${depth.redo}`],
     ];
-    menu.innerHTML = `<h2>${esc(r.title)}</h2><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p style="margin-top:.6rem">${esc(r.shots)}</p>`;
+    // The film's shots, read from the page's own outline of the cut. The jump to a shot is not built: the live page
+    // has no way to hold its loop on a film frame, and that lies outside this folder (a row of kit/REQUESTS.md).
+    const shots = filmShots();
+    const list = shots.length
+      ? `<ol id="menu-shots">${shots.map((x) => `<li data-shot="${esc(x.code)}">${esc(r.shotRow(x.code, x.name, x.startFrame, x.endFrame))}</li>`).join('')}</ol><p>${esc(r.jumpWaits)}</p>`
+      : `<p>${esc(r.noShots)}</p>`;
+    const head = `<h2>${esc(r.title)}</h2><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><h2 class="sh">${esc(r.shots)}</h2>`;
+    // The numbers are drawn again each half second; the list keeps its place while it is read.
+    const at = menu.querySelector('#menu-shots')?.scrollTop ?? 0;
+    menu.innerHTML = head + list;
+    const ol = menu.querySelector('#menu-shots');
+    if (ol) ol.scrollTop = at;
   }
 
   function act(el: HTMLElement): void {
@@ -579,6 +626,8 @@ export function mountUi(host: UiHost): Ui {
         drawContent();
         const first = content.querySelector<HTMLElement>(`[data-family="${v}"] .tile`);
         if (layout.layout !== 'sheet') first?.scrollIntoView({ block: 'nearest' });
+        // The chosen chip is in sight in its row.
+        content.querySelector<HTMLElement>('[data-a="family"].on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         break;
       }
       case 'brush-design':
