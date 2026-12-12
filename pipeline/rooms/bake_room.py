@@ -68,7 +68,7 @@ def boxes(label, spans, mat):
 
 W, D, H = room["size"]["width"], room["size"]["depth"], room["size"]["height"]
 side = room["sheet"]["side"]
-COLOUR = {"floor": (0.12, 0.07, 0.045), "ceiling": (0.6, 0.57, 0.5), "back": (0.55, 0.5, 0.42), "left": (0.55, 0.5, 0.42), "right": (0.55, 0.5, 0.42)}
+COLOUR = {"floor": (0.12, 0.07, 0.045), "ceiling": (0.47, 0.42, 0.345), "chair top": (0.1, 0.05, 0.03), "chair west": (0.1, 0.05, 0.03), "chair east": (0.1, 0.05, 0.03), "chair north": (0.1, 0.05, 0.03), "chair south": (0.1, 0.05, 0.03), "back": (0.55, 0.5, 0.42), "left": (0.55, 0.5, 0.42), "right": (0.55, 0.5, 0.42)}
 STONE = (0.3, 0.27, 0.24)
 IN = 0.004
 
@@ -143,6 +143,10 @@ for b in room["boxes"]:
     hi = [hi[0] - IN, hi[1] - IN, hi[2] - IN]
     boxes(b["name"], [(lo, hi)], material(b["name"], TONE.get(b["name"], (0.03, 0.028, 0.026))))
 
+# The drapes, where the room has them: slices of cloth that stand off the wall as far as their folds do.
+if room.get("drapes"):
+    boxes("drapes", [(b["lo"], b["hi"]) for b in room["drapes"]], material("drapes", (0.2, 0.172, 0.14)))
+
 # The tree: a dark cone that stands in the light; in its own layer its skin shines.
 tree_mat = material("tree", (0.03, 0.06, 0.03), True)
 bm = bmesh.new()
@@ -169,6 +173,10 @@ if tl:
         turn = i * 2.39996323
         d = bpy.data.lights.new(f"tree light {i}", "POINT")
         d.energy = tl["watts"] / tl["count"]
+        # Toward the top the lights are fewer on the strand: above a height each gives less, down to a share at the top.
+        up = 2.3 - down
+        if "topFrom" in tl and up > tl["topFrom"]:
+            d.energy *= 1.0 + (tl["topShare"] - 1.0) * min(1.0, (up - tl["topFrom"]) / max(tl["high"] - tl["topFrom"], 1e-6))
         d.shadow_soft_size = 0.02
         ob = bpy.data.objects.new(f"tree light {i}", d)
         ob.location = at((tx + r * math.cos(turn), 2.3 - down, tz + r * math.sin(turn)))

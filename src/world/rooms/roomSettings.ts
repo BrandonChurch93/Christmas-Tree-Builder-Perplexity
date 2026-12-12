@@ -89,19 +89,24 @@ export const roomSettings = {
      * depth, how round its edges are, and where along the back the throw lies (from and to). turn is how far
      * its seat is turned toward the hearth, degrees, 0 not at all; own is its own size along and across when it is
      * turned (the plan's box must hold it: at 45 degrees a 0.84 chair needs 1.19 m). */
-    armchair: { turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
+    /** shine: how much of the lamps', the fire's and the tree's shine the leather keeps once the bake lights it. */
+    armchair: { shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.03, 0.44] as [number, number] },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] },
+    /** deep: how far the deepest fold stands off the wall; fold: how wide one fold is; keep: the reach round the
+     * trunk the cloth stays out of (the gifts' 0.966 m and a little more), which thins the folds near the tree. */
+    /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
+    /** beside: how far before the first drape and past the last the cloth looks for its baked light on bare plaster. */
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], beside: [0.06, 0.45] as [number, number], rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
-      treeLights: { count: 160, low: 0.48, high: 2.1, out: 0.04, watts: 60 },
+      treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
       /** How much of each baked layer the room takes. */
-      gain: { fire: 1.1, tree: 1.25, lamps: 0.12, window: 1.2 },
+      gain: { fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
@@ -147,9 +152,15 @@ export const roomSettings = {
         /** The tree's glow, from this height on the trunk line. */
         height: 1.0,
         colour: [0.75, 0.57, 0.42] as Rgb,
-        /** How much of the tree's glow the things that are not in the baked sheets take (the chair, the books, the
-         * mantel), by a rule: 1 is the glow as it was. */
-        onThings: 3,
+        /** The warm white strand's mean colour as the scene hands it (bulb colour ffb469 in the working colour
+         * space): the strand the colour above was set under. A strand of this colour lights the room with the
+         * colour above. follow: the power the strand's colour against warm white is raised to, a channel; 1 would
+         * turn a cool white strand's plaster blue (blue times seven), 0.3 leaves it near neutral. */
+        strand: [1, 0.45641102317066595, 0.1412632911304446] as Rgb,
+        follow: 0.3,
+        /** How much of the tree's glow the things that are not in the baked sheets take (the books, the mantel),
+         * by a rule: 1 is the glow as it was. The armchair takes the baked light of its own box instead. */
+        onThings: 1,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
@@ -158,7 +169,7 @@ export const roomSettings = {
     underTree: { dark: 0.6, reach: 0.75 },
     surfaces: {
       plaster: [0.5, 0.45, 0.38] as Rgb,
-      ceiling: [0.55, 0.52, 0.47] as Rgb,
+      ceiling: [0.4, 0.36, 0.315] as Rgb,
       /** The dark wood floor: its brown, the width of a board, how shiny it is. */
       floor: [0.062, 0.034, 0.02] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
@@ -174,11 +185,13 @@ export const roomSettings = {
       brick: [0.34, 0.25, 0.16] as Rgb,
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
-      leather: [0.07, 0.024, 0.011] as Rgb,
-      rug: [0.33, 0.17, 0.17] as Rgb,
+      leather: [0.09, 0.04, 0.021] as Rgb,
+      rug: [0.28, 0.15, 0.15] as Rgb,
       rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
-      linen: [0.2, 0.172, 0.14] as Rgb,
+      linen: [0.2, 0.18, 0.155] as Rgb,
+      /** The throw over the armchair's back, cream wool (a stand-in). */
+      knit: [0.5, 0.44, 0.34] as Rgb,
     },
     /**
      * A bookcase: the thickness of a side and of a shelf board, the height of the cupboard under the shelves, the

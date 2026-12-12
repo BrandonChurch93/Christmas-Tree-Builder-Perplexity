@@ -7,6 +7,7 @@
 // The bookcases carry books made by rule. The armchair and the rug are still plain shapes with a surface.
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
+import { drapeDeep, drapesOf, onWallOf } from './drapes';
 import { fromTrunk, ROOM_SIZE, roomTurn, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
@@ -25,7 +26,7 @@ export interface LivingRoom extends StandInRoom {
   drawCalls: number;
 }
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -68,7 +69,8 @@ varying vec3 vTint;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
-uniform float uTreeOnThings;
+uniform float uTreeOnThings, uChairShine, uDrapePiece;
+uniform vec3 uDrapeAlong, uDrapeFree;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
 uniform vec3 uLampAt[2];
@@ -86,17 +88,18 @@ uniform float uCandleReach;
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
 uniform vec4 uSheetRange, uSheetGain, uBreast;
-uniform vec3 uRegAt[9];
-uniform vec3 uRegU[9];
-uniform vec3 uRegV[9];
-uniform vec3 uRegFacing[9];
-uniform vec2 uRegSheet[9];
-uniform vec2 uRegSize[9];
+uniform vec3 uRegAt[14];
+uniform vec3 uRegU[14];
+uniform vec3 uRegV[14];
+uniform vec3 uRegFacing[14];
+uniform vec2 uRegSheet[14];
+uniform vec2 uRegSize[14];
 // Which piece of the sheet a point lies on, or -1 for a thing the sheet does not hold.
 int pieceOf(vec3 p, vec3 n) {
   if (uKind == 1 || uKind == 7) return 0;
   if (uKind == 8) return 1;
   if (uKind == 0) return abs(n.z) > 0.6 ? 2 : (p.x < uRoom.x * 0.5 ? 3 : 4);
+  if (uKind == 12 && uDrapePiece >= 0.0) return int(uDrapePiece + 0.5);
   if (uKind == 13 || uKind == 14 || uKind == 2) {
     if (p.y < uBreast.w + 0.03 && p.z > uBreast.z + 0.001) return 8;
     if (p.x < uBreast.x - 0.001) return 6;
@@ -181,7 +184,7 @@ void main() {
     float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
     albedo *= 0.6 + 0.9 * g; height = g; bump = 0.004; gloss = 0.05;
   } else if (uKind == 6) {
-    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.25; power = 18.0;
+    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.1; power = 7.0;
   } else if (uKind == 7) {
     vec2 q = (p.xz - uRugAt.xy) / uRugAt.zw;
     float edge = max(abs(q.x), abs(q.y));
@@ -203,9 +206,13 @@ void main() {
     // Fir sprigs: dark needles with paler tips.
     albedo *= 0.5 + 1.1 * fbm(uv * vec2(60.0, 14.0));
   } else if (uKind == 12) {
-    // Linen that hangs in folds.
-    float fold = 0.5 + 0.5 * sin(uv.x * 85.0 + 1.2 * sin(uv.y * 2.3 + uv.x * 9.0));
-    albedo *= 0.8 + 0.25 * fold; height = fold; bump = 0.012;
+    // Linen: a coarse weave. Its folds are in its shape.
+    albedo *= 0.86 + 0.28 * fbm(p.zy * vec2(70.0, 26.0) + p.x * 31.0);
+  } else if (uKind == 16) {
+    // A knitted throw, a stand-in for cable knit: ribs that run down it, each a twisted rope.
+    vec2 k = an.y > 0.6 ? p.xz : vec2(p.x + p.z, p.y);
+    float rib = abs(sin(k.x * 70.0 + 0.9 * sin(k.y * 55.0)));
+    albedo *= 0.62 + 0.45 * rib; height = rib; bump = 0.006;
   }
   if (bump > 0.0) {
     vec3 dx = dFdx(vP), dy = dFdy(vP);
@@ -253,7 +260,14 @@ void main() {
 
   int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
   if (piece >= 0) {
-    vec3 d = p - uRegAt[piece];
+    // A drape takes the light of the bare plaster beside it at its own height, not of the wall it hides, which
+    // lies in its own shade in the bake: the drape toward the tree from the tree's side, the other from past it.
+    vec3 q = p;
+    if (uKind == 12) {
+      float s = dot(p, uDrapeAlong);
+      q += uDrapeAlong * ((s < uDrapeFree.z ? min(s, uDrapeFree.x) : max(s, uDrapeFree.y)) - s);
+    }
+    vec3 d = q - uRegAt[piece];
     vec2 on = clamp(vec2(dot(d, uRegU[piece]), dot(d, uRegV[piece])), vec2(0.0), uRegSize[piece]);
     vec2 st = (uRegSheet[piece] + on) / uSheetSide;
     vec3 eF = texture2D(uSheetFire, st).rgb, eT = texture2D(uSheetTree, st).rgb, eL = texture2D(uSheetLamps, st).rgb, eW = texture2D(uSheetWindow, st).rgb;
@@ -270,6 +284,27 @@ void main() {
       + eL * eL * uSheetRange.z * uSheetGain.z * uSheetLampTint * uLamps * soft
       + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
     shade = 1.0;
+  }
+  // The armchair is not a flat piece of the room: it takes the baked light of its own box, the top and the four
+  // sides, each by how far the surface faces that way, at the place straight out from it. What faces down takes a
+  // share of the sides.
+  if (uBaked > 0.5 && (uKind == 6 || uKind == 16)) {
+    vec3 eF = vec3(0.0), eT = vec3(0.0), eL = vec3(0.0), eW = vec3(0.0);
+    float under = max(-n.y, 0.0);
+    for (int i = 9; i < 14; i++) {
+      float w = max(dot(n, uRegFacing[i]), 0.0);
+      w = w * w + (i > 9 ? 0.1 * under * under : 0.0);
+      vec3 d = p - uRegAt[i];
+      vec2 on = clamp(vec2(dot(d, uRegU[i]), dot(d, uRegV[i])), vec2(0.03), uRegSize[i] - vec2(0.03));
+      vec2 st = (uRegSheet[i] + on) / uSheetSide;
+      vec3 f = texture2D(uSheetFire, st).rgb, t = texture2D(uSheetTree, st).rgb, l = texture2D(uSheetLamps, st).rgb, q = texture2D(uSheetWindow, st).rgb;
+      eF += w * f * f; eT += w * t * t; eL += w * l * l; eW += w * q * q;
+    }
+    lit = eF * uSheetRange.x * uSheetGain.x * uSheetFireCol * uFire * waver
+      + eT * uSheetRange.y * uSheetGain.y * uTreeCol * uTree
+      + eL * uSheetRange.z * uSheetGain.z * uSheetLampTint * uLamps
+      + eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow;
+    spec *= uChairShine;
   }
   // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
   // and they are out when the lamps are out.
@@ -353,6 +388,27 @@ void main() {
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
+/** Where a drape looks for its baked light: which wall's sheet, which way the wall runs, and the two places of
+ * bare plaster, one before the first drape and one past the last (past the shade its folds throw), with the
+ * middle between the drapes. No window, no drapes: the cloth keeps the rule. */
+function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
+  const c = roomSettings.living.curtain;
+  const hung = drapesOf(plan, c);
+  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) } };
+  if (hung.length === 0) return none;
+  const wall = hung[0]!.wall;
+  const long = wall === 'back' ? ROOM_SIZE.width : ROOM_SIZE.depth;
+  const from = Math.min(...hung.map((d) => d.from));
+  const to = Math.max(...hung.map((d) => d.to));
+  const a = onWallOf(wall, 0, 0, 0);
+  const b = onWallOf(wall, 1, 0, 0);
+  return {
+    uDrapePiece: { value: wall === 'back' ? 2 : wall === 'left' ? 3 : 4 },
+    uDrapeAlong: { value: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]) },
+    uDrapeFree: { value: new THREE.Vector3(Math.max(0.05, from - c.beside[0]), Math.min(long - 0.05, to + c.beside[1]), (from + to) / 2) },
+  };
+}
+
 export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const set = roomSettings.living;
   const { width, depth, height } = ROOM_SIZE;
@@ -491,6 +547,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
     uSheetLampTint: { value: v3(set.baked.lampTint) },
     uTreeOnThings: { value: set.layers.tree.onThings },
+    uChairShine: { value: set.armchair.shine },
+    ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
     uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
@@ -508,7 +566,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour,
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour, knit: set.surfaces.knit,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -837,15 +895,67 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       on('darkPaint', [o.from, o.sill + (h * i) / 6 - half, -0.075], [o.to, o.sill + (h * i) / 6 + half, -0.035]);
     }
     if (o.name === 'window') {
-      // Drapes on a rod, one each side and down to the floor, as far as the wall lets them: the one on the side of
-      // the tree is the broader. Stand-ins: flat cloth with painted folds.
+      // Drapes on a rod with rings, one each side and down to the floor, as far as the wall lets them: the one on
+      // the side of the tree is the broader. Stand-ins: cloth in even folds, deepest where the trunk is far.
       const top = o.head + 0.2;
       const c = set.curtain;
-      const left = Math.max(0.01, o.from - c.wideLeft);
-      const right = Math.min(long - 0.01, o.to + c.wide);
-      on('linen', [left, 0.015, c.proud[0]], [o.from + c.over, top, c.proud[1]]);
-      on('linen', [o.to - c.over, 0.015, c.proud[0]], [right, top, c.proud[1]]);
-      on('darkPaint', [Math.max(0.01, left - 0.06), top, c.proud[0] + 0.005], [Math.min(long - 0.01, right + 0.06), top + 0.025, c.proud[1] + 0.01]);
+      const hung = drapesOf(plan, c).filter((d) => d.wall === o.wall && d.to > o.from - 1 && d.from < o.to + 1);
+      const cloth: number[] = [];
+      const clothNormal: number[] = [];
+      const iron: number[] = [];
+      const ironNormal: number[] = [];
+      const into = onWallOf(o.wall, 0, 0, 1).map((v, i) => v - onWallOf(o.wall, 0, 0, 0)[i]!);
+      const along = onWallOf(o.wall, 1, 0, 0).map((v, i) => v - onWallOf(o.wall, 0, 0, 0)[i]!);
+      const rodY = top + 0.03;
+      for (const d of hung) {
+        const steps = Math.max(2, Math.round((d.to - d.from) / c.fold)) * 8;
+        const place = (i: number): [number, number] => {
+          const a = d.from + ((d.to - d.from) * i) / steps;
+          const deep = drapeDeep(plan, c, d.wall, a);
+          return [a, c.proud[0] + 0.012 + (deep - c.proud[0] - 0.012) * (0.5 - 0.5 * cos((i / 8) * 2 * Math.PI))];
+        };
+        const lean = (i: number): number[] => {
+          const p0 = place(Math.max(0, i - 1));
+          const p1 = place(Math.min(steps, i + 1));
+          const da = p1[0] - p0[0];
+          const di = p1[1] - p0[1];
+          const l = Math.sqrt(da * da + di * di) || 1;
+          return [0, 1, 2].map((k) => (into[k]! * da - along[k]! * di) / l);
+        };
+        const put = (i: number, y: number): void => {
+          const q = place(i);
+          cloth.push(...fromTrunk(plan, onWallOf(d.wall, q[0], y, q[1])));
+          clothNormal.push(...lean(i));
+        };
+        for (let i = 0; i < steps; i++) {
+          const order = o.wall === 'left' ? [i + 1, i] : [i, i + 1];
+          put(order[0]!, d.bottom); put(order[1]!, d.bottom); put(order[1]!, d.top);
+          put(order[0]!, d.bottom); put(order[1]!, d.top); put(order[0]!, d.top);
+        }
+        // The rings the drape hangs by, each a round of short rods about the rod.
+        for (let r = 0; r < c.rings; r++) {
+          const a = d.from + ((d.to - d.from) * (r + 0.5)) / c.rings;
+          for (let k = 0; k < 8; k++) {
+            const t0 = (k / 8) * 2 * Math.PI;
+            const t1 = ((k + 1) / 8) * 2 * Math.PI;
+            rod(iron, ironNormal, onWallOf(d.wall, a, rodY - (c.ring - c.rod[0]) + c.ring * sin(t0), c.rod[1] + c.ring * cos(t0)), onWallOf(d.wall, a, rodY - (c.ring - c.rod[0]) + c.ring * sin(t1), c.rod[1] + c.ring * cos(t1)), 0.004, 5);
+          }
+        }
+      }
+      if (hung.length > 0) {
+        const from = Math.max(0.01, Math.min(...hung.map((d) => d.from)) - 0.08);
+        const to = Math.min(long - 0.01, Math.max(...hung.map((d) => d.to)) + 0.08);
+        rod(iron, ironNormal, onWallOf(o.wall, from, rodY, c.rod[1]), onWallOf(o.wall, to, rodY, c.rod[1]), c.rod[0], 10);
+        for (const a of [from, to]) {
+          const lo = onWallOf(o.wall, a - 0.025, rodY - 0.025, c.rod[1] - 0.025);
+          const hi = onWallOf(o.wall, a + 0.025, rodY + 0.025, c.rod[1] + 0.025);
+          const l = [Math.min(lo[0], hi[0]), Math.min(lo[1], hi[1]), Math.min(lo[2], hi[2])];
+          pillow(iron, ironNormal, l, [l[0]! + 0.05, l[1]! + 0.05, l[2]! + 0.05], 0.024);
+          on('darkPaint', [a - 0.008, rodY - 0.008, 0], [a + 0.008, rodY + 0.008, c.rod[1]]);
+        }
+        mesh(g, 'drapes (stand-in)', 'linen', cloth, clothNormal);
+        mesh(g, 'drape rod and rings', 'darkPaint', iron, ironNormal);
+      }
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
@@ -1048,7 +1158,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       pillow(at, normal, [h[0]! - c.back, y + c.seat[0], l[2]! + 0.08], [h[0]!, h[1]! - 0.02, h[2]! - 0.08], c.round);
       const throwAt: number[] = [];
       const throwNormal: number[] = [];
-      pillow(throwAt, throwNormal, [h[0]! - c.back - 0.015, y + c.seat[1] + 0.06, l[2]! + c.throw[0]], [h[0]! - 0.03, h[1]!, l[2]! + c.throw[1]], c.round + 0.012);
+      pillow(throwAt, throwNormal, [h[0]! - c.back - 0.015, y + c.seat[1] + 0.06, h[2]! - c.throw[1]], [h[0]! - 0.03, h[1]!, h[2]! - c.throw[0]], c.round + 0.012);
+      // The throw's end lies forward on the seat.
+      pillow(throwAt, throwNormal, [h[0]! - c.back - 0.17, y + c.seat[1] - 0.006, h[2]! - c.throw[1] + 0.03], [h[0]! - c.back + 0.01, y + c.seat[1] + 0.034, h[2]! - c.arm + 0.01], 0.016);
       if (c.turn !== 0) {
         const a = (-c.turn * Math.PI) / 180;
         const ca = cos(a);
@@ -1067,7 +1179,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       mesh(g, 'armchair feet', 'darkPaint', feet, feetNormal);
       mesh(g, 'armchair leather', 'leather', at, normal);
-      mesh(g, 'armchair throw', 'linen', throwAt, throwNormal);
+      mesh(g, 'armchair throw (stand-in)', 'knit', throwAt, throwNormal);
     } else if (b.name.startsWith('bookshelf')) {
       bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length);
     } else if (b.name === 'hearth slab') {
@@ -1232,8 +1344,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     setTreeGlow(strength, colour) {
       treeGlow.value = strength;
-      // The caller's colour object is reused each frame: its numbers are copied, the object is not kept.
-      treeColour.value.set(colour.r, colour.g, colour.b);
+      // The caller's colour object is reused each frame: its numbers are taken, the object is not kept.
+      // The room's own colour for the glow was set beside the approved room under the warm white strand, so the
+      // strand's colour is taken against that strand's: warm white gives the room's colour exactly. Any other
+      // strand shifts it by how far its bulbs differ from warm white, tempered by a power under 1 (a wall gives
+      // back a paler colour than the bulb's), and no channel goes above the strand's own strongest.
+      const tree = set.layers.tree;
+      const r = tree.colour[0] * pow(Math.max(0, colour.r) / tree.strand[0], tree.follow);
+      const g = tree.colour[1] * pow(Math.max(0, colour.g) / tree.strand[1], tree.follow);
+      const b = tree.colour[2] * pow(Math.max(0, colour.b) / tree.strand[2], tree.follow);
+      const most = Math.max(r, g, b);
+      const hold = most > 0 ? Math.min(1, Math.max(colour.r, colour.g, colour.b) / most) : 1;
+      treeColour.value.set(r * hold, g * hold, b * hold);
     },
     layers() {
       return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };

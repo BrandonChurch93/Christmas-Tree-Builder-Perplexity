@@ -4,6 +4,7 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { buildLivingRoom, LEVEL_LAMPS_OUT } from '../src/world/rooms/living';
+import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
 import settingsText from '../src/world/rooms/roomSettings.ts?raw';
@@ -156,13 +157,46 @@ describe('the four names the scene calls on any room', () => {
   it('move the layers of the real room: the clock, the glow of the tree, the lamps by share and by level alike', () => {
     const room = buildLivingRoom(roomPlan('living'));
     room.setTime(3.25);
-    const glow = new THREE.Color(1, 0.8, 0.5);
+    // The room's colour for the glow was set under the warm white strand: the settings hold that strand's mean
+    // colour as the scene hands it, and under it the room is lit with its own colour to the last place.
+    const tree = roomSettings.living.layers.tree;
+    const warm = new THREE.Color(STANDIN_SET_COLOURS.warm![0]!);
+    expect(tree.strand).toEqual([warm.r, warm.g, warm.b]);
+    const glow = warm.clone();
     room.setTreeGlow(0.6, glow);
     expect(room.layers().tree).toBe(0.6);
-    // The caller reuses its colour object: the room copied it and does not follow it.
+    // The caller reuses its colour object: the room took its numbers and does not follow it.
     glow.setRGB(0, 0, 1);
     const kept = (room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial;
-    expect((kept.uniforms.uTreeCol!.value as THREE.Vector3).toArray()).toEqual([1, 0.8, 0.5]);
+    const drawn = (): number[] => (kept.uniforms.uTreeCol!.value as THREE.Vector3).toArray();
+    expect(drawn()).toEqual([0.75, 0.57, 0.42]);
+    expect(drawn()).toEqual([...tree.colour]);
+    // Any other strand shifts the room's colour by its own against warm white, a channel, to the power 0.3: a cool
+    // white strand leaves the plaster near neutral, not blue, and a plain blue one gives blue alone.
+    expect(tree.follow).toBe(0.3);
+    const cool = new THREE.Color(STANDIN_SET_COLOURS.cool![0]!);
+    room.setTreeGlow(0.6, cool);
+    for (const [i, value] of [0.6763015372, 0.6762735011, 0.7555104824].entries()) expect(drawn()[i]).toBeCloseTo(value, 9);
+    room.setTreeGlow(0.6, new THREE.Color(0, 0, 1));
+    expect(drawn()[0]).toBe(0);
+    expect(drawn()[1]).toBe(0);
+    expect(drawn()[2]).toBeCloseTo(0.7555104824, 9);
+    // No channel goes above the strand's own strongest: a dim strand dims the room and keeps its hue.
+    for (const set of Object.values(STANDIN_SET_COLOURS)) {
+      const mean = new THREE.Color(0, 0, 0);
+      for (const c of set) mean.add(new THREE.Color(c));
+      mean.multiplyScalar(1 / set.length);
+      room.setTreeGlow(1, mean);
+      expect(Math.max(...drawn())).toBeLessThanOrEqual(Math.max(mean.r, mean.g, mean.b) + 1e-12);
+    }
+    room.setTreeGlow(0.6, new THREE.Color(0.9, 0.9, 0.9));
+    const bright = drawn();
+    expect(Math.max(...bright)).toBeLessThan(0.9);
+    room.setTreeGlow(0.6, new THREE.Color(0.05, 0.05, 0.05));
+    expect(Math.max(...drawn())).toBeCloseTo(0.05, 12);
+    expect(drawn()[0]! / drawn()[2]!).toBeCloseTo(bright[0]! / bright[2]!, 9);
+    expect(drawn()[1]! / drawn()[2]!).toBeCloseTo(bright[1]! / bright[2]!, 9);
+    room.setTreeGlow(0.6, warm);
     // Lights out: the lamps go to nothing and the strand glows on.
     room.setLamps(0);
     expect(room.layers().lamps).toBe(0);

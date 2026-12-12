@@ -29,7 +29,7 @@ export interface LightSheet {
 export const SHEET_GAP = 0.12;
 
 /** The order of the pieces: the shader finds a piece by this number. */
-export const LIGHT_REGIONS = ['floor', 'ceiling', 'back', 'left', 'right', 'breast', 'cheek left', 'cheek right', 'slab'] as const;
+export const LIGHT_REGIONS = ['floor', 'ceiling', 'back', 'left', 'right', 'breast', 'cheek left', 'cheek right', 'slab', 'chair top', 'chair west', 'chair east', 'chair north', 'chair south'] as const;
 
 export function lightSheet(plan: RoomPlan): LightSheet {
   const { width: W, depth: D, height: H } = ROOM_SIZE;
@@ -40,6 +40,9 @@ export function lightSheet(plan: RoomPlan): LightSheet {
   const breast = box('hearth') ?? { lo: [0, 0, 0] as V3, hi: [0.5, H, 0.3] as V3 };
   const slab = box('hearth slab') ?? { lo: [breast.lo[0], 0, breast.hi[2]] as V3, hi: [breast.hi[0], 0.1, breast.hi[2] + 0.3] as V3 };
   const mouth = box('firebox');
+  // The armchair's box takes the room's light on its top and its four sides, so the chair is lit at its place.
+  const chair = box('armchair') ?? { lo: [0.1, 0, D - 0.3] as V3, hi: [0.3, 0.2, D - 0.1] as V3 };
+  const cs: V3 = [chair.hi[0] - chair.lo[0], chair.hi[1] - chair.lo[1], chair.hi[2] - chair.lo[2]];
   const hole = (wall: 'back' | 'left' | 'right'): [number, number, number, number][] =>
     plan.openings.filter((o) => o.wall === wall).map((o) => [o.from, o.to, o.sill, o.head]);
   const pieces: Omit<LightRegion, 'sheet'>[] = [
@@ -55,6 +58,11 @@ export function lightSheet(plan: RoomPlan): LightSheet {
     { name: 'cheek left', at: [breast.lo[0], 0, 0], u: [0, 0, breast.hi[2]], v: [0, breast.hi[1], 0], facing: [-1, 0, 0], holes: [] },
     { name: 'cheek right', at: [breast.hi[0], 0, 0], u: [0, 0, breast.hi[2]], v: [0, breast.hi[1], 0], facing: [1, 0, 0], holes: [] },
     { name: 'slab', at: [slab.lo[0], slab.hi[1], breast.hi[2]], u: [slab.hi[0] - slab.lo[0], 0, 0], v: [0, 0, slab.hi[2] - breast.hi[2]], facing: [0, 1, 0], holes: [] },
+    { name: 'chair top', at: [chair.lo[0], chair.hi[1], chair.lo[2]], u: [cs[0], 0, 0], v: [0, 0, cs[2]], facing: [0, 1, 0], holes: [] },
+    { name: 'chair west', at: [chair.lo[0], chair.lo[1], chair.lo[2]], u: [0, 0, cs[2]], v: [0, cs[1], 0], facing: [-1, 0, 0], holes: [] },
+    { name: 'chair east', at: [chair.hi[0], chair.lo[1], chair.lo[2]], u: [0, 0, cs[2]], v: [0, cs[1], 0], facing: [1, 0, 0], holes: [] },
+    { name: 'chair north', at: [chair.lo[0], chair.lo[1], chair.lo[2]], u: [cs[0], 0, 0], v: [0, cs[1], 0], facing: [0, 0, -1], holes: [] },
+    { name: 'chair south', at: [chair.lo[0], chair.lo[1], chair.hi[2]], u: [cs[0], 0, 0], v: [0, cs[1], 0], facing: [0, 0, 1], holes: [] },
   ];
   // Laid in rows, left to right, a new row when the next piece would pass the widest row (the floor beside the ceiling).
   const long = (a: V3): number => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
