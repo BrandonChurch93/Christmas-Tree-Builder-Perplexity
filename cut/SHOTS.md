@@ -26,7 +26,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 | S06 The first ornament | 9.1 to 11.1 | 480 to 600 | clean | Fireside Living Room | 85 mm, f/2.8, 13.6 degrees | Arc |
 | S07 Ornaments fill in | 11.1 to 13.1 | 600 to 720 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Orbit |
 | S08 Garland | 13.1 to 14.1 | 720 to 780 | clean | Fireside Living Room | 24 mm, f/4, 45.7 degrees | High spiral |
-| S09 The star | 14.1 to 15.1 | 780 to 840 | clean | Fireside Living Room | 50 mm, f/4, 22.9 degrees | Locked |
+| S09 The star | 14.1 to 15.1 | 780 to 840 | clean | Fireside Living Room | 28 mm, f/4, 39.8 degrees | Locked |
 | S10 Into the gold ball | 15.1 to 17.1 | 840 to 960 | clean | Fireside Living Room | 60 mm, f/4, 19.2 degrees | Dolly |
 | S11 The tree | 17.1 to 19.1 | 960 to 1080 | clean | Fireside Living Room | 32.6 mm, f/4, 34.5 degrees | Dolly |
 | S12 Hero orbit | 19.1 to 21.1 | 1080 to 1200 | clean | Fireside Living Room | 24 mm, f/2.8, 45.7 degrees | Low orbit |
@@ -165,9 +165,9 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 
 - Bars 14.1 to 15.1, frames 780 to 840 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
 - Way in: Cut on the downbeat.
-- Lens: 50 mm at f/4 (22.9 degrees tall, lens opening 12.5 mm).
-- Move: Locked on the floor in front of the tree, 0.2 m up and 2.4 m outside its widest branches, looking up the tree to the star. A small settle as the star seats on beat 3. The lens is 50 mm and no longer 20 mm: the lens had to stand this far out for the star to be seen over the twigs round the top of the leader, and from here 20 mm held the whole tree with the star 4 in 100 of the frame's height.
-- Framing: The frame holds the tree from about its middle up. The trunk line runs from the bottom centre to the star, which stands in the middle of the width a third of the way down, about a tenth of the frame's height tall. The star stays at least 8 percent of the frame width from every edge.
+- Lens: 28 mm at f/4 (39.8 degrees tall, lens opening 7.0 mm).
+- Move: Locked on the floor in front of the tree, 0.2 m up and 2.4 m outside its widest branches, looking up the tree to the star. A small settle as the star seats on beat 3. The lens is 28 mm and not the 20 mm first listed: the approved frame is Film Draft 02's, whose own camera is 38 degrees tall, and 28 mm is 39.8.
+- Framing: The frame holds the room and the tree from under three tenths of its height up, through the field of the approved draft. The trunk line runs from the bottom centre to the star, whose middle stands in the middle of the width 0.34 of the frame's height down. The stand-in's star is 6 in 100 of the frame's height tall on the 7.5 ft tree. The star stays at least 8 percent of the frame width from every edge.
 - Focus: On the star.
 - Shows: The star topper comes down, seats on beat 3 and lights.
 - Light: The star lights with rays and a streak across the lens, and a pulse runs down through the tree.

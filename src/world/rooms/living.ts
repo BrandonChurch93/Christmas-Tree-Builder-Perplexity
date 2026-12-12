@@ -82,7 +82,8 @@ uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec2 uBed;
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickRoom, uSheen;
+uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen;
+uniform vec4 uBrickLook, uAsh;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
@@ -90,7 +91,7 @@ uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
-uniform vec4 uSheetRange, uSheetGain, uBreast;
+uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
 uniform float uTreeSeen;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
@@ -108,7 +109,12 @@ int pieceOf(vec3 p, vec3 n) {
   if (uKind == 8) return 1;
   if (uKind == 0) return abs(n.z) > 0.6 ? 2 : (p.x < uRoom.x * 0.5 ? 3 : 4);
   if (uKind == 13 || uKind == 14 || uKind == 2) {
-    if (p.y < uBreast.w + 0.03 && p.z > uBreast.z + 0.001) return 8;
+    // The hearth stone's flags lean, so a flag's high side stands well over the slab's top (uFlags.z, read off the
+    // flags as built). Past the reach of the breast's stones (uFlags.w), and before the mouth (uFlags.x to y),
+    // where the breast has none, all of that is the hearth stone; beside the mouth inside that reach only what
+    // looks up is, and the foot of the breast's stones stays the breast's.
+    if (p.z > uBreast.z + 0.001 && (p.y < uBreast.w + 0.03
+      || (p.y < uBreast.w + uFlags.z && (p.z > uBreast.z + uFlags.w || (p.x > uFlags.x && p.x < uFlags.y) || n.y > 0.5)))) return 8;
     if (p.x < uBreast.x - 0.001) return 6;
     if (p.x > uBreast.y + 0.001) return 7;
     return 5;
@@ -180,15 +186,28 @@ void main() {
     vec2 b = uv / vec2(0.21, 0.07);
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
-    float face = 1.0 - max(smoothstep(0.9, 0.97, f.x), smoothstep(0.8, 0.92, f.y));
-    albedo = mix(uMortar * 1.6, uBase * (0.7 + 0.6 * h21(floor(b))) * (0.8 + 0.5 * fbm(uv * 14.0)), face);
-    height = face; bump = 0.008;
+    // The joints: old firebrick's mortar has taken the brick's own colour, so a joint is the brick's tone set a
+    // little back, thin, and its edge hardly catches the light (uBrickLook: the tone's share, how wide of the
+    // joint's first width, the edge's relief).
+    float face = 1.0 - max(smoothstep(1.0 - 0.1 * uBrickLook.y, 1.0 - 0.03 * uBrickLook.y, f.x), smoothstep(1.0 - 0.2 * uBrickLook.y, 1.0 - 0.08 * uBrickLook.y, f.y));
+    float grain = 0.8 + 0.5 * fbm(uv * 14.0);
+    albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);
+    height = face; bump = uBrickLook.z;
     // Soot blackens the firebox toward its head.
     albedo *= mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + 0.06 * fbm(uv * 5.0)));
   } else if (uKind == 13) {
     // A fieldstone: real relief carries its shape, this is its own tone and its fine surface.
     float rough = fbm(uv * 11.0);
     albedo = vTint * (0.7 + 0.6 * rough) * (0.85 + 0.3 * fbm(uv * 47.0));
+    // Soot and ash lie on the hearth stone before the mouth: darkest along the mouth's line across its width,
+    // fading toward the stone's front edge and past the mouth's two sides, in uneven patches. uAsh: the stone's
+    // tone at the darkest, how far out it reaches, how far past the sides, how uneven.
+    if (p.y < uBreast.w + uFlags.z + 0.01 && p.z > uBreast.z - 0.02) {
+      float past = max(max(uFlags.x - p.x, p.x - uFlags.y), 0.0);
+      float ash = (1.0 - smoothstep(0.0, uAsh.y, p.z - uBreast.z)) * (1.0 - smoothstep(0.0, uAsh.z, past));
+      ash = clamp(ash * (1.0 + uAsh.w * (2.0 * fbm(p.xz * 9.0) - 1.0)), 0.0, 1.0);
+      albedo *= mix(1.0, uAsh.x, ash);
+    }
     height = rough + 0.5 * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
   } else if (uKind == 0 || uKind == 8) {
@@ -263,8 +282,11 @@ void main() {
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
   float mouth = (uKind == 3 || uKind == 10 || uKind == 17) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
-  shine(uFireAt, uFireCol, 0.25, p, n, v, gloss, power, a, s);
-  if (uKind == 3 || uKind == 17) a *= uBrickFire;
+  // On the firebrick the fire's light falls off faster with the way from it than in the room (uBrickLook.w), so
+  // the brick glows most behind the flame; uBrickFire holds what the back's nearest brick takes.
+  shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
+  if (uKind == 3) a *= uBrickFire * uBrickHold;
+  if (uKind == 17) a *= uBrickFire;
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
@@ -602,6 +624,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   };
   const fbMid = (fb.from + fb.to) / 2;
   const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
+  const brickWay = fb.depth - set.layers.fire.behind;
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
   // The mantel's candles: four along its top, their flames so far above it.
@@ -680,6 +703,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uGloss: { value: set.surfaces.floorGloss },
     uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
+    // The back's nearest brick stands the firebox's depth less the fire's own setback from the fire: there the
+    // faster falling light is held at what the room's rule gave.
+    uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
+    uBrickLook: { value: new THREE.Vector4(set.surfaces.brickJoint.tone, set.surfaces.brickJoint.wide, set.surfaces.brickJoint.relief, set.layers.fire.brickSoft) },
     uBrickRoom: { value: set.layers.fire.brickRoom },
     uCandleAt: { value: candleAt },
     uCandleCol: { value: v3(set.candles.colour) },
@@ -707,6 +734,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
     uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
+    // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand
+    // out of its face: the last two are read off the stones as they are laid, below.
+    uFlags: { value: new THREE.Vector4(fb.from + 0.01, fb.to - 0.01, 0.03, 0.1) },
+    // The soot before the mouth reaches a share of the way from the stone's face to the hearth stone's front edge.
+    uAsh: { value: new THREE.Vector4(set.stone.ash.darkest, set.stone.ash.reach * (slabBox ? slabBox.at[2] + slabBox.size[2] / 2 - hearthFront : 0.3), set.stone.ash.past, set.stone.ash.uneven) },
     uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
     uRegU: { value: lightAt.regions.map((g) => v3(unitOf(g.u))) },
     uRegV: { value: lightAt.regions.map((g) => v3(unitOf(g.v))) },
@@ -879,11 +911,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const stoneAt: number[] = [];
   const stoneNormal: number[] = [];
   const stoneColour: number[] = [];
+  const stoneRise = { flat: 0, wall: 0 };
   type V = readonly [number, number, number];
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
     const c = set.stone;
     const relief = flat ? c.reliefFlat : c.relief;
-    const place = (x: number, y: number, z: number): number[] => fromTrunk(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
+    const place = (x: number, y: number, z: number): number[] => {
+      // How far the stones stand off their face, kept for the room's light: the flags' most and the wall stones' most.
+      if (flat) stoneRise.flat = Math.max(stoneRise.flat, z);
+      else stoneRise.wall = Math.max(stoneRise.wall, z);
+      return fromTrunk(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
+    };
     const lean = (x: number, y: number, z: number): number[] => {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
@@ -1471,6 +1509,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   flush();
   const hearthPiece = group.getObjectByName('hearth (stand-in)');
   if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour);
+  shared.uFlags.value.z = stoneRise.flat + 0.005;
+  shared.uFlags.value.w = stoneRise.wall + 0.005;
 
   let fireOn = true;
   // The fire burns low while the lamps are out, as the approved lights out picture has it.

@@ -13,6 +13,7 @@ import { STANDIN_BULB_WIDTH } from '../world/lights/standin';
 import { BULB_FLOATS } from '../world/lights/strand';
 import { ROOM_SIZE, type RoomPlan, inPlan, inWorld, roomPlan, roomTurn } from '../world/rooms/plan';
 import { ornamentCentre } from '../world/ornaments/standin';
+import { topperBox } from '../world/trim/standin';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { heroFrame } from './blockout';
 import { editDesign, type Edit } from './edits';
@@ -169,6 +170,8 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
   const hero = heroFrame(h);
   const plan = roomPlan(design.room);
+  // The topper as the trim part stands it on this tree: S09 puts its middle in its place in the frame.
+  const star = topperBox(tree, design.topper, design.topperSize);
   // The interface shots are framed for the wide layout at the film's full size.
   const panel = frameTree(config.formats.hd.width, config.formats.hd.height, h).camera;
   return {
@@ -181,6 +184,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ornamentAt: first ? first.at : null,
     ball,
     treeReach: tree.reach,
+    starMiddle: (star.bottom + star.top) / 2,
     // The width the lights part draws a bulb of this style at: the stand-in's today.
     bulbWidth: STANDIN_BULB_WIDTH[design.bulb] ?? STANDIN_BULB_WIDTH.micro!,
     leftEnd: inWorld(plan, [0, 0, ROOM_SIZE.depth]),
