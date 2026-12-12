@@ -418,15 +418,18 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // One number sets the gleam's breadth and the strength follows it (70 and 0.8 before), so the pool before the
     // hearth is broad and soft and the middle of the fire's streak does not grow with the lamps on.
     expect(roomSettings.living.surfaces.floorGleamNarrow).toBe(16);
-    expect(roomSettings.living.surfaces.floorGloss).toBe(0.46);
+    expect(roomSettings.living.surfaces.floorGloss).toBe(0.395);
     expect(livingText).toContain('power = uFloorPower;');
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
     expect(u.uFloorPower.value).toBe(16);
-    expect(u.uGloss.value).toBe(0.46);
+    expect(u.uGloss.value).toBe(0.395);
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
-    // inside when it is within a tenth of the approved picture's.
-    const box = { lit: [0.146, 0.156, 0.1578], out: [0.018, 0.0278, 0.0197], bare: [0.155, 0.1431, 0.1456] };
+    // inside when it is within a tenth of the approved picture's. The corner lens was read again after the plan
+    // moved the hearth and lowered its slab (0.182, 0.019, 0.176 at the gloss of 0.46, the lit one over), and
+    // stands here at the gloss of 0.395. The hero lens was NOT read again: its box was laid on the picture before
+    // the hearth moved and no longer lies on the streak, so its three numbers are the old plan's.
+    const box = { lit: [0.146, 0.156, 0.1596], out: [0.018, 0.0278, 0.0163], bare: [0.155, 0.1431, 0.1539] };
     const inside = (approved: number, ours: number): boolean => ours >= approved * 0.9 && ours <= approved * 1.1;
     expect(inside(box.lit[0], box.lit[1])).toBe(true);
     expect(inside(box.lit[0], box.lit[2])).toBe(true);

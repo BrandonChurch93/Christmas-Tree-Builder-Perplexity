@@ -253,8 +253,14 @@ export const roomSettings = {
       floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
       board: 0.13,
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
-       * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. */
-      floorGloss: 0.46,
+       * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
+       * the hearth that the study views measure is the fire's streak on the boards for 93 parts in 100 (with the
+       * gloss at 0 it reads 0.012 of 0.182); the fire's baked sheet and the sheen are 4 and 5 in 100 of it. After
+       * the plan moved the hearth and lowered its slab the streak read over its bound with the lamps on (0.182 on
+       * 0.160) at the gloss of 0.46. With the lamps on it wants a gloss of 0.40 or less, with the lights out
+       * 0.392 or more: the streak is 9.8 times stronger lit than with the lights out, in the approved pictures
+       * 8.1 times. 0.395 holds all three states inside a tenth, two of them at the edge. */
+      floorGloss: 0.395,
       floorGleamNarrow: 16,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
