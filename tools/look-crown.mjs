@@ -26,6 +26,8 @@
 //          -- --only terms, then npm run look:compare): the green each part gives, in linear light, at the places of
 //          the whole picture's brightest twentieth and of its middle tenth. The tone curve is not undone, so the
 //          parts need not add up to the whole; both are printed.
+//          At the middle tenth's places each part's red, green and blue are printed too, with red over green
+//          and blue over green: which part carries a colour the whole shows there.
 // lean     how far the lamp side's middle leans on the paper's tone: a place counts as crown when it is greener than
 //          the paper beside the tree, so the middle is printed again with that paper read 3 lower and 3 higher.
 // palest   the mean colour of the palest 1 percent of the crown's box.
@@ -580,6 +582,16 @@ try {
         const whole = { top: greenOf(px, 0.95, 1), mid: greenOf(px, 0.45, 0.55) };
         out.push(`terms  ${name}  lamp side, green in linear light, brightest twentieth: ${parts.map((q) => `${q.t} ${q.top.toFixed(3)}`).join(', ')}; their sum ${parts.reduce((v, q) => v + q.top, 0).toFixed(3)}, the whole ${whole.top.toFixed(3)}`);
         out.push(`terms  ${name}  lamp side, green in linear light, middle tenth: ${parts.map((q) => `${q.t} ${q.mid.toFixed(3)}`).join(', ')}; their sum ${parts.reduce((v, q) => v + q.mid, 0).toFixed(3)}, the whole ${whole.mid.toFixed(3)}`);
+        // The colour of each part at the places of the middle tenth: its red, green and blue in linear light.
+        const threeOf = (data) => {
+          const i0 = Math.floor(list.length * 0.45);
+          const i1 = Math.max(i0 + 1, Math.floor(list.length * 0.55));
+          const sum = [0, 0, 0];
+          for (let i = i0; i < i1; i += 1) for (let c = 0; c < 3; c += 1) sum[c] += lin(data[(list[i][5] * W + list[i][4]) * 4 + c]);
+          return sum.map((v) => v / (i1 - i0));
+        };
+        const tell = (c) => `${c.map((v) => v.toFixed(3)).join(' ')} (red over green ${(c[0] / c[1]).toFixed(2)}, blue over green ${(c[2] / c[1]).toFixed(2)})`;
+        out.push(`terms  ${name}  lamp side, middle tenth, red green blue in linear light: ${Object.keys(terms).map((t) => `${t} ${tell(threeOf(terms[t]))}`).join('; ')}; the whole ${tell(threeOf(px))}`);
       }
     }
 

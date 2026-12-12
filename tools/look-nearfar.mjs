@@ -25,6 +25,7 @@ const data = (id) => 'data:image/png;base64,' + readFileSync(at(id)).toString('b
 // With --shoot: one shoot alone as the tree's lens sees it (npm run look:views -- --only shoot-level first). The
 // whole light of the picture over its ground, in linear light, of the far shoot against its real needles: both
 // pictures hold the same framing, so the mean over all places is the same measure at both sizes.
+// Where the parts of the light have been drawn by themselves, each part's colour is told beside its light.
 if (process.argv.includes('--shoot')) {
   const browser = await chromium.launch();
   try {
@@ -56,7 +57,8 @@ if (process.argv.includes('--shoot')) {
       for (const t of ['body', 'shine', 'through', 'silver', 'sky']) {
         const [tn, tf] = [`shoot-${lamp}-${lens}-${t}-near-360`, `shoot-${lamp}-${lens}-${t}-far-45`];
         if (!existsSync(at(tn)) || !existsSync(at(tf))) continue;
-        parts.push({ t, near: (await read(tn))[1], far: (await read(tf))[1] });
+        const [pn, pf] = [await read(tn), await read(tf)];
+        parts.push({ t, near: pn[1], far: pf[1], nearAll: pn, farAll: pf });
       }
       // The faces in two flat colours, where they have been drawn: of the faces seen, the share that is upper face.
       const [fn, ff] = [`shoot-${lamp}-${lens}-faces-near-360`, `shoot-${lamp}-${lens}-faces-far-45`];
@@ -86,6 +88,12 @@ if (process.argv.includes('--shoot')) {
         const own = parts.map((q) => ({ t: q.t, near: q.near - hid.near, far: q.far - hid.far }));
         const all = { near: a[1] - hid.near, far: b[1] - hid.far };
         console.log(`nearfar one shoot, ${where}: the needles' own light (the hidden ground given back: ${(-hid.near).toFixed(2)} and ${(-hid.far).toFixed(2)}), real needles then far shoot: whole ${all.near.toFixed(2)} ${all.far.toFixed(2)} (far over near ${(all.far / all.near).toFixed(2)}); ${own.map((q) => `${q.t} ${q.near.toFixed(2)} ${q.far.toFixed(2)}`).join(', ')}`);
+        // The colour of each part's own light and of the whole: red over green and blue over green, with the hidden
+        // ground given back in each colour as above.
+        const hidAll = (side, whole) => [0, 1, 2].map((k) => (parts.reduce((v, q) => v + q[side][k], 0) - whole[k]) / (parts.length - 1));
+        const [hn, hf] = [hidAll('nearAll', a), hidAll('farAll', b)];
+        const tint = (l, h) => `${((l[0] - h[0]) / (l[1] - h[1])).toFixed(2)} ${((l[2] - h[2]) / (l[1] - h[1])).toFixed(2)}`;
+        console.log(`nearfar one shoot, ${where}: colour of the light (red over green, blue over green), real needles then far shoot: whole ${tint(a, hn)}, ${tint(b, hf)}; ${parts.map((q) => `${q.t} ${tint(q.nearAll, hn)}, ${tint(q.farAll, hf)}`).join('; ')}`);
         console.log(`nearfar one shoot, ${where}: far over near with one part held at 0: ${own.map((q) => `${q.t} ${((all.far - q.far) / Math.max(1e-9, all.near - q.near)).toFixed(2)}`).join(', ')}; with none held ${(all.far / all.near).toFixed(2)}`);
       }
     }
