@@ -495,7 +495,8 @@ Settled and closed by a ruling (this phase), nothing waits:
     foot). Held by `tests/ui-contrast.test.ts`, plain arithmetic, no browser. Known and
     kept in the same test: over the lightest spot of the approved living room (the fire,
     240, 211, 175 once blurred) the grey text reads 3.73 on the panel's head and 4.61 on
-    its foot. Not yet read in the compare.
+    its foot. Not yet read in the compare. What that number is, what the approved
+    pictures themselves measure and what settles it: the Phase 4 list below, item 2.
 
 Struck, agreeing with both:
 
@@ -590,9 +591,24 @@ For Phase 4, with the finished interface:
    had drawn it (3 of 4, exit 1, 9:43 AM MT); with the change it is still there and stands
    its time once frames come again. On this machine at the laptop size, with other jobs
    running, that is 5.4 to 6.9 s after the press.
-2. The small grey text at 54 per cent reads 3.73 to 1 on the panel's head and 4.61 on its
-   foot over the fire of the approved living room; the contrast is read off pictures of the
-   real rooms at the five sizes.
+2. The small grey text (`--ink-3`, 54 per cent). WAITS, ruled Dec 12, 12:29 PM MT: no
+   change; `--ink-3` stays at .54 and `--glass-a` at .76. The 3.73 to 1 is worked out, not
+   seen: the top of the panel's glass over the fire of the approved living room S1e (240,
+   211, 175 once blurred), a place no approved picture has and not a place seen in ours.
+   Down the panel the same sum gives 4.16 at the middle and 4.61 at the foot. Measured on
+   the approved pictures themselves (the JPG: the cores of the strokes against the ground
+   between the letters), their grey text at 46 per cent reads 4.34 to 4.56 to 1 (UI-D2
+   HEIGHT 4.34; UI-N1 FINISH 4.47, COLOR 4.56, SIZE 4.54; UI-TL2 HEIGHT 4.42, SNOW 4.52;
+   UI-TP2 HEIGHT 4.37, SNOW 4.45; UI-P2 HEIGHT 4.40, SNOW 4.40). The lightest glass behind
+   grey text in them is 39, 24, 12 (UI-TP2) and 38, 26, 17 (UI-TL2); on those ours at 54
+   per cent reads 5.09 to 5.11. The mark is kit/07-QUALITY-BAR.md line 43, "contrast of
+   text on glass at least 4.5 to 1"; it names no ground behind the glass. The test on a
+   room of mid grey stays as it is (`tests/ui-contrast.test.ts`).
+   What settles it: a browser reading where the grey text really stands, over each real
+   room at the five sizes, in that room's brightest state; the living room first, once its
+   look is at the bar. A change only if a reading falls under 4.5, and then for that
+   place: the text to .64 reads 4.55 over the fire at the top of the glass, or the glass's
+   top to .87 reads 4.56.
 3. DONE in Phase 4 (c), Dec 12, 10:25 AM MT. A seen hint for the tree's keys. While the
    picture has the keyboard's focus and a key was the last thing done on it (or the focus
    came to it by Tab), the hint at the foot of the picture reads "Arrow keys choose,
