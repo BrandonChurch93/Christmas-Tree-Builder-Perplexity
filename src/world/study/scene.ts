@@ -25,7 +25,7 @@ interface StudyCamera {
 }
 
 /** The camera of each study: where it stands, what it looks at, its lens. */
-const CAMERAS: Record<StudyOf, StudyCamera> = {
+export const CAMERAS: Record<StudyOf, StudyCamera> = {
   // At the scale of T1c: the picture is about fourteen needle lengths wide, as T1c is by its own needles.
   // At T1c's scale by the needle: a needle is about a tenth of the picture's width there.
   spray: { position: [-0.062, 0.227, 0.053], target: [-0.062, 0, -0.003], fov: 30, aperture: 0 },
@@ -44,7 +44,8 @@ const GROUND = new THREE.Color(0.028, 0.03, 0.034);
 function treeStudyLamps(): typeof lookSettings.roomLight.study {
   const room = lookSettings.roomLight.study;
   const key = room.lights[0];
-  const half = [key.colour[0] / 2, key.colour[1] / 2, key.colour[2] / 2];
+  const times = lookSettings.studyTreeKey.times;
+  const half = [(key.colour[0] * times) / 2, (key.colour[1] * times) / 2, (key.colour[2] * times) / 2];
   // The two halves of the key take the key's place and the empty fourth place.
   const lights = room.lights.map((l, i) => (i === 0 ? { ...key, at: lookSettings.studyTreeKey.at[0], colour: half } : i === 3 ? { ...key, at: lookSettings.studyTreeKey.at[1], colour: half } : l));
   return { ...room, lights } as unknown as typeof room;
@@ -65,6 +66,8 @@ function paperMaterial(room: typeof lookSettings.roomLight.study, gain: number, 
       uSkyDown: { value: v3(room.skyDown, gain) },
       [reflect]: { value: v3(paint ?? paper.reflect, 1) },
       uCover: { value: paper.crownCover },
+      uAim: { value: lookSettings.studyTreeKey.aim },
+      uSpread: { value: new THREE.Vector2(lookSettings.studyTreeKey.spread[0], lookSettings.studyTreeKey.spread[1]) },
       uHeight: { value: height },
       uWidest: { value: Math.max(...outline.map((o) => o[1])) * height },
       uOutline: { value: outline.map((o) => new THREE.Vector2(o[0], o[1])) },
@@ -86,6 +89,8 @@ uniform vec3 uSkyUp;
 uniform vec3 uSkyDown;
 uniform vec3 ${reflect};
 uniform float uCover;
+uniform float uAim;
+uniform vec2 uSpread;
 uniform float uHeight;
 uniform float uWidest;
 uniform vec2 uOutline[OUTLINE];
@@ -124,7 +129,13 @@ void main() {
         if (wide > 0.0) through *= exp(-uCover * pace * (1.0 - smoothstep(0.45 * wide, 1.05 * wide, length(q.xz))));
       }
     }
-    light += uLightColour[i] / far * max(dot(N, L), 0.0) * through;
+    // The two halves of the key (the first and the fourth lamp) are aimed at the crown and fall off toward their edge.
+    float spot = 1.0;
+    if (i == 0 || i == 3) {
+      vec3 axis = normalize(vec3(0.0, uAim * uHeight, 0.0) - uLightAt[i]);
+      spot = 1.0 - smoothstep(uSpread.x, uSpread.y, degrees(acos(clamp(dot(-L, axis), -1.0, 1.0))));
+    }
+    light += uLightColour[i] / far * max(dot(N, L), 0.0) * through * spot;
   }
   gl_FragColor = vec4(light * ${reflect}, 1.0);
 }`,
@@ -135,7 +146,7 @@ void main() {
  * The spray: a stem that comes in from the left and its end twig, which parts into three shoots, flat as a fir
  * spray is. Each line is one twig: where it starts (metres), the way it points, its length.
  */
-const SPRAY: readonly (readonly [number, number, number, number, number, number, number])[] = [
+export const SPRAY: readonly (readonly [number, number, number, number, number, number, number])[] = [
   [-0.23, 0, 0.002, 1, 0.01, -0.02, 0.115],
   [-0.115, 0.001, 0, 1, 0.02, 0.03, 0.115],
 ];

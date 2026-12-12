@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/core/config';
-import { FRAME_FORMAT, crossed, frameFormat, frameSize, guideOf, markLines } from '../src/ui/photo';
+import { FRAME_FORMAT, crossed, frameFormat, frameSize, guideOf, insideGuide, markLines } from '../src/ui/photo';
 
 const config = loadConfig();
 
@@ -73,5 +73,26 @@ describe("the guide's corner marks and the look's name", () => {
     expect(crossed(words, [footLeft(428.7, 990)])).toBe(false);
     expect(crossed(words, [{ left: 100, top: 936, right: 128, bottom: 964, widths: [1.5, 0, 0, 1.5] }])).toBe(false);
     expect(crossed([{ left: 197.3, top: 930, right: 197.3, bottom: 930 }], [footLeft(197.3, 952)])).toBe(false);
+  });
+});
+
+describe("the look's name and the guide", () => {
+  // The Tall guide at 834 by 1194, and the words as they lay at the approved place there (UI-TP7).
+  const tall = { x: 136.7, y: 74.6, width: 560.5, height: 996.5 };
+  const atWindow = [
+    { left: 35.1, top: 975.2, right: 333, bottom: 1006.6 },
+    { left: 35.1, top: 1011.9, right: 420, bottom: 1029 },
+  ];
+
+  it('finds the words at the approved place of the upright tablet outside the Tall guide', () => {
+    expect(insideGuide(atWindow, tall)).toBe(false);
+  });
+
+  it('finds words inside the guide, to the pixel at its edges, and leaves out words with no size', () => {
+    const inside = atWindow.map((w) => ({ ...w, left: w.left + 125.6, right: w.right + 125.6 }));
+    expect(insideGuide(inside, tall)).toBe(true);
+    expect(insideGuide([{ left: 135.8, top: 74, right: 697.9, bottom: 1071.9 }], tall)).toBe(true);
+    expect(insideGuide([{ left: 135.6, top: 100, right: 300, bottom: 120 }], tall)).toBe(false);
+    expect(insideGuide([{ left: 0, top: 0, right: 0, bottom: 0 }], tall)).toBe(true);
   });
 });
