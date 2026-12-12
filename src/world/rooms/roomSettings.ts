@@ -53,12 +53,12 @@ export const roomSettings = {
     stone: {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
-      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.025 } as StoneRule,
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.018, coursed: { height: [0.13, 0.23], width: [0.14, 0.52], joint: [0.02, 0.025], rough: 0.004, tall: 0.14 } } as StoneRule,
       flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
       /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
-      shade: [0.78, 0.44] as [number, number],
+      shade: [0.55, 0.75] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
-      relief: 0.034,
+      relief: 0.042,
       reliefFlat: 0.012,
       bulge: 0.1,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
@@ -66,10 +66,11 @@ export const roomSettings = {
       /** How much a stone's face leans its own way. */
       tilt: 0.22,
       /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
-      jointDark: 0.4,
-      jointColour: [0.15, 0.13, 0.105] as Rgb,
+      jointDark: 0.3,
+      jointColour: [0.085, 0.078, 0.07] as Rgb,
       tones: [
-        [0.3, 0.285, 0.27], [0.34, 0.275, 0.2], [0.3, 0.19, 0.12], [0.21, 0.2, 0.19], [0.38, 0.33, 0.27], [0.26, 0.24, 0.2],
+        [0.25, 0.235, 0.215], [0.27, 0.225, 0.175], [0.22, 0.165, 0.125], [0.15, 0.143, 0.135], [0.33, 0.295, 0.25], [0.19, 0.175, 0.15],
+        [0.3, 0.29, 0.28], [0.12, 0.105, 0.09],
       ] as readonly Rgb[],
     },
     /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
