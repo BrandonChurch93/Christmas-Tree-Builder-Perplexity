@@ -160,7 +160,10 @@ void main() {
     float gap = max(smoothstep(0.95, 0.995, gx), smoothstep(0.996, 0.9995, gz));
     albedo *= 1.0 - 0.75 * gap;
     gloss = uGloss * (1.0 - gap) * (0.7 + 0.5 * grain);
-    power = 70.0; height = -gap; bump = 0.003;
+    // The seam is a dark line and no more. It had a sunk edge once (height = -gap, bump 0.003): the edge is a few
+    // millimetres wide, thinner than a pixel from across the room, so the side of it turned to the fire came out
+    // as single bright dots along the seams in the fire's glow.
+    power = 70.0;
     sheen = (1.0 - gap) * (0.55 + 0.6 * grain);
   } else if (uKind == 2) {
     // The joints wander, so no stone has a ruled edge.
