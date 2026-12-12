@@ -259,7 +259,9 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
       const n = Math.sqrt(t[3] * t[3] + t[4] * t[4] + t[5] * t[5]);
       twigs.set([t[0], t[1], t[2], t[3] / n, t[4] / n, t[5] / n, t[6]], i * TWIG_FLOATS);
     });
-    const spray = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, lookSettings.roomLight.study, false);
+    // The far study draws its shoots as the tree behind the switch draws them: one shoot a twig, with that look's
+    // green, pale and stem, so what the study shows is what the tree shows.
+    const spray = buildTwigs(twigs, () => 1, lookSettings.fraser.modelSeed, lookSettings.roomLight.study, false, undefined, of === 'far' ? -Infinity : Infinity);
     // The far study: the same spray under the same light, every twig drawn as a far shoot.
     spray.setAllFar(of === 'far');
     // The near study is the close branch: every needle in full, whatever its size in the picture.
