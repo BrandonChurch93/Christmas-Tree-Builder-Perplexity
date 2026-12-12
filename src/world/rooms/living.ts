@@ -449,7 +449,21 @@ void main() {
 
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 
-/** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
+/** The room's group as the page holds it for the study tool, and the same group as this file remembers it, so
+ * that a room which is left takes back its own hand-over and never a later room's. Nothing in the app reads what the
+ * page holds: it is for tools/room-views.mjs alone. */
+const page = globalThis as { __CTB_ROOM_GROUP?: unknown };
+let handed: unknown = null;
+export function handToPage(group: unknown): void {
+  handed = group;
+  page.__CTB_ROOM_GROUP = group;
+}
+export function takeFromPage(group: unknown): void {
+  if (handed !== group) return;
+  handed = null;
+  page.__CTB_ROOM_GROUP = undefined;
+}
+
 /** The share of the tree's light the room keeps beside its lamps, for the lamps' light as the room draws it (0 with
  * the lights out, lampsRule's curve of the slider otherwise). The picture with the lights out is exposed for the
  * tree alone, and the two with the lamps on for the lamps, so the tree's layer stands whole in a dark room and at
@@ -489,6 +503,7 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   };
 }
 
+/** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
 export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const set = roomSettings.living;
   const { width, depth, height } = ROOM_SIZE;
@@ -496,7 +511,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const far = set.beyondFront;
   const group = new THREE.Group();
   // A study tool may leave a wall out as the film does for a lens outside it (tools/room-views.mjs, the views' hide).
-  if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_GROUP?: unknown }).__CTB_ROOM_GROUP = group;
+  if (typeof document !== 'undefined') handToPage(group);
   group.name = `room ${plan.id}`;
   group.userData = { part: 'room', room: plan.id };
   turnGroup(group, plan);
@@ -1460,6 +1475,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };
     },
     dispose() {
+      takeFromPage(group);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const t of textures) t.dispose();

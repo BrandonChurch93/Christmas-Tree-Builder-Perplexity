@@ -4,11 +4,13 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
-import { buildLivingRoom, LEVEL_LAMPS_OUT, treeBesideLamps } from '../src/world/rooms/living';
+import { buildLivingRoom, handToPage, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
 import settingsText from '../src/world/rooms/roomSettings.ts?raw';
+
+const allSources = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 afterEach(() => setRoomLook(null));
 
@@ -379,6 +381,35 @@ describe('the room turned about the trunk', () => {
       room.dispose();
     }
     setRoomLook(false);
+  });
+
+  it('hands its group to the page for the study tool only, and takes it back when the room is left', () => {
+    const held = globalThis as { __CTB_ROOM_GROUP?: unknown };
+    setRoomLook(true);
+    const first = buildLivingRoom(roomPlan('living'));
+    const second = buildLivingRoom(roomPlan('living'));
+    // Node has no page, so nothing is handed over by the building itself.
+    expect(held.__CTB_ROOM_GROUP).toBeUndefined();
+    handToPage(first.group);
+    expect(held.__CTB_ROOM_GROUP).toBe(first.group);
+    // A room left after a later one was handed over leaves the later one's standing.
+    handToPage(second.group);
+    first.dispose();
+    expect(held.__CTB_ROOM_GROUP).toBe(second.group);
+    second.dispose();
+    expect(held.__CTB_ROOM_GROUP).toBeUndefined();
+    takeFromPage(second.group);
+    expect(held.__CTB_ROOM_GROUP).toBeUndefined();
+    setRoomLook(false);
+    // Nothing under src/ reads it: the name stands in this one file, and only where it is declared and written.
+    for (const [file, text] of Object.entries(allSources)) {
+      const lines = text.split('\n').filter((line) => line.includes('__CTB_ROOM_GROUP'));
+      if (!file.endsWith('/src/world/rooms/living.ts')) expect(lines, file).toEqual([]);
+      else {
+        expect(lines.length).toBe(3);
+        for (const line of lines) expect(/__CTB_ROOM_GROUP\?: unknown|page\.__CTB_ROOM_GROUP = (group|undefined);/.test(line), line).toBe(true);
+      }
+    }
   });
 
   it('says when it is ready: at once for the stand-in and for the real room where nothing loads', async () => {
