@@ -661,6 +661,7 @@ async function tilesSeen(page, config) {
 // lowest hang points, as wide as the crown and 15 in 100 more, down by a quarter of the crown's height.
 async function captionSeen(page, config) {
   const over = [];
+  const away = [];
   let read = 0;
   for (const [size, [width, height]] of Object.entries(SIZES)) {
     await page.setViewportSize({ width, height });
@@ -715,6 +716,13 @@ async function captionSeen(page, config) {
           }
         }
         const inGuide = cap.x0 >= guide.x - 1 && cap.x1 <= guide.x + guide.w + 1 && cap.y0 >= guide.y - 1 && cap.y1 <= guide.y + guide.h + 1;
+        // Where the approved pictures have the name, in rem from the window's left and foot (references/drafts/mock/mock.css):
+        // UI-D12 on the wide layout, UI-TL6 on the compact one, UI-P11 and UI-TP7 on the sheet.
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const due = { wide: [7, 9], compact: [5.25, 8.6], sheet: [2, 9.4] }[document.getElementById('app').dataset.layout];
+        const box = document.querySelector('#photo .cap').getBoundingClientRect();
+        const off = [box.left - due[0] * rem, box.bottom - (innerHeight - due[1] * rem)];
+        const approvedPlace = Math.abs(off[0]) <= 8 && Math.abs(off[1]) <= 8;
         const r = (n) => Math.round(n);
         return {
           points: pts.length,
@@ -722,6 +730,9 @@ async function captionSeen(page, config) {
           onCone,
           onBase,
           inGuide,
+          approvedPlace,
+          off: off.map((v) => Math.round(v * 10) / 10),
+          where: photo.dataset.cap,
           words: document.getElementById('cap-b').textContent.length > 0 && cap.x1 - cap.x0 > 8,
           says: `name ${r(cap.x0)},${r(cap.y0)} to ${r(cap.x1)},${r(cap.y1)}; tree ${r(x0)},${r(y0)} to ${r(x1)},${r(y1)}; base to ${r(base.y1)}${whole ? ' by the scene\'s box' : ''}; guide ${r(guide.x)},${r(guide.y)} ${r(guide.w)}x${r(guide.h)}`,
         };
@@ -730,7 +741,12 @@ async function captionSeen(page, config) {
       const why = [];
       if (!found.words) why.push('no name drawn');
       if (found.points < 100) why.push(`only ${found.points} hang points read`);
-      if (!found.inGuide) why.push('outside the guide');
+      // The frame the approved pictures show at this size: there the name stands at their place, which may lie outside the guide.
+      const shown = frame === (height > width ? 'Tall' : 'Wide');
+      if (shown) {
+        if (!found.approvedPlace) away.push(`${size}, ${frame}: ${found.off[0]} px right and ${found.off[1]} px down of the approved place, at the ${found.where} (${found.says})`);
+        else away.note = `${away.note ?? ''}${size} ${frame}: ${found.off[0]}, ${found.off[1]} px off. `;
+      } else if (!found.inGuide) why.push('outside the guide');
       if (found.onPoint) why.push(`over ${found.onPoint} hang points`);
       if (found.onCone) why.push('over the crown');
       if (found.onBase) why.push('over the base');
@@ -741,7 +757,8 @@ async function captionSeen(page, config) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
-  check("photo mode: the look's name lies inside the guide and over neither the tree nor its base, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
+  check("photo mode: in the frame the approved pictures show at each of the five sizes the look's name stands at their place, within 8 px", away.length === 0 && read === 15, away.length ? away.join('; ') : away.note ?? '');
+  check("photo mode: the look's name lies over neither the tree nor its base, and inside the guide in the frames the approved pictures do not show, at the five sizes and the three frames", over.length === 0 && read === 15, over.length ? `${over.length} of ${read}: ${over.slice(0, 8).join('; ')}` : `${read} read; ${over.note ?? ''}`);
 }
 
 // No WebGL: the plain page shows. The page is loaded again with the browser refusing a WebGL2 context.
@@ -1303,14 +1320,22 @@ async function touchWalk(page, cdp, size, half = null) {
       const c = document.getElementById('content');
       const cr = c.getBoundingClientRect();
       const t = c.querySelector('.tiles .tile').getBoundingClientRect();
-      const b = c.querySelector('.over-row [data-a="startOver"]');
+      // Start over is the row under the tiles, or on the upright tablet the last item of their row: the one drawn.
+      const b = [...c.querySelectorAll('.over-row [data-a="startOver"], .over-tile[data-a="startOver"]')].find((e) => e.getClientRects().length);
       const r = b.getBoundingClientRect();
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
-      return { tile: [t.width, t.height], scroll: c.scrollTop, most: c.scrollHeight - c.clientHeight, top: cr.top, bottom: cr.bottom, x, y, h: r.height, shown: r.top >= cr.top - 0.5 && r.bottom <= cr.bottom + 0.5 && document.elementFromPoint(x, y)?.closest('[data-a]')?.dataset.a === 'startOver', ask: !document.getElementById('ask').hidden };
+      return { inRow: b.classList.contains('over-tile'), rowY: t.top + t.height / 2, tiles: [...c.querySelectorAll('.tiles .tile')].filter((e) => { const q = e.getBoundingClientRect(); return q.right > 1 && q.left < innerWidth - 1; }).length, wide: innerWidth, tile: [t.width, t.height], scroll: c.scrollTop, most: c.scrollHeight - c.clientHeight, top: cr.top, bottom: cr.bottom, x, y, h: r.height, shown: r.top >= cr.top - 0.5 && r.bottom <= cr.bottom + 0.5 && document.elementFromPoint(x, y)?.closest('[data-a]')?.dataset.a === 'startOver', ask: !document.getElementById('ask').hidden };
     });
   const th0 = await themes();
   const dT = JSON.stringify((await info()).design);
-  if (!th0.shown) await drag({ x: 70, y: th0.bottom - 50 }, { x: 74, y: th0.top + 10 });
+  let strokes = 0;
+  if (!th0.shown && th0.inRow) {
+    // The last item of the tile row: a finger moved along the row brings it into sight.
+    for (; strokes < 8 && !(await themes()).shown; strokes++) {
+      await drag({ x: th0.wide - 70, y: th0.rowY }, { x: 70, y: th0.rowY + 4 });
+      await settle(500);
+    }
+  } else if (!th0.shown) await drag({ x: 70, y: th0.bottom - 50 }, { x: 74, y: th0.top + 10 });
   await settle(500);
   const th1 = await themes();
   const sT = await sheet();
@@ -1320,11 +1345,12 @@ async function touchWalk(page, cdp, size, half = null) {
   if (th2.ask) await page.locator('#ask [data-a="askNo"]').tap();
   await settle(300);
   const th3 = await themes();
-  const approved = size === 'phone' ? [114, 130.7] : null;
+  // The approved sizes: UI-P1 on the phone, UI-TP1 on the upright tablet, where three previews stand in sight and no row under them.
+  const approved = size === 'phone' ? [114, 130.7] : [271.8, 339.7];
   line(
-    'on Themes the tiles have the approved size and Start over, under them in the sheet, is reached by a finger and asks first',
-    (!approved || (Math.abs(th0.tile[0] - approved[0]) < 0.6 && Math.abs(th0.tile[1] - approved[1]) < 0.6)) && th1.shown && th1.h >= 43.5 && th2.ask && !th3.ask && JSON.stringify((await info()).design) === dT && sT.state === 'up',
-    `a tile is ${th0.tile[0].toFixed(1)} by ${th0.tile[1].toFixed(1)} px${approved ? ` (approved ${approved[0]} by ${approved[1]})` : ' (the approved phone size is not asked here)'}; Start over ${th0.shown ? 'is in sight with no scroll' : `is under the fold: the body scrolls ${th0.most.toFixed(0)} px, and one finger moved up it brought it from ${th0.scroll.toFixed(0)} to ${th1.scroll.toFixed(0)}`}; in sight then ${th1.shown}, ${th1.h.toFixed(0)} px high; a tap on it opened the question ${th2.ask}; No closed it ${!th3.ask}; the design is the same; the sheet stayed ${sT.state}`,
+    'on Themes the tiles have the approved size and Start over, under them in the sheet or the last item of their row, is reached by a finger and asks first',
+    Math.abs(th0.tile[0] - approved[0]) < 0.6 && Math.abs(th0.tile[1] - approved[1]) < 0.6 && (size === 'phone' || (th0.inRow && th0.tiles === 3)) && th1.shown && th1.h >= 43.5 && th2.ask && !th3.ask && JSON.stringify((await info()).design) === dT && sT.state === 'up',
+    `a tile is ${th0.tile[0].toFixed(1)} by ${th0.tile[1].toFixed(1)} px (approved ${approved[0]} by ${approved[1]}), ${th0.tiles} in sight; Start over ${th0.shown ? 'is in sight with no scroll' : th0.inRow ? `is the last item of the tile row: ${strokes} strokes of one finger along the row brought it into sight` : `is under the fold: the body scrolls ${th0.most.toFixed(0)} px, and one finger moved up it brought it from ${th0.scroll.toFixed(0)} to ${th1.scroll.toFixed(0)}`}; in sight then ${th1.shown}, ${th1.h.toFixed(0)} px high; a tap on it opened the question ${th2.ask}; No closed it ${!th3.ask}; the design is the same; the sheet stayed ${sT.state}`,
   );
   await note('the scroll of the sheet to Start over');
   if (process.env.CTB_TOUCH_PICTURE) {

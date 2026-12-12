@@ -32,6 +32,8 @@ export interface PanelState {
  * Start over as the last row of the Themes step. The wide layout has it at the foot of the rail; the compact and the
  * sheet layouts have no room there, so it is shown here on those two (src/ui/ui.css, .over-row).
  */
+/** On the upright tablet the row would take its height from the previews, so there Start over is the last item of the tile row (.over-tile). */
+const START_OVER_TILE = `<button type="button" class="over-tile" data-a="startOver">${icon('startOver')}<span>${esc(copy.panel.startOver)}</span></button>`;
 const START_OVER_ROW = `<div class="over-row"><button type="button" class="quiet" data-a="startOver">${icon('startOver')}<span>${esc(copy.panel.startOver)}</span></button></div>`;
 
 export const STEP_ICONS: readonly IconName[] = ['themes', 'tree', 'lights', 'ornaments', 'garland', 'topper', 'base', 'room'];
@@ -148,7 +150,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
       const worn = themeOf(d, ctx);
       return (
         head(s.step, right, SURPRISE) +
-        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true, pic: themeArt(t) })).join(''), 'portrait looks', 2) + START_OVER_ROW, '', acts(SURPRISE.label, SURPRISE.a, next))
+        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true, pic: themeArt(t) })).join('') + START_OVER_TILE, 'portrait looks', 2) + START_OVER_ROW, '', acts(SURPRISE.label, SURPRISE.a, next))
       );
     }
     case 'Tree':
