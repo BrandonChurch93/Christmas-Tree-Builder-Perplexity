@@ -1301,6 +1301,140 @@ async function carrySeen(how) {
     await cap.close();
   }
 }
+// node tools/ui-check.mjs --notice runs only this (Phase 4, item b). The short notice ("Link copied") stands 3.2 s
+// counted from the frame that drew it. Read three ways on the built page, by the page's own clock: with the page's
+// frames held back for 4.5 s after the press, as on a machine where one frame takes longer than the notice stands
+// (the notice must still be there, and stand its whole time once frames come again); with frames as they come; and
+// with a second notice asked for while the first stands. A press here is the button's own click in the page: the
+// browser's driver waits on frames before it presses, and the frames are what is held.
+async function noticeSeen() {
+  const name = 'the notice';
+  const [width, height] = SIZES.laptop;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await loaderGone(page);
+    await page.click('#hud-tr [data-a="photo"]');
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      // The clipboard takes the link: the notice is the plain one.
+      if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.resolve();
+      const real = window.requestAnimationFrame.bind(window);
+      const drop = window.cancelAnimationFrame.bind(window);
+      const held = new Map();
+      let n = 1e9;
+      window.__frames = { hold: false, held };
+      window.requestAnimationFrame = (run) => {
+        if (!window.__frames.hold) return real(run);
+        n += 1;
+        held.set(n, run);
+        return n;
+      };
+      window.cancelAnimationFrame = (id) => {
+        if (!held.delete(id)) drop(id);
+      };
+      window.__frames.release = () => {
+        window.__frames.hold = false;
+        const due = [...held.values()];
+        held.clear();
+        for (const run of due) real(run);
+      };
+      // When each frame of the page began, by the browser's own clock: read whether the page's calls are held or not.
+      window.__frameAt = [];
+      const tick = (t) => {
+        window.__frameAt.push(t);
+        real(tick);
+      };
+      real(tick);
+      const toast = document.getElementById('toast');
+      window.__notice = [];
+      let shown = false;
+      new MutationObserver(() => {
+        const now = toast.classList.contains('show');
+        if (now !== shown || now) window.__notice.push({ at: performance.now(), shown: now, words: toast.textContent ?? '' });
+        shown = now;
+      }).observe(toast, { attributes: true, childList: true });
+    });
+    const ask = () => page.evaluate(() => (document.querySelector('#photo [data-a="share"]').click(), performance.now()));
+    const log = () => page.evaluate(() => window.__notice.slice());
+    const gone = (after) => page.waitForFunction((t) => window.__notice.some((e) => !e.shown && e.at > t), after, { timeout: 30000, polling: 100 });
+    const lastGone = (list) => [...list].reverse().find((e) => !e.shown);
+    const STANDS = 3200;
+    // How long the notice stood after the second frame that began after a moment (the frame by which it had been
+    // drawn), and the longest wait between two frames from that moment to its going. Its time counts in a call of
+    // that frame, which comes after the scene's own drawing, and ends in a wait that a long frame can hold back: so it
+    // stands its 3.2 s and at most two such frames and a little over.
+    const stoodFrom = async (t0, went) => {
+      if (!went) return { ok: false, says: 'not gone in 30 s' };
+      const frames = (await page.evaluate(() => window.__frameAt.slice())).filter((t) => t > t0 && t <= went.at + 1);
+      if (frames.length < 2) return { ok: false, says: `only ${frames.length} frames began before it went` };
+      let gap = frames[0] - t0;
+      for (let i = 1; i < frames.length; i++) gap = Math.max(gap, frames[i] - frames[i - 1]);
+      gap = Math.max(gap, went.at - frames[frames.length - 1]);
+      const over = went.at - frames[1];
+      return {
+        ok: over >= STANDS && over <= STANDS + 2 * gap + 300,
+        says: `it stood ${Math.round(over)} ms after the frame that had drawn it (the second frame, ${Math.round(frames[1] - t0)} ms on; the longest frame ${Math.round(gap)} ms; ${frames.length} frames in all)`,
+      };
+    };
+
+    // 1. A frame longer than the notice stands.
+    await page.evaluate(() => (window.__frames.hold = true));
+    const asked1 = await ask();
+    await page.waitForTimeout(4500);
+    const mid = await page.evaluate(() => ({ at: performance.now(), shown: document.getElementById('toast').classList.contains('show'), words: document.getElementById('toast').textContent ?? '', held: window.__frames.held.size }));
+    const released = await page.evaluate(() => (window.__frames.release(), performance.now()));
+    await gone(released).catch(() => undefined);
+    const log1 = await log();
+    const went1 = lastGone(log1);
+    const stood1 = went1 ? went1.at - released : NaN;
+    const from1 = await stoodFrom(released, went1);
+    check(
+      `${name}: with no frame drawn for 4.5 s after the press it is still on the page, and once frames come again it stands its 3.2 s and goes`,
+      mid.shown && mid.words === 'Link copied' && !log1.some((e) => !e.shown && e.at < released) && stood1 >= STANDS && from1.ok,
+      `${Math.round(mid.at - asked1)} ms after the press with frames held (${mid.held} frame calls waiting): ${mid.shown ? 'shown' : 'not shown'}, "${mid.words}"; ${Number.isFinite(stood1) ? `gone ${Math.round(stood1)} ms after the frames came again` : 'not gone 30 s after the frames came again'}; ${from1.says}`,
+    );
+
+    // 2. Frames as they come.
+    const asked2 = await ask();
+    await gone(asked2).catch(() => undefined);
+    const log2 = (await log()).filter((e) => e.at >= asked2);
+    const went2 = lastGone(log2);
+    const stood2 = went2 ? went2.at - asked2 : NaN;
+    const from2 = await stoodFrom(asked2, went2);
+    check(
+      `${name}: with frames as they come it stands 3.2 s after the frame that drew it, and at most two frames and a little over more`,
+      stood2 >= STANDS && from2.ok && log2.filter((e) => !e.shown).length === 1,
+      `${Number.isFinite(stood2) ? `gone ${Math.round(stood2)} ms after the press` : 'not gone in 30 s'}; ${from2.says}`,
+    );
+
+    // 3. A second notice while the first stands: one going, 3.2 s after the second.
+    const asked3 = await ask();
+    await page.waitForTimeout(1500);
+    const asked4 = await ask();
+    await gone(asked4).catch(() => undefined);
+    await page.waitForTimeout(600);
+    const log3 = (await log()).filter((e) => e.at >= asked3);
+    const goings = log3.filter((e) => !e.shown);
+    const stood3 = goings.length ? goings[goings.length - 1].at - asked4 : NaN;
+    const from3 = await stoodFrom(asked4, goings[goings.length - 1]);
+    check(
+      `${name}: asked for again while it stands, it goes once, 3.2 s after the second press`,
+      goings.length === 1 && stood3 >= STANDS && from3.ok && asked4 - asked3 >= 1400,
+      `the second press ${Math.round(asked4 - asked3)} ms after the first; ${goings.length} going${goings.length === 1 ? '' : 's'}; ${Number.isFinite(stood3) ? `gone ${Math.round(stood3)} ms after the second press` : 'not gone in 30 s'}; ${from3.says}`,
+    );
+    check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+if (process.argv.includes('--notice')) {
+  await noticeSeen();
+  finish();
+}
+
 if (process.argv.includes('--carry')) {
   await carrySeen(process.argv.includes('touch') ? 'touch' : 'pointer');
   finish();

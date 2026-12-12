@@ -40,6 +40,7 @@ import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, 
 import { amountForBulb, lightStops } from './amount';
 import { busyName, busyOf, busySaid, withBusy, type Busy, type BusyNames } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
+import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -227,7 +228,14 @@ export function mountUi(host: UiHost): Ui {
   let family = familyOf(brush.design, cat);
   let drawn = '';
   let drawnStep = '';
-  let toastTimer = 0;
+  /** Calls off the wait of the notice that stands now (src/ui/notice.ts). */
+  let noticeOff: () => void = () => undefined;
+  const noticeClock: NoticeClock = {
+    frame: (run) => requestAnimationFrame(run),
+    dropFrame: (id) => cancelAnimationFrame(id),
+    later: (run, ms) => window.setTimeout(run, ms),
+    dropLater: (id) => window.clearTimeout(id),
+  };
   let askFrom: HTMLElement | null = null;
 
   const state = (): PanelState => {
@@ -950,11 +958,15 @@ export function mountUi(host: UiHost): Ui {
     photo.dataset.cap = where;
   }
 
+  /**
+   * The short line said once. Its time counts from the frame that drew it (src/ui/notice.ts): where one frame of the
+   * scene takes longer than the notice stands, a clock started here would take it away before it was seen.
+   */
   function say(text: string, link = ''): void {
     toast.innerHTML = esc(text) + (link ? `<input type="text" readonly value="${esc(link)}" aria-label="${esc(text)}">` : '');
     toast.classList.add('show');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove('show'), link ? 12000 : 3200);
+    noticeOff();
+    noticeOff = standThenGo(noticeClock, link ? NOTICE_LINK_MS : NOTICE_MS, () => toast.classList.remove('show'));
   }
 
   // ---------- changes ----------
@@ -1556,6 +1568,7 @@ export function mountUi(host: UiHost): Ui {
       drawBars();
     },
     dispose() {
+      noticeOff();
       for (const t of capTimers) window.clearTimeout(t);
       stop();
       app.removeEventListener('click', onClick);

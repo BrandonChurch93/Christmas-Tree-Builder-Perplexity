@@ -566,8 +566,13 @@ Waits on the scene (kit/REQUESTS.md, rows 71 and 72, open):
 
 For Phase 4, with the finished interface:
 
-1. The "link copied" notice stands 3.2 s. At 1920 by 1080 on the build machine a frame can
-   take longer than that.
+1. DONE in Phase 4 (b), Dec 12, 9:52 AM MT. The notice's 3.2 s (12 s with a link to copy
+   by hand) count from the frame that drew it (`src/ui/notice.ts`), not from the press.
+   Check line: `node tools/ui-check.mjs --notice`. On the build before the change, with
+   the page's frames held back 4.5 s after the press, the notice was gone before a frame
+   had drawn it (3 of 4, exit 1, 9:43 AM MT); with the change it is still there and stands
+   its time once frames come again. On this machine at the laptop size, with other jobs
+   running, that is 5.4 to 6.9 s after the press.
 2. The small grey text at 54 per cent reads 3.73 to 1 on the panel's head and 4.61 on its
    foot over the fire of the approved living room; the contrast is read off pictures of the
    real rooms at the five sizes.
