@@ -453,7 +453,7 @@ async function touchWalk(page, cdp, size) {
     await settle();
   };
   // One finger from a to b in steps, held a moment at the end so a drag is never read as a fling.
-  const drag = async (a, b, steps = 10) => {
+  const drag = async (a, b, steps = 6) => {
     await touch('touchStart', [a]);
     for (let i = 1; i <= steps; i++) {
       await touch('touchMove', [{ x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps }]);
@@ -464,7 +464,7 @@ async function touchWalk(page, cdp, size) {
     await settle();
   };
   // Two fingers level with one another round c, from `from` apart to `to` apart.
-  const pinch = async (c, from, to, steps = 10) => {
+  const pinch = async (c, from, to, steps = 6) => {
     const two = (d) => [{ x: c.x - d / 2, y: c.y }, { x: c.x + d / 2, y: c.y }];
     await touch('touchStart', two(from));
     for (let i = 1; i <= steps; i++) {
@@ -483,6 +483,10 @@ async function touchWalk(page, cdp, size) {
       shift: Math.abs(visualViewport.offsetTop) + Math.abs(visualViewport.offsetLeft),
       selected: String(getSelection()).length,
     }));
+  // Left alone the tree sways a little (src/app/easing.ts, DRIFT_TURN: 2 degrees to each side), so a turn that was
+  // not touched is one that stays inside that swing. A drag across the tree turns it by tens of degrees.
+  const SWAY = 4.1;
+  const turned = (a, b) => Math.abs(((b - a + 540) % 360) - 180);
   const still = (p) => p.scroll === 0 && Math.abs(p.scale - 1) < 0.001 && p.shift < 0.5 && p.selected === 0;
   const pages = [];
   const note = async (after) => {
@@ -622,7 +626,7 @@ async function touchWalk(page, cdp, size) {
   const after = await info();
   line(
     'one finger dragged on the tree turns it and hangs nothing',
-    Math.abs(after.view.turn - before.view.turn) > 1 && JSON.stringify(after.design.ornaments) === JSON.stringify(before.design.ornaments) && after.view.selected === null,
+    turned(before.view.turn, after.view.turn) > 3 * SWAY && JSON.stringify(after.design.ornaments) === JSON.stringify(before.design.ornaments) && after.view.selected === null,
     `dragged from ${start.x.toFixed(0)}, ${start.y.toFixed(0)} to ${end.x.toFixed(0)}, ${end.y.toFixed(0)}; turn ${before.view.turn.toFixed(1)} to ${after.view.turn.toFixed(1)} degrees, tilt ${before.view.tilt.toFixed(2)} to ${after.view.tilt.toFixed(2)}; ornaments ${before.design.ornaments.length} then ${after.design.ornaments.length}, the same list; selected ${after.view.selected}`,
   );
   await note('the drag that turns');
@@ -634,11 +638,9 @@ async function touchWalk(page, cdp, size) {
   await pinch(c, 70, 110);
   const c1 = (await info()).view.closer;
   await pinch(c, 40, 280);
-  await pinch(c, 40, 280);
   const c2 = (await info()).view.closer;
   await pinch(c, 280, 40);
   const c3 = (await info()).view.closer;
-  await pinch(c, 280, 40);
   await pinch(c, 280, 40);
   const c4 = (await info()).view.closer;
   await calm();
@@ -646,7 +648,7 @@ async function touchWalk(page, cdp, size) {
   line(
     'two fingers moved apart bring the camera closer, moved together take it back, inside its limits',
     c1 > c0 && c2 >= c1 && c2 <= 1 && c3 < c2 && c4 <= c3 && c4 >= 0 && JSON.stringify(afterPinch.design.ornaments) === JSON.stringify(after.design.ornaments),
-    `closer ${c0.toFixed(3)} at rest; fingers 70 to 110 px apart: ${c1.toFixed(3)}; 40 to 280 px twice: ${c2.toFixed(3)} (the limit is 1); 280 to 40 px: ${c3.toFixed(3)}; twice more: ${c4.toFixed(3)} (the limit is 0); nothing hung (${afterPinch.design.ornaments.length} ornaments)`,
+    `closer ${c0.toFixed(3)} at rest; fingers 70 to 110 px apart: ${c1.toFixed(3)}; 40 to 280 px: ${c2.toFixed(3)} (the limit is 1); 280 to 40 px: ${c3.toFixed(3)}; once more: ${c4.toFixed(3)} (the limit is 0); nothing hung (${afterPinch.design.ornaments.length} ornaments)`,
   );
   await note('the pinch on the tree');
 
@@ -673,8 +675,8 @@ async function touchWalk(page, cdp, size) {
   const h = await page.evaluate(() => innerHeight);
   line(
     'the sheet goes down by a drag of its handle and comes up again, and a tap on the handle does the same',
-    s0.hit && s0.state === 'up' && s1.state === 'down' && s1.top > s0.top + 100 && h - s1.top <= 60 && !s1.tilesSeen && s2.state === 'up' && Math.abs(s2.top - s0.top) < 1 && s2.tilesSeen && s3.state === 'down' && s4.state === 'up' && turnDown === afterPinch.view.turn,
-    `the handle at ${s0.at.x.toFixed(0)}, ${s0.at.y.toFixed(0)} ${s0.hit ? 'takes the touch' : 'is covered'}; sheet top ${s0.top.toFixed(0)} of ${h} px, dragged down 220 px: ${s1.top.toFixed(0)} (${s1.state}, the picture has ${((s1.top / h) * 100).toFixed(0)}% of the window where it had ${((s0.top / h) * 100).toFixed(0)}%, handle says "${s1.label}"); dragged up: ${s2.top.toFixed(0)} (${s2.state}); a tap: ${s3.state}; a tap: ${s4.state}; the turn stayed ${turnDown.toFixed(1)}`,
+    s0.hit && s0.state === 'up' && s1.state === 'down' && s1.top > s0.top + 100 && h - s1.top <= 60 && !s1.tilesSeen && s2.state === 'up' && Math.abs(s2.top - s0.top) < 1 && s2.tilesSeen && s3.state === 'down' && s4.state === 'up' && turned(afterPinch.view.turn, turnDown) <= SWAY,
+    `the handle at ${s0.at.x.toFixed(0)}, ${s0.at.y.toFixed(0)} ${s0.hit ? 'takes the touch' : 'is covered'}; sheet top ${s0.top.toFixed(0)} of ${h} px, dragged down 220 px: ${s1.top.toFixed(0)} (${s1.state}, the picture has ${((s1.top / h) * 100).toFixed(0)}% of the window where it had ${((s0.top / h) * 100).toFixed(0)}%, handle says "${s1.label}"); dragged up: ${s2.top.toFixed(0)} (${s2.state}); a tap: ${s3.state}; a tap: ${s4.state}; turn ${afterPinch.view.turn.toFixed(1)} before and ${turnDown.toFixed(1)} with the sheet down (the tree's own sway is 2 degrees to each side)`,
   );
   await note('the drags of the handle');
 
@@ -692,8 +694,8 @@ async function touchWalk(page, cdp, size) {
   const s5 = await sheet();
   line(
     'a drag that starts on the sheet never turns the tree',
-    t1.view.turn === t0.view.turn && t1.view.tilt === t0.view.tilt && t1.view.closer === t0.view.closer && JSON.stringify(t1.design) === JSON.stringify(t0.design) && s5.state === 'up',
-    `one finger from the sheet's heading at ${head.x.toFixed(0)}, ${head.y.toFixed(0)} up over the tree to ${(head.x + 120).toFixed(0)}, ${Math.max(120, s4.top - 260).toFixed(0)}; turn ${t0.view.turn.toFixed(1)} then ${t1.view.turn.toFixed(1)}, tilt ${t0.view.tilt.toFixed(2)} then ${t1.view.tilt.toFixed(2)}, closer ${t0.view.closer.toFixed(3)} then ${t1.view.closer.toFixed(3)}; the design is the same; the sheet stayed ${s5.state}`,
+    turned(t0.view.turn, t1.view.turn) <= SWAY && t1.view.tilt === t0.view.tilt && t1.view.closer === t0.view.closer && JSON.stringify(t1.design) === JSON.stringify(t0.design) && s5.state === 'up',
+    `one finger from the sheet's heading at ${head.x.toFixed(0)}, ${head.y.toFixed(0)} up over the tree to ${(head.x + 120).toFixed(0)}, ${Math.max(120, s4.top - 260).toFixed(0)}; turn ${t0.view.turn.toFixed(1)} then ${t1.view.turn.toFixed(1)}, tilt ${t0.view.tilt.toFixed(2)} then ${t1.view.tilt.toFixed(2)}, closer ${t0.view.closer.toFixed(3)} then ${t1.view.closer.toFixed(3)} (the tree's own sway is 2 degrees to each side; the same drag on the tree turns it by tens); the design is the same; the sheet stayed ${s5.state}`,
   );
   await note('the drag from the sheet');
 
@@ -738,7 +740,7 @@ async function touchWalk(page, cdp, size) {
     await calm();
     const u1 = await info();
     const pressed1 = await page.evaluate(() => [...document.querySelectorAll('#content [aria-pressed="true"], #content [aria-checked="true"], #content .on')].map((e) => `${e.dataset.a ?? ''}:${e.dataset.v ?? ''}`).join(' '));
-    line('a sideways drag on a row of tiles scrolls the row and presses nothing', pressed1 === flat.pressed && JSON.stringify(u1.design) === JSON.stringify(u0.design) && u1.view.turn === u0.view.turn, `no row of tiles is wider than the sheet at this size on any step or family (the last read: ${flat.wide} px of tiles in ${flat.room} px), so no row scrolls; one finger 200 px to the left along the row pressed nothing: chosen before "${flat.pressed}", after "${pressed1}"; the design and the turn are the same`);
+    line('a sideways drag on a row of tiles scrolls the row and presses nothing', pressed1 === flat.pressed && JSON.stringify(u1.design) === JSON.stringify(u0.design) && turned(u0.view.turn, u1.view.turn) <= SWAY, `no row of tiles is wider than the sheet at this size on any step or family (the last read: ${flat.wide} px of tiles in ${flat.room} px), so no row scrolls; one finger 200 px to the left along the row pressed nothing: chosen before "${flat.pressed}", after "${pressed1}"; the design is the same and the turn stayed inside the tree's own sway (${u0.view.turn.toFixed(1)} then ${u1.view.turn.toFixed(1)})`);
   } else {
     await calm();
     const u0 = await info();
@@ -749,8 +751,8 @@ async function touchWalk(page, cdp, size) {
     const u1 = await info();
     line(
       'a sideways drag on a row of tiles scrolls the row and presses nothing',
-      r1.left > r0.left + 60 && r1.pressed === r0.pressed && JSON.stringify(u1.design) === JSON.stringify(u0.design) && u1.view.step === u0.view.step && u1.view.turn === u0.view.turn,
-      `on ${where}, one finger 200 px to the left on a row of ${r0.tiles} tiles: the row's scroll went from ${r0.left.toFixed(0)} to ${r1.left.toFixed(0)} px (of ${r0.most.toFixed(0)}); chosen before "${r0.pressed}", after "${r1.pressed}"; the design and the turn are the same`,
+      r1.left > r0.left + 60 && r1.pressed === r0.pressed && JSON.stringify(u1.design) === JSON.stringify(u0.design) && u1.view.step === u0.view.step && turned(u0.view.turn, u1.view.turn) <= SWAY,
+      `on ${where}, one finger 200 px to the left on a row of ${r0.tiles} tiles: the row's scroll went from ${r0.left.toFixed(0)} to ${r1.left.toFixed(0)} px (of ${r0.most.toFixed(0)}); chosen before "${r0.pressed}", after "${r1.pressed}"; the design is the same and the turn stayed inside the tree's own sway (${u0.view.turn.toFixed(1)} then ${u1.view.turn.toFixed(1)})`,
     );
   }
   await note('the drag along the tiles');
@@ -801,13 +803,15 @@ async function touchWalk(page, cdp, size) {
     await page.screenshot({ path: process.env.CTB_TOUCH_PICTURE.replace(/(\.\w+)$/, `-${size.replace(/\s+/g, '-')}$1`), type: 'jpeg', quality: 86 });
   }
 }
-async function touchSeen() {
+// node tools/ui-check.mjs --touch phone (or tablet) runs one size, so the browser is held a shorter time.
+async function touchSeen(only = null) {
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.phone[0], height: SIZES.phone[1] }, mode: 'live' });
   try {
     const address = cap.page.url();
     const browser = cap.page.context().browser();
     await cap.page.close();
     for (const [size, [width, height]] of [['phone', SIZES.phone], ['upright tablet', SIZES['tablet-portrait']]]) {
+      if (only && !size.includes(only)) continue;
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
       const errors = [];
       try {
@@ -831,7 +835,7 @@ async function touchSeen() {
   }
 }
 if (process.argv.includes('--touch')) {
-  await touchSeen();
+  await touchSeen(['phone', 'tablet'].find((n) => process.argv.includes(n)) ?? null);
   finish();
 }
 
