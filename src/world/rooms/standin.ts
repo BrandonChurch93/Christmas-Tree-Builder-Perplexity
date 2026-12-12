@@ -4,6 +4,8 @@
 // The real sets replace these meshes in Phases 3 and 4.
 import * as THREE from 'three';
 import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { buildLivingRoom } from './living';
+import { realRoomOn } from './roomSettings';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = [
@@ -22,6 +24,8 @@ export interface StandInRoom {
 }
 
 export function buildStandInRoom(plan: RoomPlan): StandInRoom {
+  // The real room takes the stand-in's place while its switch is on (?look=room). Off, the default, nothing changes.
+  if (plan.id === 'living' && realRoomOn()) return buildLivingRoom(plan);
   const unit = new THREE.BoxGeometry(1, 1, 1);
   // The box's faces come in the order +x, -x, +y, -y, +z, -z, four corners each.
   const shades = [0.8, 0.68, 1, 0.5, 0.9, 0.6];

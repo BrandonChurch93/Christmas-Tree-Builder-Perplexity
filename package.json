@@ -21,6 +21,8 @@
     "look:views": "node tools/look-views.mjs",
     "look:compare": "node tools/look-compare.mjs",
     "look:time": "node tools/look-time.mjs",
+    "room:views": "node tools/room-views.mjs",
+    "room:compare": "node tools/room-compare.mjs",
     "keep": "node tools/keep.mjs",
     "budget": "node tools/budget.mjs",
     "determinism": "node tools/determinism.mjs",

@@ -1,0 +1,486 @@
+// The Fireside Living Room, first real piece: the shell, the dark wood floor, the stone hearth with its brick
+// firebox and fire, the window with the night outside, drawn on the plan (./plan.ts) and lit in four layers that the
+// app can dim one by one: the lamps, the fire, the window and the tree's glow.
+// Surfaces are made by rule in the shader (no pictures to load, the same on every machine). The light is worked out
+// for each pixel from the layers' lights with no cast shadows yet: the baked layers replace it (kit/03-METHOD.md).
+// Nothing here reads a clock: the time is handed in by setTime.
+// The bookshelves, the armchair and the rug are still plain shapes with a surface, flagged below.
+import * as THREE from 'three';
+import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { roomSettings, type Rgb } from './roomSettings';
+import type { StandInRoom } from './standin';
+
+/** The level the scene hands to setLevel with the lamps out (roomLevel in src/scenes/blockout.ts): the lamps layer is 0 there. */
+export const LEVEL_LAMPS_OUT = 0.12;
+
+export interface LivingRoom extends StandInRoom {
+  /** The app clock in seconds: the fire wavers and the snow falls by it. */
+  setTime(seconds: number): void;
+  /** How strong the tree's glow on the room is, 0 to 1 and over, and its colour. */
+  setTreeGlow(strength: number, colour?: Rgb): void;
+  /** The layers as they stand: lamps, fire, window, tree. */
+  layers(): { lamps: number; fire: number; window: number; tree: number };
+  drawCalls: number;
+}
+
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10 } as const;
+type Kind = keyof typeof KIND;
+
+const NOISE = /* glsl */ `
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 h22(vec2 p) { float n = h21(p); return vec2(n, h21(p + n * 17.0 + 3.1)); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) { return (0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + 7.1) + 0.125 * vnoise(p * 4.1 + 3.3)) / 0.875; }
+`;
+
+const VERTEX = /* glsl */ `
+varying vec3 vP;
+varying vec3 vN;
+varying vec2 vUv;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vP = w.xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+const SURFACE = /* glsl */ `
+precision highp float;
+varying vec3 vP;
+varying vec3 vN;
+uniform int uKind;
+uniform vec3 uBase, uOff, uRoom;
+uniform float uLamps, uFire, uWindow, uTree, uTime;
+uniform vec3 uLampAt[2];
+uniform vec3 uLampCol[2];
+uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinCol, uWinBounce, uTreeAt, uTreeCol;
+uniform vec2 uWaver, uStone, uCorner, uUnder;
+uniform vec3 uMortar, uRugBlue, uEmber;
+uniform vec4 uRugAt;
+uniform float uBoard, uGloss;
+${NOISE}
+// Stones: the distance to the nearest joint, and two numbers of the stone's own.
+vec3 stones(vec2 x) {
+  vec2 n = floor(x), f = fract(x);
+  float d1 = 8.0, d2 = 8.0; vec2 id = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j));
+    vec2 r = g + 0.15 + 0.7 * h22(n + g) - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; id = n + g; } else if (d < d2) { d2 = d; }
+  }
+  return vec3(sqrt(d2) - sqrt(d1), h21(id), h21(id + 9.7));
+}
+void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, float power, inout vec3 lit, inout vec3 spec) {
+  vec3 d = at - p;
+  float r2 = dot(d, d);
+  vec3 l = d * inversesqrt(r2);
+  vec3 e = col / (r2 + soft);
+  lit += e * max(dot(n, l) * 0.85 + 0.15, 0.0);
+  spec += e * gloss * pow(max(dot(n, normalize(l + v)), 0.0), power) * step(0.0, dot(n, l)) * 4.0;
+}
+void main() {
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  vec3 p = vP + uOff;
+  vec3 an = abs(n);
+  vec2 uv = an.y > 0.6 ? p.xz : (an.x > 0.6 ? p.zy : p.xy);
+  vec3 albedo = uBase;
+  vec3 glow = vec3(0.0);
+  float gloss = 0.0, power = 24.0, height = 0.0, bump = 0.0;
+  if (uKind == 1) {
+    // Boards run toward the open front; each has its own tone, grain and length.
+    float bi = floor(p.x / uBoard);
+    float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
+    float tone = h21(vec2(bi, floor(along / 1.4)));
+    float grain = fbm(vec2(p.x * 90.0 + tone * 40.0, p.z * 4.0));
+    albedo *= 0.55 + 0.75 * tone + 0.5 * (grain - 0.4);
+    float gx = abs(fract(p.x / uBoard) - 0.5) * 2.0;
+    float gz = abs(fract(along / 1.4) - 0.5) * 2.0;
+    float gap = max(smoothstep(0.95, 0.995, gx), smoothstep(0.996, 0.9995, gz));
+    albedo *= 1.0 - 0.75 * gap;
+    gloss = uGloss * (1.0 - gap) * (0.7 + 0.5 * grain);
+    power = 70.0; height = -gap; bump = 0.003;
+  } else if (uKind == 2) {
+    vec3 s = stones(uv / uStone);
+    float face = smoothstep(0.02, 0.07, s.x);
+    float rough = fbm(uv * 28.0);
+    vec3 st = uBase * (0.6 + 0.75 * s.y) * mix(vec3(1.06, 1.0, 0.92), vec3(0.92, 0.98, 1.06), s.z) * (0.75 + 0.6 * rough);
+    albedo = mix(uMortar, st, face);
+    height = smoothstep(0.0, 0.2, s.x) + 0.3 * rough; bump = 0.018;
+  } else if (uKind == 3) {
+    vec2 b = uv / vec2(0.21, 0.07);
+    b.x += 0.5 * mod(floor(b.y), 2.0);
+    vec2 f = abs(fract(b) - 0.5) * 2.0;
+    float face = 1.0 - max(smoothstep(0.9, 0.97, f.x), smoothstep(0.8, 0.92, f.y));
+    albedo = mix(uMortar * 1.6, uBase * (0.7 + 0.6 * h21(floor(b))) * (0.8 + 0.5 * fbm(uv * 40.0)), face);
+    height = face; bump = 0.008;
+  } else if (uKind == 0 || uKind == 8) {
+    albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
+  } else if (uKind == 4) {
+    albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = 0.08; power = 30.0;
+  } else if (uKind == 5) {
+    float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
+    albedo *= 0.6 + 0.9 * g; height = g; bump = 0.004; gloss = 0.05;
+  } else if (uKind == 6) {
+    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.25; power = 18.0; height = fbm(uv * 60.0); bump = 0.002;
+  } else if (uKind == 7) {
+    vec2 q = (p.xz - uRugAt.xy) / uRugAt.zw;
+    float edge = max(abs(q.x), abs(q.y));
+    float lattice = abs(fract(q.x * 6.0) - 0.5) + abs(fract(q.y * 4.0) - 0.5);
+    vec3 field = mix(uBase, uRugBlue, 1.0 - smoothstep(0.26, 0.3, lattice));
+    field = mix(field, uBase * 2.2 + 0.02, 1.0 - smoothstep(0.06, 0.08, lattice));
+    vec3 band = mix(uRugBlue, uBase * 1.8, step(0.5, fract(edge * 22.0)));
+    albedo = mix(field, band, smoothstep(0.8, 0.82, edge)) * (0.7 + 0.6 * vnoise(p.xz * 180.0));
+  } else if (uKind == 10) {
+    float bark = fbm(uv * vec2(8.0, 60.0));
+    albedo *= 0.5 + bark;
+    glow = uEmber * smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) * uFire * (1.0 - smoothstep(-0.6, 0.3, n.y));
+  }
+  if (bump > 0.0) {
+    vec3 dx = dFdx(vP), dy = dFdy(vP);
+    float hx = dFdx(height), hy = dFdy(height);
+    vec3 r1 = cross(dy, n), r2 = cross(n, dx);
+    float det = dot(dx, r1);
+    n = normalize(abs(det) * n - bump * sign(det) * (hx * r1 + hy * r2));
+  }
+  // The shade of a corner, where two surfaces of the shell meet, and of the tree on the floor round its foot.
+  float shade = 1.0;
+  if (uKind == 0 || uKind == 1 || uKind == 8) {
+    float d = an.y > 0.6 ? min(min(p.x, uRoom.x - p.x), p.z)
+      : (an.z > 0.6 ? min(min(p.x, uRoom.x - p.x), min(p.y, uRoom.y - p.y)) : min(p.z, min(p.y, uRoom.y - p.y)));
+    shade = mix(1.0 - uCorner.x, 1.0, smoothstep(0.0, uCorner.y, max(d, 0.0)));
+  }
+  if (uKind == 1 || uKind == 7) shade *= 1.0 - uUnder.x * exp(-dot(vP.xz, vP.xz) / (uUnder.y * uUnder.y));
+
+  vec3 v = normalize(cameraPosition + uOff - p);
+  vec3 lit = vec3(0.0), spec = vec3(0.0);
+  // Layer 1, the lamps.
+  vec3 a = vec3(0.0), s = vec3(0.0);
+  shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
+  shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
+  lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps; spec += s * uLamps;
+  // Layer 2, the fire: it shines out of the firebox's mouth, and wavers.
+  a = vec3(0.0); s = vec3(0.0);
+  float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
+  float mouth = (uKind == 3 || uKind == 10) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
+  shine(uFireAt, uFireCol, 0.06, p, n, v, gloss, power, a, s);
+  lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
+  // Layer 3, the window: the night shines in.
+  a = vec3(0.0); s = vec3(0.0);
+  shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
+  float inward = smoothstep(0.0, 0.5, normalize(p - uWinAt).z);
+  lit += (a * inward + uWinBounce) * uWindow; spec += s * inward * uWindow;
+  // Layer 4, the tree's glow.
+  a = vec3(0.0); s = vec3(0.0);
+  shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
+  lit += a * uTree; spec += s * uTree;
+
+  gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
+}
+`;
+
+const OUTSIDE = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+uniform vec3 uHigh, uLow, uGround;
+uniform float uWindow;
+${NOISE}
+void main() {
+  float y = vUv.y;
+  vec3 c = mix(uLow, uHigh, smoothstep(0.25, 1.0, y));
+  // A line of far trees, then the snow on the ground.
+  float ridge = 0.36 + 0.12 * fbm(vec2(vUv.x * 9.0, 1.0)) + 0.04 * vnoise(vec2(vUv.x * 70.0, 2.0));
+  c = mix(c, vec3(0.006, 0.011, 0.026), 1.0 - smoothstep(ridge - 0.012, ridge + 0.012, y));
+  float ground = 1.0 - smoothstep(0.23, 0.27, y + 0.03 * vnoise(vec2(vUv.x * 5.0, 4.0)));
+  c = mix(c, uGround * (0.45 + 2.0 * y), ground);
+  gl_FragColor = vec4(c * uWindow, 1.0);
+}
+`;
+
+const SNOW = /* glsl */ `
+precision highp float;
+varying vec3 vP;
+uniform float uTime, uFlake, uFall, uWindow;
+${NOISE}
+float flakes(vec2 at, float scale, float speed, float seed) {
+  vec2 q = at * scale;
+  q.y += uTime * speed * scale;
+  q.x += 0.3 * sin(q.y * 0.7 + seed);
+  vec2 c = floor(q);
+  vec2 f = fract(q) - 0.5;
+  vec2 o = (h22(c + seed) - 0.5) * 0.7;
+  float size = 0.05 + 0.1 * h21(c + seed * 3.1);
+  return step(0.45, h21(c + seed * 7.7)) * (1.0 - smoothstep(size * 0.3, size, length(f - o)));
+}
+void main() {
+  float f = flakes(vP.xy, 14.0, uFall, 1.0) + 0.6 * flakes(vP.xy, 24.0, uFall * 0.7, 5.0) + 0.35 * flakes(vP.xy, 40.0, uFall * 0.5, 9.0);
+  gl_FragColor = vec4(vec3(0.62, 0.76, 1.0) * f * uFlake * uWindow, 1.0);
+}
+`;
+
+const FLAME = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+uniform float uTime, uFire, uBright;
+uniform vec3 uCore, uEdge;
+${NOISE}
+void main() {
+  float x = (vUv.x - 0.5) * 2.0;
+  float y = vUv.y;
+  float n = fbm(vec2(x * 2.5, y * 2.2 - uTime * 1.6));
+  float n2 = vnoise(vec2(x * 7.0 + 3.0, y * 5.0 - uTime * 3.1));
+  // The flame narrows as it rises and leans by the noise; tongues break its top.
+  float width = (1.0 - y) * (0.5 + 0.5 * n);
+  float body = smoothstep(0.0, 0.3, width - abs(x + 0.3 * (n2 - 0.5) * y));
+  float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * 0.95 + 0.3);
+  float f = body * tongues * smoothstep(0.0, 0.06, y);
+  vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - 0.55 * y)));
+  gl_FragColor = vec4(c * f * uBright * uFire, 1.0);
+}
+`;
+
+const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
+
+/** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
+export function buildLivingRoom(plan: RoomPlan): LivingRoom {
+  const set = roomSettings.living;
+  const { width, depth, height } = ROOM_SIZE;
+  const t = WALL_THICKNESS;
+  const far = set.beyondFront;
+  const group = new THREE.Group();
+  group.name = `room ${plan.id}`;
+  group.userData = { part: 'room', room: plan.id };
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  const sheet = new THREE.PlaneGeometry(1, 1);
+  const round = new THREE.CylinderGeometry(1, 1, 1, 14);
+  const geometries: THREE.BufferGeometry[] = [unit, sheet, round];
+  const materials: THREE.Material[] = [];
+  let triangles = 0;
+  let drawCalls = 0;
+
+  // The layers: one number each, shared by every surface of the room.
+  const lamps = { value: 1 };
+  const fire = { value: 1 };
+  const windowLight = { value: 1 };
+  const treeGlow = { value: 1 };
+  const time = { value: 0 };
+  const treeColour = { value: v3(set.layers.tree.colour) };
+  const rug = plan.boxes.find((b) => b.name === 'rug');
+  const win = plan.openings.find((o) => o.name === 'window');
+  const winAt = win ? [(win.from + win.to) / 2, (win.sill + win.head) / 2, 0.05] : [width / 2, 1.5, 0.05];
+  const shared = {
+    uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
+    uRoom: { value: new THREE.Vector3(width, height, depth) },
+    uLamps: lamps, uFire: fire, uWindow: windowLight, uTree: treeGlow, uTime: time,
+    uLampAt: { value: set.layers.lamps.lights.map((l) => v3(l.at)) },
+    uLampCol: { value: set.layers.lamps.lights.map((l) => v3(l.colour)) },
+    uUp: { value: v3(set.layers.lamps.up) },
+    uDown: { value: v3(set.layers.lamps.down) },
+    uFireAt: { value: v3(set.layers.fire.at) },
+    uFireCol: { value: v3(set.layers.fire.colour) },
+    uFireBounce: { value: v3(set.layers.fire.bounce) },
+    uWaver: { value: new THREE.Vector2(...set.layers.fire.waver) },
+    uWinAt: { value: v3(winAt) },
+    uWinCol: { value: v3(set.layers.window.colour) },
+    uWinBounce: { value: v3(set.layers.window.bounce) },
+    uTreeAt: { value: new THREE.Vector3(plan.tree[0], set.layers.tree.height, plan.tree[1]) },
+    uTreeCol: treeColour,
+    uStone: { value: new THREE.Vector2(...set.surfaces.stoneSize) },
+    uCorner: { value: new THREE.Vector2(set.corner.dark, set.corner.reach) },
+    uUnder: { value: new THREE.Vector2(set.underTree.dark, set.underTree.reach) },
+    uMortar: { value: v3(set.surfaces.mortar) },
+    uRugBlue: { value: v3(set.surfaces.rugBlue) },
+    uEmber: { value: v3(set.flame.ember) },
+    uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
+    uBoard: { value: set.surfaces.board },
+    uGloss: { value: set.surfaces.floorGloss },
+  };
+  const colourOf: Record<Kind, Rgb> = {
+    plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
+    darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025],
+  };
+  const made = new Map<Kind, THREE.ShaderMaterial>();
+  const surface = (kind: Kind): THREE.ShaderMaterial => {
+    let m = made.get(kind);
+    if (!m) {
+      m = new THREE.ShaderMaterial({
+        vertexShader: VERTEX,
+        fragmentShader: SURFACE,
+        uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
+      });
+      m.name = `room ${kind}`;
+      made.set(kind, m);
+      materials.push(m);
+    }
+    return m;
+  };
+
+  // A piece of the room under the name the plan gives it. The scene finds a piece by that name with the stand-in's
+  // mark after it when a wall is taken out for the film's lens (src/scenes/blockout.ts), so the mark stays in the name.
+  const piece = (name: string): THREE.Group => {
+    const g = new THREE.Group();
+    g.name = `${name} (stand-in)`;
+    group.add(g);
+    return g;
+  };
+  const add = (to: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, size: readonly number[], at: readonly number[]): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.scale.set(size[0]!, size[1]!, size[2]!);
+    mesh.position.set(...inWorld(plan, [at[0]!, at[1]!, at[2]!]));
+    to.add(mesh);
+    triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
+    drawCalls += 1;
+    return mesh;
+  };
+  const box = (to: THREE.Object3D, kind: Kind, size: readonly number[], at: readonly number[]): THREE.Mesh => add(to, unit, surface(kind), size, at);
+  /** A box from one corner to the other. */
+  const span = (to: THREE.Object3D, kind: Kind, lo: readonly number[], hi: readonly number[]): THREE.Mesh =>
+    box(to, kind, [hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!], [(lo[0]! + hi[0]!) / 2, (lo[1]! + hi[1]!) / 2, (lo[2]! + hi[2]!) / 2]);
+
+  // The shell on the plan's own pieces; the floor, the ceiling and the side walls go on past the open front.
+  for (const p of wallPieces(plan)) {
+    const g = piece(p.name);
+    if (p.name === 'floor' || p.name === 'ceiling') {
+      box(g, p.name === 'floor' ? 'floor' : 'ceiling', [p.size[0], p.size[1], p.size[2] + far], [p.at[0], p.at[1], p.at[2] + far / 2]);
+    } else {
+      box(g, 'plaster', p.size, p.at);
+      if (p.name === 'left wall' || p.name === 'right wall') {
+        box(g, 'plaster', [t, height, far], [p.at[0], height / 2, depth + far / 2]);
+      }
+    }
+  }
+  span(piece('front wall'), 'plaster', [0, 0, depth + far], [width, height, depth + far + t]);
+
+  // The window: the night outside on a sheet a little way out, the frame and its bars, the falling snow.
+  let snow: THREE.Mesh | null = null;
+  for (const o of plan.openings) {
+    if (o.wall !== 'back') continue;
+    const g = piece(`${o.name} view`);
+    const mid = (o.from + o.to) / 2;
+    const y = (o.sill + o.head) / 2;
+    const w = o.to - o.from;
+    const h = o.head - o.sill;
+    const outside = new THREE.ShaderMaterial({
+      vertexShader: VERTEX,
+      fragmentShader: OUTSIDE,
+      uniforms: { uHigh: { value: v3(set.outside.skyHigh) }, uLow: { value: v3(set.outside.skyLow) }, uGround: { value: v3(set.outside.ground) }, uWindow: windowLight },
+    });
+    materials.push(outside);
+    add(g, sheet, outside, [w + 3.2, h + 1.6, 1], [mid, y, -t - 0.9]);
+    const bar = 0.022;
+    const rim = 0.05;
+    span(g, 'darkPaint', [o.from, o.sill, -t], [o.from + rim, o.head, 0]);
+    span(g, 'darkPaint', [o.to - rim, o.sill, -t], [o.to, o.head, 0]);
+    span(g, 'darkPaint', [o.from, o.head - rim, -t], [o.to, o.head, 0]);
+    span(g, 'darkPaint', [o.from - 0.03, o.sill - 0.04, -t], [o.to + 0.03, o.sill + rim, 0.05]);
+    for (let i = 1; i < 4; i++) span(g, 'darkPaint', [o.from + (w * i) / 4 - bar / 2, o.sill, -0.07], [o.from + (w * i) / 4 + bar / 2, o.head, -0.04]);
+    for (let i = 1; i < 6; i++) {
+      const half = i === 3 ? 0.024 : bar / 2;
+      span(g, 'darkPaint', [o.from, o.sill + (h * i) / 6 - half, -0.075], [o.to, o.sill + (h * i) / 6 + half, -0.035]);
+    }
+    if (o.name === 'window') {
+      const flakes = new THREE.ShaderMaterial({
+        vertexShader: VERTEX,
+        fragmentShader: SNOW,
+        uniforms: { uTime: time, uFlake: { value: set.outside.flake }, uFall: { value: set.outside.fall }, uWindow: windowLight },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      materials.push(flakes);
+      snow = add(piece('snowfall'), sheet, flakes, [w + 1.2, h + 0.8, 1], [mid, y, -t - 0.3]);
+    }
+  }
+
+  // The things of the plan. The hearth is stone round a brick firebox; the rest keep the plan's shapes for now.
+  let flames: THREE.Group | null = null;
+  for (const b of plan.boxes) {
+    const lo = [b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[2] - b.size[2] / 2];
+    const hi = [b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, b.at[2] + b.size[2] / 2];
+    if (b.name === 'snowfall') continue;
+    const g = piece(b.name);
+    if (b.name === 'hearth') {
+      const f = set.firebox;
+      const slab = plan.boxes.find((x) => x.name === 'hearth slab');
+      const floorAt = slab ? slab.at[1] + slab.size[1] / 2 : 0.16;
+      span(g, 'stone', lo, [f.from, f.head, hi[2]!]);
+      span(g, 'stone', [f.to, lo[1]!, lo[2]!], [hi[0]!, f.head, hi[2]!]);
+      span(g, 'stone', [lo[0]!, f.head, lo[2]!], hi);
+      span(g, 'brick', [f.from, lo[1]!, lo[2]!], [f.to, f.head, hi[2]! - f.depth]);
+      span(g, 'brick', [f.from, lo[1]!, hi[2]! - f.depth], [f.to, floorAt, hi[2]!]);
+    } else if (b.name === 'firebox') {
+      // The logs lie in the firebox whether the fire burns or not.
+      const f = set.firebox;
+      const mid = (f.from + f.to) / 2;
+      const logs: [number, number, number, number, number][] = [[mid - 0.02, 0.215, 0.24, 0.055, 0.5], [mid + 0.03, 0.21, 0.38, 0.05, 0.46], [mid, 0.3, 0.31, 0.045, 0.4]];
+      for (const [x, y, z, r, len] of logs) {
+        const log = add(g, round, surface('log'), [r, len, r], [x, y, z]);
+        log.rotation.z = Math.PI / 2;
+        log.rotation.y = (x - mid) * 4;
+      }
+    } else if (b.name === 'fire') {
+      const f = set.firebox;
+      const mid = (f.from + f.to) / 2;
+      const flame = new THREE.ShaderMaterial({
+        vertexShader: VERTEX,
+        fragmentShader: FLAME,
+        uniforms: { uTime: time, uFire: fire, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) } },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      materials.push(flame);
+      add(g, sheet, flame, [0.6, 0.52, 1], [mid, 0.5, 0.3]);
+      add(g, sheet, flame, [0.45, 0.4, 1], [mid + 0.04, 0.44, 0.37]).rotation.y = 0.5;
+      flames = g;
+    } else if (b.name === 'armchair') {
+      // A seat, a back and two arms inside the plan's box.
+      const arm = 0.2;
+      span(g, 'leather', [lo[0]!, lo[1]! + 0.1, lo[2]!], [hi[0]!, lo[1]! + 0.42, hi[2]!]);
+      span(g, 'leather', [lo[0]! + arm, lo[1]! + 0.42, lo[2]!], [hi[0]! - arm, hi[1]!, lo[2]! + 0.22]);
+      span(g, 'leather', [lo[0]!, lo[1]! + 0.42, lo[2]!], [lo[0]! + arm, lo[1]! + 0.62, hi[2]!]);
+      span(g, 'leather', [hi[0]! - arm, lo[1]! + 0.42, lo[2]!], [hi[0]!, lo[1]! + 0.62, hi[2]!]);
+    } else {
+      const kind: Kind = b.name === 'hearth slab' ? 'stone' : b.name === 'mantel' ? 'timber' : b.name === 'rug' ? 'rug' : 'darkPaint';
+      span(g, kind, lo, hi);
+    }
+  }
+
+  let fireOn = true;
+  return {
+    group,
+    triangles,
+    drawCalls,
+    setSwitches(switches) {
+      fireOn = switches[0];
+      fire.value = fireOn ? 1 : 0;
+      if (flames) flames.visible = fireOn;
+      if (snow?.parent) snow.parent.visible = switches[1];
+    },
+    setLevel(level) {
+      lamps.value = Math.min(1, Math.max(0, (level - LEVEL_LAMPS_OUT) / (1 - LEVEL_LAMPS_OUT)));
+    },
+    setTime(seconds) {
+      time.value = seconds;
+    },
+    setTreeGlow(strength, colour) {
+      treeGlow.value = strength;
+      if (colour) treeColour.value.set(colour[0], colour[1], colour[2]);
+    },
+    layers() {
+      return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };
+    },
+    dispose() {
+      for (const g of geometries) g.dispose();
+      for (const m of materials) m.dispose();
+    },
+  };
+}

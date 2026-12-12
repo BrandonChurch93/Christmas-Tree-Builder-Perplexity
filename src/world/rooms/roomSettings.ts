@@ -1,0 +1,107 @@
+// The room settings. Every tuning value of the real rooms lives here, in one place, and is typed nowhere else.
+// Numbers the kit sets (levels, tiers) stay in config/showcase.json.
+// Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
+
+export type Rgb = readonly [number, number, number];
+
+// The switch. The page draws the stand-in room unless its address says ?look=room or ?look=all.
+// A test or a tool sets it by setRoomLook. Null leaves the address to decide.
+let asked: boolean | null = null;
+
+/** Switches the real room on or off by hand; null hands the choice back to the page address. */
+export function setRoomLook(on: boolean | null): void {
+  asked = on;
+}
+
+/** Whether an address asks for the real room: ?look=room, a comma list that holds room, or ?look=all. */
+export function roomFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('room') || names.includes('all');
+}
+
+/** True while the real room is drawn in place of the stand-in. */
+export function realRoomOn(): boolean {
+  if (asked !== null) return asked;
+  // The one line that changes when the shared switch (src/core/lookSettings.ts) learns the name room.
+  return typeof location !== 'undefined' && typeof location.search === 'string' && roomFromAddress(location.search);
+}
+
+export const roomSettings = {
+  living: {
+    /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
+    beyondFront: 4.5,
+    /** The firebox: its opening from x to x, from the slab's top to its head, and how deep it goes into the stone. */
+    firebox: { from: 1.27, to: 2.03, head: 0.86, depth: 0.4 },
+    /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
+    layers: {
+      lamps: {
+        lights: [
+          { at: [2.35, 2.2, 3.8], colour: [1.5, 1.2, 0.85] as Rgb },
+          { at: [4.9, 1.9, 4.3], colour: [0.8, 0.6, 0.38] as Rgb },
+        ],
+        /** The lamps' light that has bounced round the room: from above and from below. */
+        up: [0.11, 0.092, 0.068] as Rgb,
+        down: [0.04, 0.032, 0.024] as Rgb,
+      },
+      fire: {
+        at: [1.65, 0.42, 0.42],
+        colour: [5.0, 1.8, 0.42] as Rgb,
+        /** The fire's light that has bounced round the room. */
+        bounce: [0.03, 0.012, 0.004] as Rgb,
+        /** How much the fire's light wavers, and how fast (turns a second). */
+        waver: [0.12, 1.7],
+      },
+      window: {
+        colour: [0.22, 0.36, 0.8] as Rgb,
+        /** The night's light that has bounced round the room: it keeps the room's shape with the lamps out. */
+        bounce: [0.006, 0.009, 0.018] as Rgb,
+      },
+      tree: {
+        /** The tree's glow, from this height on the trunk line. */
+        height: 1.0,
+        colour: [0.75, 0.56, 0.3] as Rgb,
+      },
+    },
+    /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
+    corner: { dark: 0.5, reach: 0.55 },
+    /** The shade the tree lays on the floor round its foot: how dark, and how wide. */
+    underTree: { dark: 0.6, reach: 0.75 },
+    surfaces: {
+      plaster: [0.5, 0.45, 0.38] as Rgb,
+      ceiling: [0.55, 0.52, 0.47] as Rgb,
+      /** The dark wood floor: its brown, the width of a board, how shiny it is. */
+      floor: [0.052, 0.026, 0.014] as Rgb,
+      board: 0.13,
+      floorGloss: 0.8,
+      /** The stone of the hearth: its colour, and the size of a stone across and up. */
+      stone: [0.3, 0.26, 0.215] as Rgb,
+      stoneSize: [0.3, 0.2],
+      mortar: [0.13, 0.115, 0.1] as Rgb,
+      brick: [0.42, 0.2, 0.09] as Rgb,
+      darkPaint: [0.016, 0.017, 0.02] as Rgb,
+      timber: [0.2, 0.11, 0.055] as Rgb,
+      leather: [0.07, 0.024, 0.011] as Rgb,
+      rug: [0.2, 0.05, 0.04] as Rgb,
+      rugBlue: [0.04, 0.06, 0.13] as Rgb,
+      frame: [0.012, 0.014, 0.02] as Rgb,
+    },
+    /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. */
+    outside: {
+      skyHigh: [0.012, 0.03, 0.1] as Rgb,
+      skyLow: [0.05, 0.1, 0.26] as Rgb,
+      ground: [0.16, 0.24, 0.48] as Rgb,
+      flake: 0.9,
+      /** How far a flake falls in a second, in metres. */
+      fall: 0.35,
+    },
+    /** The flames: how bright the core is, and its colours from the core to the edge. */
+    flame: {
+      bright: 9,
+      core: [1.0, 0.82, 0.45] as Rgb,
+      edge: [1.0, 0.3, 0.04] as Rgb,
+      ember: [1.6, 0.35, 0.05] as Rgb,
+    },
+  },
+} as const;
+
+export type RoomSettings = typeof roomSettings;
