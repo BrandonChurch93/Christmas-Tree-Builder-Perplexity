@@ -4,6 +4,7 @@
 // same places, and the brightness of the places of crown is read off both.
 //
 // npm run look:nearfar     after npm run look:views -- --only near-lit,far-lit,near-mid,far-mid
+//                          and, for the tree's lens, -- --only tree,tree-near,tree-tall,tree-tall-near
 //
 // line   near, far   brightness at 5 25 50 75 95 percent over the places of crown (lit, and greener than the paper)
 // line   far over near   the middle, the 95 percent, the neutral share and the crown's cover of far as shares of
@@ -17,10 +18,54 @@ import { root } from './lib/load-ts.mjs';
 
 const at = (id) => join(root, 'out', 'work', 'look', 'views', `${id}.png`);
 // The pairs: the upper crown (near-lit, far-lit) and mid crown (near-mid, far-mid). A pair not drawn is passed over.
-const pairs = [['upper', 'near-lit', 'far-lit'], ['mid  ', 'near-mid', 'far-mid']].filter(([, n, f]) => existsSync(at(n)) && existsSync(at(f)));
-if (pairs.length === 0) { console.error('look:nearfar: no pair of pictures (npm run look:views -- --only near-lit,far-lit,near-mid,far-mid first)'); process.exit(1); }
-const data = (id) => 'data:image/png;base64,' + readFileSync(at(id)).toString('base64');
+// The tree's own lens stands beside them at both heights: the tree view, where every shoot is a far shoot, against
+// the same view with every shoot's real needles (tree-near, tree-tall-near). Both are one size already.
 
+const data = (id) => 'data:image/png;base64,' + readFileSync(at(id)).toString('base64');
+// With --shoot: one shoot alone as the tree's lens sees it (npm run look:views -- --only shoot-level first). The
+// whole light of the picture over its ground, in linear light, of the far shoot against its real needles: both
+// pictures hold the same framing, so the mean over all places is the same measure at both sizes.
+if (process.argv.includes('--shoot')) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const lamp of ['above', 'tip']) for (const lens of ['over20', 'level', 'under20']) {
+      const [n, f] = [`shoot-${lamp}-${lens}-near-360`, `shoot-${lamp}-${lens}-far-45`];
+      if (!existsSync(at(n)) || !existsSync(at(f))) continue;
+      const line = await page.evaluate(async ({ near, far }) => {
+        const load = (from) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = from; });
+        const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+        const read = async (src) => {
+          const img = await load(src);
+          const c = document.createElement('canvas');
+          c.width = img.width; c.height = img.height;
+          const g = c.getContext('2d', { willReadFrequently: true });
+          g.drawImage(img, 0, 0);
+          const d = g.getImageData(0, 0, img.width, img.height).data;
+          // The ground is the picture's upper left corner, where no needle stands.
+          const ground = [0, 1, 2].map((k) => lin(d[(2 * img.width + 2) * 4 + k]));
+          const sum = [0, 0, 0];
+          let lit = 0;
+          for (let o = 0; o < d.length; o += 4) {
+            for (let k = 0; k < 3; k += 1) sum[k] += lin(d[o + k]) - ground[k];
+            if (lin(d[o + 1]) > ground[1] + 0.004) lit += 1;
+          }
+          return { light: sum.map((v) => v / (d.length / 4)), cover: lit / (d.length / 4) };
+        };
+        const [a, b] = [await read(near), await read(far)];
+        const say = (r) => `${(r.light[1] * 1000).toFixed(2)} (red over green ${(r.light[0] / r.light[1]).toFixed(2)}, blue over green ${(r.light[2] / r.light[1]).toFixed(2)})`;
+        return `real needles ${say(a)}, far shoot ${say(b)}; far over near ${(b.light[1] / a.light[1]).toFixed(2)}`;
+      }, { near: data(n), far: data(f) });
+      console.log(`nearfar one shoot, lamp ${lamp === 'tip' ? 'past its tip' : 'above'}, lens ${lens === 'level' ? 'level' : lens === 'over20' ? '20 deg over' : '20 deg under'}: green light over the ground, thousandths: ${line}`);
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
+const pairs = [['upper', 'near-lit', 'far-lit'], ['mid  ', 'near-mid', 'far-mid'], ['upper, all real', 'near-lit-real', 'far-lit'], ['mid, all real  ', 'near-mid-real', 'far-mid'], ['tree 6 ft  ', 'tree-near', 'tree'], ['tree 7.5 ft', 'tree-tall-near', 'tree-tall']].filter(([, n, f]) => existsSync(at(n)) && existsSync(at(f)));
+if (pairs.length === 0) { console.error('look:nearfar: no pair of pictures (npm run look:views -- --only near-lit,far-lit,near-mid,far-mid first)'); process.exit(1); }
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();

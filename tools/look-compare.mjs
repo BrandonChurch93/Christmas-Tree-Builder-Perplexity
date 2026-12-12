@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { root } from './lib/load-ts.mjs';
-import { TERM_VIEWS, VIEWS } from './look-views.mjs';
+import { NEAR_TERM_VIEWS, TERM_VIEWS, VIEWS } from './look-views.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -23,8 +23,10 @@ const browser = await chromium.launch({ channel: 'chromium' });
 try {
   const page = await browser.newPage();
   // With --only terms: the pictures of the parts of the needles' light (npm run look:views -- --only terms).
-  const terms = only?.includes('terms');
-  for (const v of terms ? TERM_VIEWS : VIEWS) {
+  // With --only near-terms: the same parts with every shoot drawn with its real needles.
+  const nearTerms = only?.includes('near-terms');
+  const terms = nearTerms || only?.includes('terms');
+  for (const v of nearTerms ? NEAR_TERM_VIEWS : terms ? TERM_VIEWS : VIEWS) {
     if (only && !terms && !only.includes(v.id)) continue;
     if (!only && v.asked) continue;
     const ours = join(from, `${v.id}.png`);

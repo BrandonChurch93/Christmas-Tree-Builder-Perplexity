@@ -476,7 +476,11 @@ export const lookSettings = {
   shootStudy: {
     sky: [0.1, 0.1, 0.1] as Rgb,
     lamp: [5.6, 5.4, 5.0] as Rgb,
-    lamps: { above: [0.1, 2, 0.25], side: [-1.5, 0.2, 1.3], behind: [0.25, 0.45, -1.95] },
+    /**
+     * The fourth lamp, tip, stands to the shoot as the tree study's key stands to a level shoot on the lamp's side
+     * of the crown: past its tip, 34 degrees up, 30 degrees toward the lens. Only the study reads it.
+     */
+    lamps: { above: [0.1, 2, 0.25], side: [-1.5, 0.2, 1.3], behind: [0.25, 0.45, -1.95], tip: [1.44, 1.12, 0.83] },
     camera: { position: [0, 0.4957, 0.4957], fov: 10 },
     coverGround: [0.18, 0.18, 0.18] as Rgb,
   },
