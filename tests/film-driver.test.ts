@@ -7,12 +7,13 @@ import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
-import { BULB_SHARE, STAR_FROM_TOP, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
+import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
 import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
+import { topperBox } from '../src/world/trim/standin';
 import { ROOM_SIZE, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
 import { firstView } from '../src/scenes/themes';
@@ -210,24 +211,26 @@ describe('the film on the scene', () => {
     expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
   });
 
-  it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the upper half of the tree under it', () => {
+  it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the tree and the room under it', () => {
     const s09 = shot('S09');
     const fr = driver(s09.startFrame / fps);
     const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
     const [x, y, z] = fr.camera.position;
     expect(Math.hypot(x, z)).toBeCloseTo(tree.reach + STAR_LENS_OUTSIDE, 9);
     expect(y).toBeCloseTo(0.2, 9);
-    const star = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height, 0])!;
+    // The star's middle, as the trim part stands the topper on this tree.
+    const box = topperBox(tree, fr.design.topper, fr.design.topperSize);
+    const star = placeInFilmFrame(fr.camera, 16 / 9, [0, (box.bottom + box.top) / 2, 0])!;
     expect(star.x).toBeCloseTo(0.5, 9);
-    expect(star.y).toBeCloseTo(STAR_FROM_TOP, 6);
-    // The aim is on the trunk, and the lens is a long one (the lead's ruling of Dec 12, 5:58 AM MT: the star a
-    // third of the way down and the frame holding the tree from about its middle up): the middle of the tree
-    // stands at the frame's bottom edge, within 0.15 of the frame's height of it, and the tips of the lowest
-    // branches are under the frame.
+    expect(star.y).toBeCloseTo(STAR_DOWN, 6);
+    // The aim is on the trunk, and the lens is the draft's field (the lead's ruling of Dec 12, 7:27 AM MT: 28 mm,
+    // the star's middle 0.34 down, the room and the tree under it): the middle of the tree stands in the lower
+    // half of the frame, and the tips of the lowest branches are under the frame.
     expect(fr.camera.target[0]).toBe(0);
     expect(fr.camera.target[2]).toBe(0);
     const half = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.height / 2, 0])!;
-    expect(Math.abs(half.y - 1)).toBeLessThan(0.15);
+    expect(half.y).toBeGreaterThan(0.5);
+    expect(half.y).toBeLessThan(1);
     const low = placeInFilmFrame(fr.camera, 16 / 9, [0, tree.lowest, 0])!;
     expect(low.y).toBeGreaterThan(1);
   });

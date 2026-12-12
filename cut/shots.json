@@ -483,7 +483,7 @@
    "start": "14.1",
    "end": "15.1",
    "room": "Fireside Living Room",
-   "camera": "Low angle from the floor in front of the tree, looking up it to the star through a long lens.",
+   "camera": "Low angle from the floor in front of the tree, looking up it to the star.",
    "transition": "Cut on the downbeat",
    "look": [
     "S1e"
@@ -511,11 +511,11 @@
    "f1": 840,
    "bars": 1.0,
    "lens": {
-    "focalMm": 50,
+    "focalMm": 28,
     "fStop": 4,
     "rig": "Locked",
-    "move": "Locked on the floor in front of the tree, 0.2 m up and 2.4 m outside its widest branches, looking up the tree to the star. A small settle as the star seats on beat 3. The lens is 50 mm and no longer 20 mm: the lens had to stand this far out for the star to be seen over the twigs round the top of the leader, and from here 20 mm held the whole tree with the star 4 in 100 of the frame's height.",
-    "framing": "The frame holds the tree from about its middle up. The trunk line runs from the bottom centre to the star, which stands in the middle of the width a third of the way down, about a tenth of the frame's height tall. The star stays at least 8 percent of the frame width from every edge.",
+    "move": "Locked on the floor in front of the tree, 0.2 m up and 2.4 m outside its widest branches, looking up the tree to the star. A small settle as the star seats on beat 3. The lens is 28 mm and not the 20 mm first listed: the approved frame is Film Draft 02's, whose own camera is 38 degrees tall, and 28 mm is 39.8.",
+    "framing": "The frame holds the room and the tree from under three tenths of its height up, through the field of the approved draft. The trunk line runs from the bottom centre to the star, whose middle stands in the middle of the width 0.34 of the frame's height down. The stand-in's star is 6 in 100 of the frame's height tall on the 7.5 ft tree. The star stays at least 8 percent of the frame width from every edge.",
     "focus": "On the star."
    }
   },
