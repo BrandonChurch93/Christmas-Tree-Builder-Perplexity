@@ -38,7 +38,12 @@ const STUDY_LAMPS = (() => {
   // The whole tree study's key stands in two halves: the label says how far left of the lens each stands, in degrees.
   const halves = /studyTreeKey: \{ at: \[\[([-0-9., ]+)\], \[([-0-9., ]+)\]\]/.exec(text);
   const left = (at) => { const [x, , z] = at.split(',').map(Number); return Math.round((Math.atan2(-x, z) * 180) / Math.PI); };
-  const key = halves ? `key ${first('key')} in halves ${left(halves[1])}, ${left(halves[2])} deg left` : `key ${first('key')}`;
+  // The key's strength against the study's own and the two angles of its fall off, when the settings name them.
+  const times = /studyTreeKey: \{[^\n]*times: ([0-9.]+)/.exec(text)?.[1];
+  const spread = /studyTreeKey: \{[^\n]*spread: \[([0-9.]+), ([0-9.]+)\]/.exec(text);
+  const strength = `${first('key')}${times ? ` x ${times}` : ''}`;
+  const edge = spread ? `, full to ${spread[1]} deg, none past ${spread[2]}` : '';
+  const key = halves ? `key ${strength} in halves ${left(halves[1])}, ${left(halves[2])} deg left${edge}` : `key ${strength}`;
   return `${key}, fill ${first('fill')}, behind ${first('behind')}, sky ${sky}`;
 })();
 

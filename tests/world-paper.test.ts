@@ -46,9 +46,16 @@ describe('the paper of the tree study', () => {
     expect(places[0]!.toArray()).toEqual([...lookSettings.studyTreeKey.at[0]!]);
     expect(places[3]!.toArray()).toEqual([...lookSettings.studyTreeKey.at[1]!]);
     expect(colours[0]!.toArray()).toEqual(colours[3]!.toArray());
-    expect(colours[0]!.x + colours[3]!.x).toBeCloseTo(44 * gain, 6);
-    expect(colours[0]!.y + colours[3]!.y).toBeCloseTo(42 * gain, 6);
-    expect(colours[0]!.z + colours[3]!.z).toBeCloseTo(38 * gain, 6);
+    // The key is 1.68 times the study's own: the bare paper sets it (the lit floor in front of the stand reads T1's).
+    expect(lookSettings.studyTreeKey.times).toBe(1.68);
+    expect(colours[0]!.x + colours[3]!.x).toBeCloseTo(44 * 1.68 * gain, 6);
+    expect(colours[0]!.y + colours[3]!.y).toBeCloseTo(42 * 1.68 * gain, 6);
+    expect(colours[0]!.z + colours[3]!.z).toBeCloseTo(38 * 1.68 * gain, 6);
+    // Each half is aimed at the crown and falls off toward its edge: full within 14 degrees of its aim, none past 40.
+    expect(lookSettings.studyTreeKey.aim).toBe(0.47);
+    expect(lookSettings.studyTreeKey.spread).toEqual([14, 40]);
+    expect(u.uAim!.value).toBe(0.47);
+    expect((u.uSpread!.value as THREE.Vector2).toArray()).toEqual([14, 40]);
     // The fill and the light behind stand as they were measured.
     expect(colours[1]!.x).toBeCloseTo(2.7 * gain, 6);
     expect(colours[2]!.x).toBeCloseTo(3.6 * gain, 6);

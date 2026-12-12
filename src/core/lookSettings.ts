@@ -422,8 +422,16 @@ export const lookSettings = {
    * shadow runs to the right level with the stand, and its edge is soft. It is drawn as two halves of the study's key,
    * each with half its strength, at these two places (metres from the foot of the trunk): 45 and 75 degrees to the
    * left of the lens, as far off and as high as the study's own key. Only those two studies read it.
+   * The key is this many times the study's own, set by the bare paper alone: with it the lit floor in front of the
+   * stand reads 80.7 where T1's reads 80.8. Each half is aimed at the crown (this share of the tree's height up the
+   * trunk) and falls off toward its edge: full within the first of the two angles off its aim, none past the second
+   * (degrees). The crown lies within 13 degrees of both aims, so only the paper and the stand read the fall off; with
+   * it the backdrop reads within a tenth of T1's at four places. Known differences from T1 that stand: the floor at
+   * the left edge reads 1.19 times T1's (our key is nearer that floor), the backdrop at the middle right reads 1.10
+   * times T1's and does not move with the fall off, and the floor meets the backdrop in a hard line where T1's
+   * paper sweeps.
    */
-  studyTreeKey: { at: [[-3.03, 3.6, 3.03], [-4.13, 3.6, 1.11]] as readonly (readonly [number, number, number])[] },
+  studyTreeKey: { at: [[-3.03, 3.6, 3.03], [-4.13, 3.6, 1.11]] as readonly (readonly [number, number, number])[], times: 1.68, aim: 0.47, spread: [14, 40] as readonly [number, number] },
   /**
    * The ground and backdrop of the tree study: one matte grey paper of this reflectance (red, green, blue) under the study's lamps,
    * the backdrop standing this far behind the trunk (metres), the crown taking this share of a lamp's light

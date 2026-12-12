@@ -59,10 +59,16 @@ try {
       fit(left, gap);
       fit(right, gap * 2 + w);
       g.fillStyle = '#d8d8dc';
-      g.font = '15px sans-serif';
       g.textBaseline = 'middle';
-      g.fillText(labels[0], gap + 4, bar / 2);
-      g.fillText(labels[1], gap * 2 + w + 4, bar / 2);
+      // A label too long for its half is set smaller until it fits, so the lamps are named whole.
+      const say = (label, x) => {
+        let size = 15;
+        g.font = `${size}px sans-serif`;
+        while (size > 9 && g.measureText(label).width > w - 8) { size -= 1; g.font = `${size}px sans-serif`; }
+        g.fillText(label, x, bar / 2);
+      };
+      say(labels[0], gap + 4);
+      say(labels[1], gap * 2 + w + 4);
       void wide;
       return c.toDataURL('image/jpeg', 0.88);
     }, {
