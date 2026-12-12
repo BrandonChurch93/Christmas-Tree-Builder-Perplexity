@@ -1003,22 +1003,47 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       flameSheets.push({ mesh: one, wide: 0.6, high: 0.52, foot: slabTop + 0.42 - 0.26 }, { mesh: two, wide: 0.45, high: 0.4, foot: slabTop + 0.36 - 0.2 });
       flames = g;
     } else if (b.name === 'armchair') {
-      // A club chair inside the plan's box, its back to the wall on the right and its seat open toward the room:
-      // feet, a base, a seat cushion, two rolled arms, a deep back, and a throw laid over the back.
+      // A club chair inside the plan's box: feet, a base, a seat cushion, two rolled arms, a deep back, and a throw
+      // laid over the back. With no turn it fills the box, its back to the wall on the right and its seat open along
+      // the room. Turned (a setting, degrees toward the hearth) it is built at its own size about the box's middle
+      // and then turned there, so the plan's box has to be wide enough to hold it turned.
       const c = set.armchair;
       const y = lo[1]!;
       const at: number[] = [];
       const normal: number[] = [];
-      for (const fx of [lo[0]! + 0.05, hi[0]! - 0.11]) for (const fz of [lo[2]! + 0.05, hi[2]! - 0.11]) span(g, 'darkPaint', [fx, y, fz], [fx + 0.06, y + c.foot, fz + 0.06]);
-      pillow(at, normal, [lo[0]! + 0.03, y + c.foot, lo[2]! + 0.02], [hi[0]! - 0.02, y + c.seat[0] + 0.03, hi[2]! - 0.02], 0.04);
-      pillow(at, normal, [lo[0]!, y + c.seat[0], lo[2]! + c.arm - 0.02], [hi[0]! - c.back + 0.04, y + c.seat[1], hi[2]! - c.arm + 0.02], c.round * 0.7);
-      pillow(at, normal, [lo[0]! + 0.03, y + c.foot + 0.04, lo[2]!], [hi[0]! - 0.02, y + c.armTop, lo[2]! + c.arm], c.round);
-      pillow(at, normal, [lo[0]! + 0.03, y + c.foot + 0.04, hi[2]! - c.arm], [hi[0]! - 0.02, y + c.armTop, hi[2]!], c.round);
-      pillow(at, normal, [hi[0]! - c.back, y + c.seat[0], lo[2]! + 0.08], [hi[0]!, hi[1]! - 0.02, hi[2]! - 0.08], c.round);
-      mesh(g, 'armchair leather', 'leather', at, normal);
+      const feet: number[] = [];
+      const feetNormal: number[] = [];
+      const mid = [(lo[0]! + hi[0]!) / 2, (lo[2]! + hi[2]!) / 2];
+      const half = c.turn !== 0 ? [c.own[0] / 2, c.own[1] / 2] : [(hi[0]! - lo[0]!) / 2, (hi[2]! - lo[2]!) / 2];
+      const l = [mid[0]! - half[0]!, y, mid[1]! - half[1]!];
+      const h = [mid[0]! + half[0]!, hi[1]!, mid[1]! + half[1]!];
+      for (const fx of [l[0]! + 0.05, h[0]! - 0.11]) for (const fz of [l[2]! + 0.05, h[2]! - 0.11]) pillow(feet, feetNormal, [fx, y, fz], [fx + 0.06, y + c.foot, fz + 0.06], 0.004);
+      pillow(at, normal, [l[0]! + 0.03, y + c.foot, l[2]! + 0.02], [h[0]! - 0.02, y + c.seat[0] + 0.03, h[2]! - 0.02], 0.04);
+      pillow(at, normal, [l[0]!, y + c.seat[0], l[2]! + c.arm - 0.02], [h[0]! - c.back + 0.04, y + c.seat[1], h[2]! - c.arm + 0.02], c.round * 0.7);
+      pillow(at, normal, [l[0]! + 0.03, y + c.foot + 0.04, l[2]!], [h[0]! - 0.02, y + c.armTop, l[2]! + c.arm], c.round);
+      pillow(at, normal, [l[0]! + 0.03, y + c.foot + 0.04, h[2]! - c.arm], [h[0]! - 0.02, y + c.armTop, h[2]!], c.round);
+      pillow(at, normal, [h[0]! - c.back, y + c.seat[0], l[2]! + 0.08], [h[0]!, h[1]! - 0.02, h[2]! - 0.08], c.round);
       const throwAt: number[] = [];
       const throwNormal: number[] = [];
-      pillow(throwAt, throwNormal, [hi[0]! - c.back - 0.015, y + c.seat[1] + 0.06, lo[2]! + c.throw[0]], [hi[0]! - 0.03, hi[1]!, lo[2]! + c.throw[1]], c.round + 0.012);
+      pillow(throwAt, throwNormal, [h[0]! - c.back - 0.015, y + c.seat[1] + 0.06, l[2]! + c.throw[0]], [h[0]! - 0.03, h[1]!, l[2]! + c.throw[1]], c.round + 0.012);
+      if (c.turn !== 0) {
+        const a = (-c.turn * Math.PI) / 180;
+        const ca = cos(a);
+        const sa = sin(a);
+        const about = fromTrunk(plan, [mid[0]!, 0, mid[1]!]);
+        const spin = (list: number[], dx: number, dz: number): void => {
+          for (let i = 0; i < list.length; i += 3) {
+            const x = list[i]! - dx;
+            const z = list[i + 2]! - dz;
+            list[i] = dx + x * ca + z * sa;
+            list[i + 2] = dz - x * sa + z * ca;
+          }
+        };
+        for (const list of [at, feet, throwAt]) spin(list, about[0], about[2]);
+        for (const list of [normal, feetNormal, throwNormal]) spin(list, 0, 0);
+      }
+      mesh(g, 'armchair feet', 'darkPaint', feet, feetNormal);
+      mesh(g, 'armchair leather', 'leather', at, normal);
       mesh(g, 'armchair throw', 'linen', throwAt, throwNormal);
     } else if (b.name.startsWith('bookshelf')) {
       bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length);

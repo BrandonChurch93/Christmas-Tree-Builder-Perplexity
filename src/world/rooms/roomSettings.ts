@@ -86,14 +86,19 @@ export const roomSettings = {
       ] as readonly Rgb[],
     },
     /** The armchair, metres: the feet's height, the seat cushion from and to, the arms' width and top, the back's
-     * depth, how round its edges are, and where along the back the throw lies (from and to). */
-    armchair: { foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
+     * depth, how round its edges are, and where along the back the throw lies (from and to). turn is how far
+     * its seat is turned toward the hearth, degrees, 0 not at all; own is its own size along and across when it is
+     * turned (the plan's box must hold it: at 45 degrees a 0.84 chair needs 1.19 m). */
+    armchair: { turn: 0 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.3, 0.68] as [number, number] },
     /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
     curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
+      /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
+       * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
+      treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
       /** How much of each baked layer the room takes. */
       gain: { fire: 1.1, tree: 0.8, lamps: 0.15, window: 1.2 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
