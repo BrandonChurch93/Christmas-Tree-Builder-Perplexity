@@ -370,6 +370,55 @@ grey, while the pictures taken straight after show both as approved (the rail's 
 pixel 183 for Themes and 255 for Room, approved 177 and 247). The colours were read while
 a change of 0.18 s was still on its way; the changes are now ended for the reading.
 
+## Three mended after the ruling of 3:50 AM MT (MEASURED Dec 12, 4:01 AM to 5:04 AM MT)
+
+The tablets and the laptop were read again first (4:01 to 4:05 AM MT, build 6b37f8f), the
+parts that differ of the parts read: TP1 3 of 38, TP2 3 of 44, TP3 7 of 49, TP4 10 of 56,
+TP5 3 of 44, TP6 5 of 42, TP7 6 of 24, N1 14 of 75, N2 14 of 69. On N1 and N2 the hint
+stands 6.7 px right; the ring is the known difference.
+
+1. UI-TP7, photo mode in Tall on the upright tablet: the look's name stood outside the
+   guide. Its words began at x 35.1, the guide (560.5 by 996.5) at x 136.7: 101.6 px
+   outside what Save image saves. No mark crossed the words, so the check of 3:39 AM MT
+   did not see it. MENDED in `src/ui/mount.ts` and `src/ui/photo.ts` (0dba22c): the name
+   stands inside the guide wherever the approved place would put a word outside it. The
+   check line (`node tools/ui-check.mjs --caption`, "lies over neither the tree nor its
+   base, and inside the guide") now holds inside the guide for all 15 states, the shown
+   frames too: 4 of 4, exit 0, 4:18 AM MT. KNOWN DIFFERENCE, by name, accepted 4:35 AM MT:
+   the look's name in photo mode in Tall on the upright tablet, 114.8 px right and 26.4 px
+   down of the approved place, at the guide's foot left.
+2. The colour tiles of the Lights step (UI-D3, D4, N2, TL3, TP3, P3, P4): ours drew a haze
+   of the set's colours, the approved show four lit bulbs on a wire. MENDED in
+   `src/ui/art.ts` (cbf119d): a drawn sign of four bulbs on one wire, each bulb in the
+   next colour of the set's own list. It is a sign, not a picture of the lights; that
+   waits on the built lights. The first build was red in the browser (4:20 AM MT, 7 of 9,
+   exit 1, "a bulb outside the tile" on all five tiles): the shapes were named `bulb`, and
+   the preloader's rule `.bulb` in `ui.css` moved them. They carry names of their own now
+   and a test holds that no rule of `ui.css` names them. The tile check's new line (four
+   bulbs, one wire, inside the tile, above the wire, a quarter of the tile apart, no two
+   tiles in the same four colours) holds at the laptop and the phone: 9 of 9, exit 0,
+   4:39 AM MT.
+3. The compare's own states, where the interface was equal and the page was not in the
+   approved state. The count at the foot: the approved Tree pictures show a bare tree (0
+   ornaments, 0 lights) and the Lights pictures lights alone (0 and 400), ours showed the
+   look dressed (48 and 400), so the count's box was wider (UI-D2 27.8 px, UI-D3 8.5,
+   UI-N2 8.8, UI-TL2 27, UI-TL3 8.1). And UI-TP4 showed Size Small, the selected ball's,
+   where the approved shows Medium. MENDED in `tools/ui-compare.mjs` only, no change to the
+   interface: our page is opened on the look's design with the approved counts, through
+   the app's own writer of a saved design (`counts`, nine pairs), and UI-TP4 presses
+   Medium as UI-N1 and UI-TL4 do. Start over does not clear the tree (it puts the first
+   look back), so it is not used.
+   Read after the mend (4:46 AM to 5:04 AM MT, the tree of cbf119d with the compare's mend): the
+   count's box differs on none of UI-D2 (7 of 66 parts differ), UI-D3 (9 of 73), UI-TL2
+   (6 of 60) and UI-TL3 (8 of 67); what is left there is the hint, 61.6 px left on the
+   desktop and 6.1 px right on the tablet on its side (the trunk, the film builder's).
+   UI-TL1 8 of 57: the hint 7 px right, and Start over's row, which only our page names.
+   UI-N2 8 of 67 (14 of 69 before): the hint 6.7 px right. UI-TP4 9 of 56 (10 before): the
+   size no longer differs; left are the ring (known), the bar over the selected ball 2.2 px
+   right (another ball) and ten colour buttons against eleven (not a difference).
+   A line of four pairs with three of them opened again did not end in 175 s at a load of
+   4 to 6 (exit 124, 4:48 AM MT): such lines hold three pairs at the most.
+
 ## Mended since the list of 5:50 PM MT
 
 The states (Winter White no longer stays on; the selected ornament is Ribbed; UI-P11 names
@@ -378,7 +427,8 @@ rested at another scroll on UI-P2, UI-P4 and UI-P8; the caption on a colour band
 
 ## Not differences of the interface
 
-The drawn tile pictures (`.art`, `.band`), which the mock's plain pictures do not have; ids
+The drawn tile pictures (`.art`; `.band` until the colour tiles were drawn as bulbs on a
+wire, cbf119d), which the mock's plain pictures do not have; ids
 that only one page names for a thing both draw (`#grab`, `#btn-photo`, `.corners`,
 `#frames`, the range input against `.trk`); one `.on` fewer on every page (the mock's scene
 picture carries it); ten colour buttons against eleven on UI-N1, where the eleventh of ours
