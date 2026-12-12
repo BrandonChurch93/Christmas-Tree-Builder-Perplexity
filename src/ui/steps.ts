@@ -56,7 +56,7 @@ interface TileOptions {
 }
 
 function tile(name: string, on: boolean, o: TileOptions): string {
-  const art = o.pic || `<span class="art${o.art?.startsWith('band') ? ' band' : ''}"${o.art ? ` style="${esc(o.art.replace(/^band;/, ''))}"` : ''}></span>`;
+  const art = o.pic || `<span class="art"${o.art ? ` style="${esc(o.art)}"` : ''}></span>`;
   const cap = o.cap ? `<span class="cp"><b>${esc(name)}</b>${o.desc ? `<small>${esc(o.desc)}</small>` : ''}</span>` : '';
   return (
     `<button class="tile${on ? ' on' : ''}${o.cls ? ` ${o.cls}` : ''}" type="button" aria-pressed="${on}" data-a="${esc(o.a)}" data-v="${esc(o.v)}">` +
@@ -176,7 +176,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
             sub(copy.lights.bulb, bulbName, 'no-sheet') +
             tiles(cat.bulbs.map((b) => tile(b.name, b.id === d.bulb, { a: 'bulb', v: b.id, pic: bulbArt(b.id) })).join('')) +
             `<div class="grp bleed">${sub(copy.lights.colour, colourNameNow)}${tiles(
-              colours.map((c) => tile(c.name, c.id === d.lightColour, { a: 'lightColour', v: c.id, cap: true, art: strandArt(c.id) })).join('') +
+              colours.map((c) => tile(c.name, c.id === d.lightColour, { a: 'lightColour', v: c.id, cap: true, pic: strandArt(c.id) })).join('') +
                 (custom
                   ? `<label class="tile custom${d.lightColour === 'custom' ? ' on' : ''}"><span class="ph">${icon('palette')}<span>${esc(copy.lights.custom)}</span><span class="ck">${icon('check')}</span></span><input class="pick" type="color" data-a="customLight" value="${esc(d.customLight.toLowerCase())}" aria-label="${esc(`${copy.lights.custom} ${copy.lights.colour}`)}"></label>`
                   : ''),

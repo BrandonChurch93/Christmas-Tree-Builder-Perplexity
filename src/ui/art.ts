@@ -130,8 +130,26 @@ export function bulbArt(id: string): string {
   return shape === undefined ? '' : svg('0 0 40 40', `<rect width="40" height="40" fill="#1B1713"/>${shape}`);
 }
 
-/** The strand's colours as the style of a colour tile on the Lights step. */
+/** How many bulbs a colour tile of the Lights step draws on its wire. */
+export const STRAND_BULBS = 4;
+
+/**
+ * A colour tile of the Lights step: a drawn sign of four lit bulbs on a wire, each in the next colour of the strand's
+ * own set. It is a sign and not a picture of the lights themselves. A colour with no set gets none.
+ * The shapes carry names of their own (strand-bulb, strand-wire): the preloader's bulbs own the plain name in ui.css.
+ */
 export function strandArt(id: string): string {
   const set = LIGHT_SET[id];
-  return set === undefined ? '' : `band;${set.map((hex, i) => `--${'abcd'[i]}:${hex}`).join(';')}`;
+  if (set === undefined || set.length === 0) return '';
+  const y = 17;
+  const parts = [`<rect width="94" height="40" fill="#14110E"/>`, `<path class="strand-wire" d="M0,26 Q6,25.6 11.75,25 Q23.5,29 35.25,25 Q47,29 58.75,25 Q70.5,29 82.25,25 Q88,25.6 94,26" fill="none" stroke="${WIRE}" stroke-width="1.1"/>`];
+  for (let i = 0; i < STRAND_BULBS; i += 1) {
+    const x = 11.75 + 23.5 * i;
+    const hex = set[i % set.length] as string;
+    parts.push(
+      `<circle cx="${x}" cy="${y}" r="10" fill="${hex}" opacity=".13"/><circle cx="${x}" cy="${y}" r="5.5" fill="${hex}" opacity=".2"/>` +
+        `<rect x="${x - 1.4}" y="${y + 3.2}" width="2.8" height="5" rx=".7" fill="${WIRE}"/><ellipse class="strand-bulb" cx="${x}" cy="${y}" rx="2.1" ry="3.7" fill="${hex}"/>`,
+    );
+  }
+  return svg('0 0 94 40', parts.join(''));
 }

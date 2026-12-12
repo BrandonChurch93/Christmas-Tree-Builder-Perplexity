@@ -57,33 +57,33 @@ export const roomSettings = {
     stone: {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
-      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.04, coursed: { height: [0.17, 0.3], width: [0.11, 0.62], joint: [0.012, 0.022], move: 0.035, arc: 3, lintel: [0.5, 0.14], tall: 0.4 } } as StoneRule,
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.04, coursed: { height: [0.16, 0.27], width: [0.11, 0.52], joint: [0.018, 0.03], move: 0.035, arc: 3, lintel: [0.5, 0.14], tall: 0.4 } } as StoneRule,
       flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
       /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
-      shade: [0.62, 0.8] as [number, number],
+      shade: [0.53, 1.35] as [number, number],
       /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
-      relief: 0.028,
+      relief: 0.045,
       /** A stone's own share of that: the least, and how much more the most. */
       proud: [0.75, 0.5] as [number, number],
       /** A wall stone's rough face: how far a bump rises or sinks (metres; 0 leaves the face flat), the size of a
        * bump (metres), how many rings of points carry it, and how much a hollow darkens. */
-      rough: 0.009,
-      roughGrain: 0.11,
+      rough: 0.024,
+      roughGrain: 0.085,
       roughRings: 5,
-      roughShade: 0.12,
+      roughShade: 0.6,
       /** How sharp the step between two planes of a rough face is: 1 is a round bump, more is a cleft step. */
-      roughStep: 3.5,
+      roughStep: 2,
       /** How strongly the fine grain of a stone's surface turns its normal. */
-      fine: 0.006,
+      fine: 0.014,
       reliefFlat: 0.012,
       bulge: 0.02,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
-      edge: [0.004, 0.016],
+      edge: [0.008, 0.03],
       /** How much a stone's face leans its own way. */
-      tilt: 0.34,
+      tilt: 0.5,
       /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
-      jointDark: 0.5,
-      jointColour: [0.2, 0.165, 0.125] as Rgb,
+      jointDark: 0.25,
+      jointColour: [0.07, 0.058, 0.045] as Rgb,
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
@@ -128,6 +128,14 @@ export const roomSettings = {
        * lamps at the setting lampsAt (a share of the slider: 0.62 is Evening, where the approved pictures with
        * the lamps on stand) or above; from there down to lamps out it runs straight up to the whole gain. */
       beside: { tree: 0.35, lampsAt: 0.62 },
+      /** Beside lamps that are on, three places keep less still of the tree's light: of the share above, the
+       * ceiling, the stone of the chimney (its breast and cheeks) and the drapes keep these shares of its
+       * baked light at the setting lampsAt or above. Each runs straight up to 1 with the lamps
+       * out, on the line the share above runs on, so a room with the lamps out does not move by them, and a bare
+       * tree's room does not either. Set on the lit room at Evening beside S1e, where the stone shows none of
+       * the tree's light and the ceiling less than the bake gives. A NAMED DEPARTURE from the bake, as the share
+       * above is: lamps do not take light away, an eye set for a lit room sees less of it. */
+      besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85 },
       /** The bounced light of the tree's and the window's layers, weighed apart from the light that comes straight
        * from the source: the pack takes straight plus this many times bounced, and the things lit by rule take
        * the same on their bounced part. 1 and 1 are the bake as it is, and that is where they stand. Any other
@@ -234,7 +242,10 @@ export const roomSettings = {
       /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
       floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
       board: 0.13,
-      floorGloss: 0.8,
+      /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
+       * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. */
+      floorGloss: 0.46,
+      floorGleamNarrow: 16,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

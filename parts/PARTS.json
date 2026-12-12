@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "efc1bcb83d5d8871bcfbdfc53a57f49e25c8c07e11278a073511878217024b37",
+   "standInHash": "14c3f1c673e508d67b94da48c3b1faeb5767f40e131dfd99592c56624c3acb94",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "efc1bcb83d5d8871bcfbdfc53a57f49e25c8c07e11278a073511878217024b37",
+   "standInHash": "14c3f1c673e508d67b94da48c3b1faeb5767f40e131dfd99592c56624c3acb94",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -1342,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "b215ff4ad03a4751c4d907ff189bee159744cf94225704389d63efe14e1e81a4",
+   "standInHash": "db2e21e906e2882e783c5976ea89ffb9ee9886f30312be00817d63cbb9ef0514",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "b215ff4ad03a4751c4d907ff189bee159744cf94225704389d63efe14e1e81a4",
+   "standInHash": "db2e21e906e2882e783c5976ea89ffb9ee9886f30312be00817d63cbb9ef0514",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "8f11b928fc63acf84b5994c7e9fca0b4e23f40f199cfbde6102dcdbdd2a10f85",
+   "standInHash": "4c7e8d4ca90475b68dff28aa6763b710acd0e7725f579bbaef3dca1816dc3a77",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "8f11b928fc63acf84b5994c7e9fca0b4e23f40f199cfbde6102dcdbdd2a10f85",
+   "standInHash": "4c7e8d4ca90475b68dff28aa6763b710acd0e7725f579bbaef3dca1816dc3a77",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "8f11b928fc63acf84b5994c7e9fca0b4e23f40f199cfbde6102dcdbdd2a10f85",
+   "standInHash": "4c7e8d4ca90475b68dff28aa6763b710acd0e7725f579bbaef3dca1816dc3a77",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1402,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "8f11b928fc63acf84b5994c7e9fca0b4e23f40f199cfbde6102dcdbdd2a10f85",
+   "standInHash": "4c7e8d4ca90475b68dff28aa6763b710acd0e7725f579bbaef3dca1816dc3a77",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
