@@ -10,6 +10,8 @@ import { inWorld, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from '.
 import { pow } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { layFieldstone } from './fieldstone';
+import { lightKey, lightSheet } from './lightSheet';
+import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -69,6 +71,29 @@ uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uBrickFire, uSheen;
+// The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
+uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
+uniform float uBaked, uSheetSide, uRake;
+uniform vec4 uSheetRange, uSheetGain, uBreast;
+uniform vec3 uRegAt[9];
+uniform vec3 uRegU[9];
+uniform vec3 uRegV[9];
+uniform vec3 uRegFacing[9];
+uniform vec2 uRegSheet[9];
+uniform vec2 uRegSize[9];
+// Which piece of the sheet a point lies on, or -1 for a thing the sheet does not hold.
+int pieceOf(vec3 p, vec3 n) {
+  if (uKind == 1 || uKind == 7) return 0;
+  if (uKind == 8) return 1;
+  if (uKind == 0) return abs(n.z) > 0.6 ? 2 : (p.x < uRoom.x * 0.5 ? 3 : 4);
+  if (uKind == 13 || uKind == 14 || uKind == 2) {
+    if (p.y < uBreast.w + 0.03 && p.z > uBreast.z + 0.001) return 8;
+    if (p.x < uBreast.x - 0.001) return 6;
+    if (p.x > uBreast.y + 0.001) return 7;
+    return 5;
+  }
+  return -1;
+}
 ${NOISE}
 // Stones: the distance to the nearest joint, and two numbers of the stone's own.
 vec3 stones(vec2 x) {
@@ -210,6 +235,24 @@ void main() {
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uUp * uLamps + 0.25 * uFireCol * uFire * waver + uTreeCol * uTree);
 
+  int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
+  if (piece >= 0) {
+    vec3 d = p - uRegAt[piece];
+    vec2 on = clamp(vec2(dot(d, uRegU[piece]), dot(d, uRegV[piece])), vec2(0.0), uRegSize[piece]);
+    vec2 st = (uRegSheet[piece] + on) / uSheetSide;
+    vec3 eF = texture2D(uSheetFire, st).rgb, eT = texture2D(uSheetTree, st).rgb, eL = texture2D(uSheetLamps, st).rgb, eW = texture2D(uSheetWindow, st).rgb;
+    // A stone that leans toward the fire or the tree takes more of it than the flat face the sheet holds, one that leans away less.
+    vec3 face = uRegFacing[piece];
+    vec3 lf = normalize(uFireAt - p), lt = normalize(uTreeAt - p);
+    float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
+    float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
+    float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
+    lit = eF * eF * uSheetRange.x * uSheetGain.x * (uFireCol / max(uFireCol.r, 0.001)) * uFire * waver * rakeF
+      + eT * eT * uSheetRange.y * uSheetGain.y * uTreeCol * uTree * rakeT
+      + eL * eL * uSheetRange.z * uSheetGain.z * uLamps * soft
+      + eW * eW * uSheetRange.w * uSheetGain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft;
+    shade = 1.0;
+  }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
 `;
@@ -324,6 +367,34 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   };
   const fbMid = (fb.from + fb.to) / 2;
   const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
+  // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
+  const lightAt = lightSheet(plan);
+  const longOf = (a: readonly number[]): number => Math.sqrt(a[0]! * a[0]! + a[1]! * a[1]! + a[2]! * a[2]!);
+  const unitOf = (a: readonly number[]): number[] => a.map((c) => c / (longOf(a) || 1));
+  const breastAt = { x: hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0, y: hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0 };
+  const baked = { value: 0 };
+  const sheets: Record<'fire' | 'tree' | 'lamps' | 'window', { value: THREE.Texture | null }> = { fire: { value: null }, tree: { value: null }, lamps: { value: null }, window: { value: null } };
+  const textures: THREE.Texture[] = [];
+  if (typeof document !== 'undefined' && lightKey(plan) === LIVING_LIGHT_KEY) {
+    const loader = new THREE.TextureLoader();
+    let left = 4;
+    // A tool that takes pictures waits until nothing is still on its way (tools/room-views.mjs).
+    const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
+    state.pending += 4;
+    for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
+      loader.load(`./world/rooms/${LIVING_LIGHT[name].file}`, (t) => {
+        t.colorSpace = THREE.NoColorSpace;
+        t.minFilter = THREE.LinearFilter;
+        t.magFilter = THREE.LinearFilter;
+        t.generateMipmaps = false;
+        textures.push(t);
+        sheets[name].value = t;
+        left -= 1;
+        state.pending -= 1;
+        if (left === 0) baked.value = 1;
+      }, undefined, () => { state.pending -= 1; });
+    }
+  }
   const shared = {
     uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
     uRoom: { value: new THREE.Vector3(width, height, depth) },
@@ -354,6 +425,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uGloss: { value: set.surfaces.floorGloss },
     uBrickFire: { value: set.layers.fire.onBrick },
     uSheen: { value: set.surfaces.floorSheen },
+    uBaked: baked,
+    uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
+    uSheetSide: { value: lightAt.side },
+    uRake: { value: set.baked.rake },
+    uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
+    uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
+    uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
+    uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
+    uRegU: { value: lightAt.regions.map((g) => v3(unitOf(g.u))) },
+    uRegV: { value: lightAt.regions.map((g) => v3(unitOf(g.v))) },
+    uRegFacing: { value: lightAt.regions.map((g) => v3(g.facing)) },
+    uRegSheet: { value: lightAt.regions.map((g) => new THREE.Vector2(g.sheet[0], g.sheet[1])) },
+    uRegSize: { value: lightAt.regions.map((g) => new THREE.Vector2(longOf(g.u), longOf(g.v))) },
   };
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
@@ -758,6 +842,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     dispose() {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
+      for (const t of textures) t.dispose();
     },
   };
 }

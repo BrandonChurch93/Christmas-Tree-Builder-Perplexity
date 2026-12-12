@@ -57,6 +57,8 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
     for (const v of VIEWS) {
       if (only && !only.includes(v.id)) continue;
       const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
+      // The room's baked light sheets load after the page opens: wait until none is still on its way.
+      await cap.page.waitForFunction(() => !window.__CTB_ROOM_LIGHT || window.__CTB_ROOM_LIGHT.pending === 0, { timeout: 15000 }).catch(() => {});
       const started = Date.now();
       const result = await cap.page.evaluate(({ v, size, tier }) => {
         const api = window.__CTB;

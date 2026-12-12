@@ -72,6 +72,9 @@ export const roomSettings = {
     /** A curtain: how far it hangs past the window's side, and how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
     curtain: { wide: 0.34, over: 0.04, proud: [0.015, 0.04] },
+    /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
+     * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
+    baked: { gain: { fire: 1.4, tree: 1.0, lamps: 0.14, window: 1.2 }, rake: 1 },
     /** The light layers. A light's colour is what arrives at one metre; a place is in the plan's measure. */
     layers: {
       lamps: {

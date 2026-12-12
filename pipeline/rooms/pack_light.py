@@ -11,6 +11,7 @@ from scipy import ndimage as ndi
 room = json.load(open(sys.argv[1]))
 masters, sheets, module = sys.argv[2], sys.argv[3], sys.argv[4]
 LAYERS = ["fire", "tree", "lamps", "window"]
+os.makedirs(sheets, exist_ok=True)
 SIGMA = 2.0
 side = room["sheet"]["side"]
 facts = {}
