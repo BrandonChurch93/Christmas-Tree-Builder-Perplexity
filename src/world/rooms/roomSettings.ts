@@ -97,16 +97,43 @@ export const roomSettings = {
     /** deep: how far the deepest fold stands off the wall; fold: how wide one fold is; keep: the reach round the
      * trunk the cloth stays out of (the gifts' 0.966 m and a little more), which thins the folds near the tree. */
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
-    /** beside: how far before the first drape and past the last the cloth looks for its baked light on bare plaster. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], beside: [0.06, 0.45] as [number, number], rings: 7, ring: 0.026 },
+    /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
+     * the share a flank turned from the light keeps (one turned to it keeps all); valley, how dark the valley of
+     * a fold is against its ridge under any light. */
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.5 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
-      /** How much of each baked layer the room takes. */
+      /** The lamps are baked apart, each at its whole light, and packed into the lamps' sheet by these shares, in
+       * the lamps' order: a share is weighed on the table without a new bake. The lamp near the right wall stands
+       * 0.6 m from it and burnt out the plaster and the drape beside it; it is weakened here and stays where it is
+       * in the room. */
+      lampShare: [1, 0.1] as readonly number[],
+      /** The half of the room the lens stands in, which is never drawn. In the bake only it is closed: plain walls,
+       * floor and ceiling in the room's own colours, so far past the open front (metres), so that the light a
+       * real room sends back from there is not lost. It may hold one soft warm lamp of its own, baked apart and
+       * packed into the lamps' sheet by its share; 0 leaves it out. */
+      unseen: { depth: 4.5, lamp: { at: [2.75, 1.6, 8.1] as [number, number, number], colour: [1, 0.8, 0.57] as Rgb }, share: 0 },
+      /** How much of each baked layer the room takes while the tree is lit (its whole strand at its steady glow). */
       gain: { fire: 1.1, tree: 1.6, lamps: 0.12, window: 1.2 },
+      /** The same with the tree dark. The three approved pictures (lit, lights out, bare) are each exposed for
+       * itself, so the room weighs the lamps, the fire and the window by the tree's glow as an eye adapts, moving
+       * one way from these to those above as the glow grows. The tree's own layer keeps its one gain. */
+      gainDark: { fire: 1.1, lamps: 0.22, window: 1.2 },
+      /** STOPGAP, not the bare state done: a light made by rule that stands until the lamps' layer is baked with
+       * lamps that throw upward, and is struck then.
+       * With the tree dark, the lamps' light come back off the ceiling and the walls, which the bake's lamps (they
+       * throw downward) do not hold: on what looks down (the ceiling, at the back wall, the share of it left toward the front of the room and how far from the back wall that is reached, metres), on what
+       * stands upright, on what looks up, and its colour.
+       * It leaves as the tree's glow comes up, by the same path as the gains. */
+      fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] as Rgb },
+      /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
+       * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
+       * is less and wider. Of the window's light it keeps this share. */
+      ceiling: { tree: 1, pivot: 0.31, power: 0.25, window: 0.3 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
@@ -161,6 +188,10 @@ export const roomSettings = {
         /** How much of the tree's glow the things that are not in the baked sheets take (the books, the mantel),
          * by a rule: 1 is the glow as it was. The armchair takes the baked light of its own box instead. */
         onThings: 1,
+        /** The tree's glow that has bounced round the room, for the same things: a share of the tree's baked
+         * layer, weighed by the tree's gain. Read off the sheet on the one face beside the books that is turned
+         * from the tree (the chimney breast's left cheek, 0.010 to 0.014). */
+        bounce: 0.01,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
@@ -189,7 +220,7 @@ export const roomSettings = {
       rug: [0.28, 0.15, 0.15] as Rgb,
       rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
-      linen: [0.2, 0.18, 0.155] as Rgb,
+      linen: [0.42, 0.375, 0.325] as Rgb,
       /** The throw over the armchair's back, cream wool (a stand-in). */
       knit: [0.5, 0.44, 0.34] as Rgb,
     },
@@ -216,6 +247,9 @@ export const roomSettings = {
         [0.03, 0.045, 0.09], [0.3, 0.26, 0.19], [0.05, 0.04, 0.035],
       ] as readonly Rgb[],
     },
+    /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
+     * the two sashes), and how tall the meeting rail between the sashes is, metres. */
+    panes: { across: 4, rows: 4, rail: 0.056 },
     /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. */
     outside: {
       skyHigh: [0.012, 0.03, 0.1] as Rgb,

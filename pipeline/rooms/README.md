@@ -9,15 +9,32 @@ The recipe, from the repo's root:
 1. `npm run room:bake` writes `out/work/rooms/bake/room.json`: the plan, the lights, and the sheet's layout, from the
    app's own source (`src/world/rooms/plan.ts`, `lightSheet.ts`, `roomSettings.ts`).
 2. Two bakes, one after the other (Blender 4.5.17 LTS, Cycles, CPU, seed 0, 1024 px, 128 samples, no denoiser):
-   `blender -b --factory-startup --python pipeline/rooms/bake_room.py -- out/work/rooms/bake/room.json out/work/rooms/bake/real 1024 128 fire,tree`
-   and the same with `lamps,window`. They write float masters (`master-<layer>.npy`), which are not committed: the
-   same command makes them again.
+   `blender -b --factory-startup --python pipeline/rooms/bake_room.py -- out/work/rooms/bake/room.json out/work/rooms/bake/real 1024 128 tree,fire,window`
+   and the same with `lamp0,lamp1,lampx`. They write float masters (`master-<layer>.npy`), which are not committed:
+   the same command makes them again.
 3. `python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room.json out/work/rooms/bake/real public/world/rooms src/world/rooms/livingLight.ts`
    halves each master to 512 px, smooths its grain inside each piece, and writes the 8 bit sheets and
    `src/world/rooms/livingLight.ts` (the plan's key and each layer's range). It prints the bytes and the error in stops.
 
 A sheet's texel holds the square root of the light over the layer's range: light = texel squared times range.
 The sheets are read only when the page's plan has the key they were baked from (`tests/room-light.test.ts`).
+
+The lamps are baked apart, each at its whole light: `lamp0` and `lamp1` are the room's two lamps in the settings'
+order, `lampx` is the unseen half's own. The pack adds them into the lamps' sheet by the shares in the room's settings
+(`baked.lampShare`, and `baked.unseen.share` for `lampx`, where 0 leaves it out), so a share is weighed by packing
+again and never by a new bake. The lamp near the right wall is weakened there so that it does not burn out the plaster
+and the drape beside it.
+
+The room the page draws stands open at its front, where the lens is. In the bake it is closed: the unseen half
+(`baked.unseen.depth` metres past the open front) stands there as a plain floor, ceiling and three walls in the room's
+own colours, so that the light a real room sends back from there is not lost. It is never drawn.
+
+The drapes are cloth with their own places on the sheet: for each a face on the room's side, a finger clear of the
+folds, and a flank at each end. The page gives a point of the cloth the light of those three by how far it faces each.
+
+A lamp of the bake's room file may also carry `up` (a cone in degrees and its blend): it then throws its light upward
+only. That was tried from 1.3 m up at both lamps' places and is not used: the ceiling over the tree took 0.15 where the
+ceiling over the lamp took 6.1, so it could not stand in for the rule-made light of the bare state.
 
 `bake_probe.py` is the first probe (brief 2): one layer on plain boxes, to learn the seconds a layer costs.
 

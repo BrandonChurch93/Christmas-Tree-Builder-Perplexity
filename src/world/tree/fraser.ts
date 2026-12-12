@@ -136,6 +136,7 @@ varying vec3 vTwig;
 varying vec4 vLit;
 varying vec3 vOpen;
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
+uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky
 void main() {
   vec3 N = normalize(vNormal);
   vec3 T = normalize(vAxis);
@@ -269,10 +270,13 @@ void main() {
   shade *= mix(1.0, mix(1.0, uDeep.x, smoothstep(uDeep.y, uDeep.z, vOpen.z)), uCrown.x);
   // The sky this place sees, through the crown's own twigs.
   float open = mix(uInner.x, 1.0, mix(1.0, vOpen.x, uCrown.x));
-  vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * Nd.y) * albedo * open;
+  // A study may ask for one part of the light by itself; each part is kept (times 1) or left out (times 0).
+  vec4 part = uTerm < 0.5 ? vec4(1.0) : vec4(uTerm < 1.5 ? 1.0 : 0.0, uTerm > 1.5 && uTerm < 2.5 ? 1.0 : 0.0, uTerm > 2.5 && uTerm < 3.5 ? 1.0 : 0.0, uTerm > 3.5 && uTerm < 4.5 ? 1.0 : 0.0);
+  float partSky = uTerm < 0.5 || uTerm > 4.5 ? 1.0 : 0.0;
+  vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * Nd.y) * albedo * open * partSky;
   // The glossy upper side mirrors the sky at a low angle: a lit spray reads silver green.
   float graze = 1.0 - max(dot(N, V), 0.0);
-  light += uSkyUp * (uSheen.y * sheen * graze * graze * graze * open);
+  light += uSkyUp * (uSheen.y * sheen * graze * graze * graze * open) * partSky;
   // Seen from low beside it a brush shows the silver under sides of the needles that sweep up on its near side:
   // they face out toward the eye and down, and are pale where the shoot turns them to a lamp. Real needles show
   // them by their own shape; a far shoot's flat picture does not, so it is given them here.
@@ -304,34 +308,39 @@ void main() {
     float facing = dot(Nd, L);
     vec3 H = normalize(L + V);
     float lit = max(facing * 0.8 + 0.2, 0.0);
-    vec3 c = albedo * lit;
-    c += uThrough * through * max(-facing, 0.0);
+    vec3 c = albedo * lit * part.x;
+    c += uThrough * through * max(-facing, 0.0) * part.z;
     float th = dot(T, H);
     // The shine line shows on a needle that lies across the mirror direction. A far shoot's needles point many
     // ways, so a steady share of them show it whatever the light's place.
 #ifdef CARD
-    c += vec3(stripe * uAcross * max(facing, 0.0));
+    c += vec3(stripe * uAcross * max(facing, 0.0)) * part.y;
 #else
-    c += vec3(stripe * pow(sqrt(max(1.0 - th * th, 0.0)), uGloss.y) * max(facing, 0.0));
+    c += vec3(stripe * pow(sqrt(max(1.0 - th * th, 0.0)), uGloss.y) * max(facing, 0.0)) * part.y;
 #endif
     float nh = max(dot(N, H), 0.0);
-    c += vec3(gloss * glossWide.y * pow(nh, glossWide.x) * step(0.0, facing));
+    c += vec3(gloss * glossWide.y * pow(nh, glossWide.x) * step(0.0, facing)) * part.y;
     // The broad shine: the eighth power, by three squarings. It is broad enough to serve a far shoot as it is.
     nh *= nh; nh *= nh; nh *= nh;
-    c += vec3(uSheen.x * sheen * nh * max(facing, 0.0));
+    c += vec3(uSheen.x * sheen * nh * max(facing, 0.0)) * part.y;
     // Low along its waxy upper side a needle shines broadly, most where the brush faces the lamp squarely.
-    c += vec3(uSheen.z * sheen * low * max(facing, 0.0) * max(facing, 0.0));
+    c += vec3(uSheen.z * sheen * low * max(facing, 0.0) * max(facing, 0.0)) * part.y;
     // Only those turned squarely to the lamp go pale: the rest keep the green of the brush.
     float turned = max(dot(Nu, L), 0.0);
     // The needles sweep toward the tip of their shoot, so their under sides face a lamp the shoot points toward
     // and are hidden from one it points away from: the pale is on the lamp's side of the crown, as on T1.
-    c += silver * (underSeen * turned * turned * smoothstep(uSilverTo.x, uSilverTo.y, dot(T, L)));
+    c += silver * (underSeen * turned * turned * smoothstep(uSilverTo.x, uSilverTo.y, dot(T, L))) * part.w;
     light += E * c;
   }
   gl_FragColor = vec4(light * shade * uLevel, alpha);
 }`;
 
 const v3 = (c: Rgb): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
+
+/** The parts of a needle's light a study can draw by themselves, to see what each gives. */
+export const FRASER_TERMS = ['all', 'body', 'shine', 'through', 'silver', 'sky'] as const;
+/** Which part every Fraser fir twig draws: 0 is all of it, and nothing but a study sets another. */
+export const fraserTerm = { value: 0 };
 
 function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
@@ -696,6 +705,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
+    uTerm: fraserTerm,
     uCardFoot: { value: new THREE.Vector2(F.card.foot[0], F.card.foot[1]) },
     uCardShade: { value: new THREE.Vector3(F.card.among[0], F.card.among[1], F.card.among[2]) },
     uCut: { value: 0.5 },

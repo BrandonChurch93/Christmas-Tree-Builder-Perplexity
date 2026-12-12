@@ -20,8 +20,12 @@ export function standShown(base: unknown): boolean {
 }
 
 /**
- * The stand of this tree as a part of the scene. The scene has no lamps of its own, so the paint would be drawn
- * black; it is drawn at its own colour times the level the floor's parts take, as a base is.
+ * The stand of this tree as a part of the scene.
+ *
+ * STOPGAP (the lead's ruling of 11:32 PM MT): the scene has no lamps of its own, so the look's paint would be drawn
+ * black. Until the look gives a stand that takes the scene's light as the fir does, the paint is lit from this file:
+ * its own colour times the level the floor's parts take, as a base is. The lines marked STOPGAP below come out when
+ * that stand lands.
  */
 export function buildSceneStand(tree: Pick<GrownTree, 'limbs'>): SceneStand {
   const stand = standForTree(tree);
@@ -29,6 +33,7 @@ export function buildSceneStand(tree: Pick<GrownTree, 'limbs'>): SceneStand {
   group.name = 'tree stand';
   group.userData = { part: 'stand' };
   group.add(stand.mesh);
+  // STOPGAP: the paint is kept so the level can be laid on it as a glow of its own colour.
   const material = stand.mesh.material as THREE.MeshStandardMaterial;
   const paint = material.color.clone();
   return {
@@ -38,6 +43,7 @@ export function buildSceneStand(tree: Pick<GrownTree, 'limbs'>): SceneStand {
     reach: stand.reach,
     height: stand.height,
     setLevel(level: number) {
+      // STOPGAP: no lamp reaches the stand, so it glows at its paint times the floor's level.
       material.emissive.copy(paint).multiplyScalar(Math.min(1, Math.max(0, level)));
     },
     dispose() {

@@ -138,7 +138,7 @@
    "files": [
     "src/world/tree/grow.ts"
    ],
-   "standInHash": "6efc613b0d48732fd06bea48fd0ccdec106a0490a954718f7905d35f2588cdb0",
+   "standInHash": "ad5366cfc1abd0ed7f2ccfcd6bd68b5cf793187fe2627ddeee4af30d6f4c0eb6",
    "note": "Grown from first numbers read off the approved pictures."
   },
   {
@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "e7de1ab3902fe497b7d67a0a8c36ee410690a0d218e7cf914afcc92cd08dfc62",
+   "standInHash": "3ebe46efda8515a67b0a97b16f2b23a192035926ac901fa6eb22533e21ce549e",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "e7de1ab3902fe497b7d67a0a8c36ee410690a0d218e7cf914afcc92cd08dfc62",
+   "standInHash": "3ebe46efda8515a67b0a97b16f2b23a192035926ac901fa6eb22533e21ce549e",
    "note": "A plain tapered tube."
   },
   {
@@ -204,6 +204,18 @@
    "note": "Not drawn by the app: only its size is used, so a base can hide it. The real stand is ready in src/world/tree/stand.ts and is drawn in the tree study alone."
   },
   {
+   "id": "scene-bare-stand",
+   "name": "Stand under a bare stand-in tree",
+   "group": "fraser-fir",
+   "unit": "look",
+   "state": "stand-in",
+   "files": [
+    "src/scenes/bareStand.ts"
+   ],
+   "standInHash": "10e4eb5abdc970db38517a43a2c40c93bd3832da416a0fb0fccc15b2c4bfb3ef",
+   "note": "A plain drum of the stand's kept size (0.24 m out, 0.10 m high) in the colour of Film Draft 02's stand, drawn by the scene under a tree with no base while the Fraser fir's look switch is off, so the trunk does not end bare on the floor. With the switch on the look's own stand is drawn there instead."
+  },
+  {
    "id": "micro-strand",
    "name": "Micro strand",
    "group": "micro-lights",
@@ -213,7 +225,7 @@
     "src/world/lights/strand.ts",
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "6a178f24891aea2c99656586279f85f5a290adc96a370f47b3821a1a2ef0707f",
+   "standInHash": "58b6407a0207dcc6df454cc5eb16b67d5ff4957815665081baf8d3f5a22dfe1b",
    "note": "One small unlit shape a bulb on a path wound round the outline."
   },
   {
@@ -225,7 +237,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "b6e303d625888e06f191881c6a8c8926be4b57a4435be536a7b52c71dbbba4e5",
+   "standInHash": "7ddf5204037bfc9a99684c46ae28ffbd0c286237bc168614b411f0e0b249e884",
    "note": "Not drawn: the path exists, the wire does not."
   },
   {
@@ -383,7 +395,7 @@
     "src/world/rooms/standin.ts"
    ],
    "standInHash": "f31e4d5d43a5f7ae30d2bf6fe3f13b012b8d4f03f753beba48bc90df2d7ad07c",
-   "note": "Plain boxes at the right size with the right openings."
+   "note": "Plain boxes at the right size with the right openings. STOPGAP in the built room: with the tree dark, the light off the ceiling and the walls is made by rule (baked.fillDark), not baked; the bare state is not counted as done until the lamps are baked throwing upward and the rule is struck."
   },
   {
    "id": "room-fire",
@@ -420,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "a9e5ad361fbca32dea533c38e217c9b208c8b9157097e31990b2d6c2f7172416",
+   "standInHash": "51bfe1b3fad699926efac057751ed88a22c5ba69e65e579f388db7c2d30a3e11",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -445,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "e7de1ab3902fe497b7d67a0a8c36ee410690a0d218e7cf914afcc92cd08dfc62"
+   "standInHash": "3ebe46efda8515a67b0a97b16f2b23a192035926ac901fa6eb22533e21ce549e"
   },
   {
    "id": "tree-spruce",
@@ -457,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "e7de1ab3902fe497b7d67a0a8c36ee410690a0d218e7cf914afcc92cd08dfc62"
+   "standInHash": "3ebe46efda8515a67b0a97b16f2b23a192035926ac901fa6eb22533e21ce549e"
   },
   {
    "id": "tree-aluminum",
@@ -469,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "e7de1ab3902fe497b7d67a0a8c36ee410690a0d218e7cf914afcc92cd08dfc62"
+   "standInHash": "3ebe46efda8515a67b0a97b16f2b23a192035926ac901fa6eb22533e21ce549e"
   },
   {
    "id": "tree-heights",
@@ -481,7 +493,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "e7de1ab3902fe497b7d67a0a8c36ee410690a0d218e7cf914afcc92cd08dfc62"
+   "standInHash": "3ebe46efda8515a67b0a97b16f2b23a192035926ac901fa6eb22533e21ce549e"
   },
   {
    "id": "tree-snow",
@@ -581,7 +593,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "b6e303d625888e06f191881c6a8c8926be4b57a4435be536a7b52c71dbbba4e5"
+   "standInHash": "7ddf5204037bfc9a99684c46ae28ffbd0c286237bc168614b411f0e0b249e884"
   },
   {
    "id": "design-teardrop",
@@ -1330,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "9594813f382f4b8973eddff8996eb580f99ef04476c436aa1335403f066a1bfe",
+   "standInHash": "b215ff4ad03a4751c4d907ff189bee159744cf94225704389d63efe14e1e81a4",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1342,7 +1354,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "9594813f382f4b8973eddff8996eb580f99ef04476c436aa1335403f066a1bfe",
+   "standInHash": "b215ff4ad03a4751c4d907ff189bee159744cf94225704389d63efe14e1e81a4",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1354,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "dc9ad9460f6285753755c6a4c4fae530c874351817008b1f25092fb45af0d742",
+   "standInHash": "b510ce5b5fcfc45834931dd2903b7476f2e879d8414e11c3117f6d6712295d34",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1366,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "dc9ad9460f6285753755c6a4c4fae530c874351817008b1f25092fb45af0d742",
+   "standInHash": "b510ce5b5fcfc45834931dd2903b7476f2e879d8414e11c3117f6d6712295d34",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1378,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "dc9ad9460f6285753755c6a4c4fae530c874351817008b1f25092fb45af0d742",
+   "standInHash": "b510ce5b5fcfc45834931dd2903b7476f2e879d8414e11c3117f6d6712295d34",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1390,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "dc9ad9460f6285753755c6a4c4fae530c874351817008b1f25092fb45af0d742",
+   "standInHash": "b510ce5b5fcfc45834931dd2903b7476f2e879d8414e11c3117f6d6712295d34",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
@@ -1415,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "77acfcbdb7642490e906565e9cc1f7e8d4216c1bfd88b9a5f9e239f31cf7fcee",
+   "standInHash": "18da863b3819d1dc115d96daa5870c7ae49ce230d4ee3c196117fcfcf57353d8",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
@@ -1427,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "77f47140a791d43c16332ea5a665e37bb4a949cf058faa9bed10a5a4bc84246d",
+   "standInHash": "37f4c23fad8f3f0051ce21a66e76b8554d00f59d345e3dff11ae20a90482cc87",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the flash is a white sheet and the garland appears whole."
   },
   {
@@ -1451,8 +1463,8 @@
    "files": [
     "src/scenes/endCard.ts"
    ],
-   "standInHash": "1aaad60f72387e07b5e026d0cdb0e650a0d16eb4af15470d365bed5d14c24d98",
-   "note": "The title is plain text on a sheet in the plane of focus, in a stand-in typeface."
+   "standInHash": "453894b733a61ef52e0c4124497923b0f682dbba364cf99a537d0e7a463937e2",
+   "note": "The card of Film Draft 02 over the whole frame in the plane of focus: dark ground, the small gold line, the title in the display face, the rule and the line under it. Not drawn yet: the soft lights behind the title, the glint through the words, the rule drawing itself in."
   },
   {
    "id": "film-loop",
