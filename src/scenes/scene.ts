@@ -69,6 +69,8 @@ export interface AppScene extends FrameSource {
   setReduced?(reduced: boolean): void;
   /** The quality level the scene draws at (src/scenes/levels.ts). Left out: the scene knows no levels. */
   readonly level?: LevelName;
+  /** The detail the tree was last told (0 to 1); null before any tree was told. Left out: the scene has no such tree. */
+  readonly treeDetail?: number | null;
   /**
    * Sets the quality level. A scene sheds only what `levelAsk` names (detail far from the camera, reflections, glow):
    * never the design, an ornament, a light or what a share link shows.
