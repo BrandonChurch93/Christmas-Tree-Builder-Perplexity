@@ -905,6 +905,11 @@ async function keysSeen() {
           x: b ? Math.round(b.left + b.width / 2) : null,
           y: b ? Math.round(b.top + b.height / 2) : null,
           at: b ? Number(c.dataset.at) : null,
+          ring: (() => {
+            const m = document.getElementById('marker');
+            const r = m && !m.hidden ? m.querySelector('.ring')?.getBoundingClientRect() : null;
+            return r ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null;
+          })(),
           said: document.getElementById('say')?.textContent ?? '',
           count: parseInt(document.querySelector('#content .sec-h .sec-r')?.textContent ?? '', 10),
           focus: f ? `${f.tagName.toLowerCase()}${f.getAttribute('aria-label') ? ` "${f.getAttribute('aria-label').slice(0, 24)}"` : ''}` : '',
@@ -936,13 +941,14 @@ async function keysSeen() {
     let at = c;
     for (let n = 0; n < 12 && !/Empty/.test(at.said); n += 1) at = await press(n % 2 ? 'ArrowUp' : 'ArrowLeft');
     const hung = await press('Enter');
-    check('keys: Enter on an empty hang point hangs the chosen ornament there and says so', /Empty/.test(at.said) && hung.count === at.count + 1 && /hung/.test(hung.said), `${at.count} on the tree, then ${hung.count}: ${hung.said} The marker stood on hang point ${at.at} at ${at.x}, ${at.y} and stands on ${hung.at} at ${hung.x}, ${hung.y}`);
+    check('keys: Enter on an empty hang point hangs the chosen ornament there and says so', /Empty/.test(at.said) && hung.count === at.count + 1 && (hung.at === at.at ? /hung\.$/ : /hung on the nearest branch with room/).test(hung.said), `${at.count} on the tree, then ${hung.count}: ${hung.said} The marker stood on hang point ${at.at} at ${at.x}, ${at.y} and stands on ${hung.at} at ${hung.x}, ${hung.y}`);
     const sel = await press('Enter');
     // One picture: the marker on the hung ornament with its tag open.
     mkdirSync('out/work/ui/keys', { recursive: true });
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'out/work/ui/keys/marker.jpg', type: 'jpeg', quality: 90 });
-    check('keys: Enter on the hung ornament selects it', sel.selected && /selected/.test(sel.said), sel.said);
+    const on = (p) => !!p.ring && p.x !== null && Math.abs(p.ring.x - p.x) <= 3 && Math.abs(p.ring.y - p.y) <= 3;
+    check('keys: Enter on the hung ornament selects it, and the marker stands on the ornament', sel.selected && /selected/.test(sel.said) && on(sel), `${sel.said} Marker ${sel.x}, ${sel.y}; the ornament's ring ${sel.ring ? `${sel.ring.x}, ${sel.ring.y}` : 'not shown'}`);
     await page.keyboard.press('Tab');
     const tab = await now();
     check('keys: the tag\'s Move button is the next stop after the tree', /Move/.test(tab.focus), tab.focus);
@@ -955,7 +961,7 @@ async function keysSeen() {
     await press('Enter');
     const again = await press('ArrowLeft');
     const dropped = await press('Enter');
-    check('keys: carried again and dropped with Enter, it hangs at the new place and is the selected one', again.x !== null && dropped.x === again.x && dropped.count === hung.count && dropped.selected && /Dropped/.test(dropped.said), `${dropped.said} at ${dropped.x}, ${dropped.y}`);
+    check('keys: carried again and dropped with Enter, it hangs at the new place and is the selected one', again.x !== null && dropped.x === again.x && dropped.count === hung.count && dropped.selected && /Dropped/.test(dropped.said) && on(dropped), `${dropped.said} at ${dropped.x}, ${dropped.y}; the ornament's ring ${dropped.ring ? `${dropped.ring.x}, ${dropped.ring.y}` : 'not shown'}`);
     const gone = await press('Delete');
     check('keys: Delete removes the selected ornament', gone.count === hung.count - 1 && !gone.selected && /Removed/.test(gone.said), `${gone.count} on the tree: ${gone.said}`);
     const left = await press('Escape');

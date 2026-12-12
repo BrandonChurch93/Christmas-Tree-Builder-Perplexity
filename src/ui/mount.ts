@@ -667,7 +667,7 @@ export function mountUi(host: UiHost): Ui {
     if (!way && !enter) return false;
     const points = seenPoints();
     const here = keyAt === null ? undefined : points.find((p) => p.at === keyAt);
-    if (!here) {
+    if (!here && !keyCarry) {
       // The first key puts the marker on the tree: on the selected ornament when it is in sight, or near the middle.
       const sel = host.view().selected;
       const first = points.find((p) => p.at === sel) ?? startPoint(points);
@@ -682,14 +682,26 @@ export function mountUi(host: UiHost): Ui {
     }
     if (way) {
       const d = keyCarry ? keyCarry.design : store.get();
-      // A carried ornament goes to free hang points only: the taken ones on the way are stepped over.
-      let next = stepFrom(points, here, way);
+      // A carried ornament that the tree was turned away from starts again from a hang point in sight.
+      let next = here ? stepFrom(points, here, way) : startPoint(points);
+      // A carried ornament goes only where it lands on the marker's own hang point: a taken point, and one where the
+      // piece does not fit (the rule would hang it on a neighbour), are stepped over, so marker and ornament stay one.
+      let landed: ReturnType<typeof applyMove> | null = null;
       if (armed?.kind === 'move') {
         const from = armed.from;
-        while (next && next.at !== from && store.get().ornaments.some((o) => o.at === (next as Seen).at)) next = stepFrom(points, next, way);
+        for (let tries = 0; next && tries < 40; tries += 1) {
+          if (next.at === from) break;
+          const o = store.get().ornaments.some((x) => x.at === (next as Seen).at) ? null : applyMove(store.get(), from, next.at, ctx);
+          if (o && o.at === next.at) {
+            landed = o;
+            break;
+          }
+          next = stepFrom(points, next, way);
+        }
+        if (next && next.at !== from && !landed) next = null;
       }
       if (!next) {
-        if (way === 'left' || way === 'right') {
+        if ((way === 'left' || way === 'right') && !keyCarry && armed?.kind !== 'move') {
           // The edge of the near side: the tree turns, so the next branches come round. The near side goes right for Left.
           const turn = host.view().turn + (way === 'left' ? KEY_TURN : -KEY_TURN);
           host.changeView({ turn: ((turn % 360) + 360) % 360 });
@@ -699,12 +711,11 @@ export function mountUi(host: UiHost): Ui {
       }
       keyAt = next.at;
       if (armed?.kind === 'move') {
-        const o = applyMove(store.get(), armed.from, next.at, ctx);
-        if (o.at >= 0) {
-          keyCarry = { from: armed.from, to: o.at, design: o.design };
-          if (host.view().selected !== null) host.changeView({ selected: null });
-          host.play(o.design, 'edit');
-        }
+        // Back on the point it came from, the tree is shown as it was.
+        const design = landed ? landed.design : store.get();
+        keyCarry = { from: armed.from, to: next.at, design };
+        if (host.view().selected !== null) host.changeView({ selected: null });
+        host.play(design, 'edit');
       }
       drawCursor();
       speak(wordsAt(points, next.at, keyCarry ? keyCarry.design : d));
@@ -722,14 +733,18 @@ export function mountUi(host: UiHost): Ui {
       speak(k.dropped);
       return true;
     }
+    if (!here) return true;
     const before = store.get();
     const did = onPoint(here.at);
     const after = store.get();
     const hung = after.ornaments.find((o) => o.at === host.view().selected);
     if (did === 'selected' && hung) speak(k.selected(hung.design));
     else if ((did === 'hung' || did === 'moved') && hung) {
+      // Where the piece does not fit on the marker's point it hangs on the nearest one where it does, as a click
+      // there would; the marker goes with it and the words say so.
+      const near = hung.at !== here.at;
       keyAt = hung.at;
-      speak(did === 'hung' ? k.hung(hung.design) : k.dropped);
+      speak(did === 'hung' ? (near ? k.hungNear(hung.design) : k.hung(hung.design)) : k.dropped);
     } else if (did === 'idle' && after === before) speak(k.notHere);
     return true;
   }

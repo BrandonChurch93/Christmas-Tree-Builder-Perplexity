@@ -170,6 +170,8 @@ export const copy = {
       /** An ornament under the marker: "Ribbed. Gold, mirror finish." */
       taken: (design: string, tag: string): string => `${design}. ${tag}.`,
       hung: (design: string): string => `${design} hung.`,
+      /** The piece did not fit on the marker's hang point and hangs on the nearest one where it does. */
+      hungNear: (design: string): string => `${design} hung on the nearest branch with room.`,
       selected: (design: string): string => `${design} selected. Move, Duplicate and Remove are the next buttons.`,
       removed: 'Removed.',
       carrying: 'Moving. The arrow keys carry it, Enter drops it, Escape puts it back.',
