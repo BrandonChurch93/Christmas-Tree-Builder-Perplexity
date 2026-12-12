@@ -56,9 +56,12 @@ Where the states still are not equal, and why:
    the middle of the window for a tile 314.5 wide. Ours is 38 px right of the middle. The
    cause: the compare's press scrolled the half-seen tile whole into sight before pressing
    it, and a row that is scrolled keeps its place when the step is drawn again, so the
-   fitting's centring was undone. Open, mine to mend: a newly chosen tile rests in the
-   middle. The approved picture also wears another look here (Scandinavian), which the
-   compare now wears too.
+   fitting's centring was undone. MENDED 9:25 PM MT in `src/ui/mount.ts`: on a sheet a row
+   whose chosen tile changed with the drawing rests as the fitting leaves it, the new
+   choice in the middle; a row moved by hand still keeps its place for any other press.
+   `node tools/ui-check.mjs --rests` holds both: the pressed tile's middle at x 194.7 where
+   the window's is 195. The approved picture also wears another look here (Scandinavian),
+   which the compare now wears too.
 4. CLOSED, ruled: the value rules, ours stands. The slider thumbs where the approved page
    sets them by hand. The track is the same in
    both: same start, same end, a line 3 px high, a thumb 16 px wide. Ours puts the thumb by
@@ -88,8 +91,13 @@ parts: 54 of 61 (D1), 51 of 66 (D2), 59 of 75 (D3), 64 of 75 (D4), 68 of 83 (D5)
    box at x 1163.1 with the words "Drag to rotate"). The approved one stands under the
    trunk of the tree in its picture: 70 px right of ours on the nine pictures of the living
    room (at x 1233.1), 135 px in the Blue Hour Cabin (1298.1) and 126 px in the Dark Studio
-   (1289.1). On the laptop the two rules give the same place. Open, mine to mend: the hint under the
-   middle of the scene's box of the tree where the scene gives one.
+   (1289.1). On the laptop the two rules give the same place. MENDED 9:25 PM MT in
+   `src/ui/mount.ts` as far as the interface goes: the hint stands under the middle of the
+   scene's box of the tree (`treeBox`, the trunk), kept whole inside the free part, and in
+   the middle of the free part where the scene gives no box. The scene on main gives none
+   yet, so the pairs keep their 70 px until the box comes with main's move. `--rests` holds
+   the rule with a stand-in box from x 1188 to 1488: the hint's middle at 1338.0, which is
+   the approved one's place.
 2. UI-D12, photo mode in Wide. The look's name: ours 316.7 by 55.6 at 221.3, 876.4,
    approved the same size at 112, 880.4: ours 109 px right and 4 px up. Ours stands inside
    the guide of the frame's shape (16 to 9, 1525.3 by 858 at 197.3, 94); the approved
