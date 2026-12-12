@@ -90,6 +90,20 @@ export interface FilmLook {
    * draw; nothing reads these yet (cut/LIGHT-CUES.md).
    */
   roomLight: LookRoomLight;
+  /**
+   * How strong the light the tree's own bulbs throw is on this frame, with the approved draft's own numbers at every
+   * frame. The look draws it in its own time; nothing reads these yet (cut/LIGHT-CUES.md).
+   */
+  treeLight: LookTreeLight;
+}
+
+/** The strengths of the light the tree's bulbs throw. Each is the approved Film Draft 02's own (its film.js, `st`). */
+export interface LookTreeLight {
+  /**
+   * The glow the bulbs lay on the needles and the boughs about them: 1 as the tree has it, more on a pulse (the
+   * draft's `st.glowK`, which its tree multiplies the bulbs' glow on the foliage by).
+   */
+  glow: number;
 }
 
 /** The multipliers of the room's standing lights. Each is the approved Film Draft 02's own (its film.js, `st`). */
@@ -409,6 +423,27 @@ export const SPILL = {
   S20: { base: 1.45 },
 } as const;
 
+/**
+ * The glow the bulbs lay on the tree about them, as the approved draft has it (film.js, `st.glowK`): for each shot
+ * that sets it a `base` and what the shot's pulse adds (`more`); 1 on every shot not named. The pulse of each shot
+ * is the one its spill rides (SPILL: the same bar, rate and step). S10: the surge of the riser. S11: `drop` on the
+ * drop and `pulse` times the beat's pulse of BURST. S19: from `from` to `to` as the lamps go down (LAMPS_DOWN),
+ * times the breath (BREATH). S20: `base` times the breath.
+ */
+export const GLOW = {
+  S03: { base: 1, more: 0.35 },
+  S05: { base: 1, more: 0.2 },
+  S09: { base: 1, more: 0.3 },
+  S10: { base: 1, more: 0.35 },
+  S11: { base: 1, drop: 0.45, pulse: 0.4 },
+  S12: { base: 1.05, more: 0.15 },
+  S13: { base: 1, more: 0.1 },
+  S14: { base: 1, more: 0.2 },
+  S17: { base: 1.05, more: 0.2 },
+  S19: { from: 1, to: 1.06 },
+  S20: { base: 1.06 },
+} as const;
+
 /** How far and how fast the draft takes its room lamps down in S19 (film.js, `st.lamp`): by `depth` over `seconds`. */
 export const LAMPS_DOWN = { depth: 0.97, seconds: 1.3 } as const;
 
@@ -574,6 +609,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     cardSeconds: 0,
     lightClock: 0,
     roomLight: { shafts: 1, spill: 1 },
+    treeLight: { glow: 1 },
     fx: { burst: 0, burstTurn: 0, star: 0, starBurst: 0, starTurn: 0, pops: 0, pop: 0, wipe: 0, wipeAt: 0, wheel: [0, 0, 0], beamFlare: 0, wheelFlare: 0, foil: 0, foilMacro: 0, fire: 0, glints: 0, dust: 0, sweep: 0, sweepAt: 0, head: null, headAt: 0, leak: 0, leakAt: [0, 0], leakRadius: 0, leakColour: [0, 0, 0], streak: 0, streakLength: 0, streakThick: 0, ballGlint: 0, ballGlintRadius: 0, bulbStar: 0, bulbStarRadius: 0, bulbStarColour: [0, 0, 0], stove: 0, snowLevel: 0, snowBurst: 0, snowRate: 0 },
   };
   const bare = (): void => { look.strands = []; look.ornaments = 0; look.garland = false; look.topper = false; look.base = false; };
@@ -900,29 +936,43 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       /** S13 and S14: which of the four themes or trees, one a second. */
       const part = Math.min(3, Math.floor(local));
       let spill: number | null = null;
+      /** The shot's own pulse, what `more` multiplies (the draft's k61, kk, bk, s2, pk; in S11 its d0, the drop). */
+      let pulse = 0;
       switch (shot.code) {
-        case 'S03': spill = P.S03.base + P.S03.more * since(barBeat(P.S03.bar, 1), P.S03.rate); break;
-        case 'S05': spill = P.S05.base + P.S05.more * exact.exp(-(local - Math.min(3, Math.floor(local / P.S05.every)) * P.S05.every) * P.S05.rate); break;
+        case 'S03': pulse = since(barBeat(P.S03.bar, 1), P.S03.rate); spill = P.S03.base + P.S03.more * pulse; break;
+        case 'S05': pulse = exact.exp(-(local - Math.min(3, Math.floor(local / P.S05.every)) * P.S05.every) * P.S05.rate); spill = P.S05.base + P.S05.more * pulse; break;
         case 'S07': {
           const start = shot.startFrame / fps;
           const fast = barBeat(P.S07.fastBar, 1);
           const last = now < fast ? start + Math.floor((now - start) / P.S07.every) * P.S07.every : fast + Math.floor((now - fast) / P.S07.everyFast) * P.S07.everyFast;
-          spill = P.S07.base + P.S07.more * exact.exp(-(now - last) * (now < fast ? P.S07.rate : P.S07.rateFast));
+          pulse = exact.exp(-(now - last) * (now < fast ? P.S07.rate : P.S07.rateFast));
+          spill = P.S07.base + P.S07.more * pulse;
           break;
         }
-        case 'S08': spill = P.S08.base + P.S08.more * (hitAt(0, P.S08.rate) + hitAt(P.S08.second, P.S08.rate)); break;
-        case 'S09': { const lit = now - barBeat(P.S09.bar, P.S09.beat); spill = P.S09.base + P.S09.more * (lit < 0 ? 0 : exact.exp(-lit * P.S09.rate)); break; }
-        case 'S10': { const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds); spill = P.S10.base + P.S10.more * rise * rise; break; }
-        case 'S11': spill = P.S11.base + P.S11.drop * exact.exp(-local * P.S11.dropRate) + P.S11.pulse * beatPulse; break;
-        case 'S12': spill = P.S12.base + P.S12.more * exact.exp(-((local / beat + 1e-6) % 1) * beat * P.S12.rate); break;
-        case 'S13': spill = P.S13.base + P.S13.more * exact.exp(-(local - part) * P.S13.rate); break;
-        case 'S14': { const into = local - part; spill = P.S14.base + P.S14.more * (part > 0 && part < 3 && into >= P.S14.after - 1e-9 ? exact.exp(-(into - P.S14.after) * P.S14.rate) : 0); break; }
-        case 'S17': spill = P.S17.base + P.S17.more * hitAt(P.S17.after, P.S17.rate); break;
+        case 'S08': pulse = hitAt(0, P.S08.rate) + hitAt(P.S08.second, P.S08.rate); spill = P.S08.base + P.S08.more * pulse; break;
+        case 'S09': { const lit = now - barBeat(P.S09.bar, P.S09.beat); pulse = lit < 0 ? 0 : exact.exp(-lit * P.S09.rate); spill = P.S09.base + P.S09.more * pulse; break; }
+        case 'S10': { const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds); pulse = rise * rise; spill = P.S10.base + P.S10.more * pulse; break; }
+        case 'S11': pulse = exact.exp(-local * P.S11.dropRate); spill = P.S11.base + P.S11.drop * pulse + P.S11.pulse * beatPulse; break;
+        case 'S12': pulse = exact.exp(-((local / beat + 1e-6) % 1) * beat * P.S12.rate); spill = P.S12.base + P.S12.more * pulse; break;
+        case 'S13': pulse = exact.exp(-(local - part) * P.S13.rate); spill = P.S13.base + P.S13.more * pulse; break;
+        case 'S14': { const into = local - part; pulse = part > 0 && part < 3 && into >= P.S14.after - 1e-9 ? exact.exp(-(into - P.S14.after) * P.S14.rate) : 0; spill = P.S14.base + P.S14.more * pulse; break; }
+        case 'S17': pulse = hitAt(P.S17.after, P.S17.rate); spill = P.S17.base + P.S17.more * pulse; break;
         case 'S19': spill = (P.S19.from + (P.S19.to - P.S19.from) * lampsDown) * breath; break;
         case 'S20': spill = P.S20.base * breath; break;
         default: break;
       }
       if (spill !== null) look.roomLight.spill = spill;
+      /** A value of the tree's own light by its table: the draft's sum for the shot, or null where the draft leaves it be. */
+      const ofTree = (table: Record<string, { base?: number; more?: number; drop?: number; pulse?: number; from?: number; to?: number }>): number | null => {
+        const row = table[shot.code];
+        if (!row) return null;
+        if (shot.code === 'S19') return (row.from! + (row.to! - row.from!) * lampsDown) * breath;
+        if (shot.code === 'S20') return row.base! * breath;
+        if (shot.code === 'S11') return row.base! + row.drop! * pulse + row.pulse! * beatPulse;
+        return row.more === undefined ? row.base! : row.base! + row.more * pulse;
+      };
+      // The glow the bulbs lay on the tree about them (GLOW).
+      look.treeLight.glow = ofTree(GLOW) ?? 1;
     }
     // The glints on the ornaments (GLINTS).
     const glints = (GLINTS.by as Record<string, number>)[shot.code];
@@ -936,6 +986,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       const photo = shotLook(timeline, s20, look.heldAt - s20.startFrame / fps, config, look.heldAt);
       look.fx = photo.fx;
       look.roomLight = photo.roomLight;
+      look.treeLight = photo.treeLight;
     }
   }
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
