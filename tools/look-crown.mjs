@@ -41,6 +41,9 @@
 //          fifth and over the whole crown; and for ours, when the parts of the light are drawn (npm run look:views --
 //          --only terms, then look:compare -- --only terms, and no --file), each part's own light in the lit places
 //          by channel and the lit places' hue with one part taken out at a time.
+//          grain: with it, how broad the lit patches draw (a place's breadth is the widest disc that covers it and
+//          lies wholly in its patch), how many lit patches a fifth holds and how large, and how broad the crown
+//          draws against the paper in the two top fifths, where single shoots stand free. In px of the picture read.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -214,6 +217,135 @@ if (process.argv.includes('--tops')) {
             const hueOf = (v) => hue(v.map(enc)).toFixed(1);
             out.push(`tops ours the lit places' hue with one part taken out: none ${hueOf(whole)} deg; ${names.map((t) => `${t} ${hueOf(whole.map((q, c) => q - own(t)[c]))}`).join('; ')}`);
           }
+        }
+        // The grain: how broad a lit patch and a shoot draw. A place's breadth is the widest round disc that
+        // covers it and lies wholly in its patch (the patch opened by discs of growing size), so a thin finger
+        // reads its own breadth however long it is. Told for the lit places by fifths, and for the crown against
+        // the paper in the two top fifths, where shoots stand free. A patch is lit places that touch.
+        {
+          const w = x1 - x0;
+          const far = 1e12;
+          const line = (f, n, to) => {
+            const v = new Int32Array(n);
+            const z = new Float64Array(n + 1);
+            let k = 0;
+            z[0] = -far; z[1] = far;
+            for (let q = 1; q < n; q += 1) {
+              let cut = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+              while (cut <= z[k]) { k -= 1; cut = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+              k += 1; v[k] = q; z[k] = cut; z[k + 1] = far;
+            }
+            k = 0;
+            for (let q = 0; q < n; q += 1) { while (z[k + 1] < q) k += 1; to[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+          };
+          // The squared distance from every place to the nearest place that is off the mask.
+          const away = (mask) => {
+            const d = new Float64Array(w * H);
+            const f = new Float64Array(Math.max(w, H));
+            const to = new Float64Array(Math.max(w, H));
+            for (let x = 0; x < w; x += 1) {
+              for (let y = 0; y < H; y += 1) f[y] = mask[y * w + x] ? far : 0;
+              line(f, H, to);
+              for (let y = 0; y < H; y += 1) d[y * w + x] = to[y];
+            }
+            for (let y = 0; y < H; y += 1) {
+              for (let x = 0; x < w; x += 1) f[x] = d[y * w + x];
+              line(f, w, to);
+              for (let x = 0; x < w; x += 1) d[y * w + x] = to[x];
+            }
+            return d;
+          };
+          const most = 14;
+          const breadth = (mask) => {
+            const b = new Uint8Array(w * H);
+            for (let i = 0; i < w * H; i += 1) if (mask[i]) b[i] = 1;
+            const d = away(mask);
+            for (let r = 1; r <= most; r += 1) {
+              const not = new Uint8Array(w * H);
+              let any = false;
+              for (let i = 0; i < w * H; i += 1) { if (d[i] > r * r) any = true; else not[i] = 1; }
+              if (!any) break;
+              const e = away(not);
+              for (let i = 0; i < w * H; i += 1) if (mask[i] && e[i] <= r * r) b[i] = 2 * r + 1;
+            }
+            return b;
+          };
+          const litMask = new Uint8Array(w * H);
+          const crownMask = new Uint8Array(w * H);
+          for (let y = top; y <= bottom; y += 1) for (let x = x0; x < x1; x += 1) {
+            if (crown(x, y)) crownMask[y * w + x - x0] = 1;
+            if (x >= left[y] && x <= right[y] && Y(x, y) > litOver) litMask[y * w + x - x0] = 1;
+          }
+          const litBroad = breadth(litMask);
+          const crownBroad = breadth(crownMask);
+          // The patches: lit places that touch, each counted in the fifth its highest place stands in.
+          const seen = new Uint8Array(w * H);
+          const patches = [[], [], [], [], []];
+          const stack = [];
+          for (let i = 0; i < w * H; i += 1) {
+            if (!litMask[i] || seen[i]) continue;
+            let area = 0;
+            seen[i] = 1; stack.push(i);
+            while (stack.length) {
+              const j = stack.pop();
+              area += 1;
+              const jx = j % w;
+              const jy = (j - jx) / w;
+              for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+                const nx = jx + dx;
+                const ny = jy + dy;
+                if (nx < 0 || nx >= w || ny < 0 || ny >= H) continue;
+                const n = ny * w + nx;
+                if (litMask[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+              }
+            }
+            const iy = (i - (i % w)) / w;
+            patches[Math.min(4, Math.max(0, Math.floor(((iy - top) * 5) / Math.max(1, h))))].push(area);
+          }
+          const at = (list, q) => (list.length ? list[Math.min(list.length - 1, Math.floor(list.length * q))] : 0);
+          const fifth = (f, mask, broad) => {
+            const ya = Math.round(top + (h * f) / 5);
+            const yb = Math.round(top + (h * (f + 1)) / 5);
+            const v = [];
+            for (let y = ya; y < yb; y += 1) for (let x = 0; x < w; x += 1) if (mask[y * w + x]) v.push(broad[y * w + x]);
+            v.sort((p, q) => p - q);
+            return v;
+          };
+          const five = [0, 1, 2, 3, 4];
+          const lits = five.map((f) => fifth(f, litMask, litBroad));
+          const share = (v, n) => (v.length ? ((v.filter((q) => q >= n).length / v.length) * 100).toFixed(0) : '0');
+          out.push(`grain ${name} lit places, how broad the patch they lie in draws, in px of this picture (the crown is ${h} px high), by fifths from the top: at the middle ${lits.map((v) => at(v, 0.5)).join(' ')}; at three quarters ${lits.map((v) => at(v, 0.75)).join(' ')}; percent of the lit in patches 9 px broad or more ${lits.map((v) => share(v, 9)).join(' ')}; 15 px or more ${lits.map((v) => share(v, 15)).join(' ')}`);
+          out.push(`grain ${name} lit patches by fifths from the top: how many ${patches.map((v) => v.length).join(' ')}; places in the middle patch ${patches.map((v) => at([...v].sort((p, q) => p - q), 0.5)).join(' ')}; places in the patch the middle lit place lies in ${patches.map((v) => { const s = [...v].sort((p, q) => p - q); const all = s.reduce((p, q) => p + q, 0); let run = 0; for (const q of s) { run += q; if (run >= all / 2) return q; } return 0; }).join(' ')}`);
+          // Along the rows: how long a run of lit places is, how long the run between two lit runs, and how much of
+          // what lies between is dark (under 30): the dark left between one lit shoot and the next.
+          const runs = five.map((f) => {
+            const ya = Math.round(top + (h * f) / 5);
+            const yb = Math.round(top + (h * (f + 1)) / 5);
+            const on = [];
+            const off = [];
+            let between = 0;
+            let dark = 0;
+            for (let y = ya; y < yb; y += 1) {
+              let run = 0;
+              let gap = -1;
+              let gapDark = 0;
+              for (let x = left[y]; x <= right[y]; x += 1) {
+                if (litMask[y * w + x - x0]) {
+                  if (gap > 0) { off.push(gap); between += gap; dark += gapDark; }
+                  gap = 0; gapDark = 0; run += 1;
+                } else {
+                  if (run > 0) { on.push(run); run = 0; }
+                  if (gap >= 0) { gap += 1; if (Y(x, y) < 30) gapDark += 1; }
+                }
+              }
+              if (run > 0) on.push(run);
+            }
+            on.sort((p, q) => p - q); off.sort((p, q) => p - q);
+            return { on: at(on, 0.5), onTop: at(on, 0.9), off: at(off, 0.5), dark: ((dark / Math.max(1, between)) * 100).toFixed(0) };
+          });
+          out.push(`grain ${name} along the rows, by fifths from the top: a lit run at the middle ${runs.map((r) => r.on).join(' ')} px, at nine tenths ${runs.map((r) => r.onTop).join(' ')} px; the run between two lit runs at the middle ${runs.map((r) => r.off).join(' ')} px; of the places between lit runs, dark ${runs.map((r) => r.dark).join(' ')} percent`);
+          const crowns = [0, 1].map((f) => fifth(f, crownMask, crownBroad));
+          out.push(`grain ${name} the crown against the paper, how broad it draws where a place stands, in px: top fifth at a quarter, the middle, three quarters ${[0.25, 0.5, 0.75].map((q) => at(crowns[0], q)).join(' ')}; second fifth ${[0.25, 0.5, 0.75].map((q) => at(crowns[1], q)).join(' ')} (${2 * most + 1} is the most this read tells)`);
         }
       }
       const two = (list) => list.map((q) => q.toFixed(2)).join(', ');

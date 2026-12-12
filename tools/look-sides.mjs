@@ -17,6 +17,8 @@
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
 // --star tells how much of a star on the leader's tip is seen from a low place beside the tree, by the shoots:
 // npm run look:sides -- --star --feet 7.5 [--from 1.86,0.2]
+// --tufts tells how the shoots stand together by fifths of the height: their length, rise, nearest neighbour and
+// how many lie within a year's growth of one another: npm run look:sides -- --tufts [--feet 7.5]
 // --drawn counts the same share off pictures, so a needle hidden behind another is not counted: the views of
 // npm run look:views -- --only faces draw the upper face red and the banded face blue with no lamp, and this reads
 // them. Each place counts by its blue over its red and blue; the edge of a needle against the ground counts by
@@ -143,6 +145,56 @@ await withModules(async (load) => {
       const t = growTree('fraser', ft, config.seed);
       console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
     }
+    return;
+  }
+  // --tufts tells how the shoots stand together, by fifths of the tree's height from the top down, with no picture:
+  // how many shoots, a shoot's length and its rise off level at the middle, the share that stand within 30 degrees
+  // of upright, how far the nearest other shoot's middle lies from a shoot's middle, and how many other shoots
+  // have their middle within one year's growth of it (the shoots of one tuft). A shoot's breadth with its needles
+  // is told beside them: twice a needle's length times the sine of its lean. npm run look:sides -- --tufts [--feet 7.5]
+  if (process.argv.includes('--tufts')) {
+    const tree = growTree('fraser', feet, config.seed);
+    const twigs = drawnTwigs(tree);
+    const n = twigs.length / TWIG_FLOATS;
+    const F = lookSettings.fraser;
+    const year = F.limbForks.year;
+    const mids = [];
+    for (let i = 0; i < n; i += 1) {
+      const t = twigs.subarray(i * TWIG_FLOATS, (i + 1) * TWIG_FLOATS);
+      mids.push([t[0] + t[3] * t[6] * 0.5, t[1] + t[4] * t[6] * 0.5, t[2] + t[5] * t[6] * 0.5, t[6], (Math.asin(Math.max(-1, Math.min(1, t[4]))) * 180) / Math.PI]);
+    }
+    const cell = year;
+    const key = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+    const grid = new Map();
+    mids.forEach((m, i) => { const k = key(m[0], m[1], m[2]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+    let low = Infinity;
+    let high = -Infinity;
+    for (const m of mids) { if (m[1] < low) low = m[1]; if (m[1] > high) high = m[1]; }
+    const bands = Array.from({ length: 5 }, () => ({ len: [], rise: [], near: [], many: [], upright: 0 }));
+    mids.forEach((m, i) => {
+      const b = bands[Math.min(4, Math.floor(((high - m[1]) / Math.max(1e-9, high - low)) * 5))];
+      let near = Infinity;
+      let many = 0;
+      // Two cells each way hold every middle within two years' growth; a nearest farther off is told as that.
+      for (let dx = -2; dx <= 2; dx += 1) for (let dy = -2; dy <= 2; dy += 1) for (let dz = -2; dz <= 2; dz += 1) {
+        const list = grid.get(key(m[0] + dx * cell, m[1] + dy * cell, m[2] + dz * cell));
+        if (!list) continue;
+        for (const j of list) {
+          if (j === i) continue;
+          const o = mids[j];
+          const d = Math.hypot(o[0] - m[0], o[1] - m[1], o[2] - m[2]);
+          if (d < near) near = d;
+          if (d <= year) many += 1;
+        }
+      }
+      b.len.push(m[3]); b.rise.push(m[4]); b.near.push(Math.min(near, 2 * year)); b.many.push(many);
+      if (m[4] > 60) b.upright += 1;
+    });
+    const mid = (v) => { const s = [...v].sort((p, q) => p - q); return s.length ? s[s.length >> 1] : 0; };
+    const lean = Array.isArray(F.sweep) ? F.sweep : null;
+    const length = (F.needleLength[0] + F.needleLength[1]) / 2;
+    console.log(`tufts ${feet} ft: ${n} shoots; a year's growth ${(year * 1000).toFixed(0)} mm; a needle ${(length * 1000).toFixed(1)} mm long${lean ? `, leaning ${lean.join(' and ')} degrees off its shoot at the shoot's base and tip, so a shoot with its needles is ${(2 * length * Math.sin((lean[0] * Math.PI) / 180) * 1000).toFixed(0)} and ${(2 * length * Math.sin((lean[1] * Math.PI) / 180) * 1000).toFixed(0)} mm broad there` : `, so a shoot with its needles is at most ${(2 * length * 1000).toFixed(0)} mm broad`}`);
+    bands.forEach((b, i) => console.log(`tufts ${feet} ft fifth ${i + 1}${i === 0 ? ' (top)' : i === 4 ? ' (foot)' : ''}: ${b.len.length} shoots; length at the middle ${(mid(b.len) * 1000).toFixed(0)} mm; rise off level at the middle ${mid(b.rise).toFixed(0)} deg, within 30 deg of upright ${((b.upright / Math.max(1, b.len.length)) * 100).toFixed(0)} percent; the nearest other shoot's middle ${(mid(b.near) * 1000).toFixed(0)} mm off at the middle; other shoots within a year's growth of a shoot's middle: ${mid(b.many)} at the middle`));
     return;
   }
   // --star tells how much of a star seated on the leader's tip is seen from a low place beside the tree, off the
