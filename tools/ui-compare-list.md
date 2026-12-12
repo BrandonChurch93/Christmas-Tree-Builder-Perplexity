@@ -578,13 +578,26 @@ For Phase 4, with the finished interface:
    real rooms at the five sizes.
 3. DONE in Phase 4 (c), Dec 12, 10:25 AM MT. A seen hint for the tree's keys. While the
    picture has the keyboard's focus and a key was the last thing done on it (or the focus
-   came to it by Tab), the hint at the foot of the picture reads "Arrow keys choose a
-   branch, Enter hangs", "Arrow keys choose a branch, Enter selects" or "Arrow keys carry
-   it, Enter drops it", with a sign of four arrow heads. A press of the mouse or a finger
+   came to it by Tab), the hint at the foot of the picture reads "Arrow keys choose,
+   Enter hangs", "Arrow keys choose, Enter selects" or "Arrow keys carry it, Enter drops
+   it", with a sign of four arrow heads. A press of the mouse or a finger
    on the picture, or the focus leaving it, gives the hint back to the pointer's words. The
    long description is still said once at the focus and is still not drawn. Check line:
    `node tools/ui-check.mjs --keys`, 21 readings where there were 17; on the build before
    the change the four new ones fail (17 of 21, exit 1, 10:24 AM MT), with it 21 of 21.
+   MENDED Dec 12, 11:31 AM MT, ruled way 1 at every size. The first words were longer
+   ("Arrow keys choose a branch, Enter hangs" and "... Enter selects") and at the wide
+   tablet's size, 1194 by 834, stood 8 px and 14 px over the pill of the counts; the
+   pointer's four lines and the carry line were clear. Check line:
+   `node tools/ui-check.mjs --hint [size]`, which reads all seven lines of the hint and
+   asks 16 px or more to the counts, the panel and every pill in the hint's band, and no
+   line over the counts at their widest (160 ornaments and 800 lights at most, from
+   `config/showcase.json`). Before the mend at 1194 by 834: 7 of 10, exit 1. With it:
+   "Arrow keys choose, Enter hangs" stands 656 to 1006, 35 px clear of the counts (28 px
+   at their widest); "Arrow keys choose, Enter selects" 650 to 1012, 29 px (22 px); the
+   carry line 644 to 1018, 23 px (16 px), the tightest of the seven. The hint's place is
+   not moved: its middle is 831 in every line. At 1440 by 900 the tightest line is 102 px
+   clear of the counts and at 1920 by 1080 it is 116 px clear (10 of 10 at each).
    NAMED LIMIT, not cured in this pass: the sheet layout does not draw the hint at all, so
    there the keys are said and not shown. The sheet layout holds in every window less than
    1.2 times as wide as it is high: of the five sizes the upright tablet (834 by 1194) and

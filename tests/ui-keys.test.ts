@@ -174,11 +174,12 @@ describe('the picture of the tree as one stop for the keys', () => {
     const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
     // The words are short, name the keys, and differ by what Enter does now.
     const h = copy.added.keysHint;
-    expect(h.hang).toBe('Arrow keys choose a branch, Enter hangs');
-    expect(h.select).toBe('Arrow keys choose a branch, Enter selects');
+    expect(h.hang).toBe('Arrow keys choose, Enter hangs');
+    expect(h.select).toBe('Arrow keys choose, Enter selects');
     expect(h.carry).toBe('Arrow keys carry it, Enter drops it');
     for (const words of Object.values(h)) {
-      expect(words.length).toBeLessThanOrEqual(44);
+      // At 1194 by 834 a line of 39 letters stood 8 px over the pill of the counts and one of 35 stood 23 px clear.
+      expect(words.length).toBeLessThanOrEqual(35);
       expect(words).toMatch(/^Arrow keys .*, Enter /);
       expect(words).not.toMatch(/[.!\u2014]/);
     }

@@ -978,7 +978,7 @@ async function keysSeen(size = 'laptop') {
     const a = await press('ArrowRight');
     check('keys: the first arrow puts a marker on the tree and says where it is', a.x !== null && a.said.length > 0, `at ${a.x}, ${a.y}: ${a.said}`);
     // Phase 4, item c: a seen hint for the keys. With a key pressed on the picture the hint is the keys'.
-    const HINT = { hang: 'Arrow keys choose a branch, Enter hangs', carry: 'Arrow keys carry it, Enter drops it', pointer: 'Click a branch to hang' };
+    const HINT = { hang: 'Arrow keys choose, Enter hangs', carry: 'Arrow keys carry it, Enter drops it', pointer: 'Click a branch to hang' };
     check('keys: after the first key on the picture the hint is the keys\', drawn clear of the panel and the bars', a.hintKeys && a.hint === HINT.hang && a.hintSeen.startsWith('clear'), `before any key "${start.hint}", ${start.hintSeen}; after the first arrow "${a.hint}", ${a.hintSeen}`);
     // The keyboard is never held on the tree. First of three states: the marker on a hang point.
     const out1 = await press('Tab');
@@ -1615,8 +1615,11 @@ if (process.argv.includes('--busy')) {
 }
 
 // node tools/ui-check.mjs --hint [size] runs only this: every line the hint can read with a mouse and with keys, each
-// with its place and the place of the pill of the counts at the lower left, in px. A line that reaches the pill fails.
-// With no size it reads at the laptop's 1440 by 900.
+// with its place and its gap, in px, to what stands in its band: the panel at its left and every pill of the lower
+// bars (the counts at the left, zoom at the right where it is drawn). A line with a gap under 16 px fails. Then the
+// counts pill is read again with the widest counts the page can show, from config/showcase.json (the most ornaments,
+// the most lights), and a line that would be over it then fails too. With no size it reads at the laptop's 1440 by 900.
+const HINT_CLEAR_PX = 16;
 async function hintSeen(size = 'laptop') {
   const [width, height] = SIZES[size];
   const name = `the hint at ${width} by ${height}`;
@@ -1642,8 +1645,10 @@ async function hintSeen(size = 'laptop') {
           keys: h?.hasAttribute('data-keys') ?? false,
           hint: h && getComputedStyle(h).display !== 'none' ? box(h) : null,
           pill: box(document.getElementById('stats')),
-          counts: (document.getElementById('stats')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          counts: [...document.querySelectorAll('#stats b')].map((b) => b.textContent).join(' and '),
           panel: box(document.getElementById('panel')),
+          // Every pill of the lower bars but the counts, as drawn now.
+          others: [...document.querySelectorAll('#hud-bl .pill, #hud-br .pill')].filter((e) => e.id !== 'stats').map((e) => ({ name: e.className.replace('pill', '').trim() || 'pill', ...(box(e) ?? {}) })).filter((e) => e.l !== undefined),
           said: document.getElementById('say')?.textContent ?? '',
           ring: ring ? { x: Math.round(ring.left + ring.width / 2), y: Math.round(ring.top + ring.height / 2) } : null,
         };
@@ -1690,15 +1695,48 @@ async function hintSeen(size = 'laptop') {
     await read('the pointer, Duplicate waiting');
     await page.click('#marker [data-a="sel-copy"]');
 
-    const gap = (l) => (l.hint && l.pill && l.hint.b > l.pill.t && l.hint.t < l.pill.b ? l.hint.l - l.pill.r : null);
+    // The counts pill with the widest counts the page can show: every count from none to the most ornaments and to
+    // the most lights is drawn in the pill's own type and the widest of each is left standing while the pill is read.
+    const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+    const most = { ornaments: config.catalogue.ornamentMax, lights: Math.max(config.catalogue.lightAmount.max, config.catalogue.candleAmount.max) };
+    const widest = await page.evaluate((top) => {
+      const [o, l] = document.querySelectorAll('#stats b');
+      const was = [o.textContent, l.textContent];
+      const wide = (b, to) => {
+        let best = '0';
+        let w = 0;
+        for (let n = 0; n <= to; n += 1) {
+          b.textContent = String(n);
+          const x = b.getBoundingClientRect().width;
+          if (x > w) [best, w] = [String(n), x];
+        }
+        b.textContent = best;
+        return best;
+      };
+      const shown = [wide(o, top.ornaments), wide(l, top.lights)];
+      const r = document.getElementById('stats').getBoundingClientRect();
+      o.textContent = was[0];
+      l.textContent = was[1];
+      return { shown, right: Math.round(r.right) };
+    }, most);
+
+    // The gap from the hint to one thing in its band: across, where the two share a height; none where they do not.
+    const gapTo = (h, e) => (h.b > e.t && h.t < e.b ? (e.r <= (h.l + h.r) / 2 ? h.l - e.r : e.l - h.r) : null);
+    const clear = (g) => (g === null ? 'not in one band' : g > 0 ? `${g} px clear` : `over it by ${-g} px`);
     for (const l of lines) {
-      const g = gap(l);
+      if (!l.hint || !l.pill || !l.panel) {
+        check(`${name}: ${l.what}: the line stands ${HINT_CLEAR_PX} px or more clear of the counts, the panel and every pill in its band`, false, `"${l.words}": ${!l.hint ? 'the hint is not drawn' : !l.pill ? 'the counts are not drawn' : 'no panel'}`);
+        continue;
+      }
+      const counts = gapTo(l.hint, l.pill);
+      const panel = l.hint.l - l.panel.r;
+      const others = l.others.map((e) => ({ name: e.name, gap: gapTo(l.hint, e) }));
+      const atMost = gapTo(l.hint, { ...l.pill, r: widest.right });
+      const least = Math.min(...[counts, panel, width - l.hint.r, ...others.map((e) => e.gap)].filter((g) => g !== null));
       check(
-        `${name}: ${l.what}: the line stands clear of the pill of the counts`,
-        !!l.hint && !!l.pill && (g === null || g > 0) && l.hint.l >= (l.panel?.r ?? 0) && l.hint.r <= width,
-        !l.hint
-          ? `"${l.words}": not drawn`
-          : `"${l.words}"${l.keys ? ' (the keys\')' : ''}: the hint ${l.hint.l} to ${l.hint.r} across, ${l.hint.t} to ${l.hint.b} down; the counts ${l.pill ? `${l.pill.l} to ${l.pill.r} across, ${l.pill.t} to ${l.pill.b} down ("${l.counts}")` : 'not drawn'}; ${g === null ? 'not in one band' : g > 0 ? `a gap of ${g} px` : `over it by ${-g} px`}; the panel ends at ${l.panel?.r ?? 'none'}`,
+        `${name}: ${l.what}: the line stands ${HINT_CLEAR_PX} px or more clear of the counts, the panel and every pill in its band, and is not over the counts at their widest`,
+        least >= HINT_CLEAR_PX && (atMost === null || atMost > 0),
+        `"${l.words}"${l.keys ? ' (the keys\')' : ''}: the hint ${l.hint.l} to ${l.hint.r}; the counts ${l.pill.l} to ${l.pill.r} (${l.counts}), ${clear(counts)}; the panel ends at ${l.panel.r}, ${panel} px clear${others.map((e) => `; the ${e.name} pill ${clear(e.gap)}`).join('')}; the window's edge ${width - l.hint.r} px clear; with the widest counts (${widest.shown.join(' and ')}, of ${most.ornaments} and ${most.lights} at most) the counts end at ${widest.right}, ${clear(atMost)}`,
       );
     }
     const words = lines.map((l) => l.words);
