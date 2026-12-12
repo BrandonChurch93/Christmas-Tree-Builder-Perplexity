@@ -85,7 +85,7 @@ describe('the preloader that stands in index.html', () => {
     expect(css).toMatch(/#loader\{[^}]*display:none/);
     expect(css).toContain('#app[data-state="loading"] #loader{display:grid}');
     expect(first.indexOf("app.dataset.state = 'loading';")).toBeGreaterThan(first.indexOf('lay();'));
-    expect(first.indexOf("app.dataset.state = 'loading';")).toBeGreaterThan(first.indexOf("app.dataset.title = 'waits';"));
+    expect(first.indexOf("app.dataset.state = 'loading';")).toBeGreaterThan(first.indexOf("app.dataset.words = 'wait';"));
     expect(loaderHtml()).toContain(`<span id="pct">0</span>`);
     expect(loaderHtml()).toContain(`id="status">${copy.loader.stages[0].text}</p>`);
     expect(loaderHtml()).toContain(`<h1>${copy.loader.heading}</h1>`);
@@ -140,36 +140,50 @@ describe('the preloader that stands in index.html', () => {
     }
   });
 
-  it('keeps its title out of sight until its own face is in, and lets it show when the face cannot be had', async () => {
-    expect(css).toContain('#app[data-title="waits"] #loader h1{visibility:hidden}');
+  it('keeps every word out of sight until its four faces have settled, then shows all at once, a failed face among them', async () => {
+    // Every piece of the standing form that holds a word, and no other, is hidden while the words wait.
+    expect(css).toContain('#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.tip){visibility:hidden}');
+    const worded = [...stoodHtml().split('<template')[0]!.matchAll(/<(p|h1) class="([a-z]+)"|<(h1)>/g)].map((m) => m[2] ?? m[3]);
+    expect(worded).toEqual(['ov', 'h1', 'pct', 'st', 'tip']);
+    // The four faces those words are set in (src/ui/ui.css).
     expect(css).toMatch(/\.ld h1\{font-family:var\(--font-display\);font-weight:300;/);
-    for (const end of ['in', 'failed'] as const) {
+    expect(css).toMatch(/\.ld \.pct\{font-size:2rem;font-weight:300;/);
+    expect(css).toMatch(/\.ld \.ov\{font-size:\.75rem;font-weight:500;/);
+    expect(css).toMatch(/\.ld \.st\{[^}]*font-weight:500;/);
+    expect(css).not.toMatch(/#loader \.tip\{[^}]*font-weight/);
+    const four = [`300 1em '${DISPLAY_FAMILY}'`, `300 1em '${UI_FAMILY}'`, `500 1em '${UI_FAMILY}'`, `400 1em '${UI_FAMILY}'`];
+    // Each order of ending: all in, all failed, and one failed first among three that come.
+    for (const ends of [['in', 'in', 'in', 'in'], ['failed', 'failed', 'failed', 'failed'], ['failed', 'in', 'in', 'in'], ['in', 'in', 'in', 'failed']] as const) {
       const asked: string[] = [];
-      let settle: () => void = () => undefined;
+      const settle: (() => void)[] = [];
       const fonts = {
         load: (font: string) => {
+          const end = ends[asked.length];
           asked.push(font);
           return new Promise<unknown>((ok, no) => {
-            settle = end === 'in' ? () => ok([]) : () => no(new Error('no face'));
+            settle.push(end === 'in' ? () => ok([]) : () => no(new Error('no face')));
           });
         },
       };
       const got = run('', 390, 844, fonts);
-      expect(asked).toEqual([`300 1em '${DISPLAY_FAMILY}'`]);
-      expect(got.app.dataset.title).toBe('waits');
-      settle();
-      await new Promise((ok) => setTimeout(ok, 0));
-      expect([end, got.app.dataset.title]).toEqual([end, undefined]);
+      expect(asked).toEqual(four);
+      expect(got.app.dataset.words).toBe('wait');
+      for (let i = 0; i < 4; i += 1) {
+        // Still waiting until the last of the four has come or failed: no word shows while another may change its face.
+        expect([ends.join(' '), i, got.app.dataset.words]).toEqual([ends.join(' '), i, 'wait']);
+        settle[i]!();
+        await new Promise((ok) => setTimeout(ok, 0));
+      }
+      expect([ends.join(' '), got.app.dataset.words]).toEqual([ends.join(' '), undefined]);
     }
-    // A browser without the fonts' own promise draws the title at once.
-    expect(run('', 390, 844).app.dataset.title).toBeUndefined();
+    // A browser without the fonts' own promise draws the words at once.
+    expect(run('', 390, 844).app.dataset.words).toBeUndefined();
   });
 
-  it('asks in the head for the title\'s face and the number\'s, and for no other', () => {
-    expect(css).toMatch(/\.ld \.pct\{font-size:2rem;font-weight:300;/);
+  it('asks in the head for the four faces the standing words are set in, and for no other', () => {
     const asked = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin \/>/g)].map((m) => m[1]);
-    expect(asked).toEqual([`./fonts/${DISPLAY_FAMILY}-300.woff2`, `./fonts/${UI_FAMILY}-300.woff2`]);
-    expect(html.match(/rel="preload"/g)?.length).toBe(2);
+    expect(asked).toEqual([`./fonts/${DISPLAY_FAMILY}-300.woff2`, `./fonts/${UI_FAMILY}-300.woff2`, `./fonts/${UI_FAMILY}-500.woff2`, `./fonts/${UI_FAMILY}-400.woff2`]);
+    expect(html.match(/rel="preload"/g)?.length).toBe(4);
     const faces = text('public/fonts/fonts.css');
     for (const href of asked) expect(faces).toContain(`url('./${href.slice('./fonts/'.length)}')`);
     // Asked for before the style sheets, so they come beside the script.

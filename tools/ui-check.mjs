@@ -1729,6 +1729,8 @@ const STOOD_APART_PX = 0.05;
 // How long the standing preloader is waited for with the script held at the door. It is in the page's own bytes, so it is
 // there at the first paint or not at all; a short wait keeps a red reading inside one hold of the browser.
 const STOOD_WAIT_MS = 6000;
+// How long each face is held back in this check, so that the frames before the faces are in can be read.
+const STOOD_FACE_HOLD_MS = 500;
 async function stoodSeen(names) {
   const n2 = (v) => v.toFixed(2);
   const { chromium } = await import('playwright');
@@ -1746,6 +1748,8 @@ async function stoodSeen(names) {
     let letIn;
     const door = new Promise((ok) => { letIn = ok; });
     await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => { await door; await route.continue(); });
+    // The faces are held a while, so frames are drawn before they are in: the ground and the strand, and no word.
+    await page.route(/\.woff2$/, async (route) => { await new Promise((ok) => setTimeout(ok, STOOD_FACE_HOLD_MS)); await route.continue(); });
     await page.addInitScript(() => {
       const frames = [];
       window.__STOOD = frames;
@@ -1758,6 +1762,9 @@ async function stoodSeen(names) {
           loader: !!l && getComputedStyle(l).display !== 'none',
           mounted: !!document.querySelector('#app > #panel'),
           title: h1 && getComputedStyle(h1).visibility === 'visible' ? box(h1) : null,
+          // Every piece that holds a word: its size where it is drawn, null where it is not.
+          words: l ? Object.fromEntries(['.ov', 'h1', '.pct', '.st', '.tip'].map((sel) => { const el = l.querySelector(sel); return [sel, el && getComputedStyle(el).visibility === 'visible' ? `${box(el).split(' ').slice(2).join(' by ')} "${el.textContent}"` : null]; })) : null,
+          four: ["300 1em 'Boska'", "300 1em 'Satoshi'", "500 1em 'Satoshi'", "400 1em 'Satoshi'"].every((face) => document.fonts.check(face)),
           strand: strand ? box(strand) : null,
           pct: l?.querySelector('#pct')?.textContent ?? null,
         });
@@ -1809,7 +1816,7 @@ async function stoodSeen(names) {
       const { page, errors, letIn } = await open(width, height, 'loader=0');
       let before = null;
       try {
-        await page.waitForFunction(() => { const l = document.getElementById('loader'); return !!l && getComputedStyle(l).display !== 'none' && !document.getElementById('app').dataset.title; }, null, { timeout: STOOD_WAIT_MS });
+        await page.waitForFunction(() => { const l = document.getElementById('loader'); return !!l && getComputedStyle(l).display !== 'none' && !document.getElementById('app').dataset.title && !document.getElementById('app').dataset.words; }, null, { timeout: STOOD_WAIT_MS });
         await page.evaluate(() => document.fonts.ready);
         await frames(page, 3);
         before = await page.evaluate(read, true);
@@ -1864,12 +1871,21 @@ async function stoodSeen(names) {
       const from = drawn.findIndex((f) => f.loader);
       const seen = from < 0 ? [] : drawn.slice(from);
       const without = seen.filter((f) => !f.loader).length;
-      const titles = [...new Set(seen.filter((f) => f.title).map((f) => f.title.split(' ').slice(2).join(' by ')))];
       const strands = [...new Set(seen.map((f) => f.strand))];
+      // The words: none drawn before the four faces are in, all five first drawn in one frame, each at one size after.
+      const WORDS = ['.ov', 'h1', '.pct', '.st', '.tip'];
+      const worded = seen.filter((f) => f.words && WORDS.some((w) => f.words[w]));
+      const bare = seen.filter((f) => f.loader && f.words && WORDS.every((w) => !f.words[w])).length;
+      const early = worded.filter((f) => !f.four).length;
+      const part = worded.filter((f) => WORDS.some((w) => !f.words[w])).length;
+      // One size for one text: the number and the line change their words once the interface is mounted, and with them their width.
+      const sizes = WORDS.map((w) => [...new Set(worded.map((f) => f.words[w]).filter(Boolean))]);
+      const textOf = (v) => v.slice(v.indexOf('"'));
+      const moved = WORDS.filter((w, i) => sizes[i].length === 0 || new Set(sizes[i].map(textOf)).size !== sizes[i].length);
       check(
-        `${name}: in every drawn frame from the first the preloader is there, and the title and the strand keep one size`,
-        from >= 0 && without === 0 && titles.length === 1 && strands.length === 1 && seen.some((f) => f.mounted),
-        `${at}: ${seen.length} frames drawn from the first with a preloader (${seen.filter((f) => !f.mounted).length} before the interface was mounted, ${seen.filter((f) => f.mounted).length} after); ${without} without a preloader; the title drawn in ${seen.filter((f) => f.title).length} of them at ${titles.join(' and ') || 'no size'} px; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}`,
+        `${name}: in every drawn frame from the first the preloader is there; the ground and the strand are drawn first, then every word in one frame, none before its four faces are in, and no word (while its text is the same) or the strand changes size after`,
+        from >= 0 && without === 0 && strands.length === 1 && seen.some((f) => f.mounted) && bare > 0 && worded.length > 0 && early === 0 && part === 0 && moved.length === 0,
+        `${at}: ${seen.length} frames drawn from the first with a preloader (${seen.filter((f) => !f.mounted).length} before the interface was mounted, ${seen.filter((f) => f.mounted).length} after); ${without} without a preloader; faces held ${STOOD_FACE_HOLD_MS} ms: ${bare} frames with the ground and the strand and no word, ${worded.length} with words; ${early} with a word and the four faces not in; ${part} with some words and not all; sizes ${WORDS.map((w, i) => `${w} ${sizes[i].join(' and ') || 'never'}`).join(', ')}; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}`,
       );
       check(`${name}: no page error`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? `: ${errors.slice(0, 2).join(' | ').slice(0, 200)}` : ''}`);
       await page.close();
@@ -1977,7 +1993,6 @@ async function slowSeen(names, cases) {
             const shown = !!l && getComputedStyle(l).display !== 'none';
             const h1 = l?.querySelector('h1');
             const strand = l?.querySelector('#strand');
-            const seen = shown && !!h1 && getComputedStyle(h1).visibility === 'visible';
             const now = {
               loader: !l ? 'none' : !shown ? 'not drawn' : l.classList.contains('out') ? 'fading' : 'there',
               gone: !!app && !!app.querySelector('#panel') && !l,
@@ -1987,8 +2002,9 @@ async function slowSeen(names, cases) {
               bulbs: shown ? l.querySelectorAll('.bulb').length : null,
               star: shown ? !!l.querySelector('.star.on') : null,
               status: shown ? (l.querySelector('#status')?.textContent ?? null) : null,
-              title: seen ? box(h1).split(' ').slice(2).join(' by ') : null,
-              titleFace: document.fonts.check("300 1em 'Boska'"),
+              // Every piece that holds a word: its size where it is drawn, null where it is not.
+              words: shown ? Object.fromEntries(['.ov', 'h1', '.pct', '.st', '.tip'].map((sel) => { const el = l.querySelector(sel); return [sel, el && getComputedStyle(el).visibility === 'visible' ? `${box(el).split(' ').slice(2).join(' by ')} "${el.textContent}"` : null]; })) : null,
+              four: ["300 1em 'Boska'", "300 1em 'Satoshi'", "500 1em 'Satoshi'", "400 1em 'Satoshi'"].every((face) => document.fonts.check(face)),
               strand: shown && strand ? box(strand) : null,
               faces: [...document.fonts].filter((f) => f.status === 'loaded').length,
             };
@@ -2033,14 +2049,22 @@ async function slowSeen(names, cases) {
             ? `${at}: ${SLOW_LINE.down} bytes a second down, ${SLOW_LINE.latency} ms; first paint ${ms(res.paint)}; the preloader in a made frame from ${ms(first?.t)}${first && res.paint >= 0 ? ` (${first.t - res.paint} ms from the first paint, limit ${SLOW_STAND_MS})` : ''}; before the mount ${before.length} changes, numbers ${[...new Set(before.map((f) => f.pct))].join(', ') || 'none'}; the script ${onLine ? `${onLine.line} bytes on the line of ${onLine.raw}` : 'not sent'}${script ? `, ${ms(script.start)} to ${ms(script.end)}` : ''}; mounted ${ms(mount?.t)}; gone ${ms(end?.t)}; ${res.frames} frames made`
             : `${at}: the page gave no reading`,
         );
-        const seen = log.filter((f) => f.title !== null);
-        const widths = [...new Set(seen.map((f) => f.title))];
-        const early = seen.filter((f) => !f.titleFace);
+        // Mark 4: every word of the standing form. None is drawn before the four faces have settled; all five are first
+        // drawn in one frame; no word changes its size while its text is the same.
+        const WORDS = ['.ov', 'h1', '.pct', '.st', '.tip'];
+        const textOf = (v) => v.slice(v.indexOf('"'));
+        const there = log.filter((f) => f.words);
+        const worded = there.filter((f) => WORDS.some((w) => f.words[w]));
+        const bare = there.filter((f) => WORDS.every((w) => !f.words[w]));
+        const early = worded.filter((f) => !f.four);
+        const part = worded.filter((f) => WORDS.some((w) => !f.words[w]));
+        const sizes = WORDS.map((w) => [...new Set(worded.map((f) => f.words[w]).filter(Boolean))]);
+        const moved = WORDS.filter((w, i) => sizes[i].length === 0 || new Set(sizes[i].map(textOf)).size !== sizes[i].length);
         const strands = [...new Set(log.filter((f) => f.strand !== null).map((f) => f.strand))];
         check(
-          `${name}, ${packed ? 'packed' : 'not packed'}: the title is seen at one size in every frame and in none before its own face is in; the strand keeps one box`,
-          seen.length > 0 && widths.length === 1 && early.length === 0 && strands.length === 1,
-          `${at}: the title seen from ${ms(seen[0]?.t)} at ${widths.join(' and ') || 'no size'} px; ${early.length} changes with the title seen and its face not in${early.length ? ` (first at ${ms(early[0].t)})` : ''}; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}${strands.length ? ` (${strands[0]})` : ''}`,
+          `${name}, ${packed ? 'packed' : 'not packed'}: every word of the standing form is first drawn in one frame, none before the four faces have settled, and no word changes size while its text is the same; the strand keeps one box`,
+          worded.length > 0 && early.length === 0 && part.length === 0 && moved.length === 0 && strands.length === 1,
+          `${at}: the ground and the strand drawn from ${ms(there[0]?.t)}${bare.length ? ' with no word' : ' (no frame without words)'}; the words from ${ms(worded[0]?.t)}; ${early.length} changes with a word drawn and the four faces not in${early.length ? ` (first at ${ms(early[0].t)})` : ''}; ${part.length} with some words and not all; ${moved.length} words that changed size with the same text${moved.length ? ` (${moved.map((w) => `${w} ${sizes[WORDS.indexOf(w)].join(' and ') || 'never drawn'}`).join(', ')})` : ''}; the title ${sizes[1].join(' and ') || 'never drawn'}; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}${strands.length ? ` (${strands[0]})` : ''}`,
         );
         // Today's marks (src/main.ts): above 0 only once the interface is mounted, 70 only once every face is in. The
         // number never goes back, the bulbs lit are its share of the strand (litBulbs, src/ui/loader.ts), the star is

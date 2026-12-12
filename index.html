@@ -7,9 +7,11 @@
     <link rel="icon" href="data:," />
     <title>Christmas Tree Builder</title>
     <meta name="description" content="Decorate Your Tree. Choose a tree, string the lights, hang the ornaments, pick a room and take a photo." />
-    <!-- The two faces the preloader's title and number are drawn in, asked for beside the script (src/ui/ui.css, .ld h1 and .ld .pct). -->
+    <!-- The four faces the preloader's words are drawn in, asked for beside the script (src/ui/ui.css: .ld h1, .ld .pct, .ld .ov and .ld .st, #loader .tip). -->
     <link rel="preload" href="./fonts/Boska-300.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/Satoshi-300.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/Satoshi-500.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/Satoshi-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./fonts/fonts.css" />
     <style>
       html, body { margin: 0; height: 100%; background: #0B0907; color: #F4ECDD; overflow: hidden; }
@@ -63,11 +65,14 @@
         }
         lay();
         addEventListener('resize', lay);
-        // The title waits for its own face: it is never drawn in a stand-in one. A face that cannot be had lets it show.
+        // The words wait for their four faces and are then shown whole, in one frame: none is ever drawn in a stand-in
+        // face. A face that cannot be had does not hold them back: once every one of the four has come or failed they show.
         if (document.fonts && document.fonts.load) {
-          app.dataset.title = 'waits';
-          var show = function () { delete app.dataset.title; };
-          document.fonts.load("300 1em 'Boska'").then(show, show);
+          app.dataset.words = 'wait';
+          var faces = ["300 1em 'Boska'", "300 1em 'Satoshi'", "500 1em 'Satoshi'", "400 1em 'Satoshi'"];
+          var left = faces.length;
+          var settled = function () { left -= 1; if (left === 0) delete app.dataset.words; };
+          faces.forEach(function (face) { document.fonts.load(face).then(settled, settled); });
         }
         // Laid out: now it is drawn. The style sheet shows the preloader only in this state.
         app.dataset.state = 'loading';
