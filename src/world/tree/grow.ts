@@ -490,7 +490,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   // A real Fraser fir's limbs fork at their nodes where that is asked for.
   const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, ...lookSettings.fraser.limbForks.over, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
   const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
-  const rng = stream(seed, `tree:${known}:${heightFt}`);
+  const whole = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
   const reach = (rule.across[0] + rule.across[1] * height) / 2;
   const lowest = rule.skirt * height;
@@ -527,6 +527,9 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   const fall = hang ? Math.max(0, rootLowest - (rule.skirtEdge ?? rule.skirt) * height) : 0;
   const gap = (highest - rootLowest) / (tiers - 1);
   for (let k = 0; k < tiers; k += 1) {
+    // On a forked tree every whorl grows from its own stream, named by the tree's seed and the whorl's number,
+    // so a change to the limbs of one whorl leaves the others as they were.
+    const rng = rule.forks ? stream(seed, `tree:${known}:${heightFt}:whorl:${k}`) : whole;
     const t = k / (tiers - 1);
     const stray = rule.forks ? rule.forks.whorl : 0.15;
     const y = rootLowest + gap * k + (k > 0 && k < tiers - 1 ? rule.jitter * rng.range(-stray, stray) * gap : 0);
