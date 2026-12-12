@@ -281,8 +281,8 @@ export interface BlockoutScene extends AppScene {
   film: FilmDriver | HeldFilm | null;
   /**
    * Row 71: the call the app hands in to hear of each load (src/scenes/scene.ts, `SceneLoad`), or null. Today the
-   * one load is the wait for a room's light (row 39): a start when a room with that call is built, an end when its
-   * light is there, has failed, or the room is let go for another before it came. A load is told only if it is still
+   * one load is the wait for a room's light (row 39): a start when a room with that call is built, an end, told by
+   * name (row 76), when its light is there, has failed, or the room is let go for another before it came. A load is told only if it is still
    * on its way one step after it was asked, and its start is told then: a room whose ready() is over when it is given
    * back (the stand-in) loads nothing, and nothing is told of it. A room without the call, a species and an ornament
    * family are built in the turn they are asked for, and nothing is told of them.
@@ -473,17 +473,19 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const startLoad = (): void => {
     if (!loading || !loading.past || !loads) return;
     loading.told = true;
-    loads({ part: 'room', value: loading.value, share: null, done: false });
+    loads({ part: 'room', value: loading.value, share: null, done: false, end: null });
   };
-  const endLoad = (): void => {
+  // Row 76: the end is told by name: the light is there, it failed (the room's ready() rejected), or the room was
+  // let go for another before it came.
+  const endLoad = (end: 'there' | 'failed' | 'let go'): void => {
     if (!loading) return;
     const { value, told } = loading;
     loading = null;
-    if (told) loads?.({ part: 'room', value, share: null, done: true });
+    if (told) loads?.({ part: 'room', value, share: null, done: true, end });
   };
   const waitFor = (built: RoomNow, id: string): void => {
     // The room held before is let go: if its light had not come, its load ends here, and its wait says nothing later.
-    endLoad();
+    endLoad('let go');
     roomWait = null;
     if (!built.ready) return;
     const asked = Promise.resolve(built.ready());
@@ -497,10 +499,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     loading = load;
     // The end is told beside the wait and not in it, come or failed, so nothing the app's call does can reach whoever
     // waits on `ready`; and after the wait's own step, so the scene has no wait left when the app hears of a room that came.
-    const over = (): void => {
-      if (loading === load) endLoad();
+    const over = (end: 'there' | 'failed'): void => {
+      if (loading === load) endLoad(end);
     };
-    asked.then(over, over);
+    asked.then(() => over('there'), () => over('failed'));
     // One step on, after the end of a wait that was over when it was given back: what is still on its way is a load.
     void Promise.resolve().then(() => {
       if (loading !== load) return;

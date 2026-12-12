@@ -35,10 +35,28 @@ export interface SceneLoad {
   /** How far the load is, from 0 to 1, or null where the part cannot say (the room's wait says only when it is over). */
   share: number | null;
   /**
-   * False while it loads; true once, when it is over: the part is there, its load failed (whoever waits on `ready`
-   * hears why), or the scene let the part go before it came. Nothing is told of that load after.
+   * False while it loads; true once, when it is over, whichever end it had (`end`): true exactly when `end` is not
+   * null. Nothing is told of that load after.
    */
   done: boolean;
+  /**
+   * Row 76: which end the load had, by name; null while it loads.
+   * - 'there': the part came.
+   * - 'failed': its load failed. The scene does not take the part away and does not ask for it again: what was built
+   *   of it stands and is drawn as it is without what did not come (for a room, the room without its baked light,
+   *   which is the room part's to draw), and whoever waits on `ready` hears why until another is built. The design is
+   *   the app's and the scene does not change it: it names the failed part as before, and the same name handed in
+   *   again builds nothing anew. Whether the app keeps the name or goes back is the app's to say.
+   * - 'let go': the scene dropped the part for another before it came; what comes of it later is told to nobody.
+   *
+   * The limit today: a room is told 'failed' only if its ready() rejects. The living room's ready() resolves whether
+   * its light sheets came or failed (src/world/rooms/living.ts), so a living room whose sheets failed is told
+   * 'there' until the room part says otherwise (row 78). And by row 71's rule a part whose load has already failed
+   * when it is given back was never a load, so nothing is told of it; `ready` still says why. A failure that comes
+   * after the part was given back is told, a start and 'failed', even when it comes before one step has run: the
+   * app must never say of it that it is there.
+   */
+  end: 'there' | 'failed' | 'let go' | null;
 }
 
 export interface AppScene extends FrameSource {

@@ -1,8 +1,9 @@
 // Row 71 of kit/REQUESTS.md: the scene tells the app when a load starts, how far it is and when it ends, by a call
 // the app hands it. Today the one load is the wait for a room's light (row 39). The room part is wrapped here with a
 // ready() that resolves when the test says so; the blockout is the real one. Nothing is drawn.
+// Row 76: the end of a load is told by name: there, failed, or let go.
 import { readdirSync, readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { createBlockout } from '../src/scenes/blockout';
@@ -11,7 +12,7 @@ import { firstView } from '../src/scenes/themes';
 
 /** One room built with the call: its plan's id, and the two ends of the promise its ready() gave. */
 interface Late { id: string; arrive: () => void; fail: (why: Error) => void }
-const seen = vi.hoisted(() => ({ withCall: false, late: [] as Late[], asBuilt: false, builtWithReady: [] as boolean[] }));
+const seen = vi.hoisted(() => ({ withCall: false, late: [] as Late[], asBuilt: false, builtWithReady: [] as boolean[], failedAtOnce: '' }));
 
 vi.mock('../src/world/rooms/standin', async (original) => {
   const real = await original<typeof import('../src/world/rooms/standin')>();
@@ -26,6 +27,11 @@ vi.mock('../src/world/rooms/standin', async (original) => {
       }
       // The room without the call is made here, whatever the room part has by now.
       delete (room as { ready?: unknown }).ready;
+      // Row 76: a room whose light has already failed when it is given back.
+      if (seen.failedAtOnce) {
+        const why = seen.failedAtOnce;
+        return Object.assign(room, { ready: () => Promise.reject(new Error(why)) });
+      }
       if (!seen.withCall) return room;
       const late: Late = { id: args[0].id, arrive: () => undefined, fail: () => undefined };
       const light = new Promise<void>((arrive, fail) => {
@@ -50,19 +56,35 @@ const turn = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
 /** A load as the scene tells it for a room today: no share, since the room's wait says only when it is over. */
-const start = (value: string): SceneLoad => ({ part: 'room', value, share: null, done: false });
-const end = (value: string): SceneLoad => ({ part: 'room', value, share: null, done: true });
+const start = (value: string): SceneLoad => ({ part: 'room', value, share: null, done: false, end: null });
+/** The end of a load, by its name (row 76); where no name is given the light came: 'there'. */
+const end = (value: string, how: 'there' | 'failed' | 'let go' = 'there'): SceneLoad => ({ part: 'room', value, share: null, done: true, end: how });
+/** Every word the scene told through open() in the test that runs, in order. */
+const heard: SceneLoad[] = [];
 
 function open(): { scene: ReturnType<typeof createBlockout>; told: SceneLoad[] } {
   const scene = createBlockout(config, first);
   const told: SceneLoad[] = [];
-  scene.loads = (load) => told.push(load);
+  scene.loads = (load) => {
+    told.push(load);
+    heard.push(load);
+  };
   return { scene, told };
 }
 
 beforeEach(() => {
   seen.withCall = seen.asBuilt = false;
   seen.late.length = seen.builtWithReady.length = 0;
+  seen.failedAtOnce = '';
+  heard.length = 0;
+});
+
+// Row 76: after every test of this file, for each word told through open(): done and end never disagree, and an end has one of three names.
+afterEach(() => {
+  for (const load of heard) {
+    expect(load.done, JSON.stringify(load)).toBe(load.end !== null);
+    expect([null, 'there', 'failed', 'let go'], JSON.stringify(load)).toContain(load.end);
+  }
 });
 
 describe('the rooms the test moves between', () => {
@@ -156,9 +178,9 @@ describe('a room with ready()', () => {
     await step();
     scene.setDesign({ ...first, room: away });
     // The room let go ends in the call itself, before the room taken up starts one step later.
-    expect(told).toEqual([start(home), end(home)]);
+    expect(told).toEqual([start(home), end(home, 'let go')]);
     await step();
-    expect(told).toEqual([start(home), end(home), start(away)]);
+    expect(told).toEqual([start(home), end(home, 'let go'), start(away)]);
     seen.late[0]!.arrive();
     await turn();
     expect(told.length).toBe(3);
@@ -167,15 +189,17 @@ describe('a room with ready()', () => {
     seen.late[0]!.fail(new Error('too late to matter'));
     seen.late[1]!.fail(new Error('the light sheet did not load'));
     await turn();
-    expect(told.slice(3)).toEqual([end(away), start(third)]);
+    // The second was let go before its light failed: its end is 'let go', and the failure after is told to nobody.
+    expect(told.slice(3)).toEqual([end(away, 'let go'), start(third)]);
     seen.late[2]!.arrive();
     await turn();
     expect(told.slice(5)).toEqual([end(third)]);
     // Every start has one end after it, and there is nothing else: three rooms, six words.
     expect(told.length).toBe(6);
-    for (const id of [home, away, third]) {
+    // The first two were let go; the third came.
+    for (const [id, how] of [[home, 'let go'], [away, 'let go'], [third, 'there']] as const) {
       const words = told.filter((l) => l.value === id);
-      expect(words).toEqual([start(id), end(id)]);
+      expect(words).toEqual([start(id), end(id, how)]);
     }
     scene.dispose();
   });
@@ -187,7 +211,7 @@ describe('a room with ready()', () => {
     seen.late[0]!.fail(new Error('the light sheet did not load'));
     await expect(wait).rejects.toThrow('the light sheet did not load');
     await turn();
-    expect(told).toEqual([start(home), end(home)]);
+    expect(told).toEqual([start(home), end(home, 'failed')]);
     // Row 39 stands: the failure stays for the next who asks.
     await expect(scene.ready!()).rejects.toThrow('the light sheet did not load');
     expect(told.length).toBe(2);
@@ -259,6 +283,102 @@ describe('a room with ready()', () => {
     await turn();
     expect(told).toEqual([start(away), end(away)]);
     scene.dispose();
+  });
+});
+
+describe('the end of a load, by name (row 76)', () => {
+  it('is null while it loads and one of three names when it is over, and done is true exactly when it has a name', async () => {
+    seen.withCall = true;
+    const { scene, told } = open();
+    await step();
+    // The first room comes; the second fails; the third is let go for the first again, which comes.
+    seen.late[0]!.arrive();
+    await turn();
+    scene.setDesign({ ...first, room: away });
+    await step();
+    seen.late[1]!.fail(new Error('the light sheet did not load'));
+    await turn();
+    scene.setDesign({ ...first, room: third });
+    await step();
+    scene.setDesign({ ...first, room: home });
+    await step();
+    seen.late[3]!.arrive();
+    await turn();
+    expect(told).toEqual([
+      start(home), end(home, 'there'),
+      start(away), end(away, 'failed'),
+      start(third), end(third, 'let go'),
+      start(home), end(home, 'there'),
+    ]);
+    // Each of the three names was told, and the two fields agree on every word: four starts and four ends.
+    expect(new Set(told.map((l) => l.end))).toEqual(new Set([null, 'there', 'failed', 'let go']));
+    for (const load of told) expect(load.done).toBe(load.end !== null);
+    expect(told.filter((l) => !l.done).length).toBe(4);
+    expect(told.filter((l) => l.done).length).toBe(4);
+    scene.dispose();
+  });
+
+  it('is failed only for the room held: after it the room stands, the wait keeps the failure, and the same room named again asks nothing', async () => {
+    seen.withCall = true;
+    const { scene, told } = open();
+    await step();
+    seen.late[0]!.fail(new Error('the light sheet did not load'));
+    await turn();
+    expect(told).toEqual([start(home), end(home, 'failed')]);
+    // The design the scene holds still names the room, and handing it in again builds no room and tells nothing.
+    scene.setDesign({ ...first });
+    scene.setDesign({ ...first, room: home });
+    await turn();
+    expect(seen.late.length).toBe(1);
+    expect(told.length).toBe(2);
+    await expect(scene.ready!()).rejects.toThrow('the light sheet did not load');
+    // Another room and back: the room is built and asked anew, and this time it comes.
+    scene.setDesign({ ...first, room: away });
+    scene.setDesign({ ...first, room: home });
+    await step();
+    seen.late[2]!.arrive();
+    await turn();
+    // The room between was let go within its first step, so nothing is told of it (row 71).
+    expect(told.slice(2)).toEqual([start(home), end(home, 'there')]);
+    expect(seen.late.map((l) => l.id)).toEqual([home, away, home]);
+    expect(scene.ready!()).toBeNull();
+    scene.dispose();
+  });
+
+  it('says nothing of a room whose light has already failed when it is given back: it was never a load, and the wait still says why', async () => {
+    seen.failedAtOnce = 'the light sheet did not load';
+    const { scene, told } = open();
+    await turn();
+    expect(told).toEqual([]);
+    await expect(scene.ready!()).rejects.toThrow('the light sheet did not load');
+    // A call handed in after is told nothing either.
+    const later: SceneLoad[] = [];
+    scene.loads = (load) => later.push(load);
+    await turn();
+    expect(later).toEqual([]);
+    scene.dispose();
+  });
+
+  it('tells a start and failed of a room whose light fails after it was given back, be it before one step has run', async () => {
+    seen.withCall = true;
+    const { scene, told } = open();
+    // The light was on its way when the room was given back; it fails in the same turn. The scene hears of a
+    // failure one step after it, and by then the step after the asking is behind it: so it was a load, and it failed.
+    seen.late[0]!.fail(new Error('the light sheet did not load'));
+    expect(told).toEqual([]);
+    await turn();
+    expect(told).toEqual([start(home), end(home, 'failed')]);
+    await expect(scene.ready!()).rejects.toThrow('the light sheet did not load');
+    scene.dispose();
+  });
+
+  it('holds the three names and null in the type itself', () => {
+    // Each line is checked by the compiler (npm run typecheck reads the tests): a fourth name does not pass.
+    const ends: readonly SceneLoad['end'][] = ['there', 'failed', 'let go', null];
+    // @ts-expect-error a name the scene does not have
+    const other: SceneLoad['end'] = 'gone';
+    expect(ends.length).toBe(4);
+    expect(other).toBe('gone');
   });
 });
 
