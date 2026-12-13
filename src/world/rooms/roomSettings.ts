@@ -682,7 +682,15 @@ export const roomSettings = {
      * 0.044, 0.080, 0.095 and 3.8.
      * flakes: three sizes, the near ones large and few. For each: how many cells lie in a metre, the share of the
      * cells that hold a flake, a flake's radius as a share of its cell, and its light. Before, 1305 flakes lay in
-     * a square metre (cells of 14, 24 and 40 a metre, 0.55 of them filled), each with a hard rim. */
+     * a square metre (cells of 14, 24 and 40 a metre, 0.55 of them filled), each with a hard rim; then 771, round
+     * and near alike.
+     * flakeForm: no two flakes are alike. unlike: how unlike the flakes of one size are in size and light (0: all
+     * alike; at 1 most are small and a few large). long: how long a flake may be against its breadth, each turned
+     * its own way. streaks: the share of the flakes caught as short streaks along their fall, and streak: how long
+     * such a one is against its breadth.
+     * Fitted to the approved room's glass with the tree dark, the hero lens at 2752 pixels wide: 27.8 flakes in
+     * 10,000 pixels of glass, a flake's middle size 16 pixels, 6.5 per cent of the glass under flakes, the glass's
+     * red, green and blue as 0.056, 0.264, 0.680. Before: 35.6, 25 pixels, 13.7 per cent, 0.096, 0.275, 0.628. */
     outside: {
       skyHigh: [0.008, 0.04, 0.105] as Rgb,
       skyLow: [0.012, 0.055, 0.14] as Rgb,
@@ -694,7 +702,8 @@ export const roomSettings = {
       },
       groundLay: { left: 0.18, right: 0.45, soft: 0.025 },
       haze: { colour: [0.034, 0.14, 0.3] as Rgb, high: 0.3, low: 0.22, uneven: 0.75, drifts: [13, 9] as [number, number], edge: 0.3 },
-      flakes: [[8, 0.5, 0.14, 0.7], [15, 0.5, 0.14, 0.85], [28, 0.8, 0.12, 1]] as [number, number, number, number][],
+      flakes: [[8, 0.3, 0.1, 0.7], [15, 0.45, 0.095, 0.85], [28, 0.8, 0.088, 1]] as [number, number, number, number][],
+      flakeForm: { unlike: 1, long: 1.35, streaks: 0.05, streak: 2.6 },
       flake: 0.9,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,

@@ -6,6 +6,7 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 
 // The window's night (roomSettings.living.outside): a line of far trees with tall firs standing out of it, the
 // snow on the ground rising to one side, and the haze of the snow in the air in drifts. All by rule on one sheet.
+// And the falling flakes on theirs: unlike in size, form and light, a few as streaks, by the app's clock.
 describe('the night outside the window', () => {
   const set = roomSettings.living.outside;
   const withUniform = (room: ReturnType<typeof buildLivingRoom>, name: string): THREE.ShaderMaterial => {
@@ -68,6 +69,44 @@ describe('the night outside the window', () => {
     expect(set.haze.edge).toBeLessThanOrEqual(0.5);
     expect(set.haze.drifts[0]).toBeGreaterThan(0);
     expect(set.haze.drifts[1]).toBeGreaterThan(0);
+  });
+
+  it('hands the flakes their sizes and their form as the settings say them, on the room\'s own clock', () => {
+    const room = buildLivingRoom(roomPlan('living'));
+    const flakes = withUniform(room, 'uFlakeForm');
+    const u = flakes.uniforms;
+    expect((u.uFlakes!.value as THREE.Vector4[]).map((v) => v.toArray())).toEqual(set.flakes);
+    expect((u.uFlakeForm!.value as THREE.Vector4).toArray()).toEqual([set.flakeForm.unlike, set.flakeForm.long, set.flakeForm.streaks, set.flakeForm.streak]);
+    expect(u.uFall!.value).toBe(set.fall);
+    // The fall is a function of the app's clock: the one the room's own surfaces take, and no other.
+    expect(u.uTime).toBe(withUniform(room, 'uBrickLook').uniforms.uTime);
+    expect(flakes.fragmentShader).toContain('uTime * speed');
+    expect(flakes.fragmentShader.match(/uTime/g)!.length).toBe(2);
+    room.dispose();
+  });
+
+  it('lays no more flakes than before, the near ones the fewest, and keeps each inside its own cell', () => {
+    const laid = set.flakes.reduce((sum, [cells, share]) => sum + cells * cells * share, 0);
+    expect(laid).toBeLessThan(771);
+    const each = set.flakes.map(([cells, share]) => cells * cells * share);
+    expect(each[0]!).toBeLessThan(each[1]!);
+    expect(each[1]!).toBeLessThan(each[2]!);
+    const f = set.flakeForm;
+    expect(f.unlike).toBeGreaterThan(0);
+    expect(f.unlike).toBeLessThanOrEqual(1);
+    expect(f.long).toBeGreaterThan(1);
+    expect(f.long).toBeLessThan(2);
+    expect(f.streak).toBeGreaterThan(f.long);
+    expect(f.streaks).toBeGreaterThan(0);
+    expect(f.streaks).toBeLessThan(0.2);
+    // The shader holds a flake's radius to 0.34 of its cell over its length, and its place to what is left of the
+    // cell's half: so the longest streak ends inside the cell (its light is under a hundredth 1.4 radii out).
+    for (const [, , radius] of set.flakes) {
+      for (const long of [f.long, f.streak]) {
+        const size = Math.min(radius * 2.05, 0.34 / long);
+        expect(1.4 * size * long).toBeLessThanOrEqual(0.5);
+      }
+    }
   });
 
   it('is a still night: its sheet takes no clock, and draws no more than it did', () => {

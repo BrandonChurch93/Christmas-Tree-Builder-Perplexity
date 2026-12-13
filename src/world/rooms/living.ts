@@ -862,6 +862,9 @@ uniform float uTime, uFlake, uFall, uWindow;
 // Flakes of three sizes, the near ones large and few, the far ones small and many. For each size: how many cells
 // lie in a metre, the share of the cells that hold a flake, a flake's radius as a share of its cell, its light.
 uniform vec4 uFlakes[3];
+// uFlakeForm: how unlike the flakes of one size are (0: all alike), how long a flake may be against its breadth,
+// the share of the flakes that fall as short streaks, and how long a streak is against its breadth.
+uniform vec4 uFlakeForm;
 ${NOISE}
 float flakes(vec2 at, vec4 kind, float speed, float seed) {
   vec2 q = at * kind.x;
@@ -869,10 +872,20 @@ float flakes(vec2 at, vec4 kind, float speed, float seed) {
   q.x += 0.3 * sin(q.y * 0.7 + seed);
   vec2 c = floor(q);
   vec2 f = fract(q) - 0.5;
-  vec2 o = (h22(c + seed) - 0.5) * 0.6;
+  float own = h21(c + seed * 3.1), other = h21(c + seed * 5.3);
+  // No two flakes are alike: most are small and a few large, each is longer one way than the other and turned its
+  // own way, and a few are caught as short streaks along their fall.
+  float streak = step(h21(c + seed * 9.7), uFlakeForm.z);
+  float longer = mix(1.0 + (uFlakeForm.y - 1.0) * other, uFlakeForm.w, streak);
+  float turn = mix(6.2832 * h21(c + seed * 1.7), 1.5708 + 0.3 * (other - 0.5), streak);
+  float size = min(kind.z * mix(1.0, 0.45 + 1.6 * own * own, uFlakeForm.x), 0.34 / longer);
+  // A flake keeps inside its own cell, so none is cut at a cell's side.
+  vec2 d = f - (h22(c + seed) - 0.5) * 2.0 * max(0.5 - 1.4 * size * longer, 0.0);
+  vec2 e = vec2(cos(turn) * d.x + sin(turn) * d.y, cos(turn) * d.y - sin(turn) * d.x);
+  e.x /= longer;
   // A flake is soft: its light falls away from its middle with no hard rim.
-  float far = length(f - o) / (kind.z * (0.6 + 0.8 * h21(c + seed * 3.1)));
-  return step(1.0 - kind.y, h21(c + seed * 7.7)) * kind.w * exp(-2.5 * far * far);
+  float far = length(e) / size;
+  return step(1.0 - kind.y, h21(c + seed * 7.7)) * kind.w * mix(1.0, 0.45 + 0.55 * other, uFlakeForm.x) * exp(-2.5 * far * far);
 }
 void main() {
   vec2 at = vUv * uSize;
@@ -2400,7 +2413,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
-        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFlakes: { value: set.outside.flakes.map((k) => new THREE.Vector4(...k)) }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
+        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFlakes: { value: set.outside.flakes.map((k) => new THREE.Vector4(...k)) }, uFlakeForm: { value: new THREE.Vector4(set.outside.flakeForm.unlike, set.outside.flakeForm.long, set.outside.flakeForm.streaks, set.outside.flakeForm.streak) }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
