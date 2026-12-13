@@ -184,7 +184,7 @@ export const roomSettings = {
        * stands 0.0065 to 0.0155 m over it; and its colour. The approved pictures' mortar is grey brown and stands at
        * 0.62 to 0.69 of the stones' light in all three states (12 places in the bed against 13 stones). */
       bed: 0.034,
-      mortar: [0.18, 0.163, 0.143] as Rgb,
+      mortar: [0.196, 0.177, 0.156] as Rgb,
       /** A wall stone's front, as the approved room's: flat, cleft in broad planes, with a chipped rim.
        * planes: the most planes a front is cleft in (one to so many). least: a stone under this area (square
        * metres) keeps one plane. step: how far one plane lies over the next where they meet, from and to
