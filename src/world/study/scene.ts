@@ -12,7 +12,7 @@
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN, takeWithFarFir } from '../tree/fraser';
+import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserCards, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN, takeWithFarFir } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree, topperSeat } from '../tree/build';
 import { buildBulbs } from '../lights/build';
@@ -184,6 +184,8 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   // tree.near, tree.far, tree.tall.near. The same lens, lamps and paper; only the drawing of the shoots differs.
   const shoots = words[0] === 'tree' ? (words.includes('near') ? 1 : words.includes('far') ? 2 : 0) : 0;
   fraserShoots.value = shoots;
+  // The limb study may draw one of the far shoot's two cards by itself: limb.forked.flatcard, limb.forked.sidecard.
+  fraserCards.value = words[0] === 'limb' ? (words.includes('flatcard') ? 1 : words.includes('sidecard') ? 2 : 0) : 0;
   // The under study draws its own twig with real needles, under its own lamp and through its own lens.
   const under = words[0] === 'under';
   // The tree study may also take a small picture of itself before every frame it draws (tree.picture), with the
@@ -316,7 +318,9 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const light = { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base;
     const limb = buildTwigs(drawnTwigs(alone, forked), () => 1, lookSettings.fraser.modelSeed, light, false, undefined, forked ? -Infinity : Infinity);
     // Every shoot is drawn as the far shoot it is in the tree view, at both sizes: the study is of that drawing.
-    limb.setAllFar(true);
+    // The word near draws the same limb with its real needles, to tell what the far shoots stand for.
+    limb.setAllFar(!words.includes('near'));
+    limb.setAllNear(words.includes('near'));
     scene.add(limb.mesh);
     disposables.push(limb);
     triangles = Math.round(limb.perTwig[2] * (kept.length / TWIG_FLOATS));

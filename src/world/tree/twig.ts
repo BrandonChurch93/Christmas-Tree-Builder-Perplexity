@@ -396,6 +396,8 @@ export interface SideFacings {
   under: V3;
   /** The under sides' needles: the mean of across times across, nine numbers, row by row (side, along, up). */
   underAcross: number[];
+  /** The same mean for the needles of the picture from above (the look word farlight reads it). */
+  flatAcross: number[];
 }
 
 /**
@@ -431,6 +433,8 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
   const face = [new Float32Array(W * H * 3), new Float32Array(W * H * 3)];
   // The side view keeps which way the breadth of the needle seen at each place lies.
   const breadth = new Float32Array(W * H * 3);
+  // And so does the view from above, for the look word farlight.
+  const breadthFlat = new Float32Array(W * H * 3);
   const put = (view: 0 | 1, p: V3, k: number, t: number, n: V3, w?: V3): void => {
     const i = Math.floor((p[1] / length) * W);
     const j = Math.floor(((view === 0 ? p[0] : p[2]) / half) * 0.5 * H + 0.5 * H);
@@ -447,6 +451,7 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     face[view]![o * 3 + 1] = n[1] * flip;
     face[view]![o * 3 + 2] = n[2] * flip;
     if (view === 1) for (let c = 0; c < 3; c += 1) breadth[o * 3 + c] = w ? w[c]! : 0;
+    else for (let c = 0; c < 3; c += 1) breadthFlat[o * 3 + c] = w ? w[c]! : 0;
   };
   const RINGS = rings();
   const widthAt = (u: number): number => {
@@ -473,7 +478,7 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
       const t = (0.55 + 0.45 * k * k * (3 - 2 * k)) * (0.75 + 0.5 * r);
       for (let b = 0; b <= nw; b += 1) {
         const p = add(f.c, f.w, ((b / nw) * 2 - 1) * halfWide * wide);
-        if (!(Math.abs(p[0]) < part)) put(0, p, f.n[2] >= 0 ? 1 : 2, t, f.n);
+        if (!(Math.abs(p[0]) < part)) put(0, p, f.n[2] >= 0 ? 1 : 2, t, f.n, f.w);
         put(1, p, f.n[0] >= 0 ? 1 : 2, t, f.n, f.w);
       }
     }
@@ -572,6 +577,15 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) underAcross[r * 3 + c] = underAcross[r * 3 + c]! + breadth[o * 3 + r]! * breadth[o * 3 + c]!;
   }
   for (let i = 0; i < 9; i += 1) underAcross[i] = underAcross[i]! / Math.max(1, unders);
-  kept = { seed, parted, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross } };
+  // The picture from above: the same mean over every needle place of it, whichever side shows.
+  const flatAcross: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  let flats = 0;
+  for (let o = 0; o < W * H; o += 1) {
+    if (what[0]![o] !== 1 && what[0]![o] !== 2) continue;
+    flats += 1;
+    for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) flatAcross[r * 3 + c] = flatAcross[r * 3 + c]! + breadthFlat[o * 3 + r]! * breadthFlat[o * 3 + c]!;
+  }
+  for (let i = 0; i < 9; i += 1) flatAcross[i] = flatAcross[i]! / Math.max(1, flats);
+  kept = { seed, parted, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross, flatAcross } };
   return kept;
 }

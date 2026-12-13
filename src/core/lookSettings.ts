@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -570,6 +570,14 @@ export const lookSettings = {
      * tan; and one wider as well (part 0.0022, wide 1.3), which read as straw.
      */
     midrib: { part: 0.0017, wide: 1, stem: [0.15, 0.11, 0.075] as Rgb, line: 1 },
+    /**
+     * The far shoot's two cards lit by one rule (the look word `farlight`, a trial that is off). `round` is the
+     * share of an under side's light taken as a half round takes it, the rest as a flat face by its facing: a
+     * needle's under side is flat between its two lower corners, 0.7 of its breadth (the needle's own section),
+     * and round at its edges. `through` is how far the flat card lets a lamp behind it through by the upright
+     * card's rule (0 its own rule, 1 the upright card's).
+     */
+    farLight: { round: 0.3, through: 0 },
     /**
      * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, the matt brown of
      * T1c's tips: a bud is seen as a body only close, so the close picture sets it. What reads pale at the tips of

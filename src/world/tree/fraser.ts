@@ -187,6 +187,10 @@ uniform float uSweep; // how far over or under a far shoot the lens must stand b
 uniform vec3 uSideUpper; // a far shoot seen from its side: the mean facing of the upper sides seen (side, along, up)
 uniform vec3 uSideUnder; // and of the under sides seen
 uniform mat3 uSideAcross; // and which way the breadth of those needles lies: the mean of across times across
+#ifdef FAR_EVEN
+uniform mat3 uFlatAcross; // the same for the needles of the picture from above
+uniform vec2 uFarLight; // the look word farlight: the round share of an under side's light, and how far the flat card's through light follows the upright card's
+#endif
 uniform float uAcross; // the share of a brush's needles that lie across a light's mirror direction and show their shine line
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
 uniform vec2 uCardFoot; // a far shoot in a crown: the light left at its foot, and how far along it the light is whole again
@@ -224,6 +228,9 @@ void main() {
   float cardTone = 1.0;
   float cardTop = 0.5;
   float cardBody = 1.0;
+#ifdef FAR_EVEN
+  float cardRaw = 1.0;
+#endif
   bool cardUpright = false;
   // The upright card's own directions (toward the lens, along the shoot, up), to tell where a lamp stands in them.
   mat3 cardFrame = mat3(1.0);
@@ -243,6 +250,10 @@ void main() {
     // their true number: seen from above on the flat card, from the side on the upright one. The smaller sizes
     // of the pictures are means of the larger, so with distance the brush softens and nothing glitters.
     bool upright = vNeedle.z > 0.5;
+#ifdef CARD_ONLY
+    // A study may draw one of the far shoot's two cards by itself: 1 the flat one, 2 the upright one.
+    if (upright != (CARD_ONLY == 2)) discard;
+#endif
     // One shoot shows the picture as it is, the next mirrored.
     float turn = (!upright && fract(vNeedle.w * 7.31) > 0.5) ? -1.0 : 1.0;
     vec2 uv = vec2(vNeedle.y, (upright ? 0.5 : 0.0) + 0.5 * clamp(0.5 + 0.5 * vNeedle.x * turn, 0.02, 0.98));
@@ -309,6 +320,12 @@ void main() {
     leanLower = upright ? uSideUnder.x * back * Nc + uSideUnder.y * Tc + uSideUnder.z * upper : turned;
     lean = over > 0.0 ? held : turned;
     cardFrame = mat3(back * Nc, Tc, upper);
+#ifdef FAR_EVEN
+    // The look word farlight: the flat card keeps its own directions too (to its side, along the shoot, up), and
+    // its picture's tone before the fall by the length of the mean facing.
+    if (!upright) cardFrame = mat3(turn * Bc, Tc, upper);
+    cardRaw = min(px.r * share, 1.0) * 1.25;
+#endif
     N = normalize(lean + 1e-4 * back * Nc);
     side = over;
     needle = true;
@@ -482,6 +499,26 @@ void main() {
       // as a half round does: a quarter of pi of what a flat face lets through.
       behind = (upperShare * max(-facingUpper, 0.0) + (1.0 - upperShare) * max(-facingLower, 0.0)) * cardBody * 0.7854;
     }
+#ifdef FAR_EVEN
+    // The look word farlight: both cards light their under sides by one rule, the needle's own. A needle's under
+    // side is flat over most of its breadth and round only at its two edges, so of a lamp it takes the flat
+    // face's share by its facing and the edges' share as a half round does. Before, the upright card lit its under
+    // sides as whole half rounds (pale under nearly any lamp) and the flat card as wholly flat faces.
+    if (card) {
+      float plain = max(facingLower, 0.0);
+      if (cardUpright) {
+        lowerLight = mix(plain, lowerLight, uFarLight.x);
+      } else {
+        vec3 Lf = L * cardFrame;
+        float bf = sqrt(max(dot(Lf, uFlatAcross * Lf), 0.0));
+        float phif = acos(clamp(facingLower / max(sqrt(facingLower * facingLower + bf * bf), 1e-4), -1.0, 1.0));
+        lowerLight = mix(plain, max(((3.14159265 - phif) * facingLower + bf) / 3.14159265, 0.0), uFarLight.x);
+        // How far the flat card lets a lamp behind it through by the upright card's rule: each kind of face by
+        // its own facing, under the picture's shade, as through a half round.
+        behind = mix(behind, (upperShare * max(-facingUpper, 0.0) + (1.0 - upperShare) * max(-facingLower, 0.0)) * cardRaw * 0.7854, uFarLight.y);
+      }
+    }
+#endif
     vec3 c = albedoUpper * (upperShare * max(facingUpper * 0.8 + 0.2, 0.0)) + albedoLower * ((1.0 - upperShare) * lowerLight);
     c = mix(c, uCardStem * max(facing * 0.8 + 0.2, 0.0), stemShare) * part.x;
     c += uThrough * through * behind * part.z;
@@ -548,6 +585,11 @@ export const fraserTerm = { value: 0 };
  * Nothing but a study sets another: it tells what the far shoot's rule gives against the needles it stands for.
  */
 export const fraserShoots = { value: 0 };
+/**
+ * Which of a far shoot's two cards are drawn: 0 both, 1 the flat one alone, 2 the upright one alone. Read when a
+ * fir's twigs are built, and nothing but a study sets another: it tells what each picture gives by itself.
+ */
+export const fraserCards = { value: 0 };
 /**
  * The word the taker of a picture gives the fir for that one picture alone (the room as a mirror ball sees it, say).
  * While it is given every twig of every Fraser fir is drawn as a far shoot, the least the twigs cost, and the
@@ -992,6 +1034,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uSideUpper: { value: new THREE.Vector3(...shootSideFacings(seed).upper) },
     uSideUnder: { value: new THREE.Vector3(...shootSideFacings(seed).under) },
     uSideAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed).underAcross) },
+    uFlatAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed).flatAcross) },
+    uFarLight: { value: new THREE.Vector2(F.farLight.round, F.farLight.through) },
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
@@ -1033,7 +1077,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
