@@ -702,6 +702,11 @@ export const lookSettings = {
     },
   },
   /**
+   * The most triangles the hero wide may draw with every part on (the first view of the scene, 1600 by 893, at the
+   * preview tier). The count line of the look's views exits red over it: npm run look:views -- --only hero
+   */
+  heroTriangles: 114709,
+  /**
    * The whole tree study is exposed this much more than the spray study, as the photograph T1 is exposed
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
    */
