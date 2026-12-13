@@ -59,8 +59,10 @@ void main() {
 
   vec3 cloth = uCloth * woven * yarn * uneven;
   float hollow = 1.0 - vCloth.z;
-  vec3 room = trimRoom(vWorld, n) * hollow * giftShade(vWorld.xz);
-  vec3 bulbs = trimBulbs(vWorld, n) * hollow;
+  // A gift by a place hides the bulbs over it as it hides the room.
+  float shaded = hollow * giftShade(vWorld.xz);
+  vec3 room = trimRoom(vWorld, n) * shaded;
+  vec3 bulbs = trimBulbs(vWorld, n) * shaded;
   float along = 1.0 - max(dot(n, view), 0.0);
   colour = vec4(cloth * (room + bulbs) * (1.0 + uWeave.w * along * along * along), 1.0);
 }`;

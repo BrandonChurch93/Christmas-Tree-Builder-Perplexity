@@ -191,8 +191,8 @@ float giftShade(vec2 at) {
 
 /**
  * The shade of the gifts on a place of a gift's own face (after CONTACT_GLSL): 1 where none falls. A place inside
- * a gift's outline is on that gift or on one that stands on it, and takes none from it; a gift shades only what
- * stands lower than its top and no lower than its foot.
+ * a gift's outline is on that gift or on one that stands on it, and takes none from it, but for the top of the gift
+ * it stands on; a gift shades only what stands lower than its top and no lower than its foot.
  */
 export const BETWEEN_GLSL = /* glsl */ `
 uniform vec3 uBetween; // how deep on a face turned toward a gift, how far (in the heights over the place), how deep the line under one that stands on another
@@ -205,7 +205,9 @@ float giftShadeOn(vec3 at, vec3 n) {
     vec2 q = abs(own) - uGifts[i].zw;
     float over = uGiftTurn[i].z - at.y;
     float up = at.y - uGiftTurn[i].w;
-    if (max(q.x, q.y) < 0.004 || over <= 0.0 || up < -0.002) continue;
+    if (over <= 0.0 || up < -0.002) continue;
+    // A face that looks up at the height of the gift's foot is what the gift stands on, and is shaded to its very side.
+    if (max(q.x, q.y) < 0.004 && !(up < 0.004 && n.y > 0.5)) continue;
     float away = length(max(q, 0.0));
     vec2 to = clamp(own, -uGifts[i].zw, uGifts[i].zw) - own;
     vec2 toward = vec2(to.x * uGiftTurn[i].x + to.y * uGiftTurn[i].y, to.y * uGiftTurn[i].x - to.x * uGiftTurn[i].y) / max(away, 1e-5);
