@@ -165,6 +165,9 @@ export const VIEWS = [
     const top = { Small: 0.025, Medium: 0.0335, Large: 0.045 }[size];
     return { id: `cap-${size.toLowerCase()}`, key: 'M1', size: [900, 900], study: `ball.${GOLD}.${size}.hook`, camera: cam([0.09, top + 0.035, 0.2], [0, top + 0.01, 0], 14, 0), note: `the cap, the loop and the hook of a ${size} ball, alone in the grey studio` };
   }),
+  // The plain cup beside M1's: a Small red ball alone, the lens close on the cap, its marks laid by the number 4,
+  // which turns the cup's scuffed patch to the lens (63 degrees round, the lens stands at 66).
+  { id: 'cap-m1', key: 'M1', size: [900, 900], study: `ball.${RED}.Small.hook.seed4`, camera: cam([0.09, 0.025 + 0.035, 0.2], [0, 0.025 + 0.01, 0], 14, 0), note: 'the plain cup of a Small red ball with its loop and its hook, alone in the grey studio, the scuffed patch turned to the lens' },
   { id: 'level-far', key: 'O1g', size: [48, 48], study: `ball.${GOLD}.Medium`, levels: true, note: 'the far level, as drawn' },
 ];
 

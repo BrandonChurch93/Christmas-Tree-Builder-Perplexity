@@ -238,7 +238,8 @@ void main() {
   vNormal = mat3(modelMatrix) * turned;
   vField = mat < 0.5 ? position + cp * (c.x / a.w) : cp;
   vLacquer = b.rgb;
-  vWhat = vec3(mat, c.w, b.w);
+  // The sheet of a plain cup is told apart from the crown's (1.25 for 1): it alone wears M1's scratches and scuff.
+  vWhat = vec3(mat > 0.5 && mat < 1.5 ? mat + 0.25 * plain : mat, c.w, b.w);
   vLocal = local;
   vId = float(id);
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -302,6 +303,10 @@ uniform vec3 uRim;
 uniform vec3 uBrass;
 uniform vec4 uBrassIs;
 uniform vec4 uDull;
+uniform vec4 uScratch;
+uniform vec4 uScratchIs;
+uniform vec4 uScuff;
+uniform vec4 uScuffIs;
 uniform vec4 uSteel;
 uniform sampler2D tLights;
 uniform vec3 uLights;
@@ -427,6 +432,71 @@ vec3 bulbs(vec3 way) {
   return sum * uLights.y;
 }
 
+// The fine scratches on the side of a plain cup, as M1's has them: a few sheaves of straight hairlines, each sheaf
+// at its own place round the cup and at its own slant, each line of its own length. at: the place on the side
+// (the turn round the cup in radians, the height in cap radii). wide: the width a line is drawn with. x: how
+// strongly a line shows there; y: under a half the sheaf is dark, over it bright.
+vec2 scratches(vec2 at, float wide, float seed) {
+  float n = uScratch.x;
+  float cell = floor((at.x / 6.2831853 + 0.5) * n);
+  vec2 best = vec2(0.0);
+  for (int k = -1; k <= 1; k += 1) {
+    float c = mod(cell + float(k), n);
+    vec3 h = vec3(hash3(vec3(c, seed, 1.3)), hash3(vec3(c, seed, 4.1)), hash3(vec3(c, seed, 7.7)));
+    float mid = ((c + 0.2 + 0.6 * h.x) / n - 0.5) * 6.2831853;
+    float da = at.x - mid;
+    da -= 6.2831853 * floor(da / 6.2831853 + 0.5);
+    vec2 q = vec2(da, at.y - mix(uScratchIs.x, uScratchIs.y, 0.2 + 0.6 * h.y));
+    float slant = (0.3 + 0.9 * h.z) * (h.x > 0.5 ? 1.0 : -1.0);
+    vec2 along = vec2(cos(slant), sin(slant));
+    float u = dot(q, along);
+    float v = dot(q, vec2(-along.y, along.x));
+    float line = floor(v / uScratch.y + 0.5);
+    float lot = hash3(vec3(c * 17.0 + line, seed, 2.2));
+    float lines = 1.0 + floor(uScratch.w * hash3(vec3(c, seed, 9.9)));
+    float reach = mix(uScratchIs.z, uScratchIs.w, lot);
+    float s = step(abs(line), lines) * step(lot, 0.8)
+      * (1.0 - smoothstep(wide * 0.5, wide, abs(v - line * uScratch.y)))
+      * (1.0 - smoothstep(reach * 0.7, reach, abs(u - (lot - 0.5) * reach)));
+    if (s > best.x) best = vec2(s, hash3(vec3(c, seed, 5.5)));
+  }
+  return best;
+}
+
+// The scuffed patch of a plain cup, as M1 shows it: no stain but a knot of fine dark hairlines, most of them
+// running up the cup, a few across them at a slant. p: the place from the patch's middle (the turn round the cup
+// and the height, both in cap radii). wide: the width a line is drawn with. 1 on a line, 0 off it.
+float scuffLines(vec2 p, float wide, float seed) {
+  vec2 size = uScuff.xy;
+  float most = 0.0;
+  float pitch = 2.0 * size.x / uScuffIs.x;
+  float cell = floor(p.x / pitch);
+  for (int k = -1; k <= 1; k += 1) {
+    float c = cell + float(k);
+    if (abs((c + 0.5) * pitch) > size.x) continue;
+    vec3 h = vec3(hash3(vec3(c, seed, 11.3)), hash3(vec3(c, seed, 14.1)), hash3(vec3(c, seed, 17.7)));
+    float lean = (h.y - 0.5) * uScuffIs.w;
+    float reach = size.y * mix(0.2, 0.9, h.z * h.z);
+    vec2 q = p - vec2((c + 0.15 + 0.7 * h.x) * pitch, (hash3(vec3(c, seed, 19.9)) - 0.5) * 2.0 * (size.y - reach));
+    vec2 along = vec2(sin(lean), cos(lean));
+    float s = (1.0 - smoothstep(wide * 0.5, wide, abs(dot(q, vec2(along.y, -along.x)))))
+      * (1.0 - smoothstep(reach * 0.75, reach, abs(dot(q, along))));
+    most = max(most, s * (0.45 + 0.55 * hash3(vec3(c, seed, 23.1))));
+  }
+  for (int i = 0; i < 6; i += 1) {
+    if (float(i) >= uScuffIs.y) break;
+    vec3 h = vec3(hash3(vec3(float(i), seed, 31.3)), hash3(vec3(float(i), seed, 34.1)), hash3(vec3(float(i), seed, 37.7)));
+    float slant = (0.45 + 0.6 * h.z) * (h.x > 0.5 ? 1.0 : -1.0);
+    float reach = size.x * mix(0.35, 0.95, hash3(vec3(float(i), seed, 39.9)));
+    vec2 q = p - (vec2(h.x, h.y) - 0.5) * size * 1.3;
+    vec2 along = vec2(cos(slant), sin(slant));
+    float s = (1.0 - smoothstep(wide * 0.5, wide, abs(dot(q, vec2(-along.y, along.x)))))
+      * (1.0 - smoothstep(reach * 0.6, reach, abs(dot(q, along))));
+    most = max(most, s);
+  }
+  return most;
+}
+
 void main() {
   vec3 eye = normalize(cameraPosition - vWorld);
   vec3 n = normalize(vNormal);
@@ -484,6 +554,23 @@ void main() {
       face *= 1.0 - uDull.x;
     }
     col = light * mix(steel ? uSteel.rgb : uBrass, vec3(1.0), face);
+    if (sheet && vWhat.x > 1.125 && up < 0.6) {
+      // The side of a plain cup: one scuffed patch, a faint haze under a knot of dark hairlines, and fine scratches
+      // beside, some bright and some dark. A line thinner than a pixel is drawn a pixel wide and as much fainter,
+      // and none at all from far off.
+      vec2 at = vec2(atan(vField.z, vField.x), vField.y);
+      float turned = at.x - (hash3(vec3(vWhat.y, 3.3, 8.1)) - 0.5) * 6.2831853;
+      turned -= 6.2831853 * floor(turned / 6.2831853 + 0.5);
+      vec2 from = vec2(turned, at.y - 0.5 * (uScratchIs.x + uScratchIs.y));
+      float haze = (1.0 - smoothstep(0.45, 1.0, length(from / uScuff.xy))) * smoothstep(0.2, 0.55, cloud(vField * 6.0 + vWhat.y * 0.9));
+      col *= 1.0 - uScuffIs.z * haze;
+      float px = length(fwidth(vField));
+      float wide = max(uScratch.z, px);
+      float fine = uScratch.z / wide * (1.0 - smoothstep(2.0, 5.0, px / uScratch.z));
+      vec2 mark = scratches(at, wide, vWhat.y) * vec2(fine, 1.0);
+      col = mix(col, mark.y > 0.5 ? room(vWorld, n, uLods - 1.0) * uBrass * uScuff.w : col * uScuff.z, mark.x);
+      col = mix(col, col * uScuff.z, fine * scuffLines(from, wide, vWhat.y));
+    }
     if (sheet) {
       // Dust lies on the cap's own top as on the shoulder.
       vec2 lay = vField.xz * uDust.x;
@@ -622,6 +709,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
+    uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
+    uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
+    uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
+    uScuffIs: { value: new THREE.Vector4(brass.cup.hairs.up, brass.cup.hairs.across, brass.cup.hairs.haze, brass.cup.hairs.lean) },
     uSteel: { value: new THREE.Vector4(steel.colour[0], steel.colour[1], steel.colour[2], steel.rough) },
   };
   const pictureUniforms = (own: boolean): Record<string, THREE.IUniform> => ({

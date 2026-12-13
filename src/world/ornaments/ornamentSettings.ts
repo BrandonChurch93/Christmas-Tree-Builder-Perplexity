@@ -49,17 +49,21 @@ export const ornamentSettings = {
   /**
    * The cap, read off M1, M2 and O1g: a pressed brass cup over the ball's neck. width: how wide it is for each
    * size of ball. In the approved pictures a cap is 0.41 of a Small ball's width (M1) and 0.30 of a Large one's
-   * (M2, O1g); here it is 0.33 and 0.25, since the cap, the loop and the hook must stand in the 20 mm the
-   * stand-in keeps between the ball's top and its hang point (ORNAMENT_HOOK in ./standin.ts).
-   * style: which of the two caps a size wears: the plain cup of M1, rolled at its top and its foot, or the crown
-   * of M2 and O1g, whose skirt flares and is crimped into tips.
-   * The rest are shares of its radius: how tall the cup stands over the ball's top, the rolled rim's thickness,
-   * how far under the ball's top its foot reaches; for the crown, how far its skirt flares, the crimps round it
-   * (how many, how deep, and how high the notch between two tips is cut); and the neck of glass inside it.
+   * (M2, O1g). The Small one is M1's: 0.41 of 50 mm. The Medium and the Large stand at 0.29 and 0.25 of theirs.
+   * style: which of the two caps a size wears: the plain cup of M1 or the crown of M2 and O1g, whose skirt
+   * flares and is crimped into tips.
+   * The rest are shares of its radius. For the crown: how tall it stands over the ball's top, the rolled rim's
+   * thickness, how far under the ball's top its foot reaches, how far its skirt flares, the crimps round it (how
+   * many, how deep, and how high the notch between two tips is cut); and the neck of glass inside either cap.
+   * cup: the plain cup's own. M1's is squat: 0.38 of its own width from its foot to its top, which is 0.76 of
+   * its radius: `tall` over the ball's top and `under` below it, where a ball of 50 mm lies under a cap of
+   * 20.5 mm (25 less the root of 25 squared less 10.25 squared is 2.2 mm, 0.215 of 10.25). turn: the round its
+   * flat top turns over into the straight side with. foot: how far its foot's edge turns in.
    */
   cap: {
-    width: { Small: 0.0165, Medium: 0.0195, Large: 0.0225 } as Readonly<Record<string, number>>,
+    width: { Small: 0.0205, Medium: 0.0195, Large: 0.0225 } as Readonly<Record<string, number>>,
     style: { Small: 'plain', Medium: 'crown', Large: 'crown' } as Readonly<Record<string, 'plain' | 'crown'>>,
+    cup: { tall: 0.545, under: 0.215, turn: 0.15, foot: 0.035 },
     tall: 0.72,
     rim: 0.07,
     under: 0.2,
@@ -133,8 +137,22 @@ export const ornamentSettings = {
    * 1 chalk). soft: the share of the sheet's light that is the room's soft light and not a mirrored line. patina:
    * how much darker the sheet's dark patches are, and how many of them lie round the cap. marks: the fine marks of
    * the press round the cap: how many to its height, and how far they turn a mirrored line.
+   * cup: what the side of the plain cup wears beside, as M1's does: fine scratches in sheaves and one scuffed
+   * patch. sheaves: how many sheaves lie round the cup; lines: the most hairlines to each side of a sheaf's middle
+   * one; gap: how far apart they lie, thick: a line's width, reach: a line's half length from and to (all three in
+   * cap radii). bright: a bright line's light as a share of the brass in the room's soft light; dark: what a dark
+   * line keeps. scuff: the patch's half size round the cup and up it, in cap radii. hairs: the patch is a knot of
+   * dark hairlines: up, how many run up the cup across the patch; across, how many cross them at a slant; lean,
+   * how far the upright ones lean at most (radians, both ways together); haze, how much the patch dims the brass
+   * under them.
    */
-  brass: { colour: [0.8, 0.6, 0.3] as Rgb, capRough: 0.62, wireRough: 0.45, soft: 0.38, softKeeps: 0.6, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02 },
+  brass: {
+    colour: [0.8, 0.62, 0.36] as Rgb, capRough: 0.7, wireRough: 0.45, soft: 0.44, softKeeps: 0.6, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02,
+    cup: {
+      sheaves: 12, lines: 3, gap: 0.03, thick: 0.007, reach: [0.05, 0.17] as readonly [number, number], bright: 1.7, dark: 0.45,
+      scuff: [0.32, 0.24] as readonly [number, number], hairs: { up: 15, across: 4, lean: 0.3, haze: 0.14 },
+    },
+  },
   /** The steel of the hook's wire (M1 shows it grey beside the brass loop): its colour as a mirror and how rough it is. */
   steel: { colour: [0.62, 0.63, 0.65] as Rgb, rough: 0.35 },
   /**
