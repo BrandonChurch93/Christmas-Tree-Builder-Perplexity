@@ -86,6 +86,7 @@ precision highp float;
 varying vec3 vP;
 varying vec3 vN;
 varying vec3 vTint;
+varying vec2 vUv;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
@@ -116,6 +117,12 @@ uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
+// The measured material of the breast's stones: its colour, and its normal (red, green) and roughness (blue).
+// uStoneOn is 1 once both have come. uStoneLook: how much of its light and dark, of its hue, of its normal, and of
+// its roughness a stone takes. uStoneMean: the colour's mean and, last, the roughness's.
+uniform sampler2D uStoneColour, uStoneForm;
+uniform float uStoneOn;
+uniform vec4 uStoneLook, uStoneMean;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
 uniform vec3 uSlab;
 uniform float uSlabFace, uSlabKeeps;
@@ -338,6 +345,27 @@ void main() {
     }
     height = rough + 0.5 * fineBump * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
+    // A wall stone of the breast carries its own place on the measured material (past 1 both ways; a flag and the
+    // hearth stone's front carry none). The material gives the surface: the stone keeps its own tone and takes
+    // the material's light and dark and its change of hue about the material's mean; the material's normal turns
+    // the stone's, in the frame of the stone's place on it; a smooth place shines a little more than a rough one.
+    if (uStoneOn > 0.5 && vUv.x > 1.0) {
+      vec3 seen = texture2D(uStoneColour, vUv).rgb / uStoneMean.rgb;
+      vec3 form = texture2D(uStoneForm, vUv).rgb;
+      float light = dot(seen * uStoneMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uStoneMean.rgb, vec3(0.2126, 0.7152, 0.0722));
+      albedo = vTint * mix(vec3(1.0), mix(vec3(light), seen, uStoneLook.y), uStoneLook.x);
+      vec3 dpx = dFdx(vP), dpy = dFdy(vP);
+      vec2 dux = dFdx(vUv), duy = dFdy(vUv);
+      vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
+      vec3 along = r1 * dux.x + r2 * duy.x, up = r1 * dux.y + r2 * duy.y;
+      float longest = max(dot(along, along), dot(up, up));
+      if (longest > 0.0) {
+        vec2 turn = (form.xy * 2.0 - 1.0) * uStoneLook.z * inversesqrt(longest);
+        n = normalize(n * sqrt(max(1.0 - dot(form.xy * 2.0 - 1.0, form.xy * 2.0 - 1.0), 0.0)) + along * turn.x + up * turn.y);
+      }
+      gloss *= clamp(1.0 + uStoneLook.w * (uStoneMean.w - form.b), 0.0, 3.0);
+      bump = 0.0;
+    }
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
   } else if (uKind == 4) {
@@ -1029,6 +1057,49 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }, undefined, () => { state.pending -= 1; if (!gone) settle(false); });
     }
   }
+  // The measured material of the breast's stones: two files of the size the settings name, read only in a browser.
+  // Until both have come, and if either fails, the stones are drawn by rule as before. The room's ready() waits
+  // for them as it does for the light sheets, so the first frame is the same on every load.
+  const stoneOn = { value: 0 };
+  const stoneMaps: Record<'colour' | 'form', { value: THREE.Texture | null }> = { colour: { value: null }, form: { value: null } };
+  if (typeof document !== 'undefined' && set.stone.map.files > 0) {
+    let mapsSettled: () => void = () => {};
+    const mapsReady = new Promise<void>((done) => { mapsSettled = done; });
+    const light = lightReady;
+    lightReady = Promise.all([light, mapsReady]).then(([word]) => word);
+    const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
+    state.pending += 2;
+    const loader = new THREE.TextureLoader();
+    let left = 2;
+    let came = 0;
+    const settle = (): void => {
+      left -= 1;
+      state.pending -= 1;
+      if (left === 0) {
+        if (came === 2 && !gone) stoneOn.value = 1;
+        mapsSettled();
+      }
+    };
+    for (const name of ['colour', 'form'] as const) {
+      loader.load(`./world/rooms/living-stone-${name}-${set.stone.map.files}.webp`, (t) => {
+        if (gone) {
+          t.dispose();
+          settle();
+          return;
+        }
+        t.colorSpace = name === 'colour' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        t.magFilter = THREE.LinearFilter;
+        t.anisotropy = 8;
+        textures.push(t);
+        stoneMaps[name].value = t;
+        came += 1;
+        settle();
+      }, undefined, settle);
+    }
+  }
   const shared = {
     uTurnBack: turnBack,
     uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
@@ -1097,6 +1168,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
     uStoneBump: { value: set.stone.fine },
+    uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneOn,
+    uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
+    uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
     uFine: { value: new THREE.Vector2(...set.stone.flag.fine) },
     uCleft: { value: new THREE.Vector4(set.stone.flag.cleft.cell[0], set.stone.flag.cleft.cell[1], set.stone.flag.cleft.share, set.stone.flag.cleft.sway) },
     uCleftLong: { value: new THREE.Vector3(...set.stone.flag.cleft.long) },
@@ -1201,11 +1275,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]]], [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]],
     [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]],
   ];
-  const mesh = (to: THREE.Object3D, name: string, kind: Kind, at: number[], normal: number[], colour?: number[]): THREE.Mesh => {
+  const mesh = (to: THREE.Object3D, name: string, kind: Kind, at: number[], normal: number[], colour?: number[], map?: number[]): THREE.Mesh => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+    const uv = new Float32Array((at.length / 3) * 2);
+    if (map) uv.set(map);
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     if (colour) geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
     geometries.push(geometry);
     const m = new THREE.Mesh(geometry, surface(kind));
@@ -1308,11 +1384,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const stoneAt: number[] = [];
   const stoneNormal: number[] = [];
   const stoneColour: number[] = [];
+  // Each wall stone's place on the measured material, two numbers a point; a flag and the hearth stone's front
+  // have none (nothing and nothing).
+  const stoneMap: number[] = [];
   const stoneRise = { flat: 0, wall: 0 };
   /** Which of the mesh's corners are the hearth stone's front and ends: from this one up to that one. */
   const kerbRun = { from: 0, to: 0 };
   type V = readonly [number, number, number];
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
+    type Laid = { at: number[]; nm: number[]; cl: number[]; on: [number, number] };
     const c = set.stone;
     const relief = flat ? c.flag.rise[1] : c.relief;
     const place = (x: number, y: number, z: number): number[] => {
@@ -1356,9 +1436,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // The fall's normal leans out only a little: drawn upright it is turned from the fire on one side of every
       // joint, takes none of the fire's light there and reads as a black line.
       if (flat) levels.splice(0, 3, [0, 0, c.flag.lean[0], 1, c.flag.foot], [c.flag.edge[0], 0.6, c.flag.lean[1], 1, (1 + c.flag.foot) / 2], [c.flag.edge[1], 1, 0, 1, 1]);
-      const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
+      const pt = (i: number, level: number): Laid => {
         const q = stone.outline[i % N]!;
-        if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
+        if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint, on: [q[0], q[1]] };
         const [inward, high, outward, facing, light] = levels[level]!;
         const dx = q[0] - cx;
         const dy = q[1] - cy;
@@ -1367,14 +1447,25 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const x = cx + dx * keep;
         const y = cy + dy * keep;
         const z = high * Math.max(0.3 * tall, tall + (level === 2 ? tx * (x - cx) + ty * (y - cy) : 0));
-        return { at: place(x, y, z), nm: lean((dx / l) * outward - (level === 2 ? tx : 0), (dy / l) * outward - (level === 2 ? ty : 0), facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light] };
+        return { at: place(x, y, z), nm: lean((dx / l) * outward - (level === 2 ? tx : 0), (dy / l) * outward - (level === 2 ? ty : 0), facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light], on: [x, y] };
       };
-      const push = (p: { at: number[]; nm: number[]; cl: number[] }): void => {
+      // The stone's place on the measured material: the material turned the stone's own way about the stone's
+      // middle and moved its own way, so no two stones show the same piece of it and nothing of it runs on from
+      // one stone into the next. It is moved past 1 both ways, by which the surface knows a stone that has a place.
+      const mapTurn = 2 * Math.PI * r(11);
+      const mapCos = cos(mapTurn) / c.map.across;
+      const mapSin = sin(mapTurn) / c.map.across;
+      const mapAt: [number, number] = [8 + r(12), 8 + r(13)];
+      const push = (p: Laid): void => {
+        // What was laid before this stone with no place on the material (the hearth stone's front) has none.
+        while (stoneMap.length < (stoneAt.length / 3) * 2) stoneMap.push(0);
         stoneAt.push(...p.at);
         stoneNormal.push(...p.nm);
         stoneColour.push(...p.cl);
+        if (flat) stoneMap.push(0, 0);
+        else stoneMap.push(mapAt[0] + (p.on[0] - cx) * mapCos - (p.on[1] - cy) * mapSin, mapAt[1] + (p.on[0] - cx) * mapSin + (p.on[1] - cy) * mapCos);
       };
-      const top = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint };
+      const top: Laid = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint, on: [cx, cy] };
       if (flat || c.rough <= 0) {
         for (let i = 0; i < N; i++) {
           for (let level = 0; level < 2; level++) {
@@ -1410,10 +1501,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         return sum * 2 * c.rough;
       };
       const RINGS = c.roughRings;
-      const inner = (i: number, ring: number): { at: number[]; nm: number[]; cl: number[] } => {
+      const inner = (i: number, ring: number): Laid => {
         // Ring 0 is the shoulder's top (level 2); the last ring is the middle.
         const q = stone.outline[i % N]!;
-        if (ring === 0 && stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
+        if (ring === 0 && stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint, on: [q[0], q[1]] };
         const dx = q[0] - cx;
         const dy = q[1] - cy;
         const l = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -1428,7 +1519,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const sy = (bump(x, y + e) - bump(x, y - e)) / (2 * e);
         const out = ring === 0 ? 0.22 : 0;
         const shadeHere = 1 + c.roughShade * (bump(x, y) / (2 * c.rough));
-        return { at: place(x, y, z), nm: lean((dx / l) * out - tx - fade * sx, (dy / l) * out - ty - fade * sy, 1), cl: [tint[0]! * shadeHere, tint[1]! * shadeHere, tint[2]! * shadeHere] };
+        return { at: place(x, y, z), nm: lean((dx / l) * out - tx - fade * sx, (dy / l) * out - ty - fade * sy, 1), cl: [tint[0]! * shadeHere, tint[1]! * shadeHere, tint[2]! * shadeHere], on: [x, y] };
       };
       for (let i = 0; i < N; i++) {
         for (let level = 0; level < 2; level++) {
@@ -2319,7 +2410,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   }
   flush();
   const hearthPiece = group.getObjectByName('hearth (stand-in)');
-  if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour).userData = { kerb: kerbRun };
+  if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour, stoneMap).userData = { kerb: kerbRun };
   shared.uFlags.value.z = stoneRise.flat + 0.005;
   shared.uFlags.value.w = stoneRise.wall + 0.005;
 

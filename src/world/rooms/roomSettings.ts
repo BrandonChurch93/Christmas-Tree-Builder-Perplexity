@@ -278,6 +278,19 @@ export const roomSettings = {
         grain: { dark: 0.45, blotches: 60, sand: 0.25, grains: 220 },
         lamps: 2.7,
       },
+      /** The measured material of the breast's stones (pipeline/rooms/materials/breast-stone.md): the surface of a
+       * real rock face, laid on each wall stone of the chimney. The stones' form, count and joints stay the room's
+       * own; the hearth stone's flags and its front keep their own surface. files: the size of the two files read
+       * (2048, 1024 or 512 pixels a side; 0 reads none and the stones are drawn by rule as before). across: how
+       * many metres one repeat of it covers (the collection gives it as 1.5). mean: the colour's mean in linear
+       * light, so a stone keeps its own tone and the material moves it about that. light: how much of the
+       * material's own light and dark a stone takes (1 all of it). hue: how much of its own change of hue. relief:
+       * how strongly its normal turns the stone's (1 as measured). shine: how much more a smooth place shines than
+       * a rough one, about the roughness's mean (rough). */
+      map: {
+        files: 0 as 0 | 2048 | 1024 | 512, across: 1.5, mean: [0.2788, 0.2105, 0.1353] as Rgb, light: 1, hue: 1, relief: 1,
+        shine: 4, rough: 0.5166,
+      },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
