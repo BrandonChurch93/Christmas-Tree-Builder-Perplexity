@@ -138,9 +138,10 @@ uniform vec4 uStoneLook, uStoneMean;
 // The measured material of the floor's boards, held as the stone's is. uBoardsLay: how many of the material's own
 // planks lie side by side across one repeat, the metres one repeat covers, how far a board's own tone moves it,
 // and where the first seam between two of its planks lies, as a share of the repeat. uBoardsCut: the share of one
-// plank's width a board is cut from.
+// plank's width a board is cut from. uBoardsEnds: 1 where the boards end by the room's own rule, 0 where the material
+// says where they end.
 uniform sampler2D uBoardsColour, uBoardsForm;
-uniform float uBoardsOn, uBoardsCut;
+uniform float uBoardsOn, uBoardsCut, uBoardsEnds;
 uniform vec4 uBoardsLay;
 uniform vec4 uBoardsLook, uBoardsMean;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
@@ -225,22 +226,26 @@ void main() {
       // The measured material gives the board's surface. A board is cut from the middle of one of the material's
       // own planks, at the material's own scale, with its own move along its length, so the seam between two
       // boards stays the room's own and no two boards show the same wood. Where a board ends is the material's to
-      // say. The board keeps the floor's brown and takes the material's light and dark and its change of hue about
-      // the material's mean; the material's normal turns the board's; a smooth place shines more than a rough one.
-      float column = floor(h21(vec2(bi, 7.0)) * uBoardsLay.x);
+      // say, or the room's by the rule the boards had before (uBoardsEnds): then each length of a board is cut
+      // from its own place and has its own tone. The board keeps the floor's brown and takes the material's light
+      // and dark and its change of hue about the material's mean; the material's normal turns the board's; a
+      // smooth place shines more than a rough one.
+      float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
+      float piece = uBoardsEnds * floor(along / 1.4);
+      float column = floor(h21(vec2(bi, 7.0 + piece)) * uBoardsLay.x);
       vec2 lie = p.xz / uBoardsLay.y;
-      vec2 at = vec2(uBoardsLay.w + (column + 0.5) / uBoardsLay.x + (fract(p.x / uBoard) - 0.5) * uBoardsCut / uBoardsLay.x, lie.y + h21(vec2(bi, 11.0)));
+      vec2 at = vec2(uBoardsLay.w + (column + 0.5) / uBoardsLay.x + (fract(p.x / uBoard) - 0.5) * uBoardsCut / uBoardsLay.x, lie.y + h21(vec2(bi, 11.0 + piece)));
       // The place on the material jumps from board to board, so how fine it is read is told by the floor's own place.
       vec2 fine = vec2(uBoardsCut * uBoardsLay.y / (uBoardsLay.x * uBoard), 1.0);
       vec2 stepX = dFdx(lie) * fine, stepY = dFdy(lie) * fine;
       vec3 seen = textureGrad(uBoardsColour, at, stepX, stepY).rgb / uBoardsMean.rgb;
       vec3 form = textureGrad(uBoardsForm, at, stepX, stepY).rgb;
       float light = dot(seen * uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722));
-      float seam = smoothstep(0.95, 0.995, gx);
+      float seam = max(smoothstep(0.95, 0.995, gx), uBoardsEnds * smoothstep(0.996, 0.9995, abs(fract(along / 1.4) - 0.5) * 2.0));
       // A place's hue leaves the mean's by no more than twice either way: the material's weakest colour is near
       // nothing in the mean, and a pale chip in it would else come out as a bright speck of that colour.
       vec3 hued = light * clamp(seen / max(light, 0.001), 0.5, 2.0);
-      albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), hued, uBoardsLook.y), uBoardsLook.x) * (1.0 - 0.75 * seam);
+      albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0 + piece)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), hued, uBoardsLook.y), uBoardsLook.x) * (1.0 - 0.75 * seam);
       vec2 turn = form.xy * 2.0 - 1.0;
       n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
       float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
@@ -1291,6 +1296,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
     uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
     uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on, uBoardsCut: { value: set.surfaces.boardsMap.cut },
+    uBoardsEnds: { value: set.surfaces.boardsMap.ends },
     uBoardsLay: { value: new THREE.Vector4(set.surfaces.boardsMap.planks, set.surfaces.boardsMap.across, set.surfaces.boardsMap.tone, set.surfaces.boardsMap.first) },
     uBoardsLook: { value: new THREE.Vector4(set.surfaces.boardsMap.light, set.surfaces.boardsMap.hue, set.surfaces.boardsMap.relief, set.surfaces.boardsMap.shine) },
     uBoardsMean: { value: new THREE.Vector4(...set.surfaces.boardsMap.mean, set.surfaces.boardsMap.rough) },
