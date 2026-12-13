@@ -94,11 +94,17 @@ export const ornamentSettings = {
    * falling off over `reach` metres.
    * door: the darker doorway in the wall behind the lens: its middle across and its foot over the floor, its
    * width and height, the share of the wall's tone it keeps, and how wide its soft edge is.
-   * lamps: each its middle, its size across and up, its light, and `flat` for the one that lies level overhead
-   * (the others are turned to the ball). soft: the share of a lamp's half width over which its edge runs out, and
-   * the share of its light the edge keeps.
+   * lamps: each its middle, its size across and up, its light at its hot middle, and `flat` for the one that lies
+   * level overhead (the others are turned to the ball). A lamp has a hot middle that falls to its edge (the
+   * lead's word of 11:22 AM MT, Dec 13): hot: where on the sheet the middle is (-1 to 1 across and up; across runs
+   * toward the lens on the left lamp and away from it on the right), falls: the width of the bell it falls by, in
+   * half widths and half heights, low: the share of the light the sheet keeps far from the middle. The side
+   * lamps are wide and stand past the ball's own plane, so that the glass is lit to its rim at the left and the
+   * right as O1's is. soft: the share of a lamp's half width over which its edge runs out, and the share of its
+   * light the edge keeps.
    * stand: the lens's stand, at the lens's own distance: the body's width and height about the lens's line, the
-   * column's width down to the floor, how far the three feet spread, and its tone.
+   * column's width down to the floor, how far the three feet spread, and its tone (near the doorway's own, so
+   * that it is no figure of its own in the glass).
    */
   doorStudio: {
     box: { low: [-2.4, -0.7, -2] as const, high: [2.4, 1.9, 2.6] as const },
@@ -107,12 +113,12 @@ export const ornamentSettings = {
     floor: { far: [0.02, 0.019, 0.018] as Rgb, near: [0.14, 0.135, 0.125] as Rgb, reach: 0.9 },
     door: { at: [0.05, 0] as const, size: [1, 1.15] as const, keeps: 0.3, soft: 0.12 },
     lamps: [
-      { name: 'overhead', at: [0.1, 0.62, 0.2] as const, size: [0.9, 0.72] as const, light: [3.4, 3.15, 2.8] as Rgb, flat: true },
-      { name: 'left', at: [-0.86, 0.2, 0.18] as const, size: [1.2, 0.8] as const, light: [3.4, 3.15, 2.8] as Rgb, flat: false },
-      { name: 'right', at: [0.86, 0, 0.25] as const, size: [0.85, 1.05] as const, light: [2.8, 2.6, 2.3] as Rgb, flat: false },
+      { name: 'overhead', at: [0.1, 0.62, 0.2] as const, size: [1, 0.8] as const, light: [8, 7.4, 6.6] as Rgb, flat: true, hot: [0, 0] as const, falls: [0.45, 0.45] as const, low: 0.025 },
+      { name: 'left', at: [-0.9, 0.2, -0.15] as const, size: [2.2, 1] as const, light: [8, 7.4, 6.6] as Rgb, flat: false, hot: [0.35, 0.1] as const, falls: [0.18, 0.42] as const, low: 0.02 },
+      { name: 'right', at: [0.9, 0, -0.05] as const, size: [1.9, 1.2] as const, light: [6, 5.55, 4.95] as Rgb, flat: false, hot: [-0.3, 0] as const, falls: [0.18, 0.42] as const, low: 0.02 },
     ],
-    soft: { edge: 0.22, keeps: 0.05 },
-    stand: { body: [0.13, 0.1] as const, column: 0.022, feet: 0.22, tone: [0.004, 0.004, 0.004] as Rgb },
+    soft: { edge: 0.3, keeps: 0.4 },
+    stand: { body: [0.09, 0.07] as const, column: 0.012, feet: 0.16, tone: [0.008, 0.008, 0.008] as Rgb },
   },
   /**
    * The show look of each design: the finish, colour and size a design is shown in where nothing else is said (a

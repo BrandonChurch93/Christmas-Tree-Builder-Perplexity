@@ -243,6 +243,52 @@ describe('the door for one ornament alone', () => {
       expect(top.name, o.name).not.toBe('door stand');
     });
     expect(study.camera.layers.mask).toBe(1);
+    // Each lamp has a hot middle that falls to its edge (the lead's word of 11:22 AM MT, Dec 13): its brightest
+    // place stands inside the sheet, at its own light or just under; along every edge it keeps no more than a
+    // tenth of that; and from the middle to each edge it only falls.
+    const room = ornamentSettings.doorStudio;
+    for (const lamp of room.lamps) {
+      const mesh = study.scene.getObjectByName(`door lamp ${lamp.name}`) as THREE.Mesh;
+      const tones = mesh.geometry.getAttribute('color');
+      const [nu, nv] = [48, 32];
+      expect(tones.count, lamp.name).toBe((nu + 1) * (nv + 1));
+      const red = (i: number, j: number): number => tones.getX(j * (nu + 1) + i);
+      let most = 0;
+      let at: [number, number] = [0, 0];
+      let rim = 0;
+      for (let j = 0; j <= nv; j += 1) for (let i = 0; i <= nu; i += 1) {
+        if (red(i, j) > most) { most = red(i, j); at = [i, j]; }
+        if (i === 0 || j === 0 || i === nu || j === nv) rim = Math.max(rim, red(i, j));
+      }
+      expect(most, lamp.name).toBeLessThanOrEqual(lamp.light[0]);
+      expect(most, lamp.name).toBeGreaterThan(0.95 * lamp.light[0]);
+      expect(rim, lamp.name).toBeLessThan(0.1 * most);
+      expect(at[0] > 2 && at[0] < nu - 2 && at[1] > 2 && at[1] < nv - 2, lamp.name).toBe(true);
+      // The hot middle is where the settings say: within one square of it.
+      expect(Math.abs((at[0] / nu) * 2 - 1 - lamp.hot[0]), lamp.name).toBeLessThanOrEqual(2 / nu);
+      expect(Math.abs((at[1] / nv) * 2 - 1 - lamp.hot[1]), lamp.name).toBeLessThanOrEqual(2 / nv);
+      for (let i = at[0]; i < nu; i += 1) expect(red(i + 1, at[1]), `${lamp.name} across ${i}`).toBeLessThanOrEqual(red(i, at[1]));
+      for (let i = at[0]; i > 0; i -= 1) expect(red(i - 1, at[1]), `${lamp.name} across ${i}`).toBeLessThanOrEqual(red(i, at[1]));
+      for (let j = at[1]; j < nv; j += 1) expect(red(at[0], j + 1), `${lamp.name} up ${j}`).toBeLessThanOrEqual(red(at[0], j));
+      for (let j = at[1]; j > 0; j -= 1) expect(red(at[0], j - 1), `${lamp.name} up ${j}`).toBeLessThanOrEqual(red(at[0], j));
+      expect(lamp.low, lamp.name).toBeGreaterThan(0);
+      expect(lamp.low, lamp.name).toBeLessThan(0.1);
+    }
+    // The side lamps stand past the ball's own plane, so that the glass is lit to its rim: seen from the ball,
+    // each reaches more than 130 degrees round from the lens's line.
+    for (const lamp of room.lamps.filter((l) => !l.flat)) {
+      const mesh = study.scene.getObjectByName(`door lamp ${lamp.name}`) as THREE.Mesh;
+      const places = mesh.geometry.getAttribute('position');
+      let round = 0;
+      for (let k = 0; k < places.count; k += 1) {
+        const far = Math.hypot(places.getX(k), places.getY(k), places.getZ(k));
+        round = Math.max(round, (Math.acos(places.getZ(k) / far) * 180) / Math.PI);
+      }
+      expect(round, lamp.name).toBeGreaterThan(130);
+    }
+    // The stand is thin and near the doorway's own tone: no figure of its own.
+    expect(room.stand.column).toBeLessThanOrEqual(0.012);
+    expect(Math.max(...room.stand.tone)).toBeLessThan(room.wall.low[0]);
     // The ground is what the lens sees behind the ornament: in the picture, the very colour asked for. The door's
     // finish is the straight one, which is what that sum is of.
     expect(study.straight).toBe(true);

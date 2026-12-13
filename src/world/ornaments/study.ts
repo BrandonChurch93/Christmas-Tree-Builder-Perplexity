@@ -171,7 +171,8 @@ function buildDoorStudio(scene: THREE.Scene, disposables: { dispose(): void }[],
   // The paper behind the ball, in the ground's own colour.
   const paperStuff = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   add('door paper', new THREE.PlaneGeometry(half[0] * 2, half[1] * 2).translate(mid[0], mid[1], z0), paperStuff);
-  // The lamps: the overhead one lies level, the others are turned to the ball; each runs out softly at its edge.
+  // The lamps: the overhead one lies level, the others are turned to the ball; each has a hot middle that falls
+  // to its edge, and runs out softly there.
   for (const lamp of U.lamps) {
     const at = lamp.at;
     let across: V = [lamp.size[0] / 2, 0, 0];
@@ -186,9 +187,13 @@ function buildDoorStudio(scene: THREE.Scene, disposables: { dispose(): void }[],
       across = [side[0] * lamp.size[0] / 2, 0, side[2] * lamp.size[0] / 2];
       up = [high[0] * lamp.size[1] / 2, high[1] * lamp.size[1] / 2, high[2] * lamp.size[1] / 2];
     }
-    sheet(`door lamp ${lamp.name}`, at, across, up, [24, 24], (u, v) => {
+    sheet(`door lamp ${lamp.name}`, at, across, up, [48, 32], (u, v) => {
       const edge = U.soft.keeps + (1 - U.soft.keeps) * soft(0, U.soft.edge, 1 - Math.abs(u)) * soft(0, U.soft.edge, 1 - Math.abs(v));
-      return [lamp.light[0] * edge, lamp.light[1] * edge, lamp.light[2] * edge];
+      // The hot middle: a bell about it, down to the share the sheet keeps far from it.
+      const du = (u - lamp.hot[0]) / lamp.falls[0];
+      const dv = (v - lamp.hot[1]) / lamp.falls[1];
+      const share = (lamp.low + (1 - lamp.low) * exp(-0.5 * (du * du + dv * dv))) * edge;
+      return [lamp.light[0] * share, lamp.light[1] * share, lamp.light[2] * share];
     });
   }
   // The lens's stand: a body about the lens's line, a column down to the floor, three feet.
