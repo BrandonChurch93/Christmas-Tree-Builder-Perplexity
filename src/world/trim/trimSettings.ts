@@ -225,11 +225,12 @@ export const trimSettings = {
     /**
      * The brass: its colour as linear light; how rough it is along the brushing and across it; `satin` the share
      * of the room's wide light it gives back as a face looks at it; `mirror` the share it gives back along the
-     * mirrored line, made by rule from the room's own sky and lamps; `bulbs` its share of the tree's
+     * mirrored line, made by rule from the room's own sky and lamps, and `split` how soon that mirrored room
+     * turns from its floor's colour to its ceiling's; `coat` the lacquer's share of a lamp, given back uncoloured; `bulbs` its share of the tree's
      * bulbs; `edge` how much brighter it is seen along a face; `lines` how far a brushed line leans the face and
      * `linesIn` how many of them lie in one star's height; `sleeveDark` what the sleeve keeps of the brass.
      */
-    metal: { colour: [0.6, 0.41, 0.2] as Rgb, along: 0.09, across: 0.34, satin: 0.22, mirror: 0.5, lamps: 2.0, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.16, linesIn: 180 },
+    metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120 },
     /**
      * The glow (row 106's fifth name): at share 1 the faces give this much warm light of their own, more along
      * the ridges. Until the scene hands the share by setGlow, what stands over `over` in the one level number is
