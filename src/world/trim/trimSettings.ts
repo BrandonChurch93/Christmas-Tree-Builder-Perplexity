@@ -95,14 +95,23 @@ export const trimSettings = {
    * catalogue colours alike under the picture's finish (1 would be the colour itself), take the share
    * of the light a matte sheet gives back, crease how
    * dark the line of a fold on its ends is and creaseWide how wide; low and lowReach: how much darker a side is
-   * close over the cloth, and how far up that goes.
+   * close over the cloth, and how far up that goes. edgeLight and edgeWide: how much paler the paper is where it
+   * is drawn over a box's edge, and how far from the edge that reaches, so an edge catches the light and is no
+   * razor line. soft and softWide: the few soft creases of a handled sheet, each a little lighter on one side and
+   * darker on the other, and how wide one is.
    * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
    * it lies over the paper; tight and sheen: how narrow and how strong the satin's sheen is; pale: how much of
-   * the sheen is white; edge: how much darker its woven edges are.
+   * the sheen is white; edge: how much darker its woven edges are; body: the share of a plain light the satin gives
+   * back dull, so its red is deep in its shade and bright only in its sheen.
    * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
    * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
    * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
    * tails: their length as a share range of a loop's, and the range of angles they lie off the loops.
+   * roll: how far a loop's band is rolled about its own line at its far end (radians, to either side), so a loop
+   * shows its face from the side as S1e's do.
+   * full: how much wider the ribbon lies open in a loop than drawn tight round the box, tailFull the same for a tail. uneven: a loop's own
+   * length as a share range of the bow's, so the two loops of a bow are unlike. bulge: how far a loop's face rounds
+   * across its width (0 flat), which the light reads as a full, soft loop; tails round by a quarter of it.
    * under: how deep a loop's lower run hangs, as a share of its upper run's height. pinch: how narrow the band is
    * gathered at the knot, as a share of its width. knot (shares of the ribbon's width): how high the loops leave
    * it over the bands (lift), how wide it is along the loops, how far it reaches across them, and how tall it is.
@@ -113,20 +122,25 @@ export const trimSettings = {
     seed: 20261210,
     edge: 0.0035,
     tone: 0.07,
-    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03 },
-    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 14, sheen: 0.55, pale: 0.4, edge: 0.25 },
+    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007 },
+    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5 },
     bow: {
-      loop: [0.26, 0.32] as readonly [number, number],
-      span: [0.04, 0.092] as readonly [number, number],
-      turn: 0.3,
-      tall: 0.42,
-      rise: [0.3, 0.5] as readonly [number, number],
-      lean: 0.12,
-      tails: [1.0, 1.45] as readonly [number, number],
+      loop: [0.36, 0.44] as readonly [number, number],
+      span: [0.05, 0.12] as readonly [number, number],
+      turn: 0.35,
+      tall: 0.44,
+      rise: [0.04, 0.12] as readonly [number, number],
+      roll: [0.2, 0.42] as readonly [number, number],
+      lean: 0.22,
+      tails: [0.9, 1.5] as readonly [number, number],
       tailsOff: [0.75, 1.25] as readonly [number, number],
       under: 0.5,
-      pinch: 0.55,
-      knot: { lift: 0.25, wide: 0.45, across: 0.65, tall: 0.55 },
+      pinch: 0.45,
+      full: 1.9,
+      tailFull: 1.2,
+      uneven: [0.72, 1] as readonly [number, number],
+      bulge: 0.7,
+      knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
     },
     shapes: [
       { edge: 2, loop: 28, tail: 10, knot: 8 },
