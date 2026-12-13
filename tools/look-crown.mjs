@@ -52,6 +52,28 @@
 //          Brightness at the middle and at 95 percent; emerald as a share of those places; the colour, hue, red over
 //          green and blue over green of all of them, of the lit ones, of the middle tenth by brightness, of the
 //          brightest quarter and of the brightest twentieth.
+// frost    asked for by itself with --frost [--view tree-tall] [--png a-kept-picture.png] [--floor 120]: how the pale
+//          of a lit shoot is laid, T1 and ours, each off its own file at the study's size (T1 brought down to ours;
+//          then T1 again at its own size, twice the study's, lengths told in the study's px). The places read are
+//          the lamp side of the crown's upper two fifths: from the crown's left edge to its middle line. A place is
+//          pale when it is crown and its brightness stands at the floor or over (120 of 255 unless told; the cover
+//          is printed at 100 and 140 too). A lit shoot is the pale closed over gaps up to 6 px (a disc of 3 px).
+//          cover: the pale as a share of the lit shoots' places. run: the mean and the nine tenths length of unbroken
+//          pale along a row and along a column, and the mean gap between two pale runs inside one lit shoot.
+//          The pale's own brightness and the gaps' inside the lit shoots, and the stem and buds seen there.
+//          strokes: at every pale place the runs of unbroken pale through it in 18 directions; the shortest is the
+//          stroke's breadth, the longest its length and its way, each told at the middle of the pale places. The
+//          stem is the places of crown where red stands 6 over green, green 12 over blue and brightness is 60 or
+//          over (it is not counted pale); its way at a place is the long way of the stem places within 8 px. The slant is a stroke's way against the stem's;
+//          the spacing is the mean pale run and the mean gap along the stem's way. A reading: no mark is held to it.
+// motion   asked for by itself with --motion [--dir a-folder-of-kept-pictures] (npm run look:views -- --only motion
+//          first): the bare tree in the room through the hero lens at 1080 lines, at both heights, each turned on
+//          its stand by nothing, a tenth of a degree and one degree. The places read are the crown's box in the
+//          still picture: the box round its plainly green places (green at red or over, 3 or more over blue,
+//          brightness 20 or over). The box holds the wall round the crown too, which does not change, alike in
+//          every state of the look. Printed for each pair: the mean change of brightness over the box (of 255,
+//          and as a share of the box's mean brightness), the share of places that change by 16 or more, the
+//          grain (the mean change from a place to the next along a row) and the change over the grain.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -63,7 +85,221 @@ const arg = (name, fallback) => {
 };
 const view = arg('view', 'tree');
 const file = arg('file', join(root, 'out', 'work', 'look', 'compare', `${view}-beside-T1.jpg`));
-if (!process.argv.includes('--close') && !existsSync(file)) { console.error(`look:crown: no picture at ${file} (npm run look:views and look:compare first)`); process.exit(1); }
+if (!process.argv.includes('--close') && !process.argv.includes('--frost') && !process.argv.includes('--motion') && !existsSync(file)) { console.error(`look:crown: no picture at ${file} (npm run look:views and look:compare first)`); process.exit(1); }
+
+if (process.argv.includes('--motion')) {
+  const { MOTION_VIEWS } = await import('./look-views.mjs');
+  const dir = arg('dir', join(root, 'out', 'work', 'look', 'views'));
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const heightFt of [...new Set(MOTION_VIEWS.map((v) => v.heightFt))]) {
+      const still = MOTION_VIEWS.find((v) => v.heightFt === heightFt && v.turn === 0);
+      for (const turned of MOTION_VIEWS.filter((v) => v.heightFt === heightFt && v.turn !== 0)) {
+        const [fa, fb] = [join(dir, `${still.id}.png`), join(dir, `${turned.id}.png`)];
+        if (!existsSync(fa) || !existsSync(fb)) { console.log(`motion ${heightFt} ft, ${turned.turn} deg: not drawn (npm run look:views -- --only motion)`); continue; }
+        const r = await page.evaluate(async ({ a, b }) => {
+          const load = async (from) => {
+            const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = from; });
+            const c = document.createElement('canvas');
+            c.width = img.width; c.height = img.height;
+            const g = c.getContext('2d', { willReadFrequently: true });
+            g.drawImage(img, 0, 0);
+            return { w: img.width, h: img.height, px: g.getImageData(0, 0, img.width, img.height).data };
+          };
+          const [p, q] = [await load(a), await load(b)];
+          const Y = (d, o) => 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2];
+          const green = (d, o) => d[o + 1] >= d[o] && d[o + 1] >= d[o + 2] + 3 && (d[o] + d[o + 1] + d[o + 2]) / 3 >= 20;
+          let [x0, x1, y0, y1] = [p.w, 0, p.h, 0];
+          for (let y = 0; y < p.h; y += 1) for (let x = 0; x < p.w; x += 1) if (green(p.px, (y * p.w + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          let [n, change, big, tone, grain, grainN] = [0, 0, 0, 0, 0, 0];
+          for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+            const o = (y * p.w + x) * 4;
+            const d = Math.abs(Y(p.px, o) - Y(q.px, o));
+            n += 1; change += d; tone += Y(p.px, o); if (d >= 16) big += 1;
+            if (x < x1) { grain += Math.abs(Y(p.px, o) - Y(p.px, o + 4)); grainN += 1; }
+          }
+          return { size: [p.w, p.h], box: [x0, y0, x1, y1], change: change / Math.max(1, n), tone: tone / Math.max(1, n), big: big / Math.max(1, n), grain: grain / Math.max(1, grainN) };
+        }, { a: 'data:image/png;base64,' + readFileSync(fa).toString('base64'), b: 'data:image/png;base64,' + readFileSync(fb).toString('base64') });
+        console.log(`motion ${heightFt} ft, turned ${turned.turn} deg (${r.size[0]} by ${r.size[1]}, the crown's box ${r.box.join(' ')}): mean change ${r.change.toFixed(2)} of 255, ${(r.change / r.tone).toFixed(3)} of the box's mean brightness ${r.tone.toFixed(1)}; places changed by 16 or more ${(100 * r.big).toFixed(1)} percent; the grain from a place to the next ${r.grain.toFixed(2)}; change over grain ${(r.change / r.grain).toFixed(2)}`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
+if (process.argv.includes('--frost')) {
+  const ours = arg('png', join(root, 'out', 'work', 'look', 'views', `${view}.png`));
+  if (!existsSync(ours)) { console.error(`look:crown: no picture at ${ours} (npm run look:views -- --only ${view})`); process.exit(1); }
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const lines = await page.evaluate(async ({ a, b, floor }) => {
+      const load = (from) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = from; });
+      const [t1, mine] = [await load(a), await load(b)];
+      const out = [];
+      // One picture at one size: k is how many of its px make one px of the study's size.
+      const read = (name, img, W, H, k) => {
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, 0, 0, W, H);
+        const px = g.getImageData(0, 0, W, H).data;
+        const paper = [];
+        for (let y = Math.round(H * 0.1); y < Math.round(H * 0.45); y += 2) for (let x = Math.round(W * 0.01); x < Math.round(W * 0.05); x += 2) { const o = (y * W + x) * 4; paper.push(px[o + 1] - px[o + 2]); }
+        paper.sort((p, q) => p - q);
+        const paperGreen = paper[paper.length >> 1];
+        const Y = (o) => 0.2126 * px[o] + 0.7152 * px[o + 1] + 0.0722 * px[o + 2];
+        const crown = (x, y) => { const o = (y * W + x) * 4; return px[o + 1] - px[o + 2] > paperGreen + 5 && (px[o] + px[o + 1] + px[o + 2]) / 3 > 26; };
+        const left = new Array(H).fill(1e9);
+        const right = new Array(H).fill(-1);
+        const count = new Array(H).fill(0);
+        const Y0 = Math.round(H * 0.02);
+        const few = 3 * k;
+        for (let y = Y0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (crown(x, y)) { count[y] += 1; if (x < left[y]) left[y] = x; if (x > right[y]) right[y] = x; }
+        let top = -1;
+        let bottom = -1;
+        const goesOn = (y) => { let n = 0; for (let j = y; j < Math.min(H, y + 8 * k); j += 1) if (count[j] >= few) n += 1; return n >= 6 * k; };
+        for (let y = Y0; y < H; y += 1) {
+          if (top < 0) { if (count[y] >= few && goesOn(y)) { top = y; bottom = y; } continue; }
+          if (count[y] >= few && (y - bottom <= 6 * k || goesOn(y))) bottom = y; else if (y - bottom > H * 0.02) break;
+        }
+        const mids = [];
+        for (let y = top; y <= bottom; y += 1) if (count[y] >= few) mids.push((left[y] + right[y]) / 2);
+        mids.sort((p, q) => p - q);
+        const mid = Math.round(mids[mids.length >> 1]);
+        const ya = top;
+        const yb = Math.round(top + (bottom - top) * 0.4);
+        let xa = mid;
+        for (let y = ya; y < yb; y += 1) if (left[y] < xa) xa = left[y];
+        const [w, h] = [mid - xa, yb - ya];
+        const at = (x, y) => (y - ya) * w + (x - xa);
+        // The stem: the places of crown where red stands 6 or more over green and green 12 or more over blue (the
+        // tan of wood and buds, not a needle's grey green) and the brightness is 60 or over. It is not pale.
+        const tan = new Uint8Array(w * h);
+        for (let y = ya; y < yb; y += 1) for (let x = Math.max(xa, left[y]); x < mid; x += 1) { const o = (y * W + x) * 4; if (crown(x, y) && px[o] >= px[o + 1] + 6 && px[o + 1] >= px[o + 2] + 12 && Y(o) >= 60) tan[at(x, y)] = 1; }
+        const mask = (over) => { const m = new Uint8Array(w * h); for (let y = ya; y < yb; y += 1) for (let x = Math.max(xa, left[y]); x < mid; x += 1) if (crown(x, y) && !tan[at(x, y)] && Y((y * W + x) * 4) >= over) m[at(x, y)] = 1; return m; };
+        // The lit shoots: the pale closed with a disc (grown by it, then shrunk by it).
+        const R = 3 * k;
+        const disc = [];
+        for (let dy = -R; dy <= R; dy += 1) for (let dx = -R; dx <= R; dx += 1) if (dx * dx + dy * dy <= R * R) disc.push([dx, dy]);
+        const grow = (m, want) => {
+          const o = new Uint8Array(w * h);
+          for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+            let hit = want === 1 ? 0 : 1;
+            for (const [dx, dy] of disc) {
+              const [qx, qy] = [x + dx, y + dy];
+              const v = qx < 0 || qy < 0 || qx >= w || qy >= h ? (want === 1 ? 0 : 1) : m[qy * w + qx];
+              if (want === 1 ? v === 1 : v === 0) { hit = want === 1 ? 1 : 0; break; }
+            }
+            o[y * w + x] = hit;
+          }
+          return o;
+        };
+        const closed = (m) => grow(grow(m, 1), 0);
+        const sum = (m) => { let n = 0; for (let i = 0; i < m.length; i += 1) n += m[i]; return n; };
+        const covers = [100, floor, 140].map((f) => { const m = mask(f); return `${f}: ${(sum(m) / Math.max(1, sum(closed(m)))).toFixed(2)}`; });
+        const pale = mask(floor);
+        const shoot = closed(pale);
+        // Runs of unbroken pale along the rows and the columns, and the gaps between two runs inside one lit shoot.
+        const runs = (across) => {
+          const [n, len] = across ? [h, w] : [w, h];
+          const on = [];
+          const gaps = [];
+          for (let j = 0; j < n; j += 1) {
+            let run = 0;
+            let gap = -1;
+            let whole = true;
+            for (let i = 0; i <= len; i += 1) {
+              const o = across ? j * w + i : i * w + j;
+              const v = i < len ? pale[o] : 0;
+              if (v) { if (run === 0 && gap > 0 && whole) gaps.push(gap); run += 1; gap = 0; whole = true; }
+              else { if (run > 0) on.push(run); run = 0; if (gap >= 0) { gap += 1; if (i < len && !shoot[o]) whole = false; } }
+            }
+          }
+          on.sort((p, q) => p - q);
+          const mean = (l) => l.reduce((p, q) => p + q, 0) / Math.max(1, l.length);
+          return `mean ${(mean(on) / k).toFixed(1)} px, nine tenths ${((on[Math.floor(on.length * 0.9)] ?? 0) / k).toFixed(1)} px, gap between runs ${(mean(gaps) / k).toFixed(1)} px (${on.length} runs)`;
+        };
+        // The strokes, read at every pale place by the runs of unbroken pale through it in 18 directions (10 deg
+        // apart): the shortest is the stroke's breadth there, the longest its length and its way.
+        const DIRS = Array.from({ length: 18 }, (_, i) => [Math.cos((i * Math.PI) / 18), Math.sin((i * Math.PI) / 18)]);
+        const through = (m, x, y, [dx, dy], most) => {
+          let n = 1;
+          for (const sign of [1, -1]) for (let t = 1; t <= most; t += 1) {
+            const [qx, qy] = [Math.round(x + sign * t * dx), Math.round(y + sign * t * dy)];
+            if (qx < 0 || qy < 0 || qx >= w || qy >= h || m[qy * w + qx] !== m[y * w + x]) break;
+            n += 1;
+          }
+          return n;
+        };
+        // The stem's way at a place is the long way of the stem places within 8 px, when there are 8 or more of
+        // them and they lie at least twice as long as broad.
+        const S = 8 * k;
+        const stemAt = (x, y) => {
+          let [n, sx, sy, sxx, syy, sxy] = [0, 0, 0, 0, 0, 0];
+          for (let qy = Math.max(0, y - S); qy <= Math.min(h - 1, y + S); qy += 1) for (let qx = Math.max(0, x - S); qx <= Math.min(w - 1, x + S); qx += 1) {
+            if (!tan[qy * w + qx] || (qx - x) * (qx - x) + (qy - y) * (qy - y) > S * S) continue;
+            n += 1; sx += qx; sy += qy; sxx += qx * qx; syy += qy * qy; sxy += qx * qy;
+          }
+          if (n < 8 * k * k) return null;
+          const [mx, my] = [sx / n, sy / n];
+          const [vxx, vyy, vxy] = [sxx / n - mx * mx + 1 / 12, syy / n - my * my + 1 / 12, sxy / n - mx * my];
+          const half = Math.sqrt(((vxx - vyy) / 2) ** 2 + vxy * vxy);
+          if ((vxx + vyy) / 2 + half < 4 * Math.max(1e-9, (vxx + vyy) / 2 - half)) return null;
+          return 0.5 * Math.atan2(2 * vxy, vxx - vyy);
+        };
+        const [broad, long, slants] = [[], [], []];
+        let gapN2 = 0;
+        // Along the stem's way: the mean pale run and the mean gap between two pale runs (each run and each gap
+        // counted once: a place of a run n long weighs 1 over n).
+        let [runN, runW, gapN, gapW, shootN, paleN, gapY, paleY, tanN] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+        for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+          const o = y * w + x;
+          if (!shoot[o]) continue;
+          shootN += 1;
+          tanN += tan[o];
+          const bright = Y(((y + ya) * W + x + xa) * 4);
+          if (pale[o]) { paleN += 1; paleY += bright; } else if (!tan[o]) { gapN2 += 1; gapY += bright; }
+          let [lo, hi, way] = [1e9, 0, 0];
+          if (tan[o]) continue;
+          if (pale[o]) {
+            DIRS.forEach((d, i) => { const n = through(pale, x, y, d, 40 * k); if (n < lo) lo = n; if (n > hi) { hi = n; way = (i * Math.PI) / 18; } });
+            broad.push(lo); long.push(hi);
+          }
+          const stem = stemAt(x, y);
+          if (stem === null) continue;
+          if (pale[o]) { let d = Math.abs(way - stem) % Math.PI; if (d > Math.PI / 2) d = Math.PI - d; slants.push((d * 180) / Math.PI); }
+          const n = through(pale, x, y, [Math.cos(stem), Math.sin(stem)], 15 * k);
+          if (n >= 30 * k) continue;
+          if (pale[o]) { runN += 1 / n; runW += 1; } else { gapN += 1 / n; gapW += 1; }
+        }
+        const part = (l, f) => { const v = [...l].sort((p, q) => p - q); return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * f))] : 0; };
+        const middle = (l) => part(l, 0.5);
+        // The breadth as a mean too, over the places no broader than 3 px (whole px are coarse for a stroke a px broad).
+        const thin = broad.filter((v) => v <= 3 * k);
+        const meanBroad = thin.reduce((p, q) => p + q, 0) / Math.max(1, thin.length) / k;
+        const [stemRun, stemGap] = [runW / Math.max(1e-9, runN) / k, gapW / Math.max(1e-9, gapN) / k];
+        out.push(`frost ${name}  places ${w / k} by ${h / k} px of the study's size (crown top ${Math.round(top / k)}, foot ${Math.round(bottom / k)}, middle line ${Math.round(mid / k)}); pale ${(100 * sum(pale) / Math.max(1, w * h)).toFixed(1)} percent of them at the floor ${floor}`);
+        out.push(`frost ${name}  cover of the pale inside a lit shoot, by floor: ${covers.join(', ')}; at ${floor} the pale reads ${(paleY / Math.max(1, paleN)).toFixed(0)} and the gaps between it ${(gapY / Math.max(1, gapN2)).toFixed(0)}; stem and buds ${(100 * tanN / Math.max(1, shootN)).toFixed(1)} to 100 places of lit shoot`);
+        out.push(`frost ${name}  run along a row: ${runs(true)}; along a column: ${runs(false)}`);
+        out.push(`frost ${name}  a stroke at the middle of the pale places: breadth ${(middle(broad) / k).toFixed(1)} px (mean ${meanBroad.toFixed(1)} px over the places no broader than 3 px), length ${(middle(long) / k).toFixed(1)} px (a quarter under ${(part(long, 0.25) / k).toFixed(1)}, a quarter over ${(part(long, 0.75) / k).toFixed(1)}); ${slants.length ? `slant to the stem ${middle(slants).toFixed(0)} deg (a quarter under ${part(slants, 0.25).toFixed(0)}, a quarter over ${part(slants, 0.75).toFixed(0)}; ${slants.length} pale places with a stem within 8 px); along the stem a pale run ${stemRun.toFixed(1)} px and a gap ${stemGap.toFixed(1)} px, so ${(10 / (stemRun + stemGap)).toFixed(1)} strokes to 10 px of stem on one side` : 'no stem is seen to read the slant and the spacing by'}`);
+      };
+      read('T1, at ours   ', t1, mine.width, mine.height, 1);
+      read('ours          ', mine, mine.width, mine.height, 1);
+      read('T1, at its own', t1, t1.width, t1.height, t1.width / mine.width);
+      return out;
+    }, { a: 'data:image/jpeg;base64,' + readFileSync(join(root, 'references', 'approved', 'T1.jpg')).toString('base64'), b: 'data:image/png;base64,' + readFileSync(ours).toString('base64'), floor: Number(arg('floor', '120')) });
+    console.log(`frost: the lamp side of the crown's upper two fifths, T1 and ${ours.replace(root, '.')}`);
+    for (const l of lines) console.log(l);
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 
 if (process.argv.includes('--close')) {
   // The needles' own colour in a close view, ours beside its approved picture, each read off its own file at its own
@@ -190,7 +426,8 @@ if (process.argv.includes('--tops')) {
         const goesOn = (y) => { let n = 0; for (let j = y; j < Math.min(H, y + 8); j += 1) if (count[j] >= 3) n += 1; return n >= 6; };
         for (let y = Y0; y < H; y += 1) {
           if (top < 0) { if (count[y] >= 3 && goesOn(y)) { top = y; bottom = y; } continue; }
-          if (count[y] >= 3) bottom = y; else if (y - bottom > H * 0.02) break;
+          // A stray row of bark on the bare trunk is not the foot going on: past a few empty rows the needles must go on.
+          if (count[y] >= 3 && (y - bottom <= 6 || goesOn(y))) bottom = y; else if (y - bottom > H * 0.02) break;
         }
         const h = bottom - top;
         const near = Math.max(2, Math.round(h * 0.03));
@@ -505,7 +742,8 @@ try {
       const goesOn = (y) => { let n = 0; for (let j = y; j < Math.min(H, y + 8); j += 1) if (count[j] >= 3) n += 1; return n >= 6; };
       for (let y = Y0; y < H; y += 1) {
         if (top < 0) { if (count[y] >= 3 && goesOn(y)) { top = y; bottom = y; } continue; }
-        if (count[y] >= 3) bottom = y; else if (y - bottom > H * 0.02) break;
+        // Nor is a stray row of bark on the bare trunk the foot going on: past a few empty rows the needles must go on.
+        if (count[y] >= 3 && (y - bottom <= 6 || goesOn(y))) bottom = y; else if (y - bottom > H * 0.02) break;
       }
       const h = bottom - top;
       const cover = (y, l, r) => { let n = 0; for (let x = l; x <= r; x += 1) if (lit(x, y)) n += 1; return n / Math.max(1, r - l + 1); };

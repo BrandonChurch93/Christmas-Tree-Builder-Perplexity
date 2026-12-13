@@ -42,7 +42,7 @@ export const ornamentSettings = {
     reach: 0.05,
     shapes: [
       { round: 60, rings: 30, cap: 72, loop: [20, 5], hook: [44, 4, 2] },
-      { round: 28, rings: 14, cap: 24, loop: [8, 3], hook: [12, 3, 1] },
+      { round: 28, rings: 14, cap: 28, loop: [8, 3], hook: [12, 3, 1] },
       { round: 12, rings: 6, cap: 8, loop: [4, 3], hook: [5, 3, 1] },
     ] as const,
   },
@@ -90,30 +90,66 @@ export const ornamentSettings = {
    * pale in a red ball as in M1) and weighed by `gain`.
    * glass: the share of light the bare glass face gives back head on; it rises to all of it at a low angle, which
    * is the white of the rim. wave: how far the blown glass's slow waves turn a mirrored line (radians, about) and
-   * how many of them lie round the ball. pits: specks where the silver is gone, to a ball: how many cells round,
-   * the share of cells that hold one, its size as a share of a cell, and what it keeps of the mirror. dust: the same
-   * for dust lying on the upper side, and how much of the room's soft light a speck gives back.
+   * how many of them lie round the ball.
+   * Old glass, read off M2 and M1. pits: brown specks where the silver is gone, to a ball: how many cells round,
+   * the share of cells that hold one, its size as a share of a cell, and what it keeps of each colour of the
+   * mirror. mottle: the silvering is not even: slow clouds, so many round the ball, take this share of the mirror
+   * away (deep) and give this share of the room's soft light in its place (haze). dust: pale specks lying on the
+   * shoulder and on the cap's top, as M1 has them: single, each anywhere in its own cell and of its own size.
+   * cells: how many cells lie along one ball radius of the upper side laid flat; size: a speck's half width at
+   * its largest, as a share of a cell (the smallest is three tenths of it, and most are small); the share of
+   * cells that hold one rises from none at the height `from` to `share` at `to` (heights in radii over the
+   * ball's middle; the rise is squared, so the dust is thick under the cap and thin a third of the way down);
+   * a speck gives back this much of the room's soft light. hairs: a few short hairs among them: one cell of
+   * theirs is `every` cells of the specks; the share of those that hold one; a hair's half length from and to,
+   * and its half width, as shares of its own cell; how much of a speck's light it gives.
+   * Both shares stand at 0 today and no dust is drawn: the one mend of the second step showed no speck at the
+   * close lens, so the dust waits for the third step (0.6 and 0.35 were the shares of that mend). The mottling
+   * is in, not seen in any pair: nothing is claimed for it until a picture shows where it lies.
+   * rim: toward its edge the ball is seen through more lacquer: inside `wide` (the cosine of
+   * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
    */
   mirror: {
     lacquer: { power: 0.85, gain: 0.95 },
     glass: 0.04,
     wave: { turn: 0.012, count: 5 },
-    pits: { cells: 46, share: 0.05, size: 0.16, keeps: 0.35 },
-    dust: { cells: 120, share: 0.1, size: 0.14, gives: 0.5 },
+    pits: { cells: 52, share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
+    mottle: { cells: 7, deep: 0.1, haze: 0.05 },
+    dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
+    rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
   },
-  /** The brass of the cap and the wire: its colour as a mirror, how rough each is (0 a mirror, 1 chalk), and the
-   * fine marks of the press round the cap: how many to its height and how far they turn a mirrored line. */
-  brass: { colour: [0.86, 0.7, 0.42] as Rgb, capRough: 0.6, wireRough: 0.3, marks: 90, marksTurn: 0.02 },
+  /**
+   * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
+   * no tree in it, so each ball is told the bulbs nearest to it and mirrors each as a round point where its
+   * mirrored line passes the bulb. most: how many bulbs a ball is told. reach: the farthest bulb a ball mirrors,
+   * metres from its middle; from `fade` of that on a bulb grows dim. gain: a bulb's light in the mirror as a share
+   * of the light it is drawn with. least: the least width of a point in pixels: a smaller one is drawn that wide and
+   * as much dimmer, so a far ball keeps its points without glittering.
+   */
+  lights: { most: 8, reach: 0.5, fade: 0.6, gain: 1, least: 1.2 },
+  /**
+   * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. colour: what it
+   * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,
+   * 1 chalk). soft: the share of the sheet's light that is the room's soft light and not a mirrored line. patina:
+   * how much darker the sheet's dark patches are, and how many of them lie round the cap. marks: the fine marks of
+   * the press round the cap: how many to its height, and how far they turn a mirrored line.
+   */
+  brass: { colour: [0.8, 0.6, 0.3] as Rgb, capRough: 0.62, wireRough: 0.45, soft: 0.38, softKeeps: 0.6, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02 },
+  /** The steel of the hook's wire (M1 shows it grey beside the brass loop): its colour as a mirror and how rough it is. */
+  steel: { colour: [0.62, 0.63, 0.65] as Rgb, rough: 0.35 },
   /**
    * The picture of the room the mirror shows. One picture is taken from the tree's middle with the tree and all
    * that hangs on it left out, and every ball reads it along its mirrored line as that line meets the room's walls.
    * The ball that is largest in the picture takes a picture of its own from its own middle, with the tree in it,
    * once it is `ownFrom` pixels wide. size: a face's width in pixels, the shared one and the own one. at: how high
    * up the tree the shared one is taken, as a share of the tree's height. near: the nearest thing an own picture
-   * shows, metres from the ball's middle. every: seconds of the scene's clock a picture is kept before it is made
-   * anew; 0 makes it anew for every frame.
+   * shows, metres from the ball's middle.
+   * A film frame and a still take the pictures they need anew, all six faces, at their own time. The live app
+   * takes one face a frame and shows a picture once it is whole; every: seconds of the scene's clock the live app
+   * keeps a picture before it begins the next. ownAt: the quality levels at which the live app takes a ball's own
+   * picture at all.
    */
-  picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25 },
+  picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25, ownAt: ['high', 'medium'] as readonly string[] },
   /**
    * The tree in the shared picture's place, where a mirrored line runs into the crown: the crown is a cone a little
    * inside the tree's outline (share), a metre of it hides this much (thick), and it shows as this colour times
