@@ -35,8 +35,10 @@ const arg = (name, fallback) => {
 // --bare: the same views with the stand-ins in place of the real ornaments, so a view's own cost can be read off.
 // --lights: the strand as the look builds it (the lights word), on a tree that holds that part: the ball then
 // stands in the strand's own light. The design is made with the word on, as the page makes it.
-const LIGHTS = process.argv.includes('--lights');
-const LOOK = (process.argv.includes('--bare') ? 'fraser,room' : 'fraser,room,ornaments') + (LIGHTS ? ',lights' : '');
+// --look W: the look word whole, in place of the one put together here (all: every real unit, the trimmings too).
+const ASKED = arg('look', '');
+const LIGHTS = process.argv.includes('--lights') || ASKED.split(',').some((w) => w === 'all' || w === 'lights');
+const LOOK = ASKED || (process.argv.includes('--bare') ? 'fraser,room' : 'fraser,room,ornaments') + (LIGHTS ? ',lights' : '');
 // --tag is put into the file names, so two pictures of one view stand side by side.
 const TAG = arg('tag', '');
 const ADDRESS = `look=${LOOK}`;

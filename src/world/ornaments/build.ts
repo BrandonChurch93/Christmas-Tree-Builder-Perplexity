@@ -35,6 +35,8 @@ export interface BuiltOrnaments extends StandInOrnaments {
   stale(): void;
   /** What the real balls drew last; null while every ornament is a stand-in. */
   stats: BallStats | null;
+  /** Over in the frame the real balls are first drawn with every picture the view takes, or when they are let go; null where none is real (./balls.ts). */
+  firstDrawn: Promise<void> | null;
 }
 
 /** True for an ornament that is drawn real today. */
@@ -119,7 +121,7 @@ export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family
  * balls in a real finish are drawn real, each where its stand-in hung, and the rest keep their stand-ins.
  */
 export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[], space: RoomSpace): BuiltOrnaments {
-  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setSpace() {}, stale() {}, stats: null });
+  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
   const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
   const standIn = buildStandInOrnaments(tree, hung.filter((o) => !isReal(o)));
   const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space, pool: poolOf(tree) });
@@ -144,6 +146,7 @@ export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[
     setSpace: real.setSpace,
     stale: real.stale,
     stats: real.stats,
+    firstDrawn: real.firstDrawn,
     dispose() {
       standIn.dispose();
       real.dispose();

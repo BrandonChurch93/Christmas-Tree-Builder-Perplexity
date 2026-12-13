@@ -47,12 +47,18 @@ export interface FilmSubjects {
   ornament: V3;
   /** Which hang point of the tree that is, so the film hangs it first and S07 puts its tag on it; null when the design hangs no ornament. */
   ornamentAt: number | null;
+  /** How far that ornament's near face stands before its middle, toward a lens level with it, in metres: a ball's radius; 0 where S06 looks at a twig. */
+  ornamentRadius: number;
+  /** What holds that ornament: the place on the stem it hangs from, straight over its middle. S06 keeps it in the frame and sharp. The twig itself where S06 looks at one. */
+  stem: V3;
   /** The ball S10 pushes in on. */
   ball: V3;
   /** The level way the lens of S10 stands off that ball, of length 1: straight out from the trunk, or turned toward the room's fire. */
   ballOut: V3;
   /** Half the width of that ball in metres; 0 where S10 looks at a thing that mirrors nothing. A ball shows the far room half of it behind its glass. */
   ballRadius: number;
+  /** How far over that ball's middle the loop on its cap ends, in metres: the upper end of what S10's aim holds whole; 0 with no ball. */
+  ballOver: number;
   /** How far the tree reaches from its trunk at its widest, in metres: where its skirt ends. */
   treeReach: number;
   /** Floor to the middle of the topper the design carries, on the trunk line, in metres. */
@@ -69,6 +75,13 @@ const RAD = Math.PI / 180;
 export const S10_FILLS = { from: 0.9, to: 1.5 } as const;
 /** S10: the share of the time from the first cue to the black by which the focus has reached the room in the ball, so the room stands sharp for the rest of it. */
 export const S10_PULL_BY = 2 / 3;
+/**
+ * S10: the ball hangs with its cap and the loop on it, and they stand whole in the frame as long as the ball does;
+ * the hook's wire runs on up out of the frame, as M2's does. The aim is on the middle of the three until their
+ * height is `from` of the frame's; from there it goes down to the ball's own middle, where it stands when the
+ * ball's own height is `to` of the frame's: when the ball alone fills it.
+ */
+export const S10_WHOLE = { from: 0.94, to: 1 } as const;
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
@@ -83,6 +96,29 @@ function outOf(p: V3): { out: V3; right: V3 } {
   return { out, right: [out[2], 0, -out[0]] };
 }
 const along = (p: V3, d: V3, k: number): V3 => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
+
+/**
+ * S06, by the approved M1 (references/approved/M1.jpg, 2752 by 1536, a circle laid on its ball: the lead's ruling of
+ * 2:39 AM MT, Dec 13). Three measures of that picture stand when the push ends:
+ * the ball is 0.435 of the frame's width wide, its middle stands 0.735 of the width across, and 0.45 of its height
+ * is under the bottom edge.
+ */
+/** S06: how far the lens stands from the ball's middle, in metres, as the push starts and as it ends. At the end a Small ball (50 mm) is 0.434 of the frame's width wide through the shot's lens of 13.6 degrees. */
+export const S06_AWAY: readonly [number, number] = [0.342, 0.272];
+/** S06: the ball's width at the push's end, as a share of the frame's width. M1's measure, which S06_AWAY is set to. */
+export const S06_WIDE = 0.435;
+/** S06: where the ball's middle stands across the frame, the whole shot. */
+export const S06_ACROSS = 0.735;
+/** S06: the share of the ball's height under the bottom edge when the push ends. Before the end it is less. */
+export const S06_CUT = 0.45;
+/**
+ * S06: the least the stem stands from the top edge, as a share of the frame's width: the frame's own line for a
+ * macro's subject (MACRO_EDGE of src/scenes/framingChecks.ts, which measures it so). The real ball hangs close
+ * under its stem and M1's cut leaves the stem well inside this line. The stand-in hangs 20 mm lower, and M1's cut
+ * would put its stem 4.6 percent from the edge: there the stem is held on this line and more of the ball is under
+ * the bottom edge.
+ */
+export const S06_STEM_EDGE = 0.08;
 
 /** A camera on a circle round the trunk. A larger angle is a camera farther to its own right. */
 function orbit(angleDeg: number, radius: number, height: number, aim: number): { position: V3; target: V3 } {
@@ -240,14 +276,25 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       return make(mix(s.panel.position, s.panel.target, push / d), s.panel.target, d - push, s.panel.shift);
     }
     case 'S06': {
-      // A slow arc of about 20 degrees round the ornament with a push from 45 cm to 38 cm.
+      // A slow arc of about 20 degrees round the ornament with a push of 7 cm, to where the ball is as wide as M1's.
       const e = smooth(u);
-      const away = lerp(0.45, 0.38, e);
+      const away = lerp(S06_AWAY[0], S06_AWAY[1], e);
       const a = lerp(-10, 10, e) * RAD;
       const { out, right } = outOf(s.ornament);
       const eye = along(along(s.ornament, out, away * exact.cos(a)), right, away * exact.sin(a));
-      // The ball sits just right of centre: the lens looks a little to the left of it.
-      return make(eye, along(s.ornament, right, -frameWidth(away) * 0.06), away);
+      // The focus stays on the plane of the ball's middle through the shot (the lead's ruling of 1:03 AM MT, Dec 13,
+      // by the approved M1): the lens stands level with the ball's middle and looks straight at it, so that plane is
+      // upright and the stem, the hook, the cap and the ball's edge all stand on it.
+      // The picture is moved in the frame, as on a view camera, and nothing in it is turned: the ball sits right of
+      // centre where M1's does (S06_ACROSS). When the push ends the ball has left by the bottom edge as far as M1's
+      // (S06_CUT), and the stem it hangs from stands where that puts it, never nearer the top edge than the frame's
+      // own line for a macro's subject (S06_STEM_EDGE: the stand-in's stem). The stem keeps that place in the frame the
+      // whole shot: before the end the lens is farther, so the ball is smaller and less of it is under the edge.
+      if (s.ornamentAt === null) return make(eye, along(s.ornament, right, -frameWidth(away) * (S06_ACROSS - 0.5)), away);
+      const tall = frameWidth(away) / ASPECT;
+      const over = s.stem[1] - s.ornament[1];
+      const held = Math.min((over + s.ornamentRadius * (1 - 2 * S06_CUT)) / (frameWidth(S06_AWAY[1]) / ASPECT), 1 - S06_STEM_EDGE * ASPECT);
+      return make(eye, s.ornament, away, [S06_ACROSS - 0.5, 0.5 + (over - held * tall) / tall]);
     }
     case 'S07': {
       // Orbit at chest height through about 40 degrees, from the interface framing.
@@ -280,7 +327,14 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       // The lens stands off the ball on the way the subjects name (`ballOut`), level with its middle.
       const arrive = cueAt(shot, 2, fps);
       const away = lerp(1.2, 0.1, easeOut(local / Math.max(1e-6, arrive)));
-      const cam = make(along(s.ball, s.ballOut, away), s.ball, away);
+      // The aim: on the middle of ball, cap and loop while the three stand whole in the frame, then on the ball.
+      const r = s.ballRadius;
+      const tallAll = (r + s.ballOver) / (2 * away * exact.tan((fov * RAD) / 2));
+      // The three's height over the frame's when the ball's own is `to` of it: where the aim has come down.
+      const tallBall = (S10_WHOLE.to * (r + s.ballOver)) / Math.max(1e-9, 2 * r);
+      const whole = 1 - smooth((tallAll - S10_WHOLE.from) / Math.max(1e-9, tallBall - S10_WHOLE.from));
+      const aim: V3 = [s.ball[0], s.ball[1] + ((s.ballOver - r) / 2) * whole, s.ball[2]];
+      const cam = make(along(s.ball, s.ballOut, away), aim, away);
       // The focus stays on the ball for the push, then goes to the room in its reflection. A ball is a curved
       // mirror: it shows the far room half its radius behind its glass, so the room in it stands (away - r / 2)
       // from the lens, never metres off as in a flat mirror. (MEASURED at frame 942 of the preview: focused 2.5 m
@@ -289,7 +343,6 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       // sharp, and the cap, the rim and the glass's face lie as near to it as they can, half a radius to either
       // side. As the ball outgrows the frame the focus settles on the glass's own face, its pits and marks, and
       // from the first cue it is pulled through the glass to the room, where it stands for the last third of the bar.
-      const r = s.ballRadius;
       const image = away - r / 2;
       const fills = smooth((r / (away * exact.tan((fov * RAD) / 2)) - S10_FILLS.from) / (S10_FILLS.to - S10_FILLS.from));
       const pull = smooth((local - cueAt(shot, 1, fps)) / Math.max(1e-6, (arrive - cueAt(shot, 1, fps)) * S10_PULL_BY));
@@ -387,8 +440,10 @@ export const filmFov = (focalMm: number): number => verticalFovDeg(focalMm, ASPE
 export const SLIDER_HOLD = 0.75;
 
 /** The shots that look at one small thing from close by, and the thing each one keeps sharp. */
-export const MACRO_SUBJECTS: Readonly<Record<string, 'twig' | 'bulb' | 'ornament' | 'ball'>> = {
-  S01: 'twig', S04: 'bulb', S06: 'ornament', S10: 'ball', S16: 'twig', S18: 'twig',
+// S06's subject is what holds the ball (the lead's ruling of 1:03 AM MT, Dec 13, by the approved M1): the stem with
+// the hook on it. The ball under it may leave by the bottom edge.
+export const MACRO_SUBJECTS: Readonly<Record<string, 'twig' | 'bulb' | 'stem' | 'ball'>> = {
+  S01: 'twig', S04: 'bulb', S06: 'stem', S10: 'ball', S16: 'twig', S18: 'twig',
 };
 
 /** The focused subject of a macro shot, in metres; null for a shot that is not one. */

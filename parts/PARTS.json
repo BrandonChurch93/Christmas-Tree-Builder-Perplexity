@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "4ad146ff6cc23e40c9426734cbd9d8dd32bf74a0aea134d992d68dedff33f354",
+   "standInHash": "227f3ab6825c598785e7e8de43a2ddcd41535dbc0879b65a4d538840b8910daa",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "b1b1dd2210212e6682b5b06f5a44e9fe7dc3c2b4e7feb458b17457d0588a7fe3",
+   "standInHash": "c08da85968d53a468957063dd8e811534ad0975c94736227cc6c05c4f6bf0a3e",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "b8d59d1bb9e925398c248f80d64aaae718f66fb19e0985ad1f29312327e1e72c",
+   "standInHash": "290afa7ca232eef8ba895387a346acf50c1b8bb2fe3261b19d3c2e8b72f43237",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "b973fd20b024d48b8bc7ba371ef9844f226d7d1332f0ec95048f46979b016b26",
+   "standInHash": "2f695e5574821bf505ef6a90720f80c8e3874c51fb52d771391a5f983034067d",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here. The lights' clock in the film is the film's: the look's lightClock, a value at every frame, handed to the stand-in lights at the film's call (src/scenes/blockout.ts), so the Fade is at its brightest on frames 1770, 1830 and on the photo and the Chase's band climbs once a beat in S12; the app keeps its own clock (tests/film-lightclock.test.ts). Every cue with its value's name is listed in cut/LIGHT-CUES.md."
   },
   {

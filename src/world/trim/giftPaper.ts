@@ -1,0 +1,167 @@
+// The paper of a gift (B1, S1e): one colour of the pair the visitor chose, made by rule on each side's own sheet
+// (./giftBox.ts): the fibres of the paper, the folds on the box's two ends as a hand wraps them (four creases in
+// from the corners to a middle line, one flap lying over the other), and the darker foot of a side close over the
+// cloth. No picture file is read. Each gift has a tone of its own, from the gifts' seed and the gift's number, so
+// no two are alike and adding a gift never changes the ones already there.
+// The seam of the paper lies under the box, where nothing sees it, so none is drawn.
+import * as THREE from 'three';
+import * as exact from '../../core/exact';
+import { hash01 } from '../../core/random';
+import type { BoxShape } from './giftBox';
+import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import type { Gift } from './standin';
+import { trimSettings } from './trimSettings';
+
+/** What kind of side a corner of a box lies on. */
+export const PAPER_KINDS = ['top', 'side', 'end'] as const;
+
+/** What the rule gives one gift's paper. */
+export interface PaperOf {
+  /** How bright this gift's paper is beside the pair's colour: 1 the colour itself. */
+  tone: number;
+  /** True when the folded ends are the box's right and left sides, false when its front and back. */
+  endsAcross: boolean;
+  /** Which flap of an end lies over the other: 0 the lower, 1 the upper. */
+  over: 0 | 1;
+}
+
+/** The paper of the gift with this number (0 the first packed). */
+export function paperOf(gift: Gift, index: number): PaperOf {
+  const G = trimSettings.gifts;
+  return {
+    tone: 1 + G.tone * (2 * hash01(G.seed, index, 1) - 1),
+    // The ends are the box's smaller upright sides: the paper is rolled round the long way.
+    endsAcross: gift.width >= gift.depth,
+    over: hash01(G.seed, index, 2) < 0.5 ? 0 : 1,
+  };
+}
+
+/**
+ * Four numbers a corner of a box, in the order its shape writes its corners: half the width and half the height of
+ * the side's sheet, the kind of side (its place in PAPER_KINDS, and 3 more where the upper flap lies over), and
+ * the gift's tone.
+ */
+export function paperSheet(gift: Gift, index: number, shape: BoxShape): Float32Array {
+  const P = paperOf(gift, index);
+  const corners = shape.sheet.length / 3;
+  const half: [number, number][] = [];
+  for (let c = 0; c < corners; c += 1) {
+    const side = shape.sheet[c * 3 + 2]!;
+    const h = (half[side] ??= [0, 0]);
+    h[0] = Math.max(h[0], Math.abs(shape.sheet[c * 3]!));
+    h[1] = Math.max(h[1], Math.abs(shape.sheet[c * 3 + 1]!));
+  }
+  const out = new Float32Array(corners * 4);
+  for (let c = 0; c < corners; c += 1) {
+    const side = shape.sheet[c * 3 + 2]!;
+    // Sides 1 and 2 are the front and the back, 3 and 4 the right and the left (BOX_SIDES).
+    const end = side >= 3 ? P.endsAcross : side >= 1 ? !P.endsAcross : false;
+    const kind = side === 0 ? 0 : end ? 2 : 1;
+    out[c * 4] = half[side]![0];
+    out[c * 4 + 1] = half[side]![1];
+    out[c * 4 + 2] = kind + 3 * P.over;
+    out[c * 4 + 3] = P.tone;
+  }
+  return out;
+}
+
+/** The shader piece: `paperAt` is the paper's own colour at a place of a side's sheet. */
+export const PAPER_GLSL = /* glsl */ `
+uniform vec3 uPaper;
+uniform vec4 uPaperGrain; // how uneven the fibres, a fibre's length and width, the size of a patch
+uniform vec4 uPaperFold; // how dark a crease and how wide, how much darker the foot and how far up
+${HASH_GLSL}
+vec3 paperAt(vec3 sheet, vec4 wrap) {
+  vec2 at = sheet.xy;
+  // The kind of side and which flap lies over, told apart without a division, which a machine may round either way.
+  float flap = step(2.5, wrap.z);
+  float kind = wrap.z - 3.0 * flap;
+  float px = max(max(fwidth(at.x), fwidth(at.y)), 1e-6);
+  // The fibres lie along the sheet; they fade to their mean before they are too small to be told apart.
+  float told = smoothstep(1.0, 2.5, uPaperGrain.z / px);
+  float fibre = noise2(at / uPaperGrain.yz + wrap.w * 977.0) - 0.5;
+  float patch_ = noise2(at / uPaperGrain.w + wrap.w * 311.0) - 0.5;
+  float tone = wrap.w * (1.0 + uPaperGrain.x * (fibre * told + 0.5 * patch_));
+  if (kind > 1.5) {
+    // An end: the creases run in from the four corners at half a right angle and meet a middle line.
+    vec2 inside = wrap.xy - abs(at);
+    float least = min(wrap.x, wrap.y);
+    bool wide = wrap.x >= wrap.y;
+    float along = wide ? inside.x : inside.y;
+    float off = wide ? at.y : at.x;
+    float away = min(abs(inside.x - inside.y) * 0.70710678, length(vec2(max(least - along, 0.0), off)));
+    float wideAs = max(uPaperFold.y, px);
+    tone *= 1.0 - uPaperFold.x * (uPaperFold.y / wideAs) * (1.0 - smoothstep(0.0, wideAs, away));
+    // The flap that lies over the other stands a sheet's thickness nearer the light.
+    float upper = wide ? step(inside.y, inside.x) * sign(at.y) : step(inside.x, inside.y) * sign(at.x);
+    tone *= 1.0 + 0.12 * uPaperFold.x * upper * (flap * 2.0 - 1.0);
+  }
+  if (kind > 0.5) tone *= 1.0 - uPaperFold.z * exp(-(at.y + wrap.y) / uPaperFold.w);
+  return uPaper * tone;
+}`;
+
+const VERTEX = /* glsl */ `
+in vec3 sheet;
+in vec4 paper;
+out vec3 vWorld;
+out vec3 vNormal;
+out vec3 vSheet;
+out vec4 vWrap;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  vNormal = mat3(modelMatrix) * normal;
+  vSheet = sheet;
+  vWrap = paper;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const FRAGMENT = /* glsl */ `
+precision highp float;
+${TRIM_LIGHT_GLSL}
+in vec3 vWorld;
+in vec3 vNormal;
+in vec3 vSheet;
+in vec4 vWrap;
+uniform float uPaperSheen;
+uniform vec2 uPaperAnswer; // how far the paper answers to the light's brightness alone, and the share of the light it gives back
+out vec4 colour;
+${PAPER_GLSL}
+void main() {
+  vec3 n = normalize(vNormal);
+  vec3 view = normalize(cameraPosition - vWorld);
+  float along = 1.0 - max(dot(n, view), 0.0);
+  vec3 light = trimRoom(vWorld, n) + trimBulbs(vWorld, n);
+  // A matte sheet under a warm light stays duller and greyer than the light's own colour would paint it.
+  light = mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), uPaperAnswer.x);
+  vec3 back = paperAt(vSheet, vWrap) * light * uPaperAnswer.y;
+  colour = vec4(back * (1.0 + uPaperSheen * along * along * along), 1.0);
+}`;
+
+/** The uniforms of PAPER_GLSL for a paper of this colour. */
+export function paperUniforms(colour: THREE.ColorRepresentation): Record<string, THREE.IUniform> {
+  const P = trimSettings.gifts.paper;
+  const c = new THREE.Color(colour);
+  // One answer for every paper of the catalogue: the picture's finish deepens a dark tone more than a middle one,
+  // so each part of the paper's colour is taken at one power (trimSettings.gifts.paper.deep) that makes up for it.
+  // A deep red then stands to its catalogue colour as kraft stands to its own.
+  const deep = (v: number): number => exact.pow(Math.max(v, 1e-6), P.deep);
+  return {
+    uPaper: { value: new THREE.Vector3(deep(c.r), deep(c.g), deep(c.b)) },
+    uPaperGrain: { value: new THREE.Vector4(P.grain, P.fibre[0], P.fibre[1], P.patch) },
+    uPaperFold: { value: new THREE.Vector4(P.crease, P.creaseWide, P.low, P.lowReach) },
+  };
+}
+
+/** The material of the gifts' paper under a tree's light. A box drawn with it carries `sheet` and `paper`. */
+export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'gift paper',
+    glslVersion: THREE.GLSL3,
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    uniforms: { ...light.uniforms, ...paperUniforms(colour), uPaperSheen: { value: trimSettings.gifts.paper.sheen },
+      uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
+    },
+  });
+}

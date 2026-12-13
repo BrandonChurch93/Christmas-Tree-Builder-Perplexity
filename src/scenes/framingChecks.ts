@@ -6,7 +6,8 @@
 import type { Config } from '../core/config';
 import * as exact from '../core/exact';
 import { reachAt, SKIRT_DROP, type GrownTree } from '../world/tree/grow';
-import { baseEdge, baseProfile, topperBox } from '../world/trim/standin';
+import { topperBoxOf } from '../world/trim/build';
+import { baseEdge, baseProfile } from '../world/trim/standin';
 import { freeArea, pickLayout } from '../ui/layout';
 import { frameTree, placeInFrame, type Framed } from './framing';
 import { treeOf } from './trees';
@@ -45,7 +46,7 @@ const TURN = 2 * Math.PI;
  * trunk, the tallest topper's top with the widest topper's reach round it, and the edge of the widest base on the floor.
  */
 export function dressedShape(tree: GrownTree, toppers: readonly string[], sizes: readonly string[], bases: readonly string[], round = 24): P[] {
-  const boxes = toppers.flatMap((t) => sizes.map((s) => topperBox(tree, t, s)));
+  const boxes = toppers.flatMap((t) => sizes.map((s) => topperBoxOf(tree, t, s)));
   const top = Math.max(tree.height, ...boxes.map((b) => b.top));
   const half = Math.max(0, ...boxes.map((b) => Math.max(b.width, b.depth) / 2));
   const edge = Math.max(0, ...bases.map((b) => baseEdge(baseProfile(b, tree))));

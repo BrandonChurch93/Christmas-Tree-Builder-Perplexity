@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sampleShare } from '../src/core/samplePattern';
-import { buildRealBalls, type PlacedBall } from '../src/world/ornaments/balls';
+import { buildRealBalls, disposePictures, type PlacedBall } from '../src/world/ornaments/balls';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
 
 type Call = { what: string; camera?: THREE.Camera; batch?: string; count?: number; list?: number; room?: unknown };
@@ -131,5 +131,95 @@ describe('the real glass balls before the floor\'s second camera', () => {
     expect(real.stats.pictured).toBe(false);
     draw(r, own);
     expect(real.stats.pictured).toBe(true);
+  });
+});
+
+// Row 111 (the lead's word of Dec 13, 7:00 AM MT): the scene's ready() waits for this word, so the preloader lifts
+// on a tree that carries its balls.
+describe('the word that the real balls are first drawn', () => {
+  afterEach(() => { sampleShare.value = 0; });
+  const settled = async (p: Promise<unknown>): Promise<boolean> => {
+    let over = false;
+    void p.then(() => (over = true));
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    return over;
+  };
+
+  it('is over in the live app\'s twelfth frame where the widest ball takes a picture of its own: the balls are drawn from the sixth, and the word waits for the own picture', async () => {
+    // A page just opened: no picture of the room is kept from balls that hung before.
+    disposePictures();
+    const { real, own, draw } = stage();
+    const { r } = renderer();
+    expect(real.firstDrawn).not.toBeNull();
+    real.setWhole(false);
+    for (let f = 0; f < 11; f += 1) {
+      real.setTime(f / 60);
+      draw(r, own);
+      // The shared picture is whole in the sixth frame and the balls are drawn from then on, all from that picture.
+      expect(real.stats.drawn, `frame ${f}`).toBe(f >= 5);
+      expect(real.stats.own, `frame ${f}`).toBe(-1);
+      expect(await settled(real.firstDrawn!), `frame ${f}`).toBe(false);
+    }
+    real.setTime(11 / 60);
+    draw(r, own);
+    expect(real.stats.taken).toEqual([1, 1]);
+    expect(real.stats.own).toBe(1);
+    expect(await settled(real.firstDrawn!)).toBe(true);
+    real.dispose();
+    // Balls hung after them read the shared picture that is kept: they are drawn in their first frame, and their
+    // word waits for the widest one's own picture again.
+    const next = stage();
+    next.real.setWhole(false);
+    next.real.setTime(1);
+    next.draw(r, next.own);
+    expect(next.real.stats.drawn).toBe(true);
+    expect(await settled(next.real.firstDrawn!)).toBe(false);
+    next.real.dispose();
+  });
+
+  it('is over in the live app\'s sixth frame where no ball takes a picture of its own: none wide enough, or a level that takes none', async () => {
+    for (const how of ['far', 'low'] as const) {
+      disposePictures();
+      const { real, own, draw } = stage();
+      const { r } = renderer();
+      if (how === 'far') {
+        own.position.set(0, 1, 6);
+        own.updateMatrixWorld(true);
+      } else real.setQuality('low');
+      real.setWhole(false);
+      for (let f = 0; f < 5; f += 1) {
+        real.setTime(f / 60);
+        draw(r, own);
+        expect(real.stats.drawn, `${how}, frame ${f}`).toBe(false);
+        expect(await settled(real.firstDrawn!), `${how}, frame ${f}`).toBe(false);
+      }
+      real.setTime(5 / 60);
+      draw(r, own);
+      expect(real.stats.drawn, how).toBe(true);
+      expect(real.stats.taken, how).toEqual([1, 0]);
+      expect(await settled(real.firstDrawn!), how).toBe(true);
+      real.dispose();
+    }
+  });
+
+  it('is over in a frame drawn whole, which draws them at once', async () => {
+    const { real, own, draw } = stage();
+    const { r } = renderer();
+    real.setWhole(true);
+    real.setTime(0);
+    draw(r, own);
+    expect(await settled(real.firstDrawn!)).toBe(true);
+    real.dispose();
+  });
+
+  it('is over when the balls are let go undrawn, and is not there at all where there is no ball', async () => {
+    disposePictures();
+    const { real } = stage();
+    expect(await settled(real.firstDrawn!)).toBe(false);
+    real.dispose();
+    expect(await settled(real.firstDrawn!)).toBe(true);
+    const none = buildRealBalls([], { crown: null, pictureAt: [0, 1, 0], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) });
+    expect(none.firstDrawn).toBeNull();
+    none.dispose();
   });
 });

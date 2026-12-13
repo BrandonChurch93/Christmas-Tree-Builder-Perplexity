@@ -5,7 +5,8 @@
 // The same reach, with the crown's own, gives the box the whole tree takes in a picture (`screenBoxOf`), which the
 // interface asks for to keep its words off the tree.
 import * as exact from '../core/exact';
-import { STAND, baseEdge, baseProfile, packGifts, topperBox } from '../world/trim/standin';
+import { topperBoxOf } from '../world/trim/build';
+import { STAND, baseEdge, baseProfile, packGifts } from '../world/trim/standin';
 import { LIMB_FLOATS, TWIG_FLOATS, type GrownTree } from '../world/tree/grow';
 import { placeInFilmFrame, type FilmCamera } from '../film/cameras';
 import type { PhotoWhole } from './framing';
@@ -20,7 +21,7 @@ export function photoWholeOf(
   base: { base: string; gifts: number } | null,
   seed: number,
 ): PhotoWhole {
-  const above = topper === null ? 0 : Math.max(0, topperBox(tree, topper.topper, topper.topperSize).top - tree.height);
+  const above = topper === null ? 0 : Math.max(0, topperBoxOf(tree, topper.topper, topper.topperSize).top - tree.height);
   let floor: number = STAND.radius;
   if (base !== null) {
     const edge = baseEdge(baseProfile(base.base, tree));
@@ -103,7 +104,7 @@ export function wholeRings(
 ): Ring[] {
   const rings = [...crownRings(tree), { y: 0, r: STAND.radius }, { y: STAND.height, r: STAND.radius }];
   if (topper !== null) {
-    const box = topperBox(tree, topper.topper, topper.topperSize);
+    const box = topperBoxOf(tree, topper.topper, topper.topperSize);
     const r = exact.hypot(box.width, box.depth) / 2;
     rings.push({ y: box.bottom, r }, { y: box.top, r });
   }
