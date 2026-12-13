@@ -246,14 +246,16 @@ if (process.argv.includes('--live')) {
   // frames a sixtieth of a second apart at each level, through api.live. The worst frame's draw calls and
   // triangles stand beside the level's limits; the time is this machine's and is told as such.
   const found = await foundCameras();
-  const lenses = [['the app\'s own first view', null], ['the lens of m2', found.m2]];
+  // --levels and --lens: a part of the run alone, where a sitting is too short for all of it.
+  const lensAsk = arg('lens', '');
+  const lenses = [['the app\'s own first view', null], ['the lens of m2', found.m2]].filter((l, i) => !lensAsk || (lensAsk === 'first') === (i === 0));
   const frames = Number(arg('frames', '20'));
   const mid = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
   const out = [];
   let bad = 0;
   const cap = await openCapture({ query: `format=preview&scene=blockout&${ADDRESS}` });
   try {
-    for (const level of ['high', 'medium', 'low']) {
+    for (const level of arg('levels', 'high,medium,low').split(',')) {
       const limit = config.levels[level];
       for (const [name, camera] of lenses) {
         const rows = await cap.page.evaluate(async ({ camera, level, frames, run }) => {
@@ -266,7 +268,7 @@ if (process.argv.includes('--live')) {
           for (let i = 0; i < frames; i += 1) {
             const r = await api.live({ time: from + i / 60, ...(camera ? { camera } : {}) });
             const b = api.info().ornaments;
-            list.push({ ms: r.ms, draws: r.drawCalls, triangles: r.trianglesDrawn, faces: b ? b.frame.faces : 0, faceDraws: b ? b.frame.draws : 0, drawn: b ? b.drawn : null, own: b ? b.own : null, taken: b ? [...b.taken] : null, levels: b ? [...b.levels] : null });
+            list.push({ ms: r.ms, draws: r.drawCalls, triangles: r.trianglesDrawn, faces: b ? b.frame.faces : 0, faceDraws: b ? b.frame.draws : 0, faceTriangles: b ? b.frame.triangles : 0, drawn: b ? b.drawn : null, own: b ? b.own : null, taken: b ? [...b.taken] : null, levels: b ? [...b.levels] : null });
           }
           return list;
         }, { camera, level, frames, run: out.length });
@@ -279,7 +281,7 @@ if (process.argv.includes('--live')) {
         if (over) bad += 1;
         const row = {
           level, lens: name, frames, worstDraws: worst.draws, worstFaceDraws: Math.max(...rows.map((r) => r.faceDraws)), mostFacesInAFrame: Math.max(...rows.map((r) => r.faces)),
-          drawsWithNoFace: plain.length ? Math.max(...plain.map((r) => r.draws)) : null, framesWithAFace: rows.length - plain.length, worstTriangles, limitDraws: limit.maxDrawCalls, limitTriangles: limit.maxTriangles,
+          drawsWithNoFace: plain.length ? Math.max(...plain.map((r) => r.draws)) : null, trianglesWithNoFace: plain.length ? Math.max(...plain.map((r) => r.triangles)) : null, worstFaceTriangles: Math.max(...rows.map((r) => r.faceTriangles)), perFrame: rows.map((r) => [r.faces, r.draws, r.triangles, r.faceDraws, r.faceTriangles]), framesWithAFace: rows.length - plain.length, worstTriangles, limitDraws: limit.maxDrawCalls, limitTriangles: limit.maxTriangles,
           inside: !over, ballsFirstDrawnAtFrame: firstDrawn, ownPictureFirstShownAtFrame: firstOwn, taken: rows[rows.length - 1].taken, levels: rows[rows.length - 1].levels, msMiddle: mid(rows.map((r) => r.ms)), msWorst: Math.max(...rows.map((r) => r.ms)),
         };
         out.push(row);
