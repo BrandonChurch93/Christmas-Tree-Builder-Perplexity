@@ -796,7 +796,7 @@ export const roomSettings = {
     },
     /**
      * The mantel's candles, stand-ins: a strength of 0 is no candles. Where they stand along the mantel (0 its left
-     * end, 1 its right), how high their flames are over its top, how far out from its middle, how far their light
+     * end, 1 its right), how far out from its middle, how far their light
      * reaches in metres, its colour on the stone, and the colour of the flame itself.
      * A candle's light does not follow the lamps' level: it stands at every setting as it stood at the evening
      * setting, and is out with the lamps out. wake: the lamps' light, as the room draws it, by which the candles
@@ -811,15 +811,33 @@ export const roomSettings = {
       strength: 12.3,
       wake: 0.02,
       along: [0.1, 0.27, 0.73, 0.9],
-      high: 0.17,
       out: 0.02,
       reach: 0.24,
       colour: [1.0, 0.56, 0.3] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
       /** The wax of a candle's stick: the colour the sticks had while they wore the drapes' cloth. */
       wax: [0.42, 0.375, 0.325] as Rgb,
-      /** The glass round a candle: its radius, its height, how much of it shows (0 to 1); and its colour. */
-      glass: [0.042, 0.2, 0.07] as [number, number, number],
+      /** waxGlow: the light a flame sends into its own wax, in the candles' colour: a floor down the whole stick, a
+       * peak on top of it where the wax is nearest the flame, and the reach the peak falls over, metres. */
+      waxGlow: [0.2, 6, 0.06] as [number, number, number],
+      /** sticks: each candle's own radius and height, metres, left to right. glasses: the same for the glass round
+       * each. Measured by hand on the approved lit picture at the hero lens, 2752 wide, at 454 pixels a metre (the
+       * firebox's mouth, 0.76 m, is 345 pixels there), to about 3 pixels: the wax 35, 34, 27 and 27 pixels wide and
+       * 62, 45, 57 and 43 tall; the glass 44, 43, 35 and 37 wide and 97, 80, 82 and 74 tall. */
+      sticks: [[0.038, 0.137], [0.037, 0.1], [0.03, 0.125], [0.03, 0.095]] as [number, number][],
+      glasses: [[0.048, 0.214], [0.047, 0.176], [0.039, 0.18], [0.041, 0.163]] as [number, number][],
+      /** wick: how far the middle of a flame stands over its wax; the candle's light comes from there. */
+      wick: 0.024,
+      /** blaze: the flame itself, a small drop of light. wide: its radius, tall: its height, metres; bright: how
+       * bright its heart is drawn; edge: its colour at the rim, where the heart wears the flame's own colour. */
+      blaze: { wide: 0.011, tall: 0.038, bright: 2.2, edge: [1.0, 0.36, 0.08] as Rgb },
+      /** halo: the glow about a flame: its radius, metres, and how strong it is at the flame. */
+      halo: [0.06, 0.5] as [number, number],
+      /** The glass, a clear wall with no lid. face: how much of it shows where it is seen square on; edge: how fast
+       * it grows toward the wall seen edge on (a power), strong: how much the edge shows; lip and foot: the shares of
+       * its height that are its rim and its thick base, which show whole; dark: what the glass keeps of its light
+       * with the candles out. And its colour. */
+      glassLook: { face: 0.01, edge: 4, strong: 0.7, lip: 0.025, foot: 0.07, dark: 0.2 },
       glassColour: [0.9, 0.8, 0.6] as Rgb,
     },
     /** The mantel, a rough beam (stand-in): how round its edges are, metres; its checks, each from and to along the

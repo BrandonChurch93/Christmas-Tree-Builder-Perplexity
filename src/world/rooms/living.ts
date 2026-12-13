@@ -131,7 +131,7 @@ uniform vec2 uLogLie;
 uniform vec2 uCheek, uPulse;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
-uniform vec3 uCandleCol;
+uniform vec3 uCandleCol, uWaxLit, uWaxCol;
 uniform float uCandleReach, uCandleLit, uBedLight;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
@@ -796,9 +796,20 @@ void main() {
       float far = length(d);
       float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
       // The mantel shades what lies under it: a candle lights only what stands above the mantel's top.
-      c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.2, -0.15, p.y - uCandleAt[i].y);
+      c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y);
     }
     lit += c * uCandleCol * uCandleLit * shade;
+    // Wax is not stone. Its side looks away from its own flame, yet the flame's light goes into the wax and it
+    // glows in the flame's colour: a floor down the whole stick and a peak at its top, by how near the flame is
+    // and by no facing.
+    if (uKind == 21) {
+      float glow = 0.0;
+      for (int i = 0; i < 4; i++) {
+        vec3 d = uCandleAt[i] - p;
+        glow += 1.0 / (1.0 + dot(d, d) / (uWaxLit.z * uWaxLit.z));
+      }
+      lit += uWaxCol * (uWaxLit.x + uWaxLit.y * glow) * uCandleLit;
+    }
   }
   // The mortar lies down in the hollow between the stones and sees a share only of the room (uBedLight).
   if (uKind == 19) { lit *= uBedLight; spec *= uBedLight; }
@@ -998,6 +1009,65 @@ void main() {
   vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - uBody.y * y)));
   float dense = f * mix(uThin.w, 1.0, f) + uThin.y * veil * (1.0 - f);
   gl_FragColor = vec4(c * dense * uBright * uFlame, 1.0);
+}
+`;
+
+// A candle's flame and the glass round it are worked out toward the eye, not in the room's frame: how square a
+// face is seen is all they need. aHalo is the corner of the square a flame's glow is drawn on (0 0 on the flame's
+// own body); on the glass its first number is how far up the wall a point is, 0 the foot and 1 the rim.
+const CANDLE_VERTEX = /* glsl */ `
+attribute vec2 aHalo;
+uniform vec2 uHalo;
+varying vec3 vN;
+varying vec3 vV;
+varying vec2 vHalo;
+void main() {
+  vHalo = aHalo;
+  vec4 at = modelViewMatrix * vec4(position, 1.0);
+  // The glow's square stands at the flame's middle and faces the eye.
+  if (uHalo.x > 0.0 && dot(aHalo, aHalo) > 0.0) at.xy += aHalo * uHalo.x;
+  vN = normalMatrix * normal;
+  vV = -at.xyz;
+  gl_Position = projectionMatrix * at;
+}
+`;
+
+// The flame: its heart, seen square on, is the flame's own pale colour, its rim is deeper, and it thins to nothing
+// at its outline and toward its foot, where a flame is dark. The glow falls off from the middle of its square.
+const CANDLE_FLAME = /* glsl */ `
+precision highp float;
+uniform vec2 uHalo;
+uniform vec3 uHeart, uRim;
+varying vec3 vN;
+varying vec3 vV;
+varying vec2 vHalo;
+void main() {
+  if (dot(vHalo, vHalo) > 0.0) {
+    float away = max(1.0 - length(vHalo), 0.0);
+    gl_FragColor = vec4(uRim * uHalo.y * away * away * away, 1.0);
+    return;
+  }
+  float square = abs(dot(normalize(vN), normalize(vV)));
+  gl_FragColor = vec4(mix(uRim, uHeart, smoothstep(0.25, 0.8, square)) * smoothstep(0.0, 0.45, square), 1.0);
+}
+`;
+
+// The glass: clear where it is seen square on, and it shows where its wall is seen edge on, at its rim and at its
+// thick foot. With the candles out it keeps a share of that.
+const CANDLE_GLASS = /* glsl */ `
+precision highp float;
+uniform vec3 uGlass;
+uniform vec4 uLook;
+uniform vec2 uEnds;
+uniform float uBurn;
+varying vec3 vN;
+varying vec3 vV;
+varying vec2 vHalo;
+void main() {
+  float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), uLook.y);
+  float ends = max(smoothstep(1.0 - uEnds.x, 1.0 - 0.5 * uEnds.x, vHalo.x), 1.0 - smoothstep(0.5 * uEnds.y, uEnds.y, vHalo.x));
+  float shown = clamp(uLook.x + uLook.z * max(edge, ends), 0.0, 1.0);
+  gl_FragColor = vec4(uGlass * mix(uLook.w, 1.0, uBurn), shown);
 }
 `;
 
@@ -1247,20 +1317,23 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const frontLog = set.grate.logs.reduce((front, log) => (log[2] > front[2] ? log : front));
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
-  // The mantel's candles: four along its top, their flames so far above it.
+  // The mantel's candles: four along its top, each flame over its own wax.
   const mantelBox = plan.boxes.find((b) => b.name === 'mantel');
-  const candleAt = set.candles.along.map((f) =>
+  const candleAt = set.candles.along.map((f, i) =>
     mantelBox
-      ? new THREE.Vector3(mantelBox.at[0] + (f - 0.5) * mantelBox.size[0], mantelBox.at[1] + mantelBox.size[1] / 2 + set.candles.high, mantelBox.at[2] + set.candles.out)
+      ? new THREE.Vector3(mantelBox.at[0] + (f - 0.5) * mantelBox.size[0], mantelBox.at[1] + mantelBox.size[1] / 2 + set.candles.sticks[i]![1] + set.candles.wick, mantelBox.at[2] + set.candles.out)
       : new THREE.Vector3(0, -10, 0),
   );
   const candleFlames: THREE.Mesh[] = [];
   // The candles' light: the lamps' light at the evening setting, held at every setting. With the lamps out the
   // candles are out; they come up by a smooth step over the first little of the lamps' light (the settings' wake).
   const candleLit = { value: 0 };
+  // The same step by itself, 0 to 1: what the glass round a candle shows of its light.
+  const candleGlow = { value: 0 };
   const lightCandles = (lampsNow: number): void => {
     const up = Math.min(1, Math.max(0, lampsNow / set.candles.wake));
-    candleLit.value = lampsAtEvening() * up * up * (3 - 2 * up);
+    candleGlow.value = up * up * (3 - 2 * up);
+    candleLit.value = lampsAtEvening() * candleGlow.value;
   };
   lightCandles(lamps.value);
   const longOf = (a: readonly number[]): number => Math.sqrt(a[0]! * a[0]! + a[1]! * a[1]! + a[2]! * a[2]!);
@@ -1500,6 +1573,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCandleCol: { value: v3(set.candles.colour).multiplyScalar(set.candles.strength) },
     uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
     uCandleLit: candleLit,
+    uWaxLit: { value: v3(set.candles.waxGlow) },
+    // The candles' colour by itself: the wax's glow does not hang on the strength fitted for the stone.
+    uWaxCol: { value: v3(set.candles.colour) },
     uSheen: { value: set.surfaces.floorSheen },
     uBaked: baked,
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
@@ -2906,24 +2982,74 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         mesh(g, 'fire irons', 'darkPaint', iron, ironNormal);
       }
       if (b.name === 'mantel' && set.candles.strength > 0) {
-        // Four candles, stand-ins: a pale stick of wax each and a small flame. Their light on the stone is a rule
-        // in the room's shader, not in the bake.
-        const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(...set.candles.flame) });
+        // Four candles, stand-ins: a pillar of wax each in a clear glass, and a small flame over it. Their light on
+        // the stone is a rule in the room's shader, not in the bake.
+        const blaze = set.candles.blaze;
+        const lit = new THREE.ShaderMaterial({
+          vertexShader: CANDLE_VERTEX,
+          fragmentShader: CANDLE_FLAME,
+          uniforms: { uHalo: { value: new THREE.Vector2(set.candles.halo[0], set.candles.halo[1]) }, uHeart: { value: v3(set.candles.flame).multiplyScalar(blaze.bright) }, uRim: { value: v3(blaze.edge).multiplyScalar(blaze.bright) } },
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        lit.name = 'candle flame';
         materials.push(lit);
-        const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(...set.candles.glassColour), transparent: true, opacity: set.candles.glass[2], depthWrite: false });
+        const look = set.candles.glassLook;
+        const glass = new THREE.ShaderMaterial({
+          vertexShader: CANDLE_VERTEX,
+          fragmentShader: CANDLE_GLASS,
+          uniforms: { uHalo: { value: new THREE.Vector2(0, 0) }, uGlass: { value: v3(set.candles.glassColour) }, uLook: { value: new THREE.Vector4(look.face, look.edge, look.strong, look.dark) }, uEnds: { value: new THREE.Vector2(look.lip, look.foot) }, uBurn: candleGlow },
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        glass.name = 'candle glass';
         materials.push(glass);
+        // The flame: a drop turned about its own axis, one unit tall and one in radius, and with it the square its
+        // glow is drawn on, which the shader turns to face the eye.
+        const drop = new THREE.LatheGeometry([[0, -0.5], [0.8, -0.3], [1, -0.05], [0.6, 0.2], [0.2, 0.42], [0, 0.5]].map(([r, y]) => new THREE.Vector2(r, y)), 6).toNonIndexed();
+        const dropAt = Array.from(drop.getAttribute('position').array as Float32Array);
+        const dropNormal = Array.from(drop.getAttribute('normal').array as Float32Array);
+        const dropHalo = dropAt.map(() => 0).slice(0, (dropAt.length / 3) * 2);
+        drop.dispose();
+        for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as [number, number][]) {
+          dropAt.push(0, 0, 0);
+          dropNormal.push(0, 0, 1);
+          dropHalo.push(x, y);
+        }
+        const flameShape = new THREE.BufferGeometry();
+        flameShape.setAttribute('position', new THREE.Float32BufferAttribute(dropAt, 3));
+        flameShape.setAttribute('normal', new THREE.Float32BufferAttribute(dropNormal, 3));
+        flameShape.setAttribute('aHalo', new THREE.Float32BufferAttribute(dropHalo, 2));
+        geometries.push(flameShape);
         const glassAt: number[] = [];
         const glassNormal: number[] = [];
-        for (const c of candleAt) {
+        const glassUp: number[] = [];
+        candleAt.forEach((c, i) => {
           const top = hi[1]!;
-          const tall = c.y - top - 0.03;
-          add(g, round, surface('wax'), [0.022, tall, 0.022], [c.x, top + tall / 2, c.z]);
-          const flameOf = add(g, round, lit, [0.008, 0.035, 0.008], [c.x, c.y, c.z]);
+          const [thick, tall] = set.candles.sticks[i]!;
+          add(g, round, surface('wax'), [thick, tall, thick], [c.x, top + tall / 2, c.z]);
+          const flameOf = add(g, flameShape, lit, [blaze.wide, blaze.tall, blaze.wide], [c.x, c.y, c.z]);
           candleFlames.push(flameOf);
-          rod(glassAt, glassNormal, [c.x, top, c.z], [c.x, top + set.candles.glass[1], c.z], set.candles.glass[0], 14);
-        }
+          // The glass: a wall with no lid and no floor, so the flame is seen through its open top.
+          const [wide, high] = set.candles.glasses[i]!;
+          const sides = 14;
+          const ring = (k: number, up: number): void => {
+            const a = (k / sides) * 2 * Math.PI;
+            glassAt.push(...fromTrunk(plan, [c.x + wide * cos(a), top + high * up, c.z + wide * sin(a)]));
+            glassNormal.push(cos(a), 0, sin(a));
+            glassUp.push(up);
+          };
+          for (let k = 0; k < sides; k++) {
+            ring(k, 0); ring(k + 1, 0); ring(k + 1, 1);
+            ring(k, 0); ring(k + 1, 1); ring(k, 1);
+          }
+        });
         const panes = new THREE.BufferGeometry();
         panes.setAttribute('position', new THREE.Float32BufferAttribute(glassAt, 3));
+        panes.setAttribute('normal', new THREE.Float32BufferAttribute(glassNormal, 3));
+        panes.setAttribute('aHalo', new THREE.Float32BufferAttribute(glassUp.flatMap((up) => [up, 0]), 2));
         geometries.push(panes);
         const glasses = new THREE.Mesh(panes, glass);
         glasses.name = 'candle glass';
