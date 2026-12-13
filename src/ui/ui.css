@@ -224,6 +224,9 @@ svg{display:block}
 #marker .mk-bar{position:absolute;display:flex;align-items:center;gap:.125rem;height:2.5rem;padding:0 .25rem;border-radius:999px;background:rgba(18,15,12,.72);border:1px solid rgba(240,206,147,.5);
   -webkit-backdrop-filter:blur(1rem);backdrop-filter:blur(1rem);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.4);transform:translate(-50%,-100%)}
 #marker .mk-bar .ib{width:2rem;height:2rem}
+/* The bar turned under the ornament, where a corner control would lie over it (src/ui/marker.ts). */
+#marker.under .mk-bar{transform:translate(-50%,0)}
+#marker.under .ring::after{top:auto;bottom:-.75rem}
 /* Each button of the tag is drawn as the approved page draws it and takes a touch over a taller and wider box: the
    least touch height, and across to the midpoint of the gap to its neighbour, so the boxes meet and never overlap.
    The two at the ends reach out to the least touch width. */

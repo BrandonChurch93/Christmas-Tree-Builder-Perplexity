@@ -6,9 +6,12 @@
  * The built page (dist/, or the copy CTB_DIST names) is opened at each size of the visitor's pass, on the Ornaments
  * step. One ornament is hung by a press near the middle of the tree, and the page's own bar over it is measured: how
  * far each of its buttons sits from the ring. Then every hang point a press can reach is taken in turn: where the
- * page says it is (place), where its ring would lie, where each button would lie. A button counts as out of reach
- * when its middle is outside the window or under a control that lies above the bar (the corner controls, the panel).
- * Last, the worst point is pressed for real and the page's own bar is read there, to hold the reckoning to the page.
+ * page says it is (place), where its ring would lie, where each button would lie with the bar over the ornament. A
+ * point is in doubt when the touch field of a button (22 px each way from its middle) would leave the window or come
+ * under a control that lies above the bar (the corner controls, the panel). Every point in doubt is then pressed for
+ * real and the page's own bar is read there: a button is out of reach when the page's top element at its middle is
+ * not the button. The verdict is of the page as drawn, never of the reckoning. Each ornament hung for a reading is
+ * taken off again by the bar's own last button (Remove), so every point is read on the same tree.
  *
  * On a layout with a sheet the reading is made twice, with the sheet as the page brings it and after a press on its
  * handle. Exit 0 every button can be pressed at every point, 1 one cannot, 2 the reading could not be made.
@@ -71,12 +74,14 @@ const reckon = (page, offsets, step) => page.evaluate(([offs, by]) => {
   const api = window.__CTB;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const W = window.innerWidth, H = window.innerHeight;
-  const cover = (x, y) => {
+  const FIELD = 22;
+  const one = (x, y) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return 'outside the window';
     const top = document.elementFromPoint(x, y);
     const c = top?.closest('.hud > *, #panel, #toast');
     return c ? `under ${c.id ? `#${c.id}` : c.className.split(' ')[0]}` : null;
   };
+  const cover = (x, y) => one(x, y) ?? one(x - FIELD, y - FIELD) ?? one(x + FIELD, y - FIELD) ?? one(x - FIELD, y + FIELD) ?? one(x + FIELD, y + FIELD);
   const seen = new Map();
   for (let y = by / 2; y < H; y += by) {
     for (let x = by / 2; x < W; x += by) {
@@ -95,7 +100,16 @@ const reckon = (page, offsets, step) => page.evaluate(([offs, by]) => {
     const blocked = buttons.map((b) => ({ name: b.name, x: Math.round(b.x), y: Math.round(b.y), why: cover(b.x, b.y) })).filter((b) => b.why);
     points.push({ at, x: Math.round(p.x), y: Math.round(p.y), r: Number(r.toFixed(1)), pressed, blocked });
   }
-  return { rem, window: [W, H], points };
+  const beside = [];
+  for (let y = by / 2; y < H && beside.length === 0; y += by) {
+    for (let x = by / 2; x < W; x += by) {
+      const over = document.elementFromPoint(x, y);
+      if (over && over.tagName === 'CANVAS' && api.pick(x, y) === null) { beside.push({ x, y }); break; }
+    }
+  }
+  const controls = [...document.querySelectorAll('.hud > *')].map((el) => ({ el, b: el.getBoundingClientRect() })).filter((c) => c.b.width > 0 && getComputedStyle(c.el).visibility !== 'hidden')
+    .map((c) => ({ name: c.el.id ? `#${c.el.id}` : c.el.className, left: Math.round(c.b.left), top: Math.round(c.b.top), right: Math.round(c.b.right), bottom: Math.round(c.b.bottom) }));
+  return { rem, window: [W, H], points, beside: beside[0] ?? null, controls };
 }, [offsets, step]);
 
 async function readSize(size) {
@@ -125,6 +139,7 @@ async function readSize(size) {
     const own = await drawn(page);
     if (!own) throw new Error(`a press at ${mid.pressed.x}, ${mid.pressed.y} brought no bar`);
     const offsets = own.buttons.map((b) => ({ name: b.name, dx: b.x - own.ring.x, dy: b.y - own.ring.top }));
+    if (own.buttons.every((b) => b.pressable)) await tap(own.buttons.at(-1).x, own.buttons.at(-1).y);
     said.bar = { measuredAt: [Math.round(own.ring.x), Math.round(own.ring.top + own.ring.r)], ringRadius: own.ring.r, buttons: offsets.map((o) => ({ name: o.name, dx: Number(o.dx.toFixed(1)), dy: Number(o.dy.toFixed(1)) })) };
 
     const states = [layout.sheet];
@@ -137,19 +152,29 @@ async function readSize(size) {
       }
       const now = await page.evaluate(() => document.getElementById('app')?.dataset.sheet ?? null);
       const r = await reckon(page, offsets, grid);
-      const blocked = r.points.filter((p) => p.blocked.length > 0);
-      const reading = { sheet: now, asked: sheet, reached: r.points.length, blocked: blocked.length, points: blocked };
-      // The worst point pressed for real: the page's own bar against the reckoning.
-      const worst = [...blocked].sort((a, b) => b.blocked.length - a.blocked.length || a.y - b.y)[0];
-      if (worst) {
-        await tap(worst.pressed.x, worst.pressed.y);
+      const doubt = r.points.filter((p) => p.blocked.length > 0);
+      const reading = { sheet: now, asked: sheet, reached: r.points.length, inDoubt: doubt.length, controls: r.controls, points: [] };
+      // Every point in doubt pressed for real, the choice let go between two of them by a press beside the tree.
+      for (const p of doubt) {
+        if (r.beside) await tap(r.beside.x, r.beside.y);
+        await tap(p.pressed.x, p.pressed.y);
         const real = await drawn(page);
-        reading.proof = real
-          ? { at: worst.at, pressed: worst.pressed, buttons: real.buttons.map((b) => ({ name: b.name, x: Math.round(b.x), y: Math.round(b.y), pressable: b.pressable, over: b.over })), reckoned: worst.blocked }
-          : { at: worst.at, pressed: worst.pressed, note: 'the press brought no bar' };
+        const row = { at: p.at, x: p.x, y: p.y, pressed: p.pressed, reckoned: p.blocked };
+        if (!real) row.note = 'the press brought no bar';
+        else {
+          row.turned = await page.evaluate(() => document.getElementById('marker').classList.contains('under'));
+          row.ring = [Math.round(real.ring.x), Math.round(real.ring.top + real.ring.r)];
+          row.buttons = real.buttons.map((b) => ({ name: b.name, x: Math.round(b.x), y: Math.round(b.y), pressable: b.pressable, over: b.over }));
+        }
+        row.blocked = !real || real.buttons.some((b) => !b.pressable);
+        // The ornament is taken off again by the bar's own last button, so that the next point is read on the same tree.
+        if (real && !row.blocked) await tap(real.buttons.at(-1).x, real.buttons.at(-1).y);
+        reading.points.push(row);
       }
+      if (r.beside) await tap(r.beside.x, r.beside.y);
+      reading.blocked = reading.points.filter((p) => p.blocked).length;
       said.readings.push(reading);
-      bad += blocked.length;
+      bad += reading.blocked;
     }
   } finally {
     await context.close();
@@ -164,10 +189,8 @@ try {
     s.seconds = Number(((Date.now() - t) / 1000).toFixed(1));
     result.sizes.push(s);
     for (const r of s.readings) {
-      const by = new Map();
-      for (const p of r.points) for (const b of p.blocked) by.set(`${b.name} ${b.why}`, (by.get(`${b.name} ${b.why}`) ?? 0) + 1);
-      console.log(`${s.size} ${s.window.join(' by ')}, layout ${s.layout}${s.layout === 'sheet' && r.sheet ? `, sheet ${r.sheet}` : ''}: ${r.reached} hang points reached by a press, ${r.blocked} with a button out of reach${by.size ? `: ${[...by].map(([k, v]) => `${k} ${v}`).join('; ')}` : ''}`);
-      if (r.proof) console.log(`  pressed for real at ${r.proof.pressed.x}, ${r.proof.pressed.y} (hang point ${r.proof.at}): ${r.proof.buttons ? r.proof.buttons.map((b) => `${b.name} at ${b.x}, ${b.y} ${b.pressable ? 'can be pressed' : `lies under ${b.over}`}`).join('; ') : r.proof.note}`);
+      console.log(`${s.size} ${s.window.join(' by ')}, layout ${s.layout}${s.layout === 'sheet' && r.sheet ? `, sheet ${r.sheet}` : ''}: ${r.reached} hang points reached by a press, ${r.inDoubt} in doubt and pressed for real, ${r.points.filter((p) => p.turned).length} with the bar turned under the ornament, ${r.blocked} with a button out of reach`);
+      for (const p of r.points) console.log(`  hang point ${p.at} at ${p.x}, ${p.y}${p.ring ? `, its ornament at ${p.ring.join(', ')}` : ''}${p.turned ? ', bar turned' : ''}: ${p.buttons ? p.buttons.map((b) => `${b.name} at ${b.x}, ${b.y} ${b.pressable ? 'can be pressed' : `lies under ${b.over}`}`).join('; ') : p.note}`);
     }
     console.log(`  ${s.seconds} s`);
   }
