@@ -270,10 +270,10 @@ export const trimSettings = {
      * stitching along its inner side that is this much darker (`stitch`, as a hollow is).
      * over: where the cloth stands over the profile's cone: from `overWithin` inside the profile's edge, where the
      * cone comes down to nothing, and on out to the rim, the cloth with its thickness, low folds, waves and hem
-     * may stand this far over the cone's line (0.002 of cloth, 0.0022 more where one edge laps the other, 0.02 of
-     * wave, 0.0028 of hem). Nearer the trunk it lies under it.
+     * may stand this far over the cone's line (0.002 of cloth, 0.0022 more where one edge laps the other, 0.0028
+     * of hem, and the wave, the folds and the rumple in what is left). Nearer the trunk it lies under it.
      */
-    rim: { in: 0.045, turns: [2, 3, 5], liftTurns: [3, 5, 8], wave: 0.02, waveFrom: 0.24, hem: 0.016, hemRise: 0.0028, edge: 0.005, stitch: 0.15, over: 0.03, overWithin: 0.03 },
+    rim: { in: 0.1, turns: [2, 3, 5], liftTurns: [3, 5, 8], wave: 0.012, waveFrom: 0.24, hem: 0.016, hemRise: 0.0028, edge: 0.005, stitch: 0.15, over: 0.03, overWithin: 0.03 },
     /**
      * The folds: broad soft pleats that run from the hole toward the rim, where the cone takes up less cloth than
      * the disc has, fewer, wider and lower on their way out. count of them round the cloth, each set off its even place by up to `jitter` of a spacing; half as wide
@@ -285,6 +285,16 @@ export const trimSettings = {
     folds: { count: 9, jitter: 0.4, width: [0.07, 0.14], depth: [0.02, 0.04], end: [0.45, 0.8], bend: 0.3, lean: 0.3, cap: 0.045 },
     /** The small wrinkles between the folds: how many, how wide, how high, and how long each runs. */
     wrinkles: { count: 10, width: [0.02, 0.045], depth: [0.0012, 0.003], run: [0.12, 0.3] },
+    /**
+     * The rumple: a cloth laid by hand and not smoothed (S1e). `ridges` broad low ridges lie on it, their middles
+     * anywhere from `from` off the trunk to `short` inside the reach, each a straight run `run` long and `width`
+     * wide (whole lengths), `depth` high at its middle, turned any way. `ripples` more start at the rim and run in
+     * toward the trunk, highest at the rim, so the edge stands in scallops: `rippleRun` long, `rippleWidth` wide,
+     * `rippleDepth` high. `lobes`: the turns of the rim's smaller, closer waves, which take `lobeShare` of the
+     * rim's `in`; the large waves keep the rest. All of it is pressed under the same line as the folds: the cap,
+     * and the room the cone and `rim.over` leave.
+     */
+    rumple: { ridges: 22, from: 0.3, short: 0.06, run: [0.16, 0.42], width: [0.06, 0.12], depth: [0.008, 0.022], ripples: 17, rippleRun: [0.08, 0.32], rippleWidth: [0.06, 0.2], rippleDepth: [0.005, 0.03], lobes: [7, 9, 13], lobeShare: 0.4 },
     /** Under a gift the cloth lies flat; its folds and waves come back over this distance from the box's side. */
     flat: { ease: 0.05, margin: 0.004 },
     /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
