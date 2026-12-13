@@ -163,6 +163,13 @@ export const VIEWS = [
   ))),
   { id: 'strand-day', key: 'T1', size: [896, 1200], study: 'tree.tall.lights.400', asked: true, note: `the 7.5 ft fir with 400 micro bulbs under the study's own lamps; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'strand-near', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit on the 6 ft fir with 400 micro bulbs, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  // One bulb of the strand from near. The study's word `bulb` stands its own lens before one bulb, picked by rule, so
+  // that glass and socket together are as tall in the picture as M2 shows its micro bulb (about 115 points in a
+  // picture 1536 high); `close` stands it as near as L1 shows its bulb. Fine shapes and plain, at night and by day.
+  { id: 'bulb-near', key: 'M2', size: [1600, 893], study: 'tree.lights.400.night.fine.bulb', asked: true, note: `one micro bulb of 400 on the 6 ft fir at the size M2 shows its bulb, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'bulb-near-plain', key: 'M2', size: [1600, 893], study: 'tree.lights.400.night.bulb', asked: true, note: `the same bulb in the shapes made for the whole tree; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'bulb-near-day', key: 'M2', size: [1600, 893], study: 'tree.lights.400.fine.bulb', asked: true, note: `the same bulb under the study's own lamps, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'bulb-close', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine.bulb.close', asked: true, note: `the same bulb as near as L1 shows its bulb, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same lens and lamps on a picture so small that every shoot is a far shoot: near against far on one part of the crown.
   { id: 'far-lit', key: 'T1c', size: [448, 250], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown as far shoots, the lens of near-lit, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
