@@ -168,6 +168,13 @@ export interface BallStats {
   perBall: [number, number, number];
   /** Draws of the balls themselves in the frame drawn last. */
   draws: number;
+  /**
+   * Whether the balls have been drawn by the frame's own camera since the scene's clock was last set (`setTime`,
+   * which the scene calls once before every sample of a frame): true says the pictures and the lists a later draw
+   * of this sample reads, the floor's second one, are this sample's own. False before that draw, and where the
+   * live app still waits for its first whole picture.
+   */
+  pictured: boolean;
 }
 
 export interface RealBalls {
@@ -832,7 +839,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stats: BallStats = {
     levels: [0, 0, 0], out: 0, own: -1, taken: [0, 0],
     shared: { draws: 0, triangles: 0, mostFace: 0 }, ownPicture: { draws: 0, triangles: 0, mostFace: 0 },
-    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], perBall, draws: 0, ownFaces: kept.own.size,
+    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], perBall, draws: 0, ownFaces: kept.own.size, pictured: false,
   };
 
   const drawerGeometry = new THREE.BufferGeometry();
@@ -1009,6 +1016,15 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     if (taking || count === 0) return;
     const renderer = r as THREE.WebGLRenderer;
     const scene = sc as THREE.Scene;
+    // The floor's second draw (row 96, part b): a camera that carries the mark `floorMirror` is handed the balls as
+    // the frame's own draw left them, drawn with the pictures in hand. Nothing else happens here: no picture is
+    // taken, no level is picked anew, and no list, count, uniform or number of `stats` is written. Before the first
+    // own draw, or while the live app still waits for its first whole picture, there is nothing in hand to draw.
+    if ((camera.userData as { floorMirror?: boolean }).floorMirror === true) {
+      if (sent !== renderer || !kept.shared.whole) return;
+      for (const b of batches) if (b.n > 0) renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
+      return;
+    }
     if (sent !== renderer) send(renderer);
 
     // Each ball's level, by its width in pixels; the widest takes its own picture once it is wide enough.
@@ -1138,6 +1154,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
       stats.draws += 1;
     }
+    stats.pictured = true;
   };
 
   const stale = (): void => {
@@ -1156,6 +1173,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     },
     setTime(seconds) {
       time = seconds;
+      stats.pictured = false;
     },
     setWhole(on) {
       whole = on;
