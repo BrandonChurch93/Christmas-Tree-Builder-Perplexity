@@ -16,6 +16,8 @@ in vec4 link; // where the second bead's middle lies in the first one's frame, a
 in vec2 bead; // the first bead across and the second, in metres
 in float part; // 0 the first bead, 1 the second, 2 the thread
 uniform vec2 uDrawn; // the garland is drawn from this share of its length to this one
+uniform vec2 uSmall; // a big bead's share of the picture's height under which it is drawn wholly as from far, and over which not at all
+flat out float vSmall;
 out vec3 vWorld;
 out vec3 vBall;
 out float vPart;
@@ -37,6 +39,10 @@ void main() {
   // Three numbers of the facet alone: the same at its three corners, since they carry the one normal.
   vec2 cell = vec2(normal.x * 4096.0 + float(gl_InstanceID) * 3.0 + part * 0.5, normal.y * 2048.0 + normal.z * 1024.0);
   vSeed = vec3(hash1(cell), hash1(cell + vec2(17.0, 5.0)), hash1(cell + vec2(3.0, 29.0)));
+  // How small the bead is in the picture: its share of the picture's height, the same for every lens and every size of picture.
+  vec4 middle = viewMatrix * placed * vec4(part < 0.5 ? vec3(0.0) : link.xyz * (part < 1.5 ? 1.0 : 0.5), 1.0);
+  float tall = max(bead.x, bead.y) * projectionMatrix[1][1] / (2.0 * max(-middle.z, 1e-4));
+  vSmall = 1.0 - smoothstep(uSmall.x, uSmall.y, tall);
   gl_Position = link.w < uDrawn.x || link.w > uDrawn.y ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * world;
 }`;
 
@@ -48,6 +54,8 @@ in vec3 vBall;
 in float vPart;
 flat in vec3 vFacet;
 flat in vec3 vSeed;
+flat in float vSmall;
+uniform vec4 uWhole; // from far: the share of what stands behind that the whole bead hides, the lamps' light spread over it, its white point, how narrow
 uniform vec3 uGlass;
 uniform vec4 uBody; // the share of the room's light a facet gives, how far facets differ, what the edge adds, from how far out
 uniform vec4 uFlash; // a lamp's flash, how narrow, the share thrown back from the far side, the sky's share along the mirrored line
@@ -87,6 +95,9 @@ void main() {
   vec3 lamps = vec3(0.0);
   vec3 window = vec3(0.0);
   float shut = 0.0;
+  // From far a bead's facets are not told apart: what they carry together lies on the bead as a whole.
+  vec3 spread = vec3(0.0);
+  vec3 point = vec3(0.0);
   for (int i = 0; i < 4; i += 1) {
     vec3 toLight = uLightAt[i] - vWorld;
     float dd = dot(toLight, toLight);
@@ -100,6 +111,9 @@ void main() {
     float carried = min(bright * uWindow.z, uWindow.w) * turned;
     window += mix(lamp / max(bright, 1e-6), vec3(1.0), uWindowWhite) * carried;
     shut = max(shut, min(carried, 1.0));
+    vec3 white = mix(lamp / max(bright, 1e-6), vec3(1.0), uWindowWhite);
+    spread += white * bright * (0.5 + 0.5 * dot(toLight * inversesqrt(max(dd, 1e-8)), ball));
+    point += white * (min(bright * uWindow.z, uWindow.w) * pow(max(dot(h, ball), 0.0), uWhole.w));
   }
   lamps *= uFlash.x;
   cover = max(cover, shut);
@@ -108,6 +122,7 @@ void main() {
   vec3 nOwn = toTree * n;
   vec3 innerOwn = toTree * inner;
   vec3 viewOwn = toTree * view;
+  vec3 ballOwn = toTree * ball;
   vec4 to[4];
   vec3 light[4];
   vec3 glints = vec3(0.0);
@@ -116,6 +131,7 @@ void main() {
     if (i >= count) break;
     vec3 h = normalize(to[i].xyz + viewOwn);
     glints += light[i] * (pow(max(dot(h, nOwn), 0.0), uBulbs.y) + uFlash.z * pow(max(dot(h, innerOwn), 0.0), uBulbs.y));
+    point += light[i] * (uBulbs.x * pow(max(dot(h, ballOwn), 0.0), uWhole.w));
   }
   vec3 filled = trimBulbs(vWorld, ball) * uBulbs.z;
   // Here and there a facet splits its light: most to a blue, a few to a red, as S1-G has them.
@@ -124,7 +140,8 @@ void main() {
   vec3 tint = mix(vec3(1.0), hue, vSeed.z < uSpeck.x ? uSpeck.y : 0.0);
   vec3 glass = uGlass * tint;
   // Laid over the picture behind: the light the bead gives of its own, and the share of that picture it hides.
-  colour = vec4(glass * ((around * uBody.x + filled) * cover + around * (uBody.z * rim)) * stands + sky + (lamps + glints * uBulbs.x) * tint + window, cover);
+  float whole = max(cover, uWhole.x * vSmall);
+  colour = vec4(glass * ((around * uBody.x + filled + spread * (uWhole.y * vSmall)) * whole + around * (uBody.z * rim)) * stands + sky + (lamps + glints * uBulbs.x) * tint + window + point * (uWhole.z * vSmall), max(whole, min(dot(point, vec3(0.3333)) * uWhole.z * vSmall, 1.0)));
 }`;
 
 /** The beads' material and what the scene sets on it. */
@@ -160,6 +177,8 @@ export function beadGlass(light: TrimLight): BeadGlass {
     uSee: { value: new THREE.Vector3(G.see[0], G.see[1], G.see[2]) },
     uWindow: { value: window },
     uWindowWhite: { value: G.window.white },
+    uSmall: { value: new THREE.Vector2(G.small.from[0], G.small.from[1]) },
+    uWhole: { value: new THREE.Vector4(G.small.see, G.small.lamps, G.small.point, G.small.tight) },
   };
   // Laid over what is drawn before it (the light it gives is whole, the picture behind keeps what the bead does not hide);
   // the beads still write how far they stand, so a nearer bead hides a farther one and the lens knows them.

@@ -262,6 +262,28 @@ describe('the links of beads that rest off their pieces', () => {
     real.dispose();
     standIn.dispose();
   });
+
+  it('are drawn as from far by the bead\'s share of the picture\'s height: the lens\'s own number, no metres and no pixels', () => {
+    setTrimLook(true);
+    const tree = growTree('fraser', 7.5, 20261210);
+    const real = buildGarland(tree, 'Crystal Beads', 'Swag', 5) as RealBeads;
+    let material: { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: { x: number; y: number } }> } | null = null;
+    real.group.traverse((o) => {
+      const m = (o as unknown as { material?: { name?: string } }).material;
+      if (m && m.name === 'crystal beads') material = m as never;
+    });
+    expect(material).not.toBeNull();
+    const { vertexShader, fragmentShader, uniforms } = material!;
+    expect(vertexShader).toContain('projectionMatrix[1][1]');
+    for (const word of ['gl_FragCoord', 'uResolution', 'uPixel']) expect(vertexShader + fragmentShader).not.toContain(word);
+    const S = B.glass.small;
+    expect(uniforms.uSmall!.value.x).toBe(S.from[0]);
+    expect(uniforms.uSmall!.value.y).toBe(S.from[1]);
+    expect(S.from[0]).toBeGreaterThan(0);
+    expect(S.from[1]).toBeGreaterThan(S.from[0]);
+    expect(S.from[1]).toBeLessThan(1);
+    real.dispose();
+  });
 });
 
 describe('the rule of what stands near a hang place', () => {

@@ -22,7 +22,7 @@ export interface RealBeads extends StandInPart {
    * How the beads rest off the laid pieces (./beadRest.ts): the most a bead stands off, in metres, how many stand
    * off, the big beads a shoot's middle line ran inside on the laid pieces and those it still runs inside.
    */
-  rest: { most: number; moved: number; were: number; inside: number };
+  rest: { most: number; moved: number; were: number; inside: number; rests: number; held: number; sag: number };
   /** The triangles of the whole garland at each of the three shapes, and which is drawn now. */
   shapes: readonly [number, number, number];
   readonly drawn: 0 | 1 | 2;
@@ -128,7 +128,7 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
     big: links.big,
     small: links.small,
     links: links.count,
-    rest: { most: rest.most, moved: rest.moved, were: rest.were, inside: rest.inside },
+    rest: { most: rest.most, moved: rest.moved, were: rest.were, inside: rest.inside, rests: rest.rests, held: rest.held, sag: rest.sag },
     shapes,
     get triangles() {
       return shapes[drawn]!;

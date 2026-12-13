@@ -442,6 +442,15 @@ export const trimSettings = {
       shade: [0.5, 0.2] as readonly [number, number],
       see: [0.08, 0.34, 0.9] as readonly [number, number, number],
       window: { gain: 4, most: 2.5, white: 0.7, from: [[0.978, 0.989], [0.93, 0.96], [0.88, 0.925]] as readonly (readonly [number, number])[] },
+      /**
+       * The glass from far. Where a bead is small in the picture its facets are not told apart, and what they
+       * carry together lies on the bead as a whole: `from` the big bead's share of the picture's height under
+       * which that is whole and over which it is not at all (no metres and no pixels, so every lens and every
+       * size of picture agree); `see` the share of what stands behind that the whole bead then hides; `lamps`
+       * the lamps' light spread over it; `point` its white point, where the round of the bead mirrors a lamp or
+       * a near bulb, by the window's own measure; `tight` how narrow that point is.
+       */
+      small: { from: [0.026, 0.048] as readonly [number, number], see: 0.85, lamps: 0.35, point: 1, tight: 40 },
     },
   },
 } as const;
