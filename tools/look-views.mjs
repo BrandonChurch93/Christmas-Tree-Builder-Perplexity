@@ -38,6 +38,9 @@ const LEVELS = JSON.parse(readFileSync(new URL('../config/showcase.json', import
 const LEVEL_DETAIL = Object.fromEntries(['high', 'medium', 'low'].map((l) => [l, Math.round(Math.min(1, LEVELS[l].maxTriangles / LEVELS.high.maxTriangles) * 1000)]));
 // The most triangles the hero wide may draw: the number is the look's own setting, and this line fails over it.
 const HERO_LIMIT = Number(/heroTriangles:\s*([0-9]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? NaN);
+// The trial word size draws every shoot of a wider crown: the hero has a second limit for it, held under the words
+// fraser,lights,boughs,size and no other. Where the settings name none, those words are told beside the level's limits.
+const HERO_LIMIT_SIZE = Number(/heroTrianglesSize:\s*([0-9]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? NaN);
 const STUDY_GAIN = /studyTreeGain:\s*([0-9.]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? 'unknown';
 /** The tree study's lamps, read from the look settings so a label names them as they stand. */
 const STUDY_LAMPS = (() => {
@@ -765,6 +768,9 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
           if (words === 'fraser,lights') {
             if (!(result.trianglesDrawn <= HERO_LIMIT)) over.push(`the hero draws ${result.trianglesDrawn} triangles, over the fir's limit of ${HERO_LIMIT} (heroTriangles in src/core/lookSettings.ts)`);
             else console.log(`hero    ${result.trianglesDrawn} triangles, ${HERO_LIMIT - result.trianglesDrawn} under the fir's limit of ${HERO_LIMIT} (the words fraser,lights)`);
+          } else if (words === 'boughs,fraser,lights,size' && Number.isFinite(HERO_LIMIT_SIZE)) {
+            if (!(result.trianglesDrawn <= HERO_LIMIT_SIZE)) over.push(`the hero draws ${result.trianglesDrawn} triangles, over the fir's limit of ${HERO_LIMIT_SIZE} with the word size on (heroTrianglesSize in src/core/lookSettings.ts)`);
+            else console.log(`hero    ${result.trianglesDrawn} triangles, ${HERO_LIMIT_SIZE - result.trianglesDrawn} under the fir's limit of ${HERO_LIMIT_SIZE} with the word size on (the words fraser,lights,boughs,size)`);
           } else {
             const most = LEVELS[result.level];
             if (!most) over.push(`the hero is drawn at a level the config does not name: ${result.level}`);
