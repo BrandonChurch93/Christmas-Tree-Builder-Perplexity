@@ -145,6 +145,10 @@ uniform float uBoardsOn, uBoardsCut, uBoardsEnds;
 // The seam between two boards under the material: where it starts, as a share of the way from a board's middle to
 // its edge; how much darker its middle is; how much less it shines.
 uniform vec3 uBoardsSeam;
+// Fine grain by rule under the material's own pixels. uBoardsSize: how many pixels a side the files in hand have.
+// uBoardsFine: how strong the grain is, how many of its streaks lie in a metre across a board, and along it.
+uniform float uBoardsSize;
+uniform vec3 uBoardsFine;
 uniform vec4 uBoardsLay;
 uniform vec4 uBoardsLook, uBoardsMean;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
@@ -249,6 +253,12 @@ void main() {
       // nothing in the mean, and a pale chip in it would else come out as a bright speck of that colour.
       vec3 hued = light * clamp(seen / max(light, 0.001), 0.5, 2.0);
       albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0 + piece)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), hued, uBoardsLook.y), uBoardsLook.x) * (1.0 - uBoardsSeam.y * seam);
+      // Close to the lens one pixel of the material covers more than one of the picture and the wood goes soft.
+      // There, and only there, fine streaks along the board are drawn by rule, each board's own: they come in as a
+      // pixel of the material grows from one of the picture's to two.
+      float covered = max(length(stepX), length(stepY)) * uBoardsSize;
+      float under = smoothstep(1.0, 2.0, 1.0 / max(covered, 0.0001));
+      albedo *= 1.0 + uBoardsFine.x * under * (fbm(vec2(p.x * uBoardsFine.y + bi * 17.0, (p.z + piece * 3.1) * uBoardsFine.z)) - 0.5);
       vec2 turn = form.xy * 2.0 - 1.0;
       n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
       float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
@@ -1130,7 +1140,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   interface Maps {
     name: 'stone' | 'boards';
     files: number;
-    held: { on: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
+    held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
     inHand: number;
     failed: number;
     coming: MapsTurn | null;
@@ -1138,7 +1148,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const laid: Maps[] = [];
   let quality: RoomQuality | null = null;
   const material = (name: 'stone' | 'boards', files: number): Maps['held'] => {
-    const held = { on: { value: 0 }, colour: { value: null as THREE.Texture | null }, form: { value: null as THREE.Texture | null } };
+    const held = { on: { value: 0 }, size: { value: 0 }, colour: { value: null as THREE.Texture | null }, form: { value: null as THREE.Texture | null } };
     laid.push({ name, files, held, inHand: 0, failed: 0, coming: null });
     return held;
   };
@@ -1181,6 +1191,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         m.held.colour.value = got.colour;
         m.held.form.value = got.form;
         m.held.on.value = 1;
+        m.held.size.value = size;
         m.inHand = size;
       } else {
         got.colour?.dispose();
@@ -1300,6 +1311,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
     uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on, uBoardsCut: { value: set.surfaces.boardsMap.cut },
     uBoardsEnds: { value: set.surfaces.boardsMap.ends },
+    uBoardsSize: boardsMaps.size,
+    uBoardsFine: { value: new THREE.Vector3(set.surfaces.boardsMap.fine.strength, set.surfaces.boardsMap.fine.across, set.surfaces.boardsMap.fine.along) },
     uBoardsSeam: { value: new THREE.Vector3(set.surfaces.boardsMap.seam.from, set.surfaces.boardsMap.seam.dark, set.surfaces.boardsMap.seam.dull) },
     uBoardsLay: { value: new THREE.Vector4(set.surfaces.boardsMap.planks, set.surfaces.boardsMap.across, set.surfaces.boardsMap.tone, set.surfaces.boardsMap.first) },
     uBoardsLook: { value: new THREE.Vector4(set.surfaces.boardsMap.light, set.surfaces.boardsMap.hue, set.surfaces.boardsMap.relief, set.surfaces.boardsMap.shine) },
