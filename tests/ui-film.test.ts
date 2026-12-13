@@ -6,7 +6,7 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { filmInterfaceAt } from '../src/film/interfaceCues';
 import { buildTimeline } from '../src/film/timeline';
-import { FILM_WINDOW, RING_CARDS, RING_FROM, RING_IN, RING_TO, TAG_IN, ease, filmFit, filmRing, filmShown, ringAt, stepNamed, type FilmUiState } from '../src/ui/film';
+import { FILM_WINDOW, RING_CARDS, RING_FROM, RING_IN, RING_TO, TAG_IN, ease, filmFit, filmRing, filmRingLeft, filmShown, ringAt, ringLeftAt, stepNamed, type FilmUiState } from '../src/ui/film';
 import { DISPLAY_FAMILY, FACES, UI_FAMILY, fontOf, fontsReady } from '../src/ui/fonts';
 
 const config = raw as unknown as Config;
@@ -213,5 +213,79 @@ describe('the picked card\'s ring in the film', () => {
     expect(film).toContain("root.style.removeProperty('--film-ring-c');");
     // The live page has no part in it: the mount and the steps do not know the mark.
     for (const file of ['mount.ts', 'steps.ts']) expect(readFileSync(new URL(`../src/ui/${file}`, import.meta.url), 'utf8').includes('data-land'), file).toBe(false);
+  });
+});
+
+describe('the card that is left in the film (row 79)', () => {
+  const css = readFileSync(new URL('../src/ui/ui.css', import.meta.url), 'utf8');
+  const film = readFileSync(new URL('../src/ui/film.ts', import.meta.url), 'utf8');
+  const card = (id: string | null, ageSeconds: number): FilmUiState['picked'] => ({ index: 1, id, words: 'Winter White', ageSeconds });
+  const s13 = (id: string | null, age: number, pickedBefore?: string | null): FilmUiState => state({ shot: 'S13', step: 'theme', picked: card(id, age), ...(pickedBefore === undefined ? {} : { pickedBefore }) });
+
+  it('gives its ring back the way the page does: 2 px gold at 0 s, the pale 1 px ring of the style sheet from 0.16 s on', () => {
+    expect(ringLeftAt(0)).toEqual({ width: 2, colour: 'rgba(217,174,106,1)' });
+    // By hand at 0.08 s: the ease is 0.8024 there, so the width is 2 - 0.8024 and the alpha 1 - 0.92 * 0.8024.
+    const k = ease(0.5);
+    const alpha = 1 - 0.92 * k;
+    const at = ringLeftAt(0.08)!;
+    expect(at.width).toBe(Math.round((2 - k) * 1000) / 1000);
+    expect(at.width).toBe(1.198);
+    const parts = at.colour.match(/[0-9.]+/g)!.map(Number);
+    expect(parts[3]).toBeCloseTo(alpha, 4);
+    [217, 174, 106].forEach((gold, i) => expect(parts[i]).toBeCloseTo((gold * (1 - k) + 255 * 0.08 * k) / alpha, 2));
+    for (const age of [0.16, 5 / 30, 0.2, 0.6, 1, 100]) expect(ringLeftAt(age), String(age)).toBeNull();
+    // At 30 frames a second: the pick's frame and the four after it, thinner on each; each is the landing's width turned round.
+    const widths = [0, 1, 2, 3, 4].map((f) => ringLeftAt(f / 30)!.width);
+    expect(widths).toEqual([2, 1.686, 1.294, 1.099, 1.017]);
+    [0, 1, 2, 3, 4].forEach((f) => expect(ringLeftAt(f / 30)!.width + ringAt(f / 30)!.width).toBeCloseTo(3, 9));
+    // The landing is what it was.
+    expect(ringAt(0.08)).toEqual({ width: 1.802, colour: 'rgba(217.73,175.56,108.88,0.8182)' });
+  });
+
+  it('is the card the pick before named, only while another card lands, with the panel open', () => {
+    expect(filmRingLeft(s13('white', 0, 'classic'), steps)).toEqual({ id: 'classic', width: 2, colour: 'rgba(217,174,106,1)' });
+    expect(filmRingLeft(s13('white', 0.16, 'classic'), steps)).toBeNull();
+    // No pick before, or a state from before the field: no card is left.
+    expect(filmRingLeft(s13('white', 0, null), steps)).toBeNull();
+    expect(filmRingLeft(s13('white', 0), steps)).toBeNull();
+    // The same card picked again leaves nothing; a pick that names no card leaves nothing.
+    expect(filmRingLeft(s13('white', 0, 'white'), steps)).toBeNull();
+    expect(filmRingLeft(s13(null, 0, 'classic'), steps)).toBeNull();
+    expect(filmRingLeft(state({ shot: 'S19', lightsOut: true, picked: card('white', 0), pickedBefore: 'classic' }), steps)).toBeNull();
+    expect(filmRingLeft(null, steps)).toBeNull();
+    // Neither the landing nor what is shown knows of it.
+    expect(filmRing(s13('white', 0, 'classic'), steps)).toEqual(filmRing(s13('white', 0), steps));
+    expect(filmShown(s13('white', 0, 'classic'), steps)).toEqual(filmShown(s13('white', 0), steps));
+  });
+
+  it('on the film\'s own timeline leaves on the frame of each pick after a shot\'s first that names a card, and the four after it', () => {
+    const timeline = buildTimeline(shots as never, config);
+    const fps = timeline.grid.fps;
+    const got: Record<string, string[]> = {};
+    for (let f = 0; f < timeline.frames; f += 1) {
+      const ui = filmInterfaceAt(timeline, f / fps, config.catalogue) as FilmUiState | null;
+      const left = filmRingLeft(ui, steps);
+      if (!left) continue;
+      // The card that lands on the same frame is another card.
+      expect(filmRing(ui, steps)?.id, String(f)).toBe(ui!.picked!.id);
+      expect(left.id, String(f)).not.toBe(ui!.picked!.id);
+      (got[ui!.shot] ??= []).push(`${f} ${left.id}`);
+    }
+    const five = (frame: number, id: string): string[] => [0, 1, 2, 3, 4].map((i) => `${frame + i} ${id}`);
+    expect(got).toEqual({
+      S05: [...five(435, 'warm'), ...five(450, 'cool'), ...five(465, 'multi')],
+      S13: [...five(1230, 'classic'), ...five(1260, 'white'), ...five(1290, 'rustic')],
+      S14: [...five(1350, 'fraser'), ...five(1380, 'noble'), ...five(1410, 'spruce')],
+    });
+  });
+
+  it('is set from the frame: the card is marked only while it is not on, beside the picked card, and nothing is left after', () => {
+    expect(css).toContain('#app.film .tile:not(.on)[data-left] .ph::after{box-shadow:inset 0 0 0 var(--film-left-w,1px) var(--film-left-c,rgba(255,255,255,.08))}');
+    expect((css.match(/data-left/g) ?? []).length).toBe(1);
+    expect(film).toContain("for (const el of root.querySelectorAll('[data-left]')) el.removeAttribute('data-left');");
+    expect(film).toContain("root.style.removeProperty('--film-left-w');");
+    expect(film).toContain("root.style.removeProperty('--film-left-c');");
+    expect(film).toContain("el.dataset.a !== on.dataset.a");
+    for (const file of ['mount.ts', 'steps.ts']) expect(readFileSync(new URL(`../src/ui/${file}`, import.meta.url), 'utf8').includes('data-left'), file).toBe(false);
   });
 });

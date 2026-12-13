@@ -645,6 +645,7 @@ For Phase 4, with the finished interface:
    had drawn it (3 of 4, exit 1, 9:43 AM MT); with the change it is still there and stands
    its time once frames come again. On this machine at the laptop size, with other jobs
    running, that is 5.4 to 6.9 s after the press.
+   The ten reads, Dec 12, 9:51 PM MT, CLOSED until the judged clip on the real units, no cure built (ruled 9:39 PM): ms from the ask until the notice is drawn whole, least, middle, most, on stand-ins: laptop not packed 2555, 3804.5, 8042, packed 2897, 3512, 5754; phone not packed 1742, 1941.5, 2989, packed 1723, 2500, 5208; with the fade it takes 5 to 7 presented frames; with no fade the laptop draws it on the first frame (20, 510, 1489 ms) and the phone still takes 5 frames (763, 1242, 2666 ms) while the page's own reading is 43, 92, 118 ms: that one cause is UNKNOWN.
 2. The small grey text (`--ink-3`, 54 per cent). WAITS, ruled Dec 12, 12:29 PM MT: no
    change; `--ink-3` stays at .54 and `--glass-a` at .76. The 3.73 to 1 is worked out, not
    seen: the top of the panel's glass over the fire of the approved living room S1e (240,

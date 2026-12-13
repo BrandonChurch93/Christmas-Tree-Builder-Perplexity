@@ -41,6 +41,7 @@ import { amountForBulb, lightStops } from './amount';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
+import { markerPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -560,6 +561,11 @@ export function mountUi(host: UiHost): Ui {
     void tall;
   }
 
+  let boxesFor = '';
+  let barRem = 0;
+  let barSize = { width: 0, height: 0 };
+  let boxes: ControlBox[] = [];
+
   function drawMarker(): void {
     const v = host.view();
     const o = v.selected === null || v.photo ? undefined : store.get().ornaments.find((x) => x.at === v.selected);
@@ -572,15 +578,39 @@ export function mountUi(host: UiHost): Ui {
     const rem = layout.remPx;
     const r = Math.max(p.r * 1.4, 0.7 * rem);
     $('.ring').style.cssText = `left:${p.x - r}px;top:${p.y - r}px;width:${2 * r}px;height:${2 * r}px`;
+    marker.hidden = false;
     const bar = $('.mk-bar');
+    // Over the ornament, as always; under it only where a corner control would lie over the bar (src/ui/marker.ts).
+    // The bar's size is read once for each size of the rem, not on every frame.
+    if (barRem !== rem || barSize.width === 0) {
+      barRem = rem;
+      barSize = { width: bar.offsetWidth, height: bar.offsetHeight };
+    }
+    const where = markerPlace(p.x, p.y, r, rem, barSize, controlBoxes());
+    marker.classList.toggle('under', where.under);
     bar.style.left = `${p.x}px`;
-    bar.style.top = `${p.y - r - 0.8 * rem}px`;
+    bar.style.top = `${where.barY}px`;
     const tag = $('.mk-tag');
     tag.style.left = `${p.x}px`;
-    tag.style.top = `${p.y + r + 0.55 * rem}px`;
+    tag.style.top = `${where.tagY}px`;
     tag.innerHTML = filmTag !== null ? esc(filmTag) : `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
-    marker.hidden = false;
     marker.classList.add('show');
+  }
+
+  /**
+   * The boxes of the corner controls that are shown: they lie above the marker. Read again only when the window, the
+   * layout or what the page shows has changed, not on every frame.
+   */
+  function controlBoxes(): ControlBox[] {
+    const key = `${window.innerWidth}|${window.innerHeight}|${app.dataset.layout}|${app.dataset.state}|${app.dataset.film}|${app.dataset.ui}`;
+    if (key === boxesFor) return boxes;
+    boxesFor = key;
+    boxes = [];
+    for (const el of app.querySelectorAll<HTMLElement>('.hud > *')) {
+      const b = el.getBoundingClientRect();
+      if (b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden') boxes.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom });
+    }
+    return boxes;
   }
 
   /** The picture takes clicks and drags only when nothing covers it and no question is open. */

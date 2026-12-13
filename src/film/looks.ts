@@ -544,6 +544,15 @@ export const SNOW_SPARKLE = { every: 0.5, dusting: 0.45, heavy: 1, ease: 0.1, bu
 export const SHAFTS = { by: { S02: 1.3, S11: 1.2, S12: 1.2, S17: 1.4, S18: 1.3, S20: 1.6 }, s19From: 1.1, s19To: 1.6 } as const;
 
 /**
+ * The width in pixels of a face of the picture of the room a ball takes for itself, in the shots that ask a wider
+ * one than the ornaments' own setting (the lead's ruling of Dec 12, 10:08 PM MT). S10's lens stands in its ball: at
+ * the end of the push a square of the setting's picture read wider than a pixel of the frame at the preview tier's
+ * size (`ownFaceShare`, ./lens.ts; tests/film-driver.test.ts holds the mark). Only the frames drawn whole, the
+ * film's capture, take it; the page's balls keep theirs.
+ */
+export const OWN_PICTURE_FACES: Readonly<Record<string, number>> = { S10: 1024 };
+
+/**
  * How hard the tree's light lands on the room, as the approved draft has it (film.js, `st.spill`): for each shot
  * that sets it a `base` and what a pulse adds (`more`), the pulse dying at `rate` a second; 1 on every shot not
  * named. S03: the pulse as every bulb comes on, on bar `bar`. S05: a pulse on each colour, one `every` half

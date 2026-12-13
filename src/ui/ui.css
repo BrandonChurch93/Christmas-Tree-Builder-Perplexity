@@ -224,6 +224,9 @@ svg{display:block}
 #marker .mk-bar{position:absolute;display:flex;align-items:center;gap:.125rem;height:2.5rem;padding:0 .25rem;border-radius:999px;background:rgba(18,15,12,.72);border:1px solid rgba(240,206,147,.5);
   -webkit-backdrop-filter:blur(1rem);backdrop-filter:blur(1rem);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.4);transform:translate(-50%,-100%)}
 #marker .mk-bar .ib{width:2rem;height:2rem}
+/* The bar turned under the ornament, where a corner control would lie over it (src/ui/marker.ts). */
+#marker.under .mk-bar{transform:translate(-50%,0)}
+#marker.under .ring::after{top:auto;bottom:-.75rem}
 /* Each button of the tag is drawn as the approved page draws it and takes a touch over a taller and wider box: the
    least touch height, and across to the midpoint of the gap to its neighbour, so the boxes meet and never overlap.
    The two at the ends reach out to the least touch width. */
@@ -541,6 +544,14 @@ button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}
    panel. In photo mode, where no panel stands, it keeps the window's middle. */
 [data-layout="wide"] #toast,[data-layout="compact"] #toast{left:calc(var(--inset) + var(--panel-w));max-width:calc(100% - var(--inset) - var(--panel-w) - 2rem)}
 #app[data-state="photo"] #toast{left:0;max-width:calc(100% - 2rem)}
+/* In photo mode the notice stands at the head on every layout, clear of the bar at the foot and of the look's name.
+   Where a panel stands beside the scene it goes on the row of the back button and the switch, on their middle line:
+   a pill is 2.875rem tall, a notice of one line 2.5375rem and its two borders (1.4rem of padding, a line of
+   1.1375rem). A sheet's layout keeps its own place under them. */
+#app[data-state="photo"][data-layout="wide"] #toast,#app[data-state="photo"][data-layout="compact"] #toast{bottom:auto;top:calc(var(--inset) + (2.875rem - 2.5375rem - 2px) / 2)}
+/* The notice that shows a link is two rows tall: it hangs from nearer the window's top, so its foot ends over the
+   look's name where a square guide carries the name at its head. A browser that does not know :has leaves it on the row. */
+#app[data-state="photo"][data-layout="wide"] #toast:has(input),#app[data-state="photo"][data-layout="compact"] #toast:has(input){top:.5rem}
 
 /* The question before starting over, the review menu and the page for a browser that cannot draw. */
 #ask,#menu,#nogl{position:absolute;z-index:60;border-radius:.875rem;border:1px solid var(--line);background:linear-gradient(180deg,var(--glass-a),var(--glass-b));
@@ -672,7 +683,18 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
 #app.film #marker.show{opacity:var(--film-tag,1)}
 /* The picked card's ring lands over the page's own .16 s, worked out from the frame: the width and the colour are set
    by src/ui/film.ts on the pick's frame and the four after it, and the card is marked on those frames only. */
+/* A review control (row 94): the Real units switch, under the bar of the top right corner. It leaves with the last
+   stand-in. Small and quiet: 2rem high, with the room a finger needs above and below it. Never in a film frame. */
+#hud-review{top:calc(var(--inset) + 2.875rem + .5rem);right:var(--inset)}
+.pill.review{position:relative;height:2rem;padding:0 .8rem 0 .7rem;gap:.5rem;font-size:.75rem;font-weight:500;letter-spacing:.06em;white-space:nowrap;color:var(--ink-2);background:rgba(18,15,12,.4);box-shadow:none}
+.pill.review::after{content:"";position:absolute;left:0;right:0;top:calc((2rem - var(--touch,2.75rem)) / 2 - 1px);bottom:calc((2rem - var(--touch,2.75rem)) / 2 - 1px)}
+.pill.review i{flex:none;width:.5rem;height:.5rem;border-radius:50%;box-shadow:inset 0 0 0 1px var(--ink-2)}
+.pill.review[aria-checked="true"]{color:var(--ink)}
+.pill.review[aria-checked="true"] i{background:var(--gold);box-shadow:none}
+#app[data-state="photo"] #hud-review,#app.film #hud-review{display:none}
 #app.film .tile.on[data-land] .ph::after{box-shadow:inset 0 0 0 var(--film-ring-w,2px) var(--film-ring-c,var(--gold))}
+/* The card that is left gives its ring back over the same .16 s, the same way: marked on those frames only. */
+#app.film .tile:not(.on)[data-left] .ph::after{box-shadow:inset 0 0 0 var(--film-left-w,1px) var(--film-left-c,rgba(255,255,255,.08))}
 #app[data-film="lightsOut"] #panel,#app[data-film="lightsOut"] #marker,#app[data-film="lightsOut"] #hud-tl,#app[data-film="lightsOut"] #hud-bl,#app[data-film="lightsOut"] #hud-br{display:none}
 /* A control drawn alone keeps its own place in the full bar: the others keep their room and are not drawn. */
 #app[data-film="lightsOut"] #hud-tr>:not(#btn-out),#app[data-film="photoButton"] #hud-tr>:not(:last-child){visibility:hidden}

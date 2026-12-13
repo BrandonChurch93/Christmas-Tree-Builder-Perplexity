@@ -39,6 +39,8 @@
     "livecheck": "node tools/livecheck.mjs",
     "livesizes": "node tools/live-sizes.mjs",
     "measure": "node tools/measure.mjs",
+    "compare": "node tools/compare.mjs",
+    "pass": "node tools/ui-pass.mjs",
     "cut": "node tools/cut.mjs",
     "gate": "node tools/gate.mjs",
     "review": "node tools/review.mjs",
