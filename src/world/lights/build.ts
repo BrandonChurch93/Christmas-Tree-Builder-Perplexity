@@ -9,10 +9,11 @@
 // that is not drawn has a matrix of nothing. Sockets and wire hang under that mesh as its children.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { lookSettings } from '../../core/lookSettings';
+import { lookOn, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import type { GrownTree } from '../tree/grow';
+import { PICK_PLACES, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, poolOf, type TreePool } from './pool';
 import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
@@ -700,6 +701,12 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
 
   const fine = ask.fine === true;
   const count = strand.count;
+  // The look word `finebulb`, a trial: the bulbs near the lens take the fine shapes and the others keep these.
+  const picking = lookOn('finebulb') && !fine;
+  const pickData = picking ? new Float32Array(PICK_PLACES * Math.max(1, count) * 4) : null;
+  const pickTexture = pickData ? new THREE.DataTexture(pickData, PICK_PLACES, Math.max(1, count), THREE.RGBAFormat, THREE.FloatType) : null;
+  if (pickTexture) pickTexture.needsUpdate = true;
+  const tPick: Record<string, THREE.IUniform> = picking ? { tPick: { value: pickTexture } } : {};
   const glass = glassGeometry(fine);
   const glassMaterial = new THREE.ShaderMaterial({
     uniforms: {
@@ -714,8 +721,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uNear: { value: new THREE.Vector3(M.near.wall, M.near.middle, M.near.rim) },
       uNearCore: { value: new THREE.Vector2(M.near.filamentTight, M.near.pale) },
       uFilament: { value: new THREE.Vector3(M.near.filamentAt, M.near.filamentSize, M.near.filament) },
+      ...tPick,
     },
-    vertexShader: GLASS_VERTEX,
+    vertexShader: picking ? unpickedVertex(GLASS_VERTEX) : GLASS_VERTEX,
     fragmentShader: GLASS_FRAGMENT,
   });
   const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
@@ -741,8 +749,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uRibs: { value: new THREE.Vector4(M.socket.ribs.count, M.socket.ribs.dark, M.socket.ribs.from, M.socket.ribs.whole) },
       uRibLift: { value: M.socket.ribs.lift },
       uRibBand: { value: new THREE.Vector2(M.socket.length * M.socket.ribs.band[0], M.socket.length * M.socket.ribs.band[1]) },
+      ...tPick,
     },
-    vertexShader: SOCKET_VERTEX,
+    vertexShader: picking ? unpickedVertex(SOCKET_VERTEX) : SOCKET_VERTEX,
     fragmentShader: SOCKET_FRAGMENT,
     side: THREE.DoubleSide,
   });
@@ -799,13 +808,51 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     pool.sync();
     socketMaterial.uniforms.uPoolFirst!.value = held.first;
   };
+  // The fine shapes of the bulbs picked: a glass and a socket more, drawn for those bulbs alone. Their places and
+  // colours come from the pick's picture, which is brought up to the lens before any shape of the strand draws.
+  const near: { dispose(): void }[] = [];
+  if (picking && pickData && pickTexture) {
+    const picked = new Uint32Array(Math.max(1, count));
+    const scratch = new Float32Array(pickData.length);
+    const fineGlass = glassGeometry(true);
+    const fineSocket = socketGeometry(true);
+    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(GLASS_VERTEX), fragmentShader: GLASS_FRAGMENT });
+    const fineSocketMaterial = new THREE.ShaderMaterial({ uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
+    const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
+    const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
+    nearGlass.name = 'bulbs near';
+    nearSockets.name = 'bulb sockets near';
+    for (const part of [nearGlass, nearSockets]) {
+      part.count = 0;
+      part.userData = { part: 'bulbs', bulb };
+      part.frustumCulled = false;
+      mesh.add(part);
+    }
+    const tellPixels = pixelsTeller(px);
+    // A bulb the strand does not show now (setShown) has no size in the shapes for the whole tree, and is not picked.
+    const shownPlaces = mesh.instanceMatrix.array;
+    const drawn = (i: number): boolean => shownPlaces[i * 16] !== 0 || shownPlaces[i * 16 + 1] !== 0 || shownPlaces[i * 16 + 2] !== 0;
+    const before: THREE.Object3D['onBeforeRender'] = function (this: THREE.Object3D, ...told) {
+      tellPixels.apply(this, told);
+      pool.sync();
+      socketMaterial.uniforms.uPoolFirst!.value = held.first;
+      const camera = told[2];
+      const n = pickBulbs(places, count, drawn, mesh.matrixWorld.elements, camera.matrixWorldInverse.elements, camera.projectionMatrix.elements, picked);
+      if (writePick(pickData, picked, n, count, places, mesh.instanceColor ? (mesh.instanceColor.array as ArrayLike<number>) : null, scratch)) pickTexture.needsUpdate = true;
+      nearGlass.count = n;
+      nearSockets.count = n;
+    };
+    for (const part of [mesh, sockets, nearGlass, nearSockets]) part.onBeforeRender = before;
+    near.push(fineGlass, fineSocket, fineGlassMaterial, fineSocketMaterial, nearGlass, nearSockets, pickTexture);
+  }
   const glassTriangles = glass.index!.count / 3;
   const socketTriangles = socket.index!.count / 3;
   return {
     mesh,
     count,
     real: true,
-    draws: wire ? 3 : 2,
+    // With the pick on, two draws more when a bulb is near enough to take the fine shapes.
+    draws: (wire ? 3 : 2) + (picking ? 2 : 0),
     triangles: (glassTriangles + socketTriangles) * count + (wire ? wire.triangles : 0),
     get shown() {
       return shown;
@@ -833,6 +880,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     },
     dispose() {
       held.remove();
+      for (const part of near) part.dispose();
       wire?.dispose();
       own?.lit.dispose();
       own?.sky.dispose();

@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'finebulb';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'finebulb'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -279,6 +279,14 @@ export const lookSettings = {
        * it sends stays what it was and a bulb smaller than a pixel does not flicker as the picture moves.
        */
       leastPixels: 1.6,
+      /**
+       * Which bulbs take the fine shapes (the look word `finebulb`, a trial that is off): a bulb whose glass is at
+       * least `share` of the picture's height wide, and that stands in the picture or no farther outside it than
+       * `frame` times its half. The share is of the height and not a count of pixels, so that a lens of the film
+       * and the lens of the page pick alike and a picture 1080 high and one 2160 high pick the same bulbs. Every
+       * other bulb keeps the shapes made for the whole tree. The leads keep those shapes on every bulb.
+       */
+      pick: { share: 0.0111, frame: 1.1 },
     },
     /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give the share `night` of the study's own. */
     study: {
