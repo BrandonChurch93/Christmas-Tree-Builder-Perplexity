@@ -204,10 +204,12 @@ export const roomSettings = {
        * little, a few by more. chip: the outline's long edges are cut in pieces about so long, and wander: each
        * new point leaves the line by up to so much, either way. foot: the share of its tone a stone keeps where
        * its rim meets the mortar. The rim stood 0.014 to 0.03 m in and the foot at 0.75: a broad ramp. Drawn in
-       * by 0.008 to 0.014 m over the deeper bed the fall is a side of 65 to 75 degrees, dark at its foot. */
+       * by 0.008 to 0.014 m over the deeper bed the fall is a side of 65 to 75 degrees, dark at its foot.
+       * knee: the fall is two faces that meet at a knee; how far in from the foot toward the rim the knee lies
+       * and how far up from the mortar toward the front: a steep side under it, a rounded shoulder over it. */
       front: {
         planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08,
-        rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3,
+        rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3, knee: [0.3, 0.72] as [number, number],
       },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,

@@ -1830,41 +1830,52 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       const M = rim.length;
       const footTint = [tint[0]! * f.foot, tint[1]! * f.foot, tint[2]! * f.foot];
-      // The rim's fall: one face from each piece of the outline up to the front's rim. The shoulder is round and
-      // the face is its chord: at the rim the shoulder looks as the front does there, at the foot it has turned
-      // twice as far from the front as the chord has, as an arc does.
+      // The rim's fall: two faces from each piece of the outline up to the front's rim, a steep side from the
+      // mortar to the shoulder's knee and a shorter one that rounds over from the knee to the front. At the rim the
+      // shoulder looks as the front does there, at the knee as the two faces do between them, and at the foot as
+      // the side itself does.
       const slope = (x: number, y: number): [number, number, number] => {
         const e = 0.0004;
         const gx = -(high(x + e, y) - high(x - e, y)) / (2 * e), gy = -(high(x, y + e) - high(x, y - e)) / (2 * e);
         const l = Math.sqrt(gx * gx + gy * gy + 1);
         return [gx / l, gy / l, 1 / l];
       };
+      const kneeTone = f.foot + (1 - f.foot) * f.knee[1];
+      const kneeTint = [tint[0]! * kneeTone, tint[1]! * kneeTone, tint[2]! * kneeTone];
+      // A face's own normal: across its lower edge and up to the middle of its upper edge, out of the stone.
+      const across = (a0: number[], a1: number[], b0: number[], b1: number[]): [number, number, number] => {
+        const ex = a1[0]! - a0[0]!, ey = a1[1]! - a0[1]!, ez = a1[2]! - a0[2]!;
+        const ux = (b0[0]! + b1[0]!) / 2 - a0[0]!, uy = (b0[1]! + b1[1]!) / 2 - a0[1]!, uz = (b0[2]! + b1[2]!) / 2 - a0[2]!;
+        const kx = ey * uz - ez * uy, ky = ez * ux - ex * uz, kz = ex * uy - ey * ux;
+        const kl = Math.sqrt(kx * kx + ky * ky + kz * kz) || 1;
+        return [kx / kl, ky / kl, kz / kl];
+      };
       for (let i = 0; i < M; i++) {
         const j = (i + 1) % M;
         if (fixed[i] && fixed[j]) continue;
-        const f0 = [foot[i]![0], foot[i]![1], fixed[i] ? high(foot[i]![0], foot[i]![1]) : footAt];
-        const f1 = [foot[j]![0], foot[j]![1], fixed[j] ? high(foot[j]![0], foot[j]![1]) : footAt];
         const t0 = [rim[i]![0], rim[i]![1], high(rim[i]![0], rim[i]![1])];
         const t1 = [rim[j]![0], rim[j]![1], high(rim[j]![0], rim[j]![1])];
-        // The chord's own normal: across its two edges, out of the stone.
-        const ex = f1[0]! - f0[0]!, ey = f1[1]! - f0[1]!, ez = f1[2]! - f0[2]!;
-        const ux = (t0[0]! + t1[0]!) / 2 - f0[0]!, uy = (t0[1]! + t1[1]!) / 2 - f0[1]!, uz = (t0[2]! + t1[2]!) / 2 - f0[2]!;
-        let kx = ey * uz - ez * uy, ky = ez * ux - ex * uz, kz = ex * uy - ey * ux;
-        const kl = Math.sqrt(kx * kx + ky * ky + kz * kz) || 1;
-        kx /= kl; ky /= kl; kz /= kl;
+        const f0 = [foot[i]![0], foot[i]![1], fixed[i] ? t0[2]! : footAt];
+        const f1 = [foot[j]![0], foot[j]![1], fixed[j] ? t1[2]! : footAt];
+        const knee = (q: number[], t: number[]): number[] => [q[0]! + (t[0]! - q[0]!) * f.knee[0], q[1]! + (t[1]! - q[1]!) * f.knee[0], q[2]! + (t[2]! - q[2]!) * f.knee[1]];
+        const k0 = knee(f0, t0), k1 = knee(f1, t1);
+        const side = across(f0, f1, k0, k1), round = across(k0, k1, t0, t1);
         const low = (q: number[], isFixed: boolean, top: number[]): Laid => {
-          const a = slope(top[0]!, top[1]!);
-          if (isFixed) return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint };
-          const d = 2 * (a[0] * kx + a[1] * ky + a[2] * kz);
-          // Never past lying flat in the wall: the foot stands on the mortar.
-          return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(d * kx - a[0], d * ky - a[1], Math.max(d * kz - a[2], 0)), cl: footTint };
+          if (isFixed) { const a = slope(top[0]!, top[1]!); return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint }; }
+          return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(side[0], side[1], side[2]), cl: footTint };
+        };
+        const mid = (q: number[], isFixed: boolean, top: number[]): Laid => {
+          if (isFixed) { const a = slope(top[0]!, top[1]!); return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint }; }
+          return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(side[0] + round[0], side[1] + round[1], side[2] + round[2]), cl: kneeTint };
         };
         const up = (q: number[]): Laid => {
           const a = slope(q[0]!, q[1]!);
           return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint };
         };
-        push(low(f0, fixed[i]!, t0)); push(low(f1, fixed[j]!, t1)); push(up(t1));
-        push(low(f0, fixed[i]!, t0)); push(up(t1)); push(up(t0));
+        push(low(f0, fixed[i]!, t0)); push(low(f1, fixed[j]!, t1)); push(mid(k1, fixed[j]!, t1));
+        push(low(f0, fixed[i]!, t0)); push(mid(k1, fixed[j]!, t1)); push(mid(k0, fixed[i]!, t0));
+        push(mid(k0, fixed[i]!, t0)); push(mid(k1, fixed[j]!, t1)); push(up(t1));
+        push(mid(k0, fixed[i]!, t0)); push(up(t1)); push(up(t0));
       }
       // The front: cut along the clefts' lines into its planes and the steps between them, each a flat piece.
       let pieces: [number, number][][] = [rim];
