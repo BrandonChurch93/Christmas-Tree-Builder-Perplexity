@@ -123,6 +123,12 @@ uniform float uBaked, uSheetSide, uRake, uStoneBump;
 uniform sampler2D uStoneColour, uStoneForm;
 uniform float uStoneOn, uStoneAcross;
 uniform vec4 uStoneLook, uStoneMean;
+// The measured material of the floor's boards, held as the stone's is. uBoardsLay: how many of the material's own
+// planks lie side by side across one repeat, the metres one repeat covers, and how far a board's own tone moves it.
+uniform sampler2D uBoardsColour, uBoardsForm;
+uniform float uBoardsOn;
+uniform vec3 uBoardsLay;
+uniform vec4 uBoardsLook, uBoardsMean;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
 uniform vec3 uSlab;
 uniform float uSlabFace, uSlabKeeps;
@@ -200,11 +206,34 @@ void main() {
   if (uKind == 1) {
     // Boards run toward the open front; each has its own tone, grain and length.
     float bi = floor(p.x / uBoard);
+    float gx = abs(fract(p.x / uBoard) - 0.5) * 2.0;
+    if (uBoardsOn > 0.5) {
+      // The measured material gives the board's surface. A board is cut from the middle of one of the material's
+      // own planks, at the material's own scale, with its own move along its length, so the seam between two
+      // boards stays the room's own and no two boards show the same wood. Where a board ends is the material's to
+      // say. The board keeps the floor's brown and takes the material's light and dark and its change of hue about
+      // the material's mean; the material's normal turns the board's; a smooth place shines more than a rough one.
+      float column = floor(h21(vec2(bi, 7.0)) * uBoardsLay.x);
+      vec2 lie = p.xz / uBoardsLay.y;
+      vec2 at = vec2((column + 0.5) / uBoardsLay.x + (fract(p.x / uBoard) - 0.5) * uBoard / uBoardsLay.y, lie.y + h21(vec2(bi, 11.0)));
+      // The place on the material jumps from board to board, so how fine it is read is told by the floor's own place.
+      vec2 stepX = dFdx(lie), stepY = dFdy(lie);
+      vec3 seen = textureGrad(uBoardsColour, at, stepX, stepY).rgb / uBoardsMean.rgb;
+      vec3 form = textureGrad(uBoardsForm, at, stepX, stepY).rgb;
+      float light = dot(seen * uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722));
+      float seam = smoothstep(0.95, 0.995, gx);
+      albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), seen, uBoardsLook.y), uBoardsLook.x) * (1.0 - 0.75 * seam);
+      vec2 turn = form.xy * 2.0 - 1.0;
+      n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
+      float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
+      gloss = uGloss * (1.0 - seam) * 0.95 * smoothness;
+      power = uFloorPower;
+      sheen = (1.0 - seam) * 0.85 * smoothness;
+    } else {
     float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
     float tone = h21(vec2(bi, floor(along / 1.4)));
     float grain = fbm(vec2(p.x * 90.0 + tone * 40.0, p.z * 4.0));
     albedo *= 0.55 + 0.75 * tone + 0.5 * (grain - 0.4);
-    float gx = abs(fract(p.x / uBoard) - 0.5) * 2.0;
     float gz = abs(fract(along / 1.4) - 0.5) * 2.0;
     float gap = max(smoothstep(0.95, 0.995, gx), smoothstep(0.996, 0.9995, gz));
     albedo *= 1.0 - 0.75 * gap;
@@ -214,6 +243,7 @@ void main() {
     // as single bright dots along the seams in the fire's glow.
     power = uFloorPower;
     sheen = (1.0 - gap) * (0.55 + 0.6 * grain);
+    }
   } else if (uKind == 2) {
     // The joints wander, so no stone has a ruled edge.
     vec2 bent = uv + 0.045 * vec2(fbm(uv * 6.0), fbm(uv * 6.0 + 5.2)) + 0.012 * vec2(fbm(uv * 23.0 + 1.3), fbm(uv * 23.0 + 8.1));
@@ -1059,19 +1089,20 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }, undefined, () => { state.pending -= 1; if (!gone) settle(false); });
     }
   }
-  // The measured material of the breast's stones: two files of the size the settings name, read only in a browser.
-  // Until both have come, and if either fails, the stones are drawn by rule as before. The room's ready() waits
-  // for them as it does for the light sheets, so the first frame is the same on every load. A room taken down
-  // before they came waits no longer, and a file that comes later is let go at once.
-  let mapsGone: () => void = () => {};
-  const stoneOn = { value: 0 };
-  const stoneMaps: Record<'colour' | 'form', { value: THREE.Texture | null }> = { colour: { value: null }, form: { value: null } };
-  if (typeof document !== 'undefined' && set.stone.map.files > 0) {
+  // A measured material: two files of the size the settings name, its colour and its form (the normal with the
+  // roughness), read only in a browser. Until both have come, and if either fails, the surface is drawn by rule
+  // as before. The room's ready() waits for them as it does for the light sheets, so the first frame is the same
+  // on every load. A room taken down before they came waits no longer, and a file that comes later is let go at
+  // once. The breast's stones have one, and the floor's boards.
+  const mapsGone: (() => void)[] = [];
+  const material = (name: 'stone' | 'boards', files: number): { on: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } } => {
+    const held = { on: { value: 0 }, colour: { value: null as THREE.Texture | null }, form: { value: null as THREE.Texture | null } };
+    if (typeof document === 'undefined' || files <= 0) return held;
     let mapsSettled: () => void = () => {};
     const mapsReady = new Promise<void>((done) => { mapsSettled = done; });
     const light = lightReady;
     lightReady = Promise.all([light, mapsReady]).then(([word]) => word);
-    mapsGone = (): void => mapsSettled();
+    mapsGone.push((): void => mapsSettled());
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 2;
     const loader = new THREE.TextureLoader();
@@ -1081,30 +1112,33 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       left -= 1;
       state.pending -= 1;
       if (left === 0) {
-        if (came === 2 && !gone) stoneOn.value = 1;
+        if (came === 2 && !gone) held.on.value = 1;
         mapsSettled();
       }
     };
-    for (const name of ['colour', 'form'] as const) {
-      loader.load(`./assets/rooms/living-stone-${name}-${set.stone.map.files}.webp`, (t) => {
+    for (const map of ['colour', 'form'] as const) {
+      loader.load(`./assets/rooms/living-${name}-${map}-${files}.webp`, (t) => {
         if (gone) {
           t.dispose();
           settle();
           return;
         }
-        t.colorSpace = name === 'colour' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        t.colorSpace = map === 'colour' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.wrapS = THREE.RepeatWrapping;
         t.wrapT = THREE.RepeatWrapping;
         t.minFilter = THREE.LinearMipmapLinearFilter;
         t.magFilter = THREE.LinearFilter;
         t.anisotropy = 8;
         textures.push(t);
-        stoneMaps[name].value = t;
+        held[map].value = t;
         came += 1;
         settle();
       }, undefined, settle);
     }
-  }
+    return held;
+  };
+  const stoneMaps = material('stone', set.stone.map.files);
+  const boardsMaps = material('boards', set.surfaces.boardsMap.files);
   const shared = {
     uTurnBack: turnBack,
     uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
@@ -1173,9 +1207,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
     uStoneBump: { value: set.stone.fine },
-    uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneOn, uStoneAcross: { value: set.stone.map.across },
+    uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneMaps.on, uStoneAcross: { value: set.stone.map.across },
     uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
     uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
+    uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on,
+    uBoardsLay: { value: new THREE.Vector3(set.surfaces.boardsMap.planks, set.surfaces.boardsMap.across, set.surfaces.boardsMap.tone) },
+    uBoardsLook: { value: new THREE.Vector4(set.surfaces.boardsMap.light, set.surfaces.boardsMap.hue, set.surfaces.boardsMap.relief, set.surfaces.boardsMap.shine) },
+    uBoardsMean: { value: new THREE.Vector4(...set.surfaces.boardsMap.mean, set.surfaces.boardsMap.rough) },
     uFine: { value: new THREE.Vector2(...set.stone.flag.fine) },
     uCleft: { value: new THREE.Vector4(set.stone.flag.cleft.cell[0], set.stone.flag.cleft.cell[1], set.stone.flag.cleft.share, set.stone.flag.cleft.sway) },
     uCleftLong: { value: new THREE.Vector3(...set.stone.flag.cleft.long) },
@@ -2509,7 +2547,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     dispose() {
       gone = true;
       lightGone();
-      mapsGone();
+      for (const go of mapsGone) go();
       takeFromPage(group);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();

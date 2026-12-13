@@ -485,6 +485,20 @@ export const roomSettings = {
       /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
       floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
       board: 0.13,
+      /** The measured material of the boards (assets-src/rooms/RECIPE.md; the files lie in public/assets/rooms/):
+       * the surface of a real wood floor. The boards' width and their seams stay the room's own: each board is cut
+       * from the middle of one of the material's planks, at the material's own scale, and moved along its length
+       * by its own share, so no two boards show the same wood; where a board ends is the material's to say. files:
+       * the size of the two files read (1024 pixels a side the full set, 512 the lighter one; 0 reads none and the
+       * boards are drawn by rule as before). planks: how many of the material's planks lie side by side across one
+       * repeat. across: the metres one repeat covers, as the collection gives it. mean and rough: the colour's mean
+       * in linear light and the roughness's mean, so a board keeps the floor's brown and its shine and the material
+       * moves them about that. light, hue, relief, shine: as for the stone. tone: how far one board's own tone
+       * stands from the next's (0.3: from 0.85 to 1.15 of the floor's brown). */
+      boardsMap: {
+        files: 0 as 0 | 1024 | 512, planks: 9, across: 1.7, mean: [0.2025, 0.1085, 0.0504] as Rgb, rough: 0.4714, light: 1, hue: 1,
+        relief: 1, shine: 4, tone: 0.3,
+      },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
        * the hearth that the study views measure is the fire's streak on the boards for 93 parts in 100 (with the
