@@ -36,8 +36,11 @@ describe('the pictures on the tiles', () => {
       expect(r.file).toMatch(TILE_FILE);
       expect(r.px).toBe(r.design === '' ? SWATCH_PX : TILE_PX);
       expect(Number.isInteger(r.bytes) && r.bytes > 0, r.file).toBe(true);
-      // The plain ball of a swatch always names its finish: a swatch shows a finish.
-      if (r.design === '') expect(r.finish, r.file).not.toBe('');
+      // A swatch is the plain ball by finish and catalogue colour: its row names both, so it follows the brush and
+      // a colour of the visitor's own finds no row. A design tile shows the design in a look of its own: its row
+      // names neither, so it does not follow the brush.
+      if (r.design === '') expect([r.finish !== '', r.colour !== ''], r.file).toEqual([true, true]);
+      else expect([r.finish, r.colour], r.file).toEqual(['', '']);
       keys.add(`${r.design}|${r.finish}|${r.colour}`);
       files.add(r.file);
     }
