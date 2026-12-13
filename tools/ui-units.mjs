@@ -8,6 +8,9 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-units.mjs --sheet   at laptop and phone size: the page off, one
 //                                        press, the page on (the real units), a second press, off again; the four
 //                                        pictures in one sheet, out/work/ui/units/sheet.png
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-units.mjs --notice  at phone size: a notice raised over the
+//                                        switch (Fill the tree, pressed twice), read and pictured; a named open point,
+//                                        so it is told and not judged; out/work/ui/units/phone-notice-1.png and -2.png
 // --sheet takes the real units' time: on this machine's software drawing they need about 26 s to the first view.
 // Exit 0: every line holds. 1: one or more do not.
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -182,7 +185,47 @@ async function sheet() {
   } else check('the four pictures are in one sheet', false, `${shots.length} of 4 pictures taken`);
 }
 
+// The notice over the switch on the phone: told, not judged (named open with row 94).
+async function notice() {
+  await mkdir(OUT, { recursive: true });
+  const [width, height] = SIZES.phone;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  const page = cap.page;
+  try {
+    await opened(page);
+    await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => /ornaments/i.test(b.dataset.v ?? ''))?.click());
+    await page.waitForFunction(() => !!document.querySelector('#content [data-a="fill"]'), null, { timeout: 60000 });
+    for (const n of [1, 2]) {
+      await page.evaluate(() => { document.getElementById('toast').classList.remove('show'); document.querySelector('#content [data-a="fill"]').click(); });
+      const shown = await page.waitForFunction(() => document.getElementById('toast').classList.contains('show'), null, { timeout: 60000 }).then(() => true, () => false);
+      // The notice fades in over 0.2 s of the page's own frames, which are slow here: read when it stands whole.
+      await page.waitForFunction(() => Number(getComputedStyle(document.getElementById('toast')).opacity) > 0.99, null, { timeout: 30000, polling: 100 }).catch(() => {});
+      await page.waitForTimeout(300);
+      const got = await page.evaluate(() => {
+        const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+        const t = document.getElementById('toast');
+        const sw = document.querySelector('#hud-review .pill.review');
+        const mid = sw.getBoundingClientRect();
+        const top = document.elementFromPoint((mid.left + mid.right) / 2, (mid.top + mid.bottom) / 2);
+        const left = document.elementFromPoint(mid.left + 2, (mid.top + mid.bottom) / 2);
+        return { words: t.textContent, toast: box(t), sw: box(sw), midPress: top?.closest('[data-review]') === sw, leftPress: left?.closest('[data-review]') === sw, opacity: getComputedStyle(t).opacity };
+      });
+      await writeFile(`${OUT}/phone-notice-${n}.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
+      const over = Math.max(0, Math.min(got.toast.r, got.sw.r) - Math.max(got.toast.l, got.sw.l));
+      const down = Math.max(0, Math.min(got.toast.b, got.sw.b) - Math.max(got.toast.t, got.sw.t));
+      console.log(`notice ${n} "${got.words}": ${say(got.toast)}; the switch ${say(got.sw)}; the notice lies over ${over > 0 && down > 0 ? `${over.toFixed(0)} px of the switch's ${(got.sw.r - got.sw.l).toFixed(0)} px across and ${down.toFixed(0)} of its ${(got.sw.b - got.sw.t).toFixed(0)} px down` : 'none of the switch'}; a press on the switch's middle ${got.midPress ? 'reaches it' : 'meets the notice'}, a press at its left end ${got.leftPress ? 'reaches it' : 'meets the notice'}`);
+      check(`notice ${n}: raised and pictured`, shown && Number(got.opacity) > 0.9, `${OUT}/phone-notice-${n}.png`);
+    }
+    check('the notice page raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the notice: the walk ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+
 if (process.argv.includes('--place')) await place();
+if (process.argv.includes('--notice')) await notice();
 if (process.argv.includes('--sheet')) await sheet();
 if (!results.length) { console.error('ui-units: name a part, --place or --sheet'); process.exit(2); }
 for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'}    ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
