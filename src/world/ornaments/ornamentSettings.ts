@@ -82,16 +82,24 @@ export const ornamentSettings = {
    * to `lower[1]` degrees about its middle, the upper from `upper[0]` to `upper[1]`. twist: turns of the pair in a
    * metre (M1 shows a turn in about 4 mm). short: the least length from the loop's top to the upper curl's middle;
    * a hook whose stem is nearer stands above it. reach: the farthest stem a hook leans to; past it the hook stands
-   * straight up into the needles.
+   * straight up into the needles. wire: the length of a seated hook's wire (M1's ball hangs close under its twig,
+   * the loop's top about a cap's height under the stem): a real ball hangs as far over its stand-in's place as
+   * brings its wire to this, and never under it. thin: a wire (this one and the loop's) is drawn by the room's soft light alone
+   * where its face turns `thin[1]` or more from one pixel to the next (a wire some six pixels wide or thinner) and
+   * as a mirror where it turns `thin[0]` or less (some twenty five wide or more): a thin mirror glitters in single
+   * pixels of fire and bulb, as the hook's edge did beside M1.
    */
-  hook: { strand: 0.0003, curl: 0.0027, lower: [205, 360] as const, upper: [0, 235] as const, twist: 250, short: 0.0058, reach: 0.03 },
+  hook: { strand: 0.0003, curl: 0.0027, lower: [205, 360] as const, upper: [0, 235] as const, twist: 250, short: 0.0058, reach: 0.03, wire: 0.008, thin: [0.12, 0.5] as const },
   /** The stem of a drawn twig, for the hook to lie over (the fir's own number, src/world/tree/fraser.ts). */
   stem: 0.0017,
   /**
    * The mirror finish: silvered glass under a clear lacquer of the ball's colour.
    * lacquer: what the mirror keeps of each colour of light. The ball's colour is taken as a hue (its strongest
    * part made 1), raised to `power` (under 1 lets a little of the other colours through, so a bright thing shows
-   * pale in a red ball as in M1) and weighed by `gain`.
+   * pale in a red ball as in M1) and weighed by `gain`. hues: a catalogue colour whose lacquer has a hue of its
+   * own, not the colour's (linear, strongest part 1). Gold glass: by `power` and `gain` its mirror keeps 0.95,
+   * 0.55, 0.15 of red, green and blue, read off O1g and M2 (the lead's step B of 1:03 AM MT, Dec 13). The
+   * catalogue's colour stays as it is, for every other finish and for the interface.
    * glass: the share of light the bare glass face gives back head on; it rises to all of it at a low angle, which
    * is the white of the rim. wave: how far the blown glass's slow waves turn a mirrored line (radians, about) and
    * how many of them lie round the ball.
@@ -114,7 +122,7 @@ export const ornamentSettings = {
    * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
    */
   mirror: {
-    lacquer: { power: 0.6, gain: 0.95 },
+    lacquer: { power: 0.6, gain: 0.95, hues: [{ of: '#C9A24B', hue: [1, 0.4022, 0.0461] as Rgb }] },
     glass: 0.04,
     wave: { turn: 0.012, count: 5 },
     pits: { cells: 52, share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
@@ -131,6 +139,15 @@ export const ornamentSettings = {
    * as much dimmer, so a far ball keeps its points without glittering.
    */
   lights: { most: 8, reach: 0.5, fade: 0.6, gain: 1, least: 1.2 },
+  /**
+   * What cap, loop and hook take of the strand's bulbs near them, read from the look unit's pool
+   * (src/world/lights/pool.ts) on every ball but the one with its own picture, which holds the bulbs in that
+   * picture. sheet: the share of a bulb's light the pressed sheet takes whatever way it faces; the rest it takes by
+   * how squarely it faces the bulb. wire: the share a wire takes, whatever way it faces (it is thinner than a few
+   * pixels, as the strand's own wire). far: the share both take of the far light, which comes from no one way.
+   * The metal's own colour is laid over all of it.
+   */
+  pool: { sheet: 0.3, wire: 0.5, far: 0.3 },
   /**
    * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. colour: what it
    * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,

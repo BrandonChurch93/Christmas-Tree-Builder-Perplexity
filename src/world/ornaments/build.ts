@@ -4,9 +4,10 @@
 // every other ornament keeps its stand-in. With the switch off this is the stand-in itself.
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
+import { poolOf } from '../lights/pool';
 import { drawnTwigs } from '../tree/fraser';
 import { hangPoint, reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
-import { buildRealBalls, type BallStats, type Crown, type PlacedBall } from './balls';
+import { buildRealBalls, hookRise, type BallStats, type Crown, type PlacedBall } from './balls';
 import { ornamentSettings, realOrnamentsOn } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { buildStandInOrnaments, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
@@ -81,12 +82,15 @@ export function crownOf(tree: GrownTree): Crown {
   return { height: tree.height, slope: slope * ornamentSettings.crown.share, low: tree.lowest };
 }
 
-/** A glass ball of the design as the drawing needs it: where the stand-in hangs, the cap of its size, its stem. */
+/**
+ * A glass ball of the design as the drawing needs it: the cap of its size, its stem, and its place, which is the
+ * stand-in's raised until the hook's wire is as short as M1's (hookRise). The stand-in keeps its own place.
+ */
 export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
   const C = ornamentSettings.cap;
   const colour = new THREE.Color(o.colour);
   const stem = nearestStem(drawn(tree), hangPoint(tree, o.at));
-  return {
+  const ball: PlacedBall = {
     centre: ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size }),
     radius: ornamentWidth(o.size) / 2,
     capRadius: (C.width[o.size] ?? C.width.Medium!) / 2,
@@ -95,6 +99,18 @@ export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
     stem: stem ? { at: stem.at, dir: stem.dir } : null,
     seed: o.at,
   };
+  ball.centre = [ball.centre[0], ball.centre[1] + hookRise(ball), ball.centre[2]];
+  return ball;
+}
+
+/**
+ * Where an ornament's middle is drawn: the real ball's own place while the ornaments' switch is on and it is one
+ * (placeBall), the stand-in's for every other. What aims at an ornament (the film's lens) reads this.
+ */
+export function drawnCentre(tree: GrownTree, o: OrnamentAsk): [number, number, number] {
+  if (!(realOrnamentsOn() && isReal(o))) return ornamentCentre(tree, o);
+  const c = placeBall(tree, o).centre;
+  return [c[0], c[1], c[2]];
 }
 
 /**
@@ -105,7 +121,7 @@ export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[
   if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setSpace() {}, stale() {}, stats: null });
   const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
   const standIn = buildStandInOrnaments(tree, hung.filter((o) => !isReal(o)));
-  const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space });
+  const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space, pool: poolOf(tree) });
   const group = new THREE.Group();
   group.name = 'ornaments';
   group.userData = { part: 'ornaments' };

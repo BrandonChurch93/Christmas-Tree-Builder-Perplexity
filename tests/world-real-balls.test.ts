@@ -6,10 +6,13 @@ import config from '../config/showcase.json';
 import { setLook } from '../src/core/lookSettings';
 import { bulbAt } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
-import { ageSeedOf, ballFragment, bulbsFor, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
+import { BULB_POOL_GLSL } from '../src/world/lights/pool';
+import * as THREE from 'three';
+import { ageSeedOf, ballFragment, bulbsFor, hookOf, lacquerOf, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
 import { isReal, placeBall } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
+import { ORNAMENT_HOOK, ornamentCentre } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
 import { aroundFor } from '../src/scenes/trees';
@@ -26,13 +29,14 @@ function firstDesign(feet: number) {
   const kinds = themeKinds(theme, config.defaults as never);
   const ornaments = fillTree(tree, around, cat, [], kinds, themeOrnamentCount(theme, cat), config.seed);
   const asks = ornaments.map((o) => ({ ...o, family: familyOf(o.design, cat), colour: '#b08d3c' }));
-  const balls = asks.filter((o) => isReal(o as never)).map((o) => placeBall(tree, o as never));
+  const real = asks.filter((o) => isReal(o as never));
+  const balls = real.map((o) => placeBall(tree, o as never));
   const bulbs: ToldBulb[] = [];
   for (let i = 0; around.strand && i < around.strand.count; i += 1) {
     const b = bulbAt(around.strand, i);
     bulbs.push({ mesh: 0, i, x: b.x, y: b.y, z: b.z, half: 0.006 });
   }
-  return { tree, balls, bulbs };
+  return { tree, balls, bulbs, asks: real };
 }
 
 describe('the real glass balls', () => {
@@ -96,12 +100,15 @@ describe('the real glass balls', () => {
     // Two balls of one design do not wear the same marks.
     const seeds = new Set(a.balls.map((ball) => ageSeedOf(ball)));
     expect(seeds.size).toBe(a.balls.length);
-    // The glass's drawing is handed these and nothing else from outside: no time is among them.
+    // The glass's drawing is handed these and nothing else from outside: no time is among them. The strand's pool
+    // (row 95) brings its own, by its own names, which cap and wire read: they are the look unit's and are told apart.
     const text = ballFragment();
-    const uniforms = [...text.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
-    expect(uniforms).toEqual([
+    const named = (glsl: string): string[] => [...glsl.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
+    const pool = named(BULB_POOL_GLSL);
+    expect(pool.length).toBeGreaterThan(0);
+    expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
@@ -125,6 +132,96 @@ describe('the real glass balls', () => {
       expect(source).not.toMatch(/Math\.random|Date\.now|performance\.now|new Date\(/);
     }
   }, 120_000);
+
+  it("gives gold glass a lacquer of its own hue and leaves the catalogue's gold, the power and every other colour as they were", () => {
+    const L = ornamentSettings.mirror.lacquer;
+    expect(L.power).toBe(0.6);
+    expect(L.gain).toBe(0.95);
+    const colours = new Map((config.catalogue.colours as unknown as [string, string][]).map(([name, hex]) => [name, hex] as const));
+    // The catalogue's gold is not changed: the hue is the lacquer's, named by that colour.
+    expect(colours.get('Gold')).toBe('#C9A24B');
+    expect(L.hues.map((h) => h.of)).toEqual(['#C9A24B']);
+    const linear = (hex: string): [number, number, number] => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+    // Gold glass: the mirror keeps 0.95, 0.55, 0.15 (step B).
+    const gold = lacquerOf(linear(colours.get('Gold')!));
+    for (const [i, want] of [0.95, 0.55, 0.15].entries()) expect(gold[i]!).toBeCloseTo(want, 3);
+    // Every other colour of the catalogue: its own hue through the power, as before.
+    for (const [name, hex] of colours) {
+      if (name === 'Gold') continue;
+      const c = linear(hex);
+      const most = Math.max(c[0], c[1], c[2]);
+      const kept = lacquerOf(c);
+      for (let i = 0; i < 3; i += 1) expect(kept[i]!, name).toBeCloseTo(0.95 * (c[i]! / most) ** 0.6, 6);
+    }
+    // A colour a hair off the catalogue's gold is not gold glass: its own hue.
+    const near = linear('#C9A24C');
+    expect(lacquerOf(near)[2]).toBeGreaterThan(0.2);
+  });
+
+  it('hangs the real ball close under its twig: a seated hook\'s wire is 8 mm, where its stand-in\'s place gave 8 to 20', () => {
+    // M1's ball hangs with its loop's top about a cap's height under the twig. The ball's top was 20 mm under the
+    // hang point for every size (ORNAMENT_HOOK, the stand-in's, which stays): a wire of 7.6 to 19.5 mm on this
+    // design. Raised by its own rule (hookRise) each wire is the settings' 8 mm; a ball whose stem was nearer
+    // keeps its place and its shorter wire, and none is moved down.
+    expect(ornamentSettings.hook.wire).toBe(0.008);
+    const seen: Record<string, number> = {};
+    for (const feet of [7.5, 6]) {
+      const { tree, asks, balls } = firstDesign(feet);
+      let seated = 0;
+      let exact = 0;
+      balls.forEach((ball, i) => {
+        const o = asks[i]!;
+        const stood = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
+        const rise = ball.centre[1] - stood[1];
+        expect([ball.centre[0], ball.centre[2]], `hang point ${o.at}`).toEqual([stood[0], stood[2]]);
+        expect(rise, `hang point ${o.at}`).toBeGreaterThanOrEqual(0);
+        // Never past the stem: the ball's top stays under the hang point.
+        expect(rise, `hang point ${o.at}`).toBeLessThan(ORNAMENT_HOOK);
+        const hook = hookOf(ball);
+        // Raising a ball unseats no hook: one that was seated at the stand-in's place is seated still.
+        const before = hookOf({ ...ball, centre: stood });
+        expect(hook.seated, `hang point ${o.at}`).toBe(before.seated);
+        if (!hook.seated) {
+          expect(rise, `hang point ${o.at}`).toBe(0);
+          return;
+        }
+        seated += 1;
+        // 8 mm, but for a stem far to the side, whose hook would lean too far to be seated: up to 9.
+        expect(hook.length * 1000, `hang point ${o.at}`).toBeGreaterThan(7.5);
+        expect(hook.length * 1000, `hang point ${o.at}`).toBeLessThan(9);
+        if (Math.abs(hook.length - 0.008) < 1e-9) exact += 1;
+        expect(hook.length, `hang point ${o.at}`).toBeLessThanOrEqual(before.length + 1e-12);
+        seen[o.size] = (seen[o.size] ?? 0) + 1;
+      });
+      // 18 of the 20 hooks are seated on the tall tree and 17 on the short one, as before the raise.
+      expect([feet, balls.length, seated]).toEqual(feet === 7.5 ? [7.5, 20, 18] : [6, 20, 17]);
+      console.log(`${feet} ft: ${exact} of ${seated} seated wires are 8 mm to the last place`);
+    }
+    // Each of the three sizes is among them.
+    expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
+  });
+
+  it('draws a wire that is thin in the picture by the room\'s soft light, and keeps a near wire\'s glint', () => {
+    // A wire three pixels wide turns half round within them: as a mirror, one pixel holds the fire and the next the
+    // dark fir (the orange points on the hook's edge beside M1). The share of its light that is the soft light
+    // rises with how far the face turns from one pixel to the next, read before the face is turned to the eye.
+    const text = ballFragment();
+    const lines = text.split('\n').map((l) => l.trim());
+    const turnsAt = lines.indexOf('float turns = length(fwidth(n));');
+    expect(turnsAt).toBeGreaterThan(lines.indexOf('vec3 n = normalize(vNormal);'));
+    expect(turnsAt).toBeLessThan(lines.indexOf('if (dot(n, eye) < 0.0) n = -n;'));
+    expect(lines).toContain('float thin = smoothstep(uThin.x, uThin.y, turns);');
+    // The steel never gives less soft light than its own share; the loop's brass is a mirror when near.
+    expect(lines).toContain('float share = steel ? max(uSteelIs.x, thin) : thin;');
+    expect(lines).toContain('light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);');
+    expect(lines).toContain('face *= 1.0 - share;');
+    // A round wire W pixels wide turns about pi / W a pixel: wholly soft at 6 pixels and thinner (the hook beside
+    // M1 is 3), a mirror as before at 26 and wider.
+    const [from, to] = ornamentSettings.hook.thin;
+    expect(Math.PI / 6).toBeGreaterThanOrEqual(to);
+    expect(Math.PI / 26.5).toBeLessThanOrEqual(from);
+    expect(from).toBeLessThan(to);
+  });
 
   it('gives the small ball the plain cup and the medium and the large the crown', () => {
     expect(ornamentSettings.cap.style).toEqual({ Small: 'plain', Medium: 'crown', Large: 'crown' });
