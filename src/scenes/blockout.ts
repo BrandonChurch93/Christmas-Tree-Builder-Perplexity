@@ -13,15 +13,16 @@ import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
-import { buildTree, type BuiltTree } from '../world/tree/build';
-import { buildBulbs, type Bulbs } from '../world/lights/build';
+import { buildTree, topperSeat, type BuiltTree } from '../world/tree/build';
+import { buildBulbs, bulbsAreReal, type Bulbs } from '../world/lights/build';
 import { setColours } from '../world/lights/standin';
 import { ROOM_SIZE, roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
 import type { BallStats } from '../world/ornaments/balls';
 import { roomSpace } from '../world/ornaments/roomSpace';
-import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
+import { buildBase, buildGifts, buildTopper, topperBoxOf } from '../world/trim/build';
+import { baseEdge, baseProfile, buildStandInGarland, packGifts, type StandInPart } from '../world/trim/standin';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
@@ -42,6 +43,23 @@ import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
+/**
+ * The most drawn moments of the live app the scene's `ready` waits for the real balls: four times the twelve faces
+ * of their first two pictures of the room, the one every ball shares and the widest ball's own. A frame is one
+ * drawn moment and a change of the design or the view one more, so the bound is told in moments and set wide. A
+ * page whose balls are not drawn by then opens without them, and the scene says so (`ballsWait`).
+ */
+export const BALLS_WAIT_FRAMES = 48;
+
+/**
+ * What became of the scene's wait for the real balls (row 111). over: null while it runs; 'balls' when the balls
+ * ended it (drawn as they will stand, or let go for others); 'end' when it ended by itself after BALLS_WAIT_FRAMES
+ * drawn moments with the balls not yet so drawn. moments: the drawn moments it ran for.
+ */
+export interface BallsWaitTold {
+  over: 'balls' | 'end' | null;
+  moments: number;
+}
 
 const NO_WALLS: readonly string[] = [];
 export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'stand', 'gifts', 'dip', 'flash', 'title', 'print'] as const;
@@ -288,6 +306,8 @@ export interface BlockoutScene extends AppScene {
   readonly treeDetail: number | null;
   /** What the real ornaments drew in the last frame; null while the stand-ins hang. */
   readonly ornaments: BallStats | null;
+  /** What became of the wait for the real balls that `ready` hands a page with loads; null where no real ball hangs. */
+  readonly ballsWait: BallsWaitTold | null;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
   film: FilmDriver | HeldFilm | null;
   /**
@@ -314,6 +334,30 @@ export const TOPPER_GLOW_LEVEL = 0.95;
  * is as it was on every frame the burst has died on. STAND-IN: the rays and the streak are the post chain's.
  */
 export const STAR_BURST_FLOOR = 1 / 255;
+
+/**
+ * Row 106: what the scene tells a trimming besides its level. Each call is made where a part carries the name and
+ * left out where it does not, so a stand-in is drawn as it was. In a drawn moment the order is setTurn,
+ * setRoomLight, setLevel, setGlow; setQuality is told before them, once after the part is built and again on a
+ * change.
+ */
+export interface TrimCalls {
+  /** The tree's turn as drawn now, in radians about the up axis: the view's turn and the tree's own while it changes. */
+  setTurn?(turn: number): void;
+  /**
+   * The room's light apart from the tree's: `lamps` is the visitor's lamps as drawn now, the share the room is told
+   * by setLamps (it fades after Lights out); `fire` is the room's first switch, 1 on and 0 off (the fire, the stove,
+   * the colour wheel). The flicker is not in it, and the second switch is not handed.
+   */
+  setRoomLight?(light: { lamps: number; fire: number }): void;
+  /** The quality level, as the room is told it: high in a film frame or a capture of the maker's, the scene's level else. Whole inside the call. */
+  setQuality?(level: LevelName): void;
+  /**
+   * A topper's own light: 0 with its glow off, 1 on the page, 1 x (1 + the film's burst) in the film. A part that
+   * carries it is told the room's light alone by setLevel; a part that does not is told the one number as before.
+   */
+  setGlow?(share: number): void;
+}
 
 /**
  * What the scene hands a room each frame beside `setLevel`, and how it finds a room's pieces (kit/REQUESTS.md rows 30
@@ -354,6 +398,30 @@ export interface RoomCalls {
 export type RoomNow = StandInRoom & Partial<RoomCalls>;
 /** The strength of the tree's glow with its whole strand drawn at its steady glow. */
 export const TREE_GLOW_WHOLE = 1;
+
+/**
+ * Is the strand drawn with its fine shapes (the bulb's rounded glass of twelve sides, its socket, its bent leads)?
+ * In a macro shot of the film, the shots that look at one small thing from close by and carry a subject to keep
+ * sharp (MACRO_SUBJECTS in src/film/cameras.ts): there a bulb is tens of pixels wide and the whole tree's shape,
+ * a glass of five sides, shows its corners. Everywhere else, the app's own views among them, the whole tree's shape.
+ */
+/**
+ * Where the tree is told its leader ends in the drawing (kit/REQUESTS.md row 117): the foot of the topper's box
+ * (topperBoxOf: the real star's or the stand-in's), metres over the tree's foot, or nothing for a moment with no
+ * topper, whose leader stands whole. Never under the tree's own seat (topperSeat): the tree cuts where it is told,
+ * and under the seat it would leave bulbs and wire standing over a cut leader. A tree with no seat of its own (every
+ * tree but the real fir) is handed the box's foot as it is and does nothing with it.
+ */
+export function topperFootOf(tree: GrownTree, topper: { topper: string; topperSize: string } | null): number | null {
+  if (topper === null) return null;
+  const foot = topperBoxOf(tree, topper.topper, topper.topperSize).bottom;
+  const seat = topperSeat(tree);
+  return seat === null ? foot : Math.max(foot, seat);
+}
+
+export function fineBulbs(frame: Pick<FilmFrame, 'subject'> | null): boolean {
+  return frame !== null && frame.subject !== null;
+}
 
 /** The tree's glow for the strands drawn: each with how many bulbs it has, how many are drawn and their mean colour. */
 export function treeGlow(strands: readonly { count: number; shown: number; mean: THREE.Color }[], lift: number, into: THREE.Color): number {
@@ -432,6 +500,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let tree: GrownTree = treeFor(first.species, first.heightFt);
   let treeMesh: BuiltTree | null = null;
   let treeMeshes = 0;
+  // The tree and topper the tree was last told the topper's foot for: a tree built anew is told again.
+  let footTold: string | null = null;
   // The strands drawn, by what each is made from: one at rest, two while a new one climbs past an old one.
   const strands = new Map<string, { bulbs: Bulbs; motion: string; mean: THREE.Color }>();
   let room: RoomNow | null = null;
@@ -458,13 +528,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The snow lies on the tree that stands, so it turns with it.
   const snow = slot<StandInSnow>(turned);
   const ornaments = slot<BuiltOrnaments>(turned);
-  const garland = slot<StandInPart & { count: number }>(turned);
-  const topper = slot<StandInPart>(turned);
-  const base = slot<StandInPart>(scene);
+  const garland = slot<StandInPart & TrimCalls & { count: number }>(turned);
+  const topper = slot<StandInPart & TrimCalls>(turned);
+  const base = slot<StandInPart & TrimCalls>(scene);
   // The tree's stand, drawn only where no base is: the look's with the fir's switch on (./stand.ts), a plain
   // stand-in with it off (./bareStand.ts). It stays on the floor while the tree turns.
   const stand = slot<SceneStand>(scene);
-  const gifts = slot<StandInPart & { count: number }>(scene);
+  const gifts = slot<StandInPart & TrimCalls & { count: number }>(scene);
   const swap = <T extends StandInPart>(s: Slot<T>, key: string, make: () => T | null): void => {
     if (s.key === key) return;
     if (s.part) {
@@ -548,6 +618,39 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     wait.catch(() => undefined);
     roomWait = wait;
   };
+  // Row 111 (the lead's word of Dec 13, 7:00 AM MT): the wait for the real balls to be drawn, or null. The live app
+  // takes the first picture of the room a face a frame and draws no ball before it is whole, six frames on, so a
+  // preloader that waited for the room's light alone lifted on a tree without them. `ready` hands this wait after
+  // the room's, to a page that shows loads and to no other: a tool's page hands in no `loads`, nothing draws there
+  // but the tool's own call, and that call asks `ready` before it draws, so it would wait for its own frame. The
+  // wait is over in the frame the balls are first drawn as they will stand (the shared picture whole, and the
+  // widest ball's own where the view takes one), when they are let go for others, and at the latest after
+  // BALLS_WAIT_FRAMES drawn moments, so a ball that cannot be drawn keeps no visitor out. `ballsTold` says which.
+  let ballsWait: Promise<void> | null = null;
+  let endBallsWait: ((by: 'balls' | 'end') => void) | null = null;
+  let ballsWaited = 0;
+  let ballsTold: BallsWaitTold | null = null;
+  const waitForBalls = (drawn: Promise<void> | null): void => {
+    endBallsWait?.('balls');
+    ballsTold = null;
+    if (!drawn) return;
+    let over!: () => void;
+    const wait = new Promise<void>((done) => { over = done; });
+    const told: BallsWaitTold = { over: null, moments: 0 };
+    const end = (by: 'balls' | 'end'): void => {
+      if (endBallsWait !== end) return;
+      endBallsWait = null;
+      ballsWait = null;
+      told.over = by;
+      told.moments = ballsWaited;
+      over();
+    };
+    ballsWait = wait;
+    endBallsWait = end;
+    ballsWaited = 0;
+    ballsTold = told;
+    void drawn.then(() => end('balls'));
+  };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
   let hungOn = '';
@@ -583,6 +686,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     return lampsFrom === null ? to : lampsBetween(lampsFrom.level, to, time - lampsFrom.at);
   };
 
+  // Row 106: the quality level each trimming that takes one was last told, so it is told once after its build and on a change.
+  const qualityTold = new WeakMap<object, LevelName>();
+
   const light = (): void => {
     const r = moment.room;
     const level = roomLevel(lampsNow());
@@ -614,6 +720,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     // What hangs on the tree is drawn a little brighter than the twigs, so it reads against them.
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
     snow.part?.setLevel(dressed);
+    // The wait for the real balls ends by itself: a drawn moment of the live app counts, a frame drawn whole does not.
+    if (endBallsWait && !whole) {
+      if (ballsWaited >= BALLS_WAIT_FRAMES) endBallsWait('end');
+      else ballsWaited += 1;
+    }
     ornaments.part?.setLevel(dressed);
     ornaments.part?.setTime(time);
     ornaments.part?.setWhole(whole);
@@ -622,12 +733,36 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     (ornaments.part as { setOwnFaces?: (faces: number | null) => void } | null)?.setOwnFaces?.(filmFrame ? OWN_PICTURE_FACES[filmFrame.look.shot] ?? null : null);
     ornaments.part?.setBulbs([...strands.values()].map((q) => q.bulbs.mesh));
     ornaments.part?.setSpace(roomSpace(r.room ? roomPlan(r.room) : roomPlan('living')));
+    // Row 106: what a trimming is told in a drawn moment before its level, each call where the part carries the
+    // name (TrimCalls): the quality once after its build and on a change, then the turn and the room's light.
+    const turn = turned.rotation.y;
+    const lamps = Math.min(1, Math.max(0, lampsNow() / 100));
+    const fire = r.switches[0] ? 1 : 0;
+    const quality = roomSet();
+    const tellTrim = (part: (StandInPart & TrimCalls) | null): void => {
+      if (!part) return;
+      if (part.setQuality && qualityTold.get(part) !== quality) {
+        qualityTold.set(part, quality);
+        part.setQuality(quality);
+      }
+      part.setTurn?.(turn);
+      part.setRoomLight?.({ lamps, fire });
+    };
+    tellTrim(garland.part);
     garland.part?.setLevel(dressed);
-    topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
+    // A topper with its own light apart (setGlow) takes the room's light by its level and its glow by the share:
+    // 0 with the glow off, 1 on the page, 1 and the burst in the film. Any other takes both in the one number.
+    tellTrim(topper.part);
+    if (topper.part?.setGlow) {
+      topper.part.setLevel(dressed);
+      topper.part.setGlow(moment.topper?.topperGlow ? 1 + starBurst : 0);
+    } else topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
     // What stands on the floor takes the room's level, and a little from the tree while its bulbs are on.
     const floor = Math.min(1, level + (lit ? 0.1 : 0) + thrown);
+    tellTrim(base.part);
     base.part?.setLevel(floor);
     stand.part?.setLevel(floor);
+    tellTrim(gifts.part);
     gifts.part?.setLevel(floor);
     for (const s of strands.values()) s.bulbs.setTime(lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
   };
@@ -652,21 +787,27 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       treeMeshes = 0;
       treeMesh.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) treeMeshes += 1; });
       treeKey = nextTree;
+      footTold = null;
     }
     // The snow of the tree that stands: it comes and goes with its tree, and a change of level alone lays it anew.
     swap(snow, `${treeKey}|${m.tree.snow}`, () => buildStandInSnow(tree, m.tree.snow));
     // The bulbs of each strand the moment draws, cut at its line: the same kept strands the placing rule keeps
     // ornaments clear of. Two shares of one and the same strand are drawn as one.
-    const wanted = new Map<string, { of: Design; bulbs: number; from: number; to: number }>();
+    const wanted = new Map<string, { of: Design; bulbs: number; from: number; to: number; fine: boolean }>();
+    // The fine bulb in the film's close shots (the lead's ruling of 6:10 AM MT, Dec 13; fineBulbs): a real strand is
+    // built with its fine shapes for a macro shot and kept under a name of its own, so the shot before and the shot
+    // after keep theirs. A stand-in strand has one shape: with the lights' word off nothing here changes.
+    const close = fineBulbs(filmFrame);
     for (const s of m.strands) {
       const n = strandBulbs(s.of);
       if (n <= 0) continue;
-      const key = `${s.of.species}:${s.of.heightFt}:${n}:${s.of.bulb}:${s.of.lightColour}:${s.of.customLight}`;
+      const fine = close && bulbsAreReal(treeFor(s.of.species, s.of.heightFt), strandOf(s.of.species, s.of.heightFt, n, config.seed));
+      const key = `${s.of.species}:${s.of.heightFt}:${n}:${s.of.bulb}:${s.of.lightColour}:${s.of.customLight}${fine ? ':fine' : ''}`;
       const had = wanted.get(key);
       if (had) {
         had.from = Math.min(had.from, s.from);
         had.to = Math.max(had.to, s.to);
-      } else wanted.set(key, { of: s.of, bulbs: n, from: s.from, to: s.to });
+      } else wanted.set(key, { of: s.of, bulbs: n, from: s.from, to: s.to, fine });
     }
     for (const [key, s] of strands) {
       if (wanted.has(key)) continue;
@@ -684,7 +825,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         // light, the living room's, which both builders take where none is given. A scene that hands the tree a
         // light hands the strand the same one.
         const wound = treeFor(w.of.species, w.of.heightFt);
-        s = { bulbs: buildBulbs(wound, strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours), motion: w.of.motion, mean: meanColour(colours) };
+        s = { bulbs: buildBulbs(wound, strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours, w.fine ? { fine: true } : {}), motion: w.of.motion, mean: meanColour(colours) };
         turned.add(s.bulbs.mesh);
         strands.set(key, s);
       }
@@ -717,19 +858,28 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       );
       hung = list;
       hungOn = treeKey;
+      waitForBalls(ornaments.part?.firstDrawn ?? null);
     }
     // A part that is one piece is one design's or nobody's: the tree stands without it until its turn comes.
     const g = m.garland;
     swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildStandInGarland(tree, g.garland, g.drape, g.rows)));
     const tp = m.topper;
-    swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildStandInTopper(tree, tp.topper, tp.topperSize)));
+    swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildTopper(tree, tp.topper, tp.topperSize)));
+    // The tree is told where the topper's sleeve begins, so its leader ends there in the drawing, and that it has
+    // none when the moment has none (row 117): once for each tree and topper. In the film the moment has its topper
+    // from the first frame of the shot it comes down in, so the leader is short from that frame.
+    const footOf = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`;
+    if (footOf !== footTold) {
+      treeMesh?.setTopperFoot(topperFootOf(tree, tp));
+      footTold = footOf;
+    }
     // The topper stands on the trunk's line, so its own group is raised and turned whole, its fixing with it.
     if (topper.part) {
       topper.part.group.position.y = starAbove;
       topper.part.group.rotation.y = starTurn;
     }
     const bs = m.base;
-    swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildStandInBase(tree, bs.base)));
+    swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildBase(tree, bs.base)));
     // A tree with no base stands in its stand: the look's with the fir's look switch on, a plain stand-in with it
     // off, so the trunk never ends bare on the floor. The stand goes when a base comes.
     const standNow = standShown(bs) ? 'look' : bareStandShown(bs) ? 'stand-in' : 'none';
@@ -737,7 +887,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(gifts, `${treeKey}|${bs ? `${bs.base}|${bs.gifts}|${bs.paper}` : 'none'}`, () => {
       if (bs === null || bs.gifts <= 0) return null;
       const paper = cat.papers.find((q) => q[0] === bs.paper) ?? cat.papers[0]!;
-      return buildStandInGifts(packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed), [paper[1], paper[2]]);
+      return buildGifts(tree, packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed), [paper[1], paper[2]]);
     });
     // The tree's own turn while it changes is added to the view's.
     turned.rotation.y = viewTurn(view) + (m.turn * Math.PI) / 180;
@@ -978,6 +1128,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     get ornaments() {
       return ornaments.part?.stats ?? null;
     },
+    get ballsWait() {
+      return ballsTold ? { over: ballsTold.over, moments: ballsTold.over === null ? ballsWaited : ballsTold.moments } : null;
+    },
     setWhole(on: boolean) {
       whole = on;
     },
@@ -985,7 +1138,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       return detailTold;
     },
     ready() {
-      return roomWait;
+      return roomWait ?? (loads ? ballsWait : null);
     },
     get loads() {
       return loads;
@@ -1100,6 +1253,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       // Nothing is told once the scene is gone.
       loads = null;
       loading = null;
+      endBallsWait?.('balls');
       treeMesh?.dispose();
       for (const s of strands.values()) s.bulbs.dispose();
       strands.clear();

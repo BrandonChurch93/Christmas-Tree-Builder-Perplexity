@@ -243,7 +243,12 @@ export function sameMoment(a: StillMoment | null, b: StillMoment | null): boolea
     const t = b.strands[i]!;
     if (s.of !== t.of || s.from !== t.from || s.to !== t.to) return false;
   }
-  if (a.come !== b.come) for (const part of Object.keys(a.come)) if (a.come[part] !== b.come[part]) return false;
+  if (a.come !== b.come) {
+    // The same parts in both, each as far on its way: a part that is in one moment only is a difference too.
+    const parts = Object.keys(a.come);
+    if (parts.length !== Object.keys(b.come).length) return false;
+    for (const part of parts) if (a.come[part] !== b.come[part]) return false;
+  }
   return true;
 }
 

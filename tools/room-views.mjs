@@ -89,7 +89,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const tier = arg('tier', 'preview');
   const scale = Number(arg('scale', '1'));
   const look = arg('look', 'fraser,room');
-  // --set uSheetGain=1,0,0,0;uFireReach=1,2,0.1 tries values on the room's uniforms for this run only. What is kept
+  // --set uSheetGain=1,0,0,0;uFireReach=1,2,0.1;uFirs.0=0.4,0.3,0.06 tries values on the room's uniforms for this run only. What is kept
   // is written into src/world/rooms/roomSettings.ts by hand.
   const tries = (arg('set', '') || '').split(';').filter(Boolean).map((t) => { const [name, v] = t.split('='); return { name, values: v.split(',').map(Number) }; });
   // --size 1080x1920 draws every view asked for at that size and not at its own, to see one view at the film's sizes.
@@ -153,10 +153,15 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         await cap.page.evaluate((tries) => {
           const u = window.__CTB_ROOM_UNIFORMS;
           if (!u) throw new Error('the room has no uniforms to set: is the switch on');
+          // The window's own uniforms (the night, the flakes) and the flame's stand beside the room's; uFirs.2 names
+          // the third of a list.
+          const more = { ...(window.__CTB_ROOM_OUTSIDE ?? {}), ...(window.__CTB_ROOM_FLAME ?? {}) };
           for (const t of tries) {
-            const at = u[t.name];
-            if (!at) throw new Error(`the room has no uniform named ${t.name}`);
-            if (typeof at.value === 'number') at.value = t.values[0];
+            const [name, index] = t.name.split('.');
+            const at = u[name] ?? more[name];
+            if (!at) throw new Error(`the room has no uniform named ${name}`);
+            if (index !== undefined) at.value[Number(index)].set(...t.values);
+            else if (typeof at.value === 'number') at.value = t.values[0];
             else at.value.set(...t.values);
           }
         }, tries);
