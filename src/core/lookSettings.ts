@@ -699,6 +699,15 @@ export const lookSettings = {
    */
   firstBall: { band: [0.3, 0.7], underTwig: 0.016, outer: 0.75, distance: 0.15, offLevel: 4, fov: 24, aperture: 0.002, sightClear: 0.03 },
   /**
+   * The halo round a point of light (src/core/renderer.ts), drawn in place of the stand-in's glow where the real
+   * strand is on (?look=lights). Only what is brighter than `from` (linear light) feeds it, by what it has over
+   * that, and no one place by more than `cap`. Each halving of the picture, the finest first, adds its own blur of
+   * that light times its number in `gain`, and never more than its number in `most`: so the finest make a tight
+   * core that a large bright thing cannot widen, the next a soft skirt, and the coarse ones, which would lay a
+   * veil over the tree, nothing.
+   */
+  halo: { from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
    * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup and
    * legKnee where it turns down to its foot, as shares of the cup's height; reflect is the dark green paint (linear, matte).
