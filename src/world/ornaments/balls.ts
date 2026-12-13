@@ -179,6 +179,8 @@ export interface BallsAsk {
   space: RoomSpace;
   /** The pool of the bulbs on the tree the balls hang on (poolOf of src/world/lights/pool.ts); left out, no bulb lights cap or wire. */
   pool?: TreePool;
+  /** A layer the balls' own pictures see besides the frame's: what stands on it the balls show and the lens does not (the door's studio). */
+  studio?: number;
 }
 
 /** What the last frame drew and what the pictures cost, for the study tool. */
@@ -798,6 +800,11 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   // The two pictures of the room.
   const P = S.picture;
   const kept = pictures();
+  // What the pictures see: the frame's own layer, and the studio's where one is named.
+  for (const pic of [kept.shared, kept.own]) {
+    pic.cube.layers.set(0);
+    if (ask.studio !== undefined) pic.cube.layers.enable(ask.studio);
+  }
   // The room may have changed since the pictures were taken for the balls that hung before: both are made anew.
   // What the shared one holds is shown meanwhile; the own one was another ball's.
   kept.shared.at = null;

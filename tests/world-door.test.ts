@@ -1,0 +1,155 @@
+// The door for one ornament alone (kit/REQUESTS.md row 99; src/world/ornaments/door.ts and study.ts): what it
+// answers to the words of an address, what it refuses, and how it frames what it draws. No picture is drawn here.
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import config from '../config/showcase.json';
+import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, type DoorCatalogue } from '../src/world/ornaments/door';
+import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
+import { createBallStudy, createOneStudy } from '../src/world/ornaments/study';
+import { ORNAMENT_WIDTH } from '../src/world/ornaments/standin';
+
+const cat = config.catalogue as unknown as DoorCatalogue;
+const D = ornamentSettings.door;
+const answer = (words: string) => doorAnswer(doorAsk(words), cat);
+const designs = cat.ornamentFamilies.flatMap((f) => f.designs);
+
+describe('the door for one ornament alone', () => {
+  it('reads its five words from an address as they are written; a word with nothing after it is left out', () => {
+    expect(DOOR_WORDS).toEqual(['design', 'finish', 'colour', 'size', 'ground']);
+    expect(doorAsk('?mode=capture&scene=study&study=one&design=Snow%20Scene&finish=Mirror&colour=Ice+Blue&size=Small&ground=1c1c1f')).toEqual({ design: 'Snow Scene', finish: 'Mirror', colour: 'Ice Blue', size: 'Small', ground: '1c1c1f' });
+    expect(doorAsk('?study=one&finish=Mirror&colour=&size')).toEqual({ design: null, finish: 'Mirror', colour: null, size: null, ground: null });
+    expect(doorAsk('')).toEqual({ design: null, finish: null, colour: null, size: null, ground: null });
+  });
+
+  it('draws the plain glass ball in Mirror, in every colour and size of the catalogue, and says what it drew', () => {
+    expect(cat.colours.length).toBe(10);
+    expect(cat.ornamentSizes).toEqual(['Small', 'Medium', 'Large']);
+    for (const [colour, hex] of cat.colours) {
+      for (const size of cat.ornamentSizes) {
+        expect(answer(`?finish=Mirror&colour=${encodeURIComponent(colour)}&size=${size}&ground=F4EFE6`), `${colour} ${size}`).toEqual({
+          built: true,
+          drew: { design: null, family: 'glass', finish: 'Mirror', colour, hex, size, ground: 'F4EFE6' },
+        });
+      }
+    }
+    // No size named: Medium. No ground named: the door's own. A ground in small letters is told in capitals.
+    expect(answer('?finish=Mirror&colour=Gold')).toEqual({ built: true, drew: { design: null, family: 'glass', finish: 'Mirror', colour: 'Gold', hex: '#C9A24B', size: 'Medium', ground: D.ground } });
+    expect(answer('?finish=Mirror&colour=Gold&ground=a0b1c2')).toMatchObject({ built: true, drew: { ground: 'A0B1C2' } });
+    expect([D.size, D.plain, /^[0-9A-F]{6}$/.test(D.ground)]).toEqual(['Medium', 'glass', true]);
+  });
+
+  it('refuses every word it does not hold, naming the word and the reason, and never draws another ornament in its place', () => {
+    const ok = '&finish=Mirror&colour=Red';
+    // Not built yet: each of the catalogue's forty designs, and each finish but Mirror.
+    expect(designs.length).toBe(40);
+    for (const design of designs) expect(answer(`?design=${encodeURIComponent(design)}${ok}`), design).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    expect(cat.finishes.length).toBe(8);
+    for (const finish of cat.finishes) {
+      if (finish === 'Mirror') continue;
+      expect(answer(`?finish=${finish}&colour=Red`), finish).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    }
+    // Not of the catalogue: a name it does not hold, and a name spelled another way.
+    expect(answer(`?design=Pineapple${ok}`)).toEqual({ built: false, word: 'design', why: DOOR_WHY.none });
+    expect(answer(`?design=ribbed${ok}`)).toEqual({ built: false, word: 'design', why: DOOR_WHY.none });
+    expect(answer('?finish=mirror&colour=Red')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.none });
+    expect(answer('?finish=Mirror&colour=Teal')).toEqual({ built: false, word: 'colour', why: DOOR_WHY.none });
+    expect(answer('?finish=Mirror&colour=%23B3121E')).toEqual({ built: false, word: 'colour', why: DOOR_WHY.none });
+    expect(answer('?finish=Mirror&colour=Red&size=Huge')).toEqual({ built: false, word: 'size', why: DOOR_WHY.none });
+    // A finish and a colour are always named.
+    expect(answer('?colour=Red')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.missing });
+    expect(answer('?finish=Mirror')).toEqual({ built: false, word: 'colour', why: DOOR_WHY.missing });
+    // A ground is six digits.
+    for (const ground of ['red', 'FFF', '%231C1C1F', '1C1C1F00', 'GGGGGG']) expect(answer(`?finish=Mirror&colour=Red&ground=${ground}`), ground).toEqual({ built: false, word: 'ground', why: DOOR_WHY.ground });
+    // The first word that fails is the one named, in the order design, finish, colour, size, ground.
+    expect(answer('?design=Pineapple&finish=Wax&colour=Teal&size=Huge&ground=x')).toMatchObject({ word: 'design' });
+    expect(answer('?finish=Wax&colour=Teal&size=Huge&ground=x')).toMatchObject({ word: 'finish' });
+    expect(answer('?finish=Mirror&colour=Teal&size=Huge&ground=x')).toMatchObject({ word: 'colour' });
+    expect(answer('?finish=Mirror&colour=Red&size=Huge&ground=x')).toMatchObject({ word: 'size' });
+  });
+
+  it('keeps a list of its own of what is built: rows of the catalogue, and today the plain glass ball in Mirror alone', () => {
+    expect(ornamentSettings.built).toEqual([{ family: 'glass', design: null, finishes: ['Mirror'] }]);
+    for (const row of ornamentSettings.built) {
+      const family = cat.ornamentFamilies.find((f) => f.id === row.family);
+      expect(family, row.family).toBeDefined();
+      if (row.design !== null) expect(family!.designs).toContain(row.design);
+      for (const finish of row.finishes) expect(cat.finishes).toContain(finish);
+    }
+  });
+
+  it('frames every size alike: the box round ball, cap and loop takes 80 per cent of the frame\'s shorter side, in its middle, through a lens of 8 degrees straight on', () => {
+    expect([D.fov, D.fill]).toEqual([8, 0.8]);
+    for (const size of cat.ornamentSizes) {
+      const study = createOneStudy(`?finish=Mirror&colour=Red&size=${size}`);
+      expect(study.door).toMatchObject({ built: true, drew: { size } });
+      const radius = ORNAMENT_WIDTH[size]! / 2;
+      const capRadius = ornamentSettings.cap.width[size]! / 2;
+      const top = radius + capRadius * (ornamentSettings.cap.tall + ornamentSettings.loop.over + ornamentSettings.loop.ring + ornamentSettings.loop.wire);
+      for (const aspect of [1, 16 / 9, 0.5]) {
+        study.camera.aspect = aspect;
+        study.setTime(0);
+        const c = study.camera;
+        // Straight on and level: the lens stands on the ball's own line to the front, at the height of the box's middle.
+        expect([c.position.x, c.position.y]).toEqual([0, (top - radius) / 2]);
+        expect(c.fov).toBe(8);
+        const way = new THREE.Vector3();
+        c.getWorldDirection(way);
+        expect([way.x, way.y, way.z].map((v) => Math.round(v * 1e9) / 1e9 + 0)).toEqual([0, 0, -1]);
+        // The frame at the ball's middle plane, and the box in it.
+        const tall = 2 * c.position.z * Math.tan((8 * Math.PI) / 360);
+        const shorter = Math.min(tall, tall * aspect);
+        expect((top + radius) / shorter, `${size} at ${aspect}`).toBeCloseTo(0.8, 9);
+        // The box is taller than wide for every size, so its height is its longer side.
+        expect(top + radius).toBeGreaterThan(2 * radius);
+      }
+      // No hook is drawn, and the ball stands at the middle of the scene.
+      expect(study.lens()).toMatchObject({ aperture: 0 });
+      study.dispose();
+    }
+  });
+
+  it('shows its studio to the ball alone and its ground to the lens alone', () => {
+    const study = createOneStudy('?finish=Mirror&colour=Gold&ground=F4EFE6');
+    const lens = new THREE.Layers();
+    const names = ['study round', 'study lamp', 'study strip'];
+    for (const name of names) {
+      const part = study.scene.getObjectByName(name)!;
+      expect(part, name).toBeDefined();
+      // On the studio's layer and not on the lens's.
+      expect(part.layers.test(lens), name).toBe(false);
+      expect(part.layers.mask, name).toBe(1 << D.studio);
+    }
+    expect(study.camera.layers.mask).toBe(1);
+    // The ground is what the lens sees behind the ornament: the colour asked for.
+    expect((study.scene.background as THREE.Color).getHexString().toUpperCase()).toBe('F4EFE6');
+    // The study of the ball beside O1 keeps its studio in the lens's sight, as it was.
+    const beside = createBallStudy(['ball', 'C9A24B', 'Medium']);
+    for (const name of names) expect(beside.scene.getObjectByName(name)!.layers.mask, name).toBe(1);
+    beside.dispose();
+    study.dispose();
+  });
+
+  it('takes new words in the page that stands, and draws the ground alone for a word it refuses', () => {
+    const study = createOneStudy('?finish=Mirror&colour=Red&size=Small&ground=101010');
+    const drawn = (): number => study.scene.children.filter((c) => c.name === 'real balls' || c.type === 'Group').length;
+    expect(study.door.built).toBe(true);
+    expect(drawn()).toBe(1);
+    expect(study.counts.triangles).toBeGreaterThan(0);
+    // Refused: nothing of an ornament stands, the ground is the one asked for, and the answer says the word.
+    expect(study.setDoor('?design=Ribbed&finish=Mirror&colour=Red&ground=202020')).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    expect(study.door).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    expect(drawn()).toBe(0);
+    expect(study.counts.triangles).toBe(0);
+    expect((study.scene.background as THREE.Color).getHexString()).toBe('202020');
+    // A ground that is no ground: the door's own.
+    study.setDoor('?finish=Mirror&colour=Red&ground=zz');
+    expect((study.scene.background as THREE.Color).getHexString().toUpperCase()).toBe(D.ground);
+    // Asked again for what is built: one ornament stands, not two.
+    expect(study.setDoor('?finish=Mirror&colour=Navy&size=Large')).toMatchObject({ built: true, drew: { colour: 'Navy', size: 'Large', ground: D.ground } });
+    expect(drawn()).toBe(1);
+    study.setDoor('?finish=Mirror&colour=Blush');
+    expect(drawn()).toBe(1);
+    expect(study.door).toMatchObject({ built: true, drew: { colour: 'Blush', size: 'Medium' } });
+    study.dispose();
+  });
+});
