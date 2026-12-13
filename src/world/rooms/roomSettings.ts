@@ -434,7 +434,18 @@ export const roomSettings = {
        * breast with the tree lit than with it dark. STILL A NAMED DEPARTURE, and what it leaves: the lamps'
        * sheet lies heavier on the left of the breast than on the right (over the left pair 1.2 to 1.3 of
        * the approved, over the right pair 0.66 to 0.71), which one share cannot cure, and the old mark over
-       * the left pair reads 0.064 where the approved reads 0.048. */
+       * the left pair reads 0.064 where the approved reads 0.048.
+       * A FAULT IN THAT MEASURE, found later and not measured out: the right box of the nine ran past the
+       * breast's right edge onto the dark shelves. The numbers above that rest on the nine boxes (0.87, 0.80
+       * and 0.83; 0.93 and 1.01; 0.66 to 0.71) carry the fault, and the squares were not taken again. With
+       * the right box cut to the stone (15 pixels off its 90 on ours, 20 off its 70 on the approved, of
+       * 1600) the fourth to the sixth strip stood, on the room as it was before this note: over the right
+       * pair at 0.57, 0.66 and 0.62 of the approved with the tree lit and at 0.52, 0.62 and 0.58 with it
+       * dark; over the left pair at 1.05, 1.28 and 1.22 and at 0.96, 1.19 and 1.12. Cut one at a time on
+       * the same boxes with the tree lit, each of the three lights gives the right less than the left: the
+       * lamps' sheet 0.71, 0.60 and 0.68 of the left's; the fill 0.90, 0.77 and 0.82, and the fill is one
+       * amount on both, so that is the stones' own tones; the candles 0.53, 0.43 and 0.44, the same strip
+       * lying 0.08 to 0.12 m higher over the right pair through this lens. The share stays 0.83. */
       stoneLamps: 0.83,
       /** The bounced light a steep side of the chimney's stones takes. On the baked pieces the sheets stand in the
        * place of the light by rule, and they hold the light of the wall's flat face: a stone's side turned from
