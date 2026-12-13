@@ -12,6 +12,7 @@ import { crownShade, shadeAt, type CrownShade } from './shade';
 import { makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
 import { BULB_POOL_GLSL, emptyPool, poolOf, type TreePool } from '../lights/pool';
+import { fireLamp, type RoomLight } from './roomLight';
 
 /** Twigs in a row of the twig texture and of a list texture. */
 const ROW = 64;
@@ -879,6 +880,8 @@ export interface FraserTwigs {
   /** The crown's own shade, for whatever else stands in it (the limbs): how much of each light and of the sky arrives. */
   shade: ShadeTextures;
   setLevel(level: number): void;
+  /** The room's fire by name (row 106): while it burns its own lamp is drawn no darker than fraser.fireLeast. See ./roomLight.ts. */
+  setRoomLight(room: RoomLight): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
@@ -1432,6 +1435,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     shared.uCut.value = cut;
   };
+  // The room's fire by name: the fire's lamp among the four the needles draw.
+  const fire = fireLamp(room, shared.uLightColour.value);
   drawer.onBeforeRender = (renderer, scene, camera) => {
     if (sent !== renderer) send(renderer as THREE.WebGLRenderer);
     // The bulbs as they are this frame, and where the tree stands.
@@ -1458,6 +1463,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     shade,
     setLevel(level) {
       shared.uLevel.value = level;
+      fire.setLevel(level);
+    },
+    setRoomLight(to) {
+      fire.setRoomLight(to);
     },
     setTopperFoot(height) {
       shared.uTopperFoot.value = height ?? NO_TOPPER;

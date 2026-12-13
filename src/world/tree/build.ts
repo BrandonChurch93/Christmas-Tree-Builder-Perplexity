@@ -7,6 +7,7 @@ import { buildFraserTwigs, sleeveFoot, type NeedleLight } from './fraser';
 import type { GrownTree } from './grow';
 import { barkFor } from './limbs';
 import { poolOf } from '../lights/pool';
+import type { RoomLight } from './roomLight';
 import { buildStandInTree, type StandInTree } from './standin';
 
 /** The tree a scene holds: the stand-in's shape, and the detail a quality level asks of it. */
@@ -22,6 +23,15 @@ export interface BuiltTree extends StandInTree {
    * stand-in tree answers and does nothing.
    */
   setTopperFoot(height?: number | null): void;
+  /**
+   * The room's light apart from the tree's (kit/REQUESTS.md row 106), the name and the shape the trimmings have:
+   * `lamps` the visitor's lamps as a share, `fire` the room's first switch, 1 on and 0 off. While the fire burns the
+   * real fir draws the fire's own lamp no darker than lookSettings.fraser.fireLeast, however low the lamps stand, on
+   * its needles and on its bark; every other lamp, the sky and the bulbs keep what setLevel says. The lamps' share
+   * is held and not used: the level told by setLevel carries it already. With the fire at 0, and until this is first
+   * called, all is as the level says, to the pixel. The stand-in tree answers and does nothing.
+   */
+  setRoomLight(room: RoomLight): void;
 }
 
 /**
@@ -42,7 +52,7 @@ export function topperSeat(tree: Pick<GrownTree, 'species' | 'height' | 'highest
  */
 export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roomLight.living): BuiltTree {
   const standIn = buildStandInTree(tree);
-  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return Object.assign(standIn, { setDetail() {}, setTopperFoot() {} });
+  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return Object.assign(standIn, { setDetail() {}, setTopperFoot() {}, setRoomLight() {} });
   const blades = standIn.group.getObjectByName('tree twigs (stand-in)') as THREE.Mesh | undefined;
   const bladeTriangles = blades ? (blades.geometry.index?.count ?? 0) / 3 : 0;
   if (blades) standIn.group.remove(blades);
@@ -63,6 +73,10 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
     setLevel(level) {
       bark.setLevel(level);
       real.setLevel(level);
+    },
+    setRoomLight(room) {
+      bark.setRoomLight(room);
+      real.setRoomLight(room);
     },
     setDetail(detail) {
       real.setDetail(detail);

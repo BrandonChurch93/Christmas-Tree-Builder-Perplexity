@@ -5,6 +5,7 @@ import { lookOn, lookSettings } from '../../core/lookSettings';
 import { NO_TOPPER, shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
 import type { GrownTree } from './grow';
 import { BULB_POOL_GLSL, poolOf } from '../lights/pool';
+import { fireLamp, type RoomLight } from './roomLight';
 
 const VERT = /* glsl */ `
 varying vec3 vWorld;
@@ -112,6 +113,8 @@ void main() {
 export interface BarkLimbs {
   material: THREE.ShaderMaterial;
   setLevel(level: number): void;
+  /** The room's fire by name (row 106): while it burns its own lamp is drawn no darker than fraser.fireLeast. See ./roomLight.ts. */
+  setRoomLight(room: RoomLight): void;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the leader's wood ends there. Nothing: the leader is whole. */
   setTopperFoot(height: number | null): void;
   dispose(): void;
@@ -157,10 +160,15 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uPoolWood: { value: new THREE.Vector2(lookSettings.lights.pool.wood, lookSettings.lights.far.wood) },
     },
   });
+  const fire = fireLamp(light, material.uniforms.uLightColour!.value as THREE.Vector3[]);
   return {
     material,
     setLevel(level) {
       material.uniforms.uLevel!.value = level;
+      fire.setLevel(level);
+    },
+    setRoomLight(room) {
+      fire.setRoomLight(room);
     },
     setTopperFoot(height) {
       (material.uniforms.uTopperFoot!.value as THREE.Vector2).x = height ?? NO_TOPPER;

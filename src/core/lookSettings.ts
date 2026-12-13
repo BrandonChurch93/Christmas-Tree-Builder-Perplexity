@@ -677,6 +677,15 @@ export const lookSettings = {
      */
     shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 1, budSides: [4, 3], budColour: [0.16, 0.115, 0.07] as Rgb, budKnot: 1 },
     /**
+     * The least level the fire's own lamp is drawn at on the fir while the room's fire burns, whatever the lamps
+     * (kit/REQUESTS.md row 106, setRoomLight in src/world/tree/roomLight.ts). It is the level the scene hands the
+     * fir at the page's Evening lamps with the fire lit and a real strand on the tree (0.6136 by the scene's rule:
+     * the room's level at 62 lamps times 0.9, and 0.04, and the fire's 0.06), held just under it, so from Evening
+     * up the picture is as it was to the last bit, and under it the fire's side of the fir stays lit as the cloth
+     * and the gifts at its foot do (trimSettings.light.fire). Read only where a scene hands the fire by name.
+     */
+    fireLeast: 0.613,
+    /**
      * The young limb wood at the top (the look word `topwood`, a trial that is off): the make draws the limbs of
      * the top whorls pale and tan (the bark's youngWood) and gives them a bulb's whole light, so under the bulbs
      * they stand as pale sticks, where S1e's top shows no wood. Under the word that wood has the twig stem's
