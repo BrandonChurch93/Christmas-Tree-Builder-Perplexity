@@ -13,12 +13,13 @@
 //                                       for. Then the built page at desktop and phone size: before the Ornaments step
 //                                       and in it, no picture stands and no file of the folder is asked for while
 //                                       the list is empty. Told beside: the hash of the step's markup on the page.
-//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --looks [ids] [--sizes 480x640,360x480] [--tier preview]
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --looks [ids] [--sizes 480x640,360x480] [--shape 3x4] [--tier preview]
 //                                       one sitting, after npm run build: takes the pictures of the looks for the
 //                                       tiles of the Themes step. Each is the page's own photo of the look (the
 //                                       picture Save image saves, __CTB.photo: the whole tree framed by photo mode's
 //                                       rule, no interface over it), a still at time 0 seen from the desktop's eye,
-//                                       taken upright at 1080 by 1440 px and scaled down to each size asked (3 to 4),
+//                                       taken upright 1440 px tall in the shape named (3 to 4 unless --shape says
+//                                       another, as 7x8) and scaled down to each size asked, of that shape,
 //                                       WebP at quality 90. A look whose units are real (REAL_LOOKS) is taken with
 //                                       look=all; every other is taken on stand-ins, only to prove the line, and is
 //                                       written apart and named so. Written to out/work/ui/tiles/ alone: this line
@@ -64,8 +65,11 @@ if (process.argv.includes('--looks')) {
   const tier = word('--tier', 'preview');
   if (!config.tiers[tier]) { console.error(`ui-tiles: no tier named ${tier}`); process.exit(2); }
   // One size of taking whatever sizes are asked, so a file of one form is the same bytes from any run of the line.
-  const taken = [1080, 1440];
-  if (sizes.some(([w, h]) => w * taken[1] !== h * taken[0] || w > taken[0])) { console.error(`ui-tiles: --sizes takes sizes of the taking's own shape, 3 to 4, no larger than ${taken[0]}x${taken[1]}`); process.exit(2); }
+  // The shape is 3 to 4 unless another is named (--shape 7x8); the taking is 1440 px tall in either.
+  const shape = word('--shape', '3x4').split('x').map(Number);
+  if (!(shape.length === 2 && Number.isInteger(shape[0]) && Number.isInteger(shape[1]) && shape[0] >= 1 && shape[1] > shape[0] && (1440 * shape[0]) % shape[1] === 0)) { console.error('ui-tiles: --shape takes an upright shape in whole numbers that divides 1440 px, as 3x4 or 7x8'); process.exit(2); }
+  const taken = [(1440 * shape[0]) / shape[1], 1440];
+  if (sizes.some(([w, h]) => w * taken[1] !== h * taken[0] || w > taken[0])) { console.error(`ui-tiles: --sizes takes sizes of the taking's own shape, ${shape[0]} to ${shape[1]}, no larger than ${taken[0]}x${taken[1]}`); process.exit(2); }
   const { lookName } = await import('./ui-tiles-lib.mjs');
   const { writeFile } = await import('node:fs/promises');
   const { openCapture } = await import('./lib/browser.mjs');
