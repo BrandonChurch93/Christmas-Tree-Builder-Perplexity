@@ -15,6 +15,12 @@
 // --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
 // --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
+// --strand tells the real strand of lights laid on the real fir (?look=fraser,lights) at both heights and at 50,
+// 400 and 800 bulbs: the count, the wire's rests and dips, the bulbs' air to the wood and to the tips, the time
+// the laying takes, and whether the default theme's ornaments still all place: npm run look:sides -- --strand
+// It tells the lay by its own measure too: the share of the wire's length that rests (the wire's skin within 1 mm
+// of wood's), the crossings through the air, how deep the bulbs lie inside the tips, and how far under the leader's
+// tip the highest bulb stands. --counts 400 lays other amounts, the first of them as the first strand on its tree.
 // --star tells how much of a star on the leader's tip is seen from a low place beside the tree, by the shoots:
 // npm run look:sides -- --star --feet 7.5 [--from 1.86,0.2]
 // --tufts tells how the shoots stand together by fifths of the height: their length, rise, nearest neighbour and
@@ -385,6 +391,96 @@ if (process.argv.includes('--cuts')) {
   process.exit(0);
 }
 
+// --points counts the bulb points of a picture by one rule, on the approved pictures of the lit tree and on ours:
+// npm run look:sides -- --points [--of strand,strand-alone]. A point is a group of 4 pixels or more that touch by a
+// side, each brighter than the level (luma 0.2126 R + 0.7152 G + 0.0722 B over 245, and again over 225) with red
+// not under blue: the lead's rule, which gives 218 points on the approved S1-lights. Told: the count, each point's nearest neighbour (mean in pixels, its spread over its
+// mean, the share nearer than half the mean), the middle point's size, the count in each third of the height, and
+// the share of the picture brighter than 250. The approved tree is cut out at full size (760 by 1060 from 1280, 170).
+// The edges: the points' height is cut in eight bands; in each the half width on a side is the farthest point from
+// the middle line (the middle point across), and a point is in the outer fifth when it stands farther out than 0.8
+// of that. Every band counts its own farthest point, so the share is never 0; a strand that runs round the outside
+// of a crown gives about a fifth on each side, bulbs spread evenly through it a tenth.
+if (process.argv.includes('--points')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const read = (file, type, cut) => page.evaluate(async ({ src, cut }) => {
+      const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+      const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, -x, -y);
+      const d = g.getImageData(0, 0, w, h).data;
+      const luma = (i) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+      let bright = 0;
+      for (let i = 0; i < w * h; i += 1) if (luma(i) > 250) bright += 1;
+      const out = { w, h, bright: bright / (w * h), levels: [] };
+      for (const level of [245, 225]) {
+        const on = new Uint8Array(w * h);
+        for (let i = 0; i < w * h; i += 1) if (luma(i) > level && d[i * 4] >= d[i * 4 + 2]) on[i] = 1;
+        const points = [];
+        const stack = [];
+        for (let i = 0; i < w * h; i += 1) {
+          if (on[i] !== 1) continue;
+          on[i] = 2;
+          stack.push(i);
+          let n = 0, sx = 0, sy = 0;
+          while (stack.length) {
+            const k = stack.pop();
+            const kx = k % w, ky = (k - kx) / w;
+            n += 1; sx += kx; sy += ky;
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = kx + dx, ny = ky + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const q = ny * w + nx;
+              if (on[q] === 1) { on[q] = 2; stack.push(q); }
+            }
+          }
+          if (n >= 4) points.push([sx / n, sy / n, n]);
+        }
+        const nn = points.map((p, i) => { let best = Infinity; for (let j = 0; j < points.length; j += 1) if (j !== i) best = Math.min(best, Math.hypot(p[0] - points[j][0], p[1] - points[j][1])); return best; });
+        const mean = nn.reduce((t, v) => t + v, 0) / (nn.length || 1);
+        const spread = Math.sqrt(nn.reduce((t, v) => t + (v - mean) * (v - mean), 0) / (nn.length || 1));
+        const sizes = points.map((p) => p[2]).sort((a, b) => a - b);
+        const thirds = [0, 0, 0];
+        for (const p of points) thirds[Math.min(2, Math.floor((p[1] / h) * 3))] += 1;
+        // The edges, and how far under the top of the picture the highest point stands.
+        const xs = points.map((p) => p[0]).sort((a, b) => a - b);
+        const mid = xs[xs.length >> 1] ?? 0;
+        const top = Math.min(...points.map((p) => p[1]));
+        const foot = Math.max(...points.map((p) => p[1]));
+        const BANDS = 8;
+        const widest = Array.from({ length: BANDS }, () => [0, 0]);
+        const bandOf = (p) => Math.min(BANDS - 1, Math.floor(((p[1] - top) / Math.max(1, foot - top)) * BANDS));
+        for (const p of points) { const side = p[0] < mid ? 0 : 1; widest[bandOf(p)][side] = Math.max(widest[bandOf(p)][side], Math.abs(p[0] - mid)); }
+        const edge = [0, 0];
+        for (const p of points) { const side = p[0] < mid ? 0 : 1; if (Math.abs(p[0] - mid) > 0.8 * widest[bandOf(p)][side]) edge[side] += 1; }
+        out.levels.push({ level, count: points.length, mean, over: mean > 0 ? spread / mean : 0, near: nn.filter((v) => v < mean / 2).length / (nn.length || 1), size: sizes[sizes.length >> 1] ?? 0, thirds, edge: edge.map((n) => n / (points.length || 1)), top: points.length ? top / h : 0 });
+      }
+      return out;
+    }, { src: `data:image/${type};base64,` + readFileSync(file).toString('base64'), cut });
+    const say = (name, r) => {
+      console.log(`points ${name}, ${r.w} by ${r.h} px: brighter than 250 ${r.bright.toFixed(4)} of the picture`);
+      for (const l of r.levels) console.log(`  over luma ${l.level}: ${l.count} points; nearest neighbour ${l.mean.toFixed(1)} px in the mean, spread over mean ${l.over.toFixed(2)}, nearer than half the mean ${l.near.toFixed(2)}; the middle point ${l.size} px in size; top, middle and bottom third of the height ${l.thirds.join(' / ')} (${l.thirds.map((n) => (n / (l.count || 1)).toFixed(2)).join(' / ')} of the count); in the outer fifth of the half width, left and right, ${l.edge.map((e) => e.toFixed(2)).join(' and ')} of the count; the highest point ${l.top.toFixed(3)} of the picture's height under its top`);
+    };
+    const CUT = [1280, 170, 760, 1060];
+    for (const key of ['S1-lights', 'S1-out']) say(`approved ${key}, the tree cut out at ${CUT.join(', ')}`, await read(join(root, 'references', 'approved', `${key}.jpg`), 'jpeg', CUT));
+    const at = process.argv.indexOf('--of');
+    for (const id of (at > 0 ? process.argv[at + 1] : 'strand').split(',')) {
+      const file = join(root, 'out', 'work', 'look', 'views', `${id}.png`);
+      if (!existsSync(file)) { console.log(`points ours ${id}: no picture at ${file.slice(root.length + 1)} (npm run look:views -- --look fraser,lights --only ${id})`); continue; }
+      say(`ours ${id}, whole`, await read(file, 'png', null));
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
 if (process.argv.includes('--drawn') || process.argv.includes('--m1') || process.argv.includes('--under')) {
   const { chromium } = await import('playwright');
   const { existsSync } = await import('node:fs');
@@ -580,6 +676,152 @@ await withModules(async (load) => {
     for (const [ft, floor] of [[6, 266], [7.5, 405]]) {
       const t = growTree('fraser', ft, config.seed);
       console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
+    }
+    return;
+  }
+  // --strand: the real strand, laid on the real fir. Numbers only; nothing is drawn.
+  if (process.argv.includes('--strand')) {
+    const { windStrand, BULB_FLOATS, WIRE_FLOATS } = await load('/src/world/lights/strand.ts');
+    const { airToWood } = await load('/src/world/lights/lay.ts');
+    const { reachAt } = await load('/src/world/tree/grow.ts');
+    const half = lookSettings.lights.lay.bulb;
+    const cm = (v) => (v * 100).toFixed(1);
+    const mm = (v) => (v * 1000).toFixed(1);
+    const theme = config.catalogue.themes.find((t) => t.id === config.defaults.theme);
+    // The theme's ornaments, hung by the fill rule round the strand, base, gifts and garland of the theme, on a
+    // tree of each height. The scene's own kept trees and strands are made new for each state of the switch.
+    const hung = async (lights) => withModules(async (fresh) => {
+      const L = await fresh('/src/core/lookSettings.ts');
+      L.setLook('fraser', true);
+      L.setLook('lights', lights);
+      const { themeDesign, themeKinds } = await fresh('/src/scenes/themes.ts');
+      const { aroundFor, treeOf } = await fresh('/src/scenes/trees.ts');
+      const { fillTree, wireCrossings } = await fresh('/src/scenes/placing.ts');
+      const out = {};
+      for (const ft of [6, 7.5]) {
+        const design = { ...themeDesign(theme.id, config.catalogue, config.defaults, config.seed), heightFt: ft, ornaments: [] };
+        const tree = treeOf(design.species, ft, config.seed);
+        const around = aroundFor(design, config.seed);
+        const ornaments = fillTree(tree, around, config.catalogue, [], themeKinds(theme.id, config.defaults), theme.ornaments, config.seed);
+        out[ft] = { at: ornaments.map((o) => o.at), onWire: wireCrossings(tree, around.strand, config.catalogue, ornaments).length, real: around.strand ? !around.strand.standIn : false, hangs: tree.hangCount };
+      }
+      return out;
+    });
+    setLook('lights', true);
+    const countsAt = process.argv.indexOf('--counts');
+    const counts = countsAt > 0 ? process.argv[countsAt + 1].split(',').map(Number) : [50, 400, 800];
+    for (const ft of [6, 7.5]) {
+      const tree = growTree('fraser', ft, config.seed);
+      let first = true;
+      for (const count of counts) {
+        const t0 = performance.now();
+        const s = windStrand(tree, count, config.seed);
+        const ms = performance.now() - t0;
+        const t1 = performance.now();
+        windStrand(tree, count, config.seed);
+        const again = performance.now() - t1;
+        let inLimb = 0;
+        let leastLimb = Infinity;
+        let leastWood = Infinity;
+        let past = 0;
+        let leastTip = Infinity;
+        let farOff = 0;
+        const airs = [];
+        const gaps = [];
+        for (let b = 0; b < s.count; b += 1) {
+          const o = b * BULB_FLOATS;
+          const [x, y, z] = [s.bulbs[o], s.bulbs[o + 1], s.bulbs[o + 2]];
+          const limb = airToWood(tree, x, y, z, true);
+          if (limb < half) inLimb += 1;
+          leastLimb = Math.min(leastLimb, limb);
+          airs.push(airToWood(tree, x, y, z));
+          leastWood = Math.min(leastWood, airs[airs.length - 1]);
+          const tip = reachAt(tree, y) - Math.hypot(x, z);
+          if (tip < 0) past += 1;
+          leastTip = Math.min(leastTip, tip);
+          // How far the bulb's middle is from the wire's line.
+          let off = Infinity;
+          for (let i = 0; i < s.wirePoints; i += 1) off = Math.min(off, Math.hypot(s.wire[i * WIRE_FLOATS] - x, s.wire[i * WIRE_FLOATS + 1] - y, s.wire[i * WIRE_FLOATS + 2] - z));
+          farOff = Math.max(farOff, off);
+          if (b > 0) gaps.push(Math.hypot(x - s.bulbs[o - BULB_FLOATS], y - s.bulbs[o - BULB_FLOATS + 1], z - s.bulbs[o - BULB_FLOATS + 2]));
+        }
+        gaps.sort((a, b) => a - b);
+        // The two bulbs nearest to each other anywhere on the tree, neighbours on the wire or not.
+        let closest = Infinity;
+        // And for each bulb, how far its nearest other bulb is.
+        const nearest = new Array(s.count).fill(Infinity);
+        for (let a = 0; a < s.count; a += 1) for (let b = a + 1; b < s.count; b += 1) {
+          const apart = Math.hypot(s.bulbs[a * BULB_FLOATS] - s.bulbs[b * BULB_FLOATS], s.bulbs[a * BULB_FLOATS + 1] - s.bulbs[b * BULB_FLOATS + 1], s.bulbs[a * BULB_FLOATS + 2] - s.bulbs[b * BULB_FLOATS + 2]);
+          closest = Math.min(closest, apart);
+          nearest[a] = Math.min(nearest[a], apart);
+          nearest[b] = Math.min(nearest[b], apart);
+        }
+        nearest.sort((a, b) => a - b);
+        let wireInLimb = 0;
+        let wireRests = 0;
+        let wireLeast = Infinity;
+        const near = [0, 0, 0];
+        let inAir = 0;
+        let longestInAir = 0;
+        const piece = s.length / (s.wirePoints - 1);
+        for (let i = 0; i < s.wirePoints; i += 1) {
+          const air = airToWood(tree, s.wire[i * WIRE_FLOATS], s.wire[i * WIRE_FLOATS + 1], s.wire[i * WIRE_FLOATS + 2]);
+          if (air < 0) wireInLimb += 1;
+          // The wire is 2 mm to its own skin: its skin is within 1 mm of the wood's when its middle is within 3 mm.
+          if (air <= 0.003) wireRests += 1;
+          wireLeast = Math.min(wireLeast, air);
+          [0.01, 0.03, 0.05].forEach((within, k) => { if (air <= within) near[k] += 1; });
+          // A stretch of wire in the air: every point of it farther than 3 cm from any wood.
+          inAir = air > 0.03 ? inAir + 1 : 0;
+          longestInAir = Math.max(longestInAir, inAir * piece);
+        }
+        const share = (k) => ((near[k] / s.wirePoints) * 100).toFixed(0);
+        console.log(`strand ${ft} ft ${count} bulbs: ${s.count} bulbs (${s.bulbs.length / BULB_FLOATS} places)${s.count === count ? '' : ', NOT THE COUNT'}; ${s.standIn ? 'STAND-IN' : 'laid'}; wire ${s.length.toFixed(1)} m in ${s.turns.toFixed(1)} turns, ${cm(s.spacing)} cm of wire a bulb; straight gap between neighbours ${cm(gaps[0])} / ${cm(gaps[gaps.length >> 1])} / ${cm(gaps[gaps.length - 1])} cm (least, middle, most)`);
+        console.log(`  wire: ${(s.laid.resting * 100).toFixed(0)} percent of its points rest, in ${s.laid.rests} rests; within 1, 3 and 5 cm of wood ${share(0)}, ${share(1)} and ${share(2)} percent; longest stretch farther than 3 cm from any wood ${cm(longestInAir)} cm; deepest under its winding ${cm(s.laid.deepest)} cm; points whose middle is inside wood ${wireInLimb} of ${s.wirePoints} (least air from the wire's middle to any wood's skin ${mm(wireLeast)} mm; the wire is 2 mm to its own skin)`);
+        console.log(`  bulbs: inside a limb (middle nearer than ${mm(half)} mm to its skin) ${inLimb}; least air to a limb ${mm(leastLimb)} mm, to any wood ${mm(leastWood)} mm; past the tips ${past}; nearest to the tips ${mm(leastTip)} mm inside; farthest off the wire ${mm(farOff)} mm; the two bulbs nearest each other ${mm(closest)} mm apart`);
+        // The lay by this tool's own measure: the wire's points stand at even steps of its length, so the share of
+        // the points that rest is the share of the length. The depth of a bulb is how far inside the tips it lies.
+        const depths = [];
+        let topBulb = 0;
+        let deepestShare = 0;
+        for (let b = 0; b < s.count; b += 1) {
+          const [x, y, z] = [s.bulbs[b * BULB_FLOATS], s.bulbs[b * BULB_FLOATS + 1], s.bulbs[b * BULB_FLOATS + 2]];
+          const reach = reachAt(tree, y);
+          depths.push(reach - Math.hypot(x, z));
+          if (reach > 0) deepestShare = Math.max(deepestShare, (reach - Math.hypot(x, z)) / reach);
+          topBulb = Math.max(topBulb, y);
+        }
+        const thirdsOf = [0, 0, 0];
+        for (let b = 0; b < s.count; b += 1) thirdsOf[Math.min(2, Math.floor(((tree.height - s.bulbs[b * BULB_FLOATS + 1]) / (tree.height - tree.lowest)) * 3))] += 1;
+        console.log(`  lay: ${((wireRests / s.wirePoints) * 100).toFixed(1)} percent of the wire's length rests on wood (skin within 1 mm of wood's skin); ${s.laid?.hops ?? 'not told'} crossings through the air, ${s.laid?.far ?? 'not told'} places passed by; bulbs deeper than 5 cm inside the tips ${(depths.filter((d) => d > 0.05).length / s.count).toFixed(2)} of them, deeper than 10 cm ${(depths.filter((d) => d > 0.1).length / s.count).toFixed(2)}, the deepest ${deepestShare.toFixed(2)} of the way to the trunk; the highest bulb ${((tree.height - topBulb) / tree.height).toFixed(3)} of the tree's height under the leader's tip; bulbs in the top, middle and bottom third of the crown's height ${thirdsOf.map((n) => (n / s.count).toFixed(2)).join(' / ')}`);
+        airs.sort((a, b) => a - b);
+        console.log(`  bulbs in the air: from a bulb's middle to the nearest wood ${cm(airs[airs.length >> 1])} cm in the middle, ${cm(airs[Math.floor(airs.length * 0.9)])} cm at nine in ten, ${cm(airs[airs.length - 1])} cm at the most; farther than 5 cm from any wood ${airs.filter((a) => a > 0.05).length}, than 10 cm ${airs.filter((a) => a > 0.1).length}, nearer than a needle's length (2 cm) ${airs.filter((a) => a < 0.02).length} of ${airs.length}`);
+        console.log(`  bulbs to each other: a bulb's nearest other bulb ${mm(nearest[0])} mm at the least, ${mm(nearest[Math.floor(nearest.length * 0.1)])} mm at one in ten, ${mm(nearest[nearest.length >> 1])} mm in the middle; bulbs with another nearer than 3 cm ${nearest.filter((d) => d < 0.03).length} of ${nearest.length}`);
+        console.log(`  time: ${ms.toFixed(0)} ms${first ? ' (the first strand on a tree sorts its wood too)' : ''}, ${again.toFixed(0)} ms asked again`);
+        // The lattice. Seen flat from the front (x across, y up), the bulbs of the near half and of the whole tree:
+        // each bulb's nearest neighbour, the mean of that gap, its spread over its mean (an even lattice is near 0,
+        // points thrown at random about 0.5) and the share of bulbs nearer than half the mean. The even winding beside it.
+        const flat = (strand, nearHalf) => {
+          const pts = [];
+          for (let b = 0; b < strand.count; b += 1) if (!nearHalf || strand.bulbs[b * BULB_FLOATS + 2] > 0) pts.push([strand.bulbs[b * BULB_FLOATS], strand.bulbs[b * BULB_FLOATS + 1]]);
+          const nn = pts.map((p, i) => { let d = Infinity; for (let j = 0; j < pts.length; j += 1) if (j !== i) d = Math.min(d, Math.hypot(p[0] - pts[j][0], p[1] - pts[j][1])); return d; });
+          const mean = nn.reduce((t, d) => t + d, 0) / nn.length;
+          const spread = Math.sqrt(nn.reduce((t, d) => t + (d - mean) * (d - mean), 0) / nn.length);
+          return `${pts.length} bulbs, nearest neighbour ${cm(mean)} cm, spread over mean ${(spread / mean).toFixed(2)}, nearer than half the mean ${(nn.filter((d) => d < mean / 2).length / nn.length).toFixed(2)}`;
+        };
+        setLook('lights', false);
+        const even = windStrand(tree, count, config.seed);
+        setLook('lights', true);
+        console.log(`  seen flat from the front, the near half: ${flat(s, true)} (the even winding: ${flat(even, true)})`);
+        console.log(`  seen flat from the front, the whole tree: ${flat(s, false)} (the even winding: ${flat(even, false)})`);
+        first = false;
+      }
+    }
+    const off = await hung(false);
+    const on = await hung(true);
+    for (const ft of [6, 7.5]) {
+      const moved = on[ft].at.filter((at, i) => at !== off[ft].at[i]).length;
+      console.log(`ornaments ${ft} ft, ${theme.name}, ${theme.lights} bulbs: ${on[ft].at.length} of ${theme.ornaments} placed on the ${on[ft].real ? 'laid' : 'STAND-IN'} wire (${off[ft].at.length} on the stand-in's), ${on[ft].onWire} in the wire's way; ${moved} hang at another place than with the stand-in's wire; ${on[ft].hangs} hang points (${off[ft].hangs} with the word off)`);
     }
     return;
   }

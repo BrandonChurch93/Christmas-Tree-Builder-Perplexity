@@ -4,15 +4,18 @@ import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
 import { shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
 import type { GrownTree } from './grow';
+import { BULB_POOL_GLSL, poolOf } from '../lights/pool';
 
 const VERT = /* glsl */ `
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vOwn;
+varying vec3 vOwnNormal;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xyz;
   vOwn = position;
+  vOwnNormal = normal;
   vNormal = mat3(modelMatrix) * normal;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
@@ -39,9 +42,12 @@ uniform vec4 uShape; // reach at the lowest whorl, height of the lowest whorl, o
 uniform float uInner;
 uniform float uLevel;
 uniform float uRough;
+uniform float uPoolWood; // of a bulb's light: the share wood takes whatever way it faces
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vOwn;
+varying vec3 vOwnNormal;
+${BULB_POOL_GLSL}
 float hash(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);
@@ -83,7 +89,16 @@ void main() {
     vec3 L = toLight * inversesqrt(dot(toLight, toLight));
     light += uLightColour[i] / far * mix(uInnerLit.y, 1.0, lit[i]) * albedo * max(dot(N, L), 0.0);
   }
-  gl_FragColor = vec4(light * uLevel, 1.0);
+  // The strand's bulbs light the wood near them.
+  vec3 pool = vec3(0.0);
+  if (uBulbPool.w > 0.5) {
+    vec4 bulbTo[4];
+    vec3 bulbLight[4];
+    int bulbs = bulbsAt(vOwn, bulbTo, bulbLight);
+    vec3 No = normalize(vOwnNormal);
+    for (int i = 0; i < bulbs; i += 1) pool += bulbLight[i] * (uPoolWood + (1.0 - uPoolWood) * max(dot(No, bulbTo[i].xyz), 0.0));
+  }
+  gl_FragColor = vec4(light * uLevel + pool * albedo, 1.0);
 }`;
 
 export interface BarkLimbs {
@@ -123,6 +138,9 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uShadeSize: { value: shadow.size },
       uLevel: { value: 1 },
       uRough: { value: B.rough },
+      // The strand's bulbs, when one is on this tree.
+      ...poolOf(tree).uniforms,
+      uPoolWood: { value: lookSettings.lights.pool.wood },
     },
   });
   return {
