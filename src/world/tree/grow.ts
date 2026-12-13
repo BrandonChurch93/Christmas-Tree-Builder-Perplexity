@@ -174,7 +174,7 @@ export interface SpeciesRule {
    * lap is the boughs laid over one another (the look word `lap`): see LapRule. lapped is the same rule on a
    * tree that grows with it; no settings name it.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; layers?: TierRule; boughs?: TierRule & { fan: number; stray: number; lean: number; sag: number; notch: number; edge: number; wave: number; waves: readonly (readonly number[])[]; drift: readonly number[]; proud: readonly number[] }; size?: SizeRule; lap?: LapRule; lapped?: LapRule; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; layers?: TierRule; boughs?: TierRule & { fan: number; stray: number; lean: number; sag: number; notch: number; edge: number; wave: number; waves: readonly (readonly number[])[]; drift: readonly number[]; proud: readonly number[] }; size?: SizeRule; lap?: LapRule; lapped?: LapRule; topLong?: { shoot: number; lift: readonly number[]; round: number }; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
 }
 
 /**
@@ -850,9 +850,13 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   const plain: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
   // The look word `lap`, on the boughs alone: the limbs arch, their sprays are flatter and the rows' rule is eased.
   const lap = plain.forks?.lap && plain.forks.boughs && known === 'fraser' && lookSettings.fraser.real && lookOn('boughs') && lookOn('lap') ? plain.forks.lap : undefined;
-  const rule: SpeciesRule = lap && plain.forks?.boughs
+  const bent: SpeciesRule = lap && plain.forks?.boughs
     ? { ...plain, forks: { ...plain.forks, lapped: lap, spread: lap.spread, cup: lap.cup, roll: lap.roll, boughs: { ...plain.forks.boughs, lie: lap.lie } } }
     : plain;
+  // The look word `whorl`, a trial: the top whorl's shoots are longer and stand at about half a right angle, and
+  // the leader's own twigs are laid `round` times at each place and no more, so its needles stand thinner.
+  const ring = bent.forks?.topLong && known === 'fraser' && lookSettings.fraser.real && lookOn('whorl') ? bent.forks.topLong : undefined;
+  const rule: SpeciesRule = ring && bent.forks ? { ...bent, forks: { ...bent.forks, topWhorl: { shoot: ring.shoot, lift: ring.lift }, leaderRound: ring.round } } : bent;
   const whole = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
   // The look word `size`: the real fir that forks grows broader and comes lower, and carries a reach of its own.
