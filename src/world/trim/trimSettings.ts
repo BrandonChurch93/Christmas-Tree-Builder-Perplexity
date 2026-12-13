@@ -219,16 +219,17 @@ export const trimSettings = {
     deep: 0.3,
     seam: 0.012,
     soft: { ridge: 0.014, valley: 0.005, rim: 0.012 },
-    sleeve: { tall: 0.32, top: 0.022, foot: 0.058, seat: 0.2, into: 0.05, lip: 0.012, lipWide: 1.14 },
+    sleeve: { tall: 0.32, top: 0.03, foot: 0.058, seat: 0.2, into: 0.05, lip: 0.012, lipWide: 1.14 },
     sides: [24, 12, 8] as readonly [number, number, number],
     shapeFrom: [160, 40] as readonly [number, number],
     /**
-     * The brass: its colour as linear light; how rough it is along the brushing and across it; `mirror` the share
-     * of the room it gives back, made by rule from the room's own sky and lamps; `bulbs` its share of the tree's
+     * The brass: its colour as linear light; how rough it is along the brushing and across it; `satin` the share
+     * of the room's wide light it gives back as a face looks at it; `mirror` the share it gives back along the
+     * mirrored line, made by rule from the room's own sky and lamps; `bulbs` its share of the tree's
      * bulbs; `edge` how much brighter it is seen along a face; `lines` how far a brushed line leans the face and
      * `linesIn` how many of them lie in one star's height; `sleeveDark` what the sleeve keeps of the brass.
      */
-    metal: { colour: [0.58, 0.4, 0.15] as Rgb, along: 0.09, across: 0.42, mirror: 0.55, lamps: 1.6, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.12, linesIn: 700 },
+    metal: { colour: [0.6, 0.41, 0.2] as Rgb, along: 0.09, across: 0.34, satin: 0.22, mirror: 0.5, lamps: 2.0, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.16, linesIn: 180 },
     /**
      * The glow (row 106's fifth name): at share 1 the faces give this much warm light of their own, more along
      * the ridges. Until the scene hands the share by setGlow, what stands over `over` in the one level number is

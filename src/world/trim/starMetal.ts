@@ -61,6 +61,7 @@ uniform vec3 uBrass;
 uniform vec3 uSoft; // how wide a ridge, a valley and the rolled edge turn, in metres
 uniform vec4 uRough; // rough along the brushing and across it, how deep the brushed lines, how many a metre
 uniform vec4 uGives; // the share of the room given back, of the lamps, of the bulbs, and how much brighter along a face
+uniform float uSatin; // the share of the room's wide light the satin gives back
 uniform vec4 uGlow; // the glow's colour and its share now
 uniform vec3 uGlowOn; // how much the faces glow, how much more the ridges, how much darker the sleeve
 out vec4 colour;
@@ -75,17 +76,20 @@ void main() {
   vec3 across = cross(n, along);
   // The brushed lines: fine scratches along the brushing, each leaning the face a little; gone before they are
   // finer than the picture's grain, so they never shimmer.
-  float lines = dot(vOwn, cross(flat_, normalize(vBrush))) * uRough.w;
+  // On the sleeve they are the rings a lathe leaves.
+  float lines = mix(dot(vOwn, cross(flat_, normalize(vBrush))), vOwn.y, vPiece) * uRough.w;
   float fine = 1.0 - smoothstep(0.35, 1.0, fwidth(lines));
-  float lean = (noise2(vec2(lines, dot(vOwn, vBrush) * 9.0)) - 0.5) * uRough.z * fine;
+  float lean = (noise2(vec2(lines, dot(vOwn, vBrush) * 9.0 * (1.0 - vPiece))) - 0.5) * uRough.z * fine;
   n = normalize(n + across * lean);
   across = cross(n, along);
 
   vec3 own = (uToTree * vec4(vWorld, 1.0)).xyz;
   vec4 lit = texture(tLit, clamp((own - uShadeMin) / uShadeSize, 0.0, 1.0));
-  // The room given back: the sky's two colours where the mirrored line looks, softened as satin softens it.
+  // The room given back. Satin scatters it wide, so most of it is the room's light as the face itself looks at
+  // it; the rest is the sky's two colours where the mirrored line looks.
   vec3 back = reflect(-view, n);
   vec3 room = mix(uSkyDown, uSkyUp, smoothstep(-0.9, 0.9, back.y)) * uGives.x;
+  vec3 wide = trimRoom(vWorld, n) * uSatin;
   // The lamps: each a stretched light, narrow along the brushing and wide across it.
   vec3 lamps = vec3(0.0);
   for (int i = 0; i < 4; i += 1) {
@@ -103,7 +107,7 @@ void main() {
   float edge = 1.0 - max(dot(n, view), 0.0);
   edge = edge * edge * edge * edge * edge;
   vec3 brass = mix(uBrass, vec3(1.0), uGives.w * edge) * (1.0 - uGlowOn.z * vPiece);
-  vec3 light = (room + lamps * uGives.y) * (uLevel * uTrimShare) + trimBulbs(vWorld, n) * uGives.z;
+  vec3 light = wide + (room + lamps * uGives.y) * (uLevel * uTrimShare) + trimBulbs(vWorld, n) * uGives.z;
   // The glow: the star's own warm light, strongest along the ridges, none on the sleeve.
   vec3 glow = uGlow.rgb * (uGlow.a * (uGlowOn.x + uGlowOn.y * onRidge) * (1.0 - vPiece));
   colour = vec4(brass * light + glow, 1.0);
@@ -124,6 +128,9 @@ export function starMetal(light: TrimLight, tall: number): StarMetal {
   const glow = new THREE.Vector4(S.glow.colour[0], S.glow.colour[1], S.glow.colour[2], 0);
   const uniforms: Record<string, THREE.IUniform> = {
     ...light.uniforms,
+    // The crown lays no shade on the star: it stands over the crown.
+    uTrimCrown: { value: new THREE.Vector3(1, 0, 0) },
+    uSatin: { value: S.metal.satin },
     uBrass: { value: new THREE.Vector3(S.metal.colour[0], S.metal.colour[1], S.metal.colour[2]) },
     uSoft: { value: new THREE.Vector3(S.soft.ridge * tall, S.soft.valley * tall, S.soft.rim * tall) },
     uRough: { value: new THREE.Vector4(S.metal.along, S.metal.across, S.metal.lines, S.metal.linesIn / tall) },
