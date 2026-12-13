@@ -138,7 +138,7 @@
    "files": [
     "src/world/tree/grow.ts"
    ],
-   "standInHash": "c18d6efd405eb2d1531cf3d6c6dbb888c17337a8e1da19d07609731401ef36da",
+   "standInHash": "087ec05ee71e39acadebf1981b3d7d4e30eb0b8ce8f21db2f00fb0e778cae222",
    "note": "Grown from first numbers read off the approved pictures."
   },
   {
@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "05cb42d6b0ddd0f4c480ee3cbc98886c9676ed01e5fa67108ba11dbbec32f254",
+   "standInHash": "fd35765a3baacd524b6c146beae5c5923526baa57399793ea48e37a850c4d348",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "05cb42d6b0ddd0f4c480ee3cbc98886c9676ed01e5fa67108ba11dbbec32f254",
+   "standInHash": "fd35765a3baacd524b6c146beae5c5923526baa57399793ea48e37a850c4d348",
    "note": "A plain tapered tube."
   },
   {
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "05cb42d6b0ddd0f4c480ee3cbc98886c9676ed01e5fa67108ba11dbbec32f254"
+   "standInHash": "fd35765a3baacd524b6c146beae5c5923526baa57399793ea48e37a850c4d348"
   },
   {
    "id": "tree-spruce",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "05cb42d6b0ddd0f4c480ee3cbc98886c9676ed01e5fa67108ba11dbbec32f254"
+   "standInHash": "fd35765a3baacd524b6c146beae5c5923526baa57399793ea48e37a850c4d348"
   },
   {
    "id": "tree-aluminum",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "05cb42d6b0ddd0f4c480ee3cbc98886c9676ed01e5fa67108ba11dbbec32f254"
+   "standInHash": "fd35765a3baacd524b6c146beae5c5923526baa57399793ea48e37a850c4d348"
   },
   {
    "id": "tree-heights",
@@ -493,7 +493,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "05cb42d6b0ddd0f4c480ee3cbc98886c9676ed01e5fa67108ba11dbbec32f254"
+   "standInHash": "fd35765a3baacd524b6c146beae5c5923526baa57399793ea48e37a850c4d348"
   },
   {
    "id": "tree-snow",
