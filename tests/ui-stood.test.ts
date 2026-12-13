@@ -1,0 +1,230 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { copy } from '../src/ui/copy';
+import { DISPLAY_FAMILY, UI_FAMILY } from '../src/ui/fonts';
+import { pickLayout } from '../src/ui/layout';
+import { loaderHtml, stoodHtml, strandHtml, strandKind } from '../src/ui/loader';
+
+// The preloader stands in index.html from the first paint, before the script is in (row of 12:47 PM MT, Dec 12): the
+// same markup the script would make, at 0 with the first line. The page's first lines lay it out and decide which pages
+// get it. Both rules are written a second time there, so this file holds each equal to its source.
+const text = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const html = text('index.html');
+const css = text('src/ui/ui.css');
+const first = /<script>\n([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
+
+interface Fake {
+  dataset: Record<string, string>;
+  style: Record<string, string>;
+  isConnected: boolean;
+  panel: boolean;
+  filled: number;
+  remove(): void;
+  querySelector(sel: string): object | null;
+  replaceChildren(): void;
+  content: { cloneNode(): object };
+}
+const fake = (data: Record<string, string> = {}): Fake => ({
+  dataset: { ...data },
+  style: {},
+  isConnected: true,
+  panel: false,
+  filled: 0,
+  remove() {
+    this.isConnected = false;
+  },
+  querySelector(sel: string) {
+    return sel === '#panel' && this.panel ? {} : null;
+  },
+  replaceChildren() {
+    this.filled += 1;
+  },
+  content: { cloneNode: () => ({}) },
+});
+
+/** Runs the page's first lines on a made up page: the address after the question mark, the window, and the fonts. */
+function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }) {
+  const full = strandHtml('full');
+  const phone = strandHtml('phone');
+  const els: Record<string, Fake> = {
+    app: fake(),
+    strand: fake(),
+    'strand-full': fake({ w: full.width, h: full.height }),
+    'strand-phone': fake({ w: phone.width, h: phone.height }),
+  };
+  const root = { style: {} as Record<string, string> };
+  const heard: Record<string, (e?: unknown) => void> = {};
+  const dropped: string[] = [];
+  const win = {};
+  const doc = { getElementById: (id: string) => els[id], documentElement: root, fonts };
+  new Function('document', 'location', 'innerWidth', 'innerHeight', 'addEventListener', 'removeEventListener', 'window', first)(
+    doc,
+    { search },
+    width,
+    height,
+    (name: string, fn: (e?: unknown) => void) => {
+      heard[name] = fn;
+    },
+    (name: string) => {
+      dropped.push(name);
+    },
+    win,
+  );
+  return { app: els.app!, strand: els.strand!, rem: root.style.fontSize, heard, dropped, win };
+}
+
+describe('the preloader that stands in index.html', () => {
+  it('is what the script would make, word for word, at 0 with the first line', () => {
+    const stood = /<!--stood-->([\s\S]*?)<!--\/stood-->/.exec(html)?.[1];
+    // Red here: run node tools/ui-stood.mjs, which writes it from src/ui/loader.ts.
+    expect(stood).toBe(stoodHtml());
+    expect(stoodHtml()).toContain(loaderHtml());
+    expect(html.match(/id="loader"/g)?.length).toBe(1);
+    // Not drawn before the first lines have laid it out: they set the state the style sheet draws it in, last.
+    expect(stoodHtml().startsWith('<div id="app"><div id="loader"')).toBe(true);
+    expect(css).toMatch(/#loader\{[^}]*display:none/);
+    expect(css).toContain('#app[data-state="loading"] #loader{display:grid}');
+    expect(first.indexOf("app.dataset.state = 'loading';")).toBeGreaterThan(first.indexOf('lay();'));
+    expect(first.indexOf("app.dataset.state = 'loading';")).toBeGreaterThan(first.indexOf("app.dataset.words = 'wait';"));
+    expect(loaderHtml()).toContain(`<span id="pct">0</span>`);
+    expect(loaderHtml()).toContain(`id="status">${copy.loader.stages[0].text}</p>`);
+    expect(loaderHtml()).toContain(`<h1>${copy.loader.heading}</h1>`);
+  });
+
+  it('holds both strands unlit and in rem, so one piece of markup is the strand at every window size', () => {
+    for (const [kind, bulbs, width, height] of [['full', 31, '17.2', '21.4'], ['phone', 27, '13.6', '17.9']] as const) {
+      const s = strandHtml(kind);
+      expect(s.html.match(/class="bulb"/g)?.length).toBe(bulbs);
+      expect([s.width, s.height]).toEqual([width, height]);
+      expect(s.html).not.toMatch(/\d(px|em)[;"]/);
+      expect(s.html.match(/\drem[;"]/g)?.length).toBe(bulbs * 2 + 4);
+      expect(s.html).not.toMatch(/class="[^"]*\b(on|head)\b/);
+      expect(stoodHtml()).toContain(`<template id="strand-${kind}" data-w="${width}" data-h="${height}">${s.html}</template>`);
+    }
+    // No motion that is not progress: nothing in the standing form is animated by the style sheet.
+    expect(css).not.toMatch(/#loader[^{]*\{[^}]*animation:/);
+    expect(css).not.toMatch(/\.(bulb|strand|star)[^{]*\{[^}]*animation:/);
+  });
+
+  it('is laid out by the rule of pickLayout at every window size', () => {
+    const sizes: [number, number][] = [[1920, 1080], [1440, 900], [1194, 834], [834, 1194], [390, 844], [1600, 820], [1599, 820], [1600, 819], [1200, 1000], [1199, 1000], [600, 900], [599, 900], [0, 0], [320, 480], [3840, 2160]];
+    for (let w = 200; w <= 4000; w += 37) for (let h = 200; h <= 2400; h += 41) sizes.push([w, h]);
+    let n = 0;
+    for (const [w, h] of sizes) {
+      const want = pickLayout(w, h);
+      const got = run('', w, h);
+      const here = `${w} by ${h}`;
+      expect([here, got.rem, got.app.dataset.layout, got.app.dataset.size]).toEqual([here, `${want.remPx}px`, want.layout, want.size]);
+      expect([here, got.strand.dataset.strand, got.strand.filled]).toEqual([here, strandKind(want), 1]);
+      const kept = strandHtml(strandKind(want));
+      expect([got.strand.style.width, got.strand.style.height]).toEqual([`${kept.width}rem`, `${kept.height}rem`]);
+      n += 1;
+    }
+    expect(n).toBeGreaterThan(5000);
+  });
+
+  it('stands only on the pages the interface is mounted on', () => {
+    // The rule of src/main.ts, as it stands there. If these lines move, the page's first lines move with them.
+    const main = text('src/main.ts');
+    expect(main).toContain("const mode: Mode = asked === 'capture' || asked === 'autopilot' || asked === 'probe' ? asked : 'live';");
+    expect(main).toContain("const blockout = params.get('scene') !== 'test';");
+    expect(main).toContain("const withUi = blockout && mode === 'live';");
+    for (const search of ['', '?mode=live', '?scene=blockout', '?scene=study', '?loader=62', '?busy=room:cabin:40', '?mode=film', '?d=abc'])
+{
+      const got = run(search, 1440, 900);
+      expect([search, got.app.isConnected, got.app.dataset.state]).toEqual([search, true, 'loading']);
+    }
+    for (const search of ['?mode=capture', '?mode=autopilot', '?mode=probe', '?scene=test', '?mode=capture&format=hd', '?scene=test&mode=live']) {
+      const got = run(search, 1440, 900);
+      expect([search, got.app.isConnected, got.app.dataset.state, got.rem, Object.keys(got.heard)]).toEqual([search, false, undefined, undefined, []]);
+    }
+  });
+
+  it('keeps every word out of sight until its four faces have settled, then shows all at once, a failed face among them', async () => {
+    // Every piece of the standing form that holds a word, and no other, is hidden while the words wait.
+    expect(css).toContain('#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.tip){visibility:hidden}');
+    const worded = [...stoodHtml().split('<template')[0]!.matchAll(/<(p|h1) class="([a-z]+)"|<(h1)>/g)].map((m) => m[2] ?? m[3]);
+    expect(worded).toEqual(['ov', 'h1', 'pct', 'st', 'tip']);
+    // The four faces those words are set in (src/ui/ui.css).
+    expect(css).toMatch(/\.ld h1\{font-family:var\(--font-display\);font-weight:300;/);
+    expect(css).toMatch(/\.ld \.pct\{font-size:2rem;font-weight:300;/);
+    expect(css).toMatch(/\.ld \.ov\{font-size:\.75rem;font-weight:500;/);
+    expect(css).toMatch(/\.ld \.st\{[^}]*font-weight:500;/);
+    expect(css).not.toMatch(/#loader \.tip\{[^}]*font-weight/);
+    const four = [`300 1em '${DISPLAY_FAMILY}'`, `300 1em '${UI_FAMILY}'`, `500 1em '${UI_FAMILY}'`, `400 1em '${UI_FAMILY}'`];
+    // Each order of ending: all in, all failed, and one failed first among three that come.
+    for (const ends of [['in', 'in', 'in', 'in'], ['failed', 'failed', 'failed', 'failed'], ['failed', 'in', 'in', 'in'], ['in', 'in', 'in', 'failed']] as const) {
+      const asked: string[] = [];
+      const settle: (() => void)[] = [];
+      const fonts = {
+        load: (font: string) => {
+          const end = ends[asked.length];
+          asked.push(font);
+          return new Promise<unknown>((ok, no) => {
+            settle.push(end === 'in' ? () => ok([]) : () => no(new Error('no face')));
+          });
+        },
+      };
+      const got = run('', 390, 844, fonts);
+      expect(asked).toEqual(four);
+      expect(got.app.dataset.words).toBe('wait');
+      for (let i = 0; i < 4; i += 1) {
+        // Still waiting until the last of the four has come or failed: no word shows while another may change its face.
+        expect([ends.join(' '), i, got.app.dataset.words]).toEqual([ends.join(' '), i, 'wait']);
+        settle[i]!();
+        await new Promise((ok) => setTimeout(ok, 0));
+      }
+      expect([ends.join(' '), got.app.dataset.words]).toEqual([ends.join(' '), undefined]);
+    }
+    // A browser without the fonts' own promise draws the words at once.
+    expect(run('', 390, 844).app.dataset.words).toBeUndefined();
+  });
+
+  it('asks in the head for the four faces the standing words are set in, and for no other', () => {
+    const asked = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin \/>/g)].map((m) => m[1]);
+    expect(asked).toEqual([`./fonts/${DISPLAY_FAMILY}-300.woff2`, `./fonts/${UI_FAMILY}-300.woff2`, `./fonts/${UI_FAMILY}-500.woff2`, `./fonts/${UI_FAMILY}-400.woff2`]);
+    expect(html.match(/rel="preload"/g)?.length).toBe(4);
+    const faces = text('public/fonts/fonts.css');
+    for (const href of asked) expect(faces).toContain(`url('./${href.slice('./fonts/'.length)}')`);
+    // Asked for before the style sheets, so they come beside the script.
+    expect(html.indexOf('rel="preload"')).toBeLessThan(html.indexOf('rel="stylesheet"'));
+  });
+
+  it('goes when the page fails before the interface is mounted, and is left alone once it is', () => {
+    const before = run('', 1440, 900);
+    expect(Object.keys(before.heard).sort()).toEqual(['error', 'resize', 'unhandledrejection']);
+    // A picture or a face that cannot be had is no failure of the page.
+    before.heard.error!({ target: { tagName: 'LINK' } });
+    expect(before.app.isConnected).toBe(true);
+    before.heard.error!({ target: { tagName: 'SCRIPT' } });
+    expect(before.app.isConnected).toBe(false);
+    const thrown = run('', 1440, 900);
+    thrown.heard.error!({ target: thrown.win });
+    expect(thrown.app.isConnected).toBe(false);
+    const refused = run('', 1440, 900);
+    refused.heard.unhandledrejection!({});
+    expect(refused.app.isConnected).toBe(false);
+    const after = run('', 1440, 900);
+    after.app.panel = true;
+    after.heard.unhandledrejection!({});
+    after.heard.error!({ target: after.win });
+    expect(after.app.isConnected).toBe(true);
+    // Once the interface is mounted the first lines lay nothing out again: the interface's own rule does.
+    after.app.dataset.layout = 'kept';
+    after.heard.resize!();
+    expect([after.app.dataset.layout, after.dropped]).toEqual(['kept', ['resize']]);
+  });
+
+  it('is taken over by the interface node for node', () => {
+    const mount = text('src/ui/mount.ts');
+    expect(mount).toContain("const kept = host.film ? null : (stood?.querySelector<HTMLElement>(':scope > #loader') ?? null);");
+    expect(mount).toContain('const app = stood && kept ? stood : document.createElement(\'div\');');
+    expect(mount).toContain('app.innerHTML = shell(!kept);');
+    expect(mount).toContain('if (kept) app.appendChild(kept);');
+    expect(mount).toContain("(withLoader ? loaderHtml() : '')");
+    // A strand of the right kind that stands is not drawn again.
+    expect(text('src/ui/loader.ts')).toContain('if (el.dataset.strand === kind && el.firstChild) return;');
+    // The page that cannot draw the tree takes the standing preloader away.
+    expect(mount).toMatch(/export function showCannotDraw\(doc: Document = document\): void \{\n[^\n]*\n\s+doc\.getElementById\('app'\)\?\.remove\(\);/);
+  });
+});

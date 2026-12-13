@@ -917,8 +917,8 @@ async function pressSeen(half) {
 // marker; Enter hangs; Enter on the hung one selects it; its Move button sends the focus back to the tree, the arrows
 // carry it, Enter drops it; Delete removes it; Escape leaves the tree. Each step is read from the page: where the
 // marker is, how many ornaments hang, what the polite live region says, where the focus is.
-async function keysSeen() {
-  const [width, height] = SIZES.laptop;
+async function keysSeen(size = 'laptop') {
+  const [width, height] = SIZES[size];
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
   try {
     const page = cap.page;
@@ -943,6 +943,22 @@ async function keysSeen() {
           focus: f ? `${f.tagName.toLowerCase()}${f.getAttribute('aria-label') ? ` "${f.getAttribute('aria-label').slice(0, 24)}"` : ''}` : '',
           selected: !document.getElementById('marker').hidden,
           live: document.getElementById('say')?.getAttribute('aria-live') ?? '',
+          // The hint: its words, whether it is the keys', and whether it is drawn clear of the panel and the bars.
+          hint: document.getElementById('hint-t')?.textContent ?? '',
+          hintKeys: document.getElementById('hint')?.hasAttribute('data-keys') ?? false,
+          hintSeen: (() => {
+            const h = document.getElementById('hint');
+            if (!h || getComputedStyle(h).display === 'none') return 'not drawn';
+            const r = h.getBoundingClientRect();
+            if (r.width < 8 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return `outside the window (${Math.round(r.left)} to ${Math.round(r.right)})`;
+            const hit = [...document.querySelectorAll('#panel, .hud .pill')].find((e) => {
+              const q = e.getBoundingClientRect();
+              return q.width > 0 && r.right > q.left && r.left < q.right && r.bottom > q.top && r.top < q.bottom;
+            });
+            if (!hit) return `clear, ${Math.round(r.left)} to ${Math.round(r.right)} of ${innerWidth}`;
+            const q = hit.getBoundingClientRect();
+            return `over ${hit.id || hit.className}: the hint ${Math.round(r.left)} to ${Math.round(r.right)} across and ${Math.round(r.top)} to ${Math.round(r.bottom)} down, it ${Math.round(q.left)} to ${Math.round(q.right)} across and ${Math.round(q.top)} to ${Math.round(q.bottom)} down, of ${innerWidth} by ${innerHeight}`;
+          })(),
         };
       });
     const press = async (key) => {
@@ -958,12 +974,16 @@ async function keysSeen() {
       const d = document.getElementById(c.getAttribute('aria-describedby') ?? '');
       return { role: c.getAttribute('role'), name: c.getAttribute('aria-label'), words: d ? d.textContent : '', said: document.getElementById('say').textContent, seen: d ? getComputedStyle(d).display !== 'none' : false };
     });
-    check('keys: the tree says what its keys do once, as its description at the focus, and draws no hint for it', stop.role === 'application' && /arrow keys/.test(stop.words) && /Shift/.test(stop.words) && !/arrow/.test(stop.name) && stop.said === '' && !stop.seen, `"${stop.name}", ${stop.role}: ${stop.words.slice(0, 60)}`);
+    check('keys: the tree says what its keys do once, as its description at the focus, and the description itself is not drawn (the hint draws the keys in short)', stop.role === 'application' && /arrow keys/.test(stop.words) && /Shift/.test(stop.words) && !/arrow/.test(stop.name) && stop.said === '' && !stop.seen, `"${stop.name}", ${stop.role}: ${stop.words.slice(0, 60)}`);
     const a = await press('ArrowRight');
     check('keys: the first arrow puts a marker on the tree and says where it is', a.x !== null && a.said.length > 0, `at ${a.x}, ${a.y}: ${a.said}`);
+    // Phase 4, item c: a seen hint for the keys. With a key pressed on the picture the hint is the keys'.
+    const HINT = { hang: 'Arrow keys choose, Enter hangs', carry: 'Arrow keys carry it, Enter drops it', pointer: 'Click a branch to hang' };
+    check('keys: after the first key on the picture the hint is the keys\', drawn clear of the panel and the bars', a.hintKeys && a.hint === HINT.hang && a.hintSeen.startsWith('clear'), `before any key "${start.hint}", ${start.hintSeen}; after the first arrow "${a.hint}", ${a.hintSeen}`);
     // The keyboard is never held on the tree. First of three states: the marker on a hang point.
     const out1 = await press('Tab');
     const in1 = await press('Shift+Tab');
+    check('keys: when Tab leaves the picture the hint is the pointer\'s again, and when Shift with Tab comes back it is the keys\' before any arrow is pressed', !out1.hintKeys && out1.hint === HINT.pointer && in1.hintKeys && in1.hint === HINT.hang, `away "${out1.hint}"; back "${in1.hint}"`);
     check('keys: with the marker on, Tab leaves the picture and the marker goes; Shift with Tab comes back to it', !out1.focus.startsWith('canvas') && out1.x === null && in1.focus.startsWith('canvas') && in1.x === a.x && in1.y === a.y, `Tab went to ${out1.focus}; back on ${in1.focus} with the marker at ${in1.x}, ${in1.y}`);
     const b = await press('ArrowRight');
     check('keys: Right steps the marker to the right at about the same height', b.x !== null && a.x !== null && b.x > a.x && Math.abs(b.y - a.y) <= height * 0.06, `${a.x}, ${a.y} to ${b.x}, ${b.y}: ${b.said}`);
@@ -988,6 +1008,7 @@ async function keysSeen() {
     check('keys: Move sends the focus back to the tree and says how to carry', move.focus.startsWith('canvas') && /carry/.test(move.said), `${move.focus}: ${move.said}`);
     const carried = await press('ArrowLeft');
     const back = await press('Escape');
+    check('keys: while an ornament is carried the hint says what the keys do with it, and after Escape what they do on a branch', move.hintKeys && move.hint === HINT.carry && carried.hint === HINT.carry && back.hintKeys && back.hint === HINT.hang, `on Move "${move.hint}"; carried "${carried.hint}"; put back "${back.hint}"`);
     check('keys: an arrow carries the ornament to the next free hang point, and Escape puts it back', carried.x !== null && carried.x < sel.x && carried.count === hung.count && /Put back/.test(back.said) && back.x === sel.x && back.count === hung.count, `carried from ${sel.x}, ${sel.y} to ${carried.x}, ${carried.y}; ${back.said} at ${back.x}, ${back.y}`);
     // Third state: an ornament carried. Tab leaves the picture, and the ornament is put back where it hung.
     await page.keyboard.press('Tab');
@@ -1008,6 +1029,20 @@ async function keysSeen() {
     check('keys: Delete removes the selected ornament', gone.count === hung.count - 1 && !gone.selected && /Removed/.test(gone.said), `${gone.count} on the tree: ${gone.said}`);
     const left = await press('Escape');
     check('keys: Escape leaves the tree: the marker goes and the focus is on the open step of the rail', left.x === null && /Left the tree/.test(left.said) && left.focus.startsWith('button'), `${left.focus}: ${left.said}`);
+    // A click of the mouse beside the tree gives the picture the focus too: the hint stays the pointer's until a key.
+    const beside = await page.evaluate(() => {
+      for (let y = 140; y < innerHeight - 200; y += 40) {
+        for (let x = innerWidth - 40; x > innerWidth / 2; x -= 40) {
+          if (document.elementFromPoint(x, y)?.id === 'view' && window.__CTB.pick(x, y) === null) return { x, y };
+        }
+      }
+      return null;
+    });
+    if (beside) await page.mouse.click(beside.x, beside.y);
+    await page.waitForTimeout(300);
+    const byMouse = await now();
+    const keyed = await press('ArrowRight');
+    check('keys: a click of the mouse on the picture leaves the hint the pointer\'s though the picture has the focus, and the next key makes it the keys\'', !!beside && byMouse.focus.startsWith('canvas') && !byMouse.hintKeys && byMouse.hint === HINT.pointer && keyed.hintKeys && keyed.hint === HINT.hang, `${beside ? `clicked ${beside.x}, ${beside.y}` : 'no bare place beside the tree'}; focus on ${byMouse.focus}, "${byMouse.hint}"; after an arrow "${keyed.hint}"`);
     check('the page of the keys check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
     check('the keys check ran to its end', false, String(err).split('\n')[0]);
@@ -1018,12 +1053,17 @@ async function keysSeen() {
 // node tools/ui-check.mjs --busy runs only this: the loading state of a card as it is drawn (kit/02-SUBJECT.md, The
 // app: a change that needs loading shows progress on the control). The review address holds one card as loading at a
 // share; a tile shows a gold line along the foot of its picture as wide as the share, a chip a fill as wide as the
-// share. --busy laptop or --busy phone: two loads each; two pictures of the whole window go to out/work/ui/busy/.
-async function busySeen(size) {
+// share. A third load cannot be measured (busy=room:cabin:unmeasured, as the scene tells a room's wait): no share is
+// set, a piece one third of the tile wide travels along its foot at one pass in --load-pass, and it stands in the
+// middle third where nothing may move, with reduced motion and under the film's class.
+// --busy laptop or --busy phone: three loads each; --busy laptop measured: the two with a share; --busy laptop
+// unmeasured: the third alone. The pictures of the whole window go to out/work/ui/busy/.
+async function busySeen(size, only = '') {
   const [width, height] = SIZES[size];
   const dir = 'out/work/ui/busy';
   mkdirSync(dir, { recursive: true });
-  for (const [kind, step, action, value, percent] of [['tile', 'Tree', 'species', 'noble', 40], ['chip', 'Ornaments', 'family', 'vintage', 60]]) {
+  const loads = [['tile', 'Tree', 'species', 'noble', 40], ['chip', 'Ornaments', 'family', 'vintage', 60], ['tile', 'Room', 'room', 'cabin', 'unmeasured']];
+  for (const [kind, step, action, value, percent] of loads.filter((l) => only === '' || (l[4] === 'unmeasured') === (only === 'unmeasured'))) {
     const cap = await openCapture({ query: `scene=blockout&busy=${action}:${value}:${percent}`, viewport: { width, height }, mode: 'live' });
     try {
       const page = cap.page;
@@ -1048,6 +1088,7 @@ async function busySeen(size) {
             busy: el.classList.contains('busy'),
             aria: el.getAttribute('aria-busy'),
             load: el.style.getPropertyValue('--load'),
+            word: el.dataset.load ?? '',
             cursor: cs.cursor,
             line: line && ph ? { w: parseFloat(line.width), h: parseFloat(line.height), of: ph.getBoundingClientRect().width, colour: line.backgroundColor } : null,
             fill: cs.backgroundImage,
@@ -1059,6 +1100,11 @@ async function busySeen(size) {
         },
         [action, value],
       );
+      if (percent === 'unmeasured') {
+        await busyUnmeasured(page, size, [width, height], action, value, got, heard, step, dir);
+        check(`the page of the loading card with no measure at the ${size} size raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+        continue;
+      }
       const share = percent / 100;
       const drawn = !got ? false : kind === 'tile' ? !!got.line && Math.abs(got.line.w / got.line.of - share) < 0.02 && got.line.h >= 2 : new RegExp(`${percent}%`).test(got.fill) && /gradient/.test(got.fill);
       check(
@@ -1084,6 +1130,91 @@ async function busySeen(size) {
       await cap.close();
     }
   }
+}
+// The third load of --busy: a card whose load cannot be measured. Read three times: as it runs (the piece is one
+// third wide, its loop runs evenly and without end at the pace the sheet names, and it is somewhere else a few frames
+// later), with reduced motion, and under the film's class (in both the loop is off and the piece stands in the middle
+// third, the card still marked). A frame of this machine can take over a second, so the waits are counted in frames.
+async function busyUnmeasured(page, size, [width, height], action, value, got, heard, step, dir) {
+  const frames = (n) => page.evaluate((k) => new Promise((done) => { const go = (i) => (i <= 0 ? done() : requestAnimationFrame(() => go(i - 1))); go(k); }), n);
+  const read = () =>
+    page.evaluate(
+      ([a, v]) => {
+        const el = document.querySelector(`#content [data-a="${a}"][data-v="${v}"]`);
+        const ph = el?.querySelector('.ph');
+        if (!el || !ph) return null;
+        const c = getComputedStyle(ph, '::before');
+        const of = ph.getBoundingClientRect().width;
+        const run = document.getAnimations().filter((x) => x.animationName === 'load-pass');
+        return {
+          w: parseFloat(c.width) / of,
+          left: parseFloat(c.left) / of,
+          h: parseFloat(c.height),
+          colour: c.backgroundColor,
+          name: c.animationName,
+          time: c.animationDuration,
+          pace: c.animationTimingFunction,
+          count: c.animationIterationCount,
+          x: c.transform === 'none' ? null : new DOMMatrix(c.transform).m41 / of,
+          running: run.filter((x) => x.playState === 'running').length,
+          pass: getComputedStyle(document.documentElement).getPropertyValue('--load-pass').trim(),
+          dim: getComputedStyle(ph.querySelector('.art, img, svg') ?? ph).opacity,
+          busy: el.classList.contains('busy'),
+          aria: el.getAttribute('aria-busy'),
+          word: el.dataset.load ?? '',
+          load: el.style.getPropertyValue('--load'),
+        };
+      },
+      [action, value],
+    );
+  const third = (n) => Math.abs(n - 1 / 3) < 0.02;
+  const pct = (n) => (n === null ? 'none' : `${(n * 100).toFixed(1)} per cent`);
+  const marked = (r) => !!r && r.busy && r.aria === 'true' && r.word === 'unmeasured' && r.load === '';
+  const a = await read();
+  await frames(3);
+  const b = await read();
+  check(
+    `loading with no measure, a tile at the ${size} size: the card is in sight and marked as loading with no share; no other card is marked`,
+    !!got && got.seen && got.busy && got.aria === 'true' && got.word === 'unmeasured' && got.load === '' && got.cursor === 'progress' && got.others === 0 && !got.disabled && marked(a),
+    got ? `${width} by ${height}, layout ${got.layout}; in sight ${got.seen}; data-load "${got.word}", --load "${got.load}", aria-busy ${got.aria}, cursor ${got.cursor}; picture at ${a ? a.dim : '?'}; ${got.others} others marked` : 'the card is not on the page',
+  );
+  check(
+    `loading with no measure, a tile at the ${size} size: a gold piece one third of the tile wide travels along its foot, evenly and without end, one pass in the sheet's --load-pass, and is elsewhere three frames later`,
+    !!a && !!b && third(a.w) && a.h >= 2 && a.name === 'load-pass' && a.pass !== '' && a.time === a.pass && a.pace === 'linear' && a.count === 'infinite' && a.running === 1 && b.running === 1 && a.x !== null && b.x !== null && Math.abs(a.x - b.x) > 0.005,
+    a && b ? `piece ${pct(a.w)} of the tile wide, ${a.h} px high, ${a.colour}; ${a.name} ${a.time} ${a.pace} ${a.count} (--load-pass ${a.pass}), ${a.running} running; moved by ${pct(a.x)} of the tile, then by ${pct(b.x)}` : 'not read',
+  );
+  check(
+    `loading with no measure, a tile at the ${size} size: the page says the card's name once at the start, in its polite live region, with another step open`,
+    !!got && got.name.length > 0 && heard.said === `Loading ${got.name}` && heard.live === 'polite' && heard.step !== step.toLowerCase(),
+    `said "${heard.said}" (${heard.live}) with the step ${heard.step} open; the card is drawn as "${got ? got.name : ''}"`,
+  );
+  await page.mouse.move(Math.round(width / 2), 4);
+  await frames(2);
+  await page.screenshot({ path: `${dir}/${size}-unmeasured.jpg`, type: 'jpeg', quality: 92 });
+  // Standing: the loop is off, nothing is moved, the piece is the middle third, and the card is still marked.
+  const stands = (r, s) => marked(r) && marked(s) && r.name === 'none' && r.x === null && s.x === null && r.running === 0 && s.running === 0 && third(r.w) && third(r.left) && r.h >= 2 && r.left === s.left;
+  const told = (r) => (r ? `animation ${r.name}, ${r.running} running, moved by ${pct(r.x)}; the piece from ${pct(r.left)} to ${pct(r.left + r.w)} of the tile, ${r.h} px high; aria-busy ${r.aria}, data-load "${r.word}"` : 'not read');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await frames(2);
+  const c = await read();
+  await frames(3);
+  const d = await read();
+  check(`loading with no measure, a tile at the ${size} size: with reduced motion the loop is off and the piece stands in the middle third, the card still marked as loading, the same three frames later`, stands(c, d), told(c));
+  await page.screenshot({ path: `${dir}/${size}-unmeasured-standing.jpg`, type: 'jpeg', quality: 92 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await frames(2);
+  const back = await read();
+  await page.evaluate(() => document.getElementById('app').classList.add('film'));
+  await frames(2);
+  const e = await read();
+  await frames(3);
+  const f = await read();
+  await page.evaluate(() => document.getElementById('app').classList.remove('film'));
+  check(
+    `loading with no measure, a tile at the ${size} size: under the film's class the loop is off and the piece stands in the middle third, as with reduced motion; it ran again between the two`,
+    stands(e, f) && !!back && back.name === 'load-pass' && back.running === 1 && !!c && !!e && c.left === e.left && c.w === e.w,
+    `${told(e)}; between the two: ${back ? `${back.name}, ${back.running} running` : 'not read'}`,
+  );
 }
 // node tools/ui-check.mjs --carry pointer (or touch) runs only this. A carried ornament is put back when the focus
 // leaves the tree (src/ui/mount.ts, a focusin on the whole app). That rule must not undo a move made with the pointer
@@ -1436,6 +1567,10 @@ async function noticeSeen() {
 // size is the wide tablet's: a phone and an upright tablet do not draw the two foot buttons at all. And by
 // the mouse at the laptop size the same three are still drawn lighter under the pointer. `--hover mouse` and
 // `--hover touch` run one half each, so that a line ends inside its time on a machine where a frame takes a second.
+// A tap on a foot button draws the step again, so the button read after it is a new one and the tap alone cannot
+// show a rule that draws the pointer on a touch screen. The touch half therefore also holds each of the three as
+// under the pointer by the browser's own switch (CSS.forcePseudoState, no press, nothing drawn again) and reads it
+// drawn as at rest. Seen red on a build before 9d88368 and green after.
 async function hoverSeen(only = '') {
   const name = 'the pointer over a control';
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width: SIZES.laptop[0], height: SIZES.laptop[1] }, mode: 'live' });
@@ -1538,6 +1673,32 @@ async function hoverSeen(only = '') {
     const rests = {};
     for (const [what, selector] of CONTROLS) rests[what] = (await drawn(page, selector))?.look ?? '';
     for (let i = 0; i < 2; i++) await tap('#content .btn.sec');
+    // Held as under the pointer by the browser's switch, each in turn, with no press: the same element is read at
+    // rest, held, and let go. `held`: the browser itself says the pointer is over it, so the switch took.
+    const forced = [];
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    await cdp.send('DOM.getDocument');
+    for (const [what, selector] of CONTROLS) {
+      const rest = await drawn(page, selector);
+      const { result } = await cdp.send('Runtime.evaluate', { expression: `[...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.getBoundingClientRect().width > 0)` });
+      if (!rest || !result.objectId) throw new Error(`no ${selector} on the page at the wide tablet's size`);
+      const { nodeId } = await cdp.send('DOM.requestNode', { objectId: result.objectId });
+      await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover'] });
+      await wait(page, 2);
+      const over = await drawn(page, selector);
+      await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+      await wait(page, 2);
+      const let_ = await drawn(page, selector);
+      forced.push({ what, rest: rest.look, over: over?.look ?? 'gone', held: !!over?.over, off: rest.off, after: let_?.look ?? 'gone', free: !let_?.over });
+    }
+    await cdp.detach();
+    check(
+      `${name}: by touch at the wide tablet's size, held as under the pointer by the browser's own switch with no press, an icon button and the two foot buttons are drawn as at rest`,
+      !says.hover && forced.length === CONTROLS.length && forced.every((b) => b.held && !b.off && b.over === b.rest && b.after === b.rest && b.free),
+      `(hover:hover) ${says.hover}; ${forced.map((b) => `${b.what}: at rest ${b.rest}, held ${b.over}${b.held ? '' : ' (the switch did not take: the browser holds no pointer over it)'}${b.off ? ' (not in use)' : ''}${b.free ? '' : ', still held after'}`).join('; ')}`,
+    );
     for (const [what, selector] of CONTROLS) {
       // The gold button opens the next step: it is read last, and the one read is the button that stands there after.
       await tap(selector);
@@ -1557,14 +1718,676 @@ async function hoverSeen(only = '') {
     await cap.close();
   }
 }
+// node tools/ui-check.mjs --stood [size ...] runs only this: the preloader that stands in index.html before the script
+// is in, and its hand over to the interface. The page's script is held back at the door; the standing preloader is
+// measured (every piece and every bulb, to a hundredth of a px) and each of its nodes is marked; the script is let in;
+// once the interface is mounted round it the same pieces are measured again and the marks are looked for. The page is
+// opened with ?loader=0, so it is held at 0 after the hand over as it stood before it. Every frame the page draws
+// from its first on is written down by the page itself, for the title's width and for a frame without a preloader.
+// Last, a page the interface is not mounted on (mode=capture) is opened the same way: no preloader stands there.
+const STOOD_APART_PX = 0.05;
+// How long the standing preloader is waited for with the script held at the door. It is in the page's own bytes, so it is
+// there at the first paint or not at all; a short wait keeps a red reading inside one hold of the browser.
+const STOOD_WAIT_MS = 6000;
+// How long each face is held back in this check, so that the frames before the faces are in can be read.
+const STOOD_FACE_HOLD_MS = 500;
+async function stoodSeen(names) {
+  const n2 = (v) => v.toFixed(2);
+  const { chromium } = await import('playwright');
+  const { serveDist } = await import('./lib/browser.mjs');
+  const site = await serveDist();
+  const browser = await chromium.launch({
+    channel: 'chromium',
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
+  });
+  const open = async (width, height, query) => {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    let letIn;
+    const door = new Promise((ok) => { letIn = ok; });
+    await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => { await door; await route.continue(); });
+    // The faces are held a while, so frames are drawn before they are in: the ground and the strand, and no word.
+    await page.route(/\.woff2$/, async (route) => { await new Promise((ok) => setTimeout(ok, STOOD_FACE_HOLD_MS)); await route.continue(); });
+    await page.addInitScript(() => {
+      const frames = [];
+      window.__STOOD = frames;
+      const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(' '); };
+      const tick = () => {
+        const l = document.getElementById('loader');
+        const h1 = l?.querySelector('h1');
+        const strand = l?.querySelector('#strand');
+        frames.push({
+          loader: !!l && getComputedStyle(l).display !== 'none',
+          mounted: !!document.querySelector('#app > #panel'),
+          title: h1 && getComputedStyle(h1).visibility === 'visible' ? box(h1) : null,
+          // Every piece that holds a word: its size where it is drawn, null where it is not.
+          words: l ? Object.fromEntries(['.ov', 'h1', '.pct', '.st', '.tip'].map((sel) => { const el = l.querySelector(sel); return [sel, el && getComputedStyle(el).visibility === 'visible' ? `${box(el).split(' ').slice(2).join(' by ')} "${el.textContent}"` : null]; })) : null,
+          four: ["300 1em 'Boska'", "300 1em 'Satoshi'", "500 1em 'Satoshi'", "400 1em 'Satoshi'"].every((face) => document.fonts.check(face)),
+          strand: strand ? box(strand) : null,
+          pct: l?.querySelector('#pct')?.textContent ?? null,
+        });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.goto(`${site.url}?${query}`, { waitUntil: 'commit' });
+    return { page, errors, letIn };
+  };
+  const frames = (page, n) => page.evaluate((count) => new Promise((ok) => { const step = (k) => (k ? requestAnimationFrame(() => step(k - 1)) : ok()); step(count); }), n);
+  // Run in the page: every piece of the preloader with its box, its type and its mark.
+  const read = (mark) => {
+    const loader = document.getElementById('loader');
+    if (!loader) return null;
+    const named = ['#loader', '.bg', '.veil', '.ld', '.ov', 'h1', '#strand', '#strand > svg', '#strand > svg path', '.star', '.pct', '#pct', '.pct small', '#status', '.tip'];
+    const pieces = [];
+    const take = (name, el) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (mark) el.__stood = name;
+      pieces.push({ name, box: [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100), type: `${cs.fontFamily.split(',')[0]} ${cs.fontWeight} ${Math.round(parseFloat(cs.fontSize) * 100) / 100}px ${cs.color}`, marked: el.__stood === name });
+    };
+    for (const sel of named) { const el = sel === '#loader' ? loader : loader.querySelector(sel); if (el) take(sel, el); }
+    [...loader.querySelectorAll('.bulb')].forEach((el, i) => take(`bulb ${i + 1}`, el));
+    [...loader.querySelectorAll('.bulb i')].forEach((el, i) => take(`glass ${i + 1}`, el));
+    const app = document.getElementById('app');
+    return {
+      pieces,
+      shown: getComputedStyle(loader).display,
+      mounted: !!document.querySelector('#app > #panel'),
+      layout: `${app?.dataset.layout ?? ''} ${app?.dataset.size ?? ''}`.trim(),
+      rem: document.documentElement.style.fontSize,
+      pct: loader.querySelector('#pct')?.textContent ?? null,
+      status: loader.querySelector('#status')?.textContent ?? null,
+      lit: loader.querySelectorAll('.bulb.on, .star.on').length,
+      bulbs: loader.querySelectorAll('.bulb').length,
+      title: getComputedStyle(loader.querySelector('h1')).visibility,
+      faces: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/['"]/g, '')} ${f.weight}`).sort().join(', '),
+      loaders: document.querySelectorAll('#loader').length,
+      apps: document.querySelectorAll('#app').length,
+      kept: document.querySelectorAll('template').length,
+    };
+  };
+  try {
+    for (const name of names) {
+      const [width, height] = SIZES[name];
+      const at = `${name} ${width} by ${height}`;
+      const { page, errors, letIn } = await open(width, height, 'loader=0');
+      let before = null;
+      try {
+        await page.waitForFunction(() => { const l = document.getElementById('loader'); return !!l && getComputedStyle(l).display !== 'none' && !document.getElementById('app').dataset.title && !document.getElementById('app').dataset.words; }, null, { timeout: STOOD_WAIT_MS });
+        await page.evaluate(() => document.fonts.ready);
+        await frames(page, 3);
+        before = await page.evaluate(read, true);
+      } catch (err) {
+        before = null;
+      }
+      const stands = !!before && !before.mounted && before.shown === 'grid' && before.pct === '0' && before.lit === 0 && before.title === 'visible' && before.pieces[0].box.join(' ') === `0 0 ${width} ${height}`;
+      check(
+        `${name}: before the script is in the preloader stands, whole, at 0 with its first line and no bulb lit`,
+        stands,
+        before
+          ? `${at}: the script held at the door; layout ${before.layout}, one rem ${before.rem}; the preloader ${before.pieces[0].box.slice(2).join(' by ')} px, "${before.pct}", "${before.status}", ${before.lit} of ${before.bulbs} bulbs and the star lit; the title ${before.title} in ${before.pieces.find((p) => p.name === 'h1').type}; faces in: ${before.faces}`
+          : `${at}: with the script held at the door no preloader was in sight within ${STOOD_WAIT_MS / 1000} s`,
+      );
+      letIn();
+      let after = null;
+      try {
+        await page.waitForFunction(() => !!document.querySelector('#app > #panel') && document.getElementById('pct')?.textContent === '0', null, { timeout: 120000 });
+        await page.evaluate(() => document.fonts.ready);
+        await frames(page, 3);
+        after = await page.evaluate(read, false);
+      } catch (err) {
+        after = null;
+      }
+      const lost = after && before ? after.pieces.filter((p) => !p.marked).map((p) => p.name) : [];
+      check(
+        `${name}: the interface is mounted round the very nodes that stood: one preloader, none made again`,
+        !!before && !!after && after.mounted && lost.length === 0 && after.pieces.length === before.pieces.length && after.loaders === 1 && after.apps === 1 && after.kept === 0,
+        after && before
+          ? `${at}: ${after.pieces.length - lost.length} of ${before.pieces.length} marked pieces are the same nodes after the hand over${lost.length ? ` (not the same: ${lost.slice(0, 6).join(', ')})` : ''}; ${after.loaders} preloader, ${after.apps} #app, ${after.kept} strand kept aside`
+          : `${at}: ${before ? 'the interface was not mounted within 120 s' : 'nothing stood to take over'}`,
+      );
+      let far = 0;
+      let farAt = '';
+      const typed = [];
+      if (before && after) {
+        for (const b of before.pieces) {
+          const a = after.pieces.find((p) => p.name === b.name);
+          if (!a) continue;
+          for (let i = 0; i < 4; i += 1) { const gap = Math.abs(a.box[i] - b.box[i]); if (gap > far) { far = gap; farAt = `${b.name} (${b.box.join(' ')} to ${a.box.join(' ')})`; } }
+          if (a.type !== b.type) typed.push(`${b.name}: ${b.type} to ${a.type}`);
+        }
+      }
+      check(
+        `${name}: nothing of the preloader moves or changes size or type at the hand over`,
+        !!before && !!after && far <= STOOD_APART_PX && typed.length === 0 && after.pct === before.pct && after.status === before.status && after.lit === before.lit && after.layout === before.layout && after.rem === before.rem,
+        before && after
+          ? `${at}: ${before.pieces.length} pieces measured before and after; farthest apart ${n2(far)} px${farAt ? ` at ${farAt}` : ''}, limit ${STOOD_APART_PX}; ${typed.length} changes of type${typed.length ? ` (${typed.slice(0, 3).join('; ')})` : ''}; after: "${after.pct}", "${after.status}", layout ${after.layout}, one rem ${after.rem}`
+          : `${at}: not measured`,
+      );
+      const drawn = await page.evaluate(() => window.__STOOD);
+      const from = drawn.findIndex((f) => f.loader);
+      const seen = from < 0 ? [] : drawn.slice(from);
+      const without = seen.filter((f) => !f.loader).length;
+      const strands = [...new Set(seen.map((f) => f.strand))];
+      // The words: none drawn before the four faces are in, all five first drawn in one frame, each at one size after.
+      const WORDS = ['.ov', 'h1', '.pct', '.st', '.tip'];
+      const worded = seen.filter((f) => f.words && WORDS.some((w) => f.words[w]));
+      const bare = seen.filter((f) => f.loader && f.words && WORDS.every((w) => !f.words[w])).length;
+      const early = worded.filter((f) => !f.four).length;
+      const part = worded.filter((f) => WORDS.some((w) => !f.words[w])).length;
+      // One size for one text: the number and the line change their words once the interface is mounted, and with them their width.
+      const sizes = WORDS.map((w) => [...new Set(worded.map((f) => f.words[w]).filter(Boolean))]);
+      const textOf = (v) => v.slice(v.indexOf('"'));
+      const moved = WORDS.filter((w, i) => sizes[i].length === 0 || new Set(sizes[i].map(textOf)).size !== sizes[i].length);
+      check(
+        `${name}: in every drawn frame from the first the preloader is there; the ground and the strand are drawn first, then every word in one frame, none before its four faces are in, and no word (while its text is the same) or the strand changes size after`,
+        from >= 0 && without === 0 && strands.length === 1 && seen.some((f) => f.mounted) && bare > 0 && worded.length > 0 && early === 0 && part === 0 && moved.length === 0,
+        `${at}: ${seen.length} frames drawn from the first with a preloader (${seen.filter((f) => !f.mounted).length} before the interface was mounted, ${seen.filter((f) => f.mounted).length} after); ${without} without a preloader; faces held ${STOOD_FACE_HOLD_MS} ms: ${bare} frames with the ground and the strand and no word, ${worded.length} with words; ${early} with a word and the four faces not in; ${part} with some words and not all; sizes ${WORDS.map((w, i) => `${w} ${sizes[i].join(' and ') || 'never'}`).join(', ')}; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}`,
+      );
+      check(`${name}: no page error`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? `: ${errors.slice(0, 2).join(' | ').slice(0, 200)}` : ''}`);
+      await page.close();
+    }
+    // A page the interface is not mounted on has no preloader, before the script or after it.
+    {
+      const [width, height] = SIZES.laptop;
+      const { page, letIn } = await open(width, height, 'mode=capture');
+      await page.waitForFunction(() => document.readyState !== 'loading', null, { timeout: 20000 });
+      await frames(page, 3);
+      const before = await page.evaluate(() => ({ app: document.querySelectorAll('#app').length, loader: document.querySelectorAll('#loader').length, kept: document.querySelectorAll('template').length, rem: document.documentElement.style.fontSize }));
+      letIn();
+      await page.waitForFunction(() => !!window.__CTB, null, { timeout: 120000 });
+      await page.evaluate(() => window.__CTB.ready);
+      const after = await page.evaluate(() => ({ app: document.querySelectorAll('#app').length, loader: document.querySelectorAll('#loader').length }));
+      const drawn = await page.evaluate(() => window.__STOOD);
+      check(
+        'a page the interface is not mounted on (mode=capture) has no preloader in any frame',
+        before.app === 0 && before.loader === 0 && before.kept === 0 && before.rem === '' && after.loader === 0 && drawn.every((f) => !f.loader),
+        `laptop ${width} by ${height}: with the script held at the door ${before.app} #app, ${before.loader} preloader, ${before.kept} strand kept aside, the root's type size "${before.rem}"; once the page is ready ${after.app} #app, ${after.loader} preloader; ${drawn.filter((f) => f.loader).length} of ${drawn.length} drawn frames with a preloader`,
+      );
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await site.close();
+  }
+}
+
+if (process.argv.includes('--stood')) {
+  const asked = process.argv.slice(process.argv.indexOf('--stood') + 1).filter((a) => a in SIZES);
+  await stoodSeen(asked.length ? asked : Object.keys(SIZES));
+  finish();
+}
+
+// The preloader under a slowed line (row E of the lead's ruling of 12:47 PM MT, Dec 12, 2026). The marks are named
+// here and ruled by the lead. The line's speed is the one the first reading was taken at: 1.6 Mbit a second down.
+const SLOW_LINE = { down: 200000, up: 93750, latency: 150 };
+// The preloader is in a made frame no later than this after the browser's first paint: the first thing seen is it.
+const SLOW_STAND_MS = 100;
+// Text files go over the line gzipped in the packed case, as the host sends them. The faces are packed already.
+const SLOW_PACKED = new Set(['.html', '.js', '.css', '.json', '.svg']);
+// On the address of the real room each light sheet is held this long before it is let on to the line, so the light
+// comes after the faces and the first frames: a page that does not wait for it shows a number past its mark.
+const SLOW_LIGHT_HOLD_MS = 8000;
+
+async function slowSeen(names, cases, room = false) {
+  const { chromium } = await import('playwright');
+  const { dist } = await import('./lib/browser.mjs');
+  const { createServer } = await import('node:http');
+  const { gzipSync } = await import('node:zlib');
+  const { readFile, stat } = await import('node:fs/promises');
+  const { join, normalize, extname, sep } = await import('node:path');
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+  const serve = async (packed, sent) => {
+    const server = createServer(async (req, res) => {
+      try {
+        const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+        let file = normalize(join(dist, path));
+        if (file !== dist && !file.startsWith(dist + sep)) { res.writeHead(403).end(); return; }
+        if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
+        const raw = await readFile(file);
+        const pack = packed && SLOW_PACKED.has(extname(file));
+        const body = pack ? gzipSync(raw, { level: 6 }) : raw;
+        sent.push({ name: file.slice(file.lastIndexOf(sep) + 1), raw: raw.length, line: body.length });
+        res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'content-length': body.length, ...(pack ? { 'content-encoding': 'gzip' } : {}) });
+        res.end(body);
+      } catch {
+        res.writeHead(404).end('not found');
+      }
+    });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    return { url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((ok) => server.close(ok)) };
+  };
+  // The six lines and the last word, read from the interface's own copy.
+  const copyText = readFileSync('src/ui/copy.ts', 'utf8');
+  const stages = [...copyText.matchAll(/\{ from: (\d+), text: '([^']+)' \}/g)].map((m) => ({ from: Number(m[1]), text: m[2] }));
+  const readyWord = /ready: '([^']+)'/.exec(copyText)?.[1] ?? '';
+  const lineOf = (n) => (n >= 100 ? readyWord : stages.reduce((text, s) => (n >= s.from ? s.text : text), stages[0]?.text ?? ''));
+  // The marks and the time of one bulb, read from the page's own source (src/ui/loader.ts).
+  const loaderText = readFileSync('src/ui/loader.ts', 'utf8');
+  const marksText = /LOAD_MARKS[^=]*= \{([^}]*)\}/.exec(loaderText)?.[1] ?? '';
+  const MARK = Object.fromEntries([...marksText.matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], Number(m[2])]));
+  const BULB = Number(/BULB_MS = (\d+)/.exec(loaderText)?.[1] ?? NaN);
+  // The address: the plain one, where the page draws the stand-in room and asks for no light sheet, or the one that
+  // builds the real living room and its four sheets.
+  const query = room ? '?look=room' : '';
+  const where = room ? 'address ?look=room' : 'the plain address';
+  const browser = await chromium.launch({
+    channel: 'chromium',
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
+  });
+  try {
+    for (const name of names) {
+      for (const packed of cases) {
+        const [width, height] = SIZES[name];
+        const at = `${name} ${width} by ${height}, bytes ${packed ? 'packed' : 'not packed'}, ${where}`;
+        const sent = [];
+        const site = await serve(packed, sent);
+        const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(String(e)));
+        page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: SLOW_LINE.latency, downloadThroughput: SLOW_LINE.down, uploadThroughput: SLOW_LINE.up });
+        if (room) await page.route(/living-light-[^/]*\.png$/, async (route) => { await new Promise((ok) => setTimeout(ok, SLOW_LIGHT_HOLD_MS)); await route.continue().catch(() => null); });
+        // Every light sheet the page asks for, and whether it has ended: one still on its way when the preloader has
+        // gone is in no list the page keeps.
+        const lights = [];
+        page.on('request', (r) => { if (/living-light-[^/]*\.png$/.test(r.url())) lights.push({ r, ended: false }); });
+        const ended = (r) => { const l = lights.find((x) => x.r === r); if (l) l.ended = true; };
+        page.on('requestfinished', ended);
+        page.on('requestfailed', ended);
+        await page.addInitScript(() => {
+          const log = [];
+          let last = '';
+          let frames = 0;
+          // What the page sets on the preloader, at every change and not only in the frames made: on a machine whose
+          // frames are long a value can come and go between two of them.
+          const sets = [];
+          let lastSet = '';
+          window.__SLOW = { log, sets, frames: () => frames };
+          new MutationObserver(() => {
+            const l = document.getElementById('loader');
+            if (!l) return;
+            const now = {
+              out: l.classList.contains('out'),
+              mounted: !!document.querySelector('#app > #panel'),
+              pct: l.querySelector('#pct')?.textContent ?? null,
+              lit: l.querySelectorAll('.bulb.on').length,
+              bulbs: l.querySelectorAll('.bulb').length,
+              star: !!l.querySelector('.star.on'),
+              status: l.querySelector('#status')?.textContent ?? null,
+              faces: [...document.fonts].filter((f) => f.status === 'loaded').length,
+            };
+            const s = JSON.stringify(now);
+            if (s !== lastSet) { lastSet = s; sets.push({ t: Math.round(performance.now() * 10) / 10, ...now }); }
+          }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+          const box = (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(' '); };
+          const tick = () => {
+            frames += 1;
+            const app = document.getElementById('app');
+            const l = document.getElementById('loader');
+            const shown = !!l && getComputedStyle(l).display !== 'none';
+            const h1 = l?.querySelector('h1');
+            const strand = l?.querySelector('#strand');
+            const now = {
+              loader: !l ? 'none' : !shown ? 'not drawn' : l.classList.contains('out') ? 'fading' : 'there',
+              gone: !!app && !!app.querySelector('#panel') && !l,
+              mounted: !!document.querySelector('#app > #panel'),
+              pct: shown ? (l.querySelector('#pct')?.textContent ?? null) : null,
+              lit: shown ? l.querySelectorAll('.bulb.on').length : null,
+              bulbs: shown ? l.querySelectorAll('.bulb').length : null,
+              star: shown ? !!l.querySelector('.star.on') : null,
+              status: shown ? (l.querySelector('#status')?.textContent ?? null) : null,
+              // Every piece that holds a word: its size where it is drawn, null where it is not.
+              words: shown ? Object.fromEntries(['.ov', 'h1', '.pct', '.st', '.tip'].map((sel) => { const el = l.querySelector(sel); return [sel, el && getComputedStyle(el).visibility === 'visible' ? `${box(el).split(' ').slice(2).join(' by ')} "${el.textContent}"` : null]; })) : null,
+              four: ["300 1em 'Boska'", "300 1em 'Satoshi'", "500 1em 'Satoshi'", "400 1em 'Satoshi'"].every((face) => document.fonts.check(face)),
+              strand: shown && strand ? box(strand) : null,
+              faces: [...document.fonts].filter((f) => f.status === 'loaded').length,
+            };
+            const s = JSON.stringify(now);
+            if (s !== last) { last = s; log.push({ t: Math.round(performance.now()), ...now }); }
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+        const t0 = Date.now();
+        const going = page.goto(`${site.url}${query}`, { waitUntil: 'commit' }).catch(() => null);
+        let gone = false;
+        while (!gone && Date.now() - t0 < 30000) {
+          await new Promise((ok) => setTimeout(ok, 400));
+          try { gone = await page.evaluate(() => { const log = window.__SLOW?.log ?? []; return log.length > 0 && log[log.length - 1].gone; }); } catch { gone = false; }
+        }
+        await going;
+        const onWay = lights.filter((l) => !l.ended).length;
+        let res = null;
+        try {
+          res = await page.evaluate(() => ({
+            log: window.__SLOW.log,
+            sets: window.__SLOW.sets,
+            frames: window.__SLOW.frames(),
+            paint: Math.round(performance.getEntriesByType('paint').find((p) => p.name === 'first-paint')?.startTime ?? -1),
+            files: performance.getEntriesByType('resource').map((r) => ({ name: r.name.replace(/^.*\//, ''), start: Math.round(r.startTime), end: Math.round(r.responseEnd) })),
+          }));
+        } catch { res = null; }
+        await page.close();
+        await site.close();
+        const ms = (v) => (v === null || v === undefined || v < 0 ? 'never' : `${(v / 1000).toFixed(2)} s`);
+        const log = res?.log ?? [];
+        const first = log.find((f) => f.loader === 'there');
+        const mount = log.find((f) => f.mounted);
+        const end = log.find((f) => f.gone);
+        const script = res?.files.find((f) => /^index-.*\.js$/.test(f.name));
+        const onLine = sent.find((f) => /^index-.*\.js$/.test(f.name));
+        const before = log.filter((f) => f.loader === 'there' && !f.mounted);
+        // Before the mount the standing preloader shows 0 until the script is in, and never more than the script's mark.
+        const scriptIn = script ? script.end : Infinity;
+        const stands = !!res && res.paint >= 0 && !!first && first.t <= res.paint + SLOW_STAND_MS && before.length > 0
+          && before.every((f) => Number(f.pct) <= MARK.script && (f.t >= scriptIn || (f.pct === '0' && f.lit === 0 && f.status === lineOf(0))));
+        check(
+          `${name}, ${packed ? 'packed' : 'not packed'}: under the slowed line the preloader stands within ${SLOW_STAND_MS} ms of the first paint, at 0 with its first line until the script is in and at no more than ${MARK.script} until the interface is mounted`,
+          stands,
+          res
+            ? `${at}: ${SLOW_LINE.down} bytes a second down, ${SLOW_LINE.latency} ms; first paint ${ms(res.paint)}; the preloader in a made frame from ${ms(first?.t)}${first && res.paint >= 0 ? ` (${first.t - res.paint} ms from the first paint, limit ${SLOW_STAND_MS})` : ''}; before the mount ${before.length} changes, numbers ${[...new Set(before.map((f) => f.pct))].join(', ') || 'none'}; the script ${onLine ? `${onLine.line} bytes on the line of ${onLine.raw}` : 'not sent'}${script ? `, ${ms(script.start)} to ${ms(script.end)}` : ''}; mounted ${ms(mount?.t)}; gone ${ms(end?.t)}; ${res.frames} frames made`
+            : `${at}: the page gave no reading`,
+        );
+        // Mark 4: every word of the standing form. None is drawn before the four faces have settled; all five are first
+        // drawn in one frame; no word changes its size while its text is the same.
+        const WORDS = ['.ov', 'h1', '.pct', '.st', '.tip'];
+        const textOf = (v) => v.slice(v.indexOf('"'));
+        const there = log.filter((f) => f.words);
+        const worded = there.filter((f) => WORDS.some((w) => f.words[w]));
+        const bare = there.filter((f) => WORDS.every((w) => !f.words[w]));
+        const early = worded.filter((f) => !f.four);
+        const part = worded.filter((f) => WORDS.some((w) => !f.words[w]));
+        const sizes = WORDS.map((w) => [...new Set(worded.map((f) => f.words[w]).filter(Boolean))]);
+        const moved = WORDS.filter((w, i) => sizes[i].length === 0 || new Set(sizes[i].map(textOf)).size !== sizes[i].length);
+        const strands = [...new Set(log.filter((f) => f.strand !== null).map((f) => f.strand))];
+        check(
+          `${name}, ${packed ? 'packed' : 'not packed'}: every word of the standing form is first drawn in one frame, none before the four faces have settled, and no word changes size while its text is the same; the strand keeps one box`,
+          worded.length > 0 && early.length === 0 && part.length === 0 && moved.length === 0 && strands.length === 1,
+          `${at}: the ground and the strand drawn from ${ms(there[0]?.t)}${bare.length ? ' with no word' : ' (no frame without words)'}; the words from ${ms(worded[0]?.t)}; ${early.length} changes with a word drawn and the four faces not in${early.length ? ` (first at ${ms(early[0].t)})` : ''}; ${part.length} with some words and not all; ${moved.length} words that changed size with the same text${moved.length ? ` (${moved.map((w) => `${w} ${sizes[WORDS.indexOf(w)].join(' and ') || 'never drawn'}`).join(', ')})` : ''}; the title ${sizes[1].join(' and ') || 'never drawn'}; the strand at ${strands.length} box${strands.length === 1 ? '' : 'es'}${strands.length ? ` (${strands[0]})` : ''}`,
+        );
+        // The marks (src/ui/loader.ts), each read here from what the page shows from outside: above 0 only once the
+        // script is in, above the script's mark only once the interface is mounted, above the mount's only once every
+        // face is in, above the faces' only once every light sheet the page asked for has ended. The number never
+        // goes back; the bulbs lit and the number are one value (some value has that many whole bulbs and that whole
+        // per cent); no bulb is lit before its time by the clock; the star is lit only at 100; the line is the
+        // number's own; and where the preloader begins to go it reads 100 and the ready word. Read from every value
+        // the page sets, which is more than the frames made show.
+        const sets = (res?.sets ?? []).filter((f) => f.pct !== null && f.bulbs > 0);
+        const sheets = (res?.files ?? []).filter((f) => /^living-light-.*\.png$/.test(f.name));
+        const lightIn = sheets.length ? Math.max(...sheets.map((f) => f.end)) : -Infinity;
+        const past = [];
+        let high = -1;
+        if (onWay > 0 && sets.some((f) => Number(f.pct) > MARK.faces)) past.push(`${onWay} of ${lights.length} light sheets still on their way when the preloader had gone, and a number past ${MARK.faces} was set`);
+        for (const f of sets) {
+          const n = Number(f.pct);
+          if (!Number.isFinite(n)) { past.push(`${ms(f.t)}: "${f.pct}" is no number`); continue; }
+          if (n > 0 && f.t < scriptIn) past.push(`${ms(f.t)}: ${n} before the script is in (${ms(script?.end)})`);
+          if (n > MARK.script && !f.mounted) past.push(`${ms(f.t)}: ${n} before the interface is mounted`);
+          if (n > MARK.built && f.faces < 6) past.push(`${ms(f.t)}: ${n} with ${f.faces} of 6 faces in`);
+          if (n > MARK.faces && f.t < lightIn) past.push(`${ms(f.t)}: ${n} before the last light sheet ended (${ms(lightIn)})`);
+          if (n < high) past.push(`${ms(f.t)}: ${n} after ${high}`);
+          if (!((f.lit * 100) / f.bulbs < n + 1 && ((f.lit + 1) * 100) / f.bulbs > n)) past.push(`${ms(f.t)}: ${f.lit} of ${f.bulbs} bulbs lit at ${n}`);
+          // A bulb takes its time by the clock from the script's end, with one bulb free where a travel begins (five
+          // at most). The time of a value set inside a long turn of the page is read late here, so no closer bound
+          // is sound from outside; the clock by hand in tests/ui-loader.test.ts reads the pace bulb by bulb.
+          if (f.lit > 0 && f.lit > Math.floor((f.t - scriptIn) / BULB) + 5) past.push(`${ms(f.t)}: ${f.lit} bulbs lit ${Math.round(f.t - scriptIn)} ms after the script was in`);
+          if (f.star !== (n >= 100)) past.push(`${ms(f.t)}: the star ${f.star ? 'lit' : 'unlit'} at ${n}`);
+          if (f.status !== lineOf(n)) past.push(`${ms(f.t)}: "${f.status}" at ${n}`);
+          high = Math.max(high, n);
+        }
+        // The opening waits for the travel: where the preloader begins to go it reads 100 and the ready word.
+        const goes = sets.find((f) => f.out);
+        const whole = !!goes && goes.pct === '100' && goes.status === readyWord && goes.star === true && goes.lit === goes.bulbs;
+        const full = sets.find((f) => f.pct === '100');
+        const lit1 = sets.find((f) => f.lit > 0);
+        const stops = [MARK.script, MARK.built, MARK.faces, MARK.light].map((m) => { const on = sets.filter((f) => Number(f.pct) === m); return `${m} ${on.length ? `from ${ms(on[0].t)}` : 'not set'}`; }).join(', ');
+        const seen = [...new Set(log.filter((f) => f.pct !== null && f.loader === 'there').map((f) => f.pct))];
+        check(
+          `${name}, ${packed ? 'packed' : 'not packed'}: no number is set past a reached mark, the bulbs, the star and the line are the number's own, no bulb is lit before its ${BULB} ms from the script's end, and the preloader goes only from 100 and the ready word`,
+          sets.length > 0 && past.length === 0 && whole && Number.isFinite(BULB) && Object.keys(MARK).length === 5,
+          `${at}: ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${lights.length} light sheets asked for${sheets.length ? ` and held ${SLOW_LIGHT_HOLD_MS} ms each, the last ended ${ms(lightIn)}, the first number past ${MARK.faces} set ${ms(sets.find((f) => Number(f.pct) > MARK.faces)?.t)}` : ''}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
+        );
+        check(`${name}, ${packed ? 'packed' : 'not packed'}: no page error under the slowed line`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? ` (${errors[0].slice(0, 160)})` : ''}`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv.includes('--slow')) {
+  const rest = process.argv.slice(process.argv.indexOf('--slow') + 1);
+  const asked = rest.filter((a) => a in SIZES);
+  const cases = rest.includes('packed') ? [true] : rest.includes('unpacked') ? [false] : [true, false];
+  // "room": the address that builds the real living room and asks for its four light sheets (?look=room).
+  await slowSeen(asked.length ? asked : ['laptop', 'phone'], cases, rest.includes('room'));
+  finish();
+}
+
 if (process.argv.includes('--hover')) {
   const half = process.argv[process.argv.indexOf('--hover') + 1];
   await hoverSeen(half === 'mouse' || half === 'touch' ? half : '');
   finish();
 }
 
+// node tools/ui-check.mjs --notice width [size ...] runs only this. Every notice is as wide as its own line, up to its
+// room less 2 rem, and stands in the middle of its room: the window, or beside a panel the part of it right of the panel. Each notice of src/ui/copy.ts is put into the notice's box the way the
+// mount puts it (its words, and for the link shown its field) at each size, and its box is read: its width beside the
+// width of its line unbroken, its lines, its place, and the field inside the box. A picture of the longest at the
+// phone size goes to out/work/ui/notice/.
+async function noticeWidth(sizes) {
+  const src = readFileSync('src/ui/copy.ts', 'utf8');
+  const word = (key) => new RegExp(`\\b${key}: (?:'([^']+)'|"([^"]+)")`).exec(src)?.slice(1).find(Boolean) ?? '';
+  const NOTICES = [
+    { key: 'linkCopied', short: true },
+    { key: 'photoSaved', short: true },
+    { key: 'treeFull' },
+    { key: 'noRoom' },
+    { key: 'lightFailed' },
+    { key: 'linkShown', link: 'https://christmas-tree-builder.example/?look=room#d=' + 'k7Qm2xZp'.repeat(14) },
+  ].map((n) => ({ ...n, words: word(n.key) }));
+  check('the notice\'s width: the words of every notice are read from src/ui/copy.ts', NOTICES.every((n) => n.words.length > 0), NOTICES.map((n) => `${n.key} "${n.words}"`).join('; '));
+  mkdirSync('out/work/ui/notice', { recursive: true });
+  for (const size of sizes) {
+    const [width, height] = SIZES[size];
+    const name = `the notice's width at ${size} ${width} by ${height}`;
+    const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+    try {
+      const page = cap.page;
+      await loaderGone(page);
+      // The page's first frames after it opens can each take seconds on this machine, and a notice comes up on the
+      // page's frames. The notices are read once frames come: three in a row under a second each, 30 s at most.
+      const calm = await page.evaluate(async () => {
+        const began = performance.now();
+        let last = began;
+        let run = 0;
+        while (run < 3 && performance.now() - began < 30000) {
+          const now = await new Promise((ok) => requestAnimationFrame(() => ok(performance.now())));
+          run = now - last < 1000 ? run + 1 : 0;
+          last = now;
+        }
+        return { ok: run >= 3, ms: Math.round(performance.now() - began) };
+      });
+      const rows = [];
+      for (const n of NOTICES) {
+        rows.push(await page.evaluate(async (n) => {
+          const t = document.getElementById('toast');
+          const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+          t.innerHTML = esc(n.words) + (n.link ? `<input type="text" readonly value="${esc(n.link)}" aria-label="${esc(n.words)}">` : '');
+          t.classList.add('show');
+          // Its coming up runs on the page's frames, which the scene can make long: wait for it to end, 20 s at most.
+          const began = performance.now();
+          while (getComputedStyle(t).opacity !== '1' && performance.now() - began < 20000) await new Promise((ok) => requestAnimationFrame(ok));
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          // Its room: the window, or beside a panel the part of the window right of the panel.
+          const from = document.getElementById('app').dataset.layout === 'sheet' ? 0 : document.getElementById('panel').getBoundingClientRect().right;
+          // The line unbroken: the box with no limit on its width, read and put back.
+          t.style.width = 'max-content';
+          t.style.maxWidth = 'none';
+          t.style.whiteSpace = 'nowrap';
+          const own = t.getBoundingClientRect().width;
+          t.style.width = '';
+          t.style.maxWidth = '';
+          t.style.whiteSpace = '';
+          const b = t.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(t.firstChild);
+          const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
+          const f = t.querySelector('input')?.getBoundingClientRect() ?? null;
+          const two = (v) => Math.round(v * 100) / 100;
+          return {
+            key: n.key, short: !!n.short, own: two(own), width: two(b.width), left: two(b.left), right: two(b.right), top: two(b.top), height: two(b.height), lines,
+            room: two(innerWidth - from - 2 * rem), from: two(from), window: innerWidth, shown: getComputedStyle(t).opacity,
+            field: f ? { left: two(f.left), right: two(f.right), top: two(f.top), bottom: two(f.bottom), inside: f.left >= b.left - 0.5 && f.right <= b.right + 0.5 && f.top >= b.top - 0.5 && f.bottom <= b.bottom + 0.5 } : null,
+          };
+        }, n));
+        if (size === 'phone' && n.key === 'lightFailed') await page.screenshot({ path: 'out/work/ui/notice/phone-failed-light.png' });
+        if (size === 'phone' && n.key === 'linkShown') await page.screenshot({ path: 'out/work/ui/notice/phone-link-shown.png' });
+      }
+      await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
+      const room = rows[0].room;
+      const say = (r) => `${r.key} ${r.width} px (its line ${r.own} px, ${r.lines} line${r.lines === 1 ? '' : 's'}, left ${r.left}${r.shown === '1' ? '' : `, opacity ${r.shown}`})`;
+      check(`${name}: every notice is shown, no wider than its room less 2 rem (${room} px), and stands in the middle of its room`,
+        rows.every((r) => r.shown === '1' && r.width <= r.room + 0.5 && Math.abs((r.left + r.right) / 2 - (r.from + r.window) / 2) <= 0.5), `its room ${rows[0].from} to ${rows[0].window}; ${rows.map(say).join('; ')}; frames came ${calm.ok ? '' : 'not '}evenly ${calm.ms} ms after the page opened`);
+      const fits = rows.filter((r) => r.own <= r.room + 0.01);
+      check(`${name}: every notice whose line fits in its room less 2 rem is as wide as its own line, on one line`,
+        fits.every((r) => Math.abs(r.width - r.own) <= 0.5 && r.lines === 1), `${fits.length} of ${rows.length} fit: ${fits.map(say).join('; ')}`);
+      const long = rows.filter((r) => r.own > r.room + 0.01);
+      check(`${name}: a notice whose line does not fit takes the whole of its room less 2 rem and breaks into two lines or fewer`,
+        long.every((r) => Math.abs(r.width - r.room) <= 0.5 && r.lines <= 2), long.length ? long.map(say).join('; ') : 'none: every line fits');
+      const shorts = rows.filter((r) => r.short);
+      check(`${name}: the two short notices are as wide as their own lines`, shorts.length === 2 && shorts.every((r) => Math.abs(r.width - r.own) <= 0.5 && r.lines === 1), shorts.map(say).join('; '));
+      const link = rows.find((r) => r.field);
+      check(`${name}: the field of the link shown is inside the notice's box`, !!link && link.field.inside, link ? `box ${link.left} to ${link.right}, field ${link.field.left} to ${link.field.right}; the box ${link.width} px wide, ${link.height} px tall` : 'no field');
+      check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    } catch (err) {
+      check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+    } finally {
+      await cap.close();
+    }
+  }
+}
+
+// node tools/ui-check.mjs --notice place [size ...] runs only this, at the three sizes where a panel stands beside the
+// scene unless sizes are named. Each notice of src/ui/copy.ts is put into the notice's box the way the mount puts it and
+// its box is read beside the panel's, the hint's and the count's at the foot: no notice lies over the panel, each is as
+// wide as its own line and stands in the middle of the part of the window right of the panel, and each is clear of the
+// hint and of the count. In photo mode, where no panel stands, the notice keeps the window's middle.
+const WIDE_SIZES = ['desktop', 'laptop', 'tablet-landscape'];
+async function noticePlace(sizes) {
+  const src = readFileSync('src/ui/copy.ts', 'utf8');
+  const word = (key) => new RegExp(`\\b${key}: (?:'([^']+)'|"([^"]+)")`).exec(src)?.slice(1).find(Boolean) ?? '';
+  const NOTICES = ['linkCopied', 'photoSaved', 'treeFull', 'noRoom', 'lightFailed', 'linkShown']
+    .map((key) => ({ key, words: word(key), link: key === 'linkShown' ? 'https://christmas-tree-builder.example/?look=room#d=' + 'k7Qm2xZp'.repeat(14) : '' }));
+  check('the notice\'s place: the words of every notice are read from src/ui/copy.ts', NOTICES.every((n) => n.words.length > 0), NOTICES.map((n) => `${n.key} "${n.words}"`).join('; '));
+  mkdirSync('out/work/ui/notice', { recursive: true });
+  // The notice is put up as the mount puts it, waited for, and read with the boxes named.
+  const put = (page, n, others) => page.evaluate(async ({ n, others }) => {
+    const t = document.getElementById('toast');
+    const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    t.innerHTML = esc(n.words) + (n.link ? `<input type="text" readonly value="${esc(n.link)}" aria-label="${esc(n.words)}">` : '');
+    t.classList.add('show');
+    // Its coming up and its rise run on the page's frames, which the scene can make seconds long on this machine: both
+    // are waited for, 20 s at most, and the box is read at rest.
+    const began = performance.now();
+    const risen = () => getComputedStyle(t).opacity === '1' && ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(t).transform);
+    while (!risen() && performance.now() - began < 20000) await new Promise((ok) => requestAnimationFrame(ok));
+    const two = (v) => Math.round(v * 100) / 100;
+    t.style.width = 'max-content';
+    t.style.maxWidth = 'none';
+    t.style.whiteSpace = 'nowrap';
+    const own = t.getBoundingClientRect().width;
+    t.style.width = '';
+    t.style.maxWidth = '';
+    t.style.whiteSpace = '';
+    const b = t.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(t.firstChild);
+    const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
+    const beside = {};
+    for (const [name, sel] of Object.entries(others)) {
+      const el = document.querySelector(sel);
+      const q = el?.getBoundingClientRect();
+      const seen = !!q && q.width > 0 && q.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+      // How far apart the two boxes stand: the gap across and the gap up and down; they meet when both are under 0.
+      beside[name] = seen ? { left: two(q.left), right: two(q.right), top: two(q.top), bottom: two(q.bottom), across: two(Math.max(b.left - q.right, q.left - b.right)), down: two(Math.max(b.top - q.bottom, q.top - b.bottom)) } : null;
+    }
+    return { key: n.key, shown: getComputedStyle(t).opacity, own: two(own), width: two(b.width), left: two(b.left), right: two(b.right), top: two(b.top), bottom: two(b.bottom), lines, window: innerWidth,
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize), beside };
+  }, { n, others });
+  const meets = (q) => !!q && q.across < 0 && q.down < 0;
+  for (const size of sizes) {
+    const [width, height] = SIZES[size];
+    const name = `the notice's place at ${size} ${width} by ${height}`;
+    const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+    try {
+      const page = cap.page;
+      await loaderGone(page);
+      await page.evaluate(async () => {
+        const began = performance.now();
+        let last = began;
+        let run = 0;
+        while (run < 3 && performance.now() - began < 30000) {
+          const now = await new Promise((ok) => requestAnimationFrame(() => ok(performance.now())));
+          run = now - last < 1000 ? run + 1 : 0;
+          last = now;
+        }
+      });
+      const layout = await page.evaluate(() => document.getElementById('app').dataset.layout);
+      const rows = [];
+      for (const n of NOTICES) {
+        rows.push(await put(page, n, { panel: '#panel', hint: '#hint', count: '#hud-bl' }));
+        if (size === 'tablet-landscape' && n.key === 'linkShown') await page.screenshot({ path: 'out/work/ui/notice/tablet-landscape-link-shown.png' });
+      }
+      await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
+      const panel = rows[0].beside.panel;
+      check(`${name}: a panel stands beside the scene, with the hint and the count at the foot`, layout !== 'sheet' && rows.every((r) => r.shown === '1' && r.beside.panel && r.beside.hint && r.beside.count),
+        `layout ${layout}; the panel ${panel ? `${panel.left} to ${panel.right}` : 'not seen'}; the hint ${rows[0].beside.hint ? 'seen' : 'not seen'}; the count ${rows[0].beside.count ? 'seen' : 'not seen'}`);
+      check(`${name}: no notice's box meets the panel's`, rows.every((r) => r.beside.panel && !meets(r.beside.panel) && r.beside.panel.across >= 0),
+        rows.map((r) => `${r.key} ${r.left} to ${r.right}, ${r.beside.panel ? `${r.beside.panel.across} px right of the panel` : 'no panel'}`).join('; '));
+      const mid = panel ? (panel.right + rows[0].window) / 2 : 0;
+      check(`${name}: every notice is as wide as its own line, on one line, in the middle of the part of the window right of the panel, 1 rem or more from the window's edge`,
+        rows.every((r) => Math.abs(r.width - r.own) <= 0.5 && r.lines === 1 && Math.abs((r.left + r.right) / 2 - mid) <= 0.5 && r.right <= r.window - r.rem + 0.5),
+        `the middle at ${Math.round(mid * 100) / 100}; ${rows.map((r) => `${r.key} ${r.width} px (its line ${r.own} px, ${r.lines} line${r.lines === 1 ? '' : 's'}, middle ${Math.round((r.left + r.right) * 50) / 100})`).join('; ')}`);
+      check(`${name}: no notice's box meets the hint's or the count's at the foot`, rows.every((r) => r.beside.hint && r.beside.count && !meets(r.beside.hint) && !meets(r.beside.count)),
+        rows.map((r) => `${r.key} ${r.beside.hint ? r.beside.hint.down : '?'} px above the hint, ${r.beside.count ? r.beside.count.down : '?'} px above the count`).join('; '));
+      // Photo mode: no panel stands, and the notices it raises keep the window's middle, clear of its bar.
+      await page.click('#hud-tr [data-a="photo"]');
+      await page.waitForFunction(() => document.getElementById('app').dataset.state === 'photo', null, { timeout: 20000 });
+      const inPhoto = [];
+      for (const n of NOTICES.filter((x) => ['photoSaved', 'linkCopied', 'linkShown'].includes(x.key))) {
+        inPhoto.push(await put(page, n, { panel: '#panel', bar: '#photo .bar' }));
+        if (n.key === 'photoSaved') await page.screenshot({ path: `out/work/ui/notice/${size}-photo-saved.png` });
+      }
+      // How it stands by the bar at the foot is told as a number here, not held: its height in photo mode is not this check's.
+      check(`${name}: in photo mode, where no panel stands, the notice keeps the window's middle, as wide as its own line`,
+        inPhoto.length === 3 && inPhoto.every((r) => r.shown === '1' && !r.beside.panel && Math.abs((r.left + r.right) / 2 - r.window / 2) <= 0.5 && Math.abs(r.width - r.own) <= 0.5 && r.lines === 1),
+        inPhoto.map((r) => `${r.key} ${r.left} to ${r.right} (middle ${Math.round((r.left + r.right) * 50) / 100}), ${r.beside.panel ? 'a panel stands' : 'no panel'}, ${r.beside.bar ? `${r.beside.bar.down} px above the bar` : 'no bar'}`).join('; '));
+      await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
+      check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    } catch (err) {
+      check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+    } finally {
+      await cap.close();
+    }
+  }
+}
+
 if (process.argv.includes('--notice')) {
-  await noticeSeen();
+  const rest = process.argv.slice(process.argv.indexOf('--notice') + 1);
+  if (rest[0] === 'width') {
+    const named = rest.slice(1).filter((x) => x in SIZES);
+    await noticeWidth(named.length ? named : Object.keys(SIZES));
+  } else if (rest[0] === 'place') {
+    const named = rest.slice(1).filter((x) => x in SIZES);
+    await noticePlace(named.length ? named : WIDE_SIZES);
+  } else await noticeSeen();
   finish();
 }
 
@@ -1575,12 +2398,164 @@ if (process.argv.includes('--carry')) {
 
 if (process.argv.includes('--busy')) {
   const size = process.argv[process.argv.indexOf('--busy') + 1];
-  await busySeen(size in SIZES ? size : 'laptop');
+  const part = process.argv[process.argv.indexOf('--busy') + 2];
+  await busySeen(size in SIZES ? size : 'laptop', part === 'measured' || part === 'unmeasured' ? part : '');
+  finish();
+}
+
+// node tools/ui-check.mjs --hint [size] runs only this: every line the hint can read with a mouse and with keys, each
+// with its place and its gap, in px, to what stands in its band: the panel at its left and every pill of the lower
+// bars (the counts at the left, zoom at the right where it is drawn). A line with a gap under 16 px fails. Then the
+// counts pill is read again with the widest counts the page can show, from config/showcase.json (the most ornaments,
+// the most lights), and a line that would be over it then fails too. With no size it reads at the laptop's 1440 by 900.
+const HINT_CLEAR_PX = 16;
+async function hintSeen(size = 'laptop') {
+  const [width, height] = SIZES[size];
+  const name = `the hint at ${width} by ${height}`;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+  try {
+    const page = cap.page;
+    await loaderGone(page);
+    const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    const lines = [];
+    // One line of the hint as it stands now: its words, its box, the box of the counts, and the gap between the two.
+    const read = async (what) => {
+      await frames();
+      const got = await page.evaluate(() => {
+        const box = (e) => {
+          const r = e?.getBoundingClientRect();
+          return r && r.width > 0 ? { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) } : null;
+        };
+        const h = document.getElementById('hint');
+        const m = document.getElementById('marker');
+        const ring = m && !m.hidden ? m.querySelector('.ring')?.getBoundingClientRect() : null;
+        return {
+          words: document.getElementById('hint-t')?.textContent ?? '',
+          keys: h?.hasAttribute('data-keys') ?? false,
+          hint: h && getComputedStyle(h).display !== 'none' ? box(h) : null,
+          pill: box(document.getElementById('stats')),
+          counts: [...document.querySelectorAll('#stats b')].map((b) => b.textContent).join(' and '),
+          panel: box(document.getElementById('panel')),
+          // Every pill of the lower bars but the counts, as drawn now.
+          others: [...document.querySelectorAll('#hud-bl .pill, #hud-br .pill')].filter((e) => e.id !== 'stats').map((e) => ({ name: e.className.replace('pill', '').trim() || 'pill', ...(box(e) ?? {}) })).filter((e) => e.l !== undefined),
+          said: document.getElementById('say')?.textContent ?? '',
+          ring: ring ? { x: Math.round(ring.left + ring.width / 2), y: Math.round(ring.top + ring.height / 2) } : null,
+        };
+      });
+      lines.push({ what, ...got });
+      return got;
+    };
+    const press = async (key) => {
+      await page.keyboard.press(key);
+      await frames();
+    };
+    const said = () => page.evaluate(() => document.getElementById('say')?.textContent ?? '');
+
+    // 1. The step the page opens on: the pointer's line for turning, then the keys' line where Enter selects.
+    await read('the pointer, a step that hangs nothing');
+    await page.evaluate(() => document.querySelector('canvas').focus());
+    await press('ArrowRight');
+    await read('the keys, a step that hangs nothing');
+    await press('Escape');
+    // 2. Ornaments: the pointer's line for hanging, then the keys'.
+    await page.click('#rail [data-a="step"][data-v="Ornaments"]');
+    await read('the pointer, Ornaments');
+    await page.evaluate(() => document.querySelector('canvas').focus());
+    await press('ArrowRight');
+    await read('the keys, Ornaments');
+    // 3. One ornament hung and selected by keys, then Move by keys: the keys' line for carrying.
+    for (let n = 0; n < 12 && !/Empty/.test(await said()); n += 1) await press(n % 2 ? 'ArrowUp' : 'ArrowLeft');
+    await press('Enter');
+    await press('Enter');
+    const hung = await read('the keys, an ornament selected');
+    await press('Tab');
+    await press('Enter');
+    await read('the keys, Move waiting');
+    await press('Escape');
+    // 4. The marker gone, the same ornament selected by the mouse: Move and Duplicate waiting for a click.
+    await press('Escape');
+    if (hung.ring && (await page.evaluate(() => document.getElementById('marker').hidden))) await page.mouse.click(hung.ring.x, hung.ring.y);
+    await frames();
+    await page.click('#marker [data-a="sel-move"]');
+    await read('the pointer, Move waiting');
+    await page.click('#marker [data-a="sel-move"]');
+    await frames();
+    await page.click('#marker [data-a="sel-copy"]');
+    await read('the pointer, Duplicate waiting');
+    await page.click('#marker [data-a="sel-copy"]');
+
+    // The counts pill with the widest counts the page can show: every count from none to the most ornaments and to
+    // the most lights is drawn in the pill's own type and the widest of each is left standing while the pill is read.
+    const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+    const most = { ornaments: config.catalogue.ornamentMax, lights: Math.max(config.catalogue.lightAmount.max, config.catalogue.candleAmount.max) };
+    const widest = await page.evaluate((top) => {
+      const [o, l] = document.querySelectorAll('#stats b');
+      const was = [o.textContent, l.textContent];
+      const wide = (b, to) => {
+        let best = '0';
+        let w = 0;
+        for (let n = 0; n <= to; n += 1) {
+          b.textContent = String(n);
+          const x = b.getBoundingClientRect().width;
+          if (x > w) [best, w] = [String(n), x];
+        }
+        b.textContent = best;
+        return best;
+      };
+      const shown = [wide(o, top.ornaments), wide(l, top.lights)];
+      const r = document.getElementById('stats').getBoundingClientRect();
+      o.textContent = was[0];
+      l.textContent = was[1];
+      return { shown, right: Math.round(r.right) };
+    }, most);
+
+    // The gap from the hint to one thing in its band: across, where the two share a height; none where they do not.
+    const gapTo = (h, e) => (h.b > e.t && h.t < e.b ? (e.r <= (h.l + h.r) / 2 ? h.l - e.r : e.l - h.r) : null);
+    const clear = (g) => (g === null ? 'not in one band' : g > 0 ? `${g} px clear` : `over it by ${-g} px`);
+    for (const l of lines) {
+      if (!l.hint || !l.pill || !l.panel) {
+        check(`${name}: ${l.what}: the line stands ${HINT_CLEAR_PX} px or more clear of the counts, the panel and every pill in its band`, false, `"${l.words}": ${!l.hint ? 'the hint is not drawn' : !l.pill ? 'the counts are not drawn' : 'no panel'}`);
+        continue;
+      }
+      const counts = gapTo(l.hint, l.pill);
+      const panel = l.hint.l - l.panel.r;
+      const others = l.others.map((e) => ({ name: e.name, gap: gapTo(l.hint, e) }));
+      const atMost = gapTo(l.hint, { ...l.pill, r: widest.right });
+      const least = Math.min(...[counts, panel, width - l.hint.r, ...others.map((e) => e.gap)].filter((g) => g !== null));
+      check(
+        `${name}: ${l.what}: the line stands ${HINT_CLEAR_PX} px or more clear of the counts, the panel and every pill in its band, and is not over the counts at their widest`,
+        least >= HINT_CLEAR_PX && (atMost === null || atMost > 0),
+        `"${l.words}"${l.keys ? ' (the keys\')' : ''}: the hint ${l.hint.l} to ${l.hint.r}; the counts ${l.pill.l} to ${l.pill.r} (${l.counts}), ${clear(counts)}; the panel ends at ${l.panel.r}, ${panel} px clear${others.map((e) => `; the ${e.name} pill ${clear(e.gap)}`).join('')}; the window's edge ${width - l.hint.r} px clear; with the widest counts (${widest.shown.join(' and ')}, of ${most.ornaments} and ${most.lights} at most) the counts end at ${widest.right}, ${clear(atMost)}`,
+      );
+    }
+    const words = lines.map((l) => l.words);
+    check(`${name}: the eight lines read are eight different states, seven different lines`, lines.length === 8 && new Set(words).size >= 7, [...new Set(words)].join(' | '));
+    check(`${name}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check(`${name}: the check ran to its end`, false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+if (process.argv.includes('--hint')) {
+  const size = process.argv[process.argv.indexOf('--hint') + 1];
+  if (size !== undefined && !size.startsWith('--') && !(size in SIZES)) {
+    console.error(`uicheck: no size "${size}"; the sizes are ${Object.keys(SIZES).join(', ')}`);
+    process.exit(2);
+  }
+  await hintSeen(size !== undefined && size in SIZES ? size : 'laptop');
   finish();
 }
 
 if (process.argv.includes('--keys')) {
-  await keysSeen();
+  // A size may follow the flag (desktop, laptop, tablet-landscape, tablet-portrait, phone). With none it is the
+  // laptop's 1440 by 900, as it always was.
+  const size = process.argv[process.argv.indexOf('--keys') + 1];
+  if (size !== undefined && !size.startsWith('--') && !(size in SIZES)) {
+    console.error(`uicheck: no size "${size}"; the sizes are ${Object.keys(SIZES).join(', ')}`);
+    process.exit(2);
+  }
+  await keysSeen(size !== undefined && size in SIZES ? size : 'laptop');
   finish();
 }
 

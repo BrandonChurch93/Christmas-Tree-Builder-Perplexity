@@ -35,10 +35,10 @@ import { copy } from './copy';
 import { crossed, guideOf, insideGuide, type CornerMark } from './photo';
 import { icon } from './icons';
 import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea, type Layout } from './layout';
-import { buildStrand, loaderHtml, showProgress } from './loader';
+import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
-import { busyName, busyOf, busySaid, withBusy, type Busy, type BusyNames } from './busy';
+import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
 
@@ -98,19 +98,29 @@ export interface UiHost {
 
 export interface Ui {
   root: HTMLElement;
-  /** A share of the loading, from 0 to 100. */
+  /**
+   * A step of the loading is done (src/ui/loader.ts): the preloader travels to the mark reached, which is that of the
+   * last step done with every step before it. `ok` false: the step could not be done; its mark and the marks after
+   * it are never drawn, and a failed light of the room is said in the notice once the page has opened.
+   */
+  reach(step: LoadStep, ok?: boolean): void;
+  /** For review: the preloader is put at this share of the loading at once, from 0 to 100, and held there. */
   progress(percent: number): void;
-  /** Loading is over: the preloader fades and the interface opens. */
-  open(): void;
+  /**
+   * Loading is over: once the preloader has travelled to its mark and stood there for `rest` milliseconds, it fades
+   * and the interface opens.
+   */
+  open(rest?: number): void;
   /** Once a frame: what the view changed without a control (a gesture, a fade) is drawn. */
   frame(): void;
   /** Everything drawn again from the host's design and view, at once. `tag`: the words on the selection tag, for the film. */
   redraw(tag?: string | null): void;
   /**
    * A card chosen for the first time waits on a load: the card named by its action and its value (species and noble,
-   * room and cabin, family and vintage) shows the share loaded, from 0 to 1. Null: it is there, and the card is as before.
+   * room and cabin, family and vintage) shows the share loaded, from 0 to 1. `unmeasured`: a load that cannot say how
+   * far it is; the card shows a piece that travels, with no width. Null: the load is over, and the card is as before.
    */
-  loading(action: string, value: string, share: number | null): void;
+  loading(action: string, value: string, share: Share | null): void;
   /**
    * A key pressed with the picture of the tree in focus (hanging by keys alone). True when the interface took it: the
    * arrows step a marker from hang point to hang point, Enter and Space hang or select there, Delete and Backspace
@@ -131,7 +141,7 @@ export interface Ui {
 const EDIT_NAMES = ['species', 'snow', 'bulb', 'lightColour', 'motion', 'drape', 'topper', 'topperSize', 'base', 'paper'] as const;
 const SLIDERS = ['lights', 'rows', 'lamps'] as const;
 
-function shell(): string {
+function shell(withLoader: boolean): string {
   const lo = (id: string, label: string, on: boolean): string =>
     `<button class="pill lo${on ? ' on' : ''}" id="${id}" type="button" role="switch" aria-checked="${on}" aria-label="${esc(copy.added.lightsOutSwitch)}" title="${esc(label)}" data-a="lightsOut">` +
     `<span class="ib">${icon('moon')}</span><span class="txt">${esc(copy.bar.lightsOut)}</span><span class="switch${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
@@ -164,12 +174,14 @@ function shell(): string {
     `<div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-h" hidden><h2 id="ask-h">${esc(copy.added.startOverTitle)}</h2><p>${esc(copy.added.startOverBody)}</p>` +
     `<div class="acts"><button class="btn sec" type="button" data-a="askNo">${esc(copy.added.startOverCancel)}</button><button class="btn pri" type="button" data-a="askYes">${esc(copy.added.startOverConfirm)}</button></div></div>` +
     `<div id="menu" hidden></div>` +
-    loaderHtml()
+    (withLoader ? loaderHtml() : '')
   );
 }
 
 /** The page for a browser that cannot draw the tree. */
 export function showCannotDraw(doc: Document = document): void {
+  // The preloader that stands in index.html says the tree is on its way: it goes.
+  doc.getElementById('app')?.remove();
   const el = doc.createElement('div');
   el.id = 'app';
   el.dataset.layout = 'compact';
@@ -181,10 +193,18 @@ export function mountUi(host: UiHost): Ui {
   const { config, store } = host;
   const cat = config.catalogue;
   const ctx: Ctx = { cat, defaults: config.defaults, seed: config.seed };
-  const app = document.createElement('div');
+  // The preloader stands in index.html from the first paint (stoodHtml, src/ui/loader.ts). The interface is built
+  // round those very nodes: no second preloader is made, and nothing of it moves or is drawn again. The film has no
+  // preloader, and a page without the standing one makes its own as before.
+  const stood = document.getElementById('app');
+  const kept = host.film ? null : (stood?.querySelector<HTMLElement>(':scope > #loader') ?? null);
+  if (stood && !kept) stood.remove();
+  const app = stood && kept ? stood : document.createElement('div');
   app.id = 'app';
   app.dataset.state = 'loading';
-  app.innerHTML = shell();
+  kept?.remove();
+  app.innerHTML = shell(!kept);
+  if (kept) app.appendChild(kept);
   document.body.appendChild(app);
   const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => app.querySelector<T>(sel)!;
   const $$ = <T extends HTMLElement = HTMLElement>(sel: string, el: ParentNode = app): T[] => [...el.querySelectorAll<T>(sel)];
@@ -201,6 +221,11 @@ export function mountUi(host: UiHost): Ui {
   const win = (): { width: number; height: number } => host.film ?? { width: innerWidth, height: innerHeight };
   let layout: Layout = pickLayout(win().width, win().height);
   let loading = true;
+  // The one value of the preloader. The one begun on the standing preloader before the mount is taken over as it is.
+  const run = runOf(kept);
+  let opening = false;
+  let openTimer = 0;
+  let goneTimer = 0;
   let busy: Busy = new Map();
   /** The cards that can wait on a load, by the action and value the panel gives them, each with the name it draws. */
   const plain = (list: readonly string[]): { id: string; name: string }[] => list.map((n) => ({ id: n, name: n }));
@@ -213,9 +238,13 @@ export function mountUi(host: UiHost): Ui {
     topper: plain(cat.toppers),
     base: plain(cat.bases),
   };
+  /** What the design holds for each part it keeps one choice of: a load of another value was let go by the scene. */
+  const held = (): BusyHeld => {
+    const d = store.get();
+    return { species: d.species, room: d.room, garland: d.garland, topper: d.topper, base: d.base };
+  };
   // The words the film puts on the selection tag in place of the ornament's own.
   let filmTag: string | null = null;
-  let percent = 0;
   let cause: Cause = 'edit';
   let turn = 0;
   // Move or Copy pressed on the tag: the next click on the tree moves that ornament there, or hangs one like it.
@@ -228,6 +257,10 @@ export function mountUi(host: UiHost): Ui {
   let family = familyOf(brush.design, cat);
   let drawn = '';
   let drawnStep = '';
+  /** What was last done on the picture since it took the focus: a key, a press of the pointer or a finger, or nothing yet. */
+  let treeInput: 'none' | 'keys' | 'pointer' = 'none';
+  /** Whether the picture had the keyboard's focus when the page's focus last moved. */
+  let treeHadFocus = false;
   /** Calls off the wait of the notice that stands now (src/ui/notice.ts). */
   let noticeOff: () => void = () => undefined;
   const noticeClock: NoticeClock = {
@@ -410,9 +443,16 @@ export function mountUi(host: UiHost): Ui {
       if (share === null) {
         el.removeAttribute('aria-busy');
         el.style.removeProperty('--load');
+        delete el.dataset.load;
+      } else if (share === 'unmeasured') {
+        // No width can say how far it is: the style sheet draws a piece that travels (src/ui/ui.css, --load-pass).
+        el.setAttribute('aria-busy', 'true');
+        el.style.removeProperty('--load');
+        el.dataset.load = 'unmeasured';
       } else {
         el.setAttribute('aria-busy', 'true');
         el.style.setProperty('--load', share.toFixed(3));
+        delete el.dataset.load;
       }
     }
   }
@@ -497,8 +537,12 @@ export function mountUi(host: UiHost): Ui {
     $('#zv').textContent = copy.bar.zoom(pow(2, v.closer * PINCH_DOUBLINGS));
     const hang = v.step === 'Ornaments' || armed !== null;
     const waits = armed?.kind === 'move' ? (coarse ? copy.added.moveArmedTouch : copy.added.moveArmed) : armed ? (coarse ? copy.added.copyArmedTouch : copy.added.copyArmed) : null;
-    $('#hint-t').textContent = waits ?? (hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate);
-    $('#hint .c').innerHTML = icon(hang ? 'click' : 'rotate');
+    // With the picture in the keyboard's focus the hint is the keys': what the arrows and Enter do now.
+    const keys = keysOn();
+    const byKeys = !keys ? null : armed?.kind === 'move' ? copy.added.keysHint.carry : hang ? copy.added.keysHint.hang : copy.added.keysHint.select;
+    $('#hint-t').textContent = byKeys ?? waits ?? (hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate);
+    $('#hint .c').innerHTML = icon(keys ? 'keys' : hang ? 'click' : 'rotate');
+    $('#hint').toggleAttribute('data-keys', keys);
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     placeHint();
@@ -545,6 +589,7 @@ export function mountUi(host: UiHost): Ui {
 
   /** A click or a tap on the picture of the tree. Every change it makes is one undo step. */
   function onTree(x: number, y: number): void {
+    treeInput = 'pointer';
     if (!clear()) return;
     const view = host.view();
     const at = host.pick?.(x, y) ?? null;
@@ -663,6 +708,29 @@ export function mountUi(host: UiHost): Ui {
     drawBars();
     speak(copy.added.keys.putBack);
   }
+  /**
+   * Whether the hint is the keys' now: the picture has the focus and the last thing done on it was a key, or nothing
+   * has been done on it yet and the browser draws its focus as one that came by the keyboard. A click on the picture
+   * gives it the focus too, and then the hint stays the pointer's until a key is pressed.
+   */
+  function keysOn(): boolean {
+    if (treeInput === 'pointer' || host.treeFocused?.() !== true) return false;
+    if (treeInput === 'keys') return true;
+    try {
+      return document.activeElement?.matches(':focus-visible') === true;
+    } catch {
+      return false;
+    }
+  }
+  // The picture stands outside the interface, so its focus is heard on the page: the hint is drawn again when the
+  // focus comes to the picture and when it leaves.
+  const onAnyFocus = (): void => {
+    const on = host.treeFocused?.() === true;
+    if (on === treeHadFocus) return;
+    treeHadFocus = on;
+    treeInput = 'none';
+    drawBars();
+  };
   // The keyboard is never held on the tree: Tab is not one of its keys. A carry that the focus walks away from is
   // put back, so nothing is left half moved while the visitor is somewhere else.
   const onFocusIn = (): void => putBack();
@@ -673,6 +741,9 @@ export function mountUi(host: UiHost): Ui {
   /** How far the tree turns when the marker is at the edge of the near side and is asked to go on, in degrees. */
   const KEY_TURN = 30;
   function onTreeKey(key: string, shift: boolean): boolean {
+    // A key on the picture: from here the hint is the keys', also where the focus came by a click.
+    treeInput = 'keys';
+    if (!$('#hint').hasAttribute('data-keys')) drawBars();
     if (!clear() || !host.place) return false;
     const k = copy.added.keys;
     const way = shift ? undefined : WAYS[key];
@@ -1304,6 +1375,9 @@ export function mountUi(host: UiHost): Ui {
         if (armed && keyAt !== null) {
           keyAt = armed.from;
           host.focusTree?.();
+          // Move was pressed by keys: the hint on the tree is the keys' from the first moment.
+          treeInput = 'keys';
+          drawBars();
           speak(copy.added.keys.carrying);
         }
         break;
@@ -1456,7 +1530,7 @@ export function mountUi(host: UiHost): Ui {
       setLayout();
       if (loading) {
         buildStrand($('#strand'), layout);
-        showProgress(app, percent);
+        run.draw();
       }
       drawn = '';
       drawView(true);
@@ -1464,6 +1538,8 @@ export function mountUi(host: UiHost): Ui {
   };
   app.addEventListener('click', onClick);
   app.addEventListener('focusin', onFocusIn);
+  document.addEventListener('focusin', onAnyFocus);
+  document.addEventListener('focusout', onAnyFocus);
   app.addEventListener('pointerdown', onPressIn);
   app.addEventListener('pointerdown', onGrabDown);
   app.addEventListener('pointermove', onGrabMove);
@@ -1492,24 +1568,41 @@ export function mountUi(host: UiHost): Ui {
     app.style.height = `${host.film.height}px`;
   } else {
     buildStrand($('#strand'), layout);
-    showProgress(app, 0);
+    run.bind($('#loader'));
   }
   void panel;
 
   return {
     root: app,
-    progress(p) {
-      percent = p;
-      showProgress(app, p);
+    reach(step, ok = true) {
+      if (!ok) return run.fail(step);
+      // Nothing is mounted before the script is in: a page that made its own preloader here counts that step now.
+      if (step !== 'script') run.reach('script');
+      run.reach(step);
     },
-    open() {
-      if (!loading) return;
-      loading = false;
-      const loader = $('#loader');
-      loader.style.display = 'grid';
-      drawView(true);
-      loader.classList.add('out');
-      window.setTimeout(() => loader.remove(), 950);
+    progress(p) {
+      run.hold(p);
+    },
+    open(rest = 0) {
+      if (!loading || opening) return;
+      opening = true;
+      const fade = (): void => {
+        loading = false;
+        const loader = $('#loader');
+        loader.style.display = 'grid';
+        drawView(true);
+        loader.classList.add('out');
+        goneTimer = window.setTimeout(() => {
+          loader.remove();
+          // The room's light did not come: the page is open, and the visitor is told once the preloader has gone.
+          if (run.failed() === 'light') say(copy.loader.lightFailed);
+        }, 950);
+      };
+      // The opening waits for the travel: the last bulb is lit before the preloader goes.
+      run.settled(() => {
+        if (rest > 0) openTimer = window.setTimeout(fade, rest);
+        else fade();
+      });
     },
     frame() {
       if (!loading) drawView();
@@ -1526,13 +1619,17 @@ export function mountUi(host: UiHost): Ui {
       markBusy();
       // Said once at the start and once at the end, by the card's name from the lists: the card may be on a step
       // that is not open (a theme starts the load of a tree; the visitor walks on while a room loads).
-      const said = busySaid(before, share);
+      // An end is said only if the design still holds the card: the scene ends a load it let go the same way.
+      const said = busySaid(before, share, busyStill(held(), action, value));
       const name = said ? busyName(busyNames, action, value) : '';
       if (said && name) $('#say').textContent = said === 'start' ? copy.added.cardLoading(name) : copy.added.cardReady(name);
     },
     key: onTreeKey,
     click: onTree,
     grab(x, y) {
+      // A press of the pointer or a finger on the picture: the hint is the pointer's again.
+      treeInput = 'pointer';
+      if ($('#hint').hasAttribute('data-keys')) drawBars();
       if (!clear()) return false;
       const at = host.pick?.(x, y) ?? null;
       if (at === null || !store.get().ornaments.some((o) => o.at === at)) return false;
@@ -1569,10 +1666,15 @@ export function mountUi(host: UiHost): Ui {
     },
     dispose() {
       noticeOff();
+      run.stop();
+      window.clearTimeout(openTimer);
+      window.clearTimeout(goneTimer);
       for (const t of capTimers) window.clearTimeout(t);
       stop();
       app.removeEventListener('click', onClick);
       app.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusin', onAnyFocus);
+      document.removeEventListener('focusout', onAnyFocus);
       app.removeEventListener('pointerdown', onPressIn);
       app.removeEventListener('pointerdown', onGrabDown);
       app.removeEventListener('pointermove', onGrabMove);
