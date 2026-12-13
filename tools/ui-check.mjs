@@ -16,6 +16,7 @@ const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: 
 // levels.stepDownBelowFps, then quick ones), which shows the step down in a visit; every line of it says "fed" and
 // prints the real rate beside. The scene's code, the rule and the page's meter are as built in both. Read from the
 // page: the level the scene reports and the size the picture is drawn at. `--level real` or `--level fed` runs one.
+// `--level start` runs neither: it reads that a page opened at a level hands that level to its scene (levelStart).
 // node tools/ui-check.mjs --labels runs only this. No name is cut: at each of the five sizes, on every step, every
 // piece of text in the panel (or the sheet) and in the bars lies inside its own box, across and down.
 const SIZES = { desktop: [1920, 1080], laptop: [1440, 900], 'tablet-landscape': [1194, 834], 'tablet-portrait': [834, 1194], phone: [390, 844] };
@@ -62,6 +63,35 @@ async function labels() {
     check('the page of the label check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } finally {
     await cap.close();
+  }
+}
+
+// node tools/ui-check.mjs --level start: the level a page starts at is the scene's own from its first frame. The page is
+// opened once for each level, by the page's word for it in the address (level=high, medium, low), at the laptop's
+// 1440 by 900 drawn at a quarter of a real pixel to a CSS pixel. The page must say that level and the detail it asks,
+// and the tree must have been told that detail. A page whose scene is never told the level it starts at says high.
+async function levelStart() {
+  const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
+  const share = (l) => Math.min(1, levels[l].maxTriangles / levels.high.maxTriangles);
+  for (const level of ['high', 'medium', 'low']) {
+    const name = `a page opened with level=${level} hands that level to the scene before its first frames`;
+    let cap = null;
+    try {
+      cap = await openCapture({ query: `scene=blockout&level=${level}`, viewport: { width: 1440, height: 900 }, mode: 'live', ratio: 0.25 });
+      await loaderGone(cap.page);
+      const got = await cap.page.evaluate(() => {
+        const info = window.__CTB.info();
+        return { level: info.level, detail: info.levelAsk?.detail ?? null, tree: info.treeDetail ?? null };
+      });
+      const want = share(level);
+      const ok = got.level === level && got.detail !== null && Math.abs(got.detail - want) < 1e-9 && got.tree !== null && Math.abs(got.tree - want) < 1e-9;
+      check(name, ok, `the page says ${got.level}, asks a detail of ${got.detail === null ? 'nothing' : got.detail.toFixed(3)} and told the tree ${got.tree === null ? 'nothing' : got.tree.toFixed(3)}; ${level} asks ${want.toFixed(3)} (${levels[level].maxTriangles} of ${levels.high.maxTriangles} triangles)`);
+      check(`the page opened with level=${level} raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    } catch (err) {
+      check(name, false, String(err).split('\n')[0]);
+    } finally {
+      await cap?.close();
+    }
   }
 }
 
@@ -2685,6 +2715,10 @@ if (process.argv.includes('--press')) {
 }
 if (process.argv.includes('--handoff')) {
   await handoffSeen();
+  finish();
+}
+if (process.argv.includes('--level') && process.argv.includes('start')) {
+  await levelStart();
   finish();
 }
 if (process.argv.includes('--level')) {

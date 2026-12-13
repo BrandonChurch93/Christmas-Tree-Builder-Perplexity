@@ -115,6 +115,9 @@ function start(): void {
   // Every page that takes frames waits for the typefaces before its first one (the capture tools await
   // window.__CTB.ready), so letters drawn on a canvas, like the film's end title, are never in a fallback face.
   api.ready = Promise.all([api.ready, fontsReady()]).then(() => undefined);
+  // The level the live page starts at is the scene's from its first frame: the scene itself starts at high, and the
+  // meter below hands on only a later step down. Without this a page that starts lower keeps the tree's full detail.
+  if (mode === 'live') api.setLevel(level);
 
   if (mode === 'capture') {
     const f = params.get('format');
