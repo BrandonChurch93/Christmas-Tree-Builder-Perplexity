@@ -117,9 +117,10 @@ export const lookSettings = {
        * How much closer the hand winds where the tree is narrow. 0: the turns stand evenly apart up the outline,
        * so the bulbs share the surface and most of them hang low. 1: every height carries the same length of
        * wire, so the three thirds of the crown carry the same number of bulbs. The winding stays as long as it was,
-       * so it makes more turns.
+       * so it makes more turns. With riseTo below it, 1 lays 400 bulbs on the 7.5 ft fir by thirds of the crown
+       * about as its surface is shared; 2 knotted them under the leader.
        */
-      rise: 2,
+      rise: 1,
       /** The winding stops getting closer, little by little, where the tree is about this share of its widest. */
       riseTo: 0.4,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
