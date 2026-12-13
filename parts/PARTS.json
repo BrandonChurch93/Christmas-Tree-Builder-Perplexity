@@ -225,7 +225,7 @@
     "src/world/lights/strand.ts",
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "948c638195f459c1982631f1fb625b4ad655e6177fbe56a26d41f58a9054d3cf",
+   "standInHash": "ab7f54717e051a4662ba1687f6747631ee66337c53ae611262ede1cc4bb05c54",
    "note": "One small unlit shape a bulb on a path wound round the outline."
   },
   {
@@ -237,7 +237,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "c1df7ba51cf4ebd810d03d72fbc7c744a400678eaa761ff3e2f00eb55871405b",
+   "standInHash": "c95ad82e49b7b17c7197d1ebb969c568c01d761d77dead8c01c31619f6363c97",
    "note": "Not drawn: the path exists, the wire does not."
   },
   {
@@ -593,7 +593,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "c1df7ba51cf4ebd810d03d72fbc7c744a400678eaa761ff3e2f00eb55871405b"
+   "standInHash": "c95ad82e49b7b17c7197d1ebb969c568c01d761d77dead8c01c31619f6363c97"
   },
   {
    "id": "design-teardrop",

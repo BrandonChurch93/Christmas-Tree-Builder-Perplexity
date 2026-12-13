@@ -334,10 +334,13 @@ const FARTHER: readonly number[] = [0.012, 0.018, 0.025, 0.033, 0.042];
 function settle(tree: GrownTree, at: [number, number, number], home: readonly [number, number, number]): void {
   const L = lookSettings.lights.lay;
   const good = (): boolean => hasAir(tree, at[0], at[1], at[2], L.bulb) && exact.hypot(at[0], at[2]) <= Math.max(NEAREST_TRUNK, tipsAt(tree, at[0], at[1], at[2]) - L.hang.inside) + 1e-6;
+  // The tips end at unlike places from one side and height to the next, so a bulb moved clear of the wood may be
+  // pulled far in at its new place: a settled bulb is one that is still near its point of the wire as well.
+  const near = (): boolean => exact.hypot(at[0] - home[0], at[1] - home[1], at[2] - home[2]) <= L.leash + L.bulb + L.apart;
   for (let pass = 0; pass < 4; pass += 1) {
     clearOfWood(tree, at, home);
     insideTips(tree, at, L.hang.inside);
-    if (good()) return;
+    if (good() && near()) return;
   }
   // Toward the trunk from its point of the wire, a little at a time, until it is free.
   const r = exact.hypot(home[0], home[2]) || 1;
