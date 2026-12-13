@@ -505,10 +505,15 @@ export const roomSettings = {
        * colour's mean in linear light and the roughness's mean, both over the part of each plank a board is cut
        * from, so a board keeps the floor's brown and its shine and the material moves them about that. light, hue,
        * relief, shine: as for the stone; light is 1, all of the material's own light and dark. tone: how far one
-       * board's own tone stands from the next's (0.3: from 0.85 to 1.15 of the floor's brown). */
+       * board's own tone stands from the next's (0.3: from 0.85 to 1.15 of the floor's brown). seam: the seam
+       * between two boards under the material, set beside the approved room's, where a seam is a fine line about
+       * half as light as the wood beside it (read at the corner lens: 0.46 to 0.6 of its surround at its darkest,
+       * where the rule's seam stood at 0.1 to 0.4). from: where it starts, as a share of the way from a board's
+       * middle to its edge (0.97: the last 2 mm each side, where the rule's took 3.25). dark: how much darker its
+       * middle is. dull: how much less it shines. The boards drawn by rule keep their own seam. */
       boardsMap: {
         files: 0 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
-        relief: 1, shine: 4, tone: 0.3,
+        relief: 1, shine: 4, tone: 0.3, seam: { from: 0.97, dark: 0.45, dull: 0.5 },
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before

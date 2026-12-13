@@ -142,6 +142,9 @@ uniform vec4 uStoneLook, uStoneMean;
 // says where they end.
 uniform sampler2D uBoardsColour, uBoardsForm;
 uniform float uBoardsOn, uBoardsCut, uBoardsEnds;
+// The seam between two boards under the material: where it starts, as a share of the way from a board's middle to
+// its edge; how much darker its middle is; how much less it shines.
+uniform vec3 uBoardsSeam;
 uniform vec4 uBoardsLay;
 uniform vec4 uBoardsLook, uBoardsMean;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
@@ -241,17 +244,17 @@ void main() {
       vec3 seen = textureGrad(uBoardsColour, at, stepX, stepY).rgb / uBoardsMean.rgb;
       vec3 form = textureGrad(uBoardsForm, at, stepX, stepY).rgb;
       float light = dot(seen * uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722));
-      float seam = max(smoothstep(0.95, 0.995, gx), uBoardsEnds * smoothstep(0.996, 0.9995, abs(fract(along / 1.4) - 0.5) * 2.0));
+      float seam = max(smoothstep(uBoardsSeam.x, 0.998, gx), uBoardsEnds * smoothstep(0.996, 0.9995, abs(fract(along / 1.4) - 0.5) * 2.0));
       // A place's hue leaves the mean's by no more than twice either way: the material's weakest colour is near
       // nothing in the mean, and a pale chip in it would else come out as a bright speck of that colour.
       vec3 hued = light * clamp(seen / max(light, 0.001), 0.5, 2.0);
-      albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0 + piece)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), hued, uBoardsLook.y), uBoardsLook.x) * (1.0 - 0.75 * seam);
+      albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0 + piece)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), hued, uBoardsLook.y), uBoardsLook.x) * (1.0 - uBoardsSeam.y * seam);
       vec2 turn = form.xy * 2.0 - 1.0;
       n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
       float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
-      gloss = uGloss * (1.0 - seam) * 0.95 * smoothness;
+      gloss = uGloss * (1.0 - uBoardsSeam.z * seam) * 0.95 * smoothness;
       power = uFloorPower;
-      sheen = (1.0 - seam) * 0.85 * smoothness;
+      sheen = (1.0 - uBoardsSeam.z * seam) * 0.85 * smoothness;
     } else {
     float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
     float tone = h21(vec2(bi, floor(along / 1.4)));
@@ -1297,6 +1300,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
     uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on, uBoardsCut: { value: set.surfaces.boardsMap.cut },
     uBoardsEnds: { value: set.surfaces.boardsMap.ends },
+    uBoardsSeam: { value: new THREE.Vector3(set.surfaces.boardsMap.seam.from, set.surfaces.boardsMap.seam.dark, set.surfaces.boardsMap.seam.dull) },
     uBoardsLay: { value: new THREE.Vector4(set.surfaces.boardsMap.planks, set.surfaces.boardsMap.across, set.surfaces.boardsMap.tone, set.surfaces.boardsMap.first) },
     uBoardsLook: { value: new THREE.Vector4(set.surfaces.boardsMap.light, set.surfaces.boardsMap.hue, set.surfaces.boardsMap.relief, set.surfaces.boardsMap.shine) },
     uBoardsMean: { value: new THREE.Vector4(...set.surfaces.boardsMap.mean, set.surfaces.boardsMap.rough) },
