@@ -464,6 +464,145 @@ if (process.argv.includes('--halo')) {
   process.exit(0);
 }
 
+// --lay tells how the points of light of a picture are shared between bare, half hidden and deep, by their size
+// and strength: npm run look:sides -- --lay --files a.png,b.jpg@1280:170:760:1060
+// (a file may name a cut as x:y:width:height after an @). All lengths are thousandths of the picture's height, so
+// pictures of different sizes can be read beside each other.
+// The luma is smoothed over a square of 5 thousandths. A point is a place where the smoothed luma is over 140, red
+// is not under blue, and nothing within 7 thousandths is brighter. Its strength is the smoothed luma there. Its
+// core is the group of pixels brighter than 245 (unsmoothed, touching by a side) that lies within 2 thousandths of
+// it, and the core's width is that of a round place of the same area; two points on one core count once.
+// Bare: a core 4 thousandths wide or wider (the glass is seen whole and clips). Half hidden: a narrower core, or
+// no core and a strength of 200 or over (the glass is seen in part). Deep: no core and a strength under 200 (only
+// the needles it lights are seen). Told: the count and share of each sort, the middle strength and middle core
+// of each, the shares in the upper, middle and lower third of the points' height, and the widths of all cores at
+// one in ten, in the middle and at nine in ten.
+if (process.argv.includes('--lay')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const told of files) {
+      const [name, cutText] = told.split('@');
+      const file = resolve(root, name);
+      if (!existsSync(file)) { console.log(`lay ${name}: no picture there`); continue; }
+      const cut = cutText ? cutText.split(':').map(Number) : null;
+      const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+      const r = await page.evaluate(async ({ src, cut }) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, -x, -y);
+        const d = g.getImageData(0, 0, w, h).data;
+        const luma = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i += 1) luma[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+        const unit = h / 1000;
+        // Smoothed over a square of 5 thousandths, by sums of rows then of columns.
+        const half = Math.max(1, Math.round(2.5 * unit));
+        const rows = new Float32Array(w * h);
+        const soft = new Float32Array(w * h);
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          let t = 0, n = 0;
+          for (let k = Math.max(0, xx - half); k <= Math.min(w - 1, xx + half); k += 1) { t += luma[yy * w + k]; n += 1; }
+          rows[yy * w + xx] = t / n;
+        }
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          let t = 0, n = 0;
+          for (let k = Math.max(0, yy - half); k <= Math.min(h - 1, yy + half); k += 1) { t += rows[k * w + xx]; n += 1; }
+          soft[yy * w + xx] = t / n;
+        }
+        // The cores: groups brighter than 245, each with its area.
+        const group = new Int32Array(w * h);
+        const areas = [0];
+        const stack = [];
+        for (let i = 0; i < w * h; i += 1) {
+          if (luma[i] <= 245 || d[i * 4] < d[i * 4 + 2] || group[i] !== 0) continue;
+          const id = areas.length;
+          let n = 0;
+          group[i] = id;
+          stack.push(i);
+          while (stack.length) {
+            const k = stack.pop();
+            const kx = k % w, ky = (k - kx) / w;
+            n += 1;
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = kx + dx, ny = ky + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const q = ny * w + nx;
+              if (group[q] === 0 && luma[q] > 245 && d[q * 4] >= d[q * 4 + 2]) { group[q] = id; stack.push(q); }
+            }
+          }
+          areas.push(n);
+        }
+        // The points: the brightest smoothed place within 7 thousandths.
+        const reach = Math.max(2, Math.round(7 * unit));
+        const near = Math.max(1, Math.round(2 * unit));
+        const points = [];
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          const i = yy * w + xx;
+          const v = soft[i];
+          if (v <= 140 || d[i * 4] < d[i * 4 + 2]) continue;
+          let most = true;
+          for (let dy = -reach; dy <= reach && most; dy += 1) for (let dx = -reach; dx <= reach; dx += 1) {
+            if (dx * dx + dy * dy > reach * reach || (dx === 0 && dy === 0)) continue;
+            const nx = xx + dx, ny = yy + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            const q = ny * w + nx;
+            if (soft[q] > v || (soft[q] === v && q < i)) { most = false; break; }
+          }
+          if (!most) continue;
+          let core = 0;
+          for (let dy = -near; dy <= near; dy += 1) for (let dx = -near; dx <= near; dx += 1) {
+            const nx = xx + dx, ny = yy + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            const id = group[ny * w + nx];
+            if (id !== 0 && (core === 0 || areas[id] > areas[core])) core = id;
+          }
+          points.push({ y: yy, strength: v, core });
+        }
+        // Two points on one core count once: the stronger stays.
+        points.sort((a, b) => b.strength - a.strength);
+        const taken = new Set();
+        const kept = [];
+        for (const p of points) {
+          if (p.core !== 0) { if (taken.has(p.core)) continue; taken.add(p.core); }
+          kept.push({ y: p.y, strength: p.strength, wide: p.core === 0 ? 0 : (2 * Math.sqrt(areas[p.core] / Math.PI)) / unit });
+        }
+        const top = Math.min(...kept.map((p) => p.y));
+        const foot = Math.max(...kept.map((p) => p.y));
+        const middle = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1] : 0);
+        const sorts = [[], [], []];
+        for (const p of kept) sorts[p.wide >= 4 ? 0 : p.wide > 0 || p.strength >= 200 ? 1 : 2].push(p);
+        const cores = kept.filter((p) => p.wide > 0).map((p) => p.wide).sort((a, b) => a - b);
+        return {
+          w, h, count: kept.length,
+          sorts: sorts.map((list) => ({
+            count: list.length,
+            strength: middle(list.map((p) => p.strength)),
+            wide: middle(list.filter((p) => p.wide > 0).map((p) => p.wide)),
+            thirds: [0, 1, 2].map((t) => list.filter((p) => Math.min(2, Math.floor(((p.y - top) / Math.max(1, foot - top)) * 3)) === t).length),
+          })),
+          cores: [0.1, 0.5, 0.9].map((share) => (cores.length ? cores[Math.min(cores.length - 1, Math.floor(cores.length * share))] : 0)),
+        };
+      }, { src, cut });
+      console.log(`lay ${told}, ${r.w} by ${r.h} px: ${r.count} points; cores (brighter than 245) ${r.cores.map((v) => v.toFixed(1)).join(' / ')} thousandths of the height wide at one in ten, in the middle, at nine in ten`);
+      ['bare', 'half hidden', 'deep'].forEach((word, k) => {
+        const s = r.sorts[k];
+        console.log(`  ${word}: ${s.count} (${(s.count / Math.max(1, r.count)).toFixed(2)}); strength in the middle ${s.strength.toFixed(0)}${s.wide > 0 ? `, core in the middle ${s.wide.toFixed(1)}` : ''}; upper, middle and lower third of the points' height ${s.thirds.join(' / ')}`);
+      });
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
 // --outline tells the outline of a tree in a picture by height, so that pictures of different sizes and rooms can
 // be read beside each other: npm run look:sides -- --outline --files a.png,b.jpg@1280:170:760:1060#room
 // (a file may name a cut as x:y:width:height after an @, and the word room after a #).
