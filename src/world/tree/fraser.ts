@@ -758,6 +758,21 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
 }
 
 /**
+ * Greens of a room from the fir's own shoot (a bough on a mantel, a garland of fir): every shoot of the list is one
+ * shoot alone with the tree's own needles, stem, far card and rule of light, so that a room has one foliage.
+ * `shoots` is a plain list (TWIG_FLOATS a shoot: its foot, its way at unit length, its length in metres) in the
+ * tree's own frame, and the mesh goes where the tree's meshes go: `light` holds its lamps in that frame. The shoots
+ * shade nothing of each other. `pool` is the strand's bulbs where they should light the greens (poolOf of the
+ * tree); left out, no bulb does. The models and the far card's pictures are the tree's own (the look settings'
+ * model seed), so the pictures are worked out once for both. With the Fraser fir switched off it hands nothing,
+ * and the room keeps its stand-in.
+ */
+export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool()): FraserTwigs | null {
+  if (!lookSettings.fraser.real) return null;
+  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool);
+}
+
+/**
  * Which drawn twigs stand at the tip of a limb, and so carry buds: a grown twig with no other grown twig starting
  * a little farther out from the trunk close by. The sprays added beside it carry none.
  */
