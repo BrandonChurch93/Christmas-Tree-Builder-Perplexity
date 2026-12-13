@@ -457,9 +457,20 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     const edge = within(line);
     return line - y <= L.plate ? edge - inset * held : Math.max(lerp(within(y), lerp(edge, within(y), L.own) - L.back, held), edge * 0.4);
   };
+  // A limb tilted down falls only as far as leaves all of it over the crown's lower edge: it stays one straight
+  // fall to its tip and does not run level along the edge. The share of the tilt it keeps:
+  const fallOf = (tilt: number): number => {
+    let share = 1;
+    if (tilt >= 0 || lowY === -Infinity) return share;
+    for (let i = 1; i <= 8; i += 1) {
+      const y = at(i / 8)[1];
+      if (y > lowY) share = Math.min(share, (y - lowY) / ((-tilt * i) / 8));
+    }
+    return share;
+  };
   if (layered) {
     const end = at(1);
-    const ends = tilt < 0 ? Math.min(end[1], Math.max(end[1] + tilt, lowY)) : end[1] + tilt;
+    const ends = tilt < 0 ? Math.min(end[1], Math.max(end[1] + tilt * fallOf(tilt), lowY)) : end[1] + tilt;
     // A limb counts by its foot where that is the lower end: a limb that leaves the trunk under the tiers is left
     // whole as it was, so the crown under them is not moved.
     const whole = wholeAt(Math.min(ends, at(0)[1]));
@@ -562,10 +573,11 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
   const tip = at(1);
   const room = within && forks.drawIn && tilt > 0 ? lerp(1, Math.min(1, within(tip[1] + tilt) / Math.max(within(tip[1]), 1e-6)), forks.drawIn) : 1;
   const foot = at(0);
+  const fall = fallOf(tilt);
   const on = (w: number): Vec => {
     const p = at(w);
     // No limb is tilted below the crown's lower edge.
-    const y = tilt < 0 ? Math.min(p[1], Math.max(p[1] + tilt * w, lowY)) : p[1] + tilt * w;
+    const y = tilt < 0 ? Math.min(p[1], Math.max(p[1] + tilt * w * fall, lowY)) : p[1] + tilt * w;
     // A rising limb on a tier's line climbs early and lies along the line to its tip.
     const rise = tip[1] + tilt - foot[1];
     return [p[0] * room * short, level > 0 && rise > 0 ? lerp(y, foot[1] + rise * (1 - (1 - w) * (1 - w)), level) : y, p[2] * room * short];
