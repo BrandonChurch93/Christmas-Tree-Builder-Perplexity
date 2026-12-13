@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
-import { airToWood } from '../src/world/lights/lay';
+import { airToWood, tipsAt } from '../src/world/lights/lay';
 import { BULB_FLOATS, WIRE_FLOATS, strandIsReal, windStrand, type Strand } from '../src/world/lights/strand';
 import { growTree, reachAt } from '../src/world/tree/grow';
 
@@ -101,9 +101,11 @@ describe('the wire laid on the real twigs', () => {
         expect(mark(windStrand(tree, count, SEED))).toBe(mark(strand));
         expect(mark(windStrand(tree, count, SEED + 1))).not.toBe(mark(strand));
         // The winding the hand follows is the stand-in's rule carried on a little way up the shoots round the leader,
-        // so it has more turns, and the wire has as many points.
+        // so it has more turns, and the wire has as many points. The ceiling moved with the lay: it was 1.25 times
+        // the stand-in's turns until the winding grew closer toward the top (lay.rise), which gives 1.478 to 1.484
+        // times at 6 ft and 1.537 to 1.544 times at 7.5 ft. It is a fence against a winding that runs away.
         expect(strand.turns).toBeGreaterThan(wound.turns);
-        expect(strand.turns).toBeLessThan(wound.turns * 1.25);
+        expect(strand.turns).toBeLessThan(wound.turns * 1.6);
         expect(strand.wirePoints).toBe(wound.wirePoints);
         // The wire runs along the limbs, in toward the trunk and out again, so it is far longer than the even
         // winding round the outside: 2.1 to 2.8 times it on these two trees. Bounds moved with the lay: the first
@@ -124,7 +126,9 @@ describe('the wire laid on the real twigs', () => {
         for (let i = 1; i < strand.wirePoints; i += 1) {
           const o = i * WIRE_FLOATS;
           const piece = Math.hypot(strand.wire[o]! - strand.wire[o - 3]!, strand.wire[o + 1]! - strand.wire[o - 2]!, strand.wire[o + 2]! - strand.wire[o - 1]!);
-          const depth = reachAt(tree, (strand.wire[o + 1]! + strand.wire[o - 2]!) / 2) - Math.hypot((strand.wire[o]! + strand.wire[o - 3]!) / 2, (strand.wire[o + 2]! + strand.wire[o - 1]!) / 2);
+          // The tips are the fir's real tips at the piece's own place (lay.tips), no longer the smooth outline.
+          const mid = [(strand.wire[o]! + strand.wire[o - 3]!) / 2, (strand.wire[o + 1]! + strand.wire[o - 2]!) / 2, (strand.wire[o + 2]! + strand.wire[o - 1]!) / 2] as const;
+          const depth = tipsAt(tree, mid[0], mid[1], mid[2]) - Math.hypot(mid[0], mid[2]);
           along[i] = along[i - 1]! + piece;
           counted[i] = counted[i - 1]! + piece * Math.min(1, Math.max(L.spread.deep, 1 - (depth - L.spread.shell) / L.spread.fade));
         }
@@ -164,8 +168,10 @@ describe('the wire laid on the real twigs', () => {
           expect(airToWood(tree, x, y, z), `${count} bulbs, bulb ${b}`).toBeGreaterThan(L.bulb - 2e-5);
           // On a branch: no bulb hangs in the air farther than 5 cm from wood.
           expect(airToWood(tree, x, y, z), `${count} bulbs, bulb ${b}`).toBeLessThan(0.05);
-          // Inside the tips.
-          expect(Math.hypot(x, z), `${count} bulbs, bulb ${b}`).toBeLessThan(reachAt(tree, y));
+          // Inside the tips: the fir's real tips at the bulb's own place (lay.tips), which are never short of the
+          // smooth outline. Until the lay measured against them this line read the smooth outline.
+          expect(Math.hypot(x, z), `${count} bulbs, bulb ${b}`).toBeLessThan(tipsAt(tree, x, y, z));
+          expect(tipsAt(tree, x, y, z)).toBeGreaterThanOrEqual(reachAt(tree, y));
           // Near the point of the wire it sits on, which its fourth number names.
           const at = s.bulbs[o + 3]! * s.length;
           let i = 0;

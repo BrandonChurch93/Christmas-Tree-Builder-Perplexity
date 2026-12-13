@@ -23,20 +23,28 @@ function toSegment(p: number[], a: number[], b: number[]): number {
   return Math.hypot(ap[0]! - ab[0]! * t, ap[1]! - ab[1]! * t, ap[2]! - ab[2]! * t);
 }
 
-/** The farthest any hang point is from the nearest drawn twig and from the nearest limb, in metres. */
-function hangGaps(tree: GrownTree): { twig: number; limb: number } {
+/**
+ * The farthest any hang point is from the nearest drawn twig and from the nearest limb, in metres, and the most any
+ * hang point stands farther from wood than the twig it hangs under is long.
+ */
+function hangGaps(tree: GrownTree): { twig: number; limb: number; past: number } {
   const twigs = drawnTwigs(tree);
   let worstTwig = 0;
   let worstLimb = 0;
+  let worstPast = -Infinity;
   for (let h = 0; h < tree.hangCount; h += 1) {
     const p = Array.from(tree.hangs.subarray(h * HANG_FLOATS, h * HANG_FLOATS + 3));
     let nearTwig = Infinity;
+    let under = 0;
     for (let i = 0; i < twigs.length; i += TWIG_FLOATS) {
       const a = [twigs[i]!, twigs[i + 1]!, twigs[i + 2]!];
       if (Math.abs(a[1]! - p[1]!) > 0.3) continue;
       const l = twigs[i + 6]!;
       const d = toSegment(p, a, [a[0]! + twigs[i + 3]! * l, a[1]! + twigs[i + 4]! * l, a[2]! + twigs[i + 5]! * l]);
-      if (d < nearTwig) nearTwig = d;
+      if (d < nearTwig) {
+        nearTwig = d;
+        under = l;
+      }
     }
     let nearLimb = Infinity;
     for (let i = 0; i < tree.limbCount * LIMB_FLOATS; i += LIMB_FLOATS) {
@@ -45,8 +53,9 @@ function hangGaps(tree: GrownTree): { twig: number; limb: number } {
     }
     worstTwig = Math.max(worstTwig, nearTwig);
     worstLimb = Math.max(worstLimb, nearLimb);
+    worstPast = Math.max(worstPast, nearLimb - under);
   }
-  return { twig: worstTwig, limb: worstLimb };
+  return { twig: worstTwig, limb: worstLimb, past: worstPast };
 }
 
 describe('the growth of the trees behind the look switch', () => {
@@ -77,10 +86,11 @@ describe('the growth of the trees behind the look switch', () => {
       expect(tree.lowest).toBe(today.lowest);
       // No fewer places to hang things than today.
       expect(tree.hangCount).toBeGreaterThanOrEqual(today.hangCount);
-      // A hang point is where the hook closes under its branch or under the middle of a twig: within two and a half
-      // centimetres of a drawn twig, and no farther from a limb than half a twig and the drop of the hook.
+      // A hang point is where the hook closes under its branch or under a twig, out to the twig's outer end: within
+      // two and a half centimetres of a drawn twig, and no farther from wood than the twig it hangs under is long
+      // and the drop of the hook (12 mm).
       const gaps = hangGaps(tree);
-      expect(gaps.limb).toBeLessThan(0.075);
+      expect(gaps.past).toBeLessThan(0.012);
       expect(gaps.twig).toBeLessThan(0.025);
     }
   });
