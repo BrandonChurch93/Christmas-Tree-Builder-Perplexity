@@ -19,6 +19,9 @@ export function tileName(row, bytes) {
   return `${words}.${hash8(bytes)}.webp`;
 }
 
+/** The name of a look's picture on its tile of the Themes step: `look`, the look's id, eight hex of its bytes' hash, .webp. */
+export const lookName = (look, bytes) => `look-${slug(look)}.${hash8(bytes)}.webp`;
+
 /** The width and height a WebP file names in its own head, or null when the bytes are no WebP file. */
 export function webpSize(bytes) {
   if (bytes.length < 30 || bytes.toString('latin1', 0, 4) !== 'RIFF' || bytes.toString('latin1', 8, 12) !== 'WEBP') return null;
@@ -35,9 +38,10 @@ export function webpSize(bytes) {
 /**
  * Sets a list beside a folder. Every row's file is there, is named as the page accepts, carries the hash and the
  * size the row says, and is a square WebP of the row's side; no row stands twice; nothing else lies in the folder.
+ * `looks`: the looks' pictures (LOOK_TILES), held to the same but for the shape: the width and the height the row says.
  * A folder that does not exist holds no file. Returns the faults in words, and what was counted.
  */
-export function checkList(rows, folder) {
+export function checkList(rows, folder, looks = []) {
   const faults = [];
   const there = existsSync(folder) ? readdirSync(folder).sort() : [];
   const keys = new Set();
@@ -60,6 +64,23 @@ export function checkList(rows, folder) {
     if (!size) faults.push(`${say}: ${r.file} is no WebP file`);
     else if (size.width !== r.px || size.height !== r.px) faults.push(`${say}: ${r.file} is ${size.width} by ${size.height}, the row says ${r.px} square`);
   }
+  const seen = new Set();
+  for (const r of looks) {
+    const say = `the look ${r.look}`;
+    if (seen.has(r.look)) faults.push(`${say}: the row stands twice`);
+    seen.add(r.look);
+    if (named.has(r.file)) faults.push(`${say}: its file ${r.file} is named by another row too`);
+    named.add(r.file);
+    if (!TILE_FILE.test(r.file)) { faults.push(`${say}: its file's name "${r.file}" is not as the page accepts`); continue; }
+    if (!there.includes(r.file)) { faults.push(`${say}: its file ${r.file} is not in the folder`); continue; }
+    const bytes = readFileSync(join(folder, r.file));
+    bytesInAll += bytes.length;
+    if (bytes.length !== r.bytes) faults.push(`${say}: ${r.file} is ${bytes.length} bytes, the row says ${r.bytes}`);
+    if (r.file !== lookName(r.look, bytes)) faults.push(`${say}: ${r.file} is not the name of its look and its bytes (${lookName(r.look, bytes)})`);
+    const size = webpSize(bytes);
+    if (!size) faults.push(`${say}: ${r.file} is no WebP file`);
+    else if (size.width !== r.width || size.height !== r.height) faults.push(`${say}: ${r.file} is ${size.width} by ${size.height}, the row says ${r.width} by ${r.height}`);
+  }
   for (const f of there) if (!named.has(f)) faults.push(`${f} lies in the folder and no row names it`);
-  return { faults, rows: rows.length, files: there.length, bytes: bytesInAll };
+  return { faults, rows: rows.length + looks.length, files: there.length, bytes: bytesInAll };
 }

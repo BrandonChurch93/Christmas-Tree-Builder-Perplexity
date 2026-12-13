@@ -6,7 +6,7 @@
 // holds back those out of view (loading="lazy"). It is not seen until its file stands whole, and a file that fails
 // is taken away again, so a slow or a broken fetch shows the drawn shape and never an empty tile (src/ui/ui.css,
 // img.pic; `watchPictures` below).
-import type { TileRow } from './tiles-list';
+import type { LookRow, TileRow } from './tiles-list';
 
 /** Where the files stand, from the page's own address (public/assets/tiles/). */
 export const TILE_FOLDER = './assets/tiles/';
@@ -50,6 +50,15 @@ export function tileRow(rows: readonly TileRow[], ask: TileAsk): TileRow | null 
 export function tilePicture(rows: readonly TileRow[], ask: TileAsk): string {
   const r = rows.length ? tileRow(rows, ask) : null;
   return r ? `<img class="pic" src="${TILE_FOLDER}${r.file}" alt="" width="${r.px}" height="${r.px}" loading="lazy" draggable="false">` : '';
+}
+
+/**
+ * The markup of the picture of a look on its tile of the Themes step: '' when the list names none for that look.
+ * It stands before the drawn tree in the markup and over it on the page, cut to the tile's shape by the style.
+ */
+export function lookPicture(rows: readonly LookRow[], look: string): string {
+  const r = rows.length ? rows.find((x) => x.look === look && TILE_FILE.test(x.file)) : undefined;
+  return r ? `<img class="pic" src="${TILE_FOLDER}${r.file}" alt="" width="${r.width}" height="${r.height}" loading="lazy" draggable="false">` : '';
 }
 
 /** The pictures of a part of the page, watched. */

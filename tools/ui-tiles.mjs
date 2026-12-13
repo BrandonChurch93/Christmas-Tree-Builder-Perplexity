@@ -32,10 +32,10 @@ const done = (part) => {
 };
 
 if (process.argv.includes('--list')) {
-  const rows = await withModules(async (load) => (await load('/src/ui/tiles-list.ts')).TILES);
-  const got = checkList(rows, FOLDER);
+  const { rows, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES }; });
+  const got = checkList(rows, FOLDER, looks);
   for (const f of got.faults) console.log(`fault: ${f}`);
-  console.log(`uitiles list: ${got.rows} rows, ${got.files} files in public/assets/tiles, ${got.bytes} bytes, ${got.faults.length} faults`);
+  console.log(`uitiles list: ${got.rows} rows (${looks.length} of them looks), ${got.files} files in public/assets/tiles, ${got.bytes} bytes, ${got.faults.length} faults`);
   process.exit(got.faults.length ? 1 : 0);
 }
 

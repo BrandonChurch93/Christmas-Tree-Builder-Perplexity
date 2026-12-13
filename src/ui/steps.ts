@@ -9,8 +9,8 @@ import { CANDLE, lightStops, stopOf } from './amount';
 import { bulbArt, strandArt, themeArt } from './art';
 import { baseArt, garlandArt, roomArt, snowArt, speciesArt, topperArt } from './choice-art';
 import { finishArt, ornamentArt } from './ornament-art';
-import { tilePicture } from './tiles';
-import { TILES, type TileRow } from './tiles-list';
+import { lookPicture, tilePicture } from './tiles';
+import { LOOK_TILES, TILES, type LookRow, type TileRow } from './tiles-list';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -148,7 +148,7 @@ export function nextLabel(step: string, cat: Catalogue): string {
  * The open step's markup. `pictures`: the pictures of the real ornaments that exist (src/ui/tiles-list.ts); with none
  * every tile and swatch of the Ornaments step is its drawn shape alone.
  */
-export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] = TILES): string {
+export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] = TILES, looks: readonly LookRow[] = LOOK_TILES): string {
   const { cat } = ctx;
   const d = s.design;
   const next = nextLabel(s.step, cat);
@@ -158,7 +158,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       const worn = themeOf(d, ctx);
       return (
         head(s.step, right, SURPRISE) +
-        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true, pic: themeArt(t) })).join('') + START_OVER_TILE, 'portrait looks', 2) + START_OVER_ROW, '', acts(SURPRISE.label, SURPRISE.a, next))
+        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true, pic: themeArt(t), over: lookPicture(looks, t.id) })).join('') + START_OVER_TILE, 'portrait looks', 2) + START_OVER_ROW, '', acts(SURPRISE.label, SURPRISE.a, next))
       );
     }
     case 'Tree':

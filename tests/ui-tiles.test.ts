@@ -11,9 +11,9 @@ import { defaultOrnament, familyOf } from '../src/app/design';
 import { firstView } from '../src/scenes/themes';
 import type { Ctx } from '../src/ui/actions';
 import { stepHtml, type PanelState } from '../src/ui/steps';
-import { SWATCH_PX, TILE_FILE, TILE_FOLDER, TILE_PX, tilePicture, tileRow } from '../src/ui/tiles';
-import { TILES, type TileRow } from '../src/ui/tiles-list';
-import { TILE_FILE as TOOL_FILE, checkList, hash8, slug, tileName, webpSize } from '../tools/ui-tiles-lib.mjs';
+import { SWATCH_PX, TILE_FILE, TILE_FOLDER, TILE_PX, lookPicture, tilePicture, tileRow } from '../src/ui/tiles';
+import { LOOK_TILES, TILES, type LookRow, type TileRow } from '../src/ui/tiles-list';
+import { TILE_FILE as TOOL_FILE, checkList, hash8, lookName, slug, tileName, webpSize } from '../tools/ui-tiles-lib.mjs';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -147,7 +147,7 @@ describe('the tool\'s line that sets the list beside the folder', () => {
 
   it('holds for an empty list beside no folder, and for the list compiled into the page beside public/assets/tiles', () => {
     expect(checkList([], join(tmpdir(), 'ctb-no-such-folder-of-tiles'))).toEqual({ faults: [], rows: 0, files: 0, bytes: 0 });
-    expect(checkList(TILES, new URL('../public/assets/tiles', import.meta.url).pathname).faults).toEqual([]);
+    expect(checkList(TILES, new URL('../public/assets/tiles', import.meta.url).pathname, LOOK_TILES).faults).toEqual([]);
   });
 
   it('finds a file that is missing, changed, of another side or unlisted, and a row that stands twice', () => {
@@ -180,6 +180,68 @@ describe('the tool\'s line that sets the list beside the folder', () => {
       // A row twice, and a name the page would not accept.
       expect(checkList([ribbed, ball, ribbed], folder).faults).toEqual(['Ribbed: the row stands twice', `Ribbed: its file ${ribbed.file} is named by another row too`]);
       expect(checkList([ribbed, ball, { ...ribbed, design: 'Matte', file: '../x.webp' }], folder).faults).toEqual(['Matte: its file\'s name "../x.webp" is not as the page accepts']);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the pictures of the looks on the Themes step', () => {
+  const look = (id: string, name = `look-${id}`): LookRow => ({ look: id, file: `${name}.0a1b2c3d.webp`, width: 384, height: 512, bytes: 4321 });
+  const ids = cat.themes.map((t) => t.id);
+
+  it('holds a list whose every row is a look of the catalogue, upright, with a file named for it, and no look twice', () => {
+    for (const r of LOOK_TILES) {
+      expect(ids, r.file).toContain(r.look);
+      expect(r.file).toMatch(TILE_FILE);
+      expect(r.file.startsWith(`look-${slug(r.look)}.`), r.file).toBe(true);
+      expect(Number.isInteger(r.width) && Number.isInteger(r.height) && r.height > r.width && r.width > 0, r.file).toBe(true);
+      expect(Number.isInteger(r.bytes) && r.bytes > 0, r.file).toBe(true);
+    }
+    expect(new Set(LOOK_TILES.map((r) => r.look)).size).toBe(LOOK_TILES.length);
+    expect(new Set([...LOOK_TILES.map((r) => r.file), ...TILES.map((r) => r.file)]).size).toBe(LOOK_TILES.length + TILES.length);
+  });
+
+  it('with no row the Themes step is as it was, and the list given by name is the list compiled in', () => {
+    const html = stepHtml(at('Themes'), ctx, [], []);
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('assets/tiles');
+    expect(stepHtml(at('Themes'), ctx)).toBe(stepHtml(at('Themes'), ctx, TILES, LOOK_TILES));
+    expect(lookPicture([], 'classic')).toBe('');
+  });
+
+  it('lays a picture over the drawn tree of the look a row names, and of no other look and no other step', () => {
+    const bare = stepHtml(at('Themes'), ctx, [], []);
+    const html = stepHtml(at('Themes'), ctx, [], [look('classic')]);
+    const img = `<img class="pic" src="${TILE_FOLDER}look-classic.0a1b2c3d.webp" alt="" width="384" height="512" loading="lazy" draggable="false">`;
+    expect(html.split('<img').length - 1).toBe(1);
+    // The picture stands first in the tile's picture box, the drawn tree after it, and nothing else has changed.
+    expect(html).toContain(`data-a="theme" data-v="classic"><span class="ph">${img}<svg`);
+    expect(html.replace(img, '')).toBe(bare);
+    for (const step of cat.steps) if (step !== 'Themes') expect(stepHtml(at(step), ctx, [], [look('classic')])).toBe(stepHtml(at(step), ctx, [], []));
+    // A row of a look the catalogue does not hold, or with a file's name the page does not accept, puts nothing in.
+    expect(stepHtml(at('Themes'), ctx, [], [look('no-such-look')])).toBe(bare);
+    expect(lookPicture([{ ...look('classic'), file: '../classic.webp' }], 'classic')).toBe('');
+    expect(lookPicture([{ ...look('classic'), file: 'look-classic.0a1b2c3d.webp?x=1' }], 'classic')).toBe('');
+  });
+
+  it('names a look\'s file by its id and its bytes, and holds its row to the file in the folder', () => {
+    const bytes = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8X'), Buffer.alloc(8), Buffer.from([0x7f, 0x01, 0x00, 0xff, 0x01, 0x00])]);
+    expect(webpSize(bytes)).toEqual({ width: 384, height: 512 });
+    for (const id of ids) expect(lookName(id, bytes)).toMatch(TILE_FILE);
+    const name = lookName('classic', bytes);
+    expect(name).toBe(`look-classic.${hash8(bytes)}.webp`);
+    const folder = mkdtempSync(join(tmpdir(), 'ctb-looks-'));
+    try {
+      writeFileSync(join(folder, name), bytes);
+      const good: LookRow = { look: 'classic', file: name, width: 384, height: 512, bytes: bytes.length };
+      expect(checkList([], folder, [good])).toEqual({ faults: [], rows: 1, files: 1, bytes: bytes.length });
+      expect(checkList([], folder, []).faults.join(' | ')).toContain('no row names it');
+      expect(checkList([], folder, [{ ...good, width: 256, height: 256 }]).faults.join(' | ')).toContain('384 by 512');
+      expect(checkList([], folder, [{ ...good, bytes: 1 }]).faults.join(' | ')).toContain('the row says 1');
+      expect(checkList([], folder, [good, good]).faults.join(' | ')).toContain('stands twice');
+      expect(checkList([], folder, [{ ...good, look: 'retro' }]).faults.join(' | ')).toContain('not the name of its look');
+      expect(checkList([], folder, [{ ...good, file: `look-classic.${'0'.repeat(8)}.webp` }]).faults.join(' | ')).toContain('not in the folder');
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
