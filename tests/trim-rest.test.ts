@@ -3,11 +3,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
-import { beadRest } from '../src/world/trim/beadRest';
+import { beadRest, restedBeads } from '../src/world/trim/beadRest';
 import { beadKinds, beadLinks, beadRuns } from '../src/world/trim/beadShape';
-import { buildGarland } from '../src/world/trim/build';
+import { buildGarland, garlandNearOf } from '../src/world/trim/build';
 import type { RealBeads } from '../src/world/trim/realBeads';
-import { GARLAND_FLOATS, garlandPiece, layNamedGarland, type GarlandRun } from '../src/world/trim/standin';
+import { GARLAND_FLOATS, garlandNear, garlandPiece, layNamedGarland, type GarlandRun } from '../src/world/trim/standin';
 import { setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 afterEach(() => setTrimLook(null));
@@ -172,5 +172,63 @@ describe('the links of beads that rest off their pieces', () => {
     expect(real.rest.most).toBeGreaterThan(0);
     real.dispose();
     standIn.dispose();
+  });
+});
+
+describe('the rule of what stands near a hang place', () => {
+  const tree = growTree('fraser', 7.5, 20261210);
+  const run = layNamedGarland(tree, 'Crystal Beads', 'Swag', 5);
+  const GAP = 0.006;
+  // Rooms of a ball's size on and about every tenth laid piece, some of them farther out from the trunk.
+  const rooms: { x: number; z: number; top: number; bottom: number; radius: number }[] = [];
+  for (let i = 0; i < run.count; i += 10) {
+    const o = i * GARLAND_FLOATS;
+    const l = Math.sqrt(run.pieces[o]! * run.pieces[o]! + run.pieces[o + 2]! * run.pieces[o + 2]!);
+    for (const out of [0, 0.03, 0.06, 0.1, 0.14]) {
+      for (const up of [-0.07, 0, 0.07]) rooms.push({ x: run.pieces[o]! * (1 + out / l), z: run.pieces[o + 2]! * (1 + out / l), top: run.pieces[o + 1]! + up + 0.03, bottom: run.pieces[o + 1]! + up - 0.03, radius: 0.03 });
+    }
+  }
+
+  it('is the stand-in\'s own answer with the trimmings\' word off, and with it on for a garland that is not built yet', () => {
+    setTrimLook(false);
+    for (const room of rooms) expect(garlandNearOf(tree, run, PIECE, room, GAP)).toBe(garlandNear(run, PIECE, room, GAP));
+    setTrimLook(true);
+    const wood = layNamedGarland(tree, 'Wood Beads', 'Swag', 5);
+    const piece = garlandPiece('Wood Beads');
+    for (const room of rooms) expect(garlandNearOf(tree, wood, piece, room, GAP)).toBe(garlandNear(wood, piece, room, GAP));
+  });
+
+  it('reads the beads where they stand with the word on: a room is near when a bead\'s skin is within the gap of it, and only then', () => {
+    setTrimLook(true);
+    const { kinds, rest } = restedBeads(tree, run, STEP);
+    expect(rest.moved).toBeGreaterThan(0);
+    let differ = 0;
+    let near = 0;
+    for (const room of rooms) {
+      let least = Infinity;
+      for (let i = 0; i < run.count; i += 1) {
+        const dr = Math.max(Math.sqrt((rest.places[i * 3]! - room.x) * (rest.places[i * 3]! - room.x) + (rest.places[i * 3 + 2]! - room.z) * (rest.places[i * 3 + 2]! - room.z)) - room.radius, 0);
+        const dy = Math.max(room.bottom - rest.places[i * 3 + 1]!, rest.places[i * 3 + 1]! - room.top, 0);
+        least = Math.min(least, Math.sqrt(dr * dr + dy * dy) - (kinds[i] === 1 ? B.big : B.small) / 2);
+      }
+      const answer = garlandNearOf(tree, run, PIECE, room, GAP);
+      if (Math.abs(least - GAP) > 1e-6) expect(answer).toBe(least < GAP);
+      if (answer) near += 1;
+      if (answer !== garlandNear(run, PIECE, room, GAP)) differ += 1;
+    }
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(rooms.length);
+    // The beads stand off their pieces, so the two answers part somewhere.
+    expect(differ).toBeGreaterThan(0);
+  });
+
+  it('reads the very places the garland is built on', () => {
+    setTrimLook(true);
+    const real = buildGarland(tree, 'Crystal Beads', 'Swag', 5) as RealBeads;
+    const { rest } = restedBeads(tree, run, STEP);
+    expect(real.rest.most).toBe(rest.most);
+    expect(real.rest.moved).toBe(rest.moved);
+    expect(restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Swag', 5), STEP).rest).toBe(rest);
+    real.dispose();
   });
 });

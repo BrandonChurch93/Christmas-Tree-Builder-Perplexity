@@ -6,8 +6,9 @@
 // No laid piece is moved and none is added or left out: the scene's fingerprint and its rule of what stands near a
 // hang place read the laid pieces as before. The same tree and the same garland give the same places.
 import * as exact from '../../core/exact';
-import { TWIG_FLOATS } from '../tree/grow';
-import type { BeadRun } from './beadShape';
+import { drawnTwigs } from '../tree/fraser';
+import { TWIG_FLOATS, type GrownTree } from '../tree/grow';
+import { beadKinds, beadRuns, type BeadRun } from './beadShape';
 import { GARLAND_FLOATS, type GarlandRun } from './standin';
 import { trimSettings } from './trimSettings';
 
@@ -165,4 +166,62 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
     }
   }
   return { places, off, most, moved, were, inside };
+}
+
+/** A laid garland's beads as they stand on a tree: its lengths, which piece carries a big bead, and where each rests. */
+export interface RestedBeads {
+  runs: readonly BeadRun[];
+  kinds: Uint8Array;
+  rest: BeadRest;
+}
+
+const kept = new WeakMap<object, Map<string, RestedBeads>>();
+const marks = new WeakMap<Float32Array, string>();
+
+/**
+ * The beads of a laid garland as they rest on a tree, kept for the tree and the laid pieces: the garland that is
+ * drawn and the scene's rule of what stands near a hang place read the same places, and the search is made once.
+ * `tree` is the tree as the scene grew it; an outline alone has no shoots, and the beads stand on their pieces.
+ * `step` is the stand-in's step from piece to piece.
+ */
+export function restedBeads(tree: object, run: Pick<GarlandRun, 'pieces' | 'count'>, step: number): RestedBeads {
+  let mark = marks.get(run.pieces);
+  if (mark === undefined) {
+    let h = 2166136261;
+    const bytes = new Uint8Array(run.pieces.buffer, run.pieces.byteOffset, run.count * GARLAND_FLOATS * 4);
+    for (let i = 0; i < bytes.length; i += 1) h = Math.imul(h ^ bytes[i]!, 16777619) >>> 0;
+    mark = `${run.count}|${h}`;
+    marks.set(run.pieces, mark);
+  }
+  const key = `${step}|${mark}`;
+  let byRun = kept.get(tree);
+  if (!byRun) kept.set(tree, (byRun = new Map()));
+  let made = byRun.get(key);
+  if (!made) {
+    const grown = tree as Partial<GrownTree>;
+    const runs = beadRuns(run as GarlandRun, step);
+    const kinds = beadKinds(runs, run.count);
+    made = { runs, kinds, rest: beadRest(run as GarlandRun, runs, kinds, grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null) };
+    byRun.set(key, made);
+  }
+  return made;
+}
+
+/**
+ * True when a hang place's room comes within `clear` of a bead where the bead stands: the question garlandNear of
+ * ./standin.ts answers for the laid pieces, answered for the beads' own places and their own sizes. The room is an
+ * upright cylinder, as the stand-in's.
+ */
+export function beadsNear(rested: RestedBeads, room: { x: number; z: number; top: number; bottom: number; radius: number }, clear: number): boolean {
+  const B = trimSettings.beads;
+  const p = rested.rest.places;
+  for (let i = 0; i < rested.kinds.length; i += 1) {
+    const half = (rested.kinds[i] === 1 ? B.big : B.small) / 2;
+    const y = p[i * 3 + 1]!;
+    const dy = Math.max(room.bottom - y, y - room.top, 0);
+    if (dy >= clear + half) continue;
+    const dr = Math.max(exact.hypot(p[i * 3]! - room.x, p[i * 3 + 2]! - room.z) - room.radius, 0);
+    if (exact.hypot(dr, dy) - half < clear) return true;
+  }
+  return false;
 }

@@ -4,10 +4,8 @@
 import * as THREE from 'three';
 import type { LevelName } from '../../core/config';
 import { beadGlass } from './beadGlass';
-import { drawnTwigs } from '../tree/fraser';
-import type { GrownTree } from '../tree/grow';
-import { beadRest } from './beadRest';
-import { beadKinds, beadLinks, beadRuns, drawnRange, type DrawnFrom, linkShape } from './beadShape';
+import { restedBeads } from './beadRest';
+import { beadLinks, drawnRange, type DrawnFrom, linkShape } from './beadShape';
 import { nearestShape, pickShape, trimLight } from './light';
 import { garlandPiece, layNamedGarland, type StandInPart } from './standin';
 import { trimSettings } from './trimSettings';
@@ -58,9 +56,7 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
   const run = layNamedGarland(tree, garland, drape, rows);
   const step = piece.size[0] + piece.gap;
   // The beads rest off the tree's shoots where a laid piece lies on one; an outline alone has no shoots.
-  const grown = tree as Partial<GrownTree>;
-  const runs = beadRuns(run, step);
-  const rest = beadRest(run, runs, beadKinds(runs, run.count), grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null);
+  const { rest } = restedBeads(tree, run, step);
   const links = beadLinks(run, step, drape, rest.moved > 0 ? rest.places : null);
 
   // The three shapes in one geometry: the same corners' lists end to end, a range of the index each.
