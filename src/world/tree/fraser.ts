@@ -5,7 +5,7 @@
 // so the same frame always draws the same twigs at the same levels.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { lookSettings, type Rgb } from '../../core/lookSettings';
+import { lookOn, lookSettings, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
@@ -31,6 +31,7 @@ uniform float uKeepNeedles;
 uniform vec4 uThin; // between which two heights the needles of a shoot grow shorter, to what share, and the share the leader's own keep
 uniform float uLeaderKeeps; // the share of its needles the leader keeps: under 1 they stand sparse and the pale stem shows between them
 uniform float uTopperFoot; // where a topper's sleeve begins, in metres over the tree's foot
+uniform vec2 uRoundTop; // between which two heights a shoot's needles come to stand all round its stem
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
@@ -72,14 +73,27 @@ void main() {
   wide *= mix(1.0, uThin.z, smoothstep(uThin.x, uThin.y, a.y));
   if (leader > 0.5) wide *= uThin.w;
   vLeader = leader;
-  vec3 local = a.xyz + frame * (position * vec3(wide, size, wide));
+  // A young shoot of the top that stands up carries its needles all round its stem and not as a comb: each needle
+  // is turned about the stem by its own number, the more the higher its shoot begins between the two heights.
+  vec3 placed = position;
+  vec3 faced = normal;
+  vec3 lined = aAxis;
+  float roundTop = leader > 0.5 ? 0.0 : smoothstep(uRoundTop.x, uRoundTop.y, a.y);
+  if (roundTop > 0.0 && aKind < 1.5) {
+    float turned = 6.2831853 * fract(aNeedle.w * 61.0 + hash(uint(id) + 517u)) * roundTop;
+    mat2 about = mat2(cos(turned), sin(turned), -sin(turned), cos(turned));
+    placed.xz = about * placed.xz;
+    faced.xz = about * faced.xz;
+    lined.xz = about * lined.xz;
+  }
+  vec3 local = a.xyz + frame * (placed * vec3(wide, size, wide));
   // A twig that begins on the trunk's line ends where a topper's sleeve begins, and its needles with it.
   vOverFoot = leader > 0.5 ? local.y - uTopperFoot : -1.0;
   vec4 world = modelMatrix * vec4(local, 1.0);
   mat3 turn = mat3(modelMatrix);
   vWorld = world.xyz;
-  vNormal = turn * (frame * normal);
-  vAxis = turn * (frame * aAxis);
+  vNormal = turn * (frame * faced);
+  vAxis = turn * (frame * lined);
   vNeedle = aNeedle;
   vKind = aKind;
   // The last number of a twig holds how far out in the crown it is, and 2 more when it stands at a limb's tip.
@@ -765,7 +779,10 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
   const twigs = drawnTwigs(tree, forked);
   const T = lookSettings.fraser.limbForks.thinTop;
   const thin: readonly [number, number, number, number, number] = forked ? [T.from * tree.height, T.to * tree.height, T.share, T.leader, T.leaderKeeps] : [1e9, 2e9, 1, 1, 1];
-  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree));
+  // The look word `whorl`, a trial: the shoots of the top carry their needles all round (TopOrder in grow.ts).
+  const O = lookSettings.fraser.limbForks.topOrder;
+  const round: readonly [number, number] = forked && lookOn('whorl') ? [O.round[0]! * tree.height, O.round[1]! * tree.height] : [1e9, 2e9];
+  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round);
   SHADES.set(tree, built.shade);
   return built;
 }
@@ -820,7 +837,7 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
  * each other. `tips` says which twigs carry buds; left out, every twig does.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool()): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9]): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -893,6 +910,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
     uThin: { value: new THREE.Vector4(thin[0], thin[1], thin[2], thin[3]) },
     uLeaderKeeps: { value: thin[4] ?? 1 },
+    uRoundTop: { value: new THREE.Vector2(roundTop[0], roundTop[1]) },
     // No topper: the leader's twigs are whole.
     uTopperFoot: { value: NO_TOPPER },
     uLeaderOver: { value: F.limbForks.thinTop.leaderOver },
