@@ -571,13 +571,13 @@ export const lookSettings = {
      */
     midrib: { part: 0.0017, wide: 1, stem: [0.15, 0.11, 0.075] as Rgb, line: 1 },
     /**
-     * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, read off the tips
-     * of T1's top whorl (a pale tan, paler than the shoot's stem) and off T1c's tips (a matt brown): as it stands a
-     * bud is an orange bead. budKnot is how many times its own radius the one bud of the lighter level is: there
-     * one bud stands for the knot of three that the full level and T1c carry, and on T1 that knot is about twice
-     * as wide as our one bud is today. The full level keeps its three at their own size, which is T1c's.
+     * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, the matt brown of
+     * T1c's tips: a bud is seen as a body only close, so the close picture sets it. What reads pale at the tips of
+     * T1's top whorl is the tuft about the bud, scale ends and needle ends, and that is for the make of the
+     * needles to give, not for the paint. budKnot is how many times its own radius the one bud of the lighter
+     * level is. It stands at 1: at 1.6 the bud read as a cork beside a bulb in the film.
      */
-    shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 1, budSides: [4, 3], budColour: [0.2, 0.15, 0.095] as Rgb, budKnot: 1.6 },
+    shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 1, budSides: [4, 3], budColour: [0.16, 0.115, 0.07] as Rgb, budKnot: 1 },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
