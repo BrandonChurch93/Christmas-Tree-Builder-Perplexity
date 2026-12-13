@@ -105,6 +105,8 @@ uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
 // The painted wood's shine: how much of a light it gives back as a gleam, and how tight the gleam is.
 uniform vec2 uPaintShine;
+// uBrickSize: a firebrick's length and the height of a course, joint and all, in metres.
+uniform vec2 uBrickSize;
 // The pale line at a pane's edge, in the night's own light.
 uniform vec3 uPaneEdge;
 uniform vec3 uDrapeAlong, uDrapeFree;
@@ -309,7 +311,7 @@ void main() {
     // A splayed cheek's courses are measured along the cheek itself, so its bricks are as long as the back's.
     cheek = (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) ? 1.0 : 0.0;
     if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);
-    vec2 b = uv / vec2(0.21, 0.07);
+    vec2 b = uv / uBrickSize;
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
     // The joints: old firebrick's mortar has taken the brick's own colour, so a joint is the brick's tone set a
@@ -1562,6 +1564,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uGleamOfTree: { value: set.surfaces.floorGleamOfTree },
     uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
+    uBrickSize: { value: new THREE.Vector2(set.surfaces.brickSize[0], set.surfaces.brickSize[1]) },
     // The back's nearest brick stands the firebox's depth less the fire's own setback from the fire: there the
     // faster falling light is held at what the room's rule gave.
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },

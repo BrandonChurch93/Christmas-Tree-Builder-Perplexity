@@ -644,6 +644,12 @@ export const roomSettings = {
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
       brick: [0.34, 0.25, 0.16] as Rgb,
+      /** A firebrick's length and the height of a course, joint and all, in metres. The course stood at 0.07,
+       * written in the rule: 11 courses in the mouth's 0.77 m. MEASURED on the approved lit picture at the hero
+       * lens, 2752 wide, up the near cheek: the joints lie 29 pixels apart where ours lay 31.2, and 11.65 courses
+       * stand between the slab and the firebox's head. At 0.0665 ours has 11.58. The length is not measured (a
+       * cheek's bricks are seen aslant) and stays. */
+      brickSize: [0.21, 0.0665] as [number, number],
       /** The firebrick's joints: their tone as a share of the brick's own, how wide of the joint's first width
        * (1 is 10 to 20 mm), and how much its edge stands out of the brick's face in the light. The joint is the
        * brick's own colour set darker, not the stone's dark mortar (that read as a hard grid here). It stood at

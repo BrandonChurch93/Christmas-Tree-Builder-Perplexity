@@ -508,6 +508,16 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);');
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
     expect(u.uBrickLook.value.toArray()).toEqual([0.45, 0.6, 0, 0.06]);
+    // A brick's size is a setting: the approved room has 11.65 courses between the slab and the firebox's head.
+    const size = roomSettings.living.surfaces.brickSize;
+    expect(u.uBrickSize.value.toArray()).toEqual([...size]);
+    expect(livingText).toContain('vec2 b = uv / uBrickSize;');
+    expect(livingText).not.toContain('vec2(0.21, 0.07)');
+    const mouth = roomPlan('living').boxes.find((b) => b.name === 'firebox')!.size[1];
+    expect(mouth / size[1]).toBeGreaterThan(11.4);
+    expect(mouth / size[1]).toBeLessThan(11.9);
+    expect(size[0]).toBeGreaterThan(2.5 * size[1]);
+    expect(size[0]).toBeLessThan(3.5 * size[1]);
     expect(u.uBrickHold.value).toBeCloseTo((0.32 * 0.32 + 0.06) / (0.32 * 0.32 + 0.25), 9);
     expect(u.uBrickFire.value).toBe(2);
     // A record of the study view (corner lens, lit), approved then ours before and after: the bright bricks over
