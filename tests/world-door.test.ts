@@ -7,12 +7,18 @@ import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, showLook, type DoorCatalogue
 import { isReal } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { createBallStudy, createOneStudy } from '../src/world/ornaments/study';
+import { finishedHex } from '../src/world/ornaments/ground';
 import { ORNAMENT_WIDTH } from '../src/world/ornaments/standin';
 
 const cat = config.catalogue as unknown as DoorCatalogue;
 const D = ornamentSettings.door;
 const answer = (words: string) => doorAnswer(doorAsk(words), cat);
 const designs = cat.ornamentFamilies.flatMap((f) => f.designs);
+/** The ground as the picture holds it: what the straight finish makes of the colour the scene was handed. */
+const groundOf = (study: { scene: THREE.Scene }): string => {
+  const c = study.scene.background as THREE.Color;
+  return finishedHex([c.r, c.g, c.b]);
+};
 
 /** The finishes of the plain glass ball that are built today; the list grows by each. */
 const BUILT_FINISHES = ['Mirror', 'Satin'];
@@ -194,7 +200,13 @@ describe('the door for one ornament alone', () => {
   it('shows its studio to the ball alone and its ground to the lens alone', () => {
     const study = createOneStudy('?finish=Mirror&colour=Gold&ground=F4EFE6');
     const lens = new THREE.Layers();
-    const names = ['study round', 'study lamp', 'study strip'];
+    // The door's own studio: its room, its paper, its three lamps and the lens's stand.
+    const names = [
+      'door wall left', 'door wall right', 'door ceiling', 'door floor', 'door wall behind the lens', 'door paper',
+      ...ornamentSettings.doorStudio.lamps.map((l) => `door lamp ${l.name}`),
+      'door stand body', 'door stand column', 'door stand foot 0', 'door stand foot 1', 'door stand foot 2',
+    ];
+    expect(ornamentSettings.doorStudio.lamps.length).toBe(3);
     for (const name of names) {
       const part = study.scene.getObjectByName(name)!;
       expect(part, name).toBeDefined();
@@ -202,12 +214,30 @@ describe('the door for one ornament alone', () => {
       expect(part.layers.test(lens), name).toBe(false);
       expect(part.layers.mask, name).toBe(1 << D.studio);
     }
+    // Nothing that can be drawn stands in the lens's sight but the ornament.
+    study.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.layers.test(lens)) return;
+      let top: THREE.Object3D = o;
+      while (top.parent && top.parent !== study.scene) top = top.parent;
+      expect(top.type, o.name).toBe('Group');
+      expect(top.name, o.name).not.toBe('door stand');
+    });
     expect(study.camera.layers.mask).toBe(1);
-    // The ground is what the lens sees behind the ornament: the colour asked for.
-    expect((study.scene.background as THREE.Color).getHexString().toUpperCase()).toBe('F4EFE6');
-    // The study of the ball beside O1 keeps its studio in the lens's sight, as it was.
+    // The ground is what the lens sees behind the ornament: in the picture, the very colour asked for. The door's
+    // finish is the straight one, which is what that sum is of.
+    expect(study.straight).toBe(true);
+    expect(groundOf(study)).toBe('F4EFE6');
+    // The paper the ball shows behind itself is that ground.
+    const paper = (study.scene.getObjectByName('door paper') as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    expect(paper.color.equals(study.scene.background as THREE.Color)).toBe(true);
+    // The stand is where the lens stands.
+    study.setTime(0);
+    expect(study.scene.getObjectByName('door stand')!.position.distanceTo(study.camera.position)).toBeLessThan(1e-9);
+    // The study of the ball beside O1 keeps its own studio, in the lens's sight, as it was.
     const beside = createBallStudy(['ball', 'C9A24B', 'Medium']);
-    for (const name of names) expect(beside.scene.getObjectByName(name)!.layers.mask, name).toBe(1);
+    for (const name of ['study round', 'study lamp', 'study strip']) expect(beside.scene.getObjectByName(name)!.layers.mask, name).toBe(1);
+    expect(beside.scene.getObjectByName('door floor')).toBeUndefined();
+    expect(beside.straight).toBeUndefined();
     beside.dispose();
     study.dispose();
   });
@@ -223,10 +253,10 @@ describe('the door for one ornament alone', () => {
     expect(study.door).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
     expect(drawn()).toBe(0);
     expect(study.counts.triangles).toBe(0);
-    expect((study.scene.background as THREE.Color).getHexString()).toBe('202020');
+    expect(groundOf(study)).toBe('202020');
     // A ground that is no ground: the door's own.
     study.setDoor('?finish=Mirror&colour=Red&ground=zz');
-    expect((study.scene.background as THREE.Color).getHexString().toUpperCase()).toBe(D.ground);
+    expect(groundOf(study)).toBe(D.ground);
     // Asked again for what is built: one ornament stands, not two.
     expect(study.setDoor('?finish=Mirror&colour=Navy&size=Large')).toMatchObject({ built: true, drew: { colour: 'Navy', size: 'Large', ground: D.ground } });
     expect(drawn()).toBe(1);

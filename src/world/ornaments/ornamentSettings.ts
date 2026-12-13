@@ -50,6 +50,39 @@ export const ornamentSettings = {
    */
   door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1 },
   /**
+   * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
+   * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dark
+   * room with three large soft lamps about the ball: one overhead, one to the left, one to the right; a floor the
+   * lamps light most under the ball; the lens on its stand in the middle, small and dark, before a dark wall with
+   * a darker doorway. The ball's middle is 0, 0, 0 and the lens looks along -z from +z; metres.
+   * box: the room, its low and high corners. The wall at the low z is the paper behind the ball, in the ground's
+   * own colour, which the ball shows at its rim.
+   * wall: the side walls and the wall behind the lens, at the floor and at the ceiling (they lighten upward, where
+   * the overhead lamp spills). ceiling: its tone. floor: `far` away from the ball and `near` more right under it,
+   * falling off over `reach` metres.
+   * door: the darker doorway in the wall behind the lens: its middle across and its foot over the floor, its
+   * width and height, the share of the wall's tone it keeps, and how wide its soft edge is.
+   * lamps: each its middle, its size across and up, its light, and `flat` for the one that lies level overhead
+   * (the others are turned to the ball). soft: the share of a lamp's half width over which its edge runs out, and
+   * the share of its light the edge keeps.
+   * stand: the lens's stand, at the lens's own distance: the body's width and height about the lens's line, the
+   * column's width down to the floor, how far the three feet spread, and its tone.
+   */
+  doorStudio: {
+    box: { low: [-2.4, -0.7, -2] as const, high: [2.4, 1.9, 2.6] as const },
+    wall: { low: [0.016, 0.015, 0.014] as Rgb, high: [0.068, 0.065, 0.06] as Rgb },
+    ceiling: [0.068, 0.065, 0.06] as Rgb,
+    floor: { far: [0.02, 0.019, 0.018] as Rgb, near: [0.14, 0.135, 0.125] as Rgb, reach: 0.9 },
+    door: { at: [0.05, 0] as const, size: [1, 1.15] as const, keeps: 0.3, soft: 0.12 },
+    lamps: [
+      { name: 'overhead', at: [0.1, 0.62, 0.2] as const, size: [0.9, 0.72] as const, light: [3.4, 3.15, 2.8] as Rgb, flat: true },
+      { name: 'left', at: [-0.86, 0.2, 0.18] as const, size: [1.2, 0.8] as const, light: [3.4, 3.15, 2.8] as Rgb, flat: false },
+      { name: 'right', at: [0.86, 0, 0.25] as const, size: [0.85, 1.05] as const, light: [2.8, 2.6, 2.3] as Rgb, flat: false },
+    ],
+    soft: { edge: 0.22, keeps: 0.05 },
+    stand: { body: [0.13, 0.1] as const, column: 0.022, feet: 0.22, tone: [0.004, 0.004, 0.004] as Rgb },
+  },
+  /**
    * The show look of each design: the finish, colour and size a design is shown in where nothing else is said (a
    * design's tile; the door, for a named design, takes from here every word the address leaves out and tells it
    * back). One row for each of the catalogue's 40 designs, in the catalogue's order, every word as the catalogue
