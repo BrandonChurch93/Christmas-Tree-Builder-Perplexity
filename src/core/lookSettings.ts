@@ -19,7 +19,7 @@ export interface TwigLevelRule {
  */
 export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-const LOOK_TRIALS: readonly LookPart[] = ['boughs'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
