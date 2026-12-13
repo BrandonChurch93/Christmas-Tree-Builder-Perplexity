@@ -16,6 +16,7 @@
 // --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
 // --hangs --free tells as well how deep the points stand and what share has no shoot before a ball of each size.
+// --hangs --widest tells by thirds the widest ball that hangs free at each place, by the tree's own mark.
 // --strand tells the real strand of lights laid on the real fir (?look=fraser,lights) at both heights and at 50,
 // 400 and 800 bulbs: the count, the wire's rests and dips, the bulbs' air to the wood and to the tips, the time
 // the laying takes, and whether the default theme's ornaments still all place: npm run look:sides -- --strand
@@ -1062,6 +1063,44 @@ await withModules(async (load) => {
     for (const [ft, floor] of [[6, 266], [7.5, 405]]) {
       const t = growTree('fraser', ft, config.seed);
       console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
+      if (process.argv.includes('--widest')) {
+        // --widest: by the mark the tree keeps beside its hang points, the widest ball that hangs at each place
+        // with no wood before it and no more shoots than a rung of the pick allows; told by thirds of the crown's
+        // height (from the lowest hang height to the tip) beside the places the list holds there, and by thirds of
+        // the list's numbers, as the fills are sized.
+        const { hangBeforeAt, hangPoint } = await load('/src/world/tree/grow.ts');
+        const P = lookSettings.fraser.hangPick;
+        const from = lookSettings.fraser.limbForks.hangAbove;
+        const names = ['Small', 'Medium', 'Large'];
+        const byHeight = (at) => Math.min(2, Math.max(0, Math.floor((hangPoint(t, at).y / t.height - from) / ((1 - from) / 3))));
+        const byNumber = (at) => Math.min(2, Math.floor((at / (t.hangCount - 1)) * 3));
+        const row = (v) => `${v[2]} / ${v[1]} / ${v[0]}`;
+        for (const [thirds, third] of [['thirds of the crown\'s height', byHeight], ['thirds of the list\'s numbers', byNumber]]) {
+          const holds = [0, 0, 0];
+          for (let at = 0; at < t.hangCount; at += 1) holds[third(at)] += 1;
+          console.log(`  by ${thirds}, upper / middle / lower: the list holds ${row(holds)}`);
+          for (const rung of P.rungs.slice(0, 2)) {
+            const fits = names.map(() => [0, 0, 0]);
+            const widest = [...names, 'none'].map(() => [0, 0, 0]);
+            for (let at = 0; at < t.hangCount; at += 1) {
+              let best = 3;
+              names.forEach((_, size) => {
+                const before = hangBeforeAt(t, at, size);
+                if (before.wood || before.shoots > rung) return;
+                fits[size][third(at)] += 1;
+                best = size;
+              });
+              widest[best][third(at)] += 1;
+            }
+            console.log(`    no wood and at most ${rung} shoots before the ball: ${names.map((n, i) => `${n} (${(P.widths[i] * 1000).toFixed(0)} mm) fits ${row(fits[i])}`).join('; ')}`);
+            console.log(`      the widest that fits: ${[...names, 'none'].map((n, i) => `${n} ${row(widest[i])}`).join('; ')}`);
+          }
+          const clear = names.map(() => [0, 0, 0]);
+          for (let at = 0; at < t.hangCount; at += 1) names.forEach((_, size) => { if (hangPoint(t, at).clear >= P.widths[size] / 2) clear[size][third(at)] += 1; });
+          console.log(`    the point's clear radius is at least half the ball's width: ${names.map((n, i) => `${n} ${row(clear[i])}`).join('; ')}`);
+        }
+        continue;
+      }
       if (!process.argv.includes('--free')) continue;
       // --free: how deep the points stand inside the outline, and what share of them has no shoot before a ball of
       // each size along the level line straight out from the trunk's axis: the ball's whole width swept from its
