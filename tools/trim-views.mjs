@@ -30,6 +30,10 @@ import { join } from 'node:path';
 import { openCapture, savePng, root } from './lib/browser.mjs';
 import { staleDist } from './look-views.mjs';
 
+// Where a live reading begins. What the page draws behind its loader is not in it, so its heaviest frame is the
+// heaviest of the page at rest and not the heaviest the page ever draws.
+const BEGINS = 'the reading begins when the loader is gone: the page at rest, not what it draws behind its loader';
+
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : fallback;
@@ -183,6 +187,7 @@ if (process.argv.includes('--live')) {
     // How long the page took over each whole frame, by its own clock: a slow machine shows as a number.
     const took = [];
     for (let k = 1; k + 1 < read.times.length; k += 1) took.push((read.times[k + 1] - read.times[k]) / 1000);
+    console.log(`         ${BEGINS}`);
     if (took.length) console.log(`         a frame took ${Math.min(...took).toFixed(2)} to ${Math.max(...took).toFixed(2)} s on this machine`);
     if (!heaviest) {
       console.log('         no whole frame was drawn in the wait');
@@ -195,7 +200,7 @@ if (process.argv.includes('--live')) {
       for (const f of frames) for (const run of f) if (isFace(run)) (faces[run.size] ??= []).push(run.draws);
       for (const [name, draws] of Object.entries(faces)) console.log(`         faces ${name.padEnd(9)} ${draws.length} taken, the most ${Math.max(...draws)} draws; each: ${draws.join(' ')}`);
       if (!Object.keys(faces).length) console.log('         no face of a mirror picture was taken in the wait');
-      writeFileSync(join(dir, `live${TAG ? `.${TAG}` : ''}.json`), JSON.stringify({ look: LOOK, level: asked, ...size, seconds: read.seconds, frames: frames.map((f) => ({ draws: total(f), main: main(f), faces: f.filter(isFace).map((run) => ({ size: run.size, draws: run.draws })) })), limit: limit ?? null }, null, 1) + '\n');
+      writeFileSync(join(dir, `live${TAG ? `.${TAG}` : ''}.json`), JSON.stringify({ look: LOOK, level: asked, ...size, begins: BEGINS, seconds: read.seconds, frames: frames.map((f) => ({ draws: total(f), main: main(f), faces: f.filter(isFace).map((run) => ({ size: run.size, draws: run.draws })) })), limit: limit ?? null }, null, 1) + '\n');
       if (limit && total(heaviest) > limit) code = 1;
     }
     if (live.errors.length) console.log('errors on the page:\n' + live.errors.join('\n'));
