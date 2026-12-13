@@ -1095,6 +1095,22 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(bake).toContain('ON["fire"] * area_before / area_now');
   });
 
+  it('gives the chimney stone one share of the lamps, inside the span set for it, and none of the tree beside them', () => {
+    // Measured at the corner lens on nine boxes over the mantel (strips 4 to 6, over each candle pair and between
+    // them) in the two states with the lamps on: the squares are least at 0.83. The span is 0.5 to 1; outside it
+    // a word comes first. The tree's share on the stone was measured with it and stays 0.
+    const baked = roomSettings.living.baked;
+    expect(baked.stoneLamps).toBe(0.83);
+    expect(baked.stoneLamps).toBeGreaterThanOrEqual(0.5);
+    expect(baked.stoneLamps).toBeLessThanOrEqual(1);
+    expect(baked.besidePlaces.stone).toBe(0);
+    const room = buildLivingRoom(roomPlan('living'));
+    expect(uniformsOf(room).uStoneLamps!.value).toBe(baked.stoneLamps);
+    // One share for the sheet's light and the fill alike, on the breast and the cheeks and no other place.
+    expect(livingText).toContain('if (piece >= 5 && piece <= 7) { lampsTaken *= uStoneLamps; fill *= uStoneLamps; }');
+    room.dispose();
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.

@@ -405,7 +405,11 @@ export const roomSettings = {
        * 1.2 times the room's share. Set by the measure at the right end: the approved pictures with the tree lit
        * and dark (S1e, S1-bare) differ there by 0.0235 of linear light, ours by 0.0227 at 1.2. It is one number
        * for the whole face: the sheet's light for the top, turned to the face, gives the middle 0.0204 and the
-       * left end 0.0096 of the tree where the approved pair shows next to none, and that stays open. */
+       * left end 0.0096 of the tree where the approved pair shows next to none, and that stays open.
+       * stone, MEASURED AGAIN with stoneLamps below on the nine boxes over the mantel: the whole of the tree's
+       * light there (a share of 1) adds 0.015 to 0.024 to each box, where the approved pair is 0.002 to 0.006
+       * darker with the tree lit than with it dark. With both numbers free the squares of the two states fall
+       * by one part in forty at a share of 0.26, which is no finding. It stays 0 and stays a departure. */
       besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 },
       /** What the chimney's stone and its mortar keep of the lamps: the share of the lamps' whole light on them,
        * the sheet's and the fill by rule alike (the breast and the cheeks, the pieces that keep
@@ -418,8 +422,20 @@ export const roomSettings = {
        * it, this share is measured again toward 1. Set at the corner lens at Evening by strips 40 pixels high
        * over the left candle pair, from the flames up, the sixth to the tenth in the mean: the approved picture
        * 0.048; ours with the share on the sheet alone 0.096 at 1, 0.070 at 0.5 and 0.047 at 0, of which the fill
-       * is 0.033, the candles' tail 0.009, and fire, tree and window 0.005. */
-      stoneLamps: 0.5,
+       * is 0.033, the candles' tail 0.009, and fire, tree and window 0.005. It stood at 0.5 on that mark.
+       * MEASURED AGAIN on nine boxes at the same lens: strips 40 pixels high (of 893), the fourth to the sixth
+       * over the mantel's top, over the left pair, over the right pair and between them, in the two states with
+       * the lamps on. At 0.5 the breast stood at 0.60 of the approved with the tree dark and 0.66 with it lit,
+       * and between the pairs, the candles cut, it was darker with the lamps on than with them out. The squares
+       * of the nine boxes are least at 0.87 with the tree dark and at 0.80 with it lit, at 0.83 for both: the
+       * boxes then stand at 0.93 and 1.01 of the approved in the mean. The tree's share on the stone
+       * (besidePlaces.stone) was measured with it and stays 0: any share of it raises the squares of the two
+       * states together by more than it takes off, and the approved pair itself is a little darker on the
+       * breast with the tree lit than with it dark. STILL A NAMED DEPARTURE, and what it leaves: the lamps'
+       * sheet lies heavier on the left of the breast than on the right (over the left pair 1.2 to 1.3 of
+       * the approved, over the right pair 0.66 to 0.71), which one share cannot cure, and the old mark over
+       * the left pair reads 0.064 where the approved reads 0.048. */
+      stoneLamps: 0.83,
       /** The bounced light a steep side of the chimney's stones takes. On the baked pieces the sheets stand in the
        * place of the light by rule, and they hold the light of the wall's flat face: a stone's side turned from
        * the fire and the tree takes 0 of both by its turn, so with the lamps out the joints stood black where the
