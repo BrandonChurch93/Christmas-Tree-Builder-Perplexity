@@ -8,13 +8,18 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-units.mjs --sheet   at laptop and phone size: the page off, one
 //                                        press, the page on (the real units), a second press, off again; the four
 //                                        pictures in one sheet, out/work/ui/units/sheet.png
-//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-units.mjs --notice  at phone size: a notice raised over the
-//                                        switch (Fill the tree, pressed twice), read and pictured; a named open point,
-//                                        so it is told and not judged; out/work/ui/units/phone-notice-1.png and -2.png
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-units.mjs --notice  at phone size: no notice lies over the
+//                                        switch while it is shown, whatever its length. The page's own notice (Fill
+//                                        the tree), then every wording a notice can carry, the longest of the copy
+//                                        and the one with the link's field among them, each put into the notice as
+//                                        the page puts it: the switch steps down under it, a press reaches it at its
+//                                        middle and both ends, it lies over nothing else, and it comes back after.
+//                                        Pictures out/work/ui/units/phone-notice-1.png, -longest.png and -link.png
 // --sheet takes the real units' time: on this machine's software drawing they need about 26 s to the first view.
 // Exit 0: every line holds. 1: one or more do not.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { openCapture, openFilm } from './lib/browser.mjs';
+import { withModules } from './lib/load-ts.mjs';
 
 const OUT = 'out/work/ui/units';
 const SIZES = { desktop: [1920, 1080], laptop: [1440, 900], 'tablet-landscape': [1194, 834], 'tablet-portrait': [834, 1194], phone: [390, 844] };
@@ -185,37 +190,102 @@ async function sheet() {
   } else check('the four pictures are in one sheet', false, `${shots.length} of 4 pictures taken`);
 }
 
-// The notice over the switch on the phone: told, not judged (named open with row 94).
+// No notice lies over the switch on the phone while it is shown, whatever its length (ruled with row 94).
+const readNotice = () => {
+  const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+  const app = document.getElementById('app');
+  const t = document.getElementById('toast');
+  const sw = document.querySelector('#hud-review .pill.review');
+  const b = box(sw);
+  const y = (b.t + b.b) / 2;
+  const at = (x, yy) => document.elementFromPoint(x, yy)?.closest('[data-review]') === sw;
+  // What else is shown that the switch must stay clear of where it stands now.
+  const others = {};
+  const put = (name, el) => { if (!el) return; const r = el.getBoundingClientRect(); const c = getComputedStyle(el); if (r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none') others[name] = box(el); };
+  put('the counts', app.querySelector('#stats'));
+  put('the hint', app.querySelector('#hint'));
+  put('the panel or sheet', app.querySelector('#panel'));
+  [...app.querySelectorAll('.hud:not(#hud-review) > *')].forEach((el, i) => put(`bar ${el.closest('.hud').id} ${i}`, el));
+  return {
+    words: t.textContent, shown: t.classList.contains('show'), opacity: Number(getComputedStyle(t).opacity), toast: box(t), sw: b, others,
+    under: sw.parentElement.dataset.under ?? '',
+    // A press at the middle, 2 px in from each end, and at the head and foot of the finger's room (21.75 px from the middle).
+    press: [at((b.l + b.r) / 2, y), at(b.l + 2, y), at(b.r - 2, y), at((b.l + b.r) / 2, y - 21.75), at((b.l + b.r) / 2, y + 21.75)],
+  };
+};
+// The notice fades and the switch slides over 0.2 s of the page's own frames, which are slow here: read until the
+// notice stands whole (or is gone) and two readings 300 ms apart agree.
+async function noticeSettled(page, whole) {
+  let last = '';
+  for (let i = 0; i < 60; i += 1) {
+    await page.waitForTimeout(300);
+    const got = await page.evaluate(readNotice);
+    const now = JSON.stringify(got);
+    if (now === last && (whole ? got.opacity > 0.99 : got.opacity < 0.01)) return got;
+    last = now;
+  }
+  return page.evaluate(readNotice);
+}
 async function notice() {
   await mkdir(OUT, { recursive: true });
+  // Every wording a notice can carry (the calls of say in src/ui/mount.ts), counts at their widest.
+  const copy = await withModules(async (load) => (await load('/src/ui/copy.ts')).copy);
+  const a = copy.added;
+  const link = `https://christmas-tree-builder.example/#d=${'AbC_-9'.repeat(40)}`;
+  const wordings = [
+    ['noRoom', a.noRoom, ''], ['treeFull', a.treeFull, ''], ['leftOff', a.leftOff(888), ''], ['madeSmaller', a.madeSmaller(888), ''], ['fillAdded', a.fillAdded(888), ''],
+    ['linkCopied', a.linkCopied, ''], ['photoSaved', a.photoSaved, ''], ['lightFailed', copy.loader.lightFailed, ''], ['linkShown', a.linkShown, link],
+  ];
+  const longest = wordings.filter((w) => !w[2]).reduce((m, w) => (w[1].length > m[1].length ? w : m));
   const [width, height] = SIZES.phone;
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
   const page = cap.page;
+  const judge = (name, got, home) => {
+    const over = Math.max(0, Math.min(got.toast.r, got.sw.r) - Math.max(got.toast.l, got.sw.l));
+    const down = Math.max(0, Math.min(got.toast.b, got.sw.b) - Math.max(got.toast.t, got.sw.t));
+    const hits = Object.entries(got.others).filter(([, b]) => !apart(got.sw, b)).map(([n]) => n);
+    const stepped = got.sw.t - home.t;
+    console.log(`${name} "${got.words}" (${got.words.length} letters): the notice ${say(got.toast)}; the switch ${say(got.sw)}, ${stepped.toFixed(0)} px down from its place`);
+    check(`${name}: the notice stands whole and lies over none of the switch`, got.shown && got.opacity > 0.99 && !(over > 0 && down > 0), `${over.toFixed(0)} px across, ${down.toFixed(0)} px down`);
+    check(`${name}: a press reaches the switch at its middle, both ends, and the head and foot of its finger's room`, got.press.every(Boolean), got.press.map((p) => (p ? 'yes' : 'no')).join(' '));
+    check(`${name}: the switch lies over nothing else, and is whole in the window`, hits.length === 0 && got.sw.l >= 0 && got.sw.r <= width && got.sw.b <= height, hits.join(', '));
+    return stepped;
+  };
   try {
     await opened(page);
+    const home = (await noticeSettled(page, false)).sw;
+    console.log(`the switch with no notice: ${say(home)}`);
     await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => /ornaments/i.test(b.dataset.v ?? ''))?.click());
     await page.waitForFunction(() => !!document.querySelector('#content [data-a="fill"]'), null, { timeout: 60000 });
-    for (const n of [1, 2]) {
-      await page.evaluate(() => { document.getElementById('toast').classList.remove('show'); document.querySelector('#content [data-a="fill"]').click(); });
-      const shown = await page.waitForFunction(() => document.getElementById('toast').classList.contains('show'), null, { timeout: 60000 }).then(() => true, () => false);
-      // The notice fades in over 0.2 s of the page's own frames, which are slow here: read when it stands whole.
-      await page.waitForFunction(() => Number(getComputedStyle(document.getElementById('toast')).opacity) > 0.99, null, { timeout: 30000, polling: 100 }).catch(() => {});
-      await page.waitForTimeout(300);
-      const got = await page.evaluate(() => {
-        const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+    // 1. The page's own notice, raised by its own control.
+    await page.evaluate(() => document.querySelector('#content [data-a="fill"]').click());
+    await page.waitForFunction(() => document.getElementById('toast').classList.contains('show'), null, { timeout: 60000 });
+    const own = await noticeSettled(page, true);
+    judge('the page\'s own notice', own, home);
+    await writeFile(`${OUT}/phone-notice-1.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
+    // It goes by the page's own clock, and the switch comes back.
+    await page.waitForFunction(() => !document.getElementById('toast').classList.contains('show'), null, { timeout: 60000 });
+    const back = await noticeSettled(page, false);
+    check('the notice gone by its own clock: the switch is back in its place, unmarked', back.under === '' && back.sw.t === home.t && back.sw.l === home.l, `${say(back.sw)}; mark "${back.under}"`);
+    // 2. Every wording, put into the notice as the page's say() puts it (its words, the link's field, the class).
+    // The page's clock is not running now, so each stands until the next.
+    let steps = 0;
+    for (const [key, words, url] of wordings) {
+      await page.evaluate(([w, u]) => {
         const t = document.getElementById('toast');
-        const sw = document.querySelector('#hud-review .pill.review');
-        const mid = sw.getBoundingClientRect();
-        const top = document.elementFromPoint((mid.left + mid.right) / 2, (mid.top + mid.bottom) / 2);
-        const left = document.elementFromPoint(mid.left + 2, (mid.top + mid.bottom) / 2);
-        return { words: t.textContent, toast: box(t), sw: box(sw), midPress: top?.closest('[data-review]') === sw, leftPress: left?.closest('[data-review]') === sw, opacity: getComputedStyle(t).opacity };
-      });
-      await writeFile(`${OUT}/phone-notice-${n}.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
-      const over = Math.max(0, Math.min(got.toast.r, got.sw.r) - Math.max(got.toast.l, got.sw.l));
-      const down = Math.max(0, Math.min(got.toast.b, got.sw.b) - Math.max(got.toast.t, got.sw.t));
-      console.log(`notice ${n} "${got.words}": ${say(got.toast)}; the switch ${say(got.sw)}; the notice lies over ${over > 0 && down > 0 ? `${over.toFixed(0)} px of the switch's ${(got.sw.r - got.sw.l).toFixed(0)} px across and ${down.toFixed(0)} of its ${(got.sw.b - got.sw.t).toFixed(0)} px down` : 'none of the switch'}; a press on the switch's middle ${got.midPress ? 'reaches it' : 'meets the notice'}, a press at its left end ${got.leftPress ? 'reaches it' : 'meets the notice'}`);
-      check(`notice ${n}: raised and pictured`, shown && Number(got.opacity) > 0.9, `${OUT}/phone-notice-${n}.png`);
+        const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        t.innerHTML = esc(w) + (u ? `<input type="text" readonly value="${esc(u)}" aria-label="${esc(w)}">` : '');
+        t.classList.add('show');
+      }, [words, url]);
+      const got = await noticeSettled(page, true);
+      if (judge(`${key}${key === longest[0] ? ', the longest of the copy' : ''}${url ? ', with the link\'s field' : ''}`, got, home) > 0) steps += 1;
+      if (key === longest[0]) await writeFile(`${OUT}/phone-notice-longest.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
+      if (url) await writeFile(`${OUT}/phone-notice-link.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
     }
+    check('the check bit: one or more wordings were wide enough to make the switch step', steps > 0, `${steps} of ${wordings.length}`);
+    await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
+    const end = await noticeSettled(page, false);
+    check('the last notice gone: the switch is back in its place, unmarked', end.under === '' && end.sw.t === home.t && end.sw.l === home.l, `${say(end.sw)}; mark "${end.under}"`);
     check('the notice page raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
     check('the notice: the walk ran to its end', false, String(err).split('\n')[0]);
@@ -227,7 +297,7 @@ async function notice() {
 if (process.argv.includes('--place')) await place();
 if (process.argv.includes('--notice')) await notice();
 if (process.argv.includes('--sheet')) await sheet();
-if (!results.length) { console.error('ui-units: name a part, --place or --sheet'); process.exit(2); }
+if (!results.length) { console.error('ui-units: name a part, --place, --sheet or --notice'); process.exit(2); }
 for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'}    ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
 const failed = results.filter((r) => !r.ok).length;
 console.log(`uiunits: ${results.length - failed} of ${results.length} checks hold`);
