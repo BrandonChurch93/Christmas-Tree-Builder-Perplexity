@@ -1,0 +1,179 @@
+// The ribbon of a gift (B1, S1e): two bands of satin, one each way over the box, up one side, over the soft edge,
+// across the top and down the other side to the cloth. A band lies a little proud of the paper (./giftBox.ts) and
+// the second lies over the first, so where they cross on the top one is seen to lie on the other. Both stay
+// inside what the stand-in's ribbon took past a gift's box, which is what giftNear in ./standin.ts holds clear.
+// Its width comes from the gifts' seed and the gift's number, so adding a gift never changes the ones already there.
+import * as THREE from 'three';
+import * as exact from '../../core/exact';
+import { hash01 } from '../../core/random';
+import { TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import type { Gift } from './standin';
+import { trimSettings } from './trimSettings';
+
+/** How wide the ribbon of the gift with this number is (0 the first packed). */
+export function ribbonWidth(gift: Gift, index: number): number {
+  const R = trimSettings.gifts.ribbon;
+  const share = R.width[0] + (R.width[1] - R.width[0]) * hash01(trimSettings.gifts.seed, index, 3);
+  return Math.min(R.most, Math.max(R.least, share * Math.min(gift.width, gift.depth)));
+}
+
+/** The two bands of one gift, ready to be drawn. */
+export interface RibbonShape {
+  positions: Float32Array;
+  normals: Float32Array;
+  /** Three numbers a corner: which way the band's threads run there. */
+  threads: Float32Array;
+  /**
+   * Four numbers a corner: how far across the band from its middle and how far along it from its start (metres),
+   * half the band's width, and how high the corner stands over the box's foot.
+   */
+  band: Float32Array;
+  index: Uint32Array;
+  triangles: number;
+}
+
+/**
+ * The ribbon of a gift at one of the three shapes (0 the nearest). `foot` is how high the box's foot stands over
+ * the floor. No corner lies further than twice `proud` outside the gift's declared box.
+ */
+export function ribbonShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0): RibbonShape {
+  const G = trimSettings.gifts;
+  const steps = G.shapes[level].edge;
+  const hx = gift.width / 2;
+  const hz = gift.depth / 2;
+  const soft = Math.min(G.edge, hx / 3, (gift.height - foot) / 6, hz / 3);
+  const halfWide = ribbonWidth(gift, index) / 2;
+  const cos = exact.cos(gift.turn);
+  const sin = exact.sin(gift.turn);
+  const line = 2 * (steps + 1) + 2;
+  const corners = 2 * line * 2;
+  const positions = new Float32Array(corners * 3);
+  const normals = new Float32Array(corners * 3);
+  const threads = new Float32Array(corners * 3);
+  const band = new Float32Array(corners * 4);
+  const index_ = new Uint32Array(2 * (line - 1) * 6);
+  let c = 0;
+  let k = 0;
+  // The first band runs along the box's width, the second along its depth and lies over the first.
+  for (let b = 0; b < 2; b += 1) {
+    const half = b === 0 ? hx : hz;
+    const lift = G.ribbon.proud * (b + 1);
+    const round = soft + lift;
+    // The band's line from the foot of one side to the foot of the other: where it is (along, up), which way it
+    // faces and which way it runs.
+    const pts: [number, number, number, number][] = [[-half - lift, foot, -1, 0]];
+    for (let i = 0; i <= steps; i += 1) {
+      const a = (i / steps) * (Math.PI / 2);
+      pts.push([-(half - soft) - round * exact.cos(a), gift.height - soft + round * exact.sin(a), -exact.cos(a), exact.sin(a)]);
+    }
+    for (let i = 0; i <= steps; i += 1) {
+      const a = (i / steps) * (Math.PI / 2);
+      pts.push([half - soft + round * exact.sin(a), gift.height - soft + round * exact.cos(a), exact.sin(a), exact.cos(a)]);
+    }
+    pts.push([half + lift, foot, 1, 0]);
+    const first = c;
+    let along = 0;
+    pts.forEach(([u, y, nu, ny], i) => {
+      if (i > 0) {
+        const du = u - pts[i - 1]![0];
+        const dy = y - pts[i - 1]![1];
+        along += Math.sqrt(du * du + dy * dy);
+      }
+      // The band runs a quarter turn on from the way it faces.
+      const tu = ny;
+      const ty = -nu;
+      for (let s = 0; s < 2; s += 1) {
+        const v = (s === 0 ? -1 : 1) * halfWide;
+        // On the first band `u` is the box's width and the band is wide along its depth; on the second the other way.
+        const x = b === 0 ? u : -v;
+        const z = b === 0 ? v : u;
+        const nx = b === 0 ? nu : 0;
+        const nz = b === 0 ? 0 : nu;
+        const tx = b === 0 ? tu : 0;
+        const tz = b === 0 ? 0 : tu;
+        positions[c * 3] = gift.x + x * cos + z * sin;
+        positions[c * 3 + 1] = y;
+        positions[c * 3 + 2] = gift.z - x * sin + z * cos;
+        normals[c * 3] = nx * cos + nz * sin;
+        normals[c * 3 + 1] = ny;
+        normals[c * 3 + 2] = -nx * sin + nz * cos;
+        threads[c * 3] = tx * cos + tz * sin;
+        threads[c * 3 + 1] = ty;
+        threads[c * 3 + 2] = -tx * sin + tz * cos;
+        band[c * 4] = v;
+        band[c * 4 + 1] = along;
+        band[c * 4 + 2] = halfWide;
+        band[c * 4 + 3] = y - foot;
+        c += 1;
+      }
+    });
+    for (let i = 0; i < line - 1; i += 1) {
+      const o = first + i * 2;
+      index_[k] = o;
+      index_[k + 1] = o + 1;
+      index_[k + 2] = o + 2;
+      index_[k + 3] = o + 1;
+      index_[k + 4] = o + 3;
+      index_[k + 5] = o + 2;
+      k += 6;
+    }
+  }
+  return { positions, normals, threads, band, index: index_, triangles: index_.length / 3 };
+}
+
+const VERTEX = /* glsl */ `
+in vec3 thread;
+in vec4 band;
+out vec3 vWorld;
+out vec3 vNormal;
+out vec3 vThread;
+out vec4 vBand;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  vNormal = mat3(modelMatrix) * normal;
+  vThread = mat3(modelMatrix) * thread;
+  vBand = band;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const FRAGMENT = /* glsl */ `
+precision highp float;
+${TRIM_LIGHT_GLSL}
+in vec3 vWorld;
+in vec3 vNormal;
+in vec3 vThread;
+in vec4 vBand;
+uniform vec3 uRibbon;
+uniform vec4 uSatin; // how narrow the sheen and how strong, how much of it is white, how much darker the woven edges
+uniform vec2 uRibbonLow; // how much darker the foot of a band and how far up
+out vec4 colour;
+void main() {
+  vec3 n = normalize(vNormal);
+  vec3 thread = normalize(vThread);
+  vec3 view = normalize(cameraPosition - vWorld);
+  // The woven edges: the outer tenth of the band each side, a little darker.
+  float rim = smoothstep(0.8, 0.95, abs(vBand.x) / vBand.z);
+  vec3 satin = uRibbon * (1.0 - uSatin.w * rim) * (1.0 - uRibbonLow.x * exp(-vBand.w / uRibbonLow.y));
+  vec3 light = trimRoom(vWorld, n) + trimBulbs(vWorld, n);
+  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x) * uSatin.y;
+  colour = vec4(satin * light + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
+}`;
+
+/** The material of the gifts' ribbon under a tree's light. A band drawn with it carries `thread` and `band`. */
+export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentation): THREE.ShaderMaterial {
+  const G = trimSettings.gifts;
+  const c = new THREE.Color(colour);
+  return new THREE.ShaderMaterial({
+    name: 'gift ribbon',
+    glslVersion: THREE.GLSL3,
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    uniforms: {
+      ...light.uniforms,
+      uRibbon: { value: new THREE.Vector3(c.r, c.g, c.b) },
+      uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
+      uRibbonLow: { value: new THREE.Vector2(G.paper.low, G.paper.lowReach) },
+    },
+  });
+}

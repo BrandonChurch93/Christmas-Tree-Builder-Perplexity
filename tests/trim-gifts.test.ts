@@ -1,9 +1,11 @@
 // The real gifts (src/world/trim/): each piece inside the measures the packing rule declares for a gift, the same
 // bytes twice, and no gift cutting into another.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { boxShape } from '../src/world/trim/giftBox';
 import { PAPER_GLSL, paperMaterial, paperOf, paperSheet } from '../src/world/trim/giftPaper';
 import { trimLight } from '../src/world/trim/light';
+import { ribbonMaterial, ribbonShape, ribbonWidth } from '../src/world/trim/giftRibbon';
 import { flatsOf, outsideFlat } from '../src/world/trim/skirt';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
 import { trimSettings } from '../src/world/trim/trimSettings';
@@ -161,6 +163,115 @@ describe('the paper of the gifts', () => {
     const colour = material.uniforms.uPaper!.value as { x: number; z: number };
     expect(colour.x).toBeGreaterThan(colour.z);
     expect(colour.x).toBeLessThan(0xb5 / 255);
+    material.dispose();
+    light.dispose();
+  });
+});
+
+describe('the ribbon of the gifts', () => {
+  const R = G.ribbon;
+  // What the stand-in's ribbon took past a gift's box: giftNear (src/world/trim/standin.ts) holds that much clear.
+  const held = /const RIBBON_PROUD = ([\d.]+);/.exec(readFileSync(new URL('../src/world/trim/standin.ts', import.meta.url), 'utf8'));
+
+  it('is the same ribbon twice, to the byte, at each of the three shapes', () => {
+    for (const level of [0, 1, 2] as const) {
+      gifts.forEach((g, i) => {
+        const a = ribbonShape(g, i, level, foot);
+        const b = ribbonShape(g, i, level, foot);
+        expect([sum(a.positions), sum(a.normals), sum(a.threads), sum(a.band), sum(a.index)]).toEqual([sum(b.positions), sum(b.normals), sum(b.threads), sum(b.band), sum(b.index)]);
+      });
+    }
+  });
+
+  it('has the triangles its shapes say: two bands, each over two soft edges', () => {
+    for (const level of [0, 1, 2] as const) expect(ribbonShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (4 * G.shapes[level].edge + 6));
+    expect(ribbonShape(gifts[0]!, 0, 0, foot).triangles).toBe(28);
+    expect(ribbonShape(gifts[0]!, 0, 2, foot).triangles).toBe(20);
+  });
+
+  it('is as wide as its rule says, no two gifts alike, and a gift keeps its width when gifts are added', () => {
+    const widths = gifts.map((g, i) => ribbonWidth(g, i));
+    for (const w of widths) {
+      expect(w).toBeGreaterThanOrEqual(R.least);
+      expect(w).toBeLessThanOrEqual(R.most);
+    }
+    expect(new Set(widths.map((w, i) => `${w} ${gifts[i]!.width} ${gifts[i]!.depth} ${gifts[i]!.height}`)).size).toBe(gifts.length);
+    const fewer = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 3, 20261210);
+    fewer.forEach((g, i) => expect(ribbonWidth(g, i)).toBe(widths[i]));
+  });
+
+  it('lies proud of the paper and inside what the stand-in\'s ribbon took past a gift\'s box', () => {
+    expect(held, 'src/world/trim/standin.ts no longer says RIBBON_PROUD in one line: giftNear held that much clear round a gift, and the real ribbon lies inside it').not.toBeNull();
+    const most = Number(held![1]);
+    expect(2 * R.proud).toBeLessThanOrEqual(most);
+    for (const level of [0, 1, 2] as const) {
+      gifts.forEach((g, i) => {
+        const s = ribbonShape(g, i, level, foot);
+        const cos = Math.cos(g.turn);
+        const sin = Math.sin(g.turn);
+        for (let c = 0; c < s.positions.length / 3; c += 1) {
+          const dx = s.positions[c * 3]! - g.x;
+          const dz = s.positions[c * 3 + 2]! - g.z;
+          const x = dx * cos - dz * sin;
+          const z = dx * sin + dz * cos;
+          const y = s.positions[c * 3 + 1]!;
+          const out = Math.max(Math.abs(x) - g.width / 2, Math.abs(z) - g.depth / 2, y - g.height);
+          expect(out).toBeLessThanOrEqual(2 * R.proud + 1e-6);
+          expect(y).toBeGreaterThanOrEqual(foot - 1e-6);
+          // Proud of the paper: on a flat face outside the box, over a soft edge never deeper than that edge is round.
+          expect(out).toBeGreaterThan(-G.edge);
+          if (Math.abs(s.normals[c * 3 + 1]!) < 1e-6 || s.normals[c * 3 + 1]! > 1 - 1e-6) expect(out).toBeGreaterThanOrEqual(R.proud - 1e-6);
+        }
+      });
+    }
+  });
+
+  it('faces outward, runs along its threads, and its corners turn the way its faces do', () => {
+    gifts.forEach((g, i) => {
+      const s = ribbonShape(g, i, 0, foot);
+      for (let c = 0; c < s.normals.length / 3; c += 1) {
+        const n = [s.normals[c * 3]!, s.normals[c * 3 + 1]!, s.normals[c * 3 + 2]!];
+        const t = [s.threads[c * 3]!, s.threads[c * 3 + 1]!, s.threads[c * 3 + 2]!];
+        expect(Math.hypot(...n)).toBeCloseTo(1, 5);
+        expect(Math.hypot(...t)).toBeCloseTo(1, 5);
+        expect(n[0]! * t[0]! + n[1]! * t[1]! + n[2]! * t[2]!).toBeCloseTo(0, 5);
+        // Outward: away from the box's upright middle line, or up.
+        const away = n[0]! * (s.positions[c * 3]! - g.x) + n[2]! * (s.positions[c * 3 + 2]! - g.z);
+        expect(away + n[1]!).toBeGreaterThan(0);
+      }
+      for (let k = 0; k < s.index.length; k += 3) {
+        const [a, b, c] = [s.index[k]!, s.index[k + 1]!, s.index[k + 2]!];
+        const p = (q: number): number[] => [s.positions[q * 3]!, s.positions[q * 3 + 1]!, s.positions[q * 3 + 2]!];
+        const [pa, pb, pc] = [p(a), p(b), p(c)];
+        const e1 = [pb[0]! - pa[0]!, pb[1]! - pa[1]!, pb[2]! - pa[2]!];
+        const e2 = [pc[0]! - pa[0]!, pc[1]! - pa[1]!, pc[2]! - pa[2]!];
+        const face = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
+        const n = [s.normals[a * 3]! + s.normals[b * 3]! + s.normals[c * 3]!, s.normals[a * 3 + 1]! + s.normals[b * 3 + 1]! + s.normals[c * 3 + 1]!, s.normals[a * 3 + 2]! + s.normals[b * 3 + 2]! + s.normals[c * 3 + 2]!];
+        expect(face[0]! * n[0]! + face[1]! * n[1]! + face[2]! * n[2]!).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  it('no ribbon reaches another gift', () => {
+    const flats = flatsOf(gifts);
+    gifts.forEach((g, i) => {
+      const s = ribbonShape(g, i, 0, foot);
+      for (let c = 0; c < s.positions.length / 3; c += 1) {
+        flats.forEach((f, j) => {
+          if (j !== i) expect(outsideFlat(f, s.positions[c * 3]!, s.positions[c * 3 + 2]!)).toBeGreaterThan(2 * R.proud);
+        });
+      }
+    });
+  });
+
+  it('is one material under the tree\'s light, with every number its rule reads', () => {
+    const light = trimLight(tree);
+    const material = ribbonMaterial(light, '#B3121E');
+    for (const name of ['uRibbon', 'uSatin', 'uRibbonLow', 'uLevel', 'uToTree']) {
+      expect(material.uniforms[name], `the ribbon's material has no ${name}`).toBeDefined();
+      expect(material.fragmentShader).toContain(name);
+    }
+    expect(material.fragmentShader).toContain('trimSheen(');
     material.dispose();
     light.dispose();
   });
