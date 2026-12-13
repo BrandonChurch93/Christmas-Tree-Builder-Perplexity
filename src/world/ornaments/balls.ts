@@ -87,11 +87,22 @@ export function hookOf(ball: PlacedBall): PlacedHook {
   return { foot, along, across: size > 0.2 ? unit(square) : own, length: seated ? length : H.short, seated };
 }
 
-/** What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer). */
+/** The catalogue colours whose lacquer has a hue of its own, as the balls carry their colour: linear. */
+const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
+  const c = new THREE.Color(h.of);
+  return { of: [c.r, c.g, c.b] as Rgb, hue: h.hue };
+});
+
+/**
+ * What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer): the
+ * colour taken as a hue, or the lacquer's own hue where the colour has one, raised to the power and weighed.
+ */
 export function lacquerOf(colour: Rgb): [number, number, number] {
   const L = ornamentSettings.mirror.lacquer;
+  const own = ownHues.find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
   const most = Math.max(colour[0], colour[1], colour[2], 1e-6);
-  return [L.gain * pow(colour[0] / most, L.power), L.gain * pow(colour[1] / most, L.power), L.gain * pow(colour[2] / most, L.power)];
+  const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
+  return [L.gain * pow(hue[0], L.power), L.gain * pow(hue[1], L.power), L.gain * pow(hue[2], L.power)];
 }
 
 /** The number a ball's pits, mottling, dust and press marks are laid by: its hang point's alone, so the same ball

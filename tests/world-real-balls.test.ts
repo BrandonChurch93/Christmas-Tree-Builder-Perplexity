@@ -7,7 +7,8 @@ import { setLook } from '../src/core/lookSettings';
 import { bulbAt } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
 import { BULB_POOL_GLSL } from '../src/world/lights/pool';
-import { ageSeedOf, ballFragment, bulbsFor, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
+import * as THREE from 'three';
+import { ageSeedOf, ballFragment, bulbsFor, lacquerOf, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
 import { isReal, placeBall } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
@@ -129,6 +130,31 @@ describe('the real glass balls', () => {
       expect(source).not.toMatch(/Math\.random|Date\.now|performance\.now|new Date\(/);
     }
   }, 120_000);
+
+  it("gives gold glass a lacquer of its own hue and leaves the catalogue's gold, the power and every other colour as they were", () => {
+    const L = ornamentSettings.mirror.lacquer;
+    expect(L.power).toBe(0.6);
+    expect(L.gain).toBe(0.95);
+    const colours = new Map((config.catalogue.colours as unknown as [string, string][]).map(([name, hex]) => [name, hex] as const));
+    // The catalogue's gold is not changed: the hue is the lacquer's, named by that colour.
+    expect(colours.get('Gold')).toBe('#C9A24B');
+    expect(L.hues.map((h) => h.of)).toEqual(['#C9A24B']);
+    const linear = (hex: string): [number, number, number] => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+    // Gold glass: the mirror keeps 0.95, 0.55, 0.15 (step B).
+    const gold = lacquerOf(linear(colours.get('Gold')!));
+    for (const [i, want] of [0.95, 0.55, 0.15].entries()) expect(gold[i]!).toBeCloseTo(want, 3);
+    // Every other colour of the catalogue: its own hue through the power, as before.
+    for (const [name, hex] of colours) {
+      if (name === 'Gold') continue;
+      const c = linear(hex);
+      const most = Math.max(c[0], c[1], c[2]);
+      const kept = lacquerOf(c);
+      for (let i = 0; i < 3; i += 1) expect(kept[i]!, name).toBeCloseTo(0.95 * (c[i]! / most) ** 0.6, 6);
+    }
+    // A colour a hair off the catalogue's gold is not gold glass: its own hue.
+    const near = linear('#C9A24C');
+    expect(lacquerOf(near)[2]).toBeGreaterThan(0.2);
+  });
 
   it('gives the small ball the plain cup and the medium and the large the crown', () => {
     expect(ornamentSettings.cap.style).toEqual({ Small: 'plain', Medium: 'crown', Large: 'crown' });

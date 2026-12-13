@@ -91,7 +91,10 @@ export const ornamentSettings = {
    * The mirror finish: silvered glass under a clear lacquer of the ball's colour.
    * lacquer: what the mirror keeps of each colour of light. The ball's colour is taken as a hue (its strongest
    * part made 1), raised to `power` (under 1 lets a little of the other colours through, so a bright thing shows
-   * pale in a red ball as in M1) and weighed by `gain`.
+   * pale in a red ball as in M1) and weighed by `gain`. hues: a catalogue colour whose lacquer has a hue of its
+   * own, not the colour's (linear, strongest part 1). Gold glass: by `power` and `gain` its mirror keeps 0.95,
+   * 0.55, 0.15 of red, green and blue, read off O1g and M2 (the lead's step B of 1:03 AM MT, Dec 13). The
+   * catalogue's colour stays as it is, for every other finish and for the interface.
    * glass: the share of light the bare glass face gives back head on; it rises to all of it at a low angle, which
    * is the white of the rim. wave: how far the blown glass's slow waves turn a mirrored line (radians, about) and
    * how many of them lie round the ball.
@@ -114,7 +117,7 @@ export const ornamentSettings = {
    * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
    */
   mirror: {
-    lacquer: { power: 0.6, gain: 0.95 },
+    lacquer: { power: 0.6, gain: 0.95, hues: [{ of: '#C9A24B', hue: [1, 0.4022, 0.0461] as Rgb }] },
     glass: 0.04,
     wave: { turn: 0.012, count: 5 },
     pits: { cells: 52, share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
