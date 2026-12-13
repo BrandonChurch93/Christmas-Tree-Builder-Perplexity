@@ -283,13 +283,17 @@ export const lookSettings = {
      * of that light whatever way it faces and the rest by its facing, and lets `needle.through` of its own through
      * light pass from a bulb behind it. Wood takes `wood` whatever way it faces and the rest by its facing; the wire,
      * its leads and a socket's husk take `wire` and `socket` of it on their own green.
+     * `held`: what needles and wood show of the bulbs' light together is let through as it is up to the brightness
+     * `from` (linear light, before the picture's gain) and held back above it, so that it comes to `most` and never
+     * past it, in its own hue: a needle that touches a glass is bright and is not burnt white, and feeds no halo.
      */
     pool: {
-      strength: 1.4,
+      strength: 3.2,
       soft: 0.017,
-      reach: 0.14,
+      reach: 0.09,
+      held: { from: 0.3, most: 0.62 },
       cell: 0.05,
-      white: 0.5,
+      white: 0.35,
       four: 0.9,
       two: 0.3,
       needle: { round: 0.25, through: 1 },
@@ -310,7 +314,7 @@ export const lookSettings = {
      * picture holds each bulb's near light too, from half a cell out.
      * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
      */
-    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.07, needle: 0.25, through: 0.15, wood: 0.5, edge: 0.03, hue: 0.02 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */

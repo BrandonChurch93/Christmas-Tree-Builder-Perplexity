@@ -39,6 +39,14 @@ uniform vec3 uFarMin; // the corner of the far light's room
 uniform vec3 uFarInv; // one over that room's size
 uniform vec4 uBulbFar; // how much of the far light is on, between which two shares of the strand, and how soft that edge is
 uniform vec4 uFarShape; // the core squared, one over the fade, one over the reach squared, the strength times the soft radius squared
+uniform vec2 uBulbHeld; // from which brightness a surface's share of the bulbs' light is held back, and the most it comes to
+// What a surface shows of the bulbs' light: as it is while it is dim, held back above the mark, never past the most.
+vec3 bulbHeld(vec3 lit) {
+  float l = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+  if (l <= uBulbHeld.x) return lit;
+  float room = max(uBulbHeld.y - uBulbHeld.x, 1e-4);
+  return lit * ((uBulbHeld.x + room * (1.0 - exp(-(l - uBulbHeld.x) / room))) / l);
+}
 // What the far light already holds of one bulb this far off.
 float bulbFarOf(float dd) {
   if (uBulbFar.x <= 0.0) return 0.0;
@@ -110,6 +118,15 @@ export interface PoolUniforms extends Record<string, THREE.IUniform> {
   uFarInv: { value: THREE.Vector3 };
   uBulbFar: { value: THREE.Vector4 };
   uFarShape: { value: THREE.Vector4 };
+  uBulbHeld: { value: THREE.Vector2 };
+}
+
+/** What a surface shows of the bulbs' light of brightness `l` (lookSettings.lights.pool.held), as the shader's bulbHeld has it. */
+export function heldOf(l: number): number {
+  const H = lookSettings.lights.pool.held;
+  if (l <= H.from) return l;
+  const room = Math.max(H.most - H.from, 1e-4);
+  return H.from + room * (1 - exact.exp(-(l - H.from) / room));
 }
 
 /** The far light is drawn while this is true. Nothing but a study sets it false, to tell what the far light costs and gives. */
@@ -368,6 +385,7 @@ function makePool(): TreePool {
     uFarInv: { value: new THREE.Vector3(1, 1, 1) },
     uBulbFar: { value: new THREE.Vector4(0, 0, 1, FAR.edge) },
     uFarShape: { value: new THREE.Vector4(FAR.core * FAR.core, 1 / FAR.fade, 1 / (FAR.reach * FAR.reach), P.strength * P.soft * P.soft) },
+    uBulbHeld: { value: new THREE.Vector2(P.held.from, P.held.most) },
   };
   interface Held { source: PoolSource; first: number; version: number; from: number; to: number }
   const held: Held[] = [];

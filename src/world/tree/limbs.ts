@@ -99,7 +99,8 @@ void main() {
     for (int i = 0; i < bulbs; i += 1) pool += bulbLight[i] * (uPoolWood.x + (1.0 - uPoolWood.x) * max(dot(No, bulbTo[i].xyz), 0.0));
   }
   pool += bulbFarAt(vOwn) * uPoolWood.y;
-  gl_FragColor = vec4(light * uLevel + pool * albedo, 1.0);
+  // Wood at the glass is bright, not burnt: the bulbs' light on it is held under its most, as on the needles.
+  gl_FragColor = vec4(light * uLevel + bulbHeld(pool * albedo), 1.0);
 }`;
 
 export interface BarkLimbs {

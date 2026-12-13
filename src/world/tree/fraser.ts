@@ -468,6 +468,8 @@ void main() {
     // from behind a needle and shows through it; the silver bands, which only a needle turned squarely to a lamp
     // shows pale, are not in it.
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
+    // A needle at the glass is bright, not burnt: the bulbs' light on it is held under its most.
+    pool = bulbHeld(pool);
   }
   gl_FragColor = vec4(light * shade * uLevel + pool, alpha);
   // A study may ask for the two faces of the needles in two flat colours, to count through the lens which face
