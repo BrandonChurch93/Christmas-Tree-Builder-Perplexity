@@ -748,7 +748,15 @@ await withModules(async (load) => {
         gaps.sort((a, b) => a - b);
         // The two bulbs nearest to each other anywhere on the tree, neighbours on the wire or not.
         let closest = Infinity;
-        for (let a = 0; a < s.count; a += 1) for (let b = a + 1; b < s.count; b += 1) closest = Math.min(closest, Math.hypot(s.bulbs[a * BULB_FLOATS] - s.bulbs[b * BULB_FLOATS], s.bulbs[a * BULB_FLOATS + 1] - s.bulbs[b * BULB_FLOATS + 1], s.bulbs[a * BULB_FLOATS + 2] - s.bulbs[b * BULB_FLOATS + 2]));
+        // And for each bulb, how far its nearest other bulb is.
+        const nearest = new Array(s.count).fill(Infinity);
+        for (let a = 0; a < s.count; a += 1) for (let b = a + 1; b < s.count; b += 1) {
+          const apart = Math.hypot(s.bulbs[a * BULB_FLOATS] - s.bulbs[b * BULB_FLOATS], s.bulbs[a * BULB_FLOATS + 1] - s.bulbs[b * BULB_FLOATS + 1], s.bulbs[a * BULB_FLOATS + 2] - s.bulbs[b * BULB_FLOATS + 2]);
+          closest = Math.min(closest, apart);
+          nearest[a] = Math.min(nearest[a], apart);
+          nearest[b] = Math.min(nearest[b], apart);
+        }
+        nearest.sort((a, b) => a - b);
         let wireInLimb = 0;
         let wireRests = 0;
         let wireLeast = Infinity;
@@ -787,7 +795,8 @@ await withModules(async (load) => {
         for (let b = 0; b < s.count; b += 1) thirdsOf[Math.min(2, Math.floor(((tree.height - s.bulbs[b * BULB_FLOATS + 1]) / (tree.height - tree.lowest)) * 3))] += 1;
         console.log(`  lay: ${((wireRests / s.wirePoints) * 100).toFixed(1)} percent of the wire's length rests on wood (skin within 1 mm of wood's skin); ${s.laid?.hops ?? 'not told'} crossings through the air, ${s.laid?.far ?? 'not told'} places passed by; bulbs deeper than 5 cm inside the tips ${(depths.filter((d) => d > 0.05).length / s.count).toFixed(2)} of them, deeper than 10 cm ${(depths.filter((d) => d > 0.1).length / s.count).toFixed(2)}, the deepest ${deepestShare.toFixed(2)} of the way to the trunk; the highest bulb ${((tree.height - topBulb) / tree.height).toFixed(3)} of the tree's height under the leader's tip; bulbs in the top, middle and bottom third of the crown's height ${thirdsOf.map((n) => (n / s.count).toFixed(2)).join(' / ')}`);
         airs.sort((a, b) => a - b);
-        console.log(`  bulbs in the air: from a bulb's middle to the nearest wood ${cm(airs[airs.length >> 1])} cm in the middle, ${cm(airs[Math.floor(airs.length * 0.9)])} cm at nine in ten, ${cm(airs[airs.length - 1])} cm at the most; farther than 5 cm from any wood ${airs.filter((a) => a > 0.05).length}, than 10 cm ${airs.filter((a) => a > 0.1).length}`);
+        console.log(`  bulbs in the air: from a bulb's middle to the nearest wood ${cm(airs[airs.length >> 1])} cm in the middle, ${cm(airs[Math.floor(airs.length * 0.9)])} cm at nine in ten, ${cm(airs[airs.length - 1])} cm at the most; farther than 5 cm from any wood ${airs.filter((a) => a > 0.05).length}, than 10 cm ${airs.filter((a) => a > 0.1).length}, nearer than a needle's length (2 cm) ${airs.filter((a) => a < 0.02).length} of ${airs.length}`);
+        console.log(`  bulbs to each other: a bulb's nearest other bulb ${mm(nearest[0])} mm at the least, ${mm(nearest[Math.floor(nearest.length * 0.1)])} mm at one in ten, ${mm(nearest[nearest.length >> 1])} mm in the middle; bulbs with another nearer than 3 cm ${nearest.filter((d) => d < 0.03).length} of ${nearest.length}`);
         console.log(`  time: ${ms.toFixed(0)} ms${first ? ' (the first strand on a tree sorts its wood too)' : ''}, ${again.toFixed(0)} ms asked again`);
         // The lattice. Seen flat from the front (x across, y up), the bulbs of the near half and of the whole tree:
         // each bulb's nearest neighbour, the mean of that gap, its spread over its mean (an even lattice is near 0,
