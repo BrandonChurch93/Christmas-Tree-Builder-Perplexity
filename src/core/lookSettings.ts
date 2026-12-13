@@ -368,6 +368,15 @@ export const lookSettings = {
      */
     limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: 0, down: 28, edge: 0.12, few: 0.3, sway: 0.45, swayBetween: 0.2, downBetween: 0.5 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.98, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.266], [0.2, 0.274], [0.3, 0.283], [0.383, 0.255], [0.44, 0.225], [0.5, 0.199], [0.559, 0.186], [0.65, 0.155], [0.735, 0.122], [0.86, 0.08], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [32, 52], between: 0.4, bare: 0.25, limbs: 0.9, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, drawIn: 1, shootMost: 0.17, leaderRound: 3, youngThick: 0.5, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
     forked: true,
+    /**
+     * How the forked fir chooses its hang points (kit/REQUESTS.md, row 97): the places with the most free air before
+     * a ball come first. under is where under a shoot a place is offered, as a share of the shoot's length. A ball's
+     * middle hangs half its width and drop under its point, and it is judged on the level line straight out from the
+     * trunk, from the ball's skin to out metres, as wide as the ball. rungs are the most shoots that may stand before
+     * the ball on each rung of the ladder (0 is free air); a place on no rung is chosen as it was before. widths are
+     * a Small, a Medium and a Large ball in metres, and judge is which of them the ladder is read for.
+     */
+    hangPick: { on: true, under: 0.5, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1 },
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },
