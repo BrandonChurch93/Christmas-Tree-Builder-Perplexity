@@ -108,18 +108,21 @@ export const roomSettings = {
      * iron and the bed of coals have their own place (grate.off). */
     fireOffMiddle: -0.14,
     /**
-     * The firebox's own soot, read off the approved lit picture. back: the back is sooted above the flame:
+     * The firebox's own soot, read off the approved lit picture. back: the back is sooted from the flame's foot up:
      * the share of its tone the brick keeps there, how much higher the soot begins a metre to a side (so the back's
      * low corners still glow), and over what height it comes on, metres. Where it begins at the flame's middle is
-     * not set here: it begins where the flame's white body ends (layers.fire.cheekBody), since the body burns the
-     * brick behind it clean. cheek: the share of the head's soot a cheek takes; a cheek faces the fire and
+     * not set here: it begins at the foot of the flame's tall sheet (flame.sheets). It began where the flame's white
+     * body ends, 0.54 m over the hearth stone, and the back beside the flame then stood near twice the approved
+     * room's from mid height up (corner lens, a column left of the flame, eight rows from the head down: the
+     * approved 0.015 0.048 0.104 0.222 0.279 0.436 0.704 0.561; ours then 0.031 0.073 0.191 0.385 0.454 0.581
+     * 0.619 0.647; ours now 0.040 0.048 0.107 0.233 0.352 0.481 0.523 0.600). cheek: the share of the head's soot a cheek takes; a cheek faces the fire and
      * burns clean, and in the picture the far cheek is nearly as bright under the head as at the grate. stain: the
      * slanted stain on the far cheek, from low by the mouth up toward the back: its two ends (along the cheek from
      * the mouth as a share of the cheek's length, up from the hearth stone as a share of the mouth's height), how
      * wide at its foot (metres; it narrows to half as it climbs) and the share of its tone the brick keeps in it.
      */
     fireboxSoot: {
-      back: { tone: 0.3, rise: 1.2, band: 0.25 },
+      back: { tone: 0.12, rise: 0.5, band: 0.25 },
       cheek: 0.3,
       stain: { from: [0.12, 0.14] as [number, number], to: [0.67, 0.6] as [number, number], wide: 0.06, tone: 0.35 },
     },
@@ -482,8 +485,10 @@ export const roomSettings = {
         lowWithLampsOut: 0.08,
         /** The share of the fire's light the firebrick gives back. Set beside the approved lit picture, where the
          * back bricks at the flame's height read 0.21 and ours 0.17 at this value (0.03 at 0.3); the courses still
-         * read, so the brick is not burnt out. */
-        onBrick: 1.2,
+         * read, so the brick is not burnt out. Set again with the back sooted from the flame's foot (fireboxSoot):
+         * the far cheek, which the soot leaves clean, stood at 0.19 at mid height where the approved has 0.27 to
+         * 0.41, and stands at 0.31 at 2; the brick beside the flame 0.347 where the approved has 0.359. */
+        onBrick: 2,
         /** How fast the fire's light falls off on the firebrick with the way from it: the room's rule has 0.25
          * (metres squared, added to the way squared), which leaves the brick lit nearly evenly from side to side
          * and up to the soot; less lets the brick glow most behind the flame. What the back's nearest brick takes

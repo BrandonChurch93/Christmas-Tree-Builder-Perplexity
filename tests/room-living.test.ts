@@ -486,7 +486,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
     expect(u.uBrickLook.value.toArray()).toEqual([0.45, 0.6, 0, 0.06]);
     expect(u.uBrickHold.value).toBeCloseTo((0.32 * 0.32 + 0.06) / (0.32 * 0.32 + 0.25), 9);
-    expect(u.uBrickFire.value).toBe(1.2);
+    expect(u.uBrickFire.value).toBe(2);
     // A record of the study view (corner lens, lit), approved then ours before and after: the bright bricks over
     // the dark joints inside a place, and its light. S1e's far side is a splayed cheek that faces the fire and is
     // as bright as its back; ours stands square and is not: a difference of the firebox's shape, named.
@@ -910,10 +910,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('gives the firebox its own soot and light: the back sooted over the flame, the cheeks clean and lit by the flame as it stands, a stain on the far cheek', () => {
     const set = roomSettings.living;
     const soot = set.fireboxSoot;
-    // The back keeps under half its tone in the soot, which begins at the top of the flame's white body, over the grate's bars, and higher to a side.
+    // The back keeps under half its tone in the soot, which begins at the foot of the flame's tall sheet, over the grate's bars, and higher to a side.
     expect(soot.back.tone).toBeGreaterThanOrEqual(0.1);
     expect(soot.back.tone).toBeLessThan(0.5);
-    const sootFrom = (set.flame.sheets[0]!.foot + set.layers.fire.cheekBody * set.flame.sheets[0]!.high);
+    const sootFrom = set.flame.sheets[0]!.foot;
     expect('from' in soot.back).toBe(false);
     expect(soot.back.rise).toBeGreaterThan(0);
     expect(soot.back.band).toBeGreaterThan(0.05);
@@ -947,9 +947,9 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const top = slab.at[1] + slab.size[1] / 2;
     const backSoot = u.uBackSoot!.value as THREE.Vector4;
     expect([backSoot.x, backSoot.z, backSoot.w]).toEqual([soot.back.tone, soot.back.rise, soot.back.band]);
-    // The back's soot begins where the line of light ends at the evening setting.
+    // The back's soot begins where the line of light begins: at the tall sheet's foot.
     expect(backSoot.y).toBeCloseTo(top + sootFrom * tall, 9);
-    expect(backSoot.y).toBeCloseTo((u.uFollow!.value as THREE.Vector3).y + set.layers.fire.cheekBody * (u.uFollow!.value as THREE.Vector3).z, 9);
+    expect(backSoot.y).toBeCloseTo((u.uFollow!.value as THREE.Vector3).y, 9);
     expect((u.uCheek!.value as THREE.Vector2).toArray()).toEqual([soot.cheek, set.layers.fire.cheekBody]);
     const stain = u.uStain!.value as THREE.Vector4;
     expect(stain.y).toBeCloseTo(top + soot.stain.from[1] * tall, 9);

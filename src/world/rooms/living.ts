@@ -319,9 +319,9 @@ void main() {
     // since a cheek faces the fire and burns clean.
     float smudge = 0.06 * fbm(uv * 5.0);
     float keeps = mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + smudge) * mix(1.0, uCheek.x, cheek));
-    // The back is sooted above the flame: from the top of the flame's white body at its middle, higher the farther to a
-    // side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
-    // what height it comes on).
+    // The back is sooted from the flame's foot up: from the foot of the tall sheet at its middle, higher the farther
+    // to a side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
+    // what height it comes on). Behind the flame the brick is hidden by the flame itself.
     if (cheek < 0.5 && an.z > 0.6) {
       // The head's soot on the back begins higher too the farther to a side, by the same rise: the smoke goes up
       // over the flame, and the back to the flame's sides stays clean to mid height.
@@ -1426,8 +1426,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
     uBrickLook: { value: new THREE.Vector4(set.surfaces.brickJoint.tone, set.surfaces.brickJoint.wide, set.surfaces.brickJoint.relief, set.layers.fire.brickSoft) },
     uBrickRoom: { value: set.layers.fire.brickRoom },
-    // The back's soot begins where the flame's white body ends at the evening setting: the body burns the brick clean.
-    uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + (set.flame.sheets[0]!.foot + set.layers.fire.cheekBody * set.flame.sheets[0]!.high) * (fb.head - slabTop), set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
+    // The back's soot begins at the foot of the flame's tall sheet: the brick over a fire is in soot from the fire up.
+    uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + set.flame.sheets[0]!.foot * (fb.head - slabTop), set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
     uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekBody) },
     uFlameSize: flameSize,
     uCoals: coals,
