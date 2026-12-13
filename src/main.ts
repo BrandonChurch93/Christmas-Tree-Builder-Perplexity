@@ -250,7 +250,7 @@ function start(): void {
     // (src/ui/busy.ts). The scene names the part as the panel names the card. Its share runs from 0 to 1, as the
     // interface's does (src/ui/busy.ts: "the share loaded, from 0 to 1", kept there by `busyShare`), so it goes in as
     // it is; the interface ends a load by a null share. A load the scene cannot measure is shown at nothing until it ends.
-    scene.loads = (load) => ui?.loading(load.part, load.value, load.done ? null : load.share ?? 0);
+    scene.loads = (load) => ui?.loading(load.part, load.value, load.done ? null : load.share ?? 'unmeasured');
     // For review: ?loader=62 holds the preloader at that share, so it can be pictured beside the approved one.
     const held = params.get('loader');
     const holds = held !== null && Number.isFinite(Number(held));
