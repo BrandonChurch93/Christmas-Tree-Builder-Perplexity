@@ -14,7 +14,8 @@ import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
 import { buildTree, type BuiltTree } from '../world/tree/build';
-import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
+import { buildBulbs, type Bulbs } from '../world/lights/build';
+import { setColours } from '../world/lights/standin';
 import { ROOM_SIZE, roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
@@ -418,7 +419,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let treeMesh: BuiltTree | null = null;
   let treeMeshes = 0;
   // The strands drawn, by what each is made from: one at rest, two while a new one climbs past an old one.
-  const strands = new Map<string, { bulbs: StandInBulbs; motion: string; mean: THREE.Color }>();
+  const strands = new Map<string, { bulbs: Bulbs; motion: string; mean: THREE.Color }>();
   let room: RoomNow | null = null;
   // The tree's glow handed to the room: its colour is kept from frame to frame.
   const glowColour = new THREE.Color(1, 1, 1);
@@ -567,8 +568,15 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const lift = roomPlan(r.room).treeLift;
     const thrown = (r.switches[0] ? lift[0] : 0) + (r.switches[1] ? lift[1] : 0);
     let lit = false;
-    for (const s of strands.values()) if (s.bulbs.shown > 0) lit = true;
-    const treeLevel = Math.min(1, level * 0.9 + (lit ? 0.22 : 0.04) + thrown);
+    // Row 91: a real strand lights the needles by its own bulbs (the tree's pool of bulb light), so the tree is not
+    // lifted for it: the lift is the stand-in strand's alone.
+    let lifted = false;
+    for (const s of strands.values()) {
+      if (s.bulbs.shown <= 0) continue;
+      lit = true;
+      if (!s.bulbs.real) lifted = true;
+    }
+    const treeLevel = Math.min(1, level * 0.9 + (lifted ? 0.22 : 0.04) + thrown);
     treeMesh?.setLevel(treeLevel);
     // What hangs on the tree is drawn a little brighter than the twigs, so it reads against them.
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
@@ -635,7 +643,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       let s = strands.get(key);
       if (!s) {
         const colours = setColours(w.of.lightColour, w.of.customLight);
-        s = { bulbs: buildStandInBulbs(strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours), motion: w.of.motion, mean: meanColour(colours) };
+        // Row 91: the strand as the look draws it. With the lights' word off, or on a tree that is not the real fir,
+        // buildBulbs hands back the stand-in's points as before. It is given the tree the strand was wound on. Its
+        // ask's light is left out as buildTree's is here: needles, wire and sockets then stand in one and the same
+        // light, the living room's, which both builders take where none is given. A scene that hands the tree a
+        // light hands the strand the same one.
+        const wound = treeFor(w.of.species, w.of.heightFt);
+        s = { bulbs: buildBulbs(wound, strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours), motion: w.of.motion, mean: meanColour(colours) };
         turned.add(s.bulbs.mesh);
         strands.set(key, s);
       }
