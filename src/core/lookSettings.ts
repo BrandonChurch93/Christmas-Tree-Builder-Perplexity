@@ -376,7 +376,7 @@ export const lookSettings = {
      * the ball on each rung of the ladder (0 is free air); a place on no rung is chosen as it was before. widths are
      * a Small, a Medium and a Large ball in metres, and judge is which of them the ladder is read for.
      */
-    hangPick: { on: true, under: 0.5, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1 },
+    hangPick: { on: true, under: 0.95, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1 },
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },
