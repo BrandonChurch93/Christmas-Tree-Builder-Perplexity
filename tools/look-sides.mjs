@@ -18,6 +18,9 @@
 // --strand tells the real strand of lights laid on the real fir (?look=fraser,lights) at both heights and at 50,
 // 400 and 800 bulbs: the count, the wire's rests and dips, the bulbs' air to the wood and to the tips, the time
 // the laying takes, and whether the default theme's ornaments still all place: npm run look:sides -- --strand
+// It tells the lay by its own measure too: the share of the wire's length that rests (the wire's skin within 1 mm
+// of wood's), the crossings through the air, how deep the bulbs lie inside the tips, and how far under the leader's
+// tip the highest bulb stands. --counts 400 lays other amounts, the first of them as the first strand on its tree.
 // --star tells how much of a star on the leader's tip is seen from a low place beside the tree, by the shoots:
 // npm run look:sides -- --star --feet 7.5 [--from 1.86,0.2]
 // --tufts tells how the shoots stand together by fifths of the height: their length, rise, nearest neighbour and
@@ -394,6 +397,10 @@ if (process.argv.includes('--cuts')) {
 // not under blue: the lead's rule, which gives 218 points on the approved S1-lights. Told: the count, each point's nearest neighbour (mean in pixels, its spread over its
 // mean, the share nearer than half the mean), the middle point's size, the count in each third of the height, and
 // the share of the picture brighter than 250. The approved tree is cut out at full size (760 by 1060 from 1280, 170).
+// The edges: the points' height is cut in eight bands; in each the half width on a side is the farthest point from
+// the middle line (the middle point across), and a point is in the outer fifth when it stands farther out than 0.8
+// of that. Every band counts its own farthest point, so the share is never 0; a strand that runs round the outside
+// of a crown gives about a fifth on each side, bulbs spread evenly through it a tenth.
 if (process.argv.includes('--points')) {
   const { chromium } = await import('playwright');
   const { existsSync } = await import('node:fs');
@@ -441,13 +448,24 @@ if (process.argv.includes('--points')) {
         const sizes = points.map((p) => p[2]).sort((a, b) => a - b);
         const thirds = [0, 0, 0];
         for (const p of points) thirds[Math.min(2, Math.floor((p[1] / h) * 3))] += 1;
-        out.levels.push({ level, count: points.length, mean, over: mean > 0 ? spread / mean : 0, near: nn.filter((v) => v < mean / 2).length / (nn.length || 1), size: sizes[sizes.length >> 1] ?? 0, thirds });
+        // The edges, and how far under the top of the picture the highest point stands.
+        const xs = points.map((p) => p[0]).sort((a, b) => a - b);
+        const mid = xs[xs.length >> 1] ?? 0;
+        const top = Math.min(...points.map((p) => p[1]));
+        const foot = Math.max(...points.map((p) => p[1]));
+        const BANDS = 8;
+        const widest = Array.from({ length: BANDS }, () => [0, 0]);
+        const bandOf = (p) => Math.min(BANDS - 1, Math.floor(((p[1] - top) / Math.max(1, foot - top)) * BANDS));
+        for (const p of points) { const side = p[0] < mid ? 0 : 1; widest[bandOf(p)][side] = Math.max(widest[bandOf(p)][side], Math.abs(p[0] - mid)); }
+        const edge = [0, 0];
+        for (const p of points) { const side = p[0] < mid ? 0 : 1; if (Math.abs(p[0] - mid) > 0.8 * widest[bandOf(p)][side]) edge[side] += 1; }
+        out.levels.push({ level, count: points.length, mean, over: mean > 0 ? spread / mean : 0, near: nn.filter((v) => v < mean / 2).length / (nn.length || 1), size: sizes[sizes.length >> 1] ?? 0, thirds, edge: edge.map((n) => n / (points.length || 1)), top: points.length ? top / h : 0 });
       }
       return out;
     }, { src: `data:image/${type};base64,` + readFileSync(file).toString('base64'), cut });
     const say = (name, r) => {
       console.log(`points ${name}, ${r.w} by ${r.h} px: brighter than 250 ${r.bright.toFixed(4)} of the picture`);
-      for (const l of r.levels) console.log(`  over luma ${l.level}: ${l.count} points; nearest neighbour ${l.mean.toFixed(1)} px in the mean, spread over mean ${l.over.toFixed(2)}, nearer than half the mean ${l.near.toFixed(2)}; the middle point ${l.size} px in size; top, middle and bottom third of the height ${l.thirds.join(' / ')}`);
+      for (const l of r.levels) console.log(`  over luma ${l.level}: ${l.count} points; nearest neighbour ${l.mean.toFixed(1)} px in the mean, spread over mean ${l.over.toFixed(2)}, nearer than half the mean ${l.near.toFixed(2)}; the middle point ${l.size} px in size; top, middle and bottom third of the height ${l.thirds.join(' / ')} (${l.thirds.map((n) => (n / (l.count || 1)).toFixed(2)).join(' / ')} of the count); in the outer fifth of the half width, left and right, ${l.edge.map((e) => e.toFixed(2)).join(' and ')} of the count; the highest point ${l.top.toFixed(3)} of the picture's height under its top`);
     };
     const CUT = [1280, 170, 760, 1060];
     for (const key of ['S1-lights', 'S1-out']) say(`approved ${key}, the tree cut out at ${CUT.join(', ')}`, await read(join(root, 'references', 'approved', `${key}.jpg`), 'jpeg', CUT));
@@ -690,10 +708,12 @@ await withModules(async (load) => {
       return out;
     });
     setLook('lights', true);
+    const countsAt = process.argv.indexOf('--counts');
+    const counts = countsAt > 0 ? process.argv[countsAt + 1].split(',').map(Number) : [50, 400, 800];
     for (const ft of [6, 7.5]) {
       const tree = growTree('fraser', ft, config.seed);
       let first = true;
-      for (const count of [50, 400, 800]) {
+      for (const count of counts) {
         const t0 = performance.now();
         const s = windStrand(tree, count, config.seed);
         const ms = performance.now() - t0;
@@ -730,6 +750,7 @@ await withModules(async (load) => {
         let closest = Infinity;
         for (let a = 0; a < s.count; a += 1) for (let b = a + 1; b < s.count; b += 1) closest = Math.min(closest, Math.hypot(s.bulbs[a * BULB_FLOATS] - s.bulbs[b * BULB_FLOATS], s.bulbs[a * BULB_FLOATS + 1] - s.bulbs[b * BULB_FLOATS + 1], s.bulbs[a * BULB_FLOATS + 2] - s.bulbs[b * BULB_FLOATS + 2]));
         let wireInLimb = 0;
+        let wireRests = 0;
         let wireLeast = Infinity;
         const near = [0, 0, 0];
         let inAir = 0;
@@ -738,6 +759,8 @@ await withModules(async (load) => {
         for (let i = 0; i < s.wirePoints; i += 1) {
           const air = airToWood(tree, s.wire[i * WIRE_FLOATS], s.wire[i * WIRE_FLOATS + 1], s.wire[i * WIRE_FLOATS + 2]);
           if (air < 0) wireInLimb += 1;
+          // The wire is 2 mm to its own skin: its skin is within 1 mm of the wood's when its middle is within 3 mm.
+          if (air <= 0.003) wireRests += 1;
           wireLeast = Math.min(wireLeast, air);
           [0.01, 0.03, 0.05].forEach((within, k) => { if (air <= within) near[k] += 1; });
           // A stretch of wire in the air: every point of it farther than 3 cm from any wood.
@@ -748,6 +771,21 @@ await withModules(async (load) => {
         console.log(`strand ${ft} ft ${count} bulbs: ${s.count} bulbs (${s.bulbs.length / BULB_FLOATS} places)${s.count === count ? '' : ', NOT THE COUNT'}; ${s.standIn ? 'STAND-IN' : 'laid'}; wire ${s.length.toFixed(1)} m in ${s.turns.toFixed(1)} turns, ${cm(s.spacing)} cm of wire a bulb; straight gap between neighbours ${cm(gaps[0])} / ${cm(gaps[gaps.length >> 1])} / ${cm(gaps[gaps.length - 1])} cm (least, middle, most)`);
         console.log(`  wire: ${(s.laid.resting * 100).toFixed(0)} percent of its points rest, in ${s.laid.rests} rests; within 1, 3 and 5 cm of wood ${share(0)}, ${share(1)} and ${share(2)} percent; longest stretch farther than 3 cm from any wood ${cm(longestInAir)} cm; deepest under its winding ${cm(s.laid.deepest)} cm; points whose middle is inside wood ${wireInLimb} of ${s.wirePoints} (least air from the wire's middle to any wood's skin ${mm(wireLeast)} mm; the wire is 2 mm to its own skin)`);
         console.log(`  bulbs: inside a limb (middle nearer than ${mm(half)} mm to its skin) ${inLimb}; least air to a limb ${mm(leastLimb)} mm, to any wood ${mm(leastWood)} mm; past the tips ${past}; nearest to the tips ${mm(leastTip)} mm inside; farthest off the wire ${mm(farOff)} mm; the two bulbs nearest each other ${mm(closest)} mm apart`);
+        // The lay by this tool's own measure: the wire's points stand at even steps of its length, so the share of
+        // the points that rest is the share of the length. The depth of a bulb is how far inside the tips it lies.
+        const depths = [];
+        let topBulb = 0;
+        let deepestShare = 0;
+        for (let b = 0; b < s.count; b += 1) {
+          const [x, y, z] = [s.bulbs[b * BULB_FLOATS], s.bulbs[b * BULB_FLOATS + 1], s.bulbs[b * BULB_FLOATS + 2]];
+          const reach = reachAt(tree, y);
+          depths.push(reach - Math.hypot(x, z));
+          if (reach > 0) deepestShare = Math.max(deepestShare, (reach - Math.hypot(x, z)) / reach);
+          topBulb = Math.max(topBulb, y);
+        }
+        const thirdsOf = [0, 0, 0];
+        for (let b = 0; b < s.count; b += 1) thirdsOf[Math.min(2, Math.floor(((tree.height - s.bulbs[b * BULB_FLOATS + 1]) / (tree.height - tree.lowest)) * 3))] += 1;
+        console.log(`  lay: ${((wireRests / s.wirePoints) * 100).toFixed(1)} percent of the wire's length rests on wood (skin within 1 mm of wood's skin); ${s.laid?.hops ?? 'not told'} crossings through the air, ${s.laid?.far ?? 'not told'} places passed by; bulbs deeper than 5 cm inside the tips ${(depths.filter((d) => d > 0.05).length / s.count).toFixed(2)} of them, deeper than 10 cm ${(depths.filter((d) => d > 0.1).length / s.count).toFixed(2)}, the deepest ${deepestShare.toFixed(2)} of the way to the trunk; the highest bulb ${((tree.height - topBulb) / tree.height).toFixed(3)} of the tree's height under the leader's tip; bulbs in the top, middle and bottom third of the crown's height ${thirdsOf.map((n) => (n / s.count).toFixed(2)).join(' / ')}`);
         airs.sort((a, b) => a - b);
         console.log(`  bulbs in the air: from a bulb's middle to the nearest wood ${cm(airs[airs.length >> 1])} cm in the middle, ${cm(airs[Math.floor(airs.length * 0.9)])} cm at nine in ten, ${cm(airs[airs.length - 1])} cm at the most; farther than 5 cm from any wood ${airs.filter((a) => a > 0.05).length}, than 10 cm ${airs.filter((a) => a > 0.1).length}`);
         console.log(`  time: ${ms.toFixed(0)} ms${first ? ' (the first strand on a tree sorts its wood too)' : ''}, ${again.toFixed(0)} ms asked again`);

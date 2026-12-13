@@ -154,6 +154,13 @@ export const VIEWS = [
   { id: 'strand-800', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.800.night', asked: true, note: `the 7.5 ft fir with 800 micro bulbs, warm white, steady, the wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'strand-nowire', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.night.nowire', asked: true, note: `the same with no wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'strand-alone', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.alone', asked: true, note: 'the same strand by itself on black: bulbs, sockets and wire, no tree and no lamps' },
+  // The fair view: the 7.5 ft fir framed as the tree of S1-lights is in its cut (760 by 1060 from 1280, 170), the
+  // leader's tip and the lowest boughs about where the approved's stand, so the two are read at one scale. One for
+  // every amount a visitor can pick, each with its twin on black and its twin with no wire drawn:
+  // npm run look:views -- --look fraser,lights --only fair-400,fair-400-alone,fair-400-nowire
+  ...Array.from({ length: 16 }, (_, i) => (i + 1) * 50).flatMap((amount) => [['', '.night', 'the wire drawn'], ['-alone', '.alone', 'the strand by itself on black, no tree and no lamps'], ['-nowire', '.night.nowire', 'no wire drawn']].map(([name, words, what]) => (
+    { id: `fair-${amount}${name}`, key: 'S1-lights', size: [760, 1060], study: `tree.tall.lights.${amount}${words}`, asked: true, camera: cam([0, 1.3, 4.31], [0, 1.15, 0], 30), note: `the 7.5 ft fir at the scale of the approved's cut with ${amount} micro bulbs, warm white, steady, ${what}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  ))),
   { id: 'strand-day', key: 'T1', size: [896, 1200], study: 'tree.tall.lights.400', asked: true, note: `the 7.5 ft fir with 400 micro bulbs under the study's own lamps; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'strand-near', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit on the 6 ft fir with 400 micro bulbs, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
