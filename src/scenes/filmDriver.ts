@@ -141,6 +141,8 @@ export function pickBall(design: Design, cat: Catalogue, tree: GrownTree, ask: B
 }
 
 /** The box of a room's plan the ball of S10 is turned to, so that its face holds it: the fire. */
+/** How far over its hang point a ball's hook ends: the twig's stem and the wire's curl over it, in metres. */
+export const HOOK_OVER = 0.008;
 export const BALL_MIRRORS = 'fire';
 
 /** The level way from one point to another, of length 1; null where the one stands over the other. */
@@ -233,6 +235,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ball,
     ballOut: ballLensWay(ball, fire),
     ballRadius: gold ? ornamentWidth(gold.size) / 2 : 0,
+    ballOver: gold ? hangPoint(tree, gold.at).y + HOOK_OVER - ball[1] : 0,
     treeReach: tree.reach,
     starMiddle: (star.bottom + star.top) / 2,
     // The width the lights part draws a bulb of this style at: the stand-in's today.

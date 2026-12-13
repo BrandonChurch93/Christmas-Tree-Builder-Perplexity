@@ -7,8 +7,8 @@ import { buildTimeline } from '../src/film/timeline';
 import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
-import { BULB_SHARE, S10_FILLS, S10_PULL_BY, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, ballLensWay, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
+import { BULB_SHARE, S10_FILLS, S10_PULL_BY, S10_WHOLE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, HOOK_OVER, ballLensWay, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
@@ -280,10 +280,25 @@ describe('the film on the scene', () => {
     // On every frame of the push the lens stands on that way, level with the ball's middle, looking at it, its back
     // to the fire, and in the room: in no box of the plan, the hearth and the fire among them.
     let before = Infinity;
+    const wholeFrames: number[] = [];
     for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
       const c = driver(f / fps).camera;
       const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
-      expect(c.target, `frame ${f}`).toEqual(subjects.ball);
+      // The aim is on the ball's own upright line: on the middle of ball, cap and hook while the three stand whole
+      // in the frame, both ends inside it, and on the ball's middle once the ball alone fills the frame's height.
+      expect([c.target[0], c.target[2]], `frame ${f}`).toEqual([subjects.ball[0], subjects.ball[2]]);
+      const half = Math.tan((c.fov * Math.PI) / 360);
+      const r = subjects.ballRadius;
+      const lift = c.target[1] - subjects.ball[1];
+      expect(lift, `frame ${f}`).toBeGreaterThanOrEqual(0);
+      expect(lift, `frame ${f}`).toBeLessThanOrEqual((subjects.ballOver - r) / 2 + 1e-12);
+      if ((r + subjects.ballOver) / (2 * away * half) <= S10_WHOLE.from) {
+        const sees = (y: number): number => Math.abs(Math.tan(Math.atan2(y, away) - Math.atan2(lift, away))) / half;
+        expect(sees(subjects.ballOver), `frame ${f}: the hook's end`).toBeLessThan(1);
+        expect(sees(-r), `frame ${f}: the ball's foot`).toBeLessThan(1);
+        wholeFrames.push(f);
+      }
+      if (r / (away * half) >= 1) expect(c.target, `frame ${f}`).toEqual(subjects.ball);
       expect(c.position[1], `frame ${f}`).toBeCloseTo(subjects.ball[1], 12);
       for (const k of [0, 2]) expect((c.position[k]! - subjects.ball[k]!) / away, `frame ${f}`).toBeCloseTo(subjects.ballOut[k]!, 9);
       expect((c.position[0] - subjects.ball[0]) * (fire[0] - subjects.ball[0]) + (c.position[2] - subjects.ball[2]) * (fire[2] - subjects.ball[2]), `frame ${f}`).toBeGreaterThan(0);
@@ -296,6 +311,10 @@ describe('the film on the scene', () => {
     }
     expect(Math.hypot(...driver(s10.startFrame / fps).camera.position.map((v, k) => v - subjects.ball[k]!))).toBeCloseTo(1.2, 9);
     expect(before).toBeCloseTo(0.1, 9);
+    // The hook ends over its hang point, above the ball's top, and the three are whole from the first frame on.
+    expect(subjects.ballOver).toBeCloseTo(subjects.ballRadius + 0.02 + HOOK_OVER, 12);
+    expect(wholeFrames[0]).toBe(s10.startFrame);
+    expect(wholeFrames.length).toBeGreaterThan(20);
     // A room with no fire: the ball is the nearest to the lens in its band, the lens straight out from the trunk.
     const studio = { ...fr.design, room: 'studio' };
     expect(roomPlan('studio').boxes.some((b) => b.name === BALL_MIRRORS)).toBe(false);
