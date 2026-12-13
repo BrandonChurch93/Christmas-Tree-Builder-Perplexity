@@ -8,10 +8,11 @@ import { bulbAt } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
 import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import * as THREE from 'three';
-import { ageSeedOf, ballFragment, bulbsFor, lacquerOf, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
+import { ageSeedOf, ballFragment, bulbsFor, hookOf, lacquerOf, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
 import { isReal, placeBall } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
+import { ORNAMENT_HOOK, ornamentCentre } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
 import { aroundFor } from '../src/scenes/trees';
@@ -28,13 +29,14 @@ function firstDesign(feet: number) {
   const kinds = themeKinds(theme, config.defaults as never);
   const ornaments = fillTree(tree, around, cat, [], kinds, themeOrnamentCount(theme, cat), config.seed);
   const asks = ornaments.map((o) => ({ ...o, family: familyOf(o.design, cat), colour: '#b08d3c' }));
-  const balls = asks.filter((o) => isReal(o as never)).map((o) => placeBall(tree, o as never));
+  const real = asks.filter((o) => isReal(o as never));
+  const balls = real.map((o) => placeBall(tree, o as never));
   const bulbs: ToldBulb[] = [];
   for (let i = 0; around.strand && i < around.strand.count; i += 1) {
     const b = bulbAt(around.strand, i);
     bulbs.push({ mesh: 0, i, x: b.x, y: b.y, z: b.z, half: 0.006 });
   }
-  return { tree, balls, bulbs };
+  return { tree, balls, bulbs, asks: real };
 }
 
 describe('the real glass balls', () => {
@@ -154,6 +156,49 @@ describe('the real glass balls', () => {
     // A colour a hair off the catalogue's gold is not gold glass: its own hue.
     const near = linear('#C9A24C');
     expect(lacquerOf(near)[2]).toBeGreaterThan(0.2);
+  });
+
+  it('hangs the real ball close under its twig: a seated hook\'s wire is 8 mm, where its stand-in\'s place gave 8 to 20', () => {
+    // M1's ball hangs with its loop's top about a cap's height under the twig. The ball's top was 20 mm under the
+    // hang point for every size (ORNAMENT_HOOK, the stand-in's, which stays): a wire of 7.6 to 19.5 mm on this
+    // design. Raised by its own rule (hookRise) each wire is the settings' 8 mm; a ball whose stem was nearer
+    // keeps its place and its shorter wire, and none is moved down.
+    expect(ornamentSettings.hook.wire).toBe(0.008);
+    const seen: Record<string, number> = {};
+    for (const feet of [7.5, 6]) {
+      const { tree, asks, balls } = firstDesign(feet);
+      let seated = 0;
+      let exact = 0;
+      balls.forEach((ball, i) => {
+        const o = asks[i]!;
+        const stood = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
+        const rise = ball.centre[1] - stood[1];
+        expect([ball.centre[0], ball.centre[2]], `hang point ${o.at}`).toEqual([stood[0], stood[2]]);
+        expect(rise, `hang point ${o.at}`).toBeGreaterThanOrEqual(0);
+        // Never past the stem: the ball's top stays under the hang point.
+        expect(rise, `hang point ${o.at}`).toBeLessThan(ORNAMENT_HOOK);
+        const hook = hookOf(ball);
+        // Raising a ball unseats no hook: one that was seated at the stand-in's place is seated still.
+        const before = hookOf({ ...ball, centre: stood });
+        expect(hook.seated, `hang point ${o.at}`).toBe(before.seated);
+        if (!hook.seated) {
+          expect(rise, `hang point ${o.at}`).toBe(0);
+          return;
+        }
+        seated += 1;
+        // 8 mm, but for a stem far to the side, whose hook would lean too far to be seated: up to 9.
+        expect(hook.length * 1000, `hang point ${o.at}`).toBeGreaterThan(7.5);
+        expect(hook.length * 1000, `hang point ${o.at}`).toBeLessThan(9);
+        if (Math.abs(hook.length - 0.008) < 1e-9) exact += 1;
+        expect(hook.length, `hang point ${o.at}`).toBeLessThanOrEqual(before.length + 1e-12);
+        seen[o.size] = (seen[o.size] ?? 0) + 1;
+      });
+      // 18 of the 20 hooks are seated on the tall tree and 17 on the short one, as before the raise.
+      expect([feet, balls.length, seated]).toEqual(feet === 7.5 ? [7.5, 20, 18] : [6, 20, 17]);
+      console.log(`${feet} ft: ${exact} of ${seated} seated wires are 8 mm to the last place`);
+    }
+    // Each of the three sizes is among them.
+    expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
   });
 
   it('draws a wire that is thin in the picture by the room\'s soft light, and keeps a near wire\'s glint', () => {

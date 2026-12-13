@@ -87,6 +87,25 @@ export function hookOf(ball: PlacedBall): PlacedHook {
   return { foot, along, across: size > 0.2 ? unit(square) : own, length: seated ? length : H.short, seated };
 }
 
+/**
+ * How far over the place it is given a ball is to hang for its hook's wire to be the settings' length (hook.wire),
+ * in metres: M1's ball hangs close under its twig. Nothing where no stem stands over it for a seated hook, and
+ * never down: a ball whose stem is nearer than that keeps its place and a shorter wire.
+ */
+export function hookRise(ball: PlacedBall): number {
+  const H = ornamentSettings.hook;
+  if (!ball.stem) return 0;
+  const far = H.wire - ornamentSettings.stem - 2 * H.strand + H.curl;
+  const foot = ball.centre[1] + ball.radius + hookFoot(ball.capRadius);
+  const dx = ball.stem.at[0] - ball.centre[0];
+  const dz = ball.stem.at[2] - ball.centre[2];
+  // A square root is the same in every browser; the built-in length is not (tests/exact.test.ts).
+  const level = Math.sqrt(dx * dx + dz * dz);
+  // A seated hook runs more up than half its length (hookOf): a stem far to the side keeps a longer wire, 0.6 up for 1 across.
+  const up = Math.max(Math.sqrt(Math.max(far * far - level * level, 0)), 0.6 * level);
+  return Math.max(0, ball.stem.at[1] - foot - up);
+}
+
 /** The catalogue colours whose lacquer has a hue of its own, as the balls carry their colour: linear. */
 const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
   const c = new THREE.Color(h.of);
