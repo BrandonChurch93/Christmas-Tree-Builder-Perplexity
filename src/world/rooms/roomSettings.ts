@@ -825,10 +825,11 @@ export const roomSettings = {
      * straight on; seen aslant it gives back more, by the rule for glass. glass: how far behind the wall's inner
      * face the glass lies. A count of 0 draws none. */
     glassLights: { count: 150, foot: 0.4, top: 2.0, radius: 0.7, disc: 0.011, light: 200, gives: 0.04, glass: 0.055 },
-    /** The flames: how bright the core is, and its colours from the core to the edge. */
+    /** The flames: how bright the core is, and its colours from the core to the edge. The core stood at 1, 0.82,
+     * 0.45 and the body read yellow where the approved lit picture's is white at its heart: 1, 0.92, 0.72 now. */
     flame: {
       bright: 6,
-      core: [1.0, 0.82, 0.45] as Rgb,
+      core: [1.0, 0.92, 0.72] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
       /** The flame's outer tongues, thin and seen through: how much wider than the body they are drawn, how strong
@@ -855,8 +856,18 @@ export const roomSettings = {
        * fast the flame thins out with the height (less is a taller body), from the share of the sheet's height over
        * which its top is cut into points, steep how fast the cut deepens over that (more is more and shorter
        * points), fine how many points lie across the sheet. */
-      broad: 1.4,
+      broad: 1.25,
       cools: 0.35,
+      /** How hard the flame's outline is. edge: over what share of a sheet's half breadth the body comes on from
+       * its side (less is a harder side). points: the two levels of the flame's noise between which a tongue
+       * comes on (nearer one another is a harder tongue). These stood written in the rule at 0.3, and 0.3 and
+       * 0.7, and the flame read as soft yellow sheets with the brick seen through them; the approved's has a
+       * hard outline. With the harder side the body grows, so broad came from 1.4 to 1.25. MEASURED at the hero
+       * lens 2752 wide, the white body (linear light over 0.75) as a share of the mouth's area: the approved
+       * 0.117, ours before 0.108, at 1.4 with the hard side 0.138, now 0.121; its breadth of the mouth's 0.54,
+       * 0.45, 0.59 (the third lick joined it), now 0.45. NOT reached: the body's breadth, its one mass (ours is
+       * two columns), and the many short points of the approved's top (ours are long upright streaks). */
+      sharp: { edge: 0.1, points: [0.42, 0.58] as [number, number] },
       rise: { thins: 0.66, from: -0.1, steep: 0.9, fine: 10 },
       /** The flame's sheets as they stand at the evening setting of the lamps, each by shares of the plan's firebox,
        * so a move of the plan carries the fire: how wide of the firebox's width, how high of its height from the

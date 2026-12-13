@@ -736,6 +736,18 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The body's breadth in its sheet is a number of the settings now (flame.broad), on the same line.
     expect(flame).toContain('float width = (1.0 - y) * (0.5 + 0.5 * n) * gather * uBody.x;');
     expect(flame).toContain('float f = body * tongues * smoothstep(0.0, 0.06, y) * side;');
+    expect(flame).toContain('float body = smoothstep(0.0, uSharp.x, width - abs(x + 0.3 * (n2 - 0.5) * y));');
+    expect(flame).toContain('float tongues = smoothstep(uSharp.y, uSharp.z, n + 0.35 * n2 - y * uRise.x + 0.3);');
+    expect(flame).not.toContain('smoothstep(0.3, 0.7,');
+    const sharp = roomSettings.living.flame.sharp;
+    expect(sharp.edge).toBeGreaterThan(0.02);
+    expect(sharp.edge).toBeLessThan(0.2);
+    expect(sharp.points[1]).toBeGreaterThan(sharp.points[0]);
+    expect(sharp.points[1] - sharp.points[0]).toBeLessThan(0.3);
+    // The flame's heart is white, not yellow: the core's blue stands over two thirds of its red.
+    const core = roomSettings.living.flame.core;
+    expect(core[2] / core[0]).toBeGreaterThan(0.66);
+    expect(core[1]).toBeGreaterThan(core[2]);
     expect(flame).toContain('float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;');
   });
 
@@ -768,12 +780,17 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     for (const m of flames) {
       expect((m.uniforms.uRise!.value as THREE.Vector4).toArray()).toEqual([set.rise.thins, set.rise.from, set.rise.steep, set.rise.fine]);
       expect((m.uniforms.uBody!.value as THREE.Vector2).toArray()).toEqual([set.broad, set.cools]);
+      // How hard the outline is, is a setting, one for every sheet: the body's side comes on over less than a
+      // fifth of the half breadth and a tongue between two near levels, so the flame has an outline.
+      expect((m.uniforms.uSharp!.value as THREE.Vector3).toArray()).toEqual([set.sharp.edge, set.sharp.points[0], set.sharp.points[1]]);
+      expect(m.uniforms.uSharp).toBe(flames[0]!.uniforms.uSharp);
+      expect(m.uniforms.uCore).toBe(flames[0]!.uniforms.uCore);
       // One set of numbers for every sheet, and no clock but the app's.
       expect(m.uniforms.uRise).toBe(flames[0]!.uniforms.uRise);
       expect(m.uniforms.uTime).toBe(flames[0]!.uniforms.uTime);
     }
     const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
-    expect(flame).toContain('float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * uRise.x + 0.3);');
+    expect(flame).toContain('float tongues = smoothstep(uSharp.y, uSharp.z, n + 0.35 * n2 - y * uRise.x + 0.3);');
     expect(flame).toContain('tongues *= smoothstep(-0.12, 0.12, comb - (y - uRise.y) * uRise.z);');
     expect(flame).not.toMatch(/random|Date|performance/);
     expect(room.drawCalls).toBe(54);
