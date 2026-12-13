@@ -1,16 +1,18 @@
-"""Packs a measured material for the room: its colour, and its normal and roughness in one file, at three sizes.
+"""Packs a measured material for the room: its colour, and its normal and roughness in one file, at the sizes asked.
 
-  python3 -B pipeline/rooms/pack_material.py --colour diff.png --normal nor_gl.png --arm arm.png --name stone --out public/world/rooms
+  python3 -B pipeline/rooms/pack_material.py --colour diff.png --normal nor_gl.png --arm arm.png --name stone \\
+    --sizes 1024,512 --out public/assets/rooms
 
 In: the collection's own maps, lossless (the colour in sRGB; the normal for GL, green up; the file that holds
-shade, roughness and metal in red, green and blue). Out, at 2048, 1024 and 512 pixels a side:
+shade, roughness and metal in red, green and blue). Out, at each size of --sizes in pixels a side (2048, 1024 and
+512 if none is given; 1024 is the full set the app ships, 512 the lighter one, 2048 is made only on request):
 
   living-<name>-colour-<size>.webp   the colour, sRGB
   living-<name>-form-<size>.webp     red and green the normal's two ways across the face, blue the roughness; linear
 
 The normal's third part is worked out again where it is read. A scanned face often leans a little as a whole; that
 lean (the mean of the normal's two ways) is taken out, so a flat face of the room stays flat under the material.
-The smaller sizes are made from the largest, the normal as a direction and made one long again. It prints what the
+Each size is made from the source, the normal as a direction and made one long again. It prints what the
 room's settings need: the colour's mean in linear light, and the roughness's mean.
 """
 import argparse
@@ -35,12 +37,14 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--colour-quality', type=int, default=88)
     ap.add_argument('--form-quality', type=int, default=90)
+    ap.add_argument('--sizes', default=','.join(str(s) for s in SIZES))
     a = ap.parse_args()
+    sizes = tuple(int(s) for s in a.sizes.split(','))
     colour = Image.open(a.colour).convert('RGB')
     normal = np.asarray(Image.open(a.normal).convert('RGB')).astype(np.float64) / 255
     rough = Image.fromarray(np.asarray(Image.open(a.arm).convert('RGB'))[..., 1])
-    if colour.size[0] < SIZES[0] or colour.size[0] != colour.size[1]:
-        raise SystemExit(f'the colour is {colour.size}, not a square of {SIZES[0]} or more')
+    if colour.size[0] < max(sizes) or colour.size[0] != colour.size[1]:
+        raise SystemExit(f'the colour is {colour.size}, not a square of {max(sizes)} or more')
     xy = normal[..., :2] * 2 - 1
     lean = xy.mean((0, 1))
     xy = xy - lean
@@ -51,7 +55,7 @@ def main():
     print(f'the lean taken out of the normal: {lean[0]:.4f} {lean[1]:.4f}')
     print(f'the colour in linear light, its mean: {mean[0]:.4f} {mean[1]:.4f} {mean[2]:.4f}')
     print(f'the roughness, its mean: {np.asarray(rough).mean() / 255:.4f}')
-    for size in SIZES:
+    for size in sizes:
         c = colour if colour.size[0] == size else colour.resize((size, size), Image.LANCZOS)
         parts = [np.asarray(Image.fromarray(way[..., i].astype(np.float32), 'F').resize((size, size), Image.LANCZOS)) for i in range(3)]
         w = np.dstack(parts).astype(np.float64)
