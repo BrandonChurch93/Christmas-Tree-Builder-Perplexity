@@ -3,6 +3,7 @@
 // cameras, the light cues and the interface cues (src/film/) to a design, so the film is drawn from the same scene
 // the app shows. A pure function of the time: any frame alone, in any order, the same on every run.
 import type { Config } from '../core/config';
+import * as exact from '../core/exact';
 import { familyOf, type Catalogue, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
 import { type FilmCamera, type FilmFraming, type FilmSubjects, type V3, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
@@ -139,6 +140,46 @@ export function pickBall(design: Design, cat: Catalogue, tree: GrownTree, ask: B
   return nearestOrnament(balls, tree, ask.low, ask.high) ?? nearestOrnament(balls, tree, 0, tree.height);
 }
 
+/** The box of a room's plan the ball of S10 is turned to, so that its face holds it: the fire. */
+export const BALL_MIRRORS = 'fire';
+
+/** The level way from one point to another, of length 1; null where the one stands over the other. */
+function levelWay(from: Readonly<V3>, to: Readonly<V3>): V3 | null {
+  const n = exact.hypot(to[0] - from[0], to[2] - from[2]);
+  return n > 1e-9 ? [(to[0] - from[0]) / n, 0, (to[2] - from[2]) / n] : null;
+}
+
+/**
+ * The ornament of a list that hangs most toward a point of the room: the one whose way straight out from the trunk
+ * lies nearest the level way from its own hang point to that point. A lens that stands out from it has its back to
+ * the point, and the ball's face holds the point. Null for an empty list.
+ */
+export function ornamentToward(list: readonly Ornament[], tree: GrownTree, point: Readonly<V3>): Ornament | null {
+  let best: Ornament | null = null;
+  let bestFit = 0;
+  for (const o of list) {
+    const p = hangPoint(tree, o.at);
+    const out = levelWay([0, 0, 0], [p.x, 0, p.z]);
+    const to = levelWay([p.x, 0, p.z], point);
+    if (!out || !to) continue;
+    const fit = out[0] * to[0] + out[2] * to[2];
+    if (!best || fit > bestFit) { best = o; bestFit = fit; }
+  }
+  return best;
+}
+
+/**
+ * The level way the lens of S10 stands off its ball. Straight out from the trunk; where the room has a fire, halfway
+ * between that and the way from the ball to the fire, so the firebox with its fire stands in the middle third of
+ * the ball's face and the lens does not start its push in the fire.
+ */
+export function ballLensWay(ball: Readonly<V3>, fire: Readonly<V3> | null): V3 {
+  const out = levelWay([0, 0, 0], ball) ?? [0, 0, 1];
+  const to = fire ? levelWay(ball, fire) : null;
+  if (!to) return out;
+  return levelWay([0, 0, 0], [out[0] + to[0], 0, out[2] + to[2]]) ?? out;
+}
+
 /** The interface shot that picks an ornament of the tree: the interface puts its tag on it. */
 export const PICKING_SHOT = 'S07';
 
@@ -162,14 +203,21 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const first = pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 }) ?? nearestOrnament(design.ornaments, tree, h * 0.4, h * 0.62);
   const ornament = first ? ornamentCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), size: first.size }) : twig;
   // The ball of S10: gold and mirror by choice, never the first ornament. The lens looks at the middle of the ball,
-  // which hangs below its hang point (where the ornaments part puts it).
-  const gold = pickBall(design, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first });
+  // which hangs below its hang point (where the ornaments part puts it). Where the room has a fire it is the one of
+  // those balls that hangs most toward the fire, at any height: the lens then stands with its back to the hearth
+  // and the ball's face holds the firebox with its fire (the lead's ruling of 9:25 PM, by the approved M2). In a
+  // room with no fire it is the nearest to the lens in its band of heights, as before.
+  const plan = roomPlan(design.room);
+  const fireBox = plan.boxes.find((b) => b.name === BALL_MIRRORS);
+  const fire = fireBox ? inWorld(plan, fireBox.at) : null;
+  const gold = fire
+    ? ornamentToward(ballsOf(design, config.catalogue, BALL_COLOUR, BALL_FINISH, first), tree, fire)
+    : pickBall(design, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first });
   const ball = gold
     ? ornamentCentre(tree, { at: gold.at, family: BALL_FAMILY, size: gold.size })
     : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
   const hero = heroFrame(h);
-  const plan = roomPlan(design.room);
   // The topper as the trim part stands it on this tree: S09 puts its middle in its place in the frame.
   const star = topperBox(tree, design.topper, design.topperSize);
   // The interface shots are framed for the wide layout at the film's full size.
@@ -183,6 +231,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ornament,
     ornamentAt: first ? first.at : null,
     ball,
+    ballOut: ballLensWay(ball, fire),
     treeReach: tree.reach,
     starMiddle: (star.bottom + star.top) / 2,
     // The width the lights part draws a bulb of this style at: the stand-in's today.

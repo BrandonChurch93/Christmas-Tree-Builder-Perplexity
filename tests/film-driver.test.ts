@@ -8,13 +8,13 @@ import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scen
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall, shownDesign } from '../src/scenes/filmDriver';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, ballLensWay, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ornamentCentre } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
 import { topperBox } from '../src/world/trim/standin';
-import { ROOM_SIZE, inWorld, roomPlan } from '../src/world/rooms/plan';
+import { ROOM_SIZE, inPlan, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
 import { STAR_RAYS } from '../src/film/looks';
 import { firstView } from '../src/scenes/themes';
@@ -246,6 +246,66 @@ describe('the film on the scene', () => {
     for (let f = s18.startFrame; f < s18.endFrame; f++) seen.add(driver(f / fps).design.snow);
     expect([...seen]).toEqual(['none', 'light', 'heavy']);
   });
+  it('turns the ball of S10 to the fire: it hangs on the hearth\'s side and the lens pushes in with its back to the hearth', () => {
+    const s10 = shot('S10');
+    const fr = driver(s10.startFrame / fps);
+    const plan = roomPlan(fr.design.room);
+    const fire = inWorld(plan, plan.boxes.find((b) => b.name === BALL_MIRRORS)!.at);
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const subjects = filmSubjects(fr.design, config);
+    const level = (a: readonly number[], b: readonly number[]): [number, number] => {
+      const n = Math.hypot(b[0]! - a[0]!, b[2]! - a[2]!);
+      return [(b[0]! - a[0]!) / n, (b[2]! - a[2]!) / n];
+    };
+    const fit = (p: readonly number[]): number => {
+      const out = level([0, 0, 0], p);
+      const to = level(p, fire);
+      return out[0] * to[0] + out[1] * to[1];
+    };
+    // Of the gold mirror balls it is the one that hangs most toward the fire, and it hangs within 45 degrees of it.
+    const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt) ?? null;
+    const golds = ballsOf(fr.design, config.catalogue, BALL_COLOUR, BALL_FINISH, first);
+    const picked = ornamentToward(golds, tree, fire)!;
+    expect(ornamentCentre(tree, { at: picked.at, family: BALL_FAMILY, size: picked.size })).toEqual(subjects.ball);
+    for (const o of golds) { const p = hangPoint(tree, o.at); expect(fit([p.x, p.y, p.z]), `hang point ${o.at}`).toBeLessThanOrEqual(fit([hangPoint(tree, picked.at).x, 0, hangPoint(tree, picked.at).z]) + 1e-12); }
+    expect(fit(subjects.ball)).toBeGreaterThan(Math.SQRT1_2);
+    // The lens's way is level, of length 1, halfway between straight out from the trunk and the way to the fire.
+    const out = level([0, 0, 0], subjects.ball);
+    const to = level(subjects.ball, fire);
+    expect(subjects.ballOut[1]).toBe(0);
+    expect(Math.hypot(subjects.ballOut[0], subjects.ballOut[2])).toBeCloseTo(1, 12);
+    expect(subjects.ballOut[0] * out[0] + subjects.ballOut[2] * out[1]).toBeCloseTo(subjects.ballOut[0] * to[0] + subjects.ballOut[2] * to[1], 12);
+    expect(ballLensWay(subjects.ball, null)).toEqual([out[0], 0, out[1]]);
+    // On every frame of the push the lens stands on that way, level with the ball's middle, looking at it, its back
+    // to the fire, and in the room: in no box of the plan, the hearth and the fire among them.
+    let before = Infinity;
+    for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+      const c = driver(f / fps).camera;
+      const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+      expect(c.target, `frame ${f}`).toEqual(subjects.ball);
+      expect(c.position[1], `frame ${f}`).toBeCloseTo(subjects.ball[1], 12);
+      for (const k of [0, 2]) expect((c.position[k]! - subjects.ball[k]!) / away, `frame ${f}`).toBeCloseTo(subjects.ballOut[k]!, 9);
+      expect((c.position[0] - subjects.ball[0]) * (fire[0] - subjects.ball[0]) + (c.position[2] - subjects.ball[2]) * (fire[2] - subjects.ball[2]), `frame ${f}`).toBeGreaterThan(0);
+      const m = inPlan(plan, c.position);
+      for (const b of plan.boxes) expect(Math.abs(m[0] - b.at[0]) <= b.size[0] / 2 && Math.abs(m[1] - b.at[1]) <= b.size[1] / 2 && Math.abs(m[2] - b.at[2]) <= b.size[2] / 2, `frame ${f} in ${b.name}`).toBe(false);
+      expect(m[0] > 0 && m[0] < ROOM_SIZE.width && m[2] > 0, `frame ${f}`).toBe(true);
+      // The push only goes in: from 1.2 m to 10 cm.
+      expect(away, `frame ${f}`).toBeLessThanOrEqual(before + 1e-12);
+      before = away;
+    }
+    expect(Math.hypot(...driver(s10.startFrame / fps).camera.position.map((v, k) => v - subjects.ball[k]!))).toBeCloseTo(1.2, 9);
+    expect(before).toBeCloseTo(0.1, 9);
+    // A room with no fire: the ball is the nearest to the lens in its band, the lens straight out from the trunk.
+    const studio = { ...fr.design, room: 'studio' };
+    expect(roomPlan('studio').boxes.some((b) => b.name === BALL_MIRRORS)).toBe(false);
+    const h = tree.height;
+    const near = pickBall(studio, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first })!;
+    const there = filmSubjects(studio, config);
+    expect(there.ball).toEqual(ornamentCentre(tree, { at: near.at, family: BALL_FAMILY, size: near.size }));
+    const straight = level([0, 0, 0], there.ball);
+    expect(there.ballOut).toEqual([straight[0], 0, straight[1]]);
+  });
+
   it('finds the ball of S10 by what it is, so it holds when the order of the design changes', () => {
     const cat = config.catalogue;
     const s10 = shot('S10');

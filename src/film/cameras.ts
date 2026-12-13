@@ -49,6 +49,8 @@ export interface FilmSubjects {
   ornamentAt: number | null;
   /** The ball S10 pushes in on. */
   ball: V3;
+  /** The level way the lens of S10 stands off that ball, of length 1: straight out from the trunk, or turned toward the room's fire. */
+  ballOut: V3;
   /** How far the tree reaches from its trunk at its widest, in metres: where its skirt ends. */
   treeReach: number;
   /** Floor to the middle of the topper the design carries, on the trunk line, in metres. */
@@ -269,9 +271,10 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
     }
     case 'S10': {
       // Dolly: one long push straight at the ball, from 1.2 m to 10 cm, slowing as it arrives at the beat of black.
+      // The lens stands off the ball on the way the subjects name (`ballOut`), level with its middle.
       const arrive = cueAt(shot, 2, fps);
       const away = lerp(1.2, 0.1, easeOut(local / Math.max(1e-6, arrive)));
-      const cam = macro(s.ball, away, 0, 0);
+      const cam = make(along(s.ball, s.ballOut, away), s.ball, away);
       // The focus stays on the ball for the push, then goes to the room in its reflection.
       const pull = smooth((local - cueAt(shot, 1, fps)) / Math.max(1e-6, arrive - cueAt(shot, 1, fps)));
       return { ...cam, focus: lerp(away, away + 2.5, pull * pull) };
