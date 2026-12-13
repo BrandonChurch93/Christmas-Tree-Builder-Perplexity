@@ -16,13 +16,15 @@ import { ROOM_SIZE, type RoomPlan, inPlan, inWorld, roomPlan, roomTurn } from '.
 import { ornamentSettings } from '../world/ornaments/ornamentSettings';
 import { ornamentCentre, ornamentShape, ornamentWidth } from '../world/ornaments/standin';
 import { topperBox } from '../world/trim/standin';
+import { firBetween } from '../world/tree/between';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { heroFrame } from './blockout';
 import { editDesign, type Edit } from './edits';
 import { frameTree } from './framing';
 import type { Moment, StrandShown } from './playing';
 import { themeDesign } from './themes';
-import { strandBulbs, strandOf, treeOf } from './trees';
+import { fitsAt } from './placing';
+import { aroundFor, strandBulbs, strandOf, treeOf } from './trees';
 
 export interface FilmFrame {
   /**
@@ -194,6 +196,149 @@ export function ballLensWay(ball: Readonly<V3>, fire: Readonly<V3> | null): V3 {
 
 /** The interface shot that picks an ornament of the tree: the interface puts its tag on it. */
 export const PICKING_SHOT = 'S07';
+/** The shot that hangs the film's first ball. */
+export const FIRST_SHOT = 'S06';
+
+// ---- S06's first ball, by rule (the lead's rulings of 12:05 AM, 12:39 AM and 1:03 AM MT, Dec 13).
+/** The first ornament of the film is the Small red ball in its mirror finish. */
+export const FIRST_FINISH = 'Mirror';
+export const FIRST_SIZE = 'Small';
+/** The band of heights the first ball is looked for in first, as shares of the tree's height. */
+export const FIRST_BAND: readonly [number, number] = [0.4, 0.62];
+/** S06's lens at five places of its arc: degrees round the ball and metres from its middle (src/film/cameras.ts, S06). */
+export const FIRST_LENS: readonly (readonly [number, number])[] = [[-10, 0.45], [-5, 0.4325], [0, 0.415], [5, 0.3975], [10, 0.38]];
+/** A shoot whose stem passes this near the hang point is the growth the ball hangs from: it may stand in the frame. */
+export const FIRST_OWN = 0.05;
+/**
+ * How far over a hang point the stem it hangs from stands, in metres. The fir's own rule (HANG_DROP in
+ * src/world/tree/grow.ts, which that file keeps to itself); tests/film-first-ball.test.ts holds it through the
+ * fir's door: over every hang point a stem stands at this height.
+ */
+export const STEM_OVER_HANG = 0.012;
+
+/**
+ * True where a ball of this size, hung at this point, shows to S06's lens: at each of the five lens places the glass
+ * is free (no shoot with its needles and no wood before it) and the cone to ball, cap and loop holds no wood and no
+ * shoot but those of the growth it hangs from. The fir is read through its own door only (firBetween).
+ */
+export function showsToFirstLens(tree: GrownTree, at: number, size: string): boolean {
+  const p = hangPoint(tree, at);
+  const c = ornamentCentre(tree, { at, family: BALL_FAMILY, size });
+  const r = ornamentWidth(size) / 2;
+  const top = r + loopOver(size);
+  const n = exact.hypot(c[0], c[2]) || 1;
+  const out: V3 = [c[0] / n, 0, c[2] / n];
+  const right: V3 = [out[2], 0, -out[0]];
+  const mid: V3 = [c[0], c[1] + (top - r) / 2, c[2]];
+  const round = (top + r) / 2;
+  const own = new Set(firBetween(tree, [p.x, p.y, p.z], [p.x, p.y - 0.001, p.z], FIRST_OWN, { needles: 0, list: true }).shootList);
+  for (const [deg, away] of FIRST_LENS) {
+    const a = (deg * Math.PI) / 180;
+    const ca = exact.cos(a) * away;
+    const sa = exact.sin(a) * away;
+    const eye: V3 = [c[0] + out[0] * ca + right[0] * sa, c[1], c[2] + out[2] * ca + right[2] * sa];
+    const cone = (to: V3, radius: number, cut: number) => {
+      const d: V3 = [to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]];
+      const k = 1 - cut / exact.hypot(d[0], d[1], d[2]);
+      return firBetween(tree, eye, [eye[0] + d[0] * k, eye[1] + d[1] * k, eye[2] + d[2] * k], 0, { radiusAtEnd: radius * k, list: true });
+    };
+    // The glass: the cone ends at the ball's front, as wide as the ball there.
+    const glass = cone(c, r, r);
+    if (glass.shoots > 0 || glass.wood > 0) return false;
+    // Ball, cap and loop: the cone ends half a radius before the middle of the three.
+    const whole = cone(mid, round, r * 0.5);
+    if (whole.wood > 0) return false;
+    for (const shoot of whole.shootList) if (!own.has(shoot)) return false;
+  }
+  return true;
+}
+
+/**
+ * The pick faces the room: its way out from the trunk stands no more than this many degrees round the trunk from the
+ * hero wide's lens (the lead's ruling of 1:36 AM MT, Dec 13). It is the film's own need in the film's own terms, in
+ * any room: S07's lens puts the tag on the ball in the window, and S19 to S21 pull back from it to the hero wide.
+ */
+export const FIRST_TURN = 60;
+/** How many degrees round the trunk a ball hung at this point stands from the hero lens's way. */
+export function firstTurn(tree: GrownTree, at: number, size: string): number {
+  const c = ornamentCentre(tree, { at, family: BALL_FAMILY, size });
+  const lens = heroFrame(tree.height).position;
+  const n = (exact.hypot(c[0], c[2]) || 1) * (exact.hypot(lens[0], lens[2]) || 1);
+  return (exact.acos(Math.max(-1, Math.min(1, (c[0] * lens[0] + c[2] * lens[2]) / n))) * 180) / Math.PI;
+}
+
+/** What `seatFirst` did: the film's design, the hang point of its first ball (null when it hangs none), and the film's one line on it. */
+export interface FirstSeat { design: Design; at: number | null; said: string }
+const seats = new WeakMap<Design, FirstSeat>();
+
+/**
+ * The film's design with its first ball where S06's lens can see it and where it faces the room. The design's own
+ * pick is its Small red mirror ball nearest the lens in the band. It stays where it shows (showsToFirstLens) and
+ * faces the room (firstTurn within FIRST_TURN). Else it goes to the nearest hang point that shows and that is free in
+ * the design and fits by the hang rule (fitsAt), or that holds a Small ball of the design, which then takes the pick's
+ * old place (the swap). The order: a point that faces the room before one turned from it; in each, the band first,
+ * then the nearest below it. Where no point that faces the room shows, a pick that shows stays, and the line says how
+ * far it is turned. The count of the design and every other ornament stay as they are, and the catalogue's own design
+ * is not changed: the move is the film's. No hang point is named by a number anywhere. Asked again for the same
+ * design, or for a design it has seated, it answers the same without counting again.
+ */
+export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSeat {
+  const known = seats.get(design);
+  if (known) return known;
+  const done = (at: number | null, said: string, ornaments = design.ornaments): FirstSeat => {
+    const d = ornaments === design.ornaments ? design : { ...design, ornaments };
+    const seat: FirstSeat = { design: d, at, said };
+    seats.set(design, seat);
+    seats.set(d, seat);
+    return seat;
+  };
+  const tree = treeOf(design.species, design.heightFt, seed);
+  const h = tree.height;
+  const low = h * FIRST_BAND[0];
+  const high = h * FIRST_BAND[1];
+  const smalls = design.ornaments.filter((o) => familyOf(o.design, cat) === BALL_FAMILY && o.colour === FIRST_COLOUR && o.finish === FIRST_FINISH && o.size === FIRST_SIZE);
+  const pick = nearestOrnament(smalls, tree, low, high) ?? nearestOrnament(smalls, tree, 0, h);
+  if (!pick) return done(null, 'first ball: the design hangs no Small red mirror ball; nothing is moved');
+  const turn = (at: number): number => firstTurn(tree, at, pick.size);
+  const faces = (at: number): boolean => turn(at) <= FIRST_TURN;
+  const shows = (at: number): boolean => showsToFirstLens(tree, at, pick.size);
+  const pickShows = shows(pick.at);
+  if (pickShows && faces(pick.at)) return done(pick.at, `first ball: hang ${pick.at} shows and faces the room as the design has it; nothing is moved`);
+  const around = aroundFor(design, seed);
+  const from = hangPoint(tree, pick.at);
+  const byAt = new Map(design.ornaments.map((o) => [o.at, o] as const));
+  const points: { at: number; far: number; y: number }[] = [];
+  for (let i = 0; i < tree.hangCount; i += 1) {
+    if (i === pick.at) continue;
+    const q = hangPoint(tree, i);
+    points.push({ at: i, far: exact.hypot(q.x - from.x, q.y - from.y, q.z - from.z), y: q.y });
+  }
+  points.sort((a, b) => a.far - b.far || a.at - b.at);
+  const takes = (at: number): 'free' | 'swap' | null => {
+    const hung = byAt.get(at);
+    if (hung) return hung.size === pick.size && familyOf(hung.design, cat) === BALL_FAMILY ? 'swap' : null;
+    return fitsAt(tree, around, cat, design.ornaments, { ...pick, at }, pick.at) ? 'free' : null;
+  };
+  // A point that faces the room before one turned from it; in each, the band first, then below it.
+  for (const facing of [true, false]) {
+    // The design's own pick shows, turned from the room, and no point that faces the room does: it stays.
+    if (!facing && pickShows) return done(pick.at, `first ball: hang ${pick.at} shows, turned ${turn(pick.at).toFixed(0)} degrees from the room, and no point that faces the room shows; nothing is moved`);
+    for (const where of ['in the band', 'below the band'] as const) {
+      for (const q of points) {
+        if (where === 'in the band' ? q.y < low || q.y > high : q.y >= low) continue;
+        if (faces(q.at) !== facing) continue;
+        const how = takes(q.at);
+        if (!how || !shows(q.at)) continue;
+        const other = byAt.get(q.at);
+        const ornaments = design.ornaments.map((o) => (o === pick ? { ...o, at: q.at } : o === other ? { ...o, at: pick.at } : o));
+        const what = how === 'swap' && other ? `changes places with the ${other.size} ${other.colour} ${other.finish} there` : 'a free point that fits';
+        const side = facing ? 'faces the room' : 'turned from the room';
+        return done(q.at, `first ball: hang ${pick.at} to ${q.at}, ${q.far.toFixed(2)} m, ${side} (${turn(q.at).toFixed(0)} degrees round from the hero wide's lens), ${where} (${(q.y / h).toFixed(2)} of the height): ${what}`, ornaments);
+      }
+    }
+  }
+  return done(pick.at, `first ball: no hang point shows to the lens; hang ${pick.at} stays`);
+}
 
 /** What the cameras look at on the tree a design stands on. */
 export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'formats' | 'catalogue'>): FilmSubjects {
@@ -212,7 +357,10 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const twig = nearestToLens(hangs, h * 0.45, h * 0.6) ?? fallback;
   // The first ornament: a red glass ball, the nearest to the lens in its band of heights. Only a design with no ball
   // at all takes the nearest other ornament there. The lens looks at its middle, which hangs below its hang point.
-  const first = pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 }) ?? nearestOrnament(design.ornaments, tree, h * 0.4, h * 0.62);
+  // A design the film has seated (seatFirst) carries its first ball's point; any other design is read as it stands.
+  const seat = seats.get(design);
+  const first = (seat === undefined || seat.at === null ? undefined : design.ornaments.find((o) => o.at === seat.at))
+    ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 }) ?? nearestOrnament(design.ornaments, tree, h * 0.4, h * 0.62);
   const ornament = first ? ornamentCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), size: first.size }) : twig;
   // The ball of S10: gold and mirror by choice, never the first ornament. The lens looks at the middle of the ball,
   // which hangs below its hang point (where the ornaments part puts it). Where the room has a fire it is the one of
@@ -243,6 +391,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ornament,
     ornamentAt: first ? first.at : null,
     ornamentRadius: first ? (ornamentWidth(first.size) * ornamentShape(familyOf(first.design, config.catalogue)).size[2]) / 2 : 0,
+    stem: first ? [ornament[0], hangPoint(tree, first.at).y + STEM_OVER_HANG, ornament[2]] : ornament,
     ball,
     ballOut: ballLensWay(ball, fire),
     ballRadius: gold ? ornamentWidth(gold.size) / 2 : 0,
@@ -302,6 +451,10 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
   const subjects = new Map<string, FilmSubjects>();
   const lists = new Map<string, readonly Ornament[]>();
   const none: readonly Ornament[] = [];
+  const said = new Set<string>();
+  // The theme the film hangs its first ball on: the one S06 shows.
+  const firstShot = timeline.shots.find((x) => x.code === FIRST_SHOT);
+  const firstTheme = firstShot ? shotLook(timeline, firstShot, 0, config).theme : null;
   const view0 = openingView(cat);
 
   const designOf = (look: FilmLook): { key: string; design: Design } => {
@@ -309,11 +462,22 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
     let d = designs.get(key);
     if (!d) {
       d = themeDesign(look.theme, cat, config.defaults, config.seed);
+      // The first ball is seated on the theme S06 shows, as the catalogue gives it and before any edit: the same
+      // ball at the same point in every shot of that theme. The film says where in one line, once.
+      const seat = look.theme === firstTheme ? seatFirst(d, cat, config.seed) : null;
+      if (seat) {
+        d = seat.design;
+        if (!said.has(seat.said)) { said.add(seat.said); if (typeof console !== 'undefined') console.info(seat.said); }
+      }
       // Another tree is an edit as the app makes it: each ornament goes to where it hung.
-      if (look.species && look.species !== d.species) d = editDesign(d, { species: look.species }, cat, config.defaults, config.seed).design;
+      const other = look.species !== null && look.species !== undefined && look.species !== d.species;
+      if (other) d = editDesign(d, { species: look.species! }, cat, config.defaults, config.seed).design;
       // A look the catalogue gives as a design and not as a theme goes through the same edit rule.
       if (look.edit) d = editDesign(d, look.edit as Edit, cat, config.defaults, config.seed).design;
       d = { ...d, snow: look.snow ?? d.snow, bulb: look.bulb ?? d.bulb, motion: look.motion ?? d.motion, room: look.room };
+      // On the theme's own tree with its own ornaments the cameras look at the seated ball (filmSubjects). An edited
+      // design is read as it stands, as it always was: no lens of the film goes near its first ornament.
+      if (seat && !other && !look.edit) seats.set(d, { ...seat, design: d });
       designs.set(key, d);
     }
     return { key, design: d };

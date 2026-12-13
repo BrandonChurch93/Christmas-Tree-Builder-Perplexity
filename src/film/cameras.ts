@@ -49,6 +49,8 @@ export interface FilmSubjects {
   ornamentAt: number | null;
   /** How far that ornament's near face stands before its middle, toward a lens level with it, in metres: a ball's radius; 0 where S06 looks at a twig. */
   ornamentRadius: number;
+  /** What holds that ornament: the place on the stem it hangs from, straight over its middle. S06 keeps it in the frame and sharp. The twig itself where S06 looks at one. */
+  stem: V3;
   /** The ball S10 pushes in on. */
   ball: V3;
   /** The level way the lens of S10 stands off that ball, of length 1: straight out from the trunk, or turned toward the room's fire. */
@@ -94,6 +96,18 @@ function outOf(p: V3): { out: V3; right: V3 } {
   return { out, right: [out[2], 0, -out[0]] };
 }
 const along = (p: V3, d: V3, k: number): V3 => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
+
+/**
+ * S06: where the stem the first ball hangs from stands in the frame, as a share of the frame's height under the top
+ * edge. Measured on the approved M1 (references/approved/M1.jpg, 2752 by 1536): the branch crosses over the hook at
+ * about 420 of 1536 rows.
+ */
+export const S06_STEM = 0.27;
+/**
+ * S06: the most of the ball's height that may leave by the bottom edge. M1's ball (its outline fitted through ten
+ * points: middle 2016, 1442, radius 606) has 0.42 of its height under the bottom edge; this line keeps a little less.
+ */
+export const S06_CUT = 0.4;
 
 /** A camera on a circle round the trunk. A larger angle is a camera farther to its own right. */
 function orbit(angleDeg: number, radius: number, height: number, aim: number): { position: V3; target: V3 } {
@@ -257,12 +271,16 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       const a = lerp(-10, 10, e) * RAD;
       const { out, right } = outOf(s.ornament);
       const eye = along(along(s.ornament, out, away * exact.cos(a)), right, away * exact.sin(a));
-      // The focus is on the hook and the branch as the ball seats (they stand over the ball's middle, as far from
-      // the lens as it), then goes to the near face of the glass, a radius nearer, as the swing settles.
-      const seat = cueAt(shot, 1, fps);
-      const near = smooth((local - seat) / Math.max(1e-6, cueAt(shot, 2, fps) - seat));
-      // The ball sits just right of centre: the lens looks a little to the left of it.
-      return make(eye, along(s.ornament, right, -frameWidth(away) * 0.06), away - s.ornamentRadius * near);
+      // The focus stays on the plane of the ball's middle through the shot (the lead's ruling of 1:03 AM MT, Dec 13,
+      // by the approved M1): the lens stands level with the ball's middle and looks straight at it, so that plane is
+      // upright and the stem, the hook, the cap and the ball's edge all stand on it.
+      // The picture is moved in the frame, as on a view camera, and nothing in it is turned: the ball sits just right
+      // of centre, and the stem the ball hangs from stays in the frame, S06_STEM of the frame's height under the top
+      // edge. The ball may leave by the bottom edge as the lens comes near, no further than M1 shows (S06_CUT).
+      if (s.ornamentAt === null) return make(eye, along(s.ornament, right, -frameWidth(away) * 0.06), away);
+      const tall = frameWidth(away) / ASPECT;
+      const bottom = Math.min(s.stem[1] - s.ornament[1] - (1 - S06_STEM) * tall, -s.ornamentRadius * (1 - 2 * S06_CUT));
+      return make(eye, s.ornament, away, [0.06, 0.5 + bottom / tall]);
     }
     case 'S07': {
       // Orbit at chest height through about 40 degrees, from the interface framing.
@@ -408,8 +426,10 @@ export const filmFov = (focalMm: number): number => verticalFovDeg(focalMm, ASPE
 export const SLIDER_HOLD = 0.75;
 
 /** The shots that look at one small thing from close by, and the thing each one keeps sharp. */
-export const MACRO_SUBJECTS: Readonly<Record<string, 'twig' | 'bulb' | 'ornament' | 'ball'>> = {
-  S01: 'twig', S04: 'bulb', S06: 'ornament', S10: 'ball', S16: 'twig', S18: 'twig',
+// S06's subject is what holds the ball (the lead's ruling of 1:03 AM MT, Dec 13, by the approved M1): the stem with
+// the hook on it. The ball under it may leave by the bottom edge.
+export const MACRO_SUBJECTS: Readonly<Record<string, 'twig' | 'bulb' | 'stem' | 'ball'>> = {
+  S01: 'twig', S04: 'bulb', S06: 'stem', S10: 'ball', S16: 'twig', S18: 'twig',
 };
 
 /** The focused subject of a macro shot, in metres; null for a shot that is not one. */

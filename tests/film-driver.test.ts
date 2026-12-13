@@ -8,7 +8,7 @@ import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scen
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, S10_FILLS, S10_PULL_BY, S10_WHOLE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, FIRST_FINISH, FIRST_SIZE, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, seatFirst, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ballShape, MAT_WIRE } from '../src/world/ornaments/ballShape';
@@ -338,25 +338,15 @@ describe('the film on the scene', () => {
     expect(there.ballOut).toEqual([straight[0], 0, straight[1]]);
   });
 
-  it('focuses S06 on the hook and the branch as the ball seats, then on the near face of the glass as the swing settles', () => {
+  it("keeps S06's focus on the plane of the ball's middle through the shot, a ball of the catalogue's sizes", () => {
+    // The lead's ruling of 1:03 AM MT, Dec 13, by the approved M1 (the whole of it is held in tests/film-first-ball.test.ts).
     const s06 = shot('S06');
     const subjects = filmSubjects(driver(s06.startFrame / fps).design, config);
-    // The first ornament is a ball of the catalogue's sizes: its near face stands its radius before its middle.
     expect([25, 33.5, 45]).toContain(Math.round(subjects.ornamentRadius * 2000) / 2);
-    const [seat, rest] = [s06.cues[1]!.frame, s06.cues[2]!.frame];
-    let before = Infinity;
     for (let f = s06.startFrame; f < s06.endFrame; f += 1) {
       const c = driver(f / fps).camera;
       const away = Math.hypot(c.position[0] - subjects.ornament[0], c.position[1] - subjects.ornament[1], c.position[2] - subjects.ornament[2]);
-      const nearer = away - c.focus;
-      // To the seat: on the hook and the branch, which stand over the ball's middle. From the frame the swing
-      // settles: on the glass's near face. Between the two the focus only comes nearer.
-      if (f <= seat) expect(nearer, `frame ${f}`).toBeCloseTo(0, 12);
-      if (f >= rest) expect(nearer, `frame ${f}`).toBeCloseTo(subjects.ornamentRadius, 12);
-      expect(nearer, `frame ${f}`).toBeGreaterThanOrEqual(-1e-12);
-      expect(nearer, `frame ${f}`).toBeLessThanOrEqual(subjects.ornamentRadius + 1e-12);
-      if (f > s06.startFrame) expect(c.focus, `frame ${f}`).toBeLessThanOrEqual(before + 1e-12);
-      before = c.focus;
+      expect(c.focus, `frame ${f}`).toBeCloseTo(away, 12);
     }
   });
 
@@ -552,7 +542,10 @@ describe('the film on the scene', () => {
     expect(first).toBeDefined();
     expect(familyOf(first.design, cat)).toBe(BALL_FAMILY);
     expect(first.colour).toBe(FIRST_COLOUR);
-    expect(first).toBe(pickBall(fr.design, cat, tree, { colour: FIRST_COLOUR, low: tree.height * 0.4, high: tree.height * 0.62 }));
+    // By rule it is the design's Small red mirror ball, seated where S06's lens sees it (tests/film-first-ball.test.ts).
+    expect(first.finish).toBe(FIRST_FINISH);
+    expect(first.size).toBe(FIRST_SIZE);
+    expect(seatFirst(fr.design, cat, config.seed).at).toBe(first.at);
     // It hangs toward the lens side of the tree, and it is the one ornament S06 shows.
     expect(hangPoint(tree, first.at).z).toBeGreaterThan(0);
     // The lens looks at its middle, below its hang point.
@@ -561,7 +554,8 @@ describe('the film on the scene', () => {
     expect(subjects.ornament).toEqual(middle);
     expect(middle[1]).toBeLessThan(hangPoint(tree, first.at).y);
     expect(fr.moment.ornaments.map((o) => o.at)).toEqual([first.at]);
-    expect(fr.subject).toEqual(subjects.ornament);
+    // What the macro check holds in S06 is the stem the ball hangs from: the ball may leave by the bottom edge.
+    expect(fr.subject).toEqual(subjects.stem);
     // S07 puts its tag on it, on every frame.
     const s07 = shot('S07');
     for (const f of [s07.startFrame, s07.startFrame + 45, s07.endFrame - 1]) expect(driver(f / fps).ui?.picked?.at, `frame ${f}`).toBe(first.at);
@@ -571,10 +565,14 @@ describe('the film on the scene', () => {
     expect(filmSubjects(back.design, config).ornamentAt).toBe(first.at);
     expect(back.camera.target).toEqual(subjects.ornament);
     expect(Math.hypot(back.camera.position[0] - p.x, back.camera.position[1] - p.y, back.camera.position[2] - p.z)).toBeCloseTo(0.5, 6);
-    // The same design with its ornaments in another order: the same ornament, and the ball of S10 is another one.
+    // The same design with its ornaments in another order, seated as the film seats every design S06's theme shows:
+    // the same ornament, nothing moved, and the ball of S10 is another one.
     const turned = { ...fr.design, ornaments: [...fr.design.ornaments].reverse() };
     const rotated = { ...fr.design, ornaments: [...fr.design.ornaments.slice(17), ...fr.design.ornaments.slice(0, 17)] };
     for (const other of [turned, rotated]) {
+      const seat = seatFirst(other, cat, config.seed);
+      expect(seat.design).toBe(other);
+      expect(seat.at).toBe(first.at);
       expect(filmSubjects(other, config).ornamentAt).toBe(first.at);
       expect(filmSubjects(other, config).ornament).toEqual(subjects.ornament);
       expect(filmSubjects(other, config).ball).toEqual(subjects.ball);

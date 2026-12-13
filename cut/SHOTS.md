@@ -122,8 +122,8 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Way in: Cut on the downbeat as the groove enters.
 - Lens: 85 mm at f/2.8 (13.6 degrees tall, lens opening 30.4 mm).
 - Move: Slow arc of about 20 degrees around the ornament with a gentle push from 45 cm to 38 cm.
-- Framing: The red ball just right of centre with its cap and wire hook in frame, the branch entering from the left. The ball stays at least 8 percent of the frame width from every edge.
-- Focus: On the hook and the branch as the ball seats at 9.3, then on the near face of the glass as the swing settles. The fire and the bulbs are soft discs.
+- Framing: The red ball just right of centre with its cap and wire hook in frame, the branch entering from the left. The stem the ball hangs from stays in frame the whole shot, 27 percent of the frame height under the top edge, as in the approved M1. The ball stays at least 8 percent of the frame width from the sides and the top. At the bottom it may leave the frame as the lens comes near, no further than M1 shows: M1 has 42 percent of its ball's height under the bottom edge, this shot 32 percent at 38 cm.
+- Focus: On the plane of the ball's middle through the whole shot, the lens level with it: the stem, the hook, the cap and the ball's edge are sharp, as in the approved M1. The fire and the bulbs are soft discs.
 - Shows: A red glass ball is lowered onto a branch, seats, and swings to rest. Lights blur into discs behind it.
 - Light: A glint flashes off the glass as the ball seats. The lights behind it shimmer as soft discs.
 - Cues:
