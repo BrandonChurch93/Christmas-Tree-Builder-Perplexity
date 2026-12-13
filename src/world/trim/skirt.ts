@@ -119,8 +119,8 @@ export function skirtRule(profile: BaseProfile, gifts: readonly Gift[] = [], see
       bend: rng.range(-0.4, 0.4),
     });
   }
-  const rim = waves(rng, [3, 5, 8]);
-  const lift = waves(rng, [7, 11, 17]);
+  const rim = waves(rng, S.rim.turns);
+  const lift = waves(rng, S.rim.liftTurns);
   // The cut lies toward the back, away from the first view.
   const seamAt = Math.PI + rng.range(-0.6, 0.6);
   return { profile, folds, wrinkles, rim, lift, seamAt, flats: flatsOf(gifts) };
@@ -150,8 +150,8 @@ export function tentAt(p: BaseProfile, r: number): number {
   const S = trimSettings.skirt;
   if (r >= S.foot) return 0;
   const w = (S.foot - Math.max(r, S.hole)) / (S.foot - S.hole);
-  // The power 1.25, from two square roots: the cloth hangs a little under the straight line.
-  return (p.height - S.collar - S.thick) * w * Math.sqrt(Math.sqrt(w));
+  // The cloth hangs under the straight line (trimSettings.skirt.sag), and its pleats stand up from there.
+  return (p.height - S.collar - S.thick) * exact.pow(w, S.sag);
 }
 
 /** The most the rim's waves lift the cloth at a distance from the trunk. */
@@ -198,13 +198,15 @@ function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift
     const b = 1 - along * along;
     folds += w.depth * a * a * b * b;
   }
-  // No place stands higher on its folds than the cap, and no higher than the cone leaves room for.
-  const capped = folds / (1 + folds / S.folds.cap);
   const most = waveMost(r);
   const hemAt = (r - (rimR - S.rim.hem / 2)) / (S.rim.hem / 2);
   const hem = hemAt > -1 && hemAt < 1 ? S.rim.hemRise * (1 - hemAt * hemAt) * (1 - hemAt * hemAt) : 0;
   const room = coneAt(p, r) + overAt(p, r) - S.thick - tent - most - S.rim.hemRise - S.seam.lift - 0.0005;
-  const share = Math.min(1, Math.max(0, room / S.folds.cap));
+  // No place stands higher on its folds than the cap, and no higher than the cone leaves room for: a pleat keeps
+  // its own height while there is room and is pressed soft and flat under the cone's line where there is not.
+  const roomy = Math.min(S.folds.cap, Math.max(0, room));
+  const full = roomy > 0 ? folds / roomy : 0;
+  const pleats = roomy > 0 ? (roomy * full) / Math.sqrt(Math.sqrt(1 + full * full * full * full)) : 0;
   // Under a gift the cloth lies flat, and it comes back to its folds a little way from the box.
   let free = 1;
   for (const f of rule.flats) {
@@ -215,7 +217,8 @@ function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift
     if (Math.abs(dx * f.cos - dz * f.sin) - f.halfWidth >= near || Math.abs(dx * f.sin + dz * f.cos) - f.halfDepth >= near) continue;
     free = Math.min(free, smooth((outsideFlat(f, x, z) - S.flat.margin) / S.flat.ease));
   }
-  return S.thick + tent + free * (share * capped + most * lift * lift) + hem;
+  // The hem too is pressed flat under a box.
+  return S.thick + tent + free * (pleats + most * lift * lift + hem);
 }
 
 /** One shape of the cloth, ready to be drawn. */
@@ -321,7 +324,9 @@ export function skirtShape(rule: SkirtRule, level: 0 | 1 | 2): SkirtShape {
       const left = heights[i * (spokes + 1) + Math.max(0, j - k)]!;
       const right = heights[i * (spokes + 1) + Math.min(spokes, j + k)]!;
       const over = (left + right) / 2 - heights[o]!;
-      cloth[o * 3 + 2] = Math.min(S.hollow.most, Math.max(0, (over / (k * apart)) * S.hollow.each));
+      const hollow = Math.min(S.hollow.most, Math.max(0, (over / (k * apart)) * S.hollow.each));
+      // The ring at the hem's inner side carries the line of stitching.
+      cloth[o * 3 + 2] = i === rings - 2 ? Math.max(hollow, S.rim.stitch) : hollow;
     }
   }
   // The two edges: the rim goes down to the floor, and the hole's edge turns down round the trunk.
@@ -347,7 +352,8 @@ export function skirtShape(rule: SkirtRule, level: 0 | 1 | 2): SkirtShape {
       cloth[to * 3 + 2] = cloth[from + 2]!;
     };
     copy(rimTop + j, outer, positions[outer + 1]!, 0, 1);
-    copy(rimFoot + j, outer, 0, 0.0008, 1);
+    // The rim's edge is as thick as the hem: where a wave lifts the rim, the floor's shade shows under it.
+    copy(rimFoot + j, outer, Math.max(0, positions[outer + 1]! - S.rim.edge), 0.0008, 1);
     copy(holeTop + j, inner, positions[inner + 1]!, 0, -1);
     copy(holeFoot + j, inner, positions[inner + 1]! - S.holeTurn, 0.004, -1);
     cloth[(holeFoot + j) * 3 + 2] = S.hollow.most;

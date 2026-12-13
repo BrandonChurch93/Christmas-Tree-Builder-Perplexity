@@ -163,33 +163,38 @@ export const trimSettings = {
      */
     foot: 0.5,
     collar: 0.017,
-    sag: 1.25,
+    sag: 1.7,
     /**
-     * The rim. It lies up to `in` inside the reach, never outside it. Low waves lift it by up to `wave` over the
-     * last `waveFrom` of the cloth. The hem is `hem` wide and stands `hemRise` proud.
+     * The rim. It lies up to `in` inside the reach, never outside it, in a few large waves (`turns` of them round
+     * the cloth). Low waves (`liftTurns`) lift it by up to `wave` over the last `waveFrom` of the cloth. The hem is
+     * the cloth turned under twice: `hem` wide, standing `hemRise` proud, `edge` thick at the rim, with a line of
+     * stitching along its inner side that is this much darker (`stitch`, as a hollow is).
      * over: where the cloth stands over the profile's cone: from `overWithin` inside the profile's edge, where the
      * cone comes down to nothing, and on out to the rim, the cloth with its thickness, low folds, waves and hem
-     * may stand this far over the cone's line (0.002 of cloth, 0.0022 more where one edge laps the other, 0.004 of
-     * wave, 0.0012 of hem). Nearer the trunk it lies under it.
+     * may stand this far over the cone's line (0.002 of cloth, 0.0022 more where one edge laps the other, 0.02 of
+     * wave, 0.0028 of hem). Nearer the trunk it lies under it.
      */
-    rim: { in: 0.02, wave: 0.004, waveFrom: 0.12, hem: 0.012, hemRise: 0.0012, over: 0.01, overWithin: 0.03 },
+    rim: { in: 0.045, turns: [2, 3, 5], liftTurns: [3, 5, 8], wave: 0.02, waveFrom: 0.24, hem: 0.016, hemRise: 0.0028, edge: 0.005, stitch: 0.15, over: 0.03, overWithin: 0.03 },
     /**
-     * The folds: pleats that run from the hole toward the rim, where the cone takes up less cloth than the disc
-     * has. count of them round the cloth, each set off its even place by up to `jitter` of a spacing; half as wide
+     * The folds: broad soft pleats that run from the hole toward the rim, where the cone takes up less cloth than
+     * the disc has, fewer, wider and lower on their way out. count of them round the cloth, each set off its even place by up to `jitter` of a spacing; half as wide
      * as `width` at the profile's edge and narrower toward the hole by the square root of the distance; as high as
      * `depth`; ending between the two radii of `end`; bent by up to `bend` on its way out; leaning to one side by up
-     * to `lean`. cap: no place stands higher on its folds than this. Past the foot of the part that stands up the
+     * to `lean`. cap: no place stands higher on its folds than this, nor than the cone leaves room for. Past the foot of the part that stands up the
      * rule leaves them only the few millimetres the cloth may stand there.
      */
-    folds: { count: 16, jitter: 0.35, width: [0.022, 0.05], depth: [0.006, 0.02], end: [0.3, 0.85], bend: 0.25, lean: 0.35, cap: 0.024 },
+    folds: { count: 9, jitter: 0.4, width: [0.07, 0.14], depth: [0.02, 0.04], end: [0.45, 0.8], bend: 0.3, lean: 0.3, cap: 0.045 },
     /** The small wrinkles between the folds: how many, how wide, how high, and how long each runs. */
-    wrinkles: { count: 26, width: [0.006, 0.014], depth: [0.0012, 0.0036], run: [0.06, 0.2] },
+    wrinkles: { count: 10, width: [0.02, 0.045], depth: [0.0012, 0.003], run: [0.12, 0.3] },
     /** Under a gift the cloth lies flat; its folds and waves come back over this distance from the box's side. */
     flat: { ease: 0.05, margin: 0.004 },
     /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
     seam: { lap: 0.016, lift: 0.0022, ease: 0.035 },
-    /** How dark the bottom of a fold is against open cloth: the share taken for each unit of hollow, and the most taken. */
-    hollow: { each: 1.3, most: 0.55, reach: 0.012 },
+    /**
+     * How dark the bottom of a fold is against open cloth: the share taken for each unit of hollow, the most taken,
+     * and how far to either side the cloth is read to tell a hollow: wide, so a hollow is soft and no thin line.
+     */
+    hollow: { each: 0.7, most: 0.3, reach: 0.04 },
     /** The three shapes, near to far: rings from the hole to the rim, and spokes round. */
     shapes: [
       { rings: 72, spokes: 288 },
