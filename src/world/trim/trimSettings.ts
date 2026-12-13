@@ -345,8 +345,11 @@ export const trimSettings = {
      * edge stay whole; `dark` how much darker the inside reads through a hole with the glow off; `points` how
      * bright the glow reads through a hole, times the glow's share (past share 1 by its root, as the faces); `told` the two grains (steps to one dot of
      * the picture) the pattern fades between, to its own mean, so it never shimmers.
+     * rows 44: read by eye off S1e's star, about 40 to 50 rows in its height. At 28 the holes stood as sparse rows of
+     * dots along the arms' edges; at 44 they are a close field of points over each face, and at the hero's distance
+     * they are under the fade and drawn as their mean.
      */
-    punch: { rows: 28, size: 0.2, press: 0.6, clear: 0.6, dark: 0.75, points: 0.9, told: [0.25, 0.5] as readonly [number, number] },
+    punch: { rows: 44, size: 0.2, press: 0.6, clear: 0.6, dark: 0.75, points: 0.9, told: [0.25, 0.5] as readonly [number, number] },
     /**
      * The glow (row 106's fifth name), the star's own warm light. At share 1 a face turned to where the glow falls
      * from (`from`, in the room, so the lit faces move as the tree turns) gives back `faces` of the brass's own
