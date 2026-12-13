@@ -184,6 +184,7 @@ uniform float uTreeSeen;
 uniform float uSideBounce;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
+uniform vec3 uFillOver;
 uniform vec2 uFar;
 uniform vec3 uFarLevel[4];
 uniform vec4 uCeilingTakes;
@@ -736,6 +737,17 @@ void main() {
     if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }
     // Of the lamps' whole light, the sheet's and the fill by rule alike, the same stone and its mortar keep one
     // share at every setting (the settings say why).
+    // On the chimney's stone over the mantel's top the fill's term in height does not rise with the room's: it
+    // falls straight from what it is at the mantel's top to uFillOver.x at the ceiling, and on the breast's front
+    // it leans across, from uFillOver.y of itself at the breast's left edge to uFillOver.z at its right. Under the
+    // mantel's top nothing moves, and with the lamps out the fill is nothing, so that state is as it was.
+    float mantelTop = uBeam.x + 0.5 * uBeam.y;
+    if (piece >= 5 && piece <= 7 && p.y > mantelTop) {
+      float term = mix(0.6 + 0.4 * mantelTop / uRoom.y, uFillOver.x, clamp((p.y - mantelTop) / (uRoom.y - mantelTop), 0.0, 1.0));
+      if (piece == 5) term *= mix(uFillOver.y, uFillOver.z, clamp((p.x - uBreast.x) / (uBreast.y - uBreast.x), 0.0, 1.0));
+      float uprightOver = uLampFill.y * term;
+      fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(uprightOver, fillCeiling, -n.y) : mix(uprightOver, uLampFill.z, n.y));
+    }
     if (piece >= 5 && piece <= 7) { lampsTaken *= uStoneLamps; fill *= uStoneLamps; }
     // The hearth stone's front and ends keep a share of their own of the tree's baked light beside lamps.
     if (slabFace) tT *= uSlabKeeps;
@@ -1677,6 +1689,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uTreeSeen: treeSeen,
     uPlaceKeeps: placeKeeps,
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
+    uFillOver: { value: new THREE.Vector3(set.baked.fillDark.overMantel.ceiling, set.baked.fillDark.overMantel.across[0], set.baked.fillDark.overMantel.across[1]) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
     uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },

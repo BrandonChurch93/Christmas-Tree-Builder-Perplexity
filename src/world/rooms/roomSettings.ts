@@ -491,8 +491,18 @@ export const roomSettings = {
        * It stays whole with the tree lit, as the lamps' own layer does. The upright term stood at 0.5 and came to
        * 0.4: at 0.5 the wall beside the breast and the high right wall stood about a fifth over the approved at
        * the hero lens, at 0.4 within 3 percent. What it costs is not the fill's to cure: the breast and the low
-       * right wall fall with it, and those are the fire's and the window's light to give. */
-      fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.4, up: 0, tint: [1, 0.76, 0.66] as Rgb },
+       * right wall fall with it, and those are the fire's and the window's light to give.
+       * overMantel: on the chimney's stone over the mantel's top only. ceiling: the upright term's part in
+       * height falls straight from what it is at the mantel's top (0.81) to this at the ceiling, where in the
+       * room it rises to 1. across: on the breast's front that is taken times this at the breast's left edge and
+       * this at its right, straight between. The pair is solved, not set by eye: least squares on strips 4 to 7 of
+       * both sides over the mantel at the corner lens against S1e, in the scene's own light, with the fall in
+       * (0.717 and 2.068). Lit, the left's four strips came from 1.05 to 1.28 of the approved to 0.97 to 1.14 and
+       * the right's strips 4 to 6 from 0.57 to 0.66 to 0.65 to 0.75. ITS FAULTS, kept and named: the right's
+       * strips 4 to 6 stay short, the right's strip 7 under the ceiling stays over (1.45 to 1.49), and at the hero
+       * the breast's upper right reads brighter than its upper left. The right's shape in height is not the
+       * fill's to fit further: it waits for the candles' light on the stone and a shade under the ceiling. */
+      fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.4, up: 0, tint: [1, 0.76, 0.66] as Rgb, overMantel: { ceiling: 0.5, across: [0.72, 2.07] as [number, number] } },
       /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */
