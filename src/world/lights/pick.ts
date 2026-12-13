@@ -28,6 +28,19 @@ export function glassShare(depth: number, opening: Sixteen, scale = 1): number {
 }
 
 /**
+ * How much of its top's light a fine socket takes, from 0 to 1, where its glass is `share` of the picture's height
+ * wide: nothing at the pick's own share, where the bulb takes the fine shapes, and whole at `ringWhole` times it.
+ * The socket's own drawing does the same sum (RING_GLSL).
+ */
+export function ringShare(share: number): number {
+  const P = lookSettings.lights.micro.pick;
+  return Math.min(1, Math.max(0, (share - P.share) / (P.share * (P.ringWhole - 1))));
+}
+
+/** The same in a socket's vertex shader, after `centre` (the bulb's own place before the lens) is known. */
+export const RING_GLSL = /* glsl */ `  vRing = clamp((uRing.z * length(modelMatrix[0].xyz) * projectionMatrix[1][1] / (2.0 * max(1e-4, -centre.z)) - uRing.x) / (uRing.y - uRing.x), 0.0, 1.0);`;
+
+/**
  * The bulbs that take the fine shapes. `places` holds sixteen numbers a bulb (its place in the strand's own room),
  * `drawn` says whether a bulb is drawn at all, `world` is the strand's place in the scene, `view` the lens's place
  * turned about (its matrixWorldInverse) and `opening` the lens's own (its projectionMatrix). The numbers of the

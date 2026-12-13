@@ -285,8 +285,16 @@ export const lookSettings = {
        * `frame` times its half. The share is of the height and not a count of pixels, so that a lens of the film
        * and the lens of the page pick alike and a picture 1080 high and one 2160 high pick the same bulbs. Every
        * other bulb keeps the shapes made for the whole tree. The leads keep those shapes on every bulb.
+       *
+       * The fine socket alone has a flat top that looks up at the glass, lit by `rim.top`; the socket for the whole
+       * tree has none, so a bulb that is picked would gain a lit ring all at once. Under the word the top's light
+       * comes in by the glass's share of the picture's height instead: nothing at the pick's own share, whole at
+       * `ringWhole` times it (by share and not by pixels, as the pick goes, so a picture 2160 high swaps as one
+       * 1080 high does). `ringTop` is the top's whole strength under the word, in the measure of `rim.top`: by it
+       * the ring stands no brighter than the glass's wall beside it. The level whose places read no bulb of their
+       * own (Low) picks none.
        */
-      pick: { share: 0.0092, frame: 1.1 },
+      pick: { share: 0.0092, frame: 1.1, ringWhole: 2, ringTop: 1.2 },
     },
     /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give the share `night` of the study's own. */
     study: {

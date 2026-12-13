@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_TRIALS, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
-import { PICK_PLACES, glassShare, pickBulbs, pickedVertex, unpickedVertex, writePick } from '../src/world/lights/pick';
+import { PICK_PLACES, RING_GLSL, glassShare, pickBulbs, pickedVertex, ringShare, unpickedVertex, writePick } from '../src/world/lights/pick';
+import { poolOf } from '../src/world/lights/pool';
+import { levelAsk } from '../src/scenes/levels';
 import { BULB_FLOATS, windStrand } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
 
@@ -176,5 +178,87 @@ describe('the fine bulb, picked by its share of the picture', () => {
     expect(coarse.trimEnd().endsWith('gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n}')).toBe(true);
     expect(() => pickedVertex('void f() {}')).toThrow();
     expect(() => unpickedVertex('void f() {}')).toThrow();
+  });
+
+  it("brings the light of a fine socket's top in by the glass's share of the picture: nothing where the bulb is picked, whole at a set share over it", () => {
+    const P = M.pick;
+    expect(ringShare(P.share)).toBe(0);
+    expect(ringShare(P.share * 0.5)).toBe(0);
+    expect(ringShare(P.share * (1 + (P.ringWhole - 1) / 2))).toBeCloseTo(0.5, 9);
+    expect(ringShare(P.share * P.ringWhole)).toBe(1);
+    expect(ringShare(1)).toBe(1);
+    // Whole where the glass is 20 pixels wide in a picture 1080 high, and the same in one 2160 high: the share
+    // of a glass does not know the picture's height.
+    expect(P.share * P.ringWhole * 1080).toBeGreaterThan(19.5);
+    expect(P.share * P.ringWhole * 1080).toBeLessThan(20.5);
+    const lens = lensAt(new THREE.Vector3(0.5, 1, 0), 0.5, 30);
+    const tall = lensAt(new THREE.Vector3(0.5, 1, 0), 0.5, 30, 2160);
+    expect(ringShare(glassShare(0.5, tall.projectionMatrix.elements))).toBe(ringShare(glassShare(0.5, lens.projectionMatrix.elements)));
+    // The top's whole strength under the word is no more than the one the fine shapes were first given.
+    expect(P.ringTop).toBeLessThanOrEqual(M.rim.top);
+    expect(P.ringTop).toBeGreaterThan(0);
+  });
+
+  it('tells the sockets of the rule only with the word on: off, a socket is drawn by the words and the numbers it had', () => {
+    const { tree, strand } = real(7.5, 400);
+    const sockets = (bulbs: ReturnType<typeof buildBulbs>): THREE.ShaderMaterial[] =>
+      bulbs.mesh.children.filter((c) => c.name.startsWith('bulb sockets')).map((c) => (c as THREE.Mesh).material as THREE.ShaderMaterial);
+    for (const fine of [false, true]) {
+      const off = buildBulbs(tree, strand, 'micro', [], { fine });
+      for (const m of sockets(off)) {
+        expect(m.defines ?? {}).not.toHaveProperty('RING_SHARE');
+        expect(m.uniforms.uRing).toBeUndefined();
+        expect((m.uniforms.uRim!.value as THREE.Vector3).x).toBe(M.rim.top);
+      }
+      expect(sockets(off).length).toBe(1);
+      off.dispose();
+    }
+    setLook('finebulb', true);
+    for (const fine of [false, true]) {
+      const on = buildBulbs(tree, strand, 'micro', [], { fine });
+      // The shapes for the whole tree and the fine shapes of the bulbs picked; with every bulb fine, the one socket.
+      expect(sockets(on).length).toBe(fine ? 1 : 2);
+      for (const m of sockets(on)) {
+        expect(m.defines).toHaveProperty('RING_SHARE');
+        expect(m.vertexShader).toContain(RING_GLSL);
+        expect(m.fragmentShader).toContain('top *= vRing;');
+        const ring = m.uniforms.uRing!.value as THREE.Vector3;
+        expect(ring.x).toBe(M.pick.share);
+        expect(ring.y).toBeCloseTo(M.pick.share * M.pick.ringWhole, 12);
+        expect(ring.z).toBe(M.glass.radius * 2);
+        expect((m.uniforms.uRim!.value as THREE.Vector3).x).toBe(M.pick.ringTop);
+        expect((m.uniforms.uRim!.value as THREE.Vector3).y).toBe(M.rim.through);
+      }
+      on.dispose();
+    }
+  });
+
+  it('picks no bulb at the low level, and picks at the medium level as at the high', () => {
+    setLook('finebulb', true);
+    const { tree, strand } = real(7.5, 400);
+    const bulbs = buildBulbs(tree, strand, 'micro', []);
+    const mesh = bulbs.mesh as THREE.InstancedMesh;
+    const glass = mesh.children.find((c) => c.name === 'bulbs near') as THREE.InstancedMesh;
+    const sockets = mesh.children.find((c) => c.name === 'bulb sockets near') as THREE.InstancedMesh;
+    const o = 200 * BULB_FLOATS;
+    const near = lensAt(new THREE.Vector3(strand.bulbs[o]!, strand.bulbs[o + 1]!, strand.bulbs[o + 2]!), 0.3, 19.2);
+    const pool = poolOf(tree);
+    const picked: Record<string, number> = {};
+    for (const level of ['high', 'medium', 'low', 'high'] as const) {
+      pool.setDetail(levelAsk(config.levels as never, level).detail);
+      before(mesh, near);
+      expect(sockets.count).toBe(glass.count);
+      picked[level] = glass.count;
+    }
+    expect(picked.high).toBeGreaterThan(0);
+    expect(picked.medium).toBe(picked.high);
+    expect(picked.low).toBe(0);
+    const data = (mesh.material as THREE.ShaderMaterial).uniforms.tPick!.value.image.data as Float32Array;
+    pool.setDetail(levelAsk(config.levels as never, 'low').detail);
+    before(mesh, near);
+    // No bulb is hidden from the shapes for the whole tree either.
+    expect(data.some((v) => v !== 0)).toBe(false);
+    pool.setDetail(1);
+    bulbs.dispose();
   });
 });
