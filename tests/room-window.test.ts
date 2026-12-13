@@ -164,13 +164,17 @@ describe('the window\'s two sashes', () => {
 
 // The drapes' cloth (roomSettings.living.surfaces.linen) and the candles' wax, which wore the cloth's colour before.
 describe('the drapes\' cloth', () => {
-  it('is a grey linen of its own, and the candles\' sticks keep the colour they had', () => {
+  it('is a warm linen, and the candles\' sticks have a kind and a colour of their own', () => {
     const set = roomSettings.living;
-    // Measured at the hero lens, lit, the left drape's own box, red green blue as shares: the approved 0.449 0.305
-    // 0.246; ours with the cloth at [0.42, 0.375, 0.325] 0.525 0.298 0.178; now 0.450 0.301 0.249.
+    // The cloth was made a grey [0.398, 0.404, 0.438] to match the approved's mean colour in the drape's box. That
+    // cure was wrong: by thirds of the drape, lit, the approved's blue share runs 0.163, 0.216, 0.326 from the far
+    // edge to the window, a slope laid by the window's light and not one colour. The warm cloth gave 0.171, 0.185,
+    // 0.192 and the grey 0.239, 0.260, 0.267, the least like. So the cloth is the warm linen again, and the slope
+    // is the light's to make.
     const [r, g, b] = set.surfaces.linen;
-    expect(b).toBeGreaterThan(r);
-    expect(Math.abs(g - r)).toBeLessThan(0.05);
+    expect(set.surfaces.linen).toEqual([0.42, 0.375, 0.325]);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
     expect(set.candles.wax).toEqual([0.42, 0.375, 0.325]);
     const room = buildLivingRoom(roomPlan('living'));
     const base = (name: string): number[] | undefined => {
@@ -183,6 +187,8 @@ describe('the drapes\' cloth', () => {
     };
     expect(base('room linen')).toEqual(set.surfaces.linen);
     expect(base('room wax')).toEqual(set.candles.wax);
+    // Two materials, so one can change and the other stay.
+    expect(set.surfaces.linen).not.toBe(set.candles.wax);
     expect(room.drawCalls).toBe(54);
     room.dispose();
   });
