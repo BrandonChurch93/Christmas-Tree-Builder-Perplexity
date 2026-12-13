@@ -13,6 +13,7 @@ import { createLevelMeter, pixelRatioFor } from './scenes/levels';
 import { busyFromAddress } from './ui/busy';
 import { frameFormat } from './ui/photo';
 import { installApi } from './capture/api';
+import { budgetFromAddress } from './app/budget';
 import { createEaser, type Easer } from './app/easing';
 import { installGestures } from './app/input';
 import { copy } from './ui/copy';
@@ -21,11 +22,13 @@ import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
+import { stillSamples } from './app/rest';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
 import { standingRun } from './ui/loader';
 import { mountUi, showCannotDraw, type Ui } from './ui/mount';
+import { mountRealUnits } from './ui/units';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
 
@@ -68,6 +71,9 @@ function start(): void {
   const blockout = params.get('scene') !== 'test';
   // The interface is mounted on the live page of the scene built from a design. Every other page stays as it was.
   const withUi = blockout && mode === 'live';
+  // A page asked with `budget` in its address counts what it draws and holds (src/app/budget.ts, npm run measure -- --budget).
+  // The watch is set before the renderer makes its first texture; every other page pays nothing.
+  const budget = budgetFromAddress(location.search, window.WebGL2RenderingContext?.prototype, window);
   let renderer: Renderer;
   try {
     if (withUi && !document.createElement('canvas').getContext('webgl2')) throw new Error('no WebGL2');
@@ -80,6 +86,9 @@ function start(): void {
     showCannotDraw();
     return;
   }
+  budget?.watch(renderer.gl);
+  // budget=card: the scene's picture is smoothed as on a machine with a graphics card, so the measure holds those buffers.
+  if (budget?.card) renderer.smoothOne = true;
 
   // The design a visitor starts from: the link's, then the one kept in this browser, then the first view.
   const cat = config.catalogue;
@@ -115,6 +124,9 @@ function start(): void {
   // Every page that takes frames waits for the typefaces before its first one (the capture tools await
   // window.__CTB.ready), so letters drawn on a canvas, like the film's end title, are never in a fallback face.
   api.ready = Promise.all([api.ready, fontsReady()]).then(() => undefined);
+  // The level the live page starts at is the scene's from its first frame: the scene itself starts at high, and the
+  // meter below hands on only a later step down. Without this a page that starts lower keeps the tree's full detail.
+  if (mode === 'live') api.setLevel(level);
 
   if (mode === 'capture') {
     const f = params.get('format');
@@ -213,9 +225,10 @@ function start(): void {
       focusTree: () => canvas.focus(),
       treeFocused: () => document.activeElement === canvas,
       touch: () => e.touch(),
-      // Save image: the guide alone, at the size of the frame's format, as the scene shows it at this moment.
+      // Save image: the guide alone, at the size of the frame's format, as the scene shows it at this moment. Asked
+      // at tier preview (row 93): a saved photo averages the tier's jittered samples, as kit/03-METHOD.md has it.
       photo: async (frame) => {
-        const shot = await api.photo(frameFormat(frame), 'look', clock);
+        const shot = await api.photo(frameFormat(frame), 'preview', clock);
         return { url: shot.png, width: shot.width, height: shot.height };
       },
       photoFrame: (rect) => api.setPhotoFrame(rect),
@@ -236,11 +249,13 @@ function start(): void {
       playFilm: (frame) => page().playFilm?.(frame) ?? null,
       filmPlaying: () => page().filmPlaying?.() ?? null,
     });
+    // A review control (row 94): the Real units switch, on the live page only. It leaves with the last stand-in.
+    mountRealUnits(ui.root, location);
     // Row 71: the scene tells of each load by this call (src/scenes/scene.ts, `SceneLoad`), and its card shows it
     // (src/ui/busy.ts). The scene names the part as the panel names the card. Its share runs from 0 to 1, as the
     // interface's does (src/ui/busy.ts: "the share loaded, from 0 to 1", kept there by `busyShare`), so it goes in as
     // it is; the interface ends a load by a null share. A load the scene cannot measure is shown at nothing until it ends.
-    scene.loads = (load) => ui?.loading(load.part, load.value, load.done ? null : load.share ?? 0);
+    scene.loads = (load) => ui?.loading(load.part, load.value, load.done ? null : load.share ?? 'unmeasured');
     // For review: ?loader=62 holds the preloader at that share, so it can be pictured beside the approved one.
     const held = params.get('loader');
     const holds = held !== null && Number.isFinite(Number(held));
@@ -308,8 +323,9 @@ function start(): void {
     const t = (now - first) / 1000;
     easer?.frame(t, calm?.matches ?? false);
     clock = t;
-    renderer.render(scene, { time: t, shutter: 0, samples: 1, frameIndex: frames });
+    renderer.render(scene, { time: t, shutter: 0, samples: stillSamples(now, level, scene, config.levels, canvas), frameIndex: frames });
     frames++;
+    budget?.frame();
     if (ui) {
       if (mark < 0) mark = now;
       else if (now - mark >= 500) {

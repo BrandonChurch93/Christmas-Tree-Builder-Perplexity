@@ -1,0 +1,119 @@
+// Row 94, a review control: the Real units switch. The address rule (src/app/realUnits.ts), the switch itself with a
+// stand-in for the page (src/ui/units.ts), and where it is mounted: the live page only.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { UNITS_ALL, UNITS_WORD, unitsAddress, unitsOn } from '../src/app/realUnits';
+import { copy } from '../src/ui/copy';
+import { mountRealUnits } from '../src/ui/units';
+
+const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+describe('the address of the Real units switch', () => {
+  it('reads the switch as on only when the look word names all', () => {
+    expect([UNITS_WORD, UNITS_ALL]).toEqual(['look', 'all']);
+    expect(unitsOn('')).toBe(false);
+    expect(unitsOn('?level=high')).toBe(false);
+    expect(unitsOn('?look=fraser')).toBe(false);
+    expect(unitsOn('?look=')).toBe(false);
+    expect(unitsOn('?look=all')).toBe(true);
+    expect(unitsOn('?level=high&look=all&scene=blockout')).toBe(true);
+    expect(unitsOn('?look=fraser,all')).toBe(true);
+  });
+
+  it('adds look=all and keeps every other word, in its order and spelling, and what follows the #', () => {
+    expect(unitsAddress('https://site.example/', true)).toBe('https://site.example/?look=all');
+    expect(unitsAddress('https://site.example/tree/index.html', true)).toBe('https://site.example/tree/index.html?look=all');
+    expect(unitsAddress('https://site.example/?level=high&still=2', true)).toBe('https://site.example/?level=high&still=2&look=all');
+    expect(unitsAddress('https://site.example/?level=high#d=AbC_-9', true)).toBe('https://site.example/?level=high&look=all#d=AbC_-9');
+    expect(unitsAddress('https://site.example/#d=AbC?x', true)).toBe('https://site.example/?look=all#d=AbC?x');
+    // A word spelled in its own way is not written again in another.
+    expect(unitsAddress('https://site.example/?busy=species:noble:40&a=%20b', true)).toBe('https://site.example/?busy=species:noble:40&a=%20b&look=all');
+    // A look word that named some units is replaced by all, once.
+    expect(unitsAddress('https://site.example/?look=fraser&level=low', true)).toBe('https://site.example/?level=low&look=all');
+    expect(unitsAddress('https://site.example/?look=all', true)).toBe('https://site.example/?look=all');
+  });
+
+  it('takes the look word off and keeps every other word; with no word left the ? goes too', () => {
+    expect(unitsAddress('https://site.example/?look=all', false)).toBe('https://site.example/');
+    expect(unitsAddress('https://site.example/?level=high&look=all&still=2#d=AbC', false)).toBe('https://site.example/?level=high&still=2#d=AbC');
+    expect(unitsAddress('https://site.example/?look=fraser,room&look=all', false)).toBe('https://site.example/');
+    expect(unitsAddress('https://site.example/?looks=1&look', false)).toBe('https://site.example/?looks=1');
+    expect(unitsAddress('https://site.example/', false)).toBe('https://site.example/');
+  });
+
+  it('goes there and back to the address it started from', () => {
+    for (const address of ['https://site.example/', 'https://site.example/?level=high', 'https://site.example/a/?scene=blockout&level=low#d=Zz']) {
+      const on = unitsAddress(address, true);
+      expect(unitsOn(new URL(on).search), address).toBe(true);
+      expect(unitsAddress(on, false), address).toBe(address);
+      expect(unitsOn(new URL(unitsAddress(on, false)).search), address).toBe(false);
+    }
+  });
+});
+
+// A stand-in for the page: only what the switch asks of it.
+interface El { tag: string; className: string; id: string; type: string; textContent: string; dataset: Record<string, string>; attrs: Record<string, string>; kids: El[]; heard: Record<string, () => void>; ownerDocument: { createElement(tag: string): El }; setAttribute(n: string, v: string): void; append(el: El): void; addEventListener(n: string, f: () => void): void }
+const doc = { createElement: (tag: string): El => el(tag) };
+function el(tag: string): El {
+  const e: El = {
+    tag, className: '', id: '', type: '', textContent: '', dataset: {}, attrs: {}, kids: [], heard: {}, ownerDocument: doc,
+    setAttribute: (n, v) => { e.attrs[n] = v; },
+    append: (k) => { e.kids.push(k); },
+    addEventListener: (n, f) => { e.heard[n] = f; },
+  };
+  return e;
+}
+const mounted = (href: string): { root: El; button: El; went: string[] } => {
+  const root = el('div');
+  const went: string[] = [];
+  const at = { href, search: new URL(href).search, assign: (a: string) => { went.push(a); } };
+  const button = mountRealUnits(root as unknown as HTMLElement, at) as unknown as El;
+  return { root, button, went };
+};
+
+describe('the Real units switch', () => {
+  it('is off on an address with no look word, says Real units, and one press loads the page with look=all', () => {
+    const { root, button, went } = mounted('https://site.example/?level=high#d=AbC');
+    expect(root.kids).toHaveLength(1);
+    expect(root.kids[0]).toMatchObject({ tag: 'div', className: 'hud', id: 'hud-review' });
+    expect(root.kids[0]!.kids).toEqual([button]);
+    expect(button).toMatchObject({ tag: 'button', type: 'button', className: 'pill review', attrs: { role: 'switch', 'aria-checked': 'false' }, dataset: { review: 'units' } });
+    expect(button.kids.map((k) => k.textContent)).toEqual(['', 'Real units']);
+    expect(copy.added.review.realUnits).toBe('Real units');
+    button.heard.click!();
+    expect(went).toEqual(['https://site.example/?level=high&look=all#d=AbC']);
+    // A second press while the page is on its way out loads nothing more.
+    button.heard.click!();
+    expect(went).toHaveLength(1);
+  });
+
+  it('is on where the address names all, and one press loads the page with the word taken off', () => {
+    const { button, went } = mounted('https://site.example/?look=all&level=high');
+    expect(button.attrs['aria-checked']).toBe('true');
+    button.heard.click!();
+    expect(went).toEqual(['https://site.example/?level=high']);
+  });
+
+  it('reads and writes no saved copy, and keeps no time', () => {
+    for (const file of ['src/app/realUnits.ts', 'src/ui/units.ts']) {
+      const code = read(file).split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/*')).join('\n');
+      for (const word of ['localStorage', 'sessionStorage', 'Storage', 'indexedDB', 'cookie', 'setTimeout', 'setInterval']) expect(code.includes(word), `${file}: ${word}`).toBe(false);
+    }
+  });
+
+  it('is named a review control in the code, and is mounted by the live page alone: once, where the interface is mounted', () => {
+    for (const file of ['src/app/realUnits.ts', 'src/ui/units.ts']) expect(read(file)).toMatch(/^\/\/ A REVIEW CONTROL \(row 94 of kit\/REQUESTS\.md\)/);
+    const main = read('src/main.ts');
+    expect(main.split('mountRealUnits(').length - 1).toBe(1);
+    expect(main).toContain("const withUi = blockout && mode === 'live';");
+    const branch = main.slice(main.indexOf('if (withUi && store && easer && scene.view) {'));
+    expect(branch.indexOf('ui = mountUi({')).toBeGreaterThan(0);
+    expect(branch.indexOf('mountRealUnits(ui.root, location);')).toBeGreaterThan(branch.indexOf('ui = mountUi({'));
+    // The film's interface and the mount it shares with the live page do not know the switch.
+    for (const file of ['src/ui/film.ts', 'src/ui/mount.ts', 'src/ui/steps.ts', 'src/ui/loader.ts']) {
+      for (const word of ['mountRealUnits', 'hud-review', 'realUnits']) expect(read(file).includes(word), `${file}: ${word}`).toBe(false);
+    }
+    // And a film frame hides it by rule, should a page ever hold both.
+    expect(read('src/ui/ui.css')).toContain('#app[data-state="photo"] #hud-review,#app.film #hud-review{display:none}');
+  });
+});

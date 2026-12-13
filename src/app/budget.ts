@@ -1,0 +1,601 @@
+// The budget as the page itself reads it (kit/REQUESTS.md row 83; `npm run measure -- --budget`).
+//
+// A page opened with `budget` in its address keeps two counts and hands them out by `window.__CTB_BUDGET.report()`:
+//
+//   A frame's triangles and draw calls, as the renderer counts them. three.js keeps the count in `renderer.info.render`
+//   and this app's renderer clears it before every scene pass (src/core/renderer.ts), so the count that stands after a
+//   frame is the last pass alone. Here every clearing is watched: what stood is added up first. A frame's count is
+//   then everything drawn between two calls of `frame()`: every scene pass with its shadow pass, every picture the
+//   scene took for itself, and the passes of the glow and the grade. The live page calls `frame()` at the end of
+//   every turn of its loop; a page that draws frames another way calls `window.__CTB_BUDGET.frame()` after each.
+//
+//   The texture memory, from every texture and every render buffer the graphics context holds. The calls that give a
+//   texture or a buffer its size are watched on the context (they are wrapped before the renderer is made), so nothing
+//   has to be found by walking the scene. A texture counts width times height times the bytes of a pixel of its
+//   format, for every level and face it holds; a buffer the same times its samples. A megabyte is 1,048,576 bytes.
+//   A card may hold more than the format says (a three byte pixel in four); the count is by the format.
+//
+// `budget=card` in the address asks for the page as a machine with a graphics card holds it: the renderer smooths the
+// scene's picture at four samples on a card and not under software drawing, and the levels are limits for machines
+// with a card. src/main.ts then sets the renderer's `smoothOne`, so the buffers are made and counted here too.
+//
+// Nothing here draws, and a page without the word pays nothing: nothing is wrapped and no count is kept.
+import type { Config, LevelName } from '../core/config';
+
+/** A megabyte, in bytes. */
+export const MEGABYTE = 1048576;
+
+// The names of the graphics interface, by number, that the ledger reads.
+const TEXTURE_2D = 0x0de1;
+const TEXTURE_3D = 0x806f;
+const TEXTURE_2D_ARRAY = 0x8c1a;
+const TEXTURE_CUBE_MAP = 0x8513;
+const CUBE_FACE_FIRST = 0x8515;
+const CUBE_FACE_LAST = 0x851a;
+const TEXTURE0 = 0x84c0;
+const UNSIGNED_BYTE = 0x1401;
+const UNSIGNED_SHORT = 0x1403;
+const UNSIGNED_INT = 0x1405;
+const FLOAT = 0x1406;
+const HALF_FLOAT = 0x140b;
+const HALF_FLOAT_OES = 0x8d61;
+const UNSIGNED_SHORT_4_4_4_4 = 0x8033;
+const UNSIGNED_SHORT_5_5_5_1 = 0x8034;
+const UNSIGNED_SHORT_5_6_5 = 0x8363;
+const UNSIGNED_INT_24_8 = 0x84fa;
+
+/** The bytes of one pixel of a sized format, with the format's name. */
+const SIZED: Readonly<Record<number, readonly [string, number]>> = {
+  0x8229: ['R8', 1], 0x8f94: ['R8_SNORM', 1], 0x822d: ['R16F', 2], 0x822e: ['R32F', 4],
+  0x8232: ['R8UI', 1], 0x8231: ['R8I', 1], 0x8234: ['R16UI', 2], 0x8233: ['R16I', 2], 0x8236: ['R32UI', 4], 0x8235: ['R32I', 4],
+  0x822b: ['RG8', 2], 0x8f95: ['RG8_SNORM', 2], 0x822f: ['RG16F', 4], 0x8230: ['RG32F', 8],
+  0x8238: ['RG8UI', 2], 0x8237: ['RG8I', 2], 0x823a: ['RG16UI', 4], 0x8239: ['RG16I', 4], 0x823c: ['RG32UI', 8], 0x823b: ['RG32I', 8],
+  0x8051: ['RGB8', 3], 0x8c41: ['SRGB8', 3], 0x8d62: ['RGB565', 2], 0x8f96: ['RGB8_SNORM', 3],
+  0x8c3a: ['R11F_G11F_B10F', 4], 0x8c3d: ['RGB9_E5', 4], 0x881b: ['RGB16F', 6], 0x8815: ['RGB32F', 12],
+  0x8d7d: ['RGB8UI', 3], 0x8d8f: ['RGB8I', 3], 0x8d77: ['RGB16UI', 6], 0x8d89: ['RGB16I', 6], 0x8d71: ['RGB32UI', 12], 0x8d83: ['RGB32I', 12],
+  0x8058: ['RGBA8', 4], 0x8c43: ['SRGB8_ALPHA8', 4], 0x8f97: ['RGBA8_SNORM', 4], 0x8057: ['RGB5_A1', 2], 0x8056: ['RGBA4', 2],
+  0x8059: ['RGB10_A2', 4], 0x906f: ['RGB10_A2UI', 4], 0x881a: ['RGBA16F', 8], 0x8814: ['RGBA32F', 16],
+  0x8d7c: ['RGBA8UI', 4], 0x8d8e: ['RGBA8I', 4], 0x8d76: ['RGBA16UI', 8], 0x8d88: ['RGBA16I', 8], 0x8d70: ['RGBA32UI', 16], 0x8d82: ['RGBA32I', 16],
+  // A depth of 24 bits is held in four bytes, and a depth of 32 with a stencil in eight.
+  0x81a5: ['DEPTH_COMPONENT16', 2], 0x81a6: ['DEPTH_COMPONENT24', 4], 0x8cac: ['DEPTH_COMPONENT32F', 4],
+  0x88f0: ['DEPTH24_STENCIL8', 4], 0x8cad: ['DEPTH32F_STENCIL8', 8], 0x8d48: ['STENCIL_INDEX8', 1],
+};
+
+/** The channels of a format given without a size, with its name. */
+const UNSIZED: Readonly<Record<number, readonly [string, number]>> = {
+  0x1906: ['ALPHA', 1], 0x1909: ['LUMINANCE', 1], 0x190a: ['LUMINANCE_ALPHA', 2], 0x1903: ['RED', 1], 0x8227: ['RG', 2],
+  0x1907: ['RGB', 3], 0x1908: ['RGBA', 4], 0x1902: ['DEPTH_COMPONENT', 1], 0x84f9: ['DEPTH_STENCIL', 1],
+};
+
+/** The bytes a pixel of a format given without a size takes, by the type of its numbers. */
+function typeBytes(type: number, channels: number): number {
+  if (type === UNSIGNED_SHORT_4_4_4_4 || type === UNSIGNED_SHORT_5_5_5_1 || type === UNSIGNED_SHORT_5_6_5) return 2;
+  if (type === UNSIGNED_INT_24_8) return 4;
+  if (type === FLOAT || type === UNSIGNED_INT) return channels * 4;
+  if (type === HALF_FLOAT || type === HALF_FLOAT_OES || type === UNSIGNED_SHORT) return channels * 2;
+  return channels;
+}
+
+/** What a format costs: the bytes of one pixel and the format's name. `known` is false for a format not in the lists; it is then taken as four bytes. */
+export function pixelOf(format: number, type: number = UNSIGNED_BYTE): { bytes: number; name: string; known: boolean } {
+  const sized = SIZED[format];
+  if (sized) return { bytes: sized[1], name: sized[0], known: true };
+  const loose = UNSIZED[format];
+  if (loose) return { bytes: typeBytes(type, loose[1]), name: loose[0], known: true };
+  return { bytes: 4, name: `0x${format.toString(16)}`, known: false };
+}
+
+/** One thing the context holds. */
+export interface HeldThing {
+  kind: 'texture' | 'buffer';
+  /** The size of its largest level, in pixels, and its layers (the six faces of a cube, the slices of a stack). */
+  width: number;
+  height: number;
+  layers: number;
+  /** The levels it holds, 1 for a texture with no smaller copies; for a buffer its samples. */
+  levels: number;
+  format: string;
+  bytes: number;
+}
+
+/** What the ledger says of a context. */
+export interface HeldReport {
+  bytes: number;
+  megabytes: number;
+  textures: number;
+  buffers: number;
+  /** The bytes of the textures alone and of the render buffers alone. */
+  textureBytes: number;
+  bufferBytes: number;
+  /** The most samples a render buffer holds: 1 where none is smoothed, 4 where the scene's picture is smoothed at four. */
+  samplesMost: number;
+  /** Formats met that are in no list here, each taken as four bytes a pixel. Empty when every format was known. */
+  unknownFormats: string[];
+  /** The largest things held, the largest first. */
+  largest: HeldThing[];
+}
+
+interface TextureRecord {
+  /** Bytes by face and level. */
+  parts: Map<string, number>;
+  width: number;
+  height: number;
+  depth: number;
+  /** True for a texture whose depth halves with each level (a volume); a stack keeps its layers. */
+  volume: boolean;
+  pixel: number;
+  format: string;
+}
+
+interface BufferRecord {
+  width: number;
+  height: number;
+  samples: number;
+  format: string;
+  bytes: number;
+}
+
+/** Megabytes from bytes, to two places. */
+export function megabytes(bytes: number): number {
+  return Math.round((bytes / MEGABYTE) * 100) / 100;
+}
+
+const half = (n: number): number => Math.max(1, Math.floor(n / 2));
+
+/**
+ * The ledger of one context: what every texture and every render buffer it holds costs. It is fed by the calls that
+ * size them and knows nothing of the graphics interface beyond the numbers of its names.
+ */
+export interface Ledger {
+  /** One level of one face is given a size (texImage2D, texImage3D, copyTexImage2D). */
+  image(texture: object, face: number, level: number, format: number, type: number, width: number, height: number, depth: number, volume: boolean): void;
+  /** The whole of a texture is laid out at once (texStorage2D, texStorage3D): `faces` is 6 for a cube. */
+  storage(texture: object, faces: number, levels: number, format: number, width: number, height: number, depth: number, volume: boolean): void;
+  /** One level of one face is given packed data of so many bytes (compressedTexImage2D). */
+  packed(texture: object, face: number, level: number, bytes: number, width: number, height: number, format: number): void;
+  /** The smaller copies of a texture are made from its largest level (generateMipmap). */
+  mipmaps(texture: object): void;
+  /** A render buffer is given a size (renderbufferStorage, renderbufferStorageMultisample). */
+  buffer(buffer: object, format: number, width: number, height: number, samples: number): void;
+  /** A texture or a render buffer is let go. */
+  drop(thing: object): void;
+  report(most?: number): HeldReport;
+}
+
+export function createLedger(): Ledger {
+  const textures = new Map<object, TextureRecord>();
+  const buffers = new Map<object, BufferRecord>();
+  const unknown = new Set<string>();
+  const record = (texture: object): TextureRecord => {
+    let r = textures.get(texture);
+    if (!r) {
+      r = { parts: new Map(), width: 0, height: 0, depth: 1, volume: false, pixel: 4, format: '' };
+      textures.set(texture, r);
+    }
+    return r;
+  };
+  const layersOf = (r: TextureRecord): number => new Set([...r.parts.keys()].map((k) => k.split(':')[0])).size * r.depth;
+  const levelsOf = (r: TextureRecord): number => new Set([...r.parts.keys()].map((k) => k.split(':')[1])).size;
+  return {
+    image(texture, face, level, format, type, width, height, depth, volume) {
+      const r = record(texture);
+      const p = pixelOf(format, type);
+      if (!p.known) unknown.add(p.name);
+      r.parts.set(`${face}:${level}`, width * height * depth * p.bytes);
+      if (level === 0) {
+        r.width = width;
+        r.height = height;
+        r.depth = depth;
+        r.volume = volume;
+        r.pixel = p.bytes;
+        r.format = p.name;
+      }
+    },
+    storage(texture, faces, levels, format, width, height, depth, volume) {
+      const r = record(texture);
+      const p = pixelOf(format);
+      if (!p.known) unknown.add(p.name);
+      r.parts.clear();
+      r.width = width;
+      r.height = height;
+      r.depth = depth;
+      r.volume = volume;
+      r.pixel = p.bytes;
+      r.format = p.name;
+      let w = width;
+      let h = height;
+      let d = depth;
+      for (let level = 0; level < levels; level += 1) {
+        for (let face = 0; face < faces; face += 1) r.parts.set(`${face}:${level}`, w * h * d * p.bytes);
+        w = half(w);
+        h = half(h);
+        if (volume) d = half(d);
+      }
+    },
+    packed(texture, face, level, bytes, width, height, format) {
+      const r = record(texture);
+      r.parts.set(`${face}:${level}`, bytes);
+      if (level === 0) {
+        r.width = width;
+        r.height = height;
+        r.depth = 1;
+        r.volume = false;
+        r.format = `packed 0x${format.toString(16)}`;
+      }
+    },
+    mipmaps(texture) {
+      const r = textures.get(texture);
+      if (!r || r.width === 0) return;
+      const faces = [...r.parts.keys()].filter((k) => k.endsWith(':0')).map((k) => k.split(':')[0]!);
+      let w = r.width;
+      let h = r.height;
+      let d = r.depth;
+      for (let level = 1; w > 1 || h > 1 || (r.volume && d > 1); level += 1) {
+        w = half(w);
+        h = half(h);
+        if (r.volume) d = half(d);
+        for (const face of faces) r.parts.set(`${face}:${level}`, w * h * d * r.pixel);
+      }
+    },
+    buffer(buffer, format, width, height, samples) {
+      const p = pixelOf(format);
+      if (!p.known) unknown.add(p.name);
+      const n = Math.max(1, samples);
+      buffers.set(buffer, { width, height, samples: n, format: p.name, bytes: width * height * n * p.bytes });
+    },
+    drop(thing) {
+      textures.delete(thing);
+      buffers.delete(thing);
+    },
+    report(most = 12) {
+      const things: HeldThing[] = [];
+      let textureBytes = 0;
+      let bufferBytes = 0;
+      for (const r of textures.values()) {
+        let bytes = 0;
+        for (const b of r.parts.values()) bytes += b;
+        textureBytes += bytes;
+        things.push({ kind: 'texture', width: r.width, height: r.height, layers: layersOf(r), levels: levelsOf(r), format: r.format, bytes });
+      }
+      let samplesMost = 1;
+      for (const b of buffers.values()) {
+        bufferBytes += b.bytes;
+        samplesMost = Math.max(samplesMost, b.samples);
+        things.push({ kind: 'buffer', width: b.width, height: b.height, layers: 1, levels: b.samples, format: b.format, bytes: b.bytes });
+      }
+      things.sort((a, b) => b.bytes - a.bytes);
+      const bytes = textureBytes + bufferBytes;
+      return {
+        bytes,
+        megabytes: megabytes(bytes),
+        textures: textures.size,
+        buffers: buffers.size,
+        textureBytes,
+        bufferBytes,
+        samplesMost,
+        unknownFormats: [...unknown].sort(),
+        largest: things.slice(0, Math.max(0, most)),
+      };
+    },
+  };
+}
+
+/** The calls of a graphics context that the watch wraps. A real context has them all; a test hands in its own. */
+type Calls = Record<string, (this: object, ...args: never[]) => unknown>;
+
+/** The width and the height of a picture handed to a texture: an image, a canvas, a video, a bitmap or raw pixels. */
+function sourceSize(source: unknown): [number, number] {
+  const s = (source ?? {}) as Record<string, unknown>;
+  const pick = (...keys: string[]): number => {
+    for (const k of keys) if (typeof s[k] === 'number' && (s[k] as number) > 0) return s[k] as number;
+    return 0;
+  };
+  return [pick('videoWidth', 'naturalWidth', 'displayWidth', 'width'), pick('videoHeight', 'naturalHeight', 'displayHeight', 'height')];
+}
+
+/**
+ * Wraps the sizing calls on `proto` (the shared prototype of every WebGL2 context of a page) so that each context
+ * feeds a ledger of its own. Must run before the renderer makes its first texture. Returns the way to a context's
+ * ledger; a context that sized nothing has none.
+ */
+export function watchContexts(proto: object): (context: object) => Ledger | null {
+  const calls = proto as Calls;
+  interface State {
+    ledger: Ledger;
+    unit: number;
+    bound: Map<string, object | null>;
+    buffer: object | null;
+  }
+  const states = new WeakMap<object, State>();
+  const state = (context: object): State => {
+    let s = states.get(context);
+    if (!s) {
+      s = { ledger: createLedger(), unit: TEXTURE0, bound: new Map(), buffer: null };
+      states.set(context, s);
+    }
+    return s;
+  };
+  const isFace = (target: number): boolean => target >= CUBE_FACE_FIRST && target <= CUBE_FACE_LAST;
+  const textureAt = (s: State, target: number): object | null => s.bound.get(`${s.unit}:${isFace(target) ? TEXTURE_CUBE_MAP : target}`) ?? null;
+  const faceOf = (target: number): number => (isFace(target) ? target - CUBE_FACE_FIRST : 0);
+  const wrap = (name: string, seen: (s: State, args: readonly unknown[]) => void): void => {
+    const own = calls[name];
+    if (typeof own !== 'function') return;
+    calls[name] = function wrapped(this: object, ...args: never[]): unknown {
+      // The count never stands in the way of the call: a slip in it is swallowed.
+      try {
+        seen(state(this), args as readonly unknown[]);
+      } catch {
+        /* the call goes on */
+      }
+      return own.apply(this, args);
+    };
+  };
+  const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+  wrap('activeTexture', (s, a) => {
+    s.unit = n(a[0]);
+  });
+  wrap('bindTexture', (s, a) => {
+    s.bound.set(`${s.unit}:${n(a[0])}`, (a[1] as object | null) ?? null);
+  });
+  wrap('bindRenderbuffer', (s, a) => {
+    s.buffer = (a[1] as object | null) ?? null;
+  });
+  wrap('deleteTexture', (s, a) => {
+    if (a[0]) s.ledger.drop(a[0] as object);
+  });
+  wrap('deleteRenderbuffer', (s, a) => {
+    if (a[0]) s.ledger.drop(a[0] as object);
+  });
+  // texImage2D(target, level, format, width, height, border, format, type, pixels) or (target, level, format, format, type, picture).
+  wrap('texImage2D', (s, a) => {
+    const t = textureAt(s, n(a[0]));
+    if (!t) return;
+    const [w, h] = a.length >= 9 ? [n(a[3]), n(a[4])] : sourceSize(a[5]);
+    s.ledger.image(t, faceOf(n(a[0])), n(a[1]), n(a[2]), n(a.length >= 9 ? a[7] : a[4]), w, h, 1, false);
+  });
+  wrap('texImage3D', (s, a) => {
+    const t = textureAt(s, n(a[0]));
+    if (t) s.ledger.image(t, 0, n(a[1]), n(a[2]), n(a[8]), n(a[3]), n(a[4]), n(a[5]), n(a[0]) === TEXTURE_3D);
+  });
+  wrap('copyTexImage2D', (s, a) => {
+    const t = textureAt(s, n(a[0]));
+    if (t) s.ledger.image(t, faceOf(n(a[0])), n(a[1]), n(a[2]), UNSIGNED_BYTE, n(a[5]), n(a[6]), 1, false);
+  });
+  wrap('texStorage2D', (s, a) => {
+    const t = textureAt(s, n(a[0]));
+    if (t) s.ledger.storage(t, n(a[0]) === TEXTURE_CUBE_MAP ? 6 : 1, n(a[1]), n(a[2]), n(a[3]), n(a[4]), 1, false);
+  });
+  wrap('texStorage3D', (s, a) => {
+    const t = textureAt(s, n(a[0]));
+    if (t) s.ledger.storage(t, 1, n(a[1]), n(a[2]), n(a[3]), n(a[4]), n(a[5]), n(a[0]) === TEXTURE_3D);
+  });
+  // compressedTexImage2D(target, level, format, width, height, border, data) or (..., border, size, offset).
+  wrap('compressedTexImage2D', (s, a) => {
+    const t = textureAt(s, n(a[0]));
+    if (!t) return;
+    const data = a[6] as { byteLength?: number } | number | null;
+    const bytes = typeof data === 'number' ? data : n(data?.byteLength);
+    s.ledger.packed(t, faceOf(n(a[0])), n(a[1]), bytes, n(a[3]), n(a[4]), n(a[2]));
+  });
+  wrap('generateMipmap', (s, a) => {
+    const t = textureAt(s, n(a[0]));
+    if (t) s.ledger.mipmaps(t);
+  });
+  wrap('renderbufferStorage', (s, a) => {
+    if (s.buffer) s.ledger.buffer(s.buffer, n(a[1]), n(a[2]), n(a[3]), 1);
+  });
+  wrap('renderbufferStorageMultisample', (s, a) => {
+    if (s.buffer) s.ledger.buffer(s.buffer, n(a[2]), n(a[3]), n(a[4]), n(a[1]));
+  });
+  void TEXTURE_2D;
+  void TEXTURE_2D_ARRAY;
+  return (context) => states.get(context)?.ledger ?? null;
+}
+
+/** The renderer's own count, as three.js keeps it in `renderer.info`. */
+export interface RenderCount {
+  render: { calls: number; triangles: number; frame: number };
+  reset(): void;
+}
+
+/** What one frame drew. */
+export interface FrameCount {
+  /** Draw calls of every pass of the frame. */
+  drawCalls: number;
+  /** Triangles of every pass of the frame, after culling. */
+  triangles: number;
+  /** How many times the renderer was asked to draw in the frame: every scene pass, every picture the scene took for itself, every pass of the glow and the grade. */
+  passes: number;
+}
+
+/**
+ * Watches a renderer's count so that nothing is lost when it is cleared. `frame()` closes a frame: it hands back
+ * what was drawn since the last call (or since the watch began) and starts the next.
+ */
+export function watchCount(info: RenderCount): { frame(): FrameCount } {
+  let calls = 0;
+  let triangles = 0;
+  const own = info.reset.bind(info);
+  info.reset = () => {
+    calls += info.render.calls;
+    triangles += info.render.triangles;
+    own();
+  };
+  let passesAt = info.render.frame;
+  return {
+    frame() {
+      const out = { drawCalls: calls + info.render.calls, triangles: triangles + info.render.triangles, passes: info.render.frame - passesAt };
+      own();
+      calls = 0;
+      triangles = 0;
+      passesAt = info.render.frame;
+      return out;
+    },
+  };
+}
+
+/** What the page hands out. */
+export interface BudgetReport {
+  /** Every frame the page closed, the first first, up to FRAMES_KEPT of the newest. */
+  frames: FrameCount[];
+  /** How many frames were closed in all. */
+  frameCount: number;
+  held: HeldReport | null;
+  /** The size of the canvas's own picture in real pixels. It is the browser's and is not in the count. */
+  canvas: { width: number; height: number } | null;
+}
+
+/** The newest frames kept for the report. */
+export const FRAMES_KEPT = 600;
+
+/** The page's side of the budget: null unless the address asks for it. */
+export interface Budget {
+  /**
+   * True when the address says `budget=card`: the page is to hold what a machine with a graphics card holds. The
+   * renderer smooths the scene's picture at four samples on a card and not under software drawing (its `smoothOne`),
+   * so a measure under software drawing would miss those buffers. src/main.ts sets `smoothOne` for such a page.
+   */
+  readonly card: boolean;
+  /** Hands the watch the renderer: its count, and its context for the ledger. */
+  watch(renderer: { info: RenderCount; getContext(): object; domElement?: { width: number; height: number } }): void;
+  /** Closes a frame. */
+  frame(): FrameCount | null;
+  report(): BudgetReport;
+}
+
+/** True when a page address carries the word `budget`. */
+export function budgetAsked(search: string): boolean {
+  return new URLSearchParams(search).has('budget');
+}
+
+/** True when a page address says `budget=card`. */
+export function budgetCard(search: string): boolean {
+  return new URLSearchParams(search).get('budget') === 'card';
+}
+
+/**
+ * Sets the watch up for a page whose address asks for it, and puts `report` and `frame` on `window.__CTB_BUDGET`.
+ * `proto` is the prototype the contexts share, `window.WebGL2RenderingContext.prototype` on a page. Null when the
+ * address does not ask, or there is nothing to wrap.
+ */
+export function budgetFromAddress(search: string, proto: object | null | undefined, page?: object): Budget | null {
+  if (!budgetAsked(search) || !proto) return null;
+  const ledgerOf = watchContexts(proto);
+  let count: { frame(): FrameCount } | null = null;
+  let context: object | null = null;
+  let canvas: { width: number; height: number } | null = null;
+  const frames: FrameCount[] = [];
+  let closed = 0;
+  const budget: Budget = {
+    card: budgetCard(search),
+    watch(renderer) {
+      count = watchCount(renderer.info);
+      context = renderer.getContext();
+      canvas = renderer.domElement ?? null;
+    },
+    frame() {
+      if (!count) return null;
+      const f = count.frame();
+      frames.push(f);
+      if (frames.length > FRAMES_KEPT) frames.shift();
+      closed += 1;
+      return f;
+    },
+    report() {
+      return {
+        frames: frames.slice(),
+        frameCount: closed,
+        held: context ? (ledgerOf(context)?.report() ?? null) : null,
+        canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
+      };
+    },
+  };
+  if (page) (page as { __CTB_BUDGET?: Pick<Budget, 'frame' | 'report'> }).__CTB_BUDGET = { frame: () => budget.frame(), report: () => budget.report() };
+  return budget;
+}
+
+// ---------- the verdict ----------
+
+type Levels = Config['levels'];
+
+/** The three levels in the order the verdict lists them. */
+export const BUDGET_LEVELS: readonly LevelName[] = ['high', 'medium', 'low'];
+
+/** What was measured at one level; a number that could not be measured is null. */
+export interface LevelReading {
+  level: LevelName;
+  triangles: number | null;
+  drawCalls: number | null;
+  textureMb: number | null;
+}
+
+/** One of the nine numbers beside its limit. `inside` is null for a number that could not be measured. */
+export interface BudgetLine {
+  level: LevelName;
+  what: 'triangles' | 'draw calls' | 'texture memory';
+  measured: number | null;
+  limit: number;
+  unit: '' | 'MB';
+  inside: boolean | null;
+}
+
+export interface BudgetVerdict {
+  /** 0: all nine inside. 1: one or more outside, and all nine measured. 2: one or more could not be measured. */
+  code: 0 | 1 | 2;
+  lines: BudgetLine[];
+  inside: number;
+  outside: number;
+  unmeasured: number;
+  summary: string;
+}
+
+const measured = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+/**
+ * The nine numbers, each beside its limit in `levels` of the config: three levels, and for each the triangles, the
+ * draw calls and the texture memory. A number is inside when it is no more than its limit. A level left out, or a
+ * number that is not one, counts as not measured.
+ */
+export function budgetVerdict(levels: Levels, readings: readonly LevelReading[]): BudgetVerdict {
+  const lines: BudgetLine[] = [];
+  for (const level of BUDGET_LEVELS) {
+    const r = readings.find((x) => x.level === level);
+    const l = levels[level];
+    const line = (what: BudgetLine['what'], value: number | null | undefined, limit: number, unit: BudgetLine['unit']): void => {
+      const ok = measured(value);
+      lines.push({ level, what, measured: ok ? value : null, limit, unit, inside: ok ? value <= limit : null });
+    };
+    line('triangles', r?.triangles, l.maxTriangles, '');
+    line('draw calls', r?.drawCalls, l.maxDrawCalls, '');
+    line('texture memory', r?.textureMb, l.maxTextureMb, 'MB');
+  }
+  const inside = lines.filter((x) => x.inside === true).length;
+  const outside = lines.filter((x) => x.inside === false).length;
+  const unmeasured = lines.filter((x) => x.inside === null).length;
+  const code = unmeasured > 0 ? 2 : outside > 0 ? 1 : 0;
+  const of = `${lines.length} numbers`;
+  const summary =
+    code === 0
+      ? `measure --budget: green, all ${of} inside their limits.`
+      : code === 1
+        ? `measure --budget FAILED: ${outside} of ${of} outside ${outside === 1 ? 'its limit' : 'their limits'}, ${inside} inside.`
+        : `measure --budget: could not measure ${unmeasured} of ${of}${outside ? `; ${outside} of the ones measured ${outside === 1 ? 'is' : 'are'} outside` : ''}. No verdict.`;
+  return { code, lines, inside, outside, unmeasured, summary };
+}
+
+/** One of the nine numbers as a line of text: `ok    high    triangles   1,234,567 of 2,600,000`. */
+export function budgetLineText(line: BudgetLine): string {
+  const mark = line.inside === null ? 'none' : line.inside ? 'ok  ' : 'FAIL';
+  const n = (v: number): string => (line.unit === 'MB' ? v.toFixed(2) : Math.round(v).toLocaleString('en-US'));
+  const value = line.measured === null ? 'not measured' : n(line.measured);
+  return `${mark}  ${line.level.padEnd(7)} ${line.what.padEnd(15)} ${value} of ${line.unit === 'MB' ? line.limit : line.limit.toLocaleString('en-US')}${line.unit ? ` ${line.unit}` : ''}`;
+}
+
+/** The frame a level is judged on: of the frames drawn at rest, the one with the most triangles. Null with no frame. */
+export function heaviestFrame(frames: readonly FrameCount[]): FrameCount | null {
+  let best: FrameCount | null = null;
+  for (const f of frames) if (!best || f.triangles > best.triangles || (f.triangles === best.triangles && f.drawCalls > best.drawCalls)) best = f;
+  return best;
+}
