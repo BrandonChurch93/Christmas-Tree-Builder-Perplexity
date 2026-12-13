@@ -12,6 +12,8 @@ shade, roughness and metal in red, green and blue). Out, at each size of --sizes
 
 The normal's third part is worked out again where it is read. A scanned face often leans a little as a whole; that
 lean (the mean of the normal's two ways) is taken out, so a flat face of the room stays flat under the material.
+With --shade the material's own shade map is multiplied into the colour, in linear light, by the share given
+(0 none, 1 all of it): the dark in a seam between two boards is then in the colour, since the room reads no shade map.
 Each size is made from the source, the normal as a direction and made one long again. It prints what the
 room's settings need: the colour's mean in linear light, and the roughness's mean.
 """
@@ -38,11 +40,19 @@ def main():
     ap.add_argument('--colour-quality', type=int, default=88)
     ap.add_argument('--form-quality', type=int, default=90)
     ap.add_argument('--sizes', default=','.join(str(s) for s in SIZES))
+    ap.add_argument('--shade', type=float, default=0.0)
     a = ap.parse_args()
     sizes = tuple(int(s) for s in a.sizes.split(','))
     colour = Image.open(a.colour).convert('RGB')
     normal = np.asarray(Image.open(a.normal).convert('RGB')).astype(np.float64) / 255
-    rough = Image.fromarray(np.asarray(Image.open(a.arm).convert('RGB'))[..., 1])
+    arm = np.asarray(Image.open(a.arm).convert('RGB'))
+    rough = Image.fromarray(arm[..., 1])
+    if a.shade > 0:
+        shade = 1 - a.shade * (1 - arm[..., :1].astype(np.float64) / 255)
+        shaded = linear(np.asarray(colour).astype(np.float64) / 255) * shade
+        back = np.where(shaded <= 0.0031308, shaded * 12.92, 1.055 * shaded ** (1 / 2.4) - 0.055)
+        colour = Image.fromarray(np.clip(back * 255 + 0.5, 0, 255).astype(np.uint8), 'RGB')
+        print(f'the shade map taken into the colour: {a.shade:.2f} of it (its mean {arm[..., 0].mean() / 255:.4f})')
     if colour.size[0] < max(sizes) or colour.size[0] != colour.size[1]:
         raise SystemExit(f'the colour is {colour.size}, not a square of {max(sizes)} or more')
     xy = normal[..., :2] * 2 - 1
