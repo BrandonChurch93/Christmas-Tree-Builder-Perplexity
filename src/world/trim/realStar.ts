@@ -1,6 +1,7 @@
 // The gold star as it is built: one mesh of brass (./starShape.ts, ./starMetal.ts) seated on the fir's leader by
 // its cone sleeve. The group stands at the tree's foot, as the stand-in's does, so the scene moves it the same way.
 import * as THREE from 'three';
+import { topperSeat } from '../tree/build';
 import { pickShape, trimLight } from './light';
 import { starMetal } from './starMetal';
 import { starOf, starShape } from './starShape';
@@ -15,17 +16,33 @@ export interface RealStar extends StandInPart {
   setGlow(share: number): void;
 }
 
+/** The tree a star is seated on: its height, and what the tree's door reads of it when the scene grew it. */
+export type StarTree = { height: number; species?: string; highest?: number };
+
+/**
+ * How high the star's own zero stands on a tree (row 118). On the real fir the sleeve's foot stands at the height
+ * the tree's door hands (topperSeat of src/world/tree/build.ts: over the strand's last turn and its last bulb).
+ * On every other tree, and on one of which only the height is known, the door hands nothing and the star keeps
+ * its own seat: the sleeve's foot `sleeve.seat` of the star's height under the leader's tip.
+ */
+function starLift(tree: StarTree, sleeveFoot: number): number {
+  const { species, highest } = tree;
+  const seat = species === undefined || highest === undefined ? null : topperSeat({ species: species as Parameters<typeof topperSeat>[0]['species'], height: tree.height, highest });
+  return seat === null ? tree.height : seat - sleeveFoot;
+}
+
 /** Where the real star stands on a tree: the sleeve's foot, the top tip, across the side tips and front to back. */
-export function realStarBox(tree: { height: number }, size: string): { bottom: number; top: number; width: number; depth: number } {
+export function realStarBox(tree: StarTree, size: string): { bottom: number; top: number; width: number; depth: number } {
   const m = starOf(size);
-  return { bottom: tree.height + m.sleeveFoot, top: tree.height + m.top, width: m.width, depth: m.depth };
+  const lift = starLift(tree, m.sleeveFoot);
+  return { bottom: lift + m.sleeveFoot, top: lift + m.top, width: m.width, depth: m.depth };
 }
 
 const LEVELS = [0, 1, 2] as const;
 const NAMES = ['ridge', 'valley', 'rim'] as const;
 
 /** Builds the gold star for a tree. `tree` is the tree as the scene grew it, whose bulbs light the brass. */
-export function buildRealStar(tree: { height: number }, topper: string, size: string): RealStar {
+export function buildRealStar(tree: StarTree, topper: string, size: string): RealStar {
   const S = trimSettings.star;
   const m = starOf(size);
   const group = new THREE.Group();
@@ -64,11 +81,11 @@ export function buildRealStar(tree: { height: number }, topper: string, size: st
   geometry.computeBoundingSphere();
 
   const light = trimLight(tree);
-  const metal = starMetal(light, m.tall);
+  const metal = starMetal(light, m.tall, m.centre);
   const mesh = new THREE.Mesh(geometry, metal.material);
   mesh.name = `topper ${topper}`;
   mesh.userData = { part: 'topper', real: true };
-  mesh.position.y = tree.height;
+  mesh.position.y = starLift(tree, m.sleeveFoot);
   let drawn: 0 | 1 | 2 = 0;
   const centre = new THREE.Vector3();
   mesh.onBeforeRender = (r, scene, camera) => {

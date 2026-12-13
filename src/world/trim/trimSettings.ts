@@ -4,6 +4,19 @@
 
 export type Rgb = readonly [number, number, number];
 
+type Span = readonly [number, number];
+
+/** One gift of the real packing, in the order the gifts are added (see `gifts.pack`). */
+export interface PackSlot {
+  row: 'back' | 'front' | 'on';
+  side?: 1 | -1;
+  between?: readonly [number, number];
+  on?: number;
+  width: Span;
+  depth: Span;
+  height: Span;
+}
+
 // The switch. The page draws the stand-in trimmings unless its address says ?look=trim or ?look=all.
 // A test or a tool sets it by setTrimLook; null hands the choice back to the page address.
 let asked: boolean | null = null;
@@ -95,14 +108,24 @@ export const trimSettings = {
    * catalogue colours alike under the picture's finish (1 would be the colour itself), take the share
    * of the light a matte sheet gives back, crease how
    * dark the line of a fold on its ends is and creaseWide how wide; low and lowReach: how much darker a side is
-   * close over the cloth, and how far up that goes.
+   * close over the cloth, and how far up that goes. edgeLight and edgeWide: how much paler the paper is where it
+   * is drawn over a box's edge, and how far from the edge that reaches, so an edge catches the light and is no
+   * razor line. soft and softWide: the few soft creases of a handled sheet, each a little lighter on one side and
+   * darker on the other, and how wide one is.
    * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
    * it lies over the paper; tight and sheen: how narrow and how strong the satin's sheen is; pale: how much of
-   * the sheen is white; edge: how much darker its woven edges are.
+   * the sheen is white; edge: how much darker its woven edges are; body: the share of a plain light the satin gives
+   * back dull, so its red is deep in its shade and bright only in its sheen.
+   * through: satin is thin, so a face turned from the light takes this share of what falls on its other side.
    * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
    * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
    * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
    * tails: their length as a share range of a loop's, and the range of angles they lie off the loops.
+   * roll: how far a loop's band is rolled about its own line at its far end (radians, to either side), so a loop
+   * shows its face from the side as S1e's do.
+   * full: how much wider the ribbon lies open in a loop than drawn tight round the box, tailFull the same for a tail. uneven: a loop's own
+   * length as a share range of the bow's, so the two loops of a bow are unlike. bulge: how far a loop's face rounds
+   * across its width (0 flat), which the light reads as a full, soft loop; tails round by a quarter of it.
    * under: how deep a loop's lower run hangs, as a share of its upper run's height. pinch: how narrow the band is
    * gathered at the knot, as a share of its width. knot (shares of the ribbon's width): how high the loops leave
    * it over the bands (lift), how wide it is along the loops, how far it reaches across them, and how tall it is.
@@ -112,21 +135,63 @@ export const trimSettings = {
   gifts: {
     seed: 20261210,
     edge: 0.0035,
+    /**
+     * The real packing (row 115, ./packing.ts): a heap at the crown's edge. `heap` is the bearing of its middle
+     * from the front, in radians; `gap` the air between two boxes; `lean` how far a box is turned from square to
+     * the trunk, either way; `step` and `turnStep` how finely a seat is sought, in metres and radians.
+     * `clear`: a box under the crown keeps its top `over` under the crown's lower edge there; any other stands
+     * its near side `side` outside the farthest the crown reaches at or under the height of its top.
+     * `tuck`: whether a gift low enough may stand under the crown at all; off, every gift stands outside it.
+     * `needles`: how far needles reach past a twig on a tree whose look gives no needle length.
+     * `fir`: the lower, wider Fraser fir of row 115, by the lead's numbers of 7:05 AM MT, Dec 13, as shares of the
+     * tree's height: its lower edge with needles (`low`), its farthest shoot end (`far`) with `pad` metres of
+     * needles; within `inner` metres of the trunk its lower edge is `innerLow`. The packer packs under the lower
+     * and wider of this and the crown the tree's doors hand, so one packing holds on both.
+     * `slots`: the gifts in the order they are added. `row` back stands at the crown's edge, to the `side` of the
+     * heap (1 right, -1 left); front stands outside the seam `between` two earlier ones; on stands on the top of
+     * gift `on`, which then carries no bow. Each with its width, depth and own height, least and most.
+     */
+    pack: {
+      heap: 0.2,
+      gap: 0.012,
+      lean: 0.3,
+      step: 0.005,
+      turnStep: 0.01,
+      clear: { over: 0.1, side: 0.05 },
+      tuck: true,
+      needles: 0.03,
+      fir: { low: 0.09, far: 0.342, pad: 0.024, inner: 0.2, innerLow: 0.116 },
+      slots: [
+        { row: 'back', side: 1, width: [0.24, 0.28], depth: [0.2, 0.24], height: [0.28, 0.33] },
+        { row: 'back', side: -1, width: [0.32, 0.38], depth: [0.24, 0.28], height: [0.17, 0.21] },
+        { row: 'front', between: [0, 1], width: [0.22, 0.27], depth: [0.18, 0.21], height: [0.12, 0.16] },
+        { row: 'on', on: 1, width: [0.14, 0.17], depth: [0.11, 0.14], height: [0.07, 0.1] },
+        { row: 'back', side: 1, width: [0.2, 0.25], depth: [0.16, 0.2], height: [0.2, 0.25] },
+        { row: 'back', side: -1, width: [0.24, 0.3], depth: [0.18, 0.22], height: [0.1, 0.14] },
+        { row: 'front', between: [0, 4], width: [0.15, 0.19], depth: [0.13, 0.16], height: [0.08, 0.11] },
+        { row: 'on', on: 5, width: [0.13, 0.16], depth: [0.1, 0.13], height: [0.06, 0.09] },
+      ] as readonly PackSlot[],
+    },
     tone: 0.07,
-    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03 },
-    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 14, sheen: 0.55, pale: 0.4, edge: 0.25 },
+    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007 },
+    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5, through: 0.6 },
     bow: {
-      loop: [0.26, 0.32] as readonly [number, number],
-      span: [0.04, 0.092] as readonly [number, number],
-      turn: 0.3,
-      tall: 0.42,
-      rise: [0.3, 0.5] as readonly [number, number],
-      lean: 0.12,
-      tails: [1.0, 1.45] as readonly [number, number],
+      loop: [0.36, 0.44] as readonly [number, number],
+      span: [0.05, 0.12] as readonly [number, number],
+      turn: 0.35,
+      tall: 0.44,
+      rise: [0.04, 0.12] as readonly [number, number],
+      roll: [0.2, 0.42] as readonly [number, number],
+      lean: 0.22,
+      tails: [0.9, 1.5] as readonly [number, number],
       tailsOff: [0.75, 1.25] as readonly [number, number],
       under: 0.5,
-      pinch: 0.55,
-      knot: { lift: 0.25, wide: 0.45, across: 0.65, tall: 0.55 },
+      pinch: 0.45,
+      full: 1.9,
+      tailFull: 1.2,
+      uneven: [0.72, 1] as readonly [number, number],
+      bulge: 0.7,
+      knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
     },
     shapes: [
       { edge: 2, loop: 28, tail: 10, knot: 8 },
@@ -238,12 +303,20 @@ export const trimSettings = {
      */
     metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120 },
     /**
-     * The glow (row 106's fifth name): at share 1 the faces give this much warm light of their own, more along
-     * the ridges. Until the scene hands the share by setGlow, what stands over `over` in the one level number is
+     * The glow (row 106's fifth name), the star's own warm light. At share 1 a face turned to where the glow falls
+     * from (`from`, in the room, so the lit faces move as the tree turns) gives back `faces` of the brass's own
+     * colour, tinted `tint` of the way to the glow's; a face turned from it keeps `kept` of that; `even` of the
+     * glow's colour is added to every face alike, kept small since an even light is what flattens the star; the
+     * ridges add `ridges` of the glow's colour. Past share 1 the faces climb by the root of the share and the ridges
+     * straight, so in the film's burst the facets still read and the ridges are what burns. Until the scene hands the share by setGlow, what stands over `over` in the one level number is
      * read as the share: the film's burst, and nothing of the steady glow, which one number cannot tell from the
      * room's light.
+     * `burn`: what the film's burst adds, by the share over 1 alone, so that at share 1 and under nothing of it is
+     * seen: `ridges` of the burning colour along the ridges in a band `wide` times the ridge's soft width, and
+     * `core` of it at the star's middle, falling off over `reach` of the star's height; the burning colour is the
+     * glow's, `white` of the way to white.
      */
-    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.55, ridges: 0.9, over: 1 },
+    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.8, kept: 0.08, tint: 1, even: 0.01, ridges: 0.22, from: [-0.75, 0.45, 0.48] as Rgb, over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
   },
 } as const;
 

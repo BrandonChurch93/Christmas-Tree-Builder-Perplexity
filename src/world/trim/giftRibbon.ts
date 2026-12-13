@@ -146,7 +146,7 @@ in vec3 vThread;
 in vec4 vBand;
 uniform vec3 uRibbon;
 uniform vec4 uSatin; // how narrow the sheen and how strong, how much of it is white, how much darker the woven edges
-uniform vec2 uRibbonLow; // how much darker the foot of a band and how far up
+uniform vec4 uRibbonLow; // how much darker the foot of a band and how far up; the share of a plain light the satin gives back dull; the share of its far side's light that comes through
 out vec4 colour;
 void main() {
   vec3 n = normalize(vNormal);
@@ -157,9 +157,10 @@ void main() {
   // The woven edges: the outer tenth of the band each side, a little darker.
   float rim = smoothstep(0.8, 0.95, abs(vBand.x) / vBand.z);
   vec3 satin = uRibbon * (1.0 - uSatin.w * rim) * (1.0 - uRibbonLow.x * exp(-vBand.w / uRibbonLow.y));
-  vec3 light = trimRoom(vWorld, n) + trimBulbs(vWorld, n);
+  // Satin is thin: a face turned from the light still takes a share of what falls on its other side.
+  vec3 light = max(trimRoom(vWorld, n) + trimBulbs(vWorld, n), uRibbonLow.w * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n)));
   vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x) * uSatin.y;
-  colour = vec4(satin * light + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
+  colour = vec4(satin * light * uRibbonLow.z + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
 }`;
 
 /**
@@ -179,7 +180,7 @@ export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentati
       ...light.uniforms,
       uRibbon: { value: new THREE.Vector3(c.r, c.g, c.b) },
       uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
-      uRibbonLow: { value: new THREE.Vector2(G.paper.low, G.paper.lowReach) },
+      uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
     },
   });
 }
