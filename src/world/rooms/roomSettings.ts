@@ -662,20 +662,38 @@ export const roomSettings = {
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
     panes: { across: 4, rows: 4, rail: 0.056 },
     /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. The sky stands
-     * toward green blue, as the approved room's glass does (its red, green and blue lie as 0.08, 0.28, 0.63).
+     * toward green blue, as the approved room's glass does (its red, green and blue lie as 0.06, 0.26, 0.68 on the
+     * glass alone with the tree dark).
      * trees: the far trees' colour, how high their line stands in the view (a share of its height), how soft the
-     * line's edge is and how much of their dark shows: in falling snow the line is soft and half gone.
+     * line's edge is and how much of their dark shows: in falling snow the line is soft and half gone. firs: the
+     * tall firs that stand out of the line as dark masses, each: where it stands across the view (0 its left side,
+     * 1 its right), how much taller than the line (a share of the view's height), how wide at its foot (a share of
+     * the view's width). The hero lens sees the view from 0.27 to 0.56 across and from 0.26 to 0.83 up, so the
+     * first fir stands in the middle of the window there, as the approved room's dark mass does. snow: how much
+     * of the snow on the boughs shows in the trees' dark.
+     * groundLay: how high the snow on the ground stands at the view's left side and at its right (shares of its
+     * height; in the approved room it shows low in the right panes and not in the left), and how soft its edge is.
      * haze: the snow in the air between the glass and the trees, its colour, how much of it lies high in the view
-     * and low in it, and how uneven it is (0 is even).
+     * and low in it, how uneven it is (0 is even), how many drifts lie across the view and up it, and how soft a
+     * drift's edge is (0.5 is as soft as the noise itself).
+     * Fitted to the approved room's glass with the tree dark, on the glass alone (the panes' own rects, the bars
+     * left out), the hero lens: the night's darkest tenth 0.038, its middle 0.066, its brightest tenth 0.113, and
+     * the brightest block of 24 pixels over the darkest 5.9. Before: one even fall of blue from the top down,
+     * 0.044, 0.080, 0.095 and 3.8.
      * flakes: three sizes, the near ones large and few. For each: how many cells lie in a metre, the share of the
      * cells that hold a flake, a flake's radius as a share of its cell, and its light. Before, 1305 flakes lay in
      * a square metre (cells of 14, 24 and 40 a metre, 0.55 of them filled), each with a hard rim. */
     outside: {
-      skyHigh: [0.005, 0.03, 0.08] as Rgb,
-      skyLow: [0.02, 0.088, 0.2] as Rgb,
-      ground: [0.08, 0.19, 0.34] as Rgb,
-      trees: { colour: [0.01, 0.03, 0.06] as Rgb, line: 0.36, soft: 0.05, dark: 0.6 },
-      haze: { colour: [0.043, 0.17, 0.34] as Rgb, high: 0.12, low: 0.34, uneven: 0.9 },
+      skyHigh: [0.008, 0.04, 0.105] as Rgb,
+      skyLow: [0.012, 0.055, 0.14] as Rgb,
+      ground: [0.04, 0.105, 0.21] as Rgb,
+      trees: {
+        colour: [0.01, 0.03, 0.06] as Rgb, line: 0.5, soft: 0.08, dark: 0.55,
+        firs: [[0.4, 0.42, 0.07], [0.29, 0.2, 0.05], [0.53, 0.14, 0.06], [0.72, 0.3, 0.07]] as [number, number, number][],
+        snow: 0.5,
+      },
+      groundLay: { left: 0.18, right: 0.45, soft: 0.025 },
+      haze: { colour: [0.034, 0.14, 0.3] as Rgb, high: 0.3, low: 0.22, uneven: 0.75, drifts: [13, 9] as [number, number], edge: 0.3 },
       flakes: [[8, 0.5, 0.14, 0.7], [15, 0.5, 0.14, 0.85], [28, 0.8, 0.12, 1]] as [number, number, number, number][],
       flake: 0.9,
       /** How far a flake falls in a second, in metres. */

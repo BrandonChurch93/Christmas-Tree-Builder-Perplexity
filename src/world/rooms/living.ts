@@ -818,19 +818,37 @@ uniform vec3 uHigh, uLow, uGround, uTrees, uHaze;
 // uTreeLine: how high the far trees' line stands, how soft its edge is, how much of their dark shows.
 // uHazeLay: how much haze lies high in the view and low in it, and how uneven it is.
 uniform vec3 uTreeLine, uHazeLay;
-uniform float uWindow;
+// uFirs: the tall firs that stand out of the far trees' line, each: where it stands across the sheet, how much
+// taller than the line it is (a share of the sheet's height), how wide its foot is (a share of the sheet's width).
+uniform vec3 uFirs[4];
+// uGroundLay: how high the snow on the ground stands at the sheet's left side and at its right, how soft its edge.
+// uHazeGrain: how many drifts of the haze lie across the sheet and up it, and how soft a drift's edge is (0.5 is
+// as soft as the noise itself, less stands a drift off from the dark beside it).
+// uBoughs: how much of the snow on the trees' boughs shows in their dark.
+uniform vec3 uGroundLay, uHazeGrain;
+uniform float uWindow, uBoughs;
 ${NOISE}
 void main() {
   float y = vUv.y;
   vec3 c = mix(uLow, uHigh, smoothstep(0.25, 1.0, y));
-  // A line of far trees, soft in the falling snow, then the snow on the ground.
-  float ridge = uTreeLine.x + 0.12 * fbm(vec2(vUv.x * 9.0, 1.0)) + 0.04 * vnoise(vec2(vUv.x * 70.0, 2.0));
-  c = mix(c, uTrees, uTreeLine.z * (1.0 - smoothstep(ridge - uTreeLine.y, ridge + uTreeLine.y, y)));
-  float ground = 1.0 - smoothstep(0.23, 0.27, y + 0.03 * vnoise(vec2(vUv.x * 5.0, 4.0)));
+  // A line of far trees, soft in the falling snow, with a few tall firs standing out of it, then the snow on the
+  // ground, which rises to one side.
+  float ragged = 0.04 * vnoise(vec2(vUv.x * 70.0, 2.0));
+  float ridge = uTreeLine.x + 0.12 * fbm(vec2(vUv.x * 9.0, 1.0)) + ragged;
+  for (int i = 0; i < 4; i++) {
+    float fir = max(1.0 - abs(vUv.x - uFirs[i].x) / max(uFirs[i].z, 0.001), 0.0);
+    ridge = max(ridge, uTreeLine.x + uFirs[i].y * fir + ragged * (1.0 + 2.0 * fir));
+  }
+  float trees = 1.0 - smoothstep(ridge - uTreeLine.y, ridge + uTreeLine.y, y);
+  trees *= 1.0 - uBoughs * fbm(vUv * vec2(26.0, 17.0) + 3.0);
+  c = mix(c, uTrees, uTreeLine.z * trees);
+  float top = mix(uGroundLay.x, uGroundLay.y, vUv.x) + 0.03 * vnoise(vec2(vUv.x * 5.0, 4.0));
+  float ground = 1.0 - smoothstep(top - uGroundLay.z, top + uGroundLay.z, y);
   c = mix(c, uGround * (0.45 + 2.0 * y), ground);
   // The snow in the air between the glass and the far trees is a haze: it lifts the dark toward its own colour,
   // more toward the ground, in slow uneven drifts.
-  float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * fbm(vUv * vec2(4.0, 2.5) + 9.0) - 1.0));
+  float drift = smoothstep(0.5 - uHazeGrain.z, 0.5 + uHazeGrain.z, fbm(vUv * uHazeGrain.xy + 9.0));
+  float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0));
   c = mix(c, uHaze, clamp(haze, 0.0, 1.0));
   gl_FragColor = vec4(c * uWindow, 1.0);
 }
@@ -2296,6 +2314,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         uTurnBack: turnBack, uHigh: { value: v3(set.outside.skyHigh) }, uLow: { value: v3(set.outside.skyLow) }, uGround: { value: v3(set.outside.ground) }, uWindow: windowLight,
         uTrees: { value: v3(set.outside.trees.colour) }, uTreeLine: { value: new THREE.Vector3(set.outside.trees.line, set.outside.trees.soft, set.outside.trees.dark) },
         uHaze: { value: v3(set.outside.haze.colour) }, uHazeLay: { value: new THREE.Vector3(set.outside.haze.high, set.outside.haze.low, set.outside.haze.uneven) },
+        uFirs: { value: set.outside.trees.firs.map((k) => new THREE.Vector3(...k)) }, uGroundLay: { value: new THREE.Vector3(set.outside.groundLay.left, set.outside.groundLay.right, set.outside.groundLay.soft) },
+        uHazeGrain: { value: new THREE.Vector3(set.outside.haze.drifts[0], set.outside.haze.drifts[1], set.outside.haze.edge) }, uBoughs: { value: set.outside.trees.snow },
       },
     });
     materials.push(outside);
