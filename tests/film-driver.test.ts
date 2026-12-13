@@ -8,9 +8,11 @@ import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scen
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, S10_FILLS, S10_PULL_BY, S10_WHOLE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, HOOK_OVER, ballLensWay, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
+import { ballShape, MAT_WIRE } from '../src/world/ornaments/ballShape';
+import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
 import { topperBox } from '../src/world/trim/standin';
@@ -311,8 +313,18 @@ describe('the film on the scene', () => {
     }
     expect(Math.hypot(...driver(s10.startFrame / fps).camera.position.map((v, k) => v - subjects.ball[k]!))).toBeCloseTo(1.2, 9);
     expect(before).toBeCloseTo(0.1, 9);
-    // The hook ends over its hang point, above the ball's top, and the three are whole from the first frame on.
-    expect(subjects.ballOver).toBeCloseTo(subjects.ballRadius + 0.02 + HOOK_OVER, 12);
+    // The upper end of what the aim holds is the top of the loop on the cap, as the ornaments shape it: the highest
+    // corner of wire in the ball's own shape (in radii of the cap over the ball's top). It stands under the hang
+    // point, so the hook's wire runs on up out of the frame, as M2's does. The three are whole from the first frame on.
+    const shape = ballShape(0);
+    let top = -Infinity;
+    for (let k = 0; k < shape.mat.length; k += 1) if (shape.mat[k] === MAT_WIRE) top = Math.max(top, shape.cap[k * 3 + 1]!);
+    const capRadius = ornamentSettings.cap.width[picked.size]! / 2;
+    expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(top * capRadius, 6);
+    expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(loopOver(picked.size), 12);
+    // 15.5 mm over a Large ball's top, 11.4 mm over a Small one's: under the 20 mm to the hang point.
+    expect([loopOver('Large'), loopOver('Small')].map((v) => Math.round(v * 1e4) / 10)).toEqual([15.5, 11.4]);
+    expect(subjects.ball[1] + subjects.ballOver).toBeLessThan(hangPoint(tree, picked.at).y);
     expect(wholeFrames[0]).toBe(s10.startFrame);
     expect(wholeFrames.length).toBeGreaterThan(20);
     // A room with no fire: the ball is the nearest to the lens in its band, the lens straight out from the trunk.

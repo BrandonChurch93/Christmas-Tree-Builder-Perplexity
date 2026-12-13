@@ -19,6 +19,7 @@ import { aroundFor, hangLookup, treeOf } from '../scenes/trees';
 import shotsFile from '../../cut/shots.json';
 import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt, shotAtFrame } from '../film/timeline';
+import { filmSamples } from '../film/looks';
 import { filmRun, runFrame, type FilmRun } from '../film/play';
 import { createFilmDriver, shownDesign, type FilmFrame } from '../scenes/filmDriver';
 import type { InterfaceState } from '../film/interfaceCues';
@@ -563,7 +564,8 @@ export function installApi(parts: ApiParts): CtbApi {
           if (driver) scene.film = driver;
         }
       }
-      const out = draw(seconds, shutter, config.tiers[tier].samples, index);
+      // A frame the film asks more samples for than this tier's own takes them (LEAST_SAMPLES, src/film/looks.ts).
+      const out = draw(seconds, shutter, filmSamples(config.tiers[tier].samples, index), index);
       // In an interface shot the scene is told the size of the picture in CSS pixels before the interface is drawn, so
       // the interface can ask where an ornament stands in it (`place`). The window of before comes back with the next
       // clean frame, still, loop frame or photo.

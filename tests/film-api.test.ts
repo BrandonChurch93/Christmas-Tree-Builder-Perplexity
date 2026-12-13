@@ -12,6 +12,7 @@ import type { FrameRequest, FrameSource, Renderer } from '../src/core/renderer';
 import { installApi, type CtbApi, type FilmInterface } from '../src/capture/api';
 import type { ShotsFile } from '../src/film/cut';
 import { loopOf } from '../src/film/loop';
+import { LEAST_SAMPLES, filmSamples } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
 import { createFilmDriver, shownDesign } from '../src/scenes/filmDriver';
@@ -406,5 +407,45 @@ describe('the real ornaments through the frame interface', () => {
     fail = true;
     await expect(api.still({ tier: 'preview' })).rejects.toThrow('the drawing failed');
     expect(events).toEqual(['on', 'draw', 'off']);
+  });
+
+  it('draws a film frame with the larger of its tier\'s samples and the film\'s least for that frame', async () => {
+    // The rule by itself: a row lifts a tier under it, never lowers one over it, and a tier of one sample keeps one.
+    const tiers = config.tiers;
+    for (const row of LEAST_SAMPLES) {
+      const shot = tl.shots.find((sh) => sh.code === row.shot)!;
+      // Each row lies whole in its own shot, and asks more than the preview and no more than the final tier.
+      expect(row.from, row.shot).toBeGreaterThanOrEqual(shot.startFrame);
+      expect(row.to, row.shot).toBeLessThan(shot.endFrame);
+      expect(row.from, row.shot).toBeLessThanOrEqual(row.to);
+      expect(row.samples, row.shot).toBeGreaterThan(tiers.preview.samples);
+      expect(row.samples, row.shot).toBeLessThanOrEqual(tiers.final.samples);
+      for (const f of [row.from, row.to]) {
+        expect(filmSamples(tiers.look.samples, f), `frame ${f}`).toBe(1);
+        expect(filmSamples(tiers.preview.samples, f), `frame ${f}`).toBe(row.samples);
+        expect(filmSamples(tiers.final.samples, f), `frame ${f}`).toBe(tiers.final.samples);
+      }
+      for (const f of [row.from - 1, row.to + 1]) expect(filmSamples(tiers.preview.samples, f), `frame ${f}`).toBe(tiers.preview.samples);
+    }
+    // The final tier is over every row: no frame of the film is drawn with any other count at it.
+    for (let f = 0; f < config.film.frames; f += 1) expect(filmSamples(tiers.final.samples, f), `frame ${f}`).toBe(tiers.final.samples);
+    // The one row today: S10 while its focus goes from the glass to the room in it.
+    expect(LEAST_SAMPLES).toEqual([{ shot: 'S10', from: 886, to: 930, samples: 16 }]);
+
+    // And the frame interface draws by it: frame 920 at each tier, and the frames beside the row at the preview's own.
+    const { api, drawn } = open();
+    const asked = async (frame: number, tier: 'look' | 'preview' | 'final'): Promise<number> => {
+      const out = await api.frame(frame, tier);
+      expect(out.samples).toBe(drawn[drawn.length - 1]!.samples);
+      return out.samples;
+    };
+    expect(await asked(920, 'look')).toBe(1);
+    expect(await asked(920, 'preview')).toBe(16);
+    expect(await asked(920, 'final')).toBe(32);
+    expect(await asked(885, 'preview')).toBe(4);
+    expect(await asked(931, 'preview')).toBe(4);
+    // A still keeps its tier's own count whatever frame it names.
+    await api.still({ tier: 'preview', frameIndex: 920 });
+    expect(drawn[drawn.length - 1]!.samples).toBe(4);
   });
 });

@@ -13,6 +13,7 @@ import { type Timeline, shotAtFrame } from '../film/timeline';
 import { STANDIN_BULB_WIDTH } from '../world/lights/standin';
 import { BULB_FLOATS } from '../world/lights/strand';
 import { ROOM_SIZE, type RoomPlan, inPlan, inWorld, roomPlan, roomTurn } from '../world/rooms/plan';
+import { ornamentSettings } from '../world/ornaments/ornamentSettings';
 import { ornamentCentre, ornamentShape, ornamentWidth } from '../world/ornaments/standin';
 import { topperBox } from '../world/trim/standin';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
@@ -141,8 +142,17 @@ export function pickBall(design: Design, cat: Catalogue, tree: GrownTree, ask: B
 }
 
 /** The box of a room's plan the ball of S10 is turned to, so that its face holds it: the fire. */
-/** How far over its hang point a ball's hook ends: the twig's stem and the wire's curl over it, in metres. */
-export const HOOK_OVER = 0.008;
+/**
+ * How far over a ball's top the loop on its cap ends, in metres: the top of the loop's wire, as the ornaments'
+ * settings shape it for a ball of this size (ballShape, the loop: the cap's height, the ring's middle over it, the
+ * ring's radius and its wire's, each a share of the cap's radius). S10's aim holds ball, cap and loop whole; the
+ * hook's wire runs on up out of the frame, as M2's does (the lead's ruling of Dec 12, 11:22 PM MT).
+ */
+export function loopOver(size: string): number {
+  const S = ornamentSettings;
+  const capRadius = (S.cap.width[size] ?? S.cap.width.Medium!) / 2;
+  return capRadius * (S.cap.tall + S.loop.over + S.loop.ring + S.loop.wire);
+}
 export const BALL_MIRRORS = 'fire';
 
 /** The level way from one point to another, of length 1; null where the one stands over the other. */
@@ -236,7 +246,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ball,
     ballOut: ballLensWay(ball, fire),
     ballRadius: gold ? ornamentWidth(gold.size) / 2 : 0,
-    ballOver: gold ? hangPoint(tree, gold.at).y + HOOK_OVER - ball[1] : 0,
+    ballOver: gold ? ornamentWidth(gold.size) / 2 + loopOver(gold.size) : 0,
     treeReach: tree.reach,
     starMiddle: (star.bottom + star.top) / 2,
     // The width the lights part draws a bulb of this style at: the stand-in's today.

@@ -55,7 +55,7 @@ export interface FilmSubjects {
   ballOut: V3;
   /** Half the width of that ball in metres; 0 where S10 looks at a thing that mirrors nothing. A ball shows the far room half of it behind its glass. */
   ballRadius: number;
-  /** How far over that ball's middle its hook ends, in metres (its hang point and the twig's stem with the curl over it); 0 with no ball. */
+  /** How far over that ball's middle the loop on its cap ends, in metres: the upper end of what S10's aim holds whole; 0 with no ball. */
   ballOver: number;
   /** How far the tree reaches from its trunk at its widest, in metres: where its skirt ends. */
   treeReach: number;
@@ -74,11 +74,12 @@ export const S10_FILLS = { from: 0.9, to: 1.5 } as const;
 /** S10: the share of the time from the first cue to the black by which the focus has reached the room in the ball, so the room stands sharp for the rest of it. */
 export const S10_PULL_BY = 2 / 3;
 /**
- * S10: the ball hangs with its cap and its hook, and they stand whole in the frame as long as the ball does. The aim
- * is on the middle of the three until their height is `from` of the frame's; from there it goes down to the ball's
- * own middle, where it stands when their height is `to` of the frame's (the ball alone then fills the frame's height).
+ * S10: the ball hangs with its cap and the loop on it, and they stand whole in the frame as long as the ball does;
+ * the hook's wire runs on up out of the frame, as M2's does. The aim is on the middle of the three until their
+ * height is `from` of the frame's; from there it goes down to the ball's own middle, where it stands when the
+ * ball's own height is `to` of the frame's: when the ball alone fills it.
  */
-export const S10_WHOLE = { from: 0.94, to: 1.3 } as const;
+export const S10_WHOLE = { from: 0.94, to: 1 } as const;
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
@@ -294,10 +295,12 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       // The lens stands off the ball on the way the subjects name (`ballOut`), level with its middle.
       const arrive = cueAt(shot, 2, fps);
       const away = lerp(1.2, 0.1, easeOut(local / Math.max(1e-6, arrive)));
-      // The aim: on the middle of ball, cap and hook while the three stand whole in the frame, then on the ball.
+      // The aim: on the middle of ball, cap and loop while the three stand whole in the frame, then on the ball.
       const r = s.ballRadius;
       const tallAll = (r + s.ballOver) / (2 * away * exact.tan((fov * RAD) / 2));
-      const whole = 1 - smooth((tallAll - S10_WHOLE.from) / (S10_WHOLE.to - S10_WHOLE.from));
+      // The three's height over the frame's when the ball's own is `to` of it: where the aim has come down.
+      const tallBall = (S10_WHOLE.to * (r + s.ballOver)) / Math.max(1e-9, 2 * r);
+      const whole = 1 - smooth((tallAll - S10_WHOLE.from) / Math.max(1e-9, tallBall - S10_WHOLE.from));
       const aim: V3 = [s.ball[0], s.ball[1] + ((s.ballOver - r) / 2) * whole, s.ball[2]];
       const cam = make(along(s.ball, s.ballOut, away), aim, away);
       // The focus stays on the ball for the push, then goes to the room in its reflection. A ball is a curved
