@@ -11,6 +11,13 @@ from scipy import ndimage as ndi
 room = json.load(open(sys.argv[1]))
 masters, sheets, module = sys.argv[2], sys.argv[3], sys.argv[4]
 LAYERS = ["fire", "tree", "lamps", "window"]
+# THE PACK STOPS HERE if the bake lacks the measure layer (the tree's light straight from the tree, baked apart: see
+# the end of this file). Nothing is written then, and no number is carried over from an older bake.
+sides = room.get("treeSides") or {}
+walls, toward = sides.get("walls", 1), sides.get("room", 1)
+for name in ["tree-direct"] + (["tree-room-direct"] if (walls, toward) != (1, 1) else []):
+    if not os.path.exists(os.path.join(masters, f"master-{name}.npy")):
+        raise SystemExit(f"pack_light: the bake lacks master-{name}.npy; bake the layer {name} on this plan (bake_room.py) before packing")
 os.makedirs(sheets, exist_ok=True)
 SIGMA = 2.0
 side = room["sheet"]["side"]
@@ -83,6 +90,29 @@ for layer in LAYERS:
     }
     print(f"{layer}: {size} bytes, range {top:.4f}, against the smoothed float master mean {stops.mean():.4f} worst {stops.max():.3f} stops; against the unsmoothed master mean {raw.mean():.3f} stops")
 print(f"total {total} bytes ({total / 1e6:.2f} MB), {n} px a side")
+# The measure layer: the tree's light come round the room, which is the tree's layer as the sheet weighs it less
+# the same light straight from the tree, baked apart as tree-direct (and tree-room-direct where the tree's sides
+# are weighed). Nothing of it is shipped as a sheet. Its mean on each drape's face is written into the module, and
+# the page gives the second drape's rest light as the first's times its face over the first's, so a new bake moves
+# it. A bake that lacks the direct layer stops the pack at its start (above), before any file is written.
+def master(name):
+    return np.load(os.path.join(masters, f"master-{name}.npy")).astype(np.float32)
+round_room = walls * np.maximum(master("tree") - master("tree-direct"), 0)
+if (walls, toward) != (1, 1):
+    round_room = round_room + (toward - walls) * np.maximum(master("tree-room") - master("tree-room-direct"), 0)
+n = round_room.shape[0] // 2
+round_half = round_room.reshape(n, 2, n, 2, 3).mean(axis=(1, 3))
+come_round = {}
+for g in room["sheet"]["regions"]:
+    if not (g["name"].startswith("drape ") and g["name"].endswith(" face")):
+        continue
+    lu = sum(c * c for c in g["u"]) ** 0.5
+    lv = sum(c * c for c in g["v"]) ** 0.5
+    # Whole texels inside the face only, so no texel of a neighbour or of the margin is in the mean.
+    x0, y0 = int(np.ceil(g["sheet"][0] / side * n)), int(np.ceil(g["sheet"][1] / side * n))
+    x1, y1 = int(np.floor((g["sheet"][0] + lu) / side * n)), int(np.floor((g["sheet"][1] + lv) / side * n))
+    come_round[g["name"]] = round(float(round_half[y0:y1, x0:x1].astype(np.float64).mean()), 6)
+    print(f"the tree's light come round the room on {g['name']}: {come_round[g['name']]:.6f} ({(x1 - x0) * (y1 - y0)} texels)")
 with open(module, "w") as f:
     f.write("// Written by pipeline/rooms/pack_light.py: what the baked light sheets in public/world/rooms/ hold. Not edited by hand.\n")
     f.write("/** The plan the sheets were baked from (lightKey in ./lightSheet.ts); the page reads them only when its plan has this key. */\n")
@@ -93,4 +123,10 @@ with open(module, "w") as f:
     for layer in LAYERS:
         f.write(f"  {layer}: {{ file: '{facts[layer]['file']}', range: {facts[layer]['range']:.6f} }},\n")
     f.write("} as const;\n")
-json.dump({"size": n, "total": total, "layers": facts}, open(os.path.join(masters, "pack.json"), "w"), indent=1)
+    f.write("/** The tree's light come round the room (its layer as the sheet weighs it, less the light straight from the tree),\n")
+    f.write(" * the mean on each drape's face. Measured by the pack from the bake's direct layer; no sheet holds it. */\n")
+    f.write("export const LIVING_TREE_ROUND = {\n")
+    for name, value in come_round.items():
+        f.write(f"  '{name}': {value:.6f},\n")
+    f.write("} as const;\n")
+json.dump({"size": n, "total": total, "layers": facts, "treeRound": come_round}, open(os.path.join(masters, "pack.json"), "w"), indent=1)

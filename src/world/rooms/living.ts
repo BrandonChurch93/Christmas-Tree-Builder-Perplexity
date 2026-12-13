@@ -14,7 +14,7 @@ import { hash01 } from '../../core/random';
 import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
-import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
+import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_TREE_ROUND } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -117,6 +117,7 @@ uniform vec3 uBrickLay;
 uniform vec3 uPaneEdge;
 uniform vec3 uDrapeAlong, uDrapeFree;
 uniform vec2 uCloth, uClothNear, uClothRest, uDrapeGlass;
+uniform float uClothRound;
 uniform vec4 uDrapeFold;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
@@ -818,7 +819,10 @@ void main() {
       // lamps out, and it is weighed beside the lamps as the tree's sheet is. Of the tree's light straight from
       // the bake the cloth keeps a share (uClothRest.x): the bake lays it steeply across the drape, most on the
       // third far from the window, where the approved room shows no such fall.
-      + uClothRest.y * uTreeCol * uTreeBounce * gain.y * uTree * cloth;
+      // The rest light is the tree's light come round the room, and the bake says how much of that reaches each
+      // drape's face: the second drape takes the first's times its own face's share of it (uClothRound, the
+      // bake's two numbers as the pack wrote them; no number of ours).
+      + uClothRest.y * (first ? 1.0 : uClothRound) * uTreeCol * uTreeBounce * gain.y * uTree * cloth;
     shade = 1.0;
   }
   // The armchair is not a flat piece of the room: it takes the baked light of its own box, the top and the four
@@ -1191,13 +1195,18 @@ export function lampsAtEvening(): number {
   return pow(roomSettings.living.baked.beside.lampsAt, lampsRule.curve);
 }
 
+/** The second drape's share of the first's rest light: the tree's light come round the room on its face over the
+ * same on the first drape's face, both as the pack measured them on the bake (livingLight.ts). A new bake moves it. */
+export function drapeRoundShare(): number {
+  return LIVING_TREE_ROUND['drape 2 face'] / LIVING_TREE_ROUND['drape 1 face'];
+}
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
  * the middle between the two drapes along it (the first drape's three places before it, the second's past it), and
  * its folds. No window, no drapes: the cloth keeps the rule. */
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const c = roomSettings.living.curtain;
   const hung = drapesOf(plan, c);
-  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) } };
+  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uClothRound: { value: 1 }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) } };
   if (hung.length === 0) return none;
   const wall = hung[0]!.wall;
   const from = Math.min(...hung.map((d) => d.from));
@@ -1218,6 +1227,7 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
     uDrapeFree: { value: new THREE.Vector3(from, to, (from + to) / 2) },
     uCloth: { value: new THREE.Vector2(c.cloth.away, c.cloth.valley) },
     uClothRest: { value: new THREE.Vector2(c.cloth.direct, c.cloth.rest) },
+    uClothRound: { value: drapeRoundShare() },
     uDrapeFold: { value: new THREE.Vector4(first.from, foldOf(first), last.from, foldOf(last)) },
   };
 }

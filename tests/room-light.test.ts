@@ -5,7 +5,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOM_PLANS, ROOM_SIZE } from '../src/world/rooms/plan';
 import { DRAPE_REGION, LIGHT_REGIONS, SHEET_GAP, lightKey, lightSheet } from '../src/world/rooms/lightSheet';
-import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_LIGHT_SIZE } from '../src/world/rooms/livingLight';
+import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_LIGHT_SIZE, LIVING_TREE_ROUND } from '../src/world/rooms/livingLight';
+import { buildLivingRoom, drapeRoundShare } from '../src/world/rooms/living';
+import * as THREE from 'three';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
 /** The lead's number for the living room's light sheets, all together, bytes (brief 3, ruled again at the first load's measure). */
@@ -120,11 +122,46 @@ describe('the living room light sheet', () => {
     // 0.183, 0.059 and 0.076 with two folds black. The rest light is the tree's own, even on the drape, weighed as
     // the tree's sheet is; lose it and the folds stand black again, lose the share and the far third burns.
     expect(block).toContain('+ eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z * uClothRest.x');
-    expect(block).toContain('+ uClothRest.y * uTreeCol * uTreeBounce * gain.y * uTree * cloth;');
+    expect(block).toContain('+ uClothRest.y * (first ? 1.0 : uClothRound) * uTreeCol * uTreeBounce * gain.y * uTree * cloth;');
     expect(cloth.cloth.direct).toBeGreaterThan(0);
     expect(cloth.cloth.direct).toBeLessThanOrEqual(1);
     expect(cloth.cloth.rest).toBeGreaterThan(0);
     expect(text2).toContain('uClothRest: { value: new THREE.Vector2(c.cloth.direct, c.cloth.rest) }');
+  });
+
+  it('gives the second drape the bake\'s own share of the rest light, and the pack stops on a bake without the measure layer', () => {
+    // The rest light is the tree's light come round the room. The bake says how much of that reaches each drape's
+    // face; the pack measures it on the bake's direct layer and writes the two means, and the drawing takes the
+    // second drape's share as the second over the first. No number of it stands in the settings.
+    const first = LIVING_TREE_ROUND['drape 1 face'];
+    const second = LIVING_TREE_ROUND['drape 2 face'];
+    expect(Object.keys(LIVING_TREE_ROUND)).toEqual(['drape 1 face', 'drape 2 face']);
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBeGreaterThan(0);
+    expect(drapeRoundShare()).toBe(second / first);
+    const room = buildLivingRoom(ROOM_PLANS.living!);
+    const shares: number[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const u = m?.uniforms?.uClothRound;
+      if (u && m!.uniforms.uKind?.value === 12) shares.push(u.value as number);
+    });
+    expect(shares.length).toBeGreaterThan(0);
+    for (const share of shares) expect(share).toBe(second / first);
+    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'near', 'direct', 'rest']);
+    // The module is the pack's and holds the two numbers as it wrote them, six places each.
+    const module = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'livingLight.ts'), 'utf8');
+    expect(module).toContain(`  'drape 1 face': ${first.toFixed(6)},\n  'drape 2 face': ${second.toFixed(6)},\n`);
+    // Where the pack stops: at its start, before it writes any file, when the bake lacks the tree's direct layer
+    // (and the direct layer of the low lights where the tree's sides are weighed).
+    const pack = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'pack_light.py'), 'utf8');
+    const stop = pack.indexOf('raise SystemExit(f"pack_light: the bake lacks master-{name}.npy;');
+    expect(stop).toBeGreaterThan(0);
+    expect(pack).toContain('for name in ["tree-direct"] + (["tree-room-direct"] if (walls, toward) != (1, 1) else []):');
+    expect(stop).toBeLessThan(pack.indexOf('os.makedirs(sheets, exist_ok=True)'));
+    expect(stop).toBeLessThan(pack.indexOf('.save(path, optimize=True)'));
+    expect(stop).toBeLessThan(pack.indexOf('with open(module, "w")'));
+    expect(pack).toContain('round_room = walls * np.maximum(master("tree") - master("tree-direct"), 0)');
   });
 
   it('ships sheets baked from the plan the page draws, inside their size', () => {

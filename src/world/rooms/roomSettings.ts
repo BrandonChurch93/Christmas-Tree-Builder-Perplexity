@@ -349,7 +349,8 @@ export const roomSettings = {
      * takes of what the bake holds on the drape's flank at the window's edge, and the reach along the wall from
      * that edge, metres, past which it takes none. direct: the share the cloth keeps of the tree's light straight
      * from the bake. rest: the cloth's rest light, the tree's light come round the room (layers.tree.bounce) so
-     * many times over, even on the whole drape. The three fitted on both states at once, lit and lamps out, on the
+     * many times over, even on the whole drape; the drape past the window takes of it what the bake says comes
+     * round to its face against the first's (livingLight.ts, LIVING_TREE_ROUND; no number of it here). The three fitted on both states at once, lit and lamps out, on the
      * left drape's thirds at the hero lens, 1600 wide, from the far edge to the window, light and blue share. The
      * approved: lit 0.135 0.163, 0.138 0.216, 0.272 0.326; lamps out 0.115 0.151, 0.117 0.212, 0.236 0.336. Before
      * (near 0.23, the whole direct light, no rest light): lit 0.182 0.171, 0.115 0.208, 0.207 0.314; lamps out
