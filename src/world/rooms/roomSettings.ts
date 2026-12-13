@@ -707,9 +707,13 @@ export const roomSettings = {
      * The mantel's candles, stand-ins: a strength of 0 is no candles. Where they stand along the mantel (0 its left
      * end, 1 its right), how high their flames are over its top, how far out from its middle, how far their light
      * reaches in metres, its colour on the stone, and the colour of the flame itself.
+     * A candle's light does not follow the lamps' level: it stands at every setting as it stood at the evening
+     * setting, and is out with the lamps out. wake: the lamps' light, as the room draws it, by which the candles
+     * stand whole; under it they come up by a smooth step (the dimmest setting of the lamps is 0.029).
      */
     candles: {
       strength: 10,
+      wake: 0.02,
       along: [0.1, 0.27, 0.73, 0.9],
       high: 0.17,
       out: 0.02,

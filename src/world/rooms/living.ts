@@ -132,7 +132,7 @@ uniform vec2 uCheek, uPulse;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
-uniform float uCandleReach;
+uniform float uCandleReach, uCandleLit;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uLampRake, uStoneLamps, uStoneBump;
@@ -767,8 +767,9 @@ void main() {
     spec *= uChairShine;
   }
   // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
-  // and they are out when the lamps are out.
-  if (uCandleReach > 0.0 && uLamps > 0.0) {
+  // and they are out when the lamps are out. A candle burns as it burns whatever the lamps are set to: its light
+  // is one amount (uCandleLit), the one it had at the evening setting, and not a share of the lamps' level.
+  if (uCandleReach > 0.0 && uCandleLit > 0.0) {
     vec3 c = vec3(0.0);
     for (int i = 0; i < 4; i++) {
       vec3 d = uCandleAt[i] - p;
@@ -777,7 +778,7 @@ void main() {
       // The mantel shades what lies under it: a candle lights only what stands above the mantel's top.
       c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.2, -0.15, p.y - uCandleAt[i].y);
     }
-    lit += c * uCandleCol * uLamps * shade;
+    lit += c * uCandleCol * uCandleLit * shade;
   }
   // Past the open front the room has no place on the light sheets. From uFar.x on (metres from the back wall)
   // what stands there takes one level by rule, come in over uFar.y: each baked layer's mean on the room's bare
@@ -1192,6 +1193,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       : new THREE.Vector3(0, -10, 0),
   );
   const candleFlames: THREE.Mesh[] = [];
+  // The candles' light: the lamps' light at the evening setting, held at every setting. With the lamps out the
+  // candles are out; they come up by a smooth step over the first little of the lamps' light (the settings' wake).
+  const candleLit = { value: 0 };
+  const lightCandles = (lampsNow: number): void => {
+    const up = Math.min(1, Math.max(0, lampsNow / set.candles.wake));
+    candleLit.value = lampsAtEvening() * up * up * (3 - 2 * up);
+  };
+  lightCandles(lamps.value);
   const longOf = (a: readonly number[]): number => Math.sqrt(a[0]! * a[0]! + a[1]! * a[1]! + a[2]! * a[2]!);
   const unitOf = (a: readonly number[]): number[] => a.map((c) => c / (longOf(a) || 1));
   const breastAt = { x: hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0, y: hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0 };
@@ -1427,6 +1436,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCandleAt: { value: candleAt },
     uCandleCol: { value: v3(set.candles.colour).multiplyScalar(set.candles.strength) },
     uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
+    uCandleLit: candleLit,
     uSheen: { value: set.surfaces.floorSheen },
     uBaked: baked,
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
@@ -2841,6 +2851,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     fire.value = fireOn ? fireLow + (1 - fireLow) * lampsAtEvening() * lampsOn(lamps.value) : 0;
     sizeFlames();
     for (const c of candleFlames) c.visible = lamps.value > 0;
+    lightCandles(lamps.value);
   };
   sizeFlames();
   return {
