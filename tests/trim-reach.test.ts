@@ -41,6 +41,18 @@ describe('what the real trimmings reach for', () => {
     light.dispose();
   });
 
+  it('lays the crown\'s shade out to the drip line of the tree it is handed, and none under a tree that says no reach', () => {
+    const shaded = trimLight({ lowest: 0.32, reach: 0.74 });
+    const crown = shaded.uniforms.uTrimCrown!.value as THREE.Vector3;
+    expect(crown.z, 'the crown\'s shade no longer ends at the reach of the tree\'s lowest tier (GrownTree.reach): src/world/trim/light.ts reads it by that name').toBeCloseTo(0.74 * trimSettings.light.crown.to, 6);
+    expect(crown.x).toBeLessThan(1);
+    expect(crown.y).toBeLessThan(crown.z);
+    shaded.dispose();
+    const bare = trimLight(tree);
+    expect((bare.uniforms.uTrimCrown!.value as THREE.Vector3).z).toBe(0);
+    bare.dispose();
+  });
+
   it('is built on the same tree before the gifts are', () => {
     const base = scene.indexOf('swap(base,');
     const gifts = scene.indexOf('swap(gifts,');

@@ -32,6 +32,13 @@ uniform vec3 uTrimShade; // how far a lamp's light comes round, what the shade l
 uniform vec4 uTrimBulbs; // the first height read, the step to the next, one over the fall squared, the share
 uniform int uTrimSteps;
 uniform float uTrimShare; // how much of the fir's rig a piece on the floor takes
+uniform vec3 uTrimCrown; // what the crown's shade leaves by the trunk, and the two distances from the trunk it eases between
+// The shade of the crown on the floor under it: darkest by the trunk, easing out to the drip line of the lowest
+// boughs, with no edge at either end.
+float crownShade(vec3 own) {
+  if (uTrimCrown.z <= uTrimCrown.y) return 1.0;
+  return mix(uTrimCrown.x, 1.0, smoothstep(uTrimCrown.y, uTrimCrown.z, length(own.xz)));
+}
 vec3 trimRoom(vec3 world, vec3 n) {
   vec3 own = (uToTree * vec4(world, 1.0)).xyz;
   vec3 box = (own - uShadeMin) / uShadeSize;
@@ -43,7 +50,7 @@ vec3 trimRoom(vec3 world, vec3 n) {
     float facing = max((dot(n, toLight) * inversesqrt(max(dd, 1e-8)) + uTrimShade.x) / (1.0 + uTrimShade.x), 0.0);
     light += uLightColour[i] / max(dd, 0.09) * facing * mix(uTrimShade.z, 1.0, lit[i]);
   }
-  return light * (uLevel * uTrimShare);
+  return light * (uLevel * uTrimShare * crownShade(own));
 }
 // The sheen of a thing with threads that run one way (a satin ribbon): bright where the thread lies across the
 // line halfway between the lamp and the eye.
@@ -124,6 +131,8 @@ export function trimLight(tree: object, light: NeedleLight = lookSettings.roomLi
     uTrimBulbs: { value: new THREE.Vector4(L.bulbs.from, L.bulbs.step, 1 / (L.bulbs.fall * L.bulbs.fall), L.bulbs.share) },
     uTrimSteps: { value: Math.min(6, L.bulbs.steps) },
     uTrimShare: { value: L.share },
+    // The drip line is the reach of the tree's lowest tier; a tree that says none lays no shade.
+    uTrimCrown: { value: new THREE.Vector3(L.crown.least, L.crown.from, 'reach' in tree && typeof tree.reach === 'number' ? tree.reach * L.crown.to : 0) },
   };
   let turned: THREE.Object3D | null = null;
   let root: THREE.Object3D | null = null;

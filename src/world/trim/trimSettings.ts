@@ -38,15 +38,21 @@ export const trimSettings = {
    * bulbs: the bulbs over a place on the floor. The tree's far light is read at `steps` heights, the first `from`
    * over the place and each `step` higher; a height counts for less by its square over `fall` squared; the sum
    * is drawn `share` strong. A bulb near enough to be read by itself is added whole.
+   * crown: the shade of the crown on the floor under it, by rule from the tree: `least` is what it leaves of the
+   * room's light by the trunk; it eases from `from` metres off the trunk out to `to` times the reach of the
+   * lowest boughs (the drip line), where nothing of it is left. The bulbs' light is not shaded by it.
    */
   light: {
     share: 0.36,
     wrap: 0.25,
     shadeLeast: [0.35, 0.12] as readonly [number, number],
     bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.5 },
+    crown: { least: 0.45, from: 0.05, to: 1 },
   },
   /**
    * The linen itself (B1): its colour as linear light, and its weave, made by rule in the cloth's own sheet.
+   * colour: B1's hue, a little warmer, at the level where the open lit cloth reads as bright as S1e's does under
+   * the room's own lamps (about two thirds of B1's pale cloth under its studio light).
    * pitch: one thread and its gap. shade: how much darker the gap between threads is than a thread's crown.
    * slub: how much one thread differs from the next in brightness, as linen's uneven yarn does.
    * mottle: the low unevenness left when the threads are too small to tell apart, and the size of a patch of it.
@@ -55,7 +61,7 @@ export const trimSettings = {
    * two numbers the weave fades to its mean, so it never shimmers.
    */
   cloth: {
-    colour: [0.58, 0.55, 0.5] as Rgb,
+    colour: [0.4, 0.365, 0.315] as Rgb,
     pitch: 0.0011,
     shade: 0.3,
     slub: 0.22,
