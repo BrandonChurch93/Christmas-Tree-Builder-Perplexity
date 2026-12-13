@@ -387,6 +387,22 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
           }
         }
       });
+      // Over a rest the thread still turns a corner between one bead and the next, sharper the deeper it
+      // hangs. Beads on a thread cannot: each comes half way to the middle of its two neighbours, a few times.
+      const next = new Float32Array(hung);
+      for (let f = 0; f < R.lie; f += 1) {
+        for (const r of runs) {
+          const c = r.count;
+          if (c < 3) continue;
+          for (let k = r.closed ? 0 : 1; k < (r.closed ? c : c - 1); k += 1) {
+            const i = (r.from + k) * 3;
+            const h = (r.from + ((k + c - 1) % c)) * 3;
+            const j = (r.from + ((k + 1) % c)) * 3;
+            for (let x = 0; x < 3; x += 1) next[i + x] = hung[i + x]! / 2 + (hung[h + x]! + hung[j + x]!) / 4;
+          }
+        }
+        hung.set(next);
+      }
       return hung;
     };
     // On the hung line a bead may lie on another shoot: it stands off there as before.
@@ -396,8 +412,59 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
     for (let i = 0; i < n; i += 1) if (kinds[i] === 1 && !line.clearAt(i, 0)) need[i] = line.least(i, R.stride);
   } else if (were === 0) return none;
 
-  const push = settle(line, need);
-  const places = new Float32Array(line.p);
+  let push = settle(line, need);
+  // A line with every bead as far off it as it was pushed.
+  const pushed = (s: ReturnType<typeof seat>, by: Float32Array): Float32Array => {
+    const to = new Float32Array(s.p);
+    for (let i = 0; i < n; i += 1) {
+      to[i * 3] = to[i * 3]! + s.out[i * 2]! * by[i]!;
+      to[i * 3 + 2] = to[i * 3 + 2]! + s.out[i * 2 + 1]! * by[i]!;
+    }
+    return to;
+  };
+  let places = pushed(line, push);
+  if (crown && R.swag > 0) {
+    // The beads that stood off a shoot drew the thread out between them, and bare thread showed. The beads are
+    // set at even steps along the thread as it then runs; a big bead that comes onto a shoot by that stands off
+    // again, less each time.
+    const spaced = (p: Float32Array): Float32Array => {
+      const to = new Float32Array(p);
+      for (const r of runs) {
+        const c = r.count;
+        if (c < 3) continue;
+        const ends = r.closed ? c : c - 1;
+        const sums = new Float64Array(ends + 1);
+        for (let k = 0; k < ends; k += 1) {
+          const a = (r.from + k) * 3;
+          const b = (r.from + ((k + 1) % c)) * 3;
+          sums[k + 1] = sums[k]! + exact.hypot(p[b]! - p[a]!, p[b + 1]! - p[a + 1]!, p[b + 2]! - p[a + 2]!);
+        }
+        let j = 0;
+        for (let k = 1; k < (r.closed ? c : c - 1); k += 1) {
+          const want = (sums[ends]! * k) / ends;
+          while (j < ends - 1 && sums[j + 1]! < want) j += 1;
+          const part = sums[j + 1]! > sums[j]! ? (want - sums[j]!) / (sums[j + 1]! - sums[j]!) : 0;
+          const a = (r.from + j) * 3;
+          const b = (r.from + ((j + 1) % c)) * 3;
+          for (let x = 0; x < 3; x += 1) to[(r.from + k) * 3 + x] = p[a + x]! + (p[b + x]! - p[a + x]!) * part;
+        }
+      }
+      return to;
+    };
+    for (let pass = 0; pass < R.even; pass += 1) {
+      line = seat(spaced(places));
+      need.fill(0);
+      let asks = false;
+      for (let i = 0; i < n; i += 1) {
+        if (kinds[i] !== 1 || line.clearAt(i, 0)) continue;
+        need[i] = line.least(i, R.stride);
+        asks = true;
+      }
+      push = asks ? settle(line, need) : new Float32Array(n);
+      places = asks ? pushed(line, push) : line.p;
+      if (!asks) break;
+    }
+  }
   const off = new Float32Array(n);
   let most = 0;
   let moved = 0;
@@ -405,8 +472,6 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
   for (let i = 0; i < n; i += 1) {
     const e = push[i]!;
     if (kinds[i] === 1 && !line.clearAt(i, e)) inside += 1;
-    places[i * 3] = places[i * 3]! + line.out[i * 2]! * e;
-    places[i * 3 + 2] = places[i * 3 + 2]! + line.out[i * 2 + 1]! * e;
     const d = exact.hypot(places[i * 3]! - laid[i * 3]!, places[i * 3 + 1]! - laid[i * 3 + 1]!, places[i * 3 + 2]! - laid[i * 3 + 2]!);
     off[i] = d;
     if (d > 0) {

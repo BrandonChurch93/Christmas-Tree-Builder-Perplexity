@@ -206,6 +206,8 @@ describe('the thread hung from rest to rest', () => {
           const step = apart(rest.places, i, j);
           expect(step, `${name} bead ${i}`).toBeGreaterThan(STEP * 0.85);
           expect(step, `${name} bead ${i}`).toBeLessThan(STEP * 1.5);
+          // The bare thread between two beads is never wider than a small bead: no hole in the string from close.
+          expect(step - (B.big + B.small) / 2, `${name} bead ${i}`).toBeLessThan(B.small);
           const out = Math.hypot(rest.places[i * 3]! - (rest.places[h * 3]! + rest.places[j * 3]!) / 2, rest.places[i * 3 + 1]! - (rest.places[h * 3 + 1]! + rest.places[j * 3 + 1]!) / 2, rest.places[i * 3 + 2]! - (rest.places[h * 3 + 2]! + rest.places[j * 3 + 2]!) / 2);
           expect(out, `${name} bead ${i}`).toBeLessThan(STEP / 2);
         }
