@@ -491,12 +491,16 @@ export const roomSettings = {
        * by its own share, so no two boards show the same wood; where a board ends is the material's to say. files:
        * the size of the two files read (1024 pixels a side the full set, 512 the lighter one; 0 reads none and the
        * boards are drawn by rule as before). planks: how many of the material's planks lie side by side across one
-       * repeat. across: the metres one repeat covers, as the collection gives it. mean and rough: the colour's mean
-       * in linear light and the roughness's mean, so a board keeps the floor's brown and its shine and the material
-       * moves them about that. light, hue, relief, shine: as for the stone. tone: how far one board's own tone
+       * repeat. first: where the first seam between two of them lies, as a share of the repeat (0 at its edge).
+       * across: the metres one repeat covers, as the collection gives it. mean and rough: the colour's mean
+       * in linear light and the roughness's mean, both over the part of each plank a board is cut from, so a board
+       * keeps the floor's brown and its shine and the material moves them about that. light, hue, relief, shine: as
+       * for the stone. light is under 1, a departure from the material as measured: the material is a worn deck,
+       * and with all of its light and dark the boards before the hearth stood at 1.30, 1.56 and 1.83 times the
+       * approved pictures' fine light and dark (lit, lamps out, tree dark). tone: how far one board's own tone
        * stands from the next's (0.3: from 0.85 to 1.15 of the floor's brown). */
       boardsMap: {
-        files: 0 as 0 | 1024 | 512, planks: 9, across: 1.7, mean: [0.2025, 0.1085, 0.0504] as Rgb, rough: 0.4714, light: 1, hue: 1,
+        files: 0 as 0 | 1024 | 512, planks: 12, first: 0.0017, across: 1.8, mean: [0.1595, 0.0326, 0.003] as Rgb, rough: 0.416, light: 0.65, hue: 1,
         relief: 1, shine: 4, tone: 0.3,
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
