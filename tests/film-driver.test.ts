@@ -322,8 +322,9 @@ describe('the film on the scene', () => {
     const capRadius = ornamentSettings.cap.width[picked.size]! / 2;
     expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(top * capRadius, 6);
     expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(loopOver(picked.size), 12);
-    // 15.5 mm over a Large ball's top, 11.4 mm over a Small one's: under the 20 mm to the hang point.
-    expect([loopOver('Large'), loopOver('Small')].map((v) => Math.round(v * 1e4) / 10)).toEqual([15.5, 11.4]);
+    // 15.5 mm over a Large ball's top, 14.2 mm over a Small one's (its plain cup, 20.5 mm wide, since the dressing's
+    // commit 83b7802; 11.4 mm under the crown of 16.5 mm before it): under the 20 mm to the hang point.
+    expect([loopOver('Large'), loopOver('Small')].map((v) => Math.round(v * 1e4) / 10)).toEqual([15.5, 14.2]);
     expect(subjects.ball[1] + subjects.ballOver).toBeLessThan(hangPoint(tree, picked.at).y);
     expect(wholeFrames[0]).toBe(s10.startFrame);
     expect(wholeFrames.length).toBeGreaterThan(20);
