@@ -1,0 +1,106 @@
+// What the real trimmings hang on outside their own folder. Each line fails in plain words if the thing moves:
+// the name of the scene's turning group, the order the scene builds the base and the gifts in, the builder that hands
+// the stand-in with the word off, and the level number the scene tells a part.
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { TURNED, trimLight } from '../src/world/trim/light';
+import type { RealSkirt } from '../src/world/trim/realSkirt';
+import { buildBase } from '../src/world/trim/build';
+import { baseEdge, baseProfile, buildStandInBase, packGifts } from '../src/world/trim/standin';
+import { setTrimLook, trimFromAddress, trimSettings } from '../src/world/trim/trimSettings';
+
+const scene = readFileSync(new URL('../src/scenes/blockout.ts', import.meta.url), 'utf8');
+const tree = { lowest: 0.32 };
+
+afterEach(() => setTrimLook(null));
+
+describe('what the real trimmings reach for', () => {
+  it('finds the turning group by the name the scene gives it', () => {
+    const named = /turned\.name = '([^']+)'/.exec(scene);
+    expect(named, 'src/scenes/blockout.ts no longer names its turning group in a line "turned.name = ..."; the skirt and the gifts find the tree\'s turn by that name (src/world/trim/light.ts, TURNED)').not.toBeNull();
+    expect(named![1], 'the scene\'s turning group has another name than TURNED in src/world/trim/light.ts: the cloth would read the bulbs and the shade as if the tree had not turned').toBe(TURNED);
+  });
+
+  it('takes a place into the turned tree\'s frame, and leaves it where no such group stands', () => {
+    const light = trimLight(tree);
+    const root = new THREE.Scene();
+    const turned = new THREE.Group();
+    turned.name = TURNED;
+    turned.rotation.y = 0.7;
+    root.add(turned);
+    root.updateMatrixWorld(true);
+    light.before(root);
+    const at = new THREE.Vector3(0.4, 0, 0.1).applyMatrix4(light.uniforms.uToTree!.value as THREE.Matrix4);
+    const back = at.clone().applyMatrix4(turned.matrixWorld);
+    expect(back.x).toBeCloseTo(0.4, 6);
+    expect(back.z).toBeCloseTo(0.1, 6);
+    expect(Math.abs(at.x - 0.4)).toBeGreaterThan(0.05);
+    light.before(new THREE.Scene());
+    expect((light.uniforms.uToTree!.value as THREE.Matrix4).equals(new THREE.Matrix4())).toBe(true);
+    light.dispose();
+  });
+
+  it('is built on the same tree before the gifts are', () => {
+    const base = scene.indexOf('swap(base,');
+    const gifts = scene.indexOf('swap(gifts,');
+    expect(base, 'src/scenes/blockout.ts no longer swaps the base in a line "swap(base, ..."').toBeGreaterThan(-1);
+    expect(gifts, 'src/scenes/blockout.ts no longer swaps the gifts in a line "swap(gifts, ..."').toBeGreaterThan(-1);
+    expect(base, 'the scene now builds the gifts before the base: the gifts would stand on the cloth of the tree before').toBeLessThan(gifts);
+    expect(scene, 'the scene no longer hands the base\'s door the tree itself: the cloth reads the tree\'s bulbs and shade from it').toMatch(/build(StandIn)?Base\(tree, bs\.base\)/);
+    expect(scene, 'the scene no longer packs the gifts on the same tree and base as the skirt').toContain('packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed)');
+  });
+
+  it('hands the stand-in with the word off, and the real skirt only for a base that has one', () => {
+    setTrimLook(false);
+    const plain = buildBase(tree, 'Linen Skirt');
+    expect(plain.group.userData.standIn).toBe(true);
+    expect(plain.group.name).toBe('base (stand-in)');
+    expect(plain.triangles).toBe(96);
+    plain.dispose();
+    setTrimLook(true);
+    // The stand-in's own door is not moved by the word: it hands the stand-in still.
+    const still = buildStandInBase(tree, 'Linen Skirt');
+    expect(still.group.userData.standIn).toBe(true);
+    still.dispose();
+    for (const base of ['Velvet Skirt', 'Basket Collar', 'Zinc Collar', 'Wood Crate', 'Fur and Gifts']) {
+      const other = buildBase(tree, base);
+      expect(other.group.userData.standIn, `${base} has no real piece yet and is its stand-in`).toBe(true);
+      other.dispose();
+    }
+    const real = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    expect(real.group.userData.standIn).toBeUndefined();
+    expect(real.group.userData.real).toBe(true);
+    expect(real.meshes).toBe(1);
+    expect(real.group.children.length).toBe(1);
+    const S = trimSettings.skirt.shapes;
+    expect(real.shapes).toEqual(S.map((q) => q.rings * q.spokes * 2 + q.spokes * 4));
+    expect(real.triangles).toBe(real.shapes[0]);
+    real.dispose();
+  });
+
+  it('reads the word from the address', () => {
+    expect(trimFromAddress('?look=trim')).toBe(true);
+    expect(trimFromAddress('?look=fraser,room,trim')).toBe(true);
+    expect(trimFromAddress('?look=all')).toBe(true);
+    expect(trimFromAddress('?look=fraser,room')).toBe(false);
+    expect(trimFromAddress('')).toBe(false);
+  });
+
+  it('takes the scene\'s level number, and the gifts that stand on it', () => {
+    setTrimLook(true);
+    const real = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    const mesh = real.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+    real.setLevel(0.4);
+    expect(mesh.material.uniforms.uLevel!.value).toBe(0.4);
+    const before = mesh.geometry;
+    const gifts = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 4, 20261210);
+    real.setGifts(gifts);
+    expect(mesh.material.uniforms.uGiftCount!.value).toBe(4);
+    expect(mesh.geometry).not.toBe(before);
+    expect(mesh.geometry.getAttribute('position').count).toBe(before.getAttribute('position').count);
+    const first = (mesh.material.uniforms.uGifts!.value as THREE.Vector4[])[0]!;
+    expect([first.x, first.y]).toEqual([gifts[0]!.x, gifts[0]!.z]);
+    real.dispose();
+  });
+});

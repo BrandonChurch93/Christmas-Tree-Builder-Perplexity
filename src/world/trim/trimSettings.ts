@@ -29,6 +29,44 @@ export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[] },
   /**
+   * How the room's light and the bulbs' light fall on a trimming that stands on the floor. The lamps and the sky
+   * are the fir's own (lookSettings.roomLight), less where the crown's shade hides them.
+   * wrap: how far a lamp's light comes round a face that turns from it (0 not at all).
+   * shadeLeast: what the crown's shade leaves at its darkest, of the sky and of a lamp.
+   * bulbs: the bulbs over a place on the floor. The tree's far light is read at `steps` heights, the first `from`
+   * over the place and each `step` higher; a height counts for less by its square over `fall` squared; the sum
+   * is drawn `share` strong. A bulb near enough to be read by itself is added whole.
+   */
+  light: {
+    wrap: 0.25,
+    shadeLeast: [0.35, 0.12] as readonly [number, number],
+    bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.5 },
+  },
+  /**
+   * The linen itself (B1): its colour as linear light, and its weave, made by rule in the cloth's own sheet.
+   * pitch: one thread and its gap. shade: how much darker the gap between threads is than a thread's crown.
+   * slub: how much one thread differs from the next in brightness, as linen's uneven yarn does.
+   * mottle: the low unevenness left when the threads are too small to tell apart, and the size of a patch of it.
+   * sheen: the brightening of the cloth seen along its face.
+   * told: a thread is told apart while it is wider in the picture than the first number (in pixels); between the
+   * two numbers the weave fades to its mean, so it never shimmers.
+   */
+  cloth: {
+    colour: [0.62, 0.53, 0.44] as Rgb,
+    pitch: 0.0011,
+    shade: 0.3,
+    slub: 0.22,
+    mottle: 0.05,
+    mottleSize: 0.035,
+    sheen: 0.1,
+    told: [1.1, 2.6] as readonly [number, number],
+  },
+  /**
+   * The shade a gift lays on the cloth it stands on: dark close under its sides (`close` deep, gone `closeReach`
+   * out) and soft further out (`far` deep, gone over `farReach` times the box's height).
+   */
+  contact: { close: 0.55, closeReach: 0.012, far: 0.32, farReach: 0.9 },
+  /**
    * The linen skirt (B1, S1e): one disc of cloth, cut along one line from its hole to its rim, lying inside the
    * plain shape the stand-in declares for it (baseProfile in ./standin.ts): a cone from the floor at the rim up to
    * the trunk's hole. Its folds come from a height rule.
@@ -90,6 +128,8 @@ export const trimSettings = {
       { rings: 44, spokes: 192 },
       { rings: 26, spokes: 120 },
     ] as const,
+    /** Which shape is drawn: the first while the cloth is at least this wide in the picture (pixels), the second down to the next number. */
+    shapeFrom: [520, 170] as readonly [number, number],
   },
 } as const;
 
