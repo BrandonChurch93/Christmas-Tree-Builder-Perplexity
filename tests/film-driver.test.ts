@@ -7,7 +7,7 @@ import { buildTimeline } from '../src/film/timeline';
 import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
-import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
+import { BULB_SHARE, S10_FILLS, S10_PULL_BY, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
 import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, ballLensWay, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
@@ -305,6 +305,56 @@ describe('the film on the scene', () => {
     expect(there.ball).toEqual(ornamentCentre(tree, { at: near.at, family: BALL_FAMILY, size: near.size }));
     const straight = level([0, 0, 0], there.ball);
     expect(there.ballOut).toEqual([straight[0], 0, straight[1]]);
+  });
+
+  it('focuses S10 on the room where the ball shows it: half a radius behind its glass, by way of the glass as the ball outgrows the frame', () => {
+    const s10 = shot('S10');
+    const subjects = filmSubjects(driver(s10.startFrame / fps).design, config);
+    const r = subjects.ballRadius;
+    // The ball of S10 is a real size of the catalogue's, and the subjects tell half its width.
+    expect([25, 33.5, 45]).toContain(Math.round(r * 2000) / 2);
+    let nearest = Infinity;
+    let whole = 0;
+    for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+      const c = driver(f / fps).camera;
+      const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+      const image = away - r / 2;
+      // Never behind the room's image, never before the glass: nothing of a flat mirror's metres is left.
+      expect(c.focus, `frame ${f}`).toBeGreaterThanOrEqual(away - r - 1e-12);
+      expect(c.focus, `frame ${f}`).toBeLessThanOrEqual(image + 1e-12);
+      // While the ball stands whole in the frame the focus is on the room in it.
+      const tall = r / (away * Math.tan((c.fov * Math.PI) / 360));
+      if (tall <= S10_FILLS.from) {
+        whole += 1;
+        expect(c.focus, `frame ${f}`).toBeCloseTo(image, 12);
+      }
+      nearest = Math.min(nearest, (c.focus - (away - r)) / (r / 2));
+    }
+    // The ball is whole for a good part of the push, and the frame where it measures as the approved M2's is in it.
+    expect(whole).toBeGreaterThan(30);
+    // On the way in the focus leaves the image for the glass's face. How far it comes is the ball's size: a Large
+    // ball outgrows the frame before the first cue and the focus stands on its glass; a smaller one outgrows it
+    // later, when the pull to the room has begun.
+    expect(nearest).toBeLessThan(1);
+    for (const [half, most] of [[0.045, 0.02], [0.0335, 0.45]] as const) {
+      let least = Infinity;
+      for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+        const c = filmCameraAt(tl, f / fps, { ...subjects, ballRadius: half });
+        const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+        least = Math.min(least, (c.focus - (away - half)) / (half / 2));
+      }
+      expect(least, `radius ${half}`).toBeLessThan(most);
+    }
+    // For the last third of the bar before the black the focus stands on the room again: frame 942 is the frame shown.
+    const cue = s10.cues[1]!.frame;
+    const black = s10.cues[2]!.frame;
+    const by = Math.ceil(cue + (black - cue) * S10_PULL_BY);
+    expect(by).toBeLessThanOrEqual(942 - 10);
+    for (let f = by; f < black; f += 1) {
+      const c = driver(f / fps).camera;
+      const far = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+      expect(c.focus, `frame ${f}`).toBeCloseTo(far - r / 2, 12);
+    }
   });
 
   it('asks the ball of S10 a picture of the room wide enough for the lens that stands in it', () => {
