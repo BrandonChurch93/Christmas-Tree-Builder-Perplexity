@@ -278,6 +278,11 @@ export interface BlockoutScene extends AppScene {
   /** The quality level asked for. The blockout keeps and reports it and tells the tree its ask; its stand-in shapes are drawn alike at every level. */
   readonly level: LevelName;
   setLevel(level: LevelName): void;
+  /**
+   * Row 92: a capture (a still, a photo, a loop frame) is on its way, or is over. While one is, and while the film is
+   * drawn, a room with `setQuality` is told high whatever the level; `ready` asked after it waits for the room's swap.
+   */
+  setCapture(on: boolean): void;
   /** The detail the tree was last told (0 to 1), by a change of level or when it was built; null before any tree was told. */
   readonly treeDetail: number | null;
   /** What the real ornaments drew in the last frame; null while the stand-ins hang. */
@@ -335,6 +340,14 @@ export interface RoomCalls {
    * the scene says it is ready and before a film frame is drawn; a room without it is not, and nothing is loaded.
    */
   ready(): Promise<unknown>;
+  /**
+   * Row 92: the quality level the room draws at. The room reads its full set of materials at high and its lighter set
+   * at medium and low. A room just built is told in the same task, before `ready` is asked, so no file of the wrong
+   * set is read; the room that stands is told on each change, and `ready` is asked again and waits for the swap, the
+   * set in hand staying drawn until then. The room is told high while the scene draws the film or a capture is on its
+   * way (`setCapture`), whatever the level (kit/06-ASSETS.md: a full set for film and High), else the scene's level.
+   */
+  setQuality(level: LevelName): void;
 }
 /** The room as the scene holds it: today's room, with each of the calls where the room has it. */
 export type RoomNow = StandInRoom & Partial<RoomCalls>;
@@ -515,6 +528,25 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       startLoad();
     });
   };
+  // Row 92: the level the room is told. High while the film is drawn or a capture is on its way, else the scene's.
+  let capture = false;
+  let roomTold: LevelName | null = null;
+  const roomSet = (): LevelName => (capture || filmFrame ? 'high' : levelNow);
+  // The room that stands is told a change, once, and its `ready` is asked again: the wait is for the swap. The swap is
+  // no load of a room, so the app is told nothing; a load still on its way ends as it would have.
+  const tellRoom = (): void => {
+    if (!room?.setQuality) return;
+    const want = roomSet();
+    if (roomTold === want) return;
+    roomTold = want;
+    room.setQuality(want);
+    if (!room.ready) return;
+    const wait: Promise<void> = Promise.resolve(room.ready()).then(() => {
+      if (roomWait === wait) roomWait = null;
+    });
+    wait.catch(() => undefined);
+    roomWait = wait;
+  };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
   let hungOn = '';
@@ -664,8 +696,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       room = buildStandInRoom(roomPlan(m.room.room));
       scene.add(room.group);
       roomKey = m.room.room;
+      // Row 92: a room just built is told its level here, before its `ready` is asked, where it has the call.
+      roomTold = room.setQuality ? roomSet() : null;
+      if (roomTold) room.setQuality?.(roomTold);
       waitFor(room, roomKey);
-    }
+    } else tellRoom();
     if (m.ornaments !== hung || treeKey !== hungOn) {
       const list = m.ornaments;
       swap(ornaments, `${treeKey}|${list.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}:${o.finish}`).join(',')}`, () =>
@@ -931,6 +966,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         detailTold = levelAsk(config.levels, level).detail;
         treeMesh.setDetail(detailTold);
       }
+      tellRoom();
+    },
+    setCapture(on: boolean) {
+      capture = on;
+      tellRoom();
     },
     get ornaments() {
       return ornaments.part?.stats ?? null;
