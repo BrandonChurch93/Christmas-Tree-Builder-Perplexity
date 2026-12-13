@@ -12,10 +12,15 @@
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN } from '../tree/fraser';
+import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN, takeWithFarFir } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
+import { buildBulbs } from '../lights/build';
+import { bulbFar } from '../lights/pool';
+import { setColours } from '../lights/standin';
+import { windStrand } from '../lights/strand';
 import { standShape } from '../tree/stand';
+import { bulbLens } from './bulbLens';
 import { UNDER_STUDY } from './under';
 
 export type StudyOf = 'spray' | 'tree' | 'far' | 'shoot' | 'limb';
@@ -179,7 +184,15 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   fraserShoots.value = shoots;
   // The under study draws its own twig with real needles, under its own lamp and through its own lens.
   const under = words[0] === 'under';
-  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1 || shoots > 0) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
+  // The tree study may also take a small picture of itself before every frame it draws (tree.picture), with the
+  // word that draws every twig as a far shoot for that picture alone, as a mirror ball's picture of the room does.
+  const picture = words[0] === 'tree' && words.includes('picture');
+  // The tree study may carry its strand of lights (tree.lights.400, tree.tall.lights.400): the micro bulbs in warm white,
+  // steady, as many as the number after the word says. More words: night dims the study's
+  // lamps to the share the look settings name, so the bulbs are what lights the picture; nowire leaves the wire
+  // out; fine draws the shapes made for a picture from close; alone draws the strand by itself on black.
+  const lightsAt = words[0] === 'tree' ? words.indexOf('lights') : -1;
+  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1 || shoots > 0 || picture || lightsAt > 0) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
@@ -314,14 +327,54 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     // taller and stronger by the square of that, so the light on the crown is the light the 6 ft tree stands in.
     const by = feet / 6;
     const study = treeStudyLamps();
-    const base = (by === 1 ? study : { ...study, lights: study.lights.map((l) => ({ ...l, at: [l.at[0] * by, l.at[1] * by, l.at[2] * by], colour: [l.colour[0] * by * by, l.colour[1] * by * by, l.colour[2] * by * by] })) }) as unknown as typeof study;
+    const placed = (by === 1 ? study : { ...study, lights: study.lights.map((l) => ({ ...l, at: [l.at[0] * by, l.at[1] * by, l.at[2] * by], colour: [l.colour[0] * by * by, l.colour[1] * by * by, l.colour[2] * by * by] })) }) as unknown as typeof study;
+    // At night every lamp and the sky give the share the look settings name; the gain is not touched.
+    const night = lightsAt > 0 && words.includes('night') ? lookSettings.lights.study.night : 1;
+    const less = (c: readonly [number, number, number]): [number, number, number] => [c[0] * night, c[1] * night, c[2] * night];
+    const base = (night === 1 ? placed : { ...placed, skyUp: less(placed.skyUp), skyDown: less(placed.skyDown), lights: placed.lights.map((l) => ({ ...l, colour: less(l.colour) })) }) as unknown as typeof study;
     const gain = lookSettings.studyTreeGain;
     const more = (c: readonly [number, number, number]): [number, number, number] => [c[0] * gain, c[1] * gain, c[2] * gain];
-    const tree = buildTree(grown, { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base);
+    const lit = { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base;
+    const tree = buildTree(grown, lit);
     scene.add(tree.group);
     disposables.push(tree);
     triangles = tree.triangles;
+    // A word such as detail462 tells the tree a quality level's ask in thousandths, as a scene tells it (setDetail).
+    const detail = words.find((w) => /^detail\d+$/.test(w));
+    if (detail) tree.setDetail(Number(detail.slice(6)) / 1000);
     standIns = ['tree limbs (stand-in)'];
+    if (picture) {
+      // The taker stands in the scene as a thing that draws nothing. Before each frame its turn comes first: it
+      // takes a square picture of the scene from the edge of the crown on the lamp's side, looking at the trunk,
+      // with the word given, and hands the frame back its own target. The frame drawn after it must be, byte for
+      // byte, the frame drawn with no picture taken (look:views -- --only near-lit,near-lit-picture).
+      const takerGeometry = new THREE.BufferGeometry();
+      takerGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+      const takerMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+      const taker = new THREE.Mesh(takerGeometry, takerMaterial);
+      taker.frustumCulled = false;
+      taker.renderOrder = -1;
+      const taken = new THREE.WebGLRenderTarget(256, 256);
+      const lens = new THREE.PerspectiveCamera(90, 1, 0.02, 60);
+      lens.position.set(-0.45 * by, 1.0 * by, 0.45 * by);
+      lens.lookAt(0, 1.0 * by, 0);
+      let taking = false;
+      taker.onBeforeRender = (renderer) => {
+        if (taking) return;
+        taking = true;
+        const before = renderer.getRenderTarget();
+        const reset = renderer.info.autoReset;
+        // The picture's draws are counted with the frame's, so the count tells that the picture was taken.
+        renderer.info.autoReset = false;
+        renderer.setRenderTarget(taken);
+        takeWithFarFir(() => renderer.render(scene, lens));
+        renderer.setRenderTarget(before);
+        renderer.info.autoReset = reset;
+        taking = false;
+      };
+      scene.add(taker);
+      disposables.push(takerGeometry, takerMaterial, taken);
+    }
     // The ground and the backdrop are one grey paper under the same lamps, and the crown's shadow falls on them.
     const paper = lookSettings.studyPaper;
     const floorGeometry = new THREE.CircleGeometry(9 * by, 48);
@@ -341,6 +394,26 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     scene.add(new THREE.Mesh(stand.geometry, standMaterial));
     disposables.push(stand.geometry, standMaterial);
     triangles += stand.triangles;
+    if (lightsAt > 0) {
+      const amount = Number(words[lightsAt + 1]) > 0 ? Number(words[lightsAt + 1]) : 0;
+      // The word nofar leaves out the light of all the bulbs together, to tell what it costs and gives.
+      bulbFar.on = !words.includes('nofar');
+      const strand = windStrand(grown, amount, seed);
+      const bulbs = buildBulbs(grown, strand, 'micro', setColours('warm', ''), { wire: !words.includes('nowire'), fine: words.includes('fine'), light: lit });
+      scene.add(bulbs.mesh);
+      disposables.push(bulbs);
+      triangles += bulbs.triangles;
+      if (!bulbs.real) standIns = [...standIns, 'bulbs (stand-in)'];
+      // The word bulb stands the lens before one bulb of the strand (close: as near as L1 shows its bulb).
+      if (words.includes('bulb') && bulbs.real) {
+        const lens = bulbLens(grown, bulbs.mesh as THREE.InstancedMesh, words.includes('close') ? lookSettings.lights.study.lens.close : lookSettings.lights.study.lens.near);
+        if (lens) own = { position: lens.position, target: lens.target, fov: lens.fov, aperture: lens.aperture };
+      }
+      if (words.includes('alone')) {
+        for (const o of scene.children) o.visible = o === bulbs.mesh;
+        scene.background = new THREE.Color(0, 0, 0);
+      }
+    }
   }
 
   const target = new THREE.Vector3();

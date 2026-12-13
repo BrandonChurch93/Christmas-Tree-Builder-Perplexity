@@ -1,0 +1,193 @@
+// The real glass balls (src/world/ornaments): what the second step of the unit holds to.
+// No picture is drawn here: the tests read the rules the drawing is built from.
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import config from '../config/showcase.json';
+import { setLook } from '../src/core/lookSettings';
+import { bulbAt } from '../src/world/lights/strand';
+import { growTree } from '../src/world/tree/grow';
+import { ageSeedOf, ballFragment, bulbsFor, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
+import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
+import { isReal, placeBall } from '../src/world/ornaments/build';
+import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
+import { themeKinds } from '../src/scenes/themes';
+import { fillTree } from '../src/scenes/placing';
+import { aroundFor } from '../src/scenes/trees';
+import { designFromTheme, familyOf, themeOrnamentCount } from '../src/app/design';
+
+const cat = config.catalogue as never;
+
+/** The first view's design on a Fraser fir of this height, as the page settles it, with its tree and its strand. */
+function firstDesign(feet: number) {
+  const theme = config.defaults.theme;
+  const base = { ...designFromTheme(theme, cat, config.defaults as never), species: 'fraser', heightFt: feet };
+  const tree = growTree('fraser', feet, config.seed);
+  const around = aroundFor(base as never, config.seed);
+  const kinds = themeKinds(theme, config.defaults as never);
+  const ornaments = fillTree(tree, around, cat, [], kinds, themeOrnamentCount(theme, cat), config.seed);
+  const asks = ornaments.map((o) => ({ ...o, family: familyOf(o.design, cat), colour: '#b08d3c' }));
+  const balls = asks.filter((o) => isReal(o as never)).map((o) => placeBall(tree, o as never));
+  const bulbs: ToldBulb[] = [];
+  for (let i = 0; around.strand && i < around.strand.count; i += 1) {
+    const b = bulbAt(around.strand, i);
+    bulbs.push({ mesh: 0, i, x: b.x, y: b.y, z: b.z, half: 0.006 });
+  }
+  return { tree, balls, bulbs };
+}
+
+describe('the real glass balls', () => {
+  beforeAll(() => setLook('fraser', true));
+  afterAll(() => setLook('fraser', false));
+
+  it('tells no ball of more than 8 bulbs and of none past half a metre', () => {
+    // The unit's two bounds, as ruled: 8 bulbs a ball at most, none farther than 0.5 m from its middle.
+    expect(ornamentSettings.lights.most).toBe(8);
+    expect(ornamentSettings.lights.reach).toBe(0.5);
+    for (const feet of [6, 7.5]) {
+      const { balls, bulbs } = firstDesign(feet);
+      expect(balls.length).toBeGreaterThan(0);
+      expect(bulbs.length).toBeGreaterThan(0);
+      let widest = 0;
+      let most = 0;
+      for (const ball of balls) {
+        const told = bulbsFor(ball.centre, ball.radius, bulbs);
+        // Counted here by hand: every bulb of the strand within the reach and outside the glass.
+        const far = (l: ToldBulb): number => Math.hypot(l.x - ball.centre[0], l.y - ball.centre[1], l.z - ball.centre[2]);
+        const within = bulbs.filter((l) => far(l) <= 0.5 && far(l) > ball.radius).map(far).sort((a, b) => a - b);
+        expect(told.length).toBe(Math.min(8, within.length));
+        told.forEach((q, j) => {
+          expect(q.far).toBeLessThanOrEqual(0.5);
+          expect(q.far).toBeGreaterThan(ball.radius);
+          // The nearest first: the j-th told is the j-th nearest of them all.
+          expect(q.far).toBeCloseTo(within[j]!, 9);
+        });
+        widest = Math.max(widest, within.length);
+        most = Math.max(most, told.length);
+      }
+      // The bound bites on this tree: some ball has more than 8 bulbs within reach and is told of 8.
+      expect(widest).toBeGreaterThan(8);
+      expect(most).toBe(8);
+    }
+  }, 120_000);
+
+  it('takes the nearest 8 of a row of bulbs and leaves out one inside the glass and one past the reach', () => {
+    // A ball 6 cm across at the middle; bulbs along x at 0.02 m (inside the glass), then every 0.05 m from 0.05 to
+    // 0.50 (ten of them), and one at 0.51. Told: the eight at 0.05 to 0.40, nearest first.
+    const row: ToldBulb[] = [0.51, 0.02, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.1, 0.05].map((x, i) => ({ mesh: 0, i, x, y: 0, z: 0, half: 0.006 }));
+    const told = bulbsFor([0, 0, 0], 0.03, row);
+    expect(told.map((q) => q.l.x)).toEqual([0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]);
+    // With the three farthest of those gone, the two at 0.45 and 0.50 are told and the one at 0.51 still is not.
+    const fewer = bulbsFor([0, 0, 0], 0.03, row.filter((l) => l.x < 0.3 || l.x > 0.42));
+    expect(fewer.map((q) => q.l.x)).toEqual([0.05, 0.1, 0.15, 0.2, 0.25, 0.45, 0.5]);
+  });
+
+  it('lays the pits, the mottling and the dust by the ball\'s own hang point, with no clock and no chance', () => {
+    // The same design on the same tree, made twice from nothing: each ball gets the same number both times.
+    const [a, b] = [firstDesign(6), firstDesign(6)];
+    expect(a.balls.length).toBe(b.balls.length);
+    a.balls.forEach((ball, i) => {
+      expect(ball.seed).toBe(b.balls[i]!.seed);
+      expect(ageSeedOf(ball)).toBe(ageSeedOf(b.balls[i]!));
+      expect(ball.centre).toEqual(b.balls[i]!.centre);
+    });
+    // The number is the hang point's alone: 362 gives 362 x 0.37 = 133.94; 1000 gives (1000 - 997) x 0.37 = 1.11.
+    expect(ageSeedOf({ seed: 362 })).toBeCloseTo(133.94, 9);
+    expect(ageSeedOf({ seed: 1000 })).toBeCloseTo(1.11, 9);
+    // Two balls of one design do not wear the same marks.
+    const seeds = new Set(a.balls.map((ball) => ageSeedOf(ball)));
+    expect(seeds.size).toBe(a.balls.length);
+    // The glass's drawing is handed these and nothing else from outside: no time is among them.
+    const text = ballFragment();
+    const uniforms = [...text.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
+    expect(uniforms).toEqual([
+      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
+    ]);
+    // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
+    // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
+    const laid = text.split('\n').filter((line) => /(speck|cloud|dustSpecks|dustHairs)\(/.test(line) && !/^(float|vec3) \w+\(/.test(line.trim()) && !line.trim().startsWith('//'));
+    // Six such lines: the mottling, the pits, the dust of the shoulder, the dark patches of the brass, the scuffed
+    // patch of the plain cup, the dust of the cap's top.
+    expect(laid.length).toBe(6);
+    for (const line of laid) {
+      if (/hash3\(/.test(line)) continue;
+      expect(line).toMatch(/vWhat\.y/);
+      expect(line).not.toMatch(/vWorld|cameraPosition|gl_FragCoord|uTakenAt/);
+    }
+    // With its share at 0 the dust is not drawn at all: both of its rules hand back nothing before they ask the grid.
+    for (const rule of ['dustSpecks', 'dustHairs']) {
+      const body = text.slice(text.indexOf(`float ${rule}(`));
+      expect(body.slice(body.indexOf('{') + 1).trim().startsWith('if (share <= 0.0) return 0.0;')).toBe(true);
+    }
+    // And the unit's own files ask no clock and no chance of the machine.
+    for (const file of ['balls.ts', 'ballShape.ts', 'build.ts', 'ornamentSettings.ts']) {
+      const source = readFileSync(new URL(`../src/world/ornaments/${file}`, import.meta.url), 'utf8');
+      expect(source).not.toMatch(/Math\.random|Date\.now|performance\.now|new Date\(/);
+    }
+  }, 120_000);
+
+  it('gives the small ball the plain cup and the medium and the large the crown', () => {
+    expect(ornamentSettings.cap.style).toEqual({ Small: 'plain', Medium: 'crown', Large: 'crown' });
+    const tree = growTree('fraser', 6, config.seed);
+    const cap = (size: string): boolean => placeBall(tree, { at: 10, family: 'glass', size, colour: '#b08d3c', finish: 'Mirror' } as never).plainCap;
+    expect(cap('Small')).toBe(true);
+    expect(cap('Medium')).toBe(false);
+    expect(cap('Large')).toBe(false);
+    // The two caps share their corners: the plain cup differs from the crown at corners of the sheet and nowhere else.
+    for (const level of [0, 1, 2] as const) {
+      const shape = ballShape(level);
+      expect(shape.capPlain.length).toBe(shape.cap.length);
+      let differs = 0;
+      for (let k = 0; k < shape.mat.length; k += 1) {
+        const same = [0, 1, 2].every((q) => shape.cap[k * 3 + q] === shape.capPlain[k * 3 + q]);
+        if (shape.mat[k] !== MAT_SHEET) expect(same).toBe(true);
+        else if (!same) differs += 1;
+      }
+      expect(differs).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps one ball with its hardware at 5,800, 1,062 and 198 triangles at the three levels', () => {
+    // Worked out from the levels' numbers (ornamentSettings.levels.shapes), not read from the shapes:
+    //   the glass, turned from top to foot: round x (2 x rings - 2);
+    //   the neck inside the cap (near and middle only): 2 x the greater of 8 and round(cap / 3);
+    //   the cap: a fan of `cap` at its top and 2 x cap for each further row: 11 rows near, 5 middle, 3 far;
+    //   the loop: 2 x steps x sides; the hook: 2 x steps x sides x strands.
+    // near:   60 x 58 = 3480, neck 2 x 24 = 48, cap 72 x (1 + 2 x 9) = 1368, loop 2 x 20 x 5 = 200: 5096; hook 2 x 44 x 4 x 2 = 704; 5800.
+    // middle: 28 x 26 = 728, neck 2 x 9 = 18, cap 28 x (1 + 2 x 3) = 196, loop 2 x 8 x 3 = 48: 990; hook 2 x 12 x 3 x 1 = 72; 1062.
+    // far:    12 x 10 = 120, no neck, cap 8 x (1 + 2 x 1) = 24, loop 2 x 4 x 3 = 24: 168; hook 2 x 5 x 3 x 1 = 30; 198.
+    const rows = [11, 5, 3];
+    const sums = ornamentSettings.levels.shapes.map((L, level) => {
+      const glass = L.round * (2 * L.rings - 2);
+      const neck = level < 2 ? 2 * Math.max(8, Math.round(L.cap / 3)) : 0;
+      const cap = L.cap * (1 + 2 * (rows[level]! - 2));
+      const loop = 2 * L.loop[0] * L.loop[1];
+      const hook = 2 * L.hook[0] * L.hook[1] * L.hook[2];
+      return [glass + neck + cap + loop, hook];
+    });
+    expect(sums).toEqual([[5096, 1408], [990, 72], [168, 30]]);
+    ([0, 1, 2] as const).forEach((level) => {
+      expect(ballShape(level).triangles).toBe(sums[level]![0]);
+      expect(hookShape(level).triangles).toBe(sums[level]![1]);
+    });
+    expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([6504, 1062, 198]);
+  });
+
+  it('takes a wider own picture only for a frame drawn whole that asks one, and says what a picture weighs', () => {
+    const own = ornamentSettings.picture.ownSize;
+    // The live app's frames keep the settings' width whatever the film asked.
+    expect(ownFacesFor(false, null)).toBe(own);
+    expect(ownFacesFor(false, 1024)).toBe(own);
+    expect(ownFacesFor(true, null)).toBe(own);
+    expect(ownFacesFor(true, 1024)).toBe(1024);
+    // Never a narrower one, and nothing that is not a whole number of pixels.
+    expect(ownFacesFor(true, own / 2)).toBe(own);
+    expect(ownFacesFor(true, 1000.5)).toBe(own);
+    // Six faces of four half floats a pixel, with the smaller copies: a third more than the faces alone.
+    expect(pictureBytes(1)).toBe(48);
+    expect(pictureBytes(2)).toBe(48 * 5);
+    expect(pictureBytes(512) / 2 ** 20).toBeCloseTo(16, 0);
+    expect(pictureBytes(1024) / 2 ** 20).toBeCloseTo(64, 0);
+    expect(pictureBytes(1024) / pictureBytes(512)).toBeCloseTo(4, 3);
+  });
+});

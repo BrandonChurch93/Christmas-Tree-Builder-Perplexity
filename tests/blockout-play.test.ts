@@ -8,7 +8,8 @@ import { BLOCKOUT_STANDINS, createBlockout, viewTurn } from '../src/scenes/block
 import { ask, momentAt, settledOn, wholeMoment, type Moment } from '../src/scenes/playing';
 import { changeLength, COLOUR_RACE_S, CROSS_FADE_S, LAMPS_FADE_S, ROOM_DIP_S, TREE_TURN_S } from '../src/scenes/transitions';
 import { themeDesign } from '../src/scenes/themes';
-import { hangRise, strandBulbs, treeOf } from '../src/scenes/trees';
+import { hangRise, strandBulbs, strandOf, treeOf } from '../src/scenes/trees';
+import { BULB_FLOATS } from '../src/world/lights/strand';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -28,9 +29,13 @@ const level = (b: Scene): number => ((parts(b, 'room')[0]!.children[0] as THREE.
 /** The bulbs a moment draws: of each strand it names, those inside its share of the way up. */
 const lit = (m: Moment): number =>
   m.strands.reduce((sum, s) => {
-    const n = strandBulbs(s.of);
+    // A bulb's share along the wire is its fourth number (row 91): on a laid wire it is not (i + 0.5) / n.
+    const strand = strandOf(s.of.species, s.of.heightFt, strandBulbs(s.of), config.seed);
     let k = 0;
-    for (let i = 0; i < n; i += 1) if ((i + 0.5) / n >= s.from && (i + 0.5) / n < s.to) k += 1;
+    for (let i = 0; i < strand.count; i += 1) {
+      const along = strand.bulbs[i * BULB_FLOATS + 3]!;
+      if (along >= s.from && along < s.to) k += 1;
+    }
     return sum + k;
   }, 0);
 

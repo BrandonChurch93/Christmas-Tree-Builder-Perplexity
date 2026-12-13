@@ -18,3 +18,17 @@ export function horizontalFovDeg(focalMm: number): number {
 export function apertureDiameterMm(focalMm: number, fStop: number): number {
   return focalMm / fStop;
 }
+
+/**
+ * How much of a face of a mirror ball's own picture of the room one pixel of the frame sees in the middle of the
+ * ball, as a share of the face's width: the lens `far` metres from the middle of a ball of this radius, with this
+ * upright field of view in a frame this many pixels high. A ray one pixel aside meets the glass (far - radius)
+ * times the pixel's angle aside; the glass's face turns by that over the radius, and the mirrored ray by twice
+ * that and the pixel's own angle. A face is a right angle wide and is seen least finely in its middle, where its
+ * width is 2 in the measure the small angle is in. One over the share is the number of pixels a face needs for one
+ * of its squares to be no wider than a pixel of the frame.
+ */
+export function ownFaceShare(far: number, radius: number, fovDeg: number, heightPx: number): number {
+  const pixel = (2 * Math.tan((fovDeg * Math.PI) / 360)) / heightPx;
+  return (((2 * Math.max(far - radius, 0)) / radius + 1) * pixel) / 2;
+}
