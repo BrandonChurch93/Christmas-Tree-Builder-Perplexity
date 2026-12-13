@@ -860,6 +860,50 @@ export function hangPoint(tree: GrownTree, at: number): { x: number; y: number; 
   return { x: tree.hangs[i]!, y: tree.hangs[i + 1]!, z: tree.hangs[i + 2]!, clear: tree.hangs[i + 3]! };
 }
 
+/** A shoot passes through a seat when its middle line comes this near it, in metres. */
+const HANG_SEAT_ON = 0.0005;
+
+/** A hang point's seat: the place on the shoot over it, the shoot's way, and the shoot's length left past the seat. */
+export interface HangSeat {
+  x: number;
+  y: number;
+  z: number;
+  /** The way the shoot runs there, from its foot to its free end, of length 1. Null where no shoot passes through the seat. */
+  way: [number, number, number] | null;
+  /** How much of the shoot is left from the seat to its free end, in metres. Null with no way. */
+  left: number | null;
+}
+
+/**
+ * The seat of hang point `at`: where a hook closes on the tree. Every hang point is set the hook's drop
+ * (HANG_DROP) straight under a place on a shoot or a limb, so the seat is that far over it. The shoot is the
+ * grown twig that passes through the seat; of two that meet there, the one with more length left. Worked out
+ * from the tree's own lists each time it is asked: nothing is stored for it, and a tree's bytes do not move.
+ */
+export function hangSeat(tree: GrownTree, at: number): HangSeat {
+  const p = hangPoint(tree, at);
+  const y = p.y + HANG_DROP;
+  const t = tree.twigs;
+  let gap = Infinity;
+  let found = -1;
+  let left = 0;
+  for (let o = 0; o < t.length; o += TWIG_FLOATS) {
+    const length = t[o + 6]!;
+    const rx = p.x - t[o]!;
+    const ry = y - t[o + 1]!;
+    const rz = p.z - t[o + 2]!;
+    const along = Math.min(length, Math.max(0, rx * t[o + 3]! + ry * t[o + 4]! + rz * t[o + 5]!));
+    const g = exact.hypot(rx - t[o + 3]! * along, ry - t[o + 4]! * along, rz - t[o + 5]! * along);
+    if (g < gap - 1e-6 || (g <= gap + 1e-6 && length - along > left)) {
+      gap = Math.min(gap, g);
+      found = o;
+      left = length - along;
+    }
+  }
+  if (found < 0 || gap >= HANG_SEAT_ON) return { x: p.x, y, z: p.z, way: null, left: null };
+  return { x: p.x, y, z: p.z, way: [t[found + 3]!, t[found + 4]!, t[found + 5]!], left };
+}
+
 /** The free hang point nearest in space to hang point `at`, or -1 when none is free. */
 export function nearestFreeHang(tree: GrownTree, at: number, taken: ReadonlySet<number>): number {
   const from = hangPoint(tree, Math.min(Math.max(0, at), tree.hangCount - 1));

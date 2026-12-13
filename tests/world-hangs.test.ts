@@ -7,7 +7,7 @@ import { lookSettings, setLook } from '../src/core/lookSettings';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_WIDTH } from '../src/world/ornaments/standin';
 import { firBetween } from '../src/world/tree/between';
-import { growTree, HANG_BEFORE_FLOATS, HANG_DROP, HANG_FLOATS, HANG_MIN_GAP, hangBeforeAt, hangPoint, reachAt, treeBytes, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
+import { growTree, HANG_BEFORE_FLOATS, HANG_DROP, HANG_FLOATS, HANG_MIN_GAP, hangBeforeAt, hangPoint, hangSeat, reachAt, treeBytes, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
 
 const pick = lookSettings.fraser.hangPick as { on: boolean };
 const HEIGHTS = [6, 7.5] as const;
@@ -158,6 +158,9 @@ describe('the hang points of the forked fir', () => {
         }
         expect(off, `${ft} ft, point ${i}`).toBeLessThan(0.0005);
         least = Math.min(least, left);
+        // The fir hands that seat by name: the hook's drop over the point, with that shoot's way and the length left.
+        const seat = hangSeat(on, i);
+        expect([seat.x, seat.y - HANG_DROP, seat.z, seat.left, seat.way === null ? 0 : exact.hypot(...seat.way)].map((v) => Number(v!.toFixed(6))), `${ft} ft, seat ${i}`).toEqual([p.x, p.y, p.z, left, 1].map((v) => Number(v.toFixed(6))));
       }
       expect(least, `${ft} ft`).toBeGreaterThanOrEqual(end - 2e-5);
     }
