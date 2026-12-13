@@ -112,7 +112,8 @@ uniform vec3 uLampAt[2];
 uniform vec3 uLampCol[2];
 uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol, uWinBounce, uTreeAt, uTreeCol;
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
-uniform vec3 uMortar, uRugBlue, uEmber;
+uniform vec3 uMortar, uRugBlue, uEmber, uGiltCol;
+uniform vec4 uGilt;
 uniform vec2 uBed, uSpill;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
@@ -493,7 +494,9 @@ void main() {
   } else if (uKind == 11) {
     // A book: its own colour, and gilt bands across its spine.
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
-    if (an.z > 0.6) albedo = mix(albedo, vec3(0.45, 0.3, 0.1), 0.7 * step(0.9, fract(p.y * 11.0 + vTint.r * 37.0)));
+    // uGilt: a band every so many metres, so broad, laid over by so much, on so large a share of the books.
+    float gilded = step(fract(vTint.r * 91.7 + vTint.g * 53.3), uGilt.w);
+    if (an.z > 0.6) albedo = mix(albedo, uGiltCol, uGilt.z * gilded * step(1.0 - uGilt.y / uGilt.x, fract(p.y / uGilt.x + vTint.r * 37.0)));
     gloss = 0.06; power = 20.0;
   } else if (uKind == 15) {
     // Fir sprigs: dark needles with paler tips.
@@ -1291,6 +1294,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uUnder: { value: new THREE.Vector2(set.underTree.dark, set.underTree.reach) },
     uMortar: { value: v3(set.surfaces.mortar) },
     uRugBlue: { value: v3(set.surfaces.rugBlue) },
+    uGilt: { value: new THREE.Vector4(set.bookcase.gilt.every, set.bookcase.gilt.wide, set.bookcase.gilt.over, set.bookcase.gilt.share) },
+    uGiltCol: { value: v3(set.bookcase.gilt.colour) },
     uEmber: { value: v3(set.flame.ember) },
     uBed: { value: new THREE.Vector2(set.grate.bed.grain, set.grate.bed.glow) },
     uSpill: { value: new THREE.Vector2(hearthFront, fb.back + set.grate.bed.to * fb.depth) },
@@ -2294,7 +2299,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const thick = c.thick[0] + (c.thick[1] - c.thick[0]) * r(2);
         const tall = (pitch - c.board) * (c.tall[0] + (c.tall[1] - c.tall[0]) * r(3));
         const deep = c.deep[0] + (c.deep[1] - c.deep[0]) * r(4);
-        const tint = c.colours[Math.floor(r(5) * c.colours.length)]!;
+        // A binding's colour: one of the seven, faded toward the one worn brown, and the whole so light.
+        const tint = c.colours[Math.floor(r(5) * c.colours.length)]!.map((v, i) => (v + (c.worn[i]! - v) * c.toWorn) * c.light);
         const shade = 0.6 + 0.8 * r(6);
         const front = hi[2] - 0.03 - 0.02 * r(7);
         book([x, floorAt, front - deep], [x + thick, floorAt + tall, front], [tint[0] * shade, tint[1] * shade, tint[2] * shade]);

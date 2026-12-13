@@ -604,6 +604,16 @@ export const roomSettings = {
         [0.16, 0.03, 0.025], [0.1, 0.05, 0.025], [0.22, 0.15, 0.08], [0.03, 0.07, 0.04],
         [0.03, 0.045, 0.09], [0.3, 0.26, 0.19], [0.05, 0.04, 0.035],
       ] as readonly Rgb[],
+      /** Old bindings fade toward one brown. worn: that brown, as light as the seven are in the mean. toWorn: how
+       * far each of the seven goes toward it (0 keeps the colour, 1 is the brown alone). light: the whole after
+       * that, as a share of what it was. */
+      worn: [0.152, 0.086, 0.057] as Rgb,
+      toWorn: 0.6,
+      light: 0.65,
+      /** The gilt bands across a spine: one every so many metres up the book, so many metres broad, of this
+       * colour, laid over the binding by this share, and on this share of the books only. Before: every 0.091 m,
+       * 0.009 m broad, [0.45, 0.3, 0.1] by 0.7, on every book. */
+      gilt: { every: 0.13, wide: 0.005, colour: [0.27, 0.18, 0.06] as Rgb, over: 0.5, share: 0.5 },
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
