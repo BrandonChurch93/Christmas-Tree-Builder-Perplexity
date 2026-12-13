@@ -10,7 +10,7 @@ import { boxShape } from './giftBox';
 import { bowShape } from './giftBow';
 import { paperMaterial, paperSheet } from './giftPaper';
 import { ribbonMaterial, ribbonShape } from './giftRibbon';
-import { pickShape, trimLight } from './light';
+import { contactUniforms, pickShape, trimLight } from './light';
 import { skirtUnder } from './realSkirt';
 import type { PackedGift } from './packing';
 import type { Gift, StandInPart } from './standin';
@@ -125,8 +125,11 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   );
 
   const light = trimLight(tree);
-  const wrap = paperMaterial(light, paper[0]);
-  const satin = ribbonMaterial(light, paper[1]);
+  // Every gift lays its shade on the faces of the others, the stacked ones too.
+  const between = contactUniforms();
+  between.set(gifts);
+  const wrap = paperMaterial(light, paper[0], between.uniforms);
+  const satin = ribbonMaterial(light, paper[1], between.uniforms);
   const made: { mesh: THREE.Mesh; joined: Joined }[] = [
     { mesh: new THREE.Mesh(boxes.geometry, wrap), joined: boxes },
     { mesh: new THREE.Mesh(bands.geometry, satin), joined: bands },

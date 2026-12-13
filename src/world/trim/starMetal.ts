@@ -158,6 +158,9 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     uTrimCrown: { value: new THREE.Vector3(1, 0, 0) },
     // The star keeps its own share of the rig and of the far bulbs: the floor's are fitted to the cloth.
     uTrimShare: { value: S.metal.share },
+    uTrimLamps: { value: 1 },
+    uTrimLean: { value: new THREE.Vector3(0, 0, 1) },
+    uTrimShade: { value: new THREE.Vector3(trimSettings.light.wrap, S.metal.shade[0], S.metal.shade[1]) },
     uTrimBulbs: { value: (light.uniforms.uTrimBulbs!.value as THREE.Vector4).clone().setW(S.metal.far) },
     uSatin: { value: S.metal.satin },
     uCoat: { value: new THREE.Vector2(S.metal.coat, S.metal.split) },

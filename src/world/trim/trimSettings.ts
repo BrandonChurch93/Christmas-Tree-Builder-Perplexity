@@ -48,11 +48,17 @@ export const trimSettings = {
    * are the fir's own (lookSettings.roomLight), less where the crown's shade hides them.
    * share: how much of the fir's rig a piece on the floor takes. The rig is set for needles, which show a lamp
    * only a part of themselves; a flat cloth that faces it whole takes this share, read off S1e's cloth.
+   * lamps: the lamps' own share of the rig, less than the sky's: with the lamps out the foot of S1e's tree keeps
+   * more of its light than ours did, so the lamps' part is cut and the sky's part stays.
    * wrap: how far a lamp's light comes round a face that turns from it (0 not at all).
    * shadeLeast: what the crown's shade leaves at its darkest, of the sky and of a lamp.
    * bulbs: the bulbs over a place on the floor. The tree's far light is read at `steps` heights, the first `from`
    * over the place and each `step` higher; a height counts for less by its square over `fall` squared; the sum
    * is drawn `share` strong. A bulb near enough to be read by itself is added whole.
+   * lean: by the trunk no bulb hangs straight over a place (the far light is gone 0.42 m from a bulb, and the
+   * bulbs hang out along the boughs), so there the line the heights are read along leans out from the trunk:
+   * `out` metres out for each metre up within `from` of the trunk, easing to straight up at `to`. Without it the
+   * part of the cloth that stands up round the trunk had none of the bulbs' light and read as a black wedge.
    * crown: the shade of the crown on the floor under it, by rule from the tree: `least` is what it leaves of the
    * room's light by the trunk; it eases from `from` metres off the trunk out to `to` times the reach of the
    * lowest boughs (the drip line), where nothing of it is left. The bulbs' light is not shaded by it.
@@ -62,9 +68,10 @@ export const trimSettings = {
    */
   light: {
     share: 0.36,
+    lamps: 0.24,
     wrap: 0.25,
     shadeLeast: [0.35, 0.12] as readonly [number, number],
-    bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.75 },
+    bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.75, lean: { out: 1, from: 0.15, to: 0.55 } },
     crown: { least: 0.1, from: 0.2, to: 1.1 },
   },
   /**
@@ -91,8 +98,12 @@ export const trimSettings = {
   /**
    * The shade a gift lays on the cloth it stands on: dark close under its sides (`close` deep, gone `closeReach`
    * out) and soft further out (`far` deep, gone over `farReach` times the box's height).
+   * between: the shade a gift lays on the faces of the gifts beside it and under it, as S1e's boxes darken where
+   * they stand close: `deep` on a face turned full toward it (half of it on a face turned neither to nor from it),
+   * gone over `reach` times what of it stands over the place; `line` is how deep the close shade is where one
+   * gift stands on another.
    */
-  contact: { close: 0.55, closeReach: 0.012, far: 0.32, farReach: 0.9 },
+  contact: { close: 0.55, closeReach: 0.012, far: 0.45, farReach: 0.9, between: { deep: 0.6, reach: 0.5, line: 0.5 } },
   /**
    * The same shade on the room's floor, where a gift stands past the cloth's rim or on no cloth at all: a sheet
    * that darkens what lies under it. `lift` is how far over the floor it lies, `wide` how many reaches of the soft
@@ -189,17 +200,17 @@ export const trimSettings = {
       loop: [0.36, 0.44] as readonly [number, number],
       span: [0.05, 0.12] as readonly [number, number],
       turn: 0.35,
-      tall: 0.44,
-      rise: [0.04, 0.12] as readonly [number, number],
-      roll: [0.2, 0.36] as readonly [number, number],
+      tall: 0.6,
+      rise: [0.02, 0.06] as readonly [number, number],
+      roll: [0.2, 0.3] as readonly [number, number],
       lean: 0.22,
       tails: [0.9, 1.5] as readonly [number, number],
       tailsOff: [0.75, 1.25] as readonly [number, number],
-      under: 0.5,
+      under: 0.3,
       pinch: 0.3,
       full: 1.3,
       tailFull: 1,
-      upper: { size: [0.55, 0.75] as readonly [number, number], off: [0.5, 0.9] as readonly [number, number], rise: [0.16, 0.22] as readonly [number, number], lift: 0.08 },
+      upper: { size: [0.55, 0.75] as readonly [number, number], off: [0.5, 0.9] as readonly [number, number], rise: [0.1, 0.16] as readonly [number, number], lift: 0.08 },
       uneven: [0.72, 1] as readonly [number, number],
       bulge: 0.7,
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
@@ -311,10 +322,11 @@ export const trimSettings = {
      * turns from its floor's colour to its ceiling's; `coat` the lacquer's share of a lamp, given back uncoloured; `bulbs` its share of the tree's
      * bulbs; `edge` how much brighter it is seen along a face; `lines` how far a brushed line leans the face and
      * `linesIn` how many of them lie in one star's height; `sleeveDark` what the sleeve keeps of the brass.
-     * `share` and `far`: the star's own share of the fir's rig and of the far bulbs, kept apart from the floor's
-     * (`light.share`, `light.bulbs.share`), so that a fit of the cloth's light does not move the star.
+     * `share`, `far` and `shade`: the star's own share of the fir's rig and of the far bulbs, and what the fir's
+     * shade leaves it of the sky and of a lamp, kept apart from the floor's (`light.share`, `light.lamps`,
+     * `light.bulbs.share`, `light.shadeLeast`), so that a fit of the cloth's light does not move the star.
      */
-    metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120, share: 0.36, far: 0.5 },
+    metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120, share: 0.36, far: 0.5, shade: [0.35, 0.12] as readonly [number, number] },
     /**
      * The glow (row 106's fifth name), the star's own warm light. At share 1 a face turned to where the glow falls
      * from (`from`, in the room, so the lit faces move as the tree turns) gives back `faces` of the brass's own

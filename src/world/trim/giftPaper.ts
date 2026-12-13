@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
 import type { BoxShape } from './giftBox';
-import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
 import { trimSettings } from './trimSettings';
 
@@ -133,6 +133,8 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
+${CONTACT_GLSL}
+${BETWEEN_GLSL}
 in vec3 vWorld;
 in vec3 vNormal;
 in vec3 vSheet;
@@ -145,7 +147,7 @@ void main() {
   vec3 n = normalize(vNormal);
   vec3 view = normalize(cameraPosition - vWorld);
   float along = 1.0 - max(dot(n, view), 0.0);
-  vec3 light = trimRoom(vWorld, n) + trimBulbs(vWorld, n);
+  vec3 light = (trimRoom(vWorld, n) + trimBulbs(vWorld, n)) * giftShadeOn(vWorld, n);
   // A matte sheet under a warm light stays duller and greyer than the light's own colour would paint it.
   light = mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), uPaperAnswer.x);
   vec3 back = paperAt(vSheet, vWrap) * light * uPaperAnswer.y;
@@ -168,14 +170,17 @@ export function paperUniforms(colour: THREE.ColorRepresentation): Record<string,
   };
 }
 
-/** The material of the gifts' paper under a tree's light. A box drawn with it carries `sheet` and `paper`. */
-export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation): THREE.ShaderMaterial {
+/**
+ * The material of the gifts' paper under a tree's light. A box drawn with it carries `sheet` and `paper`. `shade`
+ * is the gifts as told to contactUniforms (./light.ts), whose shade falls on the paper; none when left out.
+ */
+export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'gift paper',
     glslVersion: THREE.GLSL3,
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: { ...light.uniforms, ...paperUniforms(colour), uPaperSheen: { value: trimSettings.gifts.paper.sheen },
+    uniforms: { ...light.uniforms, ...shade, ...paperUniforms(colour), uPaperSheen: { value: trimSettings.gifts.paper.sheen },
       uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
     },
   });

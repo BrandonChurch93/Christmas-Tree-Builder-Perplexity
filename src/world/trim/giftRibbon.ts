@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
-import { TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import { BETWEEN_GLSL, CONTACT_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
 import { trimSettings } from './trimSettings';
 
@@ -140,6 +140,8 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
+${CONTACT_GLSL}
+${BETWEEN_GLSL}
 in vec3 vWorld;
 in vec3 vNormal;
 in vec3 vThread;
@@ -158,8 +160,9 @@ void main() {
   float rim = smoothstep(0.8, 0.95, abs(vBand.x) / vBand.z);
   vec3 satin = uRibbon * (1.0 - uSatin.w * rim) * (1.0 - uRibbonLow.x * exp(-vBand.w / uRibbonLow.y));
   // Satin is thin: a face turned from the light still takes a share of what falls on its other side.
-  vec3 light = max(trimRoom(vWorld, n) + trimBulbs(vWorld, n), uRibbonLow.w * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n)));
-  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x) * uSatin.y;
+  float shade = giftShadeOn(vWorld, n);
+  vec3 light = max(trimRoom(vWorld, n) + trimBulbs(vWorld, n), uRibbonLow.w * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n))) * shade;
+  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x) * (uSatin.y * shade);
   colour = vec4(satin * light * uRibbonLow.z + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
 }`;
 
@@ -167,7 +170,7 @@ void main() {
  * The material of the gifts' ribbon under a tree's light. A band drawn with it carries `thread` and `band`. It is
  * drawn from both sides, since the bow's loops (./giftBow.ts) are seen from inside too.
  */
-export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentation): THREE.ShaderMaterial {
+export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): THREE.ShaderMaterial {
   const G = trimSettings.gifts;
   const c = new THREE.Color(colour);
   return new THREE.ShaderMaterial({
@@ -178,6 +181,7 @@ export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentati
     side: THREE.DoubleSide,
     uniforms: {
       ...light.uniforms,
+      ...shade,
       uRibbon: { value: new THREE.Vector3(c.r, c.g, c.b) },
       uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
       uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
