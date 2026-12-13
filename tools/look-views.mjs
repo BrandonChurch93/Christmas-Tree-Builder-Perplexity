@@ -91,7 +91,7 @@ async function firstBallCamera(look) {
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
     const { ballsOf, pickBall, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
     const { ornamentCentre } = await load('/src/world/ornaments/standin.ts');
-    const { firstBallChoices, levelCamera, nearestTwig } = await load('/src/world/study/firstBall.ts');
+    const { firstBallChoices, levelCamera, nearestTwig, inTheWay } = await load('/src/world/study/firstBall.ts');
     const tree = growTree(design.species, design.heightFt, config.seed);
     const h = tree.height;
     const twigs = on && design.species === 'fraser' ? drawnTwigs(tree) : tree.twigs;
@@ -113,6 +113,8 @@ async function firstBallCamera(look) {
   });
 }
 /** The most balls one picture of the hang points carries: the most ornaments a design may hold. */
+/** The lens of the seat view: how far beside the shoot it stands, how far over the frame's middle, its angle and opening. */
+const SEAT_LENS = { distance: 0.2, lift: -0.035, over: 0.012, fov: 24, aperture: 0.0008 };
 const HANG_MOST = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).catalogue.ornamentMax;
 
 /**
@@ -142,13 +144,13 @@ async function hangDesigns(look, views) {
   const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
   await withModules(async (load) => {
     const { setLook, lookSettings } = await load('/src/core/lookSettings.ts');
-    const { growTree, hangBeforeAt, hangPoint, reachAt } = await load('/src/world/tree/grow.ts');
+    const { growTree, hangBeforeAt, hangPoint, reachAt, TWIG_FLOATS, HANG_DROP } = await load('/src/world/tree/grow.ts');
     const { ballsOf, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
-    const { firstBallChoices, levelCamera, nearestTwig } = await load('/src/world/study/firstBall.ts');
+    const { firstBallChoices, levelCamera, nearestTwig, inTheWay } = await load('/src/world/study/firstBall.ts');
     const { aroundFor } = await load('/src/scenes/trees.ts');
     const { fitsAt, onWire } = await load('/src/scenes/placing.ts');
-    const { ORNAMENT_WIDTH } = await load('/src/world/ornaments/standin.ts');
+    const { ORNAMENT_WIDTH, ORNAMENT_HOOK } = await load('/src/world/ornaments/standin.ts');
     // With the real ornaments asked for (--look ...,ornaments) the ball copied is one in a finish that is drawn real
     // today, so that the view shows the glass with its cap and hook; without them it is the first red ball, as before.
     const { ornamentSettings } = await load('/src/world/ornaments/ornamentSettings.ts');
@@ -251,10 +253,65 @@ async function hangDesigns(look, views) {
         v.camera = levelCamera(tree, p, ball);
         console.log(`${v.id}: hang point ${ball.at} of ${free.length} marked free, at ${(p.y / tree.height).toFixed(2)} of the height, ${(Math.hypot(p.x, p.z) / reachAt(tree, p.y)).toFixed(2)} of the smooth outline out, ${(nearestTwig(twigs, p).gap * 1000).toFixed(0)} mm under its shoot; ${found.length} such places the rule of m1 could take; lens at ${v.camera.position.map((x) => x.toFixed(3)).join(',')} looking at ${v.camera.target.map((x) => x.toFixed(3)).join(',')}, ${v.camera.fov} degrees`);
       }
+      if (v.hang === 'seat') {
+        // The place hangs-near took on the list as it was before a seat stood back from its shoot's end, found
+        // again on the list as built: one ball there, and a lens beside the shoot so that the shoot's free end, the
+        // hook's curl over it and the ball's upper half stand in the frame. The room's lamps are full for this view.
+        const end = pick.end;
+        pick.end = 0;
+        const was = growTree('fraser', v.heightFt, config.seed);
+        pick.end = end;
+        const freeWas = [];
+        for (let at = 0; at < was.hangCount; at += 1) if (hangBeforeAt(was, at, pick.judge).shoots === 0) freeWas.push({ ...red, at, size: 'Medium' });
+        const first = firstBallChoices(was, drawnTwigs(was), freeWas)[0]?.o;
+        if (!first) throw new Error(`look:views: ${v.id} finds no hang point marked free on the list as it was`);
+        const q = hangPoint(was, first.at);
+        let at = 0;
+        let off = Infinity;
+        for (let i = 0; i < tree.hangCount; i += 1) {
+          const p = hangPoint(tree, i);
+          const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+          if (d < off) [at, off] = [i, d];
+        }
+        const p = hangPoint(tree, at);
+        const twigs = drawnTwigs(tree);
+        let shoot = 0;
+        let gap = Infinity;
+        let along = 0;
+        for (let o = 0; o < twigs.length; o += TWIG_FLOATS) {
+          const len = twigs[o + 6];
+          const r = [p.x - twigs[o], p.y + HANG_DROP - twigs[o + 1], p.z - twigs[o + 2]];
+          const t = Math.min(len, Math.max(0, r[0] * twigs[o + 3] + r[1] * twigs[o + 4] + r[2] * twigs[o + 5]));
+          const d = Math.hypot(r[0] - twigs[o + 3] * t, r[1] - twigs[o + 4] * t, r[2] - twigs[o + 5] * t);
+          if (d < gap - 1e-6 || (Math.abs(d - gap) <= 1e-6 && len - t > twigs[shoot + 6] - along)) [shoot, gap, along] = [o, d, t];
+        }
+        const dir = [twigs[shoot + 3], twigs[shoot + 4], twigs[shoot + 5]];
+        const tip = [0, 1, 2].map((k) => twigs[shoot + k] + dir[k] * twigs[shoot + 6]);
+        const top = p.y - ORNAMENT_HOOK;
+        // The middle of the frame: between the shoot and the ball's widest ring, a little toward the shoot's end.
+        const high = Math.max(tip[1], p.y + HANG_DROP) + SEAT_LENS.over;
+        const aim = [p.x + (tip[0] - p.x) * 0.5, (high + top - ORNAMENT_WIDTH.Medium / 2) / 2, p.z + (tip[2] - p.z) * 0.5];
+        // The lens stands level beside the shoot, on the side away from the trunk, where the least of the crown is in its way.
+        const flat = Math.hypot(dir[0], dir[2]) || 1;
+        const outward = Math.atan2(p.x, p.z);
+        let best = null;
+        for (const side of [1, -1]) {
+          for (const swing of [0, 15, -15, 30, -30, 45, -45]) {
+            const a = Math.atan2(dir[0] / flat, dir[2] / flat) + (side * Math.PI) / 2 + (swing * Math.PI) / 180;
+            const c = cam([aim[0] + Math.sin(a) * SEAT_LENS.distance, aim[1] + SEAT_LENS.lift, aim[2] + Math.cos(a) * SEAT_LENS.distance], aim, SEAT_LENS.fov, SEAT_LENS.aperture);
+            const score = inTheWay(twigs, c) + 0.002 * Math.abs(swing) - 0.05 * Math.cos(a - outward);
+            if (best === null || score < best.score) best = { c, score, swing, side };
+          }
+        }
+        v.camera = best.c;
+        v.lamps = 100;
+        ats = [at];
+        console.log(`${v.id}: hang point ${first.at} of the list as it was is hang point ${at} of the list as built, ${(off * 1000).toFixed(1)} mm from where it was; it hangs ${(gap * 1000).toFixed(1)} mm from its shoot's line, ${((twigs[shoot + 6] - along) * 1000).toFixed(1)} mm from the shoot's free end (the shoot is ${(twigs[shoot + 6] * 1000).toFixed(0)} mm long); the shoot's end stands ${((tip[1] - p.y - HANG_DROP) * 1000).toFixed(0)} mm over the seat; the lens stands ${SEAT_LENS.distance * 1000} mm beside the shoot (side ${best.side}), ${best.swing} degrees off square to it, ${(inTheWay(twigs, best.c) * 100).toFixed(0)} percent of its sight line near a shoot; the room's lamps full`);
+      }
       const thirds = [0, 0, 0];
       const low = lookSettings.fraser.limbForks.hangAbove;
       for (const at of ats) thirds[Math.min(2, Math.max(0, Math.floor((hangPoint(list, at).y / list.height - low) / ((1 - low) / 3))))] += 1;
-      v.design = { species: 'fraser', heightFt: v.heightFt, garland: null, gifts: 0, ornaments: ats.map((at) => ({ ...red, at, size: 'Medium' })) };
+      v.design = { species: 'fraser', heightFt: v.heightFt, garland: null, gifts: 0, ...(v.lamps === undefined ? {} : { lamps: v.lamps }), ornaments: ats.map((at) => ({ ...red, at, size: 'Medium' })) };
       v.hangs = list.hangCount;
       console.log(`${v.id}: ${list.hangCount} hang points at ${v.heightFt} ft, ${marked.length} marked free or at most ${most} (${marked.filter((m) => m.shoots === 0).length} free); passed over on the way to ${shown.length}: ${wired} in the way of the wire, ${crowded} touching a ball hung before; ${ats.length} balls${v.hang === 'today' ? ' evenly through the list as it was' : v.hang === 'near' ? '' : ', the freest that fit'}, by thirds of the crown ${thirds.join(' / ')}`);
     }
@@ -274,6 +331,7 @@ export const VIEWS = [
   { id: 'hangs-6-today', key: 'S1e', size: [1600, 893], hang: 'today', heightFt: 6, note: 'the 6 ft fir, the same count of Medium red balls evenly through the list as it was' },
   { id: 'hangs-75-today', key: 'S1e', size: [1600, 893], hang: 'today', heightFt: 7.5, note: 'the 7.5 ft fir, the same count of Medium red balls evenly through the list as it was' },
   { id: 'hangs-near', key: 'M1', size: [1600, 893], hang: 'near', heightFt: 7.5, note: 'one Medium red ball alone at a hang point marked free, the lens of m1 before it' },
+  { id: 'hangs-seat', key: 'M1', size: [1600, 893], hang: 'seat', heightFt: 7.5, note: 'one Medium red ball at the place hangs-near took before the seats stood back, the lens beside its shoot, the room lamps full' },
   { id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30), note: 'the whole Fraser fir' },
   { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.414, 0.736, 0.449], 0.3, 34, 0.003, 20, 48), note: 'the close branch' },
   { id: 'm1', key: 'M1', size: [1600, 893], find: 'ball', note: 'the first red glass ball on its twig' },
