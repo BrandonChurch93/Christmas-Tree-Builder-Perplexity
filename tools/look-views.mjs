@@ -16,6 +16,10 @@ const arg = (name, fallback) => {
 };
 
 const BARE = { lights: 0, ornaments: [], garland: null, gifts: 0 };
+// The film frames the bare and the lights only views take (cut/shots.json): the last frame of S02, the bare tree,
+// where the crane has settled on the hero framing; and a frame of S05, light colours, in its first beat (warm white).
+const BARE_FRAME = 239;
+const LIGHTS_FRAME = 425;
 const LIGHTS_ONLY = { ornaments: [], garland: null, gifts: 0 };
 const cam = (position, target, fov, aperture = 0) => ({
   position, target, fov, aperture,
@@ -61,8 +65,7 @@ const UNDER_LAMP = (() => {
   return `the study's own lamp ${colour} a metre off on the lens's side, 15 deg over the twig's level, as a panel half a metre square; sky ${sky}; gain 1`;
 })();
 
-// The close cameras (t1c, m2) aim at a twig and at a hang point of the real Fraser fir, grown with the switch on.
-// m1 and close find their place by what hangs there (firstBallCamera below), not by a number.
+// m1, m2 and close find their place by what hangs there (firstBallCamera below), not by a number.
 /**
  * The camera of m1: it finds the first red glass ball of the design the page shows, as the film finds its first
  * ornament (src/scenes/filmDriver.ts), but among the red glass balls it takes one whose hang point is under a drawn
@@ -70,6 +73,9 @@ const UNDER_LAMP = (() => {
  * first, then the one whose twig runs most nearly across the view. It frames as M1 does: level with the cap of the ball, the twig across the upper part of the
  * picture, the hook under it, and the upper half of the ball.
  */
+/** The lens of m2 before its ball: how far off the ball's middle, its field, its opening and its lift in degrees. */
+const M2_LENS = { distance: 0.24, fov: 30, aperture: 0.006, lift: 4 };
+
 async function firstBallCamera(look) {
   const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
   let design;
@@ -84,12 +90,18 @@ async function firstBallCamera(look) {
   }
   const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
   return withModules(async (load) => {
-    const { setLook } = await load('/src/core/lookSettings.ts');
-    const on = look === 'fraser';
-    setLook('fraser', on);
+    const { setLook, lookOn, lookFromAddress } = await load('/src/core/lookSettings.ts');
+    // The words the page was opened with are set here too, so that the tree grown here is the tree the page draws
+    // and a hang point's number names the same place in both. The design read from the page above already holds
+    // each ball where the page hangs it, moved off the strand's wire where the page moves it.
+    // The words are read by the page's own reader, so no word is read twice in two ways.
+    const off = () => { for (const part of ['fraser', 'room', 'lights']) setLook(part, false); };
+    off();
+    if (look && look !== 'off') lookFromAddress(`?look=${look}`);
+    const on = lookOn('fraser');
     const { growTree, hangPoint } = await load('/src/world/tree/grow.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
-    const { ballsOf, pickBall, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
+    const { ballsOf, pickBall, filmSubjects, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
     const { ornamentCentre } = await load('/src/world/ornaments/standin.ts');
     const { firstBallChoices, levelCamera, nearestTwig } = await load('/src/world/study/firstBall.ts');
     const tree = growTree(design.species, design.heightFt, config.seed);
@@ -102,35 +114,66 @@ async function firstBallCamera(look) {
     const under = firstBallChoices(tree, twigs, red);
     for (const x of under) console.log(`m1 could take hang point ${x.o.at}: ${x.o.size}, out ${x.out.toFixed(2)}, across ${x.across.toFixed(2)}, in the way ${x.blocked.toFixed(1)}`);
     const ball = under[0]?.o ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 });
-    if (!ball) { setLook('fraser', false); throw new Error('look:views: the design hangs no ball for m1 to find'); }
+    if (!ball) { off(); throw new Error('look:views: the design hangs no ball for m1 to find'); }
     const p = hangPoint(tree, ball.at);
     const centre = ornamentCentre(tree, { at: ball.at, family: 'glass', size: ball.size });
     const camera = level(p, ball);
     console.log(`m1: hang point ${ball.at}, a ${ball.size} ${ball.colour} ${ball.finish} ball at ${(p.y / h).toFixed(2)} of the height, its twig ${(under[0]?.across ?? 0).toFixed(2)} across the view (1 is square across), ${under.length} to choose from, lens at the cap's height ${camera.position[1].toFixed(3)} m aiming at ${camera.target[1].toFixed(3)} m`);
     const gap = twigGap(p);
-    setLook('fraser', false);
-    return { camera, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: gap, outShare: under[0]?.out ?? null, turn: under[0]?.turn ?? null, inTheWay: under[0]?.blocked ?? null, candidates: under.length, underTwig: under.length > 0, redBalls: red.length } };
+    // The ball of m2 is the ball of the film's own shot of it (S10): gold and mirror by choice, never the first
+    // ornament, and in a room with a fire the one that hangs most toward the fire, so that its face holds the
+    // firebox. The film's subjects name it and the level way its lens stands off it; the lens here stands that way
+    // at M2's distance, lifted a little.
+    const subjects = filmSubjects(design, config);
+    const middle = subjects.ball;
+    const gold = design.ornaments.find((o) => {
+      const c = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
+      return Math.hypot(c[0] - middle[0], c[1] - middle[1], c[2] - middle[2]) < 1e-6;
+    }) ?? null;
+    const l = (M2_LENS.lift * Math.PI) / 180;
+    const way = subjects.ballOut;
+    const stand = [middle[0] + way[0] * Math.cos(l) * M2_LENS.distance, middle[1] + Math.sin(l) * M2_LENS.distance, middle[2] + way[2] * Math.cos(l) * M2_LENS.distance];
+    const second = { camera: cam(stand, middle, M2_LENS.fov, M2_LENS.aperture), found: { at: gold?.at ?? null, design: gold?.design ?? null, colour: gold?.colour ?? null, finish: gold?.finish ?? null, size: gold?.size ?? null, centre: middle, lensWay: way } };
+    console.log(gold
+      ? `m2: the film's own ball of S10, hang point ${gold.at}, a ${gold.size} ${gold.colour} ${gold.design} ball in ${gold.finish} at ${(middle[1] / h).toFixed(2)} of the height; the lens ${M2_LENS.distance} m off its middle on the film's way, lifted ${M2_LENS.lift} degrees`
+      : `m2: the film names no gold mirror ball on this tree; the lens looks at the place its S10 looks at`);
+    off();
+    return { camera, second, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: gap, outShare: under[0]?.out ?? null, turn: under[0]?.turn ?? null, inTheWay: under[0]?.blocked ?? null, candidates: under.length, underTwig: under.length > 0, redBalls: red.length } };
   });
 }
 /** The fixed views: the approved picture each is set beside, the size of the picture, the design, and the camera. */
 export const VIEWS = [
   { id: 'hero', key: 'S1e', size: [1600, 893], note: 'the hero wide, the first view of the scene' },
-  { id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30), note: 'the whole Fraser fir' },
-  { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.414, 0.736, 0.449], 0.3, 34, 0.003, 20, 48), note: 'the close branch' },
+  // T1 and T1c are studio pictures, so the study's views stand first for their keys whatever the look words are
+  // (the first view a key has in this list is the one set beside its approved picture): the whole tree and the one
+  // spray, each under the study's own lamps and through its own lens.
+  { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: `6 ft Fraser fir, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'spray', key: 'T1c', size: [1600, 893], study: 'spray', note: 'one spray on a dark ground' },
+  // The same two keys with the room behind, at typed lenses. The walls test (tests/scene-loop-walls.test.ts) holds
+  // these two lines by their words, so they stand as they were.
+  { id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30), note: 'the whole Fraser fir in the room' },
+  { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.414, 0.736, 0.449], 0.3, 34, 0.003, 20, 48), note: 'a close branch of the tree in the room, at a typed place' },
   { id: 'm1', key: 'M1', size: [1600, 893], find: 'ball', note: 'the first red glass ball on its twig' },
   // A trial lens for m1, as M1 stands: the same place, distance and field, but 4 degrees over the twig it looks at, so the cap is seen a little from above.
   { id: 'm1-over', key: 'M1', size: [1600, 893], find: 'ball', over: 4, note: 'the first red glass ball, the lens 4 degrees over its twig (a trial lens; m1 itself stands at the cap\'s height)' },
-  { id: 'm2', key: 'M2', size: [1600, 893], camera: outside([0.228, 0.79, 0.327], 0.24, 30, 0.006, 10, 4), note: 'the room in a gold ball' },
-  { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only' },
-  { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room' },
+  { id: 'm2', key: 'M2', size: [1600, 893], find: 'gold', note: 'the room in the gold ball of the film\'s own shot of it (S10)' },
+  // The lens m2 had, at a typed place on the tree that finds no ball by rule. The walls test holds this line by its words.
+  { id: 'm2-typed', key: 'M2', size: [1600, 893], camera: outside([0.228, 0.79, 0.327], 0.24, 30, 0.006, 10, 4), note: 'a typed place on the tree, 0.24 m off (the lens m2 had)' },
+  // The lights only and the bare states as the cut shows them: film frames, through the shot's own camera. A still's
+  // design always names a topper and a base; the film before they come carries none. They stand first for their keys.
+  { id: 'lights-film', key: 'S1-lights', size: [1600, 893], frame: LIGHTS_FRAME, note: `lights only: film frame ${LIGHTS_FRAME}, in S05 (light colours) at its first colour, warm white` },
+  { id: 'bare-film', key: 'S1-bare', size: [1600, 893], frame: BARE_FRAME, note: `the bare tree in the room: film frame ${BARE_FRAME}, the last of S02 (the bare tree), settled on the hero framing` },
+  // The same two states as stills of the design, which carry its topper and base. room:views takes the bare design from here.
+  { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only, a still of the design (with its topper and base)' },
+  { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room, a still of the design (with its topper and base)' },
+  // The hero once more, beside the approved picture with the garland added: lights, balls and garland.
+  { id: 's1g', key: 'S1-G', size: [1600, 893], note: 'the hero wide with its lights, balls and garland' },
   { id: 'out', key: 'S1-out', size: [1600, 893], show: { lightsOut: true }, note: 'lights out' },
   // The study scene (src/world/study): a part alone on a dark ground, its camera and light fixed in that file.
-  { id: 'spray', key: 'T1c', size: [1600, 893], study: 'spray', note: 'one spray on a dark ground' },
   { id: 'far', key: 'T1c', size: [1600, 893], study: 'far', note: 'the same spray drawn as far shoots, under the same light' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([-0.035, -0.085, 0.095], [-0.065, 0.012, 0.0], 24, 0.002), note: 'a twig of the spray from below, as M1 sees its twig' },
   // The under study (src/world/study/under.ts): one twig as the tree draws its shoots, the lens a little under it, its own lamp.
   { id: 'under', key: 'M1', size: [1600, 893], study: 'under', asked: true, note: `one twig from a little under it, ${UNDER_LAMP}` },
-  { id: 'tree', key: 'T1', size: [896, 1200], study: 'tree', note: `6 ft Fraser fir, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The 6 ft tree on the study's paper from the height of the app's first view, at the study's own distance.
   { id: 'tree-first', key: 'T1', size: [896, 1200], study: 'tree', camera: cam([0, 1.03, 4.35], [0, 0.856, 0], 30), note: `6 ft from 103 cm over the floor at 4.35 m, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
@@ -377,6 +420,11 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
       return { ...c, position, focus: Math.hypot(position[0] - c.target[0], position[1] - c.target[1], position[2] - c.target[2]) };
     };
     for (const v of wanted) if (v.find) {
+      if (v.find === 'gold') {
+        v.camera = first.second.camera;
+        console.log(`m2 finds ${JSON.stringify(first.second.found)}`);
+        continue;
+      }
       v.camera = v.over ? over(camera, v.over) : camera;
       if (v.sharp) v.camera = { ...v.camera, aperture: 0 };
       if (v.over) console.log(`${v.id}: the twig stands at ${(found.hang[1] + found.twigGap).toFixed(3)} m, the cap at ${camera.position[1].toFixed(3)} m; lens at ${v.camera.position.map((x) => x.toFixed(3)).join(',')} looking at ${v.camera.target.map((x) => x.toFixed(3)).join(',')}`);
@@ -392,9 +440,15 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
       for (const v of wanted.filter((x) => (x.study ?? '') === study)) {
         const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
         const started = Date.now();
-        const result = await cap.page.evaluate(({ v, size, tier }) => {
+        const result = await cap.page.evaluate(async ({ v, size, tier }) => {
           const api = window.__CTB;
           api.setFormat(size);
+          // A view may be a frame of the film: what the film shows at that frame, through its shot's own camera.
+          if (v.frame !== undefined) {
+            api.setDiagnostic('final');
+            const drawn = await api.frame(v.frame, tier);
+            return { ...drawn, moment: api.moment() };
+          }
           // A view may ask for the scene's own light, before the finish: no tone curve, no vignette, no grain.
           api.setDiagnostic(v.scene ? 'scene' : 'final');
           if (!v.study) {
@@ -404,6 +458,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
           }
           return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
         }, { v, size, tier });
+        if (result.moment) console.log(`${v.id}: film frame ${v.frame} shows ${result.moment.tree}, ${result.moment.strands.length} strands, ${result.moment.ornaments.length} ornaments, garland ${result.moment.garland}, topper ${result.moment.topper}, base ${result.moment.base}`);
         const file = join(dir, `${v.id}.png`);
         await savePng(cap.page, file);
         const seconds = (Date.now() - started) / 1000;
