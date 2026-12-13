@@ -38,6 +38,7 @@ import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea,
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
+import { watchPictures } from './tiles';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
@@ -212,6 +213,8 @@ export function mountUi(host: UiHost): Ui {
   const panel = $('#panel');
   const rail = $('#rail');
   const content = $('#content');
+  // The pictures of the real ornaments on the tiles (src/ui/tiles.ts): seen once their files stand whole.
+  const pictures = watchPictures(content);
   const marker = $('#marker');
   const toast = $('#toast');
   const ask = $('#ask');
@@ -475,6 +478,7 @@ export function mountUi(host: UiHost): Ui {
     const chosen = (el: HTMLElement): string => el.querySelector<HTMLElement>('.tile.on')?.dataset.v ?? '';
     const rows = same ? $$('*', content).filter((el) => el.scrollLeft > 0).map((el) => ({ row: rowOf(el), left: el.scrollLeft, on: chosen(el) })) : [];
     content.innerHTML = html;
+    pictures.drawn();
     drawn = html;
     drawnStep = s.step;
     fit();
@@ -1716,6 +1720,7 @@ export function mountUi(host: UiHost): Ui {
       window.clearTimeout(goneTimer);
       for (const t of capTimers) window.clearTimeout(t);
       stop();
+      pictures.stop();
       app.removeEventListener('click', onClick);
       app.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusin', onAnyFocus);

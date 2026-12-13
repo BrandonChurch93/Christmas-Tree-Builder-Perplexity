@@ -102,6 +102,11 @@ svg{display:block}
 .tile{position:relative;display:block;text-align:center;min-width:0}
 .tile .ph{position:relative;display:block;aspect-ratio:1;border-radius:.5rem;overflow:hidden;background:#1A1612}
 .tile .ph img{width:100%;height:100%;object-fit:cover}
+/* A picture of the real ornament over the drawn shape of a tile or a finish swatch (src/ui/tiles.ts). It is not seen
+   until its file stands whole (.in); the drawn shape under it is hidden only then. */
+img.pic{position:absolute;inset:0;opacity:0}
+img.pic.in{opacity:1}
+img.pic.in~svg,img.pic.in~.art{visibility:hidden}
 .tile .ph::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:box-shadow .16s ease}
 @media (hover:hover){.tile:hover .ph::after{box-shadow:inset 0 0 0 1px rgba(240,206,147,.55)}}
 .tile.on .ph::after{box-shadow:inset 0 0 0 2px var(--gold)}
