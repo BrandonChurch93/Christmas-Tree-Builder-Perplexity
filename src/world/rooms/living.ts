@@ -128,7 +128,7 @@ uniform vec3 uCandleCol;
 uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
-uniform float uBaked, uSheetSide, uRake, uLampRake, uStoneBump;
+uniform float uBaked, uSheetSide, uRake, uLampRake, uStoneLamps, uStoneBump;
 // The measured material of the breast's stones: its colour, and its normal (red, green) and roughness (blue).
 // uStoneOn is 1 once both have come. uStoneLook: how much of its light and dark, of its hue, of its normal, and of
 // its roughness a stone takes. uStoneMean: the colour's mean and, last, the roughness's.
@@ -658,6 +658,8 @@ void main() {
     // why). The tree's gleam on it is drawn by rule and takes the tree's one share beside lamps, whatever the
     // place's number.
     if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }
+    // Of the lamps' baked light the same stone and its mortar keep one share at every setting (the settings say why).
+    if (piece >= 5 && piece <= 7) lampsTaken *= uStoneLamps;
     // The hearth stone's front and ends keep a share of their own of the tree's baked light beside lamps.
     if (slabFace) tT *= uSlabKeeps;
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
@@ -1331,6 +1333,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
     uLampRake: { value: set.baked.lampRake },
+    uStoneLamps: { value: set.baked.stoneLamps },
     uStoneBump: { value: set.stone.fine },
     uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneMaps.on, uStoneAcross: { value: set.stone.map.across },
     uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
