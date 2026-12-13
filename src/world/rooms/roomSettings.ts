@@ -410,6 +410,9 @@ export const roomSettings = {
       ceiling: { tree: 1, pivot: 0.31, power: 0.25, window: 0.3 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
+      /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how
+       * far it lies as the wall does, as before). */
+      lampRake: 1,
       /** The fire's baked light keeps its strength to the first distance from the fire (metres), fades to the second, and keeps this share beyond. */
       fireReach: [1.0, 2.4, 0.12] as [number, number, number],
       /** The colour of the fire's baked light; none takes the fire layer's own colour at full red. */

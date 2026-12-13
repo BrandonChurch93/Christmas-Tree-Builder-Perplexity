@@ -128,7 +128,7 @@ uniform vec3 uCandleCol;
 uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
-uniform float uBaked, uSheetSide, uRake, uStoneBump;
+uniform float uBaked, uSheetSide, uRake, uLampRake, uStoneBump;
 // The measured material of the breast's stones: its colour, and its normal (red, green) and roughness (blue).
 // uStoneOn is 1 once both have come. uStoneLook: how much of its light and dark, of its hue, of its normal, and of
 // its roughness a stone takes. uStoneMean: the colour's mean and, last, the roughness's.
@@ -621,6 +621,20 @@ void main() {
     float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
+    // The lamps' light on the chimney's stones by a face's own turn too, as the fire's and the tree's: each lamp
+    // by its share of the light at the place. A front that lies as the wall does takes the sheet's light as it is.
+    float lampsRake = soft;
+    if (piece >= 5 && piece <= 7 && uLampRake > 0.0) {
+      float sum = 0.0, got = 0.0;
+      for (int i = 0; i < 2; i++) {
+        vec3 d = uLampAt[i] - p;
+        vec3 l = normalize(d);
+        float w = max(dot(face, l), 0.0) * (uLampCol[i].r + uLampCol[i].g + uLampCol[i].b) / dot(d, d);
+        sum += w;
+        got += w * clamp((dot(n, l) * 0.85 + 0.15) / max(dot(face, l) * 0.85 + 0.15, 0.25), 0.0, 2.5);
+      }
+      if (sum > 0.0) lampsRake = mix(soft, got / sum, uLampRake);
+    }
     // The hearth stone's front and its two ends: what lies past the slab's box (uSlab: its two ends and its front)
     // and does not look up. No point of them sees the flame past the top's own edge, so the fire's layer has share
     // 0 there, whichever way a stone's shoulder turns. The sheet holds the lamps' light for the top, which looks
@@ -629,7 +643,7 @@ void main() {
     bool slabFace = piece == 8 && normalize(vN).y < 0.99 && (p.z > uSlab.z + 0.0005 || p.x < uSlab.x - 0.0005 || p.x > uSlab.y + 0.0005);
     if (slabFace) eF = vec3(0.0);
     vec3 ll = normalize(uLampAt[0] - p);
-    float lampsTaken = slabFace ? uSlabFace * clamp((dot(n, ll) * 0.85 + 0.15) / max(ll.y * 0.85 + 0.15, 0.25), 0.0, 2.5) : soft;
+    float lampsTaken = slabFace ? uSlabFace * clamp((dot(n, ll) * 0.85 + 0.15) / max(ll.y * 0.85 + 0.15, 0.25), 0.0, 2.5) : lampsRake;
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
     vec3 tT = eT * eT, tW = eW * eW;
@@ -1316,6 +1330,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
+    uLampRake: { value: set.baked.lampRake },
     uStoneBump: { value: set.stone.fine },
     uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneMaps.on, uStoneAcross: { value: set.stone.map.across },
     uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
