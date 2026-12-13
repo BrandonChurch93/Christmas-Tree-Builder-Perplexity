@@ -42,6 +42,9 @@
 // --frames 8                            reads so many frames at rest in this sitting, for a level whose sixteen do
 //                                       not fit one sitting; the next sitting adds the rest. The level is not judged
 //                                       until all sixteen are read.
+// --sitting 150                         the seconds one sitting may take from its start. A level that has not read
+//                                       its frames by then keeps the frames it has and ends, and the next sitting
+//                                       adds the rest, so no sitting is lost to the lock's limit.
 //
 // Exit 0: all nine inside. 1: one or more outside. 2: one or more could not be measured.
 // Record: out/work/measure-budget.json.
@@ -67,6 +70,10 @@ const PLAIN_FRAMES = 3;
 const SEARCH_FRAMES = 2;
 /** The longest one reading waits for its frames, in milliseconds. */
 const WAIT_MS = Number(process.env.CTB_BUDGET_WAIT_MS) || 150000;
+/** The seconds a sitting may take from its start, when --sitting does not say, and what is left at its end for the page's last words. */
+const SITTING_SECONDS = 150;
+const CLOSE_MS = 6000;
+const STARTED = Date.now();
 
 const HOW =
   'A frame is one turn of the page\'s loop. Triangles and draw calls are the renderer\'s own count (three.js renderer.info.render), summed over every pass of the turn: ' +
@@ -206,24 +213,30 @@ async function findCandidates(look) {
 
 /**
  * Waits in the page until `take` more frames are closed after `skip`, and until `seconds` have passed, and hands back
- * every frame closed after the skipped ones, with the whole report.
+ * every frame closed after the skipped ones, with the whole report. After `untilMs` it waits no longer and hands back
+ * the frames it has, which may be none. `marks` says when each frame closed, so a slow first frame after a change is
+ * told apart from the frames at rest.
  */
-function framesAtRest(page, skip, take, seconds) {
+function framesAtRest(page, skip, take, seconds, untilMs = WAIT_MS) {
   const read = page.evaluate(
-    ({ skip, take, seconds }) =>
+    ({ skip, take, seconds, untilMs }) =>
       new Promise((done) => {
         const b = window.__CTB_BUDGET;
         const from = b.report().frameCount;
         const t0 = performance.now();
+        // When each frame was first seen closed, in milliseconds from the start of the wait, the skipped ones too.
+        const marks = [];
         const tick = () => {
           const r = b.report();
+          while (marks.length < r.frameCount - from) marks.push(Math.round(performance.now() - t0));
           const got = r.frameCount - from - skip;
-          if (got >= take && performance.now() - t0 >= seconds * 1000) done({ rest: r.frames.slice(-Math.min(got, r.frames.length)), seconds: (performance.now() - t0) / 1000, report: r });
+          const full = got >= take && performance.now() - t0 >= seconds * 1000;
+          if (full || performance.now() - t0 >= untilMs) done({ rest: got > 0 ? r.frames.slice(-Math.min(got, r.frames.length)) : [], seconds: (performance.now() - t0) / 1000, report: r, cut: !full, marks });
           else setTimeout(tick, 50);
         };
         tick();
       }),
-    { skip, take, seconds },
+    { skip, take, seconds, untilMs: Math.max(0, untilMs) },
   );
   let timer;
   const late = new Promise((_, no) => {
@@ -258,6 +271,33 @@ const loaderGone = (page) => page.waitForFunction(() => !document.getElementById
 const NO_WORD = 'the built page does not answer the word budget in its address; build it from this tree first';
 
 /**
+ * Opens the live page with the kit's own opener (tools/lib/browser.mjs), waiting WAIT_MS for the page's load in place
+ * of the browser's own 30 s. With the real fir and room the load comes at 18.2 s at low as this machine draws it and
+ * at 36.2 s as a card holds it (MEASURED on this machine, Dec 12, 2026), so the 30 s cut a level short. The opener is
+ * not this tool's file: for the length of the call each new page is given the longer wait, and nothing else of the
+ * opener moves (its flags, its count of resizes, its list of errors).
+ */
+async function openLive(browser, options) {
+  const { chromium } = await import('playwright');
+  const launch = chromium.launch;
+  chromium.launch = async function patient(...args) {
+    const made = await launch.apply(this, args);
+    const newPage = made.newPage.bind(made);
+    made.newPage = async (...page) => {
+      const p = await newPage(...page);
+      p.setDefaultNavigationTimeout(WAIT_MS);
+      return p;
+    };
+    return made;
+  };
+  try {
+    return await browser.openCapture(options);
+  } finally {
+    delete chromium.launch;
+  }
+}
+
+/**
  * The search: the candidates drawn one after another on one page at the high level. Each row is written to the
  * record as it is read, so a sitting that ends early is taken up by the next where it stopped.
  */
@@ -267,7 +307,7 @@ async function search(browser, record, found, lookWord, save) {
   if (!record.search || record.search.heaviest) record.search = { where, rows: [], ms: 0, sittings: 0 };
   const s = record.search;
   s.sittings += 1;
-  const cap = await browser.openCapture({ query: `level=high&budget${lookWord}`, viewport: WINDOW, mode: 'live', ratio: 1 });
+  const cap = await openLive(browser, { query: `level=high&budget${lookWord}`, viewport: WINDOW, mode: 'live', ratio: 1 });
   try {
     if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error(NO_WORD);
     await loaderGone(cap.page);
@@ -293,29 +333,38 @@ async function search(browser, record, found, lookWord, save) {
 }
 
 /**
- * One level: the page opened with the level's word and at the level's pixel ratio, then given the heaviest design by
- * the page's own setDesign. `card` opens it with budget=card, as a machine with a graphics card holds it. `frames` is
+ * One level: the page opened with the level's word, at the level's pixel ratio, on the heaviest design by its link
+ * (or given it by the page's own setDesign where the link did not take). `card` opens it with budget=card, as a machine with a graphics card holds it. `frames` is
  * how many frames at rest this sitting reads; a level whose frames were begun in an earlier sitting is added to.
+ * A sitting whose time runs out keeps the frames it has, which may be none.
  */
-async function readLevel(browser, level, levels, design, lookWord, card, frames, before) {
+async function readLevel(browser, level, levels, design, lookWord, card, frames, before, sittingMs) {
   const t0 = Date.now();
   const ratio = levels[level].pixelRatioMax;
-  const cap = await browser.openCapture({ query: `level=${level}&budget${card ? '=card' : ''}${lookWord}`, viewport: WINDOW, mode: 'live', ratio });
+  // The page opens on the heaviest design by its link, so the scene is built once and not twice (with the real fir
+  // the second build alone took 47.6 s at low, MEASURED Dec 12, 2026). A page that does not hold the design after its
+  // loader is given it by the page's own setDesign.
+  const cap = await openLive(browser, { query: `level=${level}&budget${card ? '=card' : ''}${lookWord}${design.hash ?? ''}`, viewport: WINDOW, mode: 'live', ratio });
   try {
     if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error(NO_WORD);
     await loaderGone(cap.page);
     const opened = Date.now() - t0;
-    await cap.page.evaluate((d) => window.__CTB.setDesign(d), design.design);
+    const holds = (c) => c?.ornaments === design.ornaments && c?.species === design.species && c?.heightFt === design.heightFt;
+    const byLink = holds((await pageInfo(cap.page)).counts);
+    if (!byLink) await cap.page.evaluate((d) => window.__CTB.setDesign(d), design.design);
     const dressed = Date.now() - t0 - opened;
     const seconds = card ? REST_SECONDS : 0;
-    const { rest, seconds: took, report } = await framesAtRest(cap.page, SKIP_FRAMES, frames, seconds);
+    // The sitting's own clock: what is left of it, less the time the page's last words take, is all the frames may wait.
+    const read = await framesAtRest(cap.page, SKIP_FRAMES, frames, seconds, Math.min(WAIT_MS - 1000, sittingMs - (Date.now() - STARTED) - CLOSE_MS));
+    const { seconds: took, report } = read;
+    const rest = read.rest.slice(0, frames);
     const info = await pageInfo(cap.page);
     const held = report.held;
     const all = [...(before?.rest ?? []), ...rest];
     return {
       at: new Date().toISOString(),
       ms: (before?.ms ?? 0) + Date.now() - t0,
-      sittings: [...(before?.sittings ?? []), { ms: Date.now() - t0, openedMs: opened, dressedMs: dressed, frames: rest.length, seconds: Math.round(took * 100) / 100 }],
+      sittings: [...(before?.sittings ?? []), { ms: Date.now() - t0, openedMs: opened, dressedMs: dressed, frames: rest.length, seconds: Math.round(took * 100) / 100, byLink, skipped: SKIP_FRAMES, closedAtMs: read.marks ?? [] }],
       card,
       asked: level,
       pageLevel: info.level,
@@ -328,7 +377,7 @@ async function readLevel(browser, level, levels, design, lookWord, card, frames,
       software: info.software,
       smoothOne: info.smoothOne,
       design: design.name,
-      designHeld: info.counts?.ornaments === design.ornaments && info.counts?.species === design.species && info.counts?.heightFt === design.heightFt && (before?.designHeld ?? true),
+      designHeld: holds(info.counts) && (before?.designHeld ?? true),
       counts: info.counts,
       standins: info.standins,
       lookSwitch: info.lookSwitch,
@@ -375,11 +424,11 @@ const mb = (bytes) => (bytes / 1048576).toFixed(2);
 /** One reading as a line of text. */
 function levelText(l, r) {
   const big = (r.held?.largest ?? []).slice(0, 4).map((t) => `${t.kind} ${t.width} by ${t.height}${t.layers > 1 ? ` by ${t.layers}` : ''} ${t.format}${t.kind === 'buffer' && t.levels > 1 ? ` of ${t.levels} samples` : ''} ${mb(t.bytes)} MB`);
-  const sat = r.sittings.map((s) => `${s.ms} ms (page up in ${s.openedMs}, design set in ${s.dressedMs}, ${s.frames} frames over ${s.seconds} s)`).join(', then ');
+  const sat = r.sittings.map((s) => `${s.ms} ms (page up in ${s.openedMs}, ${s.byLink ? 'the design by its link' : `design set in ${s.dressedMs}`}, ${s.frames} frames over ${s.seconds} s${s.closedAtMs?.length ? `, the frames closing at ${s.closedAtMs.map((m) => (m / 1000).toFixed(1)).join(', ')} s of that, the first ${s.skipped} not read` : ''})`).join(', then ');
   return (
     `${l}${r.card ? ', as a card holds it' : ', as this machine draws it'}: the page says ${r.pageLevel}${r.levelHeld ? '' : ` WHERE ${l} WAS ASKED`}, pixel ratio ${r.pixelRatio}, picture ${r.picture?.width} by ${r.picture?.height}, ` +
     `the scene's ask of detail ${r.detail === null ? 'not said' : r.detail.toFixed(3)} and the tree told ${r.treeDetail === null ? 'nothing' : r.treeDetail.toFixed(3)}; design ${r.design}${r.designHeld ? '' : ' NOT AS ASKED'}; ` +
-    `${r.rest.length} of ${r.framesWanted} frames at rest${r.rest.length < r.framesWanted ? ' (NOT ALL READ YET)' : ''}: the heaviest ${n0(r.judged.triangles)} triangles, ${r.judged.drawCalls} draw calls, ${r.judged.passes} passes; the lightest ${n0(r.lightest.triangles)} triangles, ${r.lightest.drawCalls} draw calls, ${r.lightest.passes} passes; ` +
+    `${r.rest.length} of ${r.framesWanted} frames at rest${r.rest.length < r.framesWanted ? ' (NOT ALL READ YET)' : ''}: ${r.judged ? `the heaviest ${n0(r.judged.triangles)} triangles, ${r.judged.drawCalls} draw calls, ${r.judged.passes} passes; the lightest ${n0(r.lightest.triangles)} triangles, ${r.lightest.drawCalls} draw calls, ${r.lightest.passes} passes` : 'no frame read yet'}; ` +
     `the heaviest frame since load ${n0(r.heaviestSinceLoad.triangles)} triangles, ${r.heaviestSinceLoad.drawCalls} draw calls, ${r.heaviestSinceLoad.passes} passes (not judged); ` +
     `held ${r.held ? `${r.held.megabytes.toFixed(2)} MB in ${r.held.textures} textures (${mb(r.held.textureBytes)} MB) and ${r.held.buffers} render ${r.held.buffers === 1 ? 'buffer' : 'buffers'} (${mb(r.held.bufferBytes)} MB), the most samples ${r.held.samplesMost}` : 'not read'}; the largest: ${big.join('; ') || 'none'}` +
     `${r.held?.unknownFormats?.length ? `; formats not in the list, taken as 4 bytes a pixel: ${r.held.unknownFormats.join(', ')}` : ''}; smoothOne ${r.smoothOne}; ${r.graphics}${r.software ? ' (software)' : ''}; read in ${sat}`
@@ -407,6 +456,7 @@ export async function runBudget(args) {
   }
   const parts = askedParts.length ? PARTS.filter((p) => askedParts.includes(p)) : PARTS;
   const framesAsked = Number(words(args, '--frames')[0]);
+  const sittingMs = (Number(words(args, '--sitting')[0]) || SITTING_SECONDS) * 1000;
   mkdirSync(join(root, 'out', 'work'), { recursive: true });
 
   const browser = await import('./lib/browser.mjs');
@@ -467,7 +517,7 @@ export async function runBudget(args) {
         const before = book[level] && book[level].rest.length < wanted ? book[level] : null;
         const left = wanted - (before?.rest.length ?? 0);
         const frames = Number.isFinite(framesAsked) && framesAsked > 0 ? Math.min(left, Math.floor(framesAsked)) : left;
-        book[level] = await readLevel(browser, level, levels, design, lookWord, card, frames, before);
+        book[level] = await readLevel(browser, level, levels, design, lookWord, card, frames, before, sittingMs);
       }
     } catch (err) {
       failed.push(`${part}: ${String(err?.message ?? err).split('\n')[0]}`);
