@@ -255,6 +255,8 @@ export const copy = {
       /** While a shot plays on the page: "Playing S05, frame 431 of 420 to 539". */
       shotNow: (code: string, frame: number, from: number, to: number): string => `Playing ${code}, frame ${frame} of ${from} to ${to}`,
       shotEnd: 'Back to my tree',
+      /** A review control (row 94): the switch that loads the page with the real units in place of the stand-ins. */
+      realUnits: 'Real units',
     },
     /** The probe page (?mode=probe, src/app/probe.ts): it times the tree on a device and shows the result as text. */
     probe: {

@@ -151,6 +151,8 @@ export interface BallStats {
   out: number;
   /** The ball that holds its own picture, or -1. */
   own: number;
+  /** The width in pixels of a face of the own picture in the frame drawn last. */
+  ownFaces: number;
   /** Pictures made whole since the build: the shared one and the own one. */
   taken: [number, number];
   /** Draws and triangles of the picture made whole last, each kind, all six faces, and the most draws one face took. */
@@ -181,6 +183,13 @@ export interface RealBalls {
   setWhole(on: boolean): void;
   /** The quality level the live app draws at (config levels: high, medium, low). */
   setQuality(level: string): void;
+  /**
+   * The width in pixels of a face of the own picture in the frames drawn whole from now on; null is the settings'
+   * own (`picture.ownSize`). The film asks a wider one for a shot whose lens stands close before one ball, where a
+   * square of the settings' picture would read in the frame. The live app's frames keep the settings' size whatever
+   * was asked, so the page's balls cost what they cost.
+   */
+  setOwnFaces(faces: number | null): void;
   /** The bulbs that are drawn, as the scene draws them: where each is and the light it is drawn with are read from the meshes. */
   setBulbs(meshes: readonly THREE.InstancedMesh[]): void;
   setSpace(space: RoomSpace): void;
@@ -188,6 +197,19 @@ export interface RealBalls {
   stale(): void;
   stats: BallStats;
   dispose(): void;
+}
+
+/** The width of a face of the own picture: what was asked for a frame drawn whole, the settings' own for every other. */
+export function ownFacesFor(whole: boolean, asked: number | null): number {
+  const own = ornamentSettings.picture.ownSize;
+  return whole && asked !== null && Number.isInteger(asked) && asked > own ? asked : own;
+}
+
+/** What one picture of the room takes on the card, in bytes: six faces of four half floats a pixel, with their smaller copies. */
+export function pictureBytes(faces: number): number {
+  let pixels = 0;
+  for (let s = faces; s >= 1; s = Math.floor(s / 2)) pixels += s * s;
+  return pixels * 6 * 4 * 2;
 }
 
 /** How many times a picture of this width halves down to one pixel. */
@@ -238,7 +260,8 @@ void main() {
   vNormal = mat3(modelMatrix) * turned;
   vField = mat < 0.5 ? position + cp * (c.x / a.w) : cp;
   vLacquer = b.rgb;
-  vWhat = vec3(mat, c.w, b.w);
+  // The sheet of a plain cup is told apart from the crown's (1.25 for 1): it alone wears M1's scratches and scuff.
+  vWhat = vec3(mat > 0.5 && mat < 1.5 ? mat + 0.25 * plain : mat, c.w, b.w);
   vLocal = local;
   vId = float(id);
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -302,7 +325,12 @@ uniform vec3 uRim;
 uniform vec3 uBrass;
 uniform vec4 uBrassIs;
 uniform vec4 uDull;
+uniform vec4 uScratch;
+uniform vec4 uScratchIs;
+uniform vec4 uScuff;
+uniform vec4 uScuffIs;
 uniform vec4 uSteel;
+uniform vec3 uSteelIs;
 uniform sampler2D tLights;
 uniform vec3 uLights;
 varying vec3 vWorld;
@@ -427,6 +455,71 @@ vec3 bulbs(vec3 way) {
   return sum * uLights.y;
 }
 
+// The fine scratches on the side of a plain cup, as M1's has them: a few sheaves of straight hairlines, each sheaf
+// at its own place round the cup and at its own slant, each line of its own length. at: the place on the side
+// (the turn round the cup in radians, the height in cap radii). wide: the width a line is drawn with. x: how
+// strongly a line shows there; y: under a half the sheaf is dark, over it bright.
+vec2 scratches(vec2 at, float wide, float seed) {
+  float n = uScratch.x;
+  float cell = floor((at.x / 6.2831853 + 0.5) * n);
+  vec2 best = vec2(0.0);
+  for (int k = -1; k <= 1; k += 1) {
+    float c = mod(cell + float(k), n);
+    vec3 h = vec3(hash3(vec3(c, seed, 1.3)), hash3(vec3(c, seed, 4.1)), hash3(vec3(c, seed, 7.7)));
+    float mid = ((c + 0.2 + 0.6 * h.x) / n - 0.5) * 6.2831853;
+    float da = at.x - mid;
+    da -= 6.2831853 * floor(da / 6.2831853 + 0.5);
+    vec2 q = vec2(da, at.y - mix(uScratchIs.x, uScratchIs.y, 0.2 + 0.6 * h.y));
+    float slant = (0.3 + 0.9 * h.z) * (h.x > 0.5 ? 1.0 : -1.0);
+    vec2 along = vec2(cos(slant), sin(slant));
+    float u = dot(q, along);
+    float v = dot(q, vec2(-along.y, along.x));
+    float line = floor(v / uScratch.y + 0.5);
+    float lot = hash3(vec3(c * 17.0 + line, seed, 2.2));
+    float lines = 1.0 + floor(uScratch.w * hash3(vec3(c, seed, 9.9)));
+    float reach = mix(uScratchIs.z, uScratchIs.w, lot);
+    float s = step(abs(line), lines) * step(lot, 0.8)
+      * (1.0 - smoothstep(wide * 0.5, wide, abs(v - line * uScratch.y)))
+      * (1.0 - smoothstep(reach * 0.7, reach, abs(u - (lot - 0.5) * reach)));
+    if (s > best.x) best = vec2(s, hash3(vec3(c, seed, 5.5)));
+  }
+  return best;
+}
+
+// The scuffed patch of a plain cup, as M1 shows it: no stain but a knot of fine dark hairlines, most of them
+// running up the cup, a few across them at a slant. p: the place from the patch's middle (the turn round the cup
+// and the height, both in cap radii). wide: the width a line is drawn with. 1 on a line, 0 off it.
+float scuffLines(vec2 p, float wide, float seed) {
+  vec2 size = uScuff.xy;
+  float most = 0.0;
+  float pitch = 2.0 * size.x / uScuffIs.x;
+  float cell = floor(p.x / pitch);
+  for (int k = -1; k <= 1; k += 1) {
+    float c = cell + float(k);
+    if (abs((c + 0.5) * pitch) > size.x) continue;
+    vec3 h = vec3(hash3(vec3(c, seed, 11.3)), hash3(vec3(c, seed, 14.1)), hash3(vec3(c, seed, 17.7)));
+    float lean = (h.y - 0.5) * uScuffIs.w;
+    float reach = size.y * mix(0.2, 0.9, h.z * h.z);
+    vec2 q = p - vec2((c + 0.15 + 0.7 * h.x) * pitch, (hash3(vec3(c, seed, 19.9)) - 0.5) * 2.0 * (size.y - reach));
+    vec2 along = vec2(sin(lean), cos(lean));
+    float s = (1.0 - smoothstep(wide * 0.5, wide, abs(dot(q, vec2(along.y, -along.x)))))
+      * (1.0 - smoothstep(reach * 0.75, reach, abs(dot(q, along))));
+    most = max(most, s * (0.45 + 0.55 * hash3(vec3(c, seed, 23.1))));
+  }
+  for (int i = 0; i < 6; i += 1) {
+    if (float(i) >= uScuffIs.y) break;
+    vec3 h = vec3(hash3(vec3(float(i), seed, 31.3)), hash3(vec3(float(i), seed, 34.1)), hash3(vec3(float(i), seed, 37.7)));
+    float slant = (0.45 + 0.6 * h.z) * (h.x > 0.5 ? 1.0 : -1.0);
+    float reach = size.x * mix(0.35, 0.95, hash3(vec3(float(i), seed, 39.9)));
+    vec2 q = p - (vec2(h.x, h.y) - 0.5) * size * 1.3;
+    vec2 along = vec2(cos(slant), sin(slant));
+    float s = (1.0 - smoothstep(wide * 0.5, wide, abs(dot(q, vec2(-along.y, along.x)))))
+      * (1.0 - smoothstep(reach * 0.6, reach, abs(dot(q, along))));
+    most = max(most, s);
+  }
+  return most;
+}
+
 void main() {
   vec3 eye = normalize(cameraPosition - vWorld);
   vec3 n = normalize(vNormal);
@@ -476,14 +569,36 @@ void main() {
       n = normalize(n + vec3(0.0, uBrassIs.w * mark, 0.0));
     }
     float facing = max(dot(n, eye), 0.0);
-    float face = pow(1.0 - facing, 5.0);
+    // A wire is thinner than a few pixels: its edge, where the glancing light would be a whole bulb, is held back,
+    // or the wire glitters in single pixels.
+    float face = pow(1.0 - (sheet ? facing : max(facing, uSteelIs.z)), 5.0);
     vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);
     if (sheet) {
       float worn = smoothstep(0.35, 0.75, cloud(vField * uDull.z + vWhat.y));
       light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * (1.0 - uDull.y * worn);
       face *= 1.0 - uDull.x;
+    } else if (steel) {
+      light = mix(light, room(vWorld, n, uLods - 1.0) * uSteelIs.y, uSteelIs.x);
+      face *= 1.0 - uSteelIs.x;
     }
     col = light * mix(steel ? uSteel.rgb : uBrass, vec3(1.0), face);
+    if (sheet && vWhat.x > 1.125 && up < 0.6) {
+      // The side of a plain cup: one scuffed patch, a faint haze under a knot of dark hairlines, and fine scratches
+      // beside, some bright and some dark. A line thinner than a pixel is drawn a pixel wide and as much fainter,
+      // and none at all from far off.
+      vec2 at = vec2(atan(vField.z, vField.x), vField.y);
+      float turned = at.x - (hash3(vec3(vWhat.y, 3.3, 8.1)) - 0.5) * 6.2831853;
+      turned -= 6.2831853 * floor(turned / 6.2831853 + 0.5);
+      vec2 from = vec2(turned, at.y - 0.5 * (uScratchIs.x + uScratchIs.y));
+      float haze = (1.0 - smoothstep(0.45, 1.0, length(from / uScuff.xy))) * smoothstep(0.2, 0.55, cloud(vField * 6.0 + vWhat.y * 0.9));
+      col *= 1.0 - uScuffIs.z * haze;
+      float px = length(fwidth(vField));
+      float wide = max(uScratch.z, px);
+      float fine = uScratch.z / wide * (1.0 - smoothstep(2.0, 5.0, px / uScratch.z));
+      vec2 mark = scratches(at, wide, vWhat.y) * vec2(fine, 1.0);
+      col = mix(col, mark.y > 0.5 ? room(vWorld, n, uLods - 1.0) * uBrass * uScuff.w : col * uScuff.z, mark.x);
+      col = mix(col, col * uScuff.z, fine * scuffLines(from, wide, vWhat.y));
+    }
     if (sheet) {
       // Dust lies on the cap's own top as on the shoulder.
       vec2 lay = vField.xz * uDust.x;
@@ -497,6 +612,8 @@ void main() {
 
 /** One picture of the room: the six faces the balls read (front) and the six being taken (back). */
 interface Picture {
+  /** The width of a face in pixels. */
+  size: number;
   front: THREE.WebGLCubeRenderTarget;
   back: THREE.WebGLCubeRenderTarget;
   cube: THREE.CubeCamera;
@@ -518,16 +635,38 @@ interface Picture {
   cost: { draws: number; triangles: number; mostFace: number };
 }
 
+const pictureTarget = (size: number): THREE.WebGLCubeRenderTarget =>
+  new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+
+/**
+ * The own picture at another width: its faces are let go and made anew, and it is to be taken anew. At the settings'
+ * width it has a front and a back, as the live app needs them (one is read while the other is taken, a face a
+ * frame). A wider one is only ever taken whole, within one frame, with no ball drawn meanwhile: it is one set of
+ * faces, taken into and read from, so the card holds it once.
+ */
+function resizeOwn(pic: Picture, size: number): void {
+  if (pic.size === size) return;
+  pic.front.dispose();
+  if (pic.back !== pic.front) pic.back.dispose();
+  pic.size = size;
+  pic.front = pictureTarget(size);
+  pic.back = size > ornamentSettings.picture.ownSize ? pic.front : pictureTarget(size);
+  pic.whole = false;
+  pic.at = null;
+  pic.of = -1;
+  pic.backOf = -1;
+  pic.face = 0;
+}
+
 // The two pictures are kept from one build of the balls to the next, so that hanging or moving an ornament does
 // not leave the live app without a picture while a new one is taken.
 let kept: { shared: Picture; own: Picture } | null = null;
 function pictures(): { shared: Picture; own: Picture } {
   if (kept) return kept;
   const P = ornamentSettings.picture;
-  const target = (size: number): THREE.WebGLCubeRenderTarget => new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   const picture = (size: number, near: number): Picture => {
-    const front = target(size);
-    return { front, back: target(size), cube: new THREE.CubeCamera(near, P.far, front), whole: false, at: null, face: 0, begun: 0, of: -1, backOf: -1, frontAt: new THREE.Vector3(), backAt: new THREE.Vector3(), cost: { draws: 0, triangles: 0, mostFace: 0 } };
+    const front = pictureTarget(size);
+    return { size, front, back: pictureTarget(size), cube: new THREE.CubeCamera(near, P.far, front), whole: false, at: null, face: 0, begun: 0, of: -1, backOf: -1, frontAt: new THREE.Vector3(), backAt: new THREE.Vector3(), cost: { draws: 0, triangles: 0, mostFace: 0 } };
   };
   kept = { shared: picture(P.size, 0.05), own: picture(P.ownSize, P.near) };
   return kept;
@@ -622,12 +761,17 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
+    uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
+    uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
+    uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
+    uScuffIs: { value: new THREE.Vector4(brass.cup.hairs.up, brass.cup.hairs.across, brass.cup.hairs.haze, brass.cup.hairs.lean) },
     uSteel: { value: new THREE.Vector4(steel.colour[0], steel.colour[1], steel.colour[2], steel.rough) },
+    uSteelIs: { value: new THREE.Vector3(steel.soft, steel.softKeeps, steel.edge) },
   };
   const pictureUniforms = (own: boolean): Record<string, THREE.IUniform> => ({
     tRoom: { value: (own ? kept.own : kept.shared).front.texture },
     uOwn: { value: own ? 1 : 0 },
-    uLods: { value: halvings(own ? P.ownSize : P.size) },
+    uLods: { value: halvings((own ? kept.own : kept.shared).size) },
     // Where the picture this batch reads was taken, in the room's box (the shared one alone reads it).
     uTakenAt: { value: new THREE.Vector3() },
   });
@@ -688,7 +832,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stats: BallStats = {
     levels: [0, 0, 0], out: 0, own: -1, taken: [0, 0],
     shared: { draws: 0, triangles: 0, mostFace: 0 }, ownPicture: { draws: 0, triangles: 0, mostFace: 0 },
-    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], perBall, draws: 0,
+    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], perBall, draws: 0, ownFaces: kept.own.size,
   };
 
   const drawerGeometry = new THREE.BufferGeometry();
@@ -722,6 +866,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   let time = 0;
   let whole = false;
   let quality = 'high';
+  // The width asked for the own picture of a frame drawn whole (setOwnFaces); null: the settings' own.
+  let ownFaces: number | null = null;
   let taking = false;
   let frameWidest = -1;
   // Which of the two pictures the live app made whole last: when both are due the other has its turn.
@@ -908,6 +1054,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     const { shared, own } = kept;
     if (sampleShare.value === 0) {
       stats.frame = { faces: 0, draws: 0, triangles: 0 };
+      // The own picture at the width this frame is to have: the film's wider one, or the settings' own again.
+      resizeOwn(own, ownFacesFor(whole, ownFaces));
+      stats.ownFaces = own.size;
       if (whole) {
         // A film frame or a still: both anew, whole, at this frame's own time.
         begin(shared, sharedPlace(), -1);
@@ -984,6 +1133,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       b.mesh.matrixWorld.copy(drawer.matrixWorld);
       const pic = b.own ? own : shared;
       b.material.uniforms.tRoom!.value = pic.front.texture;
+      b.material.uniforms.uLods!.value = halvings(pic.size);
       (b.material.uniforms.uTakenAt!.value as THREE.Vector3).copy(pic.frontAt);
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
       stats.draws += 1;
@@ -1012,6 +1162,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     },
     setQuality(next) {
       quality = next;
+    },
+    setOwnFaces(faces) {
+      ownFaces = faces;
     },
     setBulbs(meshes) {
       bulbMeshes = meshes;

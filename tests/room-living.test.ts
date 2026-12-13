@@ -6,7 +6,7 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
-import { buildLivingRoom, type RoomLight, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt } from '../src/world/rooms/living';
+import { buildLivingRoom, type RoomLight, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -1041,7 +1041,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
     const at = roomSettings.living.baked.besidePlaces;
-    expect(at).toEqual({ ceiling: 0.75, stone: 0, cloth: 0.85 });
+    expect(at).toEqual({ ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 });
     const shares = [at.ceiling, at.stone, at.cloth];
     // Lamps out: every place keeps the whole, so a room with the lamps out does not move by these.
     expect(treeBesideLampsAt(0)).toEqual([1, 1, 1]);
@@ -1065,7 +1065,25 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect((u.uPlaceKeeps.value as THREE.Vector3).toArray()).toEqual([1, 1, 1]);
     room.setLamps(1);
     (u.uPlaceKeeps.value as THREE.Vector3).toArray().forEach((v, i) => expect(v).toBeCloseTo(shares[i], 12));
-    // The slab of the hearth keeps the tree's light.
+    // The slab of the hearth keeps the tree's light: its top the room's share, its front and its ends a share of
+    // their own beside lamps, a named departure above 1, 1 with the lamps out and straight between.
+    expect(treeBesideLampsOnSlabFace(0)).toBe(1);
+    expect(treeBesideLampsOnSlabFace(-1)).toBe(1);
+    expect(treeBesideLampsOnSlabFace(pow(0.62, 1.4))).toBeCloseTo(at.slabFace, 12);
+    expect(treeBesideLampsOnSlabFace(1)).toBeCloseTo(at.slabFace, 12);
+    for (const lamps of [0.05, 0.2, 0.35, 0.5]) {
+      const v = treeBesideLampsOnSlabFace(lamps);
+      expect(v).toBeCloseTo(1 + (at.slabFace - 1) * lampsOn(lamps), 12);
+      expect(v).toBeGreaterThanOrEqual(1);
+      expect(v).toBeLessThanOrEqual(at.slabFace);
+    }
+    // Beside the room's own share the face keeps no more of the tree than a room with the lamps out has.
+    expect(at.slabFace * roomSettings.living.baked.beside.tree).toBeLessThanOrEqual(1);
+    room.setLamps(0);
+    expect(u.uSlabKeeps!.value).toBe(1);
+    room.setLamps(1);
+    expect(u.uSlabKeeps!.value as number).toBeCloseTo(at.slabFace, 12);
+    expect(livingText).toContain('if (slabFace) tT *= uSlabKeeps;');
     // The stone's share weighs the tree's baked light only. Its gleam is drawn by rule and takes the one share.
     expect(livingText).toContain('if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }');
     room.dispose();
@@ -1201,14 +1219,25 @@ describe('the room turned about the trunk', () => {
       return sheet;
     });
     try {
-      const bakedOf = (room: ReturnType<typeof buildLivingRoom>): number =>
-        ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uBaked!.value as number;
+      const uniformOf = (room: ReturnType<typeof buildLivingRoom>, name: string): number =>
+        ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms[name]!.value as number;
+      const bakedOf = (room: ReturnType<typeof buildLivingRoom>): number => uniformOf(room, 'uBaked');
+      // The breast stone's measured material is two more files, of the size the settings name, from the folder of
+      // loaded assets. They are counted apart from the sheets, and the room's word speaks of the sheets alone.
+      const size = roomSettings.living.stone.map.files;
+      expect([1024, 512]).toContain(size);
+      const sheetsAsked = (): string[] => asked.filter((url) => url.startsWith('./world/rooms/'));
+      const stoneAsked = (): string[] => asked.filter((url) => url.startsWith('./assets/rooms/'));
       // Every sheet comes: four asked for, four come, the room draws by its baked light.
       const whole = buildLivingRoom(roomPlan('living'));
       expect(bakedOf(whole)).toBe(0);
+      expect(uniformOf(whole, 'uStoneOn')).toBe(0);
       await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
-      expect(asked.length).toBe(4);
+      expect(sheetsAsked().length).toBe(4);
+      expect(stoneAsked()).toEqual([`./assets/rooms/living-stone-colour-${size}.webp`, `./assets/rooms/living-stone-form-${size}.webp`]);
+      expect(asked.length).toBe(6);
       expect(bakedOf(whole)).toBe(1);
+      expect(uniformOf(whole, 'uStoneOn')).toBe(1);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
       whole.dispose();
       // One sheet fails: the wait still ends, with a word and no rejection, and the room keeps its plain light.
@@ -1218,16 +1247,28 @@ describe('the room turned about the trunk', () => {
       expect(word).toEqual({ asked: 4, came: 3, failed: 1 });
       expect(word.came + word.failed).toBe(word.asked);
       expect(bakedOf(short)).toBe(0);
+      expect(uniformOf(short, 'uStoneOn')).toBe(1);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
       // Asked again it says the same, and no caller can change what the next one reads.
       expect(Object.isFrozen(word)).toBe(true);
       await expect(short.ready()).resolves.toEqual({ asked: 4, came: 3, failed: 1 });
       short.dispose();
-      // Every sheet fails: still a word.
+      // One file of the stone's material fails: the sheets all come and the room draws by its baked light, with
+      // its stones drawn by rule as before the material.
+      failing = ['stone-form'];
+      const plainStone = buildLivingRoom(roomPlan('living'));
+      await expect(plainStone.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      expect(bakedOf(plainStone)).toBe(1);
+      expect(uniformOf(plainStone, 'uStoneOn')).toBe(0);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      plainStone.dispose();
+      // Every sheet and every file fails: still a word.
       failing = ['.'];
       const dark = buildLivingRoom(roomPlan('living'));
       await expect(dark.ready()).resolves.toEqual({ asked: 4, came: 0, failed: 4 });
       expect(bakedOf(dark)).toBe(0);
+      expect(uniformOf(dark, 'uStoneOn')).toBe(0);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
       dark.dispose();
       // A room taken down before its sheets came still settles, at once: no promise is left hanging, though the
       // loader never answers. The sheets still on their way are counted as failed. One that comes late is let
@@ -1238,10 +1279,14 @@ describe('the room turned about the trunk', () => {
         late.push({ sheet, come: () => onLoad?.(sheet), fail: () => onError?.(new Error('late')) });
         return sheet;
       });
+      // The loader is asked for the four sheets first, as the room is built, then for the two files of the stone's
+      // material at the end of the task that built it (so a scene may tell the level first; see setQuality below).
       const early = buildLivingRoom(roomPlan('living'));
       expect(late.length).toBe(4);
+      await Promise.resolve();
+      expect(late.length).toBe(6);
       late[0]!.come();
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(3);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(5);
       let settled = false;
       void early.ready().then(() => { settled = true; });
       await Promise.resolve();
@@ -1256,19 +1301,188 @@ describe('the room turned about the trunk', () => {
       late[3]!.come();
       expect(letGo).toBe(1);
       expect(bakedOf(early)).toBe(0);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(2);
+      // The material's files come late too: each is let go, the stones stay drawn by rule, nothing is left waiting.
+      late[4]!.sheet.addEventListener('dispose', () => { letGo += 1; });
+      late[5]!.sheet.addEventListener('dispose', () => { letGo += 1; });
+      late[4]!.come();
+      late[5]!.come();
+      expect(letGo).toBe(3);
+      expect(uniformOf(early, 'uStoneOn')).toBe(0);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
       await expect(early.ready()).resolves.toEqual({ asked: 4, came: 1, failed: 3 });
       // A room taken down after every sheet came keeps its word.
       whole.dispose();
       await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       load.mockImplementation((url) => { asked.push(url); return new THREE.Texture() as THREE.Texture<HTMLImageElement>; });
-      // A plan the sheets were not baked from asks for none, on a page as in Node.
-      const before = asked.length;
+      // A plan the sheets were not baked from asks for none, on a page as in Node. The stone's material does not
+      // hang on the bake, so its two files are still asked for; a room taken down while they are on their way
+      // has said its word already.
+      const before = sheetsAsked().length;
+      const stoneBefore = stoneAsked().length;
       const plan = roomPlan('living');
       const moved = buildLivingRoom({ ...plan, tree: [plan.tree[0] + 0.5, plan.tree[1]] });
-      await expect(moved.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
-      expect(asked.length).toBe(before);
+      await Promise.resolve();
       moved.dispose();
+      await expect(moved.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
+      expect(sheetsAsked().length).toBe(before);
+      expect(stoneAsked().length).toBe(stoneBefore + 2);
+      // A room taken down in the task that built it asks for no file of a material at all.
+      const brief = buildLivingRoom({ ...plan, tree: [plan.tree[0] + 0.5, plan.tree[1]] });
+      brief.dispose();
+      await expect(brief.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
+      expect(stoneAsked().length).toBe(stoneBefore + 2);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(2);
+    } finally {
+      load.mockRestore();
+      vi.unstubAllGlobals();
+      delete page.__CTB_ROOM_LIGHT;
+      delete page.__CTB_ROOM_UNIFORMS;
+    }
+    expect(typeof document).toBe('undefined');
+  });
+
+  it('reads the set of its materials the scene\'s level names: told high from the start it never asks for a 512 file, and on a change it swaps by itself', async () => {
+    // The stand-in knows no levels and leaves the call out; the real room has it, and in Node it reads nothing.
+    expect((buildStandInRoom(square) as { setQuality?: unknown }).setQuality).toBeUndefined();
+    expect(typeof buildLivingRoom(roomPlan('living')).setQuality).toBe('function');
+    const quiet = buildLivingRoom(roomPlan('living'));
+    quiet.setQuality('low');
+    await expect(quiet.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
+    quiet.dispose();
+    expect(roomSettings.living.materialSets).toEqual({ high: 1024, medium: 512, low: 512 });
+    const page = globalThis as { __CTB_ROOM_LIGHT?: { pending: number }; __CTB_ROOM_UNIFORMS?: unknown };
+    // A page whose loader answers only when the test says so, so the order of things can be told.
+    const asked: string[] = [];
+    const late = new Map<string, { sheet: THREE.Texture; come: () => void; fail: () => void; gone: boolean }[]>();
+    vi.stubGlobal('document', {});
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url, onLoad, _onProgress, onError) => {
+      asked.push(url);
+      const sheet = new THREE.Texture() as THREE.Texture<HTMLImageElement>;
+      const entry = { sheet, come: () => onLoad?.(sheet), fail: () => onError?.(new Error('late')), gone: false };
+      sheet.addEventListener('dispose', () => { entry.gone = true; });
+      late.set(url, [...(late.get(url) ?? []), entry]);
+      return sheet;
+    });
+    try {
+      const uniformOf = (room: ReturnType<typeof buildLivingRoom>, name: string): unknown =>
+        ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms[name]!.value;
+      const files = (): string[] => asked.filter((url) => url.startsWith('./assets/rooms/'));
+      const of = (size: number): string[] => files().filter((url) => url.endsWith(`-${size}.webp`));
+      const answer = (pick: (url: string) => boolean, how: 'come' | 'fail' = 'come'): void => {
+        for (const [url, entries] of late) if (pick(url)) { for (const e of entries.splice(0)) e[how](); }
+      };
+      const settledAfter = async (wait: Promise<unknown>): Promise<boolean> => {
+        let settled = false;
+        void wait.then(() => { settled = true; });
+        for (let i = 0; i < 12; i += 1) await Promise.resolve();
+        return settled;
+      };
+      // Told high in the task that built it, as the film does: only the full set is ever asked for.
+      const film = buildLivingRoom(roomPlan('living'));
+      film.setQuality('high');
+      const filmReady = film.ready();
+      expect(files()).toEqual([]);
+      expect(await settledAfter(filmReady)).toBe(false);
+      expect(of(1024).length).toBe(files().length);
+      expect(files().length).toBeGreaterThanOrEqual(2);
+      expect(of(512)).toEqual([]);
+      answer(() => true);
+      await expect(filmReady).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      expect(uniformOf(film, 'uStoneOn')).toBe(1);
+      // Told high again, nothing more is asked for.
+      const whole = files().length;
+      film.setQuality('high');
+      await film.ready();
+      expect(files().length).toBe(whole);
+      expect(of(512)).toEqual([]);
+      film.dispose();
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      // Told low in the task that built it: only the lighter set, and no file of the full one.
+      asked.length = 0;
+      const phone = buildLivingRoom(roomPlan('living'));
+      phone.setQuality('low');
+      const phoneReady = phone.ready();
+      await Promise.resolve();
+      expect(of(512).length).toBe(whole);
+      expect(of(1024)).toEqual([]);
+      answer(() => true);
+      await phoneReady;
+      expect(uniformOf(phone, 'uStoneOn')).toBe(1);
+      const lighter = uniformOf(phone, 'uStoneColour') as THREE.Texture;
+      // Medium reads the same set as low: nothing is asked for.
+      phone.setQuality('medium');
+      await phone.ready();
+      expect(files().length).toBe(whole);
+      // A change to high: the room asks for the full set by itself and draws the lighter one until both files
+      // of a material are there. ready() asked after the change waits for them.
+      phone.setQuality('high');
+      expect(of(1024).length).toBe(whole);
+      const swapped = phone.ready();
+      expect(await settledAfter(swapped)).toBe(false);
+      answer((url) => url.includes('stone-colour'));
+      expect(uniformOf(phone, 'uStoneColour')).toBe(lighter);
+      expect(uniformOf(phone, 'uStoneOn')).toBe(1);
+      let letGo = 0;
+      lighter.addEventListener('dispose', () => { letGo += 1; });
+      answer(() => true);
+      await expect(swapped).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      const full = uniformOf(phone, 'uStoneColour') as THREE.Texture;
+      expect(full).not.toBe(lighter);
+      expect(letGo).toBe(1);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      // High, low, high in quick turns, as round a still: the lighter set is asked for and dropped. ready()
+      // settles without it, the full set stays drawn, and the dropped files are let go as they come.
+      asked.length = 0;
+      phone.setQuality('low');
+      const dropped = [...late.values()].flat();
+      expect(of(512).length).toBe(whole);
+      const between = phone.ready();
+      phone.setQuality('high');
+      expect(of(1024)).toEqual([]);
+      await expect(between).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      await expect(phone.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      expect(uniformOf(phone, 'uStoneColour')).toBe(full);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(whole);
+      expect(dropped.length).toBe(whole);
+      answer(() => true);
+      expect(dropped.every((e) => e.gone)).toBe(true);
+      expect(uniformOf(phone, 'uStoneColour')).toBe(full);
+      expect(uniformOf(phone, 'uStoneOn')).toBe(1);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
+      // A set that fails on a change: ready() still settles with its word, and the set in hand stays drawn.
+      phone.setQuality('low');
+      const failing = phone.ready();
+      answer(() => true, 'fail');
+      await expect(failing).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      expect(uniformOf(phone, 'uStoneColour')).toBe(full);
+      expect(uniformOf(phone, 'uStoneOn')).toBe(1);
+      // The set that failed is not asked for again by this room.
+      asked.length = 0;
+      phone.setQuality('high');
+      phone.setQuality('medium');
+      await phone.ready();
+      expect(files()).toEqual([]);
+      phone.dispose();
+      // A room taken down while a change is on its way settles at once, and the files are let go as they come.
+      const last = buildLivingRoom(roomPlan('living'));
+      last.setQuality('high');
+      const first = last.ready();
+      await Promise.resolve();
+      answer(() => true);
+      await first;
+      asked.length = 0;
+      last.setQuality('low');
+      expect(of(512).length).toBe(whole);
+      const onTheWay = [...late.values()].flat();
+      expect(onTheWay.length).toBe(whole);
+      const leaving = last.ready();
+      expect(await settledAfter(leaving)).toBe(false);
+      last.dispose();
+      await expect(leaving).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      answer(() => true);
+      expect(onTheWay.every((e) => e.gone)).toBe(true);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
     } finally {
       load.mockRestore();
       vi.unstubAllGlobals();

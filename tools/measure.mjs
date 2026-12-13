@@ -2,8 +2,10 @@
 // npm run measure -- --cut | --framing. Measures; nothing here changes the work (kit/07-QUALITY-BAR.md, Machine checks).
 //   --cut      no gap or overlap, every landmark on its frame, cues on the grid, the shot sheet current
 //   --framing  the framing checks of kit/02-SUBJECT.md at the screens of the config; what waits for the film says so
-//   --budget   triangles, draw calls and texture memory inside `levels` (arrives in Phase 3)
-// Exit codes: 0 green; 1 a check failed; 2 nothing was measured; 3 nothing failed, and a check is not measured yet.
+//   --budget   triangles, draw calls and texture memory of the live page inside `levels`, at the three levels
+//              (tools/measure-budget.mjs; --look <words> and --part <names> are read there)
+// Exit codes: 0 green; 1 a check failed; 2 nothing was measured (--budget: a number could not be measured);
+// 3 nothing failed, and a check is not measured yet.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
@@ -13,11 +15,7 @@ const args = process.argv.slice(2);
 const known = ['--cut', '--framing', '--budget'];
 const asked = args.filter((a) => known.includes(a));
 if (!asked.length) {
-  console.error('measure: say what to measure. Built so far: --cut, --framing. Not built yet: --budget (Phase 3).');
-  process.exit(2);
-}
-if (asked.includes('--budget')) {
-  console.error('measure --budget: not built yet. It arrives with the look sample in Phase 3. Nothing was measured.');
+  console.error('measure: say what to measure: --cut, --framing or --budget.');
   process.exit(2);
 }
 
@@ -25,6 +23,11 @@ const read = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
 const cfg = read('config/showcase.json');
 let code = 0;
 mkdirSync(join(root, 'out', 'work'), { recursive: true });
+
+if (asked.includes('--budget')) {
+  const { runBudget } = await import('./measure-budget.mjs');
+  code = Math.max(code, await runBudget(args));
+}
 
 if (asked.includes('--framing')) {
   const { lines, verdict, walls, wallWords } = await withModules(async (load) => {

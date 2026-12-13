@@ -6,7 +6,7 @@ import config from '../config/showcase.json';
 import { setLook } from '../src/core/lookSettings';
 import { bulbAt } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
-import { ageSeedOf, ballFragment, bulbsFor, type ToldBulb } from '../src/world/ornaments/balls';
+import { ageSeedOf, ballFragment, bulbsFor, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
 import { isReal, placeBall } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
@@ -101,13 +101,14 @@ describe('the real glass balls', () => {
     const uniforms = [...text.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
     expect(uniforms).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uRim', 'uSteel', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
     const laid = text.split('\n').filter((line) => /(speck|cloud|dustSpecks|dustHairs)\(/.test(line) && !/^(float|vec3) \w+\(/.test(line.trim()) && !line.trim().startsWith('//'));
-    // Five such lines: the mottling, the pits, the dust of the shoulder, the dark patches of the brass, the dust of the cap's top.
-    expect(laid.length).toBe(5);
+    // Six such lines: the mottling, the pits, the dust of the shoulder, the dark patches of the brass, the scuffed
+    // patch of the plain cup, the dust of the cap's top.
+    expect(laid.length).toBe(6);
     for (const line of laid) {
       if (/hash3\(/.test(line)) continue;
       expect(line).toMatch(/vWhat\.y/);
@@ -164,11 +165,29 @@ describe('the real glass balls', () => {
       const hook = 2 * L.hook[0] * L.hook[1] * L.hook[2];
       return [glass + neck + cap + loop, hook];
     });
-    expect(sums).toEqual([[5096, 704], [990, 72], [168, 30]]);
+    expect(sums).toEqual([[5096, 1408], [990, 72], [168, 30]]);
     ([0, 1, 2] as const).forEach((level) => {
       expect(ballShape(level).triangles).toBe(sums[level]![0]);
       expect(hookShape(level).triangles).toBe(sums[level]![1]);
     });
-    expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([5800, 1062, 198]);
+    expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([6504, 1062, 198]);
+  });
+
+  it('takes a wider own picture only for a frame drawn whole that asks one, and says what a picture weighs', () => {
+    const own = ornamentSettings.picture.ownSize;
+    // The live app's frames keep the settings' width whatever the film asked.
+    expect(ownFacesFor(false, null)).toBe(own);
+    expect(ownFacesFor(false, 1024)).toBe(own);
+    expect(ownFacesFor(true, null)).toBe(own);
+    expect(ownFacesFor(true, 1024)).toBe(1024);
+    // Never a narrower one, and nothing that is not a whole number of pixels.
+    expect(ownFacesFor(true, own / 2)).toBe(own);
+    expect(ownFacesFor(true, 1000.5)).toBe(own);
+    // Six faces of four half floats a pixel, with the smaller copies: a third more than the faces alone.
+    expect(pictureBytes(1)).toBe(48);
+    expect(pictureBytes(2)).toBe(48 * 5);
+    expect(pictureBytes(512) / 2 ** 20).toBeCloseTo(16, 0);
+    expect(pictureBytes(1024) / 2 ** 20).toBeCloseTo(64, 0);
+    expect(pictureBytes(1024) / pictureBytes(512)).toBeCloseTo(4, 3);
   });
 });
