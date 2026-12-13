@@ -13,7 +13,7 @@ import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
-import { buildTree, type BuiltTree } from '../world/tree/build';
+import { buildTree, topperSeat, type BuiltTree } from '../world/tree/build';
 import { buildBulbs, bulbsAreReal, type Bulbs } from '../world/lights/build';
 import { setColours } from '../world/lights/standin';
 import { ROOM_SIZE, roomPlan } from '../world/rooms/plan';
@@ -21,7 +21,7 @@ import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
 import type { BallStats } from '../world/ornaments/balls';
 import { roomSpace } from '../world/ornaments/roomSpace';
-import { buildBase, buildGifts, buildTopper } from '../world/trim/build';
+import { buildBase, buildGifts, buildTopper, topperBoxOf } from '../world/trim/build';
 import { baseEdge, baseProfile, buildStandInGarland, packGifts, type StandInPart } from '../world/trim/standin';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
@@ -405,6 +405,20 @@ export const TREE_GLOW_WHOLE = 1;
  * sharp (MACRO_SUBJECTS in src/film/cameras.ts): there a bulb is tens of pixels wide and the whole tree's shape,
  * a glass of five sides, shows its corners. Everywhere else, the app's own views among them, the whole tree's shape.
  */
+/**
+ * Where the tree is told its leader ends in the drawing (kit/REQUESTS.md row 117): the foot of the topper's box
+ * (topperBoxOf: the real star's or the stand-in's), metres over the tree's foot, or nothing for a moment with no
+ * topper, whose leader stands whole. Never under the tree's own seat (topperSeat): the tree cuts where it is told,
+ * and under the seat it would leave bulbs and wire standing over a cut leader. A tree with no seat of its own (every
+ * tree but the real fir) is handed the box's foot as it is and does nothing with it.
+ */
+export function topperFootOf(tree: GrownTree, topper: { topper: string; topperSize: string } | null): number | null {
+  if (topper === null) return null;
+  const foot = topperBoxOf(tree, topper.topper, topper.topperSize).bottom;
+  const seat = topperSeat(tree);
+  return seat === null ? foot : Math.max(foot, seat);
+}
+
 export function fineBulbs(frame: Pick<FilmFrame, 'subject'> | null): boolean {
   return frame !== null && frame.subject !== null;
 }
@@ -486,6 +500,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let tree: GrownTree = treeFor(first.species, first.heightFt);
   let treeMesh: BuiltTree | null = null;
   let treeMeshes = 0;
+  // The tree and topper the tree was last told the topper's foot for: a tree built anew is told again.
+  let footTold: string | null = null;
   // The strands drawn, by what each is made from: one at rest, two while a new one climbs past an old one.
   const strands = new Map<string, { bulbs: Bulbs; motion: string; mean: THREE.Color }>();
   let room: RoomNow | null = null;
@@ -771,6 +787,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       treeMeshes = 0;
       treeMesh.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) treeMeshes += 1; });
       treeKey = nextTree;
+      footTold = null;
     }
     // The snow of the tree that stands: it comes and goes with its tree, and a change of level alone lays it anew.
     swap(snow, `${treeKey}|${m.tree.snow}`, () => buildStandInSnow(tree, m.tree.snow));
@@ -848,6 +865,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildStandInGarland(tree, g.garland, g.drape, g.rows)));
     const tp = m.topper;
     swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildTopper(tree, tp.topper, tp.topperSize)));
+    // The tree is told where the topper's sleeve begins, so its leader ends there in the drawing, and that it has
+    // none when the moment has none (row 117): once for each tree and topper. In the film the moment has its topper
+    // from the first frame of the shot it comes down in, so the leader is short from that frame.
+    const footOf = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`;
+    if (footOf !== footTold) {
+      treeMesh?.setTopperFoot(topperFootOf(tree, tp));
+      footTold = footOf;
+    }
     // The topper stands on the trunk's line, so its own group is raised and turned whole, its fixing with it.
     if (topper.part) {
       topper.part.group.position.y = starAbove;
