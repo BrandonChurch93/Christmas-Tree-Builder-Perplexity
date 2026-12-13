@@ -56,6 +56,11 @@ export interface FrameSource {
    * the lens's picture in the frame, the shift (src/core/shift.ts). Left out, the picture is not moved.
    */
   lens(): { aperture: number; focus: number; shift?: LensShift };
+  /**
+   * A scene may ask for a straight finish: no glow, no added glow, no halo, no vignette and no grain. The exposure,
+   * the warmth, the tone curve, the grade and the dither stay. Left out, the finish is the look's own.
+   */
+  straight?: boolean;
 }
 
 export interface FrameRequest {
@@ -533,14 +538,16 @@ export class Renderer {
     u.tGlow!.value = small.texture;
     (u.uSize!.value as THREE.Vector2).set(width, height);
     u.uExposure!.value = look.exposure;
-    u.uGlow!.value = look.glow;
-    u.uGlowAdd!.value = look.glowAdd;
-    u.uHalo!.value = halo ? 1 : 0;
+    // A scene that asks for a straight finish gets the scene's own light through the curve and the grade alone.
+    const straight = src.straight === true;
+    u.uGlow!.value = straight ? 0 : look.glow;
+    u.uGlowAdd!.value = straight ? 0 : look.glowAdd;
+    u.uHalo!.value = halo && !straight ? 1 : 0;
     u.uContrast!.value = look.contrast;
     u.uSaturation!.value = look.saturation;
     u.uWarmth!.value = look.warmth;
-    u.uVignette!.value = look.vignette;
-    u.uGrain!.value = look.grain;
+    u.uVignette!.value = straight ? 0 : look.vignette;
+    u.uGrain!.value = straight ? 0 : look.grain;
     u.uFrame!.value = req.frameIndex;
     u.uView!.value = this.view;
     this.blit(this.finishMat, null);

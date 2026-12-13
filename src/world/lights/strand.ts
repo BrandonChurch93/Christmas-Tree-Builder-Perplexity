@@ -240,7 +240,7 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
     const span = counted[step + 1]! - counted[step]!;
     const f = span > 0 ? (want - counted[step]!) / span : 0;
     // Its share of the wire's own length, as every reader of a bulb's fourth number takes it.
-    const share = length > 0 ? (along[step]! + (along[step + 1]! - along[step]!) * f) / length : (b + 0.5) / n;
+    let share = length > 0 ? (along[step]! + (along[step + 1]! - along[step]!) * f) / length : (b + 0.5) / n;
     const o = step * WIRE_FLOATS;
     const home: [number, number, number] = [
       wire[o]! + (wire[o + 3]! - wire[o]!) * f,
@@ -308,6 +308,45 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
       at[2] = home[2];
       settle(tree, at, home);
     }
+    // The leash holds (lay.leash). A bulb the wood sent farther from its point of the wire than its leash takes a
+    // free place inside the leash; with none there it moves a little along its wire, never as far as half the way
+    // to the next bulb, and takes one there. Its share of the wire moves with it. With no such place it stays
+    // where the wood left it: a bulb is never put in wood for its leash.
+    if (length > 0 && exact.hypot(at[0] - home[0], at[1] - home[1], at[2] - home[2]) > L.leash) {
+      const was = [at[0], at[1], at[2]] as const;
+      const here = along[step]! + (along[step + 1]! - along[step]!) * f;
+      const room = Math.min(SLIDE_MOST, (0.45 * whole) / n);
+      let held = false;
+      for (let s = 0; !held && s < SLIDE.length; s += 1) {
+        const a = Math.min(length * (1 - 1e-6), Math.max(0, here + SLIDE[s]! * room));
+        let i = step;
+        while (i > 0 && along[i]! > a) i -= 1;
+        while (i < points - 2 && along[i + 1]! < a) i += 1;
+        const g = along[i + 1]! > along[i]! ? (a - along[i]!) / (along[i + 1]! - along[i]!) : 0;
+        const q = i * WIRE_FLOATS;
+        const hx = wire[q]! + (wire[q + 3]! - wire[q]!) * g;
+        const hy = wire[q + 1]! + (wire[q + 4]! - wire[q + 1]!) * g;
+        const hz = wire[q + 2]! + (wire[q + 5]! - wire[q + 2]!) * g;
+        // The ways it would have stood off the wood first, then round the point, nearest first.
+        for (let k = 0; !held && k < S.ways + ROUND.length * FARTHER.length; k += 1) {
+          const far = k < S.ways ? off : FARTHER[Math.floor((k - S.ways) / ROUND.length)]!;
+          if (far > L.leash - LEASH_SLACK) continue;
+          const wx = k < S.ways ? ways[k * 3]! : ROUND[(k - S.ways) % ROUND.length]![0];
+          const wy = k < S.ways ? ways[k * 3 + 1]! : ROUND[(k - S.ways) % ROUND.length]![1];
+          const wz = k < S.ways ? ways[k * 3 + 2]! : ROUND[(k - S.ways) % ROUND.length]![2];
+          at[0] = hx + wx * far;
+          at[1] = hy + wy * far;
+          at[2] = hz + wz * far;
+          held = fits();
+        }
+        if (held) share = a / length;
+      }
+      if (!held) {
+        at[0] = was[0];
+        at[1] = was[1];
+        at[2] = was[2];
+      }
+    }
     const key = square(at[0], at[1], at[2]);
     const list = placed.get(key);
     if (list) list.push(b);
@@ -325,6 +364,14 @@ const ROUND: readonly (readonly [number, number, number])[] = [
 ];
 /** How far from its point of the wire a bulb looks for a free place, nearest first, in metres. */
 const FARTHER: readonly number[] = [0.012, 0.018, 0.025, 0.033, 0.042];
+/**
+ * How a bulb held by its leash moves along its wire: first where it is, then forward and back by these shares of
+ * the room it has, which is at most SLIDE_MOST metres of wire. A place counts as inside the leash only when it
+ * is LEASH_SLACK metres short of it, since a bulb's share of the wire is stored as a single float.
+ */
+const SLIDE: readonly number[] = [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1];
+const SLIDE_MOST = 0.03;
+const LEASH_SLACK = 0.0005;
 
 /**
  * Brings a bulb to a place that is both clear of the wood and inside the tips. Each of the two can undo the other,

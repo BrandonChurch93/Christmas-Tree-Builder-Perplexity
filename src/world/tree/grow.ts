@@ -7,6 +7,7 @@
 // kit/02-SUBJECT.md. Phase 3 tunes them against the pictures, and bakes the grown tree at build time.
 import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
+import { countCrossing, layPieces, stemPieces, type Pieces } from './crossing';
 import { stream, type Rng } from '../../core/random';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -90,6 +91,8 @@ export interface SpeciesRule {
   shootSides?: number;
   /** How many places along each stretch of a long shoot something can hang: their count is not tied to the shoots'. */
   hangAlong?: number;
+  /** How the hang points are chosen by what stands before a ball (the look settings tell each field). Only a tree whose limbs fork reads it. */
+  pick?: HangPick;
   /** How the limbs' rise grows from the lowest tier to the highest: below 1 the middle tiers rise early, above 1 late. Left out, 1.3. */
   liftCurve?: number;
   /** Where along a long shoot limb its needles begin, as a share of its length. Left out, 0.15. */
@@ -149,6 +152,18 @@ export interface SpeciesRule {
   forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
 }
 
+/** The choice of hang points by the free air before a ball: see hangPick in the look settings. */
+export interface HangPick {
+  on: boolean;
+  under: number;
+  end: number;
+  drop: number;
+  out: number;
+  rungs: readonly number[];
+  widths: readonly number[];
+  judge: number;
+}
+
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
   // Dense and classic: even tiers, full skirt.
   fraser: { across: [0.64, 0.328], tiers: 13, perTier: [7, 5], lift: [-6, 56], taper: 1, skirt: 0.13, leader: 0.07, jitter: 0.5, sag: 0.05, upturn: 0.07, sides: 14, twigGap: 0.036, twigLen: 0.085 },
@@ -167,6 +182,8 @@ export const fraserForks = (): boolean => lookSettings.fraser.forked;
 export const LIMB_FLOATS = 8; // start x y z, end x y z, radius at start, radius at end
 export const TWIG_FLOATS = 7; // base x y z, direction x y z (unit length), length
 export const HANG_FLOATS = 4; // x y z, clear radius
+/** Numbers a hang point in a tree's hangBefore: for each of the three sizes of a ball the shoots before it, then 1 where wood stands there. */
+export const HANG_BEFORE_FLOATS = 6;
 
 export interface GrownTree {
   species: string;
@@ -185,6 +202,13 @@ export interface GrownTree {
   twigLimb: Uint16Array;
   /** Hang points, from the bottom of the tree to the top. An ornament's `at` is a place in this list. */
   hangs: Float32Array;
+  /**
+   * What stands before a ball hung at each hang point (HANG_BEFORE_FLOATS numbers a point, in the order of `hangs`):
+   * for a Small, a Medium and a Large ball in turn, how many shoots with their needles stand before the ball over
+   * its whole width on the level line straight out from the trunk (255 at most), then 1 where wood stands there.
+   * Only a tree whose hang points are chosen by it has it. Not part of the tree's bytes.
+   */
+  hangBefore?: Uint8Array;
   limbCount: number;
   twigCount: number;
   hangCount: number;
@@ -195,7 +219,7 @@ export interface GrownTree {
 /** No two hang points are closer than this, so two small ornaments side by side never touch. */
 export const HANG_MIN_GAP = 0.085;
 /** A hang point sits this far under its twig, where the hook closes. */
-const HANG_DROP = 0.012;
+export const HANG_DROP = 0.012;
 const FEET = 0.3048;
 const TALL = 7.5 * FEET;
 const RAD = Math.PI / 180;
@@ -347,7 +371,10 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     // The youngest year of a limb always keeps its needles.
     const inner = j + 1 < years && (j + 1) / years <= bare;
     shoot(a, b, lerp(thick, thick * 0.3, j / years) * (years === 1 ? (forks.youngThick ?? 1) : 1), inner ? Infinity : years - 1 - j);
-    lists.hook(b);
+    // The limb's own tip is a free end: a place there stands in along the last shoot by the rule's least, so that a
+    // hook's curl has shoot to close over.
+    const back = j + 1 === years && rule.pick?.on ? Math.min(rule.pick.end, exact.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) : 0;
+    lists.hook(back > 0 ? add(b, unit(sub(a, b)), back) : b);
     // A side shoot goes on growing for as many years as its node is old, up to the rule's most.
     if (j + 1 < years && !inner) sides(b, unit(sub(b, a)), length / years, Math.min(forks.deep, years - j - 2));
   }
@@ -514,12 +541,32 @@ function spaceOut(hooks: readonly number[], gap: number): Float32Array {
   return out;
 }
 
+/**
+ * How many of the pieces stand before a ball hung at a hang point: the ball's middle hangs half its width and the
+ * pick's drop under the point, and the line runs level, straight out from the trunk, from the ball's skin to the
+ * pick's out, as wide as the ball. `pad` is the reach of a shoot's needles; the counting ends at `stop`.
+ */
+function shootsBefore(pieces: Pieces, x: number, y: number, z: number, width: number, pick: HangPick, pad: number, stop: number): number {
+  const far = exact.hypot(x, z) || 1;
+  const ox = x / far;
+  const oz = z / far;
+  const level = y - (width / 2 + pick.drop);
+  return countCrossing(pieces, [x + ox * (width / 2), level, z + oz * (width / 2)], [x + ox * pick.out, level, z + oz * pick.out], width / 2, width / 2, pad, null, stop);
+}
+
+/** What stands before a ball of size `size` (0 Small, 1 Medium, 2 Large) hung at hang point `at`, where the tree keeps that mark. */
+export function hangBeforeAt(tree: Pick<GrownTree, 'hangBefore' | 'hangCount'>, at: number, size: number): { shoots: number; wood: boolean } | null {
+  if (!tree.hangBefore || !Number.isInteger(at) || at < 0 || at >= tree.hangCount || !Number.isInteger(size) || size < 0 || size >= HANG_BEFORE_FLOATS / 2) return null;
+  const i = at * HANG_BEFORE_FLOATS + size * 2;
+  return { shoots: tree.hangBefore[i]!, wood: tree.hangBefore[i + 1]! === 1 };
+}
+
 /** Grows the tree of a species and height. The same inputs always give the same tree. */
 export function growTree(species: string, heightFt: number, seed: number, forked = fraserForks()): GrownTree {
   const known = species in SPECIES_RULES ? species : 'fraser';
   // The look switch chooses the Fraser fir's growth, here and nowhere else, so Node and the page grow the same tree.
   // A real Fraser fir's limbs fork at their nodes where that is asked for.
-  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, ...lookSettings.fraser.limbForks.over, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks } : lookSettings.fraser.growth;
+  const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, ...lookSettings.fraser.limbForks.over, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks, pick: lookSettings.fraser.hangPick } : lookSettings.fraser.growth;
   const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
   const whole = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
@@ -701,26 +748,80 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   // With a real tree's growth only the hang points out where a visitor sees them are offered.
   // The hang points of branches come first, so a twig's is kept only where none of theirs is near.
   let hooks: readonly number[] = rule.hangOnTwigs ? lists.hooks.concat(lists.twigHooks) : lists.hooks;
+  const shape = { species: known, height, reach, lowest };
+  // Whether a place is offered. `within` keeps it inside the smooth outline, as the places on the limbs are kept;
+  // without it a place may stand out as far as the tips of the shoots do, and stands clear of the trunk wherever it
+  // is, so nothing hangs on the leader.
+  const offered = (x: number, y: number, z: number, within: boolean): boolean => {
+    const far = exact.hypot(x, z);
+    const edge = reachAt(shape, y);
+    // A long limb's outer end stands beyond the crown, and the lowest limbs dip under it: a ball hung there
+    // would hang in the air beside or below the tree.
+    const up = rule.forks?.upper;
+    // How far this height stands in the upper crown, by the crown's own lowest and highest places.
+    const high = up ? Math.min(1, Math.max(0, ((y - lowest) / (highest - lowest) - up.from) / Math.max(up.full - up.from, 1e-6))) : 0;
+    // A point the open upper crown offers farther in stands clear of the trunk by a ball and a little more.
+    if (!(far >= lerp(rule.hangOutside!, up ? up.hangFrom : rule.hangOutside!, high) * edge && (!up || far >= rule.hangOutside! * edge || far >= up.hangClear))) return false;
+    if (!rule.forks) return true;
+    if (y < rule.forks.hangAbove * height) return false;
+    return within ? far <= rule.forks.hangWithin * edge : far >= (up ? up.hangClear : 0);
+  };
   if (rule.hangOutside !== undefined) {
-    const shape = { species: known, height, reach, lowest };
     const outer: number[] = [];
-    for (let i = 0; i < hooks.length; i += 3) {
-      const x = hooks[i]!;
-      const y = hooks[i + 1]!;
-      const z = hooks[i + 2]!;
-      const far = exact.hypot(x, z);
-      const edge = reachAt(shape, y);
-      // A long limb's outer end stands beyond the crown, and the lowest limbs dip under it: a ball hung there
-      // would hang in the air beside or below the tree.
-      const up = rule.forks?.upper;
-      // How far this height stands in the upper crown, by the crown's own lowest and highest places.
-      const high = up ? Math.min(1, Math.max(0, ((y - lowest) / (highest - lowest) - up.from) / Math.max(up.full - up.from, 1e-6))) : 0;
-      // A point the open upper crown offers farther in stands clear of the trunk by a ball and a little more.
-      if (far >= lerp(rule.hangOutside, up ? up.hangFrom : rule.hangOutside, high) * edge && (!up || far >= rule.hangOutside * edge || far >= up.hangClear) && (!rule.forks || (far <= rule.forks.hangWithin * edge && y >= rule.forks.hangAbove * height))) outer.push(x, y, z);
-    }
+    for (let i = 0; i < hooks.length; i += 3) if (offered(hooks[i]!, hooks[i + 1]!, hooks[i + 2]!, true)) outer.push(hooks[i]!, hooks[i + 1]!, hooks[i + 2]!);
     hooks = outer;
   }
+  // A tree whose limbs fork chooses first the places with the most free air before a ball, the outermost first,
+  // and then the places it offered before.
+  const pick = rule.forks && rule.hangOutside !== undefined && rule.pick?.on ? rule.pick : undefined;
+  let stems: Pieces | undefined;
+  if (pick) {
+    const twigs = new Float32Array(lists.twigs);
+    stems = layPieces(stemPieces(twigs, TWIG_FLOATS), twigs.length / TWIG_FLOATS);
+    const needles = lookSettings.fraser.needleLength[1]!;
+    const most = pick.rungs[pick.rungs.length - 1]!;
+    // Every place under a shoot, and the places on the limbs: x, y, z, how far out by the outline, the rung.
+    const found: [number, number, number, number, number][] = [];
+    const tryAt = (px: number, py: number, pz: number): void => {
+      const x = Math.fround(px);
+      const y = Math.fround(py);
+      const z = Math.fround(pz);
+      if (!offered(x, y, z, false)) return;
+      const count = shootsBefore(stems!, x, y, z, pick.widths[pick.judge]!, pick, needles, most + 1);
+      const rung = pick.rungs.findIndex((r) => count <= r);
+      if (rung >= 0) found.push([x, y, z, exact.hypot(x, z) / Math.max(reachAt(shape, y), 1e-3), rung]);
+    };
+    for (let q = 0; q < lists.twigs.length; q += TWIG_FLOATS) {
+      // A place stands under its shoot at the share of its length the rule names, and never nearer the shoot's free
+      // end than the rule's least: the hook's curl needs that much shoot to close over.
+      const length = lists.twigs[q + 6]!;
+      const along = Math.min(length * pick.under, length - pick.end);
+      if (along > 0) tryAt(lists.twigs[q]! + lists.twigs[q + 3]! * along, lists.twigs[q + 1]! + lists.twigs[q + 4]! * along - HANG_DROP, lists.twigs[q + 2]! + lists.twigs[q + 5]! * along);
+    }
+    for (let i = 0; i < lists.hooks.length; i += 3) tryAt(lists.hooks[i]!, lists.hooks[i + 1]!, lists.hooks[i + 2]!);
+    const order = found.map((_, i) => i).sort((a, b) => found[a]![4] - found[b]![4] || found[b]![3] - found[a]![3] || a - b);
+    const first: number[] = [];
+    for (const i of order) first.push(found[i]![0], found[i]![1], found[i]![2]);
+    hooks = first.concat(hooks);
+  }
   const hangs = spaceOut(hooks, HANG_MIN_GAP);
+  // What stands before a ball at each chosen point, for each size: the mark the tree keeps beside its hang points.
+  let hangBefore: Uint8Array | undefined;
+  if (pick && stems) {
+    const wood = layPieces(new Float32Array(lists.limbs), lists.limbs.length / LIMB_FLOATS);
+    const needles = lookSettings.fraser.needleLength[1]!;
+    const n = hangs.length / HANG_FLOATS;
+    hangBefore = new Uint8Array(n * HANG_BEFORE_FLOATS);
+    for (let i = 0; i < n; i += 1) {
+      const x = hangs[i * HANG_FLOATS]!;
+      const y = hangs[i * HANG_FLOATS + 1]!;
+      const z = hangs[i * HANG_FLOATS + 2]!;
+      pick.widths.slice(0, HANG_BEFORE_FLOATS / 2).forEach((width, k) => {
+        hangBefore![i * HANG_BEFORE_FLOATS + k * 2] = Math.min(255, shootsBefore(stems!, x, y, z, width, pick, needles, 255));
+        hangBefore![i * HANG_BEFORE_FLOATS + k * 2 + 1] = shootsBefore(wood, x, y, z, width, pick, 0, 1);
+      });
+    }
+  }
   return {
     species: known,
     heightFt,
@@ -732,6 +833,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
     twigs: new Float32Array(lists.twigs),
     twigLimb: new Uint16Array(lists.twigLimb),
     hangs,
+    ...(hangBefore ? { hangBefore } : {}),
     limbCount: lists.limbs.length / LIMB_FLOATS,
     twigCount: lists.twigs.length / TWIG_FLOATS,
     hangCount: hangs.length / HANG_FLOATS,
@@ -756,6 +858,50 @@ export function treeBytes(tree: GrownTree): Uint8Array {
 export function hangPoint(tree: GrownTree, at: number): { x: number; y: number; z: number; clear: number } {
   const i = at * HANG_FLOATS;
   return { x: tree.hangs[i]!, y: tree.hangs[i + 1]!, z: tree.hangs[i + 2]!, clear: tree.hangs[i + 3]! };
+}
+
+/** A shoot passes through a seat when its middle line comes this near it, in metres. */
+const HANG_SEAT_ON = 0.0005;
+
+/** A hang point's seat: the place on the shoot over it, the shoot's way, and the shoot's length left past the seat. */
+export interface HangSeat {
+  x: number;
+  y: number;
+  z: number;
+  /** The way the shoot runs there, from its foot to its free end, of length 1. Null where no shoot passes through the seat. */
+  way: [number, number, number] | null;
+  /** How much of the shoot is left from the seat to its free end, in metres. Null with no way. */
+  left: number | null;
+}
+
+/**
+ * The seat of hang point `at`: where a hook closes on the tree. Every hang point is set the hook's drop
+ * (HANG_DROP) straight under a place on a shoot or a limb, so the seat is that far over it. The shoot is the
+ * grown twig that passes through the seat; of two that meet there, the one with more length left. Worked out
+ * from the tree's own lists each time it is asked: nothing is stored for it, and a tree's bytes do not move.
+ */
+export function hangSeat(tree: GrownTree, at: number): HangSeat {
+  const p = hangPoint(tree, at);
+  const y = p.y + HANG_DROP;
+  const t = tree.twigs;
+  let gap = Infinity;
+  let found = -1;
+  let left = 0;
+  for (let o = 0; o < t.length; o += TWIG_FLOATS) {
+    const length = t[o + 6]!;
+    const rx = p.x - t[o]!;
+    const ry = y - t[o + 1]!;
+    const rz = p.z - t[o + 2]!;
+    const along = Math.min(length, Math.max(0, rx * t[o + 3]! + ry * t[o + 4]! + rz * t[o + 5]!));
+    const g = exact.hypot(rx - t[o + 3]! * along, ry - t[o + 4]! * along, rz - t[o + 5]! * along);
+    if (g < gap - 1e-6 || (g <= gap + 1e-6 && length - along > left)) {
+      gap = Math.min(gap, g);
+      found = o;
+      left = length - along;
+    }
+  }
+  if (found < 0 || gap >= HANG_SEAT_ON) return { x: p.x, y, z: p.z, way: null, left: null };
+  return { x: p.x, y, z: p.z, way: [t[found + 3]!, t[found + 4]!, t[found + 5]!], left };
 }
 
 /** The free hang point nearest in space to hang point `at`, or -1 when none is free. */

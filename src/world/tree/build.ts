@@ -13,6 +13,27 @@ import { buildStandInTree, type StandInTree } from './standin';
 export interface BuiltTree extends StandInTree {
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts, levelAsk): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
+  /**
+   * Where a topper's sleeve begins, in metres over the tree's foot in the tree's own frame, or nothing when no
+   * topper stands on it. From that height up the real fir leaves undrawn what stands on the trunk's line: the
+   * leader's wood, and every twig that begins on the trunk's line, with its needles, so nothing of the tree stands
+   * inside the sleeve or through it. Only the drawing changes: the tree is grown whole, and its height, its hang
+   * points, its outline and the strand laid on it do not know the topper. With no call the leader is whole. The
+   * stand-in tree answers and does nothing.
+   */
+  setTopperFoot(height?: number | null): void;
+}
+
+/**
+ * The lowest place a topper's sleeve may begin on a tree, in metres over the tree's foot, or nothing for a tree
+ * that is not the real fir (the stand-in keeps its own seat). On the real fir it is the height of the real strand's
+ * last turn, the top whorl and the lay's share of the leader over it, and over that what the wire and its last
+ * bulb need. One rule whichever strand is drawn, so no bulb moves when a topper comes.
+ */
+export function topperSeat(tree: Pick<GrownTree, 'species' | 'height' | 'highest'>): number | null {
+  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return null;
+  const lay = lookSettings.lights.lay;
+  return tree.highest + (tree.height - tree.highest) * lay.top + lay.seat;
 }
 
 /**
@@ -22,7 +43,7 @@ export interface BuiltTree extends StandInTree {
  */
 export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roomLight.living): BuiltTree {
   const standIn = buildStandInTree(tree);
-  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return Object.assign(standIn, { setDetail() {} });
+  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return Object.assign(standIn, { setDetail() {}, setTopperFoot() {} });
   const blades = standIn.group.getObjectByName('tree twigs (stand-in)') as THREE.Mesh | undefined;
   const bladeTriangles = blades ? (blades.geometry.index?.count ?? 0) / 3 : 0;
   if (blades) standIn.group.remove(blades);
@@ -46,6 +67,11 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
     },
     setDetail(detail) {
       real.setDetail(detail);
+    },
+    setTopperFoot(height) {
+      const foot = height === undefined || height === null || !Number.isFinite(height) ? null : height;
+      real.setTopperFoot(foot);
+      bark.setTopperFoot(foot);
     },
     dispose() {
       standIn.dispose();
