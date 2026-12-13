@@ -6,7 +6,7 @@
 // STAND-IN: the numbers below are first values read off the approved tree pictures (T1 to T4) and
 // kit/02-SUBJECT.md. Phase 3 tunes them against the pictures, and bakes the grown tree at build time.
 import * as exact from '../../core/exact';
-import { lookSettings } from '../../core/lookSettings';
+import { lookOn, lookSettings } from '../../core/lookSettings';
 import { countCrossing, layPieces, stemPieces, type Pieces } from './crossing';
 import { stream, type Rng } from '../../core/random';
 
@@ -160,8 +160,94 @@ export interface SpeciesRule {
    * So a tier's edge is a ring of tips with air under it down to the next. Nothing of it where a limb's lower end
    * stands below `from` of the tree's height, all of it from `full` up; `share` is how much of the whole is used
    * (0 none). The outline is the crown's own at each height, so a broader crown moves the tiers' edges with it.
+   * boughs is the same opening with the edges broken into fans (the look word `boughs`): each line is a row of
+   * fans about `fan` metres wide at the outline, each row turned on from the row under it. A fan's edge stands
+   * up to `stray` of the gap over or under its row, leans by up to `lean` of the gap from one side to the other
+   * and falls `sag` of the gap from its middle to its sides, so no edge is level and no two fans' edges meet.
+   * From `edge` of the way to a fan's side its edge draws in, `notch` metres at the side: air between two fans.
+   * The rows themselves rise and fall round the tree: one wave for each pair in `waves` (how many times it goes
+   * round the tree, and its size as a share of `wave` metres), each turning once in a climb of `drift` metres
+   * (between the two numbers), so slowly that the edges over one another keep their distance. Each fan stands out
+   * past the outline or short of it by its own share of the reach there, between the two numbers of `proud`.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; layers?: { share: number; apart: number; keep: number; back: number; from: number; full: number; flat: number; level: number; over: number; plate: number; reach: number; near: number; own: number; lie: number; loose: number }; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; layers?: TierRule; boughs?: TierRule & { fan: number; stray: number; lean: number; sag: number; notch: number; edge: number; wave: number; waves: readonly (readonly number[])[]; drift: readonly number[]; proud: readonly number[] }; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
+}
+
+/** The numbers of a crown opened into tiers: see layers in SpeciesRule. */
+export interface TierRule { share: number; apart: number; keep: number; back: number; from: number; full: number; flat: number; level: number; over: number; plate: number; reach: number; near: number; own: number; lie: number; loose: number }
+
+/**
+ * The edges of a crown opened into tiers or fans. `over` is the lowest edge at or above a place (a place up to the
+ * rule's `over` above an edge is on it), `near` the edge nearest a place in height; each with how far inside the
+ * outline the edge stands there.
+ */
+interface Tiers {
+  height: number;
+  rule: TierRule;
+  over(x: number, z: number, y: number): { line: number; inset: number };
+  near(x: number, z: number, y: number): { line: number; inset: number };
+}
+
+/** Level tiers: lines `apart` one over the next, counted down from `top`. */
+function levelTiers(rule: TierRule, top: number, height: number): Tiers {
+  return {
+    height,
+    rule,
+    over: (_x, _z, y) => ({ line: top + Math.ceil((y - top - rule.over) / rule.apart) * rule.apart, inset: 0 }),
+    near: (_x, _z, y) => ({ line: top + Math.round((y - top) / rule.apart) * rule.apart, inset: 0 }),
+  };
+}
+
+/** Rows of fans: see boughs in SpeciesRule. Every number of a fan comes from the tree's own stream, so the same tree has the same fans. */
+function fanTiers(rule: NonNullable<NonNullable<SpeciesRule['forks']>['boughs']>, top: number, height: number, outline: (y: number) => number, rng: Rng): Tiers {
+  const first = -Math.ceil((height - top) / rule.apart) - 1;
+  const last = Math.ceil(top / rule.apart) + 1;
+  // The rise and fall of the rows: slow waves round the tree, each drifting with the height.
+  const waves = rule.waves.map(([round, share]) => ({ round: round!, size: rule.wave * share!, climb: (rng.range(0, 1) < 0.5 ? -1 : 1) * ((Math.PI * 2) / rng.range(rule.drift[0]!, rule.drift[1]!)), phase: rng.range(0, Math.PI * 2) }));
+  const waveAt = (angle: number, y: number): number => waves.reduce((sum, w) => sum + w.size * exact.sin(w.round * angle + w.climb * y + w.phase), 0);
+  const rows: { base: number; fans: number; phase: number; stray: number[]; lean: number[]; proud: number[] }[] = [];
+  for (let j = first; j <= last; j += 1) {
+    const base = top - j * rule.apart;
+    const fans = Math.max(3, Math.round((2 * Math.PI * outline(Math.min(Math.max(base, 0), height))) / rule.fan));
+    const phase = j * GOLDEN + rng.range(0, Math.PI * 2);
+    const stray: number[] = [];
+    const lean: number[] = [];
+    const proud: number[] = [];
+    for (let b = 0; b < fans; b += 1) {
+      stray.push(rule.stray * rule.apart * rng.range(-1, 1));
+      lean.push(rule.lean * rule.apart * rng.range(-1, 1));
+      proud.push(rng.range(rule.proud[0]!, rule.proud[1]!));
+    }
+    rows.push({ base, fans, phase, stray, lean, proud });
+  }
+  // The edge of each row at a compass angle, and how far in it stands there.
+  const edges = (x: number, z: number): { line: number; inset: number }[] => {
+    const angle = exact.atan2(z, x);
+    return rows.map((row) => {
+      const turns = ((angle - row.phase) / (Math.PI * 2)) * row.fans;
+      const fan = Math.floor(turns + 0.5);
+      // -1 at one side of the fan, 0 at its middle, 1 at the other side.
+      const u = 2 * (turns - fan);
+      const b = ((fan % row.fans) + row.fans) % row.fans;
+      const side = Math.min(1, Math.max(0, (Math.abs(u) - rule.edge) / Math.max(1 - rule.edge, 1e-6)));
+      const line = row.base - waveAt(angle, row.base - waveAt(angle, row.base)) + row.stray[b]! + row.lean[b]! * u - rule.sag * rule.apart * u * u;
+      return { line, inset: rule.notch * side * side * (3 - 2 * side) - row.proud[b]! * outline(Math.min(Math.max(line, 0), height)) };
+    });
+  };
+  return {
+    height,
+    rule,
+    over: (x, z, y) => {
+      let best = { line: Infinity, inset: 0 };
+      for (const e of edges(x, z)) if (e.line >= y - rule.over && e.line < best.line) best = e;
+      return best.line < Infinity ? best : { line: y, inset: 0 };
+    },
+    near: (x, z, y) => {
+      let best = { line: Infinity, inset: 0 };
+      for (const e of edges(x, z)) if (Math.abs(e.line - y) < Math.abs(best.line - y)) best = e;
+      return best.line < Infinity ? best : { line: y, inset: 0 };
+    },
+  };
 }
 
 /** The choice of hang points by the free air before a ball: see hangPick in the look settings. */
@@ -311,7 +397,7 @@ function onBranch(from: Vec, out: Vec, reach: number, rise: number, sag: number,
  * A limb that forks at the year's nodes. Its own axis follows the limb's line from node to node; at each node two
  * side shoots leave in the limb's flat plane, and each of them forks in its turn while its shoots stay long enough.
  */
-function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullable<SpeciesRule['forks']>, at: (s: number) => Vec, length: number, thick: number, age = Infinity, lowY = -Infinity, bare = 0, within?: (y: number) => number, tiers?: { top: number; height: number }): void {
+function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullable<SpeciesRule['forks']>, at: (s: number) => Vec, length: number, thick: number, age = Infinity, lowY = -Infinity, bare = 0, within?: (y: number) => number, tiers?: Tiers): void {
   // A limb is as many years long as its length asks, and never older than the whorl it grew in: the top whorl is
   // one year's shoots, the next has forked once, the next twice, and so down into the crown.
   const years = Math.max(1, Math.min(age, Math.max(forks.years[0]!, Math.min(forks.years[1]!, Math.round(length / forks.year)))));
@@ -350,18 +436,17 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
   let level = 0;
   // Whether the limb ends on a line.
   let lined = false;
-  const L = forks.layers;
+  const L = tiers?.rule;
   const layered = L !== undefined && tiers !== undefined && within !== undefined && L.share > 0;
   const wholeAt = (y: number): number => (layered ? L.share * Math.min(1, Math.max(0, (y / tiers.height - L.from) / Math.max(L.full - L.from, 1e-6))) : 0);
-  // The line over a height; a tip that stands a hair over a line is on it.
-  const lineOver = (y: number): number => (layered ? tiers.top + Math.ceil((y - tiers.top - L.over) / L.apart) * L.apart : y);
-  // How far out a shoot may end at a height: to the outline at the line over it where it ends in the line's own
-  // plate, and `back` short of that under the plate, down to the next line's plate.
-  const faceAt = (y: number): number => {
+  // How far out a shoot may end at a place: to the outline at the line over it (less what the line stands in
+  // there) where it ends in the line's own plate, and `back` short of the outline under the plate, down to the
+  // next line's plate.
+  const faceAt = (x: number, y: number, z: number): number => {
     if (!layered) return Infinity;
-    const line = lineOver(y);
+    const { line, inset } = tiers.over(x, z, y);
     const edge = within(line);
-    return line - y <= L.plate ? edge : Math.max(lerp(edge, within(y), L.own) - L.back, edge * 0.4);
+    return line - y <= L.plate ? edge - inset : Math.max(lerp(edge, within(y), L.own) - L.back, edge * 0.4);
   };
   if (layered) {
     const end = at(1);
@@ -370,9 +455,9 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     // whole as it was, so the crown under them is not moved.
     const whole = wholeAt(Math.min(ends, at(0)[1]));
     if (whole > 0) {
-      const steps = (ends - tiers.top) / L.apart;
       // How far over the nearest line the tip would end.
-      const off = (steps - Math.round(steps)) * L.apart;
+      const nearest = tiers.near(end[0], end[2], ends);
+      const off = ends - nearest.line;
       const far = Math.max(exact.hypot(end[0], end[2]), 1e-6);
       if (Math.abs(off) <= (L.keep * L.apart) / 2) {
         // It keeps `loose` of how far it stood off the line, so a tier's edge is not ruled.
@@ -380,9 +465,9 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
         flat = lerp(1, L.flat, whole);
         level = L.level * whole;
         lined = true;
-        short = lerp(1, within(ends - off * (1 - L.loose)) / far, whole);
+        short = lerp(1, (within(ends - off * (1 - L.loose)) - nearest.inset) / far, whole);
       } else {
-        short = lerp(1, Math.min(1, Math.max(0.3, (within(lineOver(ends)) - L.back) / far)), whole);
+        short = lerp(1, Math.min(1, Math.max(0.3, (within(tiers.over(end[0], end[2], ends).line) - L.back) / far)), whole);
       }
     }
   }
@@ -411,7 +496,7 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     // The youngest shoot that leaves a line's limb in the line's plate lies in the plate: it turns up no farther
     // than the plate is thick, so the tier's edge is a ring of tips.
     if (layered && lined && left === 0 && L.lie > 0) {
-      const line = lineOver(a[1]);
+      const line = tiers.over(a[0], a[2], a[1]).line;
       const top = line + L.over * L.lie;
       if (line - a[1] <= L.plate + L.over && a[1] + dir[1] * len > top) {
         const dy = Math.max(0, (top - a[1]) / len);
@@ -425,14 +510,15 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
       const whole = wholeAt(Math.min(a[1], end[1]));
       if (whole > 0) {
         let fit = 1;
-        for (let pass = 0; pass < 10 && exact.hypot(a[0] + dir[0] * len * fit, a[2] + dir[2] * len * fit) > faceAt(a[1] + dir[1] * len * fit); pass += 1) fit -= 0.1;
+        for (let pass = 0; pass < 10 && exact.hypot(a[0] + dir[0] * len * fit, a[2] + dir[2] * len * fit) > faceAt(a[0] + dir[0] * len * fit, a[1] + dir[1] * len * fit, a[2] + dir[2] * len * fit); pass += 1) fit -= 0.1;
         // The youngest shoot of a line's plate that ends near the line's rim grows on to it: a tier's edge is its tips.
         if (fit === 1 && left === 0) {
           for (let pass = 0; pass < 10 && fit + 0.1 <= L.reach + 1e-9; pass += 1) {
             const y = a[1] + dir[1] * len * (fit + 0.1);
-            const far = exact.hypot(a[0] + dir[0] * len * (fit + 0.1), a[2] + dir[2] * len * (fit + 0.1));
-            const line = lineOver(y);
-            if (line - y > L.plate || far > within(line) || far < L.near * within(line)) break;
+            const [x, z] = [a[0] + dir[0] * len * (fit + 0.1), a[2] + dir[2] * len * (fit + 0.1)];
+            const far = exact.hypot(x, z);
+            const { line, inset } = tiers.over(x, z, y);
+            if (line - y > L.plate || far > within(line) - inset || far < L.near * within(line)) break;
             fit += 0.1;
           }
         }
@@ -505,7 +591,7 @@ function growBranch(
   lowY = -Infinity,
   bare = 0,
   within?: (y: number) => number,
-  tiers?: { top: number; height: number },
+  tiers?: Tiers,
 ): void {
   const straight = rule.sides === 0;
   const sag = depth === 0 ? rule.sag : rule.sag * 0.5;
@@ -714,8 +800,12 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   const hang = rule.limbHang;
   const fall = hang ? Math.max(0, rootLowest - (rule.skirtEdge ?? rule.skirt) * height) : 0;
   const gap = (highest - rootLowest) / (tiers - 1);
-  // The lines of a crown of tiers are counted down from the highest whorl.
-  const lines = { top: highest, height };
+  // The lines of a crown of tiers are counted down from the highest whorl. The look word `boughs` breaks them into fans.
+  const fans = rule.forks?.boughs;
+  const level = rule.forks?.layers;
+  const lines: Tiers | undefined = fans && fans.share > 0 && lookOn('boughs')
+    ? fanTiers(fans, highest, height, (at) => outline(at, true), stream(seed, `tree:${known}:${heightFt}:boughs`))
+    : level && level.share > 0 ? levelTiers(level, highest, height) : undefined;
   for (let k = 0; k < tiers; k += 1) {
     // On a forked tree every whorl grows from its own stream, named by the tree's seed and the whorl's number,
     // so a change to the limbs of one whorl leaves the others as they were.
