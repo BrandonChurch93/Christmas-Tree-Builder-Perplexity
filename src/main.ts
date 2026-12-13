@@ -22,6 +22,7 @@ import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
+import { stillSamples } from './app/rest';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
@@ -322,7 +323,7 @@ function start(): void {
     const t = (now - first) / 1000;
     easer?.frame(t, calm?.matches ?? false);
     clock = t;
-    renderer.render(scene, { time: t, shutter: 0, samples: 1, frameIndex: frames });
+    renderer.render(scene, { time: t, shutter: 0, samples: stillSamples(now, level, scene, config.levels, canvas), frameIndex: frames });
     frames++;
     budget?.frame();
     if (ui) {

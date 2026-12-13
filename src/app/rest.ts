@@ -191,6 +191,8 @@ export interface StillScene {
   readonly photoFrame?: { x: number; y: number; width: number; height: number } | null;
   readonly moment?: StillMoment;
   readonly lamps?: number;
+  /** The level the scene draws at: a level set through the page's entry is seen here too. */
+  readonly level?: LevelName;
   ready?(): Promise<unknown> | null;
 }
 
@@ -294,6 +296,7 @@ export function stillSamples(now: number, level: LevelName, scene: StillScene, l
   const p = page;
   const root = p.root ?? (p.root = document.getElementById('app'));
   const view = scene.view;
+  const drawn = scene.level ?? level;
   const guide = scene.photoFrame ?? null;
   const seen: Seen = {
     hand: p.down.size > 0 || p.came,
@@ -308,12 +311,12 @@ export function stillSamples(now: number, level: LevelName, scene: StillScene, l
     moment: scene.moment ?? null,
     lamps: scene.lamps ?? null,
     waits: (scene.ready?.() ?? null) !== null || root?.dataset.state === 'loading' || document.getElementById('loader') !== null,
-    level,
+    level: drawn,
     width: window.innerWidth,
     height: window.innerHeight,
   };
   p.came = false;
-  const asked = p.rule.ask(now, quiet(p.before, seen, (now - p.beforeNow) / 1000), level);
+  const asked = p.rule.ask(now, quiet(p.before, seen, (now - p.beforeNow) / 1000), drawn);
   p.before = seen;
   p.beforeNow = now;
   if (root && asked !== p.marked) {

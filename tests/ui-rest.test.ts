@@ -1,5 +1,6 @@
 // The still (row 93): the rule of src/app/rest.ts, read on made-up machines. A machine here is one function: the
 // milliseconds a frame of n samples takes. No browser is opened.
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import { createLevelMeter } from '../src/scenes/levels';
@@ -339,6 +340,27 @@ describe('the still: the page', () => {
     expect(asked).toBe(1);
   });
 
+  it('a level set through the page entry is read from the scene, and opens the trials again', async () => {
+    const { stillSamples } = await import('../src/app/rest');
+    const p = pageOf('live');
+    const held: { level: 'high' | 'low' } = { level: 'high' };
+    const leveled = { ...scene, get level() { return held.level; } };
+    let now = 0;
+    let asked = 1;
+    const frame = (): number => {
+      asked = stillSamples(now, 'high', leveled, levels, p.canvas);
+      now += asked === 1 ? 5 : 30; // every still is too slow
+      return asked;
+    };
+    for (let i = 0; i < 400; i += 1) frame();
+    expect(asked).toBe(1); // 2 was tried and closed
+    held.level = 'low';
+    expect(frame()).toBe(1);
+    let most = 0;
+    for (let i = 0; i < 300; i += 1) most = Math.max(most, frame());
+    expect(most).toBe(2); // tried again at the new level
+  });
+
   it('on a page that is not the live page it is always 1, and nothing is marked or listened to', async () => {
     const { stillSamples } = await import('../src/app/rest');
     const p = pageOf('capture', '?still=4');
@@ -352,5 +374,19 @@ describe('the still: the page', () => {
     let asked = 0;
     for (let i = 0; i < 400; i += 1) asked = Math.max(asked, stillSamples(i * 4, 'high', scene, levels, p.canvas));
     expect(asked).toBe(1);
+  });
+});
+
+describe('the still: the two lines of src/main.ts', () => {
+  const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+  it('the live frame is asked with the count of src/app/rest.ts, and nowhere with a fixed 1', () => {
+    expect(main.split("import { stillSamples } from './app/rest';").length - 1).toBe(1);
+    expect(main.split('stillSamples(').length - 1).toBe(1);
+    expect(main).toContain('renderer.render(scene, { time: t, shutter: 0, samples: stillSamples(now, level, scene, config.levels, canvas), frameIndex: frames });');
+    expect(main).not.toMatch(/samples:\s*1\b/);
+  });
+  it('the review word is read in src/app/rest.ts, not in src/main.ts', () => {
+    expect(main).not.toMatch(/['"]still['"]/);
+    expect(readFileSync(new URL('../src/app/rest.ts', import.meta.url), 'utf8')).toContain('REVIEW WORD');
   });
 });
