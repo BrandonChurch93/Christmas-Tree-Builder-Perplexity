@@ -518,6 +518,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let hung: readonly Ornament[] | null = null;
   let hungOn = '';
   let time = 0;
+  // True while a film frame or a still is drawn (the capture's draws), false for the live app's own frames.
+  let whole = false;
   const target = new THREE.Vector3();
   const ahead = new THREE.Vector3();
   let focus = 4;
@@ -573,6 +575,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     snow.part?.setLevel(dressed);
     ornaments.part?.setLevel(dressed);
     ornaments.part?.setTime(time);
+    ornaments.part?.setWhole(whole);
+    ornaments.part?.setQuality(levelNow);
+    ornaments.part?.setBulbs([...strands.values()].map((q) => q.bulbs.mesh));
     ornaments.part?.setSpace(roomSpace(r.room ? roomPlan(r.room) : roomPlan('living')));
     garland.part?.setLevel(dressed);
     topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
@@ -915,6 +920,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     get ornaments() {
       return ornaments.part?.stats ?? null;
+    },
+    setWhole(on: boolean) {
+      whole = on;
     },
     get treeDetail() {
       return detailTold;

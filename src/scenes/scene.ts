@@ -110,6 +110,8 @@ export interface AppScene extends FrameSource {
   readonly treeDetail?: number | null;
   /** What the real ornaments drew in the last frame, by level, with the draws of their pictures of the room; null while the stand-ins hang. */
   readonly ornaments?: BallStats | null;
+  /** True while a film frame or a still is drawn, false for the live app's own frames: a part that spreads work over live frames does it whole (src/world/ornaments/balls.ts). */
+  setWhole?(on: boolean): void;
   /**
    * Row 39: the wait for the light of the room the scene holds now, or null when there is nothing to wait for (the
    * room has no such call, or its light is there). A room built later is asked again, so a caller asks until null.

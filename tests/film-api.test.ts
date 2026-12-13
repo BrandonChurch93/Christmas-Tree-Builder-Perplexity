@@ -375,4 +375,36 @@ describe('the real ornaments through the frame interface', () => {
     // The address decides where nothing is set by hand: the ornaments' own reading of ?look=.
     expect(['?look=ornaments', '?look=fraser,room,ornaments', '?look=all', '?look=fraser,room', ''].map(ornamentsFromAddress)).toEqual([true, true, true, false, false]);
   });
+
+  it('tells the scene that a still and a film frame are drawn whole, and that a live frame is not', async () => {
+    const { api, scene, renderer } = open();
+    // What happens, in order: the scene is told (on, off) and the renderer draws.
+    const events: string[] = [];
+    const tell = scene.setWhole!.bind(scene);
+    scene.setWhole = (on: boolean) => { events.push(on ? 'on' : 'off'); tell(on); };
+    const draw = renderer.render.bind(renderer);
+    let fail = false;
+    renderer.render = (src: FrameSource, req: FrameRequest) => {
+      events.push('draw');
+      if (fail) throw new Error('the drawing failed');
+      return draw(src, req);
+    };
+    // A still: told before its one draw and told off after it.
+    await api.still({ tier: 'preview' });
+    expect(events).toEqual(['on', 'draw', 'off']);
+    // A film frame the same.
+    events.length = 0;
+    await api.frame(0, 'preview');
+    expect(events).toEqual(['on', 'draw', 'off']);
+    // A live frame is one draw and the scene is told nothing: a part that spreads its work does one frame's share.
+    events.length = 0;
+    const live = await api.live({ time: 1 });
+    expect(events).toEqual(['draw']);
+    expect(live.samples).toBe(1);
+    // A drawing that fails still leaves the scene told off.
+    events.length = 0;
+    fail = true;
+    await expect(api.still({ tier: 'preview' })).rejects.toThrow('the drawing failed');
+    expect(events).toEqual(['on', 'draw', 'off']);
+  });
 });

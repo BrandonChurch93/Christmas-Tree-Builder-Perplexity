@@ -132,6 +132,11 @@ export interface CtbApi {
   /** What the scene draws at the time of the frame drawn last, in a plain shape, with the lamp setting. Null for a scene that is not built from a design. */
   moment(): (MomentReport & { lamps: number | null }) | null;
   still(spec?: StillSpec): Promise<DrawResult>;
+  /**
+   * One frame as the live app draws it: one sample, and a part that spreads its work over frames does one frame's
+   * share (where `still` does it whole). For counting what a live frame costs; the camera as `still` takes it.
+   */
+  live(spec?: StillSpec): Promise<DrawResult>;
   /** One frame of the film. `interface` says whether the interface is shown over it (see `setFilmInterface`). */
   frame(index: number, tier?: TierName): Promise<DrawResult & { interface: boolean }>;
   /**
@@ -266,10 +271,16 @@ export function installApi(parts: ApiParts): CtbApi {
 
   const draw = (time: number, shutter: number, samples: number, frameIndex: number): DrawResult => {
     const t0 = performance.now();
-    const stats = renderer.render(scene, { time, shutter, samples, frameIndex });
-    renderer.finish();
-    const ms = performance.now() - t0;
-    return { ...stats, ms, hash: pixelHash(renderer.gl) };
+    // A film frame or a still: a part that spreads work over the live app's frames does it whole here.
+    scene.setWhole?.(true);
+    try {
+      const stats = renderer.render(scene, { time, shutter, samples, frameIndex });
+      renderer.finish();
+      const ms = performance.now() - t0;
+      return { ...stats, ms, hash: pixelHash(renderer.gl) };
+    } finally {
+      scene.setWhole?.(false);
+    }
   };
 
   // Row 39: waits for the light of the room the scene holds, and of any room it builds while it waits. A scene without
@@ -498,6 +509,21 @@ export function installApi(parts: ApiParts): CtbApi {
       // A still shows the app's own picture, not the film.
       if (driver) scene.film = null;
       const out = draw(spec.time ?? 0, 0, samples, spec.frameIndex ?? 0);
+      scene.fixedCamera = null;
+      return out;
+    },
+    async live(spec = {}) {
+      const light = lightWait();
+      if (light) await light;
+      endHeld();
+      endFilmWindow();
+      const c = spec.camera;
+      scene.fixedCamera = c ? { position: c.position, target: c.target, fov: c.fov ?? 32, aperture: c.aperture ?? 0, focus: c.focus } : null;
+      if (driver) scene.film = null;
+      const t0 = performance.now();
+      const stats = renderer.render(scene, { time: spec.time ?? 0, shutter: 0, samples: 1, frameIndex: spec.frameIndex ?? 0 });
+      renderer.finish();
+      const out = { ...stats, ms: performance.now() - t0, hash: pixelHash(renderer.gl) };
       scene.fixedCamera = null;
       return out;
     },
