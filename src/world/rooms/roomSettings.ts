@@ -801,29 +801,34 @@ export const roomSettings = {
      * A candle's light does not follow the lamps' level: it stands at every setting as it stood at the evening
      * setting, and is out with the lamps out. wake: the lamps' light, as the room draws it, by which the candles
      * stand whole; under it they come up by a smooth step (the dimmest setting of the lamps is 0.029).
-     * strength and reach: fitted together at the corner lens, 1600 wide, once the flames and the glass were drawn,
-     * on strips 40 pixels high counted up from the mantel's top: the second strip (40 to 80) over each pair and
-     * between the pairs, where there is stone in both pictures. The approved: 0.350 over the left pair, 0.343 over
-     * the right, 0.138 between, so between is 0.40 of the pairs. Ours at 12.3 and 0.24: 0.346, 0.300, 0.172, 0.53.
-     * At 32 and 0.15: 0.357, 0.285, 0.133, 0.41. A shorter reach keeps each pair's light by its pair. Not reached
-     * by these two numbers: the first strip, which holds the candles themselves (0.527 and 0.666 against 0.318 and
-     * 0.375; the approved has greens over its foot), and the third (0.141, 0.104 and 0.062 between against 0.171,
-     * 0.164 and 0.108), where the breast has too little light of its own: with the candles' light off the second
-     * strip reads 0.047, 0.030 and 0.033.
+     * strength and reach: 12.3 and 0.24. Read at the corner lens, 1600 wide, on strips 40 pixels high counted up
+     * from the mantel's top, over each pair and between the pairs: the second strip (40 to 80) and the third (80 to
+     * 120), where there is stone in both pictures. The approved: 0.350, 0.343 and 0.138 between on the second, 0.171,
+     * 0.164 and 0.108 on the third. A shorter, stronger light (32 and 0.15) was tried for the second strip alone and
+     * taken back: it brought between the pairs to 0.133 but left the third strip at 0.141, 0.104 and 0.062 and
+     * washed the stone behind the flames pale in a low band. Not reached, and not these two numbers' to reach: the
+     * breast has too little light of its own over the mantel (with the candles' light off the second strip reads
+     * 0.047, 0.030 and 0.033). The fit is made again on both strips together when that is cured. The first strip
+     * holds the candles themselves and waits for the greens.
      */
     candles: {
-      strength: 32,
+      strength: 12.3,
       wake: 0.02,
       along: [0.1, 0.27, 0.73, 0.9],
       out: 0.02,
-      reach: 0.15,
+      reach: 0.24,
       colour: [1.0, 0.56, 0.3] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
-      /** The wax of a candle's stick: the colour the sticks had while they wore the drapes' cloth. */
-      wax: [0.42, 0.375, 0.325] as Rgb,
+      /** The wax of a candle's stick: a cream, so that with the candles out it takes the room's light as a pale
+       * thing does. Read mid stick at the hero lens, 2752 wide, on the left pair's tall candle and the right pair's:
+       * with the lamps out the approved has 0.060 and 0.144, the old grey brown wax had 0.010 and 0.039, this 0.029
+       * and 0.104. Not reached: the wax is not in the bake and takes the tree's light by rule only. */
+      wax: [0.8, 0.74, 0.6] as Rgb,
       /** waxGlow: the light a flame sends into its own wax, in the candles' colour: a floor down the whole stick, a
-       * peak on top of it where the wax is nearest the flame, and the reach the peak falls over, metres. */
-      waxGlow: [0.2, 6, 0.06] as [number, number, number],
+       * peak on top of it where the wax is nearest the flame, and the reach the peak falls over, metres. The dark
+       * wax needed it; the cream wax takes enough from the candles' light and the room's: lit, mid stick, the
+       * approved has 0.304 and 0.370, ours 0.355 and 0.455 with none, 0.475 and 0.588 with a peak of 1. */
+      waxGlow: [0, 0, 0.06] as [number, number, number],
       /** sticks: each candle's own radius and height, metres, left to right. glasses: the same for the glass round
        * each. Measured by hand on the approved lit picture at the hero lens, 2752 wide, at 454 pixels a metre (the
        * firebox's mouth, 0.76 m, is 345 pixels there), to about 3 pixels: the wax 35, 34, 27 and 27 pixels wide and

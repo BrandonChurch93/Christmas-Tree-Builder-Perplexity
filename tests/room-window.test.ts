@@ -162,7 +162,8 @@ describe('the window\'s two sashes', () => {
   });
 });
 
-// The drapes' cloth (roomSettings.living.surfaces.linen) and the candles' wax, which wore the cloth's colour before.
+// The drapes' cloth (roomSettings.living.surfaces.linen) and the candles' wax, which wore the cloth's colour before
+// and is a cream of its own now.
 describe('the drapes\' cloth', () => {
   it('is a warm linen, and the candles\' sticks have a kind and a colour of their own', () => {
     const set = roomSettings.living;
@@ -175,7 +176,9 @@ describe('the drapes\' cloth', () => {
     expect(set.surfaces.linen).toEqual([0.42, 0.375, 0.325]);
     expect(r).toBeGreaterThan(g);
     expect(g).toBeGreaterThan(b);
-    expect(set.candles.wax).toEqual([0.42, 0.375, 0.325]);
+    // The wax is paler than the cloth in every channel: a candle with its flame out reads cream, not grey.
+    expect(set.candles.wax).toEqual([0.8, 0.74, 0.6]);
+    set.candles.wax.forEach((c, i) => expect(c).toBeGreaterThan(set.surfaces.linen[i]!));
     const room = buildLivingRoom(roomPlan('living'));
     const base = (name: string): number[] | undefined => {
       let found: number[] | undefined;
