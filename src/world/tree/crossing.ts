@@ -28,8 +28,8 @@ export interface Pieces {
 const BOX = 0.08;
 /** From the middle of a box to its corner. */
 const CORNER = (BOX / 2) * Math.sqrt(3);
-/** A piece is tried at this many steps along it, both ends counted, against a cone. */
-const PLACES = 5;
+/** Against a cone the place along a piece that stands deepest in it is closed in on by this many thirds. */
+const THIRDS = 24;
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -112,9 +112,11 @@ export function layPieces(at: Float32Array, count: number): Pieces {
  * Counts the pieces that cross the tube from p to q. A piece crosses where the least distance between its own line
  * and the tube's line is under the tube's radius at that place along the tube (r0 at p, r1 at q), plus `pad`, plus
  * the piece's own half thickness at that place along the piece. A cone widens along its line, so a piece that runs
- * beside it may come inside farther on than where the two lines are nearest: against a cone a piece is tried at six
- * places along it as well. With `into` the pieces' numbers are added to it, the lowest first. With `stop` the
- * counting ends as soon as that many are found.
+ * beside it may come inside farther on than where the two lines are nearest: against a cone the place along the
+ * piece that stands deepest in the cone is looked for as well. From a place on the piece the cone's skin is nearest
+ * not straight across the line but a little toward the wide end, and along the piece that depth has one lowest
+ * place, so it is closed in on by thirds. With `into` the pieces' numbers are added to it, the lowest first. With
+ * `stop` the counting ends as soon as that many are found.
  */
 export function countCrossing(pieces: Pieces, p: Point, q: Point, r0: number, r1: number, pad: number, into: number[] | null, stop = Infinity): number {
   const at = pieces.at;
@@ -124,6 +126,10 @@ export function countCrossing(pieces: Pieces, p: Point, q: Point, r0: number, r1
   const dd = dx * dx + dy * dy + dz * dz;
   // The widest the tube gets, with the thickest piece round it: a box farther from the line than that is passed over.
   const wide = Math.max(r0, r1) + pad + pieces.thick;
+  // A cone's skin leans from its line by its widening over its length: by that much, for each metre a place stands
+  // off the line, the nearest of the skin lies farther along (as a share of the line's length).
+  const slope = dd > 1e-12 ? (r1 - r0) / Math.sqrt(dd) : 0;
+  const lean = dd > 1e-12 && slope * slope < 1 ? slope / Math.sqrt((1 - slope * slope) * dd) : 0;
   const started = into ? into.length : 0;
   let found = 0;
   const one = (i: number): void => {
@@ -157,17 +163,34 @@ export function countCrossing(pieces: Pieces, p: Point, q: Point, r0: number, r1
     const gz = wz + dz * s - ez * t;
     const room = r0 + (r1 - r0) * s + pad + ha + (hb - ha) * t;
     let crosses = gx * gx + gy * gy + gz * gz < room * room;
-    for (let k = 0; k <= PLACES && !crosses && r0 !== r1; k += 1) {
-      const u = k / PLACES;
-      const mx = ex * u - wx;
-      const my = ey * u - wy;
-      const mz = ez * u - wz;
-      const v = dd > 1e-12 ? clamp01((mx * dx + my * dy + mz * dz) / dd) : 0;
-      const hx = mx - dx * v;
-      const hy = my - dy * v;
-      const hz = mz - dz * v;
-      const here = r0 + (r1 - r0) * v + pad + ha + (hb - ha) * u;
-      crosses = hx * hx + hy * hy + hz * hz < here * here;
+    if (!crosses && r0 !== r1) {
+      // How far the skin of the cone is from the place u along the piece: under 0 the place is inside it.
+      const out = (u: number): number => {
+        const mx = ex * u - wx;
+        const my = ey * u - wy;
+        const mz = ez * u - wz;
+        const along = dd > 1e-12 ? (mx * dx + my * dy + mz * dz) / dd : 0;
+        const hx = mx - dx * along;
+        const hy = my - dy * along;
+        const hz = mz - dz * along;
+        const v = clamp01(along + lean * Math.sqrt(hx * hx + hy * hy + hz * hz));
+        const kx = mx - dx * v;
+        const ky = my - dy * v;
+        const kz = mz - dz * v;
+        return Math.sqrt(kx * kx + ky * ky + kz * kz) - (r0 + (r1 - r0) * v + pad + ha + (hb - ha) * u);
+      };
+      let from = 0;
+      let to = 1;
+      crosses = out(0) < 0 || out(1) < 0;
+      for (let k = 0; k < THIRDS && !crosses; k += 1) {
+        const m = from + (to - from) / 3;
+        const n = to - (to - from) / 3;
+        const atM = out(m);
+        const atN = out(n);
+        crosses = atM < 0 || atN < 0;
+        if (atM < atN) to = n;
+        else from = m;
+      }
     }
     if (!crosses) return;
     found += 1;
