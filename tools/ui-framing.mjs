@@ -26,9 +26,11 @@ const [width, height] = SIZES[size];
 const lookAt = process.argv.indexOf('--look');
 const look = lookAt > 0 ? process.argv[lookAt + 1] : '';
 const brief = process.argv.includes('--brief');
-// --photo reads photo mode only: as it opens, then each frame.
+// --photo reads photo mode only: as it opens, then each frame; then whether the ring round DECORATE is drawn when
+// photo mode is opened by a pointer, by the keys and by a finger (the keys alone are asked).
 const photoOnly = process.argv.includes('--photo');
 let opensIn = '';
+const rings = { pointer: null, keys: null, finger: null };
 const tag = `${look ? `${size}-look-${look.replace(/[^a-z0-9]+/gi, '-')}` : size}${photoOnly ? '-photo' : ''}`;
 const opened = (page) => page.waitForFunction(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading', null, { timeout: 170000, polling: 500 });
 
@@ -152,6 +154,38 @@ try {
     await page.evaluate((v) => document.querySelector(`#frames [data-a="frame"][data-v="${v}"]`).click(), f);
     await take(`photo mode, ${f}`, true);
   }
+  // The ring round the pill that takes the focus as photo mode opens (DECORATE, #btn-back). It is the keys' ring:
+  // a visitor who opens photo mode by a pointer or a finger must not see it, one who opens it by the keys must.
+  // The walk above pressed by script with nothing done on the page before, and the browser rings that as it rings keys.
+  if (photoOnly) {
+    const ring = (p) => p.evaluate(() => { const a = document.activeElement; const c = a ? getComputedStyle(a) : null; return { on: a?.id ?? '', ring: a?.matches(':focus-visible') === true, line: c ? `${c.outlineStyle} ${c.outlineWidth}` : '' }; });
+    const inPhoto = (p, yes) => p.waitForFunction((y) => (document.getElementById('app').dataset.state === 'photo') === y, yes, { timeout: 60000 });
+    const say = (r) => `the focus on #${r.on}, ${r.ring ? `ringed (${r.line})` : 'no ring'}`;
+    await page.locator('#btn-back').click();
+    await inPhoto(page, false);
+    await page.locator('#hud-tr [data-a="photo"]').click();
+    await inPhoto(page, true);
+    rings.pointer = await ring(page);
+    console.log(`photo mode opened by a pointer: ${say(rings.pointer)}`);
+    await page.keyboard.press('Enter');
+    await inPhoto(page, false);
+    await page.keyboard.press('Enter');
+    await inPhoto(page, true);
+    rings.keys = await ring(page);
+    console.log(`photo mode opened by the keys: ${say(rings.keys)}`);
+    const touch = await page.context().browser().newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    try {
+      const finger = await touch.newPage();
+      await finger.goto(page.url(), { waitUntil: 'load' });
+      await opened(finger);
+      await finger.locator('#hud-tr [data-a="photo"]').tap();
+      await inPhoto(finger, true);
+      rings.finger = await ring(finger);
+      console.log(`photo mode opened by a finger: ${say(rings.finger)}`);
+    } finally {
+      await touch.close();
+    }
+  }
   console.log(cap.errors.length ? `the page raised ${cap.errors.length} errors: ${cap.errors.slice(0, 2).join(' | ')}` : 'the page raised no error');
 } catch (err) {
   missed += 1;
@@ -162,5 +196,9 @@ try {
 await writeFile(`${OUT}/${tag}.json`, JSON.stringify({ size, window: [width, height], scene: 'blockout', look, rows }, null, 2));
 // The one thing judged here: both sizes of this tool are sheet layouts, where photo mode opens in Tall.
 const opensRight = opensIn === 'Tall';
-console.log(`uiframing: ${rows.length} readings taken, ${missed} missed, photo mode opens in ${opensIn || 'no frame read'} (${opensRight ? 'ok' : 'NOT ok'}: Tall is asked on a sheet layout), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-process.exit(missed || !opensRight ? 1 : 0);
+// With --photo the ring is judged too: on DECORATE by the keys only.
+const held = (r) => r?.on === 'btn-back';
+const ringRight = !photoOnly || (held(rings.pointer) && !rings.pointer.ring && held(rings.finger) && !rings.finger.ring && held(rings.keys) && rings.keys.ring);
+const ringWords = photoOnly ? `, the ring round DECORATE by a pointer ${rings.pointer ? (rings.pointer.ring ? 'yes' : 'no') : 'not read'}, by a finger ${rings.finger ? (rings.finger.ring ? 'yes' : 'no') : 'not read'}, by the keys ${rings.keys ? (rings.keys.ring ? 'yes' : 'no') : 'not read'} (${ringRight ? 'ok' : 'NOT ok'}: the keys alone are asked)` : '';
+console.log(`uiframing: ${rows.length} readings taken, ${missed} missed, photo mode opens in ${opensIn || 'no frame read'} (${opensRight ? 'ok' : 'NOT ok'}: Tall is asked on a sheet layout)${ringWords}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+process.exit(missed || !opensRight || !ringRight ? 1 : 0);
