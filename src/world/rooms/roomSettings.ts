@@ -741,9 +741,14 @@ export const roomSettings = {
      * A candle's light does not follow the lamps' level: it stands at every setting as it stood at the evening
      * setting, and is out with the lamps out. wake: the lamps' light, as the room draws it, by which the candles
      * stand whole; under it they come up by a smooth step (the dimmest setting of the lamps is 0.029).
+     * strength: set by the first strip over the left candle pair at the corner lens (40 pixels high, from the
+     * mantel's top up), on the fill's upright term at 0.4 and the stones' side bounce: the approved picture 0.368;
+     * ours 0.316 at 10, 0.362 at 12, 0.404 at 14, so 12.3. The right pair stays under the approved (0.333), and
+     * the second strip stands over it: the approved has its flames and their glass in the first strip, and ours
+     * has neither yet, so the light's strength does the work a drawn flame should.
      */
     candles: {
-      strength: 10,
+      strength: 12.3,
       wake: 0.02,
       along: [0.1, 0.27, 0.73, 0.9],
       high: 0.17,
