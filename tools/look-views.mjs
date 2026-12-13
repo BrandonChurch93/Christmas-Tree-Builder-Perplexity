@@ -407,15 +407,15 @@ async function writeTreeMasks(dir, look, list) {
 /** The fixed views: the approved picture each is set beside, the size of the picture, the design, and the camera. */
 export const VIEWS = [
   { id: 'hero', key: 'S1e', size: [1600, 893], note: 'the hero wide, the first view of the scene' },
-  // The hang points (hangDesigns above): a Medium red ball at every point the tree marks free or nearly, through the hero's lens.
-  { id: 'hangs-6', key: 'S1e', size: [1600, 893], hang: 'marked', heightFt: 6, note: 'the 6 ft fir, a Medium red ball at every hang point marked free or at most two shoots before it' },
-  { id: 'hangs-75', key: 'S1e', size: [1600, 893], hang: 'marked', heightFt: 7.5, note: 'the 7.5 ft fir, a Medium red ball at every hang point marked free or at most two shoots before it' },
-  { id: 'hangs-6-bands', key: 'S1e', size: [1600, 893], hang: 'bands', heightFt: 6, note: 'the 6 ft fir, Medium red balls at marked hang points shared over the thirds of the height as the surface is, no two nearer than a width and a half' },
-  { id: 'hangs-75-bands', key: 'S1e', size: [1600, 893], hang: 'bands', heightFt: 7.5, note: 'the 7.5 ft fir, Medium red balls at marked hang points shared over the thirds of the height as the surface is, no two nearer than a width and a half' },
-  { id: 'hangs-6-today', key: 'S1e', size: [1600, 893], hang: 'today', heightFt: 6, note: 'the 6 ft fir, the same count of Medium red balls evenly through the list as it was' },
-  { id: 'hangs-75-today', key: 'S1e', size: [1600, 893], hang: 'today', heightFt: 7.5, note: 'the 7.5 ft fir, the same count of Medium red balls evenly through the list as it was' },
-  { id: 'hangs-near', key: 'M1', size: [1600, 893], hang: 'near', heightFt: 7.5, note: 'one Medium red ball alone at a hang point marked free, the lens of m1 before it' },
-  { id: 'hangs-seat', key: 'M1', size: [1600, 893], hang: 'seat', heightFt: 7.5, note: 'one Medium red ball at the place hangs-near took before the seats stood back, the lens beside its shoot, the room lamps full' },
+  // The hang points (hangDesigns above): a Medium red ball at every point the tree marks free or nearly, through the hero's lens. Drawn only when asked for by name.
+  { id: 'hangs-6', key: 'S1e', size: [1600, 893], hang: 'marked', asked: true, heightFt: 6, note: 'the 6 ft fir, a Medium red ball at every hang point marked free or at most two shoots before it' },
+  { id: 'hangs-75', key: 'S1e', size: [1600, 893], hang: 'marked', asked: true, heightFt: 7.5, note: 'the 7.5 ft fir, a Medium red ball at every hang point marked free or at most two shoots before it' },
+  { id: 'hangs-6-bands', key: 'S1e', size: [1600, 893], hang: 'bands', asked: true, heightFt: 6, note: 'the 6 ft fir, Medium red balls at marked hang points shared over the thirds of the height as the surface is, no two nearer than a width and a half' },
+  { id: 'hangs-75-bands', key: 'S1e', size: [1600, 893], hang: 'bands', asked: true, heightFt: 7.5, note: 'the 7.5 ft fir, Medium red balls at marked hang points shared over the thirds of the height as the surface is, no two nearer than a width and a half' },
+  { id: 'hangs-6-today', key: 'S1e', size: [1600, 893], hang: 'today', asked: true, heightFt: 6, note: 'the 6 ft fir, the same count of Medium red balls evenly through the list as it was' },
+  { id: 'hangs-75-today', key: 'S1e', size: [1600, 893], hang: 'today', asked: true, heightFt: 7.5, note: 'the 7.5 ft fir, the same count of Medium red balls evenly through the list as it was' },
+  { id: 'hangs-near', key: 'M1', size: [1600, 893], hang: 'near', asked: true, heightFt: 7.5, note: 'one Medium red ball alone at a hang point marked free, the lens of m1 before it' },
+  { id: 'hangs-seat', key: 'M1', size: [1600, 893], hang: 'seat', asked: true, heightFt: 7.5, note: 'one Medium red ball at the place hangs-near took before the seats stood back, the lens beside its shoot, the room lamps full' },
   // T1 and T1c are studio pictures, so the study's views stand first for their keys whatever the look words are
   // (the first view a key has in this list is the one set beside its approved picture): the whole tree and the one
   // spray, each under the study's own lamps and through its own lens.
