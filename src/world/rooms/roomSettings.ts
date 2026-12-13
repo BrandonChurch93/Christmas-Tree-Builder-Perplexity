@@ -725,12 +725,13 @@ export const roomSettings = {
       glassColour: [0.9, 0.8, 0.6] as Rgb,
     },
     /** The mantel, a rough beam (stand-in): how round its edges are, metres; its checks, each from and to along the
-     * beam and how far up its face, as shares. colour: its own, the room's timber 1.3 times as light with the blue
+     * beam and how far up its face, as shares (none now: they were drawn in the shelves' dark paint and read as
+     * blue dashes on the beam's own colour; the boards' grain marks the beam). colour: its own, the room's timber 1.3 times as light with the blue
      * down a quarter. grain: how much of the floor boards' own material shows as its grain (1: as on the boards).
      * planks: for the beam's front, its top and its ends, which of the material's planks runs along it (counted
      * from 0) and where that plank's own end lies in the material, a share of the repeat measured in the file:
      * the end is kept off the beam. */
-    mantel: { colour: [0.26, 0.143, 0.0536] as Rgb, grain: 1, planks: [[1, 0.2949], [4, 0.3076], [7, 0.0352]] as [number, number][], round: 0.014, checks: [[0.06, 0.2, 0.3], [0.31, 0.52, 0.62], [0.6, 0.7, 0.25], [0.74, 0.93, 0.7], [0.4, 0.47, 0.85]] as [number, number, number][] },
+    mantel: { colour: [0.26, 0.143, 0.0536] as Rgb, grain: 1, planks: [[1, 0.2949], [4, 0.3076], [7, 0.0352]] as [number, number][], round: 0.014, checks: [] as [number, number, number][] },
     /** The garland on the mantel (stand-in): how many sprigs, a sprig's thickness and length, how far it sags out
      * over the beam's front at its middle, how far the tail hangs at the left end and at the right (the right one
      * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
