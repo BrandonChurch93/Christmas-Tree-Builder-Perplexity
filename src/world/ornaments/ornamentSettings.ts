@@ -27,14 +27,14 @@ export function realOrnamentsOn(): boolean {
 
 export const ornamentSettings = {
   /** Which ornaments are real today: the glass family in these finishes. Every other keeps its stand-in. */
-  real: { family: 'glass', finishes: ['Mirror'] as readonly string[] },
+  real: { family: 'glass', finishes: ['Mirror', 'Satin'] as readonly string[] },
   /**
    * What the door for one ornament alone draws today (./door.ts, kit/REQUESTS.md row 99): each row a design of a
    * family with the finishes it stands in; design null is the family's plain ball. Every colour and size of the
    * catalogue goes with a row. It is a list of its own: `real` says which ornaments of a tree are drawn real, by
    * family and finish alone, and no design has a shape of its own yet.
    */
-  built: [{ family: 'glass', design: null, finishes: ['Mirror'] }] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
+  built: [{ family: 'glass', design: null, finishes: ['Mirror', 'Satin'] }] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
   /**
    * The door's picture. plain: the family whose plain ball is drawn when no design is named. size: the size drawn
    * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight
@@ -195,6 +195,19 @@ export const ornamentSettings = {
     dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
     rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
   },
+  /**
+   * The satin finish, read off O1 and O1g: a lacquer of the ball's colour that scatters. No line of the room shows
+   * in it: a lamp is a soft patch, the dark of the room a soft band.
+   * lacquer: what the lacquer keeps of each colour of light: the catalogue's colour taken as a hue (its strongest
+   * part made 1), raised to `power` and weighed by `gain`, as the mirror's; no colour has a hue of its own here.
+   * wide: the gleam about the mirrored line is a bell this wide (radians, its standard width). copy: the gleam is
+   * read from a small copy of the picture of the room: the one this many halvings over a face of one pixel (3: a
+   * face of eight pixels, some eleven degrees a pixel), which is part of the bell's width.
+   * gleam: the share of that gleam the lacquer gives back in its own colour. soft: the share it gives of the soft
+   * light that falls on it from all the room, in its own colour. white: the share of the gleam it gives back
+   * uncoloured, head on and at the lowest angle (the pale edge of the patches in O1).
+   */
+  satin: { lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number] },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
    * no tree in it, so each ball is told the bulbs nearest to it and mirrors each as a round point where its

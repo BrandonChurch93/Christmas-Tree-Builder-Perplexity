@@ -13,6 +13,9 @@ const D = ornamentSettings.door;
 const answer = (words: string) => doorAnswer(doorAsk(words), cat);
 const designs = cat.ornamentFamilies.flatMap((f) => f.designs);
 
+/** The finishes of the plain glass ball that are built today; the list grows by each. */
+const BUILT_FINISHES = ['Mirror', 'Satin'];
+
 describe('the door for one ornament alone', () => {
   it('reads its five words from an address as they are written; a word with nothing after it is left out', () => {
     expect(DOOR_WORDS).toEqual(['design', 'finish', 'colour', 'size', 'ground']);
@@ -21,15 +24,17 @@ describe('the door for one ornament alone', () => {
     expect(doorAsk('')).toEqual({ design: null, finish: null, colour: null, size: null, ground: null });
   });
 
-  it('draws the plain glass ball in Mirror, in every colour and size of the catalogue, and says what it drew', () => {
+  it('draws the plain glass ball in each finish that is built, in every colour and size of the catalogue, and says what it drew', () => {
     expect(cat.colours.length).toBe(10);
     expect(cat.ornamentSizes).toEqual(['Small', 'Medium', 'Large']);
-    for (const [colour, hex] of cat.colours) {
-      for (const size of cat.ornamentSizes) {
-        expect(answer(`?finish=Mirror&colour=${encodeURIComponent(colour)}&size=${size}&ground=F4EFE6`), `${colour} ${size}`).toEqual({
-          built: true,
-          drew: { design: null, family: 'glass', finish: 'Mirror', colour, hex, size, ground: 'F4EFE6' },
-        });
+    for (const finish of BUILT_FINISHES) {
+      for (const [colour, hex] of cat.colours) {
+        for (const size of cat.ornamentSizes) {
+          expect(answer(`?finish=${finish}&colour=${encodeURIComponent(colour)}&size=${size}&ground=F4EFE6`), `${finish} ${colour} ${size}`).toEqual({
+            built: true,
+            drew: { design: null, family: 'glass', finish, colour, hex, size, ground: 'F4EFE6' },
+          });
+        }
       }
     }
     // No size named: Medium. No ground named: the door's own. A ground in small letters is told in capitals.
@@ -40,12 +45,12 @@ describe('the door for one ornament alone', () => {
 
   it('refuses every word it does not hold, naming the word and the reason, and never draws another ornament in its place', () => {
     const ok = '&finish=Mirror&colour=Red';
-    // Not built yet: each of the catalogue's forty designs, and each finish but Mirror.
+    // Not built yet: each of the catalogue's forty designs, and each finish but the built ones.
     expect(designs.length).toBe(40);
     for (const design of designs) expect(answer(`?design=${encodeURIComponent(design)}${ok}`), design).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
     expect(cat.finishes.length).toBe(8);
     for (const finish of cat.finishes) {
-      if (finish === 'Mirror') continue;
+      if (BUILT_FINISHES.includes(finish)) continue;
       expect(answer(`?finish=${finish}&colour=Red`), finish).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
     }
     // Not of the catalogue: a name it does not hold, and a name spelled another way.
@@ -67,8 +72,10 @@ describe('the door for one ornament alone', () => {
     expect(answer('?finish=Mirror&colour=Red&size=Huge&ground=x')).toMatchObject({ word: 'size' });
   });
 
-  it('keeps a list of its own of what is built: rows of the catalogue, and today the plain glass ball in Mirror alone', () => {
-    expect(ornamentSettings.built).toEqual([{ family: 'glass', design: null, finishes: ['Mirror'] }]);
+  it('keeps a list of its own of what is built: rows of the catalogue, and today the plain glass ball in Mirror and in Satin', () => {
+    expect(ornamentSettings.built).toEqual([{ family: 'glass', design: null, finishes: BUILT_FINISHES }]);
+    // The fir draws what the door draws: the finishes of the real ball are the door's.
+    expect(ornamentSettings.real.finishes).toEqual(BUILT_FINISHES);
     for (const row of ornamentSettings.built) {
       const family = cat.ornamentFamilies.find((f) => f.id === row.family);
       expect(family, row.family).toBeDefined();

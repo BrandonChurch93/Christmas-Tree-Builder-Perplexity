@@ -45,7 +45,19 @@ export interface PlacedBall {
   stem: { at: V3; dir: V3 } | null;
   /** True for a ball shown with no hook at all, as the studio pictures show them. */
   noHook?: boolean;
+  /** The finish of its glass, as the catalogue spells it: one of BALL_FINISHES. Left out: Mirror. */
+  finish?: string;
   seed: number;
+}
+
+/** The finishes the glass is drawn in, in the order of the number the drawing reads for each (0 the mirror). */
+export const BALL_FINISHES = ['Mirror', 'Satin'] as const;
+
+/** The number the drawing reads for a finish. A finish that is not built is never drawn as another one: it throws. */
+export function finishCode(finish: string | undefined): number {
+  const code = BALL_FINISHES.indexOf((finish ?? 'Mirror') as (typeof BALL_FINISHES)[number]);
+  if (code < 0) throw new Error(`the glass balls have no ${finish} finish yet`);
+  return code;
 }
 
 /** A hook as it stands: its foot in the loop, the way its shank runs, the way its stem runs (square to the shank),
@@ -115,9 +127,12 @@ const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
 /**
  * What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer): the
  * colour taken as a hue, or the lacquer's own hue where the colour has one, raised to the power and weighed.
+ * The satin lacquer by its own power and weight (ornamentSettings.satin.lacquer), from the same hue: O1g's satin
+ * gold is the amber of its mirror gold, not the catalogue's paler one.
  */
-export function lacquerOf(colour: Rgb): [number, number, number] {
-  const L = ornamentSettings.mirror.lacquer;
+export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, number, number] {
+  const satin = finish === 'Satin';
+  const L = satin ? ornamentSettings.satin.lacquer : ornamentSettings.mirror.lacquer;
   const own = ownHues.find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
   const most = Math.max(colour[0], colour[1], colour[2], 1e-6);
   const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
@@ -378,6 +393,8 @@ uniform vec2 uDustAt;
 uniform vec4 uHair;
 uniform vec3 uHairIs;
 uniform vec3 uRim;
+uniform vec4 uSatin;
+uniform vec3 uSatinIs;
 uniform vec3 uBrass;
 uniform vec4 uBrassIs;
 uniform vec4 uDull;
@@ -514,6 +531,46 @@ vec3 bulbs(vec3 way) {
   return sum * uLights.y;
 }
 
+// The satin lacquer's wide gleam: the room about a mirrored line, thirteen reads of a small copy of the picture
+// weighed as a bell uSatinIs.x radians wide. The reads stand round the line on two rings, by a frame that turns
+// evenly with the line everywhere but straight down.
+vec3 satinRoom(vec3 from, vec3 way) {
+  float a = 1.0 / (1.0 + max(way.y, -0.9999));
+  float b = -way.x * way.z * a;
+  vec3 side = vec3(1.0 - way.x * way.x * a, -way.x, b);
+  vec3 up = vec3(b, -way.z, 1.0 - way.z * way.z * a);
+  float lod = uLods - uSatinIs.y;
+  vec3 sum = room(from, way, lod);
+  for (int i = 0; i < 6; i += 1) {
+    float turn = 1.0471976 * float(i);
+    sum += 0.7261 * room(from, normalize(way + 0.8 * uSatinIs.x * (side * cos(turn) + up * sin(turn))), lod);
+    turn += 0.5235988;
+    sum += 0.2780 * room(from, normalize(way + 1.6 * uSatinIs.x * (side * cos(turn) + up * sin(turn))), lod);
+  }
+  return sum / 7.0246;
+}
+
+// The lit bulbs near this ball in the satin lacquer: each the same bell about the mirrored line, with all of its
+// light in it.
+vec3 satinBulbs(vec3 way) {
+  if (uLights.x < 0.5 || uOwn > 0.5) return vec3(0.0);
+  vec3 r = normalize(mat3(uToTree) * way);
+  int row = int(vId + 0.5);
+  // The reads of the room are a bell wider than the rings alone, by the width of one pixel of the copy they read.
+  float twice = 2.0 * uSatinIs.x * uSatinIs.x;
+  vec3 sum = vec3(0.0);
+  for (int j = 0; j < ${most}; j += 1) {
+    vec4 a = texelFetch(tLights, ivec2(2 * j, row), 0);
+    if (a.w <= 0.0) continue;
+    vec3 to = a.xyz - vLocal;
+    float far = length(to);
+    float size = a.w / far;
+    float off = 2.0 - 2.0 * dot(r, to / far);
+    sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * exp(-off / twice) * size * size / twice;
+  }
+  return sum * uLights.y;
+}
+
 // The fine scratches on the side of a plain cup, as M1's has them: a few sheaves of straight hairlines, each sheaf
 // at its own place round the cup and at its own slant, each line of its own length. at: the place on the side
 // (the turn round the cup in radians, the height in cap radii). wide: the width a line is drawn with. x: how
@@ -585,7 +642,18 @@ void main() {
   // How far the face turns from one pixel to the next: about 1 on a wire three pixels wide, 0.1 on one thirty wide.
   float turns = length(fwidth(n));
   vec3 col;
-  if (vWhat.x < 0.5) {
+  if (vWhat.x < 0.5 && vWhat.z > 0.5) {
+    // Satin glass: a lacquer that scatters. It shows the room as a wide gleam about the mirrored line and as the
+    // soft light that falls on it, both in the lacquer's colour; over them a little of the gleam in its own white,
+    // more at a low angle. No line of the room is seen in it, and it wears none of the mirror's age.
+    if (dot(n, eye) < 0.0) n = -n;
+    float facing = max(dot(n, eye), 0.0);
+    vec3 way = reflect(-eye, n);
+    vec3 gleam = satinRoom(vWorld, way) + satinBulbs(way);
+    vec3 soft = room(vWorld, n, uLods - 1.0);
+    float face = uSatin.z + (uSatin.w - uSatin.z) * pow(1.0 - facing, 5.0);
+    col = vLacquer * (uSatin.x * gleam + uSatin.y * soft) + face * gleam;
+  } else if (vWhat.x < 0.5) {
     // Mirror glass: the room, tinted by the lacquer; the bare face of the glass adds its own white at a low angle.
     if (dot(n, eye) < 0.0) n = -n;
     vec3 b = normalize(vField);
@@ -755,6 +823,31 @@ function pictures(): { shared: Picture; own: Picture } {
   return kept;
 }
 
+/**
+ * What the drawing reads of each ball: six fours of numbers to a ball. Its place and radius; its lacquer and the
+ * number of its finish (finishCode); its cap's radius, the turn of its loop and the number its marks are laid by;
+ * its hook's foot and length; the way its shank runs and whether its cap is the plain cup; the way its stem runs.
+ */
+export function ballRows(balls: readonly PlacedBall[]): Float32Array {
+  const data = new Float32Array(Math.max(1, balls.length) * WIDE * 4);
+  balls.forEach((ball, i) => {
+    const hook = hookOf(ball);
+    const lacquer = lacquerOf(ball.colour, ball.finish);
+    // The loop stands across the hook: the cap's own x runs the way the stem does, as seen from above.
+    const flat = Math.sqrt(hook.across[0] * hook.across[0] + hook.across[2] * hook.across[2]);
+    const turn: [number, number] = flat > 1e-3 ? [hook.across[0] / flat, hook.across[2] / flat] : [1, 0];
+    data.set([
+      ball.centre[0], ball.centre[1], ball.centre[2], ball.radius,
+      lacquer[0], lacquer[1], lacquer[2], finishCode(ball.finish),
+      ball.capRadius, turn[0], turn[1], ageSeedOf(ball),
+      hook.foot[0], hook.foot[1], hook.foot[2], hook.length,
+      hook.along[0], hook.along[1], hook.along[2], ball.plainCap ? 1 : 0,
+      hook.across[0], hook.across[1], hook.across[2], 0,
+    ], i * WIDE * 4);
+  });
+  return data;
+}
+
 /** Lets the two pictures of the room go: a test's or a tool's end. */
 export function disposePictures(): void {
   if (!kept) return;
@@ -773,23 +866,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   group.userData = { part: 'ornaments' };
 
   // What the drawing reads of each ball: six fours of numbers.
-  const data = new Float32Array(Math.max(1, count) * WIDE * 4);
-  const hooks = balls.map(hookOf);
-  balls.forEach((ball, i) => {
-    const hook = hooks[i]!;
-    const lacquer = lacquerOf(ball.colour);
-    // The loop stands across the hook: the cap's own x runs the way the stem does, as seen from above.
-    const flat = Math.sqrt(hook.across[0] * hook.across[0] + hook.across[2] * hook.across[2]);
-    const turn: [number, number] = flat > 1e-3 ? [hook.across[0] / flat, hook.across[2] / flat] : [1, 0];
-    data.set([
-      ball.centre[0], ball.centre[1], ball.centre[2], ball.radius,
-      lacquer[0], lacquer[1], lacquer[2], 0,
-      ball.capRadius, turn[0], turn[1], ageSeedOf(ball),
-      hook.foot[0], hook.foot[1], hook.foot[2], hook.length,
-      hook.along[0], hook.along[1], hook.along[2], ball.plainCap ? 1 : 0,
-      hook.across[0], hook.across[1], hook.across[2], 0,
-    ], i * WIDE * 4);
-  });
+  const data = ballRows(balls);
   const ballTex = new THREE.DataTexture(data, WIDE, Math.max(1, count), THREE.RGBAFormat, THREE.FloatType);
   ballTex.needsUpdate = true;
 
@@ -849,6 +926,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uHairIs: { value: new THREE.Vector3(M.dust.hairs.reach[0], M.dust.hairs.reach[1], M.dust.hairs.thick) },
     uDustAt: { value: new THREE.Vector2(M.dust.from, M.dust.to) },
     uRim: { value: new THREE.Vector3(M.rim.wide, M.rim.deep, M.rim.keeps) },
+    uSatin: { value: new THREE.Vector4(S.satin.gleam, S.satin.soft, S.satin.white[0], S.satin.white[1]) },
+    uSatinIs: { value: new THREE.Vector3(S.satin.wide, S.satin.copy, 0) },
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },

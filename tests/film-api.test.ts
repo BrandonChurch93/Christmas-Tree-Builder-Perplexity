@@ -483,7 +483,7 @@ describe('the door for one ornament through the frame interface (row 99)', () =>
     for (const [words, word, why] of [
       [{ design: 'Ribbed', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.notBuilt],
       [{ design: 'Pineapple', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.none],
-      [{ finish: 'Satin', colour: 'Red' }, 'finish', DOOR_WHY.notBuilt],
+      [{ finish: 'Mercury', colour: 'Red' }, 'finish', DOOR_WHY.notBuilt],
       [{ colour: 'Red' }, 'finish', DOOR_WHY.missing],
       [{ finish: 'Mirror', colour: 7 }, 'colour', DOOR_WHY.missing],
       [{ finish: 'Mirror', colour: 'Teal' }, 'colour', DOOR_WHY.none],

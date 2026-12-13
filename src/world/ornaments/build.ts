@@ -1,6 +1,6 @@
 // The ornaments a scene draws. One call for every state of the build: the stand-in ornaments, with each real part
 // taking its stand-in's place once its switch is on (./ornamentSettings.ts), as the tree's parts do
-// (src/world/tree/build.ts). Today the real part is the glass ball in its mirror finish, with cap, loop and hook;
+// (src/world/tree/build.ts). Today the real part is the glass ball in its mirror and satin finishes, with cap, loop and hook;
 // every other ornament keeps its stand-in. With the switch off this is the stand-in itself.
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
@@ -99,6 +99,7 @@ export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
     plainCap: (C.style[o.size] ?? 'crown') === 'plain',
     colour: [colour.r, colour.g, colour.b],
     stem: stem ? { at: stem.at, dir: stem.dir } : null,
+    ...(o.finish !== undefined ? { finish: o.finish } : {}),
     seed: o.at,
   };
   ball.centre = [ball.centre[0], ball.centre[1] + hookRise(ball), ball.centre[2]];

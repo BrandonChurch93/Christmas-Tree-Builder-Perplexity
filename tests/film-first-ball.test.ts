@@ -477,8 +477,9 @@ describe("S06's first ball", () => {
       expect(wires.near?.length).toBe(2);
       expect(wires.near).toContain(subjects.ornamentAt);
       for (const size of ['Small', 'Medium', 'Large']) expect(wires[size]?.length ?? 0, size).toBeGreaterThan(0);
+      // Every glass ball of the theme in a built finish is drawn: 20 in Mirror and 10 in Satin.
+      expect(seen).toBe(30);
       // No more than one hook of the tree finds no stem within its reach; it keeps its stand-in's height.
-      expect(seen).toBe(20);
       expect(unseated).toBeLessThanOrEqual(1);
       // And no more than one keeps a shorter wire under a stem that stands nearer than 8 mm.
       expect(short).toBeLessThanOrEqual(1);
