@@ -1,0 +1,123 @@
+// The ornaments a scene draws. One call for every state of the build: the stand-in ornaments, with each real part
+// taking its stand-in's place once its switch is on (./ornamentSettings.ts), as the tree's parts do
+// (src/world/tree/build.ts). Today the real part is the glass ball in its mirror finish, with cap, loop and hook;
+// every other ornament keeps its stand-in. With the switch off this is the stand-in itself.
+import * as THREE from 'three';
+import { lookSettings } from '../../core/lookSettings';
+import { drawnTwigs } from '../tree/fraser';
+import { hangPoint, reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
+import { buildRealBalls, type BallStats, type Crown, type PlacedBall } from './balls';
+import { ornamentSettings, realOrnamentsOn } from './ornamentSettings';
+import type { RoomSpace } from './roomSpace';
+import { buildStandInOrnaments, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
+
+/** What the scene tells about one ornament: the stand-in's own, and its finish by name. */
+export interface OrnamentAsk extends OrnamentSpec {
+  finish?: string;
+}
+
+/** The ornaments a scene holds: the stand-in's shape, and what the real ones are told besides. */
+export interface BuiltOrnaments extends StandInOrnaments {
+  /** The scene's clock. */
+  setTime(seconds: number): void;
+  /** The room the ornaments hang in, as a mirror reads it. */
+  setSpace(space: RoomSpace): void;
+  /** Says the room's light has changed. */
+  stale(): void;
+  /** What the real balls drew last; null while every ornament is a stand-in. */
+  stats: BallStats | null;
+}
+
+/** True for an ornament that is drawn real today. */
+export function isReal(o: OrnamentAsk): boolean {
+  const R = ornamentSettings.real;
+  return o.family === R.family && o.finish !== undefined && R.finishes.includes(o.finish);
+}
+
+// The twigs a tree is drawn with: the fir's own sprays while its switch is on. Kept for the tree that stands.
+const twigsOf = new WeakMap<GrownTree, Float32Array>();
+function drawn(tree: GrownTree): Float32Array {
+  let twigs = twigsOf.get(tree);
+  if (!twigs) {
+    twigs = tree.species === 'fraser' && lookSettings.fraser.real ? drawnTwigs(tree) : tree.twigs;
+    twigsOf.set(tree, twigs);
+  }
+  return twigs;
+}
+
+/** The place on a drawn twig's middle line nearest to a point, and the way that twig runs. */
+export function nearestStem(twigs: Float32Array, p: { x: number; y: number; z: number }): { at: [number, number, number]; dir: [number, number, number]; gap: number } | null {
+  let best = Infinity;
+  let found: { at: [number, number, number]; dir: [number, number, number]; gap: number } | null = null;
+  for (let o = 0; o < twigs.length; o += TWIG_FLOATS) {
+    const len = twigs[o + 6]!;
+    if (!(len > 0)) continue;
+    const rx = p.x - twigs[o]!;
+    const ry = p.y - twigs[o + 1]!;
+    const rz = p.z - twigs[o + 2]!;
+    const t = Math.min(len, Math.max(0, rx * twigs[o + 3]! + ry * twigs[o + 4]! + rz * twigs[o + 5]!));
+    const at: [number, number, number] = [twigs[o]! + twigs[o + 3]! * t, twigs[o + 1]! + twigs[o + 4]! * t, twigs[o + 2]! + twigs[o + 5]! * t];
+    const gap = Math.sqrt((p.x - at[0]) * (p.x - at[0]) + (p.y - at[1]) * (p.y - at[1]) + (p.z - at[2]) * (p.z - at[2]));
+    if (gap < best) {
+      best = gap;
+      found = { at, dir: [twigs[o + 3]!, twigs[o + 4]!, twigs[o + 5]!], gap };
+    }
+  }
+  return found;
+}
+
+/** The crown as a cone: its point at the tree's top, as wide as a share of the tree's outline at three heights. */
+export function crownOf(tree: GrownTree): Crown {
+  let slope = 0;
+  for (const share of [0.3, 0.5, 0.7]) slope += reachAt(tree, tree.height * share) / (tree.height * (1 - share)) / 3;
+  return { height: tree.height, slope: slope * ornamentSettings.crown.share, low: tree.lowest };
+}
+
+/** A glass ball of the design as the drawing needs it: where the stand-in hangs, the cap of its size, its stem. */
+export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
+  const C = ornamentSettings.cap;
+  const colour = new THREE.Color(o.colour);
+  const stem = nearestStem(drawn(tree), hangPoint(tree, o.at));
+  return {
+    centre: ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size }),
+    radius: ornamentWidth(o.size) / 2,
+    capRadius: (C.width[o.size] ?? C.width.Medium!) / 2,
+    plainCap: (C.style[o.size] ?? 'crown') === 'plain',
+    colour: [colour.r, colour.g, colour.b],
+    stem: stem ? { at: stem.at, dir: stem.dir } : null,
+    seed: o.at,
+  };
+}
+
+/**
+ * The ornaments of a design on a tree. With the switch off, the stand-in and nothing else. With it on, the glass
+ * balls in a real finish are drawn real, each where its stand-in hung, and the rest keep their stand-ins.
+ */
+export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[], space: RoomSpace): BuiltOrnaments {
+  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setSpace() {}, stale() {}, stats: null });
+  const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
+  const standIn = buildStandInOrnaments(tree, hung.filter((o) => !isReal(o)));
+  const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space });
+  const group = new THREE.Group();
+  group.name = 'ornaments';
+  group.userData = { part: 'ornaments' };
+  group.add(standIn.group, real.group);
+  return {
+    group,
+    count: standIn.count + real.count,
+    triangles: standIn.triangles + real.triangles,
+    meshes: standIn.meshes + real.meshes,
+    setLevel(level) {
+      standIn.setLevel(level);
+      real.setLevel(level);
+    },
+    setTime: real.setTime,
+    setSpace: real.setSpace,
+    stale: real.stale,
+    stats: real.stats,
+    dispose() {
+      standIn.dispose();
+      real.dispose();
+    },
+  };
+}

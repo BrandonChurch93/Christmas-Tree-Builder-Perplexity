@@ -17,12 +17,14 @@ import { buildTree, type BuiltTree } from '../world/tree/build';
 import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
 import { ROOM_SIZE, roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
-import { buildStandInOrnaments, type StandInOrnaments } from '../world/ornaments/standin';
+import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
+import type { BallStats } from '../world/ornaments/balls';
+import { roomSpace } from '../world/ornaments/roomSpace';
 import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
-import type { AppScene, StillCamera, WindowSize } from './scene';
+import type { AppScene, SceneLoad, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
 import { lampsBetween, showing, type ChangeCause } from './transitions';
@@ -33,7 +35,7 @@ import { FLASH_COLOUR } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { pickAt, placeOf, type Sight } from './pointing';
+import { pickAt, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
 import { hiddenFor, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
@@ -253,6 +255,12 @@ export interface BlockoutScene extends AppScene {
    * film it is counted in the film camera's picture. It may reach past the window; null without a window.
    */
   treeBox(): ScreenBox | null;
+  /**
+   * Row 72: where each hang point of the tree that stands sits on it, in the order of `at`: its height as a share of
+   * the tree and its bearing round the trunk in the degrees of `view.turn` (src/scenes/pointing.ts). It needs no
+   * window and no view changes it; a tree of another species or height has its own list.
+   */
+  seats(): readonly HangSeat[];
   /** What the scene draws now: the design whole, or the parts of the change in play (src/scenes/playing.ts). */
   readonly moment: Moment;
   /** The lamp setting the room is drawn at now, from 0 to 100: the one asked for, or on its way there while the lamps fade. */
@@ -271,8 +279,19 @@ export interface BlockoutScene extends AppScene {
   setLevel(level: LevelName): void;
   /** The detail the tree was last told (0 to 1), by a change of level or when it was built; null before any tree was told. */
   readonly treeDetail: number | null;
+  /** What the real ornaments drew in the last frame; null while the stand-ins hang. */
+  readonly ornaments: BallStats | null;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
   film: FilmDriver | HeldFilm | null;
+  /**
+   * Row 71: the call the app hands in to hear of each load (src/scenes/scene.ts, `SceneLoad`), or null. Today the
+   * one load is the wait for a room's light (row 39): a start when a room with that call is built, an end, told by
+   * name (row 76), when its light is there, has failed, or the room is let go for another before it came. A load is told only if it is still
+   * on its way one step after it was asked, and its start is told then: a room whose ready() is over when it is given
+   * back (the stand-in) loads nothing, and nothing is told of it. A room without the call, a species and an ornament
+   * family are built in the turn they are asked for, and nothing is told of them.
+   */
+  loads: ((load: SceneLoad) => void) | null;
   /** The film frame drawn last, or null when the scene drew the app's own picture. */
   readonly filmFrame: FilmFrame | null;
 }
@@ -423,7 +442,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   const slot = <T extends StandInPart>(on: THREE.Object3D): Slot<T> => ({ key: '', part: null, on });
   // The snow lies on the tree that stands, so it turns with it.
   const snow = slot<StandInSnow>(turned);
-  const ornaments = slot<StandInOrnaments>(turned);
+  const ornaments = slot<BuiltOrnaments>(turned);
   const garland = slot<StandInPart & { count: number }>(turned);
   const topper = slot<StandInPart>(turned);
   const base = slot<StandInPart>(scene);
@@ -446,15 +465,54 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // Row 39: the wait for the light of the room held now, or null: the room has no such call, or its light is there.
   // The room is asked once, when it is built. A wait that fails stays, so whoever waits for this room is told.
   let roomWait: Promise<void> | null = null;
-  const waitFor = (built: RoomNow): void => {
+  // Row 71: the call the app handed in, and the room whose light the scene waits for now (null: none). A load is
+  // told only if it is still on its way one step after it was asked: a room whose ready() is over when it is given
+  // back (the stand-in, which loads nothing) is no load, and nothing is told of it, nor of a room let go within that
+  // step. `past`: that step is behind it. `told`: the call that stands has heard its start, so it will hear its end.
+  // The share is null, since the room's wait says only when it is over.
+  // The limit that stays: a wait that is over two or more steps after it was asked, before anything is drawn, is
+  // still told a start and an end with nothing between.
+  let loads: ((load: SceneLoad) => void) | null = null;
+  let loading: { readonly value: string; past: boolean; told: boolean } | null = null;
+  const startLoad = (): void => {
+    if (!loading || !loading.past || !loads) return;
+    loading.told = true;
+    loads({ part: 'room', value: loading.value, share: null, done: false, end: null });
+  };
+  // Row 76: the end is told by name: the light is there, it failed (the room's ready() rejected), or the room was
+  // let go for another before it came.
+  const endLoad = (end: 'there' | 'failed' | 'let go'): void => {
+    if (!loading) return;
+    const { value, told } = loading;
+    loading = null;
+    if (told) loads?.({ part: 'room', value, share: null, done: true, end });
+  };
+  const waitFor = (built: RoomNow, id: string): void => {
+    // The room held before is let go: if its light had not come, its load ends here, and its wait says nothing later.
+    endLoad('let go');
     roomWait = null;
     if (!built.ready) return;
-    const wait: Promise<void> = Promise.resolve(built.ready()).then(() => {
+    const asked = Promise.resolve(built.ready());
+    const wait: Promise<void> = asked.then(() => {
       if (roomWait === wait) roomWait = null;
     });
     // A failure is the waiter's to hear (`ready`); it is not left unheard where nobody waits.
     wait.catch(() => undefined);
     roomWait = wait;
+    const load = { value: id, past: false, told: false };
+    loading = load;
+    // The end is told beside the wait and not in it, come or failed, so nothing the app's call does can reach whoever
+    // waits on `ready`; and after the wait's own step, so the scene has no wait left when the app hears of a room that came.
+    const over = (end: 'there' | 'failed'): void => {
+      if (loading === load) endLoad(end);
+    };
+    asked.then(() => over('there'), () => over('failed'));
+    // One step on, after the end of a wait that was over when it was given back: what is still on its way is a load.
+    void Promise.resolve().then(() => {
+      if (loading !== load) return;
+      load.past = true;
+      startLoad();
+    });
   };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
@@ -471,6 +529,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let bulbMaster = 1;
   // The burst of the star's own light as it lights in the film (STAR_BURST_FLOOR); nothing in the app.
   let starBurst = 0;
+  // Where the film has the star as it comes down in S09 (the look's `topperAbove` and `topperTurn`, STAR_FALL): how
+  // far over its seat, in metres, and how far turned about the trunk's line, in radians. On its seat in the app.
+  let starAbove = 0;
+  let starTurn = 0;
   // The clock the film hands the lights (its look's lightClock); null in the app, where the lights take the scene's own.
   let lightsClock: number | null = null;
   let filmFrame: FilmFrame | null = null;
@@ -510,6 +572,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
     snow.part?.setLevel(dressed);
     ornaments.part?.setLevel(dressed);
+    ornaments.part?.setTime(time);
+    ornaments.part?.setSpace(roomSpace(r.room ? roomPlan(r.room) : roomPlan('living')));
     garland.part?.setLevel(dressed);
     topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
     // What stands on the floor takes the room's level, and a little from the tree while its bulbs are on.
@@ -581,16 +645,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       room = buildStandInRoom(roomPlan(m.room.room));
       scene.add(room.group);
       roomKey = m.room.room;
-      waitFor(room);
+      waitFor(room, roomKey);
     }
     if (m.ornaments !== hung || treeKey !== hungOn) {
       const list = m.ornaments;
-      swap(ornaments, `${treeKey}|${list.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}`).join(',')}`, () =>
+      swap(ornaments, `${treeKey}|${list.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}:${o.finish}`).join(',')}`, () =>
         list.length === 0
           ? null
-          : buildStandInOrnaments(
+          : buildOrnaments(
               tree,
-              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat) })),
+              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat), finish: o.finish })),
+              roomSpace(roomPlan(m.room.room)),
             ),
       );
       hung = list;
@@ -601,6 +666,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildStandInGarland(tree, g.garland, g.drape, g.rows)));
     const tp = m.topper;
     swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildStandInTopper(tree, tp.topper, tp.topperSize)));
+    // The topper stands on the trunk's line, so its own group is raised and turned whole, its fixing with it.
+    if (topper.part) {
+      topper.part.group.position.y = starAbove;
+      topper.part.group.rotation.y = starTurn;
+    }
     const bs = m.base;
     swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildStandInBase(tree, bs.base)));
     // A tree with no base stands in its stand: the look's with the fir's look switch on, a plain stand-in with it
@@ -722,6 +792,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   };
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
   const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
+  // Row 72: the seats of the hang points of the tree that stands, and the tree they were worked out for.
+  let seatsOn: GrownTree | null = null;
+  let seatsNow: readonly HangSeat[] = [];
   const sightNow = (): Sight | null => {
     if (!frameFor) return null;
     return {
@@ -769,6 +842,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     pick(x: number, y: number) {
       const sight = sightNow();
       return sight ? pickAt(sight, x, y, pickReach) : null;
+    },
+    seats() {
+      // Worked out once for a tree and kept while it stands.
+      if (seatsOn !== tree) {
+        seatsOn = tree;
+        seatsNow = seatsOf(tree);
+      }
+      return seatsNow;
     },
     get photoFrame() {
       return photoFor;
@@ -832,11 +913,24 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         treeMesh.setDetail(detailTold);
       }
     },
+    get ornaments() {
+      return ornaments.part?.stats ?? null;
+    },
     get treeDetail() {
       return detailTold;
     },
     ready() {
       return roomWait;
+    },
+    get loads() {
+      return loads;
+    },
+    set loads(call: ((load: SceneLoad) => void) | null) {
+      loads = call;
+      // A load on its way is told to the call handed in now, so its end does not come without a start. One still
+      // within its first step is told when that step is behind it, if it is a load at all.
+      if (loading) loading.told = false;
+      startLoad();
     },
     setReduced(reduced: boolean) {
       const p = advance(play, time, cat);
@@ -853,6 +947,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         bulbMaster = Math.min(1, Math.max(0, f.look.master));
         const burst = f.look.fx.starBurst;
         starBurst = burst >= STAR_BURST_FLOOR ? burst : 0;
+        starAbove = f.look.topperAbove;
+        starTurn = f.look.topperTurn;
         lightsClock = f.look.lightClock;
         view = f.view;
         lampsFrom = null;
@@ -873,6 +969,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         bulbLift = 0;
         bulbMaster = 1;
         starBurst = 0;
+        starAbove = 0;
+        starTurn = 0;
         lightsClock = null;
         dipMaterial.color.setHex(0x000000);
         dipMaterial.blending = THREE.NormalBlending;
@@ -934,6 +1032,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       return { aperture: api.fixedCamera ? api.fixedCamera.aperture : opening, focus, shift };
     },
     dispose() {
+      // Nothing is told once the scene is gone.
+      loads = null;
+      loading = null;
       treeMesh?.dispose();
       for (const s of strands.values()) s.bulbs.dispose();
       strands.clear();

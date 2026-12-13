@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "8be8dd1480d9a311cb655ca98d8468e0245afc6bb3f4686329733842fd7199d9",
+   "standInHash": "b040e1cdd5230d9cedd7334d0efe0f6f0c487f916484879e9b9137c18791af21",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -261,7 +261,7 @@
    "files": [
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7d7723a86fd55dc09a8c1e5dd6d96d778b89cc7ffefabf440a41ed4fccacbc9d",
+   "standInHash": "2f357c7a6650a64426aa72cdbdbb9031456b38e2b735ca1e32676d2d7f09db32",
    "note": "Not drawn: the tree does not light the room."
   },
   {
@@ -394,7 +394,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd",
+   "standInHash": "04cc7aa8939dfe5a7172ed208e1a185ea708dbc96a693d300db19c41d13d67c5",
    "note": "Plain boxes at the right size with the right openings. The blockout room's shell runs on past the room for the film's lenses (row 50): the floor, the ceiling and the side walls to 8.6 m deep, and the floor, the ceiling and the back wall 2.4 m under the left wall's line; the built room's shell follows sideways by the same reach and runs 4.5 m past the front by its own measure, closed by a front wall behind every lens; what is added takes the baked light of the nearest edge of the piece it lengthens, no bake. STOPGAP in the built room: the lamps' light come back off the ceiling and the walls is made by rule (baked.fillDark), not baked, in every state with the lamps on, the tree dark or lit; neither of those states is counted as done until a bake holds that light and the rule is struck. The room weighs its baked layers by one set of weights in all three states, and the tree's layer at 0.35 of its gain beside lamps at the evening setting (baked.beside). Known short with the lights out: the right drape and the rug, which nothing in the bake reaches then."
   },
   {
@@ -407,7 +407,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd",
+   "standInHash": "04cc7aa8939dfe5a7172ed208e1a185ea708dbc96a693d300db19c41d13d67c5",
    "note": "A plain box shown while its switch is on."
   },
   {
@@ -420,7 +420,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd",
+   "standInHash": "04cc7aa8939dfe5a7172ed208e1a185ea708dbc96a693d300db19c41d13d67c5",
    "note": "A plain box shown while its switch is on; nothing falls."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "1a349cf16d4c52c799d82f094af4374c30dba4bbd4e558b74f577b4c73c611c4",
+   "standInHash": "160cd34b80d7c3dbf77d63d6811d467a4d3293f973e70e4556255c494cab942e",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -444,7 +444,7 @@
    "files": [
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7d7723a86fd55dc09a8c1e5dd6d96d778b89cc7ffefabf440a41ed4fccacbc9d",
+   "standInHash": "2f357c7a6650a64426aa72cdbdbb9031456b38e2b735ca1e32676d2d7f09db32",
    "note": "Not drawn: the room is unlit."
   },
   {
@@ -1282,7 +1282,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd"
+   "standInHash": "04cc7aa8939dfe5a7172ed208e1a185ea708dbc96a693d300db19c41d13d67c5"
   },
   {
    "id": "room-studio",
@@ -1294,7 +1294,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd"
+   "standInHash": "04cc7aa8939dfe5a7172ed208e1a185ea708dbc96a693d300db19c41d13d67c5"
   },
   {
    "id": "colour-wheel",
@@ -1306,7 +1306,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd",
+   "standInHash": "04cc7aa8939dfe5a7172ed208e1a185ea708dbc96a693d300db19c41d13d67c5",
    "note": "A plain box shown while its switch is on; it does not turn."
   },
   {
@@ -1319,7 +1319,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "7ffb08da578064e6ad1dd2ff455d70a30f8114b8ec422731cd20e2ab96eac1bd"
+   "standInHash": "04cc7aa8939dfe5a7172ed208e1a185ea708dbc96a693d300db19c41d13d67c5"
   },
   {
    "id": "ui-preloader",
@@ -1330,7 +1330,7 @@
    "files": [
     "src/ui/loader.ts"
    ],
-   "standInHash": "efe8daf4ebe7e6f74e50aea6b737fc7208d7335ef237392a9c96eb94610d1e91",
+   "standInHash": "5ce22767fc03f2fef3b4abb0bcf951c43d2ff92166e1c4d5631a2c3a27fbdaa6",
    "note": "Preloader A is written; the room behind the strand is drawn with gradients, not the picture of the room."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "bfcb5cff0628c9e4172deffb5011f3454b8efad17b44c8b1584829b928db6438",
+   "standInHash": "49953751b8974916c64b35774f9db66814e039b12f756428eee3a4a962596d20",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "bfcb5cff0628c9e4172deffb5011f3454b8efad17b44c8b1584829b928db6438",
+   "standInHash": "49953751b8974916c64b35774f9db66814e039b12f756428eee3a4a962596d20",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "bfcb5cff0628c9e4172deffb5011f3454b8efad17b44c8b1584829b928db6438",
+   "standInHash": "49953751b8974916c64b35774f9db66814e039b12f756428eee3a4a962596d20",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1402,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "bfcb5cff0628c9e4172deffb5011f3454b8efad17b44c8b1584829b928db6438",
+   "standInHash": "49953751b8974916c64b35774f9db66814e039b12f756428eee3a4a962596d20",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "14bd2f9cd792dd8d3efc4ea245f8bceece2c1442749f9798c03adfd07d965621",
+   "standInHash": "e510efd96d94e18c4a16285c5e5809cd8a1942b31e34fec453f0cb5acf1ae6b7",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here. The lights' clock in the film is the film's: the look's lightClock, a value at every frame, handed to the stand-in lights at the film's call (src/scenes/blockout.ts), so the Fade is at its brightest on frames 1770, 1830 and on the photo and the Chase's band climbs once a beat in S12; the app keeps its own clock (tests/film-lightclock.test.ts). Every cue with its value's name is listed in cut/LIGHT-CUES.md."
   },
   {
@@ -1451,7 +1451,7 @@
    "files": [
     "src/film/interfaceCues.ts"
    ],
-   "standInHash": "fd98fe33ff34adec425ba43cf99f65ad4109d80850fa5528a77f6c18611e7b88",
+   "standInHash": "2a641b420597d199f5d5746f4b4e736cf2becb33eec5176b5ebe2d3f94fade44",
    "note": "The cues are read into what the interface shows at each frame; the interface is drawn over the film from that reading by src/ui/film.ts."
   },
   {

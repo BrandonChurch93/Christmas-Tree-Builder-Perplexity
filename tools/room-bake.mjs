@@ -16,7 +16,8 @@ await withModules(async (load) => {
   const { drapeBoxes } = await load('/src/world/rooms/drapes.ts');
   const plan = ROOM_PLANS.living;
   const set = roomSettings.living;
-  // The bake's fire: a box by shares of the plan's firebox (the settings say which), in the plan's own measure.
+  // The bake's fire: a box by shares of the plan's firebox (the settings say which), in the plan's own measure,
+  // moved off the mouth's middle with the fire itself.
   const fireBox = (plan, set) => {
     const box = (name) => plan.boxes.find((b) => b.name === name);
     const [hearth, mouth, slab] = [box('hearth'), box('firebox'), box('hearth slab')];
@@ -25,7 +26,7 @@ await withModules(async (load) => {
     const front = hearth.at[2] + hearth.size[2] / 2;
     const depth = Math.min(set.firebox.depth, front - 0.08);
     const back = front - depth;
-    const from = mouth.at[0] - mouth.size[0] / 2;
+    const from = mouth.at[0] - mouth.size[0] / 2 + set.fireOffMiddle;
     const head = mouth.at[1] + mouth.size[1] / 2;
     const foot = slab ? slab.at[1] + slab.size[1] / 2 : mouth.at[1] - mouth.size[1] / 2;
     const lo = [from + (f.across - f.wide / 2) * mouth.size[0], foot + f.foot * (head - foot), back + f.from * depth];
@@ -33,7 +34,7 @@ await withModules(async (load) => {
     return { lo, hi };
   };
   // The logs on the grate as the bake's shades: each a box of the log's own section (a square of the round's area),
-  // lying along the mouth, in the plan's own measure. A log's turn on the grate is left out.
+  // lying along the mouth, in the plan's own measure, by the fire's own middle. A log's turn on the grate is left out.
   const logBoxes = (plan, set) => {
     const box = (name) => plan.boxes.find((b) => b.name === name);
     const [hearth, mouth, slab] = [box('hearth'), box('firebox'), box('hearth slab')];
@@ -41,12 +42,12 @@ await withModules(async (load) => {
     const front = hearth.at[2] + hearth.size[2] / 2;
     const back = front - Math.min(set.firebox.depth, front - 0.08);
     const foot = slab ? slab.at[1] + slab.size[1] / 2 : mouth.at[1] - mouth.size[1] / 2;
-    const wide = mouth.size[0] * set.grate.wide;
+    const mid = mouth.at[0] + set.fireOffMiddle;
     const base = foot + set.grate.up + 0.012;
     return set.grate.logs.map(([across, over, before, r, len]) => {
       const half = r * Math.sqrt(Math.PI) / 2;
-      const c = [mouth.at[0] + across * wide, base + over, back + before];
-      return { lo: [c[0] - (len * wide) / 2, c[1] - half, c[2] - half], hi: [c[0] + (len * wide) / 2, c[1] + half, c[2] + half] };
+      const c = [mid + across, base + over, back + before];
+      return { lo: [c[0] - len / 2, c[1] - half, c[2] - half], hi: [c[0] + len / 2, c[1] + half, c[2] + half] };
     });
   };
   const room = {

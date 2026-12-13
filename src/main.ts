@@ -24,6 +24,7 @@ import { runProbe, showProbeCannotDraw } from './app/probe';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
+import { standingRun } from './ui/loader';
 import { mountUi, showCannotDraw, type Ui } from './ui/mount';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
@@ -46,6 +47,9 @@ function pickLevel(config: Config): LevelName {
 }
 
 function start(): void {
+  // The script is in: the preloader that stands in the page goes to its first mark (src/ui/loader.ts). One held for
+  // review stays where it is held.
+  if (params.get('loader') === null) standingRun(document)?.reach('script');
   let config: Config;
   try {
     config = loadConfig();
@@ -232,27 +236,47 @@ function start(): void {
       playFilm: (frame) => page().playFilm?.(frame) ?? null,
       filmPlaying: () => page().filmPlaying?.() ?? null,
     });
-    ui.progress(40);
-    // The app opens once every face is in. A face that cannot be had does not keep a visitor out: the fallback shows.
-    const lettered = fontsReady().catch(() => undefined);
-    if (params.get('loader') === null) void lettered.then(() => ui?.progress(70));
-    // The preloader goes once the letters are in and the tree has been drawn.
-    const opened = (): void => {
-      if (frames < 2) {
-        requestAnimationFrame(opened);
-        return;
-      }
-      ui?.progress(100);
-      window.setTimeout(() => ui?.open(), calm?.matches ? 0 : 350);
-    };
+    // Row 71: the scene tells of each load by this call (src/scenes/scene.ts, `SceneLoad`), and its card shows it
+    // (src/ui/busy.ts). The scene names the part as the panel names the card. Its share runs from 0 to 1, as the
+    // interface's does (src/ui/busy.ts: "the share loaded, from 0 to 1", kept there by `busyShare`), so it goes in as
+    // it is; the interface ends a load by a null share. A load the scene cannot measure is shown at nothing until it ends.
+    scene.loads = (load) => ui?.loading(load.part, load.value, load.done ? null : load.share ?? 0);
     // For review: ?loader=62 holds the preloader at that share, so it can be pictured beside the approved one.
     const held = params.get('loader');
-    if (held !== null && Number.isFinite(Number(held))) {
+    const holds = held !== null && Number.isFinite(Number(held));
+    // The marks of the preloader (src/ui/loader.ts): the scene is built and the interface mounted; then every face is
+    // in; then the room's light; then two frames of the tree. A face that cannot be had does not keep a visitor out:
+    // the fallback shows, and the step counts as done.
+    if (!holds) ui.reach('built');
+    const lettered = fontsReady().catch(() => undefined);
+    if (!holds) void lettered.then(() => ui?.reach('faces'));
+    // The room's light (row 39): the scene is asked until it has nothing more to wait for. False: the light failed.
+    const lit = (async (): Promise<boolean> => {
+      try {
+        for (let wait = scene.ready?.() ?? null; wait; wait = scene.ready?.() ?? null) await wait;
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    if (!holds) void lit.then((ok) => ui?.reach('light', ok));
+    // The preloader goes once the letters are in, the room's light has come or failed, and the tree has been drawn.
+    // Only a light that came gives 100 and Ready; after a failed one the page opens from the mark it stands on.
+    const opened = (ok: boolean): void => {
+      if (frames < 2) {
+        requestAnimationFrame(() => opened(ok));
+        return;
+      }
+      if (ok) ui?.reach('frames');
+      ui?.open(ok && !calm?.matches ? 350 : 0);
+    };
+    if (holds) {
       const share = Math.min(100, Math.max(0, Number(held)));
       void lettered.then(() => ui?.progress(share));
-    } else void lettered.then(() => requestAnimationFrame(opened));
+    } else void Promise.all([lettered, lit]).then(([, ok]) => requestAnimationFrame(() => opened(ok)));
     // For review: ?busy=species:noble:40 holds that card as loading at 40 per cent, so the state can be pictured. The
-    // scene reports no loading of its own yet; when it does, it calls ui.loading with the same names.
+    // scene reports its own loads by the same call and the same names (row 71, above): today a room whose light is
+    // still on its way one step after it was asked for; a species and an ornament family have no wait and report none.
     const waits = busyFromAddress(params.get('busy'));
     if (waits) ui.loading(waits.action, waits.value, waits.share);
     const reduce = (): void => scene.setReduced?.(calm?.matches ?? false);

@@ -52,6 +52,10 @@ export const roomSettings = {
      * of the mouth's width from its near side; a square firebox of this depth has it at 0.71, and 0.25 m puts it at
      * 0.46 (33 degrees from square). */
     firebox: { depth: 0.4, sootFrom: 0.2, splay: 0.25 },
+    /** How far the fire stands off the middle of the mouth, metres: the logs, the flames that stand on them and
+     * the place the fire's light comes from move together by it. Under 0 is toward the near cheek (the left). The
+     * iron and the bed of coals have their own place (grate.off). */
+    fireOffMiddle: -0.14,
     /**
      * The firebox's own soot, read off the approved lit picture. back: the back is sooted above the flame:
      * the share of its tone the brick keeps there, how much higher the soot begins a metre to a side (so the back's
@@ -108,8 +112,11 @@ export const roomSettings = {
        * the mouth's line (no less than a fifth); reach: how far out it fades to nothing, as a share of the way from
        * the stone's face to the hearth stone's front edge; past: how far past the mouth's two sides, metres; uneven:
        * how much it comes and goes in patches. Set beside the approved lit picture, whose stone before the mouth is
-       * darkest at the mouth's line (light 0.09 at 0.04 m out) and brightest 0.2 to 0.3 m out (0.30, 0.28). */
-      ash: { darkest: 0.2, reach: 0.9, past: 0.25, uneven: 0.3 },
+       * darkest at the mouth's line (light 0.09 at 0.04 m out) and brightest 0.2 to 0.3 m out (0.30, 0.28).
+       * darkest stood at a fifth while the line was read 0.10 m too far out (boxes laid for a flat top; the flags
+       * stand over it). Read by the stone as drawn, a fifth left the line at 0.044 on the picture's 0.093; 0.47
+       * brings it to 0.092. */
+      ash: { darkest: 0.47, reach: 0.9, past: 0.25, uneven: 0.3 },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
@@ -144,7 +151,11 @@ export const roomSettings = {
        * firebox's back as shares of its depth. Its strength is not set here: the bake works it out so that the whole
        * light of the box stays what the fixed box of the bakes before gave (pipeline/rooms/bake_room.py), and a
        * change of these shares moves where the fire's light falls and not how much of it there is. */
-      fire: { across: 0.47, wide: 0.48, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 },
+      /** Since the fire stands toward the near cheek (plan change E, fireOffMiddle moves this box too) the box's
+       * near side is held 0.02 m clear of the splayed cheek's face at its back corner, the rule the iron and the
+       * logs stand by: it came in 0.054 m and its far side stayed, so nothing that glows is buried in the brick
+       * and the whole light is held. */
+      fire: { across: 0.4995, wide: 0.421, foot: 0.11, top: 0.62, from: 0.575, to: 1.025 },
       /** The lamps are baked apart, each at its whole light, and packed into the lamps' sheet by these shares, in
        * the lamps' order: a share is weighed on the table without a new bake. The lamp near the right wall stands
        * 0.6 m from it and burnt out the plaster and the drape beside it; it is weakened here and stays where it is
@@ -371,6 +382,12 @@ export const roomSettings = {
        * climbs (the same share; the sway changes with the height, so a tongue curls), and how much sooner than the
        * body's points the tongues part from one another (a share of the sheet's height). */
       lean: { out: 0.35, sway: 0.5, part: 0.12 },
+      /** A sheet's outline: gathered at its foot and swelling over the wood. The share of its full breadth it has at
+       * its foot, the share of its height at which it has all of it, and the share of its half breadth over which it
+       * fades to nothing toward its own side. Read off the approved lit picture at full size: the white body is a
+       * sixth as broad one step over its foot as where it is broadest, at 0.35 of the mouth's height, which is a
+       * quarter up a tall sheet. */
+      form: { foot: 0.1, swell: 0.25, side: 0.2 },
       /** No tongue reaches the firebox's head: the highest may end so far under it (a share of the mouth's height;
        * the approved lit picture's highest tongue ends 0.15 under), and a tongue fades to its point over so much
        * of its sheet's height. */
@@ -382,16 +399,23 @@ export const roomSettings = {
        * its turn. Read off the approved lit picture at full size: the white body of the fire is 0.43 of the mouth
        * wide and 0.52 of it high, its top 0.35 of the height under the head and its foot 0.13 over the slab, and
        * the tongues reach to about a sixth under the head. A sheet's white body is near 0.45 of the sheet wide and
-       * its lower half high, so the sheets are larger than the body they make. */
+       * its lower half high, so the sheets are larger than the body they make. The two tall sheets overlap, so
+       * their bodies read as one whose middle stands within 0.03 m of the fire's own middle. The third is a tongue
+       * of the same fire at the logs' right ends, its foot under the logs' top, where the picture's licks up
+       * between them; all three stand on the logs and move with the fire. */
       sheets: [
-        { wide: 0.54, high: 1.15, across: 0.4, foot: 0.12, before: 0.825, turn: 0 },
-        { wide: 0.46, high: 0.95, across: 0.57, foot: 0.12, before: 0.775, turn: 0.35 },
-        { wide: 0.22, high: 0.36, across: 0.6, foot: 0.08, before: 1.185, turn: -0.3 },
+        { wide: 0.54, high: 1.15, across: 0.44, foot: 0.12, before: 0.825, turn: 0, onLogs: true },
+        { wide: 0.46, high: 0.95, across: 0.57, foot: 0.12, before: 0.775, turn: 0.35, onLogs: true },
+        { wide: 0.16, high: 0.36, across: 0.79, foot: 0.18, before: 0.8125, turn: -0.3, onLogs: true },
       ],
       /** The flame's size at the evening setting of the lamps and above, and with the lamps out, as a share of the
-       * sheets' size above. A flame does not grow when the lamps are turned up past evening. */
+       * sheets' size above. A flame does not grow when the lamps are turned up past evening. lowWide: the share of
+       * its evening breadth a sheet keeps with the lamps out, on the same line as its height. The approved lights
+       * out picture has one slim flame whose top stands at half the mouth's height: about four fifths as high as
+       * the lit body from the same foot, and a sixth to three tenths as broad. */
       evening: 1,
-      low: 0.5,
+      low: 0.8,
+      lowWide: 0.25,
       /** What the flame keeps of its own brightness with the lamps out, on top of the fire's low share: a low fire
        * is small, not dim. The approved lights out picture has a small flame with a white heart. From the evening
        * setting upward nothing is added. */
@@ -423,16 +447,19 @@ export const roomSettings = {
     garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
     /**
      * The grate, the logs and the ember bed in the firebox, by the plan's firebox. grate: how wide of the firebox's
-     * width, how high its bars stand over the slab (metres). logs: for each, its middle across the grate (share of
-     * the grate's width from its middle), its height over the bars, how far it lies before the firebox's back, its
-     * radius (all metres), its length as a share of the grate's width, and its turn. bed: how wide of the grate's
+     * width, how high its bars stand over the slab (metres). logs: for each, its middle across from the fire's own
+     * middle (fireOffMiddle), its height over the bars, how far it lies before the firebox's back, its radius, its
+     * length (all metres), and its turn. The logs stand by the fire and not by the iron, so a narrower grate does
+     * not shrink them, and a log may hang over the grate's end. bed: how wide of the grate's
      * width, from where to where before the back (shares of the firebox's depth), how thick (metres), how fine its
      * coals are (to the metre), and how bright they glow. Read off the approved lit picture: the logs span a little
      * over half the mouth and their top stands a third of the mouth's height over the slab, with a bed of coals
      * under the grate that reaches before it.
      */
     grate: {
-      wide: 0.62,
+      wide: 0.51,
+      /** How far the grate's middle stands off the mouth's middle, metres (under 0: toward the near cheek). */
+      off: -0.05,
       up: 0.055,
       /** Where the grate's bars begin before the firebox's back, how long they are, and how high their front
        * ends turn up to hold the front log (all metres). The approved lit picture has the grate at the front of
@@ -442,14 +469,18 @@ export const roomSettings = {
       deep: 0.28,
       tip: 0.045,
       logs: [
-        [-0.04, 0.05, 0.26, 0.05, 0.92, -0.12],
-        [0.05, 0.045, 0.4, 0.045, 0.9, 0.16],
-        [-0.2, 0.126, 0.3, 0.036, 0.5, 0.5],
+        [0.028, 0.05, 0.4, 0.05, 0.508, 0.16],
+        [0.075, 0.05, 0.27, 0.045, 0.4, -0.12],
+        [-0.105, 0.14, 0.36, 0.055, 0.22, 0.5],
+        [-0.15, 0.035, 0.37, 0.035, 0.14, 0.9],
       ] as [number, number, number, number, number, number][],
       /** The bed's to is over 1: the coals spill before the mouth's line onto the slab, thinning to single
        * coals at their far end, as the approved picture has them before the grate's feet. */
       bed: {
         wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 80, glow: 0.7,
+        /** With the lamps out the coals keep this share of their evening glow (the bed and the logs' undersides,
+         * as drawn; the fire's light sinks further, layers.fire.lowWithLampsOut). */
+        low: 0.9,
         /** The coals pulse, each in its own time: how deep a coal sinks at its lowest (a share of its glow; the
          * mean stays where it was, three quarters) and the slow beat's turns in a second; a second beat 2.3 times
          * as fast rides on it. */
@@ -457,10 +488,16 @@ export const roomSettings = {
       },
       /** A log's shape: how wide the flat face is where it was split (half its angle, radians), how much its bark
        * lumps, how much it tapers, and how much it bends (shares of its radius). */
-      split: { cut: 1.1, lumps: 0.1, taper: 0.14, bend: 0.07 },
-      /** A log's char: the blocks its cracks check it into (to the metre), the share of its tone its top keeps,
-       * how dark a crack is, and how much a crack glows on the underside. */
-      char: { blocks: 38, top: 0.3, crack: 0.6, glow: 1.5 },
+      split: { cut: 0.5, lumps: 0.1, taper: 0.14, bend: 0.07 },
+      /** A log's char: the blocks its cracks check it into (to the metre), its top's tone beside a flame as a
+       * multiple of the char's, how dark a crack is, and how much a crack glows on the underside. round: where
+       * round the log the top's tone begins and where it is whole; under: where the glow is whole and where it
+       * ends (each the lean up of the log's face, -1 straight down to 1 straight up). tint: the top's colour.
+       * far: the top's tone at the log's far ends; reach: how far from a flame's foot the top's tone is whole and
+       * where it has fallen to far (metres). low: the share of the top's tone that stands with the lamps out.
+       * Set beside the approved evening picture (S1e), whose logs take the fire on their tops and are dark on
+       * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78. */
+      char: { blocks: 38, top: 34, crack: 0.6, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25 },
     },
     /** The wood stack (stand-in): a log's radius, metres. */
     woodStack: { log: 0.05 },

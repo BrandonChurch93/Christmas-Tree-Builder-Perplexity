@@ -32,7 +32,9 @@ Use in this project: reference only. The pictures are shown on the review page b
 
 ## Models, materials and backdrops
 
-none yet
+| File | Source | Licence | Date |
+| --- | --- | --- | --- |
+| `public/assets/rooms/living-stone-colour-1024.webp`, `living-stone-form-1024.webp`, `living-stone-colour-512.webp`, `living-stone-form-512.webp` (the stone of the chimney breast in the Fireside Living Room: colour, and normal with roughness; 1024 the full set, 512 the lighter one; packed here from the source files by `pipeline/rooms/pack_material.py`, recipe `assets-src/rooms/RECIPE.md`, The chimney breast's stone). On the rooms builder's branch `agent/rooms-plan` since `e5e0cac`; not on main when this row was written | Poly Haven, "Rock 08", by Rob Tuytel, https://polyhaven.com/a/rock_08 ; source files `rock_08_diff_2k.png`, `rock_08_nor_gl_2k.png` and `rock_08_arm_2k.png` from https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_08/ | CC0, https://polyhaven.com/license , read by the lead Dec 12, 2026, 9:51 PM MT ("Our assets are all licensed as CC0"); the asset's own page names CC0, read in the same minute. No credit is required | Dec 12, 2026 |
 
 ## Music and sound
 

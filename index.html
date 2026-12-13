@@ -7,6 +7,11 @@
     <link rel="icon" href="data:," />
     <title>Christmas Tree Builder</title>
     <meta name="description" content="Decorate Your Tree. Choose a tree, string the lights, hang the ornaments, pick a room and take a photo." />
+    <!-- The four faces the preloader's words are drawn in, asked for beside the script (src/ui/ui.css: .ld h1, .ld .pct, .ld .ov and .ld .st, #loader .tip). -->
+    <link rel="preload" href="./fonts/Boska-300.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/Satoshi-300.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/Satoshi-500.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/Satoshi-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./fonts/fonts.css" />
     <style>
       html, body { margin: 0; height: 100%; background: #0B0907; color: #F4ECDD; overflow: hidden; }
@@ -14,10 +19,72 @@
       #view { display: block; max-width: 100%; max-height: 100%; }
       body[data-mode="capture"] #view { max-width: none; max-height: none; }
       #note { position: fixed; left: 12px; bottom: 10px; font: 500 12px/1.4 system-ui, sans-serif; color: rgba(244, 236, 221, 0.62); pointer-events: none; }
+      /* The standing preloader is drawn by the interface's style sheet alone; without it nothing of it shows. */
+      #loader { display: none; }
     </style>
   </head>
   <body>
     <div id="stage"><canvas id="view"></canvas></div>
+    <!-- The preloader as it stands from the first paint, before the script is in. Written by tools/ui-stood.mjs from src/ui/loader.ts; do not edit by hand. -->
+    <!--stood--><div id="app"><div id="loader" data-v="tree" role="status" aria-live="polite"><div class="bg"></div><div class="veil"></div><div class="ld"><p class="ov">Christmas Tree Builder</p><h1>Decorate Your Tree</h1><div class="strand" id="strand" aria-hidden="true"></div><p class="pct"><span id="pct">0</span><small>%</small></p><p class="st" id="status">Fluffing the branches</p></div><p class="tip">Turn the room lights out at any time to see your tree glow.</p></div><template id="strand-full" data-w="17.2" data-h="21.4"><svg style="width:17.2rem;height:21.4rem" viewBox="0 0 17.2 21.4" aria-hidden="true"><path d="M8.6,2.7 Q7.84,4.7133 7.08,6 Q9.36,8.2129 11.64,9.3 Q7.84,11.7786 4.04,12.6 Q9.36,15.364 14.68,15.9 Q7.84,18.9572 1,19.2" fill="none" stroke="#1D3A29" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="bulb" style="left:2.5819rem;top:19.1054rem;--rot:-5.2deg"><i></i></span><span class="bulb" style="left:3.9147rem;top:18.9683rem;--rot:13.0deg"><i></i></span><span class="bulb" style="left:5.241rem;top:18.7778rem;--rot:2.6deg"><i></i></span><span class="bulb" style="left:6.5591rem;top:18.537rem;--rot:-7.8deg"><i></i></span><span class="bulb" style="left:7.8672rem;top:18.2468rem;--rot:10.4deg"><i></i></span><span class="bulb" style="left:9.1633rem;top:17.907rem;--rot:0.0deg"><i></i></span><span class="bulb" style="left:10.4466rem;top:17.5215rem;--rot:-10.4deg"><i></i></span><span class="bulb" style="left:11.7158rem;top:17.092rem;--rot:7.8deg"><i></i></span><span class="bulb" style="left:12.97rem;top:16.6203rem;--rot:-2.6deg"><i></i></span><span class="bulb" style="left:14.2077rem;top:16.107rem;--rot:-13.0deg"><i></i></span><span class="bulb" style="left:13.8613rem;top:15.8038rem;--rot:5.2deg"><i></i></span><span class="bulb" style="left:12.5381rem;top:15.5934rem;--rot:-5.2deg"><i></i></span><span class="bulb" style="left:11.2271rem;top:15.3168rem;--rot:13.0deg"><i></i></span><span class="bulb" style="left:9.9311rem;top:14.9769rem;--rot:2.6deg"><i></i></span><span class="bulb" style="left:8.6524rem;top:14.5768rem;--rot:-7.8deg"><i></i></span><span class="bulb" style="left:7.3929rem;top:14.1198rem;--rot:10.4deg"><i></i></span><span class="bulb" style="left:6.1539rem;top:13.6096rem;--rot:0.0deg"><i></i></span><span class="bulb" style="left:4.9365rem;top:13.0499rem;--rot:-10.4deg"><i></i></span><span class="bulb" style="left:4.3686rem;top:12.5258rem;--rot:7.8deg"><i></i></span><span class="bulb" style="left:5.6613rem;top:12.1738rem;--rot:-2.6deg"><i></i></span><span class="bulb" style="left:6.9276rem;top:11.7363rem;--rot:-13.0deg"><i></i></span><span class="bulb" style="left:8.1641rem;top:11.2204rem;--rot:5.2deg"><i></i></span><span class="bulb" style="left:9.3684rem;top:10.6332rem;--rot:-5.2deg"><i></i></span><span class="bulb" style="left:10.5395rem;top:9.9823rem;--rot:13.0deg"><i></i></span><span class="bulb" style="left:11.5995rem;top:9.2803rem;--rot:2.6deg"><i></i></span><span class="bulb" style="left:10.4234rem;top:8.6393rem;--rot:-7.8deg"><i></i></span><span class="bulb" style="left:9.3098rem;top:7.8946rem;--rot:10.4deg"><i></i></span><span class="bulb" style="left:8.2566rem;top:7.0667rem;--rot:0.0deg"><i></i></span><span class="bulb" style="left:7.2592rem;top:6.1721rem;--rot:-10.4deg"><i></i></span><span class="bulb" style="left:7.5976rem;top:5.0393rem;--rot:7.8deg"><i></i></span><span class="bulb" style="left:8.1534rem;top:3.8202rem;--rot:-2.6deg"><i></i></span><svg class="star" style="left:8.6rem;top:2.15rem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l3.1 6.6 7.2 .9-5.3 5 1.4 7.1-6.4-3.5-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z"/></svg></template><template id="strand-phone" data-w="13.6" data-h="17.9"><svg style="width:13.6rem;height:17.9rem" viewBox="0 0 13.6 17.9" aria-hidden="true"><path d="M6.8,2.7 Q6.22,4.2847 5.64,5.3 Q7.38,7.0344 9.12,7.9 Q6.22,9.8356 3.32,10.5 Q7.38,12.6526 11.44,13.1 Q6.22,15.4759 1,15.7" fill="none" stroke="#1D3A29" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="bulb" style="left:2.7977rem;top:15.5586rem;--rot:10.4deg"><i></i></span><span class="bulb" style="left:3.9469rem;top:15.4014rem;--rot:0.0deg"><i></i></span><span class="bulb" style="left:5.088rem;top:15.1937rem;--rot:-10.4deg"><i></i></span><span class="bulb" style="left:6.2194rem;top:14.9381rem;--rot:7.8deg"><i></i></span><span class="bulb" style="left:7.3387rem;top:14.6337rem;--rot:-2.6deg"><i></i></span><span class="bulb" style="left:8.4451rem;top:14.2857rem;--rot:-13.0deg"><i></i></span><span class="bulb" style="left:9.5369rem;top:13.8938rem;--rot:5.2deg"><i></i></span><span class="bulb" style="left:10.6135rem;top:13.4623rem;--rot:-5.2deg"><i></i></span><span class="bulb" style="left:11.1842rem;top:13.0696rem;--rot:13.0deg"><i></i></span><span class="bulb" style="left:10.0377rem;top:12.8943rem;--rot:2.6deg"><i></i></span><span class="bulb" style="left:8.9032rem;top:12.6533rem;--rot:-7.8deg"><i></i></span><span class="bulb" style="left:7.7835rem;top:12.3508rem;--rot:10.4deg"><i></i></span><span class="bulb" style="left:6.6813rem;top:11.9898rem;--rot:0.0deg"><i></i></span><span class="bulb" style="left:5.5987rem;top:11.5733rem;--rot:-10.4deg"><i></i></span><span class="bulb" style="left:4.537rem;top:11.1063rem;--rot:7.8deg"><i></i></span><span class="bulb" style="left:3.4972rem;top:10.5924rem;--rot:-2.6deg"><i></i></span><span class="bulb" style="left:4.2481rem;top:10.2545rem;--rot:-13.0deg"><i></i></span><span class="bulb" style="left:5.3458rem;top:9.8803rem;--rot:5.2deg"><i></i></span><span class="bulb" style="left:6.4141rem;top:9.429rem;--rot:-5.2deg"><i></i></span><span class="bulb" style="left:7.4507rem;top:8.9087rem;--rot:13.0deg"><i></i></span><span class="bulb" style="left:8.4542rem;top:8.3272rem;--rot:2.6deg"><i></i></span><span class="bulb" style="left:8.793rem;top:7.7294rem;--rot:-7.8deg"><i></i></span><span class="bulb" style="left:7.8053rem;top:7.1219rem;--rot:10.4deg"><i></i></span><span class="bulb" style="left:6.8789rem;top:6.4244rem;--rot:0.0deg"><i></i></span><span class="bulb" style="left:6.0089rem;top:5.6576rem;--rot:-10.4deg"><i></i></span><span class="bulb" style="left:5.9435rem;top:4.7296rem;--rot:7.8deg"><i></i></span><span class="bulb" style="left:6.4217rem;top:3.673rem;--rot:-2.6deg"><i></i></span><svg class="star" style="left:6.8rem;top:2.15rem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l3.1 6.6 7.2 .9-5.3 5 1.4 7.1-6.4-3.5-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z"/></svg></template></div><!--/stood-->
+    <script>
+      // The standing preloader's first lines, run before the first paint. Two rules are written here a second time and
+      // held equal by tests/ui-stood.test.ts: which pages get the interface (src/main.ts, withUi) and which layout a
+      // window gets (src/ui/layout.ts, pickLayout). The interface takes these nodes over when the script is in.
+      (function () {
+        var app = document.getElementById('app');
+        var asked = new URLSearchParams(location.search);
+        var mode = asked.get('mode');
+        if (mode === 'capture' || mode === 'autopilot' || mode === 'probe' || asked.get('scene') === 'test') { app.remove(); return; }
+        var mounted = function () { return !app.isConnected || !!app.querySelector('#panel'); };
+        var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+        var px = function (v) { return isFinite(v) && v >= 1 ? v : 1; };
+        function lay() {
+          if (mounted()) { removeEventListener('resize', lay); return; }
+          var w = px(innerWidth), h = px(innerHeight), layout, size = '', scale;
+          if (w / h >= 1.2) {
+            if (w >= 1600 && h >= 820) { layout = 'wide'; scale = clamp(Math.min(w / 1920, h / 1080), 0.86, 1.5); }
+            else { layout = 'compact'; scale = clamp(Math.min(w / 1194, h / 834), 0.5, 1.3); }
+          } else {
+            layout = 'sheet';
+            if (w >= 600) { size = 'tablet'; scale = clamp(w / 760, 1, 1.35); }
+            else { size = 'phone'; scale = clamp(w / 390, 0.8, 1.15); }
+          }
+          document.documentElement.style.fontSize = 16 * scale + 'px';
+          app.dataset.layout = layout;
+          app.dataset.size = size;
+          var kind = size === 'phone' ? 'phone' : 'full';
+          var strand = document.getElementById('strand');
+          if (strand.dataset.strand !== kind) {
+            var from = document.getElementById('strand-' + kind);
+            strand.dataset.strand = kind;
+            strand.style.width = from.dataset.w + 'rem';
+            strand.style.height = from.dataset.h + 'rem';
+            strand.replaceChildren(from.content.cloneNode(true));
+          }
+        }
+        lay();
+        addEventListener('resize', lay);
+        // The words wait for their four faces and are then shown whole, in one frame: none is ever drawn in a stand-in
+        // face. A face that cannot be had does not hold them back: once every one of the four has come or failed they show.
+        if (document.fonts && document.fonts.load) {
+          app.dataset.words = 'wait';
+          var faces = ["300 1em 'Boska'", "300 1em 'Satoshi'", "500 1em 'Satoshi'", "400 1em 'Satoshi'"];
+          var left = faces.length;
+          var settled = function () { left -= 1; if (left === 0) delete app.dataset.words; };
+          faces.forEach(function (face) { document.fonts.load(face).then(settled, settled); });
+        }
+        // Laid out: now it is drawn. The style sheet shows the preloader only in this state.
+        app.dataset.state = 'loading';
+        // A page that fails before the interface is mounted is left as it was before the preloader stood: the note shows.
+        var drop = function (e) {
+          if (e && e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
+          if (!mounted()) app.remove();
+        };
+        addEventListener('error', drop, true);
+        addEventListener('unhandledrejection', drop);
+      })();
+    </script>
     <div id="note"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

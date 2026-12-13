@@ -143,4 +143,25 @@ describe('the interface cues, read from the timeline', () => {
     expect(filmInterfaceAt(tl, (marks.photoSnapFrame - 1) / fps, cat)!.photo).toBe(false);
     expect(filmInterfaceAt(tl, marks.photoSnapFrame / fps, cat)!.photo).toBe(true);
   });
+
+  it('carry the id of the pick before the newest, for the card that is left (row 79)', () => {
+    // S13 picks Classic, Winter White, Rustic, Retro in that order (the line above): each one leaves the one before it.
+    const s13 = shot('S13');
+    expect(s13.cues.map((c) => filmInterfaceAt(tl, (c.frame + 2) / fps, cat)!.pickedBefore)).toEqual([null, 'classic', 'white', 'rustic']);
+    // Nothing is left before the shot's first pick, nor on it.
+    expect(filmInterfaceAt(tl, s13.startFrame / fps, cat)!.pickedBefore).toBeNull();
+    // In every interface shot the id carried is the one the cue before picked, to the frame the newest cue falls on.
+    for (const s of tl.shots.filter((x) => x.kind === 'interface')) {
+      s.cues.forEach((cue, i) => {
+        const before = i === 0 ? null : filmInterfaceAt(tl, s.cues[i - 1]!.frame / fps, cat)!.picked!.id;
+        if (i > 0 && cue.frame > s.cues[i - 1]!.frame) expect(filmInterfaceAt(tl, (cue.frame - 1) / fps, cat)!.picked!.index, `${s.code} cue ${i}, the frame before`).toBe(s.cues[i - 1]!.index);
+        expect(filmInterfaceAt(tl, cue.frame / fps, cat)!.pickedBefore, `${s.code} cue ${i}`).toBe(before);
+      });
+    }
+    // S14's last cue names no card (the whoosh): the pick before it is the last tree named, Aluminum 1965, the catalogue's aluminum.
+    const s14 = shot('S14');
+    const last = s14.cues[s14.cues.length - 1]!;
+    expect(filmInterfaceAt(tl, last.frame / fps, cat)!.picked!.id).toBeNull();
+    expect(filmInterfaceAt(tl, last.frame / fps, cat)!.pickedBefore).toBe('aluminum');
+  });
 });
