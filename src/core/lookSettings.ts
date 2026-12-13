@@ -565,9 +565,11 @@ export const lookSettings = {
      * shoot seen from over it is a flat comb parted along its top, and the stem shows as a pale line from foot to
      * tip. part is how far to each side of the stem's line the far shoot's picture from above holds no needle, in
      * metres; wide is how many times its own radius the stem is drawn at there; stem is the line's colour and line
-     * how much of it shows.
+     * how much of it shows. Three were drawn: this one, the line at the stem's own width and a little paler than
+     * the stem of a far shoot is today; one as wide but paler still (stem 0.2, 0.155, 0.105), paler than T1's own
+     * tan; and one wider as well (part 0.0022, wide 1.3), which read as straw.
      */
-    midrib: { part: 0.0022, wide: 1.3, stem: [0.2, 0.16, 0.1] as Rgb, line: 1 },
+    midrib: { part: 0.0017, wide: 1, stem: [0.15, 0.11, 0.075] as Rgb, line: 1 },
     shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 1, budSides: [4, 3] },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
