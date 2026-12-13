@@ -1166,6 +1166,17 @@ await withModules(async (load) => {
     if (!at || !(path[path.length - 1] in at)) { console.error(`look:sides: the forked growth has no field ${name}`); process.exit(1); }
     at[path[path.length - 1]] = JSON.parse(value);
   }
+  // --light name=value (more than once) sets one field of the strand's settings for this run alone, by its dotted
+  // name under lookSettings.lights, to read a lay by the count before any picture is drawn:
+  // --strand --counts 400 --light lay.rise=1 --light lay.top=0.4
+  for (const one of process.argv.flatMap((w, i) => (w === '--light' ? [process.argv[i + 1] ?? ''] : []))) {
+    const [name, value] = one.split('=');
+    const path = name.split('.');
+    let at = lookSettings.lights;
+    for (const step of path.slice(0, -1)) at = at?.[step];
+    if (!at || !(path[path.length - 1] in at)) { console.error(`look:sides: the strand has no setting ${name}`); process.exit(1); }
+    at[path[path.length - 1]] = JSON.parse(value);
+  }
   // --hangs tells the hang points of the design's seed at both heights against their floors, with the limbs and
   // twigs grown, and nothing else: the first reading of any trial of the growth.
   if (process.argv.includes('--hangs')) {
@@ -1245,7 +1256,7 @@ await withModules(async (load) => {
   // --strand: the real strand, laid on the real fir. Numbers only; nothing is drawn.
   if (process.argv.includes('--strand')) {
     const { windStrand, BULB_FLOATS, WIRE_FLOATS } = await load('/src/world/lights/strand.ts');
-    const { airToWood } = await load('/src/world/lights/lay.ts');
+    const { airToWood, hasAir, seenFromOutside } = await load('/src/world/lights/lay.ts');
     const { reachAt } = await load('/src/world/tree/grow.ts');
     const half = lookSettings.lights.lay.bulb;
     const cm = (v) => (v * 100).toFixed(1);
@@ -1357,6 +1368,71 @@ await withModules(async (load) => {
         const thirdsOf = [0, 0, 0];
         for (let b = 0; b < s.count; b += 1) thirdsOf[Math.min(2, Math.floor(((tree.height - s.bulbs[b * BULB_FLOATS + 1]) / (tree.height - tree.lowest)) * 3))] += 1;
         console.log(`  lay: ${((wireRests / s.wirePoints) * 100).toFixed(1)} percent of the wire's length rests on wood (skin within 1 mm of wood's skin); ${s.laid?.hops ?? 'not told'} crossings through the air, ${s.laid?.far ?? 'not told'} places passed by; bulbs deeper than 5 cm inside the tips ${(depths.filter((d) => d > 0.05).length / s.count).toFixed(2)} of them, deeper than 10 cm ${(depths.filter((d) => d > 0.1).length / s.count).toFixed(2)}, the deepest ${deepestShare.toFixed(2)} of the way to the trunk; the highest bulb ${((tree.height - topBulb) / tree.height).toFixed(3)} of the tree's height under the leader's tip; bulbs in the top, middle and bottom third of the crown's height ${thirdsOf.map((n) => (n / s.count).toFixed(2)).join(' / ')}`);
+        // The lay by thirds of the crown's height, from the top: the bulbs laid in each, the share of the tips'
+        // surface each third holds (the outline turned round the trunk, by sum), the bulbs deeper than 5 cm inside
+        // the tips, the middle depth, and the bulbs of the near half (toward the front, where the hero's lens stands).
+        {
+          const span = tree.height - tree.lowest;
+          const third = (y) => Math.min(2, Math.max(0, Math.floor(((tree.height - y) / span) * 3)));
+          const surface = [0, 0, 0];
+          const cuts = 3000;
+          let last = reachAt(tree, tree.lowest);
+          for (let k = 1; k <= cuts; k += 1) {
+            const y = tree.lowest + (span * k) / cuts;
+            const r = reachAt(tree, y);
+            surface[third(y - span / cuts / 2)] += Math.PI * (r + last) * Math.hypot(span / cuts, r - last);
+            last = r;
+          }
+          const whole = surface[0] + surface[1] + surface[2];
+          const deepIn = [0, 0, 0];
+          const front = [0, 0, 0];
+          const frontDeep = [0, 0, 0];
+          const depthIn = [[], [], []];
+          for (let b = 0; b < s.count; b += 1) {
+            const t = third(s.bulbs[b * BULB_FLOATS + 1]);
+            depthIn[t].push(depths[b]);
+            if (depths[b] > 0.05) deepIn[t] += 1;
+            if (s.bulbs[b * BULB_FLOATS + 2] > 0) {
+              front[t] += 1;
+              if (depths[b] > 0.05) frontDeep[t] += 1;
+            }
+          }
+          // What of them a lens before the tree can see: a bulb is clear to the lens when no wood stands within
+          // the lay's own nearness (lay.seen.near, a stem with its needles) of the straight line from it to the
+          // lens, read from lay.seen.from on until the line is past the longest shoots. The lens stands where
+          // the fair view's does (0, 1.365, 4.03 at 7.5 ft, by the tree's height for another). Clear straight out
+          // is the lay's own measure (seenFromOutside): the level line away from the trunk.
+          const S = lookSettings.lights.lay.seen;
+          const lensAt = [0, (1.365 * tree.height) / 2.286, (4.03 * tree.height) / 2.286];
+          const air = Math.max(0, S.near - lookSettings.lights.lay.stem);
+          const toLens = [0, 0, 0];
+          const toLensShallow = [0, 0, 0];
+          const shallow = [0, 0, 0];
+          const out = [0, 0, 0];
+          for (let b = 0; b < s.count; b += 1) {
+            const [x, y, z] = [s.bulbs[b * BULB_FLOATS], s.bulbs[b * BULB_FLOATS + 1], s.bulbs[b * BULB_FLOATS + 2]];
+            const t = third(y);
+            if (seenFromOutside(tree, x, y, z) >= 1) out[t] += 1;
+            const far = Math.hypot(lensAt[0] - x, lensAt[1] - y, lensAt[2] - z);
+            const way = [(lensAt[0] - x) / far, (lensAt[1] - y) / far, (lensAt[2] - z) / far];
+            let open = true;
+            for (let d = S.from; open && d < far; d += S.step) {
+              const [px, py, pz] = [x + way[0] * d, y + way[1] * d, z + way[2] * d];
+              if (py > tree.height || py < 0) break;
+              const edge = reachAt(tree, py) + S.past;
+              if (px * px + pz * pz > edge * edge) break;
+              open = hasAir(tree, px, py, pz, air);
+            }
+            if (z > 0 && depths[b] <= 0.05) shallow[t] += 1;
+            if (open) {
+              toLens[t] += 1;
+              if (z > 0 && depths[b] <= 0.05) toLensShallow[t] += 1;
+            }
+          }
+          const mid = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1] : 0);
+          const row = (list, f = (v) => String(v)) => list.map(f).join(' / ');
+          console.log(`  lay by thirds of the crown from the top: bulbs laid ${row(thirdsOf)} (shares ${row(thirdsOf, (v) => (v / s.count).toFixed(2))}); the surface's shares ${row(surface, (v) => (v / whole).toFixed(2))}; bulbs for a square metre of surface ${row(thirdsOf.map((v, t) => v / surface[t]), (v) => v.toFixed(0))}; deeper than 5 cm inside the tips ${row(deepIn)} (shares of the third ${row(deepIn.map((v, t) => v / Math.max(1, thirdsOf[t])), (v) => v.toFixed(2))}); middle depth ${row(depthIn.map(mid), (v) => cm(v))} cm; of the near half ${row(front)}, deeper than 5 cm ${row(frontDeep)}; clear straight out ${row(out)}; clear to a lens before the tree ${row(toLens)} (${toLens[0] + toLens[1] + toLens[2]} of ${s.count}), and of the near half's bulbs no deeper than 5 cm ${row(toLensShallow)} of ${row(shallow)}`);
+        }
         airs.sort((a, b) => a - b);
         console.log(`  bulbs in the air: from a bulb's middle to the nearest wood ${cm(airs[airs.length >> 1])} cm in the middle, ${cm(airs[Math.floor(airs.length * 0.9)])} cm at nine in ten, ${cm(airs[airs.length - 1])} cm at the most; farther than 5 cm from any wood ${airs.filter((a) => a > 0.05).length}, than 10 cm ${airs.filter((a) => a > 0.1).length}, nearer than a needle's length (2 cm) ${airs.filter((a) => a < 0.02).length} of ${airs.length}`);
         console.log(`  bulbs to each other: a bulb's nearest other bulb ${mm(nearest[0])} mm at the least, ${mm(nearest[Math.floor(nearest.length * 0.1)])} mm at one in ten, ${mm(nearest[nearest.length >> 1])} mm in the middle; bulbs with another nearer than 3 cm ${nearest.filter((d) => d < 0.03).length} of ${nearest.length}`);
