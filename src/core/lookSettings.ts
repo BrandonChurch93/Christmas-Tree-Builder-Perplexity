@@ -285,8 +285,9 @@ export const lookSettings = {
      * light pass from a bulb behind it. It shows its own shine toward the bulb as toward a lamp, `needle.shine` times
      * over (a bulb's light is held far under a lamp's, and at one the shine is not seen), and `needle.brush` of the
      * shade a brush casts on its own inner needles lies on the bulb's light too. A far shoot takes the bulb by the
-     * mean of its needles' facings at its true length. Wood takes `wood` whatever way it faces and the rest by its
-     * facing; the wire, its leads and a socket's husk take `wire` and `socket` of it on their own green.
+     * mean of its needles' facings at its true length. Wood (a twig's bark and buds too) takes `wood` whatever way
+     * it faces and the rest by its facing; the wire, its leads and a socket's husk take `wire` and `socket` of it on
+     * their own green.
      */
     pool: {
       strength: 1.4,

@@ -161,7 +161,7 @@ uniform vec2 uCrown; // how much of the crown's own shade is used, and how much 
 uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky; 6 no light: the two faces of the needles in two flat colours
 uniform mat4 uToTree; // from the room to the tree's own frame, where the strand's bulbs have their places
 uniform vec4 uPoolNeedle; // of a bulb's light: the share a needle takes whatever way it faces and the share of its through light it passes; of the far light: the share it takes and the share of its through light it passes
-uniform vec2 uPoolShine; // of a bulb's near light: how many times over the needle shows it its own shine, and how much of the brush's own shade lies on it
+uniform vec3 uPoolShine; // of a bulb's near light: how many times over the needle shows it its own shine, how much of the brush's own shade lies on it, and the share the twig's bark and buds take whatever way they face
 ${BULB_POOL_GLSL}
 void main() {
   vec3 N = normalize(vNormal);
@@ -360,8 +360,8 @@ void main() {
   // Shade under the brush of a twig.
   // In a crown the foot of a far shoot lies under the tips of the shoots before it: only its outer part is in the open.
   float shade = card ? mix(1.0, mix(uCardFoot.x, 1.0, smoothstep(0.0, uCardFoot.y, vOpen.y)), uCrown.x) : needle ? mix(0.55, 1.0, smoothstep(0.0, 0.5, along)) : 0.7;
-  // The same shade lies on what a bulb beside the brush lights of it (uPoolShine.y).
-  float brush = shade;
+  // The same shade lies on what a bulb beside the brush lights of its needles (uPoolShine.y).
+  float brush = needle || card ? shade : 1.0;
   // One twig stands in the shade of its neighbours more than the next.
   // Far away the difference is wider: a few shoots stand bright against many dark ones, as on T1.
   shade *= mix(1.0, card ? mix(uCardShade.x, uCardShade.y, vTwig.z * vTwig.z * sqrt(vTwig.z)) : mix(0.3, 1.0, vTwig.z * vTwig.z), card ? min(uCrown.y * uCardShade.z, 1.0) : uCrown.y);
@@ -462,13 +462,16 @@ void main() {
       vec3 bulbLight[4];
       int bulbs = bulbsAt(inTree, bulbTo, bulbLight);
       mat3 fromTree = transpose(mat3(uToTree));
+      // What a needle takes of a bulb whatever way it faces; the twig's bark and its buds take it as wood does.
+      float allWays = needle || card ? uPoolNeedle.x : uPoolShine.z;
       for (int i = 0; i < bulbs; i += 1) {
         vec3 Lb = normalize(fromTree * bulbTo[i].xyz);
         // A far shoot takes a bulb by the mean of its needles' facings at its true length, as it takes a lamp:
         // where they face many ways less of them face the bulb.
         float facing = dot(Nd, Lb);
-        vec3 c = albedo * (uPoolNeedle.x + (1.0 - uPoolNeedle.x) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0));
+        vec3 c = albedo * (allWays + (1.0 - allWays) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0));
         // The needle's own shine toward the bulb, as toward a lamp: the line down its upper side and the gloss.
+        // The twig's bark and its buds show a bulb none, as before.
         vec3 Hb = normalize(Lb + V);
 #ifdef CARD
         float shine = stripe * uAcross * max(facing, 0.0);
@@ -477,7 +480,7 @@ void main() {
         float shine = stripe * pow(sqrt(max(1.0 - thb * thb, 0.0)), uGloss.y) * max(facing, 0.0);
 #endif
         shine += gloss * glossWide.y * pow(max(dot(N, Hb), 0.0), glossWide.x) * step(0.0, facing);
-        pool += bulbLight[i] * (c * mix(1.0, brush, uPoolShine.y) + vec3(shine * uPoolShine.x));
+        pool += bulbLight[i] * (c * mix(1.0, brush, uPoolShine.y) + vec3(needle || card ? shine * uPoolShine.x : 0.0));
       }
     }
     // And the light of all the bulbs together, from no one way: read at every quality level. Half of it comes
@@ -942,7 +945,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     ...pool.uniforms,
     uToTree: { value: new THREE.Matrix4() },
     uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, lookSettings.lights.far.needle, lookSettings.lights.far.through) },
-    uPoolShine: { value: new THREE.Vector2(lookSettings.lights.pool.needle.shine, lookSettings.lights.pool.needle.brush) },
+    uPoolShine: { value: new THREE.Vector3(lookSettings.lights.pool.needle.shine, lookSettings.lights.pool.needle.brush, lookSettings.lights.pool.wood) },
   };
 
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number }
