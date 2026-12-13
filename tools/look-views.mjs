@@ -542,6 +542,11 @@ export const VIEWS = [
     { id: `limb-${kind}-1`, key: 'T1', size: [400, 300], study: `limb.${kind}`, note: `one middle limb, ${kind}, drawn as far shoots at the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
     { id: `limb-${kind}-3`, key: 'T1', size: [1200, 900], study: `limb.${kind}`, note: `the same limb at three times the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   ]),
+  // The same limb for the study of the pale line down a far shoot, drawn only when asked for by name (four times
+  // the size with --scale 4): its side shoots held in the fan's plane, and the lens one and two steps to the side.
+  ...[['flat', 'its side shoots held in the plane of its fan and shorter toward its tip'], ['step1', 'the lens one step to the side'], ['step2', 'the lens two steps to the side']].map(([word, what]) => (
+    { id: `limb-forked-${word}`, key: 'T1', size: [400, 300], study: `limb.forked.${word}`, asked: true, note: `one middle limb, forked, ${what}, drawn as far shoots at the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` }
+  )),
 ];
 
 /**
