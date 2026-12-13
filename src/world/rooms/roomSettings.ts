@@ -206,10 +206,14 @@ export const roomSettings = {
        * its rim meets the mortar. The rim stood 0.014 to 0.03 m in and the foot at 0.75: a broad ramp. Drawn in
        * by 0.008 to 0.014 m over the deeper bed the fall is a side of 65 to 75 degrees, dark at its foot.
        * knee: the fall is two faces that meet at a knee; how far in from the foot toward the rim the knee lies
-       * and how far up from the mortar toward the front: a steep side under it, a rounded shoulder over it. */
+       * and how far up from the mortar toward the front: a steep side under it, a rounded shoulder over it.
+       * faces: how many faces the fall is drawn in at each level the scene tells the room. Two is the side and
+       * the shoulder; one is one face from the foot to the rim, its foot turned twice as far from the front as
+       * the face's chord, as an arc is. A room told no level stands as at high. */
       front: {
         planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08,
         rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3, knee: [0.3, 0.72] as [number, number],
+        faces: { high: 2, medium: 2, low: 1 } as const,
       },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,

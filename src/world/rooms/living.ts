@@ -1682,6 +1682,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const stoneRise = { flat: 0, wall: 0 };
   /** Which of the mesh's corners are the hearth stone's front and ends: from this one up to that one. */
   const kerbRun = { from: 0, to: 0 };
+  /** Each wall stone's fall to the joint as one face: the corners it takes the place of in the mesh, from this one
+   * up to that one, and its own corners. The mesh with one face to the rim is made of these (stone.front.faces). */
+  const stoneFalls: { from: number; to: number; at: number[]; nm: number[]; cl: number[]; map: [number, number] }[] = [];
   type V = readonly [number, number, number];
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
     type Laid = { at: number[]; nm: number[]; cl: number[] };
@@ -1844,6 +1847,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const l = Math.sqrt(gx * gx + gy * gy + 1);
         return [gx / l, gy / l, 1 / l];
       };
+      const fall: (typeof stoneFalls)[number] = { from: stoneAt.length / 3, to: 0, at: [], nm: [], cl: [], map: mapAt };
+      const pushOne = (p: Laid): void => { fall.at.push(...p.at); fall.nm.push(...p.nm); fall.cl.push(...p.cl); };
       const kneeTone = f.foot + (1 - f.foot) * f.knee[1];
       const kneeTint = [tint[0]! * kneeTone, tint[1]! * kneeTone, tint[2]! * kneeTone];
       // A face's own normal: across its lower edge and up to the middle of its upper edge, out of the stone.
@@ -1880,7 +1885,21 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         push(low(f0, fixed[i]!, t0)); push(mid(k1, fixed[j]!, t1)); push(mid(k0, fixed[i]!, t0));
         push(mid(k0, fixed[i]!, t0)); push(mid(k1, fixed[j]!, t1)); push(up(t1));
         push(mid(k0, fixed[i]!, t0)); push(up(t1)); push(up(t0));
+        // The same piece as one face. The shoulder is round and the face is its chord: at the rim it looks as the
+        // front does there, at the foot it has turned twice as far from the front as the chord has, as an arc does,
+        // and never past lying flat in the wall: the foot stands on the mortar.
+        const chord = across(f0, f1, t0, t1);
+        const foot1 = (q: number[], isFixed: boolean, top: number[]): Laid => {
+          const a = slope(top[0]!, top[1]!);
+          if (isFixed) return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint };
+          const d = 2 * (a[0] * chord[0] + a[1] * chord[1] + a[2] * chord[2]);
+          return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(d * chord[0] - a[0], d * chord[1] - a[1], Math.max(d * chord[2] - a[2], 0)), cl: footTint };
+        };
+        pushOne(foot1(f0, fixed[i]!, t0)); pushOne(foot1(f1, fixed[j]!, t1)); pushOne(up(t1));
+        pushOne(foot1(f0, fixed[i]!, t0)); pushOne(up(t1)); pushOne(up(t0));
       }
+      fall.to = stoneAt.length / 3;
+      stoneFalls.push(fall);
       // The front: cut along the clefts' lines into its planes and the steps between them, each a flat piece.
       let pieces: [number, number][][] = [rim];
       for (const [a, b, at] of lines) {
@@ -2833,7 +2852,67 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   }
   flush();
   const hearthPiece = group.getObjectByName('hearth (stand-in)');
-  if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour, stoneMap).userData = { kerb: kerbRun };
+  // The stones' mesh in its two forms (stone.front.faces): the one with two faces to the rim, and the one with one,
+  // made of the first by setting each stone's one face in the place of its two. Both are laid here once; the one
+  // not drawn is not sent to the graphics card until a level asks for it.
+  let stones: THREE.Mesh | null = null;
+  const stoneForms: Record<1 | 2, { geometry: THREE.BufferGeometry | null; kerb: { from: number; to: number }; triangles: number }> = {
+    1: { geometry: null, kerb: { from: 0, to: 0 }, triangles: 0 },
+    2: { geometry: null, kerb: kerbRun, triangles: stoneAt.length / 9 },
+  };
+  if (hearthPiece && stoneAt.length) {
+    while (stoneMap.length < (stoneAt.length / 3) * 2) stoneMap.push(0);
+    const corners = stoneAt.length / 3;
+    let fewer = 0;
+    for (const q of stoneFalls) fewer += q.to - q.from - q.at.length / 3;
+    const n = corners - fewer;
+    const at = new Float32Array(n * 3), nm = new Float32Array(n * 3), cl = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    // A corner of the two faces' mesh is at this place in the other: every stone's fall before it is shorter there.
+    const one = { from: -1, to: -1 };
+    let k = 0, next = 0;
+    const copy = (from: number, to: number): void => {
+      for (let i = from; i < to; i++, k++) {
+        if (i === kerbRun.from) one.from = k;
+        if (i === kerbRun.to) one.to = k;
+        for (let c = 0; c < 3; c++) { at[k * 3 + c] = stoneAt[i * 3 + c]!; nm[k * 3 + c] = stoneNormal[i * 3 + c]!; cl[k * 3 + c] = stoneColour[i * 3 + c]!; }
+        uv[k * 2] = stoneMap[i * 2]!;
+        uv[k * 2 + 1] = stoneMap[i * 2 + 1]!;
+      }
+    };
+    for (const q of stoneFalls) {
+      copy(next, q.from);
+      for (let i = 0; i < q.at.length / 3; i++, k++) {
+        for (let c = 0; c < 3; c++) { at[k * 3 + c] = q.at[i * 3 + c]!; nm[k * 3 + c] = q.nm[i * 3 + c]!; cl[k * 3 + c] = q.cl[i * 3 + c]!; }
+        uv[k * 2] = q.map[0];
+        uv[k * 2 + 1] = q.map[1];
+      }
+      next = q.to;
+    }
+    copy(next, corners);
+    if (one.from < 0) one.from = k;
+    if (one.to < 0) one.to = k;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(at, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(nm, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geometry.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+    geometries.push(geometry);
+    stoneForms[1] = { geometry, kerb: one, triangles: n / 3 };
+    stones = mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour, stoneMap);
+    stones.userData = { kerb: kerbRun };
+    stoneForms[2].geometry = stones.geometry;
+    stoneFalls.length = 0;
+  }
+  // The form the level in hand asks for is set in the one mesh: no draw more, and the room's count follows it.
+  let stoneFaces: 1 | 2 = 2;
+  const setStones = (): void => {
+    const faces = quality === null ? 2 : set.stone.front.faces[quality];
+    const form = stoneForms[faces];
+    if (!stones || !form.geometry || faces === stoneFaces) return;
+    stoneFaces = faces;
+    stones.geometry = form.geometry;
+    stones.userData = { kerb: form.kerb };
+  };
   shared.uFlags.value.z = stoneRise.flat + 0.005;
   shared.uFlags.value.w = stoneRise.wall + 0.005;
 
@@ -2874,7 +2953,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   sizeFlames();
   return {
     group,
-    triangles,
+    get triangles() {
+      return triangles - stoneForms[2].triangles + stoneForms[stoneFaces].triangles;
+    },
     drawCalls,
     setSwitches(switches) {
       fireOn = switches[0];
@@ -2907,6 +2988,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     setQuality(level) {
       quality = level;
+      setStones();
       if (mapsBegun && !gone) mapsWait = askAll();
     },
     setTime(seconds) {
