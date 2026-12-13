@@ -33,15 +33,16 @@ export const ornamentSettings = {
    * stand in a row (./build.ts, isReal), and the door for one ornament alone draws the same rows (./door.ts,
    * kit/REQUESTS.md row 99); every other keeps its stand-in in the fir and is refused at the door. Every colour
    * and size of the catalogue goes with a row. The designs Mercury and Matte are the smooth ball (the lead's word
-   * of 4:17 AM): their look is their finish. Ribbed is the ball with its ribs (`ribs` below). Quilted has a shape
-   * and Starry Night and Snow Scene a picture that is not built. The design Mercury is not the finish Mercury,
+   * of 4:17 AM): their look is their finish. Ribbed is the ball with its ribs (`ribs` below) and Quilted the ball
+   * with its diamonds (`quilt` below). Starry Night and Snow Scene have a picture that is not built. The design Mercury is not the finish Mercury,
    * whose speckle is not built.
    */
   built: [
-    { family: 'glass', design: null, finishes: ['Mirror', 'Satin'] },
-    { family: 'glass', design: 'Mercury', finishes: ['Mirror', 'Satin'] },
-    { family: 'glass', design: 'Matte', finishes: ['Mirror', 'Satin'] },
+    { family: 'glass', design: null, finishes: ['Mirror', 'Satin', 'Glitter'] },
+    { family: 'glass', design: 'Mercury', finishes: ['Mirror', 'Satin', 'Glitter'] },
+    { family: 'glass', design: 'Matte', finishes: ['Mirror', 'Satin', 'Glitter'] },
     { family: 'glass', design: 'Ribbed', finishes: ['Mirror', 'Satin'] },
+    { family: 'glass', design: 'Quilted', finishes: ['Mirror', 'Satin', 'Glitter'] },
   ] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
   /**
    * The ribs of the design Ribbed, read off O2's ribbed ball (REASONED): round lobes that run from the cap to the
@@ -57,6 +58,21 @@ export const ornamentSettings = {
    * no triangle.
    */
   ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const },
+  /**
+   * The quilting of the design Quilted, read off O2's quilted ball (REASONED): diamonds that stand on their
+   * points, row over row round the ball, each a low pyramid of four flat faces with its point in its middle and
+   * a sharp furrow along each of its sides.
+   * designs: the designs that wear it. count: diamonds round the ball in a row; the rows stand half a diamond
+   * apart, each row offset by half a diamond, and a diamond is as tall as it is wide wherever it stands, so the
+   * diamonds grow small toward cap and foot. deep: how far a furrow lies inside the ball's round at the waist, a
+   * share of the radius; the points stay on the round, and the furrows grow shallow as the diamonds grow small.
+   * ends: toward cap and foot the quilting runs out into plain glass, between these two heights (shares of the
+   * radius from the middle). fine: a diamond narrower than the first number of pixels is drawn smooth, one wider
+   * than the second in full.
+   * How it is made: as the ribs. The ball's own corners are drawn in where the level has enough of them (the near
+   * level: 60 round, four to a diamond), and every pixel reads its face's own slope. It costs no triangle.
+   */
+  quilt: { designs: ['Quilted'] as readonly string[], count: 15, deep: 0.05, ends: [0.85, 0.96] as const, fine: [3, 8] as const },
   /**
    * The door's picture. plain: the family whose plain ball is drawn when no design is named. size: the size drawn
    * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight
@@ -263,6 +279,32 @@ export const ornamentSettings = {
    * uncoloured, head on and at the lowest angle (the pale edge of the patches in O1).
    */
   satin: { lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number] },
+  /**
+   * The glitter finish, read off O1 and O1g: the ball's lacquer under a coat of fine flakes, each a small mirror
+   * of the ball's colour lying its own way. The flakes stand in a field of the ball's own (kit/03-METHOD.md: a
+   * stable sparkle field in object space): no clock, lens or pixel is in where a flake is or how it lies.
+   * lacquer: what a flake and the lacquer under it keep of each colour of light, as the satin's.
+   * cells: the cells of the field to the ball's radius at the finest, one flake to a cell (140: a flake of a
+   * quarter of a millimetre on the Medium ball). pixels: the fewest pixels across a cell: where the finest would
+   * be narrower, cells of twice the width are drawn in their place, and so on, `doublings` times at most; past
+   * that the flakes run into the wide gleam they make together. lean: how far a flake leans from the glass
+   * (radians, the width of the bell). spark: how far one flake's brightness stands from another's (0: all alike;
+   * 1: from none to five times the mean, few of them bright). grain: the share of the flakes' light that the
+   * drawn flakes carry; the rest is the even gleam of the many that are finer than any drawn (O1's glitter is a
+   * fine even grain with few flakes one can tell apart).
+   * copy: a flake reads the room from the copy of its picture this many halvings over a face of one pixel. bulb:
+   * the bell a lit bulb is in a flake (radians).
+   * gives: the share of its light a flake gives back; white: how much of that uncoloured. soft: the share of the
+   * room's soft light the lacquer under the flakes gives. thin: the flakes do not lie evenly: a slow cloud of
+   * `cells` to the radius takes up to `deep` of them. rim: how far the glass is turned from the lens (1 less the
+   * cosine) where the flakes begin to run into their gleam, and where they all have. edge: where (by the same
+   * measure) the flakes begin to stand in one another's way, and what they keep of their light at the very edge.
+   * hue: the hue a flake lays on the light it gives back, over the lacquer's: a little warm, as O1's glints are.
+   */
+  glitter: {
+    lacquer: { power: 0.6, gain: 0.9 }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.3, spark: 0.9, grain: 0.75,
+    copy: 6, bulb: 0.08, gives: 0.7, white: 0.1, soft: 0.12, thin: { cells: 3, deep: 0.35 }, rim: [0.75, 0.97], edge: [0.45, 0.45], hue: [1, 0.86, 0.74],
+  },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
    * no tree in it, so each ball is told the bulbs nearest to it and mirrors each as a round point where its

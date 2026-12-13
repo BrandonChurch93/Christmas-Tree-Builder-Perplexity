@@ -8,7 +8,7 @@ import { bulbAt } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
 import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import * as THREE from 'three';
-import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, hookOf, isRibbed, lacquerOf, ownFacesFor, pictureBytes, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
+import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, hookOf, isQuilted, isRibbed, lacquerOf, ownFacesFor, pictureBytes, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
@@ -108,15 +108,15 @@ describe('the real glass balls', () => {
     const pool = named(BULB_POOL_GLSL);
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
-      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterHue', 'uGlitterIs', 'uGlitterOf', 'uGlitterRim',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
     const laid = text.split('\n').filter((line) => /(speck|cloud|dustSpecks|dustHairs)\(/.test(line) && !/^(float|vec3) \w+\(/.test(line.trim()) && !line.trim().startsWith('//'));
-    // Six such lines: the mottling, the pits, the dust of the shoulder, the dark patches of the brass, the scuffed
-    // patch of the plain cup, the dust of the cap's top.
-    expect(laid.length).toBe(6);
+    // Seven such lines: where the glitter's flakes are fewer, the mottling, the pits, the dust of the shoulder, the
+    // dark patches of the brass, the scuffed patch of the plain cup, the dust of the cap's top.
+    expect(laid.length).toBe(7);
     for (const line of laid) {
       if (/hash3\(/.test(line)) continue;
       expect(line).toMatch(/vWhat\.y/);
@@ -160,15 +160,15 @@ describe('the real glass balls', () => {
   });
 
   it('draws the satin finish by its own rule: a wide gleam of the room in the lacquer\'s colour, from the ball\'s own number', () => {
-    // The built row holds both finishes; each has the number the drawing reads, and one that is not built has none.
-    expect(ornamentSettings.built[0]!.finishes).toEqual(['Mirror', 'Satin']);
-    expect([...BALL_FINISHES]).toEqual(['Mirror', 'Satin']);
+    // The built row holds the finishes; each has the number the drawing reads, and one that is not built has none.
+    expect(ornamentSettings.built[0]!.finishes).toEqual(['Mirror', 'Satin', 'Glitter']);
+    expect([...BALL_FINISHES]).toEqual(['Mirror', 'Satin', 'Glitter']);
     expect(finishCode(undefined)).toBe(0);
     expect(finishCode('Mirror')).toBe(0);
     expect(finishCode('Satin')).toBe(1);
-    expect(() => finishCode('Glitter')).toThrow(/no Glitter finish yet/);
+    expect(() => finishCode('Mercury')).toThrow(/no Mercury finish yet/);
     expect(isReal({ family: 'glass', finish: 'Satin' })).toBe(true);
-    expect(isReal({ family: 'glass', finish: 'Glitter' })).toBe(false);
+    expect(isReal({ family: 'glass', finish: 'Mercury' })).toBe(false);
     expect(isReal({ family: 'shaped', finish: 'Satin' })).toBe(false);
 
     // The satin lacquer: the same hue as the mirror's (gold glass its amber), by the satin's own power and weight.
@@ -197,23 +197,24 @@ describe('the real glass balls', () => {
       expect(row(1)[i]!).toBeCloseTo(kept[i]!, 6);
     }
     // A ball of a finish that is not built is never drawn as another one.
-    expect(() => ballRows([ball(0, 'Glitter')])).toThrow(/no Glitter finish yet/);
-    expect(() => buildRealBalls([ball(0, 'Glitter')], { crown: null, pictureAt: [0, 1, 0], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) })).toThrow(/no Glitter finish yet/);
+    expect(() => ballRows([ball(0, 'Mercury')])).toThrow(/no Mercury finish yet/);
+    expect(() => buildRealBalls([ball(0, 'Mercury')], { crown: null, pictureAt: [0, 1, 0], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) })).toThrow(/no Mercury finish yet/);
 
     // The drawing: the satin's lines stand before the mirror's and read the ball's finish; they lay no pit, no
     // mottling and no dust (the mirror's age is the mirror's), and ask no clock: the gleam is the room's and the
     // bulbs', read about the mirrored line.
     const text = ballFragment();
-    const from = text.indexOf('if (vWhat.x < 0.5 && vWhat.z > 0.5) {');
+    const from = text.indexOf('} else if (vWhat.x < 0.5 && vWhat.z > 0.5) {');
     const to = text.indexOf('} else if (vWhat.x < 0.5) {');
     expect(from).toBeGreaterThan(0);
     expect(to).toBeGreaterThan(from);
     const satin = text.slice(from, to);
-    expect(satin).toMatch(/satinRoom\(vWorld, way\) \+ satinBulbs\(way\)/);
+    // The wide gleam is one rule for the satin and the glitter; the satin hands it its own width and its own copy.
+    expect(satin).toContain('wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x)');
     expect(satin).not.toMatch(/speck|cloud|dust|uTakenAt|gl_FragCoord|uWave/);
     // The gleam is thirteen reads of the picture: the mirrored line and two rings of six, their weights a bell's
     // (exp(-0.32) and exp(-1.28)), handed back whole: a room of one light gives that light.
-    const rule = text.slice(text.indexOf('vec3 satinRoom('), text.indexOf('vec3 satinBulbs('));
+    const rule = text.slice(text.indexOf('vec3 wideRoom('), text.indexOf('vec3 wideBulbs('));
     expect((rule.match(/room\(from,/g) ?? []).length).toBe(3);
     expect(rule).toMatch(/for \(int i = 0; i < 6; i \+= 1\)/);
     expect(Math.exp(-0.32)).toBeCloseTo(0.7261, 4);
@@ -223,6 +224,68 @@ describe('the real glass balls', () => {
     expect(S.lacquer.gain * (S.gleam + S.soft) + S.white[0]).toBeLessThanOrEqual(1);
     expect(S.wide).toBeGreaterThan(0.1);
     expect(S.wide).toBeLessThan(0.3);
+  });
+
+  it('draws the glitter finish from a field of the ball\'s own: a flake stays where it is and lies as it lies, whatever the lens does', () => {
+    const G = ornamentSettings.glitter;
+    expect(finishCode('Glitter')).toBe(2);
+    expect(isReal({ family: 'glass', finish: 'Glitter' })).toBe(true);
+    const linear = (hex: string): [number, number, number] => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+    const red = linear('#B3121E');
+    const most = Math.max(...red);
+    const kept = lacquerOf(red, 'Glitter');
+    for (let i = 0; i < 3; i += 1) expect(kept[i]!).toBeCloseTo(G.lacquer.gain * (red[i]! / most) ** G.lacquer.power, 6);
+    const ball: PlacedBall = { centre: [0, 1, 0], radius: 0.0335, capRadius: 0.011, plainCap: false, colour: red, stem: null, seed: 5, finish: 'Glitter' };
+    expect(Array.from(ballRows([ball]).slice(4, 8))[3]).toBe(2);
+
+    // The drawing: the glitter's lines stand first and read the ball's finish.
+    const text = ballFragment();
+    const from = text.indexOf('if (vWhat.x < 0.5 && vWhat.z > 1.5) {');
+    const to = text.indexOf('} else if (vWhat.x < 0.5 && vWhat.z > 0.5) {');
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    const glitter = text.slice(from, to);
+    // The field is the ball's own: the place on the ball as the ball itself has it, and the ball's own number.
+    expect(glitter).toContain('vec3 b = normalize(vField);');
+    expect(glitter).toContain('flake(b, cells, px * cells, n, side, up, eye, vWhat.y + 13.0 * low)');
+    expect(glitter).not.toMatch(/uTime|gl_FragCoord|uTakenAt|uWave/);
+    // One flake: where it is in its cell, how it leans and how bright it is are numbers of its cell and the ball's
+    // alone. Neither the lens nor the place in the room is read before the flake's mirrored line is.
+    const rule = text.slice(text.indexOf('vec3 flake('), text.indexOf('// The fine scratches'));
+    const lies = rule.slice(rule.indexOf('vec3 a = abs(b);'), rule.indexOf('vec3 way = reflect('));
+    expect(lies.length).toBeGreaterThan(100);
+    expect(lies).toContain('vec2 cell = floor(p);');
+    expect(lies).toContain('vec3 k = vec3(c, face * 37.0 + seed);');
+    expect((lies.match(/hash3\(k \+/g) ?? []).length).toBe(2);
+    expect((lies.match(/hash3\(key \+/g) ?? []).length).toBe(3);
+    expect(lies).not.toMatch(/eye|vWorld|cameraPosition|uTime|gl_FragCoord/);
+    expect(rule).not.toMatch(/uTime|gl_FragCoord/);
+    // The pixel is read for two things: which grid is drawn, so that no cell is narrower than the settings' pixels,
+    // and how soft the seam between two flakes is.
+    expect(glitter).toContain('float px = sqrt(length(dFdx(b)) * length(dFdy(b)));');
+    expect(glitter).toContain('log2(max(uGlitter.x * uGlitter.y * px, 1e-6))');
+    expect(G.pixels).toBeGreaterThanOrEqual(1);
+    // At the rim, where a flake is seen edge on, the flakes run into their gleam: all of them before the very edge.
+    expect(glitter).toContain('smoothstep(uGlitterRim.x, uGlitterRim.y, 1.0 - dot(n, eye))');
+    expect(G.rim[0]).toBeLessThan(G.rim[1]);
+    expect(G.rim[1]).toBeLessThanOrEqual(1);
+    // The flakes that are drawn stand over the even gleam of the many that are finer, by a share of the light:
+    // the two together are still one light, whatever the share.
+    expect(glitter).toContain('lit = mix(all, lit, uGlitterHue.w * (1.0 - off));');
+    expect(G.grain).toBeGreaterThan(0);
+    expect(G.grain).toBeLessThanOrEqual(1);
+    // The coarsest grid still has a few cells across the ball.
+    expect(G.cells / 2 ** G.doublings).toBeGreaterThanOrEqual(4);
+    // The spread of the flakes' brightness is a share: at 1 the dimmest flake gives back nothing, never less.
+    expect(G.spark).toBeGreaterThanOrEqual(0);
+    expect(G.spark).toBeLessThanOrEqual(1);
+    // What the flakes and the lacquer under them give back of the light is no more than they are handed (the
+    // flakes are weighed so that together they give the settings' share of it at every width of their seams).
+    expect(Math.max(...G.hue)).toBeLessThanOrEqual(1);
+    expect((G.lacquer.gain * (1 - G.white) + G.white) * G.gives + G.lacquer.gain * G.soft).toBeLessThanOrEqual(1);
+    // It is laid on the shape the ball has: the quilted ball's faces are set before the finish is read.
+    expect(text.indexOf('abs(vShape.w) > 0.5')).toBeGreaterThan(0);
+    expect(text.indexOf('abs(vShape.w) > 0.5')).toBeLessThan(from);
   });
 
   it('hangs the real ball close under its twig: a seated hook\'s wire is 8 mm, where its stand-in\'s place gave 8 to 20', () => {
@@ -263,8 +326,9 @@ describe('the real glass balls', () => {
       // How many of the 20 hooks are seated is the fir's own, by where its stems stand: 18 on the tall tree and 17 on
       // the short one on the fir of look 05aadad, 20 and 18 on the fir of look d43838c. On each it is as before the
       // raise, which the line above holds hook by hook; this line holds that most of them are seated at all.
-      // The first view's real balls: 10 Mercury in Mirror, 10 Matte in Satin and 10 Ribbed in Mirror.
-      expect(balls.length).toBe(30);
+      // The first view's real balls: 10 Mercury in Mirror, 10 Matte in Satin, 10 Ribbed in Mirror and 9 Quilted
+      // in Glitter.
+      expect(balls.length).toBe(39);
       expect(seated, `${feet} ft`).toBeGreaterThanOrEqual(17);
       console.log(`${feet} ft: ${seated} of ${balls.length} hooks seated; ${exact} of them on wires of 8 mm to the last place`);
     }
@@ -272,7 +336,7 @@ describe('the real glass balls', () => {
     expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
   });
 
-  it('draws real in the fir only what is built: a design that is not built keeps its stand-in, in a built finish too; the ribbed ball alone wears ribs', () => {
+  it('draws real in the fir only what is built: a design that is not built keeps its stand-in, in a built finish too; the ribbed ball alone wears ribs and the quilted one alone its diamonds', () => {
     const { tree, all, asks } = firstDesign(7.5);
     const kinds = (list: readonly { design: string; finish: string }[]): Record<string, number> => {
       const n: Record<string, number> = {};
@@ -280,34 +344,40 @@ describe('the real glass balls', () => {
       return n;
     };
     // The first view (Classic): five kinds. Mercury in Mirror and Matte in Satin are the smooth ball and Ribbed in
-    // Mirror the ball with its ribs, and are real; Quilted in Glitter and the Teardrop keep their stand-ins.
+    // Mirror the ball with its ribs and Quilted in Glitter the ball with its diamonds, and are real; the Teardrop
+    // keeps its stand-in.
     expect(kinds(all as never)).toEqual({ 'Mercury Mirror': 10, 'Matte Satin': 10, 'Ribbed Mirror': 10, 'Quilted Glitter': 9, 'Teardrop Mirror': 9 });
-    expect(kinds(asks as never)).toEqual({ 'Mercury Mirror': 10, 'Matte Satin': 10, 'Ribbed Mirror': 10 });
-    // The ribbed balls alone wear ribs: the number the drawing reads for each is the settings' count, 0 for a smooth one.
+    expect(kinds(asks as never)).toEqual({ 'Mercury Mirror': 10, 'Matte Satin': 10, 'Ribbed Mirror': 10, 'Quilted Glitter': 9 });
+    // The ribbed balls alone wear ribs and the quilted alone diamonds: the number the drawing reads for each is the
+    // settings' count of ribs, less the count of diamonds, 0 for a smooth one.
     const placed = asks.map((o) => placeBall(tree, o as never));
     const rows = ballRows(placed);
     placed.forEach((ball, i) => {
       const ribbed = (asks[i] as { design: string }).design === 'Ribbed';
+      const quilted = (asks[i] as { design: string }).design === 'Quilted';
       expect(ball.ribbed === true, `hang point ${ball.seed}`).toBe(ribbed);
-      expect(rows[i * 24 + 23], `hang point ${ball.seed}`).toBe(ribbed ? ornamentSettings.ribs.count : 0);
+      expect(ball.quilted === true, `hang point ${ball.seed}`).toBe(quilted);
+      expect(rows[i * 24 + 23], `hang point ${ball.seed}`).toBe(ribbed ? ornamentSettings.ribs.count : quilted ? -ornamentSettings.quilt.count : 0);
     });
     expect(placed.filter((b) => b.ribbed).length).toBe(10);
+    expect(placed.filter((b) => b.quilted).length).toBe(9);
+    expect([isQuilted('Quilted'), isQuilted('Ribbed'), isQuilted(null), isQuilted(undefined)]).toEqual([true, false, false, false]);
     expect([isRibbed('Ribbed'), isRibbed('Mercury'), isRibbed(null), isRibbed(undefined)]).toEqual([true, false, false, false]);
     setOrnamentLook(true);
     try {
       const part = buildOrnaments(tree, all as never, boxSpace('test', [-3, 0, -3], [3, 3, 3]));
       try {
-        // The part holds the stand-ins and the real balls side by side: 18 and 30 of the 48. Of the stand-ins 9
-        // are glass (the Quilted), 9 are the Teardrops, and each hangs on its pin.
+        // The part holds the stand-ins and the real balls side by side: 9 and 39 of the 48. The stand-ins are the
+        // 9 Teardrops, and each hangs on its pin; no glass stand-in is left.
         const standIns = (of: { group: THREE.Group }): Record<string, number> => Object.fromEntries((of.group.children[0]!.children as THREE.InstancedMesh[]).map((m) => [m.userData.family as string, m.count]));
         expect(part.count).toBe(48);
-        expect(standIns(part)).toEqual({ glass: 9, shaped: 9, pin: 18 });
-        // The same ornaments with every Ribbed ball asked as Quilted, which is not built: ten fewer are real. The
-        // design alone parts them.
-        const fewer = buildOrnaments(tree, (all as { design: string }[]).map((o) => (o.design === 'Ribbed' ? { ...o, design: 'Quilted' } : o)) as never, boxSpace('test', [-3, 0, -3], [3, 3, 3]));
+        expect(standIns(part)).toEqual({ shaped: 9, pin: 9 });
+        // The same ornaments with every Ribbed ball asked as Snow Scene, which is not built: ten fewer are real.
+        // The design alone parts them.
+        const fewer = buildOrnaments(tree, (all as { design: string }[]).map((o) => (o.design === 'Ribbed' ? { ...o, design: 'Snow Scene' } : o)) as never, boxSpace('test', [-3, 0, -3], [3, 3, 3]));
         try {
           expect(fewer.count).toBe(48);
-          expect(standIns(fewer)).toEqual({ glass: 19, shaped: 9, pin: 28 });
+          expect(standIns(fewer)).toEqual({ glass: 10, shaped: 9, pin: 19 });
         } finally { fewer.dispose(); }
       } finally { part.dispose(); }
     } finally {
@@ -336,8 +406,8 @@ describe('the real glass balls', () => {
         expect(drawnCentre(tree, { at: o.at, family: 'shaped', size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual(ornamentCentre(tree, { at: o.at, family: 'shaped', size: o.size }));
         // A design that is built is drawn at the raised place; one that is not built keeps the stand-in's, in a
         // finish that is built too.
-        for (const design of ['Mercury', 'Matte', 'Ribbed']) expect(drawnCentre(tree, { at: o.at, family: 'glass', design, size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual([...balls[i]!.centre]);
-        for (const design of ['Quilted', 'Starry Night', 'Snow Scene']) expect(drawnCentre(tree, { at: o.at, family: 'glass', design, size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual(stood);
+        for (const design of ['Mercury', 'Matte', 'Ribbed', 'Quilted']) expect(drawnCentre(tree, { at: o.at, family: 'glass', design, size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual([...balls[i]!.centre]);
+        for (const design of ['Starry Night', 'Snow Scene']) expect(drawnCentre(tree, { at: o.at, family: 'glass', design, size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual(stood);
         if (balls[i]!.centre[1] > stood[1]) raised += 1;
       });
     } finally {

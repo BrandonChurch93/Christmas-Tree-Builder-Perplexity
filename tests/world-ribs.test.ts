@@ -91,9 +91,11 @@ describe('the ribs of the ribbed ball', () => {
       'return vec3(deep * fall / is.y, is.x * slope * sign(t) * count / (3.14159265 * is.y), -is.x * unit.y * fall / is.y);',
       // The face leans by the two slopes, and a lobe narrower than a few pixels is drawn smooth.
       'vec3 leant = normalize(n + fine * (round * lobe.y + rise * lobe.z) / (1.0 - lobe.x));',
-      'float fine = smoothstep(uRibs.z, uRibs.w, wide);',
-      // The ribs are the glass's alone, and only of a ball that wears them.
-      'if (vWhat.x < 0.5 && vShape.w > 0.5) {',
+      'float fine = ribbed ? smoothstep(uRibs.z, uRibs.w, wide) : smoothstep(uQuiltFine.x, uQuiltFine.y, wide);',
+      // The ribs are the glass's alone, and only of a ball that wears them: a shape's number over 0.
+      'if (vWhat.x < 0.5 && abs(vShape.w) > 0.5) {',
+      'bool ribbed = vShape.w > 0.0;',
+      'vec3 lobe = ribbed ? ribLobe(unit, vShape.w, uRibs.xy) : quiltFace(unit, -vShape.w, uQuilt);',
     ]) expect(text.includes(line), line).toBe(true);
   });
 });

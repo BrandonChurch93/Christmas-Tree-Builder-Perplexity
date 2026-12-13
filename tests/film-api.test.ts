@@ -481,7 +481,7 @@ describe('the door for one ornament through the frame interface (row 99)', () =>
     expect(api.door({ finish: 'Mirror', colour: 'Gold' })).toMatchObject({ built: true, drew: { size: 'Medium', ground: ornamentSettings.door.ground } });
     // It refuses as the door refuses, each word by its reason, and info() holds the refusal: never the picture before.
     for (const [words, word, why] of [
-      [{ design: 'Quilted', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.notBuilt],
+      [{ design: 'Snow Scene', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.notBuilt],
       [{ design: 'Pineapple', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.none],
       [{ finish: 'Mercury', colour: 'Red' }, 'finish', DOOR_WHY.notBuilt],
       [{ colour: 'Red' }, 'finish', DOOR_WHY.missing],
