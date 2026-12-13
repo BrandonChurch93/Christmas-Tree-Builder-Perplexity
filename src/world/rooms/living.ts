@@ -115,6 +115,7 @@ uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber, uGiltCol;
 uniform vec4 uGilt;
 uniform vec2 uBed, uSpill;
+uniform vec3 uMouthTop;
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
@@ -544,6 +545,14 @@ void main() {
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
   float mouth = (uKind == 3 || uKind == 10 || uKind == 17) ? 1.0 : smoothstep(-0.9, 0.2, normalize(p - uFireAt).z);
+  // The fire burns behind the stone's face and shines into the room through the mouth alone. A place outside the
+  // firebox takes its light only where the line from the place to the fire passes the plane of the stone's face
+  // under the mouth's top (uMouthTop: the plane, the top's height, how soft the top's edge is, metres). A place
+  // at the plane or behind it is judged by its own height.
+  if (!(uKind == 3 || uKind == 10 || uKind == 17)) {
+    float share = clamp((uMouthTop.x - uFireAt.z) / max(p.z - uFireAt.z, 0.0001), 0.0, 1.0);
+    mouth *= 1.0 - smoothstep(uMouthTop.y - uMouthTop.z, uMouthTop.y + uMouthTop.z, mix(uFireAt.y, p.y, share));
+  }
   // On the firebrick the fire's light falls off faster with the way from it than in the room (uBrickLook.w), so
   // the brick glows most behind the flame; uBrickFire holds what the back's nearest brick takes.
   // A cheek and the back are lit by the flame's white body as it stands now, not by the one place: a line of
@@ -1299,6 +1308,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uEmber: { value: v3(set.flame.ember) },
     uBed: { value: new THREE.Vector2(set.grate.bed.grain, set.grate.bed.glow) },
     uSpill: { value: new THREE.Vector2(hearthFront, fb.back + set.grate.bed.to * fb.depth) },
+    uMouthTop: { value: new THREE.Vector3(hearthFront, fb.head, set.layers.fire.lip) },
     uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },

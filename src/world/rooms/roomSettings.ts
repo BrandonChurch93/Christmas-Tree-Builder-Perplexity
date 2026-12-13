@@ -470,6 +470,10 @@ export const roomSettings = {
         /** Where the fire's light comes from: so far above the hearth stone, so far behind the face of the stone. */
         above: 0.26,
         behind: 0.08,
+        /** The fire shines into the room through the mouth alone: a place takes its light where the line from it
+         * to the fire passes under the mouth's top. lip: how soft that edge is, metres at the stone's face (the
+         * flame is not one point). */
+        lip: 0.03,
         colour: [1.5, 0.5, 0.12] as Rgb,
         /** The fire's light that has bounced round the room. */
         bounce: [0.012, 0.005, 0.0016] as Rgb,
