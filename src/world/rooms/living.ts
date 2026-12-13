@@ -576,6 +576,10 @@ void main() {
     float share = clamp((uMouthTop.x - uFireAt.z) / max(p.z - uFireAt.z, 0.0001), 0.0, 1.0);
     mouth *= 1.0 - smoothstep(uMouthTop.y - uMouthTop.z, uMouthTop.y + uMouthTop.z, mix(uFireAt.y, p.y, share));
   }
+  // The mantel's beam takes none of the fire's own light. Its front and its top look away from the fire. Of its
+  // under side the front 0.04 m and the eased edge saw the fire's one place under the mouth's top by 0.025 m,
+  // and drew a bright orange line along the beam that the approved room's beam does not show.
+  if (uKind == 20) mouth = 0.0;
   // On the firebrick the fire's light falls off faster with the way from it than in the room (uBrickLook.w), so
   // the brick glows most behind the flame; uBrickFire holds what the back's nearest brick takes.
   // A cheek and the back are lit by the flame's white body as it stands now, not by the one place: a line of
