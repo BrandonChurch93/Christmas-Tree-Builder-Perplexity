@@ -19,6 +19,7 @@ import { buildBulbs } from '../lights/build';
 import { setColours } from '../lights/standin';
 import { windStrand } from '../lights/strand';
 import { standShape } from '../tree/stand';
+import { bulbLens } from './bulbLens';
 import { UNDER_STUDY } from './under';
 
 export type StudyOf = 'spray' | 'tree' | 'far' | 'shoot' | 'limb';
@@ -397,6 +398,11 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
       disposables.push(bulbs);
       triangles += bulbs.triangles;
       if (!bulbs.real) standIns = [...standIns, 'bulbs (stand-in)'];
+      // The word bulb stands the lens before one bulb of the strand (close: as near as L1 shows its bulb).
+      if (words.includes('bulb') && bulbs.real) {
+        const lens = bulbLens(grown, bulbs.mesh as THREE.InstancedMesh, words.includes('close') ? lookSettings.lights.study.lens.close : lookSettings.lights.study.lens.near);
+        if (lens) own = { position: lens.position, target: lens.target, fov: lens.fov, aperture: lens.aperture };
+      }
       if (words.includes('alone')) {
         for (const o of scene.children) o.visible = o === bulbs.mesh;
         scene.background = new THREE.Color(0, 0, 0);
