@@ -71,3 +71,66 @@ breast (measured), for a quarter of the bytes and of the memory.
 ### Date
 
 Fetched and packed Dec 12, 2026.
+
+## The floor's boards
+
+### Files
+
+| File | Pixels | Bytes | What it holds |
+| --- | --- | --- | --- |
+| public/assets/rooms/living-boards-colour-1024.webp | 1024 by 1024 | 219,708 | the colour with the shade map taken in, sRGB |
+| public/assets/rooms/living-boards-form-1024.webp | 1024 by 1024 | 48,812 | red and green the normal's two ways across the face, blue the roughness; linear |
+| public/assets/rooms/living-boards-colour-512.webp | 512 by 512 | 41,630 | as the colour above |
+| public/assets/rooms/living-boards-form-512.webp | 512 by 512 | 5,826 | as the form above |
+
+### Tool and version
+
+As for the stone: pipeline/rooms/pack_material.py, run by Python 3.14.8 with Pillow 13.0.0 and NumPy 2.5.5. The
+inputs were fetched by curl with the user agent ctb-rooms-builder/1.0.
+
+### Inputs
+
+- Collection: Poly Haven, https://polyhaven.com (licence page https://polyhaven.com/license: CC0).
+- Asset: Wood Floor, https://polyhaven.com/a/wood_floor, by Dimitrios Savva, published 2023-10-24. A clean indoor
+  floor of 9 planks of 0.189 m, measured as 1.7 m by 1.7 m, tileable, its roughness 0.47 in the mean. List of its
+  files: https://api.polyhaven.com/files/wood_floor
+
+The lossless files the set is made from (fetched 2026-12-12):
+
+| Map | URL | Bytes | sha256 |
+| --- | --- | --- | --- |
+| colour, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_floor/wood_floor_diff_2k.png | 21,423,099 | 33040146e3ea6fa47d7bbf4ccdecdf3443cdb831e72e1f33dede6ad6542b2b7c |
+| normal (GL), 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_floor/wood_floor_nor_gl_2k.png | 19,399,802 | 2364421a19aba9392bcd0ba14617e7e91ac2869ca3fab16d83563b5250d71bc8 |
+| shade, roughness, metal, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/wood_floor/wood_floor_arm_2k.png | 16,651,290 | 8e586020caf49073e3a3e7e6af3ab298dcd468db9ffa6dc4c62dd37728d38b45 |
+
+The sources are not kept in the repo.
+
+### Command
+
+    python3 -B pipeline/rooms/pack_material.py --name boards --shade 1 --sizes 1024,512 \
+      --colour wood_floor_diff_2k.png --normal wood_floor_nor_gl_2k.png --arm wood_floor_arm_2k.png \
+      --planks 9 --first 0.9993 --middle 0.688 --out public/assets/rooms
+
+It printed: the shade map taken into the colour, 1.00 of it (its mean 0.9132); the lean taken out of the normal
+-0.0019 -0.0018; the colour's mean in linear light 0.2025 0.1085 0.0504; the roughness's mean 0.4714; over the
+middle 0.688 of each of 9 planks the colour's mean 0.2065 0.1105 0.0512 and the roughness's mean 0.4693. The last
+two are the settings' surfaces.boardsMap.mean and rough (src/world/rooms/roomSettings.ts); planks, first and the
+middle share are its planks, first and cut. Run again on 2026-12-12 it made the same four files, byte for byte.
+
+The colour is WebP at quality 88 and the form file WebP at quality 90, as for the stone. How far each leaves its
+source was not measured for this material. No file compressed for the graphics card is made yet.
+
+### Takes
+
+One take of the kept material. Three others were fetched and tried in the room and not kept; they stay outside the
+repo: Wood Floor Deck (https://polyhaven.com/a/wood_floor_deck, weathered outdoor boards, not a room's floor),
+Laminate Floor 02 (https://polyhaven.com/a/laminate_floor_02, very plain) and Walnut Veneer
+(https://polyhaven.com/a/walnut_veneer, no boards of its own and a strong streaked figure).
+
+### Why kept
+
+The approved lit picture's floor is long, smooth, varnished boards of deep warm brown. The room keeps its own
+board width (0.13 m, read off the approved picture), its own brown and its own seam; the material gives the wood:
+each board is cut from the middle 0.688 of one of the material's own planks at the material's own scale, so its
+grain is not stretched and no seam of the material shows. Its own board ends are kept. Beside the approved picture
+at the corner lens the boards read as sawn wood in a laid floor, where the rule's read as drawn stripes.

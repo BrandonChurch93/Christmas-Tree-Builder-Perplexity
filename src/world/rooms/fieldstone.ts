@@ -76,7 +76,7 @@ export interface Stone {
 }
 
 /** What is left of a polygon on the side of a line where a * x + b * y is at most c. */
-function clip(poly: P2[], a: number, b: number, c: number): P2[] {
+export function clip(poly: P2[], a: number, b: number, c: number): P2[] {
   const out: P2[] = [];
   for (let i = 0; i < poly.length; i++) {
     const p = poly[i]!;
