@@ -454,6 +454,15 @@ export const VIEWS = [
   // The 6 ft tree on the study's paper from the height of the app's first view, at the study's own distance.
   { id: 'tree-first', key: 'T1', size: [896, 1200], study: 'tree', camera: cam([0, 1.03, 4.35], [0, 0.856, 0], 30), note: `6 ft from 103 cm over the floor at 4.35 m, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'tree-tall', key: 'T1', size: [896, 1200], study: 'tree.tall', note: `7.5 ft, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
+  // The top of the fir from near and a little under it, whole and with the leader cut at the lowest place a
+  // topper's sleeve may begin (the study's word seat), at both heights, and once with a strand: what a topper's
+  // foot leaves of the leader and how the strand's last turn stands under it. Drawn only when asked for by name.
+  { id: 'top-6', key: 'S1e', size: [896, 1200], study: 'tree', asked: true, camera: cam([0, 1.56, 1.3], [0, 1.665, 0], 24), note: `the top of the 6 ft fir, the leader whole; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'top-6-seat', key: 'S1e', size: [896, 1200], study: 'tree.seat', asked: true, camera: cam([0, 1.56, 1.3], [0, 1.665, 0], 24), note: `the top of the 6 ft fir, the leader cut at the seat; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'top-75', key: 'S1e', size: [896, 1200], study: 'tree.tall', asked: true, camera: cam([0, 1.95, 1.625], [0, 2.081, 0], 24), note: `the top of the 7.5 ft fir, the leader whole; gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
+  { id: 'top-75-seat', key: 'S1e', size: [896, 1200], study: 'tree.tall.seat', asked: true, camera: cam([0, 1.95, 1.625], [0, 2.081, 0], 24), note: `the top of the 7.5 ft fir, the leader cut at the seat; gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
+  { id: 'top-6-seat-lights', key: 'S1e', size: [896, 1200], study: 'tree.lights.400.night.seat', asked: true, camera: cam([0, 1.56, 1.3], [0, 1.665, 0], 24), note: `the top of the 6 ft fir with 400 micro bulbs, the leader cut at the seat; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'top-75-seat-lights', key: 'S1e', size: [896, 1200], study: 'tree.tall.lights.400.night.seat', asked: true, camera: cam([0, 1.95, 1.625], [0, 2.081, 0], 24), note: `the top of the 7.5 ft fir with 400 micro bulbs, the leader cut at the seat; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   // The 6 ft tree at the same lens with every shoot drawn with its real needles, and with every one as a far shoot:
   // what the far shoot's rule gives against the needles it stands for. Drawn only when asked for by name.
   { id: 'tree-near', key: 'T1', size: [896, 1200], study: 'tree.near', asked: true, note: `6 ft, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
