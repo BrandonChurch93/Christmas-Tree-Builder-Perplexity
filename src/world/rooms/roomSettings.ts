@@ -45,6 +45,11 @@ export function lampsLevel(share: number): number {
 
 export const roomSettings = {
   living: {
+    /** The measured materials' files by the page's quality level, in pixels a side: the full set for high (the
+     * film is drawn at high), the lighter one for medium and low. The scene tells the room its level by
+     * setQuality; until it does the room reads the size each material's own "files" names. A material whose
+     * "files" is 0 reads none at any level. */
+    materialSets: { high: 1024, medium: 512, low: 512 } as const,
     /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
     beyondFront: 4.5,
     /** Past the open front the room has no place on the light sheets. From so far from the back wall on (from,
@@ -282,8 +287,8 @@ export const roomSettings = {
        * public/assets/rooms/): the surface of a real rock face, laid on each wall stone of the chimney. The stones'
        * form, count and joints stay the room's own; the hearth stone's flags and its front keep their own surface.
        * files: the size of the two files read (1024 pixels a side is the full set, for the film and High; 512 the
-       * lighter one, for Medium and Low; 0 reads none and the stones are drawn by rule as before). Until the scene
-       * tells the room its level the room reads the full set. across: how
+       * lighter one, for Medium and Low; 0 reads none and the stones are drawn by rule as before). It is the size read
+       * until the scene tells the room its level; from then on the size is materialSets' for that level. across: how
        * many metres one repeat of it covers (the collection gives it as 1.5). mean: the colour's mean in linear
        * light, so a stone keeps its own tone and the material moves it about that. light: how much of the
        * material's own light and dark a stone takes (1 all of it). hue: how much of its own change of hue. relief:

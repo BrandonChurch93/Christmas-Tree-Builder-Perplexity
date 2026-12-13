@@ -35,7 +35,19 @@ export interface RoomLight {
 /** The word where no sheet is asked for. */
 export const NO_ROOM_LIGHT: RoomLight = Object.freeze({ asked: 0, came: 0, failed: 0 });
 
+/** The quality levels a scene may tell a room (setQuality). A room that knows no levels leaves the call out, as
+ * the stand-in does. */
+export type RoomQuality = 'high' | 'medium' | 'low';
+
 export interface LivingRoom extends StandInRoom {
+  /**
+   * The quality level the page draws at. The room reads the set of its measured materials that the settings name
+   * for the level: the full set for high (the film is drawn at high), the lighter one for medium and low. Told
+   * right after the room is built, in the same task, no file of another level is read. On a later change the room
+   * reads the other set and swaps by itself; the set in hand stays drawn until both new files are there. ready()
+   * asked after a change waits for it and never rejects, also where a change was taken back before its files came.
+   */
+  setQuality(level: RoomQuality): void;
   /** The layers as they stand: lamps, fire, window, tree. */
   layers(): { lamps: number; fire: number; window: number; tree: number };
   drawCalls: number;
@@ -1095,36 +1107,83 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }, undefined, () => { state.pending -= 1; if (!gone) settle(false); });
     }
   }
-  // A measured material: two files of the size the settings name, its colour and its form (the normal with the
-  // roughness), read only in a browser. Until both have come, and if either fails, the surface is drawn by rule
-  // as before. The room's ready() waits for them as it does for the light sheets, so the first frame is the same
-  // on every load. A room taken down before they came waits no longer, and a file that comes later is let go at
-  // once. The breast's stones have one, and the floor's boards.
-  const mapsGone: (() => void)[] = [];
-  const material = (name: 'stone' | 'boards', files: number): { on: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } } => {
+  // A measured material: two files, its colour and its form (the normal with the roughness), read only in a
+  // browser. Until both have come, and if either fails, the surface is drawn by rule as before. The room's ready()
+  // waits for them as it does for the light sheets, so the first frame is the same on every load. A room taken
+  // down before they came waits no longer, and a file that comes later is let go at once. The breast's stones
+  // have one, and the floor's boards.
+  // Which size is read: the one the settings name for the level the scene told by setQuality, or the full set
+  // until it tells one. The files are asked for at the end of the task that built the room, so a scene that tells
+  // the level right after building never has a file of another level read. On a later change of level the room
+  // asks for the other size and keeps drawing the set in hand until both new files are there, then swaps and
+  // lets the old ones go. A change taken back before its files came drops them: they are let go as they come.
+  // A size that failed is not asked for again; the set in hand, if any, stays drawn.
+  interface MapsTurn { size: number; dropped: boolean; done: () => void; wait: Promise<void> }
+  interface Maps {
+    name: 'stone' | 'boards';
+    files: number;
+    held: { on: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
+    inHand: number;
+    failed: number;
+    coming: MapsTurn | null;
+  }
+  const laid: Maps[] = [];
+  let quality: RoomQuality | null = null;
+  const material = (name: 'stone' | 'boards', files: number): Maps['held'] => {
     const held = { on: { value: 0 }, colour: { value: null as THREE.Texture | null }, form: { value: null as THREE.Texture | null } };
-    if (typeof document === 'undefined' || files <= 0) return held;
-    let mapsSettled: () => void = () => {};
-    const mapsReady = new Promise<void>((done) => { mapsSettled = done; });
-    const light = lightReady;
-    lightReady = Promise.all([light, mapsReady]).then(([word]) => word);
-    mapsGone.push((): void => mapsSettled());
+    laid.push({ name, files, held, inHand: 0, failed: 0, coming: null });
+    return held;
+  };
+  const ask = (m: Maps): Promise<void> => {
+    const size = m.files <= 0 ? 0 : quality === null ? m.files : set.materialSets[quality];
+    if (m.coming) {
+      if (m.coming.size === size) return m.coming.wait;
+      m.coming.dropped = true;
+      m.coming.done();
+      m.coming = null;
+    }
+    if (size <= 0 || size === m.inHand || size === m.failed) return Promise.resolve();
+    let done: () => void = () => {};
+    const wait = new Promise<void>((settled) => { done = settled; });
+    const turn: MapsTurn = { size, dropped: false, done, wait };
+    m.coming = turn;
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 2;
     const loader = new THREE.TextureLoader();
+    const got: { colour: THREE.Texture | null; form: THREE.Texture | null } = { colour: null, form: null };
     let left = 2;
-    let came = 0;
     const settle = (): void => {
       left -= 1;
       state.pending -= 1;
-      if (left === 0) {
-        if (came === 2 && !gone) held.on.value = 1;
-        mapsSettled();
+      if (left > 0) return;
+      if (gone || turn.dropped) {
+        got.colour?.dispose();
+        got.form?.dispose();
+        return;
       }
+      m.coming = null;
+      if (got.colour && got.form) {
+        for (const old of [m.held.colour.value, m.held.form.value]) {
+          if (!old) continue;
+          old.dispose();
+          const at = textures.indexOf(old);
+          if (at >= 0) textures.splice(at, 1);
+        }
+        textures.push(got.colour, got.form);
+        m.held.colour.value = got.colour;
+        m.held.form.value = got.form;
+        m.held.on.value = 1;
+        m.inHand = size;
+      } else {
+        got.colour?.dispose();
+        got.form?.dispose();
+        m.failed = size;
+      }
+      done();
     };
     for (const map of ['colour', 'form'] as const) {
-      loader.load(`./assets/rooms/living-${name}-${map}-${files}.webp`, (t) => {
-        if (gone) {
+      loader.load(`./assets/rooms/living-${m.name}-${map}-${size}.webp`, (t) => {
+        if (gone || turn.dropped) {
           t.dispose();
           settle();
           return;
@@ -1135,16 +1194,31 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         t.minFilter = THREE.LinearMipmapLinearFilter;
         t.magFilter = THREE.LinearFilter;
         t.anisotropy = 8;
-        textures.push(t);
-        held[map].value = t;
-        came += 1;
+        got[map] = t;
         settle();
       }, undefined, settle);
     }
-    return held;
+    return wait;
+  };
+  const askAll = (): Promise<unknown> => Promise.all(laid.map(ask));
+  let mapsBegun = false;
+  let mapsWait: Promise<unknown> = Promise.resolve();
+  const mapsGone = (): void => {
+    for (const m of laid) {
+      if (!m.coming) continue;
+      m.coming.dropped = true;
+      m.coming.done();
+      m.coming = null;
+    }
   };
   const stoneMaps = material('stone', set.stone.map.files);
   const boardsMaps = material('boards', set.surfaces.boardsMap.files);
+  if (typeof document !== 'undefined') {
+    mapsWait = Promise.resolve().then(() => {
+      mapsBegun = true;
+      return gone ? undefined : askAll();
+    });
+  }
   const shared = {
     uTurnBack: turnBack,
     uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
@@ -2521,7 +2595,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       return piecesOf(group, name);
     },
     ready() {
-      return lightReady;
+      // The wait for the materials is the newest one: a change of level while this waits is waited for too.
+      const settled = (): Promise<void> => {
+        const seen = mapsWait;
+        return seen.then(() => (seen === mapsWait ? undefined : settled()));
+      };
+      return Promise.all([lightReady, settled()]).then(([word]) => word);
+    },
+    setQuality(level) {
+      quality = level;
+      if (mapsBegun && !gone) mapsWait = askAll();
     },
     setTime(seconds) {
       time.value = seconds;
@@ -2553,7 +2636,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     dispose() {
       gone = true;
       lightGone();
-      for (const go of mapsGone) go();
+      mapsGone();
       takeFromPage(group);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
