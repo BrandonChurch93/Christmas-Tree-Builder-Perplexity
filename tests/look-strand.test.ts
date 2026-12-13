@@ -100,11 +100,13 @@ describe('the wire laid on the real twigs', () => {
         for (const v of strand.wire) expect(Number.isFinite(v)).toBe(true);
         expect(mark(windStrand(tree, count, SEED))).toBe(mark(strand));
         expect(mark(windStrand(tree, count, SEED + 1))).not.toBe(mark(strand));
-        // The winding is the stand-in's: as many turns, as many points, and a wire a little longer for its dips.
-        expect(strand.turns).toBe(wound.turns);
+        // The winding is the stand-in's rule carried on a little way up the shoots round the leader, so it has more
+        // turns; it has as many points; and the wire, which strays and dips, is about as long as the even winding.
+        expect(strand.turns).toBeGreaterThan(wound.turns);
+        expect(strand.turns).toBeLessThan(wound.turns * 1.25);
         expect(strand.wirePoints).toBe(wound.wirePoints);
-        expect(strand.length).toBeGreaterThan(wound.length);
-        expect(strand.length).toBeLessThan(wound.length * 1.2);
+        expect(strand.length).toBeGreaterThan(wound.length * 0.9);
+        expect(strand.length).toBeLessThan(wound.length * 1.4);
         expect(strand.spacing).toBeCloseTo(strand.length / count, 9);
         // It comes down onto the branches, never lower than its fall, and some of it rests.
         expect(strand.laid!.deepest).toBeLessThanOrEqual(L.drop + 1e-6);

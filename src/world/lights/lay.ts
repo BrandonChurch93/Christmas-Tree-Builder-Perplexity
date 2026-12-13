@@ -100,6 +100,47 @@ export interface Laid {
   deepest: number;
 }
 
+/** A smooth run of numbers from 0 to 1 along the wire: one drawn by the seed every `every` metres, eased between. */
+function drift(seed: number, at: number, every: number, salt: number): number {
+  const k = Math.floor(at / every);
+  const f = at / every - k;
+  const a = hash01(seed, k, salt);
+  const b = hash01(seed, k + 1, salt);
+  return a + (b - a) * f * f * (3 - 2 * f);
+}
+
+/**
+ * The winding as a hand lays it. `line` is the even winding (x y z a point), `along` the wire's length up to each
+ * point, `gap` the room between two turns. The hand strays up and down by the seed, so two turns here run close
+ * and there apart, and it pushes the wire into the tree, here a little and there deep between the tiers. Seen from
+ * above every point keeps its direction from the trunk. The first and the last of the wire stay where they were.
+ */
+export function strayLine(tree: GrownTree, line: Float32Array, along: Float64Array, seed: number, gap: number): Float32Array {
+  const S = lookSettings.lights.lay.stray;
+  const n = line.length / WIRE_FLOATS;
+  const out = new Float32Array(line.length);
+  const up = Math.min(S.up, gap * S.upOfGap);
+  const whole = along[n - 1]! || 1;
+  for (let i = 0; i < n; i += 1) {
+    const o = i * WIRE_FLOATS;
+    const at = along[i]!;
+    // Nothing at the two ends, all of it a little way in.
+    const ends = Math.min(1, Math.min(at, whole - at) / S.ease);
+    const rise = ends * up * ((2 * drift(seed, at, S.upEvery, 811) - 1) + S.fine * (2 * drift(seed, at, S.upEvery * S.fineEvery, 812) - 1));
+    const y = Math.min(tree.highest, Math.max(tree.lowest, line[o + 1]! + rise));
+    const push = drift(seed, at, S.inEvery, 813);
+    const deep = ends * S.deep * push * push * (0.6 + 0.8 * drift(seed, at, S.inEvery * S.fineEvery, 814));
+    // How far inside the tips the wire runs is the seed's too: here almost at the tips, there a hand's breadth in.
+    const inset = S.inset[0] + (S.inset[1] - S.inset[0]) * drift(seed, at, S.insetEvery, 815);
+    const r = Math.max(S.trunk, (reachAt(tree, y) - inset) * (1 - deep));
+    const was = Math.sqrt(line[o]! * line[o]! + line[o + 2]! * line[o + 2]!) || 1;
+    out[o] = (line[o]! / was) * r;
+    out[o + 1] = y;
+    out[o + 2] = (line[o + 2]! / was) * r;
+  }
+  return out;
+}
+
 /**
  * Lays a winding on the tree. `line` is the winding as points (x y z each), from the bottom of the tree to the
  * top, `inset` how deep inside the tips it runs. The points keep their place seen from above and move up or down
@@ -218,6 +259,8 @@ export function layWire(tree: GrownTree, line: Float32Array, seed: number, inset
     }
   }
   for (let i = 0; i < n; i += 1) {
+    // Easing may not take a point under its fall where the hand strayed up beside it.
+    if (y[i]! < floor[i]!) y[i] = floor[i]!;
     if (rest[i] === rest[i] && y[i]! < rest[i]!) y[i] = rest[i]!;
     // Wood it did not find, because it stands above its fall or leans steeply: the wire goes over it.
     const x = line[i * WIRE_FLOATS]!;
@@ -325,6 +368,30 @@ function pushClear(wood: Wood, at: [number, number, number], air: number): boole
 }
 
 /**
+ * True when a point has at least `air` metres to the skin of every piece of wood. It reads only the wood sorted
+ * near the point, so `air` may not be more than a bulb's own room plus what a twig holds.
+ */
+export function hasAir(tree: GrownTree, x: number, y: number, z: number, air: number): boolean {
+  const wood = woodOf(tree);
+  const p = wood.pieces;
+  for (const k of wood.cells.get(cellOf(x, z)) ?? []) {
+    if (wood.high[k]! + air < y || wood.low[k]! - air > y) continue;
+    const q = k * FLOATS;
+    const ex = p[q + 3]! - p[q]!;
+    const ey = p[q + 4]! - p[q + 1]!;
+    const ez = p[q + 5]! - p[q + 2]!;
+    const span = ex * ex + ey * ey + ez * ez;
+    const t = span > 0 ? Math.max(0, Math.min(1, ((x - p[q]!) * ex + (y - p[q + 1]!) * ey + (z - p[q + 2]!) * ez) / span)) : 0;
+    const need = p[q + 6]! + (p[q + 7]! - p[q + 6]!) * t + air;
+    const dx = x - (p[q]! + ex * t);
+    const dy = y - (p[q + 1]! + ey * t);
+    const dz = z - (p[q + 2]! + ez * t);
+    if (dx * dx + dy * dy + dz * dz < need * need) return false;
+  }
+  return true;
+}
+
+/**
  * Moves a bulb's middle clear of the wood: `bulb` away from the skin of every limb, the trunk and every twig's
  * stem. `at` is x y z and is changed in place. It is kept within `leash` of `home`, the point of the wire it sits
  * on, but the wood comes first: a bulb is never left in wood for its leash.
@@ -345,8 +412,29 @@ export function clearOfWood(tree: GrownTree, at: [number, number, number], home:
     if (!pushClear(wood, at, L.bulb + 0.0005)) return;
   }
   // Wedged between two twigs and held by its leash: the leash gives way.
-  for (let pass = 0; pass < 8; pass += 1) if (!pushClear(wood, at, L.bulb + 0.0005)) return;
+  for (let pass = 0; pass < 8; pass += 1) if (!pushClear(wood, at, L.bulb + 0.0005)) break;
+  if (hasAir(tree, at[0], at[1], at[2], L.bulb)) return;
+  // Still wedged: the nearest free place round its point of the wire, tried in a fixed order, nearest first.
+  for (const far of [0.012, 0.02, 0.03, 0.045, 0.07]) {
+    for (const [dx, dy, dz] of AROUND) {
+      const x = home[0] + dx * far;
+      const y = home[1] + dy * far;
+      const z = home[2] + dz * far;
+      if (!hasAir(tree, x, y, z, L.bulb + 0.0005)) continue;
+      at[0] = x;
+      at[1] = y;
+      at[2] = z;
+      return;
+    }
+  }
 }
+
+/** Fourteen directions round a point: up first, then the sides, the corners and down. */
+const AROUND: readonly (readonly [number, number, number])[] = [
+  [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1],
+  [0.577, 0.577, 0.577], [-0.577, 0.577, 0.577], [0.577, 0.577, -0.577], [-0.577, 0.577, -0.577],
+  [0.577, -0.577, 0.577], [-0.577, -0.577, 0.577], [0.577, -0.577, -0.577], [-0.577, -0.577, -0.577], [0, -1, 0],
+];
 
 /** How much air a point has to the nearest wood's skin (limbs, trunk and twig stems), in metres; below 0 it is inside. */
 export function airToWood(tree: GrownTree, x: number, y: number, z: number, limbsOnly = false): number {

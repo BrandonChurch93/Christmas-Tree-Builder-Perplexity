@@ -7,7 +7,7 @@ import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { stream } from '../../core/random';
 import { reachAt, type GrownTree } from '../tree/grow';
-import { clearOfWood, layWire, type Laid } from './lay';
+import { clearOfWood, hasAir, layWire, strayLine, type Laid } from './lay';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['micro-strand', 'strand-wire', 'light-amount'] as const;
@@ -75,7 +75,9 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   if (n === 0) return { bulbs: new Float32Array(0), count: 0, wire: new Float32Array(0), wirePoints: 0, spacing: 0, length: 0, turns: 0, standIn: true };
 
   const bottom = tree.lowest;
-  const top = tree.highest;
+  // The stand-in stops at the highest whorl. The real strand goes on a share of the way up the shoots that stand
+  // round the leader, as the approved pictures show it.
+  const top = strandIsReal(tree) ? tree.highest + (tree.height - tree.highest) * lookSettings.lights.lay.top : tree.highest;
   const dy = (top - bottom) / STEPS;
 
   // The surface the strand covers, and from it the gap between bulbs.
@@ -112,7 +114,10 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
     const a = start + angle[i]!;
     line.set([exact.cos(a) * r, y, exact.sin(a) * r], i * WIRE_FLOATS);
   }
-  if (strandIsReal(tree)) return realStrand(tree, n, seed, line, rng, angle[STEPS]! / (Math.PI * 2));
+  if (strandIsReal(tree)) {
+    const strayed = strayLine(tree, line, wire, seed, spacing);
+    return realStrand(tree, n, seed, strayed, rng, angle[STEPS]! / (Math.PI * 2));
+  }
   const bulbs = new Float32Array(n * BULB_FLOATS);
   let step = 0;
   for (let b = 0; b < n; b += 1) {
@@ -136,7 +141,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
  */
 function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array, rng: ReturnType<typeof stream>, turns: number): Strand {
   const L = lookSettings.lights.lay;
-  const { wire, along, laid } = layWire(tree, line, seed, lookSettings.fraser.growth.strandInset);
+  const { wire, along, laid } = layWire(tree, line, seed, L.stray.inset[0]);
   // The bulbs placed so far, by squares of the space, so that a bulb finds the ones near it.
   const placed = new Map<number, number[]>();
   const square = (x: number, y: number, z: number): number => ((Math.floor(x / L.apart) + 512) * 1024 + (Math.floor(y / L.apart) + 512)) * 1024 + (Math.floor(z / L.apart) + 512);
@@ -157,14 +162,15 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
       wire[o + 1]! + (wire[o + 4]! - wire[o + 1]!) * f,
       wire[o + 2]! + (wire[o + 5]! - wire[o + 2]!) * f,
     ];
+    // A bulb hangs off its wire by its socket: toward the tips more than toward the trunk, down more than up.
     const r = exact.hypot(home[0], home[2]) || 1;
-    const out = rng.range(-WOBBLE_OUT, WOBBLE_OUT);
+    const out = rng.range(L.hang.out[0], L.hang.out[1]);
     at[0] = home[0] + (home[0] / r) * out;
-    at[1] = home[1] + rng.range(-WOBBLE_UP, WOBBLE_UP);
+    at[1] = home[1] + rng.range(L.hang.up[0], L.hang.up[1]);
     at[2] = home[2] + (home[2] / r) * out;
-    clearOfWood(tree, at, home);
+    settle(tree, at, home);
     // Two passes of the wire can lie on one twig. A bulb keeps its distance from every bulb placed before it.
-    for (let pass = 0; pass < 3; pass += 1) {
+    for (let pass = 0; pass < 8; pass += 1) {
       let moved = false;
       const cx = Math.floor(at[0] / L.apart);
       const cy = Math.floor(at[1] / L.apart);
@@ -186,7 +192,7 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
         }
       }
       if (!moved) break;
-      clearOfWood(tree, at, home);
+      settle(tree, at, home);
     }
     const key = square(at[0], at[1], at[2]);
     const list = placed.get(key);
@@ -195,6 +201,40 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
     bulbs.set([at[0], at[1], at[2], share], b * BULB_FLOATS);
   }
   return { bulbs, count: n, wire, wirePoints: points, spacing: length / n, length, turns, standIn: false, laid };
+}
+
+/**
+ * Brings a bulb to a place that is both clear of the wood and inside the tips. Each of the two can undo the other,
+ * so they take turns; a bulb they cannot settle goes back to its point of the wire, which is inside the tips, and
+ * is cleared of the wood from there.
+ */
+function settle(tree: GrownTree, at: [number, number, number], home: readonly [number, number, number]): void {
+  const L = lookSettings.lights.lay;
+  const good = (): boolean => hasAir(tree, at[0], at[1], at[2], L.bulb) && exact.hypot(at[0], at[2]) <= Math.max(NEAREST_TRUNK, reachAt(tree, at[1]) - L.hang.inside) + 1e-6;
+  for (let pass = 0; pass < 4; pass += 1) {
+    clearOfWood(tree, at, home);
+    insideTips(tree, at, L.hang.inside);
+    if (good()) return;
+  }
+  // Toward the trunk from its point of the wire, a little at a time, until it is free.
+  const r = exact.hypot(home[0], home[2]) || 1;
+  for (let k = 0; k <= 12; k += 1) {
+    for (const up of [0, 0.008, -0.008, 0.016, -0.016]) {
+      at[0] = home[0] - (home[0] / r) * 0.005 * k;
+      at[1] = home[1] + up;
+      at[2] = home[2] - (home[2] / r) * 0.005 * k;
+      if (good()) return;
+    }
+  }
+}
+
+/** Pulls a bulb straight toward the trunk until it is `inside` metres inside the tips at its height. */
+function insideTips(tree: GrownTree, at: [number, number, number], inside: number): void {
+  const most = Math.max(NEAREST_TRUNK, reachAt(tree, at[1]) - inside);
+  const r = exact.hypot(at[0], at[2]);
+  if (r <= most || r === 0) return;
+  at[0] *= most / r;
+  at[2] *= most / r;
 }
 
 /** Where point `i` of a strand's wire is. */

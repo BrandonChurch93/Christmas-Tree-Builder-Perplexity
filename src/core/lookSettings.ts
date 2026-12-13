@@ -68,7 +68,7 @@ export const lookSettings = {
        * The wire comes down this far at most from its winding to find a twig to rest on. The winding runs on the
        * crown's smooth outline; the real branches stand in tiers with air between them, and the wire lies on a tier.
        */
-      drop: 0.12,
+      drop: 0.08,
       /** It rides over a twig that stands this far above its winding at most. */
       lift: 0.012,
       /** Half the thickness of a twig's stem. */
@@ -80,9 +80,79 @@ export const lookSettings = {
       /** Half the width of a micro bulb in its socket: the air a bulb's middle keeps from wood. */
       bulb: 0.006,
       /** A bulb's middle sits this far off the wire at most once it has been moved clear of wood. */
-      leash: 0.02,
+      leash: 0.035,
+      /**
+       * How a bulb hangs off its wire, by the seed: out toward the tips (or in, below 0) and up (or down, below 0),
+       * each between its two numbers, and never nearer the tips than `inside`.
+       */
+      hang: { out: [-0.006, 0.028], up: [-0.022, 0.008], inside: 0.004 },
+      /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
+      top: 0.4,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
       apart: 0.016,
+      /**
+       * How the hand strays from the even winding (strayLine). An even winding with even bulbs is a lattice, and
+       * no strand on a real tree is one: the approved pictures show pairs, clusters and bulbs deep between the tiers.
+       */
+      stray: {
+        /** Up or down by this much at most, in metres, and by no more than this share of the room between two turns. */
+        up: 0.14,
+        upOfGap: 1.3,
+        /** A new stray every this many metres of wire, and a finer one on top, this much of it, this many times as often. */
+        upEvery: 0.3,
+        fine: 0.45,
+        fineEvery: 0.31,
+        /** The wire runs between these two depths inside the tips, a new depth every `insetEvery` metres of wire. */
+        inset: [0.008, 0.035],
+        insetEvery: 0.6,
+        /** Pushed into the tree by up to this share of the way to the trunk, a new push every this many metres of wire. */
+        deep: 0.15,
+        inEvery: 0.36,
+        /** The stray comes in over this much wire at each end. */
+        ease: 0.3,
+        /** The wire comes no nearer the trunk than this. */
+        trunk: 0.05,
+      },
+    },
+    /**
+     * The micro bulb as it is drawn (src/world/lights/build.ts): a small clear glass with a rounded tip in a dark
+     * green socket with a flat tab (references/approved L1). Lengths in metres. First numbers, open to tuning.
+     */
+    micro: {
+      /** The glass: half its width, its length from the socket's rim to its tip, and where its shoulder turns in. */
+      glass: { radius: 0.0026, length: 0.012, shoulder: 0.75, sides: 5, fineSides: 12 },
+      /** The socket: half its width, its length, its tab's width and length, its colour (linear light). */
+      socket: { radius: 0.0034, length: 0.011, tab: 0.0045, tabLength: 0.008, sides: 4, fineSides: 10, colour: [0.01, 0.028, 0.015] as Rgb },
+      /**
+       * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
+       * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
+       * mesh's instance colours: the figure the stand-in writes there for a micro bulb, since what reads those
+       * colours (the glass of the gold ball) reads them from either.
+       */
+      brightness: 9,
+      body: 1.2,
+      core: 3.4,
+      coreTight: 5,
+      /**
+       * A far glass is drawn no narrower than this many pixels and dimmer by as much as it is larger, so the light
+       * it sends stays what it was and a bulb smaller than a pixel does not flicker as the picture moves.
+       */
+      leastPixels: 1.6,
+    },
+    /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give this share of the study's own. */
+    study: { night: 0.12 },
+    /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
+    wire: {
+      /** A piece of the drawn wire is this long. */
+      piece: 0.03,
+      /** One whole twist of the pair takes this much wire. */
+      twist: 0.016,
+      colour: [0.008, 0.026, 0.013] as Rgb,
+      /** How brightly wire and sockets are drawn until the bulbs light them (the second trial). */
+      level: 1,
+      /** The wire is gone where it is narrower than `gone` pixels and whole from `whole` pixels on. */
+      gone: 0.7,
+      whole: 1.5,
     },
   },
   fraser: {
