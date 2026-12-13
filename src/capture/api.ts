@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Config, FormatName, LevelName, TierName } from '../core/config';
 import { lookSettings } from '../core/lookSettings';
 import { realRoomOn } from '../world/rooms/roomSettings';
+import { realOrnamentsOn } from '../world/ornaments/ornamentSettings';
 import { LEVEL_ORDER, levelAsk, type LevelAsk } from '../scenes/levels';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
@@ -131,6 +132,11 @@ export interface CtbApi {
   /** What the scene draws at the time of the frame drawn last, in a plain shape, with the lamp setting. Null for a scene that is not built from a design. */
   moment(): (MomentReport & { lamps: number | null }) | null;
   still(spec?: StillSpec): Promise<DrawResult>;
+  /**
+   * One frame as the live app draws it: one sample, and a part that spreads its work over frames does one frame's
+   * share (where `still` does it whole). For counting what a live frame costs; the camera as `still` takes it.
+   */
+  live(spec?: StillSpec): Promise<DrawResult>;
   /** One frame of the film. `interface` says whether the interface is shown over it (see `setFilmInterface`). */
   frame(index: number, tier?: TierName): Promise<DrawResult & { interface: boolean }>;
   /**
@@ -265,10 +271,16 @@ export function installApi(parts: ApiParts): CtbApi {
 
   const draw = (time: number, shutter: number, samples: number, frameIndex: number): DrawResult => {
     const t0 = performance.now();
-    const stats = renderer.render(scene, { time, shutter, samples, frameIndex });
-    renderer.finish();
-    const ms = performance.now() - t0;
-    return { ...stats, ms, hash: pixelHash(renderer.gl) };
+    // A film frame or a still: a part that spreads work over the live app's frames does it whole here.
+    scene.setWhole?.(true);
+    try {
+      const stats = renderer.render(scene, { time, shutter, samples, frameIndex });
+      renderer.finish();
+      const ms = performance.now() - t0;
+      return { ...stats, ms, hash: pixelHash(renderer.gl) };
+    } finally {
+      scene.setWhole?.(false);
+    }
   };
 
   // Row 39: waits for the light of the room the scene holds, and of any room it builds while it waits. A scene without
@@ -278,6 +290,23 @@ export function installApi(parts: ApiParts): CtbApi {
   };
   // The same, or null where there is nothing to wait for now: a call that draws then draws in its own turn, as before.
   const lightWait = (): Promise<void> | null => (scene.ready?.() ? roomLight() : null);
+  // Row 92: a still and a loop frame, the maker's captures, are drawn with the room's full set at any level
+  // (kit/06-ASSETS.md: a full set for film and High). The scene is told before the wait is asked, so the wait is for
+  // the room's swap, and told again when the capture is over, drawn or thrown. A film frame needs no telling: the
+  // scene tells its room high while it draws the film. Captures asked together are counted.
+  // The photo is left out and must stay out (the lead's ruling of Dec 12, 10:05 PM MT): Save image is the visitor's
+  // page at the visitor's level, so at Medium and Low it is drawn with the lighter set and no full set is read on a tap.
+  let captures = 0;
+  const captured = <A extends unknown[], R>(body: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
+    captures += 1;
+    scene.setCapture?.(true);
+    try {
+      return await body(...args);
+    } finally {
+      captures -= 1;
+      if (captures === 0) scene.setCapture?.(false);
+    }
+  };
 
   let levelNow: LevelName = (LEVEL_ORDER as readonly string[]).includes(level) ? (level as LevelName) : 'high';
   // The function that shows the interface over a film frame; null until the page's interface hands one in.
@@ -347,7 +376,7 @@ export function installApi(parts: ApiParts): CtbApi {
         // determinism holds against Node's. The room is on while the real room is drawn in place of the stand-in
         // (src/world/rooms/roomSettings.ts). A PLACE KEPT: the digest is null until the look builder's function
         // from src/world/tree is on main (row 24 of kit/REQUESTS.md).
-        lookSwitch: { fraser: lookSettings.fraser.real, room: realRoomOn(), shade: null as string | null },
+        lookSwitch: { fraser: lookSettings.fraser.real, room: realRoomOn(), ornaments: realOrnamentsOn(), shade: null as string | null },
         // What the scene shows, from the first frame on: a scene built from a design opens on one before any is set.
         design: scene.design ?? design,
         // The view the scene shows, repaired; a scene that is not built from a design only keeps what it was given.
@@ -500,6 +529,21 @@ export function installApi(parts: ApiParts): CtbApi {
       scene.fixedCamera = null;
       return out;
     },
+    async live(spec = {}) {
+      const light = lightWait();
+      if (light) await light;
+      endHeld();
+      endFilmWindow();
+      const c = spec.camera;
+      scene.fixedCamera = c ? { position: c.position, target: c.target, fov: c.fov ?? 32, aperture: c.aperture ?? 0, focus: c.focus } : null;
+      if (driver) scene.film = null;
+      const t0 = performance.now();
+      const stats = renderer.render(scene, { time: spec.time ?? 0, shutter: 0, samples: 1, frameIndex: spec.frameIndex ?? 0 });
+      renderer.finish();
+      const out = { ...stats, ms: performance.now() - t0, hash: pixelHash(renderer.gl) };
+      scene.fixedCamera = null;
+      return out;
+    },
     async frame(index, tier = 'preview') {
       if (!Number.isInteger(index) || index < 0 || index >= film.frames) throw new Error(`frame ${index} is outside 0 to ${film.frames - 1}`);
       endHeld();
@@ -628,6 +672,9 @@ export function installApi(parts: ApiParts): CtbApi {
       return canvas.toDataURL('image/png');
     },
   };
+  // Row 92: the maker's two captures that are not film frames tell the scene so, from their call to their end. Not the photo.
+  api.still = captured(api.still);
+  api.loop = captured(api.loop);
   window.__CTB = api;
   return api;
 }

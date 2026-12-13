@@ -12,6 +12,7 @@ import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces
 import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { layFieldstone, type FaceRule } from './fieldstone';
+import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
@@ -34,13 +35,30 @@ export interface RoomLight {
 /** The word where no sheet is asked for. */
 export const NO_ROOM_LIGHT: RoomLight = Object.freeze({ asked: 0, came: 0, failed: 0 });
 
+/** The quality levels a scene may tell a room (setQuality). A room that knows no levels leaves the call out, as
+ * the stand-in does. */
+export type RoomQuality = 'high' | 'medium' | 'low';
+
 export interface LivingRoom extends StandInRoom {
+  /**
+   * The quality level the page draws at. The room reads the set of its measured materials that the settings name
+   * for the level: the full set for high (the film is drawn at high), the lighter one for medium and low. Told
+   * right after the room is built, in the same task, no file of another level is read. On a later change the room
+   * reads the other set and swaps by itself; the set in hand stays drawn until both new files are there. ready()
+   * asked after a change waits for it and never rejects, also where a change was taken back before its files came.
+   */
+  setQuality(level: RoomQuality): void;
   /** The layers as they stand: lamps, fire, window, tree. */
   layers(): { lamps: number; fire: number; window: number; tree: number };
   drawCalls: number;
 }
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17 } as const;
+/** The hearth stone's front and ends, metres past the slab's box: where the mortar lies, and how far over it the
+ * shade of the flags' edge is drawn. */
+const KERB_MORTAR = 0.0015;
+const KERB_SHADE = 0.001;
+
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -80,6 +98,7 @@ precision highp float;
 varying vec3 vP;
 varying vec3 vN;
 varying vec3 vTint;
+varying vec2 vUv;
 uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
@@ -110,10 +129,41 @@ uniform float uCandleReach;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
+// The measured material of the breast's stones: its colour, and its normal (red, green) and roughness (blue).
+// uStoneOn is 1 once both have come. uStoneLook: how much of its light and dark, of its hue, of its normal, and of
+// its roughness a stone takes. uStoneMean: the colour's mean and, last, the roughness's.
+uniform sampler2D uStoneColour, uStoneForm;
+uniform float uStoneOn, uStoneAcross;
+uniform vec4 uStoneLook, uStoneMean;
+// The measured material of the floor's boards, held as the stone's is. uBoardsLay: how many of the material's own
+// planks lie side by side across one repeat, the metres one repeat covers, how far a board's own tone moves it,
+// and where the first seam between two of its planks lies, as a share of the repeat. uBoardsCut: the share of one
+// plank's width a board is cut from. uBoardsEnds: 1 where the boards end by the room's own rule, 0 where the material
+// says where they end.
+uniform sampler2D uBoardsColour, uBoardsForm;
+uniform float uBoardsOn, uBoardsCut, uBoardsEnds;
+// The seam between two boards under the material: where it starts, as a share of the way from a board's middle to
+// its edge; how much darker its middle is; how much less it shines.
+uniform vec3 uBoardsSeam;
+// Fine grain by rule under the material's own pixels. uBoardsSize: how many pixels a side the files in hand have.
+// uBoardsFine: how strong the grain is, how many of its streaks lie in a metre across a board, and along it.
+uniform float uBoardsSize;
+uniform vec3 uBoardsFine;
+uniform vec4 uBoardsLay;
+uniform vec4 uBoardsLook, uBoardsMean;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
+uniform vec3 uSlab;
+uniform float uSlabFace, uSlabKeeps;
+uniform vec4 uKerbGrain;
+uniform vec2 uKerbMortar;
+uniform vec2 uFine;
+uniform vec4 uCleft, uCleftWay, uCleftLook;
+uniform vec3 uCleftLong, uCleftForm;
 uniform float uTreeSeen;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
+uniform vec2 uFar;
+uniform vec3 uFarLevel[4];
 uniform vec4 uCeilingTakes;
 uniform vec3 uLampFill, uLampFillTint;
 uniform vec3 uRegAt[20];
@@ -178,11 +228,48 @@ void main() {
   if (uKind == 1) {
     // Boards run toward the open front; each has its own tone, grain and length.
     float bi = floor(p.x / uBoard);
+    float gx = abs(fract(p.x / uBoard) - 0.5) * 2.0;
+    if (uBoardsOn > 0.5) {
+      // The measured material gives the board's surface. A board is cut from the middle of one of the material's
+      // own planks, at the material's own scale, with its own move along its length, so the seam between two
+      // boards stays the room's own and no two boards show the same wood. Where a board ends is the material's to
+      // say, or the room's by the rule the boards had before (uBoardsEnds): then each length of a board is cut
+      // from its own place and has its own tone. The board keeps the floor's brown and takes the material's light
+      // and dark and its change of hue about the material's mean; the material's normal turns the board's; a
+      // smooth place shines more than a rough one.
+      float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
+      float piece = uBoardsEnds * floor(along / 1.4);
+      float column = floor(h21(vec2(bi, 7.0 + piece)) * uBoardsLay.x);
+      vec2 lie = p.xz / uBoardsLay.y;
+      vec2 at = vec2(uBoardsLay.w + (column + 0.5) / uBoardsLay.x + (fract(p.x / uBoard) - 0.5) * uBoardsCut / uBoardsLay.x, lie.y + h21(vec2(bi, 11.0 + piece)));
+      // The place on the material jumps from board to board, so how fine it is read is told by the floor's own place.
+      vec2 fine = vec2(uBoardsCut * uBoardsLay.y / (uBoardsLay.x * uBoard), 1.0);
+      vec2 stepX = dFdx(lie) * fine, stepY = dFdy(lie) * fine;
+      vec3 seen = textureGrad(uBoardsColour, at, stepX, stepY).rgb / uBoardsMean.rgb;
+      vec3 form = textureGrad(uBoardsForm, at, stepX, stepY).rgb;
+      float light = dot(seen * uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722));
+      float seam = max(smoothstep(uBoardsSeam.x, 0.998, gx), uBoardsEnds * smoothstep(0.996, 0.9995, abs(fract(along / 1.4) - 0.5) * 2.0));
+      // A place's hue leaves the mean's by no more than twice either way: the material's weakest colour is near
+      // nothing in the mean, and a pale chip in it would else come out as a bright speck of that colour.
+      vec3 hued = light * clamp(seen / max(light, 0.001), 0.5, 2.0);
+      albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0 + piece)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), hued, uBoardsLook.y), uBoardsLook.x) * (1.0 - uBoardsSeam.y * seam);
+      // Close to the lens one pixel of the material covers more than one of the picture and the wood goes soft.
+      // There, and only there, fine streaks along the board are drawn by rule, each board's own: they come in as a
+      // pixel of the material grows from one of the picture's to two.
+      float covered = max(length(stepX), length(stepY)) * uBoardsSize;
+      float under = smoothstep(1.0, 2.0, 1.0 / max(covered, 0.0001));
+      albedo *= 1.0 + uBoardsFine.x * under * (fbm(vec2(p.x * uBoardsFine.y + bi * 17.0, (p.z + piece * 3.1) * uBoardsFine.z)) - 0.5);
+      vec2 turn = form.xy * 2.0 - 1.0;
+      n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
+      float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
+      gloss = uGloss * (1.0 - uBoardsSeam.z * seam) * 0.95 * smoothness;
+      power = uFloorPower;
+      sheen = (1.0 - uBoardsSeam.z * seam) * 0.85 * smoothness;
+    } else {
     float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
     float tone = h21(vec2(bi, floor(along / 1.4)));
     float grain = fbm(vec2(p.x * 90.0 + tone * 40.0, p.z * 4.0));
     albedo *= 0.55 + 0.75 * tone + 0.5 * (grain - 0.4);
-    float gx = abs(fract(p.x / uBoard) - 0.5) * 2.0;
     float gz = abs(fract(along / 1.4) - 0.5) * 2.0;
     float gap = max(smoothstep(0.95, 0.995, gx), smoothstep(0.996, 0.9995, gz));
     albedo *= 1.0 - 0.75 * gap;
@@ -192,6 +279,7 @@ void main() {
     // as single bright dots along the seams in the fire's glow.
     power = uFloorPower;
     sheen = (1.0 - gap) * (0.55 + 0.6 * grain);
+    }
   } else if (uKind == 2) {
     // The joints wander, so no stone has a ruled edge.
     vec2 bent = uv + 0.045 * vec2(fbm(uv * 6.0), fbm(uv * 6.0 + 5.2)) + 0.012 * vec2(fbm(uv * 23.0 + 1.3), fbm(uv * 23.0 + 8.1));
@@ -244,7 +332,74 @@ void main() {
   } else if (uKind == 13) {
     // A fieldstone: real relief carries its shape, this is its own tone and its fine surface.
     float rough = fbm(uv * 11.0);
-    albedo = vTint * (0.7 + 0.6 * rough) * (0.85 + 0.3 * fbm(uv * 47.0));
+    // The flags of the hearth stone's top: what stands over the slab's top before the breast. Their fine grain is
+    // about 2 cm wide. Where one pixel of the picture covers half a grain or more by its longer way on the stone
+    // the grain would fall pixel by pixel and crawl as the lens moves, so it fades out between two shares of a
+    // grain (uFine) and a close lens keeps it. The walls' stones keep theirs as it was.
+    bool flag = p.y > uBreast.w - 0.001 && p.y < uBreast.w + uFlags.z + 0.01 && p.z > uBreast.z - 0.02;
+    float covers = flag ? max(length(dFdx(vP)), length(dFdy(vP))) : 0.0;
+    vec2 pixelX = dFdx(vP).xz, pixelY = dFdy(vP).xz;
+    float fineTone = 1.0 - smoothstep(uFine.x / 47.0, uFine.y / 47.0, covers);
+    float fineBump = 1.0 - smoothstep(uFine.x / 60.0, uFine.y / 60.0, covers);
+    albedo = vTint * (0.7 + 0.6 * rough) * mix(1.0, 0.85 + 0.3 * fbm(uv * 47.0), fineTone);
+    // The mortar of the hearth stone's front and ends: what lies no further past the slab's box than the mortar
+    // and the edge's shade on it do (uKerbMortar), below the top. It is sandy and blotched: dark blotches about
+    // 2 cm wide and a grain of about 4 mm (uKerbGrain: how dark a blotch, how many blotches to a metre, how far the
+    // grain leaves the tone each way, how many grains to a metre). The grain fades out where a pixel covers half
+    // a grain or more, by the flags' rule, so it does not crawl through a far lens.
+    float pastSlab = max(p.z - uSlab.z, max(uSlab.x - p.x, p.x - uSlab.y));
+    if (p.y < uBreast.w && p.z > uBreast.z && pastSlab > uKerbMortar.x && pastSlab < uKerbMortar.y) {
+      float seen = max(length(dFdx(vP)), length(dFdy(vP)));
+      float sand = 1.0 - smoothstep(uFine.x / uKerbGrain.w, uFine.y / uKerbGrain.w, seen);
+      albedo *= (1.0 - uKerbGrain.x * (1.0 - smoothstep(0.3, 0.6, fbm(uv * uKerbGrain.y + 3.7))))
+        * mix(1.0, 1.0 + uKerbGrain.z * (2.0 * vnoise(uv * uKerbGrain.w) - 1.0), sand);
+    }
+    if (flag && n.y > 0.5) {
+      // The marks of cleft stone, as the approved lit picture shows them at one pixel: places where a flake has
+      // come off the top, each a flat dark patch with a hard outline, about twice as long as wide, most of them
+      // small and a few long, the long ones wider and darker, each flag's turned about that flag's own way, some
+      // bent, none with a lit lip. Through a low lens across the room each reads as a thin sliver, whichever way it
+      // lies. The top itself stays level. In a share of the cells of a grid lies one mark. uCleft: the cell, the
+      // share, how far the line sways; uCleftLong: the shortest length, what an even spread adds, what the few long
+      // ones add; uCleftWay: how far a flag's way turns, how far a mark turns from its flag's, the share that hook,
+      // how far the hook leaves the line; uCleftLook: the width of the shortest and the longest, the tone kept on
+      // the shortest and the longest; uCleftForm: the blunt end's and the drawn end's share of the half length, how
+      // uneven the width is along the mark.
+      vec2 cellAt = floor(p.xz / uCleft.xy);
+      // A flag's own number is read off its tone, which is one over the whole flag.
+      float own = (h21(vec2(floor(vTint.g * 4000.0 + 0.5), 3.1)) - 0.5) * 2.0 * uCleftWay.x;
+      float dark = 0.0;
+      // With the share at nothing no mark stands and none is looked for.
+      if (uCleft.z > 0.0) for (int i = -1; i <= 1; i++) {
+        for (int k = -2; k <= 1; k++) {
+          vec2 c = cellAt + vec2(float(i), float(k));
+          float h = h21(c + 2.3);
+          float h8 = h * h; h8 *= h8; h8 *= h8;
+          float halfLong = 0.5 * (uCleftLong.x + uCleftLong.y * h + uCleftLong.z * h8);
+          float big = sqrt((uCleftLong.y * h + uCleftLong.z * h8) / max(uCleftLong.y + uCleftLong.z, 0.0001));
+          vec2 mid = (c + 0.2 + 0.6 * vec2(h21(c + 1.7), h21(c + 4.1))) * uCleft.xy;
+          float turn = own + (h21(c + 9.9) - 0.5) * 2.0 * uCleftWay.y;
+          vec2 way = vec2(cos(turn), sin(turn));
+          vec2 across = vec2(-way.y, way.x);
+          vec2 d = p.xz - mid;
+          float run = dot(d, way);
+          float along = run / halfLong * (h21(c + 8.1) < 0.5 ? 1.0 : -1.0);
+          float ends = smoothstep(-1.0, -1.0 + uCleftForm.x, along) * (1.0 - smoothstep(1.0 - uCleftForm.y, 1.0, along));
+          float uneven = 1.0 + uCleftForm.z * (2.0 * vnoise(vec2(run * 90.0, 31.0 * h21(c + 6.7))) - 1.0);
+          float halfWide = 0.5 * mix(uCleftLook.x, uCleftLook.y, big) * ends * uneven;
+          float hook = step(h21(c + 3.3), uCleftWay.z) * uCleftWay.w * max(along - 0.2, 0.0) * max(along - 0.2, 0.0);
+          float off = dot(d, across) + halfLong * (uCleft.w * (h21(c + 5.5) - 0.5) * along * along + hook)
+            + uCleft.w * halfWide * (2.0 * vnoise(vec2(run * 45.0, 17.0 * h21(c + 4.7))) - 1.0);
+          // Each side is as hard as one pixel of the picture lets it be, by what the pixel covers across the mark;
+          // a mark narrower than that fades and does not flicker.
+          float pixel = abs(dot(pixelX, across)) + abs(dot(pixelY, across));
+          float soft = max(0.5 * pixel, 0.0005);
+          float here = step(h21(c + 7.3), uCleft.z) * step(abs(along), 1.0) * min(1.0, 2.0 * halfWide / max(pixel, 0.0001));
+          dark = max(dark, here * (1.0 - mix(uCleftLook.z, uCleftLook.w, big)) * smoothstep(-halfWide - soft, -halfWide + soft, off) * (1.0 - smoothstep(halfWide - soft, halfWide + soft, off)));
+        }
+      }
+      albedo *= 1.0 - dark;
+    }
     // Soot and ash lie on the hearth stone before the mouth: darkest along the mouth's line across its width,
     // fading toward the stone's front edge and past the mouth's two sides, in uneven patches. uAsh: the stone's
     // tone at the darkest, how far out it reaches, how far past the sides, how uneven.
@@ -254,8 +409,31 @@ void main() {
       ash = clamp(ash * (1.0 + uAsh.w * (2.0 * fbm(p.xz * 9.0) - 1.0)), 0.0, 1.0);
       albedo *= mix(1.0, uAsh.x, ash);
     }
-    height = rough + 0.5 * fbm(uv * 60.0); bump = uStoneBump;
+    height = rough + 0.5 * fineBump * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
+    // A wall stone of the breast carries its own move on the measured material (past 1 both ways; a flag and the
+    // hearth stone's front carry none). The material is laid by the place in the room along the room's three
+    // ways, each weighed by how far the stone's surface faces that way, so it is not drawn out down a steep side
+    // of a stone. The material gives the surface: the stone keeps its own tone and takes the material's light and
+    // dark and its change of hue about the material's mean; the material's normal turns the stone's; a smooth
+    // place shines a little more than a rough one.
+    if (uStoneOn > 0.5 && vUv.x > 1.0) {
+      vec3 at = p / uStoneAcross;
+      // How the surface itself lies, read off the picture's own neighbours and not off the stone's soft normal: a
+      // steep side of a bump is laid from its own side.
+      vec3 share = abs(normalize(cross(dFdx(vP), dFdy(vP))));
+      share *= share; share *= share; share /= share.x + share.y + share.z;
+      vec2 atX = at.zy + vUv, atY = at.xz + vUv, atZ = at.xy + vUv;
+      vec3 seen = (texture2D(uStoneColour, atX).rgb * share.x + texture2D(uStoneColour, atY).rgb * share.y + texture2D(uStoneColour, atZ).rgb * share.z) / uStoneMean.rgb;
+      vec3 formX = texture2D(uStoneForm, atX).rgb, formY = texture2D(uStoneForm, atY).rgb, formZ = texture2D(uStoneForm, atZ).rgb;
+      vec3 form = formX * share.x + formY * share.y + formZ * share.z;
+      float light = dot(seen * uStoneMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uStoneMean.rgb, vec3(0.2126, 0.7152, 0.0722));
+      albedo = vTint * mix(vec3(1.0), mix(vec3(light), seen, uStoneLook.y), uStoneLook.x);
+      vec2 turnX = (formX.xy * 2.0 - 1.0) * share.x, turnY = (formY.xy * 2.0 - 1.0) * share.y, turnZ = (formZ.xy * 2.0 - 1.0) * share.z;
+      n = normalize(n + uStoneLook.z * (vec3(0.0, turnX.y, turnX.x) + vec3(turnY.x, 0.0, turnY.y) + vec3(turnZ.x, turnZ.y, 0.0)));
+      gloss *= clamp(1.0 + uStoneLook.w * (uStoneMean.w - form.b), 0.0, 3.0);
+      bump = 0.0;
+    }
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
   } else if (uKind == 4) {
@@ -317,6 +495,11 @@ void main() {
     vec2 k = an.y > 0.6 ? p.xz : vec2(p.x + p.z, p.y);
     float rib = abs(sin(k.x * 70.0 + 0.9 * sin(k.y * 55.0)));
     albedo *= 0.62 + 0.45 * rib; height = rib; bump = 0.006;
+  } else if (uKind == 18) {
+    // The far wall's joinery and pictures, one mesh in its own colours. A corner whose colour stands over 1.5 is
+    // the window's pane: the night outside, 2 added to its colour, drawn at the window's own level and not lit.
+    if (vTint.r > 1.5) { gl_FragColor = vec4((vTint - 2.0) * uWindow, 1.0); return; }
+    albedo = vTint;
   }
   if (bump > 0.0) {
     vec3 dx = dFdx(vP), dy = dFdy(vP);
@@ -427,6 +610,15 @@ void main() {
     float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
+    // The hearth stone's front and its two ends: what lies past the slab's box (uSlab: its two ends and its front)
+    // and does not look up. No point of them sees the flame past the top's own edge, so the fire's layer has share
+    // 0 there, whichever way a stone's shoulder turns. The sheet holds the lamps' light for the top, which looks
+    // up; a face there takes of it by its own turn to the lamp that weighs, as a stone takes the fire by its turn
+    // to the fire, and by the share the settings give (uSlabFace).
+    bool slabFace = piece == 8 && normalize(vN).y < 0.99 && (p.z > uSlab.z + 0.0005 || p.x < uSlab.x - 0.0005 || p.x > uSlab.y + 0.0005);
+    if (slabFace) eF = vec3(0.0);
+    vec3 ll = normalize(uLampAt[0] - p);
+    float lampsTaken = slabFace ? uSlabFace * clamp((dot(n, ll) * 0.85 + 0.15) / max(ll.y * 0.85 + 0.15, 0.25), 0.0, 2.5) : soft;
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
     vec3 tT = eT * eT, tW = eW * eW;
@@ -441,9 +633,11 @@ void main() {
     // why). The tree's gleam on it is drawn by rule and takes the tree's one share beside lamps, whatever the
     // place's number.
     if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }
+    // The hearth stone's front and ends keep a share of their own of the tree's baked light beside lamps.
+    if (slabFace) tT *= uSlabKeeps;
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
-      + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * soft
+      + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
     shade = 1.0;
@@ -521,6 +715,20 @@ void main() {
       c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.2, -0.15, p.y - uCandleAt[i].y);
     }
     lit += c * uCandleCol * uLamps * shade;
+  }
+  // Past the open front the room has no place on the light sheets. From uFar.x on (metres from the back wall)
+  // what stands there takes one level by rule, come in over uFar.y: each baked layer's mean on the room's bare
+  // plaster (uFarLevel: fire, tree, lamps, window), weighed as the sheets are, and the lamps' fill. So the far half
+  // follows the room in every state. Before uFar.x nothing is changed.
+  if (uBaked > 0.5 && p.z > uFar.x) {
+    float farShare = smoothstep(uFar.x, uFar.x + uFar.y, p.z);
+    vec3 level = uFarLevel[0] * gain.x * uSheetFireCol * uFire * waver
+      + uFarLevel[1] * gain.y * uTreeCol * uTree
+      + uFarLevel[2] * gain.z * uSheetLampTint * uLamps
+      + uFarLevel[3] * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow
+      + fill;
+    lit = mix(lit, level, farShare);
+    spec *= 1.0 - farShare;
   }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
@@ -654,6 +862,13 @@ export function treeBesideLampsAt(lamps: number): [number, number, number] {
   const at = roomSettings.living.baked.besidePlaces;
   const on = lampsOn(lamps);
   return [1 + (at.ceiling - 1) * on, 1 + (at.stone - 1) * on, 1 + (at.cloth - 1) * on];
+}
+
+/** What the hearth stone's front and its ends keep of the tree's baked light beside the lamps, of the share the
+ * room keeps: 1 with the lamps out, the settings' share at the evening setting and above, on the same straight
+ * line between. */
+export function treeBesideLampsOnSlabFace(lamps: number): number {
+  return 1 + (roomSettings.living.baked.besidePlaces.slabFace - 1) * lampsOn(lamps);
 }
 
 /** The straight line treeBesideLamps runs on, by itself: 0 with the lamps out, 1 at the evening setting and at
@@ -806,9 +1021,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const treeSeen = { value: treeBesideLamps(1) };
   // And the three places that keep less still of it beside lamps: the ceiling, the chimney's stone, the drapes.
   const placeKeeps = { value: new THREE.Vector3(1, 1, 1) };
+  const slabKeeps = { value: 1 };
   const seePlaces = (level: number): void => {
     const [ceiling, stone, cloth] = treeBesideLampsAt(level);
     placeKeeps.value.set(ceiling, stone, cloth);
+    slabKeeps.value = treeBesideLampsOnSlabFace(level);
   };
   seePlaces(1);
   const time = { value: 0 };
@@ -908,6 +1125,119 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }, undefined, () => { state.pending -= 1; if (!gone) settle(false); });
     }
   }
+  // A measured material: two files, its colour and its form (the normal with the roughness), read only in a
+  // browser. Until both have come, and if either fails, the surface is drawn by rule as before. The room's ready()
+  // waits for them as it does for the light sheets, so the first frame is the same on every load. A room taken
+  // down before they came waits no longer, and a file that comes later is let go at once. The breast's stones
+  // have one, and the floor's boards.
+  // Which size is read: the one the settings name for the level the scene told by setQuality, or the full set
+  // until it tells one. The files are asked for at the end of the task that built the room, so a scene that tells
+  // the level right after building never has a file of another level read. On a later change of level the room
+  // asks for the other size and keeps drawing the set in hand until both new files are there, then swaps and
+  // lets the old ones go. A change taken back before its files came drops them: they are let go as they come.
+  // A size that failed is not asked for again; the set in hand, if any, stays drawn.
+  interface MapsTurn { size: number; dropped: boolean; done: () => void; wait: Promise<void> }
+  interface Maps {
+    name: 'stone' | 'boards';
+    files: number;
+    held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
+    inHand: number;
+    failed: number;
+    coming: MapsTurn | null;
+  }
+  const laid: Maps[] = [];
+  let quality: RoomQuality | null = null;
+  const material = (name: 'stone' | 'boards', files: number): Maps['held'] => {
+    const held = { on: { value: 0 }, size: { value: 0 }, colour: { value: null as THREE.Texture | null }, form: { value: null as THREE.Texture | null } };
+    laid.push({ name, files, held, inHand: 0, failed: 0, coming: null });
+    return held;
+  };
+  const ask = (m: Maps): Promise<void> => {
+    const size = m.files <= 0 ? 0 : quality === null ? m.files : set.materialSets[quality];
+    if (m.coming) {
+      if (m.coming.size === size) return m.coming.wait;
+      m.coming.dropped = true;
+      m.coming.done();
+      m.coming = null;
+    }
+    if (size <= 0 || size === m.inHand || size === m.failed) return Promise.resolve();
+    let done: () => void = () => {};
+    const wait = new Promise<void>((settled) => { done = settled; });
+    const turn: MapsTurn = { size, dropped: false, done, wait };
+    m.coming = turn;
+    const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
+    state.pending += 2;
+    const loader = new THREE.TextureLoader();
+    const got: { colour: THREE.Texture | null; form: THREE.Texture | null } = { colour: null, form: null };
+    let left = 2;
+    const settle = (): void => {
+      left -= 1;
+      state.pending -= 1;
+      if (left > 0) return;
+      if (gone || turn.dropped) {
+        got.colour?.dispose();
+        got.form?.dispose();
+        return;
+      }
+      m.coming = null;
+      if (got.colour && got.form) {
+        for (const old of [m.held.colour.value, m.held.form.value]) {
+          if (!old) continue;
+          old.dispose();
+          const at = textures.indexOf(old);
+          if (at >= 0) textures.splice(at, 1);
+        }
+        textures.push(got.colour, got.form);
+        m.held.colour.value = got.colour;
+        m.held.form.value = got.form;
+        m.held.on.value = 1;
+        m.held.size.value = size;
+        m.inHand = size;
+      } else {
+        got.colour?.dispose();
+        got.form?.dispose();
+        m.failed = size;
+      }
+      done();
+    };
+    for (const map of ['colour', 'form'] as const) {
+      loader.load(`./assets/rooms/living-${m.name}-${map}-${size}.webp`, (t) => {
+        if (gone || turn.dropped) {
+          t.dispose();
+          settle();
+          return;
+        }
+        t.colorSpace = map === 'colour' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        t.magFilter = THREE.LinearFilter;
+        t.anisotropy = 8;
+        got[map] = t;
+        settle();
+      }, undefined, settle);
+    }
+    return wait;
+  };
+  const askAll = (): Promise<unknown> => Promise.all(laid.map(ask));
+  let mapsBegun = false;
+  let mapsWait: Promise<unknown> = Promise.resolve();
+  const mapsGone = (): void => {
+    for (const m of laid) {
+      if (!m.coming) continue;
+      m.coming.dropped = true;
+      m.coming.done();
+      m.coming = null;
+    }
+  };
+  const stoneMaps = material('stone', set.stone.map.files);
+  const boardsMaps = material('boards', set.surfaces.boardsMap.files);
+  if (typeof document !== 'undefined') {
+    mapsWait = Promise.resolve().then(() => {
+      mapsBegun = true;
+      return gone ? undefined : askAll();
+    });
+  }
   const shared = {
     uTurnBack: turnBack,
     uOff: { value: new THREE.Vector3(plan.tree[0], 0, plan.tree[1]) },
@@ -976,6 +1306,23 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
     uStoneBump: { value: set.stone.fine },
+    uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneMaps.on, uStoneAcross: { value: set.stone.map.across },
+    uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
+    uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
+    uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on, uBoardsCut: { value: set.surfaces.boardsMap.cut },
+    uBoardsEnds: { value: set.surfaces.boardsMap.ends },
+    uBoardsSize: boardsMaps.size,
+    uBoardsFine: { value: new THREE.Vector3(set.surfaces.boardsMap.fine.strength, set.surfaces.boardsMap.fine.across, set.surfaces.boardsMap.fine.along) },
+    uBoardsSeam: { value: new THREE.Vector3(set.surfaces.boardsMap.seam.from, set.surfaces.boardsMap.seam.dark, set.surfaces.boardsMap.seam.dull) },
+    uBoardsLay: { value: new THREE.Vector4(set.surfaces.boardsMap.planks, set.surfaces.boardsMap.across, set.surfaces.boardsMap.tone, set.surfaces.boardsMap.first) },
+    uBoardsLook: { value: new THREE.Vector4(set.surfaces.boardsMap.light, set.surfaces.boardsMap.hue, set.surfaces.boardsMap.relief, set.surfaces.boardsMap.shine) },
+    uBoardsMean: { value: new THREE.Vector4(...set.surfaces.boardsMap.mean, set.surfaces.boardsMap.rough) },
+    uFine: { value: new THREE.Vector2(...set.stone.flag.fine) },
+    uCleft: { value: new THREE.Vector4(set.stone.flag.cleft.cell[0], set.stone.flag.cleft.cell[1], set.stone.flag.cleft.share, set.stone.flag.cleft.sway) },
+    uCleftLong: { value: new THREE.Vector3(...set.stone.flag.cleft.long) },
+    uCleftWay: { value: new THREE.Vector4(set.stone.flag.cleft.turn[0], set.stone.flag.cleft.turn[1], set.stone.flag.cleft.hook[0], set.stone.flag.cleft.hook[1]) },
+    uCleftLook: { value: new THREE.Vector4(set.stone.flag.cleft.wide[0], set.stone.flag.cleft.wide[1], set.stone.flag.cleft.tone[0], set.stone.flag.cleft.tone[1]) },
+    uCleftForm: { value: new THREE.Vector3(set.stone.flag.cleft.ends[0], set.stone.flag.cleft.ends[1], set.stone.flag.cleft.uneven) },
     uSheenOf: { value: v3(set.surfaces.floorSheenOf) },
     uSheetLampTint: { value: v3(set.baked.lampTint) },
     uTreeOnThings: { value: set.layers.tree.onThings },
@@ -990,9 +1337,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uPlaceKeeps: placeKeeps,
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
+    uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
+    uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
     uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
+    uSlab: { value: slabBox ? new THREE.Vector3(slabBox.at[0] - slabBox.size[0] / 2, slabBox.at[0] + slabBox.size[0] / 2, slabBox.at[2] + slabBox.size[2] / 2) : new THREE.Vector3(-1000, 1000, 1000) },
+    uSlabFace: { value: set.stone.slabFace.lamps },
+    uSlabKeeps: slabKeeps,
+    uKerbGrain: { value: new THREE.Vector4(set.stone.slabFace.grain.dark, set.stone.slabFace.grain.blotches, set.stone.slabFace.grain.sand, set.stone.slabFace.grain.grains) },
+    uKerbMortar: { value: new THREE.Vector2(0.0005, KERB_MORTAR + KERB_SHADE + 0.0002) },
     // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand
     // out of its face: the last two are read off the stones as they are laid, below.
     uFlags: { value: new THREE.Vector4(fb.from + 0.01, fb.to - 0.01, 0.03, 0.1) },
@@ -1014,7 +1368,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022],
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1],
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -1024,7 +1378,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         vertexShader: VERTEX,
         fragmentShader: SURFACE,
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
-        vertexColors: kind === 'book' || kind === 'fieldstone',
+        vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery',
       });
       m.name = `room ${kind}`;
       made.set(kind, m);
@@ -1067,11 +1421,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]]], [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]],
     [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]],
   ];
-  const mesh = (to: THREE.Object3D, name: string, kind: Kind, at: number[], normal: number[], colour?: number[]): THREE.Mesh => {
+  const mesh = (to: THREE.Object3D, name: string, kind: Kind, at: number[], normal: number[], colour?: number[], map?: number[]): THREE.Mesh => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+    const uv = new Float32Array((at.length / 3) * 2);
+    if (map) uv.set(map);
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     if (colour) geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
     geometries.push(geometry);
     const m = new THREE.Mesh(geometry, surface(kind));
@@ -1174,11 +1530,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const stoneAt: number[] = [];
   const stoneNormal: number[] = [];
   const stoneColour: number[] = [];
+  // Each wall stone's own move on the measured material, two numbers a point; a flag and the hearth stone's front
+  // have none (nothing and nothing).
+  const stoneMap: number[] = [];
   const stoneRise = { flat: 0, wall: 0 };
+  /** Which of the mesh's corners are the hearth stone's front and ends: from this one up to that one. */
+  const kerbRun = { from: 0, to: 0 };
   type V = readonly [number, number, number];
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
+    type Laid = { at: number[]; nm: number[]; cl: number[] };
     const c = set.stone;
-    const relief = flat ? c.reliefFlat : c.relief;
+    const relief = flat ? c.flag.rise[1] : c.relief;
     const place = (x: number, y: number, z: number): number[] => {
       // How far the stones stand off their face, kept for the room's light: the flags' most and the wall stones' most.
       if (flat) stoneRise.flat = Math.max(stoneRise.flat, z);
@@ -1197,19 +1559,30 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // takes its tone by its course, which the two faces share.
       const turns = stone.onRim !== undefined;
       const shared = (i: number): number => hash01((face.courseSeed ?? seed) * 977 + (stone.course ?? 0), i + (stone.outline[0]![0] < w / 2 ? 0 : 50), 8);
-      const tall = turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
+      // A flag stands only a little over the joint's fill, each by its own small measure, so the top is one level floor.
+      const tall = flat ? c.flag.rise[0] + (c.flag.rise[1] - c.flag.rise[0]) * r(1) : turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
       const tone = c.tones[Math.floor((turns ? shared(2) : r(2)) * c.tones.length)]!;
-      const shade = c.shade[0] + c.shade[1] * (turns ? shared(3) : r(3));
+      // A flag takes its light from the flags' own narrow spread and keeps the hue of the tone it drew; a wall
+      // stone keeps the wide spread of shades it had.
+      const shade = flat
+        ? (c.flag.light[0] + (c.flag.light[1] - c.flag.light[0]) * r(3)) / (0.2126 * tone[0] + 0.7152 * tone[1] + 0.0722 * tone[2])
+        : c.shade[0] + c.shade[1] * (turns ? shared(3) : r(3));
       const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
       // The face is flat and leans a little its own way, so the fire catches each stone differently.
-      const tx = c.tilt * (r(4) - 0.5);
-      const ty = c.tilt * (r(5) - 0.5);
+      const tilt = flat ? c.flag.tilt : c.tilt;
+      const tx = tilt * (r(4) - 0.5);
+      const ty = tilt * (r(5) - 0.5);
       const reach = Math.sqrt(stone.area);
       const levels: [number, number, number, number, number][] = [
         // how far in toward the middle (metres), how high, how much the normal leans out, how much it faces us, how light
         [0, 0, 0.95, 0.3, c.jointDark], [c.edge[0], 0.6, 0.75, 0.65, 0.85], [c.edge[1], 1, 0.22, 0.97, 1],
       ];
-      const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
+      // A flag's top is flat to its edge: the fall to the joint is a few millimetres wide, the top's own normal
+      // begins where the fall ends, and the foot is not dark, so the joint reads as a thin line and not a gap.
+      // The fall's normal leans out only a little: drawn upright it is turned from the fire on one side of every
+      // joint, takes none of the fire's light there and reads as a black line.
+      if (flat) levels.splice(0, 3, [0, 0, c.flag.lean[0], 1, c.flag.foot], [c.flag.edge[0], 0.6, c.flag.lean[1], 1, (1 + c.flag.foot) / 2], [c.flag.edge[1], 1, 0, 1, 1]);
+      const pt = (i: number, level: number): Laid => {
         const q = stone.outline[i % N]!;
         if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
         const [inward, high, outward, facing, light] = levels[level]!;
@@ -1222,10 +1595,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const z = high * Math.max(0.3 * tall, tall + (level === 2 ? tx * (x - cx) + ty * (y - cy) : 0));
         return { at: place(x, y, z), nm: lean((dx / l) * outward - (level === 2 ? tx : 0), (dy / l) * outward - (level === 2 ? ty : 0), facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light] };
       };
-      const push = (p: { at: number[]; nm: number[]; cl: number[] }): void => {
+      // The stone's own move on the measured material, one for the whole stone: the material is laid by the place
+      // in the room, along the three ways of the room, and each stone moves it its own way, so no two stones show
+      // the same piece of it and nothing of it runs on from one stone into the next. The move is past 1 both ways,
+      // by which the surface knows a stone that takes the material.
+      const mapAt: [number, number] = [8 + r(12), 8 + r(13)];
+      const push = (p: Laid): void => {
+        // What was laid before this stone with no place on the material (the hearth stone's front) has none.
+        while (stoneMap.length < (stoneAt.length / 3) * 2) stoneMap.push(0);
         stoneAt.push(...p.at);
         stoneNormal.push(...p.nm);
         stoneColour.push(...p.cl);
+        if (flat) stoneMap.push(0, 0);
+        else stoneMap.push(mapAt[0], mapAt[1]);
       };
       const top = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint };
       if (flat || c.rough <= 0) {
@@ -1263,7 +1645,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         return sum * 2 * c.rough;
       };
       const RINGS = c.roughRings;
-      const inner = (i: number, ring: number): { at: number[]; nm: number[]; cl: number[] } => {
+      const inner = (i: number, ring: number): Laid => {
         // Ring 0 is the shoulder's top (level 2); the last ring is the middle.
         const q = stone.outline[i % N]!;
         if (ring === 0 && stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
@@ -1300,6 +1682,242 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   };
 
+  // The hearth stone's front or one of its ends: pale mortar, one course of dark stones in it, and over them
+  // the edge of the top's own flags, each standing out its own way with a shade under it. o, u, v, n: the face's
+  // foot corner, its length's way, up, and out. edges: the top's flags that lie along this face, each from so far to
+  // so far along it, with the flag's own tone, how far its top stands over the slab's and its own number; the first
+  // and the last reach round the corner where the face has one.
+  // thick: how thick the flag's edge is on this face; face: the share of the flag's tone its edge's face keeps.
+  type FlagEdge = { from: number; to: number; id: number; tint: number[]; rise: number; over: number; thick: number; face: number };
+  const layKerb = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, edges: FlagEdge[]): void => {
+    const c = set.stone;
+    const k = c.slabFace;
+    const place = (x: number, y: number, z: number): number[] => fromTrunk(plan, [o[0] + u[0] * x + v[0] * y + n[0] * z, o[1] + u[1] * x + v[1] * y + n[1] * z, o[2] + u[2] * x + v[2] * y + n[2] * z]);
+    const lean = (x: number, y: number, z: number): number[] => {
+      const l = Math.sqrt(x * x + y * y + z * z) || 1;
+      return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
+    };
+    type P = readonly [number, number, number];
+    /** Four corners in the face's own measure, wound so the quad looks the way its normal does. */
+    const quad = (a: P, b: P, cc: P, d: P, nm: P, tones: readonly (readonly number[])[]): void => {
+      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const facing = (e1[1]! * e2[2]! - e1[2]! * e2[1]!) * nm[0] + (e1[2]! * e2[0]! - e1[0]! * e2[2]!) * nm[1] + (e1[0]! * e2[1]! - e1[1]! * e2[0]!) * nm[2];
+      const corners = [a, b, cc, d];
+      for (const i of facing >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+        stoneAt.push(...place(...corners[i]!));
+        stoneNormal.push(...lean(...nm));
+        stoneColour.push(...tones[i]!);
+      }
+    };
+    const off = KERB_MORTAR;
+    const mortar = k.mortar;
+    quad([0, 0, off], [w, 0, off], [w, h, off], [0, h, off], [0, 0, 1], [mortar, mortar, mortar, mortar]);
+    // The flags' edge: each flag's own piece, in steps along it, each step standing out and hanging down a little
+    // differently, so the edge is a broken line and not a ruled one.
+    // worn: how far its upper corner is worn off, down its face and in along its top.
+    type Node = { x: number; z: number; foot: number; worn: number };
+    const rims = edges.map((e) => {
+      const r = (i: number): number => hash01(seed * 977 + e.id, i, 9);
+      const thick = e.thick;
+      const steps = Math.max(1, Math.round((e.to - e.from) / k.rim.step));
+      const fall = k.rim.tilt * (2 * r(2) - 1);
+      const nodes: Node[] = [];
+      for (let j = 0; j <= steps; j++) {
+        const end = j === 0 || j === steps;
+        const z = Math.max(0.004, e.over + (end ? 0 : k.rim.wander * (2 * r(20 + j) - 1)));
+        nodes.push({
+          x: e.from + ((e.to - e.from) * j) / steps,
+          z,
+          foot: h - Math.min(k.rim.thick[1], Math.max(k.rim.thick[0], thick + fall * ((2 * j) / steps - 1) + k.rim.uneven * (2 * r(60 + j) - 1))),
+          worn: Math.min(k.rim.worn[0] + (k.rim.worn[1] - k.rim.worn[0]) * r(140 + j), 0.6 * z, z - 0.003),
+        });
+      }
+      return { e, r, steps, nodes };
+    });
+    /** The edge over a place along the face: how far it stands out there and how high its foot hangs. */
+    const rimAt = (x: number): { z: number; foot: number } => {
+      for (const rim of rims) {
+        for (let j = 0; j < rim.steps; j++) {
+          const [a, b] = [rim.nodes[j]!, rim.nodes[j + 1]!];
+          if (x >= a.x && x <= b.x) {
+            const t = (x - a.x) / (b.x - a.x || 1);
+            return { z: a.z + (b.z - a.z) * t, foot: a.foot + (b.foot - a.foot) * t };
+          }
+        }
+      }
+      return { z: 0, foot: h - k.rim.thick[1] };
+    };
+    /** The lowest the edge hangs between two places along the face. */
+    const under = (from: number, to: number): number => {
+      let low = Math.min(rimAt(Math.max(0, from)).foot, rimAt(Math.min(w, to)).foot);
+      for (const rim of rims) for (const node of rim.nodes) if (node.x > from && node.x < to) low = Math.min(low, node.foot);
+      return low;
+    };
+    /** The least the edge stands out between two places along the face. */
+    const least = (from: number, to: number): number => {
+      let z = Math.min(rimAt(Math.max(0, from)).z, rimAt(Math.min(w, to)).z);
+      for (const rim of rims) for (const node of rim.nodes) if (node.x > from && node.x < to) z = Math.min(z, node.z);
+      return z;
+    };
+    /** The share of its tone a place keeps in the edge's shade: at so far along and so high, standing out so far. */
+    const shaded = (x: number, y: number, z: number): number => {
+      const rim = rimAt(x);
+      const over = rim.z - z;
+      if (over <= 0 || y >= rim.foot) return 1;
+      const deep = 1 - (1 - k.rim.under) * Math.min(1, over / k.rim.over[1]);
+      const t = (rim.foot - y) / (over * k.rim.shade);
+      return t <= 1 ? deep : t >= 2 ? 1 : deep + (1 - deep) * (t - 1);
+    };
+    // The course: each stone a lump over the mortar. Its shoulder climbs from the joint in two steps, its face is
+    // uneven and leans its own way, and it is mottled in two or three tones of its own. Every normal is the mesh's
+    // own: the mean of the faces that meet at a point, so a shoulder looks where it turns.
+    const course = layKerbStones(w, k.bed, under, seed, k.stones);
+    // Some lie nearly flush with the mortar: so many as the share says, those whose draws are the least.
+    const draws = course.map((st) => hash01(seed * 977 + st.id, 6, 7));
+    const flush = draws.map((d, i) => draws.filter((o, j) => o < d || (o === d && j < i)).length < Math.round(course.length * k.flush.share));
+    for (const stone of course) {
+      const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
+      const light = k.light[0] + (k.light[1] - k.light[0]) * r(3);
+      const toned = (pick: number, to: number): number[] => {
+        const tone = c.tones[Math.floor(pick * c.tones.length)]!;
+        const share = to / (0.2126 * tone[0] + 0.7152 * tone[1] + 0.0722 * tone[2]);
+        return [tone[0] * share, tone[1] * share, tone[2] * share];
+      };
+      const tint = toned(r(2), light);
+      const dark = toned(r(2), light * (1 - k.mottle));
+      const pale = toned(r(12), light * (1 + k.mottle));
+      const three = r(13) >= k.twoTones;
+      // No stone stands out past the edge over it.
+      const xs = stone.outline.map((q) => q[0]);
+      const proud = flush[stone.id] ? k.flush.relief : k.relief;
+      const tall = Math.min(proud[0] + (proud[1] - proud[0]) * r(1), (least(Math.min(...xs), Math.max(...xs)) - off) / (1 + k.lump + k.tilt * 0.5));
+      // A stone that hardly stands out has hardly a shade where it meets the mortar.
+      const foot = 1 - (1 - k.foot) * Math.min(1, tall / k.relief[0]);
+      const tx = k.tilt * (r(4) - 0.5) * (tall / (stone.long / 2));
+      const ty = k.tilt * (r(5) - 0.5) * (tall / (stone.high / 2));
+      const N = stone.outline.length;
+      const cx = stone.outline.reduce((sum, q) => sum + q[0], 0) / N;
+      const cy = stone.outline.reduce((sum, q) => sum + q[1], 0) / N;
+      const reach = Math.sqrt(stone.long * stone.high);
+      /** A soft patchwork over the face, 0 to 1, the same at the same place every time. */
+      const patch = (x: number, y: number, of: number): number => {
+        const [gx, gy] = [x / k.patch[0], y / k.patch[1]];
+        const [ix, iy] = [Math.floor(gx), Math.floor(gy)];
+        const [fx, fy] = [gx - ix, gy - iy];
+        const [sx, sy] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
+        const at = (i: number, j: number): number => hash01(seed * 977 + stone.id, (ix + i) * 131 + (iy + j) * 17 + 1000 * of, 11);
+        return (at(0, 0) * (1 - sx) + at(1, 0) * sx) * (1 - sy) + (at(0, 1) * (1 - sx) + at(1, 1) * sx) * sy;
+      };
+      const step = (lo: number, hi: number, x: number): number => {
+        const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+        return t * t * (3 - 2 * t);
+      };
+      const mottled = (x: number, y: number): number[] => {
+        const m = patch(x, y, 1);
+        const toDark = 1 - step(three ? 0.38 : 0.45, three ? 0.46 : 0.55, m);
+        const toPale = three ? step(0.54, 0.62, m) : 0;
+        return [0, 1, 2].map((i) => tint[i]! + (dark[i]! - tint[i]!) * toDark + (pale[i]! - tint[i]!) * toPale);
+      };
+      // Rings from the outline in: at the joint, two steps of the shoulder, the face half way in, and the middle.
+      const rings: [number, number, number][] = [[0, 0, foot], [k.edge[0], 0.6, (1 + foot) / 2], [k.edge[1], 0.92, 1], [-1, 1, 1]];
+      type Vert = { at: [number, number, number]; nm: [number, number, number]; cl: number[] };
+      const verts: Vert[] = [];
+      const vert = (x: number, y: number, up: number, shade: number, face: boolean): number => {
+        // A stone's face stands clear of the mortar and of the edge's shade drawn on it, however flush it lies.
+        const z = Math.max(up > 0.9 ? KERB_SHADE + 0.0005 : 0, up * Math.max(0.3 * tall, tall * (face ? 1 + k.lump * (2 * patch(x, y, 2) - 1) : 1) + (up > 0.9 ? tx * (x - cx) + ty * (y - cy) : 0)));
+        const keep = shade * shaded(x, y, off + z);
+        verts.push({ at: [x, y, off + z], nm: [0, 0, 0], cl: mottled(x, y).map((v) => v * keep) });
+        return verts.length - 1;
+      };
+      const ring = rings.map(([inward, up, shade]) => stone.outline.map((q) => {
+        const [dx, dy] = [q[0] - cx, q[1] - cy];
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        const keep = inward < 0 ? 0.5 : Math.max(0.5, 1 - inward / Math.max(l, 0.3 * reach));
+        return vert(cx + dx * keep, cy + dy * keep, up, shade, inward < 0);
+      }));
+      const middle = vert(cx, cy, 1, 1, true);
+      const tris: [number, number, number][] = [];
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N;
+        for (let level = 0; level + 1 < rings.length; level++) {
+          tris.push([ring[level]![i]!, ring[level]![j]!, ring[level + 1]![j]!], [ring[level]![i]!, ring[level + 1]![j]!, ring[level + 1]![i]!]);
+        }
+        tris.push([ring[rings.length - 1]![i]!, ring[rings.length - 1]![j]!, middle]);
+      }
+      const cross = (t: readonly [number, number, number]): [number, number, number] => {
+        const [a, b, d] = [verts[t[0]]!.at, verts[t[1]]!.at, verts[t[2]]!.at];
+        const [e1, e2] = [[b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]];
+        return [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
+      };
+      for (const t of tris) {
+        const nm = cross(t);
+        // Every face of a lump looks out of the wall: one found wound the other way is turned over.
+        if (nm[2] < 0) { [t[1], t[2]] = [t[2], t[1]]; nm[0] = -nm[0]; nm[1] = -nm[1]; nm[2] = -nm[2]; }
+        for (const i of t) { const v = verts[i]!; v.nm[0] += nm[0]; v.nm[1] += nm[1]; v.nm[2] += nm[2]; }
+      }
+      for (const t of tris) for (const i of t) {
+        const v = verts[i]!;
+        stoneAt.push(...place(...v.at));
+        stoneNormal.push(...lean(...v.nm));
+        stoneColour.push(...v.cl);
+      }
+    }
+    // The edge's own pieces.
+    const tri = (a: P, b: P, cc: P, nm: P, tone: readonly number[]): void => {
+      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const e2 = [cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]];
+      const facing = (e1[1]! * e2[2]! - e1[2]! * e2[1]!) * nm[0] + (e1[2]! * e2[0]! - e1[0]! * e2[2]!) * nm[1] + (e1[0]! * e2[1]! - e1[1]! * e2[0]!) * nm[2];
+      for (const q of facing >= 0 ? [a, b, cc] : [a, cc, b]) {
+        stoneAt.push(...place(...q));
+        stoneNormal.push(...lean(...nm));
+        stoneColour.push(...tone);
+      }
+    };
+    for (const { e, r, steps, nodes } of rims) {
+      const node = (j: number): Node => nodes[j]!;
+      // Its top is a shoulder, not a flag's top: from the flag's own edge it falls outward, and its normal says so.
+      const inner = -0.002;
+      const head = (z: number): number => h + e.rise - k.rim.fall * (z - inner);
+      const tone = (share: number): number[] => [e.tint[0]! * share, e.tint[1]! * share, e.tint[2]! * share];
+      for (let j = 0; j < steps; j++) {
+        const a = node(j);
+        const b = node(j + 1);
+        const run = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z)) || 1;
+        const face = tone(e.face * (0.9 + 0.2 * r(100 + j)));
+        // Its face ends under its upper corner, which is worn off: a strip from the face up and in to the top,
+        // that looks where it lies, up and out, and so takes the light from above that an upright face does not.
+        const [fa, fb]: [P, P] = [[a.x, head(a.z) - a.worn, a.z], [b.x, head(b.z) - b.worn, b.z]];
+        const [ta, tb]: [P, P] = [[a.x, head(a.z - a.worn), a.z - a.worn], [b.x, head(b.z - b.worn), b.z - b.worn]];
+        quad([a.x, a.foot, a.z], [b.x, b.foot, b.z], fb, fa, [-(b.z - a.z) / run, 0, (b.x - a.x) / run], [face, face, face, face]);
+        const [d1, d2] = [[tb[0] - fa[0], tb[1] - fa[1], tb[2] - fa[2]], [ta[0] - fb[0], ta[1] - fb[1], ta[2] - fb[2]]];
+        const turn: [number, number, number] = [d1[1]! * d2[2]! - d1[2]! * d2[1]!, d1[2]! * d2[0]! - d1[0]! * d2[2]!, d1[0]! * d2[1]! - d1[1]! * d2[0]!];
+        const out = turn[2] < 0 ? -1 : 1;
+        quad(fa, fb, tb, ta, [turn[0] * out, turn[1] * out, turn[2] * out], [face, face, face, face]);
+        quad([a.x, head(inner), inner], [b.x, head(inner), inner], tb, ta, [0, 1, k.rim.fall], [e.tint, e.tint, e.tint, e.tint]);
+        const under = tone(k.rim.under);
+        quad([a.x, a.foot, 0], [b.x, b.foot, 0], [b.x, b.foot, b.z], [a.x, a.foot, a.z], [0, -1, 0], [under, under, under, under]);
+        // The shade it throws on the mortar under it.
+        // The further an edge stands out the darker and the longer its shade; a narrow edge throws next to none.
+        const dim = (z: number): number[] => {
+          const keep = 1 - (1 - k.rim.under) * Math.min(1, z / k.rim.over[1]);
+          return [mortar[0] * keep, mortar[1] * keep, mortar[2] * keep];
+        };
+        const [da, db] = [dim(a.z), dim(b.z)];
+        const [sa, sb] = [a.foot - a.z * k.rim.shade, b.foot - b.z * k.rim.shade];
+        const lies = off + KERB_SHADE;
+        quad([a.x, sa, lies], [b.x, sb, lies], [b.x, b.foot, lies], [a.x, a.foot, lies], [0, 0, 1], [da, db, db, da]);
+        quad([a.x, 2 * sa - a.foot, lies], [b.x, 2 * sb - b.foot, lies], [b.x, sb, lies], [a.x, sa, lies], [0, 0, 1], [mortar, mortar, db, da]);
+      }
+      // Its two ends look along the face, each its own way, and are cut to the worn corner.
+      const side = tone(k.rim.side);
+      for (const [at, way] of [[node(0), -1], [node(steps), 1]] as const) {
+        quad([at.x, at.foot, 0], [at.x, at.foot, at.z], [at.x, head(at.z) - at.worn, at.z], [at.x, head(0), 0], [way, 0, 0], [side, side, side, side]);
+        tri([at.x, head(at.z) - at.worn, at.z], [at.x, head(at.z - at.worn), at.z - at.worn], [at.x, head(0), 0], [way, 0, 0], side);
+      }
+    }
+  };
+
   // The shell on the plan's own pieces, by the same names. The floor, the ceiling and the side walls go on past the
   // open front by the room's own measure (beyondFront, no less than the shell's reach of row 50, and closed by a
   // front wall behind every lens), and the floor, the ceiling and the back wall go on under the left wall's line by
@@ -1317,6 +1935,98 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   }
   span(piece('front wall'), 'plaster', [-SHELL_REACH.left, 0, depth + far], [width, height, depth + far + t]);
+
+  // The far wall's dressing, for the tree's mirror balls: a cased doorway with a closed door, a skirting board, two
+  // framed pictures and a window of the room's own window's make, all one mesh in its own colours on the wall's
+  // face. No lens of the film or of the first view sees it. Every box is given by where it lies along the wall,
+  // how high, and how far it stands into the room; the face against the wall is left out.
+  {
+    const w = set.farWall;
+    const face = depth + far;
+    const at: number[] = [];
+    const normal: number[] = [];
+    const colour: number[] = [];
+    /** A corner on the wall: so far along, so high, so far into the room. */
+    const quad = (corners: readonly (readonly [number, number, number])[], n: readonly number[], tones: readonly Rgb[]): void => {
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        const c = corners[i]!;
+        at.push(...fromTrunk(plan, [c[0], c[1], face - c[2]]));
+        normal.push(n[0]!, n[1]!, n[2]!);
+        colour.push(...tones[i]!);
+      }
+    };
+    const block = (x0: number, x1: number, y0: number, y1: number, out: number, tone: Rgb): void => {
+      const four = [tone, tone, tone, tone];
+      quad([[x1, y0, out], [x0, y0, out], [x0, y1, out], [x1, y1, out]], [0, 0, -1], four);
+      quad([[x0, y0, out], [x0, y0, 0], [x0, y1, 0], [x0, y1, out]], [-1, 0, 0], four);
+      quad([[x1, y0, 0], [x1, y0, out], [x1, y1, out], [x1, y1, 0]], [1, 0, 0], four);
+      quad([[x1, y1, out], [x0, y1, out], [x0, y1, 0], [x1, y1, 0]], [0, 1, 0], four);
+      quad([[x1, y0, 0], [x0, y0, 0], [x0, y0, out], [x1, y0, out]], [0, -1, 0], four);
+    };
+    const paint = set.surfaces.darkPaint;
+    const d = w.door;
+    const d0 = d.at - d.wide / 2;
+    const d1 = d.at + d.wide / 2;
+    // The skirting, broken at the doorway.
+    block(0, d0 - d.casing, 0, w.skirting, 0.02, paint);
+    block(d1 + d.casing, width, 0, w.skirting, 0.02, paint);
+    // The casing, the door a little way back in it, its panels and its knob.
+    block(d0 - d.casing, d0, 0, d.high + d.casing, 0.035, paint);
+    block(d1, d1 + d.casing, 0, d.high + d.casing, 0.035, paint);
+    block(d0, d1, d.high, d.high + d.casing, 0.035, paint);
+    block(d0, d1, 0, d.high, 0.015, set.surfaces.timber);
+    const stile = d.stile;
+    const [across, up] = d.panels;
+    const pw = (d.wide - stile * (across + 1)) / across;
+    const ph = (d.high - stile * (up + 1) - 0.1) / up;
+    for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) {
+      const x = d0 + stile + i * (pw + stile);
+      const y = 0.1 + stile + j * (ph + stile);
+      block(x, x + pw, y, y + ph, 0.024, set.surfaces.timber.map((c) => c * d.sunk) as unknown as Rgb);
+    }
+    block(d1 - 0.09, d1 - 0.045, 0.98, 1.025, 0.07, d.knob);
+    // The pictures: a frame, a pale mount, and the picture in two tones.
+    for (const p of w.pictures) {
+      const [x0, x1, y0, y1] = [p.at[0] - p.size[0] / 2, p.at[0] + p.size[0] / 2, p.at[1] - p.size[1] / 2, p.at[1] + p.size[1] / 2];
+      block(x0, x1, y0, y1, 0.03, w.frame);
+      block(x0 + 0.04, x1 - 0.04, y0 + 0.04, y1 - 0.04, 0.034, w.mount);
+      const [a0, a1, b0, b1] = [x0 + 0.1, x1 - 0.1, y0 + 0.1, y1 - 0.1];
+      quad([[a1, b0, 0.038], [a0, b0, 0.038], [a0, b1, 0.038], [a1, b1, 0.038]], [0, 0, -1], [p.lower, p.lower, p.upper, p.upper]);
+    }
+    // The window, of the room's own window's make: the frame, the sill, the bars of two sashes with the meeting
+    // rail between them, and the pane. The pane's corners carry the night's colours with 2 added, which the
+    // surface reads as "not lit, at the window's own level": the snow on the ground at its foot, the far trees
+    // (the tone the night's own sheet gives them) and the sky over them.
+    const o = plan.openings[0];
+    if (o) {
+      const wide = o.to - o.from;
+      const high = o.head - o.sill;
+      const [x0, x1] = [w.window - wide / 2, w.window + wide / 2];
+      const rim = 0.05;
+      const bar = 0.022;
+      block(x0, x0 + rim, o.sill, o.head, 0.05, paint);
+      block(x1 - rim, x1, o.sill, o.head, 0.05, paint);
+      block(x0 + rim, x1 - rim, o.head - rim, o.head, 0.05, paint);
+      block(x0 - 0.03, x1 + 0.03, o.sill - 0.04, o.sill + rim, w.proud, paint);
+      const { across: cols, rows, rail } = set.panes;
+      for (let i = 1; i < cols; i++) block(x0 + (wide * i) / cols - bar / 2, x0 + (wide * i) / cols + bar / 2, o.sill + rim, o.head - rim, 0.03, paint);
+      for (let i = 1; i < rows; i++) {
+        const half = i * 2 === rows ? rail / 2 : bar / 2;
+        block(x0 + rim, x1 - rim, o.sill + (high * i) / rows - half, o.sill + (high * i) / rows + half, i * 2 === rows ? 0.04 : 0.032, paint);
+      }
+      const night = (c: Rgb): Rgb => [c[0] + 2, c[1] + 2, c[2] + 2];
+      const sky = (k: number): Rgb => night([0, 1, 2].map((i) => set.outside.skyLow[i]! + (set.outside.skyHigh[i]! - set.outside.skyLow[i]!) * k) as unknown as Rgb);
+      const trees = night([0.012, 0.022, 0.055]);
+      const [p0, p1, q0, q1] = [x0 + rim, x1 - rim, o.sill + rim, o.head - rim];
+      const snow = night(set.outside.ground.map((c) => c * w.sky.snowTone) as unknown as Rgb);
+      const drift = q0 + (q1 - q0) * w.sky.snow;
+      const line = q0 + (q1 - q0) * w.sky.trees;
+      quad([[p1, q0, 0.005], [p0, q0, 0.005], [p0, drift, 0.005], [p1, drift, 0.005]], [0, 0, -1], [snow, snow, snow, snow]);
+      quad([[p1, drift, 0.005], [p0, drift, 0.005], [p0, line, 0.005], [p1, line, 0.005]], [0, 0, -1], [trees, trees, trees, trees]);
+      quad([[p1, line, 0.005], [p0, line, 0.005], [p0, q1, 0.005], [p1, q1, 0.005]], [0, 0, -1], [sky(w.sky.foot), sky(w.sky.foot), sky(w.sky.head), sky(w.sky.head)]);
+    }
+    mesh(piece('far wall dressing'), 'far wall dressing', 'joinery', at, normal, colour);
+  }
 
   // The window: the night outside on a sheet a little way out, the frame and its bars, the falling snow.
   let snow: THREE.Mesh | null = null;
@@ -1683,9 +2393,59 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // The raised hearth stone: flags on its top, one course of stones round its front and its ends.
       span(g, 'joint', lo, hi);
       layStones([lo[0]!, hi[1]!, hi[2]!], [1, 0, 0], [0, 0, -1], [0, 1, 0], hi[0]! - lo[0]!, hi[2]! - lo[2]!, 21, true);
-      layStones([lo[0]!, 0, hi[2]!], [1, 0, 0], [0, 1, 0], [0, 0, 1], hi[0]! - lo[0]!, hi[1]!, 22);
-      layStones([lo[0]!, 0, lo[2]!], [0, 0, 1], [0, 1, 0], [-1, 0, 0], hi[2]! - lo[2]!, hi[1]!, 23);
-      layStones([hi[0]!, 0, hi[2]!], [0, 0, -1], [0, 1, 0], [1, 0, 0], hi[2]! - lo[2]!, hi[1]!, 24);
+      // The front and the two ends: the top's flags that lie along each give it its edge. A flag at a corner
+      // stands out alike on both faces, and its edge on each reaches round to the other's.
+      const c = set.stone;
+      const [long, deep] = [hi[0]! - lo[0]!, hi[2]! - lo[2]!];
+      const flags = layFieldstone(long, deep, 21, c.flat);
+      const near = c.flat.joint / 2 + 0.0005;
+      const look = (id: number): { tint: number[]; rise: number } => {
+        const r = (i: number): number => hash01(21 * 977 + id, i, 7);
+        const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
+        const shade = (c.flag.light[0] + (c.flag.light[1] - c.flag.light[0]) * r(3)) / (0.2126 * tone[0] + 0.7152 * tone[1] + 0.0722 * tone[2]);
+        return { tint: [tone[0] * shade, tone[1] * shade, tone[2] * shade], rise: c.flag.rise[0] + (c.flag.rise[1] - c.flag.rise[0]) * r(1) };
+      };
+      // How a flag's edge stands: how far out, how thick, and the share of the flag's tone its face keeps. The
+      // flags along one face cover the whole of each rule among themselves, each in a part of its own, so no two
+      // edges of a face are alike; a flag at a corner keeps on the end what it has on the front.
+      const rim = c.slabFace.rim;
+      const stands = new Map<number, { over: number; thick: number; face: number }>();
+      const parts = (ids: number[], salt: number): number[] => {
+        const draw = ids.map((id) => hash01(21 * 977 + id, salt, 7));
+        return draw.map((d, i) => (draw.filter((o, j) => o < d || (o === d && j < i)).length + d) / draw.length);
+      };
+      const within = (range: readonly [number, number], t: number): number => range[0] + (range[1] - range[0]) * t;
+      /** The flags along one edge of the top: how far a point lies from the edge, and how far along the face. */
+      const along = (from: (p: readonly [number, number]) => number, at: (p: readonly [number, number]) => number, length: number, corner: [boolean, boolean]): FlagEdge[] => {
+        const list: FlagEdge[] = [];
+        for (const f of flags) {
+          const on = f.outline.filter((p) => from(p) < near).map(at);
+          if (on.length >= 2) list.push({ from: Math.min(...on), to: Math.max(...on), id: f.id, ...look(f.id), over: 0, thick: 0, face: 1 });
+        }
+        list.sort((p, q) => p.from - q.from);
+        const fresh = list.map((e) => e.id).filter((id) => !stands.has(id));
+        const [overs, thicks, faces] = [parts(fresh, rim.draws[0]), parts(fresh, rim.draws[1]), parts(fresh, rim.draws[2])];
+        fresh.forEach((id, i) => stands.set(id, { over: within(rim.over, overs[i]!), thick: within(rim.thick, thicks[i]!), face: within(rim.face, faces[i]!) }));
+        for (const e of list) Object.assign(e, stands.get(e.id)!);
+        // Two neighbours meet at the joint between them; the first and the last reach the face's ends, and past a corner.
+        for (let i = 0; i + 1 < list.length; i++) {
+          const mid = (list[i]!.to + list[i + 1]!.from) / 2;
+          list[i]!.to = mid;
+          list[i + 1]!.from = mid;
+        }
+        if (list.length) {
+          list[0]!.from = corner[0] ? -list[0]!.over : 0;
+          list[list.length - 1]!.to = length + (corner[1] ? list[list.length - 1]!.over : 0);
+        }
+        return list;
+      };
+      // The front first: its flags share the rules among themselves, and the ends take the corner flags as they stand.
+      const front = along((p) => p[1], (p) => p[0], long, [true, true]);
+      kerbRun.from = stoneAt.length / 3;
+      layKerb([lo[0]!, 0, hi[2]!], [1, 0, 0], [0, 1, 0], [0, 0, 1], long, hi[1]!, 22, front);
+      layKerb([lo[0]!, 0, lo[2]!], [0, 0, 1], [0, 1, 0], [-1, 0, 0], deep, hi[1]!, 23, along((p) => p[0], (p) => deep - p[1], deep, [false, true]));
+      layKerb([hi[0]!, 0, hi[2]!], [0, 0, -1], [0, 1, 0], [1, 0, 0], deep, hi[1]!, 24, along((p) => long - p[0], (p) => p[1], deep, [true, false]));
+      kerbRun.to = stoneAt.length / 3;
     } else {
       const kind: Kind = b.name === 'mantel' ? 'timber' : b.name === 'rug' ? 'rug' : 'darkPaint';
       if (b.name === 'mantel') {
@@ -1794,7 +2554,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   }
   flush();
   const hearthPiece = group.getObjectByName('hearth (stand-in)');
-  if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour);
+  if (hearthPiece && stoneAt.length) mesh(hearthPiece, 'fieldstones', 'fieldstone', stoneAt, stoneNormal, stoneColour, stoneMap).userData = { kerb: kerbRun };
   shared.uFlags.value.z = stoneRise.flat + 0.005;
   shared.uFlags.value.w = stoneRise.wall + 0.005;
 
@@ -1858,7 +2618,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       return piecesOf(group, name);
     },
     ready() {
-      return lightReady;
+      // The wait for the materials is the newest one: a change of level while this waits is waited for too.
+      const settled = (): Promise<void> => {
+        const seen = mapsWait;
+        return seen.then(() => (seen === mapsWait ? undefined : settled()));
+      };
+      return Promise.all([lightReady, settled()]).then(([word]) => word);
+    },
+    setQuality(level) {
+      quality = level;
+      if (mapsBegun && !gone) mapsWait = askAll();
     },
     setTime(seconds) {
       time.value = seconds;
@@ -1890,6 +2659,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     dispose() {
       gone = true;
       lightGone();
+      mapsGone();
       takeFromPage(group);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();

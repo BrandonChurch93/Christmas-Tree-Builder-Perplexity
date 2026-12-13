@@ -287,42 +287,63 @@ describe('the loop of the card through the frame interface', () => {
 });
 
 describe('the look switch through the frame interface', () => {
+  it('says the ornaments are on while the real ornaments are drawn, and off again after', () => {
+    const { api } = open();
+    // Off: Node has no address, so nothing is asked for.
+    expect(realOrnamentsOn()).toBe(false);
+    expect((api.info().lookSwitch as Record<string, unknown>).ornaments).toBe(false);
+    try {
+      setOrnamentLook(true);
+      expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: true, shade: null });
+      // Every part a comma list names is said to be on, which is what the determinism check asks of the page.
+      setLook('fraser', true);
+      setRoomLook(true);
+      const said = api.info().lookSwitch as unknown as Record<string, unknown>;
+      expect('fraser,room,ornaments'.split(',').every((part) => said[part] === true)).toBe(true);
+    } finally {
+      setOrnamentLook(null);
+      setLook('fraser', false);
+      setRoomLook(null);
+    }
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
+  });
+
   it('says which real parts are on, and keeps a place for the shade digest', () => {
     const { api } = open();
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
     setLook('fraser', true);
     try {
-      expect(api.info().lookSwitch).toEqual({ fraser: true, room: false, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: true, room: false, ornaments: false, shade: null });
     } finally {
       setLook('fraser', false);
     }
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
   });
 
   it('says the room is on while the real room is drawn: off, the room alone, the tree and the room', () => {
     const { api } = open();
     // Off: Node has no address, so nothing is asked for.
     expect(realRoomOn()).toBe(false);
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
     try {
       // The room alone.
       setRoomLook(true);
       expect(realRoomOn()).toBe(true);
-      expect(api.info().lookSwitch).toEqual({ fraser: false, room: true, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: false, room: true, ornaments: false, shade: null });
       // The tree and the room, as ?look=fraser,room asks.
       setLook('fraser', true);
-      expect(api.info().lookSwitch).toEqual({ fraser: true, room: true, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: true, room: true, ornaments: false, shade: null });
       // Every part a comma list names is said to be on, which is what the determinism check asks of the page.
       const said = api.info().lookSwitch as unknown as Record<string, unknown>;
       expect('fraser,room'.split(',').every((part) => said[part] === true)).toBe(true);
       // The tree alone again: the room's word follows the room, not the tree.
       setRoomLook(false);
-      expect(api.info().lookSwitch).toEqual({ fraser: true, room: false, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: true, room: false, ornaments: false, shade: null });
     } finally {
       setLook('fraser', false);
       setRoomLook(null);
     }
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
     // The address decides where nothing is set by hand: the room's own reading of ?look=.
     expect([roomFromAddress('?look=room'), roomFromAddress('?look=fraser,room'), roomFromAddress('?look=all'), roomFromAddress('?look=fraser'), roomFromAddress('')]).toEqual([true, true, true, false, false]);
   });
@@ -353,5 +374,37 @@ describe('the real ornaments through the frame interface', () => {
     expect(open().api.info().ornaments).toBeNull();
     // The address decides where nothing is set by hand: the ornaments' own reading of ?look=.
     expect(['?look=ornaments', '?look=fraser,room,ornaments', '?look=all', '?look=fraser,room', ''].map(ornamentsFromAddress)).toEqual([true, true, true, false, false]);
+  });
+
+  it('tells the scene that a still and a film frame are drawn whole, and that a live frame is not', async () => {
+    const { api, scene, renderer } = open();
+    // What happens, in order: the scene is told (on, off) and the renderer draws.
+    const events: string[] = [];
+    const tell = scene.setWhole!.bind(scene);
+    scene.setWhole = (on: boolean) => { events.push(on ? 'on' : 'off'); tell(on); };
+    const draw = renderer.render.bind(renderer);
+    let fail = false;
+    renderer.render = (src: FrameSource, req: FrameRequest) => {
+      events.push('draw');
+      if (fail) throw new Error('the drawing failed');
+      return draw(src, req);
+    };
+    // A still: told before its one draw and told off after it.
+    await api.still({ tier: 'preview' });
+    expect(events).toEqual(['on', 'draw', 'off']);
+    // A film frame the same.
+    events.length = 0;
+    await api.frame(0, 'preview');
+    expect(events).toEqual(['on', 'draw', 'off']);
+    // A live frame is one draw and the scene is told nothing: a part that spreads its work does one frame's share.
+    events.length = 0;
+    const live = await api.live({ time: 1 });
+    expect(events).toEqual(['draw']);
+    expect(live.samples).toBe(1);
+    // A drawing that fails still leaves the scene told off.
+    events.length = 0;
+    fail = true;
+    await expect(api.still({ tier: 'preview' })).rejects.toThrow('the drawing failed');
+    expect(events).toEqual(['on', 'draw', 'off']);
   });
 });
