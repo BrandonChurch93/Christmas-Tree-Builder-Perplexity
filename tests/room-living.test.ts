@@ -6,7 +6,7 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
-import { buildLivingRoom, type RoomLight, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt } from '../src/world/rooms/living';
+import { buildLivingRoom, type RoomLight, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -1041,7 +1041,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
     const at = roomSettings.living.baked.besidePlaces;
-    expect(at).toEqual({ ceiling: 0.75, stone: 0, cloth: 0.85 });
+    expect(at).toEqual({ ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 });
     const shares = [at.ceiling, at.stone, at.cloth];
     // Lamps out: every place keeps the whole, so a room with the lamps out does not move by these.
     expect(treeBesideLampsAt(0)).toEqual([1, 1, 1]);
@@ -1065,7 +1065,25 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect((u.uPlaceKeeps.value as THREE.Vector3).toArray()).toEqual([1, 1, 1]);
     room.setLamps(1);
     (u.uPlaceKeeps.value as THREE.Vector3).toArray().forEach((v, i) => expect(v).toBeCloseTo(shares[i], 12));
-    // The slab of the hearth keeps the tree's light.
+    // The slab of the hearth keeps the tree's light: its top the room's share, its front and its ends a share of
+    // their own beside lamps, a named departure above 1, 1 with the lamps out and straight between.
+    expect(treeBesideLampsOnSlabFace(0)).toBe(1);
+    expect(treeBesideLampsOnSlabFace(-1)).toBe(1);
+    expect(treeBesideLampsOnSlabFace(pow(0.62, 1.4))).toBeCloseTo(at.slabFace, 12);
+    expect(treeBesideLampsOnSlabFace(1)).toBeCloseTo(at.slabFace, 12);
+    for (const lamps of [0.05, 0.2, 0.35, 0.5]) {
+      const v = treeBesideLampsOnSlabFace(lamps);
+      expect(v).toBeCloseTo(1 + (at.slabFace - 1) * lampsOn(lamps), 12);
+      expect(v).toBeGreaterThanOrEqual(1);
+      expect(v).toBeLessThanOrEqual(at.slabFace);
+    }
+    // Beside the room's own share the face keeps no more of the tree than a room with the lamps out has.
+    expect(at.slabFace * roomSettings.living.baked.beside.tree).toBeLessThanOrEqual(1);
+    room.setLamps(0);
+    expect(u.uSlabKeeps!.value).toBe(1);
+    room.setLamps(1);
+    expect(u.uSlabKeeps!.value as number).toBeCloseTo(at.slabFace, 12);
+    expect(livingText).toContain('if (slabFace) tT *= uSlabKeeps;');
     // The stone's share weighs the tree's baked light only. Its gleam is drawn by rule and takes the one share.
     expect(livingText).toContain('if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }');
     room.dispose();

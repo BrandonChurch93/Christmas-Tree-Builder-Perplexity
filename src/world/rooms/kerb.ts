@@ -1,13 +1,20 @@
-// The stones in the hearth stone's front and its two ends: one course of lumps in pale mortar. Each stone has its
-// own length and height, uneven feet and an uneven top, corners worn round each by its own measure, and the joints
-// between them are of many widths and do not all stand upright. Laid by number alone, the same every time.
+// The stones in the hearth stone's front and its two ends: one course of lumps in mortar. Each stone has its own
+// length and height, uneven feet and an uneven top, corners worn round each by its own measure, and the joints
+// between them are of many widths and do not all stand upright. Here and there a small stone lies between two
+// large ones, so the course is not a row at one spacing. Laid by number alone, the same every time.
 import { hash01 } from '../../core/random';
 
 export interface KerbRule {
-  /** A stone's length along the face, least and most, before the course is fitted to the face's length. */
+  /** A large stone's length along the face, least and most, before the course is fitted to the face's length. */
   long: [number, number];
-  /** A stone's height, least and most. */
+  /** A small stone's length, least and most, kept as drawn, and the share of the stones that are small. A small
+   * one lies only between two large ones: never at an end of the face and never beside another small one. */
+  small: [number, number];
+  smallShare: number;
+  /** A stone's height, least and most, and the widest the mortar may be between a stone and the lowest thing over
+   * it: a stone under a thin edge is drawn up until no more than this lies between. */
   high: [number, number];
+  over: number;
   /** One stone of a long face fills the course up to the edge over it; no stone stands higher than this. */
   fills: number;
   /** A face shorter than this has no stone that fills the course. */
@@ -31,14 +38,19 @@ export interface KerbStone {
   id: number;
   /** Its outline, counter-clockwise: metres along the face and up from the face's foot. */
   outline: [number, number][];
-  /** Its length and its height as laid, and whether it is the one that fills the course. */
+  /** Its length and its height as laid, whether it is the one that fills the course, and whether it is a small
+   * one between two large ones. */
   long: number;
   high: number;
   fills: boolean;
+  small: boolean;
   /** The joint on its far side: how wide, and how far its head stands aside of its foot. */
   joint: number;
   lean: number;
 }
+
+/** How many steps a worn corner's round is drawn in. */
+const ARC = 3;
 
 /**
  * One course along a face w long. bed: the mortar under the stones and, at the least, over them. under(from, to):
@@ -46,8 +58,16 @@ export interface KerbStone {
  */
 export function layKerbStones(w: number, bed: readonly [number, number], under: (from: number, to: number) => number, seed: number, rule: KerbRule): KerbStone[] {
   const mean = (p: readonly [number, number]): number => (p[0] + p[1]) / 2;
-  const count = Math.max(1, Math.round(w / (mean(rule.long) + mean(rule.joint))));
+  const count = Math.max(1, Math.round(w / ((1 - rule.smallShare) * mean(rule.long) + rule.smallShare * mean(rule.small) + mean(rule.joint))));
   const r = (stone: number, i: number): number => hash01(seed * 1291 + stone, i, 13);
+  // The small ones: so many as the share says and the face has room for between large ones, each at a place of its
+  // own inside the course, taken in the order of their draws.
+  const smalls = Math.min(Math.round(count * rule.smallShare), Math.floor((count - 1) / 2));
+  const small: boolean[] = Array.from({ length: count }, () => false);
+  const order = Array.from({ length: Math.max(0, count - 2) }, (_, i) => i + 1).sort((a, b) => r(a, 60) - r(b, 60) || a - b);
+  for (const i of order) {
+    if (small.filter(Boolean).length < smalls && !small[i - 1] && !small[i + 1]) small[i] = true;
+  }
   /** n numbers from 0 to 1 that cover the whole of it: one in each nth part, in an order of their own. */
   const spread = (n: number, salt: number): number[] => {
     const draw = Array.from({ length: n }, (_, i) => r(i, salt));
@@ -64,25 +84,31 @@ export function layKerbStones(w: number, bed: readonly [number, number], under: 
     joints.push(end ? mean(rule.joint) / 2 : rule.joint[0] + (rule.joint[1] - rule.joint[0]) * wide[i - 1]!);
     leans.push(end || which[i - 1]! < rule.upright ? 0 : rule.slant * (2 * tilted[i - 1]! - 1));
   }
-  const [longs, highs] = [spread(count, 56), spread(count, 58)];
+  // The lengths: the large ones cover the whole of their rule among themselves and so do the small ones; the large
+  // ones alone are fitted to the face's length.
+  const large = count - small.filter(Boolean).length;
+  const [longs, shorts, highs] = [spread(large, 56), spread(count - large, 62), spread(count, 58)];
   const raw: number[] = [];
-  for (let i = 0; i < count; i++) raw.push(rule.long[0] + (rule.long[1] - rule.long[0]) * longs[i]!);
-  const fit = (w - joints.reduce((a, b) => a + b, 0)) / raw.reduce((a, b) => a + b, 0);
-  // Where each stone lies, and the room over it. The one that fills the course is the one with the most room.
+  for (let i = 0, l = 0, m = 0; i < count; i++) {
+    raw.push(small[i] ? rule.small[0] + (rule.small[1] - rule.small[0]) * shorts[m++]! : rule.long[0] + (rule.long[1] - rule.long[0]) * longs[l++]!);
+  }
+  const kept = raw.reduce((sum, v, i) => sum + (small[i] ? v : 0), 0);
+  const fit = (w - joints.reduce((a, b) => a + b, 0) - kept) / (raw.reduce((a, b) => a + b, 0) - kept);
+  // Where each stone lies, and the room over it. The one that fills the course is the large one with the most room.
   const spans: [number, number, number][] = [];
   for (let i = 0, x = 0; i < count; i++) {
     const from = x + joints[i]! * (i === 0 ? 1 : 0.5);
-    const to = from + raw[i]! * fit;
+    const to = from + raw[i]! * (small[i] ? 1 : fit);
     x = to + joints[i + 1]! * (i + 1 === count ? 1 : 0.5);
     spans.push([from, to, under(from - rule.slant, to + rule.slant)]);
   }
-  const filler = w >= rule.fillsFrom ? spans.reduce((best, sp, i) => (sp[2] > spans[best]![2] ? i : best), 0) : -1;
+  const filler = w >= rule.fillsFrom ? spans.reduce((best, sp, i) => (!small[i] && (best < 0 || sp[2] > spans[best]![2]) ? i : best), -1) : -1;
   const list: KerbStone[] = [];
   const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
   for (let i = 0; i < count; i++) {
     const [from, to, room] = spans[i]!;
     const fills = i === filler;
-    const high = fills ? Math.min(rule.fills, room - bed[0]) : Math.min(rule.high[0] + (rule.high[1] - rule.high[0]) * highs[i]!, room - bed[0] - bed[1]);
+    const high = fills ? Math.min(rule.fills, room - bed[0]) : Math.min(Math.max(rule.high[0] + (rule.high[1] - rule.high[0]) * highs[i]!, room - bed[0] - rule.over), rule.high[1], room - bed[0] - bed[1]);
     const top = bed[0] + high;
     // A joint leans about its middle height; the stone's two sides follow the joints beside it.
     const side = (at: number, lean: number, y: number): number => at + lean * (y / (bed[0] + mean(rule.high)) - 0.5);
@@ -118,8 +144,8 @@ export function layKerbStones(w: number, bed: readonly [number, number], under: 
       const [back, on] = [Math.min(worn, 0.45 * reach(before)) / reach(before), Math.min(worn, 0.45 * reach(after)) / reach(after)];
       const a: [number, number] = [lerp(here[0], before[0], back), lerp(here[1], before[1], back)];
       const b: [number, number] = [lerp(here[0], after[0], on), lerp(here[1], after[1], on)];
-      for (let j = 0; j <= 4; j++) {
-        const t = j / 4;
+      for (let j = 0; j <= ARC; j++) {
+        const t = j / ARC;
         outline.push([(1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * here[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * here[1] + t * t * b[1]]);
       }
       outline.push(...sides[cnr]!);
@@ -134,7 +160,7 @@ export function layKerbStones(w: number, bed: readonly [number, number], under: 
     const points = rough.map((p): [number, number] => [p[0], Math.min(ceiling, low + lift + (p[1] - low) * drawn)]);
     const ys = points.map((p) => p[1]);
     const xs = points.map((p) => p[0]);
-    list.push({ id: i, outline: points, long: Math.max(...xs) - Math.min(...xs), high: Math.max(...ys) - Math.min(...ys), fills, joint: joints[i + 1]!, lean: leans[i + 1]! });
+    list.push({ id: i, outline: points, long: Math.max(...xs) - Math.min(...xs), high: Math.max(...ys) - Math.min(...ys), fills, small: small[i]!, joint: joints[i + 1]!, lean: leans[i + 1]! });
   }
   return list;
 }

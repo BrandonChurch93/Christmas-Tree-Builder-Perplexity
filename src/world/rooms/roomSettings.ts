@@ -211,48 +211,71 @@ export const roomSettings = {
        * corner), 0.18, 0.24, 0.175, 0.20 and 0.18 m long and 0.041 to 0.051 m high (one 0.067), their faces flat and
        * nearly flush with the mortar, 0.005 to 0.024 m of mortar between two and 0.005 to 0.025 m over and under.
        * The mortar is about as light as the flags' edge and three times as light as the stones.
-       * rim: the flags' edge. thick: least and most; over: how far it stands out past the face, least and most, a
-       * flag's own; wander: how far the edge leaves its line along a flag, every step metres; uneven: how much
+       * Measured again for the third trial, in columns at ten places along it: the edge's own face is 0.024 to
+       * 0.044 m high, and the dark shade under it 0.006 to 0.041 m, deepest where the edge stands out most; what
+       * the eye takes for an edge half the face high is the edge and its shade together. The mortar there is
+       * hardly paler than the stones, and blotched.
+       * rim: the flags' edge. thick: least and most; over: how far it stands out past the face, least and most.
+       * The flags along one face share each of the two among themselves, each flag in a part of its own, so no
+       * two edges of a face are alike, and so do they share face, the least and the most of the flag's tone an
+       * edge's front keeps. draws: which of a flag's draws set how far out, how thick and what share; the second
+       * is chosen so that along the front a thin edge lies between two thick ones. worn: how far an edge's upper
+       * corner is worn off, least and most, down its face and in along its top; the strip that is left looks up
+       * and out, as it lies. wander: how far the edge leaves its line along a flag, every step metres; uneven: how much
        * the thickness varies; face, side, under: the share of the flag's tone its front, its ends and its
        * underside keep (under is also the share of its tone the mortar keeps in the shade of the edge that
        * stands out furthest; a lesser edge shades it less); shade: the height of the shade under it as a share of
-       * how far it stands out, and it fades over as much again; fall: how much the edge's own top falls
+       * how far it stands out, and it fades over as much again (0.72 is the lamp's own slant: it stands 2.1 m
+       * over the top and 2.9 m before the face); fall: how much the edge's own top falls
        * outward, metres to the metre (it is a worn shoulder past the flag's flat top, not part of that top); tilt: how
        * far a flag's lower edge falls or climbs from its one end to its other, each way. Two flags' edges meet
        * with no gap: the step from one to the next is the break.
        * bed: the mortar under the stones and, at the least, over them.
        * stones: the course's rule (kerb.ts says each number). The approved lit picture shows 6 stones along its
        * front, 0.175 to 0.24 long where whole, 0.041 to 0.051 high and one of 0.067 that fills the course, with
-       * joints of 0.005 to 0.024 between them, not all upright.
-       * relief: how far a stone's face stands over the mortar. edge: how far in its shoulder's two steps lie.
+       * joints of 0.005 to 0.024 between them, not all upright. Ours are of unlike lengths and heights, with a
+       * small stone here and there between two large ones: 7 along the front, 2 of them small.
+       * relief: how far a stone's face stands over the mortar. flush: the share of a face's stones that lie
+       * nearly flush with it, and how far those stand out. edge: how far in its shoulder's two steps lie.
        * lump: how far the face rises and sinks, as a share of its relief. tilt: how far a face leans its own way,
        * end to end and foot to top, as a share of its relief. No stone stands out past the edge over it.
        * foot: the share of its tone a stone keeps where it meets the mortar. light: the least and the most light of
        * a stone's own tone. mottle: how far its darker and its paler patches leave that light; the darker keeps the
        * stone's hue, the paler draws a hue of its own. twoTones: the share of the stones that have two tones and
-       * not three. patch: a patch's size along the face and up it. mortar: the mortar's colour.
+       * not three. patch: a patch's size along the face and up it. mortar: the mortar's colour, near the stones'
+       * own light, so that across the room the stones hardly part from it. grain: the mortar's blotches and its
+       * sand, drawn by rule on the page: dark, the share of its tone a blotch takes; blotches, how many to the
+       * metre; sand, how far a grain leaves the tone each way; grains, how many to the metre (the sand fades out
+       * where a pixel covers half a grain, by the flags' rule fine).
        * lamps: how many times the lamps' light their own turn to the lamp gives the front and the ends take. The
        * sheet holds that light for the top, which looks up; the page weighs each face of the front by its own turn
        * to the lamp that weighs (2.35, 2.2, 3.8), which stands 2.9 m before the face and 2.1 m over the top: at 1
        * an upright face takes 1.27 of the top's by the stones' rule of turn, and 1 is the geometry as it is.
        * 2.7 is a NAMED DEPARTURE from it, fitted to S1e: with the lamps on the approved face stands at 0.0518,
        * 0.0557 and 0.0553 of linear light left under the logs, in the middle and at the right end, ours at 1 at
-       * 0.43, 0.61 and 0.46 of that and at 2.7 at 0.82, 1.20 and 0.68. With the lamps out it changes nothing.
-       * The floor's light thrown back on the face is not drawn; it would give about a tenth of what is missing. */
+       * 0.43, 0.61 and 0.46 of that and at 2.7 at 0.82, 1.20 and 0.68 (the second trial's face). With the lamps
+       * out it changes nothing. As the face stands since the third trial (darker mortar, lighter stones, the
+       * tree's share of baked.besidePlaces) it reads at 2.7: 0.86, 1.07 and 0.78 lit, 0.66, 0.72 and 0.63 with the
+       * tree dark beside S1-bare, 0.24, 0.74 and 0.73 with the lamps out beside S1-out.
+       * The floor's light thrown back on the face is not drawn; it would give about a tenth of what is missing:
+       * with the lamps out the boards before the left end stand at 0.05 of linear light, a face that sees them
+       * over half its view and keeps a tenth of what falls on it takes 0.003 from them, and 0.021 is missing. */
       slabFace: {
-        rim: { thick: [0.02, 0.04] as [number, number], over: [0.008, 0.024] as [number, number], wander: 0.004, step: 0.07, uneven: 0.005, tilt: 0.006, fall: 0.03, face: 1, side: 0.6, under: 0.25, shade: 0.55 },
+        rim: { thick: [0.019, 0.041] as [number, number], over: [0.008, 0.024] as [number, number], draws: [11, 37, 13] as [number, number, number], wander: 0.004, step: 0.07, uneven: 0.005, tilt: 0.006, fall: 0.03, face: [0.8, 1.05] as [number, number], side: 0.6, under: 0.25, shade: 0.72, worn: [0.002, 0.008] as [number, number] },
         bed: [0.003, 0.004] as [number, number],
-        stones: { long: [0.18, 0.27], high: [0.041, 0.051], fills: 0.067, fillsFrom: 1, joint: [0.005, 0.024], slant: 0.02, upright: 0.3, corner: [0.008, 0.024], uneven: 0.009, hump: 0.012, rough: 0.0015 } as KerbRule,
+        stones: { long: [0.16, 0.29], small: [0.06, 0.1], smallShare: 0.28, high: [0.03, 0.06], over: 0.024, fills: 0.067, fillsFrom: 1, joint: [0.005, 0.024], slant: 0.02, upright: 0.3, corner: [0.008, 0.024], uneven: 0.009, hump: 0.012, rough: 0.0015 } as KerbRule,
         relief: [0.005, 0.014] as [number, number],
+        flush: { share: 0.3, relief: [0.002, 0.003] as [number, number] },
         edge: [0.004, 0.012] as [number, number],
         lump: 0.25,
         tilt: 0.6,
         foot: 0.6,
-        light: [0.05, 0.095] as [number, number],
+        light: [0.07, 0.133] as [number, number],
         mottle: 0.45,
         twoTones: 0.4,
         patch: [0.06, 0.03] as [number, number],
-        mortar: [0.16, 0.14, 0.12] as Rgb,
+        mortar: [0.147, 0.123, 0.098] as Rgb,
+        grain: { dark: 0.45, blotches: 60, sand: 0.25, grains: 220 },
         lamps: 2.7,
       },
       tones: [
@@ -317,8 +340,14 @@ export const roomSettings = {
        * out, on the line the share above runs on, so a room with the lamps out does not move by them, and a bare
        * tree's room does not either. Set on the lit room at Evening beside S1e, where the stone shows none of
        * the tree's light and the ceiling less than the bake gives. A NAMED DEPARTURE from the bake, as the share
-       * above is: lamps do not take light away, an eye set for a lit room sees less of it. */
-      besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85 },
+       * above is: lamps do not take light away, an eye set for a lit room sees less of it.
+       * slabFace: the hearth stone's front and its ends keep this share of the tree's baked light beside lamps,
+       * on the same line to 1 with the lamps out. It stands ABOVE 1, a NAMED DEPARTURE of its own: the face keeps
+       * 1.2 times the room's share. Set by the measure at the right end: the approved pictures with the tree lit
+       * and dark (S1e, S1-bare) differ there by 0.0235 of linear light, ours by 0.0227 at 1.2. It is one number
+       * for the whole face: the sheet's light for the top, turned to the face, gives the middle 0.0204 and the
+       * left end 0.0096 of the tree where the approved pair shows next to none, and that stays open. */
+      besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 },
       /** The bounced light of the tree's and the window's layers, weighed apart from the light that comes straight
        * from the source: the pack takes straight plus this many times bounced, and the things lit by rule take
        * the same on their bounced part. 1 and 1 are the bake as it is, and that is where they stand. Any other
