@@ -9,6 +9,7 @@ import {
   BUDGET_LEVELS,
   MEGABYTE,
   budgetAsked,
+  budgetCard,
   budgetFromAddress,
   budgetLineText,
   budgetVerdict,
@@ -137,10 +138,11 @@ describe('the texture memory', () => {
     const colour = {};
     l.buffer(depth, DEPTH24, 100, 50, 0);
     l.buffer(colour, RGBA16F, 100, 50, 4);
-    expect(l.report()).toMatchObject({ buffers: 2, textures: 0, bufferBytes: 100 * 50 * 4 + 100 * 50 * 8 * 4, textureBytes: 0 });
+    expect(l.report()).toMatchObject({ buffers: 2, textures: 0, bufferBytes: 100 * 50 * 4 + 100 * 50 * 8 * 4, textureBytes: 0, samplesMost: 4 });
     l.buffer(colour, RGBA16F, 10, 10, 4);
     expect(l.report().bufferBytes).toBe(100 * 50 * 4 + 10 * 10 * 8 * 4);
     l.drop(colour);
+    expect(l.report().samplesMost).toBe(1);
     l.drop(depth);
     expect(l.report().bytes).toBe(0);
   });
@@ -237,6 +239,24 @@ describe('the page', () => {
     info.render.calls += 2;
     expect(budget.frame()).toEqual({ drawCalls: 5, triangles: 7, passes: 0 });
     expect(page.__CTB_BUDGET!.report()).toMatchObject({ frameCount: 1, frames: [{ drawCalls: 5, triangles: 7, passes: 0 }], held: null, canvas: { width: 20, height: 10 } });
+  });
+
+  it('holds what a machine with a card holds when its address says budget=card: the scene\'s picture is smoothed', () => {
+    expect(budgetCard('?budget')).toBe(false);
+    expect(budgetCard('?level=high&budget=card')).toBe(true);
+    expect(budgetFromAddress('?budget', {}, {})!.card).toBe(false);
+    expect(budgetFromAddress('?budget=card', {}, {})!.card).toBe(true);
+    const main = readFileSync('src/main.ts', 'utf8');
+    const line = 'if (budget?.card) renderer.smoothOne = true;';
+    expect(main.split(line).length - 1).toBe(1);
+    expect(main.indexOf(line)).toBeGreaterThan(main.indexOf('budget?.watch(renderer.gl);'));
+    expect(main.indexOf(line)).toBeLessThan(main.indexOf('const loop = (now: number)'));
+    // The judged verdict is the card's, read over sixteen frames at rest; the page as this machine draws it is told.
+    const tool = readFileSync('tools/measure-budget.mjs', 'utf8');
+    expect(tool).toContain('const REST_FRAMES = 16;');
+    expect(tool).toContain("budget${card ? '=card' : ''}");
+    expect(tool).toContain('const verdict = verdictFor(record.levels);');
+    expect(tool).toContain('return verdict.code;');
   });
 
   it('sets the watch before the renderer is made and closes a frame at each turn of the loop', () => {

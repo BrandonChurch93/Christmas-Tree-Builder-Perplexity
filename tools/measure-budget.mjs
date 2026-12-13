@@ -11,11 +11,18 @@
 //   (three.js `renderer.info.render.triangles` and `.calls`), summed over every pass of that turn: the scene pass with
 //   its shadow pass, every picture the scene takes for itself, and the full-window passes of the average, the glow and
 //   the grade (one triangle and one call each). The renderer clears its count before each scene pass, so the count is
-//   added up at every clearing and nothing is lost. The level is judged on the heaviest of the frames drawn at rest,
-//   after the preloader has gone; the heaviest frame since the page was loaded is told beside it and is not judged.
+//   added up at every clearing and nothing is lost. The level is judged on the heaviest of 16 frames drawn at rest
+//   over 3.5 seconds or more, after the preloader has gone and the design is set (the real ornaments take one face of
+//   a mirror picture a frame, twelve by turns); the heaviest frame since the page was loaded is told beside it and is
+//   not judged.
 //   The texture memory is every texture and every render buffer the graphics context holds at that moment, each as
 //   width times height times the bytes of a pixel of its format, for every level and face, a buffer times its
 //   samples; 1 MB is 1,048,576 bytes. The canvas's own picture is the browser's and is not counted.
+//
+// TWO VERDICTS. The levels are limits for machines with a graphics card, and the renderer smooths the scene's picture
+// at four samples on a card and not under software drawing. So each level is read twice: with `budget=card` in the
+// address, where the page smooths as a card does (src/main.ts sets the renderer's smoothOne), and with `budget`, as
+// this machine draws it. THE JUDGED VERDICT IS THE CARD'S and sets the exit code; the other is told beside it.
 //
 // The heaviest design is found first and named: the six themes, each dressed at the tallest height, and the fullest
 // design the catalogue allows. All seven are drawn at the high level and the one with the most triangles in a frame
@@ -25,11 +32,16 @@
 //
 // --look fraser|room|all|a comma list   passes the address words of the real units on. The output says which units
 //                                       were real and which were stand-ins.
-// --part candidates,search,high,medium,low
+// --part candidates,search,high,medium,low,plain-high,plain-medium,plain-low
 //                                       runs only these parts and keeps the rest from the record, when the record is
 //                                       of the same built page and the same look. With no --part every part runs.
-//                                       candidates opens no browser; on a slow machine each of the others is one
-//                                       line under the browser lock.
+//                                       candidates opens no browser; high, medium and low are the card's pages and
+//                                       plain-* the pages as this machine draws them. On a slow machine each is one
+//                                       sitting under the browser lock. A search that a sitting cuts short is taken
+//                                       up where it stopped.
+// --frames 8                            reads so many frames at rest in this sitting, for a level whose sixteen do
+//                                       not fit one sitting; the next sitting adds the rest. The level is not judged
+//                                       until all sixteen are read.
 //
 // Exit 0: all nine inside. 1: one or more outside. 2: one or more could not be measured.
 // Record: out/work/measure-budget.json.
@@ -39,19 +51,29 @@ import { withModules, root } from './lib/load-ts.mjs';
 
 const WINDOW = { width: 1920, height: 1080 };
 const LEVELS = ['high', 'medium', 'low'];
-const PARTS = ['candidates', 'search', ...LEVELS];
+const PARTS = ['candidates', 'search', ...LEVELS, ...LEVELS.map((l) => `plain-${l}`)];
 const RECORD = join(root, 'out', 'work', 'measure-budget.json');
-/** Frames left to pass after a change before frames are read, and frames read. */
+/** Frames left to pass after a change before frames are read. */
 const SKIP_FRAMES = 1;
-const REST_FRAMES = 3;
+/**
+ * The frames at rest a level is judged on, and the least time they are read over, in seconds of the page's clock. The
+ * real ornaments take one face of a mirror picture a frame, twelve faces by turns, a turn each quarter of a second:
+ * sixteen frames over three and a half seconds or more meet every face on a slow machine and on a quick one.
+ */
+const REST_FRAMES = 16;
+const REST_SECONDS = 3.5;
+/** The frames read on the page as this machine draws it, which is told and not judged, and for each design of the search. */
+const PLAIN_FRAMES = 3;
+const SEARCH_FRAMES = 2;
 /** The longest one reading waits for its frames, in milliseconds. */
 const WAIT_MS = Number(process.env.CTB_BUDGET_WAIT_MS) || 150000;
 
 const HOW =
   'A frame is one turn of the page\'s loop. Triangles and draw calls are the renderer\'s own count (three.js renderer.info.render), summed over every pass of the turn: ' +
   'the scene pass with its shadow pass, every picture the scene takes for itself, and the full-window passes of the average, the glow and the grade. ' +
-  'The level is judged on the heaviest frame drawn at rest. Texture memory is every texture and render buffer the context holds, width times height times the bytes of a pixel of its format, ' +
-  'every level and face, a buffer times its samples; 1 MB is 1,048,576 bytes; the canvas\'s own picture is not counted.';
+  'The level is judged on the heaviest of 16 frames drawn at rest over 3.5 seconds or more. Texture memory is every texture and render buffer the context holds, width times height times the bytes of a pixel of its format, ' +
+  'every level and face, a buffer times its samples; 1 MB is 1,048,576 bytes; the canvas\'s own picture is not counted. ' +
+  'The judged verdict is of the page as a card holds it (budget=card in the address: the scene\'s picture smoothed at four samples); the page as this machine draws it is told beside it.';
 
 const n0 = (v) => Math.round(v).toLocaleString('en-US');
 const last = (list) => list[list.length - 1];
@@ -182,21 +204,26 @@ async function findCandidates(look) {
   });
 }
 
-/** Waits in the page for frames to be closed and hands back the last `take` of them, with the whole report. */
-function framesAtRest(page, skip, take) {
+/**
+ * Waits in the page until `take` more frames are closed after `skip`, and until `seconds` have passed, and hands back
+ * every frame closed after the skipped ones, with the whole report.
+ */
+function framesAtRest(page, skip, take, seconds) {
   const read = page.evaluate(
-    ({ skip, take }) =>
+    ({ skip, take, seconds }) =>
       new Promise((done) => {
         const b = window.__CTB_BUDGET;
         const from = b.report().frameCount;
+        const t0 = performance.now();
         const tick = () => {
           const r = b.report();
-          if (r.frameCount >= from + skip + take) done({ rest: r.frames.slice(-take), report: r });
+          const got = r.frameCount - from - skip;
+          if (got >= take && performance.now() - t0 >= seconds * 1000) done({ rest: r.frames.slice(-Math.min(got, r.frames.length)), seconds: (performance.now() - t0) / 1000, report: r });
           else setTimeout(tick, 50);
         };
         tick();
       }),
-    { skip, take },
+    { skip, take, seconds },
   );
   let timer;
   const late = new Promise((_, no) => {
@@ -228,62 +255,71 @@ const pageInfo = (page) =>
 
 const loaderGone = (page) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: WAIT_MS });
 
-/** The search: the candidates drawn one after another on one page at the high level. */
-async function search(browser, found, lookWord) {
+const NO_WORD = 'the built page does not answer the word budget in its address; build it from this tree first';
+
+/**
+ * The search: the candidates drawn one after another on one page at the high level. Each row is written to the
+ * record as it is read, so a sitting that ends early is taken up by the next where it stopped.
+ */
+async function search(browser, record, found, lookWord, save) {
   const t0 = Date.now();
+  const where = `one page at the high level, ${WINDOW.width} by ${WINDOW.height} at a pixel ratio of 1 (the design taken is measured at each level's own ratio after), each design set by the page's own setDesign, the heaviest of ${SEARCH_FRAMES} frames`;
+  if (!record.search || record.search.heaviest) record.search = { where, rows: [], ms: 0, sittings: 0 };
+  const s = record.search;
+  s.sittings += 1;
   const cap = await browser.openCapture({ query: `level=high&budget${lookWord}`, viewport: WINDOW, mode: 'live', ratio: 1 });
   try {
-    if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error('the built page does not answer the word budget in its address; build it from this tree first');
+    if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error(NO_WORD);
     await loaderGone(cap.page);
-    const rows = [];
     for (const c of found.candidates) {
+      if (s.rows.some((r) => r.name === c.name)) continue;
+      const t1 = Date.now();
       await cap.page.evaluate((design) => window.__CTB.setDesign(design), c.design);
-      const { rest } = await framesAtRest(cap.page, SKIP_FRAMES, 2);
+      const { rest } = await framesAtRest(cap.page, SKIP_FRAMES, SEARCH_FRAMES, 0);
       const f = heaviest(rest);
       const info = await pageInfo(cap.page);
-      rows.push({ name: c.name, said: c.said, hash: c.hash, sceneTriangles: c.sceneTriangles, triangles: f.triangles, drawCalls: f.drawCalls, passes: f.passes, pageCount: info.counts?.triangles ?? null, ornaments: info.counts?.ornaments ?? null });
+      s.rows.push({ name: c.name, said: c.said, hash: c.hash, sceneTriangles: c.sceneTriangles, triangles: f.triangles, drawCalls: f.drawCalls, passes: f.passes, pageCount: info.counts?.triangles ?? null, ornaments: info.counts?.ornaments ?? null, level: info.level, ms: Date.now() - t1 });
+      s.ms += Date.now() - t1;
+      save();
     }
-    const info = await pageInfo(cap.page);
-    const heaviestRow = rows.reduce((a, r) => (!a || r.triangles > a.triangles ? r : a), null);
-    return {
-      at: new Date().toISOString(),
-      ms: Date.now() - t0,
-      where: `one page at the high level, ${WINDOW.width} by ${WINDOW.height} at a pixel ratio of 1 (the count of triangles does not turn on the size of the picture; the design taken is measured at its level's own ratio after), each design set by the page's own setDesign`,
-      level: info.level,
-      rows,
-      heaviest: heaviestRow.name,
-      errors: cap.errors.slice(0, 5),
-    };
+    s.level = s.rows.every((r) => r.level === 'high') ? 'high' : s.rows.find((r) => r.level !== 'high').level;
+    s.heaviest = s.rows.reduce((a, r) => (!a || r.triangles > a.triangles ? r : a), null).name;
+    s.at = new Date().toISOString();
+    s.errors = cap.errors.slice(0, 5);
+    s.sittingMs = Date.now() - t0;
   } finally {
     await cap.close();
   }
 }
 
-/** One level: the page opened by the heaviest design's link, with the level's word and at the level's pixel ratio. */
-async function readLevel(browser, level, levels, design, lookWord) {
+/**
+ * One level: the page opened with the level's word and at the level's pixel ratio, then given the heaviest design by
+ * the page's own setDesign. `card` opens it with budget=card, as a machine with a graphics card holds it. `frames` is
+ * how many frames at rest this sitting reads; a level whose frames were begun in an earlier sitting is added to.
+ */
+async function readLevel(browser, level, levels, design, lookWord, card, frames, before) {
   const t0 = Date.now();
   const ratio = levels[level].pixelRatioMax;
-  const cap = await browser.openCapture({ query: `level=${level}&budget${lookWord}${design.hash}`, viewport: WINDOW, mode: 'live', ratio });
+  const cap = await browser.openCapture({ query: `level=${level}&budget${card ? '=card' : ''}${lookWord}`, viewport: WINDOW, mode: 'live', ratio });
   try {
-    if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error('the built page does not answer the word budget in its address; build it from this tree first');
+    if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error(NO_WORD);
     await loaderGone(cap.page);
     const opened = Date.now() - t0;
-    const { rest, report } = await framesAtRest(cap.page, SKIP_FRAMES, REST_FRAMES);
+    await cap.page.evaluate((d) => window.__CTB.setDesign(d), design.design);
+    const dressed = Date.now() - t0 - opened;
+    const seconds = card ? REST_SECONDS : 0;
+    const { rest, seconds: took, report } = await framesAtRest(cap.page, SKIP_FRAMES, frames, seconds);
     const info = await pageInfo(cap.page);
-    const judged = heaviest(rest);
-    const whole = heaviest(report.frames);
     const held = report.held;
-    // What a card that smooths the scene's picture holds beside this: this renderer may make no smoothed buffers.
-    const [w, h] = [report.canvas?.width ?? 0, report.canvas?.height ?? 0];
-    const smoothed = (held?.largest ?? []).some((t) => t.kind === 'buffer' && t.levels > 1);
-    const reckoned = smoothed ? null : { samples: 4, bytes: w * h * (8 * 4 + 4 * 4 - 4), megabytes: Math.round(((w * h * (8 * 4 + 4 * 4 - 4)) / 1048576) * 100) / 100 };
+    const all = [...(before?.rest ?? []), ...rest];
     return {
       at: new Date().toISOString(),
-      ms: Date.now() - t0,
-      openedMs: opened,
+      ms: (before?.ms ?? 0) + Date.now() - t0,
+      sittings: [...(before?.sittings ?? []), { ms: Date.now() - t0, openedMs: opened, dressedMs: dressed, frames: rest.length, seconds: Math.round(took * 100) / 100 }],
+      card,
       asked: level,
       pageLevel: info.level,
-      levelHeld: info.level === level,
+      levelHeld: info.level === level && (before?.levelHeld ?? true),
       pixelRatio: info.pixelRatio,
       picture: report.canvas,
       detail: info.detail,
@@ -292,17 +328,17 @@ async function readLevel(browser, level, levels, design, lookWord) {
       software: info.software,
       smoothOne: info.smoothOne,
       design: design.name,
-      designHeld: info.counts?.ornaments === design.ornaments && info.counts?.species === design.species && info.counts?.heightFt === design.heightFt,
+      designHeld: info.counts?.ornaments === design.ornaments && info.counts?.species === design.species && info.counts?.heightFt === design.heightFt && (before?.designHeld ?? true),
       counts: info.counts,
       standins: info.standins,
       lookSwitch: info.lookSwitch,
-      rest,
-      judged,
-      heaviestSinceLoad: whole,
-      framesSinceLoad: report.frameCount,
+      rest: all,
+      framesWanted: card ? REST_FRAMES : PLAIN_FRAMES,
+      judged: heaviest(all),
+      lightest: all.reduce((a, f) => (!a || f.triangles < a.triangles ? f : a), null),
+      heaviestSinceLoad: heaviest([...(before?.heaviestSinceLoad ? [before.heaviestSinceLoad] : []), ...report.frames]),
       held,
-      notMeasured: reckoned,
-      errors: cap.errors.slice(0, 5),
+      errors: [...(before?.errors ?? []), ...cap.errors].slice(0, 5),
     };
   } finally {
     await cap.close();
@@ -322,14 +358,41 @@ function unitsSaid(look, readings) {
   const sw = readings.map((r) => r?.lookSwitch).find(Boolean) ?? null;
   const real = sw ? Object.entries(sw).filter(([k, v]) => v === true && k !== 'shade').map(([k]) => k) : [];
   const off = sw ? Object.entries(sw).filter(([k, v]) => v === false && k !== 'shade').map(([k]) => k) : [];
+  const marked = register.length ? `${standIn} of ${register.length} parts of parts/PARTS.json are marked stand-in` : 'parts/PARTS.json could not be read';
   return {
     asked: look,
     real,
     standIn: off,
-    register: register.length ? `${standIn} of ${register.length} parts of parts/PARTS.json are marked stand-in` : 'parts/PARTS.json could not be read',
+    register: marked,
     line: sw
-      ? `units: real ${real.length ? real.join(', ') : 'none'}; stand-ins ${off.length ? off.join(', ') : 'none'} of the units the look switch names, and every other part the page draws (${register.length ? `${standIn} of ${register.length} parts of parts/PARTS.json are marked stand-in` : 'the register could not be read'})`
+      ? `units: real ${real.length ? real.join(', ') : 'none'}; stand-ins ${off.length ? off.join(', ') : 'none'} of the units the look switch names (fraser, room), and every other part the page draws (${marked})`
       : 'units: the page did not say what was switched on',
+  };
+}
+
+const mb = (bytes) => (bytes / 1048576).toFixed(2);
+
+/** One reading as a line of text. */
+function levelText(l, r) {
+  const big = (r.held?.largest ?? []).slice(0, 4).map((t) => `${t.kind} ${t.width} by ${t.height}${t.layers > 1 ? ` by ${t.layers}` : ''} ${t.format}${t.kind === 'buffer' && t.levels > 1 ? ` of ${t.levels} samples` : ''} ${mb(t.bytes)} MB`);
+  const sat = r.sittings.map((s) => `${s.ms} ms (page up in ${s.openedMs}, design set in ${s.dressedMs}, ${s.frames} frames over ${s.seconds} s)`).join(', then ');
+  return (
+    `${l}${r.card ? ', as a card holds it' : ', as this machine draws it'}: the page says ${r.pageLevel}${r.levelHeld ? '' : ` WHERE ${l} WAS ASKED`}, pixel ratio ${r.pixelRatio}, picture ${r.picture?.width} by ${r.picture?.height}, ` +
+    `the scene's ask of detail ${r.detail === null ? 'not said' : r.detail.toFixed(3)} and the tree told ${r.treeDetail === null ? 'nothing' : r.treeDetail.toFixed(3)}; design ${r.design}${r.designHeld ? '' : ' NOT AS ASKED'}; ` +
+    `${r.rest.length} of ${r.framesWanted} frames at rest${r.rest.length < r.framesWanted ? ' (NOT ALL READ YET)' : ''}: the heaviest ${n0(r.judged.triangles)} triangles, ${r.judged.drawCalls} draw calls, ${r.judged.passes} passes; the lightest ${n0(r.lightest.triangles)} triangles, ${r.lightest.drawCalls} draw calls, ${r.lightest.passes} passes; ` +
+    `the heaviest frame since load ${n0(r.heaviestSinceLoad.triangles)} triangles, ${r.heaviestSinceLoad.drawCalls} draw calls, ${r.heaviestSinceLoad.passes} passes (not judged); ` +
+    `held ${r.held ? `${r.held.megabytes.toFixed(2)} MB in ${r.held.textures} textures (${mb(r.held.textureBytes)} MB) and ${r.held.buffers} render ${r.held.buffers === 1 ? 'buffer' : 'buffers'} (${mb(r.held.bufferBytes)} MB), the most samples ${r.held.samplesMost}` : 'not read'}; the largest: ${big.join('; ') || 'none'}` +
+    `${r.held?.unknownFormats?.length ? `; formats not in the list, taken as 4 bytes a pixel: ${r.held.unknownFormats.join(', ')}` : ''}; smoothOne ${r.smoothOne}; ${r.graphics}${r.software ? ' (software)' : ''}; read in ${sat}`
+  );
+}
+
+/** Whether a reading can be judged: the level and the design held, every frame read, the memory read with every format known, and on a card's page the smoothed buffers made. */
+function sound(r) {
+  if (!r) return { frames: false, memory: false };
+  const asked = r.levelHeld && r.designHeld;
+  return {
+    frames: asked && r.rest.length >= r.framesWanted,
+    memory: asked && !!r.held && (r.held.unknownFormats ?? []).length === 0 && (!r.card || r.held.samplesMost > 1),
   };
 }
 
@@ -343,6 +406,7 @@ export async function runBudget(args) {
     return 2;
   }
   const parts = askedParts.length ? PARTS.filter((p) => askedParts.includes(p)) : PARTS;
+  const framesAsked = Number(words(args, '--frames')[0]);
   mkdirSync(join(root, 'out', 'work'), { recursive: true });
 
   const browser = await import('./lib/browser.mjs');
@@ -361,8 +425,12 @@ export async function runBudget(args) {
   }
   if (!record || record.key !== key) {
     if (record && askedParts.length) console.log('measure --budget: the record is of another built page or another look, so it starts anew.');
-    record = { key, levels: {} };
+    record = { key, levels: {}, plain: {} };
   }
+  const save = () => {
+    record.at = new Date().toISOString();
+    writeFileSync(RECORD, `${JSON.stringify(record, null, 1)}\n`);
+  };
   const { verdictOf, lineText } = await withModules(async (load) => {
     const m = await load('/src/app/budget.ts');
     return { verdictOf: m.budgetVerdict, lineText: m.budgetLineText };
@@ -379,7 +447,7 @@ export async function runBudget(args) {
     record.candidates = made.candidates;
     record.notes = made.notes;
     record.candidatesMs = Date.now() - t0;
-    writeFileSync(RECORD, `${JSON.stringify(record, null, 1)}\n`);
+    save();
   }
   const found = { candidates: record.candidates, levels };
 
@@ -387,71 +455,75 @@ export async function runBudget(args) {
   for (const part of parts) {
     if (part === 'candidates') continue;
     try {
-      if (part === 'search') record.search = await search(browser, found, lookWord);
+      if (part === 'search') await search(browser, record, found, lookWord, save);
       else {
-        if (!record.search) throw new Error('the heaviest design is not found yet; run the part search first');
+        if (!record.search?.heaviest) throw new Error('the heaviest design is not found yet; run the part search first');
         const design = found.candidates.find((c) => c.name === record.search.heaviest);
-        record.levels[part] = await readLevel(browser, part, found.levels, design, lookWord);
+        const card = !part.startsWith('plain-');
+        const level = card ? part : part.slice('plain-'.length);
+        const book = card ? record.levels : record.plain;
+        const wanted = card ? REST_FRAMES : PLAIN_FRAMES;
+        // A level whose frames were begun and not ended is added to; one that was read whole is read anew.
+        const before = book[level] && book[level].rest.length < wanted ? book[level] : null;
+        const left = wanted - (before?.rest.length ?? 0);
+        const frames = Number.isFinite(framesAsked) && framesAsked > 0 ? Math.min(left, Math.floor(framesAsked)) : left;
+        book[level] = await readLevel(browser, level, levels, design, lookWord, card, frames, before);
       }
     } catch (err) {
       failed.push(`${part}: ${String(err?.message ?? err).split('\n')[0]}`);
-      if (part !== 'search') delete record.levels[part];
     }
-    record.at = new Date().toISOString();
-    writeFileSync(RECORD, `${JSON.stringify(record, null, 1)}\n`);
+    save();
   }
 
   // What is said, from the record: the parts read now and the parts kept.
   console.log(`measure --budget: the live page at ${WINDOW.width} by ${WINDOW.height}; built page ${revision.hash ?? 'of unknown revision'} (${revision.said})`);
   console.log(`how the counts are read: ${HOW}`);
-  if (record.search) {
-    console.log(`the heaviest design, by ${record.search.where}:`);
+  if (record.search?.rows?.length) {
+    console.log(`the heaviest design${record.search.heaviest ? '' : ` (${record.search.rows.length} of ${found.candidates.length} read so far)`}, by ${record.search.where}; read in ${record.search.ms} ms over ${record.search.sittings} ${record.search.sittings === 1 ? 'sitting' : 'sittings'}:`);
     for (const r of record.search.rows) console.log(`  ${r.name === record.search.heaviest ? 'TAKEN' : '     '} ${r.name.padEnd(14)} ${n0(r.triangles).padStart(11)} triangles, ${String(r.drawCalls).padStart(4)} draw calls in a frame of ${r.passes} passes (the scene's own count ${n0(r.pageCount ?? r.sceneTriangles)}); ${r.said}`);
-    if (record.search.level !== 'high') console.log(`  the page of the search says its level is ${record.search.level}, not high`);
+    if (record.search.heaviest && record.search.level !== 'high') console.log(`  the page of the search says its level is ${record.search.level}, not high`);
   } else console.log('the heaviest design: not found yet (part search)');
   for (const note of record.notes ?? []) console.log(`  note: ${note}`);
 
-  const readings = LEVELS.map((l) => record.levels[l] ?? null);
   for (const l of LEVELS) {
-    const r = record.levels[l];
-    if (!r) {
-      console.log(`${l}: not measured`);
-      continue;
+    const card = record.levels[l];
+    const plain = record.plain[l];
+    console.log(card ? levelText(l, card) : `${l}, as a card holds it: not measured`);
+    console.log(plain ? levelText(l, plain) : `${l}, as this machine draws it: not measured`);
+    if (card?.held && plain?.held) {
+      // Four samples of colour at 8 bytes and of depth at 4 bytes a pixel; the plain depth buffer stays beside them.
+      const reckoned = ((card.picture?.width ?? 0) * (card.picture?.height ?? 0) * (8 * 4 + 4 * 4)) / 1048576;
+      console.log(`  ${l}: the card's page holds ${(card.held.megabytes - plain.held.megabytes).toFixed(2)} MB more than this machine's, measured (by reckoning ${reckoned.toFixed(2)} MB: four samples of colour at 8 bytes and of depth at 4 bytes a pixel, the plain depth buffer staying beside them)`);
     }
-    const big = (r.held?.largest ?? []).slice(0, 4).map((t) => `${t.kind} ${t.width} by ${t.height}${t.layers > 1 ? ` by ${t.layers}` : ''} ${t.format}${t.kind === 'buffer' && t.levels > 1 ? ` of ${t.levels} samples` : ''} ${(t.bytes / 1048576).toFixed(2)} MB`);
-    console.log(
-      `${l}: the page says ${r.pageLevel}${r.levelHeld ? '' : ` WHERE ${l} WAS ASKED`}, pixel ratio ${r.pixelRatio}, picture ${r.picture?.width} by ${r.picture?.height}, the scene's ask of detail ${r.detail === null ? 'not said' : r.detail.toFixed(3)} and the tree told ${r.treeDetail === null ? 'nothing' : r.treeDetail.toFixed(3)}; design ${r.design}${r.designHeld ? '' : ' NOT AS ASKED'}; ` +
-        `frame judged ${n0(r.judged.triangles)} triangles, ${r.judged.drawCalls} draw calls, ${r.judged.passes} passes; heaviest frame since load ${n0(r.heaviestSinceLoad.triangles)} triangles, ${r.heaviestSinceLoad.drawCalls} draw calls, ${r.heaviestSinceLoad.passes} passes (of ${r.framesSinceLoad} frames, not judged); ` +
-        `held ${r.held ? `${r.held.megabytes.toFixed(2)} MB in ${r.held.textures} textures (${(r.held.textureBytes / 1048576).toFixed(2)} MB) and ${r.held.buffers} render ${r.held.buffers === 1 ? 'buffer' : 'buffers'} (${(r.held.bufferBytes / 1048576).toFixed(2)} MB)` : 'not read'}; the largest: ${big.join('; ') || 'none'}` +
-        `${r.held?.unknownFormats?.length ? `; formats not in the list, taken as 4 bytes a pixel: ${r.held.unknownFormats.join(', ')}` : ''}; ${r.graphics}${r.software ? ' (software)' : ''}; read in ${r.ms} ms`,
-    );
-    if (r.notMeasured) {
-      const sum = (r.held?.megabytes ?? 0) + r.notMeasured.megabytes;
-      console.log(
-        `  NOT MEASURED at ${l}: this renderer makes no smoothed buffers for the scene's picture (smoothOne ${r.smoothOne}). A card that smooths it at ${r.notMeasured.samples} samples would hold ${r.notMeasured.megabytes.toFixed(2)} MB more by reckoning ` +
-          `(colour 8 bytes and depth 4 bytes a sample, less the plain depth buffer it then does not make): ${sum.toFixed(2)} MB against the limit of ${found.levels[l].maxTextureMb} MB, ${sum <= found.levels[l].maxTextureMb ? 'inside' : 'OUTSIDE'}. Reckoned, not in the verdict.`,
-      );
-    }
-    if (r.errors?.length) console.log(`  the page raised: ${r.errors.join(' | ')}`);
+    if (card && card.held && card.held.samplesMost < 2) console.log(`  ${l}: the card's page made no smoothed buffer (smoothOne ${card.smoothOne}), so the card's memory is not measured`);
+    for (const r of [card, plain]) if (r?.errors?.length) console.log(`  the page raised: ${r.errors.join(' | ')}`);
   }
-  const units = unitsSaid(look, readings);
+  const units = unitsSaid(look, [...LEVELS.map((l) => record.levels[l] ?? null), ...LEVELS.map((l) => record.plain[l] ?? null)]);
   console.log(units.line);
 
-  // A level whose page did not hold the level or the design asked is not measured as asked.
-  const verdict = verdictOf(
-    found.levels,
-    LEVELS.map((l) => {
-      const r = record.levels[l];
-      const ok = r && r.levelHeld && r.designHeld && r.held && (r.held.unknownFormats ?? []).length === 0;
-      return { level: l, triangles: ok ? r.judged.triangles : null, drawCalls: ok ? r.judged.drawCalls : null, textureMb: ok ? r.held.megabytes : null };
-    }),
-  );
+  // Two verdicts. The judged one is the card's: the levels are limits for machines with a card. The other is told.
+  const verdictFor = (book) =>
+    verdictOf(
+      levels,
+      LEVELS.map((l) => {
+        const r = book[l];
+        const ok = sound(r);
+        return { level: l, triangles: ok.frames ? r.judged.triangles : null, drawCalls: ok.frames ? r.judged.drawCalls : null, textureMb: ok.memory ? r.held.megabytes : null };
+      }),
+    );
+  const verdict = verdictFor(record.levels);
+  const told = verdictFor(record.plain);
+  console.log(`AS A CARD HOLDS IT (budget=card, the scene's picture smoothed at four samples; ${REST_FRAMES} frames at rest over ${REST_SECONDS} s or more). THE JUDGED VERDICT:`);
   for (const line of verdict.lines) console.log(lineText(line));
+  console.log(`as this machine draws it (budget, ${PLAIN_FRAMES} frames at rest). Told, not judged:`);
+  for (const line of told.lines) console.log(lineText(line));
+  console.log(`  told, not judged: ${told.inside} inside, ${told.outside} outside, ${told.unmeasured} not measured`);
   for (const f of failed) console.log(`could not run ${f}`);
   record.units = units;
   record.verdict = verdict;
+  record.verdictAsDrawnHere = told;
   record.failed = failed;
-  writeFileSync(RECORD, `${JSON.stringify(record, null, 1)}\n`);
+  save();
   (verdict.code === 0 ? console.log : console.error)(`${verdict.summary} Record: out/work/measure-budget.json`);
   return verdict.code;
 }

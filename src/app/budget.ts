@@ -15,6 +15,10 @@
 //   format, for every level and face it holds; a buffer the same times its samples. A megabyte is 1,048,576 bytes.
 //   A card may hold more than the format says (a three byte pixel in four); the count is by the format.
 //
+// `budget=card` in the address asks for the page as a machine with a graphics card holds it: the renderer smooths the
+// scene's picture at four samples on a card and not under software drawing, and the levels are limits for machines
+// with a card. src/main.ts then sets the renderer's `smoothOne`, so the buffers are made and counted here too.
+//
 // Nothing here draws, and a page without the word pays nothing: nothing is wrapped and no count is kept.
 import type { Config, LevelName } from '../core/config';
 
@@ -103,6 +107,8 @@ export interface HeldReport {
   /** The bytes of the textures alone and of the render buffers alone. */
   textureBytes: number;
   bufferBytes: number;
+  /** The most samples a render buffer holds: 1 where none is smoothed, 4 where the scene's picture is smoothed at four. */
+  samplesMost: number;
   /** Formats met that are in no list here, each taken as four bytes a pixel. Empty when every format was known. */
   unknownFormats: string[];
   /** The largest things held, the largest first. */
@@ -251,8 +257,10 @@ export function createLedger(): Ledger {
         textureBytes += bytes;
         things.push({ kind: 'texture', width: r.width, height: r.height, layers: layersOf(r), levels: levelsOf(r), format: r.format, bytes });
       }
+      let samplesMost = 1;
       for (const b of buffers.values()) {
         bufferBytes += b.bytes;
+        samplesMost = Math.max(samplesMost, b.samples);
         things.push({ kind: 'buffer', width: b.width, height: b.height, layers: 1, levels: b.samples, format: b.format, bytes: b.bytes });
       }
       things.sort((a, b) => b.bytes - a.bytes);
@@ -264,6 +272,7 @@ export function createLedger(): Ledger {
         buffers: buffers.size,
         textureBytes,
         bufferBytes,
+        samplesMost,
         unknownFormats: [...unknown].sort(),
         largest: things.slice(0, Math.max(0, most)),
       };
@@ -443,6 +452,12 @@ export const FRAMES_KEPT = 600;
 
 /** The page's side of the budget: null unless the address asks for it. */
 export interface Budget {
+  /**
+   * True when the address says `budget=card`: the page is to hold what a machine with a graphics card holds. The
+   * renderer smooths the scene's picture at four samples on a card and not under software drawing (its `smoothOne`),
+   * so a measure under software drawing would miss those buffers. src/main.ts sets `smoothOne` for such a page.
+   */
+  readonly card: boolean;
   /** Hands the watch the renderer: its count, and its context for the ledger. */
   watch(renderer: { info: RenderCount; getContext(): object; domElement?: { width: number; height: number } }): void;
   /** Closes a frame. */
@@ -453,6 +468,11 @@ export interface Budget {
 /** True when a page address carries the word `budget`. */
 export function budgetAsked(search: string): boolean {
   return new URLSearchParams(search).has('budget');
+}
+
+/** True when a page address says `budget=card`. */
+export function budgetCard(search: string): boolean {
+  return new URLSearchParams(search).get('budget') === 'card';
 }
 
 /**
@@ -469,6 +489,7 @@ export function budgetFromAddress(search: string, proto: object | null | undefin
   const frames: FrameCount[] = [];
   let closed = 0;
   const budget: Budget = {
+    card: budgetCard(search),
     watch(renderer) {
       count = watchCount(renderer.info);
       context = renderer.getContext();
