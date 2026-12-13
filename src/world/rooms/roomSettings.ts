@@ -677,11 +677,11 @@ export const roomSettings = {
      * reaches in metres, its colour on the stone, and the colour of the flame itself.
      */
     candles: {
-      strength: 12,
+      strength: 10,
       along: [0.1, 0.27, 0.73, 0.9],
       high: 0.17,
       out: 0.02,
-      reach: 0.2,
+      reach: 0.24,
       colour: [1.0, 0.56, 0.3] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
       /** The glass round a candle: its radius, its height, how much of it shows (0 to 1); and its colour. */
