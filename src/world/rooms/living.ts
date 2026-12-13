@@ -11,7 +11,7 @@ import { drapeDeep, drapesOf, onWallOf } from './drapes';
 import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
-import { layFieldstone, type FaceRule } from './fieldstone';
+import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
@@ -58,7 +58,7 @@ export interface LivingRoom extends StandInRoom {
 const KERB_MORTAR = 0.0015;
 const KERB_SHADE = 0.001;
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -177,7 +177,7 @@ int pieceOf(vec3 p, vec3 n) {
   if (uKind == 1 || uKind == 7) return 0;
   if (uKind == 8) return 1;
   if (uKind == 0) return abs(n.z) > 0.6 ? 2 : (p.x < uRoom.x * 0.5 ? 3 : 4);
-  if (uKind == 13 || uKind == 14 || uKind == 2) {
+  if (uKind == 13 || uKind == 14 || uKind == 2 || uKind == 19) {
     // The hearth stone's flags lean, so a flag's high side stands well over the slab's top (uFlags.z, read off the
     // flags as built). Past the reach of the breast's stones (uFlags.w), and before the mouth (uFlags.x to y),
     // where the breast has none, all of that is the hearth stone; beside the mouth inside that reach only what
@@ -438,6 +438,13 @@ void main() {
       gloss *= clamp(1.0 + uStoneLook.w * (uStoneMean.w - form.b), 0.0, 3.0);
       bump = 0.0;
     }
+  } else if (uKind == 19) {
+    // The mortar the wall stones stand in: sandy and a little blotched, by the rule of the hearth stone's mortar
+    // at half its blotches' dark. The sand fades out where a pixel covers half a grain or more.
+    float seen = max(length(dFdx(vP)), length(dFdy(vP)));
+    float sand = 1.0 - smoothstep(uFine.x / uKerbGrain.w, uFine.y / uKerbGrain.w, seen);
+    albedo *= (1.0 - 0.5 * uKerbGrain.x * (1.0 - smoothstep(0.3, 0.6, fbm(uv * uKerbGrain.y + 3.7))))
+      * mix(1.0, 1.0 + uKerbGrain.z * (2.0 * vnoise(uv * uKerbGrain.w) - 1.0), sand);
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
   } else if (uKind == 4) {
@@ -1372,7 +1379,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1],
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1],
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -1555,6 +1562,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
     };
+    // The wall stones' tones as one family: each drawn so far toward the family's hue, keeping its own light.
+    const light = (t: readonly number[]): number => 0.2126 * t[0]! + 0.7152 * t[1]! + 0.0722 * t[2]!;
+    const family = c.tones.map((t) => t.map((v, k) => v + c.family.draw * ((c.family.hue[k]! * light(t)) / light(c.family.hue) - v)));
     for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall, face)) {
       const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
       const N = stone.outline.length;
@@ -1565,27 +1575,25 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const shared = (i: number): number => hash01((face.courseSeed ?? seed) * 977 + (stone.course ?? 0), i + (stone.outline[0]![0] < w / 2 ? 0 : 50), 8);
       // A flag stands only a little over the joint's fill, each by its own small measure, so the top is one level floor.
       const tall = flat ? c.flag.rise[0] + (c.flag.rise[1] - c.flag.rise[0]) * r(1) : turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
-      const tone = c.tones[Math.floor((turns ? shared(2) : r(2)) * c.tones.length)]!;
+      const tone = (flat ? c.tones : family)[Math.floor((turns ? shared(2) : r(2)) * c.tones.length)]!;
       // A flag takes its light from the flags' own narrow spread and keeps the hue of the tone it drew; a wall
       // stone keeps the wide spread of shades it had.
       const shade = flat
         ? (c.flag.light[0] + (c.flag.light[1] - c.flag.light[0]) * r(3)) / (0.2126 * tone[0] + 0.7152 * tone[1] + 0.0722 * tone[2])
         : c.shade[0] + c.shade[1] * (turns ? shared(3) : r(3));
       const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
-      // The face is flat and leans a little its own way, so the fire catches each stone differently.
-      const tilt = flat ? c.flag.tilt : c.tilt;
-      const tx = tilt * (r(4) - 0.5);
-      const ty = tilt * (r(5) - 0.5);
+      // A flag's top is flat and leans a little its own way.
+      const tx = c.flag.tilt * (r(4) - 0.5);
+      const ty = c.flag.tilt * (r(5) - 0.5);
       const reach = Math.sqrt(stone.area);
-      const levels: [number, number, number, number, number][] = [
-        // how far in toward the middle (metres), how high, how much the normal leans out, how much it faces us, how light
-        [0, 0, 0.95, 0.3, c.jointDark], [c.edge[0], 0.6, 0.75, 0.65, 0.85], [c.edge[1], 1, 0.22, 0.97, 1],
-      ];
       // A flag's top is flat to its edge: the fall to the joint is a few millimetres wide, the top's own normal
       // begins where the fall ends, and the foot is not dark, so the joint reads as a thin line and not a gap.
       // The fall's normal leans out only a little: drawn upright it is turned from the fire on one side of every
       // joint, takes none of the fire's light there and reads as a black line.
-      if (flat) levels.splice(0, 3, [0, 0, c.flag.lean[0], 1, c.flag.foot], [c.flag.edge[0], 0.6, c.flag.lean[1], 1, (1 + c.flag.foot) / 2], [c.flag.edge[1], 1, 0, 1, 1]);
+      const levels: [number, number, number, number, number][] = [
+        // how far in toward the middle (metres), how high, how much the normal leans out, how much it faces us, how light
+        [0, 0, c.flag.lean[0], 1, c.flag.foot], [c.flag.edge[0], 0.6, c.flag.lean[1], 1, (1 + c.flag.foot) / 2], [c.flag.edge[1], 1, 0, 1, 1],
+      ];
       const pt = (i: number, level: number): Laid => {
         const q = stone.outline[i % N]!;
         if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
@@ -1613,8 +1621,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         if (flat) stoneMap.push(0, 0);
         else stoneMap.push(mapAt[0], mapAt[1]);
       };
-      const top = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint };
-      if (flat || c.rough <= 0) {
+      if (flat) {
+        const top = { at: place(cx, cy, tall), nm: lean(-tx, -ty, 1), cl: tint };
         for (let i = 0; i < N; i++) {
           for (let level = 0; level < 2; level++) {
             const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
@@ -1625,63 +1633,104 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         }
         continue;
       }
-      // A rough face: rings from the shoulder in to the middle, each point lifted or sunk by a field of bumps of the
-      // stone's own, and its normal taken from that field's slope, so light from the side shows the roughness.
-      const grain = c.roughGrain;
-      const bump = (x: number, y: number): number => {
-        let sum = 0;
-        let amp = 1;
-        let cell = grain;
-        for (let o = 0; o < 2; o++) {
-          const gx = x / cell + 31.7 * (o + 1);
-          const gy = y / cell + 17.3 * (o + 1);
-          const ix = Math.floor(gx), iy = Math.floor(gy);
-          // Flat planes with narrow steps between them, as cleft stone has, not round bumps.
-          let fx = Math.min(1, Math.max(0, (gx - ix - 0.5) * c.roughStep + 0.5));
-          let fy = Math.min(1, Math.max(0, (gy - iy - 0.5) * c.roughStep + 0.5));
-          fx = fx * fx * (3 - 2 * fx);
-          fy = fy * fy * (3 - 2 * fy);
-          const v = (i: number, j: number): number => hash01(seed * 977 + stone.id, (ix + i) * 4099 + (iy + j), 90 + o);
-          sum += amp * ((v(0, 0) * (1 - fx) + v(1, 0) * fx) * (1 - fy) + (v(0, 1) * (1 - fx) + v(1, 1) * fx) * fy - 0.5);
-          amp *= 0.5;
-          cell *= 0.45;
-        }
-        return sum * 2 * c.rough;
-      };
-      const RINGS = c.roughRings;
-      const inner = (i: number, ring: number): Laid => {
-        // Ring 0 is the shoulder's top (level 2); the last ring is the middle.
-        const q = stone.outline[i % N]!;
-        if (ring === 0 && stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
-        const dx = q[0] - cx;
-        const dy = q[1] - cy;
-        const l = Math.sqrt(dx * dx + dy * dy) || 1;
-        const keep0 = stone.onRim?.[i % N] ? 1 : Math.max(0.5, 1 - c.edge[1] / Math.max(l, 0.3 * reach));
-        const k = keep0 * (1 - ring / RINGS);
-        const x = cx + dx * k;
-        const y = cy + dy * k;
-        const fade = ring === 0 ? 0.35 : 1;
-        const z = Math.max(0.3 * tall, tall * (1 + c.bulge * (ring / RINGS)) + tx * (x - cx) + ty * (y - cy) + fade * bump(x, y));
-        const e = 0.004;
-        const sx = (bump(x + e, y) - bump(x - e, y)) / (2 * e);
-        const sy = (bump(x, y + e) - bump(x, y - e)) / (2 * e);
-        const out = ring === 0 ? 0.22 : 0;
-        const shadeHere = 1 + c.roughShade * (bump(x, y) / (2 * c.rough));
-        return { at: place(x, y, z), nm: lean((dx / l) * out - tx - fade * sx, (dy / l) * out - ty - fade * sy, 1), cl: [tint[0]! * shadeHere, tint[1]! * shadeHere, tint[2]! * shadeHere] };
-      };
+      // A wall stone: a flat front, cleft in one to three broad planes with a narrow step between two, and a
+      // narrow chipped rim that falls to the mortar. Every face is flat and its normal is its own.
+      const f = c.front;
+      const footAt = c.bed - 0.002;
+      // The outline with its long edges cut in pieces, each new point a little off the line, so the rim is chipped.
+      const foot: [number, number][] = [];
+      const fixed: boolean[] = [];
       for (let i = 0; i < N; i++) {
-        for (let level = 0; level < 2; level++) {
-          const p0 = pt(i, level), p1 = pt(i + 1, level);
-          const q0 = level === 1 ? inner(i, 0) : pt(i, 1), q1 = level === 1 ? inner(i + 1, 0) : pt(i + 1, 1);
-          push(p0); push(p1); push(q1);
-          push(p0); push(q1); push(q0);
+        const p = stone.outline[i]!, q = stone.outline[(i + 1) % N]!;
+        const rimHere = stone.onRim?.[i] === true, rimNext = stone.onRim?.[(i + 1) % N] === true;
+        foot.push([p[0], p[1]]);
+        fixed.push(rimHere);
+        const ex = q[0] - p[0], ey = q[1] - p[1];
+        const long = Math.sqrt(ex * ex + ey * ey);
+        const parts = Math.min(6, Math.max(1, Math.round(long / f.chip)));
+        for (let k = 1; k < parts; k++) {
+          const off = rimHere && rimNext ? 0 : f.wander * (2 * r(200 + i * 8 + k) - 1);
+          foot.push([p[0] + (ex * k) / parts - (ey / long) * off, p[1] + (ey * k) / parts + (ex / long) * off]);
+          fixed.push(rimHere && rimNext);
         }
-        for (let ring = 0; ring + 1 < RINGS; ring++) {
-          const p0 = inner(i, ring), p1 = inner(i + 1, ring), q0 = inner(i, ring + 1), q1 = inner(i + 1, ring + 1);
-          push(p0); push(p1); push(q1);
-          push(p0); push(q1); push(q0);
+      }
+      // The front's own rim: each point of the outline drawn in by its own measure, most by little and a few by more.
+      const rim: [number, number][] = foot.map((q, i) => {
+        if (fixed[i]) return [q[0], q[1]];
+        const dx = q[0] - cx, dy = q[1] - cy;
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        const chip = r(300 + i);
+        const keep = Math.max(0.5, 1 - (f.rim[0] + (f.rim[1] - f.rim[0]) * chip * chip) / Math.max(l, 0.3 * reach));
+        return [cx + dx * keep, cy + dy * keep];
+      });
+      // The clefts: each a line across the front; past it the front lies lower or higher by a step and leans a
+      // little its own way. A stone that turns a corner keeps one plane, so the two faces meet at the corner.
+      const clefts: { a: number; b: number; c: number; px: number; py: number; step: number; gx: number; gy: number }[] = [];
+      const planes = turns || stone.area < f.least ? 1 : 1 + Math.floor(r(20) * f.planes);
+      for (let k = 0; k + 1 < planes; k++) {
+        const way = Math.PI * r(21 + 5 * k);
+        const px = cx + 0.4 * reach * (r(22 + 5 * k) - 0.5), py = cy + 0.4 * reach * (r(23 + 5 * k) - 0.5);
+        const a = cos(way), b = sin(way);
+        const step = (r(24 + 5 * k) < 0.5 ? -1 : 1) * (f.step[0] + (f.step[1] - f.step[0]) * r(25 + 5 * k));
+        clefts.push({ a, b, c: a * px + b * py, px, py, step, gx: f.facet * (r(26 + 5 * k) - 0.5), gy: f.facet * (r(27 + 5 * k) - 0.5) });
+      }
+      const leanX = turns ? 0 : f.lean * (r(4) - 0.5), leanY = turns ? 0 : f.lean * (r(5) - 0.5);
+      const high = (x: number, y: number): number => {
+        let z = tall + leanX * (x - cx) + leanY * (y - cy);
+        for (const k of clefts) z += Math.min(1, Math.max(0, (k.a * x + k.b * y - k.c) / f.band + 0.5)) * (k.step + k.gx * (x - k.px) + k.gy * (y - k.py));
+        return Math.max(c.bed + 0.004, z);
+      };
+      // Where a cleft's two lines cross the rim a point is set, on the rim and at the foot alike, so the front and
+      // the rim's fall share every point and no gap opens between them.
+      const lines: [number, number, number][] = [];
+      for (const k of clefts) lines.push([k.a, k.b, k.c - f.band / 2], [k.a, k.b, k.c + f.band / 2]);
+      for (const [a, b, at] of lines) {
+        for (let i = 0; i < rim.length; i++) {
+          const p = rim[i]!, q = rim[(i + 1) % rim.length]!;
+          const fp = a * p[0] + b * p[1] - at, fq = a * q[0] + b * q[1] - at;
+          if (!((fp < 0 && fq > 0) || (fp > 0 && fq < 0))) continue;
+          const t = fp / (fp - fq);
+          const g = foot[i]!, h = foot[(i + 1) % rim.length]!;
+          rim.splice(i + 1, 0, [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+          foot.splice(i + 1, 0, [g[0] + (h[0] - g[0]) * t, g[1] + (h[1] - g[1]) * t]);
+          fixed.splice(i + 1, 0, false);
+          i += 1;
         }
-        push(inner(i, RINGS - 1)); push(inner(i + 1, RINGS - 1)); push(inner(i, RINGS));
+      }
+      const M = rim.length;
+      const footTint = [tint[0]! * f.foot, tint[1]! * f.foot, tint[2]! * f.foot];
+      // The rim's fall: one flat face from each piece of the outline up to the front's rim.
+      for (let i = 0; i < M; i++) {
+        const j = (i + 1) % M;
+        if (fixed[i] && fixed[j]) continue;
+        const f0 = [foot[i]![0], foot[i]![1], fixed[i] ? high(foot[i]![0], foot[i]![1]) : footAt];
+        const f1 = [foot[j]![0], foot[j]![1], fixed[j] ? high(foot[j]![0], foot[j]![1]) : footAt];
+        const t0 = [rim[i]![0], rim[i]![1], high(rim[i]![0], rim[i]![1])];
+        const t1 = [rim[j]![0], rim[j]![1], high(rim[j]![0], rim[j]![1])];
+        // The face's own normal: across its two edges, out of the stone.
+        const ex = f1[0]! - f0[0]!, ey = f1[1]! - f0[1]!, ez = f1[2]! - f0[2]!;
+        const ux = (t0[0]! + t1[0]!) / 2 - f0[0]!, uy = (t0[1]! + t1[1]!) / 2 - f0[1]!, uz = (t0[2]! + t1[2]!) / 2 - f0[2]!;
+        const nm = lean(ey * uz - ez * uy, ez * ux - ex * uz, ex * uy - ey * ux);
+        const low = (q: number[], isFixed: boolean): Laid => ({ at: place(q[0]!, q[1]!, q[2]!), nm, cl: isFixed ? tint : footTint });
+        const up = (q: number[]): Laid => ({ at: place(q[0]!, q[1]!, q[2]!), nm, cl: tint });
+        push(low(f0, fixed[i]!)); push(low(f1, fixed[j]!)); push(up(t1));
+        push(low(f0, fixed[i]!)); push(up(t1)); push(up(t0));
+      }
+      // The front: cut along the clefts' lines into its planes and the steps between them, each a flat piece.
+      let pieces: [number, number][][] = [rim];
+      for (const [a, b, at] of lines) {
+        pieces = pieces.flatMap((q) => [clip(q, a, b, at), clip(q, -a, -b, -at)]).filter((q) => q.length >= 3 && Math.abs(polygonArea(q)) > 1e-8);
+      }
+      for (const piece of pieces) {
+        let mx = 0, my = 0;
+        for (const q of piece) { mx += q[0]; my += q[1]; }
+        mx /= piece.length;
+        my /= piece.length;
+        const e = 0.0004;
+        const nm = lean(-(high(mx + e, my) - high(mx - e, my)) / (2 * e), -(high(mx, my + e) - high(mx, my - e)) / (2 * e), 1);
+        const on = (q: readonly [number, number]): Laid => ({ at: place(q[0], q[1], high(q[0], q[1])), nm, cl: tint });
+        const mid = on([mx, my]);
+        for (let i = 0; i < piece.length; i++) { push(on(piece[i]!)); push(on(piece[(i + 1) % piece.length]!)); push(mid); }
       }
     }
   };
@@ -2231,10 +2280,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const g = piece(b.name);
     if (b.name === 'hearth') {
       const f = fb;
-      // The body behind the stones is dark: it is what shows in the joints.
-      span(g, 'joint', lo, [f.from, f.head, hi[2]!]);
-      span(g, 'joint', [f.to, lo[1]!, lo[2]!], [hi[0]!, f.head, hi[2]!]);
-      span(g, 'joint', [lo[0]!, f.head, lo[2]!], hi);
+      // The body behind the stones is the mortar they stand in: its face lies a little behind theirs, at the front
+      // and on both cheeks, and shows in the joints.
+      const bed = set.stone.bed;
+      span(g, 'mortar', [lo[0]! - bed, lo[1]!, lo[2]!], [f.from, f.head, hi[2]! + bed]);
+      span(g, 'mortar', [f.to, lo[1]!, lo[2]!], [hi[0]! + bed, f.head, hi[2]! + bed]);
+      span(g, 'mortar', [lo[0]! - bed, f.head, lo[2]!], [hi[0]! + bed, hi[1]!, hi[2]! + bed]);
       // The firebox: firebrick at the back, on the floor, up both sides and under the head.
       const lining = 0.03;
       span(g, 'brick', [f.from, lo[1]!, lo[2]!], [f.to, f.head, f.back]);

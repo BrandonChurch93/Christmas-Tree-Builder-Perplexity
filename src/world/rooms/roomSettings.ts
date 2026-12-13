@@ -124,15 +124,15 @@ export const roomSettings = {
       stain: { from: [0.12, 0.14] as [number, number], to: [0.67, 0.6] as [number, number], wide: 0.06, tone: 0.35 },
     },
     /**
-     * The fieldstone of the hearth, laid dry. A course's height and a stone's length, from and to; the width of a
-     * joint; how far a stone stands out of the wall and how much its middle bulges past that; the points round a
-     * stone's outline; how dark the foot of a stone is, down in the joint; the tones the stones are picked from.
-     * The flat ones are the flags on top of the raised hearth stone.
+     * The fieldstone of the hearth. On the walls the stones stand in mortar: a course's height and a stone's
+     * length, from and to; the width of a joint; how far a stone's flat front stands off the wall and the mortar
+     * under it; the front's planes and its chipped rim; the tones the stones are picked from. The flat ones are
+     * the flags on top of the raised hearth stone.
      */
     stone: {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
-      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.04, coursed: { height: [0.16, 0.27], width: [0.09, 0.41], joint: [0.018, 0.03], move: 0.035, arc: 3, lintel: [0.5, 0.14], tall: 0.4 } } as StoneRule,
+      wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.018, coursed: { height: [0.11, 0.19], width: [0.1, 0.31], joint: [0.012, 0.017], move: 0.025, arc: 2, lintel: [0.5, 0.14], tall: 0.1 } } as StoneRule,
       /** The hearth stone's flags: about four across its width and two deep, as the approved lit picture shows
        * (three broad flags along the front in view, a fourth behind the wood, smaller ones behind them). They lie as
        * one level floor: the joint is a thin line (in the approved picture the lines that run toward the lens are
@@ -175,28 +175,36 @@ export const roomSettings = {
         },
       },
       /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
-      shade: [0.53, 1.35] as [number, number],
-      /** How far a stone stands out of its joint on a wall (a flag of the hearth stone: flag.rise), and how much more at its middle. */
+      shade: [0.9, 0.2] as [number, number],
+      /** How far a wall stone's front stands off the wall's face (a flag of the hearth stone: flag.rise). */
       relief: 0.045,
       /** A stone's own share of that: the least, and how much more the most. */
-      proud: [0.75, 0.5] as [number, number],
-      /** A wall stone's rough face: how far a bump rises or sinks (metres; 0 leaves the face flat), the size of a
-       * bump (metres), how many rings of points carry it, and how much a hollow darkens. */
-      rough: 0.024,
-      roughGrain: 0.085,
-      roughRings: 5,
-      roughShade: 0.6,
-      /** How sharp the step between two planes of a rough face is: 1 is a round bump, more is a cleft step. */
-      roughStep: 2,
+      proud: [0.9, 0.2] as [number, number],
+      /** The mortar the wall stones stand in: how far its face stands off the wall's face, so a stone's front
+       * stands 0.0065 to 0.0155 m over it; and its colour. The approved pictures' mortar is grey brown and stands at
+       * 0.62 to 0.69 of the stones' light in all three states (12 places in the bed against 13 stones). */
+      bed: 0.034,
+      mortar: [0.2, 0.181, 0.159] as Rgb,
+      /** A wall stone's front, as the approved room's: flat, cleft in broad planes, with a chipped rim.
+       * planes: the most planes a front is cleft in (one to so many). least: a stone under this area (square
+       * metres) keeps one plane. step: how far one plane lies over the next where they meet, from and to
+       * (metres). band: how broad the crease between two planes is. lean: how far a front leans its own way
+       * (metres to the metre, either way by half of it). facet: how far a plane leans from the plane beside it,
+       * likewise. rim: how far in from the outline the front begins, the least and the most; most points by
+       * little, a few by more. chip: the outline's long edges are cut in pieces about so long, and wander: each
+       * new point leaves the line by up to so much, either way. foot: the share of its tone a stone keeps where
+       * its rim meets the mortar. */
+      front: {
+        planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08,
+        rim: [0.014, 0.03] as [number, number], chip: 0.04, wander: 0.002, foot: 0.75,
+      },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
-      bulge: 0.02,
-      /** The soft edge: how far in the shoulder and the flat face begin, metres. */
-      edge: [0.008, 0.03],
-      /** How much a stone's face leans its own way. */
-      tilt: 0.5,
-      /** The joint: the mortar's colour set back in the shade, and how dark a stone is at its foot. */
-      jointDark: 0.25,
+      /** The wall stones are one warm family, as the approved room's, and differ in light more than in hue: each
+       * tone below is drawn so far (draw) toward the family's hue, keeping its own light. The flags keep the tones
+       * as they are. */
+      family: { draw: 0.6, hue: [0.234, 0.157, 0.093] as Rgb },
+      /** The colour in the joints of the hearth stone's flags. */
       jointColour: [0.07, 0.058, 0.045] as Rgb,
       /** Soot and ash on the hearth stone before the mouth. darkest: the share of its own tone a stone keeps along
        * the mouth's line (no less than a fifth); reach: how far out it fades to nothing, as a share of the way from
@@ -295,7 +303,7 @@ export const roomSettings = {
        * how strongly its normal turns the stone's (1 as measured). shine: how much more a smooth place shines than
        * a rough one, about the roughness's mean (rough). */
       map: {
-        files: 1024 as 0 | 1024 | 512, across: 1.5, mean: [0.2788, 0.2105, 0.1353] as Rgb, light: 1, hue: 1, relief: 1,
+        files: 1024 as 0 | 1024 | 512, across: 1.5, mean: [0.2788, 0.2105, 0.1353] as Rgb, light: 0.65, hue: 1, relief: 1,
         shine: 4, rough: 0.5166,
       },
       tones: [
