@@ -112,9 +112,112 @@ async function firstBallCamera(look) {
     return { camera, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: gap, outShare: under[0]?.out ?? null, turn: under[0]?.turn ?? null, inTheWay: under[0]?.blocked ?? null, candidates: under.length, underTwig: under.length > 0, redBalls: red.length } };
   });
 }
+/** The most balls one picture of the hang points carries: the most ornaments a design may hold. */
+const HANG_MOST = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).catalogue.ornamentMax;
+
+/**
+ * The designs of the views that show the hang points (kit/REQUESTS.md, row 97): on the real fir at the view's
+ * height, lights on, no garland, no gifts, a Medium ball like the design's first red glass ball at every hang point
+ * the tree marks as free or with at most two shoots before a Medium ball, the freest first and of those the
+ * outermost, HANG_MOST at most. A point where the page's own placing rule would not let the ball stay (in the way
+ * of the strand's wire, or touching a ball hung before it) is passed over and counted, so every ball in the
+ * picture hangs at a marked point. A view with hang 'today' takes the same count of balls evenly through the list
+ * from the foot to the top instead: run it with --pick off on a page built with hangPick.on false, and it is the
+ * list as it was before the choice. A view with hang 'near' hangs one ball alone, at a point marked free that the
+ * rule of m1 finds, and stands the lens of m1 before it.
+ */
+async function hangDesigns(look, views) {
+  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
+  let design;
+  try {
+    design = await cap.page.evaluate(() => {
+      const api = window.__CTB;
+      api.setTheme('classic');
+      return api.info().design;
+    });
+  } finally {
+    await cap.close();
+  }
+  const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
+  await withModules(async (load) => {
+    const { setLook, lookSettings } = await load('/src/core/lookSettings.ts');
+    const { growTree, hangBeforeAt, hangPoint, reachAt } = await load('/src/world/tree/grow.ts');
+    const { ballsOf, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
+    const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
+    const { firstBallChoices, levelCamera, nearestTwig } = await load('/src/world/study/firstBall.ts');
+    const { aroundFor } = await load('/src/scenes/trees.ts');
+    const { fitsAt, onWire } = await load('/src/scenes/placing.ts');
+    const red = ballsOf(design, config.catalogue, FIRST_COLOUR, null).find((o) => o.colour === FIRST_COLOUR);
+    if (!red) throw new Error('look:views: the design hangs no red glass ball to copy');
+    const pick = lookSettings.fraser.hangPick;
+    const most = pick.rungs[1];
+    setLook('fraser', true);
+    setLook('lights', look.split(',').includes('lights'));
+    for (const v of views) {
+      pick.on = true;
+      const tree = growTree('fraser', v.heightFt, config.seed);
+      const marked = [];
+      for (let at = 0; at < tree.hangCount; at += 1) {
+        const before = hangBeforeAt(tree, at, pick.judge);
+        const p = hangPoint(tree, at);
+        if (before.shoots <= most) marked.push({ at, shoots: before.shoots, out: Math.hypot(p.x, p.z) / Math.max(reachAt(tree, p.y), 1e-3), y: p.y });
+      }
+      marked.sort((a, b) => a.shoots - b.shoots || b.out - a.out || a.at - b.at);
+      // What stands round the tree in the picture: the strand of the design, no garland, no gifts.
+      const dressed = { ...design, species: 'fraser', heightFt: v.heightFt, garland: null, gifts: 0, ornaments: [] };
+      const around = aroundFor(dressed, config.seed);
+      const hung = [];
+      let wired = 0;
+      let crowded = 0;
+      for (const m of marked) {
+        if (hung.length >= HANG_MOST) break;
+        const o = { ...red, at: m.at, size: 'Medium' };
+        if (onWire(tree, around.strand, config.catalogue, o)) wired += 1;
+        else if (!fitsAt(tree, around, config.catalogue, hung, o)) crowded += 1;
+        else hung.push(o);
+      }
+      const shown = hung;
+      let ats = shown.map((m) => m.at);
+      let list = tree;
+      if (v.hang === 'today') {
+        if (arg('pick', 'on') !== 'off') throw new Error(`look:views: ${v.id} shows the list as it was: run it with --pick off on a page built with hangPick.on false`);
+        pick.on = false;
+        list = growTree('fraser', v.heightFt, config.seed);
+        pick.on = true;
+        ats = shown.map((_, i) => Math.min(list.hangCount - 1, Math.floor(((i + 0.5) * list.hangCount) / shown.length)));
+      }
+      if (v.hang === 'near') {
+        const free = marked.filter((m) => m.shoots === 0).map((m) => ({ ...red, at: m.at, size: 'Medium' }));
+        const twigs = drawnTwigs(tree);
+        const found = firstBallChoices(tree, twigs, free);
+        const ball = found[0]?.o ?? free.find((o) => hangPoint(tree, o.at).y > tree.height * 0.4);
+        if (!ball) throw new Error(`look:views: ${v.id} finds no hang point marked free to stand before`);
+        const p = hangPoint(tree, ball.at);
+        ats = [ball.at];
+        v.camera = levelCamera(tree, p, ball);
+        console.log(`${v.id}: hang point ${ball.at} of ${free.length} marked free, at ${(p.y / tree.height).toFixed(2)} of the height, ${(Math.hypot(p.x, p.z) / reachAt(tree, p.y)).toFixed(2)} of the smooth outline out, ${(nearestTwig(twigs, p).gap * 1000).toFixed(0)} mm under its shoot; ${found.length} such places the rule of m1 could take; lens at ${v.camera.position.map((x) => x.toFixed(3)).join(',')} looking at ${v.camera.target.map((x) => x.toFixed(3)).join(',')}, ${v.camera.fov} degrees`);
+      }
+      const thirds = [0, 0, 0];
+      const low = lookSettings.fraser.limbForks.hangAbove;
+      for (const at of ats) thirds[Math.min(2, Math.max(0, Math.floor((hangPoint(list, at).y / list.height - low) / ((1 - low) / 3))))] += 1;
+      v.design = { species: 'fraser', heightFt: v.heightFt, garland: null, gifts: 0, ornaments: ats.map((at) => ({ ...red, at, size: 'Medium' })) };
+      v.hangs = list.hangCount;
+      console.log(`${v.id}: ${list.hangCount} hang points at ${v.heightFt} ft, ${marked.length} marked free or at most ${most} (${marked.filter((m) => m.shoots === 0).length} free); passed over on the way to ${shown.length}: ${wired} in the way of the wire, ${crowded} touching a ball hung before; ${ats.length} balls${v.hang === 'today' ? ' evenly through the list as it was' : v.hang === 'near' ? '' : ', the freest that fit'}, by thirds of the crown ${thirds.join(' / ')}`);
+    }
+    setLook('fraser', false);
+    setLook('lights', false);
+  });
+}
+
 /** The fixed views: the approved picture each is set beside, the size of the picture, the design, and the camera. */
 export const VIEWS = [
   { id: 'hero', key: 'S1e', size: [1600, 893], note: 'the hero wide, the first view of the scene' },
+  // The hang points (hangDesigns above): a Medium red ball at every point the tree marks free or nearly, through the hero's lens.
+  { id: 'hangs-6', key: 'S1e', size: [1600, 893], hang: 'marked', heightFt: 6, note: 'the 6 ft fir, a Medium red ball at every hang point marked free or at most two shoots before it' },
+  { id: 'hangs-75', key: 'S1e', size: [1600, 893], hang: 'marked', heightFt: 7.5, note: 'the 7.5 ft fir, a Medium red ball at every hang point marked free or at most two shoots before it' },
+  { id: 'hangs-6-today', key: 'S1e', size: [1600, 893], hang: 'today', heightFt: 6, note: 'the 6 ft fir, the same count of Medium red balls evenly through the list as it was' },
+  { id: 'hangs-75-today', key: 'S1e', size: [1600, 893], hang: 'today', heightFt: 7.5, note: 'the 7.5 ft fir, the same count of Medium red balls evenly through the list as it was' },
+  { id: 'hangs-near', key: 'M1', size: [1600, 893], hang: 'near', heightFt: 7.5, note: 'one Medium red ball alone at a hang point marked free, the lens of m1 before it' },
   { id: 't1', key: 'T1', size: [896, 1200], design: BARE, camera: cam([0, 1.18, 6.3], [0, 1.08, 0], 30), note: 'the whole Fraser fir' },
   { id: 't1c', key: 'T1c', size: [1600, 893], design: BARE, camera: outside([0.414, 0.736, 0.449], 0.3, 34, 0.003, 20, 48), note: 'the close branch' },
   { id: 'm1', key: 'M1', size: [1600, 893], find: 'ball', note: 'the first red glass ball on its twig' },
@@ -384,6 +487,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
     console.log(`m1 finds ${JSON.stringify(found)}`);
     console.log(`m1 lens at ${camera.position.map((v) => v.toFixed(3)).join(',')} looking at ${camera.target.map((v) => v.toFixed(3)).join(',')}, ${camera.fov} degrees`);
   }
+  if (wanted.some((v) => v.hang)) await hangDesigns(arg('look', 'fraser'), wanted.filter((v) => v.hang));
   // One page for the designed scene and one for each study, opened one after the other.
   const pages = [...new Set(wanted.map((v) => v.study ?? ''))];
   for (const study of pages) {
@@ -392,7 +496,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
       for (const v of wanted.filter((x) => (x.study ?? '') === study)) {
         const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
         const started = Date.now();
-        const result = await cap.page.evaluate(({ v, size, tier }) => {
+        const result = await cap.page.evaluate(async ({ v, size, tier }) => {
           const api = window.__CTB;
           api.setFormat(size);
           // A view may ask for the scene's own light, before the finish: no tone curve, no vignette, no grain.
@@ -402,8 +506,16 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
             if (v.design) api.setDesign({ ...api.info().design, ...v.design });
             api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
           }
-          return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+          const still = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+          // A view of the hang points says what the page hung and where, to hold against what was asked.
+          return v.hang ? { ...still, hung: api.info().design.ornaments.map((o) => o.at), hangs: api.info().counts?.hangs ?? null } : still;
         }, { v, size, tier });
+        if (v.hang) {
+          const asked = v.design.ornaments.map((o) => o.at);
+          const kept = asked.filter((at) => result.hung.includes(at)).length;
+          console.log(`${v.id}: the page offers ${result.hangs} hang points (${v.hangs} in Node) and hangs ${result.hung.length} of ${asked.length} balls, ${kept} at the point asked`);
+          if (result.hangs !== v.hangs) errors.push(`${v.id}: the page offers ${result.hangs} hang points where Node counts ${v.hangs}: the page was built with another choice of hang points`);
+        }
         const file = join(dir, `${v.id}.png`);
         await savePng(cap.page, file);
         const seconds = (Date.now() - started) / 1000;
