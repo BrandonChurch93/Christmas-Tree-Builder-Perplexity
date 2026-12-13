@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { fromTrunk, ROOM_SIZE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
-import { buildLivingRoom } from './living';
+import { buildLivingRoom, NO_ROOM_LIGHT, type RoomLight } from './living';
 import { lampsLevel, realRoomOn } from './roomSettings';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -38,9 +38,11 @@ export interface StandInRoom {
   piece(name: string): THREE.Object3D | THREE.Object3D[] | null;
   /**
    * Settles when the room has everything it draws with (the real room's baked light). The stand-in loads nothing
-   * and is ready at once. A scene that waits for it draws the same first frame on every load.
+   * and is ready at once. A scene that waits for it draws the same first frame on every load. It resolves with
+   * a word on the baked light (RoomLight in ./living.ts: sheets asked for, come, failed) and never rejects; the
+   * stand-in asks for none.
    */
-  ready(): Promise<void>;
+  ready(): Promise<RoomLight>;
   dispose(): void;
 }
 
@@ -123,7 +125,7 @@ export function buildStandInRoom(plan: RoomPlan): StandInRoom {
       return piecesOf(group, name);
     },
     ready() {
-      return Promise.resolve();
+      return Promise.resolve(NO_ROOM_LIGHT);
     },
     dispose() {
       unit.dispose();

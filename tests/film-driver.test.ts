@@ -89,8 +89,31 @@ describe('the film on the scene', () => {
     };
     const s09 = shot('S09');
     const lit = s09.cues[1]!.frame;
-    b.setTime((lit - 1) / fps);
+    // No star on the last frame before S09. From the shot's first frame it comes down (the lead's ruling of Dec 12,
+    // 12:48 PM MT) and is drawn before it lights with neither its glow nor the burst: as bright as the garland,
+    // which is what hangs on the tree, and never over 1.
+    const garlandLevel = (): number | null => {
+      let found: number | null = null;
+      b.scene.traverse((o) => {
+        if (o.userData.part !== 'garland') return;
+        o.traverse((m) => {
+          const material = (m as { material?: { color?: { r: number } } }).material;
+          if (material?.color) found = material.color.r;
+        });
+      });
+      return found;
+    };
+    b.setTime((s09.startFrame - 1) / fps);
     expect(level()).toBeNull();
+    expect(lit).toBeGreaterThan(s09.startFrame);
+    for (let f = s09.startFrame; f < lit; f += 1) {
+      b.setTime(f / fps);
+      expect(b.filmFrame!.look.fx.starBurst, `frame ${f}`).toBe(0);
+      expect(level(), `frame ${f}`).not.toBeNull();
+      expect(garlandLevel(), `frame ${f}`).not.toBeNull();
+      expect(level()!, `frame ${f}`).toBeCloseTo(garlandLevel()!, 12);
+      expect(level()!, `frame ${f}`).toBeLessThanOrEqual(1);
+    }
     // The glow's own level: the star is drawn at least TOPPER_GLOW_LEVEL bright, and what hangs on the tree is never
     // drawn over 1, so without the burst it is between the two.
     for (let f = lit; f < s09.endFrame; f += 1) {
