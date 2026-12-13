@@ -23,6 +23,8 @@ export interface RealGifts extends StandInPart {
   readonly shapes: readonly [number, number, number];
   /** Which shape the last picture drew: 0 the nearest. */
   readonly drawn: number;
+  /** The tree's turn as drawn now, in radians about the up axis (row 106). Once told, the scene is not searched for it. */
+  setTurn?(turn: number): void;
 }
 
 /** One list of corners with a number of values each, to be joined with others. */
@@ -179,6 +181,9 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     },
     setLevel(level) {
       light.setLevel(level);
+    },
+    setTurn(turn) {
+      light.setTurn(turn);
     },
     dispose() {
       // The cloth forgets these gifts unless others were told to it since.

@@ -1,9 +1,12 @@
 // The light on a real trimming that stands on the floor: the room's sky and four lamps as the fir has them
 // (lookSettings.roomLight), less where the crown's shade hides them (shadeOf in ../tree/fraser.ts), and the bulbs
 // of the tree by the pool's names (../lights/pool.ts, row 95). A trimming on the floor does not turn with the tree,
-// so a place is taken into the tree's frame before the shade and the pool are read: the scene keeps the turning
-// group under the name TURNED (src/scenes/blockout.ts), and tests/trim-reach.test.ts fails if that name moves.
+// so a place is taken into the tree's frame before the shade and the pool are read. The scene hands the tree's turn
+// by name (setTurn, kit/REQUESTS.md row 106). A scene that does not yet hand it keeps the turning group under the
+// name TURNED (src/scenes/blockout.ts), and until the first setTurn the group is found by that name;
+// tests/trim-reach.test.ts fails if that name moves while the scene still has no setTurn.
 import * as THREE from 'three';
+import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { BULB_POOL_GLSL, emptyPool, poolOf, type TreePool } from '../lights/pool';
 import { shadeOf, shadeTextures, type NeedleLight } from '../tree/fraser';
@@ -99,7 +102,12 @@ export interface TrimLight {
   uniforms: Record<string, THREE.IUniform>;
   /** How bright the room's light is drawn: the scene's level number. */
   setLevel(level: number): void;
-  /** Brings the bulbs and the tree's turn up to this frame. Called before a trimming is drawn. */
+  /**
+   * The tree's turn as drawn now, in radians about the up axis (row 106). From the first call the turn is the one
+   * told and the scene is not searched for it.
+   */
+  setTurn(turn: number): void;
+  /** Brings the bulbs up to this frame, and the tree's turn where the scene has not told it. Called before a trimming is drawn. */
   before(scene: THREE.Object3D): void;
   dispose(): void;
 }
@@ -143,13 +151,22 @@ export function trimLight(tree: object, light: NeedleLight = lookSettings.roomLi
   };
   let turned: THREE.Object3D | null = null;
   let root: THREE.Object3D | null = null;
+  let told = false;
   return {
     uniforms,
     setLevel(to) {
       level.value = to;
     },
+    setTurn(turn) {
+      told = true;
+      // Out of the room's frame into the tree's: the turn undone, about the up axis through the tree's foot.
+      const c = exact.cos(turn);
+      const s = exact.sin(turn);
+      toTree.set(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1);
+    },
     before(scene) {
       pool.sync();
+      if (told) return;
       if (root !== scene || (turned !== null && turned.parent === null)) {
         root = scene;
         turned = scene.getObjectByName(TURNED) ?? null;

@@ -48,6 +48,46 @@ describe('what the real trimmings reach for', () => {
     light.dispose();
   });
 
+  it('takes the tree\'s turn by name where the scene hands it, and from then on does not search the scene (row 106)', () => {
+    const light = trimLight(tree);
+    const root = new THREE.Scene();
+    const turned = new THREE.Group();
+    turned.name = TURNED;
+    turned.rotation.y = 0.7;
+    root.add(turned);
+    root.updateMatrixWorld(true);
+    light.before(root);
+    const found = (light.uniforms.uToTree!.value as THREE.Matrix4).clone();
+    // The turn told gives the frame the group gave, to the last digits a picture can show.
+    light.setTurn(0.7);
+    const told = light.uniforms.uToTree!.value as THREE.Matrix4;
+    for (let k = 0; k < 16; k += 1) expect(told.elements[k]).toBeCloseTo(found.elements[k]!, 12);
+    // Once told, the group's own turn is not read again.
+    turned.rotation.y = 2;
+    root.updateMatrixWorld(true);
+    light.before(root);
+    for (let k = 0; k < 16; k += 1) expect(told.elements[k]).toBeCloseTo(found.elements[k]!, 12);
+    light.setTurn(0);
+    expect(told.equals(new THREE.Matrix4())).toBe(true);
+    light.dispose();
+    // Each real piece carries the name; a stand-in does not, so the scene leaves it as it was.
+    setTrimLook(true);
+    const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    const gifts = buildGifts(tree, packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 4, 20261210), ['#B58D62', '#B3121E']) as RealGifts;
+    const star = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;
+    for (const part of [skirt, gifts, star]) {
+      const mesh = part.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+      part.setTurn!(0.7);
+      const at = mesh.material.uniforms.uToTree!.value as THREE.Matrix4;
+      for (let k = 0; k < 16; k += 1) expect(at.elements[k]).toBeCloseTo(found.elements[k]!, 12);
+    }
+    gifts.dispose();
+    skirt.dispose();
+    star.dispose();
+    setTrimLook(false);
+    expect((buildBase(tree, 'Linen Skirt') as Partial<RealSkirt>).setTurn).toBeUndefined();
+  });
+
   it('lays the crown\'s shade out to the drip line of the tree it is handed, and none under a tree that says no reach', () => {
     const shaded = trimLight({ lowest: 0.32, reach: 0.74 });
     const crown = shaded.uniforms.uTrimCrown!.value as THREE.Vector3;

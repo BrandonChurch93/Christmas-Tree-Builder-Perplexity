@@ -14,6 +14,8 @@ export interface RealStar extends StandInPart {
   readonly drawn: 0 | 1 | 2;
   /** The glow's share (row 106's fifth name): 0 off, 1 on the page, 1 x (1 + burst) in the film. */
   setGlow(share: number): void;
+  /** The tree's turn as drawn now, in radians about the up axis (row 106). Once told, the scene is not searched for it. */
+  setTurn(turn: number): void;
 }
 
 /** The tree a star is seated on: its height, and what the tree's door reads of it when the scene grew it. */
@@ -115,6 +117,9 @@ export function buildRealStar(tree: StarTree, topper: string, size: string): Rea
     },
     setGlow(share) {
       metal.setGlow(share);
+    },
+    setTurn(turn) {
+      light.setTurn(turn);
     },
     dispose() {
       geometry.dispose();

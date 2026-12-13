@@ -79,6 +79,8 @@ export interface RealSkirt extends StandInPart {
   readonly floorTriangles: number;
   /** Which shape the last picture drew: 0 the nearest. */
   readonly drawn: number;
+  /** The tree's turn as drawn now, in radians about the up axis (row 106). Once told, the scene is not searched for it. */
+  setTurn(turn: number): void;
 }
 
 // The skirt that lies under a tree now, so the gifts built after it on the same tree can stand on it.
@@ -194,6 +196,9 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     },
     setLevel(level) {
       light.setLevel(level);
+    },
+    setTurn(turn) {
+      light.setTurn(turn);
     },
     setGifts(gifts) {
       if (gifts.length === 0 && told.length === 0) return;
