@@ -107,6 +107,15 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
   // mouth's side at the back (33 degrees from square), so the back is 0.41 m wide behind a mouth of 0.91 m. Read off
   // S1e: the line where its back meets its far cheek stands 0.456 of the mouth's width from the near side. The
   // mouth's width and height stay, and no box of the plan moved (the settings hold the splay: firebox.splay).
+  // Plan change E: the fire is laid at the near end of a narrower grate, as S1e's reads through its own lens. The
+  // grate is 0.51 of the mouth wide (it was 0.62): its far end came in 0.10 m, its near end did not move, so its
+  // middle stands 0.05 m toward the near cheek (the settings: grate.wide, grate.off). The logs, the flames that
+  // stand on them, the place the fire's light comes from and the bake's fire box and log shades stand 0.14 m toward
+  // the near cheek (fireOffMiddle); the front log hangs 0.08 m over the grate's near end, before the mouth's line.
+  // The iron stays 0.057 m clear of each cheek's face and no log comes nearer the brick than 0.041 m. Read off S1e
+  // as shares of the mouth's breadth through the corner lens: right bar's tip 0.69 (ours 0.75, was 0.84), right
+  // front foot 0.74 (0.72, was 0.82), the bed's right end 0.77 (0.84, was 0.95), the front log 0.14 to 0.64 (0.15
+  // to 0.65, was 0.31 to 0.80), the flame's middle 0.31 (0.30, was 0.46). No box of the plan moved.
   living: {
     id: 'living',
     tree: [4.5, 1.65],

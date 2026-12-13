@@ -30,6 +30,8 @@ export const copy = {
       { from: 92, text: 'Finding the star' },
     ],
     ready: 'Ready',
+    /** Said in the notice once the page has opened, where the room's light could not be loaded. */
+    lightFailed: "The room's light did not load. Reload the page to try again.",
     percentSign: '%',
     tip: 'Turn the room lights out at any time to see your tree glow.',
   },
@@ -160,6 +162,15 @@ export const copy = {
     /** What the picture of the tree says once when it takes the focus: its keys. */
     treeKeys:
       'The arrow keys step a marker from branch to branch. Enter hangs the chosen ornament, or selects the one that hangs there. Shift with an arrow key turns the tree, plus and minus move closer, Escape leaves the tree.',
+    /**
+     * The hint while the picture has the keyboard's focus: what the keys do now, in one short line. No line is longer
+     * than the one for carrying: a longer one reached the pill of the counts at the wide tablet's size.
+     */
+    keysHint: {
+      hang: 'Arrow keys choose, Enter hangs',
+      select: 'Arrow keys choose, Enter selects',
+      carry: 'Arrow keys carry it, Enter drops it',
+    },
     /** Hanging by keys alone: what is said aloud at each step of the marker (src/ui/reach.ts). */
     keys: {
       heights: ['At the top', 'Upper branches', 'Middle branches', 'Lower branches', 'At the foot'],

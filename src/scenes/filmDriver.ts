@@ -191,6 +191,14 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   };
 }
 
+/**
+ * How many metres there are from the top of a design's seated topper to the ceiling of its room. Every room's
+ * ceiling is at ROOM_SIZE.height (wallPieces). The star of S09 starts its fall no higher than this allows.
+ */
+export function roomOverStar(design: Design, seed: number): number {
+  return ROOM_SIZE.height - topperBox(treeOf(design.species, design.heightFt, seed), design.topper, design.topperSize).top;
+}
+
 /** The film's lens stands at least this far inside the line of the room's left wall, in metres. */
 export const LENS_INSIDE_LEFT_WALL = 0.05;
 
@@ -247,10 +255,19 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
     return { key, design: d };
   };
 
+  // The room over the seated star of the design a look asks for: the look asks it while its star falls (S09).
+  const overs = new Map<string, number>();
+  const overStar = (look: FilmLook): number => {
+    const { key, design } = designOf(look);
+    let over = overs.get(key);
+    if (over === undefined) { over = roomOverStar(design, config.seed); overs.set(key, over); }
+    return over;
+  };
+
   return (seconds: number): FilmFrame => {
     const shot = shotAtFrame(timeline, frameOfTime(timeline, seconds));
     const local = Math.max(0, seconds - shot.startFrame / timeline.grid.fps);
-    const look = shotLook(timeline, shot, local, config, seconds);
+    const look = shotLook(timeline, shot, local, config, seconds, overStar);
     const { key, design } = designOf(look);
     let s = subjects.get(key);
     if (!s) { s = filmSubjects(design, config); subjects.set(key, s); }

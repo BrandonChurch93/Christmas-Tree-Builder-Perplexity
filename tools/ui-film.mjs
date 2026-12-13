@@ -3,6 +3,8 @@
 // calls the film's show (src/ui/film.ts) with a state written here for each of the six interface shots, and pictures
 // the page. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-film.mjs
+//   node tools/ui-film.mjs --land        the picked card's ring over its 0.16 s, by hand (alone)
+//   node tools/ui-film.mjs --land-hook   the same through the film's hook, around a pick of the cut (alone)
 // Writes out/work/ui/film/<shot>.png and checks, one line each: the same frame asked twice and after another frame is
 // the same picture to the last byte; no state takes no pixel; every face is loaded; the capture at half size is the
 // same layout scaled.
@@ -202,15 +204,149 @@ async function hook(format, runs, cycles, css) {
   }
 }
 
+// The picked card's ring (--land, by hand; --land-hook, through the film's hook). The ring lands over 0.16 s from the
+// seconds since the pick: 1 px pale on the pick's frame, 2 px gold from 0.16 s on, and from then on the page is to the
+// last byte the page with no landing (a pick that names no card, which marks nothing).
+const shaOf = (v) => createHash('sha256').update(v).digest('hex');
+const ringOf = (text) => {
+  const m = /rgba?\(([^)]+)\)\s+0px 0px 0px ([\d.]+)px inset/.exec(text ?? '');
+  if (!m) return null;
+  const c = m[1].split(',').map((x) => Number(x));
+  return { r: c[0], g: c[1], b: c[2], a: c[3] ?? 1, w: Number(m[2]) };
+};
+const nearRing = (got, want) => !!got && Math.abs(got.w - want.w) <= 0.002 && Math.abs(got.r - want.r) <= 1 && Math.abs(got.g - want.g) <= 1 && Math.abs(got.b - want.b) <= 1 && Math.abs(got.a - want.a) <= 0.01;
+const readCards = () => {
+  const app = document.getElementById('app');
+  const on = [...app.querySelectorAll('#panel .tile.on')];
+  const ring = (el) => (el ? getComputedStyle(el.querySelector('.ph'), '::after').boxShadow : null);
+  const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+  const marked = [...app.querySelectorAll('[data-land]')];
+  const card = on.find((el) => ['lightColour', 'theme', 'species'].includes(el.dataset.a));
+  const other = app.querySelector('#panel .tile:not(.on)');
+  return {
+    on: on.map((el) => `${el.dataset.a} ${el.dataset.v}`), marked: marked.map((el) => `${el.dataset.a} ${el.dataset.v}`),
+    ring: ring(card), rest: ring(other), box: card ? box(card.querySelector('.ph')) : null,
+    tick: card ? getComputedStyle(card.querySelector('.ck')).opacity : null, name: card ? getComputedStyle(card.querySelector('.cp b, .nm')).color : null,
+    w: app.style.getPropertyValue('--film-ring-w'), c: app.style.getPropertyValue('--film-ring-c'),
+  };
+};
+
+async function land() {
+  const viewport = { width: 1920, height: 1080 };
+  const cap = await openCapture({ query: 'scene=blockout&format=hd', viewport, mode: 'capture' });
+  const page = cap.page;
+  const draw = async (id, ageSeconds) => {
+    await page.evaluate(async ({ id, ageSeconds, viewport }) => {
+      const api = window.__CTB;
+      api.setWindow(viewport);
+      api.setTheme('scandi');
+      api.setView({ ...api.info().view, selected: null, lightsOut: false, step: 'Themes' });
+      await api.still();
+      await window.__CTB_FILM_UI({ ui: { shot: 'S13', step: 'theme', picked: { index: 0, id, words: 'Scandinavian', ageSeconds }, lightsOut: false, photo: false, pressedFor: null }, design: api.info().design, seconds: 1 });
+    }, { id, ageSeconds, viewport });
+    const png = await page.screenshot({ type: 'png' });
+    return { ...(await page.evaluate(readCards)), png, hash: shaOf(png) };
+  };
+  // Where two pictures of the page differ: the box of the pixels that are not the same.
+  const differs = (a, b, box) => page.evaluate(async ({ a, b, box }) => {
+    const data = async (b64) => {
+      const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const g = c.getContext('2d');
+      g.drawImage(bmp, 0, 0);
+      return g.getImageData(0, 0, bmp.width, bmp.height);
+    };
+    const p = await data(a);
+    const q = await data(b);
+    let x0 = p.width, y0 = p.height, x1 = -1, y1 = -1, n = 0, deep = 0;
+    for (let i = 0; i < p.data.length; i += 4) {
+      if (p.data[i] === q.data[i] && p.data[i + 1] === q.data[i + 1] && p.data[i + 2] === q.data[i + 2]) continue;
+      const x = (i / 4) % p.width, y = Math.floor(i / 4 / p.width);
+      n += 1; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      // Deep: more than 5 pixels in from every edge of the card's picture. A ring of 2 px reaches 2 px in along a side
+      // and just under 4 px in from both sides at once where the corner of .5rem turns.
+      if (box && x > box.x + 5 && x < box.x + box.w - 6 && y > box.y + 5 && y < box.y + box.h - 6) deep += 1;
+    }
+    return { n, x0, y0, x1, y1, deep };
+  }, { a: a.toString('base64'), b: b.toString('base64'), box });
+  try {
+    const plain = await draw(null, 0.6);
+    const ages = [['0 s', 0], ['one frame', 1 / 30], ['0.08 s', 0.08], ['four frames', 4 / 30], ['0.16 s', 0.16], ['five frames', 5 / 30], ['0.6 s', 0.6]];
+    const got = {};
+    for (const [name, age] of ages) got[name] = await draw('scandi', age);
+    const again = await draw('scandi', 0);
+    const after = await draw('scandi', 0.6);
+    await writeFile(`${OUT}/land-0.png`, got['0 s'].png);
+    await writeFile(`${OUT}/land-008.png`, got['0.08 s'].png);
+    await writeFile(`${OUT}/land-016.png`, got['0.16 s'].png);
+    const gold = { w: 2, r: 217, g: 174, b: 106, a: 1 };
+    const pale = { w: 1, r: 255, g: 255, b: 255, a: 0.08 };
+    const say = (g) => `ring "${g.ring}", marked ${g.marked.join(', ') || 'none'}, width set "${g.w}", colour set "${g.c}"`;
+    check('the landing at 0 s: the picked card\'s ring is 1 px pale, the ring of a card not picked', nearRing(ringOf(got['0 s'].ring), pale) && got['0 s'].ring === got['0 s'].rest && got['0 s'].marked.join() === 'theme scandi', say(got['0 s']));
+    check('the landing at 0.08 s: the ring is 1.802 px, rgba(217.73, 175.56, 108.88, 0.8182)', nearRing(ringOf(got['0.08 s'].ring), { w: 1.802, r: 217.73, g: 175.56, b: 108.88, a: 0.8182 }) && got['0.08 s'].w === '1.802px', say(got['0.08 s']));
+    const widths = ['0 s', 'one frame', '0.08 s', 'four frames'].map((n) => ringOf(got[n].ring)?.w ?? 0);
+    check('the landing grows on each frame of the five: wider at one frame, at 0.08 s and at four frames', widths.every((w, i) => i === 0 || w > widths[i - 1]) && widths[3] < 2, `widths ${widths.join(', ')} px`);
+    for (const name of ['0.16 s', 'five frames', '0.6 s']) {
+      const g = got[name];
+      check(`the landing at ${name}: the ring is the page's own 2 px gold, no card is marked, no value is left, and the page is to the last byte the page with no landing`, nearRing(ringOf(g.ring), gold) && g.marked.length === 0 && g.w === '' && g.c === '' && g.hash === plain.hash, `${say(g)}; page ${g.hash.slice(0, 10)}, with no landing ${plain.hash.slice(0, 10)}`);
+    }
+    check('the landing asked again after other frames is the same picture to the last byte, and leaves nothing on the frame after it', again.hash === got['0 s'].hash && after.hash === plain.hash && after.marked.length === 0, `0 s ${got['0 s'].hash.slice(0, 10)} then ${again.hash.slice(0, 10)}; 0.6 s after it ${after.hash.slice(0, 10)}, with no landing ${plain.hash.slice(0, 10)}`);
+    check('the tick and the brighter name stand whole from the pick\'s own frame', got['0 s'].tick === got['0.6 s'].tick && got['0 s'].name === got['0.6 s'].name && got['0 s'].tick !== null, `tick opacity ${got['0 s'].tick} at 0 s and ${got['0.6 s'].tick} at 0.6 s; name ${got['0 s'].name} and ${got['0.6 s'].name}`);
+    const box = got['0 s'].box;
+    for (const name of ['0 s', '0.08 s']) {
+      const d = await differs(got[name].png, plain.png, box);
+      // The card's picture begins and ends inside a pixel, and that pixel is shared with what is beside it: one pixel of room.
+      const inside = !!box && d.n > 0 && d.deep === 0 && d.x0 >= Math.floor(box.x) - 1 && d.y0 >= Math.floor(box.y) - 1 && d.x1 <= Math.ceil(box.x + box.w) && d.y1 <= Math.ceil(box.y + box.h);
+      check(`the landing at ${name}: only the picked card's ring differs from the page with no landing (along the edge of the card's picture, none deeper than 5 pixels in)`, inside, `${d.n} pixels differ, from ${d.x0}, ${d.y0} to ${d.x1}, ${d.y1}, ${d.deep} of them deep inside; the card's picture is at ${box ? `${box.x.toFixed(2)}, ${box.y.toFixed(2)}, ${box.w.toFixed(2)} by ${box.h.toFixed(2)}` : 'none'}`);
+    }
+    check('the landing by hand raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the landing by hand reached its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+
+// Through the film's hook: the frames around a pick of the cut, as the film itself gives them. --frames names the
+// pick's frame (1230 is the second theme of S13 in the cut of today).
+async function landHook() {
+  const cfg = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+  const pick = Number(argOf('frames', '1230'));
+  const cap = await openFilm({ format: 'preview', size: cfg.formats.preview, query: 'scene=blockout' });
+  try {
+    const rows = [];
+    for (const f of [pick - 1, pick, pick + 2, pick + 4, pick + 5, pick + 12, pick]) {
+      const res = await cap.page.evaluate(({ f }) => window.__CTB.frame(f, 'preview'), { f });
+      const shot = await cap.page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide', scale: 'device' });
+      rows.push({ f, shown: res.interface, ...(await cap.page.evaluate(readCards)), page: shaOf(shot).slice(0, 12) });
+    }
+    const at = (f) => rows.find((r) => r.f === f);
+    const say = rows.map((r) => `${r.f}: on ${r.on.join(', ') || 'none'}; marked ${r.marked.join(', ') || 'none'}; ring ${r.ring}; page ${r.page}`).join(' | ');
+    check(`through the film's hook, the pick of frame ${pick}: the picked card is on and marked on the pick's frame and the four after it, and its ring grows`, [pick, pick + 2, pick + 4].every((f) => at(f).marked.length === 1 && at(f).on.includes(at(f).marked[0])) && (ringOf(at(pick).ring)?.w ?? 9) === 1 && (ringOf(at(pick + 2).ring)?.w ?? 0) > 1 && (ringOf(at(pick + 4).ring)?.w ?? 0) > (ringOf(at(pick + 2).ring)?.w ?? 9), say);
+    check(`through the film's hook, the pick of frame ${pick}: from the fifth frame after it no card is marked and the ring is the page's own 2 px gold`, [pick + 5, pick + 12].every((f) => at(f).marked.length === 0 && nearRing(ringOf(at(f).ring), { w: 2, r: 217, g: 174, b: 106, a: 1 }) && at(f).w === ''), `${pick + 5}: ${at(pick + 5).ring}; ${pick + 12}: ${at(pick + 12).ring}`);
+    check(`through the film's hook, the pick of frame ${pick}: the frame before the pick marks no card`, at(pick - 1).marked.length === 0, `on ${at(pick - 1).on.join(', ') || 'none'}; ring ${at(pick - 1).ring}`);
+    const twice = rows.filter((r) => r.f === pick);
+    check(`through the film's hook, the pick of frame ${pick}: asked again after other frames the page is the same picture`, twice.length === 2 && twice[0].page === twice[1].page, twice.map((r) => r.page).join(' then '));
+    check('the landing through the film\'s hook raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+  } catch (err) {
+    check('the landing through the film\'s hook reached its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+
 await mkdir(OUT, { recursive: true });
+const LAND = process.argv.includes('--land') || process.argv.includes('--land-hook');
+if (process.argv.includes('--land')) await land();
+if (process.argv.includes('--land-hook')) await landHook();
 // The film's own size is the run. --half adds the capture at half size (three of the shots): there the layout is the
 // same scaled, but a frame asked again differs by a few levels across the panel, which is not solved yet.
-if (!process.argv.includes('--hook')) {
+if (!LAND && !process.argv.includes('--hook')) {
   await run({ width: 1920, height: 1080 }, 'hd', true);
   if (process.argv.includes('--half')) await run({ width: 960, height: 540 }, 'preview', false);
 }
 // --hand runs the part by hand alone, so each half fits one short hold of the browser's lock on a loaded machine.
-if (!process.argv.includes('--hand')) for (const format of argOf('formats', 'preview,hd').split(',')) await hook(format, Number(argOf('runs', '1')), Number(argOf('cycles', '1')), argOf('css', ''));
+if (!LAND && !process.argv.includes('--hand')) for (const format of argOf('formats', 'preview,hd').split(',')) await hook(format, Number(argOf('runs', '1')), Number(argOf('cycles', '1')), argOf('css', ''));
 for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
 const failed = results.filter((r) => !r.ok).length;
 console.log(`uifilm: ${results.length - failed} of ${results.length} checks hold`);

@@ -22,6 +22,8 @@
   --rail-w:11.5rem;
   --inset:1.5rem;
   --sheet-h:25rem;
+  /* One pass of the piece that travels along a card whose load cannot be measured (.busy[data-load="unmeasured"]). */
+  --load-pass:1.2s;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{font-size:16px;-webkit-text-size-adjust:none;text-size-adjust:none}
@@ -279,6 +281,10 @@ svg{display:block}
 #loader{position:absolute;inset:0;z-index:50;display:none;place-items:center;background:#0A0806;overflow:hidden;transition:opacity .9s ease}
 #app[data-state="loading"] #loader{display:grid}
 #loader.out{opacity:0;pointer-events:none}
+/* The standing preloader of index.html: none of its words is drawn until the four faces they are set in have settled,
+   then all are shown in one frame. So a word is never seen in a stand-in face and never changes its width (the page's
+   first lines set and lift data-words). The ground and the unlit strand are drawn from the first paint. */
+#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.tip){visibility:hidden}
 #loader .bg{position:absolute;inset:-8%;background-position:60% 50%;background-size:cover;background-repeat:no-repeat;filter:blur(2.4rem) brightness(.78) saturate(1.15)}
 #loader .veil{position:absolute;inset:0;background:radial-gradient(ellipse 85% 80% at 50% 46%,rgba(10,8,6,.34),rgba(10,8,6,.82) 80%)}
 .ld{position:relative;text-align:center;width:min(46rem,88vw);margin-top:-2vh}
@@ -522,13 +528,19 @@ button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}
 .sld input[type="range"]::-moz-range-thumb{width:1rem;height:1rem;border:0;border-radius:50%;background:var(--ink);box-shadow:0 0 0 .22rem rgba(217,174,106,.34),0 2px 6px rgba(0,0,0,.55)}
 .sld input[type="range"]:focus-visible{outline:2px solid var(--gold-hi);outline-offset:4px;border-radius:.375rem}
 
-/* A short line said once: a link copied, a photo saved, a full tree. */
-#toast{position:absolute;z-index:40;left:50%;bottom:5.5rem;transform:translate(-50%,.5rem);opacity:0;transition:opacity .2s ease,transform .2s ease;
+/* A short line said once: a link copied, a photo saved, a full tree. It is as wide as its own line, up to the window
+   less 2 rem: the box is offered the whole width and stands in the middle by its margins. (Hung from the middle it was
+   offered half the window, and a line longer than that broke early.) */
+#toast{position:absolute;z-index:40;left:0;right:0;bottom:5.5rem;width:fit-content;margin-inline:auto;transform:translate(0,.5rem);opacity:0;transition:opacity .2s ease,transform .2s ease;
   max-width:calc(100% - 2rem);padding:.7rem 1.1rem;border-radius:999px;background:rgba(18,15,12,.82);border:1px solid var(--line);font-size:.875rem;letter-spacing:.02em;color:var(--ink);
   -webkit-backdrop-filter:blur(1rem);backdrop-filter:blur(1rem);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.4);pointer-events:none;text-align:center}
-#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.show{opacity:1;transform:translate(0,0)}
 #toast input{display:block;margin-top:.5rem;width:min(26rem,70vw);font:inherit;font-size:.8125rem;color:var(--ink);background:rgba(244,236,221,.08);border:1px solid var(--line);border-radius:.375rem;padding:.4rem .6rem;pointer-events:auto}
 [data-layout="sheet"] #toast{bottom:auto;top:4.25rem}
+/* Beside a panel the notice stands in the middle of the part of the window right of it, so no notice lies over the
+   panel. In photo mode, where no panel stands, it keeps the window's middle. */
+[data-layout="wide"] #toast,[data-layout="compact"] #toast{left:calc(var(--inset) + var(--panel-w));max-width:calc(100% - var(--inset) - var(--panel-w) - 2rem)}
+#app[data-state="photo"] #toast{left:0;max-width:calc(100% - 2rem)}
 
 /* The question before starting over, the review menu and the page for a browser that cannot draw. */
 #ask,#menu,#nogl{position:absolute;z-index:60;border-radius:.875rem;border:1px solid var(--line);background:linear-gradient(180deg,var(--glass-a),var(--glass-b));
@@ -595,6 +607,17 @@ label.tile{display:block;position:relative}
 .tile.busy .ph>.art,.tile.busy .ph>img,.tile.busy .ph>svg{opacity:.45}
 .tile.busy .ph::before{content:"";position:absolute;z-index:2;left:0;bottom:0;height:3px;width:calc(var(--load,0) * 100%);background:var(--gold);transition:width .2s ease}
 .chip.busy{background:linear-gradient(90deg,rgba(217,174,106,.3) calc(var(--load,0) * 100%),rgba(217,174,106,0) calc(var(--load,0) * 100%))}
+/* A load that cannot be measured (the page marks the card data-load="unmeasured" and sets no share): no width can say
+   how far it is, so a gold piece one third of the card wide travels along the tile's foot, left to right, again and
+   again, and a chip's wash travels the same way. One pass takes --load-pass, at an even pace. Where nothing may move
+   the piece stands in the middle third, neither empty nor full, on the dimmed card: with reduced motion, where the
+   loop is stopped by name (the rule for every animation above only shortens one, which does not stop a loop), and in
+   the film, which stops every animation of the interface, so a film frame is the same picture however it is reached. */
+.tile.busy[data-load="unmeasured"] .ph::before{left:33.333%;width:33.333%;transition:none;animation:load-pass var(--load-pass) linear infinite}
+.chip.busy[data-load="unmeasured"]{background:linear-gradient(rgba(217,174,106,.3),rgba(217,174,106,.3)) 50% 0/33.333% 100% no-repeat;animation:load-band var(--load-pass) linear infinite}
+@keyframes load-pass{from{transform:translateX(-200%)}to{transform:translateX(200%)}}
+@keyframes load-band{from{background-position:-50% 0}to{background-position:150% 0}}
+@media (prefers-reduced-motion:reduce){.tile.busy[data-load="unmeasured"] .ph::before,.chip.busy[data-load="unmeasured"]{animation:none !important}}
 
 /* Every kind of control answers a press, and a pointer that can hover (kit/02-SUBJECT.md, The app: rest, hover,
    focus, pressed, selected, loading, disabled). The mock draws a press on the two buttons of a step's foot and on the
@@ -647,6 +670,9 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
 #app.film #panel{border-color:transparent}
 #app.film #panel::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border:1px solid var(--line);border-radius:calc(.875rem - 1px)}
 #app.film #marker.show{opacity:var(--film-tag,1)}
+/* The picked card's ring lands over the page's own .16 s, worked out from the frame: the width and the colour are set
+   by src/ui/film.ts on the pick's frame and the four after it, and the card is marked on those frames only. */
+#app.film .tile.on[data-land] .ph::after{box-shadow:inset 0 0 0 var(--film-ring-w,2px) var(--film-ring-c,var(--gold))}
 #app[data-film="lightsOut"] #panel,#app[data-film="lightsOut"] #marker,#app[data-film="lightsOut"] #hud-tl,#app[data-film="lightsOut"] #hud-bl,#app[data-film="lightsOut"] #hud-br{display:none}
 /* A control drawn alone keeps its own place in the full bar: the others keep their room and are not drawn. */
 #app[data-film="lightsOut"] #hud-tr>:not(#btn-out),#app[data-film="photoButton"] #hud-tr>:not(:last-child){visibility:hidden}

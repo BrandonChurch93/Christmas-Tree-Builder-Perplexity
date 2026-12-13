@@ -20,6 +20,20 @@ import type { StandInRoom } from './standin';
 /** The level the scene hands to setLevel with the lamps out (roomLevel in src/scenes/blockout.ts): the lamps layer is 0 there. */
 export const LEVEL_LAMPS_OUT = lampsRule.out;
 
+/**
+ * What ready() says of the room's baked light: how many sheets were asked for, how many came and how many failed.
+ * came + failed is asked. The room draws by its baked light only when every sheet came (failed is 0 and asked is
+ * not); with a sheet failed it draws by its plain light, as it does where no sheet is asked for (asked is 0: the
+ * stand-in, Node, a plan the sheets were not baked from). ready() never rejects.
+ */
+export interface RoomLight {
+  readonly asked: number;
+  readonly came: number;
+  readonly failed: number;
+}
+/** The word where no sheet is asked for. */
+export const NO_ROOM_LIGHT: RoomLight = Object.freeze({ asked: 0, came: 0, failed: 0 });
+
 export interface LivingRoom extends StandInRoom {
   /** The layers as they stand: lamps, fire, window, tree. */
   layers(): { lamps: number; fire: number; window: number; tree: number };
@@ -82,9 +96,10 @@ uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber;
 uniform vec2 uBed, uSpill;
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize;
-uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain;
-uniform vec3 uStainLook, uFollow;
+uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
+uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
+uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
+uniform vec3 uFlameFeet[3];
 uniform vec4 uLog;
 uniform vec2 uLogLie;
 uniform vec2 uCheek, uPulse;
@@ -259,14 +274,24 @@ void main() {
     vec3 band = mix(uRugBlue, uBase * 1.8, step(0.5, fract(edge * 22.0)));
     albedo = mix(field, band, smoothstep(0.8, 0.82, edge)) * (0.7 + 0.6 * vnoise(p.xz * 180.0));
   } else if (uKind == 10) {
-    // A log in the fire is charred: checked into small blocks by cracks, blackest on top where it has burnt
-    // longest, and it glows from below, in patches and in its cracks (uChar: the blocks to the metre, the top's
-    // share of the log's tone, how dark a crack is, how much a crack glows).
+    // A log in the fire is charred and checked into small blocks by cracks. Its top, where the faces look up,
+    // is bark that takes the fire's light warm, most beside the flames' feet and less along the log with the way
+    // from them, so its far ends are a dark brown; round the log the tone falls to the char of its face; and it
+    // glows from below only, in patches and in its cracks. uChar: the blocks to the metre, the top's tone beside a
+    // flame as a multiple of the char's, how dark a crack is, how much a crack glows. uLogLook: where round the
+    // log the top's tone begins and is whole, and where the glow is whole and ends, each by the face's lean up.
+    // uLogLit: the top's tone at the far ends, and how far from a flame's foot it is whole and where it has
+    // fallen to that (metres). uLogTint: the top's colour. uFlameFeet: where each sheet of the flame stands now
+    // and its height as a share of the tallest. uLogTop: the share of the top's tone that stands now (1 with the
+    // lamps on). The glow is the coals' own level, not the fire's light (uCoals).
     float bark = fbm(uv * vec2(8.0, 60.0));
     float crack = 1.0 - smoothstep(0.0, 0.14, stones(uv * uChar.x).x);
-    float under = 1.0 - smoothstep(-0.6, 0.3, n.y);
-    albedo *= (0.5 + bark) * mix(1.0, uChar.y, smoothstep(-0.3, 0.5, n.y)) * (1.0 - uChar.z * crack);
-    glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uFire * under;
+    float under = 1.0 - smoothstep(uLogLook.z, uLogLook.w, n.y);
+    float beside = 0.0;
+    for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));
+    vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;
+    albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);
+    glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uCoals * under;
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
     // own time, by two beats (uPulse: how deep a coal sinks at its lowest, as a share of its glow, and the slow
@@ -275,7 +300,7 @@ void main() {
     // Before the mouth's line the bed thins to single coals on the slab: uSpill holds that line and the bed's end.
     if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;
     albedo *= 0.6 + 0.8 * coal;
-    glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uFire;
+    glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
   } else if (uKind == 11) {
     // A book: its own colour, and gilt bands across its spine.
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
@@ -548,23 +573,28 @@ varying vec2 vUv;
 uniform float uTime, uFlame, uBright, uSeed;
 uniform vec3 uCore, uEdge;
 uniform vec4 uThin;
-uniform vec3 uLean;
+uniform vec3 uLean, uForm;
 uniform vec2 uReach;
 ${NOISE}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
   float y = vUv.y;
+  // A flame rises out of the wood gathered and swells over it: at its foot a sheet has uForm.x of its breadth, at
+  // the share uForm.y of its height all of it. Toward its own side a sheet fades to nothing over the share uForm.z
+  // of its half breadth, so no flame ends in a straight edge.
+  float gather = mix(uForm.x, 1.0, smoothstep(0.0, uForm.y, y));
+  float side = 1.0 - smoothstep(1.0 - uForm.z, 1.0, abs(x));
   // Each sheet reads its own place in the noise, so no two tongues are alike.
   float n = fbm(vec2(x * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2 = vnoise(vec2(x * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
-  // The flame narrows as it rises and leans by the noise; tongues break its top.
-  float width = (1.0 - y) * (0.5 + 0.5 * n);
+  // Over the swell the flame narrows as it rises and leans by the noise; tongues break its top.
+  float width = (1.0 - y) * (0.5 + 0.5 * n) * gather;
   float body = smoothstep(0.0, 0.3, width - abs(x + 0.3 * (n2 - 0.5) * y));
   float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * 0.95 + 0.3);
   // Above its lower third the flame is cut into points by a finer noise that rises with it.
   float comb = vnoise(vec2(x * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
   tongues *= smoothstep(-0.12, 0.12, comb - (y - 0.3) * 1.3);
-  float f = body * tongues * smoothstep(0.0, 0.06, y);
+  float f = body * tongues * smoothstep(0.0, 0.06, y) * side;
   // The outer tongues: the same flame drawn wider and taller, thin enough to see the brick through. uThin holds
   // how much wider, how strong, how much taller (a share under 1 stretches it up) and what the body's own rim keeps.
   float yo = y * uThin.z;
@@ -575,9 +605,9 @@ void main() {
   float nl = fbm(vec2(xl * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2l = vnoise(vec2(xl * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
   float combl = vnoise(vec2(xl * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
-  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
+  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * gather * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
   float tonguesOut = smoothstep(0.3, 0.7, nl + 0.35 * n2l - yo * 0.95 + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - 0.3 + uLean.z) * 1.3);
-  float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y);
+  float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;
   // No tongue reaches the firebox's head: each ends in a point at or under the sheet's height uReach.x, sooner
   // where its comb is low, fading over uReach.y, so the flame's top is ragged and never cut flat.
   veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);
@@ -760,6 +790,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const fire = { value: 1 };
   // The flame's size now, as a share of its sheets' size at the evening setting of the lamps.
   const flameSize: { value: number } = { value: set.flame.evening };
+  // The coals' own level: the glow of the ember bed and of the logs' undersides. It is the fire's level while the
+  // lamps are on; with the lamps out the coals keep a share of their evening glow (coalLow) where the fire's light
+  // sinks further.
+  const coals = { value: 1 };
+  const coalLow = { value: set.grate.bed.low as number };
+  // The share of a log's lit top that stands now: the whole with the lamps on, its own low share with them out.
+  const logTop = { value: 1 };
+  const logTopLow = { value: set.grate.char.low as number };
+  // Where each sheet of the flame stands now (across, before the back wall) and its height as a share of the
+  // tallest sheet's: a log's top is lit beside the flames' feet.
+  const flameFeet = set.flame.sheets.map(() => new THREE.Vector3());
   const windowLight = { value: 1 };
   const treeGlow = { value: 1 };
   const treeSeen = { value: treeBesideLamps(1) };
@@ -793,15 +834,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     back: hearthFront - Math.min(set.firebox.depth, hearthFront - 0.08),
   };
   const fbMid = (fb.from + fb.to) / 2;
-  const fireAt = [fbMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
+  // The fire's own middle: the mouth's, moved by the settings' measure. The logs, the tall flames and the fire's
+  // light stand by it; the iron and the bed of coals stand by the grate's own middle.
+  const fireMid = fbMid + set.fireOffMiddle;
+  const grateMid = fbMid + set.grate.off;
+  const fireAt = [fireMid, slabTop + set.layers.fire.above, hearthFront - set.layers.fire.behind];
   const brickWay = fb.depth - set.layers.fire.behind;
   // A cheek runs from just behind the stone's face to the back, splayed in by the settings' measure.
   const cheekFront = hearthFront - 0.02;
   const cheekRun = cheekFront - fb.back;
   const cheekLong = Math.sqrt(cheekRun * cheekRun + set.firebox.splay * set.firebox.splay);
-  // The log that lies nearest the mouth, and the grate's width, for the shade the log casts on the hearth stone.
+  // The log that lies nearest the mouth, for the shade it casts on the hearth stone.
   const frontLog = set.grate.logs.reduce((front, log) => (log[2] > front[2] ? log : front));
-  const grateWide = (fb.to - fb.from) * set.grate.wide;
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const lightAt = lightSheet(plan);
   // The mantel's candles: four along its top, their flames so far above it.
@@ -818,15 +862,26 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const baked = { value: 0 };
   const sheets: Record<'fire' | 'tree' | 'lamps' | 'window', { value: THREE.Texture | null }> = { fire: { value: null }, tree: { value: null }, lamps: { value: null }, window: { value: null } };
   const textures: THREE.Texture[] = [];
-  // Settles when every light sheet has come or has failed; at once where none is asked for.
-  let lightSettled: () => void = () => {};
-  let lightReady: Promise<void> = Promise.resolve();
+  // Settles when every light sheet has come or has failed; at once where none is asked for. It says how many
+  // were asked for, came and failed, and it never rejects: a sheet that fails is counted, not thrown. A room
+  // taken down before its sheets came settles then, with the sheets still on their way counted as failed: it
+  // will not draw by them, and a sheet that comes later is let go at once.
+  let lightSettled: (word: RoomLight) => void = () => {};
+  let lightGone: () => void = () => {};
+  let gone = false;
+  let lightReady: Promise<RoomLight> = Promise.resolve(NO_ROOM_LIGHT);
   if (typeof document !== 'undefined' && lightKey(plan) === LIVING_LIGHT_KEY) {
-    lightReady = new Promise<void>((done) => { lightSettled = done; });
-    let waiting = 4;
-    const settle = (): void => {
-      waiting -= 1;
-      if (waiting === 0) lightSettled();
+    lightReady = new Promise<RoomLight>((done) => { lightSettled = done; });
+    const word = { asked: 4, came: 0, failed: 0 };
+    const settle = (came: boolean): void => {
+      if (came) word.came += 1;
+      else word.failed += 1;
+      if (word.came + word.failed === word.asked) lightSettled(Object.freeze({ ...word }));
+    };
+    lightGone = (): void => {
+      if (word.came + word.failed === word.asked) return;
+      word.failed = word.asked - word.came;
+      lightSettled(Object.freeze({ ...word }));
     };
     const loader = new THREE.TextureLoader();
     let left = 4;
@@ -835,6 +890,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     state.pending += 4;
     for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
       loader.load(`./world/rooms/${LIVING_LIGHT[name].file}`, (t) => {
+        if (gone) {
+          state.pending -= 1;
+          t.dispose();
+          return;
+        }
         t.colorSpace = THREE.NoColorSpace;
         t.minFilter = THREE.LinearFilter;
         t.magFilter = THREE.LinearFilter;
@@ -844,8 +904,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         left -= 1;
         state.pending -= 1;
         if (left === 0) baked.value = 1;
-        settle();
-      }, undefined, () => { state.pending -= 1; settle(); });
+        settle(true);
+      }, undefined, () => { state.pending -= 1; if (!gone) settle(false); });
     }
   }
   const shared = {
@@ -890,12 +950,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + (set.flame.sheets[0]!.foot + set.layers.fire.cheekBody * set.flame.sheets[0]!.high) * (fb.head - slabTop), set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
     uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekBody) },
     uFlameSize: flameSize,
+    uCoals: coals,
+    uCoalLow: coalLow,
+    uLogTop: logTop,
+    uLogTopLow: logTopLow,
+    uFlameFeet: { value: flameFeet },
     // The tall sheet of the flame, the first: its foot and its height in the room at the evening setting.
     uFollow: { value: new THREE.Vector3(set.layers.fire.brickFollow, slabTop + set.flame.sheets[0]!.foot * (fb.head - slabTop), set.flame.sheets[0]!.high * (fb.head - slabTop)) },
     uPulse: { value: new THREE.Vector2(set.grate.bed.pulse.deep, set.grate.bed.pulse.beat) },
     // The front log, the one nearest the mouth, as the hearth stone's shade: where it lies on the grate, as built.
-    uLog: { value: new THREE.Vector4(fbMid + frontLog[0] * grateWide, slabTop + set.grate.up + 0.012 + frontLog[1], fb.back + frontLog[2], frontLog[3]) },
-    uLogLie: { value: new THREE.Vector2((frontLog[4] * grateWide * cos(frontLog[5])) / 2, sin(frontLog[5]) / cos(frontLog[5])) },
+    uLog: { value: new THREE.Vector4(fireMid + frontLog[0], slabTop + set.grate.up + 0.012 + frontLog[1], fb.back + frontLog[2], frontLog[3]) },
+    uLogLie: { value: new THREE.Vector2((frontLog[4] * cos(frontLog[5])) / 2, sin(frontLog[5]) / cos(frontLog[5])) },
     // The stain's two ends: along the cheek from the mouth (a share of the cheek's length) and up from the hearth
     // stone (a share of the mouth's height), told to the surface by its depth and its height in the room.
     uStain: { value: new THREE.Vector4(
@@ -932,6 +997,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // out of its face: the last two are read off the stones as they are laid, below.
     uFlags: { value: new THREE.Vector4(fb.from + 0.01, fb.to - 0.01, 0.03, 0.1) },
     uChar: { value: new THREE.Vector4(set.grate.char.blocks, set.grate.char.top, set.grate.char.crack, set.grate.char.glow) },
+    uLogLook: { value: new THREE.Vector4(set.grate.char.round[0], set.grate.char.round[1], set.grate.char.under[0], set.grate.char.under[1]) },
+    uLogTint: { value: v3(set.grate.char.tint) },
+    uLogLit: { value: new THREE.Vector3(set.grate.char.far, set.grate.char.reach[0], set.grate.char.reach[1]) },
     // The soot before the mouth reaches a share of the way from the stone's face to the hearth stone's front edge.
     uAsh: { value: new THREE.Vector4(set.stone.ash.darkest, set.stone.ash.reach * (slabBox ? slabBox.at[2] + slabBox.size[2] / 2 - hearthFront : 0.3), set.stone.ash.past, set.stone.ash.uneven) },
     uRegAt: { value: lightAt.regions.map((g) => v3(g.at)) },
@@ -1441,7 +1509,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // fire is small and not dim.
   const flameGlow = { value: 1 };
   // The flame's sheets, each with its size and where its foot stands: they grow and sink with the lamps.
-  const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number }[] = [];
+  const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number; mid: number; off: number }[] = [];
   for (const b of plan.boxes) {
     const lo = [b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[2] - b.size[2] / 2];
     const hi = [b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, b.at[2] + b.size[2] / 2];
@@ -1512,7 +1580,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
     } else if (b.name === 'firebox') {
       // The logs lie in the firebox whether the fire burns or not.
-      const mid = fbMid;
+      const mid = grateMid;
       const z = fb.back;
       const y = slabTop;
       // An iron grate: two rails on feet, and bars across them. The logs lie on it. Its width is a share of the
@@ -1532,7 +1600,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of rails) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
       const base = y + up + 0.012;
       for (const [count, [across, over, before, r, len, turn]] of set.grate.logs.entries()) {
-        const log = add(g, splitLog(count), surface('log'), [r, len * wide, r], [mid + across * wide, base + over, z + before]);
+        const log = add(g, splitLog(count), surface('log'), [r, len, r], [fireMid + across, base + over, z + before]);
         log.rotation.z = Math.PI / 2;
         log.rotation.y = turn;
       }
@@ -1547,7 +1615,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) } },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) } },
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
@@ -1557,9 +1625,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const wide = s.wide * across;
         const high = s.high * tall;
         const foot = slabTop + s.foot * tall;
-        const mesh = add(g, sheet, flame, [wide, high, 1], [fb.from + s.across * across, foot + high / 2, fb.back + s.before * fb.depth]);
+        const at = fb.from + s.across * across + (s.onLogs ? set.fireOffMiddle : 0);
+        const mesh = add(g, sheet, flame, [wide, high, 1], [at, foot + high / 2, fb.back + s.before * fb.depth]);
         mesh.rotation.y = s.turn;
-        flameSheets.push({ mesh, wide, high, foot });
+        // How far the sheet stands from the fire's own middle, and where that middle is in the sheet's own measure.
+        flameSheets.push({ mesh, wide, high, foot, mid: mesh.position.x - (at - fireMid), off: at - fireMid });
       });
       flames = g;
     } else if (b.name === 'armchair') {
@@ -1735,9 +1805,23 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const k = set.flame.low + (set.flame.evening - set.flame.low) * lampsOn(lamps.value);
     flameSize.value = k;
     flameGlow.value = fire.value + (fireOn ? set.flame.lowGlow * (1 - lampsOn(lamps.value)) : 0);
+    // The coals run from their own low share of the evening's glow to the whole of it on the same line; at the
+    // evening setting and above they stand at the fire's own level exactly.
+    const fireEvening = fireLow + (1 - fireLow) * lampsAtEvening();
+    coals.value = fire.value + (fireOn ? (coalLow.value * fireEvening - fireLow) * (1 - lampsOn(lamps.value)) : 0);
+    logTop.value = logTopLow.value + (1 - logTopLow.value) * lampsOn(lamps.value);
+    // A low fire is slimmer than it is short: the breadth runs from its own low share to the whole on the same line,
+    // and the sheets draw together toward the fire's middle by the same share, so the low fire is one flame.
+    const broad = set.flame.lowWide + (1 - set.flame.lowWide) * lampsOn(lamps.value);
     for (const f of flameSheets) {
-      f.mesh.scale.set(f.wide * (0.5 + 0.5 * k), f.high * k, 1);
+      f.mesh.scale.set(f.wide * broad, f.high * k, 1);
+      f.mesh.position.x = f.mid + f.off * broad;
       f.mesh.position.y = f.foot + (f.high * k) / 2;
+    }
+    const tallest = Math.max(...flameSheets.map((f) => f.high));
+    for (const [i, f] of flameSheets.entries()) {
+      // A sheet stands by the trunk, as every piece does; the surfaces read places in the plan's measure.
+      flameFeet[i]!.set(f.mesh.position.x + plan.tree[0], f.mesh.position.z + plan.tree[1], f.high / tallest);
     }
   };
   const setFire = (): void => {
@@ -1804,6 +1888,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       return { lamps: lamps.value, fire: fire.value, window: windowLight.value, tree: treeGlow.value };
     },
     dispose() {
+      gone = true;
+      lightGone();
       takeFromPage(group);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
