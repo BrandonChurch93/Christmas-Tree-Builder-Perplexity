@@ -305,8 +305,17 @@ describe("S06's first ball", () => {
       expect([s.ornament[0], s.ornament[2]]).toEqual([stood[0], stood[2]]);
       if (real) expect(s.ornament[1]).toBeGreaterThan(stood[1] + 0.005);
       else expect(s.ornament).toEqual(stood);
-      // The stem stands over the ball's middle by the ball's hang and the drop of the hang point under the stem.
-      expect(s.stem).toEqual([s.ornament[0], hang.y + w.film.STEM_OVER_HANG, s.ornament[2]]);
+      // The stem stands straight over the ball's middle. Under a stand-in it is the fir's rule: the drop of the hang
+      // point under its stem. Under the ball drawn real it is the stem that ball hangs from, by the dressing's own
+      // record of it (the lead's ruling of 9:48 AM MT, Dec 13): the stem the hook lies over, which is never higher.
+      const hung = w.dressing.placeBall(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.film.FIRST_SIZE, finish: w.film.FIRST_FINISH, colour: '#000000' });
+      if (real) {
+        expect(w.balls.hookOf(hung).seated).toBe(true);
+        expect(s.stem).toEqual([s.ornament[0], hung.stem!.at[1], s.ornament[2]]);
+        expect(s.stem[1]).toBeLessThanOrEqual(hang.y + w.film.STEM_OVER_HANG);
+        expect(s.stem[1]).toBeGreaterThan(hang.y);
+      } else expect(s.stem).toEqual([s.ornament[0], hang.y + w.film.STEM_OVER_HANG, s.ornament[2]]);
+      expect(s.stem).toEqual(w.film.stemOver(tree, cat, w.design.ornaments.find((o: Ornament) => o.at === s.ornamentAt)!, s.ornament));
       expect(s.stem[1] - s.ornament[1]).toBeGreaterThan(s.ornamentRadius);
       // What holds the ball is the shot's subject: the frame's own check (8 percent from every edge) is asked of it.
       expect(w.cameras.macroSubject('S06', s)).toBe(s.stem);
@@ -347,17 +356,19 @@ describe("S06's first ball", () => {
       if (real) {
         // The real ball: M1's cut, and the stem where M1's stands. The stem that is drawn is the fir's own, the one
         // the hook lies on (the drawn ball's own answer), and the 8 mm wire hangs the ball from that one: it is the
-        // one measured against M1. The film's point for the stem (STEM_OVER_HANG over the hang point, the stand-in's
-        // rule) is over it by what the fir's stem stands nearer the hang point than that, and is in the frame too.
+        // one measured against M1, and it is the film's stem (the lead's ruling of 9:48 AM MT, Dec 13). The fir's
+        // rule for a stand-in (STEM_OVER_HANG over the hang point) stands over it and is told beside it.
         expect(Math.abs(cutLast - M1.cut)).toBeLessThan(0.001);
         const ball = w.dressing.placeBall(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.film.FIRST_SIZE, finish: w.film.FIRST_FINISH, colour: '#000000' });
         expect(w.balls.hookOf(ball).seated).toBe(true);
-        expect(ball.stem!.at[1]).toBeLessThanOrEqual(s.stem[1]);
-        const drawn = placeInFilmFrame(driver((s06.endFrame - 1) / fps).camera, ASPECT, [s.ornament[0], ball.stem!.at[1], s.ornament[2]])!;
-        expect(drawn.y).toBeGreaterThan(M1.stem[0]);
-        expect(drawn.y).toBeLessThan(M1.stem[1]);
-        expect(last.y).toBeLessThanOrEqual(drawn.y);
-        console.log(`S06 at hang ${s.ornamentAt}: the fir's stem at ${drawn.y.toFixed(3)} of the frame's height (M1's ${M1.stem[0]} to ${M1.stem[1]}), the film's point for it at ${last.y.toFixed(3)}, ${((s.stem[1] - ball.stem!.at[1]) * 1000).toFixed(1)} mm over it`);
+        expect(s.stem[1]).toBe(ball.stem!.at[1]);
+        expect(last.y).toBeGreaterThan(M1.stem[0]);
+        expect(last.y).toBeLessThan(M1.stem[1]);
+        const ruled = placeInFilmFrame(driver((s06.endFrame - 1) / fps).camera, ASPECT, [s.ornament[0], hang.y + w.film.STEM_OVER_HANG, s.ornament[2]])!;
+        expect(ruled.y).toBeLessThanOrEqual(last.y);
+        expect(ruled.y).toBeGreaterThanOrEqual(MACRO_EDGE * ASPECT);
+        const began = placeInFilmFrame(driver(s06.startFrame / fps).camera, ASPECT, s.ornament)!;
+        console.log(`S06 at hang ${s.ornamentAt}: the film's stem is the drawn ball's, at ${last.y.toFixed(4)} of the frame's height the whole shot (M1's ${M1.stem[0]} to ${M1.stem[1]}), ${((hang.y + w.film.STEM_OVER_HANG - s.stem[1]) * 1000).toFixed(1)} mm under the fir's rule for a stand-in, which would stand at ${ruled.y.toFixed(4)}; the ball's middle at ${began.y.toFixed(4)} on the shot's first frame`);
       } else {
         // The stand-in hangs 20 mm lower under its stem: M1's cut would put the stem 4.6 percent of the width
         // from the top edge, so the stem is held on the frame's line and more of the ball is under the edge.

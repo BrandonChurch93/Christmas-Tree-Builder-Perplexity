@@ -232,7 +232,8 @@ export const FIRST_OWN = 0.05;
 /**
  * How far over a hang point the stem it hangs from stands, in metres. The fir's own rule (HANG_DROP in
  * src/world/tree/grow.ts, which that file keeps to itself); tests/film-first-ball.test.ts holds it through the
- * fir's door: over every hang point a stem stands at this height.
+ * fir's door: over every hang point a stem stands at this height. The film's stem under a stand-in; under a ball
+ * drawn real it is that ball's own (stemOver).
  */
 export const STEM_OVER_HANG = 0.012;
 
@@ -381,6 +382,22 @@ function fireOf(room: string): V3 | null {
 /** What `setBall` did: the film's design, the hang point of S10's ball (null when nothing was set), and the film's one line on it. */
 export interface BallSeat { design: Design; at: number | null; said: string }
 
+/**
+ * The stem a ball hangs from, as the film's lens is told it: the place straight over the ball's middle at the stem's
+ * height. Where the ball is drawn real and its hook is seated, the stem is the one that ball hangs from, by the
+ * dressing's own record of it (placeBall: the stem its hook lies over), so what the lens keeps in the frame is the
+ * stem that is drawn (the lead's ruling of 9:48 AM MT, Dec 13). Where it is a stand-in, or the dressing finds its
+ * hook no stem, the fir's rule stays: STEM_OVER_HANG over the hang point.
+ */
+export function stemOver(tree: GrownTree, cat: Catalogue, o: Ornament, middle: V3): V3 {
+  const ask = { at: o.at, family: familyOf(o.design, cat), size: o.size, finish: o.finish, colour: '#000000' };
+  if (realOrnamentsOn() && isReal(ask)) {
+    const ball = placeBall(tree, ask);
+    if (ball.stem && hookOf(ball).seated) return [middle[0], ball.stem.at[1], middle[2]];
+  }
+  return [middle[0], hangPoint(tree, o.at).y + STEM_OVER_HANG, middle[2]];
+}
+
 /** True where an ornament hangs on a stem: a ball drawn real has its hook seated there, as the dressing places it; a stand-in hangs at any point. */
 export function hookSeats(tree: GrownTree, cat: Catalogue, o: Ornament): boolean {
   const ask = { at: o.at, family: familyOf(o.design, cat), size: o.size, finish: o.finish, colour: '#000000' };
@@ -506,7 +523,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ornament,
     ornamentAt: first ? first.at : null,
     ornamentRadius: first ? (ornamentWidth(first.size) * ornamentShape(familyOf(first.design, config.catalogue)).size[2]) / 2 : 0,
-    stem: first ? [ornament[0], hangPoint(tree, first.at).y + STEM_OVER_HANG, ornament[2]] : ornament,
+    stem: first ? stemOver(tree, config.catalogue, first, ornament) : ornament,
     ball,
     ballOut: ballLensWay(ball, fire),
     ballRadius: gold ? ornamentWidth(gold.size) / 2 : 0,
