@@ -156,7 +156,7 @@ describe('the paper of the gifts', () => {
   it('is one material under the tree\'s light, with every number its rule reads', () => {
     const light = trimLight(tree);
     const material = paperMaterial(light, '#B58D62');
-    for (const name of ['uPaper', 'uPaperGrain', 'uPaperFold', 'uPaperSheen', 'uLevel', 'uToTree', 'uTrimCrown']) {
+    for (const name of ['uPaper', 'uPaperGrain', 'uPaperFold', 'uPaperSheen', 'uPaperAnswer', 'uLevel', 'uToTree', 'uTrimCrown']) {
       expect(material.uniforms[name], `the paper's material has no ${name}`).toBeDefined();
       expect(material.fragmentShader).toContain(name);
     }

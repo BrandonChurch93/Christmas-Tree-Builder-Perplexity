@@ -87,7 +87,9 @@ export const trimSettings = {
    * the gift's own number, so adding a gift never changes the ones already there.
    * edge: how round the paper lies over a box's edges. tone: how far one gift's paper differs from the next.
    * paper: grain is how uneven the paper's fibres make it, fibre a fibre's length and width, patch the size of
-   * the paper's broad unevenness, sheen its brightening seen along its face, crease how
+   * the paper's broad unevenness, sheen its brightening seen along its face, grey how far the
+   * paper answers to how bright the light is and not to its colour (kraft under a warm fire stays a dull brown,
+   * S1e), take the share of the light a matte sheet gives back, crease how
    * dark the line of a fold on its ends is and creaseWide how wide; low and lowReach: how much darker a side is
    * close over the cloth, and how far up that goes.
    * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
@@ -107,7 +109,7 @@ export const trimSettings = {
     seed: 20261210,
     edge: 0.0035,
     tone: 0.07,
-    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03 },
+    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, take: 0.66, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03 },
     ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 14, sheen: 0.55, pale: 0.4, edge: 0.25 },
     bow: {
       loop: [0.26, 0.32] as readonly [number, number],
