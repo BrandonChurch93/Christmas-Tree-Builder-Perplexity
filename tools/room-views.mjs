@@ -214,7 +214,10 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         api.setDiagnostic('final');
         api.setTheme('classic');
         if (v.design || strand || lamps !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}) });
-        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
+        // Under --level the view's photo word is set true before the wait: a photo being framed keeps the tree
+        // still (src/app/easing.ts), where the live page left alone turns it, by more the longer a level's files
+        // take to come. So two photos of one level show the tree at one turn.
+        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}), ...(level ? { photo: true } : {}) });
         if (level) {
           // The room's swap to the level's files is waited for, then the photo is taken as the visitor takes it.
           await api.ready;
