@@ -120,6 +120,12 @@ export const lookSettings = {
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
       /**
+       * How far over the strand's last turn a topper's sleeve may begin, in metres (src/world/tree/build.ts,
+       * topperSeat): a bulb on that turn standing upright reaches 0.028 over its place, glass and socket, and the
+       * rest is air between its tip and the sleeve.
+       */
+      seat: 0.04,
+      /**
        * How much closer the hand winds where the tree is narrow. 0: the turns stand evenly apart up the outline,
        * so the bulbs share the surface and most of them hang low. 1: every height carries the same length of
        * wire, so the three thirds of the crown carry the same number of bulbs. The winding stays as long as it was,

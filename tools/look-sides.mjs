@@ -24,6 +24,8 @@
 // It tells the lay by its own measure too: the share of the wire's length that rests (the wire's skin within 1 mm
 // of wood's), the crossings through the air, how deep the bulbs lie inside the tips, and how far under the leader's
 // tip the highest bulb stands. --counts 400 lays other amounts, the first of them as the first strand on its tree.
+// --top tells the top of the fir for a topper's seat at both heights: the top whorl's root and its shoots' ends, the
+// leader over them, the strand's last turn, the seat and what stands over it: npm run look:sides -- --top
 // --star tells how much of a star on the leader's tip is seen from a low place beside the tree, by the shoots:
 // npm run look:sides -- --star --feet 7.5 [--from 1.86,0.2]
 // --tufts tells how the shoots stand together by fifths of the height: their length, rise, nearest neighbour and
@@ -1341,6 +1343,59 @@ await withModules(async (load) => {
     for (const step of path.slice(0, -1)) at = at?.[step];
     if (!at || !(path[path.length - 1] in at)) { console.error(`look:sides: the strand has no setting ${name}`); process.exit(1); }
     at[path[path.length - 1]] = JSON.parse(value);
+  }
+  // --top tells the top of the fir at both heights, for a topper's seat: where the top whorl leaves the trunk, how
+  // high its shoots end, how much leader stands over them, the real strand's last turn and its highest bulb and
+  // wire, the lowest place a topper's sleeve may begin (src/world/tree/build.ts, topperSeat) and what of the tree
+  // stands over that place. Numbers only; nothing is drawn.
+  if (process.argv.includes('--top')) {
+    const { windStrand, BULB_FLOATS, WIRE_FLOATS } = await load('/src/world/lights/strand.ts');
+    const { topperSeat } = await load('/src/world/tree/build.ts');
+    setLook('lights', true);
+    const lay = lookSettings.lights.lay;
+    const m = (v) => v.toFixed(3);
+    for (const ft of [6, 7.5]) {
+      const t = growTree('fraser', ft, config.seed);
+      const last = t.highest + (t.height - t.highest) * lay.top;
+      const seat = typeof topperSeat === 'function' ? topperSeat(t) : null;
+      const whorl = [];
+      let onLine = 0;
+      let cut = 0;
+      let whole = 0;
+      let others = 0;
+      let nearest = Infinity;
+      for (let i = 0; i < t.twigCount; i += 1) {
+        const o = i * TWIG_FLOATS;
+        const out = Math.hypot(t.twigs[o], t.twigs[o + 2]);
+        const length = t.twigs[o + 6];
+        const end = [t.twigs[o] + t.twigs[o + 3] * length, t.twigs[o + 1] + t.twigs[o + 4] * length, t.twigs[o + 2] + t.twigs[o + 5] * length];
+        if (out < 0.03 && Math.abs(t.twigs[o + 1] - t.highest) < 0.02) whorl.push(end[1]);
+        const top = Math.max(t.twigs[o + 1], end[1]);
+        if (out < 1e-3) {
+          onLine += 1;
+          if (seat !== null && top > seat) cut += 1;
+          if (seat !== null && Math.min(t.twigs[o + 1], end[1]) >= seat) whole += 1;
+        } else if (seat !== null && top > seat) {
+          others += 1;
+          nearest = Math.min(nearest, end[1] > t.twigs[o + 1] ? Math.hypot(end[0], end[2]) : out);
+        }
+      }
+      whorl.sort((a, b) => a - b);
+      console.log(`top ${ft} ft: the tree's height ${m(t.height)} m; the top whorl leaves the trunk at ${m(t.highest)}, its ${whorl.length} shoots end at ${m(whorl[0])} to ${m(whorl[whorl.length - 1])}; the leader over the whorl's root ${m(t.height - t.highest)}, over its shoots' ends ${m(t.height - whorl[whorl.length - 1])} to ${m(t.height - whorl[0])}`);
+      console.log(`  the strand's last turn (the lay's share ${lay.top} of the leader) at ${m(last)}`);
+      for (const count of [400, 750]) {
+        const s = windStrand(t, count, config.seed);
+        let bulb = -Infinity;
+        let wire = -Infinity;
+        for (let b = 0; b < s.count; b += 1) bulb = Math.max(bulb, s.bulbs[b * BULB_FLOATS + 1]);
+        for (let i = 0; i < s.wirePoints; i += 1) wire = Math.max(wire, s.wire[i * WIRE_FLOATS + 1]);
+        console.log(`  ${count} bulbs, ${s.standIn ? 'the stand-in winding' : 'the real strand'}: the highest bulb's place ${m(bulb)}, the wire's highest ${m(wire)}`);
+      }
+      if (seat === null) { console.log('  no seat is handed for this tree'); continue; }
+      console.log(`  the seat: a topper's sleeve may begin at ${m(seat)}, ${m(seat - last)} over the last turn and ${m(t.height - seat)} under the tree's height`);
+      console.log(`  with the leader cut there: of ${onLine} twigs that begin on the trunk's line ${cut} are cut (${whole} of them whole); ${others} other shoots have a part over the seat${others > 0 ? `, the nearest ${m(nearest)} m from the trunk's line` : ''}`);
+    }
+    return;
   }
   // --hangs tells the hang points of the design's seed at both heights against their floors, with the limbs and
   // twigs grown, and nothing else: the first reading of any trial of the growth.
