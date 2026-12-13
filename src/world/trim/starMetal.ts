@@ -69,6 +69,8 @@ uniform vec4 uGlowBy; // the little that is added evenly, what a face turned fro
 uniform vec3 uGlowFrom; // where the glow falls from, in the room
 uniform vec4 uBurn; // over share 1: what the ridges add, how wide their band, what the core adds, how far it reaches
 uniform vec2 uBurnAt; // the height of the star's middle over its zero, and how far the burning pales to white
+uniform vec4 uPunch; // holes a metre, a hole's radius as a share of the step, how far its rim leans, how far from an edge none is punched
+uniform vec4 uPunchOn; // how much darker a hole is than the metal, how bright the glow through it, the two grains its telling fades between
 out vec4 colour;
 void main() {
   vec3 flat_ = normalize(vNormal);
@@ -86,6 +88,20 @@ void main() {
   float fine = 1.0 - smoothstep(0.35, 1.0, fwidth(lines));
   float lean = (noise2(vec2(lines, dot(vOwn, vBrush) * 9.0 * (1.0 - vPiece))) - 0.5) * uRough.z * fine;
   n = normalize(n + across * lean);
+  across = cross(n, along);
+  // The punched pattern: rows of small holes over each face, every other row set half a step along; none by a
+  // ridge, a valley or the edge, and none on the sleeve. Finer than the picture's grain it is its own mean, so
+  // it never shimmers. The metal round a hole is pressed in, so its rim catches a lamp as a point.
+  vec3 brushed = normalize(vBrush);
+  vec2 at = vec2(dot(vOwn, brushed), dot(vOwn, cross(flat_, brushed))) * uPunch.x;
+  float grain = max(fwidth(at.x), fwidth(at.y));
+  float told = 1.0 - smoothstep(uPunchOn.z, uPunchOn.w, grain);
+  vec2 cell = vec2(fract(at.x + 0.5 * mod(floor(at.y), 2.0)), fract(at.y)) - 0.5;
+  float from = length(cell);
+  float clear = smoothstep(uPunch.w, uPunch.w * 1.5, min(vRidge.w, min(vValley.w, vRim.w))) * (1.0 - vPiece);
+  float hole = mix(3.1416 * uPunch.y * uPunch.y, 1.0 - smoothstep(uPunch.y - grain, uPunch.y + grain, from), told) * clear;
+  float pressed = smoothstep(uPunch.y, uPunch.y + grain, from) * (1.0 - smoothstep(uPunch.y * 1.3, uPunch.y * 1.9, from)) * told * clear;
+  n = normalize(n - (along * cell.x + across * cell.y) * (uPunch.z * pressed / max(from, 1e-3)));
   across = cross(n, along);
 
   vec3 own = (uToTree * vec4(vWorld, 1.0)).xyz;
@@ -133,7 +149,9 @@ void main() {
   vec2 off = vec2(vOwn.x, vOwn.y - uBurnAt.x) / uBurn.w;
   float core = exp(-dot(off, off));
   glow += mix(uGlow.rgb, vec3(1.0), uBurnAt.y) * ((uBurn.x * band * band + uBurn.z * core) * over) * (1.0 - vPiece);
-  colour = vec4(brass * light + coat + glow, 1.0);
+  // Through a hole the inside of the star is seen: dark with the glow off, the glow itself with it on.
+  vec3 through = uGlow.rgb * (uPunchOn.y * faces);
+  colour = vec4(mix(brass * light + coat + glow, (brass * light) * (1.0 - uPunchOn.x) + through, hole), 1.0);
 }`;
 
 /** The star's material and the two numbers the scene sets on it. */
@@ -174,6 +192,8 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     uGlowFrom: { value: new THREE.Vector3(S.glow.from[0], S.glow.from[1], S.glow.from[2]).normalize() },
     uBurn: { value: new THREE.Vector4(S.glow.burn.ridges, S.glow.burn.wide, S.glow.burn.core, S.glow.burn.reach * tall) },
     uBurnAt: { value: new THREE.Vector2(centre, S.glow.burn.white) },
+    uPunch: { value: new THREE.Vector4(S.punch.rows / tall, S.punch.size, S.punch.press, (S.punch.clear * tall) / S.punch.rows) },
+    uPunchOn: { value: new THREE.Vector4(S.punch.dark, S.punch.points, S.punch.told[0], S.punch.told[1]) },
   };
   const material = new THREE.ShaderMaterial({ name: 'gold star', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
   let handed = false;

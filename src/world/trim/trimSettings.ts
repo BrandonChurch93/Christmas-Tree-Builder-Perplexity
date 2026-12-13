@@ -328,6 +328,15 @@ export const trimSettings = {
      */
     metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120, share: 0.36, far: 0.5, shade: [0.35, 0.12] as readonly [number, number] },
     /**
+     * The punched pattern (S1e's star is pierced tin): `rows` of holes in one star's height, every other row set
+     * half a step along; `size` a hole's radius as a share of the step; `press` how far the metal round a hole
+     * leans in, which is what catches a lamp as a point; `clear` how many steps from a ridge, a valley or the
+     * edge stay whole; `dark` how much darker the inside reads through a hole with the glow off; `points` how
+     * bright the glow reads through a hole, times the glow's share (past share 1 by its root, as the faces); `told` the two grains (steps to one dot of
+     * the picture) the pattern fades between, to its own mean, so it never shimmers.
+     */
+    punch: { rows: 28, size: 0.2, press: 0.6, clear: 0.6, dark: 0.75, points: 0.9, told: [0.25, 0.5] as readonly [number, number] },
+    /**
      * The glow (row 106's fifth name), the star's own warm light. At share 1 a face turned to where the glow falls
      * from (`from`, in the room, so the lit faces move as the tree turns) gives back `faces` of the brass's own
      * colour, tinted `tint` of the way to the glow's; a face turned from it keeps `kept` of that; `even` of the
@@ -341,7 +350,7 @@ export const trimSettings = {
      * `core` of it at the star's middle, falling off over `reach` of the star's height; the burning colour is the
      * glow's, `white` of the way to white.
      */
-    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.8, kept: 0.08, tint: 1, even: 0.01, ridges: 0.22, from: [-0.75, 0.45, 0.48] as Rgb, over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
+    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.2, kept: 0.08, tint: 1, even: 0.01, ridges: 0.22, from: [-0.75, 0.45, 0.48] as Rgb, over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
   },
 } as const;
 
