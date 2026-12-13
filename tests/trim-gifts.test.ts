@@ -6,6 +6,7 @@ import { boxShape } from '../src/world/trim/giftBox';
 import { PAPER_GLSL, paperMaterial, paperOf, paperSheet } from '../src/world/trim/giftPaper';
 import { trimLight } from '../src/world/trim/light';
 import { ribbonMaterial, ribbonShape, ribbonWidth } from '../src/world/trim/giftRibbon';
+import { BOW_RISE, bowOf, bowShape } from '../src/world/trim/giftBow';
 import { flatsOf, outsideFlat } from '../src/world/trim/skirt';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
 import { trimSettings } from '../src/world/trim/trimSettings';
@@ -274,5 +275,105 @@ describe('the ribbon of the gifts', () => {
     expect(material.fragmentShader).toContain('trimSheen(');
     material.dispose();
     light.dispose();
+  });
+});
+
+describe('the bow of the gifts', () => {
+  const B = G.bow;
+
+  it('is the same bow twice, to the byte, at each of the three shapes', () => {
+    for (const level of [0, 1, 2] as const) {
+      gifts.forEach((g, i) => {
+        const a = bowShape(g, i, level, foot);
+        const b = bowShape(g, i, level, foot);
+        expect([sum(a.positions), sum(a.normals), sum(a.threads), sum(a.band), sum(a.index)]).toEqual([sum(b.positions), sum(b.normals), sum(b.threads), sum(b.band), sum(b.index)]);
+      });
+    }
+  });
+
+  it('has the triangles its shapes say: two loops, two tails and a knot', () => {
+    for (const level of [0, 1, 2] as const) {
+      const S = G.shapes[level];
+      expect(bowShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (2 * S.loop + 2 * S.tail + S.knot));
+    }
+    expect(bowShape(gifts[0]!, 0, 0, foot).triangles).toBe(168);
+    expect(bowShape(gifts[0]!, 0, 1, foot).triangles).toBe(88);
+    expect(bowShape(gifts[0]!, 0, 2, foot).triangles).toBe(48);
+  });
+
+  it('is no two gifts alike, inside its rule, and a gift keeps its bow when gifts are added', () => {
+    const bows = gifts.map((g, i) => bowOf(g, i));
+    expect(new Set(bows.map((b) => JSON.stringify(b))).size).toBe(gifts.length);
+    bows.forEach((b, i) => {
+      expect(b.loop).toBeGreaterThan(0.02);
+      expect(b.loop).toBeLessThanOrEqual(B.span[1]);
+      for (const r of b.rise) {
+        expect(r).toBeGreaterThanOrEqual(B.rise[0]);
+        expect(r).toBeLessThanOrEqual(B.rise[1]);
+      }
+      for (const t of b.tails) expect(t).toBeLessThanOrEqual(B.tails[1] * b.loop);
+      const long = gifts[i]!.width >= gifts[i]!.depth ? 0 : Math.PI / 2;
+      expect(Math.abs(b.turn - long)).toBeLessThanOrEqual(B.turn);
+    });
+    const fewer = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 3, 20261210);
+    fewer.forEach((g, i) => expect(JSON.stringify(bowOf(g, i))).toBe(JSON.stringify(bows[i])));
+  });
+
+  it('stands over the flat of its own box\'s top, on the ribbon, and no higher than BOW_RISE over the gift', () => {
+    expect(BOW_RISE).toBeGreaterThan(0.02);
+    expect(BOW_RISE).toBeLessThan(0.08);
+    for (const level of [0, 1, 2] as const) {
+      gifts.forEach((g, i) => {
+        const s = bowShape(g, i, level, foot);
+        const cos = Math.cos(g.turn);
+        const sin = Math.sin(g.turn);
+        let highest = 0;
+        for (let c = 0; c < s.positions.length / 3; c += 1) {
+          const dx = s.positions[c * 3]! - g.x;
+          const dz = s.positions[c * 3 + 2]! - g.z;
+          const x = dx * cos - dz * sin;
+          const z = dx * sin + dz * cos;
+          const y = s.positions[c * 3 + 1]!;
+          expect(Math.abs(x)).toBeLessThanOrEqual(g.width / 2 + 1e-6);
+          expect(Math.abs(z)).toBeLessThanOrEqual(g.depth / 2 + 1e-6);
+          expect(y).toBeGreaterThanOrEqual(g.height + 2 * G.ribbon.proud - 1e-6);
+          expect(y).toBeLessThanOrEqual(g.height + BOW_RISE + 1e-6);
+          highest = Math.max(highest, y - g.height);
+        }
+        // A bow that stands up: its loops rise well over the knot.
+        expect(highest).toBeGreaterThan(0.012);
+      });
+    }
+  });
+
+  it('faces the way its corners turn, with unit faces and threads at a right angle to them', () => {
+    gifts.forEach((g, i) => {
+      const s = bowShape(g, i, 0, foot);
+      for (let c = 0; c < s.normals.length / 3; c += 1) {
+        const n = [s.normals[c * 3]!, s.normals[c * 3 + 1]!, s.normals[c * 3 + 2]!];
+        const t = [s.threads[c * 3]!, s.threads[c * 3 + 1]!, s.threads[c * 3 + 2]!];
+        expect(Math.hypot(...n)).toBeCloseTo(1, 5);
+        expect(Math.hypot(...t)).toBeCloseTo(1, 5);
+        expect(n[0]! * t[0]! + n[1]! * t[1]! + n[2]! * t[2]!).toBeCloseTo(0, 5);
+        expect(s.band[c * 4 + 2]!).toBeGreaterThan(0);
+        expect(Math.abs(s.band[c * 4]!)).toBeLessThanOrEqual(s.band[c * 4 + 2]! + 1e-7);
+      }
+      let turned = 0;
+      let faces = 0;
+      for (let k = 0; k < s.index.length; k += 3) {
+        const [a, b, c] = [s.index[k]!, s.index[k + 1]!, s.index[k + 2]!];
+        const p = (q: number): number[] => [s.positions[q * 3]!, s.positions[q * 3 + 1]!, s.positions[q * 3 + 2]!];
+        const [pa, pb, pc] = [p(a), p(b), p(c)];
+        const e1 = [pb[0]! - pa[0]!, pb[1]! - pa[1]!, pb[2]! - pa[2]!];
+        const e2 = [pc[0]! - pa[0]!, pc[1]! - pa[1]!, pc[2]! - pa[2]!];
+        const face = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
+        const size = Math.hypot(...face);
+        if (size < 1e-12) continue;
+        const n = [s.normals[a * 3]! + s.normals[b * 3]! + s.normals[c * 3]!, s.normals[a * 3 + 1]! + s.normals[b * 3 + 1]! + s.normals[c * 3 + 1]!, s.normals[a * 3 + 2]! + s.normals[b * 3 + 2]! + s.normals[c * 3 + 2]!];
+        faces += 1;
+        if (face[0]! * n[0]! + face[1]! * n[1]! + face[2]! * n[2]! > 0) turned += 1;
+      }
+      expect(turned).toBe(faces);
+    });
   });
 });

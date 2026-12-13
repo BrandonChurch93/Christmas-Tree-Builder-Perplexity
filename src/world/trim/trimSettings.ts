@@ -91,6 +91,9 @@ export const trimSettings = {
    * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
    * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
    * tails: their length as a share range of a loop's, and the range of angles they lie off the loops.
+   * under: how deep a loop's lower run hangs, as a share of its upper run's height. pinch: how narrow the band is
+   * gathered at the knot, as a share of its width. knot (shares of the ribbon's width): how high the loops leave
+   * it over the bands (lift), how wide it is along the loops, how far it reaches across them, and how tall it is.
    * shapes: the three shapes, near to far: steps round a box edge, along a loop, along a tail and over the knot.
    * shapeFrom: the first shape while a gift 0.2 m wide is this many pixels wide in the picture, the second down to the next.
    */
@@ -109,6 +112,9 @@ export const trimSettings = {
       lean: 0.12,
       tails: [1.0, 1.45] as readonly [number, number],
       tailsOff: [0.75, 1.25] as readonly [number, number],
+      under: 0.5,
+      pinch: 0.55,
+      knot: { lift: 0.25, wide: 0.45, across: 0.65, tall: 0.55 },
     },
     shapes: [
       { edge: 2, loop: 28, tail: 10, knot: 8 },
