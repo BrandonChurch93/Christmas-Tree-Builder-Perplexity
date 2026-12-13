@@ -388,6 +388,81 @@ if (process.argv.includes('--cuts')) {
   process.exit(0);
 }
 
+// --points counts the bulb points of a picture by one rule, on the approved pictures of the lit tree and on ours:
+// npm run look:sides -- --points [--of strand,strand-alone]. A point is a group of 4 pixels or more that touch by a
+// side, each brighter than the level (luma 0.2126 R + 0.7152 G + 0.0722 B over 245, and again over 225) with red
+// not under blue: the lead's rule, which gives 218 points on the approved S1-lights. Told: the count, each point's nearest neighbour (mean in pixels, its spread over its
+// mean, the share nearer than half the mean), the middle point's size, the count in each third of the height, and
+// the share of the picture brighter than 250. The approved tree is cut out at full size (760 by 1060 from 1280, 170).
+if (process.argv.includes('--points')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const read = (file, type, cut) => page.evaluate(async ({ src, cut }) => {
+      const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+      const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, -x, -y);
+      const d = g.getImageData(0, 0, w, h).data;
+      const luma = (i) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+      let bright = 0;
+      for (let i = 0; i < w * h; i += 1) if (luma(i) > 250) bright += 1;
+      const out = { w, h, bright: bright / (w * h), levels: [] };
+      for (const level of [245, 225]) {
+        const on = new Uint8Array(w * h);
+        for (let i = 0; i < w * h; i += 1) if (luma(i) > level && d[i * 4] >= d[i * 4 + 2]) on[i] = 1;
+        const points = [];
+        const stack = [];
+        for (let i = 0; i < w * h; i += 1) {
+          if (on[i] !== 1) continue;
+          on[i] = 2;
+          stack.push(i);
+          let n = 0, sx = 0, sy = 0;
+          while (stack.length) {
+            const k = stack.pop();
+            const kx = k % w, ky = (k - kx) / w;
+            n += 1; sx += kx; sy += ky;
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = kx + dx, ny = ky + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const q = ny * w + nx;
+              if (on[q] === 1) { on[q] = 2; stack.push(q); }
+            }
+          }
+          if (n >= 4) points.push([sx / n, sy / n, n]);
+        }
+        const nn = points.map((p, i) => { let best = Infinity; for (let j = 0; j < points.length; j += 1) if (j !== i) best = Math.min(best, Math.hypot(p[0] - points[j][0], p[1] - points[j][1])); return best; });
+        const mean = nn.reduce((t, v) => t + v, 0) / (nn.length || 1);
+        const spread = Math.sqrt(nn.reduce((t, v) => t + (v - mean) * (v - mean), 0) / (nn.length || 1));
+        const sizes = points.map((p) => p[2]).sort((a, b) => a - b);
+        const thirds = [0, 0, 0];
+        for (const p of points) thirds[Math.min(2, Math.floor((p[1] / h) * 3))] += 1;
+        out.levels.push({ level, count: points.length, mean, over: mean > 0 ? spread / mean : 0, near: nn.filter((v) => v < mean / 2).length / (nn.length || 1), size: sizes[sizes.length >> 1] ?? 0, thirds });
+      }
+      return out;
+    }, { src: `data:image/${type};base64,` + readFileSync(file).toString('base64'), cut });
+    const say = (name, r) => {
+      console.log(`points ${name}, ${r.w} by ${r.h} px: brighter than 250 ${r.bright.toFixed(4)} of the picture`);
+      for (const l of r.levels) console.log(`  over luma ${l.level}: ${l.count} points; nearest neighbour ${l.mean.toFixed(1)} px in the mean, spread over mean ${l.over.toFixed(2)}, nearer than half the mean ${l.near.toFixed(2)}; the middle point ${l.size} px in size; top, middle and bottom third of the height ${l.thirds.join(' / ')}`);
+    };
+    const CUT = [1280, 170, 760, 1060];
+    for (const key of ['S1-lights', 'S1-out']) say(`approved ${key}, the tree cut out at ${CUT.join(', ')}`, await read(join(root, 'references', 'approved', `${key}.jpg`), 'jpeg', CUT));
+    const at = process.argv.indexOf('--of');
+    for (const id of (at > 0 ? process.argv[at + 1] : 'strand').split(',')) {
+      const file = join(root, 'out', 'work', 'look', 'views', `${id}.png`);
+      if (!existsSync(file)) { console.log(`points ours ${id}: no picture at ${file.slice(root.length + 1)} (npm run look:views -- --look fraser,lights --only ${id})`); continue; }
+      say(`ours ${id}, whole`, await read(file, 'png', null));
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
 if (process.argv.includes('--drawn') || process.argv.includes('--m1') || process.argv.includes('--under')) {
   const { chromium } = await import('playwright');
   const { existsSync } = await import('node:fs');
@@ -676,6 +751,22 @@ await withModules(async (load) => {
         airs.sort((a, b) => a - b);
         console.log(`  bulbs in the air: from a bulb's middle to the nearest wood ${cm(airs[airs.length >> 1])} cm in the middle, ${cm(airs[Math.floor(airs.length * 0.9)])} cm at nine in ten, ${cm(airs[airs.length - 1])} cm at the most; farther than 5 cm from any wood ${airs.filter((a) => a > 0.05).length}, than 10 cm ${airs.filter((a) => a > 0.1).length}`);
         console.log(`  time: ${ms.toFixed(0)} ms${first ? ' (the first strand on a tree sorts its wood too)' : ''}, ${again.toFixed(0)} ms asked again`);
+        // The lattice. Seen flat from the front (x across, y up), the bulbs of the near half and of the whole tree:
+        // each bulb's nearest neighbour, the mean of that gap, its spread over its mean (an even lattice is near 0,
+        // points thrown at random about 0.5) and the share of bulbs nearer than half the mean. The even winding beside it.
+        const flat = (strand, nearHalf) => {
+          const pts = [];
+          for (let b = 0; b < strand.count; b += 1) if (!nearHalf || strand.bulbs[b * BULB_FLOATS + 2] > 0) pts.push([strand.bulbs[b * BULB_FLOATS], strand.bulbs[b * BULB_FLOATS + 1]]);
+          const nn = pts.map((p, i) => { let d = Infinity; for (let j = 0; j < pts.length; j += 1) if (j !== i) d = Math.min(d, Math.hypot(p[0] - pts[j][0], p[1] - pts[j][1])); return d; });
+          const mean = nn.reduce((t, d) => t + d, 0) / nn.length;
+          const spread = Math.sqrt(nn.reduce((t, d) => t + (d - mean) * (d - mean), 0) / nn.length);
+          return `${pts.length} bulbs, nearest neighbour ${cm(mean)} cm, spread over mean ${(spread / mean).toFixed(2)}, nearer than half the mean ${(nn.filter((d) => d < mean / 2).length / nn.length).toFixed(2)}`;
+        };
+        setLook('lights', false);
+        const even = windStrand(tree, count, config.seed);
+        setLook('lights', true);
+        console.log(`  seen flat from the front, the near half: ${flat(s, true)} (the even winding: ${flat(even, true)})`);
+        console.log(`  seen flat from the front, the whole tree: ${flat(s, false)} (the even winding: ${flat(even, false)})`);
         first = false;
       }
     }

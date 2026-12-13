@@ -146,6 +146,15 @@ export const VIEWS = [
   { id: 'tree-tall-far', key: 'T1', size: [896, 1200], study: 'tree.tall.far', asked: true, note: `7.5 ft, every shoot a far shoot, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // The lamp's side of the 6 ft crown from near, in the tree study's lamps: the lens stands 30 degrees toward the key.
+  // The strand of lights on the fir (?look=fraser,lights; run with --look fraser,lights). The tall tree study, framed
+  // as T1 frames its tree, with its lamps at the night share of the look settings and the gain as it stands: beside
+  // the tree of S1-lights cut out at full size, which is about as tall in pixels. With the wire, without it, and
+  // the strand by itself on black, where a row or a spiral would be read if there were one.
+  { id: 'strand', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.night', asked: true, note: `the 7.5 ft fir with 400 micro bulbs, warm white, steady, the wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'strand-nowire', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.night.nowire', asked: true, note: `the same with no wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'strand-alone', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.alone', asked: true, note: 'the same strand by itself on black: bulbs, sockets and wire, no tree and no lamps' },
+  { id: 'strand-day', key: 'T1', size: [896, 1200], study: 'tree.tall.lights.400', asked: true, note: `the 7.5 ft fir with 400 micro bulbs under the study's own lamps; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'strand-near', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit on the 6 ft fir with 400 micro bulbs, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same lens and lamps on a picture so small that every shoot is a far shoot: near against far on one part of the crown.
   { id: 'far-lit', key: 'T1c', size: [448, 250], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown as far shoots, the lens of near-lit, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
