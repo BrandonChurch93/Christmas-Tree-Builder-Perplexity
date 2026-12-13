@@ -5,6 +5,7 @@
 import { pow } from '../../core/exact';
 import { lookOn } from '../../core/lookSettings';
 import type { StoneRule } from './fieldstone';
+import type { KerbRule } from './kerb';
 
 export type Rgb = readonly [number, number, number];
 
@@ -219,24 +220,40 @@ export const roomSettings = {
        * outward, metres to the metre (it is a worn shoulder past the flag's flat top, not part of that top); tilt: how
        * far a flag's lower edge falls or climbs from its one end to its other, each way. Two flags' edges meet
        * with no gap: the step from one to the next is the break.
-       * bed: the mortar under the stones and, at the least, over them; the stones' own joint comes on it.
-       * course: the stones' rule, one course. high: a stone's height as a share of the course, least and most.
-       * rough: how far a point of a stone's outline leaves its place, each way. relief: how far a stone's face stands
-       * over the mortar. edge: how far in its shoulder and its flat face begin. tilt: how far a face leans its own
-       * way. foot: the share of its tone a stone keeps where it meets the mortar. light: the least and the most
-       * light of a stone's own tone (it keeps the hue of the tone it draws). mortar: the mortar's colour. */
+       * bed: the mortar under the stones and, at the least, over them.
+       * stones: the course's rule (kerb.ts says each number). The approved lit picture shows 6 stones along its
+       * front, 0.175 to 0.24 long where whole, 0.041 to 0.051 high and one of 0.067 that fills the course, with
+       * joints of 0.005 to 0.024 between them, not all upright.
+       * relief: how far a stone's face stands over the mortar. edge: how far in its shoulder's two steps lie.
+       * lump: how far the face rises and sinks, as a share of its relief. tilt: how far a face leans its own way,
+       * end to end and foot to top, as a share of its relief. No stone stands out past the edge over it.
+       * foot: the share of its tone a stone keeps where it meets the mortar. light: the least and the most light of
+       * a stone's own tone. mottle: how far its darker and its paler patches leave that light; the darker keeps the
+       * stone's hue, the paler draws a hue of its own. twoTones: the share of the stones that have two tones and
+       * not three. patch: a patch's size along the face and up it. mortar: the mortar's colour.
+       * lamps: how many times the lamps' light their own turn to the lamp gives the front and the ends take. The
+       * sheet holds that light for the top, which looks up; the page weighs each face of the front by its own turn
+       * to the lamp that weighs (2.35, 2.2, 3.8), which stands 2.9 m before the face and 2.1 m over the top: at 1
+       * an upright face takes 1.27 of the top's by the stones' rule of turn, and 1 is the geometry as it is.
+       * 2.7 is a NAMED DEPARTURE from it, fitted to S1e: with the lamps on the approved face stands at 0.0518,
+       * 0.0557 and 0.0553 of linear light left under the logs, in the middle and at the right end, ours at 1 at
+       * 0.43, 0.61 and 0.46 of that and at 2.7 at 0.82, 1.20 and 0.68. With the lamps out it changes nothing.
+       * The floor's light thrown back on the face is not drawn; it would give about a tenth of what is missing. */
       slabFace: {
         rim: { thick: [0.02, 0.04] as [number, number], over: [0.008, 0.024] as [number, number], wander: 0.004, step: 0.07, uneven: 0.005, tilt: 0.006, fall: 0.03, face: 1, side: 0.6, under: 0.25, shade: 0.55 },
         bed: [0.003, 0.004] as [number, number],
-        course: { cell: [0.2, 0.05], thin: 0, stretch: 1, joint: 0.012, corner: 0.008, coursed: { height: [1, 1], width: [0.15, 0.26], joint: [0.006, 0.02], move: 0.006, arc: 3, lintel: [0.5, 0.14], tall: 0 } } as StoneRule,
-        high: [0.85, 1] as [number, number],
-        rough: 0.006,
-        relief: [0.003, 0.012] as [number, number],
+        stones: { long: [0.18, 0.27], high: [0.041, 0.051], fills: 0.067, fillsFrom: 1, joint: [0.005, 0.024], slant: 0.02, upright: 0.3, corner: [0.008, 0.024], uneven: 0.009, hump: 0.012, rough: 0.0015 } as KerbRule,
+        relief: [0.005, 0.014] as [number, number],
         edge: [0.004, 0.012] as [number, number],
-        tilt: 0.15,
+        lump: 0.25,
+        tilt: 0.6,
         foot: 0.6,
         light: [0.05, 0.095] as [number, number],
+        mottle: 0.45,
+        twoTones: 0.4,
+        patch: [0.06, 0.03] as [number, number],
         mortar: [0.16, 0.14, 0.12] as Rgb,
+        lamps: 2.7,
       },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],

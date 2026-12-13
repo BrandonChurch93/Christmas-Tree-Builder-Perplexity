@@ -12,6 +12,7 @@ import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces
 import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { layFieldstone, type FaceRule } from './fieldstone';
+import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
@@ -111,6 +112,8 @@ uniform float uCandleReach;
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uStoneBump;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
+uniform vec3 uSlab;
+uniform float uSlabFace;
 uniform vec2 uFine;
 uniform vec4 uCleft, uCleftWay, uCleftLook;
 uniform vec3 uCleftLong, uCleftForm;
@@ -492,6 +495,15 @@ void main() {
     float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
+    // The hearth stone's front and its two ends: what lies past the slab's box (uSlab: its two ends and its front)
+    // and does not look up. No point of them sees the flame past the top's own edge, so the fire's layer has share
+    // 0 there, whichever way a stone's shoulder turns. The sheet holds the lamps' light for the top, which looks
+    // up; a face there takes of it by its own turn to the lamp that weighs, as a stone takes the fire by its turn
+    // to the fire, and by the share the settings give (uSlabFace).
+    bool slabFace = piece == 8 && normalize(vN).y < 0.99 && (p.z > uSlab.z + 0.0005 || p.x < uSlab.x - 0.0005 || p.x > uSlab.y + 0.0005);
+    if (slabFace) eF = vec3(0.0);
+    vec3 ll = normalize(uLampAt[0] - p);
+    float lampsTaken = slabFace ? uSlabFace * clamp((dot(n, ll) * 0.85 + 0.15) / max(ll.y * 0.85 + 0.15, 0.25), 0.0, 2.5) : soft;
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
     vec3 tT = eT * eT, tW = eW * eW;
@@ -508,7 +520,7 @@ void main() {
     if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
-      + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * soft
+      + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
     shade = 1.0;
@@ -1080,6 +1092,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
     uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
+    uSlab: { value: slabBox ? new THREE.Vector3(slabBox.at[0] - slabBox.size[0] / 2, slabBox.at[0] + slabBox.size[0] / 2, slabBox.at[2] + slabBox.size[2] / 2) : new THREE.Vector3(-1000, 1000, 1000) },
+    uSlabFace: { value: set.stone.slabFace.lamps },
     // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand
     // out of its face: the last two are read off the stones as they are laid, below.
     uFlags: { value: new THREE.Vector4(fb.from + 0.01, fb.to - 0.01, 0.03, 0.1) },
@@ -1398,7 +1412,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   };
 
-  // The hearth stone's front or one of its ends: pale mortar, one course of dark flat stones in it, and over them
+  // The hearth stone's front or one of its ends: pale mortar, one course of dark stones in it, and over them
   // the edge of the top's own flags, each standing out its own way with a shade under it. o, u, v, n: the face's
   // foot corner, its length's way, up, and out. edges: the top's flags that lie along this face, each from so far to
   // so far along it, with the flag's own tone, how far its top stands over the slab's and its own number; the first
@@ -1428,65 +1442,148 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const off = 0.0015;
     const mortar = k.mortar;
     quad([0, 0, off], [w, 0, off], [w, h, off], [0, h, off], [0, 0, 1], [mortar, mortar, mortar, mortar]);
-    // The course: each stone a flat face a little over the mortar, its own height, its shoulder falling to the joint.
-    const foot = k.bed[0];
-    const course = h - foot - k.rim.thick[1] - k.bed[1];
-    for (const stone of layFieldstone(w, course, seed, k.course)) {
-      const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
-      const tone = c.tones[Math.floor(r(2) * c.tones.length)]!;
-      const shade = (k.light[0] + (k.light[1] - k.light[0]) * r(3)) / (0.2126 * tone[0] + 0.7152 * tone[1] + 0.0722 * tone[2]);
-      const tint = [tone[0] * shade, tone[1] * shade, tone[2] * shade];
-      const tall = k.relief[0] + (k.relief[1] - k.relief[0]) * r(1);
-      const high = k.high[0] + (k.high[1] - k.high[0]) * r(6);
-      const tx = k.tilt * (r(4) - 0.5);
-      const ty = k.tilt * (r(5) - 0.5);
-      const N = stone.outline.length;
-      const [cx, cy] = [stone.middle[0], stone.middle[1] * high];
-      const reach = Math.sqrt(stone.area);
-      // A shoulder looks out more than aside: the face does not see the fire, and a shoulder turned aside would take it.
-      const levels: [number, number, number, number, number][] = [[0, 0, 0.3, 1, k.foot], [k.edge[0], 0.7, 0.2, 1, (1 + k.foot) / 2], [k.edge[1], 1, 0.05, 1, 1]];
-      const pt = (i: number, level: number): { at: number[]; nm: number[]; cl: number[] } => {
-        const q = stone.outline[i % N]!;
-        const [inward, up, outward, facing, light] = levels[level]!;
-        const dx = q[0] - cx + k.rough * (2 * r(200 + (i % N)) - 1);
-        const dy = q[1] * high - cy + k.rough * (2 * r(300 + (i % N)) - 1) * (q[1] > 0.5 * course ? 1 : 0.3);
-        const l = Math.sqrt(dx * dx + dy * dy) || 1;
-        const keep = Math.max(0.5, 1 - inward / Math.max(l, 0.3 * reach));
-        const x = cx + dx * keep;
-        const y = cy + dy * keep;
-        const z = up * Math.max(0.3 * tall, tall + (level === 2 ? tx * (x - cx) + ty * (y - cy) : 0));
-        return { at: place(x, foot + y, off + z), nm: lean((dx / l) * outward - (level === 2 ? tx : 0), (dy / l) * outward - (level === 2 ? ty : 0), facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light] };
-      };
-      const push = (p: { at: number[]; nm: number[]; cl: number[] }): void => {
-        stoneAt.push(...p.at);
-        stoneNormal.push(...p.nm);
-        stoneColour.push(...p.cl);
-      };
-      const top = { at: place(cx, foot + cy, off + tall), nm: lean(-tx, -ty, 1), cl: tint };
-      for (let i = 0; i < N; i++) {
-        for (let level = 0; level < 2; level++) {
-          const p0 = pt(i, level), p1 = pt(i + 1, level), q0 = pt(i, level + 1), q1 = pt(i + 1, level + 1);
-          push(p0); push(p1); push(q1);
-          push(p0); push(q1); push(q0);
-        }
-        push(pt(i, 2)); push(pt(i + 1, 2)); push(top);
-      }
-    }
     // The flags' edge: each flag's own piece, in steps along it, each step standing out and hanging down a little
     // differently, so the edge is a broken line and not a ruled one.
-    for (const e of edges) {
+    type Node = { x: number; z: number; foot: number };
+    const rims = edges.map((e) => {
       const r = (i: number): number => hash01(seed * 977 + e.id, i, 9);
       const thick = k.rim.thick[0] + (k.rim.thick[1] - k.rim.thick[0]) * r(1);
       const steps = Math.max(1, Math.round((e.to - e.from) / k.rim.step));
       const fall = k.rim.tilt * (2 * r(2) - 1);
-      const node = (j: number): { x: number; z: number; foot: number } => {
+      const nodes: Node[] = [];
+      for (let j = 0; j <= steps; j++) {
         const end = j === 0 || j === steps;
-        return {
+        nodes.push({
           x: e.from + ((e.to - e.from) * j) / steps,
           z: Math.max(0.004, e.over + (end ? 0 : k.rim.wander * (2 * r(20 + j) - 1))),
           foot: h - Math.min(k.rim.thick[1], Math.max(k.rim.thick[0], thick + fall * ((2 * j) / steps - 1) + k.rim.uneven * (2 * r(60 + j) - 1))),
-        };
+        });
+      }
+      return { e, r, steps, nodes };
+    });
+    /** The edge over a place along the face: how far it stands out there and how high its foot hangs. */
+    const rimAt = (x: number): { z: number; foot: number } => {
+      for (const rim of rims) {
+        for (let j = 0; j < rim.steps; j++) {
+          const [a, b] = [rim.nodes[j]!, rim.nodes[j + 1]!];
+          if (x >= a.x && x <= b.x) {
+            const t = (x - a.x) / (b.x - a.x || 1);
+            return { z: a.z + (b.z - a.z) * t, foot: a.foot + (b.foot - a.foot) * t };
+          }
+        }
+      }
+      return { z: 0, foot: h - k.rim.thick[1] };
+    };
+    /** The lowest the edge hangs between two places along the face. */
+    const under = (from: number, to: number): number => {
+      let low = Math.min(rimAt(Math.max(0, from)).foot, rimAt(Math.min(w, to)).foot);
+      for (const rim of rims) for (const node of rim.nodes) if (node.x > from && node.x < to) low = Math.min(low, node.foot);
+      return low;
+    };
+    /** The least the edge stands out between two places along the face. */
+    const least = (from: number, to: number): number => {
+      let z = Math.min(rimAt(Math.max(0, from)).z, rimAt(Math.min(w, to)).z);
+      for (const rim of rims) for (const node of rim.nodes) if (node.x > from && node.x < to) z = Math.min(z, node.z);
+      return z;
+    };
+    /** The share of its tone a place keeps in the edge's shade: at so far along and so high, standing out so far. */
+    const shaded = (x: number, y: number, z: number): number => {
+      const rim = rimAt(x);
+      const over = rim.z - z;
+      if (over <= 0 || y >= rim.foot) return 1;
+      const deep = 1 - (1 - k.rim.under) * Math.min(1, over / k.rim.over[1]);
+      const t = (rim.foot - y) / (over * k.rim.shade);
+      return t <= 1 ? deep : t >= 2 ? 1 : deep + (1 - deep) * (t - 1);
+    };
+    // The course: each stone a lump over the mortar. Its shoulder climbs from the joint in two steps, its face is
+    // uneven and leans its own way, and it is mottled in two or three tones of its own. Every normal is the mesh's
+    // own: the mean of the faces that meet at a point, so a shoulder looks where it turns.
+    for (const stone of layKerbStones(w, k.bed, under, seed, k.stones)) {
+      const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
+      const light = k.light[0] + (k.light[1] - k.light[0]) * r(3);
+      const toned = (pick: number, to: number): number[] => {
+        const tone = c.tones[Math.floor(pick * c.tones.length)]!;
+        const share = to / (0.2126 * tone[0] + 0.7152 * tone[1] + 0.0722 * tone[2]);
+        return [tone[0] * share, tone[1] * share, tone[2] * share];
       };
+      const tint = toned(r(2), light);
+      const dark = toned(r(2), light * (1 - k.mottle));
+      const pale = toned(r(12), light * (1 + k.mottle));
+      const three = r(13) >= k.twoTones;
+      // No stone stands out past the edge over it.
+      const xs = stone.outline.map((q) => q[0]);
+      const tall = Math.min(k.relief[0] + (k.relief[1] - k.relief[0]) * r(1), (least(Math.min(...xs), Math.max(...xs)) - off) / (1 + k.lump + k.tilt * 0.5));
+      const tx = k.tilt * (r(4) - 0.5) * (tall / (stone.long / 2));
+      const ty = k.tilt * (r(5) - 0.5) * (tall / (stone.high / 2));
+      const N = stone.outline.length;
+      const cx = stone.outline.reduce((sum, q) => sum + q[0], 0) / N;
+      const cy = stone.outline.reduce((sum, q) => sum + q[1], 0) / N;
+      const reach = Math.sqrt(stone.long * stone.high);
+      /** A soft patchwork over the face, 0 to 1, the same at the same place every time. */
+      const patch = (x: number, y: number, of: number): number => {
+        const [gx, gy] = [x / k.patch[0], y / k.patch[1]];
+        const [ix, iy] = [Math.floor(gx), Math.floor(gy)];
+        const [fx, fy] = [gx - ix, gy - iy];
+        const [sx, sy] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
+        const at = (i: number, j: number): number => hash01(seed * 977 + stone.id, (ix + i) * 131 + (iy + j) * 17 + 1000 * of, 11);
+        return (at(0, 0) * (1 - sx) + at(1, 0) * sx) * (1 - sy) + (at(0, 1) * (1 - sx) + at(1, 1) * sx) * sy;
+      };
+      const step = (lo: number, hi: number, x: number): number => {
+        const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+        return t * t * (3 - 2 * t);
+      };
+      const mottled = (x: number, y: number): number[] => {
+        const m = patch(x, y, 1);
+        const toDark = 1 - step(three ? 0.38 : 0.45, three ? 0.46 : 0.55, m);
+        const toPale = three ? step(0.54, 0.62, m) : 0;
+        return [0, 1, 2].map((i) => tint[i]! + (dark[i]! - tint[i]!) * toDark + (pale[i]! - tint[i]!) * toPale);
+      };
+      // Rings from the outline in: at the joint, two steps of the shoulder, the face half way in, and the middle.
+      const rings: [number, number, number][] = [[0, 0, k.foot], [k.edge[0], 0.6, (1 + k.foot) / 2], [k.edge[1], 0.92, 1], [-1, 1, 1]];
+      type Vert = { at: [number, number, number]; nm: [number, number, number]; cl: number[] };
+      const verts: Vert[] = [];
+      const vert = (x: number, y: number, up: number, shade: number, face: boolean): number => {
+        const z = up * Math.max(0.3 * tall, tall * (face ? 1 + k.lump * (2 * patch(x, y, 2) - 1) : 1) + (up > 0.9 ? tx * (x - cx) + ty * (y - cy) : 0));
+        const keep = shade * shaded(x, y, off + z);
+        verts.push({ at: [x, y, off + z], nm: [0, 0, 0], cl: mottled(x, y).map((v) => v * keep) });
+        return verts.length - 1;
+      };
+      const ring = rings.map(([inward, up, shade]) => stone.outline.map((q) => {
+        const [dx, dy] = [q[0] - cx, q[1] - cy];
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        const keep = inward < 0 ? 0.5 : Math.max(0.5, 1 - inward / Math.max(l, 0.3 * reach));
+        return vert(cx + dx * keep, cy + dy * keep, up, shade, inward < 0);
+      }));
+      const middle = vert(cx, cy, 1, 1, true);
+      const tris: [number, number, number][] = [];
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N;
+        for (let level = 0; level + 1 < rings.length; level++) {
+          tris.push([ring[level]![i]!, ring[level]![j]!, ring[level + 1]![j]!], [ring[level]![i]!, ring[level + 1]![j]!, ring[level + 1]![i]!]);
+        }
+        tris.push([ring[rings.length - 1]![i]!, ring[rings.length - 1]![j]!, middle]);
+      }
+      const cross = (t: readonly [number, number, number]): [number, number, number] => {
+        const [a, b, d] = [verts[t[0]]!.at, verts[t[1]]!.at, verts[t[2]]!.at];
+        const [e1, e2] = [[b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]];
+        return [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
+      };
+      for (const t of tris) {
+        const nm = cross(t);
+        // Every face of a lump looks out of the wall: one found wound the other way is turned over.
+        if (nm[2] < 0) { [t[1], t[2]] = [t[2], t[1]]; nm[0] = -nm[0]; nm[1] = -nm[1]; nm[2] = -nm[2]; }
+        for (const i of t) { const v = verts[i]!; v.nm[0] += nm[0]; v.nm[1] += nm[1]; v.nm[2] += nm[2]; }
+      }
+      for (const t of tris) for (const i of t) {
+        const v = verts[i]!;
+        stoneAt.push(...place(...v.at));
+        stoneNormal.push(...lean(...v.nm));
+        stoneColour.push(...v.cl);
+      }
+    }
+    // The edge's own pieces.
+    for (const { e, r, steps, nodes } of rims) {
+      const node = (j: number): Node => nodes[j]!;
       // Its top is a shoulder, not a flag's top: from the flag's own edge it falls outward, and its normal says so.
       const inner = -0.002;
       const head = (z: number): number => h + e.rise - k.rim.fall * (z - inner);
@@ -1496,7 +1593,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const b = node(j + 1);
         const run = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z)) || 1;
         const face = tone(k.rim.face * (0.9 + 0.2 * r(100 + j)));
-        quad([a.x, a.foot, a.z], [b.x, b.foot, b.z], [b.x, head(b.z), b.z], [a.x, head(a.z), a.z], [-(b.z - a.z) / run, 0.1, (b.x - a.x) / run], [face, face, face, face]);
+        quad([a.x, a.foot, a.z], [b.x, b.foot, b.z], [b.x, head(b.z), b.z], [a.x, head(a.z), a.z], [-(b.z - a.z) / run, 0, (b.x - a.x) / run], [face, face, face, face]);
         quad([a.x, head(inner), inner], [b.x, head(inner), inner], [b.x, head(b.z), b.z], [a.x, head(a.z), a.z], [0, 1, k.rim.fall], [e.tint, e.tint, e.tint, e.tint]);
         const under = tone(k.rim.under);
         quad([a.x, a.foot, 0], [b.x, b.foot, 0], [b.x, b.foot, b.z], [a.x, a.foot, a.z], [0, -1, 0], [under, under, under, under]);
@@ -1511,10 +1608,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         quad([a.x, sa, off + 0.001], [b.x, sb, off + 0.001], [b.x, b.foot, off + 0.001], [a.x, a.foot, off + 0.001], [0, 0, 1], [da, db, db, da]);
         quad([a.x, 2 * sa - a.foot, off + 0.001], [b.x, 2 * sb - b.foot, off + 0.001], [b.x, sb, off + 0.001], [a.x, sa, off + 0.001], [0, 0, 1], [mortar, mortar, db, da]);
       }
-      // Its two ends, worn round, so they look out more than along the face.
+      // Its two ends look along the face, each its own way.
       const side = tone(k.rim.side);
       for (const [at, way] of [[node(0), -1], [node(steps), 1]] as const) {
-        quad([at.x, at.foot, 0], [at.x, at.foot, at.z], [at.x, head(at.z), at.z], [at.x, head(0), 0], [0.4 * way, 0, 1], [side, side, side, side]);
+        quad([at.x, at.foot, 0], [at.x, at.foot, at.z], [at.x, head(at.z), at.z], [at.x, head(0), 0], [way, 0, 0], [side, side, side, side]);
       }
     }
   };
