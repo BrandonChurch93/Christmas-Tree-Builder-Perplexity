@@ -87,7 +87,7 @@ export const lookSettings = {
        * more than another, 1 hardly ever toward the trunk). A way is taken when the bulb's middle keeps the first
        * of `air` from all wood there; with none, the next less.
        */
-      stand: { off: [0.021, 0.024], ways: 8, out: 0.6, air: [0.019, 0.014, 0.01] },
+      stand: { off: [0.021, 0.024], ways: 12, out: 0.6, air: [0.019, 0.014, 0.01] },
       /**
        * How the bulbs are shared along the wire. Wire that lies no deeper than `shell` metres inside the tips
        * counts whole; deeper, it counts less, down to the share `deep` at `fade` metres more. The bulbs stand at
