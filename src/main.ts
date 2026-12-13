@@ -27,6 +27,7 @@ import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
 import { standingRun } from './ui/loader';
 import { mountUi, showCannotDraw, type Ui } from './ui/mount';
+import { mountRealUnits } from './ui/units';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
 
@@ -246,6 +247,8 @@ function start(): void {
       playFilm: (frame) => page().playFilm?.(frame) ?? null,
       filmPlaying: () => page().filmPlaying?.() ?? null,
     });
+    // A review control (row 94): the Real units switch, on the live page only. It leaves with the last stand-in.
+    mountRealUnits(ui.root, location);
     // Row 71: the scene tells of each load by this call (src/scenes/scene.ts, `SceneLoad`), and its card shows it
     // (src/ui/busy.ts). The scene names the part as the panel names the card. Its share runs from 0 to 1, as the
     // interface's does (src/ui/busy.ts: "the share loaded, from 0 to 1", kept there by `busyShare`), so it goes in as
