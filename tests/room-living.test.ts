@@ -660,7 +660,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The char. A log's top takes the fire warm, whole beside a flame's foot and fallen to a dark brown 0.12 m
     // along the log from it; its faces stay char; it glows from below only, by the coals' own level.
     const char = roomSettings.living.grate.char;
-    expect(char).toEqual({ blocks: 38, top: 34, crack: 0.6, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
+    expect(char).toEqual({ blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
