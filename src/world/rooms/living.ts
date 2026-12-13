@@ -104,7 +104,7 @@ uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
 uniform vec3 uDrapeAlong, uDrapeFree;
-uniform vec2 uCloth, uClothNear, uDrapeGlass;
+uniform vec2 uCloth, uClothNear, uClothRest, uDrapeGlass;
 uniform vec4 uDrapeFold;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
@@ -760,10 +760,16 @@ void main() {
     vec2 fold = first ? uDrapeFold.xy : uDrapeFold.zw;
     float cloth = mix(uCloth.y, 1.0, 0.5 - 0.5 * cos(6.2832 * (along - fold.x) / fold.y));
     lit = (eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF
-      + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z
+      + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z * uClothRest.x
       + eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
       + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * share * cloth
-      + fill * cloth;
+      + fill * cloth
+      // The cloth's rest light: the tree's light come round the room, the same that things out of the bake take,
+      // so many times over (uClothRest.y). It falls evenly on the whole drape, so no fold stands black with the
+      // lamps out, and it is weighed beside the lamps as the tree's sheet is. Of the tree's light straight from
+      // the bake the cloth keeps a share (uClothRest.x): the bake lays it steeply across the drape, most on the
+      // third far from the window, where the approved room shows no such fall.
+      + uClothRest.y * uTreeCol * uTreeBounce * gain.y * uTree * cloth;
     shade = 1.0;
   }
   // The armchair is not a flat piece of the room: it takes the baked light of its own box, the top and the four
@@ -1136,7 +1142,7 @@ export function lampsAtEvening(): number {
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const c = roomSettings.living.curtain;
   const hung = drapesOf(plan, c);
-  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) } };
+  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) } };
   if (hung.length === 0) return none;
   const wall = hung[0]!.wall;
   const from = Math.min(...hung.map((d) => d.from));
@@ -1156,6 +1162,7 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
     uDrapeAlong: { value: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]) },
     uDrapeFree: { value: new THREE.Vector3(from, to, (from + to) / 2) },
     uCloth: { value: new THREE.Vector2(c.cloth.away, c.cloth.valley) },
+    uClothRest: { value: new THREE.Vector2(c.cloth.direct, c.cloth.rest) },
     uDrapeFold: { value: new THREE.Vector4(first.from, foldOf(first), last.from, foldOf(last)) },
   };
 }

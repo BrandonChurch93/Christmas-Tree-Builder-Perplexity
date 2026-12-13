@@ -115,6 +115,16 @@ describe('the living room light sheet', () => {
     expect(block).toContain('float share = 1.0 / max(sum, 0.25);');
     expect(block).toContain('eW += eG * uClothNear.x * near * near * toward;\n    eW /= share;');
     expect(block).toContain('+ eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * share * cloth');
+    // The cloth's rest light and its share of the tree's direct light: with the lamps out the approved drape reads
+    // 0.115, 0.117 and 0.236 by thirds from the far edge to the window, and the bake's tree light alone gave ours
+    // 0.183, 0.059 and 0.076 with two folds black. The rest light is the tree's own, even on the drape, weighed as
+    // the tree's sheet is; lose it and the folds stand black again, lose the share and the far third burns.
+    expect(block).toContain('+ eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z * uClothRest.x');
+    expect(block).toContain('+ uClothRest.y * uTreeCol * uTreeBounce * gain.y * uTree * cloth;');
+    expect(cloth.cloth.direct).toBeGreaterThan(0);
+    expect(cloth.cloth.direct).toBeLessThanOrEqual(1);
+    expect(cloth.cloth.rest).toBeGreaterThan(0);
+    expect(text2).toContain('uClothRest: { value: new THREE.Vector2(c.cloth.direct, c.cloth.rest) }');
   });
 
   it('ships sheets baked from the plan the page draws, inside their size', () => {

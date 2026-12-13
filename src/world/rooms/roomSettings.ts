@@ -347,10 +347,17 @@ export const roomSettings = {
      * the share a flank turned from the light keeps (one turned to it keeps all); valley, how dark the valley of
      * a fold is against its ridge under any light; near, the window's light by the window: the share the cloth
      * takes of what the bake holds on the drape's flank at the window's edge, and the reach along the wall from
-     * that edge, metres, past which it takes none. Fitted on both states at once, lit and lamps out, to the blue
-     * share of the left drape's middle third and third by the window at the hero lens (the approved 0.216 and 0.326
-     * lit, 0.212 and 0.336 lamps out; ours 0.208 and 0.314, 0.199 and 0.360). */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.5, near: [0.23, 0.25] as [number, number] }, rings: 7, ring: 0.026 },
+     * that edge, metres, past which it takes none. direct: the share the cloth keeps of the tree's light straight
+     * from the bake. rest: the cloth's rest light, the tree's light come round the room (layers.tree.bounce) so
+     * many times over, even on the whole drape. The three fitted on both states at once, lit and lamps out, on the
+     * left drape's thirds at the hero lens, 1600 wide, from the far edge to the window, light and blue share. The
+     * approved: lit 0.135 0.163, 0.138 0.216, 0.272 0.326; lamps out 0.115 0.151, 0.117 0.212, 0.236 0.336. Before
+     * (near 0.23, the whole direct light, no rest light): lit 0.182 0.171, 0.115 0.208, 0.207 0.314; lamps out
+     * 0.185 0.165, 0.063 0.199, 0.115 0.360. Now: lit 0.176 0.172, 0.144 0.212, 0.272 0.325; lamps out 0.138
+     * 0.166, 0.112 0.204, 0.232 0.335. Not reached: the far third, over in both states; lit it is the lamps'
+     * light there, which these numbers do not touch. The fire's light come round the room was tried in the rest
+     * light and left out: it gave the same in both states and turned the cloth by the window red. */
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.5, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
