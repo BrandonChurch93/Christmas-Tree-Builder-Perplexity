@@ -237,6 +237,7 @@ uniform float uCore;
 uniform float uCoreTight;
 uniform vec3 uNear;
 uniform vec3 uFilament;
+uniform vec2 uNearCore; // how tightly the filament keeps to the middle of the glass, and how far the glass pales its colour
 varying vec3 vColour;
 varying vec3 vNormal;
 varying vec3 vView;
@@ -247,11 +248,16 @@ void main() {
   float facing = abs(dot(normalize(vNormal), normalize(vView)));
   float glow = uBody + uCore * pow(facing, uCoreTight);
   if (vNear > 0.0) {
-    // From near the wall of the glass is a warm cream, brighter toward its middle, and the filament a white place
-    // low in the glass.
+    // From near the glass reads as glass: its wall a warm cream that is not burnt out, brighter toward its middle;
+    // its rim, where the lens looks along the wall, a bright line; and the filament a small white place low in the
+    // glass, on its middle line. The wall pales the bulb's colour as frosted glass does.
     float low = (vAlong - uFilament.x) / uFilament.y;
-    float near = uNear.x + uNear.y * facing * facing + uFilament.z * exp(-low * low) * facing * facing * facing;
-    glow = mix(glow, near, vNear);
+    float edge = 1.0 - facing;
+    float wall = uNear.x + uNear.y * facing * facing + uNear.z * edge * edge * edge * edge;
+    float core = uFilament.z * exp(-low * low) * pow(facing, uNearCore.x);
+    vec3 pale = mix(vColour, vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))), uNearCore.y);
+    gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 1.0);
+    return;
   }
   gl_FragColor = vec4(vColour * glow, 1.0);
 }`;
@@ -260,6 +266,11 @@ const SOCKET_VERTEX = /* glsl */ `${ROOM_LIGHT}
 ${BULB_POOL_GLSL}
 uniform float uTop;
 uniform float uPoolFirst; // where this strand's first bulb stands in the tree's pool
+uniform float uPx;
+uniform vec4 uRibs; // the husk's ribs: how many, how dark a groove, and between which two widths in pixels they come in
+uniform float uWide; // the husk's width in metres
+varying vec3 vOwn;
+varying float vRibs;
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vLight;
@@ -279,6 +290,10 @@ void main() {
   vBulb = instanceColor;
   vUp = normal.y;
   vDown = uTop - position.y;
+  // The ribs are drawn only where the husk is wide enough in the picture to show them.
+  vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  vRibs = smoothstep(uRibs.z, uRibs.w, uWide * uPx / max(1e-4, -centre.z));
+  vOwn = position;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -288,6 +303,11 @@ uniform float uLevel;
 uniform vec3 uRim;
 uniform float uSheen;
 uniform float uPoolShare;
+uniform vec4 uRibs;
+uniform vec2 uRibBand; // where the ribs run, as two depths under the rim in metres
+uniform float uRibLift;
+varying vec3 vOwn;
+varying float vRibs;
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vLight;
@@ -297,11 +317,18 @@ varying float vUp;
 varying float vDown;
 void main() {
   float facing = abs(dot(normalize(vNormal), normalize(vView)));
+  // The husk is ribbed along its length below the collar: a groove between two ribs is darker, a rib's back lighter.
+  float ribbed = 1.0;
+  if (vRibs > 0.0) {
+    float rib = 0.5 + 0.5 * cos(atan(vOwn.z, vOwn.x) * uRibs.x);
+    float band = smoothstep(uRibBand.x, uRibBand.x * 1.25, vDown) * (1.0 - smoothstep(uRibBand.y * 0.92, uRibBand.y, vDown));
+    ribbed = 1.0 + vRibs * band * (1.0 - abs(vUp)) * (uRibLift * rib * rib - uRibs.y * (1.0 - rib));
+  }
   // The glass lights the rim it stands in: the top of the collar, which looks up at it, and a little of the husk
   // just under the rim, which the light comes through.
   float rim = (uRim.x * max(0.0, vUp) + uRim.y) * exp(-max(0.0, vDown) / uRim.z);
   // The husk shines a little too: that share of the bulb's light comes back in the bulb's colour, not the green's.
-  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) + (uColour + uSheen) * vBulb * rim, 1.0);
+  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed + (uColour + uSheen) * vBulb * rim, 1.0);
 }`;
 
 const WIRE_VERTEX = /* glsl */ `${ROOM_LIGHT}
@@ -684,7 +711,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uCoreTight: { value: M.coreTight },
       uHalf: { value: M.glass.length / 2 },
       uNearFrom: { value: new THREE.Vector2(M.near.from, M.near.whole) },
-      uNear: { value: new THREE.Vector3(M.near.wall, M.near.middle, 0) },
+      uNear: { value: new THREE.Vector3(M.near.wall, M.near.middle, M.near.rim) },
+      uNearCore: { value: new THREE.Vector2(M.near.filamentTight, M.near.pale) },
       uFilament: { value: new THREE.Vector3(M.near.filamentAt, M.near.filamentSize, M.near.filament) },
     },
     vertexShader: GLASS_VERTEX,
@@ -708,6 +736,11 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uSheen: { value: M.rim.sheen },
       uPoolShare: { value: lookSettings.lights.pool.socket },
       uPoolFirst: { value: 0 },
+      uPx: px,
+      uWide: { value: M.socket.radius * 2 },
+      uRibs: { value: new THREE.Vector4(M.socket.ribs.count, M.socket.ribs.dark, M.socket.ribs.from, M.socket.ribs.whole) },
+      uRibLift: { value: M.socket.ribs.lift },
+      uRibBand: { value: new THREE.Vector2(M.socket.length * M.socket.ribs.band[0], M.socket.length * M.socket.ribs.band[1]) },
     },
     vertexShader: SOCKET_VERTEX,
     fragmentShader: SOCKET_FRAGMENT,

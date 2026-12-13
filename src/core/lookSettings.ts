@@ -181,7 +181,15 @@ export const lookSettings = {
        * The socket, a green husk: half its width, its length, its foot's width as a share of that, the height of the
        * collar round its rim (the fine shapes), its colour (linear light).
        */
-      socket: { radius: 0.0046, length: 0.016, foot: 0.82, collar: 0.0026, sides: 4, fineSides: 12, colour: [0.024, 0.058, 0.032] as Rgb },
+      socket: {
+        radius: 0.0046, length: 0.016, foot: 0.82, collar: 0.0026, sides: 4, fineSides: 12, colour: [0.024, 0.058, 0.032] as Rgb,
+        /**
+         * The husk's ribs, drawn in its shading and not in its shape: `count` of them round it, a groove darker by
+         * `dark` and a rib's back lighter by `lift`, between the shares `band` of the husk's length under its rim, coming in as the husk grows from
+         * `from` to `whole` pixels wide in the picture.
+         */
+        ribs: { count: 12, dark: 0.8, lift: 0.5, band: [0.3, 0.95], from: 10, whole: 22 },
+      },
       /**
        * The socket in its own bulb's light, in times the bulb's brightness on the socket's green: the top of the
        * collar, which looks up at the glass, takes `top` and the husk just under the rim, which the light comes
@@ -198,11 +206,13 @@ export const lookSettings = {
       /**
        * The glass from near (references/approved M2). Where the glass is wider in the picture than `from` pixels the
        * far glow gives way, by `whole` pixels altogether, to this: the wall of the glass glows by `wall` times the
-       * bulb's brightness and by `middle` more where the lens looks straight through it, and the filament is a
-       * place `filament` brighter, `filamentAt` along the glass from its middle (-1 its lower end, 1 its tip) and
-       * `filamentSize` of half its length in size.
+       * bulb's brightness, by `middle` more where the lens looks straight through it and by `rim` more where it
+       * looks along the wall, in the bulb's colour paled by `pale`: little enough that the glass is not burnt out
+       * and its shape is seen. The filament is a place `filament` brighter, `filamentAt` along the glass from its
+       * middle (-1 its lower end, 1 its tip), `filamentSize` of half its length in size, and kept to the middle
+       * line of the glass by the power `filamentTight`.
        */
-      near: { from: 7, whole: 12, wall: 0.7, middle: 2, filament: 6, filamentAt: -0.25, filamentSize: 0.45 },
+      near: { from: 7, whole: 12, wall: 0.06, middle: 0.2, rim: 0.45, pale: 0.25, filament: 14, filamentAt: -0.25, filamentSize: 0.26, filamentTight: 12 },
       /**
        * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
        * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
