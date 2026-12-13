@@ -742,7 +742,10 @@ export const roomSettings = {
      * height; in the approved room it shows low in the right panes and not in the left), and how soft its edge is.
      * haze: the snow in the air between the glass and the trees, its colour, how much of it lies high in the view
      * and low in it, how uneven it is (0 is even), how many drifts lie across the view and up it, and how soft a
-     * drift's edge is (0.5 is as soft as the noise itself).
+     * drift's edge is (0.5 is as soft as the noise itself), and middle, the noise's level a drift's edge lies
+     * round: 0.5 is the noise's own middle, as much drift as dark; over it the drifts are fewer and brighter
+     * against a broader dark, as the approved room's night is (its middle lies nearer its dark end than its
+     * bright one).
      * Fitted to the approved room's glass with the tree dark, on the glass alone (the panes' own rects, the bars
      * left out), the hero lens: the night's darkest tenth 0.038, its middle 0.066, its brightest tenth 0.113, and
      * the brightest block of 24 pixels over the darkest 5.9. Before: one even fall of blue from the top down,
@@ -757,19 +760,27 @@ export const roomSettings = {
      * such a one is against its breadth.
      * Fitted to the approved room's glass with the tree dark, the hero lens at 2752 pixels wide: 27.8 flakes in
      * 10,000 pixels of glass, a flake's middle size 16 pixels, 6.5 per cent of the glass under flakes, the glass's
-     * red, green and blue as 0.056, 0.264, 0.680. Before: 35.6, 25 pixels, 13.7 per cent, 0.096, 0.275, 0.628. */
+     * red, green and blue as 0.056, 0.264, 0.680. Before: 35.6, 25 pixels, 13.7 per cent, 0.096, 0.275, 0.628.
+     * MEASURED AGAIN with the panes' pale lines drawn, on rects that keep clear of them and of the bars, the tree
+     * dark, the hero lens at 2752: the approved night's darkest tenth 0.0380, its middle 0.0657, its brightest
+     * tenth 0.1128, of blocks of 24 pixels the 95th over the 5th 3.37; 27.8 flakes in 10,000 pixels, middle size
+     * 16, 56 over 40 pixels, 6.49 per cent of the glass under flakes. Ours stood at 0.0386, 0.0616, 0.0793 and
+     * 2.60 (too even, no bright drifts); 26.9 flakes, 18 pixels, 79 over 40 pixels, 7.66 per cent. Now, with
+     * fewer and brighter drifts and the two larger sizes of flake a fifth smaller: 0.0372, 0.0705, 0.1109 and
+     * 3.58; 25.8 flakes, 17 pixels, 62 over 40 pixels, 6.47 per cent. Not reached: the middle stands 7 per cent
+     * over, and where the bright and the dark lie pane by pane is ours, not the approved's. */
     outside: {
-      skyHigh: [0.008, 0.04, 0.105] as Rgb,
-      skyLow: [0.012, 0.055, 0.14] as Rgb,
+      skyHigh: [0.0084, 0.042, 0.11] as Rgb,
+      skyLow: [0.0126, 0.058, 0.147] as Rgb,
       ground: [0.04, 0.105, 0.21] as Rgb,
       trees: {
-        colour: [0.01, 0.03, 0.06] as Rgb, line: 0.5, soft: 0.08, dark: 0.55,
+        colour: [0.01, 0.03, 0.06] as Rgb, line: 0.5, soft: 0.08, dark: 0.6,
         firs: [[0.4, 0.42, 0.07], [0.29, 0.2, 0.05], [0.53, 0.14, 0.06], [0.72, 0.3, 0.07]] as [number, number, number][],
         snow: 0.5,
       },
       groundLay: { left: 0.18, right: 0.45, soft: 0.025 },
-      haze: { colour: [0.034, 0.14, 0.3] as Rgb, high: 0.3, low: 0.22, uneven: 0.75, drifts: [13, 9] as [number, number], edge: 0.3 },
-      flakes: [[8, 0.3, 0.1, 0.7], [15, 0.45, 0.095, 0.85], [28, 0.8, 0.088, 1]] as [number, number, number, number][],
+      haze: { colour: [0.047, 0.193, 0.42] as Rgb, high: 0.41, low: 0.17, uneven: 0.85, drifts: [13, 9] as [number, number], edge: 0.3, middle: 0.6 },
+      flakes: [[8, 0.3, 0.08, 0.7], [15, 0.45, 0.08, 0.85], [28, 0.8, 0.088, 1]] as [number, number, number, number][],
       flakeForm: { unlike: 1, long: 1.35, streaks: 0.05, streak: 2.6 },
       flake: 0.9,
       /** How far a flake falls in a second, in metres. */

@@ -861,7 +861,9 @@ uniform vec3 uFirs[4];
 // as soft as the noise itself, less stands a drift off from the dark beside it).
 // uBoughs: how much of the snow on the trees' boughs shows in their dark.
 uniform vec3 uGroundLay, uHazeGrain;
-uniform float uWindow, uBoughs;
+// uHazeMiddle: the noise's level a drift's edge lies round (0.5 is the noise's own middle, as much drift as dark;
+// over it the drifts are fewer and the dark between them broader).
+uniform float uWindow, uBoughs, uHazeMiddle;
 ${NOISE}
 void main() {
   float y = vUv.y;
@@ -882,7 +884,7 @@ void main() {
   c = mix(c, uGround * (0.45 + 2.0 * y), ground);
   // The snow in the air between the glass and the far trees is a haze: it lifts the dark toward its own colour,
   // more toward the ground, in slow uneven drifts.
-  float drift = smoothstep(0.5 - uHazeGrain.z, 0.5 + uHazeGrain.z, fbm(vUv * uHazeGrain.xy + 9.0));
+  float drift = smoothstep(uHazeMiddle - uHazeGrain.z, uHazeMiddle + uHazeGrain.z, fbm(vUv * uHazeGrain.xy + 9.0));
   float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0));
   c = mix(c, uHaze, clamp(haze, 0.0, 1.0));
   gl_FragColor = vec4(c * uWindow, 1.0);
@@ -2443,7 +2445,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         uTrees: { value: v3(set.outside.trees.colour) }, uTreeLine: { value: new THREE.Vector3(set.outside.trees.line, set.outside.trees.soft, set.outside.trees.dark) },
         uHaze: { value: v3(set.outside.haze.colour) }, uHazeLay: { value: new THREE.Vector3(set.outside.haze.high, set.outside.haze.low, set.outside.haze.uneven) },
         uFirs: { value: set.outside.trees.firs.map((k) => new THREE.Vector3(...k)) }, uGroundLay: { value: new THREE.Vector3(set.outside.groundLay.left, set.outside.groundLay.right, set.outside.groundLay.soft) },
-        uHazeGrain: { value: new THREE.Vector3(set.outside.haze.drifts[0], set.outside.haze.drifts[1], set.outside.haze.edge) }, uBoughs: { value: set.outside.trees.snow },
+        uHazeGrain: { value: new THREE.Vector3(set.outside.haze.drifts[0], set.outside.haze.drifts[1], set.outside.haze.edge) }, uBoughs: { value: set.outside.trees.snow }, uHazeMiddle: { value: set.outside.haze.middle },
       },
     });
     materials.push(outside);

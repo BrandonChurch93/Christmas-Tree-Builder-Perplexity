@@ -30,6 +30,7 @@ describe('the night outside the window', () => {
     expect((u.uGroundLay!.value as THREE.Vector3).toArray()).toEqual([set.groundLay.left, set.groundLay.right, set.groundLay.soft]);
     expect((u.uHazeLay!.value as THREE.Vector3).toArray()).toEqual([set.haze.high, set.haze.low, set.haze.uneven]);
     expect((u.uHazeGrain!.value as THREE.Vector3).toArray()).toEqual([set.haze.drifts[0], set.haze.drifts[1], set.haze.edge]);
+    expect(u.uHazeMiddle!.value).toBe(set.haze.middle);
     room.dispose();
   });
 
@@ -69,6 +70,9 @@ describe('the night outside the window', () => {
     expect(set.haze.edge).toBeLessThanOrEqual(0.5);
     expect(set.haze.drifts[0]).toBeGreaterThan(0);
     expect(set.haze.drifts[1]).toBeGreaterThan(0);
+    // The drifts are the fewer part: their edge lies over the noise's own middle, and a whole edge fits under 1.
+    expect(set.haze.middle).toBeGreaterThanOrEqual(0.5);
+    expect(set.haze.middle + set.haze.edge).toBeLessThan(1);
   });
 
   it('hands the flakes their sizes and their form as the settings say them, on the room\'s own clock', () => {
