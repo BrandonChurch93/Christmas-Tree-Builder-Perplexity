@@ -29,6 +29,9 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
 };
 
 /** The tree study's own exposure, read from the look settings so a label names the number in use. */
+// What a quality level asks of a tree, in thousandths: its triangles over the best level's (src/scenes/levels.ts, levelAsk).
+const LEVELS = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).levels;
+const LEVEL_DETAIL = Object.fromEntries(['high', 'medium', 'low'].map((l) => [l, Math.round(Math.min(1, LEVELS[l].maxTriangles / LEVELS.high.maxTriangles) * 1000)]));
 const STUDY_GAIN = /studyTreeGain:\s*([0-9.]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? 'unknown';
 /** The tree study's lamps, read from the look settings so a label names them as they stand. */
 const STUDY_LAMPS = (() => {
@@ -161,6 +164,14 @@ export const VIEWS = [
   ...Array.from({ length: 16 }, (_, i) => (i + 1) * 50).flatMap((amount) => [['', '.night', 'the wire drawn'], ['-alone', '.alone', 'the strand by itself on black, no tree and no lamps'], ['-nowire', '.night.nowire', 'no wire drawn']].map(([name, words, what]) => (
     { id: `fair-${amount}${name}`, key: 'S1-lights', size: [760, 1060], study: `tree.tall.lights.${amount}${words}`, asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir at the scale of the approved's cut with ${amount} micro bulbs, warm white, steady, ${what}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
   ))),
+  // The strand at the two lighter quality levels: the study tells its tree the level's ask (the word detail and the
+  // ask in thousandths), and the tree's needles, the bulbs' light and the wire follow it.
+  ...['medium', 'low'].map((level) => (
+    { id: `fair-400-${level}`, key: 'S1-lights', size: [760, 1060], study: `tree.tall.lights.400.night.detail${LEVEL_DETAIL[level]}`, asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir with 400 micro bulbs as the ${level} level draws it (detail ${LEVEL_DETAIL[level] / 1000}); gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  )),
+  // The near view with a far picture taken before each frame (takeWithFarFir), as a mirror ball takes one: its
+  // bytes must be those of strand-near, and its draws tell that the strand was drawn in the picture too.
+  { id: 'strand-near-picture', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine.picture', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `strand-near with a far picture taken before each frame; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'strand-day', key: 'T1', size: [896, 1200], study: 'tree.tall.lights.400', asked: true, note: `the 7.5 ft fir with 400 micro bulbs under the study's own lamps; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'strand-near', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit on the 6 ft fir with 400 micro bulbs, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   // One bulb of the strand from near. The study's word `bulb` stands its own lens before one bulb, picked by rule, so

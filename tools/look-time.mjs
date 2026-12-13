@@ -17,6 +17,85 @@ const arg = (name, fallback) => {
 const look = arg('look', 'fraser');
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
 
+// npm run look:time -- --strand [--amount 400] [--again 800]
+// What the strand of lights costs with the words fraser and lights on. In Node: stringing the tall fir again with
+// `again` bulbs (the winding, then the shapes and the cells of the bulbs' light), three times, the least kept. On the
+// page: one picture of one sample of the tall fir at each quality level, without the strand and with `amount`
+// bulbs, the least of three, so the difference is what the strand and its light cost a frame at that level.
+// The page draws with the software renderer of this machine: the times compare levels, they are not a visitor's.
+if (process.argv.includes('--strand')) {
+  const amount = Number(arg('amount', 400));
+  const again = Number(arg('again', 800));
+  const os = await import('node:os');
+  console.log(`machine: ${os.cpus()[0]?.model ?? 'unknown processor'}, ${os.cpus().length} threads, ${Math.round(os.totalmem() / 2 ** 30)} GB, Node ${process.version}; the page draws with SwiftShader (no graphics card)`);
+  await withModules(async (load) => {
+    const { setLook, lookSettings } = await load('/src/core/lookSettings.ts');
+    setLook('fraser', true);
+    setLook('lights', true);
+    const { growTree } = await load('/src/world/tree/grow.ts');
+    const { windStrand, BULB_FLOATS } = await load('/src/world/lights/strand.ts');
+    const { buildBulbs } = await load('/src/world/lights/build.ts');
+    const { poolCells } = await load('/src/world/lights/pool.ts');
+    const tree = growTree('fraser', 7.5, config.seed);
+    const least = (fn) => {
+      let best = Infinity;
+      for (let i = 0; i < 3; i += 1) {
+        const t = performance.now();
+        fn();
+        best = Math.min(best, performance.now() - t);
+      }
+      return best;
+    };
+    const t0 = performance.now();
+    windStrand(tree, amount, config.seed);
+    const first = performance.now() - t0;
+    // Another amount each time, so that nothing kept from the time before is read.
+    let n = again;
+    let strand;
+    const wind = least(() => { strand = windStrand(tree, n, config.seed); n += 1; });
+    const build = least(() => buildBulbs(tree, strand, 'micro', []).dispose());
+    const P = lookSettings.lights.pool;
+    const places = new Float32Array(strand.count * 4);
+    for (let i = 0; i < strand.count; i += 1) for (let a = 0; a < 3; a += 1) places[i * 4 + a] = strand.bulbs[i * BULB_FLOATS + a];
+    let cells;
+    const pool = least(() => { cells = poolCells(places, strand.count, P.reach, P.cell); });
+    console.log(`Node  the first strand on the 7.5 ft fir (${amount} bulbs, the wood sorted and the web made): ${first.toFixed(0)} ms`);
+    console.log(`Node  strung again with ${again} bulbs: the winding ${wind.toFixed(0)} ms, the shapes ${build.toFixed(0)} ms (of that the cells of the bulbs' light ${pool.toFixed(0)} ms, ${cells.n.join(' by ')} cells), together ${(wind + build).toFixed(0)} ms`);
+    setLook('fraser', false);
+    setLook('lights', false);
+  });
+  const detail = (level) => Math.round(Math.min(1, config.levels[level].maxTriangles / config.levels.high.maxTriangles) * 1000);
+  const tier = Object.entries(config.capture?.tiers ?? config.tiers ?? {}).find(([, t]) => t.samples === 1)?.[0] ?? 'preview';
+  for (const level of ['high', 'medium', 'low']) {
+    const row = [];
+    for (const words of [`tree.tall.detail${detail(level)}`, `tree.tall.lights.${amount}.night.detail${detail(level)}`]) {
+      const cap = await openCapture({ query: `format=preview&scene=study&study=${words}&look=fraser,lights` });
+      try {
+        row.push(await cap.page.evaluate(async ({ tier }) => {
+          const api = window.__CTB;
+          api.setFormat({ width: 760, height: 1060 });
+          const camera = { position: [0, 1.365, 4.03], target: [0, 1.225, 0], fov: 30, aperture: 0 };
+          let best = Infinity;
+          let got;
+          await api.still({ tier, time: 0, camera });
+          for (let i = 0; i < 3; i += 1) {
+            const t = performance.now();
+            got = await api.still({ tier, time: 0, camera });
+            best = Math.min(best, performance.now() - t);
+          }
+          return { ms: best, draws: got.drawCalls, triangles: got.trianglesDrawn, samples: got.samples };
+        }, { tier }));
+        if (cap.errors.length) console.log('errors on the page:\n' + cap.errors.join('\n'));
+      } finally {
+        await cap.close();
+      }
+    }
+    const [bare, lit] = row;
+    console.log(`page  ${level.padEnd(6)} (detail ${detail(level) / 1000}), 760 by 1060, ${lit.samples} sample at the tier ${tier}: the fir alone ${bare.ms.toFixed(0)} ms, ${bare.draws} draws, ${bare.triangles} triangles; with ${amount} bulbs ${lit.ms.toFixed(0)} ms, ${lit.draws} draws, ${lit.triangles} triangles; the strand and its light cost ${(lit.ms - bare.ms).toFixed(0)} ms`);
+  }
+  process.exit(0);
+}
+
 // Node: each part three times, the least kept.
 await withModules(async (load) => {
   const { lookSettings, setLook } = await load('/src/core/lookSettings.ts');
