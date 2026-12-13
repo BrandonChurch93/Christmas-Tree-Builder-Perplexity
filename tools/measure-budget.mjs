@@ -21,6 +21,9 @@
 //   most of one frame and, where the page tells its faces, no less than the heaviest main picture and the one
 //   heaviest face together; where it does not, the line says "not told" and the frames stand alone. The heaviest
 //   frame since the page was loaded is told beside it and is not judged.
+//   The page keeps its newest 600 frames (FRAMES_KEPT, src/app/budget.ts) and the hold reads its times from them. A
+//   hold of more than 600 frames loses its first ones, so above about 171 frames a second by the scene's clock (600
+//   over 3.5 s) the floor is never met: the line then says the hold is not whole and the level is not measured.
 //   The texture memory is every texture and every render buffer the graphics context holds at that moment, each as
 //   width times height times the bytes of a pixel of its format, for every level and face, a buffer times its
 //   samples; 1 MB is 1,048,576 bytes. The canvas's own picture is the browser's and is not counted.
