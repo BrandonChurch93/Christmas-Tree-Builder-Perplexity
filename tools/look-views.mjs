@@ -552,7 +552,13 @@ export const VIEWS = [
   ...['body', 'shine', 'through', 'silver', 'sky', 'faces'].flatMap((term) => [
     { id: `limb-forked-only-${term}`, key: 'T1', size: [400, 300], study: `limb.forked.only.${term}`, asked: true, note: `one middle limb, forked, as far shoots at the tree view's size, the ${term} alone; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
     { id: `tree-only-${term}`, key: 'T1', size: [896, 1200], study: `tree.only.${term}`, asked: true, note: `the 6 ft fir, the ${term} alone; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+    { id: `limb-forked-near-only-${term}`, key: 'T1', size: [400, 300], study: `limb.forked.near.only.${term}`, asked: true, note: `one middle limb, forked, in its real needles at the tree view's size, the ${term} alone; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   ]),
+  // And one of the far shoot's two cards by itself, whole and by parts of its light.
+  ...[['flatcard', 'the flat cards alone'], ['sidecard', 'the upright cards alone']].flatMap(([word, what]) => ['all', 'body', 'through', 'faces'].map((term) => (
+    { id: `limb-forked-${word}${term === 'all' ? '' : `-only-${term}`}`, key: 'T1', size: [400, 300], study: `limb.forked.${word}${term === 'all' ? '' : `.only.${term}`}`, asked: true, note: `one middle limb, forked, ${what}${term === 'all' ? '' : `, the ${term} alone`}, as far shoots at the tree view's size; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` }
+  ))),
+  { id: 'limb-forked-near', key: 'T1', size: [400, 300], study: 'limb.forked.near', asked: true, note: `one middle limb, forked, in its real needles at the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
 ];
 
 /**
