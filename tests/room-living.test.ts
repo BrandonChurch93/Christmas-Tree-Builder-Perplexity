@@ -499,7 +499,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('draws the firebrick with joints of its own colour set darker and lets it glow most behind the flame', () => {
     // The joints: thin, of the brick's own colour set darker than the brick, their edge not lit. The dark mortar
     // of the stone is not used in the firebox.
-    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.45, wide: 0.6, relief: 0 });
+    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.3, wide: 0.85, relief: 0 });
     expect(livingText).not.toContain('uMortar * 1.6');
     expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * tone * grain, face);');
     // The fire's light on the brick falls off faster than in the room, and the back's nearest brick keeps what it
@@ -507,7 +507,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(roomSettings.living.layers.fire.brickSoft).toBe(0.06);
     expect(livingText).toContain('shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);');
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
-    expect(u.uBrickLook.value.toArray()).toEqual([0.45, 0.6, 0, 0.06]);
+    expect(u.uBrickLook.value.toArray()).toEqual([0.3, 0.85, 0, 0.06]);
     // A brick's size is a setting: the approved room has 11.65 courses between the slab and the firebox's head.
     const size = roomSettings.living.surfaces.brickSize;
     expect(u.uBrickSize.value.toArray()).toEqual([...size]);
@@ -528,6 +528,14 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(faceOf.burnt[1]).toBeLessThanOrEqual(1);
     expect(faceOf.burnt[0]).toBeLessThan(0.5);
     expect(faceOf.tones[1]).toBeGreaterThan(0.3);
+    // The face is pitted and the joints wander, by less than a joint's width, so no brick has a ruled edge.
+    expect(faceOf.pits[0]).toBeGreaterThan(0);
+    expect(faceOf.wander[0]).toBeGreaterThan(0);
+    expect(faceOf.wander[0]).toBeLessThan(0.01);
+    // The brick is buff, not red brown: its green stands within a tenth of its red.
+    const brick = roomSettings.living.surfaces.brick;
+    expect(brick[1] / brick[0]).toBeGreaterThan(0.9);
+    expect(brick[2]).toBeLessThan(brick[1]);
     const mouth = roomPlan('living').boxes.find((b) => b.name === 'firebox')!.size[1];
     expect(mouth / size[1]).toBeGreaterThan(11.4);
     expect(mouth / size[1]).toBeLessThan(11.9);

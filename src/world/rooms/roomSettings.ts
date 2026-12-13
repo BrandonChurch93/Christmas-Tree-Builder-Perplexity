@@ -643,7 +643,11 @@ export const roomSettings = {
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
-      brick: [0.34, 0.25, 0.16] as Rgb,
+      /** The firebrick's own colour: a buff brick. It stood at 0.34, 0.25, 0.16, a red brown, and under the fire
+       * the near cheek read one deep orange: of its light 0.778 red, 0.212 green, 0.010 blue at the hero lens
+       * where the approved has 0.710, 0.256, 0.034. Now 0.722, 0.259, 0.019. The blue is not reached: the
+       * approved's brightest brick runs toward white as a photo does, and no rule of ours does that. */
+      brick: [0.4, 0.37, 0.27] as Rgb,
       /** A firebrick's length and the height of a course, joint and all, in metres. The course stood at 0.07,
        * written in the rule: 11 courses in the mouth's 0.77 m. MEASURED on the approved lit picture at the hero
        * lens, 2752 wide, up the near cheek: the joints lie 29 pixels apart where ours lay 31.2, and 11.65 courses
@@ -655,21 +659,30 @@ export const roomSettings = {
        * grain, the least, how much more, and so many to the metre. pits: how deep the face's fine pits are and so
        * many to the metre. wander: how far a joint wanders off the rule, metres, in drifts so many to the metre.
        * These stood written in the rule (0.7 and 0.6, grain 0.8 and 0.5 at 14, no burnt brick, no pit, no
-       * wander). */
+       * wander) and the cheek read flat and ruled. MEASURED at the hero lens 2752 wide on the near cheek, the
+       * approved, ours before, ours now: mean 0.330, 0.308, 0.355; darkest tenth 0.086, 0.143, 0.148; brightest
+       * tenth 0.564, 0.442, 0.508; the fine speckle (a pixel over its 9 pixel mean, spread) 0.201, 0.155, 0.245.
+       * Pits of 150 to the metre at 0.4 read as blocks and hid the joints: not kept. A brick's own tone spread
+       * over 0.65 to 1.3 with an eighth burnt to 0.72 read as a patchwork the approved does not have: not kept
+       * either, and the spread is narrower than it stood. NOT reached: the darkest
+       * tenth (the approved's stain is broader), the brightest tenth, and which way the light lies along the
+       * cheek (the approved's brightens toward the mouth, ours toward the back). */
       brickFace: {
-        tones: [0.7, 0.6] as [number, number],
-        burnt: [0, 1] as [number, number],
-        grain: [0.8, 0.5, 14] as [number, number, number],
-        pits: [0, 150] as [number, number],
-        wander: [0, 7] as [number, number],
+        tones: [0.84, 0.32] as [number, number],
+        burnt: [0.1, 0.8] as [number, number],
+        grain: [0.75, 0.55, 14] as [number, number, number],
+        pits: [0.22, 260] as [number, number],
+        wander: [0.006, 7] as [number, number],
       },
       /** The firebrick's joints: their tone as a share of the brick's own, how wide of the joint's first width
        * (1 is 10 to 20 mm), and how much its edge stands out of the brick's face in the light. The joint is the
        * brick's own colour set darker, not the stone's dark mortar (that read as a hard grid here). It stood at
        * 0.72 with an edge of 0.003: the edge caught the fire and drew a pale line beside each joint on the back,
        * and on the cheek a joint's row stood at 0.70 of the brick's. The approved room's joints are dark lines.
-       * At 0.45 with no lit edge the joint's row stands at 0.41 of the brick's and no pale line is drawn. */
-      brickJoint: { tone: 0.45, wide: 0.6, relief: 0 },
+       * At 0.45 with no lit edge the joint's row stands at 0.41 of the brick's and no pale line is drawn. With
+       * the face pitted and paler the joints at 0.45 and 0.6 read thin and weak beside the approved's dark lines:
+       * 0.3 and 0.85 now. */
+      brickJoint: { tone: 0.3, wide: 0.85, relief: 0 },
       /** The dark paint: its colour, and its shine (the share of a light it gives back as a gleam, and how tight
        * the gleam is). The two were set together, once, for all the dark paint in the room. The shine stood at
        * 0.08, written in the rule, on a colour of 0.022, 0.023, 0.027: the window's bars, a pace from the tree,
