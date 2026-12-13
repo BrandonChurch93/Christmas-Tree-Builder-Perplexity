@@ -15,6 +15,7 @@
 // --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
 // --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
+// --hangs --free tells as well how deep the points stand and what share has no shoot before a ball of each size.
 // --strand tells the real strand of lights laid on the real fir (?look=fraser,lights) at both heights and at 50,
 // 400 and 800 bulbs: the count, the wire's rests and dips, the bulbs' air to the wood and to the tips, the time
 // the laying takes, and whether the default theme's ornaments still all place: npm run look:sides -- --strand
@@ -1061,6 +1062,35 @@ await withModules(async (load) => {
     for (const [ft, floor] of [[6, 266], [7.5, 405]]) {
       const t = growTree('fraser', ft, config.seed);
       console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
+      if (!process.argv.includes('--free')) continue;
+      // --free: how deep the points stand inside the outline, and what share of them has no shoot before a ball of
+      // each size along the level line straight out from the trunk's axis: the ball's whole width swept from its
+      // skin out to 0.6 m, the ball hung with its middle half its width and 15 mm under the point.
+      const { firBetween, needleReach } = await load('/src/world/tree/between.ts');
+      const { reachAt } = await load('/src/world/tree/grow.ts');
+      const { ORNAMENT_WIDTH } = await load('/src/world/ornaments/standin.ts');
+      const step = t.hangs.length / t.hangCount;
+      const deep = [];
+      for (let i = 0; i < t.hangCount; i += 1) deep.push(reachAt(t, t.hangs[i * step + 1]) - Math.hypot(t.hangs[i * step], t.hangs[i * step + 2]));
+      deep.sort((a, b) => a - b);
+      console.log(`  inside the outline by ${[0.1, 0.5, 0.9].map((q) => (deep[Math.floor(t.hangCount * q)] * 100).toFixed(0)).join(' / ')} cm at one in ten, in the middle, at nine in ten`);
+      for (const [name, width] of Object.entries(ORNAMENT_WIDTH)) {
+        for (const needles of [needleReach(t), 0.008]) {
+          let free = 0;
+          const before = [];
+          for (let i = 0; i < t.hangCount; i += 1) {
+            const x = t.hangs[i * step];
+            const y = t.hangs[i * step + 1] - (width / 2 + 0.015);
+            const z = t.hangs[i * step + 2];
+            const far = Math.hypot(x, z);
+            const found = firBetween(t, [x + (x / far) * (width / 2), y, z + (z / far) * (width / 2)], [x + (x / far) * 0.6, y, z + (z / far) * 0.6], width / 2, { needles });
+            if (found.shoots === 0) free += 1;
+            before.push(found.shoots);
+          }
+          before.sort((a, b) => a - b);
+          console.log(`  ${name} (${(width * 100).toFixed(1)} cm), ${(needles * 1000).toFixed(0)} mm of needle round each shoot: free ${free} of ${t.hangCount} (${(free / t.hangCount).toFixed(2)}); shoots before a ball ${before[t.hangCount >> 1]} in the middle, ${before[Math.floor(t.hangCount * 0.9)]} at nine in ten`);
+        }
+      }
     }
     return;
   }
