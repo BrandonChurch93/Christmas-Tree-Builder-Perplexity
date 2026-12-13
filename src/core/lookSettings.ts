@@ -13,8 +13,8 @@ export interface TwigLevelRule {
 }
 
 /** The real parts that can be switched on while the page draws stand-ins by default. */
-export type LookPart = 'fraser' | 'room';
-const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room'];
+export type LookPart = 'fraser' | 'room' | 'lights';
+const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -28,7 +28,7 @@ export function lookOn(part: LookPart): boolean {
   return switchedOn.has(part);
 }
 
-/** Reads the switches from a page address: ?look=fraser, a comma list, or ?look=all. */
+/** Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. */
 export function lookFromAddress(search: string): void {
   const asked = new URLSearchParams(search).get('look');
   if (!asked) return;
@@ -49,6 +49,265 @@ export interface FillSpray {
 }
 
 export const lookSettings = {
+  lights: {
+    /**
+     * True: the strand of lights is the real one. False, the default: the stand-in. Set by ?look=lights.
+     * The real strand lies on the real Fraser fir alone, so without ?look=fraser the stand-in is drawn all the same.
+     */
+    get real(): boolean {
+      return switchedOn.has('lights');
+    },
+    /**
+     * The wire on the real tree (src/world/lights/lay.ts reads the wood, walk.ts lays the wire along it): what
+     * holds it, how it hangs where it crosses air, and how each bulb sits off it.
+     */
+    lay: {
+      /** A twig or limb holds the wire where it passes this near under it, seen from above: a twig's needles hold it too. */
+      holds: 0.018,
+      /** Where the wire crosses air from one limb to the next it hangs down this far at most. */
+      drop: 0.08,
+      /** Half the thickness of a twig's stem. */
+      stem: 0.002,
+      /** Between two rests the wire hangs down this share of the wire between them. */
+      dip: 0.16,
+      /** One dip is this much deeper or shallower than the rule, by the seed. */
+      dipPlay: 0.35,
+      /** Half the width of a micro bulb in its socket: the air a bulb's middle keeps from wood. */
+      bulb: 0.006,
+      /** A bulb's middle sits this far off the wire at most once it has been moved clear of wood. */
+      leash: 0.035,
+      /**
+       * How a bulb hangs off its wire, by the seed: out toward the tips (or in, below 0) and up (or down, below 0),
+       * each between its two numbers, and never nearer the tips than `inside`.
+       */
+      hang: { out: [0.006, 0.03], up: [-0.014, 0.014], inside: 0.004 },
+      /**
+       * How a bulb stands off the wood where there is room: `off` metres from its point of the wire (about a
+       * needle's length), one of `ways` ways round it by the seed, each leaning toward the tips by `out` (0 no way
+       * more than another, 1 hardly ever toward the trunk). A way is taken when the bulb's middle keeps the first
+       * of `air` from all wood there; with none, the next less.
+       */
+      stand: { off: [0.021, 0.024], ways: 8, out: 0.6, air: [0.019, 0.014, 0.01] },
+      /**
+       * How the bulbs are shared along the wire. Wire that lies no deeper than `shell` metres inside the tips
+       * counts whole; deeper, it counts less, down to the share `deep` at `fade` metres more. The bulbs stand at
+       * even steps of the count: 1 for `deep` is even steps of the wire's length, as a strand is made.
+       */
+      spread: { shell: 0.05, fade: 0.06, deep: 0.3 },
+      /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
+      top: 0.63,
+      /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
+      apart: 0.016,
+      /**
+       * How the hand strays from the even winding (strayLine). An even winding with even bulbs is a lattice, and
+       * no strand on a real tree is one: the approved pictures show pairs, clusters and bulbs deep between the tiers.
+       */
+      stray: {
+        /** Up or down by this much at most, in metres, and by no more than this share of the room between two turns. */
+        up: 0.14,
+        upOfGap: 1.3,
+        /** A new stray every this many metres of wire, and a finer one on top, this much of it, this many times as often. */
+        upEvery: 0.3,
+        fine: 0.45,
+        fineEvery: 0.31,
+        /** The wire runs between these two depths inside the tips, a new depth every `insetEvery` metres of wire. */
+        inset: [0.008, 0.035],
+        insetEvery: 0.6,
+        /** Pushed into the tree by up to this share of the way to the trunk, a new push every this many metres of wire. */
+        deep: 0,
+        inEvery: 0.36,
+        /** The stray comes in over this much wire at each end. */
+        ease: 0.3,
+        /** The wire comes no nearer the trunk than this. */
+        trunk: 0.05,
+      },
+    },
+    /**
+     * How the hand lays the wire along the limbs (src/world/lights/walk.ts): the limbs are a web of places the
+     * wire can lie, and between two places the hand sets it down the wire takes the cheapest way over the web.
+     */
+    walk: {
+      /** A limb is walked in steps of about this length: its pieces are straight, so a place at each end of a piece is enough. */
+      node: 0.09,
+      /** A twig carries wire to the end of its stem when that end lies no deeper inside the tips than this. */
+      shell: 0.08,
+      /** Two limbs this near to each other are joined by a step through the air. */
+      jump: 0.06,
+      /** From one place at most this many steps through the air are kept, the shortest. */
+      steps: 4,
+      /** From this share of the crown's height under the highest whorl up, the wire lies as near the trunk as the limbs go, and on the trunk. */
+      open: 0.12,
+      /** A step through the air costs this many times its length, and this much besides. */
+      air: 4,
+      toll: 0.02,
+      /** Wood that already carries wire costs this much more for each time it does. */
+      used: 0.03,
+      /** No wire nearer the trunk than this share of the way out to the tips, below the highest whorl. */
+      inner: 0.45,
+      /** No wire within this of the tips. */
+      edge: 0.004,
+      /** The hand sets the wire down every this many metres of the winding, more or less by this share, by the seed. */
+      step: 0.25,
+      stepPlay: 0.4,
+      /** This share of those places lie near the tips, between these two depths inside them. */
+      shallow: 0.65,
+      inset: [0.005, 0.04],
+      /** The others lie deeper than this, as far as this share of the way from the tips to the trunk and no deeper than `deepMost` metres. */
+      deepFrom: 0.05,
+      deepest: 0.5,
+      deepMost: 0.25,
+      /** Coming to a place costs this much for every metre it lies deeper than `deepFrom`. */
+      sink: 2,
+      /** Up the leader the wire goes once round every this many metres. */
+      leaderTurn: 0.12,
+      /** A way between two places is given up after this many places have been tried. */
+      most: 6000,
+      /** The search leans toward its goal by this much: over 1 it is quicker and its way a little longer. */
+      haste: 2,
+      /** A bulb hangs no farther than this from wood. */
+      reach: 0.045,
+    },
+    /**
+     * The micro bulb as it is drawn (src/world/lights/build.ts): a small clear glass with a rounded tip in a dark
+     * green socket with a flat tab (references/approved L1). Lengths in metres. First numbers, open to tuning.
+     */
+    micro: {
+      /**
+       * The glass: half its width, its length from the socket's rim to its tip, where its shoulder turns in, and the
+       * small sealed point at its tip (half its width, its length), which the fine shapes draw.
+       */
+      glass: { radius: 0.0028, length: 0.012, shoulder: 0.8, sides: 5, fineSides: 12, point: [0.001, 0.0015] },
+      /**
+       * The socket, a green husk: half its width, its length, its foot's width as a share of that, the height of the
+       * collar round its rim (the fine shapes), its colour (linear light).
+       */
+      socket: {
+        radius: 0.0046, length: 0.016, foot: 0.82, collar: 0.0026, sides: 4, fineSides: 12, colour: [0.024, 0.058, 0.032] as Rgb,
+        /**
+         * The husk's ribs, drawn in its shading and not in its shape: `count` of them round it, a groove darker by
+         * `dark` and a rib's back lighter by `lift`, between the shares `band` of the husk's length under its rim, coming in as the husk grows from
+         * `from` to `whole` pixels wide in the picture.
+         */
+        ribs: { count: 12, dark: 0.8, lift: 0.5, band: [0.3, 0.95], from: 10, whole: 22 },
+      },
+      /**
+       * The socket in its own bulb's light, in times the bulb's brightness on the socket's green: the top of the
+       * collar, which looks up at the glass, takes `top` and the husk just under the rim, which the light comes
+       * through, takes `through`, both at the rim and less below it, down to nothing over a few times `depth` metres.
+       * `sheen` is the share of that light the husk gives back as it came, in the bulb's own colour.
+       */
+      rim: { top: 2.5, through: 0.05, depth: 0.002, sheen: 0.015 },
+      /**
+       * The two leads of a bulb: single strands from the wire into the foot of its socket. Each is `width` thick,
+       * leaves the wire `reach` metres before or after the bulb's place on it, goes into the foot `apart` to one
+       * side of its middle and `inside` deep, and in the fine shapes bends over `bend` metres in `fineSteps` pieces.
+       */
+      leads: { width: 0.0018, reach: 0.012, apart: 0.0014, inside: 0.001, bend: 0.006, fineSteps: 5 },
+      /**
+       * The glass from near (references/approved M2). Where the glass is wider in the picture than `from` pixels the
+       * far glow gives way, by `whole` pixels altogether, to this: the wall of the glass glows by `wall` times the
+       * bulb's brightness, by `middle` more where the lens looks straight through it and by `rim` more where it
+       * looks along the wall, in the bulb's colour paled by `pale`: little enough that the glass is not burnt out
+       * and its shape is seen. The filament is a place `filament` brighter, `filamentAt` along the glass from its
+       * middle (-1 its lower end, 1 its tip), `filamentSize` of half its length in size, and kept to the middle
+       * line of the glass by the power `filamentTight`.
+       */
+      near: { from: 7, whole: 12, wall: 0.06, middle: 0.2, rim: 0.45, pale: 0.25, filament: 14, filamentAt: -0.25, filamentSize: 0.26, filamentTight: 12 },
+      /**
+       * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
+       * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
+       * mesh's instance colours: the figure the stand-in writes there for a micro bulb, since what reads those
+       * colours (the glass of the gold ball) reads them from either.
+       */
+      brightness: 9,
+      body: 1.2,
+      core: 3.4,
+      coreTight: 5,
+      /**
+       * A far glass is drawn no narrower than this many pixels and dimmer by as much as it is larger, so the light
+       * it sends stays what it was and a bulb smaller than a pixel does not flicker as the picture moves.
+       */
+      leastPixels: 1.6,
+    },
+    /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give the share `night` of the study's own. */
+    study: {
+      night: 0.12,
+      /**
+       * The lens of the study's word `bulb` (src/world/study/bulbLens.ts), which looks at one bulb from near. The
+       * bulb it picks points up by at least `up` (1 is straight up), sits between the two shares of the tree's height
+       * in `band`, on the side of the crown that `side` (x, z) names by at least `facing`. Glass and socket together
+       * take `near` of the picture's height (references/approved M2: about 115 points of 1536), or `close` with the
+       * word close (L1). The lens stands straight out from the trunk or turned and lifted from there by the degrees
+       * in `turns` and `lifts` (and no steeper up or down than `level`, 1 being straight up), whichever way has the
+       * most air round the glass and the line of sight to it: air is looked for as far as `sight[0]` metres off the
+       * bulb every `sight[1]`, and more than `clear` is no better. No other bulb is nearer the one picked than
+       * `alone`. The lens stands `over` degrees toward the bulb's tip from square to it, so that it looks a little
+       * down on the socket's rim as M2's lens does.
+       */
+      lens: { up: 0.2, band: [0.3, 0.75], side: [-0.6, 0.8], facing: -1, fov: 30, near: 0.075, close: 0.6, turns: [0, -20, 20, -40, 40, -60, 60], lifts: [0, 15, -15, 30], level: 0.4, over: 22, sight: [0.6, 0.012], clear: 0.05, alone: 0.06 },
+    },
+    /**
+     * The light a bulb throws on what is near it (src/world/lights/pool.ts). At the glass a surface takes `strength`
+     * of the bulb's colour as its mesh holds it; from there it falls with the square of the distance, half way at
+     * `soft` metres, and is gone at `reach` metres. The room round the bulbs is cut into cells `cell` metres wide,
+     * each naming the four bulbs nearest it. The light is the bulb's colour drawn `white` of the way to a white as
+     * bright: the approved pictures are taken for the strand's warm light, and in them a warm bulb lights green
+     * needles green, not amber. A place reads four of them at a quality level whose detail is at least
+     * `four`, two at least `two`, and none below that (src/scenes/levels.ts, levelAsk). A needle takes `needle.round`
+     * of that light whatever way it faces and the rest by its facing, and lets `needle.through` of its own through
+     * light pass from a bulb behind it. Wood takes `wood` whatever way it faces and the rest by its facing; the wire,
+     * its leads and a socket's husk take `wire` and `socket` of it on their own green.
+     */
+    pool: {
+      strength: 1.4,
+      soft: 0.017,
+      reach: 0.14,
+      cell: 0.05,
+      white: 0.5,
+      four: 0.9,
+      two: 0.3,
+      needle: { round: 0.25, through: 1 },
+      wood: 0.25,
+      wire: 0.5,
+      socket: 0.5,
+    },
+    /**
+     * The far light (src/world/lights/pool.ts): what arrives at a place from ALL the bulbs, kept in a small picture
+     * in depth with cells `cell` metres wide and read at every quality level. Of one bulb it holds the pool's
+     * strength falling with the square of the distance from a core of `core` metres (wider than the bulb, since a
+     * cell cannot hold less), thinned by the needles on the way to 1 in e every `fade` metres, and gone at `reach`
+     * metres: so no place lights that no bulb's light reaches, and the middle of the crown stays dark. That much is
+     * taken off the bulb's own near light, so nothing is counted twice. It comes from no one way: a needle takes
+     * `needle` of it on its own green (the silver bands, which only a needle turned squarely to a lamp shows pale,
+     * are not in it) and passes `through` of its through light, and wood takes `wood`. A strand shown part of the
+     * way lights with an edge `edge` of its length wide. At the level where a place reads no bulb of its own the
+     * picture holds each bulb's near light too, from half a cell out.
+     * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
+     */
+    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
+    wire: {
+      /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
+      piece: 0.03,
+      pieces: 2400,
+      /** The middle level draws the wire through every this many of its points, and the lightest through every this many. */
+      levels: [2, 3],
+      /** One whole twist of the pair takes this much wire. */
+      twist: 0.016,
+      /** What the wire's green cover gives back of the light that falls on it (linear, matte): darker than the bark it lies on. */
+      colour: [0.02, 0.05, 0.028] as Rgb,
+      /** A round wire turns this share of itself to a lamp, taken over all the ways it can lie. */
+      round: 0.32,
+      /**
+       * Wire and sockets stand in the light the tree stands in and in the crown's own shade, times this, until the
+       * bulbs light them too (the second trial).
+       */
+      level: 1,
+      /** The wire is gone where it is narrower than `gone` pixels and whole from `whole` pixels on. */
+      gone: 0.7,
+      whole: 1.5,
+    },
+  },
   fraser: {
     /** True: Fraser twigs are drawn as real needles. False, the default: the stand-in blades. Set by ?look=fraser. */
     get real(): boolean {
@@ -449,6 +708,19 @@ export const lookSettings = {
    * its lens, and how near a drawn twig counts as standing in the sight line (metres).
    */
   firstBall: { band: [0.3, 0.7], underTwig: 0.016, outer: 0.75, distance: 0.15, offLevel: 4, fov: 24, aperture: 0.002, sightClear: 0.03 },
+  /**
+   * The halo round a point of light (src/core/renderer.ts), drawn in place of the stand-in's glow where the real
+   * strand is on (?look=lights). Only what is brighter than `from` (linear light) feeds it, by what it has over
+   * that, and no one place by more than `cap`. Each halving of the picture, the finest first, adds its own blur of
+   * that light times its number in `gain`, and never more than its number in `most`: so the finest make a tight
+   * core that a large bright thing cannot widen, the next a soft skirt, and the coarse ones, which would lay a
+   * veil over the tree, nothing.
+   * The halo is a share of the picture and not a count of pixels: whatever the picture's size, it is first brought
+   * to `rows` rows (a larger picture by halvings and one last step, a smaller one brought up in that one step),
+   * and what is bright is found and blurred there, so one bulb's halo covers the same share of a frame 540, 1080
+   * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
+   */
+  halo: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
   /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
    * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup and

@@ -1,0 +1,847 @@
+// The bulbs of a strand as they are drawn (kit/02-SUBJECT.md, The lights). One door for the scene:
+// buildBulbs(tree, strand, bulb, colours). With the lights' word off, or on a tree that is not the real fir, it
+// hands back the stand-in's points as they are. With the real strand it draws the micro bulb (a small clear glass
+// with a rounded tip in a dark green socket with a flat tab, references/approved L1) and the wire the strand laid.
+//
+// The shape handed back is the stand-in's, whole: mesh, count, triangles, setTime, shown, setShown, dispose.
+// `mesh` is one instanced mesh with one instance a bulb, as the stand-in's is: an instance's matrix holds the
+// bulb's place (and here its direction too), its instance colour the bulb's colour times its brightness, and a bulb
+// that is not drawn has a matrix of nothing. Sockets and wire hang under that mesh as its children.
+import * as THREE from 'three';
+import * as exact from '../../core/exact';
+import { lookSettings } from '../../core/lookSettings';
+import { hash01 } from '../../core/random';
+import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
+import type { GrownTree } from '../tree/grow';
+import { BULB_POOL_GLSL, poolOf, type TreePool } from './pool';
+import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
+import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
+
+export interface Bulbs extends StandInBulbs {
+  /** True when the real strand is drawn: the laid wire and, for the micro bulb, its glass and socket. */
+  readonly real: boolean;
+  /** How many draws the strand takes. */
+  readonly draws: number;
+  /** The share of the strand that is drawn now, as setShown was last told: from, and up to but not, to. */
+  readonly range: readonly [number, number];
+}
+
+export interface BulbsAsk {
+  /** The fine shapes, for a picture taken from close. Left out: the shapes for the whole tree in the picture. */
+  fine?: boolean;
+  /** False draws no wire. */
+  wire?: boolean;
+  /** The light the tree stands in, as buildTree was given it: wire and sockets stand in it too. Left out: the living room's. */
+  light?: NeedleLight;
+}
+
+// The light of the room on a thing in the crown, as the bark of the limbs has it (src/world/tree/limbs.ts): the sky
+// and the four lamps, each less where the crown's own shade hides it. A round thing: no side of it is told apart.
+const ROOM_LIGHT = /* glsl */ `
+precision highp sampler3D;
+uniform sampler3D tLit;
+uniform sampler3D tSky;
+uniform vec3 uShadeMin;
+uniform vec3 uShadeSize;
+uniform vec2 uInnerLit;
+uniform vec3 uSkyUp;
+uniform vec3 uSkyDown;
+uniform vec3 uLightAt[4];
+uniform vec3 uLightColour[4];
+uniform float uRound;
+vec3 roomLight(vec3 own, vec3 world) {
+  vec3 box = (own - uShadeMin) / uShadeSize;
+  vec4 lit = texture(tLit, box);
+  vec3 light = mix(uSkyDown, uSkyUp, 0.5) * mix(uInnerLit.x, 1.0, texture(tSky, box).r);
+  for (int i = 0; i < 4; i += 1) {
+    vec3 toLight = uLightAt[i] - world;
+    light += uLightColour[i] / max(dot(toLight, toLight), 0.09) * mix(uInnerLit.y, 1.0, lit[i]) * uRound;
+  }
+  return light;
+}`;
+
+/** The uniforms of ROOM_LIGHT for a tree in a light. `shade` is the crown's own, or one that shades nothing. */
+function roomLightUniforms(light: NeedleLight, shade: ShadeTextures): Record<string, THREE.IUniform> {
+  const B = lookSettings.fraser.bark;
+  return {
+    tLit: { value: shade.lit },
+    tSky: { value: shade.sky },
+    uShadeMin: { value: shade.min },
+    uShadeSize: { value: shade.size },
+    uInnerLit: { value: new THREE.Vector2(B.innerShade, B.innerLit) },
+    uSkyUp: { value: new THREE.Vector3(...light.skyUp) },
+    uSkyDown: { value: new THREE.Vector3(...light.skyDown) },
+    uLightAt: { value: light.lights.map((l) => new THREE.Vector3(l.at[0], l.at[1], l.at[2])) },
+    uLightColour: { value: light.lights.map((l) => new THREE.Vector3(l.colour[0], l.colour[1], l.colour[2])) },
+    uRound: { value: lookSettings.lights.wire.round },
+  };
+}
+
+/** Pixels a metre takes at one metre from the lens, told to every shader of the strand before it draws. */
+function pixelsTeller(px: { value: number }): THREE.Object3D['onBeforeRender'] {
+  const size = new THREE.Vector2();
+  return (renderer, _scene, camera) => {
+    const target = renderer.getRenderTarget();
+    const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
+    px.value = (height * (camera as THREE.PerspectiveCamera).projectionMatrix.elements[5]!) / 2;
+  };
+}
+
+/** A mesh that reads the tree's pool brings it up to the frame before it draws, and then does what it did before. */
+function syncBefore(wire: WirePart, pool: TreePool): void {
+  const mesh = wire.mesh;
+  const before = mesh.onBeforeRender;
+  // The wire follows the level the tree was told (the tree's setDetail reaches the pool): it asks before each
+  // frame, so nothing new has to be called on the strand.
+  let drawn = 4;
+  mesh.onBeforeRender = function (...told) {
+    pool.sync();
+    if (pool.reads !== drawn) {
+      drawn = pool.reads;
+      wire.setReads(drawn);
+    }
+    before.apply(this, told);
+  };
+}
+
+/** A shape turned round the y axis: rings of [radius, y, normal out, normal up], closed with a point at `tip` if given. */
+function turnedShape(rings: readonly (readonly [number, number, number, number])[], sides: number, tip: number | null, into: { position: number[]; normal: number[]; index: number[] }): void {
+  const first = into.position.length / 3;
+  for (const [r, y, nr, ny] of rings) {
+    const n = Math.sqrt(nr * nr + ny * ny) || 1;
+    for (let s = 0; s < sides; s += 1) {
+      const a = (s / sides) * Math.PI * 2;
+      const c = exact.cos(a);
+      const d = exact.sin(a);
+      into.position.push(c * r, y, d * r);
+      into.normal.push((c * nr) / n, ny / n, (d * nr) / n);
+    }
+  }
+  for (let k = 0; k + 1 < rings.length; k += 1) {
+    for (let s = 0; s < sides; s += 1) {
+      const a = first + k * sides + s;
+      const b = first + k * sides + ((s + 1) % sides);
+      into.index.push(a, a + sides, b, b, a + sides, b + sides);
+    }
+  }
+  if (tip !== null) {
+    const top = into.position.length / 3;
+    into.position.push(0, tip, 0);
+    into.normal.push(0, 1, 0);
+    const last = first + (rings.length - 1) * sides;
+    for (let s = 0; s < sides; s += 1) into.index.push(last + s, top, last + ((s + 1) % sides));
+  }
+}
+
+function shapeGeometry(shape: { position: number[]; normal: number[]; index: number[] }): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(shape.position), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(shape.normal), 3));
+  g.setIndex(shape.index);
+  return g;
+}
+
+/** The glass of a micro bulb, its middle at the origin, its tip up the y axis. */
+function glassGeometry(fine: boolean): THREE.BufferGeometry {
+  const G = lookSettings.lights.micro.glass;
+  const half = G.length / 2;
+  const shoulder = -half + G.length * G.shoulder;
+  const rings: [number, number, number, number][] = [[G.radius * 0.9, -half, 1, 0]];
+  const shape = { position: [] as number[], normal: [] as number[], index: [] as number[] };
+  if (!fine) {
+    // For the whole tree: a straight wall and a point.
+    rings.push([G.radius, shoulder, 1, 0.5]);
+    turnedShape(rings, G.sides, half, shape);
+    return shapeGeometry(shape);
+  }
+  // From close: the wall, a rounded top (part of an oval from the shoulder in to the sealed point), and the small
+  // sealed point the glass was closed with.
+  rings.push([G.radius, -half + G.length * 0.3, 1, 0], [G.radius, shoulder, 1, 0]);
+  const [pointRadius, pointLength] = G.point;
+  const top = half - pointLength;
+  const end = exact.acos(pointRadius / G.radius);
+  const steps = 5;
+  for (let j = 1; j <= steps; j += 1) {
+    const a = (j / steps) * end;
+    rings.push([G.radius * exact.cos(a), shoulder + ((top - shoulder) * exact.sin(a)) / exact.sin(end), exact.cos(a) * (top - shoulder), exact.sin(a) * G.radius]);
+  }
+  rings.push([pointRadius, top + pointLength * 0.4, 1, 0.1], [pointRadius * 0.75, top + pointLength * 0.8, 1, 0.8]);
+  turnedShape(rings, G.fineSides, half, shape);
+  return shapeGeometry(shape);
+}
+
+/** The socket of a micro bulb under its glass: a green husk a little narrower at its foot, with a collar round its rim. */
+function socketGeometry(fine: boolean): THREE.BufferGeometry {
+  const G = lookSettings.lights.micro.glass;
+  const S = lookSettings.lights.micro.socket;
+  const top = socketTop();
+  const bottom = top - S.length;
+  const R = S.radius;
+  const shape = { position: [] as number[], normal: [] as number[], index: [] as number[] };
+  if (!fine) {
+    turnedShape([[R * S.foot, bottom, 1, 0], [R, top, 1, 0]], S.sides, null, shape);
+    return shapeGeometry(shape);
+  }
+  // From close, from the rim down: the flat top round the glass, the collar, the groove under it, the husk, its foot.
+  const under = top - S.collar;
+  turnedShape([
+    [G.radius * 1.02, top, 0, 1],
+    [R * 0.93, top, 0.3, 1],
+    [R, top - 0.0005, 1, 0.08],
+    [R, under, 1, 0],
+    [R * 0.9, under - 0.0002, 0.3, -1],
+    [R * 0.9, under - 0.0007, 1, 0],
+    [R * 0.97, under - 0.001, 1, 0.3],
+    [R * (S.foot + 0.04), bottom + 0.0012, 1, 0],
+    [R * S.foot * 0.9, bottom + 0.0003, 0.6, -0.8],
+  ], S.fineSides, bottom, shape);
+  // The foot is closed, and looks down.
+  shape.normal[shape.normal.length - 2] = -1;
+  return shapeGeometry(shape);
+}
+
+/** Where the socket's rim is along the bulb: just over the glass's lower end, in the bulb's own measure. */
+function socketTop(): number {
+  return -lookSettings.lights.micro.glass.length / 2 + 0.0005;
+}
+
+const GLASS_VERTEX = /* glsl */ `
+uniform float uPx;
+uniform float uLeast;
+uniform float uWidth;
+uniform float uHalf;
+uniform vec2 uNearFrom;
+varying vec3 vColour;
+varying vec3 vNormal;
+varying vec3 vView;
+varying float vNear;
+varying float vAlong;
+void main() {
+  // How wide the glass is in the picture. Narrower than the least, it is drawn that wide and as much dimmer.
+  vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  float across = uWidth * uPx / max(1e-4, -centre.z);
+  float grow = max(1.0, uLeast / max(across, 1e-4));
+  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * grow, 1.0);
+  vNormal = normalMatrix * mat3(instanceMatrix) * normal;
+  vView = -mv.xyz;
+  vColour = instanceColor / (grow * grow);
+  // Wide enough in the picture, the glass is seen as it is from near.
+  vNear = smoothstep(uNearFrom.x, uNearFrom.y, across);
+  vAlong = position.y / uHalf;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const GLASS_FRAGMENT = /* glsl */ `
+uniform float uBody;
+uniform float uCore;
+uniform float uCoreTight;
+uniform vec3 uNear;
+uniform vec3 uFilament;
+uniform vec2 uNearCore; // how tightly the filament keeps to the middle of the glass, and how far the glass pales its colour
+varying vec3 vColour;
+varying vec3 vNormal;
+varying vec3 vView;
+varying float vNear;
+varying float vAlong;
+void main() {
+  // The whole glass glows, and most where the lens looks straight through it at the filament.
+  float facing = abs(dot(normalize(vNormal), normalize(vView)));
+  float glow = uBody + uCore * pow(facing, uCoreTight);
+  if (vNear > 0.0) {
+    // From near the glass reads as glass: its wall a warm cream that is not burnt out, brighter toward its middle;
+    // its rim, where the lens looks along the wall, a bright line; and the filament a small white place low in the
+    // glass, on its middle line. The wall pales the bulb's colour as frosted glass does.
+    float low = (vAlong - uFilament.x) / uFilament.y;
+    float edge = 1.0 - facing;
+    float wall = uNear.x + uNear.y * facing * facing + uNear.z * edge * edge * edge * edge;
+    float core = uFilament.z * exp(-low * low) * pow(facing, uNearCore.x);
+    vec3 pale = mix(vColour, vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))), uNearCore.y);
+    gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 1.0);
+    return;
+  }
+  gl_FragColor = vec4(vColour * glow, 1.0);
+}`;
+
+const SOCKET_VERTEX = /* glsl */ `${ROOM_LIGHT}
+${BULB_POOL_GLSL}
+uniform float uTop;
+uniform float uPoolFirst; // where this strand's first bulb stands in the tree's pool
+uniform float uPx;
+uniform vec4 uRibs; // the husk's ribs: how many, how dark a groove, and between which two widths in pixels they come in
+uniform float uWide; // the husk's width in metres
+varying vec3 vOwn;
+varying float vRibs;
+varying vec3 vNormal;
+varying vec3 vView;
+varying vec3 vLight;
+varying vec3 vPool;
+varying vec3 vBulb;
+varying float vUp;
+varying float vDown;
+void main() {
+  vec4 own = instanceMatrix * vec4(position, 1.0);
+  vec4 mv = modelViewMatrix * own;
+  vNormal = normalMatrix * mat3(instanceMatrix) * normal;
+  vView = -mv.xyz;
+  vLight = roomLight(own.xyz, (modelMatrix * own).xyz);
+  // The bulbs near it light it too. Its own is left out here: that one lights its rim, below.
+  vPool = bulbGlowAt(own.xyz, int(uPoolFirst + 0.5) + gl_InstanceID);
+  // What its own bulb gives it: the bulb's colour, how far this is under the rim, how much it looks up at the glass.
+  vBulb = instanceColor;
+  vUp = normal.y;
+  vDown = uTop - position.y;
+  // The ribs are drawn only where the husk is wide enough in the picture to show them.
+  vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  vRibs = smoothstep(uRibs.z, uRibs.w, uWide * uPx / max(1e-4, -centre.z));
+  vOwn = position;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const SOCKET_FRAGMENT = /* glsl */ `
+uniform vec3 uColour;
+uniform float uLevel;
+uniform vec3 uRim;
+uniform float uSheen;
+uniform float uPoolShare;
+uniform vec4 uRibs;
+uniform vec2 uRibBand; // where the ribs run, as two depths under the rim in metres
+uniform float uRibLift;
+varying vec3 vOwn;
+varying float vRibs;
+varying vec3 vNormal;
+varying vec3 vView;
+varying vec3 vLight;
+varying vec3 vPool;
+varying vec3 vBulb;
+varying float vUp;
+varying float vDown;
+void main() {
+  float facing = abs(dot(normalize(vNormal), normalize(vView)));
+  // The husk is ribbed along its length below the collar: a groove between two ribs is darker, a rib's back lighter.
+  float ribbed = 1.0;
+  if (vRibs > 0.0) {
+    float rib = 0.5 + 0.5 * cos(atan(vOwn.z, vOwn.x) * uRibs.x);
+    float band = smoothstep(uRibBand.x, uRibBand.x * 1.25, vDown) * (1.0 - smoothstep(uRibBand.y * 0.92, uRibBand.y, vDown));
+    ribbed = 1.0 + vRibs * band * (1.0 - abs(vUp)) * (uRibLift * rib * rib - uRibs.y * (1.0 - rib));
+  }
+  // The glass lights the rim it stands in: the top of the collar, which looks up at it, and a little of the husk
+  // just under the rim, which the light comes through.
+  float rim = (uRim.x * max(0.0, vUp) + uRim.y) * exp(-max(0.0, vDown) / uRim.z);
+  // The husk shines a little too: that share of the bulb's light comes back in the bulb's colour, not the green's.
+  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed + (uColour + uSheen) * vBulb * rim, 1.0);
+}`;
+
+const WIRE_VERTEX = /* glsl */ `${ROOM_LIGHT}
+${BULB_POOL_GLSL}
+attribute vec3 along;
+attribute vec3 mark;
+uniform float uPx;
+uniform float uWidth;
+uniform float uGone;
+uniform float uWhole;
+varying float vSide;
+varying float vAt;
+varying float vShare;
+varying float vPixels;
+varying float vFade;
+varying vec3 vLight;
+varying vec3 vPool;
+void main() {
+  vLight = roomLight(position, (modelMatrix * vec4(position, 1.0)).xyz);
+  // The bulbs near a piece of wire light it: its own two leads most of all.
+  vPool = bulbGlowAt(position, -1);
+  // One ribbon that turns its flat side to the lens: each point steps half the wire's width to its side.
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec3 run = normalize((modelViewMatrix * vec4(along, 0.0)).xyz);
+  vec3 side = cross(run, normalize(mv.xyz));
+  float sideLength = length(side);
+  side = sideLength > 1e-4 ? side / sideLength : vec3(1.0, 0.0, 0.0);
+  // The wire is the whole width; a lead (one strand from the wire into a socket) is the share its mark names.
+  float own = uWidth * abs(mark.x);
+  float pixels = own * uPx / max(1e-4, -mv.z);
+  // Never drawn narrower than a pixel: it fades instead, and is gone where it is too thin to draw.
+  float wide = own * max(1.0, 1.0 / max(pixels, 1e-4));
+  mv.xyz += side * sign(mark.x) * wide * 0.5;
+  vSide = sign(mark.x);
+  vAt = mark.y;
+  vShare = mark.z;
+  vPixels = pixels;
+  vFade = smoothstep(uGone, uWhole, pixels);
+  gl_Position = vFade > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+const WIRE_FRAGMENT = /* glsl */ `
+uniform vec3 uColour;
+uniform float uLevel;
+uniform float uTwist;
+uniform float uFrom;
+uniform float uTo;
+uniform float uPoolShare;
+varying float vSide;
+varying float vAt;
+varying float vShare;
+varying float vPixels;
+varying float vFade;
+varying vec3 vLight;
+varying vec3 vPool;
+void main() {
+  if (vShare < uFrom || vShare >= uTo) discard;
+  float bump;
+  if (vAt < 0.0) {
+    // A lead is one round strand.
+    bump = sqrt(max(0.0, 1.0 - vSide * vSide));
+  } else {
+    // Two round strands twisted round each other: each swings from one side of the ribbon to the other.
+    float swing = 0.5 * sin(6.2831853 * vAt / uTwist);
+    float off = min(abs(vSide - swing), abs(vSide + swing));
+    bump = sqrt(max(0.0, 1.0 - (off / 0.56) * (off / 0.56)));
+  }
+  float twisted = 0.3 + 0.7 * bump;
+  // From far the twist is smaller than a pixel and the wire is one even line.
+  float shade = mix(0.75, twisted, smoothstep(2.0, 5.0, vPixels));
+  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * shade, vFade);
+}`;
+
+interface WirePart {
+  mesh: THREE.Mesh;
+  /** The triangles of the whole wire and its leads, as the best level draws them. */
+  triangles: number;
+  /** The level the wire is drawn at, by how many bulbs a place reads at it: four, two or none (./pool, poolReads). */
+  setReads(reads: number): void;
+  setShown(from: number, to: number): void;
+  dispose(): void;
+}
+
+/** The wire's length from its start up to each of its points. */
+function wireLengths(strand: Strand): Float64Array {
+  const n = strand.wirePoints;
+  const length = new Float64Array(n);
+  for (let i = 1; i < n; i += 1) {
+    const o = i * WIRE_FLOATS;
+    const dx = strand.wire[o]! - strand.wire[o - 3]!;
+    const dy = strand.wire[o + 1]! - strand.wire[o - 2]!;
+    const dz = strand.wire[o + 2]! - strand.wire[o - 1]!;
+    length[i] = length[i - 1]! + Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+  return length;
+}
+
+/** The point of the wire `where` metres along it, written to `into`. */
+function wireAt(strand: Strand, length: Float64Array, where: number, into: THREE.Vector3): THREE.Vector3 {
+  const n = strand.wirePoints;
+  if (n < 2) return into.set(strand.wire[0] ?? 0, strand.wire[1] ?? 0, strand.wire[2] ?? 0);
+  // The first piece that ends at or past the place, or the last piece.
+  let low = 0;
+  let high = n - 2;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (length[mid + 1]! < where) low = mid + 1;
+    else high = mid;
+  }
+  const span = length[low + 1]! - length[low]!;
+  const f = span > 0 ? Math.min(1, Math.max(0, (where - length[low]!) / span)) : 0;
+  const w = low * WIRE_FLOATS;
+  return into.set(
+    strand.wire[w]! + (strand.wire[w + 3]! - strand.wire[w]!) * f,
+    strand.wire[w + 1]! + (strand.wire[w + 4]! - strand.wire[w + 1]!) * f,
+    strand.wire[w + 2]! + (strand.wire[w + 5]! - strand.wire[w + 2]!) * f,
+  );
+}
+
+/**
+ * Which way each bulb points: away from the point of the wire it sits on, so its socket's foot is toward the wire.
+ * A bulb that sits on the wire itself points where its number says.
+ */
+function bulbDirections(strand: Strand, length: Float64Array): Float32Array {
+  const count = strand.count;
+  const whole = length[strand.wirePoints - 1] ?? 0;
+  const out = new Float32Array(count * 3);
+  const dir = new THREE.Vector3();
+  const home = new THREE.Vector3();
+  for (let i = 0; i < count; i += 1) {
+    const o = i * BULB_FLOATS;
+    wireAt(strand, length, strand.bulbs[o + 3]! * whole, home);
+    dir.set(strand.bulbs[o]! - home.x, strand.bulbs[o + 1]! - home.y, strand.bulbs[o + 2]! - home.z);
+    if (dir.length() < 0.002) {
+      const a = hash01(i, count, 31) * Math.PI * 2;
+      const y = 2 * hash01(i, count, 32) - 1;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      dir.set(exact.cos(a) * r, y, exact.sin(a) * r);
+    }
+    dir.normalize();
+    out.set([dir.x, dir.y, dir.z], i * 3);
+  }
+  return out;
+}
+
+/** The bulbs whose leads the wire carries: which way each points, and whether the leads are bent for a picture from close. */
+interface Leads {
+  directions: Float32Array;
+  fine: boolean;
+}
+
+/**
+ * The laid wire as one ribbon, in pieces of about `piece` metres and in no more than `pieces` of them. With `leads`
+ * the same ribbon carries two leads a bulb: single strands from the wire, a little before the bulb and a little
+ * after it, into the foot of its socket.
+ */
+function buildWire(strand: Strand, px: { value: number }, room: Record<string, THREE.IUniform>, length: Float64Array, leads: Leads | null): WirePart {
+  const W = lookSettings.lights.wire;
+  // The points kept: one every `piece` metres, and the last.
+  const n = strand.wirePoints;
+  const whole = length[n - 1]! || 1;
+  const piece = Math.max(W.piece, whole / W.pieces);
+  const kept: number[] = [0];
+  for (let i = 1; i < n - 1; i += 1) if (length[i]! - length[kept[kept.length - 1]!]! >= piece) kept.push(i);
+  if (n > 1) kept.push(n - 1);
+  const points = kept.length;
+  const D = lookSettings.lights.micro.leads;
+  const steps = leads ? (leads.fine ? D.fineSteps : 1) : 0;
+  const all = points + (leads ? strand.count * 2 * (steps + 1) : 0);
+  const position = new Float32Array(all * 2 * 3);
+  const along = new Float32Array(all * 2 * 3);
+  const mark = new Float32Array(all * 2 * 3);
+  for (let k = 0; k < points; k += 1) {
+    const a = kept[Math.max(0, k - 1)]! * WIRE_FLOATS;
+    const b = kept[Math.min(points - 1, k + 1)]! * WIRE_FLOATS;
+    const o = kept[k]! * WIRE_FLOATS;
+    let tx = strand.wire[b]! - strand.wire[a]!;
+    let ty = strand.wire[b + 1]! - strand.wire[a + 1]!;
+    let tz = strand.wire[b + 2]! - strand.wire[a + 2]!;
+    const t = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+    tx /= t;
+    ty /= t;
+    tz /= t;
+    for (let side = 0; side < 2; side += 1) {
+      const q = (k * 2 + side) * 3;
+      position.set([strand.wire[o]!, strand.wire[o + 1]!, strand.wire[o + 2]!], q);
+      along.set([tx, ty, tz], q);
+      mark.set([side === 0 ? -1 : 1, length[kept[k]!]!, length[kept[k]!]! / whole], q);
+    }
+  }
+  const index: number[] = [];
+  for (let k = 0; k + 1 < points; k += 1) index.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 2, k * 2 + 1, k * 2 + 3);
+  const fullEnd = index.length;
+  if (leads) {
+    const M = lookSettings.lights.micro;
+    // A lead is one strand of the pair: its width is a share of the wire's, and its mark says it is not twisted.
+    const share = D.width / WIRE_WIDTH;
+    const foot = M.glass.length / 2 + M.socket.length - D.inside;
+    const at = new THREE.Vector3();
+    const dir = new THREE.Vector3();
+    const before = new THREE.Vector3();
+    const after = new THREE.Vector3();
+    const across = new THREE.Vector3();
+    const from = new THREE.Vector3();
+    const bend = new THREE.Vector3();
+    const p = new THREE.Vector3();
+    const t = new THREE.Vector3();
+    let k = points;
+    for (let i = 0; i < strand.count; i += 1) {
+      const o = i * BULB_FLOATS;
+      at.set(strand.bulbs[o]!, strand.bulbs[o + 1]!, strand.bulbs[o + 2]!);
+      dir.set(leads.directions[i * 3]!, leads.directions[i * 3 + 1]!, leads.directions[i * 3 + 2]!);
+      const where = strand.bulbs[o + 3]! * whole;
+      wireAt(strand, length, Math.max(0, where - D.reach), before);
+      wireAt(strand, length, Math.min(whole, where + D.reach), after);
+      // The two leads go into the foot side by side, on the line the wire runs along there.
+      across.copy(after).sub(before);
+      across.addScaledVector(dir, -across.dot(dir));
+      if (across.lengthSq() < 1e-10) across.set(dir.y, -dir.x, 0);
+      if (across.lengthSq() < 1e-10) across.set(0, dir.z, -dir.y);
+      across.normalize();
+      for (let lead = 0; lead < 2; lead += 1) {
+        const to = lead === 0 ? before : after;
+        from.copy(at).addScaledVector(dir, -foot).addScaledVector(across, lead === 0 ? -D.apart : D.apart);
+        // It leaves the socket straight down its length and bends over to the wire.
+        bend.copy(from).addScaledVector(dir, -Math.min(D.bend, 0.5 * from.distanceTo(to)));
+        for (let j = 0; j <= steps; j += 1) {
+          const u = j / steps;
+          if (steps === 1) {
+            p.copy(from).lerp(to, u);
+            t.copy(to).sub(from);
+          } else {
+            const v = 1 - u;
+            p.copy(from).multiplyScalar(v * v).addScaledVector(bend, 2 * v * u).addScaledVector(to, u * u);
+            t.copy(bend).sub(from).multiplyScalar(v).addScaledVector(to, u).addScaledVector(bend, -u);
+          }
+          if (t.lengthSq() < 1e-12) t.copy(dir).negate();
+          t.normalize();
+          for (let side = 0; side < 2; side += 1) {
+            const q = (k * 2 + side) * 3;
+            position.set([p.x, p.y, p.z], q);
+            along.set([t.x, t.y, t.z], q);
+            // Under 0 along the wire: a lead. Its place along the strand is its bulb's, so it is shown when its bulb is.
+            mark.set([side === 0 ? -share : share, -1, strand.bulbs[o + 3]!], q);
+          }
+          if (j > 0) index.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2, k * 2 - 1, k * 2 + 1);
+          k += 1;
+        }
+      }
+    }
+  }
+  // The lighter levels draw the same wire through fewer of its points: every second one at the middle level, with
+  // the leads, and every third at the lightest, without them. The list holds the whole wire, the leads, then the
+  // two lighter wires, so that each level is one run of it.
+  const leadsEnd = index.length;
+  const thinned = (every: number): void => {
+    let last = 0;
+    for (let k = every; last < points - 1; k += every) {
+      const next = Math.min(points - 1, k);
+      index.push(last * 2, last * 2 + 1, next * 2, next * 2, last * 2 + 1, next * 2 + 1);
+      last = next;
+    }
+  };
+  thinned(W.levels[0]);
+  const halfEnd = index.length;
+  thinned(W.levels[1]);
+  const runs: Record<number, readonly [number, number]> = { 4: [0, leadsEnd], 2: [fullEnd, halfEnd - fullEnd], 0: [halfEnd, index.length - halfEnd] };
+  const geometry = new THREE.BufferGeometry();
+  geometry.setDrawRange(0, leadsEnd);
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('along', new THREE.BufferAttribute(along, 3));
+  geometry.setAttribute('mark', new THREE.BufferAttribute(mark, 3));
+  geometry.setIndex(index);
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      ...room,
+      uPx: px,
+      uWidth: { value: WIRE_WIDTH },
+      uGone: { value: W.gone },
+      uWhole: { value: W.whole },
+      uColour: { value: new THREE.Vector3(...W.colour) },
+      uLevel: { value: W.level },
+      uTwist: { value: W.twist },
+      uPoolShare: { value: lookSettings.lights.pool.wire },
+      uFrom: { value: 0 },
+      uTo: { value: 2 },
+    },
+    vertexShader: WIRE_VERTEX,
+    fragmentShader: WIRE_FRAGMENT,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'strand wire';
+  // The triangles of each level, by how many bulbs a place reads at it (four, two, none: ./pool).
+  mesh.userData = { part: 'strand-wire', triangles: { 4: runs[4]![1] / 3, 2: runs[2]![1] / 3, 0: runs[0]![1] / 3 } };
+  mesh.frustumCulled = false;
+  mesh.onBeforeRender = pixelsTeller(px);
+  return {
+    mesh,
+    triangles: leadsEnd / 3,
+    setReads(reads) {
+      const run = runs[reads] ?? runs[4]!;
+      geometry.setDrawRange(run[0], run[1]);
+    },
+    setShown(from, to) {
+      material.uniforms.uFrom!.value = from;
+      // The whole strand ends at 1, and its last point is drawn too.
+      material.uniforms.uTo!.value = to >= 1 ? 2 : to;
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/** Whether buildBulbs draws the real strand for a tree and a strand: the real fir with the lights' word on, and a laid wire. */
+export function bulbsAreReal(tree: Pick<GrownTree, 'species'>, strand: Pick<Strand, 'standIn'>): boolean {
+  return strandIsReal(tree) && !strand.standIn;
+}
+
+/**
+ * The bulbs of a strand, drawn. `tree` is the tree the strand was wound on (the tree of the strand's own design).
+ * The stand-in's points when the lights' word is off or the tree is not the real fir; else the real strand.
+ */
+export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colours: readonly THREE.Color[], ask: BulbsAsk = {}): Bulbs {
+  if (!bulbsAreReal(tree, strand)) {
+    const plain = buildStandInBulbs(strand, bulb, colours);
+    let range: readonly [number, number] = [0, 1];
+    const setShown = plain.setShown;
+    return Object.defineProperties(plain, {
+      real: { value: false, enumerable: true },
+      draws: { value: 1, enumerable: true },
+      range: { get: () => range, enumerable: true },
+      setShown: { value: (from: number, to: number) => { range = [from, to]; setShown(from, to); }, enumerable: true },
+    }) as Bulbs;
+  }
+  const M = lookSettings.lights.micro;
+  const px = { value: 1 };
+  // The crown's shade is the needles' own when they were built for this tree; a strand built before them is shaded by nothing.
+  const own = shadeOf(tree) ? null : shadeTextures();
+  // The tree's pool of bulb light: this strand's bulbs go into it, and its wire and sockets read it as the needles do.
+  const pool = poolOf(tree);
+  const room = { ...roomLightUniforms(ask.light ?? lookSettings.roomLight.living, shadeOf(tree) ?? own!), ...pool.uniforms };
+  const length = wireLengths(strand);
+  const directions = bulbDirections(strand, length);
+  const wire = ask.wire === false ? null : buildWire(strand, px, room, length, bulb === 'micro' ? { directions, fine: ask.fine === true } : null);
+  if (wire) syncBefore(wire, pool);
+
+  // Every other bulb is still its stand-in's ball, on the laid wire.
+  if (bulb !== 'micro') {
+    const plain = buildStandInBulbs(strand, bulb, colours);
+    let range: readonly [number, number] = [0, 1];
+    const setShown = plain.setShown;
+    const dispose = plain.dispose;
+    if (wire) plain.mesh.add(wire.mesh);
+    const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => plain.mesh.instanceColor, range: () => range });
+    return Object.defineProperties(plain, {
+      real: { value: true, enumerable: true },
+      draws: { value: wire ? 2 : 1, enumerable: true },
+      range: { get: () => range, enumerable: true },
+      triangles: { value: plain.triangles + (wire ? wire.triangles : 0), enumerable: true },
+      setShown: { value: (from: number, to: number) => { range = [from, to]; setShown(from, to); wire?.setShown(from, to); }, enumerable: true },
+      dispose: { value: () => { held.remove(); wire?.dispose(); own?.lit.dispose(); own?.sky.dispose(); dispose(); }, enumerable: true },
+    }) as Bulbs;
+  }
+
+  const fine = ask.fine === true;
+  const count = strand.count;
+  const glass = glassGeometry(fine);
+  const glassMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      uPx: px,
+      uLeast: { value: M.leastPixels },
+      uWidth: { value: M.glass.radius * 2 },
+      uBody: { value: M.body },
+      uCore: { value: M.core },
+      uCoreTight: { value: M.coreTight },
+      uHalf: { value: M.glass.length / 2 },
+      uNearFrom: { value: new THREE.Vector2(M.near.from, M.near.whole) },
+      uNear: { value: new THREE.Vector3(M.near.wall, M.near.middle, M.near.rim) },
+      uNearCore: { value: new THREE.Vector2(M.near.filamentTight, M.near.pale) },
+      uFilament: { value: new THREE.Vector3(M.near.filamentAt, M.near.filamentSize, M.near.filament) },
+    },
+    vertexShader: GLASS_VERTEX,
+    fragmentShader: GLASS_FRAGMENT,
+  });
+  const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
+  mesh.count = count;
+  mesh.name = 'bulbs';
+  mesh.userData = { part: 'bulbs', bulb };
+  mesh.frustumCulled = false;
+  mesh.onBeforeRender = pixelsTeller(px);
+
+  const socket = socketGeometry(fine);
+  const socketMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      ...room,
+      uColour: { value: new THREE.Vector3(...M.socket.colour) },
+      uLevel: { value: lookSettings.lights.wire.level },
+      uTop: { value: socketTop() },
+      uRim: { value: new THREE.Vector3(M.rim.top, M.rim.through, M.rim.depth) },
+      uSheen: { value: M.rim.sheen },
+      uPoolShare: { value: lookSettings.lights.pool.socket },
+      uPoolFirst: { value: 0 },
+      uPx: px,
+      uWide: { value: M.socket.radius * 2 },
+      uRibs: { value: new THREE.Vector4(M.socket.ribs.count, M.socket.ribs.dark, M.socket.ribs.from, M.socket.ribs.whole) },
+      uRibLift: { value: M.socket.ribs.lift },
+      uRibBand: { value: new THREE.Vector2(M.socket.length * M.socket.ribs.band[0], M.socket.length * M.socket.ribs.band[1]) },
+    },
+    vertexShader: SOCKET_VERTEX,
+    fragmentShader: SOCKET_FRAGMENT,
+    side: THREE.DoubleSide,
+  });
+  const sockets = new THREE.InstancedMesh(socket, socketMaterial, Math.max(1, count));
+  sockets.count = count;
+  sockets.name = 'bulb sockets';
+  sockets.userData = { part: 'bulbs', bulb };
+  sockets.frustumCulled = false;
+  // The sockets stand where the glasses stand: one list of places for both.
+  sockets.instanceMatrix = mesh.instanceMatrix;
+  mesh.add(sockets);
+  if (wire) mesh.add(wire.mesh);
+
+  // Each bulb stands at its place, pointing its own way, and is turned about its own length by its number.
+  const places = new Float32Array(count * 16);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const spin = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const dir = new THREE.Vector3();
+  const at = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+  for (let i = 0; i < count; i += 1) {
+    const o = i * BULB_FLOATS;
+    at.set(strand.bulbs[o]!, strand.bulbs[o + 1]!, strand.bulbs[o + 2]!);
+    dir.set(directions[i * 3]!, directions[i * 3 + 1]!, directions[i * 3 + 2]!);
+    q.setFromUnitVectors(up, dir);
+    const turn = hash01(i, count, 33) * Math.PI;
+    spin.set(0, exact.sin(turn), 0, exact.cos(turn));
+    q.multiply(spin);
+    m.compose(at, q, one);
+    m.toArray(places, i * 16);
+    mesh.setMatrixAt(i, m);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+
+  const set = colours.length ? colours : [new THREE.Color(0xffb469)];
+  const c = new THREE.Color();
+  const tell = (t: number, motion: string, level: number): void => {
+    for (let i = 0; i < count; i += 1) {
+      const k = M.brightness * level * motionLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t);
+      mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(k));
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  };
+  tell(0, 'steady', 1);
+  // A socket is lit by its own bulb: one list of colours for both, as one list of places.
+  sockets.instanceColor = mesh.instanceColor;
+
+  let shown = count;
+  let range: readonly [number, number] = [0, 1];
+  const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => mesh.instanceColor, range: () => range });
+  sockets.onBeforeRender = () => {
+    pool.sync();
+    socketMaterial.uniforms.uPoolFirst!.value = held.first;
+  };
+  const glassTriangles = glass.index!.count / 3;
+  const socketTriangles = socket.index!.count / 3;
+  return {
+    mesh,
+    count,
+    real: true,
+    draws: wire ? 3 : 2,
+    triangles: (glassTriangles + socketTriangles) * count + (wire ? wire.triangles : 0),
+    get shown() {
+      return shown;
+    },
+    get range() {
+      return range;
+    },
+    setShown(from, to) {
+      if (from === range[0] && to === range[1]) return;
+      shown = 0;
+      const zero = m.makeScale(0, 0, 0).toArray();
+      for (let i = 0; i < count; i += 1) {
+        const share = strand.bulbs[i * BULB_FLOATS + 3]!;
+        if (share >= from && share < to) {
+          mesh.instanceMatrix.array.set(places.subarray(i * 16, i * 16 + 16), i * 16);
+          shown += 1;
+        } else mesh.instanceMatrix.array.set(zero, i * 16);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      wire?.setShown(from, to);
+      range = [from, to];
+    },
+    setTime(t, motion, level = 1) {
+      tell(t, motion, level);
+    },
+    dispose() {
+      held.remove();
+      wire?.dispose();
+      own?.lit.dispose();
+      own?.sky.dispose();
+      glass.dispose();
+      glassMaterial.dispose();
+      socket.dispose();
+      socketMaterial.dispose();
+      sockets.dispose();
+      mesh.dispose();
+    },
+  };
+}
