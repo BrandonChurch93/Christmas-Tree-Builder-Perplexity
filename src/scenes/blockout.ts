@@ -44,11 +44,22 @@ import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
 /**
- * The most drawn moments of the live app the scene's `ready` waits for the real balls: four times the six faces
- * of their first picture of the room. A frame is one drawn moment and a change of the design or the view one more,
- * so the bound is told in moments and set wide. A page whose balls are not drawn by then opens without them.
+ * The most drawn moments of the live app the scene's `ready` waits for the real balls: four times the twelve faces
+ * of their first two pictures of the room, the one every ball shares and the widest ball's own. A frame is one
+ * drawn moment and a change of the design or the view one more, so the bound is told in moments and set wide. A
+ * page whose balls are not drawn by then opens without them, and the scene says so (`ballsWait`).
  */
-export const BALLS_WAIT_FRAMES = 24;
+export const BALLS_WAIT_FRAMES = 48;
+
+/**
+ * What became of the scene's wait for the real balls (row 111). over: null while it runs; 'balls' when the balls
+ * ended it (drawn as they will stand, or let go for others); 'end' when it ended by itself after BALLS_WAIT_FRAMES
+ * drawn moments with the balls not yet so drawn. moments: the drawn moments it ran for.
+ */
+export interface BallsWaitTold {
+  over: 'balls' | 'end' | null;
+  moments: number;
+}
 
 const NO_WALLS: readonly string[] = [];
 export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'stand', 'gifts', 'dip', 'flash', 'title', 'print'] as const;
@@ -295,6 +306,8 @@ export interface BlockoutScene extends AppScene {
   readonly treeDetail: number | null;
   /** What the real ornaments drew in the last frame; null while the stand-ins hang. */
   readonly ornaments: BallStats | null;
+  /** What became of the wait for the real balls that `ready` hands a page with loads; null where no real ball hangs. */
+  readonly ballsWait: BallsWaitTold | null;
   /** The film's driver. While it is set and no still's camera is, the scene draws the film at its time: the moment, the view, the camera and what lies over the picture. */
   film: FilmDriver | HeldFilm | null;
   /**
@@ -594,26 +607,33 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // preloader that waited for the room's light alone lifted on a tree without them. `ready` hands this wait after
   // the room's, to a page that shows loads and to no other: a tool's page hands in no `loads`, nothing draws there
   // but the tool's own call, and that call asks `ready` before it draws, so it would wait for its own frame. The
-  // wait is over in the frame the balls are first drawn, when they are let go for others, and at the latest after
-  // BALLS_WAIT_FRAMES drawn moments, so a ball that cannot be drawn keeps no visitor out.
+  // wait is over in the frame the balls are first drawn as they will stand (the shared picture whole, and the
+  // widest ball's own where the view takes one), when they are let go for others, and at the latest after
+  // BALLS_WAIT_FRAMES drawn moments, so a ball that cannot be drawn keeps no visitor out. `ballsTold` says which.
   let ballsWait: Promise<void> | null = null;
-  let endBallsWait: (() => void) | null = null;
+  let endBallsWait: ((by: 'balls' | 'end') => void) | null = null;
   let ballsWaited = 0;
+  let ballsTold: BallsWaitTold | null = null;
   const waitForBalls = (drawn: Promise<void> | null): void => {
-    endBallsWait?.();
+    endBallsWait?.('balls');
+    ballsTold = null;
     if (!drawn) return;
     let over!: () => void;
     const wait = new Promise<void>((done) => { over = done; });
-    const end = (): void => {
+    const told: BallsWaitTold = { over: null, moments: 0 };
+    const end = (by: 'balls' | 'end'): void => {
       if (endBallsWait !== end) return;
       endBallsWait = null;
       ballsWait = null;
+      told.over = by;
+      told.moments = ballsWaited;
       over();
     };
     ballsWait = wait;
     endBallsWait = end;
     ballsWaited = 0;
-    void drawn.then(end);
+    ballsTold = told;
+    void drawn.then(() => end('balls'));
   };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
@@ -686,8 +706,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     snow.part?.setLevel(dressed);
     // The wait for the real balls ends by itself: a drawn moment of the live app counts, a frame drawn whole does not.
     if (endBallsWait && !whole) {
-      ballsWaited += 1;
-      if (ballsWaited > BALLS_WAIT_FRAMES) endBallsWait();
+      if (ballsWaited >= BALLS_WAIT_FRAMES) endBallsWait('end');
+      else ballsWaited += 1;
     }
     ornaments.part?.setLevel(dressed);
     ornaments.part?.setTime(time);
@@ -1083,6 +1103,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     get ornaments() {
       return ornaments.part?.stats ?? null;
     },
+    get ballsWait() {
+      return ballsTold ? { over: ballsTold.over, moments: ballsTold.over === null ? ballsWaited : ballsTold.moments } : null;
+    },
     setWhole(on: boolean) {
       whole = on;
     },
@@ -1205,7 +1228,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       // Nothing is told once the scene is gone.
       loads = null;
       loading = null;
-      endBallsWait?.();
+      endBallsWait?.('balls');
       treeMesh?.dispose();
       for (const s of strands.values()) s.bulbs.dispose();
       strands.clear();

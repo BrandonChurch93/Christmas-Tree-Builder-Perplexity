@@ -231,8 +231,10 @@ export interface RealBalls {
   /** True for a film frame or a still: its pictures are made anew, whole, at its own time. False: the live app. */
   setWhole(on: boolean): void;
   /**
-   * Over in the frame the balls are first drawn (the live app waits six frames for its first whole picture; a
-   * frame drawn whole draws them at once), and when they are let go undrawn. Null where there is no ball to draw.
+   * Over in the frame the balls are first drawn as they will stand: with the picture every ball shares whole, and
+   * with the widest ball's own where the view takes one (the live app takes a face a frame, six frames a picture,
+   * the shared one first; a frame drawn whole takes both at once). Over as well when the balls are let go before
+   * that. Null where there is no ball to draw.
    */
   firstDrawn: Promise<void> | null;
   /** The quality level the live app draws at (config levels: high, medium, low). */
@@ -1089,7 +1091,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     common.uLights.value.x = stats.bulbs[0] > 0 ? 1 : 0;
   };
 
-  // The word that the balls are first drawn (`firstDrawn`): said once, in that frame, or when they are let go.
+  // The word that the balls are first drawn as they will stand (`firstDrawn`): said once, in that frame, or when
+  // they are let go.
   let sayDrawn: (() => void) | null = null;
   const firstDrawn: Promise<void> | null = count > 0 ? new Promise<void>((over) => { sayDrawn = over; }) : null;
   const drawnNow = (): void => {
@@ -1239,7 +1242,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     // Until the first picture is whole the live app has nothing to show in the glass, and the balls wait.
     stats.drawn = shared.whole;
     if (!shared.whole) return;
-    drawnNow();
+    // The word of the first drawing waits for the widest ball's own picture where this view takes one: the glass
+    // of the nearest ball does not change once more in view.
+    if (widest < 0 || owner === widest) drawnNow();
     for (const b of batches) {
       if (b.n === 0) continue;
       b.geometry.instanceCount = b.n;

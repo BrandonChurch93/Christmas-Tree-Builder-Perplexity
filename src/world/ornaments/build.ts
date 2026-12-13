@@ -35,7 +35,7 @@ export interface BuiltOrnaments extends StandInOrnaments {
   stale(): void;
   /** What the real balls drew last; null while every ornament is a stand-in. */
   stats: BallStats | null;
-  /** Over in the frame the real balls are first drawn, or when they are let go; null where none is real (./balls.ts). */
+  /** Over in the frame the real balls are first drawn with every picture the view takes, or when they are let go; null where none is real (./balls.ts). */
   firstDrawn: Promise<void> | null;
 }
 

@@ -111,6 +111,8 @@ export interface AppScene extends FrameSource {
   readonly treeDetail?: number | null;
   /** What the real ornaments drew in the last frame, by level, with the draws of their pictures of the room; null while the stand-ins hang. */
   readonly ornaments?: BallStats | null;
+  /** Row 111: what became of the scene's wait for the real balls: whether the balls ended it or its own end did (src/scenes/blockout.ts); null where no real ball hangs. Left out: the scene has no such wait. */
+  readonly ballsWait?: { over: 'balls' | 'end' | null; moments: number } | null;
   /** Row 99: what the door for one ornament alone answered to the words it was last given (src/world/ornaments/door.ts). Left out: the scene is no such door. */
   readonly door?: DoorAnswer;
   /** Row 99: new words for the door in the page that stands, as the search of an address; its answer. */

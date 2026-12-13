@@ -1,6 +1,7 @@
 // Row 111, the lead's word of Dec 13 (7:00 AM MT): the preloader's last mark waits for the real balls. The live app
 // takes the balls' first picture of the room a face a frame and draws no ball before it is whole, so the scene's
-// ready() hands one more wait after the room's: over in the frame the real balls are first drawn. It is handed to
+// ready() hands one more wait after the room's: over in the frame the real balls are first drawn as they will
+// stand (the widest ball's own picture whole too, where the view takes one). It is handed to
 // a page that shows loads (the app, which hands the scene its `loads` call before it asks) and to no other: on a
 // tool's page nothing draws but the tool's own call, which asks ready() before it draws. With no real ball it hands
 // nothing. The ornaments' door is wrapped here so the test says when the balls are drawn; the room's, so its light
@@ -183,10 +184,37 @@ describe('the scene\'s wait for the real balls (row 111)', () => {
     expect(frames).toBeGreaterThan(BALLS_WAIT_FRAMES - 4);
     expect(frames).toBeLessThanOrEqual(BALLS_WAIT_FRAMES + 1);
     expect(await settled(wait)).toBe(true);
-    // The balls drawn late change nothing more.
+    // The scene says the wait ended by itself, and after how many drawn moments.
+    expect(scene.ballsWait).toEqual({ over: 'end', moments: BALLS_WAIT_FRAMES });
+    // The balls drawn late change nothing more: not the wait, and not what is told of it.
     seen.balls[0]!.draw();
     await Promise.resolve();
     expect(ask(scene)).toBeNull();
+    expect(scene.ballsWait).toEqual({ over: 'end', moments: BALLS_WAIT_FRAMES });
+    scene.dispose();
+  });
+
+  it('says what became of the wait: none with no real ball, running, ended by the balls; a tool reads it in info()', async () => {
+    const plain = createBlockout(config, first);
+    expect(plain.ballsWait).toBeNull();
+    expect(tool(plain).api.info().ballsWait).toBeNull();
+    plain.dispose();
+    seen.real = true;
+    const scene = createBlockout(config, first);
+    scene.loads = () => undefined;
+    const { api } = tool(scene);
+    for (let f = 1; f <= 7; f += 1) scene.setTime(f / 60);
+    const running = scene.ballsWait!;
+    expect(running.over).toBeNull();
+    expect(running.moments).toBeGreaterThanOrEqual(7);
+    expect(running.moments).toBeLessThan(BALLS_WAIT_FRAMES);
+    expect(api.info().ballsWait).toEqual(running);
+    seen.balls[0]!.draw();
+    await Promise.resolve();
+    expect(scene.ballsWait).toEqual({ over: 'balls', moments: running.moments });
+    // More frames do not count on once it is over.
+    for (let f = 8; f <= 20; f += 1) scene.setTime(f / 60);
+    expect(api.info().ballsWait).toEqual({ over: 'balls', moments: running.moments });
     scene.dispose();
   });
 

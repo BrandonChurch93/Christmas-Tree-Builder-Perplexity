@@ -145,32 +145,61 @@ describe('the word that the real balls are first drawn', () => {
     return over;
   };
 
-  it('is over in the live app\'s sixth frame, the one that draws them, and not before', async () => {
+  it('is over in the live app\'s twelfth frame where the widest ball takes a picture of its own: the balls are drawn from the sixth, and the word waits for the own picture', async () => {
     // A page just opened: no picture of the room is kept from balls that hung before.
     disposePictures();
     const { real, own, draw } = stage();
     const { r } = renderer();
     expect(real.firstDrawn).not.toBeNull();
     real.setWhole(false);
-    for (let f = 0; f < 5; f += 1) {
+    for (let f = 0; f < 11; f += 1) {
       real.setTime(f / 60);
       draw(r, own);
-      expect(real.stats.drawn, `frame ${f}`).toBe(false);
+      // The shared picture is whole in the sixth frame and the balls are drawn from then on, all from that picture.
+      expect(real.stats.drawn, `frame ${f}`).toBe(f >= 5);
+      expect(real.stats.own, `frame ${f}`).toBe(-1);
       expect(await settled(real.firstDrawn!), `frame ${f}`).toBe(false);
     }
-    real.setTime(5 / 60);
+    real.setTime(11 / 60);
     draw(r, own);
-    expect(real.stats.drawn).toBe(true);
+    expect(real.stats.taken).toEqual([1, 1]);
+    expect(real.stats.own).toBe(1);
     expect(await settled(real.firstDrawn!)).toBe(true);
     real.dispose();
-    // Balls hung after them read the picture that is kept until theirs is whole: they are drawn in their first frame.
+    // Balls hung after them read the shared picture that is kept: they are drawn in their first frame, and their
+    // word waits for the widest one's own picture again.
     const next = stage();
     next.real.setWhole(false);
     next.real.setTime(1);
     next.draw(r, next.own);
     expect(next.real.stats.drawn).toBe(true);
-    expect(await settled(next.real.firstDrawn!)).toBe(true);
+    expect(await settled(next.real.firstDrawn!)).toBe(false);
     next.real.dispose();
+  });
+
+  it('is over in the live app\'s sixth frame where no ball takes a picture of its own: none wide enough, or a level that takes none', async () => {
+    for (const how of ['far', 'low'] as const) {
+      disposePictures();
+      const { real, own, draw } = stage();
+      const { r } = renderer();
+      if (how === 'far') {
+        own.position.set(0, 1, 6);
+        own.updateMatrixWorld(true);
+      } else real.setQuality('low');
+      real.setWhole(false);
+      for (let f = 0; f < 5; f += 1) {
+        real.setTime(f / 60);
+        draw(r, own);
+        expect(real.stats.drawn, `${how}, frame ${f}`).toBe(false);
+        expect(await settled(real.firstDrawn!), `${how}, frame ${f}`).toBe(false);
+      }
+      real.setTime(5 / 60);
+      draw(r, own);
+      expect(real.stats.drawn, how).toBe(true);
+      expect(real.stats.taken, how).toEqual([1, 0]);
+      expect(await settled(real.firstDrawn!), how).toBe(true);
+      real.dispose();
+    }
   });
 
   it('is over in a frame drawn whole, which draws them at once', async () => {

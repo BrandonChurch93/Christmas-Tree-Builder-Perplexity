@@ -364,6 +364,8 @@ export function installApi(parts: ApiParts): CtbApi {
         // The detail the tree itself was last told (row 34): null where the scene has no tree that takes one.
         treeDetail: scene.treeDetail ?? null,
         ornaments: scene.ornaments ?? null,
+        // Row 111: whether the wait for the real balls was ended by the balls or by its own end; null with no real ball.
+        ballsWait: scene.ballsWait ?? null,
         // Row 99: the door's answer to its last words; null on a scene that is no such door.
         door: scene.door ?? null,
         format: formatName,
