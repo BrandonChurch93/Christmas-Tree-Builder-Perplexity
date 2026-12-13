@@ -10,8 +10,8 @@ import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import * as THREE from 'three';
 import { ageSeedOf, ballFragment, bulbsFor, hookOf, lacquerOf, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
-import { isReal, placeBall } from '../src/world/ornaments/build';
-import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
+import { drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
+import { ornamentSettings, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_HOOK, ornamentCentre } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
@@ -199,6 +199,31 @@ describe('the real glass balls', () => {
     }
     // Each of the three sizes is among them.
     expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
+  });
+
+  it('says where an ornament is drawn: the real ball at its raised place with the switch on, every other at its stand-in\'s', () => {
+    const { tree, asks, balls } = firstDesign(7.5);
+    let raised = 0;
+    try {
+      asks.forEach((o, i) => {
+        const stood = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
+        // The switch off: the stand-in's place, whatever the finish.
+        setOrnamentLook(false);
+        expect(drawnCentre(tree, { at: o.at, family: 'glass', size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual(stood);
+        setOrnamentLook(true);
+        // The switch on: the place the real ball is built at, with no colour asked for.
+        expect(drawnCentre(tree, { at: o.at, family: 'glass', size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual([...balls[i]!.centre]);
+        // A finish that is not real yet, and a family that is not glass, keep the stand-in's place.
+        expect(isReal({ family: 'glass', finish: 'Satin' })).toBe(false);
+        expect(drawnCentre(tree, { at: o.at, family: 'glass', size: o.size, finish: 'Satin' }), `hang point ${o.at}`).toEqual(stood);
+        expect(drawnCentre(tree, { at: o.at, family: 'shaped', size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual(ornamentCentre(tree, { at: o.at, family: 'shaped', size: o.size }));
+        if (balls[i]!.centre[1] > stood[1]) raised += 1;
+      });
+    } finally {
+      setOrnamentLook(null);
+    }
+    // Most of them are raised, so the two places are not the same place by chance.
+    expect(raised).toBeGreaterThan(10);
   });
 
   it('draws a wire that is thin in the picture by the room\'s soft light, and keeps a near wire\'s glint', () => {

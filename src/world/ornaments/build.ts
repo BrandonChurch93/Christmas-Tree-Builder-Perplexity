@@ -38,7 +38,7 @@ export interface BuiltOrnaments extends StandInOrnaments {
 }
 
 /** True for an ornament that is drawn real today. */
-export function isReal(o: OrnamentAsk): boolean {
+export function isReal(o: Pick<OrnamentAsk, 'family' | 'finish'>): boolean {
   const R = ornamentSettings.real;
   return o.family === R.family && o.finish !== undefined && R.finishes.includes(o.finish);
 }
@@ -107,9 +107,10 @@ export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
  * Where an ornament's middle is drawn: the real ball's own place while the ornaments' switch is on and it is one
  * (placeBall), the stand-in's for every other. What aims at an ornament (the film's lens) reads this.
  */
-export function drawnCentre(tree: GrownTree, o: OrnamentAsk): [number, number, number] {
+export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family' | 'size' | 'finish'>): [number, number, number] {
   if (!(realOrnamentsOn() && isReal(o))) return ornamentCentre(tree, o);
-  const c = placeBall(tree, o).centre;
+  // The place does not hang on the colour: any stands in for it here.
+  const c = placeBall(tree, { ...o, colour: '#000000' }).centre;
   return [c[0], c[1], c[2]];
 }
 
