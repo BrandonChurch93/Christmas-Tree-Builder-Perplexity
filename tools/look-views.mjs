@@ -547,6 +547,12 @@ export const VIEWS = [
   ...[['flat', 'its side shoots held in the plane of its fan and shorter toward its tip'], ['step1', 'the lens one step to the side'], ['step2', 'the lens two steps to the side']].map(([word, what]) => (
     { id: `limb-forked-${word}`, key: 'T1', size: [400, 300], study: `limb.forked.${word}`, asked: true, note: `one middle limb, forked, ${what}, drawn as far shoots at the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` }
   )),
+  // The same limb and the whole tree with one part of the needles' light by itself (the study's word only), to
+  // tell which part makes one far shoot pale and the next green. Drawn only when asked for by name.
+  ...['body', 'shine', 'through', 'silver', 'sky', 'faces'].flatMap((term) => [
+    { id: `limb-forked-only-${term}`, key: 'T1', size: [400, 300], study: `limb.forked.only.${term}`, asked: true, note: `one middle limb, forked, as far shoots at the tree view's size, the ${term} alone; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+    { id: `tree-only-${term}`, key: 'T1', size: [896, 1200], study: `tree.only.${term}`, asked: true, note: `the 6 ft fir, the ${term} alone; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  ]),
 ];
 
 /**
