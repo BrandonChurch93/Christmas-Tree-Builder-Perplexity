@@ -20,6 +20,8 @@ const BARE = { lights: 0, ornaments: [], garland: null, gifts: 0 };
 // where the crane has settled on the hero framing; and a frame of S05, light colours, in its first beat (warm white).
 const BARE_FRAME = 239;
 const LIGHTS_FRAME = 425;
+/** A frame of S06 (the close ornament): the lens stands near a ball, with lit needles out of focus behind it. */
+const CLOSE_FRAME = 599;
 const LIGHTS_ONLY = { ornaments: [], garland: null, gifts: 0 };
 const cam = (position, target, fov, aperture = 0) => ({
   position, target, fov, aperture,
@@ -440,6 +442,7 @@ export const VIEWS = [
   // The lights only and the bare states as the cut shows them: film frames, through the shot's own camera. A still's
   // design always names a topper and a base; the film before they come carries none. They stand first for their keys.
   { id: 'lights-film', key: 'S1-lights', size: [1600, 893], frame: LIGHTS_FRAME, note: `lights only: film frame ${LIGHTS_FRAME}, in S05 (light colours) at its first colour, warm white` },
+  { id: 's06-film', key: 'M1', size: [1600, 893], frame: CLOSE_FRAME, asked: true, note: `the close ornament: film frame ${CLOSE_FRAME}, in S06, through the film's own lens and the room's lamps as the film has them there (the study's gain is not in it)` },
   { id: 'bare-film', key: 'S1-bare', size: [1600, 893], frame: BARE_FRAME, note: `the bare tree in the room: film frame ${BARE_FRAME}, the last of S02 (the bare tree), settled on the hero framing` },
   // The same two states as stills of the design, which carry its topper and base. room:views takes the bare design from here.
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only, a still of the design (with its topper and base)' },

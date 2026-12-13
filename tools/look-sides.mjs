@@ -549,6 +549,139 @@ if (process.argv.includes('--flat')) {
   process.exit(0);
 }
 
+// --tone tells how bright a picture is where the tree stands: npm run look:sides -- --tone --files a.png,b.jpg@x:y:w:h%x:y/x:y/...
+// (a cut after an @ and the tree's place as --lay takes them: <name>.tree.json beside the picture, or an outline typed
+// after a %, or with neither every place of the picture or its cut). The picture is read at 900 px high, so pictures
+// of different sizes are read alike. Told of the tree's place: the mean luma of 255, the middle, the shares brighter
+// than 140 and than 80 and darker than 30, and the mean and the share brighter than 140 by thirds of the place's
+// height from the top.
+// With --focus the picture is a close frame of needles behind a ball, and the places are told in two sorts. Left out
+// first: red glass (red 60 or over and at least 1.6 times the green and the blue) and a bulb's glass (luma 235 or
+// over, with 4 thousandths of the height round it). A place is in focus when the luma's mean step to the next place
+// right and down, taken over a square of 12 thousandths, is --sharp or over (5 of 255 unless told); the rest is the
+// ground. Told: the share and the mean luma of each sort, and of the ground the middle and the share darker than 30.
+if (process.argv.includes('--tone')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  const focus = process.argv.includes('--focus');
+  const sharpAt = process.argv.indexOf('--sharp');
+  const sharp = sharpAt > 0 ? Number(process.argv[sharpAt + 1]) : 5;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const told of files) {
+      const [named, outlineText] = told.split('%');
+      const [name, cutText] = named.split('@');
+      const file = resolve(root, name);
+      if (!existsSync(file)) { console.log(`tone ${name}: no picture there`); continue; }
+      const cut = cutText ? cutText.split(':').map(Number) : null;
+      const maskFile = file.replace(/\.[a-z]+$/i, '.tree.json');
+      const outline = outlineText ? outlineText.split('/').map((p) => p.split(':').map(Number)) : null;
+      const place = focus ? null : outline ? { outline } : existsSync(maskFile) ? JSON.parse(readFileSync(maskFile, 'utf8')) : null;
+      const placeWord = focus ? 'every place of the frame but the red glass and the bulbs' : outline ? `the tree's place by a typed outline of ${outline.length} corners` : place ? `the tree's place by ${maskFile.slice(maskFile.lastIndexOf('/') + 1)}` : 'no place of the tree told, so every place counts';
+      const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+      const r = await page.evaluate(async ({ src, cut, place, focus, sharp }) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const [x, y, cw, ch] = cut ?? [0, 0, img.width, img.height];
+        const h = 900;
+        const w = Math.round((cw * h) / ch);
+        const k = ch / h;
+        const onTree = (px, py) => {
+          if (!place) return true;
+          if (place.outline) {
+            let inside = false;
+            const o = place.outline;
+            for (let a = 0, b = o.length - 1; a < o.length; b = a, a += 1) {
+              if ((o[a][1] > py) !== (o[b][1] > py) && px < ((o[b][0] - o[a][0]) * (py - o[a][1])) / (o[b][1] - o[a][1]) + o[a][0]) inside = !inside;
+            }
+            return inside;
+          }
+          const f = place.size[0] / img.width;
+          const row = place.rows[Math.floor((py * f) / place.cell)];
+          return !!row && row[Math.floor((px * f) / place.cell)] === '1';
+        };
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, x, y, cw, ch, 0, 0, w, h);
+        const d = g.getImageData(0, 0, w, h).data;
+        const luma = new Float32Array(w * h);
+        const counts = new Uint8Array(w * h);
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          const i = yy * w + xx;
+          luma[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+          counts[i] = onTree(x + (xx + 0.5) * k, y + (yy + 0.5) * k) ? 1 : 0;
+        }
+        const tell = (list) => {
+          const sorted = Float32Array.from(list).sort();
+          const n = Math.max(1, sorted.length);
+          let sum = 0, over140 = 0, over80 = 0, under30 = 0;
+          for (const v of sorted) { sum += v; if (v > 140) over140 += 1; if (v > 80) over80 += 1; if (v < 30) under30 += 1; }
+          return { n: sorted.length, mean: sum / n, middle: sorted[Math.floor(sorted.length / 2)] ?? 0, over140: over140 / n, over80: over80 / n, under30: under30 / n };
+        };
+        if (!focus) {
+          let top = h, foot = -1;
+          for (let i = 0; i < w * h; i += 1) if (counts[i]) { const yy = Math.floor(i / w); if (yy < top) top = yy; if (yy > foot) foot = yy; }
+          const all = [];
+          const thirds = [[], [], []];
+          for (let i = 0; i < w * h; i += 1) if (counts[i]) {
+            all.push(luma[i]);
+            thirds[Math.min(2, Math.floor((3 * (Math.floor(i / w) - top)) / Math.max(1, foot - top + 1)))].push(luma[i]);
+          }
+          return { w, h, share: all.length / (w * h), all: tell(all), thirds: thirds.map(tell) };
+        }
+        // Left out: red glass, and a bulb's glass with a little round it.
+        const out = new Uint8Array(w * h);
+        const round = Math.max(1, Math.round(0.004 * h));
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          const i = yy * w + xx;
+          const red = d[i * 4], green = d[i * 4 + 1], blue = d[i * 4 + 2];
+          if (red >= 60 && red >= 1.6 * green && red >= 1.6 * blue) out[i] = 1;
+          if (luma[i] >= 235) for (let b = Math.max(0, yy - round); b <= Math.min(h - 1, yy + round); b += 1) for (let a = Math.max(0, xx - round); a <= Math.min(w - 1, xx + round); a += 1) out[b * w + a] = 1;
+        }
+        // The luma's step to the next place right and down, then its mean over a square, by sums.
+        const step = new Float32Array(w * h);
+        for (let yy = 0; yy < h - 1; yy += 1) for (let xx = 0; xx < w - 1; xx += 1) {
+          const i = yy * w + xx;
+          step[i] = (Math.abs(luma[i] - luma[i + 1]) + Math.abs(luma[i] - luma[i + w])) / 2;
+        }
+        const sums = new Float64Array((w + 1) * (h + 1));
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) sums[(yy + 1) * (w + 1) + xx + 1] = step[yy * w + xx] + sums[yy * (w + 1) + xx + 1] + sums[(yy + 1) * (w + 1) + xx] - sums[yy * (w + 1) + xx];
+        const half = Math.max(1, Math.round(0.006 * h));
+        const near = [], ground = [];
+        let left = 0;
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          const i = yy * w + xx;
+          if (out[i]) { left += 1; continue; }
+          const x0 = Math.max(0, xx - half), x1 = Math.min(w, xx + half + 1), y0 = Math.max(0, yy - half), y1 = Math.min(h, yy + half + 1);
+          const mean = (sums[y1 * (w + 1) + x1] - sums[y0 * (w + 1) + x1] - sums[y1 * (w + 1) + x0] + sums[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+          (mean >= sharp ? near : ground).push(luma[i]);
+        }
+        return { w, h, left: left / (w * h), near: tell(near), ground: tell(ground) };
+      }, { src, cut, place, focus, sharp });
+      const f1 = (v) => v.toFixed(1);
+      const f3 = (v) => v.toFixed(3);
+      if (focus) {
+        const n = r.w * r.h;
+        console.log(`tone ${told}, read at ${r.w} by ${r.h} px, ${placeWord} (${f3(r.left)} of the frame left out); in focus at a step of ${sharp} or over`);
+        console.log(`  the ground: ${f3(r.ground.n / n)} of the frame, mean luma ${f1(r.ground.mean)} of 255, middle ${f1(r.ground.middle)}, darker than 30 ${f3(r.ground.under30)}, brighter than 80 ${f3(r.ground.over80)}`);
+        console.log(`  in focus: ${f3(r.near.n / n)} of the frame, mean luma ${f1(r.near.mean)}, middle ${f1(r.near.middle)}, darker than 30 ${f3(r.near.under30)}, brighter than 80 ${f3(r.near.over80)}`);
+      } else {
+        console.log(`tone ${told}, read at ${r.w} by ${r.h} px, ${placeWord} (${f3(r.share)} of it)`);
+        console.log(`  mean luma ${f1(r.all.mean)} of 255, middle ${f1(r.all.middle)}; brighter than 140 ${f3(r.all.over140)}, than 80 ${f3(r.all.over80)}; darker than 30 ${f3(r.all.under30)}`);
+        console.log(`  by thirds from the top: mean ${r.thirds.map((t) => f1(t.mean)).join(' / ')}; brighter than 140 ${r.thirds.map((t) => f3(t.over140)).join(' / ')}; darker than 30 ${r.thirds.map((t) => f3(t.under30)).join(' / ')}`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
 // --lay tells how the points of light of a picture are shared between bare, half hidden and deep, by their size
 // and strength: npm run look:sides -- --lay --files a.png,b.jpg@1280:170:760:1060
 // (a file may name a cut as x:y:width:height after an @). All lengths are thousandths of the picture's height, so
