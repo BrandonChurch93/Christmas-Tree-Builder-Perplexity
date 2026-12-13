@@ -417,9 +417,26 @@ if (process.argv.includes('--halo')) {
       if (!existsSync(file)) { console.log(`halo ${name}: no picture there`); continue; }
       const cut = cutText ? cutText.split(':').map(Number) : null;
       const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
-      const r = await page.evaluate(async ({ src, cut }) => {
+      const r = await page.evaluate(async ({ src, cut, place }) => {
         const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
         const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        // Whether a place of the whole picture, in its own pixels, stands on the tree.
+        const onTree = (px, py) => {
+          if (!place) return true;
+          if (place.outline) {
+            let inside = false;
+            const o = place.outline;
+            for (let a = 0, b = o.length - 1; a < o.length; b = a, a += 1) {
+              if ((o[a][1] > py) !== (o[b][1] > py) && px < ((o[b][0] - o[a][0]) * (py - o[a][1])) / (o[b][1] - o[a][1]) + o[a][0]) inside = !inside;
+            }
+            return inside;
+          }
+          // The file's cells are in the pixels of the size it was written for.
+          const k = place.size[0] / img.width;
+          const row = place.rows[Math.floor((py * k) / place.cell)];
+          return !!row && row[Math.floor((px * k) / place.cell)] === '1';
+        };
+        let left = 0;
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         const g = c.getContext('2d', { willReadFrequently: true });
@@ -466,6 +483,66 @@ if (process.argv.includes('--halo')) {
   process.exit(0);
 }
 
+// --flat tells how even a picture of a plain ground is: npm run look:sides -- --flat --files a.png,b.png
+// (a file may name a cut as x:y:width:height after an @). Told for red, green and blue in levels of 255: the least,
+// the middle and the most level of the whole picture, how many different levels it holds, and the mean of a square
+// in the middle beside the mean of the four corners (each square a tenth of the picture's height). A straight
+// finish leaves only the dither on a plain ground: the levels stand within one or two of the middle one and the
+// corners equal the middle. A vignette shows as corners under the middle, grain as a wider run of levels.
+if (process.argv.includes('--flat')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const told of files) {
+      const [name, cutText] = told.split('@');
+      const file = resolve(root, name);
+      if (!existsSync(file)) { console.log(`flat ${name}: no picture there`); continue; }
+      const cut = cutText ? cutText.split(':').map(Number) : null;
+      const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+      const r = await page.evaluate(async ({ src, cut }) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, -x, -y);
+        const d = g.getImageData(0, 0, w, h).data;
+        const side = Math.max(1, Math.round(h / 10));
+        const mean = (x0, y0, k) => {
+          let t = 0;
+          for (let yy = y0; yy < y0 + side; yy += 1) for (let xx = x0; xx < x0 + side; xx += 1) t += d[(yy * w + xx) * 4 + k];
+          return t / (side * side);
+        };
+        return {
+          w, h,
+          channels: [0, 1, 2].map((k) => {
+            const counts = new Array(256).fill(0);
+            for (let i = 0; i < w * h; i += 1) counts[d[i * 4 + k]] += 1;
+            const held = counts.map((n, v) => (n > 0 ? v : -1)).filter((v) => v >= 0);
+            let run = 0, middle = 0;
+            for (let v = 0; v < 256; v += 1) { run += counts[v]; if (run * 2 >= w * h) { middle = v; break; } }
+            const corners = [[0, 0], [w - side, 0], [0, h - side], [w - side, h - side]].map(([cx, cy]) => mean(cx, cy, k));
+            return { least: held[0], middle, most: held[held.length - 1], levels: held.length, centre: mean((w - side) >> 1, (h - side) >> 1, k), corners: corners.reduce((a, b) => a + b, 0) / 4 };
+          }),
+        };
+      }, { src, cut });
+      console.log(`flat ${told}, ${r.w} by ${r.h} px`);
+      ['red', 'green', 'blue'].forEach((word, k) => {
+        const c = r.channels[k];
+        console.log(`  ${word}: least ${c.least}, middle ${c.middle}, most ${c.most}, ${c.levels} levels; the middle square ${c.centre.toFixed(2)}, the four corners ${c.corners.toFixed(2)} (${(c.corners - c.centre >= 0 ? '+' : '') + (c.corners - c.centre).toFixed(2)})`);
+      });
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
 // --lay tells how the points of light of a picture are shared between bare, half hidden and deep, by their size
 // and strength: npm run look:sides -- --lay --files a.png,b.jpg@1280:170:760:1060
 // (a file may name a cut as x:y:width:height after an @). All lengths are thousandths of the picture's height, so
@@ -479,6 +556,15 @@ if (process.argv.includes('--halo')) {
 // the needles it lights are seen). Told: the count and share of each sort, the middle strength and middle core
 // of each, the shares in the upper, middle and lower third of the points' height, and the widths of all cores at
 // one in ten, in the middle and at nine in ten.
+// THE TREE'S PLACE. A picture of the room holds other points of light than the tree's (the fire, the candles, the
+// window, the books), so the lay counts only the points that stand on the tree where it is told the tree's place:
+// by a file <name>.tree.json beside the picture, which look:views writes for a room still through the first view's
+// lens (the tree's twigs put in the frame, in cells), or by an outline typed after a % as x:y/x:y/... in the
+// picture's own pixels (for a picture with no such file, as an approved one; a typed outline is drawn by eye). The
+// line tells which of the two was used and how many points were left out as off the tree. With neither, every point
+// of the picture or the cut is counted, and the line says so. The lengths stay thousandths of the height of the
+// picture or of its cut, so to read two pictures beside each other give each the cut round its tree as before
+// and the tree's place with it: a.png@715:75:530:708 (its a.tree.json is found) and b.jpg@1280:170:760:1060%x:y/x:y/...
 if (process.argv.includes('--lay')) {
   const { chromium } = await import('playwright');
   const { existsSync } = await import('node:fs');
@@ -489,14 +575,36 @@ if (process.argv.includes('--lay')) {
   try {
     const page = await browser.newPage();
     for (const told of files) {
-      const [name, cutText] = told.split('@');
+      const [named, outlineText] = told.split('%');
+      const [name, cutText] = named.split('@');
       const file = resolve(root, name);
       if (!existsSync(file)) { console.log(`lay ${name}: no picture there`); continue; }
       const cut = cutText ? cutText.split(':').map(Number) : null;
+      const maskFile = file.replace(/\.[a-z]+$/i, '.tree.json');
+      const outline = outlineText ? outlineText.split('/').map((p) => p.split(':').map(Number)) : null;
+      const place = outline ? { outline } : existsSync(maskFile) ? JSON.parse(readFileSync(maskFile, 'utf8')) : null;
+      const placeWord = outline ? `the tree's place by a typed outline of ${outline.length} corners` : place ? `the tree's place by ${maskFile.slice(maskFile.lastIndexOf('/') + 1)}` : 'no place of the tree told, so every point of the picture counts';
       const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
-      const r = await page.evaluate(async ({ src, cut }) => {
+      const r = await page.evaluate(async ({ src, cut, place }) => {
         const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
         const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        // Whether a place of the whole picture, in its own pixels, stands on the tree.
+        const onTree = (px, py) => {
+          if (!place) return true;
+          if (place.outline) {
+            let inside = false;
+            const o = place.outline;
+            for (let a = 0, b = o.length - 1; a < o.length; b = a, a += 1) {
+              if ((o[a][1] > py) !== (o[b][1] > py) && px < ((o[b][0] - o[a][0]) * (py - o[a][1])) / (o[b][1] - o[a][1]) + o[a][0]) inside = !inside;
+            }
+            return inside;
+          }
+          // The file's cells are in the pixels of the size it was written for.
+          const k = place.size[0] / img.width;
+          const row = place.rows[Math.floor((py * k) / place.cell)];
+          return !!row && row[Math.floor((px * k) / place.cell)] === '1';
+        };
+        let left = 0;
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         const g = c.getContext('2d', { willReadFrequently: true });
@@ -559,6 +667,7 @@ if (process.argv.includes('--lay')) {
             if (soft[q] > v || (soft[q] === v && q < i)) { most = false; break; }
           }
           if (!most) continue;
+          if (!onTree(xx + x, yy + y)) { left += 1; continue; }
           let core = 0;
           for (let dy = -near; dy <= near; dy += 1) for (let dx = -near; dx <= near; dx += 1) {
             const nx = xx + dx, ny = yy + dy;
@@ -583,7 +692,7 @@ if (process.argv.includes('--lay')) {
         for (const p of kept) sorts[p.wide >= 4 ? 0 : p.wide > 0 || p.strength >= 200 ? 1 : 2].push(p);
         const cores = kept.filter((p) => p.wide > 0).map((p) => p.wide).sort((a, b) => a - b);
         return {
-          w, h, count: kept.length,
+          w, h, count: kept.length, left,
           sorts: sorts.map((list) => ({
             count: list.length,
             strength: middle(list.map((p) => p.strength)),
@@ -592,8 +701,8 @@ if (process.argv.includes('--lay')) {
           })),
           cores: [0.1, 0.5, 0.9].map((share) => (cores.length ? cores[Math.min(cores.length - 1, Math.floor(cores.length * share))] : 0)),
         };
-      }, { src, cut });
-      console.log(`lay ${told}, ${r.w} by ${r.h} px: ${r.count} points; cores (brighter than 245) ${r.cores.map((v) => v.toFixed(1)).join(' / ')} thousandths of the height wide at one in ten, in the middle, at nine in ten`);
+      }, { src, cut, place });
+      console.log(`lay ${named}, ${r.w} by ${r.h} px: ${placeWord}${place ? `, ${r.left} points left out as off the tree` : ''}; ${r.count} points; cores (brighter than 245) ${r.cores.map((v) => v.toFixed(1)).join(' / ')} thousandths of the height wide at one in ten, in the middle, at nine in ten`);
       ['bare', 'half hidden', 'deep'].forEach((word, k) => {
         const s = r.sorts[k];
         console.log(`  ${word}: ${s.count} (${(s.count / Math.max(1, r.count)).toFixed(2)}); strength in the middle ${s.strength.toFixed(0)}${s.wide > 0 ? `, core in the middle ${s.wide.toFixed(1)}` : ''}; upper, middle and lower third of the points' height ${s.thirds.join(' / ')}`);

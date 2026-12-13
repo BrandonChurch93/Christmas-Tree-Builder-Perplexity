@@ -714,8 +714,10 @@ export const lookSettings = {
     },
   },
   /**
-   * The most triangles the hero wide may draw with every part on (the first view of the scene, 1600 by 893, at the
-   * preview tier). The count line of the look's views exits red over it: npm run look:views -- --only hero
+   * The most triangles the fir with its strand alone may draw in the hero wide: the first view of the scene, 1600
+   * by 893, at the preview tier, under the look words fraser,lights and no other. The count line of the look's
+   * views exits red over it: npm run look:views -- --look fraser,lights --only hero. Under any other words that
+   * line tells the hero beside the limits of the level the page draws at (levels in config/showcase.json).
    */
   heroTriangles: 114709,
   /**
