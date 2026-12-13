@@ -14,7 +14,7 @@ import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
 import { buildTree, type BuiltTree } from '../world/tree/build';
-import { buildBulbs, type Bulbs } from '../world/lights/build';
+import { buildBulbs, bulbsAreReal, type Bulbs } from '../world/lights/build';
 import { setColours } from '../world/lights/standin';
 import { ROOM_SIZE, roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
@@ -355,6 +355,16 @@ export type RoomNow = StandInRoom & Partial<RoomCalls>;
 /** The strength of the tree's glow with its whole strand drawn at its steady glow. */
 export const TREE_GLOW_WHOLE = 1;
 
+/**
+ * Is the strand drawn with its fine shapes (the bulb's rounded glass of twelve sides, its socket, its bent leads)?
+ * In a macro shot of the film, the shots that look at one small thing from close by and carry a subject to keep
+ * sharp (MACRO_SUBJECTS in src/film/cameras.ts): there a bulb is tens of pixels wide and the whole tree's shape,
+ * a glass of five sides, shows its corners. Everywhere else, the app's own views among them, the whole tree's shape.
+ */
+export function fineBulbs(frame: Pick<FilmFrame, 'subject'> | null): boolean {
+  return frame !== null && frame.subject !== null;
+}
+
 /** The tree's glow for the strands drawn: each with how many bulbs it has, how many are drawn and their mean colour. */
 export function treeGlow(strands: readonly { count: number; shown: number; mean: THREE.Color }[], lift: number, into: THREE.Color): number {
   let whole = 0;
@@ -657,16 +667,21 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(snow, `${treeKey}|${m.tree.snow}`, () => buildStandInSnow(tree, m.tree.snow));
     // The bulbs of each strand the moment draws, cut at its line: the same kept strands the placing rule keeps
     // ornaments clear of. Two shares of one and the same strand are drawn as one.
-    const wanted = new Map<string, { of: Design; bulbs: number; from: number; to: number }>();
+    const wanted = new Map<string, { of: Design; bulbs: number; from: number; to: number; fine: boolean }>();
+    // The fine bulb in the film's close shots (the lead's ruling of 6:10 AM MT, Dec 13; fineBulbs): a real strand is
+    // built with its fine shapes for a macro shot and kept under a name of its own, so the shot before and the shot
+    // after keep theirs. A stand-in strand has one shape: with the lights' word off nothing here changes.
+    const close = fineBulbs(filmFrame);
     for (const s of m.strands) {
       const n = strandBulbs(s.of);
       if (n <= 0) continue;
-      const key = `${s.of.species}:${s.of.heightFt}:${n}:${s.of.bulb}:${s.of.lightColour}:${s.of.customLight}`;
+      const fine = close && bulbsAreReal(treeFor(s.of.species, s.of.heightFt), strandOf(s.of.species, s.of.heightFt, n, config.seed));
+      const key = `${s.of.species}:${s.of.heightFt}:${n}:${s.of.bulb}:${s.of.lightColour}:${s.of.customLight}${fine ? ':fine' : ''}`;
       const had = wanted.get(key);
       if (had) {
         had.from = Math.min(had.from, s.from);
         had.to = Math.max(had.to, s.to);
-      } else wanted.set(key, { of: s.of, bulbs: n, from: s.from, to: s.to });
+      } else wanted.set(key, { of: s.of, bulbs: n, from: s.from, to: s.to, fine });
     }
     for (const [key, s] of strands) {
       if (wanted.has(key)) continue;
@@ -684,7 +699,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         // light, the living room's, which both builders take where none is given. A scene that hands the tree a
         // light hands the strand the same one.
         const wound = treeFor(w.of.species, w.of.heightFt);
-        s = { bulbs: buildBulbs(wound, strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours), motion: w.of.motion, mean: meanColour(colours) };
+        s = { bulbs: buildBulbs(wound, strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours, w.fine ? { fine: true } : {}), motion: w.of.motion, mean: meanColour(colours) };
         turned.add(s.bulbs.mesh);
         strands.set(key, s);
       }
