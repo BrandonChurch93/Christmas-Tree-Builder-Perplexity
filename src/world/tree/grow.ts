@@ -167,14 +167,20 @@ export interface SpeciesRule {
    * From `edge` of the way to a fan's side its edge draws in, `notch` metres at the side: air between two fans.
    * The rows themselves rise and fall round the tree: one wave for each pair in `waves` (how many times it goes
    * round the tree, and its size as a share of `wave` metres), each turning once in a climb of `drift` metres
-   * (between the two numbers), so slowly that the edges over one another keep their distance. Each fan stands out
+   * (between the two numbers), so slowly that the edges over one another keep their distance. A fan stands where
+   * the waves are at its middle, so the fans of a row stand in steps, not on one line. Each fan stands out
    * past the outline or short of it by its own share of the reach there, between the two numbers of `proud`.
    */
   forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; layers?: TierRule; boughs?: TierRule & { fan: number; stray: number; lean: number; sag: number; notch: number; edge: number; wave: number; waves: readonly (readonly number[])[]; drift: readonly number[]; proud: readonly number[] }; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
 }
 
-/** The numbers of a crown opened into tiers: see layers in SpeciesRule. */
-export interface TierRule { share: number; apart: number; keep: number; back: number; from: number; full: number; flat: number; level: number; over: number; plate: number; reach: number; near: number; own: number; lie: number; loose: number }
+/**
+ * The numbers of a crown opened into tiers: see layers in SpeciesRule. `hold`, where given, eases in how far the
+ * face is held back apart from the tiers themselves: nothing is held back on a limb whose lower end stands under
+ * the first share of the tree's height, all of it from the second up. Under the first the tips still gather to
+ * their lines, and the crown's reach there is as without tiers.
+ */
+export interface TierRule { share: number; apart: number; keep: number; back: number; from: number; full: number; flat: number; level: number; over: number; plate: number; reach: number; near: number; own: number; lie: number; loose: number; hold?: readonly number[] }
 
 /**
  * The edges of a crown opened into tiers or fans. `over` is the lowest edge at or above a place (a place up to the
@@ -230,7 +236,9 @@ function fanTiers(rule: NonNullable<NonNullable<SpeciesRule['forks']>['boughs']>
       const u = 2 * (turns - fan);
       const b = ((fan % row.fans) + row.fans) % row.fans;
       const side = Math.min(1, Math.max(0, (Math.abs(u) - rule.edge) / Math.max(1 - rule.edge, 1e-6)));
-      const line = row.base - waveAt(angle, row.base - waveAt(angle, row.base)) + row.stray[b]! + row.lean[b]! * u - rule.sag * rule.apart * u * u;
+      // A fan stands on the waves where its middle is, so two fans side by side stand a step apart.
+      const middle = row.phase + (fan * Math.PI * 2) / row.fans;
+      const line = row.base - waveAt(middle, row.base - waveAt(middle, row.base)) + row.stray[b]! + row.lean[b]! * u - rule.sag * rule.apart * u * u;
       return { line, inset: rule.notch * side * side * (3 - 2 * side) - row.proud[b]! * outline(Math.min(Math.max(line, 0), height)) };
     });
   };
@@ -442,11 +450,12 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
   // How far out a shoot may end at a place: to the outline at the line over it (less what the line stands in
   // there) where it ends in the line's own plate, and `back` short of the outline under the plate, down to the
   // next line's plate.
-  const faceAt = (x: number, y: number, z: number): number => {
+  const heldAt = (y: number): number => (layered && L.hold ? Math.min(1, Math.max(0, (y / tiers.height - L.hold[0]!) / Math.max(L.hold[1]! - L.hold[0]!, 1e-6))) : 1);
+  const faceAt = (x: number, y: number, z: number, held: number): number => {
     if (!layered) return Infinity;
     const { line, inset } = tiers.over(x, z, y);
     const edge = within(line);
-    return line - y <= L.plate ? edge - inset : Math.max(lerp(edge, within(y), L.own) - L.back, edge * 0.4);
+    return line - y <= L.plate ? edge - inset * held : Math.max(lerp(within(y), lerp(edge, within(y), L.own) - L.back, held), edge * 0.4);
   };
   if (layered) {
     const end = at(1);
@@ -454,6 +463,7 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     // A limb counts by its foot where that is the lower end: a limb that leaves the trunk under the tiers is left
     // whole as it was, so the crown under them is not moved.
     const whole = wholeAt(Math.min(ends, at(0)[1]));
+    const held = heldAt(Math.min(ends, at(0)[1]));
     if (whole > 0) {
       // How far over the nearest line the tip would end.
       const nearest = tiers.near(end[0], end[2], ends);
@@ -465,9 +475,9 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
         flat = lerp(1, L.flat, whole);
         level = L.level * whole;
         lined = true;
-        short = lerp(1, (within(ends - off * (1 - L.loose)) - nearest.inset) / far, whole);
+        short = lerp(1, (within(ends - off * (1 - L.loose)) - nearest.inset * held) / far, whole);
       } else {
-        short = lerp(1, Math.min(1, Math.max(0.3, (within(tiers.over(end[0], end[2], ends).line) - L.back) / far)), whole);
+        short = lerp(1, Math.min(1, Math.max(0.3, (within(tiers.over(end[0], end[2], ends).line) - L.back) / far)), whole * held);
       }
     }
   }
@@ -509,8 +519,9 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     if (layered) {
       const whole = wholeAt(Math.min(a[1], end[1]));
       if (whole > 0) {
+        const held = heldAt(Math.min(a[1], end[1]));
         let fit = 1;
-        for (let pass = 0; pass < 10 && exact.hypot(a[0] + dir[0] * len * fit, a[2] + dir[2] * len * fit) > faceAt(a[0] + dir[0] * len * fit, a[1] + dir[1] * len * fit, a[2] + dir[2] * len * fit); pass += 1) fit -= 0.1;
+        for (let pass = 0; pass < 10 && exact.hypot(a[0] + dir[0] * len * fit, a[2] + dir[2] * len * fit) > faceAt(a[0] + dir[0] * len * fit, a[1] + dir[1] * len * fit, a[2] + dir[2] * len * fit, held); pass += 1) fit -= 0.1;
         // The youngest shoot of a line's plate that ends near the line's rim grows on to it: a tier's edge is its tips.
         if (fit === 1 && left === 0) {
           for (let pass = 0; pass < 10 && fit + 0.1 <= L.reach + 1e-9; pass += 1) {
@@ -518,7 +529,7 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
             const [x, z] = [a[0] + dir[0] * len * (fit + 0.1), a[2] + dir[2] * len * (fit + 0.1)];
             const far = exact.hypot(x, z);
             const { line, inset } = tiers.over(x, z, y);
-            if (line - y > L.plate || far > within(line) - inset || far < L.near * within(line)) break;
+            if (line - y > L.plate || far > within(line) - inset * held || far < L.near * within(line)) break;
             fit += 0.1;
           }
         }
