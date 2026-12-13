@@ -9,6 +9,10 @@
 // The shared picture has no tree in it, so each ball is told the lit bulbs nearest to it and mirrors each as a
 // round point (the ball with a picture of its own sees the bulbs in that picture).
 //
+// A bulb reaches a ball from ONE place, so none is counted twice. The ball with its own picture reads that picture
+// and nothing else: its glass, its cap and its wire. Every other ball reads the list of bulbs for its glass, and its
+// cap, loop and hook read the strand's pool (src/world/lights/pool.ts), as the fir's wood and the strand's wire do.
+//
 // A film frame and a still take their pictures anew, all six faces, at their own time, so a frame draws the same
 // whatever was drawn before it. The live app takes one face a frame and shows a picture once it is whole. Every
 // draw of a picture counts in the frame it is made in.
@@ -20,6 +24,8 @@ import { pow } from '../../core/exact';
 import { sampleShare } from '../../core/samplePattern';
 // The look unit's word for the fir as far shoots in a picture (row 80): a ball's own picture is taken with it.
 import { takeWithFarFir } from '../tree/fraser';
+// The look unit's pool of the strand's bulbs (row 95): cap, loop and hook read it by its own names.
+import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape } from './ballShape';
 import { ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
@@ -141,6 +147,8 @@ export interface BallsAsk {
   /** Where the shared picture is taken, in the group's measure. */
   pictureAt: V3;
   space: RoomSpace;
+  /** The pool of the bulbs on the tree the balls hang on (poolOf of src/world/lights/pool.ts); left out, no bulb lights cap or wire. */
+  pool?: TreePool;
 }
 
 /** What the last frame drew and what the pictures cost, for the study tool. */
@@ -164,6 +172,8 @@ export interface BallStats {
   drawn: boolean;
   /** Bulbs the balls are told of, and the most one ball mirrors. */
   bulbs: [number, number];
+  /** Bulbs in the pool that cap and wire read, and how many of them one place reads at this level (four, two or none). */
+  pool: [number, number];
   /** Triangles of one ball with its hardware at each level. */
   perBall: [number, number, number];
   /** Draws of the balls themselves in the frame drawn last. */
@@ -340,6 +350,8 @@ uniform vec4 uSteel;
 uniform vec3 uSteelIs;
 uniform sampler2D tLights;
 uniform vec3 uLights;
+uniform vec3 uPoolMetal; // of a bulb's light: the share the sheet takes whatever way it faces, the share a wire takes, the share both take of the far light
+${BULB_POOL_GLSL}
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vField;
@@ -580,15 +592,32 @@ void main() {
     // or the wire glitters in single pixels.
     float face = pow(1.0 - (sheet ? facing : max(facing, uSteelIs.z)), 5.0);
     vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);
+    float keeps = 1.0;
     if (sheet) {
       float worn = smoothstep(0.35, 0.75, cloud(vField * uDull.z + vWhat.y));
-      light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * (1.0 - uDull.y * worn);
+      keeps = 1.0 - uDull.y * worn;
+      light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * keeps;
       face *= 1.0 - uDull.x;
     } else if (steel) {
       light = mix(light, room(vWorld, n, uLods - 1.0) * uSteelIs.y, uSteelIs.x);
       face *= 1.0 - uSteelIs.x;
     }
     col = light * mix(steel ? uSteel.rgb : uBrass, vec3(1.0), face);
+    // The strand's bulbs light the brass and the wire near them, read from the pool. The ball with its own picture
+    // reads none of it: its picture holds the bulbs, and a bulb reaches a ball from one place only.
+    if (uOwn < 0.5) {
+      vec3 at = (uToTree * vec4(vWorld, 1.0)).xyz;
+      vec3 lit = bulbFarAt(at) * uPoolMetal.z;
+      if (uBulbPool.w > 0.5) {
+        vec4 bulbTo[4];
+        vec3 bulbLight[4];
+        int bulbs = bulbsAt(at, bulbTo, bulbLight);
+        vec3 nt = normalize(mat3(uToTree) * n);
+        // A wire is thinner than a few pixels: it takes a bulb's light whatever way it faces, as the strand's own wire does.
+        for (int i = 0; i < bulbs; i += 1) lit += bulbLight[i] * (sheet ? uPoolMetal.x + (1.0 - uPoolMetal.x) * max(dot(nt, bulbTo[i].xyz), 0.0) : uPoolMetal.y);
+      }
+      col += lit * (steel ? uSteel.rgb : uBrass) * keeps;
+    }
     if (sheet && vWhat.x > 1.125 && up < 0.6) {
       // The side of a plain cup: one scuffed patch, a faint haze under a knot of dark hairlines, and fine scratches
       // beside, some bright and some dark. A line thinner than a pixel is drawn a pixel wide and as much fainter,
@@ -741,6 +770,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
 
   let space = ask.space;
   let level = 1;
+  // The pool of the tree's bulbs; with none handed in, one with no bulb in it, which lights nothing and is let go here.
+  const ownPool = ask.pool ? null : emptyPool();
+  const pool = ask.pool ?? ownPool!;
   const M = S.mirror;
   const brass = S.brass;
   const steel = S.steel;
@@ -774,6 +806,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uScuffIs: { value: new THREE.Vector4(brass.cup.hairs.up, brass.cup.hairs.across, brass.cup.hairs.haze, brass.cup.hairs.lean) },
     uSteel: { value: new THREE.Vector4(steel.colour[0], steel.colour[1], steel.colour[2], steel.rough) },
     uSteelIs: { value: new THREE.Vector3(steel.soft, steel.softKeeps, steel.edge) },
+    uPoolMetal: { value: new THREE.Vector3(S.pool.sheet, S.pool.wire, S.pool.far) },
+    ...pool.uniforms,
   };
   const pictureUniforms = (own: boolean): Record<string, THREE.IUniform> => ({
     tRoom: { value: (own ? kept.own : kept.shared).front.texture },
@@ -839,7 +873,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stats: BallStats = {
     levels: [0, 0, 0], out: 0, own: -1, taken: [0, 0],
     shared: { draws: 0, triangles: 0, mostFace: 0 }, ownPicture: { draws: 0, triangles: 0, mostFace: 0 },
-    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], perBall, draws: 0, ownFaces: kept.own.size, pictured: false,
+    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], pool: [0, 0], perBall, draws: 0, ownFaces: kept.own.size, pictured: false,
   };
 
   const drawerGeometry = new THREE.BufferGeometry();
@@ -1026,6 +1060,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       return;
     }
     if (sent !== renderer) send(renderer);
+    // Cap and wire read the strand's bulbs as they are this frame.
+    pool.sync();
+    stats.pool[0] = pool.bulbs;
+    stats.pool[1] = pool.reads;
 
     // Each ball's level, by its width in pixels; the widest takes its own picture once it is wide enough.
     const to = renderer.getRenderTarget();
@@ -1202,6 +1240,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       }
       ballTex.dispose();
       lightTex.dispose();
+      ownPool?.dispose();
       drawerGeometry.dispose();
       drawerMaterial.dispose();
     },

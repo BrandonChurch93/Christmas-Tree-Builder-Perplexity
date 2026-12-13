@@ -132,6 +132,15 @@ export const ornamentSettings = {
    */
   lights: { most: 8, reach: 0.5, fade: 0.6, gain: 1, least: 1.2 },
   /**
+   * What cap, loop and hook take of the strand's bulbs near them, read from the look unit's pool
+   * (src/world/lights/pool.ts) on every ball but the one with its own picture, which holds the bulbs in that
+   * picture. sheet: the share of a bulb's light the pressed sheet takes whatever way it faces; the rest it takes by
+   * how squarely it faces the bulb. wire: the share a wire takes, whatever way it faces (it is thinner than a few
+   * pixels, as the strand's own wire). far: the share both take of the far light, which comes from no one way.
+   * The metal's own colour is laid over all of it.
+   */
+  pool: { sheet: 0.3, wire: 0.5, far: 0.3 },
+  /**
    * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. colour: what it
    * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,
    * 1 chalk). soft: the share of the sheet's light that is the room's soft light and not a mirrored line. patina:

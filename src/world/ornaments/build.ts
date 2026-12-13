@@ -4,6 +4,7 @@
 // every other ornament keeps its stand-in. With the switch off this is the stand-in itself.
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
+import { poolOf } from '../lights/pool';
 import { drawnTwigs } from '../tree/fraser';
 import { hangPoint, reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
 import { buildRealBalls, type BallStats, type Crown, type PlacedBall } from './balls';
@@ -105,7 +106,7 @@ export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[
   if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setSpace() {}, stale() {}, stats: null });
   const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
   const standIn = buildStandInOrnaments(tree, hung.filter((o) => !isReal(o)));
-  const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space });
+  const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space, pool: poolOf(tree) });
   const group = new THREE.Group();
   group.name = 'ornaments';
   group.userData = { part: 'ornaments' };

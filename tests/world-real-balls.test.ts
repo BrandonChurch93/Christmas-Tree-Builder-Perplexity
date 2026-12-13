@@ -6,6 +6,7 @@ import config from '../config/showcase.json';
 import { setLook } from '../src/core/lookSettings';
 import { bulbAt } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
+import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import { ageSeedOf, ballFragment, bulbsFor, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
 import { isReal, placeBall } from '../src/world/ornaments/build';
@@ -96,12 +97,15 @@ describe('the real glass balls', () => {
     // Two balls of one design do not wear the same marks.
     const seeds = new Set(a.balls.map((ball) => ageSeedOf(ball)));
     expect(seeds.size).toBe(a.balls.length);
-    // The glass's drawing is handed these and nothing else from outside: no time is among them.
+    // The glass's drawing is handed these and nothing else from outside: no time is among them. The strand's pool
+    // (row 95) brings its own, by its own names, which cap and wire read: they are the look unit's and are told apart.
     const text = ballFragment();
-    const uniforms = [...text.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
-    expect(uniforms).toEqual([
+    const named = (glsl: string): string[] => [...glsl.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
+    const pool = named(BULB_POOL_GLSL);
+    expect(pool.length).toBeGreaterThan(0);
+    expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
