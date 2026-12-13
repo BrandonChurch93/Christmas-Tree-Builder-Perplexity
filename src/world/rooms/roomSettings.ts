@@ -826,7 +826,20 @@ export const roomSettings = {
      * 2.60 (too even, no bright drifts); 26.9 flakes, 18 pixels, 79 over 40 pixels, 7.66 per cent. Now, with
      * fewer and brighter drifts and the two larger sizes of flake a fifth smaller: 0.0372, 0.0705, 0.1109 and
      * 3.58; 25.8 flakes, 17 pixels, 62 over 40 pixels, 6.47 per cent. Not reached: the middle stands 7 per cent
-     * over, and where the bright and the dark lie pane by pane is ours, not the approved's. */
+     * over, and where the bright and the dark lie pane by pane is ours, not the approved's.
+     * haze.streaks: the haze's finer unevenness, long along the snow's fall: how many streaks lie across the view
+     * and up it, and how deep they are as a share of the haze, up and down alike.
+     * fineSnow: the fine snow far behind the three sizes, a kind of its own told the same four ways (cells in a
+     * metre, the share of them filled, a flake's radius as a share of its cell, its light): many, small and faint.
+     * It is not one of the three sizes and is not counted with them. 1114 lie in a square metre.
+     * MEASURED on the glass alone, the hero lens, the approved, ours before and ours now: the grain of the night
+     * off the flakes (the spread of the light over its local middle) 0.233, 0.072, 0.134; fine faint flakes in
+     * 10,000 pixels 30.9, 5.1, 19.0; a flake's length over its breadth 1.36, 1.19, 1.27 (flakeForm.long came from
+     * 1.35 to 1.7); the night's middle 0.0651, 0.0706, 0.0671 (the haze's colour came down by 0.92). The darkest
+     * tenth 0.0374, 0.0374, 0.0384 and the brightest tenth 0.1073, 0.1109, 0.1020 moved off. In cells of 64 a
+     * metre at a radius of 0.2 the fine snow stood in rows: a flake had 0.36 of its cell to stray in. Here it
+     * has 0.55. NOT reached: the grain and the fine flakes stand at about three fifths of the approved's, and the
+     * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line. */
     outside: {
       skyHigh: [0.0084, 0.042, 0.11] as Rgb,
       skyLow: [0.0126, 0.058, 0.147] as Rgb,
@@ -837,9 +850,10 @@ export const roomSettings = {
         snow: 0.5,
       },
       groundLay: { left: 0.18, right: 0.45, soft: 0.025 },
-      haze: { colour: [0.047, 0.193, 0.42] as Rgb, high: 0.41, low: 0.17, uneven: 0.85, drifts: [13, 9] as [number, number], edge: 0.3, middle: 0.6 },
+      haze: { colour: [0.0432, 0.1776, 0.3864] as Rgb, high: 0.41, low: 0.17, uneven: 0.85, drifts: [13, 9] as [number, number], edge: 0.3, middle: 0.6, streaks: [60, 9, 0.5] as [number, number, number] },
       flakes: [[8, 0.3, 0.08, 0.7], [15, 0.45, 0.08, 0.85], [28, 0.8, 0.088, 1]] as [number, number, number, number][],
-      flakeForm: { unlike: 1, long: 1.35, streaks: 0.05, streak: 2.6 },
+      fineSnow: [45, 0.55, 0.14, 0.15] as [number, number, number, number],
+      flakeForm: { unlike: 1, long: 1.7, streaks: 0.05, streak: 2.6 },
       flake: 0.9,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,

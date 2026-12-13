@@ -907,6 +907,9 @@ uniform vec3 uFirs[4];
 // as soft as the noise itself, less stands a drift off from the dark beside it).
 // uBoughs: how much of the snow on the trees' boughs shows in their dark.
 uniform vec3 uGroundLay, uHazeGrain;
+// uHazeStreaks: the haze's finer unevenness, long along the snow's fall: how many streaks lie across the sheet
+// and up it, and how deep they are (a share of the haze, up and down alike, so the haze's mean does not move).
+uniform vec3 uHazeStreaks;
 // uHazeMiddle: the noise's level a drift's edge lies round (0.5 is the noise's own middle, as much drift as dark;
 // over it the drifts are fewer and the dark between them broader).
 uniform float uWindow, uBoughs, uHazeMiddle;
@@ -932,7 +935,8 @@ void main() {
   // by the share the settings give high in the view and low in it (uHazeLay: more of it high now), in slow uneven
   // drifts that are the fewer part of the view (uHazeMiddle).
   float drift = smoothstep(uHazeMiddle - uHazeGrain.z, uHazeMiddle + uHazeGrain.z, fbm(vUv * uHazeGrain.xy + 9.0));
-  float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0));
+  float streaks = fbm(vUv * uHazeStreaks.xy + 4.0);
+  float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0) + uHazeStreaks.z * (2.0 * streaks - 1.0));
   c = mix(c, uHaze, clamp(haze, 0.0, 1.0));
   gl_FragColor = vec4(c * uWindow, 1.0);
 }
@@ -946,6 +950,8 @@ uniform float uTime, uFlake, uFall, uWindow;
 // Flakes of three sizes, the near ones large and few, the far ones small and many. For each size: how many cells
 // lie in a metre, the share of the cells that hold a flake, a flake's radius as a share of its cell, its light.
 uniform vec4 uFlakes[3];
+// uFineSnow: the fine snow far behind the flakes, a fourth kind told the same four ways: many, small and faint.
+uniform vec4 uFineSnow;
 // uFlakeForm: how unlike the flakes of one size are (0: all alike), how long a flake may be against its breadth,
 // the share of the flakes that fall as short streaks, and how long a streak is against its breadth.
 uniform vec4 uFlakeForm;
@@ -973,7 +979,7 @@ float flakes(vec2 at, vec4 kind, float speed, float seed) {
 }
 void main() {
   vec2 at = vUv * uSize;
-  float f = flakes(at, uFlakes[0], uFall, 1.0) + flakes(at, uFlakes[1], uFall * 0.7, 5.0) + flakes(at, uFlakes[2], uFall * 0.5, 9.0);
+  float f = flakes(at, uFlakes[0], uFall, 1.0) + flakes(at, uFlakes[1], uFall * 0.7, 5.0) + flakes(at, uFlakes[2], uFall * 0.5, 9.0) + flakes(at, uFineSnow, uFall * 0.35, 13.0);
   gl_FragColor = vec4(vec3(0.62, 0.76, 1.0) * f * uFlake * uWindow, 1.0);
 }
 `;
@@ -2511,6 +2517,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         uHaze: { value: v3(set.outside.haze.colour) }, uHazeLay: { value: new THREE.Vector3(set.outside.haze.high, set.outside.haze.low, set.outside.haze.uneven) },
         uFirs: { value: set.outside.trees.firs.map((k) => new THREE.Vector3(...k)) }, uGroundLay: { value: new THREE.Vector3(set.outside.groundLay.left, set.outside.groundLay.right, set.outside.groundLay.soft) },
         uHazeGrain: { value: new THREE.Vector3(set.outside.haze.drifts[0], set.outside.haze.drifts[1], set.outside.haze.edge) }, uBoughs: { value: set.outside.trees.snow }, uHazeMiddle: { value: set.outside.haze.middle },
+        uHazeStreaks: { value: new THREE.Vector3(set.outside.haze.streaks[0], set.outside.haze.streaks[1], set.outside.haze.streaks[2]) },
       },
     });
     materials.push(outside);
@@ -2626,7 +2633,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
-        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFlakes: { value: set.outside.flakes.map((k) => new THREE.Vector4(...k)) }, uFlakeForm: { value: new THREE.Vector4(set.outside.flakeForm.unlike, set.outside.flakeForm.long, set.outside.flakeForm.streaks, set.outside.flakeForm.streak) }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
+        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFlakes: { value: set.outside.flakes.map((k) => new THREE.Vector4(...k)) }, uFineSnow: { value: new THREE.Vector4(...set.outside.fineSnow) }, uFlakeForm: { value: new THREE.Vector4(set.outside.flakeForm.unlike, set.outside.flakeForm.long, set.outside.flakeForm.streaks, set.outside.flakeForm.streak) }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,

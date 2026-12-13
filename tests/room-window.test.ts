@@ -113,6 +113,57 @@ describe('the night outside the window', () => {
     }
   });
 
+  it('lays the fine snow as a kind of its own behind the three sizes: many, small and faint, each with room to stray in its cell', () => {
+    const [cells, share, radius, light] = set.fineSnow;
+    // It is no size of flake: the three sizes stand as they stood, counted by themselves in the test above.
+    expect(set.flakes.length).toBe(3);
+    // Its count in a square metre: 1114 laid in the drawing kept, held under 1200.
+    expect(cells * cells * share).toBeLessThan(1200);
+    expect(cells * cells * share).toBeGreaterThan(0);
+    // Finer than the finest size: more cells in a metre and a smaller flake in metres.
+    expect(cells).toBeGreaterThan(Math.max(...set.flakes.map((k) => k[0]!)));
+    expect(radius / cells).toBeLessThan(Math.min(...set.flakes.map((k) => k[2]! / k[0]!)));
+    // Its light stands under the least light of the three sizes, so it cannot grow into a fourth size of flake.
+    expect(light).toBeGreaterThan(0);
+    expect(light).toBeLessThan(Math.min(...set.flakes.map((k) => k[3]!)));
+    // The cure of the rows: the room a fine flake has to stray in its cell. The surface's rule places a flake
+    // within 2 * (0.5 - 1.4 * its size * its length) of the cell, each way. For the flake of the middle size
+    // (0.45 + 1.6 * 0.25 of the radius) and the middle length that is 0.55 of the cell here, and is held at half
+    // the cell or more. At a radius of 0.2 in cells of 64 a metre it was 0.36, and the fine snow stood in rows.
+    const f = set.flakeForm;
+    const middle = radius * (0.45 + 1.6 * 0.25);
+    const stray = 2 * (0.5 - 1.4 * middle * (1 + (f.long - 1) / 2));
+    expect(stray).toBeGreaterThanOrEqual(0.5);
+    // And the longest of the fine flakes ends inside its cell, as the three sizes' do.
+    for (const long of [f.long, f.streak]) expect(1.4 * Math.min(radius * 2.05, 0.34 / long) * long).toBeLessThanOrEqual(0.5);
+    const room = buildLivingRoom(roomPlan('living'));
+    const flakes = withUniform(room, 'uFlakeForm');
+    expect((flakes.uniforms.uFineSnow!.value as THREE.Vector4).toArray()).toEqual(set.fineSnow);
+    // It is laid by the three sizes' own rule on their own sheet, slower than the slowest of them, by the same clock.
+    expect(flakes.fragmentShader).toContain('flakes(at, uFineSnow, uFall * 0.35, 13.0)');
+    expect(flakes.fragmentShader).toContain('vec2 d = f - (h22(c + seed) - 0.5) * 2.0 * max(0.5 - 1.4 * size * longer, 0.0);');
+    room.dispose();
+  });
+
+  it('breaks the haze into fine streaks along the fall, as a share of the haze that leaves its mean where it was', () => {
+    const [across, up, deep] = set.haze.streaks;
+    // Long along the fall: many across the view, few up it.
+    expect(across).toBeGreaterThan(3 * up);
+    expect(up).toBeGreaterThan(0);
+    // No deeper than the drifts, and with the drifts the haze still never takes all of the night.
+    expect(deep).toBeGreaterThan(0);
+    expect(deep).toBeLessThanOrEqual(set.haze.uneven);
+    expect(Math.max(set.haze.high, set.haze.low) * (1 + set.haze.uneven + deep)).toBeLessThanOrEqual(1);
+    const room = buildLivingRoom(roomPlan('living'));
+    const night = withUniform(room, 'uFirs');
+    expect((night.uniforms.uHazeStreaks!.value as THREE.Vector3).toArray()).toEqual(set.haze.streaks);
+    // Up and down alike round the haze's own level, and where a drift's dark and a streak's dark meet the haze
+    // ends at none: the rule holds it there.
+    expect(night.fragmentShader).toContain('uHazeStreaks.z * (2.0 * streaks - 1.0)');
+    expect(night.fragmentShader).toContain('c = mix(c, uHaze, clamp(haze, 0.0, 1.0));');
+    room.dispose();
+  });
+
   it('is a still night: its sheet takes no clock, and draws no more than it did', () => {
     const room = buildLivingRoom(roomPlan('living'));
     const night = withUniform(room, 'uFirs');
