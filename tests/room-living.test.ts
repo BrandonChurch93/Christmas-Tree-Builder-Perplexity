@@ -501,7 +501,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // of the stone is not used in the firebox.
     expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.45, wide: 0.6, relief: 0 });
     expect(livingText).not.toContain('uMortar * 1.6');
-    expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);');
+    expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * tone * grain, face);');
     // The fire's light on the brick falls off faster than in the room, and the back's nearest brick keeps what it
     // had: the firebox is 0.4 m deep and the fire's light stands 0.08 m behind the stone's face, 0.32 m away.
     expect(roomSettings.living.layers.fire.brickSoft).toBe(0.06);
@@ -513,6 +513,21 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(u.uBrickSize.value.toArray()).toEqual([...size]);
     expect(livingText).toContain('vec2 b = uv / uBrickSize;');
     expect(livingText).not.toContain('vec2(0.21, 0.07)');
+    // A brick's face is settings too: its own tone, the burnt bricks, the grain, the pits and the joints' wander.
+    // No number of the face is written in the rule.
+    const faceOf = roomSettings.living.surfaces.brickFace;
+    expect(u.uBrickFace.value.toArray()).toEqual([faceOf.tones[0], faceOf.tones[1], faceOf.burnt[0], faceOf.burnt[1]]);
+    expect(u.uBrickGrain.value.toArray()).toEqual([faceOf.grain[0], faceOf.grain[1], faceOf.grain[2], faceOf.pits[0]]);
+    expect(u.uBrickLay.value.toArray()).toEqual([faceOf.wander[0], faceOf.wander[1], faceOf.pits[1]]);
+    expect(livingText).toContain('float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));');
+    expect(livingText).toContain('float grain = (uBrickGrain.x + uBrickGrain.y * fbm(uv * uBrickGrain.z)) * (1.0 - uBrickGrain.w * smoothstep(0.5, 0.8, vnoise(uv * uBrickLay.z)));');
+    expect(livingText).toContain('uv += uBrickLay.x * (vec2(fbm(uv * uBrickLay.y), fbm(uv * uBrickLay.y + 5.2)) - 0.5);');
+    expect(livingText).not.toContain('0.8 + 0.5 * fbm(uv * 14.0)');
+    expect(livingText).not.toContain('0.7 + 0.6 * h21(floor(b))');
+    // A burnt brick is darker than its fellows and never brighter, and the bricks keep a spread of tones.
+    expect(faceOf.burnt[1]).toBeLessThanOrEqual(1);
+    expect(faceOf.burnt[0]).toBeLessThan(0.5);
+    expect(faceOf.tones[1]).toBeGreaterThan(0.3);
     const mouth = roomPlan('living').boxes.find((b) => b.name === 'firebox')!.size[1];
     expect(mouth / size[1]).toBeGreaterThan(11.4);
     expect(mouth / size[1]).toBeLessThan(11.9);

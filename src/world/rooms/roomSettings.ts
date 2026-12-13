@@ -650,6 +650,19 @@ export const roomSettings = {
        * stand between the slab and the firebox's head. At 0.0665 ours has 11.58. The length is not measured (a
        * cheek's bricks are seen aslant) and stays. */
       brickSize: [0.21, 0.0665] as [number, number],
+      /** A firebrick's face. tones: a brick's own tone, the least and how much more at the most. burnt: the share
+       * of the bricks that came from the kiln burnt, and the tone such a brick keeps. grain: the face's cloudy
+       * grain, the least, how much more, and so many to the metre. pits: how deep the face's fine pits are and so
+       * many to the metre. wander: how far a joint wanders off the rule, metres, in drifts so many to the metre.
+       * These stood written in the rule (0.7 and 0.6, grain 0.8 and 0.5 at 14, no burnt brick, no pit, no
+       * wander). */
+      brickFace: {
+        tones: [0.7, 0.6] as [number, number],
+        burnt: [0, 1] as [number, number],
+        grain: [0.8, 0.5, 14] as [number, number, number],
+        pits: [0, 150] as [number, number],
+        wander: [0, 7] as [number, number],
+      },
       /** The firebrick's joints: their tone as a share of the brick's own, how wide of the joint's first width
        * (1 is 10 to 20 mm), and how much its edge stands out of the brick's face in the light. The joint is the
        * brick's own colour set darker, not the stone's dark mortar (that read as a hard grid here). It stood at

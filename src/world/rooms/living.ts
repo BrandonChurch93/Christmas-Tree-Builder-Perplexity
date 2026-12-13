@@ -107,6 +107,12 @@ uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
 uniform vec2 uPaintShine;
 // uBrickSize: a firebrick's length and the height of a course, joint and all, in metres.
 uniform vec2 uBrickSize;
+// uBrickFace: a brick's own tone (the least, and how much more at the most), the share of the bricks that came
+// from the kiln burnt, and the tone such a brick keeps. uBrickGrain: the face's cloudy grain (the least, how much
+// more, so many to the metre) and how deep its pits are. uBrickLay: how far a joint wanders off the rule
+// (metres), in drifts so many to the metre, and the pits so many to the metre.
+uniform vec4 uBrickFace, uBrickGrain;
+uniform vec3 uBrickLay;
 // The pale line at a pane's edge, in the night's own light.
 uniform vec3 uPaneEdge;
 uniform vec3 uDrapeAlong, uDrapeFree;
@@ -311,6 +317,8 @@ void main() {
     // A splayed cheek's courses are measured along the cheek itself, so its bricks are as long as the back's.
     cheek = (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) ? 1.0 : 0.0;
     if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);
+    // The bricks are laid by hand: a joint wanders a little off the rule.
+    uv += uBrickLay.x * (vec2(fbm(uv * uBrickLay.y), fbm(uv * uBrickLay.y + 5.2)) - 0.5);
     vec2 b = uv / uBrickSize;
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
@@ -318,8 +326,10 @@ void main() {
     // little back, thin, and its edge hardly catches the light (uBrickLook: the tone's share, how wide of the
     // joint's first width, the edge's relief).
     float face = 1.0 - max(smoothstep(1.0 - 0.1 * uBrickLook.y, 1.0 - 0.03 * uBrickLook.y, f.x), smoothstep(1.0 - 0.2 * uBrickLook.y, 1.0 - 0.08 * uBrickLook.y, f.y));
-    float grain = 0.8 + 0.5 * fbm(uv * 14.0);
-    albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);
+    // The face is cloudy and pitted, each brick has a tone of its own, and a share of them are burnt darker.
+    float grain = (uBrickGrain.x + uBrickGrain.y * fbm(uv * uBrickGrain.z)) * (1.0 - uBrickGrain.w * smoothstep(0.5, 0.8, vnoise(uv * uBrickLay.z)));
+    float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));
+    albedo = mix(uBase * uBrickLook.x * grain, uBase * tone * grain, face);
     height = face; bump = uBrickLook.z;
     // Soot blackens the firebox toward its head: the back and the head wholly, a cheek by a share (uCheek.x),
     // since a cheek faces the fire and burns clean.
@@ -1566,6 +1576,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
     uBrickSize: { value: new THREE.Vector2(set.surfaces.brickSize[0], set.surfaces.brickSize[1]) },
+    uBrickFace: { value: new THREE.Vector4(set.surfaces.brickFace.tones[0], set.surfaces.brickFace.tones[1], set.surfaces.brickFace.burnt[0], set.surfaces.brickFace.burnt[1]) },
+    uBrickGrain: { value: new THREE.Vector4(set.surfaces.brickFace.grain[0], set.surfaces.brickFace.grain[1], set.surfaces.brickFace.grain[2], set.surfaces.brickFace.pits[0]) },
+    uBrickLay: { value: new THREE.Vector3(set.surfaces.brickFace.wander[0], set.surfaces.brickFace.wander[1], set.surfaces.brickFace.pits[1]) },
     // The back's nearest brick stands the firebox's depth less the fire's own setback from the fire: there the
     // faster falling light is held at what the room's rule gave.
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
