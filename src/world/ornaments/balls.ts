@@ -51,6 +51,8 @@ export interface PlacedBall {
   ribbed?: boolean;
   /** True for a ball that wears the diamonds of ornamentSettings.quilt. Left out: smooth. */
   quilted?: boolean;
+  /** True for a drop (ornamentSettings.drop): `radius` is then half its height, from its foot to its top under the cap. Left out: a ball. */
+  drop?: boolean;
   seed: number;
 }
 
@@ -102,9 +104,59 @@ export function isQuilted(design: string | null | undefined): boolean {
   return typeof design === 'string' && ornamentSettings.quilt.designs.includes(design);
 }
 
-/** The number the drawing reads for a ball's shape: its ribs' count, minus its diamonds' count, 0 for a smooth ball. */
-export function shapeCode(ball: Pick<PlacedBall, 'ribbed' | 'quilted'>): number {
-  return ball.ribbed ? ornamentSettings.ribs.count : ball.quilted ? -ornamentSettings.quilt.count : 0;
+/**
+ * A drop's outline at a height of the ball it is made of (y: 1 the top, 0 the widest place, -1 the foot), in plain
+ * numbers: the sums of the drawing's own dropOutline (DROP_GLSL below), which tests/world-drop.test.ts holds
+ * against that text. wide: half its greatest width; mid: how far over its middle its widest place lies (under it:
+ * negative); turn: the share of the shoulder over which the glass turns in; top: its half width at its top. All
+ * in half heights of the drop. out, high: where the glass is, from the drop's own upright and over its middle;
+ * faceOut, faceUp: the way it faces there.
+ */
+export function dropOutline(y: number, wide: number, mid: number, turn: number, top: number): { out: number; high: number; faceOut: number; faceUp: number } {
+  if (y <= 0) {
+    const deep = 1 + mid;
+    const waist = Math.sqrt(Math.max(1 - y * y, 0));
+    const [a, b] = [waist / wide, y / deep];
+    const len = Math.sqrt(a * a + b * b);
+    return { out: wide * waist, high: mid + deep * y, faceOut: a / len, faceUp: b / len };
+  }
+  const tall = 1 - mid;
+  const x = Math.min(y / turn, 1);
+  const run = -1 / (1 - 0.5 * turn);
+  const fallen = y < turn ? turn * x * x * x * (1 - 0.5 * x) : 0.5 * turn + (y - turn);
+  const slope = run * x * x * (3 - 2 * x);
+  const reach = wide - top;
+  const b = (-reach * slope) / tall;
+  const len = Math.sqrt(1 + b * b);
+  return { out: top + reach * (1 + run * fallen), high: mid + tall * y, faceOut: 1 / len, faceUp: b / len };
+}
+
+/** True for a design whose glass is the drop. */
+export function isDrop(design: string | null | undefined): boolean {
+  return typeof design === 'string' && ornamentSettings.drop.designs.includes(design);
+}
+
+/**
+ * Half the height of an ornament's glass, from its foot to its top under the cap, for a size this wide: a ball's
+ * radius, half a drop's height. What a PlacedBall's `radius` holds.
+ */
+export function glassHalf(design: string | null | undefined, width: number): number {
+  return isDrop(design) ? (width * ornamentSettings.drop.tall) / 2 : width / 2;
+}
+
+/** What the drawing reads of the drop's outline (dropOutline): half its greatest width and where its widest place
+ * lies over its middle, in half heights; the share of its shoulder over which it turns; its top's half width, in cap radii. */
+export function dropIs(): [number, number, number, number] {
+  const D = ornamentSettings.drop;
+  return [D.wide / D.tall, 1 - 2 * D.waist, D.turn, D.neck];
+}
+
+/** The number the drawing reads for a drop's shape: over every count of ribs. */
+export const SHAPE_DROP = 1000;
+
+/** The number the drawing reads for a ball's shape: its ribs' count, minus its diamonds' count, 0 for a smooth ball, SHAPE_DROP for a drop. */
+export function shapeCode(ball: Pick<PlacedBall, 'ribbed' | 'quilted' | 'drop'>): number {
+  return ball.drop ? SHAPE_DROP : ball.ribbed ? ornamentSettings.ribs.count : ball.quilted ? -ornamentSettings.quilt.count : 0;
 }
 
 /** The finishes the glass is drawn in, in the order of the number the drawing reads for each (0 the mirror). */
@@ -226,6 +278,11 @@ export function bulbsFor(centre: V3, radius: number, all: readonly ToldBulb[]): 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
   return frag(ornamentSettings.lights.most);
+}
+
+/** Where the glass's corners are put, as text: what the tests hold the shapes' sums against. */
+export function ballVertex(): string {
+  return VERT_BALL;
 }
 
 /** The level a ball is drawn at when its width takes this many pixels: 0 the nearest. */
@@ -397,6 +454,32 @@ vec3 quiltFace(vec3 unit, float count, vec3 is) {
 }
 `;
 
+/**
+ * A drop's outline at a height of the ball it is made of (y: 1 the top, 0 the widest place, -1 the foot). is: half
+ * its greatest width, how far over its middle its widest place lies (under it: negative), the share of the
+ * shoulder over which the glass turns in, and its half width at its top; all in half heights of the drop. Gives
+ * how far out the glass is and how high over the drop's middle, and the way it faces there, out and up.
+ */
+const DROP_GLSL = /* glsl */ `
+vec4 dropOutline(float y, vec4 is) {
+  if (y <= 0.0) {
+    // The foot: the ball's own lower half, as wide as the drop and as deep as the drop is under its widest place.
+    float deep = 1.0 + is.y;
+    float waist = sqrt(max(1.0 - y * y, 0.0));
+    return vec4(is.x * waist, is.y + deep * y, normalize(vec2(waist / is.x, y / deep)));
+  }
+  // The shoulder and the neck: upright at the widest place, turning in over the first share of the height (the
+  // slope grows as a smooth step does), then straight to the top.
+  float tall = 1.0 - is.y;
+  float x = min(y / is.z, 1.0);
+  float run = -1.0 / (1.0 - 0.5 * is.z);
+  float fallen = y < is.z ? is.z * x * x * x * (1.0 - 0.5 * x) : 0.5 * is.z + (y - is.z);
+  float slope = run * x * x * (3.0 - 2.0 * x);
+  float reach = is.x - is.w;
+  return vec4(is.w + reach * (1.0 + run * fallen), is.y + tall * y, normalize(vec2(1.0, -reach * slope / tall)));
+}
+`;
+
 const VERT_HEAD = /* glsl */ `
 uniform sampler2D tBalls;
 uniform sampler2D tList;
@@ -423,8 +506,10 @@ uniform vec4 uRibs; // how deep a crease lies, the share of a lobe that is a pla
 uniform float uRibsIn; // 1 where this level's corners are enough to draw the lobes in, else 0
 uniform vec3 uQuilt; // how deep a furrow lies, and the two heights between which the quilting runs out
 uniform float uQuiltIn; // 1 where this level's corners are enough to draw the diamonds in, else 0
+uniform vec4 uDrop; // a drop's outline: half its greatest width and where its widest place lies over its middle, in half heights; the share of its shoulder over which it turns; its top's half width, in cap radii
 ${RIBS_GLSL}
 ${QUILT_GLSL}
+${DROP_GLSL}
 void main() {
   int id = ballId();
   vec4 a = texelFetch(tBalls, ivec2(0, id), 0);
@@ -435,23 +520,36 @@ void main() {
   vec3 cp = mix(capPos, capPlain, plain);
   vec3 n = mix(normal, normalPlain, plain);
   // A ribbed ball's glass is drawn in by its lobes, a quilted one's by its diamonds: crests and points stay on the round.
+  bool drop = shape > ${SHAPE_DROP - 0.5};
   float drawnIn = 1.0;
-  if (mat < 0.5 && shape > 0.5) drawnIn = 1.0 - uRibsIn * ribLobe(position, shape, uRibs.xy).x;
+  if (mat < 0.5 && shape > 0.5 && !drop) drawnIn = 1.0 - uRibsIn * ribLobe(position, shape, uRibs.xy).x;
   if (mat < 0.5 && shape < -0.5) drawnIn = 1.0 - uQuiltIn * quiltFace(position, -shape, uQuilt).x;
-  vec3 p = position * (a.w * drawnIn) + cp * c.x;
+  // Where the corner is on the glass, in radii of the ball from its middle: its own place on a ball.
+  vec3 q = position;
+  // A drop is the ball's own corners, each ring moved to the drop's outline; the ball's radius is half the drop's
+  // height. The neck's corners stand in the cap and keep their place.
+  if (mat < 0.5 && drop && dot(capPos, capPos) < 1e-12) {
+    vec4 o = dropOutline(position.y, vec4(uDrop.xyz, uDrop.w * c.x / a.w));
+    float waist = sqrt(max(1.0 - position.y * position.y, 0.0));
+    vec2 round = waist > 1e-6 ? position.xz / waist : vec2(0.0);
+    q = vec3(round.x * o.x, o.y, round.y * o.x);
+    n = normalize(vec3(round.x * o.z, o.w, round.y * o.z));
+  }
+  vec3 p = q * (a.w * drawnIn) + cp * c.x;
   // The ball is turned about its own upright so that its loop stands across its hook.
   vec3 local = a.xyz + vec3(c.y * p.x - c.z * p.z, p.y, c.z * p.x + c.y * p.z);
   vec3 turned = vec3(c.y * n.x - c.z * n.z, n.y, c.z * n.x + c.y * n.z);
   vec4 world = modelMatrix * vec4(local, 1.0);
   vWorld = world.xyz;
   vNormal = mat3(modelMatrix) * turned;
-  vField = mat < 0.5 ? position + cp * (c.x / a.w) : cp;
+  vField = mat < 0.5 ? q + cp * (c.x / a.w) : cp;
   vLacquer = b.rgb;
   // The sheet of a plain cup is told apart from the crown's (1.25 for 1): it alone wears M1's scratches and scuff.
   vWhat = vec3(mat > 0.5 && mat < 1.5 ? mat + 0.25 * plain : mat, c.w, b.w);
   vLocal = local;
   vId = float(id);
-  vShape = vec4(normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0)), shape);
+  // A drop wears neither ribs nor diamonds: the glass's own drawing reads it as smooth.
+  vShape = vec4(normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0)), drop ? 0.0 : shape);
   gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -1156,6 +1254,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uSatinIs: { value: new THREE.Vector3(S.satin.wide, S.satin.copy, 0) },
     uRibs: { value: new THREE.Vector4(S.ribs.deep, S.ribs.crease, S.ribs.fine[0], S.ribs.fine[1]) },
     uQuilt: { value: new THREE.Vector3(S.quilt.deep, S.quilt.ends[0], S.quilt.ends[1]) },
+    uDrop: { value: new THREE.Vector4(...dropIs()) },
     uQuiltFine: { value: new THREE.Vector2(S.quilt.fine[0], S.quilt.fine[1]) },
     uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
     uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },

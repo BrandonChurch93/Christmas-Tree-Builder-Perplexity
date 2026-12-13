@@ -459,6 +459,7 @@ describe("S06's first ball", () => {
       let unseated = 0;
       let short = 0;
       let seen = 0;
+      let drops = 0;
       for (const o of design.ornaments) {
         const ask = { at: o.at, family: familyOf(o.design, cat), design: o.design, size: o.size, finish: o.finish, colour: '#000000' };
         if (!isReal(ask)) continue;
@@ -470,8 +471,13 @@ describe("S06's first ball", () => {
         expect(ball.centre[1] + ball.radius + loopOver(o.size), `hang point ${o.at}`).toBeLessThan(ball.stem!.at[1]);
         // The wire's length, loop to curl: 8 mm. A ball whose stem stands nearer than that is not moved down for it
         // (hookRise): it keeps its stand-in's place and a shorter wire.
+        // A drop is shorter than its stand-in and hangs by its top where its stand-in's top was: its place before
+        // the raise is told by its top.
         const stood = w.standin.ornamentCentre(tree, { at: o.at, family: ask.family, size: o.size });
-        if (ball.centre[1] === stood[1]) {
+        const stoodTop = stood[1] + (w.standin.ornamentWidth(o.size) * w.standin.ornamentShape(ask.family).size[1]) / 2;
+        const unraised = ball.drop ? Math.abs(ball.centre[1] + ball.radius - stoodTop) < 1e-9 : ball.centre[1] === stood[1];
+        if (ball.drop) drops += 1;
+        if (unraised) {
           expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeLessThan(8);
           short += 1;
         } else expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeGreaterThanOrEqual(WIRE_MM[0]);
@@ -488,10 +494,12 @@ describe("S06's first ball", () => {
       expect(wires.near?.length).toBe(2);
       expect(wires.near).toContain(subjects.ornamentAt);
       for (const size of ['Small', 'Medium', 'Large']) expect(wires[size]?.length ?? 0, size).toBeGreaterThan(0);
-      // Every glass ball of the theme that is built is drawn: 10 Mercury in Mirror, 10 Matte in Satin, the Ribbed
-      // in Mirror and 9 Quilted in Glitter. The ball of S10 is hung by the film as the smooth ball (BALL_SET:
-      // Mercury) in the place of one of the theme's Ribbed gold ones, so 9 of the 39 wear ribs.
-      expect(seen).toBe(39);
+      // Every ornament of the theme is built and drawn: 10 Mercury in Mirror, 10 Matte in Satin, the Ribbed in
+      // Mirror, 9 Quilted in Glitter and the 9 Teardrops in Mirror, which hang by the same rule. The ball of S10 is
+      // hung by the film as the smooth ball (BALL_SET: Mercury) in the place of one of the theme's Ribbed gold
+      // ones, so 9 of the 48 wear ribs.
+      expect(seen).toBe(48);
+      expect(drops).toBe(9);
       expect(design.ornaments.filter((o) => o.design === 'Quilted').length).toBe(9);
       expect(design.ornaments.filter((o) => o.design === 'Quilted').every((o) => o.finish === 'Glitter' && isReal({ family: familyOf(o.design, cat), design: o.design, finish: o.finish }))).toBe(true);
       expect(design.ornaments.filter((o) => o.design === 'Ribbed').length).toBe(9);

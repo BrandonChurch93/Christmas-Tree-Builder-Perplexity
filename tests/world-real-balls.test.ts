@@ -5,15 +5,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { setLook } from '../src/core/lookSettings';
 import { bulbAt } from '../src/world/lights/strand';
-import { growTree } from '../src/world/tree/grow';
+import { growTree, hangPoint } from '../src/world/tree/grow';
 import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import * as THREE from 'three';
-import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, hookOf, isQuilted, isRibbed, lacquerOf, ownFacesFor, pictureBytes, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
+import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, hookOf, isQuilted, isRibbed, lacquerOf, ownFacesFor, pictureBytes, SHAPE_DROP, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
 import { ornamentSettings, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
-import { ORNAMENT_HOOK, ornamentCentre } from '../src/world/ornaments/standin';
+import { ORNAMENT_HOOK, ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
 import { aroundFor } from '../src/scenes/trees';
@@ -295,13 +295,24 @@ describe('the real glass balls', () => {
     // keeps its place and its shorter wire, and none is moved down.
     expect(ornamentSettings.hook.wire).toBe(0.008);
     const seen: Record<string, number> = {};
+    const short: string[] = [];
     for (const feet of [7.5, 6]) {
       const { tree, asks, balls } = firstDesign(feet);
       let seated = 0;
       let exact = 0;
+      let drops = 0;
       balls.forEach((ball, i) => {
         const o = asks[i]!;
-        const stood = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
+        // Where its top hung 20 mm under the hang point: a ball's middle is its glass stand-in's, and a drop,
+        // shorter than its stand-in, hangs by its top where its stand-in's top was.
+        const hung = hangPoint(tree, o.at);
+        const stood: [number, number, number] = ball.drop ? [hung.x, hung.y - ORNAMENT_HOOK - ball.radius, hung.z] : ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
+        if (ball.drop) {
+          const shaped = ornamentCentre(tree, { at: o.at, family: 'shaped', size: o.size });
+          expect(stood[1] + ball.radius, `hang point ${o.at}`).toBeCloseTo(shaped[1] + (ornamentWidth(o.size) * 1.5) / 2, 12);
+          expect(stood[1] - ball.radius, `hang point ${o.at}`).toBeGreaterThan(shaped[1] - (ornamentWidth(o.size) * 1.5) / 2);
+          drops += 1;
+        }
         const rise = ball.centre[1] - stood[1];
         expect([ball.centre[0], ball.centre[2]], `hang point ${o.at}`).toEqual([stood[0], stood[2]]);
         expect(rise, `hang point ${o.at}`).toBeGreaterThanOrEqual(0);
@@ -316,8 +327,14 @@ describe('the real glass balls', () => {
           return;
         }
         seated += 1;
-        // 8 mm, but for a stem far to the side, whose hook would lean too far to be seated: up to 9.
-        expect(hook.length * 1000, `hang point ${o.at}`).toBeGreaterThan(7.5);
+        // 8 mm, but for a stem far to the side, whose hook would lean too far to be seated: up to 9. A stem
+        // nearer than that is not moved from: the ball keeps its place and a shorter wire, no shorter than a
+        // hook can be.
+        if (rise === 0) {
+          expect(hook.length, `hang point ${o.at}`).toBeGreaterThanOrEqual(ornamentSettings.hook.short);
+          expect(hook.length * 1000, `hang point ${o.at}`).toBeLessThan(8);
+          short.push(`${feet} ft ${o.at} ${(o as { design: string }).design} ${(hook.length * 1000).toFixed(1)}`);
+        } else expect(hook.length * 1000, `hang point ${o.at}`).toBeGreaterThan(7.5);
         expect(hook.length * 1000, `hang point ${o.at}`).toBeLessThan(9);
         if (Math.abs(hook.length - 0.008) < 1e-9) exact += 1;
         expect(hook.length, `hang point ${o.at}`).toBeLessThanOrEqual(before.length + 1e-12);
@@ -326,14 +343,18 @@ describe('the real glass balls', () => {
       // How many of the 20 hooks are seated is the fir's own, by where its stems stand: 18 on the tall tree and 17 on
       // the short one on the fir of look 05aadad, 20 and 18 on the fir of look d43838c. On each it is as before the
       // raise, which the line above holds hook by hook; this line holds that most of them are seated at all.
-      // The first view's real balls: 10 Mercury in Mirror, 10 Matte in Satin, 10 Ribbed in Mirror and 9 Quilted
-      // in Glitter.
-      expect(balls.length).toBe(39);
+      // The first view's real ornaments: 10 Mercury in Mirror, 10 Matte in Satin, 10 Ribbed in Mirror, 9 Quilted
+      // in Glitter and the 9 Teardrops in Mirror.
+      expect(balls.length).toBe(48);
+      expect(drops).toBe(9);
       expect(seated, `${feet} ft`).toBeGreaterThanOrEqual(17);
       console.log(`${feet} ft: ${seated} of ${balls.length} hooks seated; ${exact} of them on wires of 8 mm to the last place`);
     }
     // Each of the three sizes is among them.
     expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
+    // Three keep a shorter wire today: a Matte ball of the tall tree and a Ribbed one of the short on 7.6 mm,
+    // and one drop of the short tree on 6.2.
+    expect(short).toEqual(['7.5 ft 420 Matte 7.6', '6 ft 118 Teardrop 6.2', '6 ft 399 Ribbed 7.6']);
   });
 
   it('draws real in the fir only what is built: a design that is not built keeps its stand-in, in a built finish too; the ribbed ball alone wears ribs and the quilted one alone its diamonds', () => {
@@ -344,41 +365,50 @@ describe('the real glass balls', () => {
       return n;
     };
     // The first view (Classic): five kinds. Mercury in Mirror and Matte in Satin are the smooth ball and Ribbed in
-    // Mirror the ball with its ribs and Quilted in Glitter the ball with its diamonds, and are real; the Teardrop
-    // keeps its stand-in.
+    // Mirror the ball with its ribs, Quilted in Glitter the ball with its diamonds and the Teardrop in Mirror the
+    // ball's glass drawn to a drop, and all are real.
     expect(kinds(all as never)).toEqual({ 'Mercury Mirror': 10, 'Matte Satin': 10, 'Ribbed Mirror': 10, 'Quilted Glitter': 9, 'Teardrop Mirror': 9 });
-    expect(kinds(asks as never)).toEqual({ 'Mercury Mirror': 10, 'Matte Satin': 10, 'Ribbed Mirror': 10, 'Quilted Glitter': 9 });
+    expect(kinds(asks as never)).toEqual({ 'Mercury Mirror': 10, 'Matte Satin': 10, 'Ribbed Mirror': 10, 'Quilted Glitter': 9, 'Teardrop Mirror': 9 });
     // The ribbed balls alone wear ribs and the quilted alone diamonds: the number the drawing reads for each is the
-    // settings' count of ribs, less the count of diamonds, 0 for a smooth one.
+    // settings' count of ribs, less the count of diamonds, 0 for a smooth one; a drop's is its own number.
     const placed = asks.map((o) => placeBall(tree, o as never));
     const rows = ballRows(placed);
     placed.forEach((ball, i) => {
       const ribbed = (asks[i] as { design: string }).design === 'Ribbed';
       const quilted = (asks[i] as { design: string }).design === 'Quilted';
+      const drop = (asks[i] as { design: string }).design === 'Teardrop';
       expect(ball.ribbed === true, `hang point ${ball.seed}`).toBe(ribbed);
       expect(ball.quilted === true, `hang point ${ball.seed}`).toBe(quilted);
-      expect(rows[i * 24 + 23], `hang point ${ball.seed}`).toBe(ribbed ? ornamentSettings.ribs.count : quilted ? -ornamentSettings.quilt.count : 0);
+      expect(ball.drop === true, `hang point ${ball.seed}`).toBe(drop);
+      expect(rows[i * 24 + 23], `hang point ${ball.seed}`).toBe(ribbed ? ornamentSettings.ribs.count : quilted ? -ornamentSettings.quilt.count : drop ? SHAPE_DROP : 0);
     });
     expect(placed.filter((b) => b.ribbed).length).toBe(10);
     expect(placed.filter((b) => b.quilted).length).toBe(9);
+    expect(placed.filter((b) => b.drop).length).toBe(9);
     expect([isQuilted('Quilted'), isQuilted('Ribbed'), isQuilted(null), isQuilted(undefined)]).toEqual([true, false, false, false]);
     expect([isRibbed('Ribbed'), isRibbed('Mercury'), isRibbed(null), isRibbed(undefined)]).toEqual([true, false, false, false]);
     setOrnamentLook(true);
     try {
       const part = buildOrnaments(tree, all as never, boxSpace('test', [-3, 0, -3], [3, 3, 3]));
       try {
-        // The part holds the stand-ins and the real balls side by side: 9 and 39 of the 48. The stand-ins are the
-        // 9 Teardrops, and each hangs on its pin; no glass stand-in is left.
+        // Every one of the 48 is built and drawn real: no stand-in is left, and no pin.
         const standIns = (of: { group: THREE.Group }): Record<string, number> => Object.fromEntries((of.group.children[0]!.children as THREE.InstancedMesh[]).map((m) => [m.userData.family as string, m.count]));
         expect(part.count).toBe(48);
-        expect(standIns(part)).toEqual({ shaped: 9, pin: 9 });
+        expect(standIns(part)).toEqual({});
         // The same ornaments with every Ribbed ball asked as Snow Scene, which is not built: ten fewer are real.
         // The design alone parts them.
         const fewer = buildOrnaments(tree, (all as { design: string }[]).map((o) => (o.design === 'Ribbed' ? { ...o, design: 'Snow Scene' } : o)) as never, boxSpace('test', [-3, 0, -3], [3, 3, 3]));
         try {
           expect(fewer.count).toBe(48);
-          expect(standIns(fewer)).toEqual({ glass: 10, shaped: 9, pin: 19 });
+          expect(standIns(fewer)).toEqual({ glass: 10, pin: 10 });
         } finally { fewer.dispose(); }
+        // And with every Teardrop asked as the Spire, which is not built: the part holds the stand-ins and the
+        // real balls side by side, 9 and 39 of the 48, and each stand-in hangs on its pin.
+        const spires = buildOrnaments(tree, (all as { design: string }[]).map((o) => (o.design === 'Teardrop' ? { ...o, design: 'Spire' } : o)) as never, boxSpace('test', [-3, 0, -3], [3, 3, 3]));
+        try {
+          expect(spires.count).toBe(48);
+          expect(standIns(spires)).toEqual({ shaped: 9, pin: 9 });
+        } finally { spires.dispose(); }
       } finally { part.dispose(); }
     } finally {
       setOrnamentLook(null);
@@ -388,8 +418,25 @@ describe('the real glass balls', () => {
   it('says where an ornament is drawn: the real ball at its raised place with the switch on, every other at its stand-in\'s', () => {
     const { tree, asks, balls } = firstDesign(7.5);
     let raised = 0;
+    let drops = 0;
     try {
       asks.forEach((o, i) => {
+        if (balls[i]!.drop) {
+          // A drop is drawn where its own glass hangs with the switch on, and at its stand-in's with it off; the
+          // shaped family with no design named, and a shaped design that is not built, keep the stand-in's.
+          const shaped = ornamentCentre(tree, { at: o.at, family: 'shaped', size: o.size });
+          const ask = { at: o.at, family: 'shaped', design: 'Teardrop', size: o.size, finish: 'Mirror' };
+          setOrnamentLook(false);
+          expect(drawnCentre(tree, ask), `hang point ${o.at}`).toEqual(shaped);
+          setOrnamentLook(true);
+          expect(drawnCentre(tree, ask), `hang point ${o.at}`).toEqual([...balls[i]!.centre]);
+          expect(drawnCentre(tree, { ...ask, finish: 'Glitter' }), `hang point ${o.at}`).toEqual([...balls[i]!.centre]);
+          expect(drawnCentre(tree, { ...ask, finish: 'Mercury' }), `hang point ${o.at}`).toEqual(shaped);
+          expect(drawnCentre(tree, { ...ask, design: 'Spire' }), `hang point ${o.at}`).toEqual(shaped);
+          expect(balls[i]!.centre[1], `hang point ${o.at}`).toBeGreaterThan(shaped[1]);
+          drops += 1;
+          return;
+        }
         const stood = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
         // The switch off: the stand-in's place, whatever the finish.
         setOrnamentLook(false);
@@ -415,6 +462,7 @@ describe('the real glass balls', () => {
     }
     // Most of them are raised, so the two places are not the same place by chance.
     expect(raised).toBeGreaterThan(10);
+    expect(drops).toBe(9);
   });
 
   it('draws a wire that is thin in the picture by the room\'s soft light, and keeps a near wire\'s glint', () => {

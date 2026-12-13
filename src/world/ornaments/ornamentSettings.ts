@@ -34,7 +34,7 @@ export const ornamentSettings = {
    * kit/REQUESTS.md row 99); every other keeps its stand-in in the fir and is refused at the door. Every colour
    * and size of the catalogue goes with a row. The designs Mercury and Matte are the smooth ball (the lead's word
    * of 4:17 AM): their look is their finish. Ribbed is the ball with its ribs (`ribs` below) and Quilted the ball
-   * with its diamonds (`quilt` below). Starry Night and Snow Scene have a picture that is not built. The design Mercury is not the finish Mercury,
+   * with its diamonds (`quilt` below). Teardrop is the drop (`drop` below), the first of the shaped family. Starry Night and Snow Scene have a picture that is not built. The design Mercury is not the finish Mercury,
    * whose speckle is not built.
    */
   built: [
@@ -43,6 +43,7 @@ export const ornamentSettings = {
     { family: 'glass', design: 'Matte', finishes: ['Mirror', 'Satin', 'Glitter'] },
     { family: 'glass', design: 'Ribbed', finishes: ['Mirror', 'Satin'] },
     { family: 'glass', design: 'Quilted', finishes: ['Mirror', 'Satin', 'Glitter'] },
+    { family: 'shaped', design: 'Teardrop', finishes: ['Mirror', 'Satin', 'Glitter'] },
   ] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
   /**
    * The ribs of the design Ribbed, read off O2's ribbed ball (REASONED): round lobes that run from the cap to the
@@ -73,6 +74,23 @@ export const ornamentSettings = {
    * level: 60 round, four to a diamond), and every pixel reads its face's own slope. It costs no triangle.
    */
   quilt: { designs: ['Quilted'] as readonly string[], count: 15, deep: 0.05, ends: [0.85, 0.96] as const, fine: [3, 8] as const },
+  /**
+   * The drop of the design Teardrop, read off O3's drop (REASONED): a blown drop, round at its foot, widest under
+   * its middle, its shoulder turning in and then running nearly straight up to the cap, with no hollow anywhere.
+   * designs: the designs of this shape. wide: its greatest width, in widths of its size. O3's drop is 3.1 of its
+   * cap's width across, and the kit gives the shaped ornaments the balls' own caps (kit/02-SUBJECT.md, the table
+   * of families): with a Medium ball's cap that is 0.9 of a Medium ball's width, and the other sizes keep the
+   * share. tall: its height from its foot to its top under the cap, in the same widths (O3: 1.45 of its own
+   * width). waist: how far down from its top its widest place lies, a share of that height. turn: the share of
+   * the shoulder's height, from the widest place up, over which the glass turns from upright into its straight
+   * run. neck: how wide the glass is at its top, in cap radii: the cap's skirt rests on it.
+   * How it is made: it is the ball's own corners, each ring moved to the drop's outline (the ball's lower half is
+   * the drop's foot, its upper half the shoulder and neck), with the outline's own slope for the way the glass
+   * faces. It costs no triangle and no draw more than a ball, wears the ball's cap, loop and hook, and takes every
+   * finish the glass has. It hangs by its top where its stand-in's top was, and is shorter than its stand-in
+   * (1.3 for 1.5) and wider (0.9 for 0.8), inside the room the placing rule keeps for it (one width across).
+   */
+  drop: { designs: ['Teardrop'] as readonly string[], wide: 0.9, tall: 1.3, waist: 0.61, turn: 0.54, neck: 0.85 },
   /**
    * The door's picture. plain: the family whose plain ball is drawn when no design is named. size: the size drawn
    * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight

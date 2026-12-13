@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { acos, cos, exp, hypot, sin, tan } from '../../core/exact';
 import { rawConfig } from '../../core/config';
-import { buildRealBalls, isQuilted, isRibbed, type RealBalls } from './balls';
+import { buildRealBalls, glassHalf, isDrop, isQuilted, isRibbed, type RealBalls } from './balls';
 import { doorAnswer, doorAsk, type DoorAnswer, type DoorCatalogue } from './door';
 import { hexDisplay, sceneFor } from './ground';
 import { ornamentSettings } from './ornamentSettings';
@@ -332,7 +332,7 @@ export function createOneStudy(search: string = typeof location !== 'undefined' 
   };
   let balls: RealBalls | null = null;
   let seconds = 0;
-  // The box round what is drawn: from the ball's foot to the top of the loop on its cap.
+  // The box round what is drawn: from the glass's foot to the top of the loop on its cap.
   let box = { low: -0.5, high: 0.5 };
   const target = new THREE.Vector3();
   let focus = 1;
@@ -363,11 +363,11 @@ export function createOneStudy(search: string = typeof location !== 'undefined' 
         const { drew } = answer;
         setGround(drew.ground);
         const colour = new THREE.Color(drew.hex);
-        const radius = ORNAMENT_WIDTH[drew.size]! / 2;
+        const radius = glassHalf(drew.design, ORNAMENT_WIDTH[drew.size]!);
         const capRadius = (S.cap.width[drew.size] ?? S.cap.width.Medium!) / 2;
         box = { low: -radius, high: radius + capRadius * (S.cap.tall + S.loop.over + S.loop.ring + S.loop.wire) };
         balls = buildRealBalls(
-          [{ centre: [0, 0, 0], radius, capRadius, plainCap: (S.cap.style[drew.size] ?? 'crown') === 'plain', colour: [colour.r, colour.g, colour.b], stem: null, noHook: true, finish: drew.finish, ...(isRibbed(drew.design) ? { ribbed: true } : {}), ...(isQuilted(drew.design) ? { quilted: true } : {}), seed: 7 }],
+          [{ centre: [0, 0, 0], radius, capRadius, plainCap: (S.cap.style[drew.size] ?? 'crown') === 'plain', colour: [colour.r, colour.g, colour.b], stem: null, noHook: true, finish: drew.finish, ...(isRibbed(drew.design) ? { ribbed: true } : {}), ...(isQuilted(drew.design) ? { quilted: true } : {}), ...(isDrop(drew.design) ? { drop: true } : {}), seed: 7 }],
           { crown: null, pictureAt: [0, 0, 0], space: boxSpace('study', [-4, -4, -4], [4, 4, 4]), studio: D.studio },
         );
         // A picture of the door is a still: the ball's pictures of the studio are taken whole.

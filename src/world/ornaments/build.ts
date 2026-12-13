@@ -7,10 +7,10 @@ import { lookSettings } from '../../core/lookSettings';
 import { poolOf } from '../lights/pool';
 import { drawnTwigs } from '../tree/fraser';
 import { hangPoint, reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
-import { buildRealBalls, hookRise, isQuilted, isRibbed, type BallStats, type Crown, type PlacedBall } from './balls';
+import { buildRealBalls, glassHalf, hookRise, isDrop, isQuilted, isRibbed, type BallStats, type Crown, type PlacedBall } from './balls';
 import { ornamentSettings, realOrnamentsOn } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
-import { buildStandInOrnaments, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
+import { buildStandInOrnaments, ORNAMENT_HOOK, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
 
 /** What the scene tells about one ornament: the stand-in's own, its design by name (none: the family's plain ball) and its finish by name. */
 export interface OrnamentAsk extends OrnamentSpec {
@@ -90,16 +90,20 @@ export function crownOf(tree: GrownTree): Crown {
 }
 
 /**
- * A glass ball of the design as the drawing needs it: the cap of its size, its stem, and its place, which is the
- * stand-in's raised until the hook's wire is as short as M1's (hookRise). The stand-in keeps its own place.
+ * A glass ornament of the design as the drawing needs it: the cap of its size, its stem, and its place. Its top
+ * under the cap is where its stand-in's top was (a ball's middle is then its stand-in's; a drop is shorter than
+ * its stand-in and hangs by its top), raised until the hook's wire is as short as M1's (hookRise). The stand-in
+ * keeps its own place.
  */
 export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
   const C = ornamentSettings.cap;
   const colour = new THREE.Color(o.colour);
-  const stem = nearestStem(drawn(tree), hangPoint(tree, o.at));
+  const at = hangPoint(tree, o.at);
+  const stem = nearestStem(drawn(tree), at);
+  const half = glassHalf(o.design, ornamentWidth(o.size));
   const ball: PlacedBall = {
-    centre: ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size }),
-    radius: ornamentWidth(o.size) / 2,
+    centre: [at.x, at.y - ORNAMENT_HOOK - half, at.z],
+    radius: half,
     capRadius: (C.width[o.size] ?? C.width.Medium!) / 2,
     plainCap: (C.style[o.size] ?? 'crown') === 'plain',
     colour: [colour.r, colour.g, colour.b],
@@ -107,6 +111,7 @@ export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
     ...(o.finish !== undefined ? { finish: o.finish } : {}),
     ...(isRibbed(o.design) ? { ribbed: true } : {}),
     ...(isQuilted(o.design) ? { quilted: true } : {}),
+    ...(isDrop(o.design) ? { drop: true } : {}),
     seed: o.at,
   };
   ball.centre = [ball.centre[0], ball.centre[1] + hookRise(ball), ball.centre[2]];
