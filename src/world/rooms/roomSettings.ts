@@ -184,7 +184,7 @@ export const roomSettings = {
        * stands 0.0065 to 0.0155 m over it; and its colour. The approved pictures' mortar is grey brown and stands at
        * 0.62 to 0.69 of the stones' light in all three states (12 places in the bed against 13 stones). */
       bed: 0.034,
-      mortar: [0.2, 0.181, 0.159] as Rgb,
+      mortar: [0.18, 0.163, 0.143] as Rgb,
       /** A wall stone's front, as the approved room's: flat, cleft in broad planes, with a chipped rim.
        * planes: the most planes a front is cleft in (one to so many). least: a stone under this area (square
        * metres) keeps one plane. step: how far one plane lies over the next where they meet, from and to
@@ -664,12 +664,12 @@ export const roomSettings = {
      * reaches in metres, its colour on the stone, and the colour of the flame itself.
      */
     candles: {
-      strength: 4,
+      strength: 12,
       along: [0.1, 0.27, 0.73, 0.9],
       high: 0.17,
       out: 0.02,
       reach: 0.2,
-      colour: [1.0, 0.55, 0.2] as Rgb,
+      colour: [1.0, 0.56, 0.3] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
       /** The glass round a candle: its radius, its height, how much of it shows (0 to 1); and its colour. */
       glass: [0.042, 0.2, 0.07] as [number, number, number],
