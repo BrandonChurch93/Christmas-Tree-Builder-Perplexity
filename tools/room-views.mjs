@@ -170,7 +170,9 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         if (!hide) return;
         if (!g) throw new Error('the room hands over no pieces to leave out: is the switch on');
         for (const child of g.children) if (child.visible && child.name.startsWith(hide)) { child.visible = false; window.__CTB_ROOM_LEFT_OUT.push(child); }
-        if (!window.__CTB_ROOM_LEFT_OUT.length) throw new Error(`the room has no piece whose name starts with ${hide}`);
+        // A piece the scene's own rule has left out already (a wall the last view's lens stood behind) counts as
+        // found: it is out, and the scene puts it back by its own rule, not this tool.
+        if (!g.children.some((child) => child.name.startsWith(hide))) throw new Error(`the room has no piece whose name starts with ${hide}`);
       }, v.hide ?? null);
       if (noFlame) {
         const hidden = await cap.page.evaluate(() => {
