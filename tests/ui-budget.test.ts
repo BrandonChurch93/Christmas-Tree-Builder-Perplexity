@@ -15,6 +15,8 @@ import {
   budgetVerdict,
   createLedger,
   heaviestFrame,
+  holdOf,
+  judgedOf,
   megabytes,
   pixelOf,
   watchContexts,
@@ -266,8 +268,8 @@ describe('the page', () => {
     expect(watch).toBeLessThan(main.indexOf('new Renderer('));
     expect(main).toContain('budget?.watch(renderer.gl);');
     const draws = main.indexOf('renderer.render(scene, { time: t,');
-    expect(main.indexOf('budget?.frame();')).toBeGreaterThan(draws);
-    expect(main.indexOf('budget?.frame();')).toBeLessThan(main.indexOf('requestAnimationFrame(loop);', draws));
+    expect(main.indexOf('budget?.frame(t, scene.ornaments?.frame);')).toBeGreaterThan(draws);
+    expect(main.indexOf('budget?.frame(t, scene.ornaments?.frame);')).toBeLessThan(main.indexOf('requestAnimationFrame(loop);', draws));
   });
 
   it('is measured by npm run measure -- --budget, which says how the counts are read', () => {
@@ -281,5 +283,78 @@ describe('the page', () => {
     expect(tool).toContain("console.log(`how the counts are read: ${HOW}`)");
     expect(tool).toContain("join(root, 'out', 'work', 'measure-budget.json')");
     for (const word of ['--look', '--part', 'level=${level}&budget']) expect(tool, word).toContain(word);
+  });
+});
+
+describe('the hold of the reader of frames at rest', () => {
+  // A page at 60 frames a second: a round of a quarter second is 15 frames.
+  const at60 = (n: number): number[] => Array.from({ length: n }, (_, i) => i / 60);
+
+  it('is bound by the round on a quick page: a quarter second and a frame more', () => {
+    expect(holdOf(at60(16), 16, 0.25).full).toBe(false);
+    const h = holdOf(at60(17), 16, 0.25);
+    expect(h).toMatchObject({ full: true, bound: 'round', frames: 17 });
+    expect(h.seconds).toBeCloseTo(16 / 60, 9);
+  });
+
+  it('is bound by the 16 frames on a slow page', () => {
+    const slow = Array.from({ length: 16 }, (_, i) => i * 2);
+    expect(holdOf(slow.slice(0, 15), 16, 0.25).full).toBe(false);
+    expect(holdOf(slow, 16, 0.25)).toEqual({ full: true, bound: 'frames', frames: 16, seconds: 30 });
+  });
+
+  it('counts a fixed step by the scene\'s clock: 30 frames and one at 120 a second', () => {
+    const at120 = Array.from({ length: 40 }, (_, i) => i / 120);
+    expect(holdOf(at120.slice(0, 31), 16, 0.25).full).toBe(false);
+    expect(holdOf(at120.slice(0, 32), 16, 0.25)).toMatchObject({ full: true, bound: 'round', frames: 32 });
+  });
+
+  it('names the reader\'s own floor when that is what bound, and is not full with no frame', () => {
+    expect(holdOf(at60(100), 16, 0.25, 3.5).full).toBe(false);
+    expect(holdOf(at60(211), 16, 0.25, 3.5)).toMatchObject({ full: true, bound: 'floor', frames: 211 });
+    expect(holdOf([], 16, 0.25)).toEqual({ full: false, bound: null, frames: 0, seconds: 0 });
+  });
+});
+
+describe('the judging of every frame of a hold', () => {
+  it('judges the frames alone where no face is told', () => {
+    const frames = [
+      { drawCalls: 90, triangles: 500, passes: 4 },
+      { drawCalls: 120, triangles: 400, passes: 5 },
+    ];
+    expect(judgedOf(frames)).toEqual({ triangles: 500, drawCalls: 120, passes: 4, mostDraws: 120, main: null, face: null });
+    expect(judgedOf(frames, 43)).toMatchObject({ drawCalls: 120, face: null });
+    expect(judgedOf([])).toBeNull();
+  });
+
+  it('judges the heaviest main picture and the one heaviest face where they are told', () => {
+    const frames = [
+      { drawCalls: 81, triangles: 500, passes: 4, faces: 1, faceDraws: 26 },
+      { drawCalls: 70, triangles: 450, passes: 4, faces: 1, faceDraws: 15 },
+      { drawCalls: 60, triangles: 300, passes: 3, faces: 0, faceDraws: 0 },
+    ];
+    // The mains are 55, 55 and 60; the faces seen 26 and 15. The heaviest main never met the heaviest face in one frame.
+    expect(judgedOf(frames)).toMatchObject({ triangles: 500, drawCalls: 86, mostDraws: 81, main: 60, face: 26 });
+    // The page says a face of its last whole picture took 43.
+    expect(judgedOf(frames, 43)).toMatchObject({ drawCalls: 103, main: 60, face: 43 });
+  });
+
+  it('is never under the heaviest frame, as when a frame took two faces', () => {
+    const frames = [
+      { drawCalls: 130, triangles: 500, passes: 6, faces: 2, faceDraws: 70 },
+      { drawCalls: 60, triangles: 300, passes: 3, faces: 0, faceDraws: 0 },
+    ];
+    expect(judgedOf(frames)).toMatchObject({ drawCalls: 130, main: 60, face: 0 });
+  });
+});
+
+describe('what the page tells of a frame', () => {
+  it('keeps the scene\'s clock and the faces with the frame when they are handed in', () => {
+    const info = { render: { calls: 9, triangles: 11, frame: 0 }, reset() {} };
+    const budget = budgetFromAddress('?budget', {}, {});
+    budget?.watch({ info, getContext: () => ({}) });
+    expect(budget?.frame(1.5, { faces: 1, draws: 4 })).toEqual({ drawCalls: 9, triangles: 11, passes: 0, time: 1.5, faces: 1, faceDraws: 4 });
+    expect(budget?.frame(1.75, null)).toMatchObject({ time: 1.75 });
+    expect(budget?.report().frames[1].faces).toBeUndefined();
   });
 });
