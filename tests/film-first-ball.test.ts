@@ -19,6 +19,8 @@ const ASPECT = 16 / 9;
  * the share of its height under the bottom edge, and the band the stem it hangs from stands in under the top edge.
  */
 const M1 = { wide: 0.435, across: 0.735, cut: 0.45, stem: [0.22, 0.29] } as const;
+/** The stand-in's ball at S06's end: the share of its height under the bottom edge, with its stem held on the frame's line. */
+const STANDIN_CUT: readonly [number, number] = [0.5, 0.56];
 /** The wire of a seated hook on the film's tree, in millimetres: 8 by the dressing's setting, and this band round it. */
 const WIRE_MM: readonly [number, number] = [7.5, 8.5];
 
@@ -311,7 +313,7 @@ describe("S06's first ball", () => {
         expect(1 - mid.x - wide, `frame ${f}`).toBeGreaterThanOrEqual(1 - M1.across - M1.wide / 2);
         // At the bottom the share of the ball's height under the edge only grows, to M1's at the most.
         const cut = Math.max(0, (mid.y + tall - 1) / (2 * tall));
-        expect(cut, `frame ${f}`).toBeLessThanOrEqual(M1.cut + 1e-9);
+        expect(cut, `frame ${f}`).toBeLessThanOrEqual((real ? M1.cut : STANDIN_CUT[1]) + 1e-9);
         expect(cut, `frame ${f}`).toBeGreaterThanOrEqual(cutLast - 1e-9);
         cutLast = cut;
         wideLast = 2 * wide;
@@ -319,14 +321,26 @@ describe("S06's first ball", () => {
       // When the push ends the three measures are M1's: the cut on the shot's last frame within a thousandth (the
       // push ends a frame later, on the cut), the width within half a hundredth (a Small ball at 27.2 cm through the
       // shot's lens is 0.434 of the frame's width).
-      expect(Math.abs(cutLast - M1.cut)).toBeLessThan(0.001);
       expect(Math.abs(wideLast - M1.wide)).toBeLessThan(0.005);
-      // The stem is inside the frame's own line from the top edge; under the real ball it stands where M1's does.
-      expect(last.y).toBeGreaterThanOrEqual(MACRO_EDGE);
+      // The stem is inside the frame's own line from the top edge, which is a share of the frame's WIDTH
+      // (framingChecks measures it so: 8 percent of the width is 14.2 percent of the height).
+      expect(w.cameras.S06_STEM_EDGE).toBe(MACRO_EDGE);
+      expect(last.y).toBeGreaterThanOrEqual(MACRO_EDGE * ASPECT - 1e-9);
       if (real) {
+        // The real ball: M1's cut, and the stem where M1's stands.
+        expect(Math.abs(cutLast - M1.cut)).toBeLessThan(0.001);
         expect(last.y).toBeGreaterThan(M1.stem[0]);
         expect(last.y).toBeLessThan(M1.stem[1]);
+      } else {
+        // The stand-in hangs 20 mm lower under its stem: M1's cut would put the stem 4.6 percent of the width
+        // from the top edge, so the stem is held on the frame's line and more of the ball is under the edge.
+        expect(last.y).toBeCloseTo(MACRO_EDGE * ASPECT, 9);
+        expect(cutLast).toBeGreaterThan(STANDIN_CUT[0]);
+        expect(cutLast).toBeLessThan(STANDIN_CUT[1]);
       }
+      // The film's own check of its macro shots is green with this shot in it.
+      const macro = w.checks.framingChecks(config, undefined, w.timeline).find((l: { name: string }) => l.name === 'macro shots')!;
+      expect(macro.ok, macro.detail).toBe(true);
     }, 240000);
   }
 

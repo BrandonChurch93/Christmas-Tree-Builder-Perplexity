@@ -111,6 +111,14 @@ export const S06_WIDE = 0.435;
 export const S06_ACROSS = 0.735;
 /** S06: the share of the ball's height under the bottom edge when the push ends. Before the end it is less. */
 export const S06_CUT = 0.45;
+/**
+ * S06: the least the stem stands from the top edge, as a share of the frame's width: the frame's own line for a
+ * macro's subject (MACRO_EDGE of src/scenes/framingChecks.ts, which measures it so). The real ball hangs close
+ * under its stem and M1's cut leaves the stem well inside this line. The stand-in hangs 20 mm lower, and M1's cut
+ * would put its stem 4.6 percent from the edge: there the stem is held on this line and more of the ball is under
+ * the bottom edge.
+ */
+export const S06_STEM_EDGE = 0.08;
 
 /** A camera on a circle round the trunk. A larger angle is a camera farther to its own right. */
 function orbit(angleDeg: number, radius: number, height: number, aim: number): { position: V3; target: V3 } {
@@ -279,12 +287,13 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       // upright and the stem, the hook, the cap and the ball's edge all stand on it.
       // The picture is moved in the frame, as on a view camera, and nothing in it is turned: the ball sits right of
       // centre where M1's does (S06_ACROSS). When the push ends the ball has left by the bottom edge as far as M1's
-      // (S06_CUT), and the stem it hangs from stands where that puts it. The stem keeps that place in the frame the
+      // (S06_CUT), and the stem it hangs from stands where that puts it, never nearer the top edge than the frame's
+      // own line for a macro's subject (S06_STEM_EDGE: the stand-in's stem). The stem keeps that place in the frame the
       // whole shot: before the end the lens is farther, so the ball is smaller and less of it is under the edge.
       if (s.ornamentAt === null) return make(eye, along(s.ornament, right, -frameWidth(away) * (S06_ACROSS - 0.5)), away);
       const tall = frameWidth(away) / ASPECT;
       const over = s.stem[1] - s.ornament[1];
-      const held = (over + s.ornamentRadius * (1 - 2 * S06_CUT)) / (frameWidth(S06_AWAY[1]) / ASPECT);
+      const held = Math.min((over + s.ornamentRadius * (1 - 2 * S06_CUT)) / (frameWidth(S06_AWAY[1]) / ASPECT), 1 - S06_STEM_EDGE * ASPECT);
       return make(eye, s.ornament, away, [S06_ACROSS - 0.5, 0.5 + (over - held * tall) / tall]);
     }
     case 'S07': {
