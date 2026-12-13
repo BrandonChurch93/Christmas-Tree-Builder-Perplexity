@@ -30,6 +30,8 @@ export interface BuiltOrnaments extends StandInOrnaments {
   setOwnFaces(faces: number | null): void;
   /** The bulbs that are drawn, for the glass to mirror. */
   setBulbs(meshes: readonly THREE.InstancedMesh[]): void;
+  /** The scene's word for the length of a ball's picture: what its lens had taken out of the room is put back (./balls.ts). */
+  setPictureRoom(around: ((taking: boolean) => void) | null): void;
   /** The room the ornaments hang in, as a mirror reads it. */
   setSpace(space: RoomSpace): void;
   /** Says the room's light has changed. */
@@ -134,7 +136,7 @@ export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family
  * balls in a real finish are drawn real, each where its stand-in hung, and the rest keep their stand-ins.
  */
 export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[], space: RoomSpace): BuiltOrnaments {
-  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
+  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setPictureRoom() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
   const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
   const standIn = buildStandInOrnaments(tree, hung.filter((o) => !isReal(o)));
   const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space, pool: poolOf(tree) });
@@ -156,6 +158,7 @@ export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[
     setQuality: real.setQuality,
     setOwnFaces: real.setOwnFaces,
     setBulbs: real.setBulbs,
+    setPictureRoom: real.setPictureRoom,
     setSpace: real.setSpace,
     stale: real.stale,
     stats: real.stats,

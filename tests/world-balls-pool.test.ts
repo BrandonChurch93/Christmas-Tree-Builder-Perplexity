@@ -92,6 +92,37 @@ describe('the real glass balls and the strand\'s pool', () => {
     expect(rest).toContain('if (uLights.x < 0.5 || uOwn > 0.5) return vec3(0.0);');
   });
 
+  it('tells the scene the length of each face of a picture, so that a wall its lens took out stands in the picture', () => {
+    // The black face at hang 345 (Dec 13): a wall opened for the lens was out of the ball's picture too, and a mirror
+    // ball turned to it showed the ground colour. The scene puts the wall back for the length of each face.
+    const { real, own, draw } = stage();
+    const { r } = renderer();
+    const told: boolean[] = [];
+    let whole = false;
+    const during: boolean[] = [];
+    (r as unknown as { render: () => void }).render = () => { during.push(whole); };
+    real.setPictureRoom((taking) => {
+      told.push(taking);
+      whole = taking;
+    });
+    draw(r, own);
+    // A frame drawn whole takes the shared picture and the widest ball's own: twelve faces, each told on and off.
+    expect(real.stats.frame.faces).toBe(12);
+    // Every face is drawn inside its word; the one draw outside is the first frame's warming of the programs.
+    expect(during.filter((on) => on).length).toBe(12);
+    expect(during.filter((on) => !on).length).toBe(1);
+    expect(told).toEqual(Array.from({ length: 24 }, (_, i) => i % 2 === 0));
+    expect(whole).toBe(false);
+    // Told nothing once the word is taken back.
+    real.setPictureRoom(null);
+    real.setTime(3);
+    draw(r, own);
+    expect(told.length).toBe(24);
+    expect(during.filter((on) => on).length).toBe(12);
+    expect(during.length).toBe(25);
+    real.dispose();
+  });
+
   it('hands every batch the pool\'s own uniforms, so they follow the strand, and the shares of the settings', () => {
     const pool = filled();
     const { real, own, draw } = stage(pool);

@@ -390,6 +390,13 @@ export interface RealBalls {
   setOwnFaces(faces: number | null): void;
   /** The bulbs that are drawn, as the scene draws them: where each is and the light it is drawn with are read from the meshes. */
   setBulbs(meshes: readonly THREE.InstancedMesh[]): void;
+  /**
+   * The scene's word for the length of a picture: called with true before each face of a picture is taken and with
+   * false when it is taken. A scene that leaves a wall out of a frame for its lens (src/scenes/walls.ts) puts it
+   * back for that length: the wall stands in the room all the same, and a ball turned to it mirrors it, not the
+   * ground colour behind it. Null: nothing is told.
+   */
+  setPictureRoom(around: ((taking: boolean) => void) | null): void;
   setSpace(space: RoomSpace): void;
   /** Says the room has changed: both pictures are made anew at the next frame. */
   stale(): void;
@@ -1418,6 +1425,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   let quality = 'high';
   // The width asked for the own picture of a frame drawn whole (setOwnFaces); null: the settings' own.
   let ownFaces: number | null = null;
+  // The scene's word for the length of a picture (setPictureRoom).
+  let pictureRoom: ((taking: boolean) => void) | null = null;
   let taking = false;
   let frameWidest = -1;
   // Which of the two pictures the live app made whole last: when both are due the other has its turn.
@@ -1441,12 +1450,14 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     taking = true;
     pic.back.texture.generateMipmaps = pic.face === 5;
     try {
+      pictureRoom?.(true);
       renderer.setRenderTarget(pic.back, pic.face);
       // The fir in a ball's picture is its far shoots: the least the twigs cost, and the frame's own sort is left standing.
       const take = (): void => renderer.render(scene, cube.children[pic.face] as THREE.Camera);
       if (firFar) takeWithFarFir(take);
       else take();
     } finally {
+      pictureRoom?.(false);
       taking = false;
       pic.back.texture.generateMipmaps = true;
       if (hide) hide.visible = shown;
@@ -1746,6 +1757,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     },
     setBulbs(meshes) {
       bulbMeshes = meshes;
+    },
+    setPictureRoom(around) {
+      pictureRoom = around;
     },
     setSpace(next) {
       if (next.name === space.name) return;
