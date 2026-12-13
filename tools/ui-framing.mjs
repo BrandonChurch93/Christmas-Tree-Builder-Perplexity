@@ -6,8 +6,9 @@
 // time, one sitting:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-framing.mjs
 // With --size tablet-portrait the same at 834 by 1194; with --look all on the real units; with --brief three readings.
-//   node tools/ui-framing.mjs --rule     no browser: what the framing rule itself asks at this size, in pixels The tree's box is the scene's own (__CTB.treeBox: round the
-// tip of the topper, the crown, the base and the gifts), in CSS pixels of the window.
+// The tree's box is the scene's own (__CTB.treeBox: round the tip of the topper, the crown, the base and the gifts),
+// in CSS pixels of the window.
+//   node tools/ui-framing.mjs --rule     no browser: what the framing rule itself asks at this size, in pixels
 // Writes out/work/ui/framing/<size>.json and one picture a reading. Exit 0: every reading was taken. 1: not.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { openCapture } from './lib/browser.mjs';
