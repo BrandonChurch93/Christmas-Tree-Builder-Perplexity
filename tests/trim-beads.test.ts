@@ -1,11 +1,16 @@
 // The crystal beads' shape (src/world/trim/beadShape.ts): the lengths found among the laid pieces, big and small by
 // turns, one bead on every laid piece in the laid order, no two beads touching, the same bytes twice, and the
 // triangles of a link at each of the three shapes.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { growTree } from '../src/world/tree/grow';
 import { beadKinds, beadLinks, beadRuns, linkShape } from '../src/world/trim/beadShape';
+import { buildGarland, garlandIsReal } from '../src/world/trim/build';
+import type { RealBeads } from '../src/world/trim/realBeads';
 import { GARLAND_FLOATS, garlandPiece, layNamedGarland, type GarlandRun } from '../src/world/trim/standin';
-import { trimSettings } from '../src/world/trim/trimSettings';
+import { setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
+
+afterEach(() => setTrimLook(null));
 
 const B = trimSettings.beads;
 const PIECE = garlandPiece('Crystal Beads');
@@ -274,5 +279,79 @@ describe('the shape of a link', () => {
       }
       expect([...ends].sort()).toEqual(B.thread.sides[level]! > 0 ? [-0.5, 1.5] : []);
     }
+  });
+});
+
+describe('the garland\'s door', () => {
+  const tree = growTree('fraser', 7.5, 20261210);
+
+  it('hands the stand-in with the trimmings\' word off, and for every garland that is not built yet with it on', () => {
+    setTrimLook(false);
+    expect(garlandIsReal('Crystal Beads')).toBe(false);
+    const off = buildGarland(tree, 'Crystal Beads', 'Spiral', 5);
+    expect(off.group.userData.standIn).toBe(true);
+    off.dispose();
+    setTrimLook(true);
+    for (const name of ['Wood Beads', 'Popcorn', 'Tinsel', 'Velvet Ribbon', 'Plaid Ribbon']) {
+      expect(garlandIsReal(name), name).toBe(false);
+      const part = buildGarland(tree, name, 'Spiral', 5);
+      expect(part.group.userData.standIn, name).toBe(true);
+      part.dispose();
+    }
+  });
+
+  it('hands the beads with the word on: one mesh, a bead on every laid piece, the stand-in\'s own count', () => {
+    for (const drape of DRAPES) {
+      for (const rows of ROWS) {
+        setTrimLook(false);
+        const standIn = buildGarland(tree, 'Crystal Beads', drape, rows);
+        setTrimLook(true);
+        const real = buildGarland(tree, 'Crystal Beads', drape, rows) as RealBeads;
+        const name = `${drape} ${rows} rows`;
+        expect(real.group.userData.real, name).toBe(true);
+        expect(real.group.userData.standIn, name).toBeUndefined();
+        expect(real.count, name).toBe(standIn.count);
+        expect(real.big + real.small, name).toBe(standIn.count);
+        expect(real.meshes, name).toBe(1);
+        const meshes: THREE.Mesh[] = [];
+        real.group.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+        });
+        expect(meshes.length, name).toBe(1);
+        const mesh = meshes[0] as THREE.InstancedMesh;
+        expect(mesh.count, name).toBe(real.links);
+        expect(real.shapes, name).toEqual([110 * real.links, 64 * real.links, 32 * real.links]);
+        expect(real.triangles, name).toBe(real.shapes[0]);
+        // The shape drawn is a range of the one index, and Low leaves the finest out.
+        expect(mesh.geometry.drawRange.count, name).toBe(110 * 3);
+        real.setQuality('low');
+        expect(real.drawn, name).toBe(1);
+        expect(mesh.geometry.drawRange.count, name).toBe(64 * 3);
+        expect(real.triangles, name).toBe(real.shapes[1]);
+        standIn.dispose();
+        real.dispose();
+      }
+    }
+  });
+
+  it('builds the same garland twice: the same bytes in every list', () => {
+    setTrimLook(true);
+    const lists = (part: RealBeads): number[] => {
+      const out: number[] = [];
+      part.group.traverse((o) => {
+        const mesh = o as THREE.InstancedMesh;
+        if (!mesh.isInstancedMesh) return;
+        out.push(sum(mesh.instanceMatrix.array as Float32Array));
+        for (const name of ['position', 'normal', 'part', 'link', 'bead']) out.push(sum(mesh.geometry.getAttribute(name).array as Float32Array));
+        out.push(sum(mesh.geometry.getIndex()!.array as Uint32Array));
+      });
+      return out;
+    };
+    const a = buildGarland(tree, 'Crystal Beads', 'Swag', 9) as RealBeads;
+    const b = buildGarland(tree, 'Crystal Beads', 'Swag', 9) as RealBeads;
+    expect(lists(a).length).toBe(7);
+    expect(lists(a)).toEqual(lists(b));
+    a.dispose();
+    b.dispose();
   });
 });

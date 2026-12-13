@@ -11,6 +11,8 @@
 //   close  the cloth from 0.5 m, where its weave is told apart                       beside B1's weave
 //   gifts  the gifts of the real packing, the lens drawn in on them                  beside S1e's foot
 //   star   the topper on the leader from the first view's side and below            beside S1e's star and P1
+//   crown  the middle of the crown, where the garland crosses it                    beside S1-G
+//   beads  the garland from under a metre                                           beside G1's second cell
 // --bare draws the same views with the word off (the stand-ins), so a piece's own draws and triangles can be read
 // off the difference. --tag goes into the file names. --gifts N sets how many gifts stand there (the theme's own
 // count without it). --out-lights draws the room with its lamps out. --level sets the quality level first.
@@ -56,6 +58,8 @@ export const VIEWS = [
   { id: 'close', key: 'B1', size: [1600, 893], camera: cam([0.3, 0.3, 0.95], [0.22, 0.02, 0.55], 30), note: 'the cloth from half a metre' },
   { id: 'gifts', key: 'S1e', size: [1600, 893], camera: cam([0.3, 0.7, 2.6], [0.2, 0.15, 1.0], 30), note: 'the gifts of the real packing from the first view\'s side, drawn in' },
   { id: 'star', key: 'S1e', size: [1600, 893], camera: cam([0.28, 2.08, 1.5], [0, 2.37, 0], 22), note: 'the topper on the 7.5 ft tree, from the first view\'s side and below' },
+  { id: 'crown', key: 'S1-G', size: [1600, 893], camera: cam([0.3, 1.2, 2.6], [0.03, 1.1, 0.3], 28), note: 'the middle of the crown from the first view\'s side, where the garland crosses it' },
+  { id: 'beads', key: 'G1', size: [1600, 893], camera: cam([0.12, 1.2, 1.25], [0.02, 1.15, 0.42], 22), note: 'the garland from under a metre, where a bead\'s facets are told apart' },
 ];
 
 if (!process.env.CTB_DIST) {

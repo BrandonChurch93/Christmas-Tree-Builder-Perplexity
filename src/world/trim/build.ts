@@ -4,10 +4,11 @@
 import type * as THREE from 'three';
 import { BOW_RISE } from './giftBow';
 import type { PackedGift } from './packing';
+import { buildRealBeads } from './realBeads';
 import { buildRealGifts } from './realGifts';
 import { buildRealSkirt } from './realSkirt';
 import { buildRealStar, realStarBox } from './realStar';
-import { baseProfile, buildStandInBase, buildStandInGifts, buildStandInTopper, topperBox, type Gift, type StandInPart } from './standin';
+import { baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, topperBox, type Gift, type StandInPart } from './standin';
 import { realTrimOn, trimSettings } from './trimSettings';
 
 /** True for a base that is drawn as its real piece now. */
@@ -73,4 +74,19 @@ export function buildTopper(tree: Parameters<typeof buildStandInTopper>[0], topp
 export function topperBoxOf(tree: Parameters<typeof topperBox>[0], topper: string, size: string): ReturnType<typeof topperBox> {
   if (topperIsReal(topper)) return realStarBox(tree, size);
   return topperBox(tree, topper, size);
+}
+
+/** True for a garland that is drawn as its real piece now. */
+export function garlandIsReal(garland: string): boolean {
+  return realTrimOn() && trimSettings.real.garlands.includes(garland);
+}
+
+/**
+ * The garland of a tree. `tree` is the tree as the scene grew it: the stand-in reads its outline only, the real
+ * beads its bulbs too. Real or not, it stands on the pieces the stand-in lays (layNamedGarland), in their order,
+ * and `count` is their number. A garland that is not built yet keeps its stand-in.
+ */
+export function buildGarland(tree: Parameters<typeof buildStandInGarland>[0], garland: string, drape: string, rows: number): StandInPart & { count: number } {
+  if (garlandIsReal(garland)) return buildRealBeads(tree, garland, drape, rows);
+  return buildStandInGarland(tree, garland, drape, rows);
 }

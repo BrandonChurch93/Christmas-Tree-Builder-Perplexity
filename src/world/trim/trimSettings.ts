@@ -42,7 +42,7 @@ export function realTrimOn(): boolean {
 
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
-  real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[] },
+  real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
   /**
    * The nearest of a piece's three shapes that a quality level draws (row 106, setQuality): 0 the finest. High and
    * Medium draw every shape; Low leaves the finest out. A shape is still picked by the piece's width in the
@@ -384,7 +384,41 @@ export const trimSettings = {
     apart: 1.75,
     cut: { big: [[10, 4], [8, 3], [6, 2]], small: [[6, 2], [5, 1], [4, 1]] } as Readonly<Record<'big' | 'small', readonly (readonly [number, number])[]>>,
     thread: { half: 0.0006, sides: [3, 3, 0] as readonly [number, number, number] },
-    shapeFrom: [14, 5] as readonly [number, number],
+    shapeFrom: [10, 4.5] as readonly [number, number],
+    /**
+     * The glass, made by rule: nothing of the picture is read, so a bead costs one plain draw. `colour` the glass's
+     * own, as linear light. `body` the share of the room's light, taken from both sides of a facet, that a facet
+     * gives to the eye, and `differ` how far one facet stands over or under that as the eye moves round it (a
+     * number of the facet and of the eye's line alone, never of the clock). `rim` what the bead's edge adds, where
+     * a ball of glass gathers its light, from `rimFrom` of the way out from its middle. `mirror` the share of the
+     * room's sky a facet gives back along its mirrored line. `lamps` a lamp's flash on a facet turned to mirror it
+     * and `tight` how narrow that flash is; `inner` the share of it a facet on the far side throws back through the
+     * bead. `bulbs` the tree's near bulbs mirrored the same way, `bulbsTight` how narrow, and `glow` the share of
+     * the bulbs' light that fills the bead. `speck` the share of the facets that split their light to a colour
+     * (S1-G's blue and red specks) and `speckDeep` how far from white. `thread` the thread's colour. `share`, `far`
+     * and `shade`: the beads' own share of the fir's rig and of the far bulbs, and what the fir's shade leaves them
+     * of the sky and of a lamp, kept apart from the floor's and the star's.
+     */
+    glass: {
+      colour: [0.93, 0.96, 0.98] as Rgb,
+      body: 0.2,
+      differ: 0.75,
+      rim: 1.1,
+      rimFrom: 0.5,
+      mirror: 0.8,
+      lamps: 3,
+      tight: 60,
+      inner: 0.6,
+      bulbs: 2.2,
+      bulbsTight: 40,
+      glow: 0.35,
+      speck: 0.1,
+      speckDeep: 0.75,
+      thread: [0.78, 0.76, 0.7] as Rgb,
+      share: 0.36,
+      far: 0.5,
+      shade: [0.5, 0.2] as readonly [number, number],
+    },
   },
 } as const;
 

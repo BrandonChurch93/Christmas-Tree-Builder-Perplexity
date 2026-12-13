@@ -1,0 +1,141 @@
+// The crystal beads' glass (G1's second cell, S1-G), made by rule. A cut bead is clear: what the eye takes from it
+// is the room's light gathered at its edge, the room mirrored facet by facet, a lamp or a bulb flashing on the few
+// facets turned to mirror it, and here and there a facet that splits its light to a colour. Nothing of the picture
+// is read, so the whole garland is one plain draw; no number here comes from a clock, so a still eye sees a still
+// bead. The share of the garland that is drawn (uDrawn) is one number for every draw of a frame.
+import * as THREE from 'three';
+import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import { trimSettings } from './trimSettings';
+
+const VERTEX = /* glsl */ `
+${HASH_GLSL}
+in vec4 link; // where the second bead's middle lies in the first one's frame, and how far along the garland the link lies
+in vec2 bead; // the first bead across and the second, in metres
+in float part; // 0 the first bead, 1 the second, 2 the thread
+uniform vec2 uDrawn; // the garland is drawn from this share of its length to this one
+out vec3 vWorld;
+out vec3 vBall;
+out float vPart;
+flat out vec3 vFacet;
+flat out vec3 vSeed;
+void main() {
+  float lone = bead.y > 0.0 ? 0.0 : 1.0;
+  vec3 own;
+  if (part < 0.5) own = position * bead.x;
+  else if (part < 1.5) own = link.xyz + position * bead.y;
+  else own = link.xyz * (position.x - 0.5 * lone) + vec3(0.0, position.y, position.z);
+  mat4 placed = modelMatrix * instanceMatrix;
+  vec4 world = placed * vec4(own, 1.0);
+  mat3 turn = mat3(placed);
+  vWorld = world.xyz;
+  vBall = turn * (part < 1.5 ? position : normal);
+  vPart = part;
+  vFacet = turn * normal;
+  // Three numbers of the facet alone: the same at its three corners, since they carry the one normal.
+  vec2 cell = vec2(normal.x * 4096.0 + float(gl_InstanceID) * 3.0 + part * 0.5, normal.y * 2048.0 + normal.z * 1024.0);
+  vSeed = vec3(hash1(cell), hash1(cell + vec2(17.0, 5.0)), hash1(cell + vec2(3.0, 29.0)));
+  gl_Position = link.w < uDrawn.x || link.w > uDrawn.y ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * world;
+}`;
+
+const FRAGMENT = /* glsl */ `
+precision highp float;
+${TRIM_LIGHT_GLSL}
+in vec3 vWorld;
+in vec3 vBall;
+in float vPart;
+flat in vec3 vFacet;
+flat in vec3 vSeed;
+uniform vec3 uGlass;
+uniform vec4 uBody; // the share of the room's light a facet gives, how far facets differ, what the edge adds, from how far out
+uniform vec4 uFlash; // a lamp's flash, how narrow, the share thrown back from the far side, the sky's share along the mirrored line
+uniform vec4 uBulbs; // a near bulb's flash, how narrow, the share of the bulbs' light that fills the bead, 0
+uniform vec2 uSpeck; // the share of facets that split their light to a colour, and how far from white
+uniform vec3 uThread;
+out vec4 colour;
+void main() {
+  vec3 view = normalize(cameraPosition - vWorld);
+  vec3 n = normalize(vFacet);
+  if (vPart > 1.5) {
+    colour = vec4(uThread * (trimRoom(vWorld, n) + trimBulbs(vWorld, n)), 1.0);
+    return;
+  }
+  vec3 ball = normalize(vBall);
+  float facing = max(dot(ball, view), 0.0);
+  // The room's light from both sides of the facet: glass lets through what falls on its far side.
+  vec3 around = (trimRoom(vWorld, n) + trimRoom(vWorld, -n)) * 0.5;
+  // A facet stands over or under the others by where the eye is: a far facet's line turns with the eye.
+  vec3 deep = normalize(vSeed * 2.0 - 1.0);
+  float stands = 1.0 + uBody.y * sin(dot(deep, view) * 9.0 + vSeed.x * 6.2832);
+  float rim = smoothstep(uBody.w, 1.0, 1.0 - facing);
+  // The room mirrored on the facet, most along the glass.
+  float along = 1.0 - max(dot(n, view), 0.0);
+  float gives = 0.04 + 0.96 * along * along * along * along * along;
+  vec3 back = reflect(-view, n);
+  vec3 sky = mix(uSkyDown, uSkyUp, smoothstep(-0.4, 0.4, back.y)) * (uFlash.w * gives * uLevel * uTrimShare);
+  // The lamps: a flash on a facet turned to mirror one, and a weaker one thrown back from the far side.
+  vec3 own = (uToTree * vec4(vWorld, 1.0)).xyz;
+  vec4 lit = texture(tLit, clamp((own - uShadeMin) / uShadeSize, 0.0, 1.0));
+  vec3 inner = normalize(deep - n * 0.6);
+  vec3 lamps = vec3(0.0);
+  for (int i = 0; i < 4; i += 1) {
+    vec3 toLight = uLightAt[i] - vWorld;
+    float dd = dot(toLight, toLight);
+    vec3 h = normalize(toLight * inversesqrt(max(dd, 1e-8)) + view);
+    float flash = pow(max(dot(h, n), 0.0), uFlash.y) + uFlash.z * pow(max(dot(h, inner), 0.0), uFlash.y);
+    lamps += uLightColour[i] / max(dd, 0.09) * flash * (mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i]);
+  }
+  lamps *= uFlash.x * uLevel * uTrimShare;
+  // The tree's near bulbs, mirrored the same way, in the tree's own frame.
+  mat3 toTree = mat3(uToTree);
+  vec3 nOwn = toTree * n;
+  vec3 innerOwn = toTree * inner;
+  vec3 viewOwn = toTree * view;
+  vec4 to[4];
+  vec3 light[4];
+  vec3 glints = vec3(0.0);
+  int count = bulbsAt(own, to, light);
+  for (int i = 0; i < 4; i += 1) {
+    if (i >= count) break;
+    vec3 h = normalize(to[i].xyz + viewOwn);
+    glints += light[i] * (pow(max(dot(h, nOwn), 0.0), uBulbs.y) + uFlash.z * pow(max(dot(h, innerOwn), 0.0), uBulbs.y));
+  }
+  vec3 filled = trimBulbs(vWorld, ball) * uBulbs.z;
+  // Here and there a facet splits its light: most to a blue, a few to a red, as S1-G has them.
+  float turn = vSeed.y < 0.75 ? 0.58 + vSeed.y * 0.16 : 0.97;
+  vec3 hue = clamp(abs(fract(turn + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+  vec3 tint = mix(vec3(1.0), hue, vSeed.z < uSpeck.x ? uSpeck.y : 0.0);
+  vec3 glass = uGlass * tint;
+  colour = vec4(glass * (around * (uBody.x + uBody.z * rim) + filled) * stands + sky + (lamps + glints * uBulbs.x) * tint, 1.0);
+}`;
+
+/** The beads' material and what the scene sets on it. */
+export interface BeadGlass {
+  material: THREE.ShaderMaterial;
+  /** The share of the garland's length that is drawn, as two shares of the way from its foot end to its top end. */
+  drawn: THREE.Vector2;
+}
+
+/** The glass of a garland of beads under a tree's light. */
+export function beadGlass(light: TrimLight): BeadGlass {
+  const G = trimSettings.beads.glass;
+  const drawn = new THREE.Vector2(0, 1);
+  const uniforms: Record<string, THREE.IUniform> = {
+    ...light.uniforms,
+    // The beads hang on the crown, not under it: the shade of the crown on the floor is not theirs.
+    uTrimCrown: { value: new THREE.Vector3(1, 0, 0) },
+    uTrimShare: { value: G.share },
+    uTrimLamps: { value: 1 },
+    uTrimLean: { value: new THREE.Vector3(0, 0, 1) },
+    uTrimShade: { value: new THREE.Vector3(trimSettings.light.wrap, G.shade[0], G.shade[1]) },
+    uTrimBulbs: { value: (light.uniforms.uTrimBulbs!.value as THREE.Vector4).clone().setW(G.far) },
+    uGlass: { value: new THREE.Vector3(G.colour[0], G.colour[1], G.colour[2]) },
+    uBody: { value: new THREE.Vector4(G.body, G.differ, G.rim, G.rimFrom) },
+    uFlash: { value: new THREE.Vector4(G.lamps, G.tight, G.inner, G.mirror) },
+    uBulbs: { value: new THREE.Vector4(G.bulbs, G.bulbsTight, G.glow, 0) },
+    uSpeck: { value: new THREE.Vector2(G.speck, G.speckDeep) },
+    uThread: { value: new THREE.Vector3(G.thread[0], G.thread[1], G.thread[2]) },
+    uDrawn: { value: drawn },
+  };
+  const material = new THREE.ShaderMaterial({ name: 'crystal beads', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
+  return { material, drawn };
+}
