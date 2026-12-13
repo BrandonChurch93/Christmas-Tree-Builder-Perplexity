@@ -275,9 +275,12 @@ describe('the film on the scene', () => {
     expect(golds.every((o) => familyOf(o.design, cat) === BALL_FAMILY && o.colour === BALL_COLOUR && o.finish === BALL_FINISH)).toBe(true);
     const picked = ornamentToward(golds, tree, fire)!;
     // The film hangs that one ball as its own (the lead's ruling of 2:39 AM MT, Dec 13): a Large Champagne Mirror
-    // ball at the same hang point, under the same design's name. It is the one ball of that mark in the film's
+    // ball at the same hang point, under the smooth ball's name (`Mercury`, the lead's ruling of 4:17 AM MT, Dec 13:
+    // the theme's gold ball is a `Ribbed` one, and S10's ball must stay smooth when shapes come). It is the one ball of that mark in the film's
     // design, and the lens of S10 looks at it where a ball of its size hangs.
-    expect(BALL_SET).toEqual({ colour: 'Champagne', finish: 'Mirror', size: 'Large' });
+    expect(BALL_SET).toEqual({ design: 'Mercury', colour: 'Champagne', finish: 'Mirror', size: 'Large' });
+    expect(familyOf(BALL_SET.design, cat)).toBe(BALL_FAMILY);
+    expect(picked.design).toBe('Ribbed');
     const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt) ?? null;
     const set = filmBalls(fr.design, cat, first);
     expect(set).toEqual([{ ...picked, ...BALL_SET }]);
@@ -481,7 +484,7 @@ describe('the film on the scene', () => {
     expect(ball).toBeDefined();
     expect(familyOf(ball.design, cat)).toBe(BALL_FAMILY);
     // The film's own mark: a Large Champagne Mirror ball (BALL_SET).
-    expect({ colour: ball.colour, finish: ball.finish, size: ball.size }).toEqual(BALL_SET);
+    expect({ design: ball.design, colour: ball.colour, finish: ball.finish, size: ball.size }).toEqual(BALL_SET);
     // The same design with its ornaments in another order, and with other ornaments put before them: the same ball.
     const subjects = filmSubjects(fr.design, config);
     expect(subjects.ball).toEqual(fr.subject);

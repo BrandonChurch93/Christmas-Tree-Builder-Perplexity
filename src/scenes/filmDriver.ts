@@ -13,8 +13,9 @@ import { type Timeline, shotAtFrame } from '../film/timeline';
 import { STANDIN_BULB_WIDTH } from '../world/lights/standin';
 import { BULB_FLOATS } from '../world/lights/strand';
 import { ROOM_SIZE, type RoomPlan, inPlan, inWorld, roomPlan, roomTurn } from '../world/rooms/plan';
-import { drawnCentre } from '../world/ornaments/build';
-import { ornamentSettings } from '../world/ornaments/ornamentSettings';
+import { hookOf } from '../world/ornaments/balls';
+import { drawnCentre, isReal, placeBall } from '../world/ornaments/build';
+import { ornamentSettings, realOrnamentsOn } from '../world/ornaments/ornamentSettings';
 import { ornamentCentre, ornamentShape, ornamentWidth } from '../world/ornaments/standin';
 import { topperBox } from '../world/trim/standin';
 import { firBetween } from '../world/tree/between';
@@ -24,7 +25,7 @@ import { editDesign, type Edit } from './edits';
 import { frameTree } from './framing';
 import type { Moment, StrandShown } from './playing';
 import { themeDesign } from './themes';
-import { fitsAt } from './placing';
+import { fitsAt, onTrim, onTrunk, onWire } from './placing';
 import { aroundFor, strandBulbs, strandOf, treeOf } from './trees';
 
 export interface FilmFrame {
@@ -106,10 +107,12 @@ export const BALL_FINISH = 'Mirror';
  * The ball of S10 as the film hangs it: a Large Champagne Mirror ball, as the approved M2's is (the lead's ruling of
  * 2:39 AM MT, Dec 13). It is the film's own, set in the film's design (`setBall`): the theme of the catalogue is
  * not touched and the app's Classic hangs what it hangs. No ball of this mark hangs in the theme itself, so in the
- * film's design the mark finds one ball, on any growth and in any order. The design's name stays the ball's own:
- * no design has a shape of its own today; when designs get shapes this ball stays a smooth one.
+ * film's design the mark finds one ball, on any growth and in any order. Its design is `Mercury`, the smooth ball
+ * (the lead's ruling of 4:17 AM MT, Dec 13: O2 shows Mercury and Matte as smooth balls, M1 and M2 are smooth, and the
+ * gold ball of the theme is a `Ribbed` one, which gets its ribs when shapes come). No design has a shape of its
+ * own today, so the name draws nothing yet: it is there so that S10's ball stays smooth when shapes come.
  */
-export const BALL_SET = { colour: 'Champagne', finish: 'Mirror', size: 'Large' } as const;
+export const BALL_SET = { design: 'Mercury', colour: 'Champagne', finish: 'Mirror', size: 'Large' } as const;
 /** The shot the ball is set for: its theme is the one that carries the ball, its room the one whose fire the ball is turned to. */
 export const BALL_SHOT = 'S10';
 /** The first ornament: by the cut "a red glass ball", in any finish. */
@@ -369,13 +372,27 @@ function fireOf(room: string): V3 | null {
 /** What `setBall` did: the film's design, the hang point of S10's ball (null when nothing was set), and the film's one line on it. */
 export interface BallSeat { design: Design; at: number | null; said: string }
 
+/** True where an ornament hangs on a stem: a ball drawn real has its hook seated there, as the dressing places it; a stand-in hangs at any point. */
+export function hookSeats(tree: GrownTree, cat: Catalogue, o: Ornament): boolean {
+  const ask = { at: o.at, family: familyOf(o.design, cat), size: o.size, finish: o.finish, colour: '#000000' };
+  return !(realOrnamentsOn() && isReal(ask)) || hookOf(placeBall(tree, ask)).seated;
+}
+
 /**
  * The film's design with the ball of S10 hung as the film hangs it (BALL_SET). The ball is the design's own gold
  * mirror ball that hangs most toward the fire of `room` (the room S10 shows), never `not` (the first ornament); in
- * a room with no fire, the nearest to the lens in S10's band of heights. It keeps its hang point and its design's
- * name and takes the film's colour, finish and size. The count of the design and every other ornament stay as they
- * are, and the catalogue's theme is not changed. No hang point is named by a number: on another growth the same
- * rule finds its ball. A design with no gold mirror ball is handed back as it is.
+ * a room with no fire, the nearest to the lens in S10's band of heights. It takes the film's colour, finish and size
+ * and the film's design, the smooth ball's name. The fit rules stand over the hang point (kit/02-SUBJECT.md: ornaments keep clear of
+ * each other and of the wire, and nothing passes through anything; the lead's ruling of 4:06 AM MT, Dec 13): where
+ * the ball as the film hangs it fits at its own hang point by the hang rule (fitsAt) it stays there. Else it goes to
+ * the nearest hang point that is free and fits, or changes places with the ball there (never `not`) where both fit
+ * after it, as the first ball's rule does. A point takes the film's ball only where its hook finds a stem too
+ * (`hookSeats`: a real ball's hook is seated there by the dressing's own answer; a stand-in hangs at any point), so
+ * the ball the lens pushes in on never hangs on a hook that stands in the air. Where it fits nowhere it stays, and
+ * the line says so. The count of the
+ * design and every other ornament stay as they are, and the catalogue's theme is not changed. No hang point is
+ * named by a number: on another growth the same rule finds its ball and its place. A design with no gold mirror
+ * ball is handed back as it is.
  */
 export function setBall(design: Design, cat: Catalogue, seed: number, room: string = design.room, not: Ornament | null = null): BallSeat {
   const tree = treeOf(design.species, design.heightFt, seed);
@@ -384,8 +401,48 @@ export function setBall(design: Design, cat: Catalogue, seed: number, room: stri
   const fire = fireOf(room);
   const pick = fire ? ornamentToward(own, tree, fire) : nearestOrnament(own, tree, h * 0.3, h * 0.55) ?? nearestOrnament(own, tree, 0, h);
   if (!pick) return { design, at: null, said: `${BALL_SHOT} ball: the design hangs no ${BALL_COLOUR} ${BALL_FINISH} ball; nothing is changed` };
-  const ornaments = design.ornaments.map((o) => (o === pick ? { ...o, ...BALL_SET } : o));
-  return { design: { ...design, ornaments }, at: pick.at, said: `${BALL_SHOT} ball: the ${pick.size} ${pick.colour} ${pick.finish} ball at hang ${pick.at} hangs as a ${BALL_SET.size} ${BALL_SET.colour} ${BALL_SET.finish} ball in the film` };
+  const set: Ornament = { ...pick, ...BALL_SET };
+  const was = `the ${pick.size} ${pick.colour} ${pick.finish} ball at hang ${pick.at}`;
+  const film = `a ${set.size} ${set.colour} ${set.finish} ball`;
+  const around = aroundFor(design, seed);
+  const rest = design.ornaments.filter((o) => o !== pick);
+  if (fitsAt(tree, around, cat, rest, set) && hookSeats(tree, cat, set)) {
+    const ornaments = design.ornaments.map((o) => (o === pick ? set : o));
+    return { design: { ...design, ornaments }, at: pick.at, said: `${BALL_SHOT} ball: ${was} hangs as ${film} in the film` };
+  }
+  // What stands in the way at its own point, for the line: the hang rule's own questions, in its order.
+  const why = onWire(tree, around.strand, cat, set) ? "in the way of the strand's wire"
+    : onTrunk(tree, cat, set) ? 'in the trunk'
+      : onTrim(tree, around, cat, set) ? 'in the way of the base, a gift or the garland'
+        : !hookSeats(tree, cat, set) ? 'its hook finds no stem'
+          : 'touching another ornament';
+  const from = hangPoint(tree, pick.at);
+  const byAt = new Map(design.ornaments.map((o) => [o.at, o] as const));
+  const points: { at: number; far: number }[] = [];
+  for (let i = 0; i < tree.hangCount; i += 1) {
+    if (i === pick.at) continue;
+    const q = hangPoint(tree, i);
+    points.push({ at: i, far: exact.hypot(q.x - from.x, q.y - from.y, q.z - from.z) });
+  }
+  points.sort((a, b) => a.far - b.far || a.at - b.at);
+  for (const q of points) {
+    const other = byAt.get(q.at);
+    const moved: Ornament = { ...set, at: q.at };
+    if (!other) {
+      if (!fitsAt(tree, around, cat, rest, moved) || !hookSeats(tree, cat, moved)) continue;
+      const ornaments = design.ornaments.map((o) => (o === pick ? moved : o));
+      return { design: { ...design, ornaments }, at: q.at, said: `${BALL_SHOT} ball: ${was} does not fit there as ${film} (${why}); it hangs at hang ${q.at}, ${q.far.toFixed(2)} m, a free point that fits` };
+    }
+    if (other === not || familyOf(other.design, cat) !== BALL_FAMILY) continue;
+    // The change of places: the film's ball fits there with the other gone, and the other fits here beside it.
+    const others = rest.filter((o) => o !== other);
+    const there: Ornament = { ...other, at: pick.at };
+    if (!fitsAt(tree, around, cat, others, moved) || !fitsAt(tree, around, cat, [...others, moved], there) || !hookSeats(tree, cat, moved) || !hookSeats(tree, cat, there)) continue;
+    const ornaments = design.ornaments.map((o) => (o === pick ? moved : o === other ? there : o));
+    return { design: { ...design, ornaments }, at: q.at, said: `${BALL_SHOT} ball: ${was} does not fit there as ${film} (${why}); it hangs at hang ${q.at}, ${q.far.toFixed(2)} m, and changes places with the ${other.size} ${other.colour} ${other.finish} there` };
+  }
+  const ornaments = design.ornaments.map((o) => (o === pick ? set : o));
+  return { design: { ...design, ornaments }, at: pick.at, said: `${BALL_SHOT} ball: ${was} does not fit there as ${film} (${why}) and no hang point fits it; it stays` };
 }
 
 /** What the cameras look at on the tree a design stands on. */

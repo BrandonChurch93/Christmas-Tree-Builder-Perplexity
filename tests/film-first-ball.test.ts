@@ -243,7 +243,8 @@ describe("S06's first ball", () => {
       // The film's other line is the ball of S10, set once on the theme S10 shows (the lead's ruling of 2:39 AM MT, Dec 13).
       expect(w.said.length).toBe(2);
       expect(w.said[0]).toMatch(/^first ball: /);
-      expect(w.said[1]).toMatch(/^S10 ball: the (Small|Medium|Large) Gold Mirror ball at hang \d+ hangs as a Large Champagne Mirror ball in the film$/);
+      // Where the Large ball does not fit at the gold ball's point the line says why and where it hangs (the lead's ruling of 4:06 AM MT, Dec 13).
+      expect(w.said[1]).toMatch(/^S10 ball: the (Small|Medium|Large) Gold Mirror ball at hang \d+ (hangs as a Large Champagne Mirror ball in the film|does not fit there as a Large Champagne Mirror ball \([^)]+\); it hangs at hang \d+, \d+\.\d\d m, (a free point that fits|and changes places with the \w+ \w+ \w+ there))$/);
       expect(end.moment.ornaments.length).toBe(1);
       expect(end.moment.ornaments[0]!.at).toBe(w.subjects.ornamentAt);
       expect(w.isFirst(end.moment.ornaments[0]!)).toBe(true);
