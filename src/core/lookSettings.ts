@@ -94,8 +94,34 @@ export const lookSettings = {
        * even steps of the count: 1 for `deep` is even steps of the wire's length, as a strand is made.
        */
       spread: { shell: 0.05, fade: 0.06, deep: 0.3 },
+      /**
+       * Where the tips of the tree are for the wire and the bulbs. Not `real`: the smooth outline, as before.
+       * `real`: where the wood of that side and height ends (the trunk's round cut in `sectors` ways, the height
+       * in bands of `band` metres), `past` metres beyond the stem for its needles, and never short of the outline.
+       */
+      tips: { real: false, sectors: 72, band: 0.04, past: 0.008 },
+      /**
+       * What of the wire is seen from outside the tree. A place has level lines of sight: one straight away from
+       * the trunk and one to each side of it by each angle of `sides` (radians). A line is clear when no wood
+       * stands within `near` metres of it, read from `from` metres on in steps of `step` (a twig's stem carries
+       * needles about that long on both sides) as far as `past` metres outside the outline, where the longest
+       * shoots end. A place is seen by the share of its lines that are clear. Wire
+       * that is not seen at all counts for bulbs by the share `hidden` of what it would: 1 and the bulbs take no
+       * heed of it, as before. With `turned` the hand turns each bulb to a side of its wire where it is seen by
+       * the share `well` or more, when there is one with room.
+       */
+      seen: { near: 0.008, from: 0.02, step: 0.006, past: 0.2, sides: [] as number[], hidden: 1, turned: false, well: 1 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
+      /**
+       * How much closer the hand winds where the tree is narrow. 0: the turns stand evenly apart up the outline,
+       * so the bulbs share the surface and most of them hang low. 1: every height carries the same length of
+       * wire, so the three thirds of the crown carry the same number of bulbs. The winding stays as long as it was,
+       * so it makes more turns.
+       */
+      rise: 0,
+      /** The winding stops getting closer, little by little, where the tree is about this share of its widest. */
+      riseTo: 0,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
       apart: 0.016,
       /**
