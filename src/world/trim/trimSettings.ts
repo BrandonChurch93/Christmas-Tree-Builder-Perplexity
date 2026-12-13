@@ -103,7 +103,7 @@ export const trimSettings = {
    * gone over `reach` times what of it stands over the place; `line` is how deep the close shade is where one
    * gift stands on another.
    */
-  contact: { close: 0.65, closeReach: 0.02, far: 0.6, farReach: 0.5, between: { deep: 0.75, reach: 0.7, line: 0.5 } },
+  contact: { close: 0.92, closeReach: 0.014, far: 0.6, farReach: 0.5, between: { deep: 0.75, reach: 0.7, line: 0.88 } },
   /**
    * The same shade on the room's floor, where a gift stands past the cloth's rim or on no cloth at all: a sheet
    * that darkens what lies under it. `lift` is how far over the floor it lies, `wide` how many reaches of the soft
