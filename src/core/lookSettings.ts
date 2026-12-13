@@ -557,9 +557,10 @@ export const lookSettings = {
      * and the same share of a bulb's light, and the top's shoots stay the pale tan they are in T1.
      * What costs triangles. dense is how many times the needles of a length each level carries (full, lighter,
      * thin). buds is how many buds stand at a tip on the lighter level (the full level has three), and budSides how
-     * many sides and rings each of the two smaller ones has there.
+     * many sides and rings each of the two smaller ones has there. It is 1, as it stands with the word off: the
+     * cluster of three was shown and thrown back, since it read as a lump and cost as much as the needles.
      */
-    shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 3, budSides: [4, 3] },
+    shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 1, budSides: [4, 3] },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
