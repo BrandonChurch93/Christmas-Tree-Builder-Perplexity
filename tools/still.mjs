@@ -101,7 +101,7 @@ try {
     if (play) window.__CTB.play({ ...window.__CTB.info().design, ...play }, 'edit', playAt);
     if (playShow) window.__CTB.playView({ ...(window.__CTB.info().view ?? {}), ...playShow }, playAt);
     const spec = { tier, time, ...(camera ? { camera } : {}), ...(samples ? { samples: Number(samples) } : {}) };
-    return frame === null ? window.__CTB.still(spec) : window.__CTB.frame(Number(frame), tier);
+    return frame === null ? window.__CTB.still(spec) : window.__CTB.frame(Number(frame), tier, samples ? Number(samples) : undefined);
   }, { tier, frame, time, view, camera, samples, design, theme, show, play, playTheme, playShow, playAt, reduced, win, free });
   if (asFilm) await saveFrame(cap.page, out, result.interface === true);
   else await savePng(cap.page, out);

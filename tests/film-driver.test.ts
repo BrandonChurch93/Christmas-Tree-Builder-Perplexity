@@ -314,8 +314,8 @@ describe('the film on the scene', () => {
     expect(Math.hypot(...driver(s10.startFrame / fps).camera.position.map((v, k) => v - subjects.ball[k]!))).toBeCloseTo(1.2, 9);
     expect(before).toBeCloseTo(0.1, 9);
     // The upper end of what the aim holds is the top of the loop on the cap, as the ornaments shape it: the highest
-    // corner of wire in the ball's own shape (in radii of the cap over the ball's top). It stands under the hang
-    // point, so the hook's wire runs on up out of the frame, as M2's does. The three are whole from the first frame on.
+    // corner of wire in the ball's own shape (in radii of the cap over the ball's top). It stands under the stem,
+    // so the hook's wire runs on up out of the frame, as M2's does. The three are whole from the first frame on.
     const shape = ballShape(0);
     let top = -Infinity;
     for (let k = 0; k < shape.mat.length; k += 1) if (shape.mat[k] === MAT_WIRE) top = Math.max(top, shape.cap[k * 3 + 1]!);
@@ -323,7 +323,10 @@ describe('the film on the scene', () => {
     expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(top * capRadius, 6);
     expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(loopOver(picked.size), 12);
     // 15.5 mm over a Large ball's top, 14.2 mm over a Small one's (its plain cup, 20.5 mm wide, since the dressing's
-    // commit 83b7802; 11.4 mm under the crown of 16.5 mm before it): under the 20 mm to the hang point.
+    // commit 83b7802; 11.4 mm under the crown of 16.5 mm before it). With no look word, as this file runs, the
+    // ball is the stand-in's and its top is 20 mm under the hang point, so the loop's top is under it too. The real
+    // ball hangs higher (the lead's ruling of 2:39 AM MT, Dec 13): its loop's top under the stem, on a wire of 8 mm
+    // on each of the three sizes, which tests/film-first-ball.test.ts holds with its band.
     expect([loopOver('Large'), loopOver('Small')].map((v) => Math.round(v * 1e4) / 10)).toEqual([15.5, 14.2]);
     expect(subjects.ball[1] + subjects.ballOver).toBeLessThan(hangPoint(tree, picked.at).y);
     expect(wholeFrames[0]).toBe(s10.startFrame);

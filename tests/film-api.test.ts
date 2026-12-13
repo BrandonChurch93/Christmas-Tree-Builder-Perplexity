@@ -444,6 +444,13 @@ describe('the real ornaments through the frame interface', () => {
     expect(await asked(920, 'final')).toBe(32);
     expect(await asked(885, 'preview')).toBe(4);
     expect(await asked(931, 'preview')).toBe(4);
+    // A proof may ask for more than the frame is drawn with, never for less; and a count that is no count is refused.
+    const proof = async (frame: number, samples: number): Promise<number> => (await api.frame(frame, 'preview', samples)).samples;
+    expect(await proof(585, 16)).toBe(16);
+    expect(await proof(585, 2)).toBe(4);
+    expect(await proof(920, 8)).toBe(16);
+    expect(await proof(920, 32)).toBe(32);
+    for (const bad of [0, 2.5, -4, Number.NaN]) await expect(api.frame(585, 'preview', bad)).rejects.toThrow('whole number from 1 up');
     // A still keeps its tier's own count whatever frame it names.
     await api.still({ tier: 'preview', frameIndex: 920 });
     expect(drawn[drawn.length - 1]!.samples).toBe(4);

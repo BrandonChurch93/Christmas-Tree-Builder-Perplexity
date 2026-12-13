@@ -98,16 +98,19 @@ function outOf(p: V3): { out: V3; right: V3 } {
 const along = (p: V3, d: V3, k: number): V3 => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
 
 /**
- * S06: where the stem the first ball hangs from stands in the frame, as a share of the frame's height under the top
- * edge. Measured on the approved M1 (references/approved/M1.jpg, 2752 by 1536): the branch crosses over the hook at
- * about 420 of 1536 rows.
+ * S06, by the approved M1 (references/approved/M1.jpg, 2752 by 1536, a circle laid on its ball: the lead's ruling of
+ * 2:39 AM MT, Dec 13). Three measures of that picture stand when the push ends:
+ * the ball is 0.435 of the frame's width wide, its middle stands 0.735 of the width across, and 0.45 of its height
+ * is under the bottom edge.
  */
-export const S06_STEM = 0.27;
-/**
- * S06: the most of the ball's height that may leave by the bottom edge. M1's ball (its outline fitted through ten
- * points: middle 2016, 1442, radius 606) has 0.42 of its height under the bottom edge; this line keeps a little less.
- */
-export const S06_CUT = 0.4;
+/** S06: how far the lens stands from the ball's middle, in metres, as the push starts and as it ends. At the end a Small ball (50 mm) is 0.434 of the frame's width wide through the shot's lens of 13.6 degrees. */
+export const S06_AWAY: readonly [number, number] = [0.342, 0.272];
+/** S06: the ball's width at the push's end, as a share of the frame's width. M1's measure, which S06_AWAY is set to. */
+export const S06_WIDE = 0.435;
+/** S06: where the ball's middle stands across the frame, the whole shot. */
+export const S06_ACROSS = 0.735;
+/** S06: the share of the ball's height under the bottom edge when the push ends. Before the end it is less. */
+export const S06_CUT = 0.45;
 
 /** A camera on a circle round the trunk. A larger angle is a camera farther to its own right. */
 function orbit(angleDeg: number, radius: number, height: number, aim: number): { position: V3; target: V3 } {
@@ -265,22 +268,24 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       return make(mix(s.panel.position, s.panel.target, push / d), s.panel.target, d - push, s.panel.shift);
     }
     case 'S06': {
-      // A slow arc of about 20 degrees round the ornament with a push from 45 cm to 38 cm.
+      // A slow arc of about 20 degrees round the ornament with a push of 7 cm, to where the ball is as wide as M1's.
       const e = smooth(u);
-      const away = lerp(0.45, 0.38, e);
+      const away = lerp(S06_AWAY[0], S06_AWAY[1], e);
       const a = lerp(-10, 10, e) * RAD;
       const { out, right } = outOf(s.ornament);
       const eye = along(along(s.ornament, out, away * exact.cos(a)), right, away * exact.sin(a));
       // The focus stays on the plane of the ball's middle through the shot (the lead's ruling of 1:03 AM MT, Dec 13,
       // by the approved M1): the lens stands level with the ball's middle and looks straight at it, so that plane is
       // upright and the stem, the hook, the cap and the ball's edge all stand on it.
-      // The picture is moved in the frame, as on a view camera, and nothing in it is turned: the ball sits just right
-      // of centre, and the stem the ball hangs from stays in the frame, S06_STEM of the frame's height under the top
-      // edge. The ball may leave by the bottom edge as the lens comes near, no further than M1 shows (S06_CUT).
-      if (s.ornamentAt === null) return make(eye, along(s.ornament, right, -frameWidth(away) * 0.06), away);
+      // The picture is moved in the frame, as on a view camera, and nothing in it is turned: the ball sits right of
+      // centre where M1's does (S06_ACROSS). When the push ends the ball has left by the bottom edge as far as M1's
+      // (S06_CUT), and the stem it hangs from stands where that puts it. The stem keeps that place in the frame the
+      // whole shot: before the end the lens is farther, so the ball is smaller and less of it is under the edge.
+      if (s.ornamentAt === null) return make(eye, along(s.ornament, right, -frameWidth(away) * (S06_ACROSS - 0.5)), away);
       const tall = frameWidth(away) / ASPECT;
-      const bottom = Math.min(s.stem[1] - s.ornament[1] - (1 - S06_STEM) * tall, -s.ornamentRadius * (1 - 2 * S06_CUT));
-      return make(eye, s.ornament, away, [0.06, 0.5 + bottom / tall]);
+      const over = s.stem[1] - s.ornament[1];
+      const held = (over + s.ornamentRadius * (1 - 2 * S06_CUT)) / (frameWidth(S06_AWAY[1]) / ASPECT);
+      return make(eye, s.ornament, away, [S06_ACROSS - 0.5, 0.5 + (over - held * tall) / tall]);
     }
     case 'S07': {
       // Orbit at chest height through about 40 degrees, from the interface framing.

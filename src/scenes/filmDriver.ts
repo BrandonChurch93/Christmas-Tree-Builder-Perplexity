@@ -6,13 +6,14 @@ import type { Config } from '../core/config';
 import * as exact from '../core/exact';
 import { familyOf, type Catalogue, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
-import { type FilmCamera, type FilmFraming, type FilmSubjects, type V3, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
+import { type FilmCamera, type FilmFraming, type FilmSubjects, type V3, S06_AWAY, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
 import { type InterfaceState, shotInterface } from '../film/interfaceCues';
 import { type FilmLook, shotLook } from '../film/looks';
 import { type Timeline, shotAtFrame } from '../film/timeline';
 import { STANDIN_BULB_WIDTH } from '../world/lights/standin';
 import { BULB_FLOATS } from '../world/lights/strand';
 import { ROOM_SIZE, type RoomPlan, inPlan, inWorld, roomPlan, roomTurn } from '../world/rooms/plan';
+import { drawnCentre } from '../world/ornaments/build';
 import { ornamentSettings } from '../world/ornaments/ornamentSettings';
 import { ornamentCentre, ornamentShape, ornamentWidth } from '../world/ornaments/standin';
 import { topperBox } from '../world/trim/standin';
@@ -206,7 +207,7 @@ export const FIRST_SIZE = 'Small';
 /** The band of heights the first ball is looked for in first, as shares of the tree's height. */
 export const FIRST_BAND: readonly [number, number] = [0.4, 0.62];
 /** S06's lens at five places of its arc: degrees round the ball and metres from its middle (src/film/cameras.ts, S06). */
-export const FIRST_LENS: readonly (readonly [number, number])[] = [[-10, 0.45], [-5, 0.4325], [0, 0.415], [5, 0.3975], [10, 0.38]];
+export const FIRST_LENS: readonly (readonly [number, number])[] = [0, 1, 2, 3, 4].map((i) => [-10 + 5 * i, S06_AWAY[0] + ((S06_AWAY[1] - S06_AWAY[0]) * i) / 4] as const);
 /** A shoot whose stem passes this near the hang point is the growth the ball hangs from: it may stand in the frame. */
 export const FIRST_OWN = 0.05;
 /**
@@ -223,6 +224,8 @@ export const STEM_OVER_HANG = 0.012;
  */
 export function showsToFirstLens(tree: GrownTree, at: number, size: string): boolean {
   const p = hangPoint(tree, at);
+  // The sight is asked to the stand-in's place, under every look word: so the film hangs its first ball on one
+  // point whether the real ball is drawn or not. The real ball hangs up to 13 mm higher there (drawnCentre).
   const c = ornamentCentre(tree, { at, family: BALL_FAMILY, size });
   const r = ornamentWidth(size) / 2;
   const top = r + loopOver(size);
@@ -357,11 +360,13 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const twig = nearestToLens(hangs, h * 0.45, h * 0.6) ?? fallback;
   // The first ornament: a red glass ball, the nearest to the lens in its band of heights. Only a design with no ball
   // at all takes the nearest other ornament there. The lens looks at its middle, which hangs below its hang point.
+  // The middle is where the ball is drawn: the real glass ball hangs higher than its stand-in (the dressing's
+  // drawnCentre, the lead's ruling of 2:39 AM MT, Dec 13); with no look word it is the stand-in's place.
   // A design the film has seated (seatFirst) carries its first ball's point; any other design is read as it stands.
   const seat = seats.get(design);
   const first = (seat === undefined || seat.at === null ? undefined : design.ornaments.find((o) => o.at === seat.at))
     ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 }) ?? nearestOrnament(design.ornaments, tree, h * 0.4, h * 0.62);
-  const ornament = first ? ornamentCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), size: first.size }) : twig;
+  const ornament = first ? drawnCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), size: first.size, finish: first.finish }) : twig;
   // The ball of S10: gold and mirror by choice, never the first ornament. The lens looks at the middle of the ball,
   // which hangs below its hang point (where the ornaments part puts it). Where the room has a fire it is the one of
   // those balls that hangs most toward the fire, at any height: the lens then stands with its back to the hearth
@@ -374,7 +379,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ? ornamentToward(ballsOf(design, config.catalogue, BALL_COLOUR, BALL_FINISH, first), tree, fire)
     : pickBall(design, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first });
   const ball = gold
-    ? ornamentCentre(tree, { at: gold.at, family: BALL_FAMILY, size: gold.size })
+    ? drawnCentre(tree, { at: gold.at, family: BALL_FAMILY, size: gold.size, finish: gold.finish })
     : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
   const hero = heroFrame(h);

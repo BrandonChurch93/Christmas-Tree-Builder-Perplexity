@@ -138,8 +138,12 @@ export interface CtbApi {
    * share (where `still` does it whole). For counting what a live frame costs; the camera as `still` takes it.
    */
   live(spec?: StillSpec): Promise<DrawResult>;
-  /** One frame of the film. `interface` says whether the interface is shown over it (see `setFilmInterface`). */
-  frame(index: number, tier?: TierName): Promise<DrawResult & { interface: boolean }>;
+  /**
+   * One frame of the film. `interface` says whether the interface is shown over it (see `setFilmInterface`).
+   * `samples`, for a proof: a count of samples larger than the tier's and the film's own for that frame (S06's
+   * proofs are drawn at 16, the lead's ruling of 2:39 AM MT, Dec 13). It never lowers what the frame is drawn with.
+   */
+  frame(index: number, tier?: TierName, samples?: number): Promise<DrawResult & { interface: boolean }>;
   /**
    * One frame of the card's loop (src/film/loop.ts): the design shown, its tree turned as the loop turns it, before
    * the loop's still camera. Any whole number wraps round: frame `frames` is frame 0 again.
@@ -545,7 +549,8 @@ export function installApi(parts: ApiParts): CtbApi {
       scene.fixedCamera = null;
       return out;
     },
-    async frame(index, tier = 'preview') {
+    async frame(index, tier = 'preview', samples) {
+      if (samples !== undefined && !(Number.isInteger(samples) && samples >= 1)) throw new Error(`capture: a frame's samples are a whole number from 1 up, not ${samples}`);
       if (!Number.isInteger(index) || index < 0 || index >= film.frames) throw new Error(`frame ${index} is outside 0 to ${film.frames - 1}`);
       endHeld();
       scene.fixedCamera = null;
@@ -565,7 +570,7 @@ export function installApi(parts: ApiParts): CtbApi {
         }
       }
       // A frame the film asks more samples for than this tier's own takes them (LEAST_SAMPLES, src/film/looks.ts).
-      const out = draw(seconds, shutter, filmSamples(config.tiers[tier].samples, index), index);
+      const out = draw(seconds, shutter, Math.max(filmSamples(config.tiers[tier].samples, index), samples ?? 0), index);
       // In an interface shot the scene is told the size of the picture in CSS pixels before the interface is drawn, so
       // the interface can ask where an ornament stands in it (`place`). The window of before comes back with the next
       // clean frame, still, loop frame or photo.
