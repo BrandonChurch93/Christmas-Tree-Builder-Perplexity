@@ -83,12 +83,15 @@ export function createBallStudy(words: readonly string[]): BallStudy {
       capRadius: (S.cap.width[size] ?? S.cap.width.Medium!) / 2,
       plainCap: (S.cap.style[size] ?? 'crown') === 'plain',
       colour: [colour.r, colour.g, colour.b],
-      stem: null,
-      noHook: true,
+      // With the word 'hook' the ball wears its hook, lying over a stem that runs across the picture.
+      stem: words.includes('hook') ? { at: [0, ORNAMENT_WIDTH[size]! / 2 + 0.024, 0], dir: [1, 0, 0] } : null,
+      noHook: !words.includes('hook'),
       seed: 7,
     }],
     { crown: null, pictureAt: [0, 0, 0], space: boxSpace('study', [-4, -4, -4], [4, 4, 4]) },
   );
+  // A study picture is a still: the ball's pictures of the studio are taken whole.
+  balls.setWhole(true);
   scene.add(balls.group);
   disposables.push(balls);
 
