@@ -15,6 +15,8 @@ export interface PackSlot {
   width: Span;
   depth: Span;
   height: Span;
+  /** How far it is turned from square to the trunk, least and most; left out, either way by `gifts.pack.lean`. */
+  lean?: Span;
 }
 
 // The switch. The page draws the stand-in trimmings unless its address says ?look=trim or ?look=all.
@@ -136,39 +138,40 @@ export const trimSettings = {
     seed: 20261210,
     edge: 0.0035,
     /**
-     * The real packing (row 115, ./packing.ts): a heap at the crown's edge. `heap` is the bearing of its middle
-     * from the front, in radians; `gap` the air between two boxes; `lean` how far a box is turned from square to
-     * the trunk, either way; `step` and `turnStep` how finely a seat is sought, in metres and radians.
+     * The real packing (row 115, ./packing.ts): three unlike boxes close together before the tree as S1e's foot has
+     * them, a wide one, a tall one at its right and a little behind it, a small one at its left; the gifts after
+     * them heap on and round those. `heap` is the bearing of the first box from the room's front (+z, where the
+     * straight views stand their lens; the gifts do not turn with the tree), in radians, to the right of the trunk;
+     * `gap` the air between two boxes; `lean` how far a box is turned from square to the trunk, either way, where
+     * its slot does not say; `step` and `turnStep` how finely a seat is sought, in metres and radians.
      * `clear`: a box under the crown keeps its top `over` under the crown's lower edge there; any other stands
      * its near side `side` outside the farthest the crown reaches at or under the height of its top.
-     * `tuck`: whether a gift low enough may stand under the crown at all; off, every gift stands outside it.
+     * `tuck`: whether a gift low enough may stand under the crown. Off (the lead's ruling of 7:56 AM MT, Dec 13: no
+     * flat boxes under the edge), every gift stands outside the crown's lowest boughs, those within `over` of its
+     * lowest needles, as well as outside whatever of the crown is at or under its own top.
      * `needles`: how far needles reach past a twig on a tree whose look gives no needle length.
-     * `fir`: the lower, wider Fraser fir of row 115, by the lead's numbers of 7:05 AM MT, Dec 13, as shares of the
-     * tree's height: its lower edge with needles (`low`), its farthest shoot end (`far`) with `pad` metres of
-     * needles; within `inner` metres of the trunk its lower edge is `innerLow`. The packer packs under the lower
-     * and wider of this and the crown the tree's doors hand, so one packing holds on both.
      * `slots`: the gifts in the order they are added. `row` back stands at the crown's edge, to the `side` of the
      * heap (1 right, -1 left); front stands outside the seam `between` two earlier ones; on stands on the top of
-     * gift `on`, which then carries no bow. Each with its width, depth and own height, least and most.
+     * gift `on`, which then carries no bow. Each with its width, depth and own height, least and most, and where
+     * it says so its own `lean`.
      */
     pack: {
-      heap: 0.2,
-      gap: 0.012,
-      lean: 0.3,
+      heap: 0.1,
+      gap: 0.03,
+      lean: 0.2,
       step: 0.005,
       turnStep: 0.01,
       clear: { over: 0.1, side: 0.05 },
-      tuck: true,
+      tuck: false,
       needles: 0.03,
-      fir: { low: 0.09, far: 0.342, pad: 0.024, inner: 0.2, innerLow: 0.116 },
       slots: [
-        { row: 'back', side: 1, width: [0.24, 0.28], depth: [0.2, 0.24], height: [0.28, 0.33] },
-        { row: 'back', side: -1, width: [0.32, 0.38], depth: [0.24, 0.28], height: [0.17, 0.21] },
-        { row: 'front', between: [0, 1], width: [0.22, 0.27], depth: [0.18, 0.21], height: [0.12, 0.16] },
-        { row: 'on', on: 1, width: [0.14, 0.17], depth: [0.11, 0.14], height: [0.07, 0.1] },
-        { row: 'back', side: 1, width: [0.2, 0.25], depth: [0.16, 0.2], height: [0.2, 0.25] },
-        { row: 'back', side: -1, width: [0.24, 0.3], depth: [0.18, 0.22], height: [0.1, 0.14] },
-        { row: 'front', between: [0, 4], width: [0.15, 0.19], depth: [0.13, 0.16], height: [0.08, 0.11] },
+        { row: 'back', side: 1, width: [0.32, 0.36], depth: [0.23, 0.26], height: [0.15, 0.17], lean: [0.45, 0.6] },
+        { row: 'back', side: 1, width: [0.27, 0.3], depth: [0.22, 0.25], height: [0.24, 0.27], lean: [-0.25, -0.1] },
+        { row: 'back', side: -1, width: [0.22, 0.25], depth: [0.15, 0.17], height: [0.11, 0.13], lean: [-0.05, 0.15] },
+        { row: 'on', on: 0, width: [0.15, 0.18], depth: [0.11, 0.13], height: [0.07, 0.09] },
+        { row: 'back', side: 1, width: [0.2, 0.24], depth: [0.16, 0.2], height: [0.17, 0.2] },
+        { row: 'back', side: -1, width: [0.26, 0.3], depth: [0.2, 0.23], height: [0.14, 0.17] },
+        { row: 'front', between: [0, 1], width: [0.16, 0.19], depth: [0.13, 0.16], height: [0.08, 0.1] },
         { row: 'on', on: 5, width: [0.13, 0.16], depth: [0.1, 0.13], height: [0.06, 0.09] },
       ] as readonly PackSlot[],
     },

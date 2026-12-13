@@ -1,5 +1,5 @@
 // The real packing of the gifts (row 115): the same list twice, no gift moved by adding one, no two in each other,
-// none in the needles at any turn on today's fir and on the lower, wider one, and how many hang places it closes
+// none in the needles at any turn on the fir the tree's doors hand, three that read as S1e's, and how many hang places it closes
 // beside the stand-in's packing, by the placing rule's own call.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
@@ -11,7 +11,7 @@ import { drawnTwigs } from '../src/world/tree/fraser';
 import { TWIG_FLOATS, growTree, type GrownTree } from '../src/world/tree/grow';
 import { giftsStanding } from '../src/world/trim/build';
 import { BOW_RISE } from '../src/world/trim/giftBow';
-import { apart, clearOfCrown, crownEdge, giftsOf, reachOf, statedFir, type PackedGift } from '../src/world/trim/packing';
+import { apart, clearOfCrown, crownEdge, giftsOf, reachOf, type PackedGift } from '../src/world/trim/packing';
 import { GIFT_GAP, baseEdge, baseProfile, packGifts, type Gift } from '../src/world/trim/standin';
 import { setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
@@ -76,57 +76,73 @@ describe('the real packing of the gifts', () => {
     }
   });
 
-  it('stands no gift in the needles at any turn, on the fir of today and on the lower, wider one', () => {
+  it('stands no gift in the needles at any turn, read through the tree\'s doors alone, and none under the crown\'s edge', () => {
     const C = P.clear;
+    expect(P.tuck).toBe(false);
     for (const tree of firs) {
-      const today = crownEdge(tree);
-      const stated = statedFir(tree)!;
-      expect(stated).not.toBeNull();
+      const crown = crownEdge(tree);
       // The crown read here again, twig by twig, not through the packer's own table.
       const twigs = drawnTwigs(tree);
       const needle = lookSettings.fraser.needleLength[1];
       const points: [number, number][] = [];
+      let lowest = Infinity;
       for (let i = 0; i < twigs.length / TWIG_FLOATS; i += 1) {
         const o = i * TWIG_FLOATS;
         for (let k = 0; k <= 16; k += 1) {
           const t = (twigs[o + 6]! * k) / 16;
-          points.push([exact.hypot(twigs[o]! + twigs[o + 3]! * t, twigs[o + 2]! + twigs[o + 5]! * t), twigs[o + 1]! + twigs[o + 4]! * t]);
+          const y = twigs[o + 1]! + twigs[o + 4]! * t;
+          points.push([exact.hypot(twigs[o]! + twigs[o + 3]! * t, twigs[o + 2]! + twigs[o + 5]! * t), y]);
+          lowest = Math.min(lowest, y - needle);
         }
       }
+      expect(crown.under(0, Infinity)).toBeCloseTo(lowest, 2);
       for (const n of counts) {
         for (const g of giftsOf(tree, edgeOf(tree), n, seed)) {
-          expect(clearOfCrown(g, today), `${tree.heightFt} ft, ${n} gifts: today's crown`).toBe(true);
-          expect(clearOfCrown(g, stated), `${tree.heightFt} ft, ${n} gifts: the lower, wider crown`).toBe(true);
-          const { near, far } = reachOf(g);
-          // Today's crown by its own twigs: over the gift's ring, and `side` inward of it, every needle is `over`
-          // above its top; or every needle at or under its top is `side` inward of its near side.
-          let under = true;
-          let outside = true;
-          let lowest = Infinity;
+          expect(clearOfCrown(g, crown), `${tree.heightFt} ft, ${n} gifts`).toBe(true);
+          const { near } = reachOf(g);
+          // Every needle at or under the gift's top, and every needle of the lowest boughs, is `side` inward of
+          // the gift's near side; so whatever hangs over a low gift hangs `over` or more above it.
+          const top = Math.max(g.height, lowest + C.over) - 0.011;
+          let beside = Infinity;
+          let above = Infinity;
           for (const [r, y] of points) {
-            lowest = Math.min(lowest, y - needle);
-            if (r + needle > near - C.side && r - needle < far && y - needle < g.height + C.over) under = false;
-            if (y - needle <= g.height && r + needle > near - C.side) outside = false;
+            if (y - needle <= top) beside = Math.min(beside, near - (r + needle));
+            else if (r + needle > near - C.side) above = Math.min(above, y - needle - g.height);
           }
-          expect(under || (outside && g.height >= lowest - 0.011), `${tree.heightFt} ft, ${n} gifts: a gift ${g.height.toFixed(3)} m tall from ${near.toFixed(3)} m`).toBe(true);
-          // The lower, wider crown by its numbers: a gift taller than its lower edge less `over` stands outside it.
-          const low = P.fir.low * tree.height;
-          const reach = P.fir.far * tree.height + P.fir.pad;
-          if (g.height > low - C.over + 1e-9) expect(near).toBeGreaterThanOrEqual(reach + C.side - 1e-9);
-          else expect(near).toBeGreaterThanOrEqual(edgeOf(tree) + GIFT_GAP - 1e-9);
+          expect(beside, `${tree.heightFt} ft, ${n} gifts: a gift ${g.height.toFixed(3)} m tall from ${near.toFixed(3)} m`).toBeGreaterThanOrEqual(C.side - 0.011);
+          expect(above).toBeGreaterThan(0);
         }
       }
+      // With the word `tuck` a low box may stand under the crown, its top `over` under the lower edge there; a
+      // box that is not so low may not.
+      const low = { x: 0, z: 0.3, turn: 0, width: 0.1, depth: 0.1, height: lowest - C.over - 0.02 };
+      expect(clearOfCrown(low, crown, true)).toBe(true);
+      expect(clearOfCrown(low, crown, false)).toBe(false);
+      expect(clearOfCrown({ ...low, height: lowest - C.over + 0.02 }, crown, true)).toBe(false);
     }
   });
 
-  it('reads the stated fir as the lead gave it: lower edge 0.165 and 0.206 m, farthest shoot 0.623 and 0.781 m', () => {
-    const [six, seven] = firs.map((t) => statedFir(t)!);
-    expect(six!.under(0.3, 0.5)).toBeCloseTo(0.165, 2);
-    expect(seven!.under(0.3, 0.5)).toBeCloseTo(0.206, 2);
-    expect(six!.within(0.3) - P.fir.pad).toBeCloseTo(0.623, 2);
-    expect(seven!.within(0.3) - P.fir.pad).toBeCloseTo(0.781, 2);
-    expect(six!.within(0.1)).toBe(0);
-    expect(statedFir({ species: 'spruce', height: 2 })).toBeNull();
+  it('stands the first three as S1e has them: a wide box, a tall one at its right and a little behind it, a small one at its left, all before the tree', () => {
+    for (const tree of firs) {
+      const [wide, tall, small] = giftsOf(tree, edgeOf(tree), 3, seed) as [PackedGift, PackedGift, PackedGift];
+      expect(wide.width).toBeGreaterThan(tall.width);
+      expect(tall.width).toBeGreaterThan(small.width);
+      expect(tall.height).toBeGreaterThan(wide.height + 0.05);
+      expect(wide.height).toBeGreaterThan(small.height);
+      // +x is the right of the picture and +z the lens side.
+      expect(tall.x).toBeGreaterThan(wide.x);
+      expect(wide.x).toBeGreaterThan(small.x);
+      expect(tall.z).toBeLessThan(wide.z);
+      expect(wide.x).toBeGreaterThan(0);
+      // Close: no more air between neighbours than a hand's width.
+      expect(apart(wide, tall, 0.1)).toBe(false);
+      expect(apart(wide, small, 0.1)).toBe(false);
+      // None behind the trunk or beside it, at any count: every gift within a sixth of a turn of the front.
+      for (const g of giftsOf(tree, edgeOf(tree), cat.gifts.max, seed)) {
+        expect(g.z).toBeGreaterThan(0);
+        expect(Math.abs(exact.atan2(g.x, g.z))).toBeLessThan(Math.PI / 3);
+      }
+    }
   });
 
   it('hands the gifts as they stand with their bows, and the list as it came with the word off', () => {
