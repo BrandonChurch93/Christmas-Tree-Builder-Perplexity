@@ -219,6 +219,11 @@ export const VIEWS = [
   // The study scene (src/world/study): a part alone on a dark ground, its camera and light fixed in that file.
   { id: 'far', key: 'T1c', size: [1600, 893], study: 'far', note: 'the same spray drawn as far shoots, under the same light' },
   { id: 'twig', key: 'M1', size: [1600, 893], study: 'spray', camera: cam([-0.035, -0.085, 0.095], [-0.065, 0.012, 0.0], 24, 0.002), note: 'a twig of the spray from below, as M1 sees its twig' },
+  // The study's plain ground, the lens turned away from the spray so nothing else stands in the frame: once with the
+  // finish as the look has it, once with the straight finish a scene may ask for (the study's word straight).
+  // look:sides --flat tells how even each is.
+  { id: 'ground', size: [1600, 893], study: 'spray', asked: true, camera: cam([0, 0, 3], [0, 0, 9], 30), note: 'the study\'s plain ground, the finish as the look has it' },
+  { id: 'ground-straight', size: [1600, 893], study: 'spray.straight', asked: true, camera: cam([0, 0, 3], [0, 0, 9], 30), note: 'the study\'s plain ground, the straight finish asked: no glow, no vignette, no grain' },
   // The under study (src/world/study/under.ts): one twig as the tree draws its shoots, the lens a little under it, its own lamp.
   { id: 'under', key: 'M1', size: [1600, 893], study: 'under', asked: true, note: `one twig from a little under it, ${UNDER_LAMP}` },
   // The 6 ft tree on the study's paper from the height of the app's first view, at the study's own distance.
