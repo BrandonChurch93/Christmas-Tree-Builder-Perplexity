@@ -123,7 +123,7 @@ in vec3 vNormal;
 in vec3 vSheet;
 in vec4 vWrap;
 uniform float uPaperSheen;
-uniform vec2 uPaperAnswer; // how far the paper answers to the light's brightness alone, the share it gives back
+uniform vec3 uPaperAnswer; // how far the paper answers to the light's brightness alone, how plain what it gives back, the share it gives back
 out vec4 colour;
 ${PAPER_GLSL}
 void main() {
@@ -132,8 +132,10 @@ void main() {
   float along = 1.0 - max(dot(n, view), 0.0);
   vec3 light = trimRoom(vWorld, n) + trimBulbs(vWorld, n);
   // A matte sheet under a warm light stays duller and greyer than the light's own colour would paint it.
-  light = mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), uPaperAnswer.x) * uPaperAnswer.y;
-  colour = vec4(paperAt(vSheet, vWrap) * light * (1.0 + uPaperSheen * along * along * along), 1.0);
+  light = mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), uPaperAnswer.x);
+  vec3 back = paperAt(vSheet, vWrap) * light;
+  back = mix(back, vec3(dot(back, vec3(0.2126, 0.7152, 0.0722))), uPaperAnswer.y) * uPaperAnswer.z;
+  colour = vec4(back * (1.0 + uPaperSheen * along * along * along), 1.0);
 }`;
 
 /** The uniforms of PAPER_GLSL for a paper of this colour. */
@@ -155,7 +157,7 @@ export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentatio
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     uniforms: { ...light.uniforms, ...paperUniforms(colour), uPaperSheen: { value: trimSettings.gifts.paper.sheen },
-      uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
+      uPaperAnswer: { value: new THREE.Vector3(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.dull, trimSettings.gifts.paper.take) },
     },
   });
 }
