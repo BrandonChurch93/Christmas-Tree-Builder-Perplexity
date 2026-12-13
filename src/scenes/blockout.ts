@@ -21,7 +21,8 @@ import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
 import type { BallStats } from '../world/ornaments/balls';
 import { roomSpace } from '../world/ornaments/roomSpace';
-import { baseEdge, baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, packGifts, type StandInPart } from '../world/trim/standin';
+import { buildBase, buildGifts, buildTopper } from '../world/trim/build';
+import { baseEdge, baseProfile, buildStandInGarland, packGifts, type StandInPart } from '../world/trim/standin';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
@@ -316,6 +317,30 @@ export const TOPPER_GLOW_LEVEL = 0.95;
 export const STAR_BURST_FLOOR = 1 / 255;
 
 /**
+ * Row 106: what the scene tells a trimming besides its level. Each call is made where a part carries the name and
+ * left out where it does not, so a stand-in is drawn as it was. In a drawn moment the order is setTurn,
+ * setRoomLight, setLevel, setGlow; setQuality is told before them, once after the part is built and again on a
+ * change.
+ */
+export interface TrimCalls {
+  /** The tree's turn as drawn now, in radians about the up axis: the view's turn and the tree's own while it changes. */
+  setTurn?(turn: number): void;
+  /**
+   * The room's light apart from the tree's: `lamps` is the visitor's lamps as drawn now, the share the room is told
+   * by setLamps (it fades after Lights out); `fire` is the room's first switch, 1 on and 0 off (the fire, the stove,
+   * the colour wheel). The flicker is not in it, and the second switch is not handed.
+   */
+  setRoomLight?(light: { lamps: number; fire: number }): void;
+  /** The quality level, as the room is told it: high in a film frame or a capture of the maker's, the scene's level else. Whole inside the call. */
+  setQuality?(level: LevelName): void;
+  /**
+   * A topper's own light: 0 with its glow off, 1 on the page, 1 x (1 + the film's burst) in the film. A part that
+   * carries it is told the room's light alone by setLevel; a part that does not is told the one number as before.
+   */
+  setGlow?(share: number): void;
+}
+
+/**
  * What the scene hands a room each frame beside `setLevel`, and how it finds a room's pieces (kit/REQUESTS.md rows 30
  * and 31). A room that has a call is called; a room that has not is treated as before, so the stand-in room of today
  * draws what it drew.
@@ -468,13 +493,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The snow lies on the tree that stands, so it turns with it.
   const snow = slot<StandInSnow>(turned);
   const ornaments = slot<BuiltOrnaments>(turned);
-  const garland = slot<StandInPart & { count: number }>(turned);
-  const topper = slot<StandInPart>(turned);
-  const base = slot<StandInPart>(scene);
+  const garland = slot<StandInPart & TrimCalls & { count: number }>(turned);
+  const topper = slot<StandInPart & TrimCalls>(turned);
+  const base = slot<StandInPart & TrimCalls>(scene);
   // The tree's stand, drawn only where no base is: the look's with the fir's switch on (./stand.ts), a plain
   // stand-in with it off (./bareStand.ts). It stays on the floor while the tree turns.
   const stand = slot<SceneStand>(scene);
-  const gifts = slot<StandInPart & { count: number }>(scene);
+  const gifts = slot<StandInPart & TrimCalls & { count: number }>(scene);
   const swap = <T extends StandInPart>(s: Slot<T>, key: string, make: () => T | null): void => {
     if (s.key === key) return;
     if (s.part) {
@@ -593,6 +618,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     return lampsFrom === null ? to : lampsBetween(lampsFrom.level, to, time - lampsFrom.at);
   };
 
+  // Row 106: the quality level each trimming that takes one was last told, so it is told once after its build and on a change.
+  const qualityTold = new WeakMap<object, LevelName>();
+
   const light = (): void => {
     const r = moment.room;
     const level = roomLevel(lampsNow());
@@ -632,12 +660,36 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     (ornaments.part as { setOwnFaces?: (faces: number | null) => void } | null)?.setOwnFaces?.(filmFrame ? OWN_PICTURE_FACES[filmFrame.look.shot] ?? null : null);
     ornaments.part?.setBulbs([...strands.values()].map((q) => q.bulbs.mesh));
     ornaments.part?.setSpace(roomSpace(r.room ? roomPlan(r.room) : roomPlan('living')));
+    // Row 106: what a trimming is told in a drawn moment before its level, each call where the part carries the
+    // name (TrimCalls): the quality once after its build and on a change, then the turn and the room's light.
+    const turn = turned.rotation.y;
+    const lamps = Math.min(1, Math.max(0, lampsNow() / 100));
+    const fire = r.switches[0] ? 1 : 0;
+    const quality = roomSet();
+    const tellTrim = (part: (StandInPart & TrimCalls) | null): void => {
+      if (!part) return;
+      if (part.setQuality && qualityTold.get(part) !== quality) {
+        qualityTold.set(part, quality);
+        part.setQuality(quality);
+      }
+      part.setTurn?.(turn);
+      part.setRoomLight?.({ lamps, fire });
+    };
+    tellTrim(garland.part);
     garland.part?.setLevel(dressed);
-    topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
+    // A topper with its own light apart (setGlow) takes the room's light by its level and its glow by the share:
+    // 0 with the glow off, 1 on the page, 1 and the burst in the film. Any other takes both in the one number.
+    tellTrim(topper.part);
+    if (topper.part?.setGlow) {
+      topper.part.setLevel(dressed);
+      topper.part.setGlow(moment.topper?.topperGlow ? 1 + starBurst : 0);
+    } else topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
     // What stands on the floor takes the room's level, and a little from the tree while its bulbs are on.
     const floor = Math.min(1, level + (lit ? 0.1 : 0) + thrown);
+    tellTrim(base.part);
     base.part?.setLevel(floor);
     stand.part?.setLevel(floor);
+    tellTrim(gifts.part);
     gifts.part?.setLevel(floor);
     for (const s of strands.values()) s.bulbs.setTime(lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
   };
@@ -737,14 +789,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const g = m.garland;
     swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildStandInGarland(tree, g.garland, g.drape, g.rows)));
     const tp = m.topper;
-    swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildStandInTopper(tree, tp.topper, tp.topperSize)));
+    swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildTopper(tree, tp.topper, tp.topperSize)));
     // The topper stands on the trunk's line, so its own group is raised and turned whole, its fixing with it.
     if (topper.part) {
       topper.part.group.position.y = starAbove;
       topper.part.group.rotation.y = starTurn;
     }
     const bs = m.base;
-    swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildStandInBase(tree, bs.base)));
+    swap(base, `${treeKey}|${bs ? bs.base : 'none'}`, () => (bs === null ? null : buildBase(tree, bs.base)));
     // A tree with no base stands in its stand: the look's with the fir's look switch on, a plain stand-in with it
     // off, so the trunk never ends bare on the floor. The stand goes when a base comes.
     const standNow = standShown(bs) ? 'look' : bareStandShown(bs) ? 'stand-in' : 'none';
@@ -752,7 +804,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(gifts, `${treeKey}|${bs ? `${bs.base}|${bs.gifts}|${bs.paper}` : 'none'}`, () => {
       if (bs === null || bs.gifts <= 0) return null;
       const paper = cat.papers.find((q) => q[0] === bs.paper) ?? cat.papers[0]!;
-      return buildStandInGifts(packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed), [paper[1], paper[2]]);
+      return buildGifts(tree, packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed), [paper[1], paper[2]]);
     });
     // The tree's own turn while it changes is added to the view's.
     turned.rotation.y = viewTurn(view) + (m.turn * Math.PI) / 180;

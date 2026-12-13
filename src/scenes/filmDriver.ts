@@ -17,7 +17,7 @@ import { hookOf } from '../world/ornaments/balls';
 import { drawnCentre, isReal, placeBall } from '../world/ornaments/build';
 import { ornamentSettings, realOrnamentsOn } from '../world/ornaments/ornamentSettings';
 import { ornamentCentre, ornamentShape, ornamentWidth } from '../world/ornaments/standin';
-import { topperBox } from '../world/trim/standin';
+import { topperBoxOf } from '../world/trim/build';
 import { firBetween } from '../world/tree/between';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { heroFrame } from './blockout';
@@ -494,7 +494,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
   const hero = heroFrame(h);
   // The topper as the trim part stands it on this tree: S09 puts its middle in its place in the frame.
-  const star = topperBox(tree, design.topper, design.topperSize);
+  const star = topperBoxOf(tree, design.topper, design.topperSize);
   // The interface shots are framed for the wide layout at the film's full size.
   const panel = frameTree(config.formats.hd.width, config.formats.hd.height, h).camera;
   return {
@@ -524,7 +524,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
  * ceiling is at ROOM_SIZE.height (wallPieces). The star of S09 starts its fall no higher than this allows.
  */
 export function roomOverStar(design: Design, seed: number): number {
-  return ROOM_SIZE.height - topperBox(treeOf(design.species, design.heightFt, seed), design.topper, design.topperSize).top;
+  return ROOM_SIZE.height - topperBoxOf(treeOf(design.species, design.heightFt, seed), design.topper, design.topperSize).top;
 }
 
 /** The film's lens stands at least this far inside the line of the room's left wall, in metres. */
