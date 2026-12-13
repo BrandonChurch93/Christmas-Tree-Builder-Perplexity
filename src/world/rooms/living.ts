@@ -1649,7 +1649,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         continue;
       }
       // A wall stone: a flat front, cleft in one to three broad planes with a narrow step between two, and a
-      // narrow chipped rim that falls to the mortar. Every face is flat and its normal is its own.
+      // chipped rim that falls to the mortar over a round shoulder. A front's piece is flat and its normal is its own.
       const f = c.front;
       const footAt = c.bed - 0.002;
       // The outline with its long edges cut in pieces, each new point a little off the line, so the rim is chipped.
@@ -1714,7 +1714,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       const M = rim.length;
       const footTint = [tint[0]! * f.foot, tint[1]! * f.foot, tint[2]! * f.foot];
-      // The rim's fall: one flat face from each piece of the outline up to the front's rim.
+      // The rim's fall: one face from each piece of the outline up to the front's rim. The shoulder is round and
+      // the face is its chord: at the rim the shoulder looks as the front does there, at the foot it has turned
+      // twice as far from the front as the chord has, as an arc does.
+      const slope = (x: number, y: number): [number, number, number] => {
+        const e = 0.0004;
+        const gx = -(high(x + e, y) - high(x - e, y)) / (2 * e), gy = -(high(x, y + e) - high(x, y - e)) / (2 * e);
+        const l = Math.sqrt(gx * gx + gy * gy + 1);
+        return [gx / l, gy / l, 1 / l];
+      };
       for (let i = 0; i < M; i++) {
         const j = (i + 1) % M;
         if (fixed[i] && fixed[j]) continue;
@@ -1722,14 +1730,25 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const f1 = [foot[j]![0], foot[j]![1], fixed[j] ? high(foot[j]![0], foot[j]![1]) : footAt];
         const t0 = [rim[i]![0], rim[i]![1], high(rim[i]![0], rim[i]![1])];
         const t1 = [rim[j]![0], rim[j]![1], high(rim[j]![0], rim[j]![1])];
-        // The face's own normal: across its two edges, out of the stone.
+        // The chord's own normal: across its two edges, out of the stone.
         const ex = f1[0]! - f0[0]!, ey = f1[1]! - f0[1]!, ez = f1[2]! - f0[2]!;
         const ux = (t0[0]! + t1[0]!) / 2 - f0[0]!, uy = (t0[1]! + t1[1]!) / 2 - f0[1]!, uz = (t0[2]! + t1[2]!) / 2 - f0[2]!;
-        const nm = lean(ey * uz - ez * uy, ez * ux - ex * uz, ex * uy - ey * ux);
-        const low = (q: number[], isFixed: boolean): Laid => ({ at: place(q[0]!, q[1]!, q[2]!), nm, cl: isFixed ? tint : footTint });
-        const up = (q: number[]): Laid => ({ at: place(q[0]!, q[1]!, q[2]!), nm, cl: tint });
-        push(low(f0, fixed[i]!)); push(low(f1, fixed[j]!)); push(up(t1));
-        push(low(f0, fixed[i]!)); push(up(t1)); push(up(t0));
+        let kx = ey * uz - ez * uy, ky = ez * ux - ex * uz, kz = ex * uy - ey * ux;
+        const kl = Math.sqrt(kx * kx + ky * ky + kz * kz) || 1;
+        kx /= kl; ky /= kl; kz /= kl;
+        const low = (q: number[], isFixed: boolean, top: number[]): Laid => {
+          const a = slope(top[0]!, top[1]!);
+          if (isFixed) return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint };
+          const d = 2 * (a[0] * kx + a[1] * ky + a[2] * kz);
+          // Never past lying flat in the wall: the foot stands on the mortar.
+          return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(d * kx - a[0], d * ky - a[1], Math.max(d * kz - a[2], 0)), cl: footTint };
+        };
+        const up = (q: number[]): Laid => {
+          const a = slope(q[0]!, q[1]!);
+          return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint };
+        };
+        push(low(f0, fixed[i]!, t0)); push(low(f1, fixed[j]!, t1)); push(up(t1));
+        push(low(f0, fixed[i]!, t0)); push(up(t1)); push(up(t0));
       }
       // The front: cut along the clefts' lines into its planes and the steps between them, each a flat piece.
       let pieces: [number, number][][] = [rim];
