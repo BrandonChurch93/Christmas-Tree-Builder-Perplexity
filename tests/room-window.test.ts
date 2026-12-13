@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { roomPlan } from '../src/world/rooms/plan';
+import { roomPlan, WALL_THICKNESS } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
@@ -114,6 +114,49 @@ describe('the night outside the window', () => {
     const night = withUniform(room, 'uFirs');
     expect(night.fragmentShader).not.toContain('uTime');
     expect(night.uniforms.uTime).toBeUndefined();
+    expect(room.drawCalls).toBe(54);
+    room.dispose();
+  });
+});
+
+// The window's two sashes (roomSettings.living.sash): each a frame of its own with its bars, the upper one behind
+// the lower, their rails meeting in the middle, a catch on the lower one's rail. Measured on the approved room's
+// bars; the numbers stand in the settings' note.
+describe('the window\'s two sashes', () => {
+  const set = roomSettings.living;
+  const sash = set.sash;
+
+  it('hangs the upper sash behind the lower, both inside the wall, with the mirrored lights behind every bar\'s face', () => {
+    expect(set.panes.rows % 2).toBe(0);
+    for (const [back, front] of [sash.upper, sash.lower]) {
+      expect(back).toBeGreaterThan(front);
+      expect(front).toBeGreaterThan(0);
+      expect(back).toBeLessThanOrEqual(WALL_THICKNESS);
+      expect(sash.deep).toBeLessThanOrEqual(back - front);
+    }
+    expect(sash.upper[1]).toBeGreaterThanOrEqual(sash.lower[0]);
+    expect(set.glassLights.glass).toBeGreaterThan(sash.upper[1]);
+    expect(set.glassLights.glass).toBeGreaterThan(sash.lower[1]);
+  });
+
+  it('keeps a bar slimmer than any rail or stile, and the foot rail the tallest', () => {
+    for (const other of [sash.stile, sash.top, sash.meeting, sash.bottom]) expect(sash.bar).toBeLessThan(other);
+    expect(sash.bottom).toBeGreaterThan(sash.meeting);
+    expect(sash.latch[1]).toBeLessThan(sash.meeting);
+  });
+
+  it('builds the frame, two sashes with their bars and the catch as boxes of dark paint, and draws no more', () => {
+    const room = buildLivingRoom(roomPlan('living'));
+    let paint: THREE.Mesh | undefined;
+    room.group.traverse((o) => {
+      if (o.name === 'window view (stand-in)') for (const c of o.children) if (c.name === 'darkPaint') paint = c as THREE.Mesh;
+    });
+    expect(paint).toBeDefined();
+    const boxes = paint!.geometry.getAttribute('position').count / 36;
+    const { across, rows } = set.panes;
+    const sashBoxes = 4 + (across - 1) + (rows / 2 - 1);
+    // The frame's four, each sash's four and its bars, the catch, and the two brackets of the drapes' rod.
+    expect(boxes).toBe(4 + 2 * sashBoxes + 1 + 2);
     expect(room.drawCalls).toBe(54);
     room.dispose();
   });

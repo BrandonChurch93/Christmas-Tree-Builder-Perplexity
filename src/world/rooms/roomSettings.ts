@@ -661,6 +661,19 @@ export const roomSettings = {
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
     panes: { across: 4, rows: 4, rail: 0.056 },
+    /** The two sashes of the room's own window, measured on the approved room's bars at the hero lens (2752 wide):
+     * its bars read 9 to 11 px where a pane's pitch is 110 px across and 176 px down, its meeting rail 21 to 22 px,
+     * its lowest rail 26 to 28 px; ours before read 15 to 16 px on a pitch of 129, and 27 to 30 px at the rail.
+     * stile: how wide a sash's two upright sides are, metres. top, meeting, bottom: how tall the upper sash's top
+     * rail is, each sash's rail where the two meet, and the lower sash's foot rail. bar: how wide a glazing bar's
+     * face is and deep: how far it stands off the glass. upper, lower: each sash's back and front, metres behind
+     * the wall's inner face; the upper one hangs behind the lower, as a sash window's does. latch: how wide, tall
+     * and deep the catch on the lower sash's top rail is. */
+    sash: {
+      stile: 0.03, top: 0.045, meeting: 0.045, bottom: 0.06, bar: 0.018, deep: 0.014,
+      upper: [0.07, 0.05] as [number, number], lower: [0.034, 0.012] as [number, number],
+      latch: [0.06, 0.012, 0.02] as [number, number, number],
+    },
     /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. The sky stands
      * toward green blue, as the approved room's glass does (its red, green and blue lie as 0.06, 0.26, 0.68 on the
      * glass alone with the tree dark).

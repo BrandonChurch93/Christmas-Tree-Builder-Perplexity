@@ -2333,21 +2333,38 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     });
     materials.push(outside);
     add(g, sheet, outside, [w + 3.2, h + 1.6, 1], onWall(o.wall, mid, y, -t - 0.9)).rotation.y = turn;
-    const bar = 0.022;
     const rim = 0.05;
     on('darkPaint', [o.from, o.sill, -t], [o.from + rim, o.head, 0]);
     on('darkPaint', [o.to - rim, o.sill, -t], [o.to, o.head, 0]);
     on('darkPaint', [o.from, o.head - rim, -t], [o.to, o.head, 0]);
     on('darkPaint', [o.from - 0.03, o.sill - 0.04, -t], [o.to + 0.03, o.sill + rim, 0.05]);
-    // Two sashes, one over the other, each of so many rows of panes, with the meeting rail between them: the rail
-    // is the broader bar and stands a little proud of the others.
-    const { across, rows, rail } = set.panes;
-    for (let i = 1; i < across; i++) on('darkPaint', [o.from + (w * i) / across - bar / 2, o.sill, -0.07], [o.from + (w * i) / across + bar / 2, o.head, -0.04]);
-    for (let i = 1; i < rows; i++) {
-      const meeting = i * 2 === rows;
-      const half = meeting ? rail / 2 : bar / 2;
-      on('darkPaint', [o.from, o.sill + (h * i) / rows - half, meeting ? -0.085 : -0.075], [o.to, o.sill + (h * i) / rows + half, meeting ? -0.025 : -0.035]);
-    }
+    // Two sashes, one over the other, each a frame of its own with so many rows of panes: the upper one hangs
+    // behind the lower, their rails meet in the middle of the opening, and the catch sits on the lower one's rail.
+    const { across, rows } = set.panes;
+    const sash = set.sash;
+    const [in0, in1, foot, head] = [o.from + rim, o.to - rim, o.sill + rim, o.head - rim];
+    const meet = (foot + head) / 2;
+    const sashOf = (lo: number, hi: number, depth: readonly [number, number], low: number, high: number): void => {
+      const [back, front] = [-depth[0], -depth[1]];
+      on('darkPaint', [in0, lo, back], [in0 + sash.stile, hi, front]);
+      on('darkPaint', [in1 - sash.stile, lo, back], [in1, hi, front]);
+      on('darkPaint', [in0 + sash.stile, lo, back], [in1 - sash.stile, lo + low, front]);
+      on('darkPaint', [in0 + sash.stile, hi - high, back], [in1 - sash.stile, hi, front]);
+      const [p0, p1, q0, q1] = [in0 + sash.stile, in1 - sash.stile, lo + low, hi - high];
+      for (let i = 1; i < across; i++) {
+        const at = p0 + ((p1 - p0) * i) / across;
+        on('darkPaint', [at - sash.bar / 2, q0, front - sash.deep], [at + sash.bar / 2, q1, front]);
+      }
+      // The level bars stand a hair behind the upright ones, so that no two faces lie in one plane where they cross.
+      for (let i = 1; i < rows / 2; i++) {
+        const at = q0 + ((q1 - q0) * i * 2) / rows;
+        on('darkPaint', [p0, at - sash.bar / 2, front - sash.deep], [p1, at + sash.bar / 2, front - 0.002]);
+      }
+    };
+    sashOf(meet - sash.meeting / 2, head, sash.upper, sash.meeting, sash.top);
+    sashOf(foot, meet + sash.meeting / 2, sash.lower, sash.bottom, sash.meeting);
+    const mid0 = (in0 + in1) / 2;
+    on('darkPaint', [mid0 - sash.latch[0] / 2, meet + sash.meeting / 2, -sash.lower[1] - sash.latch[2]], [mid0 + sash.latch[0] / 2, meet + sash.meeting / 2 + sash.latch[1], -sash.lower[1]]);
     if (o.name === 'window') {
       // Drapes on a rod with rings, one each side and down to the floor, as far as the wall lets them: the one on
       // the side of the tree is the broader. Stand-ins: cloth in even folds, deepest where the trunk is far.
