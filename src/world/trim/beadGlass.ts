@@ -1,8 +1,11 @@
 // The crystal beads' glass (G1's second cell, S1-G), made by rule. A cut bead is clear: what the eye takes from it
-// is the room's light gathered at its edge, the room mirrored facet by facet, a lamp or a bulb flashing on the few
-// facets turned to mirror it, and here and there a facet that splits its light to a colour. Nothing of the picture
-// is read, so the whole garland is one plain draw; no number here comes from a clock, so a still eye sees a still
-// bead. The share of the garland that is drawn (uDrawn) is one number for every draw of a frame.
+// is what stands behind it, the room's light gathered at its edge, the room mirrored facet by facet, a lamp or a
+// bulb flashing on the few facets turned to mirror it, one or two facets that mirror a lamp whole (G1's white
+// window), and here and there a facet that splits its light to a colour. The beads are laid over the picture drawn
+// before them, each facet hiding its own share of it, so the body is seen through without a second picture of the
+// scene: the view is broken facet by facet and is not bent (what a facet shows lies straight behind it); the
+// lamps, the bulbs and the sky are taken along each facet's own bent line. No picture is read, so the whole
+// garland is one plain draw; no number here comes from a clock, so a still eye sees a still bead. The share of the garland that is drawn (uDrawn) is one number for every draw of a frame.
 import * as THREE from 'three';
 import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
 import { trimSettings } from './trimSettings';
@@ -50,6 +53,9 @@ uniform vec4 uBody; // the share of the room's light a facet gives, how far face
 uniform vec4 uFlash; // a lamp's flash, how narrow, the share thrown back from the far side, the sky's share along the mirrored line
 uniform vec4 uBulbs; // a near bulb's flash, how narrow, the share of the bulbs' light that fills the bead, 0
 uniform vec2 uSpeck; // the share of facets that split their light to a colour, and how far from white
+uniform vec3 uSee; // the least share of what stands behind that a facet hides, what the cut adds at most, the rim's share
+uniform vec4 uWindow; // the two cosines a facet's turn to a lamp's mirrored line eases between, times the lamp's light, at the most
+uniform float uWindowWhite; // how far a window stands from the lamp's colour toward white
 uniform vec3 uThread;
 out vec4 colour;
 void main() {
@@ -67,6 +73,8 @@ void main() {
   vec3 deep = normalize(vSeed * 2.0 - 1.0);
   float stands = 1.0 + uBody.y * sin(dot(deep, view) * 9.0 + vSeed.x * 6.2832);
   float rim = smoothstep(uBody.w, 1.0, 1.0 - facing);
+  // The body seen through: a facet hides its own share of what stands behind it, the rim nearly all.
+  float cover = mix(uSee.x + uSee.y * vSeed.x * vSeed.x, uSee.z, rim);
   // The room mirrored on the facet, most along the glass.
   float along = 1.0 - max(dot(n, view), 0.0);
   float gives = 0.04 + 0.96 * along * along * along * along * along;
@@ -77,14 +85,24 @@ void main() {
   vec4 lit = texture(tLit, clamp((own - uShadeMin) / uShadeSize, 0.0, 1.0));
   vec3 inner = normalize(deep - n * 0.6);
   vec3 lamps = vec3(0.0);
+  vec3 window = vec3(0.0);
+  float shut = 0.0;
   for (int i = 0; i < 4; i += 1) {
     vec3 toLight = uLightAt[i] - vWorld;
     float dd = dot(toLight, toLight);
     vec3 h = normalize(toLight * inversesqrt(max(dd, 1e-8)) + view);
     float flash = pow(max(dot(h, n), 0.0), uFlash.y) + uFlash.z * pow(max(dot(h, inner), 0.0), uFlash.y);
-    lamps += uLightColour[i] / max(dd, 0.09) * flash * (mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i]);
+    vec3 lamp = uLightColour[i] / max(dd, 0.09) * (mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i] * uLevel * uTrimShare);
+    lamps += lamp * flash;
+    // The window: the facet turned to mirror the lamp carries it whole, near white.
+    float turned = smoothstep(uWindow.x, uWindow.y, dot(h, n));
+    float bright = dot(lamp, vec3(0.2126, 0.7152, 0.0722));
+    float carried = min(bright * uWindow.z, uWindow.w) * turned;
+    window += mix(lamp / max(bright, 1e-6), vec3(1.0), uWindowWhite) * carried;
+    shut = max(shut, min(carried, 1.0));
   }
-  lamps *= uFlash.x * uLevel * uTrimShare;
+  lamps *= uFlash.x;
+  cover = max(cover, shut);
   // The tree's near bulbs, mirrored the same way, in the tree's own frame.
   mat3 toTree = mat3(uToTree);
   vec3 nOwn = toTree * n;
@@ -105,7 +123,8 @@ void main() {
   vec3 hue = clamp(abs(fract(turn + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
   vec3 tint = mix(vec3(1.0), hue, vSeed.z < uSpeck.x ? uSpeck.y : 0.0);
   vec3 glass = uGlass * tint;
-  colour = vec4(glass * (around * (uBody.x + uBody.z * rim) + filled) * stands + sky + (lamps + glints * uBulbs.x) * tint, 1.0);
+  // Laid over the picture behind: the light the bead gives of its own, and the share of that picture it hides.
+  colour = vec4(glass * ((around * uBody.x + filled) * cover + around * (uBody.z * rim)) * stands + sky + (lamps + glints * uBulbs.x) * tint + window, cover);
 }`;
 
 /** The beads' material and what the scene sets on it. */
@@ -113,12 +132,15 @@ export interface BeadGlass {
   material: THREE.ShaderMaterial;
   /** The part of the garland that is drawn, as two places along it (drawnRange in ./beadShape.ts): whole until it is set. */
   drawn: THREE.Vector2;
+  /** Says which of the three shapes is drawn: the window's facet is as wide as that shape's cut. */
+  setShape(shape: 0 | 1 | 2): void;
 }
 
 /** The glass of a garland of beads under a tree's light. */
 export function beadGlass(light: TrimLight): BeadGlass {
   const G = trimSettings.beads.glass;
   const drawn = new THREE.Vector2(-1, 2);
+  const window = new THREE.Vector4(G.window.from[0]![0], G.window.from[0]![1], G.window.gain, G.window.most);
   const uniforms: Record<string, THREE.IUniform> = {
     ...light.uniforms,
     // The beads hang on the crown, not under it: the shade of the crown on the floor is not theirs.
@@ -135,7 +157,18 @@ export function beadGlass(light: TrimLight): BeadGlass {
     uSpeck: { value: new THREE.Vector2(G.speck, G.speckDeep) },
     uThread: { value: new THREE.Vector3(G.thread[0], G.thread[1], G.thread[2]) },
     uDrawn: { value: drawn },
+    uSee: { value: new THREE.Vector3(G.see[0], G.see[1], G.see[2]) },
+    uWindow: { value: window },
+    uWindowWhite: { value: G.window.white },
   };
-  const material = new THREE.ShaderMaterial({ name: 'crystal beads', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
-  return { material, drawn };
+  // Laid over what is drawn before it (the light it gives is whole, the picture behind keeps what the bead does not hide);
+  // the beads still write how far they stand, so a nearer bead hides a farther one and the lens knows them.
+  const material = new THREE.ShaderMaterial({ name: 'crystal beads', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, premultipliedAlpha: true });
+  return {
+    material,
+    drawn,
+    setShape(shape) {
+      window.set(G.window.from[shape]![0], G.window.from[shape]![1], G.window.gain, G.window.most);
+    },
+  };
 }

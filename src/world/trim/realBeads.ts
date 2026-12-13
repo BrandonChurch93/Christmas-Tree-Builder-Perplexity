@@ -90,6 +90,9 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
   mesh.instanceMatrix.needsUpdate = true;
   // The garland goes all round the tree: it is in every picture the tree is in.
   mesh.frustumCulled = false;
+  // The glass is laid over the picture: after everything else that is laid over it (the bulbs' glow), so that what
+  // stands behind a bead is in the picture before the bead is.
+  mesh.renderOrder = 1;
   let drawn: 0 | 1 | 2 = 0;
   let nearest: 0 | 1 | 2 = 0;
   let share = 1;
@@ -103,6 +106,7 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
     centre.y += middle;
     drawn = pickShape(r as THREE.WebGLRenderer, camera, centre, B.big, B.shapeFrom, nearest);
     geometry.setDrawRange(ranges[drawn]![0], ranges[drawn]![1]);
+    glass.setShape(drawn);
   };
   geometry.setDrawRange(ranges[0]![0], ranges[0]![1]);
   group.add(mesh);

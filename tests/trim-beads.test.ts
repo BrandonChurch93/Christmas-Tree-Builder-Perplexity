@@ -215,7 +215,7 @@ describe('the shape of a link', () => {
       expect(shape.facets.thread).toBe(2 * B.thread.sides[level]!);
       expect(shape.triangles).toBe(shape.facets.big + shape.facets.small + shape.facets.thread);
     });
-    expect(told.map((shape) => shape.triangles)).toEqual([110, 64, 32]);
+    expect(told.map((shape) => shape.triangles)).toEqual([278, 64, 32]);
     expect(told[0]!.triangles).toBeGreaterThan(told[1]!.triangles);
     expect(told[1]!.triangles).toBeGreaterThan(told[2]!.triangles);
   });
@@ -320,10 +320,10 @@ describe('the garland\'s door', () => {
         expect(meshes.length, name).toBe(1);
         const mesh = meshes[0] as THREE.InstancedMesh;
         expect(mesh.count, name).toBe(real.links);
-        expect(real.shapes, name).toEqual([110 * real.links, 64 * real.links, 32 * real.links]);
+        expect(real.shapes, name).toEqual([278 * real.links, 64 * real.links, 32 * real.links]);
         expect(real.triangles, name).toBe(real.shapes[0]);
         // The shape drawn is a range of the one index, and Low leaves the finest out.
-        expect(mesh.geometry.drawRange.count, name).toBe(110 * 3);
+        expect(mesh.geometry.drawRange.count, name).toBe(278 * 3);
         real.setQuality('low');
         expect(real.drawn, name).toBe(1);
         expect(mesh.geometry.drawRange.count, name).toBe(64 * 3);

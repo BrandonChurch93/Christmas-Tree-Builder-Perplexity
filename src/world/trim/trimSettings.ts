@@ -373,7 +373,8 @@ export const trimSettings = {
    * the eye, so the sizes are even; the seed only rolls each bead about its thread, so no two show the same facets.
    * apart: a new length of garland begins where a piece lies more than this many pieces' steps from the one before.
    * cut: how each of the three shapes is cut, [facets round, rings of corners between the two holes], the big bead's
-   * and the small one's; every facet is a flat triangle. thread: its half width, and its sides at each shape (none
+   * and the small one's; every facet is a flat triangle. The first shape alone is cut as fine as G1 shows a bead
+   * (some sixteen facets round); the two lighter ones are for a bead of a few pixels. thread: its half width, and its sides at each shape (none
    * at the lightest). shapeFrom as the gifts': the least width in pixels of a big bead for the first shape and for
    * the second.
    */
@@ -382,7 +383,7 @@ export const trimSettings = {
     big: 0.024,
     small: 0.008,
     apart: 1.75,
-    cut: { big: [[10, 4], [8, 3], [6, 2]], small: [[6, 2], [5, 1], [4, 1]] } as Readonly<Record<'big' | 'small', readonly (readonly [number, number])[]>>,
+    cut: { big: [[16, 7], [8, 3], [6, 2]], small: [[8, 3], [5, 1], [4, 1]] } as Readonly<Record<'big' | 'small', readonly (readonly [number, number])[]>>,
     thread: { half: 0.0006, sides: [3, 3, 0] as readonly [number, number, number] },
     shapeFrom: [10, 4.5] as readonly [number, number],
     /**
@@ -398,15 +399,23 @@ export const trimSettings = {
      * (S1-G's blue and red specks) and `speckDeep` how far from white. `thread` the thread's colour. `share`, `far`
      * and `shade`: the beads' own share of the fir's rig and of the far bulbs, and what the fir's shade leaves them
      * of the sky and of a lamp, kept apart from the floor's and the star's.
+     * `see`: the body seen through. The beads are laid over the picture drawn before them, so what stands behind a
+     * bead shows in it: the least share of it a facet hides, what the cut adds to that at the most (a facet's own
+     * number: the cut breaks the view facet by facet), and the share the rim hides, where the glass gathers the
+     * room's light instead.
+     * `window`: the white window of G1, a lamp mirrored whole on the one or two facets a bead turns to it. `gain`
+     * times the lamp's light at the bead, `most` at the most (over 1: over white), `white` of the way from the
+     * lamp's colour to white; `from` the two cosines a facet's turn to the mirrored line eases between, at each of
+     * the three shapes (the coarser the cut, the wider a facet).
      */
     glass: {
       colour: [0.93, 0.96, 0.98] as Rgb,
-      body: 0.3,
+      body: 0.6,
       differ: 0.75,
       rim: 1.4,
       rimFrom: 0.5,
       mirror: 0.8,
-      lamps: 3,
+      lamps: 1.6,
       tight: 60,
       inner: 0.6,
       bulbs: 2.2,
@@ -418,6 +427,8 @@ export const trimSettings = {
       share: 0.36,
       far: 0.5,
       shade: [0.5, 0.2] as readonly [number, number],
+      see: [0.08, 0.34, 0.9] as readonly [number, number, number],
+      window: { gain: 4, most: 2.5, white: 0.7, from: [[0.978, 0.989], [0.93, 0.96], [0.88, 0.925]] as readonly (readonly [number, number])[] },
     },
   },
 } as const;
