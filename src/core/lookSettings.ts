@@ -716,8 +716,9 @@ export const lookSettings = {
    * core that a large bright thing cannot widen, the next a soft skirt, and the coarse ones, which would lay a
    * veil over the tree, nothing.
    * The halo is a share of the picture and not a count of pixels: whatever the picture's size, it is first brought
-   * to `rows` rows (a larger picture by halvings and one last step, a smaller one as it is), and what is bright is
-   * found and blurred there, so one bulb's halo covers the same share of a frame 540, 1080 or 2160 rows high.
+   * to `rows` rows (a larger picture by halvings and one last step, a smaller one brought up in that one step),
+   * and what is bright is found and blurred there, so one bulb's halo covers the same share of a frame 540, 1080
+   * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
    */
   halo: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
   /**
