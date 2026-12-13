@@ -293,14 +293,14 @@ describe('the bow of the gifts', () => {
     }
   });
 
-  it('has the triangles its shapes say: two loops, two tails and a knot', () => {
+  it('has the triangles its shapes say: four loops, two tails and a knot', () => {
     for (const level of [0, 1, 2] as const) {
       const S = G.shapes[level];
-      expect(bowShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (2 * S.loop + 2 * S.tail + S.knot));
+      expect(bowShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (4 * S.loop + 2 * S.tail + S.knot));
     }
-    expect(bowShape(gifts[0]!, 0, 0, foot).triangles).toBe(168);
-    expect(bowShape(gifts[0]!, 0, 1, foot).triangles).toBe(88);
-    expect(bowShape(gifts[0]!, 0, 2, foot).triangles).toBe(48);
+    expect(bowShape(gifts[0]!, 0, 0, foot).triangles).toBe(280);
+    expect(bowShape(gifts[0]!, 0, 1, foot).triangles).toBe(144);
+    expect(bowShape(gifts[0]!, 0, 2, foot).triangles).toBe(80);
   });
 
   it('is no two gifts alike, inside its rule, and a gift keeps its bow when gifts are added', () => {

@@ -142,7 +142,7 @@ describe('what the real trimmings reach for', () => {
     // No real cloth lies under this tree here, so every gift lays its shade on the floor: one sheet, two triangles each.
     expect(real.meshes).toBe(3);
     expect(real.group.children.length).toBe(3);
-    expect(real.shapes).toEqual([8 * 446 + 16, 8 * 198 + 16, 8 * 158 + 16]);
+    expect(real.shapes).toEqual([8 * 558 + 16, 8 * 254 + 16, 8 * 190 + 16]);
     expect(real.triangles).toBe(real.shapes[0]);
     expect(real.group.children[2]!.name).toBe('gift shade on the floor');
     for (const mesh of real.group.children.slice(0, 2) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {

@@ -134,6 +134,10 @@ export const trimSettings = {
    * under: how deep a loop's lower run hangs, as a share of its upper run's height. pinch: how narrow the band is
    * gathered at the knot, as a share of its width. knot (shares of the ribbon's width): how high the loops leave
    * it over the bands (lift), how wide it is along the loops, how far it reaches across them, and how tall it is.
+   * upper: S1e's bows are heaped, so over the two long loops stand two shorter ones: size is their length as a
+   * share range of the bow's, off how far they are turned off the long ones (radians), rise how far their far ends
+   * stand up, as a share range of their length, and lift how far over the long loops' roots they leave the knot,
+   * as a share of the ribbon's width.
    * shapes: the three shapes, near to far: steps round a box edge, along a loop, along a tail and over the knot.
    * shapeFrom: the first shape while a gift 0.2 m wide is this many pixels wide in the picture, the second down to the next.
    */
@@ -180,21 +184,22 @@ export const trimSettings = {
     },
     tone: 0.07,
     paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007 },
-    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5, through: 0.6 },
+    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5, through: 0.6 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
       span: [0.05, 0.12] as readonly [number, number],
       turn: 0.35,
       tall: 0.44,
       rise: [0.04, 0.12] as readonly [number, number],
-      roll: [0.2, 0.42] as readonly [number, number],
+      roll: [0.2, 0.36] as readonly [number, number],
       lean: 0.22,
       tails: [0.9, 1.5] as readonly [number, number],
       tailsOff: [0.75, 1.25] as readonly [number, number],
       under: 0.5,
-      pinch: 0.45,
-      full: 1.9,
-      tailFull: 1.2,
+      pinch: 0.3,
+      full: 1.3,
+      tailFull: 1,
+      upper: { size: [0.55, 0.75] as readonly [number, number], off: [0.5, 0.9] as readonly [number, number], rise: [0.16, 0.22] as readonly [number, number], lift: 0.08 },
       uneven: [0.72, 1] as readonly [number, number],
       bulge: 0.7,
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },

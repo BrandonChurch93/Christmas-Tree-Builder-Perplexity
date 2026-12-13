@@ -1,5 +1,6 @@
-// The bow of a gift (B1, S1e): where the two bands of the ribbon cross on the box's top, two loops of the same
-// ribbon standing out and up, a knot over their roots and two tails lying on the paper. Everything of it comes
+// The bow of a gift (B1, S1e): where the two bands of the ribbon cross on the box's top, two long loops of the
+// same ribbon standing out and up, two shorter ones heaped over them, a knot over their roots and two tails lying
+// on the paper. Everything of it comes
 // from the gifts' seed and the gift's number, so no two bows are alike and adding a gift never changes the ones
 // already there. It is drawn as the ribbon is (./giftRibbon.ts): the same numbers a corner, the same material.
 // In plan it stays over the box's top. It stands over the gift's declared height by no more than BOW_RISE.
@@ -13,7 +14,13 @@ const G = trimSettings.gifts;
 
 /** The most a bow stands over the top of its gift's declared box: one number, for the measures that hold a gift clear. */
 export const BOW_RISE =
-  2 * G.ribbon.proud + G.bow.knot.lift * G.ribbon.most + G.bow.span[1] * (G.bow.rise[1] + G.bow.tall / 2) + G.bow.full * G.ribbon.most * exact.sin(G.bow.roll[1]);
+  2 * G.ribbon.proud +
+  G.bow.knot.lift * G.ribbon.most +
+  Math.max(
+    G.bow.span[1] * (G.bow.rise[1] + G.bow.tall / 2),
+    G.bow.upper.lift * G.ribbon.most + G.bow.span[1] * G.bow.upper.size[1] * (G.bow.upper.rise[1] + G.bow.tall / 2),
+  ) +
+  G.bow.full * G.ribbon.most * exact.sin(G.bow.roll[1]);
 
 /** What the rule gives one gift's bow. Lengths in metres, angles in radians, in the box's own frame. */
 export interface BowOf {
@@ -30,6 +37,17 @@ export interface BowOf {
   /** For each tail: its length, and the way it points. */
   tails: readonly [number, number];
   tailTurn: readonly [number, number];
+  /** The two shorter loops heaped over the long ones: each one's length, way, rise, lean and roll, as above. */
+  upper: readonly [UpperLoop, UpperLoop];
+}
+
+/** One of the shorter loops of a bow: its length in metres, the way it points, and its rise, lean and roll. */
+export interface UpperLoop {
+  length: number;
+  turn: number;
+  rise: number;
+  lean: number;
+  roll: number;
 }
 
 /** The bow of the gift with this number (0 the first packed). */
@@ -42,13 +60,26 @@ export function bowOf(gift: Gift, index: number): BowOf {
   const off = B.turn * (2 * h(5) - 1);
   const turn = (gift.width >= gift.depth ? 0 : Math.PI / 2) + off;
   // Never longer than leaves the loop, turned, leaning and as wide as the ribbon, over the flat of the box's top.
-  const co = Math.abs(exact.cos(off));
-  const si = Math.abs(exact.sin(off));
   const halfWide = (B.full * ribbonWidth(gift, index)) / 2;
-  const fitsLong = (longer / 2 - G.edge - halfWide * si) / (co + B.lean * si);
-  const fitsShort = (shorter / 2 - G.edge - halfWide * co) / (si + B.lean * co);
-  const loop = Math.max(0, Math.min(B.span[1], Math.max(B.span[0], between(B.loop, 4) * longer), fitsLong, fitsShort));
+  const fits = (from: number): number => {
+    const co = Math.abs(exact.cos(from));
+    const si = Math.abs(exact.sin(from));
+    return Math.min((longer / 2 - G.edge - halfWide * si) / (co + B.lean * si), (shorter / 2 - G.edge - halfWide * co) / (si + B.lean * co));
+  };
+  const loop = Math.max(0, Math.min(B.span[1], Math.max(B.span[0], between(B.loop, 4) * longer), fits(off)));
   const side = h(14) < 0.5 ? -1 : 1;
+  // The shorter loops are turned the same way off the long ones, so the four stand as a cross that is not square.
+  const way = h(21) < 0.5 ? -1 : 1;
+  const upper = (k: 0 | 1): UpperLoop => {
+    const from = off + way * between(B.upper.off, 22 + k);
+    return {
+      length: Math.max(0, Math.min(between(B.upper.size, 24 + k) * loop, fits(from))),
+      turn: (gift.width >= gift.depth ? 0 : Math.PI / 2) + from + k * Math.PI,
+      rise: between(B.upper.rise, 26 + k),
+      lean: B.lean * (2 * h(28 + k) - 1),
+      roll: (h(30 + k) < 0.5 ? -1 : 1) * between(B.roll, 32 + k),
+    };
+  };
   return {
     loop,
     turn,
@@ -59,6 +90,7 @@ export function bowOf(gift: Gift, index: number): BowOf {
     roll: [(h(17) < 0.5 ? -1 : 1) * between(B.roll, 18), (h(19) < 0.5 ? -1 : 1) * between(B.roll, 20)],
     tails: [between(B.tails, 10) * loop, between(B.tails, 11) * loop],
     tailTurn: [turn + side * between(B.tailsOff, 12), turn + Math.PI - side * between(B.tailsOff, 13)],
+    upper: [upper(0), upper(1)],
   };
 }
 
@@ -95,12 +127,16 @@ export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0):
   const root = top + B.knot.lift * wide;
   const runs: Run[] = [];
 
-  // The two loops: each leaves the knot, stands out and up, turns and comes back under itself.
-  for (let k = 0; k < 2; k += 1) {
-    const angle = bow.turn + k * Math.PI;
+  // The four loops, the two long ones first: each leaves the knot, stands out and up, turns and comes back under
+  // itself. The shorter two leave it a little higher and stand up more, so they lie heaped over the long ones.
+  const loops = [
+    { angle: bow.turn, L: bow.loop * bow.size[0], rise: bow.rise[0], lean: bow.lean[0], roll: bow.roll[0], from: root },
+    { angle: bow.turn + Math.PI, L: bow.loop * bow.size[1], rise: bow.rise[1], lean: bow.lean[1], roll: bow.roll[1], from: root },
+    ...bow.upper.map((u) => ({ angle: u.turn, L: u.length, rise: u.rise, lean: u.lean, roll: u.roll, from: root + B.upper.lift * wide })),
+  ];
+  for (const { angle, L, rise, lean, roll: rolled, from } of loops) {
     const dx = exact.cos(angle);
     const dz = exact.sin(angle);
-    const L = bow.loop * bow.size[k]!;
     runs.push({
       steps: S.loop,
       wide: [-dz, 0, dx],
@@ -112,12 +148,12 @@ export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0):
         const open = exact.sin(f / 2);
         // The upper run stands a share of the loop's length over its middle line, the lower run hangs less.
         const up = ((B.tall * L) / 2) * exact.sin(f) * open * ((1 + B.under) / 2 + ((1 - B.under) / 2) * exact.cos(f / 2));
-        const aside = bow.lean[k]! * L * (out / L) * (out / L);
+        const aside = L > 0 ? lean * L * (out / L) * (out / L) : 0;
         const wideHere = half * (B.pinch + (1 - B.pinch) * Math.min(1, 2.2 * open));
         // The band is flat at the knot and rolls on its way out; it is lifted by what its lower edge would drop.
-        const roll = bow.roll[k]! * open;
+        const roll = rolled * open;
         return {
-          p: [dx * out - dz * aside, root + bow.rise[k]! * out + up + wideHere * Math.abs(exact.sin(roll)), dz * out + dx * aside],
+          p: [dx * out - dz * aside, from + rise * out + up + wideHere * Math.abs(exact.sin(roll)), dz * out + dx * aside],
           half: wideHere,
           roll,
         };
