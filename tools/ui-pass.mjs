@@ -15,6 +15,7 @@
 //   --out      where the work goes (out/work/pass). Under it <fps>fps/<size>.mp4, <size>.steps.json, <size>.steps.md
 //              and the frames in <size>/.
 //   --again    forget what was walked at this size and frame rate and begin again.
+//   --redo     forget a part and every part after it, and walk on from where that part began.
 //
 // THE WALK. The built page in live mode with the level named in its address. Every press is the browser's own
 // pointer: the mouse at desktop, a finger at phone and tablet. A control is found by its role and the words a visitor
@@ -115,6 +116,18 @@ function headOf() {
   ];
 }
 
+if (opt('redo')) {
+  // A part walked again: its steps and every step after them are forgotten, and the walk stands where the part began.
+  const from = record.steps.findIndex((s) => s.part === opt('redo'));
+  if (!PARTS.includes(opt('redo')) || from < 0) stop(`--redo names a part that is walked: one of ${[...new Set(record.steps.map((s) => s.part))].join(', ')}`);
+  if (from > 0 && record.steps[from - 1].link === undefined) stop('the list was written before a step kept its link: --again begins again');
+  record.frames = record.steps[from].frame;
+  record.link = from > 0 ? record.steps[from - 1].link : null;
+  record.hung = null;
+  delete record.pressed;
+  delete record.shareLink;
+  record.steps = record.steps.slice(0, from);
+}
 const done = new Set(record.steps.map((s) => s.id));
 const meanFrameMs = () => {
   const all = record.sittings.filter((s) => s.frames > 0);
@@ -377,9 +390,13 @@ async function press(c, at) {
   return note ? { note } : null;
 }
 
-/** Points of the tree a press can reach, each with the hang point under it, nearest the middle of the tree first. */
-function branches() {
-  return page.evaluate(() => {
+/**
+ * Points of the tree a press can reach, each with the hang point under it, nearest the middle of the tree first. A
+ * point on or beside an ornament that hangs already is left out: a press there is a press on that ornament, not on a
+ * branch.
+ */
+function branches(hung) {
+  return page.evaluate((hungAt) => {
     const api = window.__CTB;
     const box = api?.treeBox?.();
     if (!box) return { why: 'the page gives no box of the tree' };
@@ -390,27 +407,38 @@ function branches() {
     const cx = (left + right) / 2;
     const cy = (top + bottom) / 2;
     const seen = new Map();
+    const balls = hungAt.map((at) => api.place(at)).filter((p) => p);
+    const clear = (x, y) => balls.every((b) => (x - b.x) * (x - b.x) + (y - b.y) * (y - b.y) > (b.r + 12) * (b.r + 12));
     for (let row = 1; row < 16; row++) {
       for (let col = 1; col < 12; col++) {
         const x = Math.round(left + ((right - left) * col) / 12);
         const y = Math.round(top + ((bottom - top) * row) / 16);
         const over = document.elementFromPoint(x, y);
-        if (!over || over.closest('button, input, a, #panel, .hud, #marker, #toast')) continue;
+        if (!over || over.closest('button, input, a, #panel, .hud, #marker, #toast') || !clear(x, y)) continue;
         const at = api.pick(x, y);
         if (at === null || at === undefined || seen.has(at)) continue;
         seen.set(at, { x, y, at, far: (x - cx) * (x - cx) + (y - cy) * (y - cy) });
       }
     }
     return { points: [...seen.values()].sort((a, b) => a.far - b.far || a.at - b.at) };
-  });
+  }, hung);
 }
 const ats = (design) => (design?.ornaments ?? []).map((o) => o.at);
+/**
+ * How far another branch is from every branch pressed before, in CSS pixels. The page hangs a piece on the nearest
+ * point where it fits, which need not be the point under the press, so a press beside the last one can mean the
+ * same branch.
+ */
+const ANOTHER_PX = 140;
 async function freeBranch(design) {
-  const got = await branches();
+  const got = await branches(ats(design));
   if (got.why) return { why: got.why };
   const taken = new Set(ats(design));
-  const free = got.points.find((p) => !taken.has(p.at));
-  return free ? { free } : { why: `of ${got.points.length} hang points a press can reach, none is free` };
+  const pressed = record.pressed ?? [];
+  const away = (p) => pressed.every((q) => (p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y) >= ANOTHER_PX * ANOTHER_PX);
+  const free = got.points.find((p) => !taken.has(p.at) && away(p));
+  if (free) record.pressed = [...pressed, { x: free.x, y: free.y }];
+  return free ? { free } : { why: `of ${got.points.length} hang points a press can reach clear of the ornaments, none is free and ${ANOTHER_PX} px from the branches pressed before` };
 }
 const newAt = (before, after) => ats(after.design).find((at) => !ats(before.design).includes(at)) ?? null;
 
@@ -578,10 +606,10 @@ try {
     if (step.kind === 'open') pageUpMs = Date.now() - upBegan;
     const frames = got.verdict === 'not built' ? 0 : record.frames - at;
     if (got.verdict === 'not built') record.frames = at;
-    record.steps.push({ id: step.id, part: step.part, says: step.says, frame: at, frames, verdict: got.verdict, said: got.said });
-    done.add(step.id);
     const now = await read();
     if (now.code) record.link = src.hashOf(now.code);
+    record.steps.push({ id: step.id, part: step.part, says: step.says, frame: at, frames, verdict: got.verdict, said: got.said, link: record.link });
+    done.add(step.id);
     save();
     console.log(`${got.verdict.padEnd(12)} ${step.id.padEnd(22)} frame ${String(at).padStart(5)}, ${String(frames).padStart(3)} frames, ${((Date.now() - t) / 1000).toFixed(1)} s  ${got.said}`);
   }
