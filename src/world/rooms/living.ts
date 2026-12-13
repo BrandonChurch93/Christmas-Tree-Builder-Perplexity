@@ -2387,6 +2387,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       });
       materials.push(flakes);
       snow = add(piece('snowfall'), sheet, flakes, [w + 1.2, h + 0.8, 1], onWall(o.wall, mid, y, -t - 0.3));
+      // The study tool tries values on the night and the flakes as it does on the room (tools/room-views.mjs, --set).
+      if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_OUTSIDE?: unknown }).__CTB_ROOM_OUTSIDE = { ...outside.uniforms, ...flakes.uniforms };
       snow.rotation.y = turn;
       // The tree's lights mirrored in the glass, by rule: the room is not told where each bulb hangs, so the
       // lights stand by rule on a cone at the tree's own place, on the side of it that looks at the glass, and
