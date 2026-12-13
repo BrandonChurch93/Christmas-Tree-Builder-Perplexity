@@ -885,7 +885,8 @@ void main() {
   float ground = 1.0 - smoothstep(top - uGroundLay.z, top + uGroundLay.z, y);
   c = mix(c, uGround * (0.45 + 2.0 * y), ground);
   // The snow in the air between the glass and the far trees is a haze: it lifts the dark toward its own colour,
-  // more toward the ground, in slow uneven drifts.
+  // by the share the settings give high in the view and low in it (uHazeLay: more of it high now), in slow uneven
+  // drifts that are the fewer part of the view (uHazeMiddle).
   float drift = smoothstep(uHazeMiddle - uHazeGrain.z, uHazeMiddle + uHazeGrain.z, fbm(vUv * uHazeGrain.xy + 9.0));
   float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0));
   c = mix(c, uHaze, clamp(haze, 0.0, 1.0));
