@@ -32,12 +32,13 @@ import {
   type Outcome,
 } from './actions';
 import { copy } from './copy';
-import { crossed, guideOf, insideGuide, type CornerMark } from './photo';
+import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
 import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
+import { watchPictures } from './tiles';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
@@ -212,6 +213,8 @@ export function mountUi(host: UiHost): Ui {
   const panel = $('#panel');
   const rail = $('#rail');
   const content = $('#content');
+  // The pictures of the real ornaments on the tiles (src/ui/tiles.ts): seen once their files stand whole.
+  const pictures = watchPictures(content);
   const marker = $('#marker');
   const toast = $('#toast');
   const ask = $('#ask');
@@ -475,6 +478,7 @@ export function mountUi(host: UiHost): Ui {
     const chosen = (el: HTMLElement): string => el.querySelector<HTMLElement>('.tile.on')?.dataset.v ?? '';
     const rows = same ? $$('*', content).filter((el) => el.scrollLeft > 0).map((el) => ({ row: rowOf(el), left: el.scrollLeft, on: chosen(el) })) : [];
     content.innerHTML = html;
+    pictures.drawn();
     drawn = html;
     drawnStep = s.step;
     fit();
@@ -1020,7 +1024,7 @@ export function mountUi(host: UiHost): Ui {
     const box = treeBox();
     // In the frame the approved pictures show at this layout (Tall on an upright screen, Wide on one on its side) the
     // name stands where they have it, by the window's edge; in the other frames it stands inside the guide.
-    photo.dataset.capAt = host.view().photoFrame === (layout.layout === 'sheet' ? 'Tall' : 'Wide') ? 'window' : 'guide';
+    photo.dataset.capAt = host.view().photoFrame === (layout.layout === 'sheet' ? SHEET_FRAME : 'Wide') ? 'window' : 'guide';
     // The guide has the frame's own shape, so its corner marks need not stand where the approved pictures draw
     // theirs. One rule for every window and frame: the name stands inside the guide. Where the approved place would
     // put a word outside it, or a mark's line through the words, the name stands inside the guide by the guide's own
@@ -1090,6 +1094,18 @@ export function mountUi(host: UiHost): Ui {
     const was = armed.kind;
     armed = null;
     speak(was === 'move' ? copy.added.moveOff : copy.added.copyOff);
+  }
+
+  /**
+   * The frame photo mode opens in (src/ui/photo.ts, `frameOnOpen`): the sheet's own frame on a sheet layout, the
+   * view's frame on the others, and a frame the visitor chose in this visit above both. Read once as photo mode
+   * opens: a turn of the screen while it stands open is not followed.
+   */
+  let frameRule: FrameRule = FRAME_RULE_START;
+  function openFrame(): void {
+    const next = frameOnOpen(layout.layout, host.view().photoFrame, frameRule, cat.photoFrames);
+    frameRule = next.rule;
+    if (next.frame !== host.view().photoFrame) host.changeView({ photoFrame: next.frame });
   }
 
   const stop = store.subscribe((design, kind) => {
@@ -1314,6 +1330,7 @@ export function mountUi(host: UiHost): Ui {
         else {
           letGo();
           host.changeView({ photo: true, selected: null });
+          openFrame();
         }
         drawView();
         if (next) content.querySelector<HTMLElement>('[data-a="next"]')?.focus({ preventScroll: true });
@@ -1333,6 +1350,7 @@ export function mountUi(host: UiHost): Ui {
       case 'photo':
         letGo();
         host.changeView({ photo: true, selected: null });
+        openFrame();
         drawView();
         $('#btn-back').focus();
         break;
@@ -1342,6 +1360,7 @@ export function mountUi(host: UiHost): Ui {
         app.querySelector<HTMLElement>('#hud-tr [data-a="photo"]')?.focus();
         break;
       case 'frame':
+        frameRule = FRAME_RULE_PICKED;
         host.changeView({ photoFrame: v });
         drawView();
         app.querySelector<HTMLElement>(`#frames [data-v="${v}"]`)?.focus();
@@ -1701,6 +1720,7 @@ export function mountUi(host: UiHost): Ui {
       window.clearTimeout(goneTimer);
       for (const t of capTimers) window.clearTimeout(t);
       stop();
+      pictures.stop();
       app.removeEventListener('click', onClick);
       app.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusin', onAnyFocus);

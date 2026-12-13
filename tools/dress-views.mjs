@@ -35,8 +35,10 @@ const arg = (name, fallback) => {
 // --bare: the same views with the stand-ins in place of the real ornaments, so a view's own cost can be read off.
 // --lights: the strand as the look builds it (the lights word), on a tree that holds that part: the ball then
 // stands in the strand's own light. The design is made with the word on, as the page makes it.
-const LIGHTS = process.argv.includes('--lights');
-const LOOK = (process.argv.includes('--bare') ? 'fraser,room' : 'fraser,room,ornaments') + (LIGHTS ? ',lights' : '');
+// --look W: the look word whole, in place of the one put together here (all: every real unit, the trimmings too).
+const ASKED = arg('look', '');
+const LIGHTS = process.argv.includes('--lights') || ASKED.split(',').some((w) => w === 'all' || w === 'lights');
+const LOOK = ASKED || (process.argv.includes('--bare') ? 'fraser,room' : 'fraser,room,ornaments') + (LIGHTS ? ',lights' : '');
 // --tag is put into the file names, so two pictures of one view stand side by side.
 const TAG = arg('tag', '');
 const ADDRESS = `look=${LOOK}`;
@@ -108,7 +110,8 @@ async function foundCameras() {
       const swap = { at: first.at, design: mirror.design, finish: mirror.finish };
       const pick = await m2Pick(load, design, tree, twigs);
       // m1-own: the lens the M1 pair is judged at, the dressing's own, set to M1's measures: the ball 43.5 per cent
-      // of the frame's width and right of its middle, 51 per cent of its height in the frame, the lens 9 degrees
+      // of the frame's width and right of its middle, 55 per cent of its height in the frame (0.45 under the bottom
+      // edge, read anew at 2:00 AM MT, Dec 13, by a circle laid on M1; 51 per cent before), the lens 9 degrees
       // over the ball's middle. It stands on a real red ball whose hook lies over its stem, where that stem runs
       // across the sight (above 0.75) with a clear sight; of such balls the one whose stem runs most level. The stem
       // wins over the face: of its clear lenses those with the stem most across, and of them the one that stands
@@ -122,7 +125,7 @@ async function foundCameras() {
       const fireBox = plan.boxes.find((b) => b.name === 'fire');
       if (!fireBox) throw new Error('dress:views: the living room has no fire to turn the lens of m1-own to');
       const fire = inWorld(plan, fireBox.at);
-      const M1 = { wide: 0.435, cut: 0.51, side: 0.235, over: 9, fov: lookSettings.firstBall.fov, across: 0.75 };
+      const M1 = { wide: 0.435, cut: 0.55, side: 0.235, over: 9, fov: lookSettings.firstBall.fov, across: 0.75 };
       const lensOf = (c, width, az, focusAt) => {
         const frameW = width / M1.wide;
         const frameH = (frameW * 893) / 1600;

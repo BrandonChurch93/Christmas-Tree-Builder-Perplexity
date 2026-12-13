@@ -15,6 +15,30 @@ export interface UnitsAddress {
   assign(address: string): void;
 }
 
+/** A box in the pixels of the interface's root. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** The room kept between a notice and the switch under it, in pixels: the finger's room over the switch (7) and 1. */
+export const UNDER_GAP = 8;
+
+/**
+ * How far down the switch steps so that no notice lies over it: 0 with no notice, or with one that stands beside
+ * it; else far enough that its top is UNDER_GAP under the notice's foot. Whatever the notice's length.
+ */
+export function stepUnder(notice: Box | null, pill: Box): number {
+  if (!notice) return 0;
+  const beside = notice.right <= pill.left || pill.right <= notice.left;
+  const apart = notice.bottom + UNDER_GAP <= pill.top || pill.bottom + UNDER_GAP <= notice.top;
+  return beside || apart ? 0 : notice.bottom + UNDER_GAP - pill.top;
+}
+
+const boxOf = (e: HTMLElement): Box => ({ left: e.offsetLeft, top: e.offsetTop, right: e.offsetLeft + e.offsetWidth, bottom: e.offsetTop + e.offsetHeight });
+
 /** Puts the switch into the interface's root, under the bar of the top right corner. Returns its button. */
 export function mountRealUnits(root: HTMLElement, at: UnitsAddress): HTMLButtonElement {
   const on = unitsOn(at.search);
@@ -40,5 +64,19 @@ export function mountRealUnits(root: HTMLElement, at: UnitsAddress): HTMLButtonE
   });
   holder.append(button);
   root.append(holder);
+  // A notice that would lie over the switch (the phone, where both stand under the top bar): the switch steps down
+  // under it while it stands and comes back after. Read where each is laid out, so the step itself changes nothing.
+  const notice = typeof root.querySelector === 'function' ? root.querySelector<HTMLElement>('#toast') : null;
+  if (notice && typeof MutationObserver === 'function') {
+    const look = (): void => {
+      const step = stepUnder(notice.classList.contains('show') ? boxOf(notice) : null, boxOf(holder));
+      if (step > 0) {
+        holder.style.setProperty('--under', `${step}px`);
+        holder.dataset.under = 'notice';
+      } else delete holder.dataset.under;
+    };
+    new MutationObserver(look).observe(notice, { attributes: true, attributeFilter: ['class'], childList: true, characterData: true, subtree: true });
+    look();
+  }
   return button;
 }

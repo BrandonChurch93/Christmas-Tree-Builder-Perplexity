@@ -11,6 +11,8 @@
 // view camera's lens is shifted: the horizon stays level and upright lines stay upright.
 import { verticalFovDeg } from '../film/lens';
 import { freeArea, pickLayout, LANDSCAPE_MIN_ASPECT, type FreeArea, type LayoutName } from '../ui/layout';
+import { topperBoxOf } from '../world/trim/build';
+import { TOPPER_HEIGHT, TOPPER_SHAPES } from '../world/trim/standin';
 import type { StillCamera } from './scene';
 
 /**
@@ -58,6 +60,16 @@ export const EYE_ABOVE_MIDDLE = 0.107;
 export const TOPPER_ROOM = 0.34;
 /** The widest topper in its largest size reaches this far to either side of the leader, in metres (the stand-in Velvet Bow is 0.30 m wide). */
 export const TOPPER_HALF = 0.15;
+/**
+ * How far the widest topper reaches to either side of the leader as the toppers are drawn now, in metres (row 108):
+ * the widest box the trimmings hand for any topper in any size. With the stand-ins it is TOPPER_HALF, bit for bit;
+ * with the real Gold Star drawn its Large size is the widest, 0.187 m.
+ */
+export function topperHalf(): number {
+  let half = 0;
+  for (const topper of Object.keys(TOPPER_SHAPES)) for (const size of Object.keys(TOPPER_HEIGHT)) half = Math.max(half, topperBoxOf({ height: 0 }, topper, size).width / 2);
+  return half;
+}
 /** The floor round the trunk that must show with the tree: its base and its gifts (the rooms keep this much clear, `TREE_CLEARANCE`). */
 export const FLOOR_RADIUS = 1.0;
 /** The air kept between the tree and the edge of the free part of the window, as a share of the frame's width or height. */
@@ -246,7 +258,7 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
   const lensUnder = (up + down) / (2 * span(free.top + FRAME_MARGIN));
   const lensRisen = Math.max((up + down) / (2 * span(FRAME_MARGIN)), (tip + down) / (2 * span(free.top)));
   const open = free.between ? Math.min(middle - free.between[0], free.between[1] - middle) - FRAME_MARGIN : 0;
-  const lensPassing = open > 0 ? TOPPER_HALF / (2 * aspect * back * open) : Infinity;
+  const lensPassing = open > 0 ? topperHalf() / (2 * aspect * back * open) : Infinity;
   const lens = Math.max(lensSides, lensRisen, Math.min(lensPassing, lensUnder));
   const rises = lens >= lensPassing;
   // The horizon stands between the highest and the lowest place its limits leave it: they are one place where the

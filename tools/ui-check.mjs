@@ -4011,6 +4011,11 @@ const ONLY = process.argv.includes('--pointing');
 // node tools/ui-check.mjs --lamps runs only the lights out switch.
 const LAMPS = process.argv.includes('--lamps');
 const WHOLE = !ONLY && !LAMPS;
+// node tools/ui-check.mjs --walk runs the walk through the controls whole and stops there: the labels, the rests, the
+// tiles and their like and the touch walk, which the bare line runs after it in windows of their own, are left to
+// their own lines (--labels, --rests, --tiles --heading --names, --caption --menu --nogl, --touch), so that no line
+// holds the browser long.
+const WALK = process.argv.includes('--walk');
 
 // Lights out: the lamps are played, not switched at once. The fade runs on the app's clock, which is the time of each
 // frame the page draws, so on a slow machine the whole fade can fall between two frames. The check does not hang on
@@ -4472,7 +4477,7 @@ try {
   await cap.close();
 }
 // The whole check ends on the labels, then on the tiles, photo mode's name and the page for no WebGL, in windows of their own.
-if (WHOLE) {
+if (WHOLE && !WALK) {
   try {
     await labels();
   } catch (err) {
