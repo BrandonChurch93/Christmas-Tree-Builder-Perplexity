@@ -15,6 +15,9 @@
 // --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
 // --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
+// --strand tells the real strand of lights laid on the real fir (?look=fraser,lights) at both heights and at 50,
+// 400 and 800 bulbs: the count, the wire's rests and dips, the bulbs' air to the wood and to the tips, the time
+// the laying takes, and whether the default theme's ornaments still all place: npm run look:sides -- --strand
 // --star tells how much of a star on the leader's tip is seen from a low place beside the tree, by the shoots:
 // npm run look:sides -- --star --feet 7.5 [--from 1.86,0.2]
 // --tufts tells how the shoots stand together by fifths of the height: their length, rise, nearest neighbour and
@@ -580,6 +583,107 @@ await withModules(async (load) => {
     for (const [ft, floor] of [[6, 266], [7.5, 405]]) {
       const t = growTree('fraser', ft, config.seed);
       console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
+    }
+    return;
+  }
+  // --strand: the real strand, laid on the real fir. Numbers only; nothing is drawn.
+  if (process.argv.includes('--strand')) {
+    const { windStrand, BULB_FLOATS, WIRE_FLOATS } = await load('/src/world/lights/strand.ts');
+    const { airToWood } = await load('/src/world/lights/lay.ts');
+    const { reachAt } = await load('/src/world/tree/grow.ts');
+    const half = lookSettings.lights.lay.bulb;
+    const cm = (v) => (v * 100).toFixed(1);
+    const mm = (v) => (v * 1000).toFixed(1);
+    const theme = config.catalogue.themes.find((t) => t.id === config.defaults.theme);
+    // The theme's ornaments, hung by the fill rule round the strand, base, gifts and garland of the theme, on a
+    // tree of each height. The scene's own kept trees and strands are made new for each state of the switch.
+    const hung = async (lights) => withModules(async (fresh) => {
+      const L = await fresh('/src/core/lookSettings.ts');
+      L.setLook('fraser', true);
+      L.setLook('lights', lights);
+      const { themeDesign, themeKinds } = await fresh('/src/scenes/themes.ts');
+      const { aroundFor, treeOf } = await fresh('/src/scenes/trees.ts');
+      const { fillTree, wireCrossings } = await fresh('/src/scenes/placing.ts');
+      const out = {};
+      for (const ft of [6, 7.5]) {
+        const design = { ...themeDesign(theme.id, config.catalogue, config.defaults, config.seed), heightFt: ft, ornaments: [] };
+        const tree = treeOf(design.species, ft, config.seed);
+        const around = aroundFor(design, config.seed);
+        const ornaments = fillTree(tree, around, config.catalogue, [], themeKinds(theme.id, config.defaults), theme.ornaments, config.seed);
+        out[ft] = { at: ornaments.map((o) => o.at), onWire: wireCrossings(tree, around.strand, config.catalogue, ornaments).length, real: around.strand ? !around.strand.standIn : false, hangs: tree.hangCount };
+      }
+      return out;
+    });
+    setLook('lights', true);
+    for (const ft of [6, 7.5]) {
+      const tree = growTree('fraser', ft, config.seed);
+      let first = true;
+      for (const count of [50, 400, 800]) {
+        const t0 = performance.now();
+        const s = windStrand(tree, count, config.seed);
+        const ms = performance.now() - t0;
+        const t1 = performance.now();
+        windStrand(tree, count, config.seed);
+        const again = performance.now() - t1;
+        let inLimb = 0;
+        let leastLimb = Infinity;
+        let leastWood = Infinity;
+        let past = 0;
+        let leastTip = Infinity;
+        let farOff = 0;
+        const airs = [];
+        const gaps = [];
+        for (let b = 0; b < s.count; b += 1) {
+          const o = b * BULB_FLOATS;
+          const [x, y, z] = [s.bulbs[o], s.bulbs[o + 1], s.bulbs[o + 2]];
+          const limb = airToWood(tree, x, y, z, true);
+          if (limb < half) inLimb += 1;
+          leastLimb = Math.min(leastLimb, limb);
+          airs.push(airToWood(tree, x, y, z));
+          leastWood = Math.min(leastWood, airs[airs.length - 1]);
+          const tip = reachAt(tree, y) - Math.hypot(x, z);
+          if (tip < 0) past += 1;
+          leastTip = Math.min(leastTip, tip);
+          // How far the bulb's middle is from the wire's line.
+          let off = Infinity;
+          for (let i = 0; i < s.wirePoints; i += 1) off = Math.min(off, Math.hypot(s.wire[i * WIRE_FLOATS] - x, s.wire[i * WIRE_FLOATS + 1] - y, s.wire[i * WIRE_FLOATS + 2] - z));
+          farOff = Math.max(farOff, off);
+          if (b > 0) gaps.push(Math.hypot(x - s.bulbs[o - BULB_FLOATS], y - s.bulbs[o - BULB_FLOATS + 1], z - s.bulbs[o - BULB_FLOATS + 2]));
+        }
+        gaps.sort((a, b) => a - b);
+        // The two bulbs nearest to each other anywhere on the tree, neighbours on the wire or not.
+        let closest = Infinity;
+        for (let a = 0; a < s.count; a += 1) for (let b = a + 1; b < s.count; b += 1) closest = Math.min(closest, Math.hypot(s.bulbs[a * BULB_FLOATS] - s.bulbs[b * BULB_FLOATS], s.bulbs[a * BULB_FLOATS + 1] - s.bulbs[b * BULB_FLOATS + 1], s.bulbs[a * BULB_FLOATS + 2] - s.bulbs[b * BULB_FLOATS + 2]));
+        let wireInLimb = 0;
+        let wireLeast = Infinity;
+        const near = [0, 0, 0];
+        let inAir = 0;
+        let longestInAir = 0;
+        const piece = s.length / (s.wirePoints - 1);
+        for (let i = 0; i < s.wirePoints; i += 1) {
+          const air = airToWood(tree, s.wire[i * WIRE_FLOATS], s.wire[i * WIRE_FLOATS + 1], s.wire[i * WIRE_FLOATS + 2]);
+          if (air < 0) wireInLimb += 1;
+          wireLeast = Math.min(wireLeast, air);
+          [0.01, 0.03, 0.05].forEach((within, k) => { if (air <= within) near[k] += 1; });
+          // A stretch of wire in the air: every point of it farther than 3 cm from any wood.
+          inAir = air > 0.03 ? inAir + 1 : 0;
+          longestInAir = Math.max(longestInAir, inAir * piece);
+        }
+        const share = (k) => ((near[k] / s.wirePoints) * 100).toFixed(0);
+        console.log(`strand ${ft} ft ${count} bulbs: ${s.count} bulbs (${s.bulbs.length / BULB_FLOATS} places)${s.count === count ? '' : ', NOT THE COUNT'}; ${s.standIn ? 'STAND-IN' : 'laid'}; wire ${s.length.toFixed(1)} m in ${s.turns.toFixed(1)} turns, ${cm(s.spacing)} cm of wire a bulb; straight gap between neighbours ${cm(gaps[0])} / ${cm(gaps[gaps.length >> 1])} / ${cm(gaps[gaps.length - 1])} cm (least, middle, most)`);
+        console.log(`  wire: ${(s.laid.resting * 100).toFixed(0)} percent of its points rest, in ${s.laid.rests} rests; within 1, 3 and 5 cm of wood ${share(0)}, ${share(1)} and ${share(2)} percent; longest stretch farther than 3 cm from any wood ${cm(longestInAir)} cm; deepest under its winding ${cm(s.laid.deepest)} cm; points whose middle is inside wood ${wireInLimb} of ${s.wirePoints} (least air from the wire's middle to any wood's skin ${mm(wireLeast)} mm; the wire is 2 mm to its own skin)`);
+        console.log(`  bulbs: inside a limb (middle nearer than ${mm(half)} mm to its skin) ${inLimb}; least air to a limb ${mm(leastLimb)} mm, to any wood ${mm(leastWood)} mm; past the tips ${past}; nearest to the tips ${mm(leastTip)} mm inside; farthest off the wire ${mm(farOff)} mm; the two bulbs nearest each other ${mm(closest)} mm apart`);
+        airs.sort((a, b) => a - b);
+        console.log(`  bulbs in the air: from a bulb's middle to the nearest wood ${cm(airs[airs.length >> 1])} cm in the middle, ${cm(airs[Math.floor(airs.length * 0.9)])} cm at nine in ten, ${cm(airs[airs.length - 1])} cm at the most; farther than 5 cm from any wood ${airs.filter((a) => a > 0.05).length}, than 10 cm ${airs.filter((a) => a > 0.1).length}`);
+        console.log(`  time: ${ms.toFixed(0)} ms${first ? ' (the first strand on a tree sorts its wood too)' : ''}, ${again.toFixed(0)} ms asked again`);
+        first = false;
+      }
+    }
+    const off = await hung(false);
+    const on = await hung(true);
+    for (const ft of [6, 7.5]) {
+      const moved = on[ft].at.filter((at, i) => at !== off[ft].at[i]).length;
+      console.log(`ornaments ${ft} ft, ${theme.name}, ${theme.lights} bulbs: ${on[ft].at.length} of ${theme.ornaments} placed on the ${on[ft].real ? 'laid' : 'STAND-IN'} wire (${off[ft].at.length} on the stand-in's), ${on[ft].onWire} in the wire's way; ${moved} hang at another place than with the stand-in's wire; ${on[ft].hangs} hang points (${off[ft].hangs} with the word off)`);
     }
     return;
   }
