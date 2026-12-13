@@ -103,6 +103,7 @@ export const trimSettings = {
    * it lies over the paper; tight and sheen: how narrow and how strong the satin's sheen is; pale: how much of
    * the sheen is white; edge: how much darker its woven edges are; body: the share of a plain light the satin gives
    * back dull, so its red is deep in its shade and bright only in its sheen.
+   * through: satin is thin, so a face turned from the light takes this share of what falls on its other side.
    * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
    * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
    * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
@@ -123,7 +124,7 @@ export const trimSettings = {
     edge: 0.0035,
     tone: 0.07,
     paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007 },
-    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5 },
+    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5, through: 0.6 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
       span: [0.05, 0.12] as readonly [number, number],
