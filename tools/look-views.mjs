@@ -123,7 +123,8 @@ const HANG_MOST = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'),
  * of the strand's wire, or touching a ball hung before it) is passed over and counted, so every ball in the
  * picture hangs at a marked point. A view with hang 'today' takes the same count of balls evenly through the list
  * from the foot to the top instead: run it with --pick off on a page built with hangPick.on false, and it is the
- * list as it was before the choice. A view with hang 'near' hangs one ball alone, at a point marked free that the
+ * list as it was before the choice. A view with hang 'bands' shares the balls over the three thirds of the height as
+ * the fir's surface is shared over them and keeps them a width and a half apart. A view with hang 'near' hangs one ball alone, at a point marked free that the
  * rule of m1 finds, and stands the lens of m1 before it.
  */
 async function hangDesigns(look, views) {
@@ -147,6 +148,7 @@ async function hangDesigns(look, views) {
     const { firstBallChoices, levelCamera, nearestTwig } = await load('/src/world/study/firstBall.ts');
     const { aroundFor } = await load('/src/scenes/trees.ts');
     const { fitsAt, onWire } = await load('/src/scenes/placing.ts');
+    const { ORNAMENT_WIDTH } = await load('/src/world/ornaments/standin.ts');
     // With the real ornaments asked for (--look ...,ornaments) the ball copied is one in a finish that is drawn real
     // today, so that the view shows the glass with its cap and hook; without them it is the first red ball, as before.
     const { ornamentSettings } = await load('/src/world/ornaments/ornamentSettings.ts');
@@ -181,7 +183,54 @@ async function hangDesigns(look, views) {
         else if (!fitsAt(tree, around, config.catalogue, hung, o)) crowded += 1;
         else hung.push(o);
       }
-      const shown = hung;
+      let shown = hung;
+      if (v.hang === 'bands') {
+        // The pick by bands: the balls shared over the three thirds of the height as the fir's own surface is shared
+        // over them (its outline turned about the trunk); within a third the freest first and of those the outermost;
+        // no two balls nearer, middle to middle, than one and a half widths of a Medium ball; a place the wire takes
+        // is passed over, not moved. A third with too few marked places at that spacing gets fewer balls.
+        const low = lookSettings.fraser.limbForks.hangAbove;
+        const thirdOf = (y) => Math.min(2, Math.max(0, Math.floor((y / tree.height - low) / ((1 - low) / 3))));
+        const skin = [0, 0, 0];
+        const steps = 600;
+        for (let k = 0; k < steps; k += 1) {
+          const y0 = tree.height * (low + ((1 - low) * k) / steps);
+          const y1 = tree.height * (low + ((1 - low) * (k + 1)) / steps);
+          const r0 = reachAt(tree, y0);
+          const r1 = reachAt(tree, y1);
+          skin[thirdOf((y0 + y1) / 2)] += Math.PI * (r0 + r1) * Math.hypot(y1 - y0, r1 - r0);
+        }
+        const whole = skin[0] + skin[1] + skin[2];
+        const due = skin.map((a) => Math.floor((HANG_MOST * a) / whole));
+        const left = skin.map((a, i) => ({ i, rest: (HANG_MOST * a) / whole - due[i] })).sort((a, b) => b.rest - a.rest);
+        for (let k = 0; due[0] + due[1] + due[2] < HANG_MOST; k += 1) due[left[k % 3].i] += 1;
+        const apart = 1.5 * ORNAMENT_WIDTH.Medium;
+        const held = [0, 0, 0];
+        const passed = [0, 0, 0].map(() => ({ wire: 0, near: 0, touch: 0, places: 0 }));
+        const picked = [];
+        for (let third = 0; third < 3; third += 1) {
+          for (const m of marked) {
+            if (thirdOf(m.y) !== third) continue;
+            passed[third].places += 1;
+            if (held[third] >= due[third]) continue;
+            const o = { ...red, at: m.at, size: 'Medium' };
+            const p = hangPoint(tree, m.at);
+            if (onWire(tree, around.strand, config.catalogue, o)) passed[third].wire += 1;
+            else if (picked.some((q) => Math.hypot(q.p.x - p.x, q.p.y - p.y, q.p.z - p.z) < apart)) passed[third].near += 1;
+            else if (!fitsAt(tree, around, config.catalogue, picked.map((q) => q.o), o)) passed[third].touch += 1;
+            else {
+              picked.push({ o, p });
+              held[third] += 1;
+            }
+          }
+        }
+        shown = picked.map((q) => q.o);
+        wired = passed[0].wire + passed[1].wire + passed[2].wire;
+        crowded = passed[0].touch + passed[1].touch + passed[2].touch;
+        const names = ['lowest', 'middle', 'highest'];
+        console.log(`${v.id}: the fir's surface over the three thirds of the height from ${low} of it to the top: ${skin.map((a) => (a / whole).toFixed(3)).join(' / ')} (${skin.map((a) => a.toFixed(2)).join(', ')} square metres), so of ${HANG_MOST} balls ${due.join(', ')} are due from the foot up; no two nearer than ${(apart * 1000).toFixed(1)} mm`);
+        for (let third = 0; third < 3; third += 1) console.log(`${v.id}: the ${names[third]} third has ${passed[third].places} marked places, held ${held[third]} of ${due[third]} due, lacked ${due[third] - held[third]}; passed over ${passed[third].wire} in the way of the wire, ${passed[third].near} nearer than the spacing to a ball hung, ${passed[third].touch} touching by the page's rule`);
+      }
       let ats = shown.map((m) => m.at);
       let list = tree;
       if (v.hang === 'today') {
@@ -220,6 +269,8 @@ export const VIEWS = [
   // The hang points (hangDesigns above): a Medium red ball at every point the tree marks free or nearly, through the hero's lens.
   { id: 'hangs-6', key: 'S1e', size: [1600, 893], hang: 'marked', heightFt: 6, note: 'the 6 ft fir, a Medium red ball at every hang point marked free or at most two shoots before it' },
   { id: 'hangs-75', key: 'S1e', size: [1600, 893], hang: 'marked', heightFt: 7.5, note: 'the 7.5 ft fir, a Medium red ball at every hang point marked free or at most two shoots before it' },
+  { id: 'hangs-6-bands', key: 'S1e', size: [1600, 893], hang: 'bands', heightFt: 6, note: 'the 6 ft fir, Medium red balls at marked hang points shared over the thirds of the height as the surface is, no two nearer than a width and a half' },
+  { id: 'hangs-75-bands', key: 'S1e', size: [1600, 893], hang: 'bands', heightFt: 7.5, note: 'the 7.5 ft fir, Medium red balls at marked hang points shared over the thirds of the height as the surface is, no two nearer than a width and a half' },
   { id: 'hangs-6-today', key: 'S1e', size: [1600, 893], hang: 'today', heightFt: 6, note: 'the 6 ft fir, the same count of Medium red balls evenly through the list as it was' },
   { id: 'hangs-75-today', key: 'S1e', size: [1600, 893], hang: 'today', heightFt: 7.5, note: 'the 7.5 ft fir, the same count of Medium red balls evenly through the list as it was' },
   { id: 'hangs-near', key: 'M1', size: [1600, 893], hang: 'near', heightFt: 7.5, note: 'one Medium red ball alone at a hang point marked free, the lens of m1 before it' },
