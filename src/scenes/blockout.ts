@@ -14,7 +14,8 @@ import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
 import { buildTree, type BuiltTree } from '../world/tree/build';
-import { buildStandInBulbs, setColours, type StandInBulbs } from '../world/lights/standin';
+import { buildBulbs, type Bulbs } from '../world/lights/build';
+import { setColours } from '../world/lights/standin';
 import { ROOM_SIZE, roomPlan } from '../world/rooms/plan';
 import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
@@ -31,7 +32,7 @@ import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
 import { buildPhotoPrint, type PhotoPrint } from './photoPrint';
 import { endCardWords, type ShotsFile } from '../film/cut';
-import { FLASH_COLOUR } from '../film/looks';
+import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
@@ -277,6 +278,12 @@ export interface BlockoutScene extends AppScene {
   /** The quality level asked for. The blockout keeps and reports it and tells the tree its ask; its stand-in shapes are drawn alike at every level. */
   readonly level: LevelName;
   setLevel(level: LevelName): void;
+  /**
+   * Row 92: a capture of the maker's (a still, a loop frame) is on its way, or is over. While one is, and while the
+   * film is drawn, a room with `setQuality` is told high whatever the level; `ready` asked after it waits for the
+   * room's swap. The visitor's photo is no such capture: it is drawn at the level.
+   */
+  setCapture(on: boolean): void;
   /** The detail the tree was last told (0 to 1), by a change of level or when it was built; null before any tree was told. */
   readonly treeDetail: number | null;
   /** What the real ornaments drew in the last frame; null while the stand-ins hang. */
@@ -334,6 +341,14 @@ export interface RoomCalls {
    * the scene says it is ready and before a film frame is drawn; a room without it is not, and nothing is loaded.
    */
   ready(): Promise<unknown>;
+  /**
+   * Row 92: the quality level the room draws at. The room reads its full set of materials at high and its lighter set
+   * at medium and low. A room just built is told in the same task, before `ready` is asked, so no file of the wrong
+   * set is read; the room that stands is told on each change, and `ready` is asked again and waits for the swap, the
+   * set in hand staying drawn until then. The room is told high while the scene draws the film or a capture is on its
+   * way (`setCapture`), whatever the level (kit/06-ASSETS.md: a full set for film and High), else the scene's level.
+   */
+  setQuality(level: LevelName): void;
 }
 /** The room as the scene holds it: today's room, with each of the calls where the room has it. */
 export type RoomNow = StandInRoom & Partial<RoomCalls>;
@@ -418,7 +433,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let treeMesh: BuiltTree | null = null;
   let treeMeshes = 0;
   // The strands drawn, by what each is made from: one at rest, two while a new one climbs past an old one.
-  const strands = new Map<string, { bulbs: StandInBulbs; motion: string; mean: THREE.Color }>();
+  const strands = new Map<string, { bulbs: Bulbs; motion: string; mean: THREE.Color }>();
   let room: RoomNow | null = null;
   // The tree's glow handed to the room: its colour is kept from frame to frame.
   const glowColour = new THREE.Color(1, 1, 1);
@@ -514,10 +529,31 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       startLoad();
     });
   };
+  // Row 92: the level the room is told. High while the film is drawn or a capture is on its way, else the scene's.
+  let capture = false;
+  let roomTold: LevelName | null = null;
+  const roomSet = (): LevelName => (capture || filmFrame ? 'high' : levelNow);
+  // The room that stands is told a change, once, and its `ready` is asked again: the wait is for the swap. The swap is
+  // no load of a room, so the app is told nothing; a load still on its way ends as it would have.
+  const tellRoom = (): void => {
+    if (!room?.setQuality) return;
+    const want = roomSet();
+    if (roomTold === want) return;
+    roomTold = want;
+    room.setQuality(want);
+    if (!room.ready) return;
+    const wait: Promise<void> = Promise.resolve(room.ready()).then(() => {
+      if (roomWait === wait) roomWait = null;
+    });
+    wait.catch(() => undefined);
+    roomWait = wait;
+  };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
   let hungOn = '';
   let time = 0;
+  // True while a film frame or a still is drawn (the capture's draws), false for the live app's own frames.
+  let whole = false;
   const target = new THREE.Vector3();
   const ahead = new THREE.Vector3();
   let focus = 4;
@@ -565,14 +601,26 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const lift = roomPlan(r.room).treeLift;
     const thrown = (r.switches[0] ? lift[0] : 0) + (r.switches[1] ? lift[1] : 0);
     let lit = false;
-    for (const s of strands.values()) if (s.bulbs.shown > 0) lit = true;
-    const treeLevel = Math.min(1, level * 0.9 + (lit ? 0.22 : 0.04) + thrown);
+    // Row 91: a real strand lights the needles by its own bulbs (the tree's pool of bulb light), so the tree is not
+    // lifted for it: the lift is the stand-in strand's alone.
+    let lifted = false;
+    for (const s of strands.values()) {
+      if (s.bulbs.shown <= 0) continue;
+      lit = true;
+      if (!s.bulbs.real) lifted = true;
+    }
+    const treeLevel = Math.min(1, level * 0.9 + (lifted ? 0.22 : 0.04) + thrown);
     treeMesh?.setLevel(treeLevel);
     // What hangs on the tree is drawn a little brighter than the twigs, so it reads against them.
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
     snow.part?.setLevel(dressed);
     ornaments.part?.setLevel(dressed);
     ornaments.part?.setTime(time);
+    ornaments.part?.setWhole(whole);
+    ornaments.part?.setQuality(levelNow);
+    // The film's ask for a wider own picture in this shot (OWN_PICTURE_FACES), where the ornaments have the call.
+    (ornaments.part as { setOwnFaces?: (faces: number | null) => void } | null)?.setOwnFaces?.(filmFrame ? OWN_PICTURE_FACES[filmFrame.look.shot] ?? null : null);
+    ornaments.part?.setBulbs([...strands.values()].map((q) => q.bulbs.mesh));
     ornaments.part?.setSpace(roomSpace(r.room ? roomPlan(r.room) : roomPlan('living')));
     garland.part?.setLevel(dressed);
     topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed);
@@ -630,7 +678,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       let s = strands.get(key);
       if (!s) {
         const colours = setColours(w.of.lightColour, w.of.customLight);
-        s = { bulbs: buildStandInBulbs(strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours), motion: w.of.motion, mean: meanColour(colours) };
+        // Row 91: the strand as the look draws it. With the lights' word off, or on a tree that is not the real fir,
+        // buildBulbs hands back the stand-in's points as before. It is given the tree the strand was wound on. Its
+        // ask's light is left out as buildTree's is here: needles, wire and sockets then stand in one and the same
+        // light, the living room's, which both builders take where none is given. A scene that hands the tree a
+        // light hands the strand the same one.
+        const wound = treeFor(w.of.species, w.of.heightFt);
+        s = { bulbs: buildBulbs(wound, strandOf(w.of.species, w.of.heightFt, w.bulbs, config.seed), w.of.bulb, colours), motion: w.of.motion, mean: meanColour(colours) };
         turned.add(s.bulbs.mesh);
         strands.set(key, s);
       }
@@ -645,8 +699,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       room = buildStandInRoom(roomPlan(m.room.room));
       scene.add(room.group);
       roomKey = m.room.room;
+      // Row 92: a room just built is told its level here, before its `ready` is asked, where it has the call.
+      roomTold = room.setQuality ? roomSet() : null;
+      if (roomTold) room.setQuality?.(roomTold);
       waitFor(room, roomKey);
-    }
+    } else tellRoom();
     if (m.ornaments !== hung || treeKey !== hungOn) {
       const list = m.ornaments;
       swap(ornaments, `${treeKey}|${list.map((o) => `${o.at}:${o.design}:${o.colour}:${o.size}:${o.finish}`).join(',')}`, () =>
@@ -912,9 +969,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         detailTold = levelAsk(config.levels, level).detail;
         treeMesh.setDetail(detailTold);
       }
+      tellRoom();
+    },
+    setCapture(on: boolean) {
+      capture = on;
+      tellRoom();
     },
     get ornaments() {
       return ornaments.part?.stats ?? null;
+    },
+    setWhole(on: boolean) {
+      whole = on;
     },
     get treeDetail() {
       return detailTold;

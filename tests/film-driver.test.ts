@@ -7,16 +7,17 @@ import { buildTimeline } from '../src/film/timeline';
 import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
-import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, FIRST_COLOUR, ballsOf, createFilmDriver, filmSubjects, pickBall, shownDesign } from '../src/scenes/filmDriver';
+import { BULB_SHARE, S10_FILLS, S10_PULL_BY, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, ballLensWay, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
-import { ornamentCentre } from '../src/world/ornaments/standin';
+import { ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
 import { topperBox } from '../src/world/trim/standin';
-import { ROOM_SIZE, inWorld, roomPlan } from '../src/world/rooms/plan';
+import { ROOM_SIZE, inPlan, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
-import { STAR_RAYS } from '../src/film/looks';
+import { OWN_PICTURE_FACES, STAR_RAYS } from '../src/film/looks';
+import { ownFaceShare } from '../src/film/lens';
 import { firstView } from '../src/scenes/themes';
 
 const config = raw as unknown as Config;
@@ -246,6 +247,149 @@ describe('the film on the scene', () => {
     for (let f = s18.startFrame; f < s18.endFrame; f++) seen.add(driver(f / fps).design.snow);
     expect([...seen]).toEqual(['none', 'light', 'heavy']);
   });
+  it('turns the ball of S10 to the fire: it hangs on the hearth\'s side and the lens pushes in with its back to the hearth', () => {
+    const s10 = shot('S10');
+    const fr = driver(s10.startFrame / fps);
+    const plan = roomPlan(fr.design.room);
+    const fire = inWorld(plan, plan.boxes.find((b) => b.name === BALL_MIRRORS)!.at);
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const subjects = filmSubjects(fr.design, config);
+    const level = (a: readonly number[], b: readonly number[]): [number, number] => {
+      const n = Math.hypot(b[0]! - a[0]!, b[2]! - a[2]!);
+      return [(b[0]! - a[0]!) / n, (b[2]! - a[2]!) / n];
+    };
+    const fit = (p: readonly number[]): number => {
+      const out = level([0, 0, 0], p);
+      const to = level(p, fire);
+      return out[0] * to[0] + out[1] * to[1];
+    };
+    // Of the gold mirror balls it is the one that hangs most toward the fire, and it hangs within 45 degrees of it.
+    const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt) ?? null;
+    const golds = ballsOf(fr.design, config.catalogue, BALL_COLOUR, BALL_FINISH, first);
+    const picked = ornamentToward(golds, tree, fire)!;
+    expect(ornamentCentre(tree, { at: picked.at, family: BALL_FAMILY, size: picked.size })).toEqual(subjects.ball);
+    for (const o of golds) { const p = hangPoint(tree, o.at); expect(fit([p.x, p.y, p.z]), `hang point ${o.at}`).toBeLessThanOrEqual(fit([hangPoint(tree, picked.at).x, 0, hangPoint(tree, picked.at).z]) + 1e-12); }
+    expect(fit(subjects.ball)).toBeGreaterThan(Math.SQRT1_2);
+    // The lens's way is level, of length 1, halfway between straight out from the trunk and the way to the fire.
+    const out = level([0, 0, 0], subjects.ball);
+    const to = level(subjects.ball, fire);
+    expect(subjects.ballOut[1]).toBe(0);
+    expect(Math.hypot(subjects.ballOut[0], subjects.ballOut[2])).toBeCloseTo(1, 12);
+    expect(subjects.ballOut[0] * out[0] + subjects.ballOut[2] * out[1]).toBeCloseTo(subjects.ballOut[0] * to[0] + subjects.ballOut[2] * to[1], 12);
+    expect(ballLensWay(subjects.ball, null)).toEqual([out[0], 0, out[1]]);
+    // On every frame of the push the lens stands on that way, level with the ball's middle, looking at it, its back
+    // to the fire, and in the room: in no box of the plan, the hearth and the fire among them.
+    let before = Infinity;
+    for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+      const c = driver(f / fps).camera;
+      const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+      expect(c.target, `frame ${f}`).toEqual(subjects.ball);
+      expect(c.position[1], `frame ${f}`).toBeCloseTo(subjects.ball[1], 12);
+      for (const k of [0, 2]) expect((c.position[k]! - subjects.ball[k]!) / away, `frame ${f}`).toBeCloseTo(subjects.ballOut[k]!, 9);
+      expect((c.position[0] - subjects.ball[0]) * (fire[0] - subjects.ball[0]) + (c.position[2] - subjects.ball[2]) * (fire[2] - subjects.ball[2]), `frame ${f}`).toBeGreaterThan(0);
+      const m = inPlan(plan, c.position);
+      for (const b of plan.boxes) expect(Math.abs(m[0] - b.at[0]) <= b.size[0] / 2 && Math.abs(m[1] - b.at[1]) <= b.size[1] / 2 && Math.abs(m[2] - b.at[2]) <= b.size[2] / 2, `frame ${f} in ${b.name}`).toBe(false);
+      expect(m[0] > 0 && m[0] < ROOM_SIZE.width && m[2] > 0, `frame ${f}`).toBe(true);
+      // The push only goes in: from 1.2 m to 10 cm.
+      expect(away, `frame ${f}`).toBeLessThanOrEqual(before + 1e-12);
+      before = away;
+    }
+    expect(Math.hypot(...driver(s10.startFrame / fps).camera.position.map((v, k) => v - subjects.ball[k]!))).toBeCloseTo(1.2, 9);
+    expect(before).toBeCloseTo(0.1, 9);
+    // A room with no fire: the ball is the nearest to the lens in its band, the lens straight out from the trunk.
+    const studio = { ...fr.design, room: 'studio' };
+    expect(roomPlan('studio').boxes.some((b) => b.name === BALL_MIRRORS)).toBe(false);
+    const h = tree.height;
+    const near = pickBall(studio, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first })!;
+    const there = filmSubjects(studio, config);
+    expect(there.ball).toEqual(ornamentCentre(tree, { at: near.at, family: BALL_FAMILY, size: near.size }));
+    const straight = level([0, 0, 0], there.ball);
+    expect(there.ballOut).toEqual([straight[0], 0, straight[1]]);
+  });
+
+  it('focuses S10 on the room where the ball shows it: half a radius behind its glass, by way of the glass as the ball outgrows the frame', () => {
+    const s10 = shot('S10');
+    const subjects = filmSubjects(driver(s10.startFrame / fps).design, config);
+    const r = subjects.ballRadius;
+    // The ball of S10 is a real size of the catalogue's, and the subjects tell half its width.
+    expect([25, 33.5, 45]).toContain(Math.round(r * 2000) / 2);
+    let nearest = Infinity;
+    let whole = 0;
+    for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+      const c = driver(f / fps).camera;
+      const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+      const image = away - r / 2;
+      // Never behind the room's image, never before the glass: nothing of a flat mirror's metres is left.
+      expect(c.focus, `frame ${f}`).toBeGreaterThanOrEqual(away - r - 1e-12);
+      expect(c.focus, `frame ${f}`).toBeLessThanOrEqual(image + 1e-12);
+      // While the ball stands whole in the frame the focus is on the room in it.
+      const tall = r / (away * Math.tan((c.fov * Math.PI) / 360));
+      if (tall <= S10_FILLS.from) {
+        whole += 1;
+        expect(c.focus, `frame ${f}`).toBeCloseTo(image, 12);
+      }
+      nearest = Math.min(nearest, (c.focus - (away - r)) / (r / 2));
+    }
+    // The ball is whole for a good part of the push, and the frame where it measures as the approved M2's is in it.
+    expect(whole).toBeGreaterThan(30);
+    // On the way in the focus leaves the image for the glass's face. How far it comes is the ball's size: a Large
+    // ball outgrows the frame before the first cue and the focus stands on its glass; a smaller one outgrows it
+    // later, when the pull to the room has begun.
+    expect(nearest).toBeLessThan(1);
+    for (const [half, most] of [[0.045, 0.02], [0.0335, 0.45]] as const) {
+      let least = Infinity;
+      for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+        const c = filmCameraAt(tl, f / fps, { ...subjects, ballRadius: half });
+        const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+        least = Math.min(least, (c.focus - (away - half)) / (half / 2));
+      }
+      expect(least, `radius ${half}`).toBeLessThan(most);
+    }
+    // For the last third of the bar before the black the focus stands on the room again: frame 942 is the frame shown.
+    const cue = s10.cues[1]!.frame;
+    const black = s10.cues[2]!.frame;
+    const by = Math.ceil(cue + (black - cue) * S10_PULL_BY);
+    expect(by).toBeLessThanOrEqual(942 - 10);
+    for (let f = by; f < black; f += 1) {
+      const c = driver(f / fps).camera;
+      const far = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+      expect(c.focus, `frame ${f}`).toBeCloseTo(far - r / 2, 12);
+    }
+  });
+
+  it('asks the ball of S10 a picture of the room wide enough for the lens that stands in it', () => {
+    const s10 = shot('S10');
+    const fr = driver(s10.startFrame / fps);
+    const subjects = filmSubjects(fr.design, config);
+    const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt) ?? null;
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const ball = ballsOf(fr.design, config.catalogue, BALL_COLOUR, BALL_FINISH, first).find((o) => ornamentCentre(tree, { at: o.at, family: BALL_FAMILY, size: o.size }).every((v, k) => v === subjects.ball[k]))!;
+    const radius = ornamentWidth(ball.size) / 2;
+    const lines = config.formats.preview.height;
+    // The measure itself: a lens 10 cm from the middle of a 90 mm ball, 19.16 degrees upright in 540 lines, sees
+    // one 929th of a face in a pixel; twice the lines, twice as fine; with the lens on the glass, the pixel's own angle.
+    expect(Math.round(1 / ownFaceShare(0.1, 0.045, 19.16, 540))).toBe(929);
+    expect(ownFaceShare(0.1, 0.045, 19.16, 1080)).toBeCloseTo(ownFaceShare(0.1, 0.045, 19.16, 540) / 2, 12);
+    expect(ownFaceShare(0.045, 0.045, 19.16, 540)).toBeCloseTo(Math.tan((19.16 * Math.PI) / 360) / 540, 12);
+    // On every frame of the push, at the preview tier's size, no square of the picture asked is as wide as a pixel.
+    let most = 0;
+    for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+      const c = driver(f / fps).camera;
+      const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+      const needs = 1 / ownFaceShare(away, radius, c.fov, lines);
+      expect(needs, `frame ${f}`).toBeLessThanOrEqual(OWN_PICTURE_FACES.S10!);
+      most = Math.max(most, needs);
+    }
+    // And the ask is not for nothing: the ball may be a large one, and the ornaments' own 512 would not hold the
+    // mark for it at the end of the push, where the ask does.
+    const large = 1 / ownFaceShare(0.1, ornamentWidth('Large') / 2, driver((s10.endFrame - 1) / fps).camera.fov, lines);
+    expect(large).toBeGreaterThan(512);
+    expect(large).toBeLessThanOrEqual(OWN_PICTURE_FACES.S10!);
+    expect(most).toBeLessThanOrEqual(large);
+    // No other shot asks one.
+    expect(Object.keys(OWN_PICTURE_FACES)).toEqual(['S10']);
+  });
+
   it('finds the ball of S10 by what it is, so it holds when the order of the design changes', () => {
     const cat = config.catalogue;
     const s10 = shot('S10');
