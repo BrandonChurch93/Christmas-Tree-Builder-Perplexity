@@ -603,10 +603,13 @@ export const roomSettings = {
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
       brick: [0.34, 0.25, 0.16] as Rgb,
-      /** The firebrick's joints: their tone as a share of the brick's own (old firebrick's mortar has taken the
-       * brick's colour; the dark mortar of the stone read as a hard grid here), how wide of the joint's first
-       * width (1 is 10 to 20 mm), and how much its edge stands out of the brick's face in the light. */
-      brickJoint: { tone: 0.72, wide: 0.6, relief: 0.003 },
+      /** The firebrick's joints: their tone as a share of the brick's own, how wide of the joint's first width
+       * (1 is 10 to 20 mm), and how much its edge stands out of the brick's face in the light. The joint is the
+       * brick's own colour set darker, not the stone's dark mortar (that read as a hard grid here). It stood at
+       * 0.72 with an edge of 0.003: the edge caught the fire and drew a pale line beside each joint on the back,
+       * and on the cheek a joint's row stood at 0.70 of the brick's. The approved room's joints are dark lines.
+       * At 0.45 with no lit edge the joint's row stands at 0.41 of the brick's and no pale line is drawn. */
+      brickJoint: { tone: 0.45, wide: 0.6, relief: 0 },
       darkPaint: [0.022, 0.023, 0.027] as Rgb,
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.09, 0.04, 0.021] as Rgb,

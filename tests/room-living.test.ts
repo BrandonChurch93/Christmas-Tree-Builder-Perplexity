@@ -473,10 +473,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(after).toEqual(before);
   });
 
-  it('draws the firebrick with joints of its own tone and lets it glow most behind the flame', () => {
-    // The joints: thin, of the brick's own tone set back, their edge hardly lit. The dark mortar of the stone is
-    // not used in the firebox.
-    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.72, wide: 0.6, relief: 0.003 });
+  it('draws the firebrick with joints of its own colour set darker and lets it glow most behind the flame', () => {
+    // The joints: thin, of the brick's own colour set darker than the brick, their edge not lit. The dark mortar
+    // of the stone is not used in the firebox.
+    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.45, wide: 0.6, relief: 0 });
     expect(livingText).not.toContain('uMortar * 1.6');
     expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);');
     // The fire's light on the brick falls off faster than in the room, and the back's nearest brick keeps what it
@@ -484,7 +484,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(roomSettings.living.layers.fire.brickSoft).toBe(0.06);
     expect(livingText).toContain('shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);');
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
-    expect(u.uBrickLook.value.toArray()).toEqual([0.72, 0.6, 0.003, 0.06]);
+    expect(u.uBrickLook.value.toArray()).toEqual([0.45, 0.6, 0, 0.06]);
     expect(u.uBrickHold.value).toBeCloseTo((0.32 * 0.32 + 0.06) / (0.32 * 0.32 + 0.25), 9);
     expect(u.uBrickFire.value).toBe(1.2);
     // A record of the study view (corner lens, lit), approved then ours before and after: the bright bricks over
