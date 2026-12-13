@@ -1,0 +1,324 @@
+// The still (row 93 of kit/REQUESTS.md, way B of row 90). While the picture rests, the live frame is asked with 2 to
+// 4 samples in place of 1, and with 1 again in the very frame anything moves. A frame of more samples is the same
+// frame drawn that many times a little apart and averaged (src/core/renderer.ts, which is not touched): its edges
+// come clean at no cost in memory. The fire, the bulbs, the snow and the sway go on at rest.
+//
+// Two parts. The rule (`createStillRule`) is pure: it is told each frame's time and whether the picture is quiet,
+// and says the samples to ask with. The page's part (`stillSamples`) reads what is quiet from the scene and the
+// window, and is the one call of the live frame's ask in src/main.ts.
+//
+// REST: for REST_AFTER_MS without a break, no pointer is down on the tree and no wheel or key came to it; the view
+// turns and tilts under TURN_LIMIT degrees a second (the sway is slower than that); closeness, step, lights out,
+// photo mode and the photo frame are unchanged; no cue plays; the lamps are as in the frame before; nothing is waited
+// for; the preloader is gone; the level and the window are unchanged.
+//
+// THE COUNT, by the times between frames: the limit is the middle time of the newest frames asked with 1 sample
+// times LIMIT_ROOM, or 1000 over targetFps times LIMIT_ROOM where that is larger (a resting picture may run at the
+// target rate), and never over 1000 over stepDownBelowFps. A page slower than 1000 over targetFps times LIMIT_ROOM
+// at 1 sample stays at 1. At rest the count starts at 2 and is tried upward, TRIAL_FRAMES frames a trial. A trial
+// whose middle time is over the limit, or OVER_IN_A_ROW frames in a row over it, goes one down, and that count is
+// closed for this level for the visit. A change of level opens the trials again.
+import type { Config, LevelName } from '../core/config';
+import { LONGEST_FRAME_MS } from '../scenes/levels';
+
+type Levels = Config['levels'];
+
+/** Milliseconds the picture must be quiet, without a break, before it rests. */
+export const REST_AFTER_MS = 500;
+/** The view may turn and tilt this many degrees a second and still rest. */
+export const TURN_LIMIT = 1;
+/** The room over a frame time that a still may take. */
+export const LIMIT_ROOM = 1.1;
+/** The most samples a still is asked with, at every level. */
+export const CEILING = 4;
+/** Frames a count is tried for. Three failed trials are under half of the level meter's 90 frames. */
+export const TRIAL_FRAMES = 12;
+/** This many frames in a row over the limit end a trial at once. */
+export const OVER_IN_A_ROW = 3;
+/** The newest frames asked with 1 sample that are kept, and how many of them it takes to say their middle time. */
+export const MOVING_KEPT = 30;
+export const MOVING_NEEDED = 12;
+
+/** The middle one of a list of times. */
+export function middle(times: readonly number[]): number {
+  const s = [...times].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+/** What the rule holds, for a test and a tool to read. */
+export interface StillReport {
+  /** The samples the newest frame was asked with. */
+  asked: number;
+  /** True from the frame the picture has been quiet for REST_AFTER_MS. */
+  resting: boolean;
+  /** The time a still frame may take, in milliseconds; null while none is tried. */
+  limit: number | null;
+  /** The middle time of the newest frames asked with 1 sample; null with fewer than MOVING_NEEDED. */
+  movingMiddle: number | null;
+  /** The lowest count that is closed for this level; null while none is. */
+  closed: number | null;
+}
+
+export interface StillRule {
+  /**
+   * The samples to ask this frame with. `now` is the frame's time in milliseconds, `quiet` whether nothing moved
+   * between the frame before and this one, `level` the level the page draws at.
+   */
+  ask(now: number, quiet: boolean, level: LevelName): number;
+  report(): StillReport;
+}
+
+/**
+ * The rule. `forced` is the review word of the address (still=1 to 4): 1 holds the rule off, 2 to 4 ask a resting
+ * picture with that count whatever its time, so a count can be looked at on any machine.
+ */
+export function createStillRule(levels: Levels, forced: number | null = null): StillRule {
+  const base = (1000 / levels.targetFps) * LIMIT_ROOM;
+  const most = 1000 / levels.stepDownBelowFps;
+  let lastNow: number | null = null;
+  let lastAsked = 1;
+  let lastLevel: LevelName | null = null;
+  let moving: number[] = [];
+  /** Frames with a time that counts since the page opened: the level meter's first 90 are left to it. */
+  let counted = 0;
+  let quietSince: number | null = null;
+  let resting = false;
+  /** The count at rest; 0 while the picture does not rest. */
+  let count = 0;
+  let limit: number | null = null;
+  let trial: number[] = [];
+  let over = 0;
+  /** Frames at rest at 1 sample since the count was last looked at. */
+  let waited = 0;
+  /** Every count from this one up is closed for this level. */
+  let closed = CEILING + 1;
+
+  const endRest = (): void => {
+    resting = false;
+    count = 0;
+    limit = null;
+    trial = [];
+    over = 0;
+    waited = 0;
+  };
+  const fail = (): void => {
+    closed = count;
+    count -= 1;
+    trial = [];
+    over = 0;
+  };
+  /** A frame asked with `count` samples took `ms`. */
+  const timeAt = (ms: number): void => {
+    if (limit === null) return;
+    trial.push(ms);
+    over = ms > limit ? over + 1 : 0;
+    if (over >= OVER_IN_A_ROW) return fail();
+    if (trial.length < TRIAL_FRAMES) return;
+    if (middle(trial) > limit) return fail();
+    trial = [];
+    over = 0;
+    if (count + 1 <= CEILING && count + 1 < closed) count += 1;
+  };
+  /** The count a rest begins at: 2 where the page is fast enough and 2 is open, else 1. */
+  const begin = (): void => {
+    waited = 0;
+    const mid = moving.length >= MOVING_NEEDED ? middle(moving) : null;
+    if (closed <= 2 || counted < levels.probeFrames || mid === null || mid > base) {
+      count = 1;
+      limit = null;
+      return;
+    }
+    limit = Math.min(Math.max(mid * LIMIT_ROOM, base), most);
+    count = 2;
+    trial = [];
+    over = 0;
+  };
+
+  return {
+    ask(now, quiet, level) {
+      const ms = lastNow === null ? null : now - lastNow;
+      lastNow = now;
+      if (level !== lastLevel) {
+        // A change of level: the times of the level before say nothing here, and its closed counts are open again.
+        lastLevel = level;
+        closed = CEILING + 1;
+        moving = [];
+        quietSince = null;
+        endRest();
+      } else if (ms !== null && Number.isFinite(ms) && ms > 0 && ms <= LONGEST_FRAME_MS) {
+        counted += 1;
+        // The time between two frames is the time of the frame before: it belongs to the count that one was asked with.
+        if (lastAsked === 1) {
+          moving.push(ms);
+          if (moving.length > MOVING_KEPT) moving.shift();
+        } else if (quiet && forced === null && count > 1 && lastAsked === count) timeAt(ms);
+      }
+      let asked = 1;
+      if (!quiet) {
+        quietSince = null;
+        endRest();
+      } else {
+        if (quietSince === null) quietSince = now;
+        if (now - quietSince >= REST_AFTER_MS) {
+          resting = true;
+          if (forced !== null) asked = forced;
+          else {
+            // At 1 sample at rest the count is looked at again every TRIAL_FRAMES frames: a page that was slow, or had too few frames, may rest later.
+            if (count === 0 || (count === 1 && closed > 2 && (waited += 1) >= TRIAL_FRAMES)) begin();
+            asked = count;
+          }
+        }
+      }
+      lastAsked = asked;
+      return asked;
+    },
+    report() {
+      return { asked: lastAsked, resting, limit, movingMiddle: moving.length >= MOVING_NEEDED ? middle(moving) : null, closed: closed > CEILING ? null : closed };
+    },
+  };
+}
+
+/** A REVIEW WORD of the address: still=1, 2, 3 or 4 (see `createStillRule`). Anything else: null, the rule as it is. */
+export function stillFromAddress(search: string): number | null {
+  const asked = new URLSearchParams(search).get('still');
+  return asked !== null && /^[1-4]$/.test(asked) ? Number(asked) : null;
+}
+
+/** What the page's part needs of the scene: each is a part of the scene's own face (src/scenes/scene.ts). */
+export interface StillScene {
+  readonly view?: { readonly step: string; readonly lightsOut: boolean; readonly photo: boolean; readonly photoFrame: string; readonly turn: number; readonly tilt: number; readonly closer: number };
+  readonly photoFrame?: { x: number; y: number; width: number; height: number } | null;
+  readonly moment?: StillMoment;
+  readonly lamps?: number;
+  ready?(): Promise<unknown> | null;
+}
+
+/** The parts of the scene's moment (src/scenes/playing.ts) that differ from one frame to the next while a cue plays. */
+export interface StillMoment {
+  readonly tree: unknown;
+  readonly room: unknown;
+  readonly strands: readonly { readonly of: unknown; readonly from: number; readonly to: number }[];
+  readonly ornaments: unknown;
+  readonly garland: unknown;
+  readonly topper: unknown;
+  readonly base: unknown;
+  readonly come: Readonly<Record<string, number>>;
+  readonly turn: number;
+  readonly dark: number;
+  readonly fade: number | null;
+}
+
+/** What one frame shows of everything that can move, but for the fire, the bulbs, the snow and the sway. */
+export interface Seen {
+  /** A pointer is down on the tree, or a wheel or a key came to it since the frame before. */
+  hand: boolean;
+  turn: number;
+  tilt: number;
+  closer: number;
+  step: string;
+  lightsOut: boolean;
+  photo: boolean;
+  photoFrame: string;
+  guide: readonly [number, number, number, number] | null;
+  moment: StillMoment | null;
+  lamps: number | null;
+  /** Something is waited for, or the preloader still stands. */
+  waits: boolean;
+  level: LevelName;
+  width: number;
+  height: number;
+}
+
+/** No cue plays between two moments: every part is the same one, and nothing of it is on its way. */
+export function sameMoment(a: StillMoment | null, b: StillMoment | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (a.tree !== b.tree || a.room !== b.room || a.ornaments !== b.ornaments || a.garland !== b.garland || a.topper !== b.topper || a.base !== b.base) return false;
+  if (a.turn !== b.turn || a.dark !== b.dark || a.fade !== b.fade || a.strands.length !== b.strands.length) return false;
+  for (let i = 0; i < a.strands.length; i += 1) {
+    const s = a.strands[i]!;
+    const t = b.strands[i]!;
+    if (s.of !== t.of || s.from !== t.from || s.to !== t.to) return false;
+  }
+  if (a.come !== b.come) for (const part of Object.keys(a.come)) if (a.come[part] !== b.come[part]) return false;
+  return true;
+}
+
+/** Whether nothing moved from the frame before to this one, `seconds` later: the list of REST at the head of the file. */
+export function quiet(before: Seen | null, now: Seen, seconds: number): boolean {
+  if (!before || !(seconds > 0) || now.hand || now.waits) return false;
+  const turned = Math.abs(((now.turn - before.turn + 540) % 360) - 180);
+  if (turned / seconds >= TURN_LIMIT || Math.abs(now.tilt - before.tilt) / seconds >= TURN_LIMIT) return false;
+  if (now.closer !== before.closer || now.step !== before.step || now.lightsOut !== before.lightsOut || now.photo !== before.photo || now.photoFrame !== before.photoFrame) return false;
+  const g = now.guide;
+  const h = before.guide;
+  if ((g === null) !== (h === null) || (g && h && (g[0] !== h[0] || g[1] !== h[1] || g[2] !== h[2] || g[3] !== h[3]))) return false;
+  if (!sameMoment(before.moment, now.moment) || now.lamps !== before.lamps) return false;
+  return now.level === before.level && now.width === before.width && now.height === before.height;
+}
+
+/** The page's part: made on the first frame, for the live page only. */
+interface PageStill {
+  rule: StillRule;
+  root: HTMLElement | null;
+  down: Set<number>;
+  came: boolean;
+  before: Seen | null;
+  beforeNow: number;
+  marked: number;
+}
+let page: PageStill | null | undefined;
+
+/**
+ * The samples the live frame is asked with: the one call of the ask in src/main.ts. On a page that is not the live
+ * page it is always 1. The count asked is written on the interface's root as data-samples, for a check to read.
+ */
+export function stillSamples(now: number, level: LevelName, scene: StillScene, levels: Levels, canvas: HTMLElement): number {
+  if (page === undefined) {
+    if (document.body.dataset.mode !== 'live') page = null;
+    else {
+      const p: PageStill = { rule: createStillRule(levels, stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0 };
+      // A hand on the tree: a pointer down on the picture until it is let go anywhere, a wheel, a key.
+      canvas.addEventListener('pointerdown', (e) => p.down.add(e.pointerId), { capture: true, passive: true });
+      for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, (e) => p.down.delete(e.pointerId), { capture: true, passive: true });
+      const hand = (): void => {
+        p.came = true;
+      };
+      canvas.addEventListener('wheel', hand, { capture: true, passive: true });
+      canvas.addEventListener('keydown', hand, { capture: true, passive: true });
+      page = p;
+    }
+  }
+  if (!page) return 1;
+  const p = page;
+  const root = p.root ?? (p.root = document.getElementById('app'));
+  const view = scene.view;
+  const guide = scene.photoFrame ?? null;
+  const seen: Seen = {
+    hand: p.down.size > 0 || p.came,
+    turn: view?.turn ?? 0,
+    tilt: view?.tilt ?? 0,
+    closer: view?.closer ?? 0,
+    step: view?.step ?? '',
+    lightsOut: view?.lightsOut ?? false,
+    photo: view?.photo ?? false,
+    photoFrame: view?.photoFrame ?? '',
+    guide: guide ? [guide.x, guide.y, guide.width, guide.height] : null,
+    moment: scene.moment ?? null,
+    lamps: scene.lamps ?? null,
+    waits: (scene.ready?.() ?? null) !== null || root?.dataset.state === 'loading' || document.getElementById('loader') !== null,
+    level,
+    width: window.innerWidth,
+    height: window.innerHeight,
+  };
+  p.came = false;
+  const asked = p.rule.ask(now, quiet(p.before, seen, (now - p.beforeNow) / 1000), level);
+  p.before = seen;
+  p.beforeNow = now;
+  if (root && asked !== p.marked) {
+    root.dataset.samples = String(asked);
+    p.marked = asked;
+  }
+  return asked;
+}
