@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+// The phone's framing, measured: where the tree stands in the window at the first view and in each step, with the
+// sheet up (as the page opens) and lowered to its handle, at each height of the tree, and in photo mode in each of
+// its frames. Told, not judged: the numbers go beside
+// the same boxes read off the approved phone pictures UI-P1 to UI-P11. Run after npm run build, one browser job at a
+// time, one sitting:
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-framing.mjs
+// With --size tablet-portrait the same at 834 by 1194; with --look all on the real units; with --brief three readings.
+//   node tools/ui-framing.mjs --rule     no browser: what the framing rule itself asks at this size, in pixels The tree's box is the scene's own (__CTB.treeBox: round the
+// tip of the topper, the crown, the base and the gifts), in CSS pixels of the window.
+// Writes out/work/ui/framing/<size>.json and one picture a reading. Exit 0: every reading was taken. 1: not.
+import { mkdir, writeFile } from 'node:fs/promises';
+import { openCapture } from './lib/browser.mjs';
+
+const OUT = 'out/work/ui/framing';
+const SIZES = { phone: [390, 844], 'tablet-portrait': [834, 1194] };
+const at = process.argv.indexOf('--size');
+const size = at > 0 ? process.argv[at + 1] : 'phone';
+if (!SIZES[size]) { console.error(`ui-framing: no size named ${size}; ${Object.keys(SIZES).join(', ')}`); process.exit(2); }
+const [width, height] = SIZES[size];
+// --look all draws the real units (the page's own look word); --brief reads the first view, the sheet lowered and
+// photo mode's last frame only. The pictures and the record of such a run carry the look word in their names.
+const lookAt = process.argv.indexOf('--look');
+const look = lookAt > 0 ? process.argv[lookAt + 1] : '';
+const brief = process.argv.includes('--brief');
+const tag = look ? `${size}-look-${look.replace(/[^a-z0-9]+/gi, '-')}` : size;
+const opened = (page) => page.waitForFunction(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading', null, { timeout: 170000, polling: 500 });
+
+const read = () => {
+  const app = document.getElementById('app');
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none' ? { left: r1(r.left), top: r1(r.top), right: r1(r.right), bottom: r1(r.bottom) } : null; };
+  const canvas = document.querySelector('canvas').getBoundingClientRect();
+  const t = window.__CTB.treeBox?.() ?? null;
+  return {
+    state: app.dataset.state, layout: app.dataset.layout, sheet: app.dataset.sheet ?? '',
+    tree: t ? { left: r1(t.left + canvas.left), top: r1(t.top + canvas.top), right: r1(t.right + canvas.left), bottom: r1(t.bottom + canvas.top) } : null,
+    panel: box(app.querySelector('#panel')), topLeft: box(app.querySelector('#hud-tl > *')), topRight: [...app.querySelectorAll('#hud-tr > *')].map(box).filter(Boolean),
+    back: box(app.querySelector('#btn-back')), bar: box(app.querySelector('.bar')),
+    window: [innerWidth, innerHeight],
+  };
+};
+// The frame glides 0.3 s to a new place on the page's own frames, and the box is that of the frame drawn last. On the
+// real units a frame takes seconds here, so time alone does not tell (seen once: every reading one state late):
+// three readings must agree, each 500 ms and three of the browser's frames after the one before.
+const frames3 = () => new Promise((done) => { let n = 0; const tick = () => { n += 1; if (n >= 3) done(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+async function settled(page) {
+  let last = '';
+  let same = 0;
+  for (let i = 0; i < 40; i += 1) {
+    await page.waitForTimeout(500);
+    await page.evaluate(frames3);
+    const got = await page.evaluate(read);
+    const now = JSON.stringify(got);
+    same = now === last ? same + 1 : 0;
+    if (same >= 2) return got;
+    last = now;
+  }
+  return null;
+}
+const say = (b) => (b ? `left ${b.left.toFixed(0)}, right ${b.right.toFixed(0)}, top ${b.top.toFixed(0)}, foot ${b.bottom.toFixed(0)} (${(b.right - b.left).toFixed(0)} wide, ${(b.bottom - b.top).toFixed(0)} tall)` : 'no box');
+
+// --rule: no browser. What the framing rule itself (src/scenes/framing.ts, read only) asks at this size for a tree of
+// each height the catalogue offers, with the sheet up and lowered to its handle: where the top of the topper's room,
+// the tip, the trunk's foot and the floor kept round the tree land, in CSS pixels, beside the limits they are held to.
+if (process.argv.includes('--rule')) {
+  const { withModules } = await import('./lib/load-ts.mjs');
+  const { readFile } = await import('node:fs/promises');
+  const config = JSON.parse(await readFile(new URL('../config/showcase.json', import.meta.url), 'utf8'));
+  await withModules(async (load) => {
+    const f = await load('/src/scenes/framing.ts');
+    const l = await load('/src/ui/layout.ts');
+    const free = l.freeArea(width, height);
+    const handle = { ...free, bottom: 1 - 44 / height };
+    console.log(`the rule at ${size}, ${width} by ${height}. Free part with the sheet up: top ${(free.top * height).toFixed(1)}, bottom ${(free.bottom * height).toFixed(1)}; the gap between the pills ${(free.between[0] * width).toFixed(1)} to ${(free.between[1] * width).toFixed(1)}; the margin ${(f.FRAME_MARGIN * height).toFixed(1)} px down, ${(f.FRAME_MARGIN * width).toFixed(1)} px across`);
+    console.log(`its numbers: HERO_TREE_SHARE ${f.HERO_TREE_SHARE}, EYE_ABOVE_MIDDLE ${f.EYE_ABOVE_MIDDLE}, TOPPER_ROOM ${f.TOPPER_ROOM}, TOPPER_HALF ${f.TOPPER_HALF}, FLOOR_RADIUS ${f.FLOOR_RADIUS}, FRAME_MARGIN ${f.FRAME_MARGIN}`);
+    for (const ft of config.catalogue.heightsFt) {
+      for (const [name, part] of [['sheet up', free], ['sheet down (its handle 44 px)', handle]]) {
+        const tall = ft * 0.3048;
+        const { camera } = f.frameTree(width, height, tall, part);
+        const at = (p) => { const q = f.placeInFrame(camera, width / height, p); return [q.x * width, q.y * height]; };
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let i = 0; i < 720; i += 1) { const a = (i / 720) * 2 * Math.PI; const x = at([Math.sin(a) * f.FLOOR_RADIUS, 0, Math.cos(a) * f.FLOOR_RADIUS])[0]; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+        const tip = at([0, tall, 0]);
+        const foot = at([0, 0, 0]);
+        console.log(`${ft} ft, ${name}: the topper's room from ${at([0, tall + f.TOPPER_ROOM, 0])[1].toFixed(1)} down, the tip ${tip[1].toFixed(1)}, the trunk's foot ${foot[1].toFixed(1)}, the floor's near edge ${at([0, 0, f.FLOOR_RADIUS])[1].toFixed(1)}; the floor ${lo.toFixed(1)} to ${hi.toFixed(1)} across, the trunk at ${tip[0].toFixed(1)}, the widest topper to ${at([f.TOPPER_HALF, tall, 0])[0].toFixed(1)}; ${((foot[1] - tip[1]) / tall).toFixed(1)} px a metre at the trunk; lens ${camera.fov.toFixed(1)} degrees, ${camera.position[2].toFixed(2)} m back, eye ${camera.position[1].toFixed(2)} m`);
+      }
+    }
+  });
+  process.exit(0);
+}
+
+await mkdir(OUT, { recursive: true });
+const cap = await openCapture({ query: `scene=blockout${look ? `&look=${look}` : ''}`, viewport: { width, height }, mode: 'live' });
+const page = cap.page;
+const rows = [];
+let missed = 0;
+const take = async (name, picture) => {
+  const got = await settled(page);
+  if (!got || !got.tree) missed += 1;
+  rows.push({ name, ...(got ?? {}) });
+  console.log(`${name}: the tree ${say(got?.tree)}; the sheet's top ${got?.panel ? got.panel.top.toFixed(0) : 'none'}; state ${got?.state}, sheet ${got?.sheet}`);
+  if (picture) await writeFile(`${OUT}/${tag}-${String(rows.length).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.jpg`, await page.screenshot({ type: 'jpeg', quality: 85, animations: 'disabled', caret: 'hide', timeout: 120000 }));
+  return got;
+};
+const t0 = Date.now();
+try {
+  // With a look word the preloader stands while the real units load: seen first, then gone.
+  if (look) await page.waitForFunction(() => !!document.querySelector('#loader') || document.getElementById('app')?.dataset.state === 'loading', null, { timeout: 30000 }).catch(() => console.log('no preloader seen in 30 s'));
+  await opened(page);
+  console.log(`the framing at ${size}, ${width} by ${height}${look ? `, look=${look}` : ', stand-ins'}; opened in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  await take('first view', true);
+  const steps = await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].map((b) => b.dataset.v));
+  for (const step of brief ? steps.slice(0, 1) : steps) {
+    await page.evaluate((v) => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => b.dataset.v === v).click(), step);
+    await take(`${step}, sheet up`, true);
+    await page.evaluate(() => document.getElementById('grab').click());
+    await take(`${step}, sheet down`, step === steps[0]);
+    await page.evaluate(() => document.getElementById('grab').click());
+  }
+  await settled(page);
+  // The tree at each height the Tree step offers: the one the page opens with last, so it is left as it opened.
+  await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => /^tree$/i.test(b.dataset.v ?? '')).click());
+  await page.waitForFunction(() => !!document.querySelector('#content [data-a="heightFt"]'), null, { timeout: 60000 });
+  const heights = await page.evaluate(() => [...document.querySelectorAll('#content [data-a="heightFt"]')].sort((x, y) => Number(x.classList.contains('on')) - Number(y.classList.contains('on'))).map((b) => b.dataset.v));
+  for (const h of brief ? [] : heights) {
+    await page.evaluate((v) => document.querySelector(`#content [data-a="heightFt"][data-v="${v}"]`).click(), h);
+    await take(`Tree at ${h} ft, sheet up`, true);
+  }
+  // Photo mode, in each of its frames.
+  await page.evaluate(() => document.querySelector('#hud-tr [data-a="photo"]').click());
+  await page.waitForFunction(() => document.getElementById('app').dataset.state === 'photo', null, { timeout: 60000 });
+  const frames = await page.evaluate(() => [...document.querySelectorAll('#frames [data-a="frame"]')].map((b) => b.dataset.v));
+  for (const f of brief ? frames.slice(-1) : frames) {
+    await page.evaluate((v) => document.querySelector(`#frames [data-a="frame"][data-v="${v}"]`).click(), f);
+    await take(`photo mode, ${f}`, true);
+  }
+  console.log(cap.errors.length ? `the page raised ${cap.errors.length} errors: ${cap.errors.slice(0, 2).join(' | ')}` : 'the page raised no error');
+} catch (err) {
+  missed += 1;
+  console.log(`the walk did not run to its end: ${String(err).split('\n')[0]}`);
+} finally {
+  await cap.close();
+}
+await writeFile(`${OUT}/${tag}.json`, JSON.stringify({ size, window: [width, height], scene: 'blockout', look, rows }, null, 2));
+console.log(`uiframing: ${rows.length} readings taken, ${missed} missed, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+process.exit(missed ? 1 : 0);
