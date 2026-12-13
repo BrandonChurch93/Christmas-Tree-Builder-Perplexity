@@ -383,6 +383,12 @@ export const trimSettings = {
    * neighbour's way off a metre farther along the garland, and `round` the length along it over which the line
    * turns from level to that; `fair` the times the beads between two that moved are
    * drawn out toward the line of their neighbours; `passes` the most times the beads are eased and read again.
+   * `swag` the laid pieces from one rest of the thread to the next at the least (46: 23 big beads from high point
+   * to high point, counted on the approved picture of the garlands), 0 for no swags; `slack` the thread's length
+   * between two rests by the length of the laid pieces between them (1: the beads touch as they were laid; more
+   * would hang deeper with the beads apart on the thread); `deep` the deepest a chain may hang, as the half of
+   * its width by the chain's own measure; `soft` how round, in metres, the thread comes to lie on the crown;
+   * `least` the fewest pieces of a swag that the lowest boughs hold up half way.
    */
   beads: {
     seed: 20261213,
@@ -392,7 +398,7 @@ export const trimSettings = {
     cut: { big: [[16, 7], [8, 3], [6, 2]], small: [[8, 3], [5, 1], [4, 1]] } as Readonly<Record<'big' | 'small', readonly (readonly [number, number])[]>>,
     thread: { half: 0.0006, sides: [3, 3, 0] as readonly [number, number, number] },
     shapeFrom: [10, 4.5] as readonly [number, number],
-    rest: { clear: 0.001, stride: 0.001, most: 0.2, ease: 0.5, round: 0.04, fair: 12, passes: 24 },
+    rest: { clear: 0.001, stride: 0.001, most: 0.2, ease: 0.5, round: 0.04, fair: 12, passes: 24, swag: 46, slack: 1, deep: 2.5, soft: 0.01, least: 12 },
     /**
      * The glass, made by rule: nothing of the picture is read, so a bead costs one plain draw. `colour` the glass's
      * own, as linear light. `body` the share of the room's light, taken from both sides of a facet, that a facet

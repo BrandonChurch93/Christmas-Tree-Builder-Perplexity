@@ -7,7 +7,7 @@
 // hang place read the laid pieces as before. The same tree and the same garland give the same places.
 import * as exact from '../../core/exact';
 import { drawnTwigs } from '../tree/fraser';
-import { TWIG_FLOATS, type GrownTree } from '../tree/grow';
+import { reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
 import { beadKinds, beadRuns, type BeadRun } from './beadShape';
 import { GARLAND_FLOATS, type GarlandRun } from './standin';
 import { trimSettings } from './trimSettings';
@@ -16,7 +16,7 @@ import { trimSettings } from './trimSettings';
 export interface BeadRest {
   /** Three numbers a laid piece: the middle of its bead. */
   places: Float32Array;
-  /** One number a laid piece: how far its bead stands off the piece, away from the trunk, in metres. */
+  /** One number a laid piece: how far its bead stands from the piece, in metres. */
   off: Float32Array;
   /** The most a bead stands off, and how many beads stand off at all. */
   most: number;
@@ -24,148 +24,397 @@ export interface BeadRest {
   /** Big beads a shoot's middle line ran inside on the laid pieces, and those it still runs inside (a bead that came clear nowhere within the settings' `most`). */
   were: number;
   inside: number;
+  /** The rests the thread hangs from, how many of them a shoot holds out, and the deepest sag between two, in metres. */
+  rests: number;
+  held: number;
+  sag: number;
 }
+
+/** The crown a garland hangs on: how far its tips reach at a height, and the height under which nothing hangs. */
+export interface Crown {
+  reach(y: number): number;
+  floor: number;
+}
+
+const cosh = (x: number): number => (exact.exp(x) + exact.exp(-x)) / 2;
 
 /**
  * The beads' places on a laid garland. `kinds` says which piece carries a big bead (beadKinds); `twigs` is the
  * tree's drawn shoots (drawnTwigs of ../tree/fraser.ts, TWIG_FLOATS a shoot), or null where the tree has none: then
  * every bead stands on its laid piece.
+ *
+ * With a `crown` the thread hangs from rest to rest. A rest is a bead a shoot holds out; of two rests closer
+ * together than the settings' `swag` the one that stands farther out stays. Between two rests the thread does not
+ * go back in to its laid pieces: it keeps its way off the tips from the one rest to the other and sags between
+ * them as a chain does, as deep as its own length allows, which is the length of the laid pieces between the two.
+ * The beads lie along it at even steps, in the laid order. Without a crown a bead only stands straight out from
+ * its laid piece.
  */
-export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null): BeadRest {
+export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null, crown: Crown | null = null): BeadRest {
   const B = trimSettings.beads;
   const R = B.rest;
   const n = run.count;
-  const places = new Float32Array(n * 3);
-  const off = new Float32Array(n);
-  for (let i = 0; i < n; i += 1) for (let k = 0; k < 3; k += 1) places[i * 3 + k] = run.pieces[i * GARLAND_FLOATS + k]!;
-  const none = { places, off, most: 0, moved: 0, were: 0, inside: 0 };
+  const laid = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) for (let k = 0; k < 3; k += 1) laid[i * 3 + k] = run.pieces[i * GARLAND_FLOATS + k]!;
+  const none: BeadRest = { places: laid, off: new Float32Array(n), most: 0, moved: 0, were: 0, inside: 0, rests: 0, held: 0, sag: 0 };
   if (!twigs || twigs.length < TWIG_FLOATS) return none;
-
-  // The way out from the trunk at each piece, level with the floor.
-  const out = new Float32Array(n * 2);
-  for (let i = 0; i < n; i += 1) {
-    const x = places[i * 3]!;
-    const z = places[i * 3 + 2]!;
-    const l = exact.hypot(x, z);
-    if (l < 1e-6) continue;
-    out[i * 2] = x / l;
-    out[i * 2 + 1] = z / l;
-  }
-  // The shoots a big bead could meet anywhere on its way out.
   const count = Math.floor(twigs.length / TWIG_FLOATS);
   const keep = B.big / 2 + R.clear;
-  const near: number[][] = [];
-  for (let i = 0; i < n; i += 1) {
-    const list: number[] = [];
-    near.push(list);
-    if (kinds[i] !== 1) continue;
-    const px = places[i * 3]!;
-    const py = places[i * 3 + 1]!;
-    const pz = places[i * 3 + 2]!;
-    for (let t = 0; t < count; t += 1) {
-      const o = t * TWIG_FLOATS;
-      const reach = twigs[o + 6]! + R.most + keep;
-      const dy = twigs[o + 1]! - py;
-      if (dy > reach || dy < -reach) continue;
-      const dx = twigs[o]! - px;
-      const dz = twigs[o + 2]! - pz;
-      if (dx * dx + dy * dy + dz * dz <= reach * reach) list.push(o);
+
+  // A line of beads as it stands before any of them is pushed off it: the way out from the trunk at each bead,
+  // level with the floor, and the shoots a big bead could meet anywhere on its way out.
+  const seat = (p: Float32Array) => {
+    const out = new Float32Array(n * 2);
+    for (let i = 0; i < n; i += 1) {
+      const x = p[i * 3]!;
+      const z = p[i * 3 + 2]!;
+      const l = exact.hypot(x, z);
+      if (l < 1e-6) continue;
+      out[i * 2] = x / l;
+      out[i * 2 + 1] = z / l;
     }
-  }
-  // Is a big bead clear of every shoot's middle line when it stands this far off its piece.
-  const clearAt = (i: number, e: number): boolean => {
-    const x = places[i * 3]! + out[i * 2]! * e;
-    const y = places[i * 3 + 1]!;
-    const z = places[i * 3 + 2]! + out[i * 2 + 1]! * e;
-    for (const o of near[i]!) {
-      const ax = x - twigs[o]!;
-      const ay = y - twigs[o + 1]!;
-      const az = z - twigs[o + 2]!;
-      const u = Math.min(twigs[o + 6]!, Math.max(0, ax * twigs[o + 3]! + ay * twigs[o + 4]! + az * twigs[o + 5]!));
-      const qx = ax - twigs[o + 3]! * u;
-      const qy = ay - twigs[o + 4]! * u;
-      const qz = az - twigs[o + 5]! * u;
-      if (qx * qx + qy * qy + qz * qz < keep * keep) return false;
+    const near: number[][] = [];
+    for (let i = 0; i < n; i += 1) {
+      const list: number[] = [];
+      near.push(list);
+      if (kinds[i] !== 1) continue;
+      const px = p[i * 3]!;
+      const py = p[i * 3 + 1]!;
+      const pz = p[i * 3 + 2]!;
+      for (let t = 0; t < count; t += 1) {
+        const o = t * TWIG_FLOATS;
+        const reach = twigs[o + 6]! + R.most + keep;
+        const dy = twigs[o + 1]! - py;
+        if (dy > reach || dy < -reach) continue;
+        const dx = twigs[o]! - px;
+        const dz = twigs[o + 2]! - pz;
+        if (dx * dx + dy * dy + dz * dz <= reach * reach) list.push(o);
+      }
     }
-    return true;
+    // Is a big bead clear of every shoot's middle line when it stands this far off the line.
+    const clearAt = (i: number, e: number): boolean => {
+      const x = p[i * 3]! + out[i * 2]! * e;
+      const y = p[i * 3 + 1]!;
+      const z = p[i * 3 + 2]! + out[i * 2 + 1]! * e;
+      for (const o of near[i]!) {
+        const ax = x - twigs[o]!;
+        const ay = y - twigs[o + 1]!;
+        const az = z - twigs[o + 2]!;
+        const u = Math.min(twigs[o + 6]!, Math.max(0, ax * twigs[o + 3]! + ay * twigs[o + 4]! + az * twigs[o + 5]!));
+        const qx = ax - twigs[o + 3]! * u;
+        const qy = ay - twigs[o + 4]! * u;
+        const qz = az - twigs[o + 5]! * u;
+        if (qx * qx + qy * qy + qz * qz < keep * keep) return false;
+      }
+      return true;
+    };
+    // The least way off, from `from` on, at which a big bead is clear; the settings' most where it is clear nowhere.
+    const least = (i: number, from: number): number => {
+      for (let e = from; e <= R.most; e += R.stride) if (clearAt(i, e)) return e;
+      return R.most;
+    };
+    // How far along its length each bead lies, by the steps from bead to bead.
+    const along = new Float64Array(n);
+    for (const r of runs) {
+      for (let k = 1; k < r.count; k += 1) {
+        const a = (r.from + k - 1) * 3;
+        const b = (r.from + k) * 3;
+        along[r.from + k] = along[r.from + k - 1]! + exact.hypot(p[b]! - p[a]!, p[b + 1]! - p[a + 1]!, p[b + 2]! - p[a + 2]!);
+      }
+    }
+    const whole = (r: BeadRun): number => {
+      const a = r.from * 3;
+      const b = (r.from + r.count - 1) * 3;
+      return along[r.from + r.count - 1]! + (r.closed ? exact.hypot(p[b]! - p[a]!, p[b + 1]! - p[a + 1]!, p[b + 2]! - p[a + 2]!) : 0);
+    };
+    return { p, out, clearAt, least, along, whole };
   };
-  // The least way off, from `from` on, at which a big bead is clear; the settings' most where it is clear nowhere.
-  const least = (i: number, from: number): number => {
-    for (let e = from; e <= R.most; e += R.stride) if (clearAt(i, e)) return e;
-    return R.most;
+
+  // What a bead gives up of a neighbour's way off by how far along the length it lies from it: nothing beside it,
+  // `ease` a metre farther on, so the line of the beads is round over the bead that had to move and fair beside it.
+  const gives = (d: number): number => R.ease * (Math.sqrt(d * d + R.round * R.round) - R.round);
+  // Every big bead of a line comes clear: it stands off the line, and the beads beside it follow, eased.
+  const settle = (s: ReturnType<typeof seat>, need: Float32Array): Float32Array => {
+    const off = new Float32Array(n);
+    const fairer = new Float32Array(runs.reduce((most, r) => Math.max(most, r.count), 0));
+    for (let pass = 0; pass < R.passes; pass += 1) {
+      for (const r of runs) {
+        const last = r.from + r.count - 1;
+        const whole = s.whole(r);
+        for (let i = r.from; i <= last; i += 1) {
+          let e = need[i]!;
+          for (let j = r.from; j <= last; j += 1) {
+            if (need[j]! <= e) continue;
+            let d = Math.abs(s.along[i]! - s.along[j]!);
+            if (r.closed) d = Math.min(d, whole - d);
+            e = Math.max(e, need[j]! - gives(d));
+          }
+          off[i] = e;
+        }
+        // Where two such rounds meet between two beads that had to move, the line would turn sharply back out:
+        // the beads there stand a little farther off, each no less than the mean of the two beside it.
+        const at = (k: number): number => off[r.closed ? r.from + ((k + r.count) % r.count) : r.from + Math.min(r.count - 1, Math.max(0, k))]!;
+        for (let f = 0; f < R.fair; f += 1) {
+          for (let k = 0; k < r.count; k += 1) fairer[k] = Math.max(at(k), (at(k - 1) + at(k + 1)) / 2);
+          for (let k = 0; k < r.count; k += 1) off[r.from + k] = fairer[k]!;
+        }
+      }
+      // A bead carried farther out by its neighbours may have come onto another shoot: it goes on out from there.
+      let changed = false;
+      for (let i = 0; i < n; i += 1) {
+        if (kinds[i] !== 1 || off[i]! <= 0 || s.clearAt(i, off[i]!)) continue;
+        const e = s.least(i, off[i]! + R.stride);
+        if (e > need[i]!) {
+          need[i] = e;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    return off;
   };
+
+  // On the laid pieces: which big beads a shoot's middle line runs inside, and how far out each comes clear.
+  const first = seat(laid);
   const need = new Float32Array(n);
   let were = 0;
   for (let i = 0; i < n; i += 1) {
-    if (kinds[i] !== 1 || clearAt(i, 0)) continue;
+    if (kinds[i] !== 1 || first.clearAt(i, 0)) continue;
     were += 1;
-    need[i] = least(i, R.stride);
+    need[i] = first.least(i, R.stride);
   }
-  if (were === 0) return none;
-
-  // How far apart two pieces of a length lie along it, by the laid steps.
-  const along = new Float64Array(n);
-  for (const r of runs) {
-    for (let k = 1; k < r.count; k += 1) {
-      const a = (r.from + k - 1) * 3;
-      const b = (r.from + k) * 3;
-      along[r.from + k] = along[r.from + k - 1]! + exact.hypot(places[b]! - places[a]!, places[b + 1]! - places[a + 1]!, places[b + 2]! - places[a + 2]!);
-    }
-  }
-  // What a bead gives up of a neighbour's way off by how far along the length it lies from it: nothing beside it,
-  // `ease` a metre farther on, so the line of the beads is round over the bead that had to move and fair beside it.
-  const fairer = new Float32Array(runs.reduce((most, r) => Math.max(most, r.count), 0));
-  const gives = (d: number): number => R.ease * (Math.sqrt(d * d + R.round * R.round) - R.round);
-  for (let pass = 0; pass < R.passes; pass += 1) {
+  let line = first;
+  let rests = 0;
+  let held = 0;
+  let sag = 0;
+  if (crown && R.swag > 0) {
+    // The rests of each length, once. The two ends of an open length hold the thread; then the beads a shoot
+    // holds out, the farthest out first, none within a swag of one already taken.
+    const restsOf: number[][] = [];
     for (const r of runs) {
-      const last = r.from + r.count - 1;
-      const a = (r.from) * 3;
-      const b = last * 3;
-      const whole = along[last]! + (r.closed ? exact.hypot(places[b]! - places[a]!, places[b + 1]! - places[a + 1]!, places[b + 2]! - places[a + 2]!) : 0);
-      for (let i = r.from; i <= last; i += 1) {
-        let e = need[i]!;
-        for (let j = r.from; j <= last; j += 1) {
-          if (need[j]! <= e) continue;
-          let d = Math.abs(along[i]! - along[j]!);
-          if (r.closed) d = Math.min(d, whole - d);
-          e = Math.max(e, need[j]! - gives(d));
+      const c = r.count;
+      const all: number[] = [];
+      restsOf.push(all);
+      if (c < 3) continue;
+      const taken: number[] = r.closed ? [] : [0, c - 1];
+      const apart = (a: number, b: number): number => (r.closed ? Math.min(Math.abs(a - b), c - Math.abs(a - b)) : Math.abs(a - b));
+      const asked: number[] = [];
+      for (let k = 0; k < c; k += 1) if (need[r.from + k]! > 0) asked.push(k);
+      asked.sort((a, b) => need[r.from + b]! - need[r.from + a]! || a - b);
+      for (const k of asked) {
+        if (taken.some((t) => apart(k, t) < R.swag)) continue;
+        taken.push(k);
+        held += 1;
+      }
+      if (taken.length === 0) taken.push(0);
+      taken.sort((a, b) => a - b);
+      // Where no shoot holds a bead out for more than a swag and a half, the thread rests on the tips as it was
+      // laid, at even steps, on a big bead.
+      for (const k of taken) all.push(k);
+      const ends = r.closed ? taken.length : taken.length - 1;
+      for (let q = 0; q < ends; q += 1) {
+        const a = taken[q]!;
+        const b = q + 1 < taken.length ? taken[q + 1]! : taken[0]! + c;
+        const parts = taken.length === 1 ? Math.max(3, Math.round(c / R.swag)) : Math.max(1, Math.round((b - a) / R.swag));
+        for (let f = 1; f < parts; f += 1) {
+          let k = a + Math.round(((b - a) * f) / parts);
+          if (kinds[r.from + (k % c)] !== 1 && k + 1 < b) k += 1;
+          all.push(k % c);
         }
-        off[i] = e;
       }
-      // Where two such rounds meet between two beads that had to move, the line would turn sharply back out:
-      // the beads there stand a little farther off, each no less than the mean of the two beside it.
-      const at = (k: number): number => off[r.closed ? r.from + ((k + r.count) % r.count) : r.from + Math.min(r.count - 1, Math.max(0, k))]!;
-      for (let f = 0; f < R.fair; f += 1) {
-        for (let k = 0; k < r.count; k += 1) fairer[k] = Math.max(at(k), (at(k - 1) + at(k + 1)) / 2);
-        for (let k = 0; k < r.count; k += 1) off[r.from + k] = fairer[k]!;
-      }
+      all.sort((a, b) => a - b);
     }
-    // A bead carried farther out by its neighbours may have come onto another shoot: it goes on out from there.
-    let changed = false;
-    for (let i = 0; i < n; i += 1) {
-      if (kinds[i] !== 1 || off[i]! <= 0 || clearAt(i, off[i]!)) continue;
-      const e = least(i, off[i]! + R.stride);
-      if (e > need[i]!) {
-        need[i] = e;
-        changed = true;
-      }
-    }
-    if (!changed) break;
-  }
+
+    // The thread hung from its rests.
+    const hang = (): Float32Array => {
+      const hung = new Float32Array(laid);
+      sag = 0;
+      runs.forEach((r, at) => {
+        const c = r.count;
+        const all = restsOf[at]!;
+        if (c < 3 || all.length === 0) return;
+        // Each bead of the length by its turn about the trunk, counted on round the tree, and its way off the
+        // crown's tips as laid.
+        const turn = new Float64Array(c + 1);
+        const tips = new Float64Array(c);
+        for (let k = 0; k <= c; k += 1) {
+          const o = (r.from + (k % c)) * 3;
+          const angle = exact.atan2(laid[o]!, laid[o + 2]!);
+          if (k === 0) turn[0] = angle;
+          else {
+            let d = angle - turn[k - 1]!;
+            d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+            turn[k] = turn[k - 1]! + d;
+          }
+          if (k < c) tips[k] = exact.hypot(laid[o]!, laid[o + 2]!) - crown.reach(laid[o + 1]!);
+        }
+        const round = turn[c]! - turn[0]!;
+        const thread = first.whole(r);
+        // Every rest stands where its shoot holds it. A rest that a neighbour, held farther out, carries the
+        // thread clear past stands out on the thread: the thread leaves the neighbour straight and comes to lie
+        // on the crown only beyond it.
+        const stands = new Map<number, number>();
+        const girth = (k: number): number => exact.hypot(laid[(r.from + k) * 3]!, laid[(r.from + k) * 3 + 2]!);
+        const past = (k: number, j: number, between: number): number => {
+          const mine = girth(k);
+          const its = girth(j) + stands.get(j)!;
+          if (its <= mine) return 0;
+          const leave = exact.acos(mine / its);
+          return between < leave ? mine / exact.cos(leave - between) - mine : 0;
+        };
+        for (const k of all) stands.set(k, need[r.from + k]!);
+        for (let f = 0; f < 3; f += 1) {
+          for (let q = 0; q < all.length; q += 1) {
+            if (!r.closed && (q === 0 || q === all.length - 1)) {
+              const j = q === 0 ? all[1]! : all[q - 1]!;
+              stands.set(all[q]!, Math.max(stands.get(all[q]!)!, past(all[q]!, j, Math.abs(turn[all[q]!]! - turn[j]!))));
+              continue;
+            }
+            const a = q > 0 ? all[q - 1]! : all[all.length - 1]! - c;
+            const b = q + 1 < all.length ? all[q + 1]! : all[0]! + c;
+            const before = Math.abs(turn[all[q]!]! - (a < 0 ? turn[a + c]! - round : turn[a]!));
+            const after = Math.abs((b >= c ? turn[b - c]! + round : turn[b]!) - turn[all[q]!]!);
+            stands.set(all[q]!, Math.max(stands.get(all[q]!)!, past(all[q]!, ((a % c) + c) % c, before), past(all[q]!, b % c, after)));
+          }
+        }
+        const seatRest = (k: number): void => {
+          const i = r.from + k;
+          hung[i * 3] = laid[i * 3]! + first.out[i * 2]! * stands.get(k)!;
+          hung[i * 3 + 2] = laid[i * 3 + 2]! + first.out[i * 2 + 1]! * stands.get(k)!;
+        };
+        for (const k of all) seatRest(k);
+        const todo: [number, number][] = [];
+        const spans = r.closed ? all.length : all.length - 1;
+        for (let q = spans - 1; q >= 0; q -= 1) todo.push([all[q]!, q + 1 < all.length ? all[q + 1]! : all[0]! + c]);
+        while (todo.length > 0) {
+          const [a, b] = todo.pop()!;
+          const m = b - a;
+          const ia = r.from + (a % c);
+          const ib = r.from + (b % c);
+          const ea = stands.get(a % c)!;
+          const eb = stands.get(b % c)!;
+          if (m < 2) continue;
+          const ta = a >= c ? turn[a - c]! + round : turn[a]!;
+          const tb = b >= c ? turn[b - c]! + round : turn[b]!;
+          const ya = laid[ia * 3 + 1]!;
+          const yb = laid[ib * 3 + 1]!;
+          const ra = exact.hypot(laid[ia * 3]!, laid[ia * 3 + 2]!) + ea;
+          const rb = exact.hypot(laid[ib * 3]!, laid[ib * 3 + 2]!) + eb;
+          const across = Math.abs(tb - ta);
+          const straight = across < Math.PI - 0.01 ? ra * rb * exact.sin(across) * (tb > ta ? 1 : -1) : 0;
+          const floor = Math.min(crown.floor, ya, yb);
+          const soft = R.soft * 2;
+          const length = ((b >= c ? first.along[ib]! + thread : first.along[ib]!) - (a >= c ? first.along[ia]! + thread : first.along[ia]!)) * R.slack;
+          const wide = (across * (ra + rb)) / 2;
+          // Over a rest the thread would turn a corner. It lies round over it instead: near a rest its sag and
+          // its way off the trunk are read a little nearer the rest than the bead stands.
+          const turnBy = Math.min(0.25, R.round / Math.max(wide, 1e-6));
+          const rounder = 0.5 / (Math.sqrt(0.25 + turnBy * turnBy) - turnBy);
+          const place = (at: number, deep: number, into: Float64Array, o: number): void => {
+            const side = Math.min(at, 1 - at);
+            const read = (Math.sqrt(side * side + turnBy * turnBy) - turnBy) * rounder;
+            const t = at < 0.5 ? read : 1 - read;
+            const drop = deep > 1e-6 ? (wide / (2 * deep)) * (cosh(deep) - cosh(deep * (2 * t - 1))) : 0;
+            // It hangs no lower than the crown's lowest boughs.
+            const low = ya + (yb - ya) * at - drop - floor;
+            const y = floor + (low + Math.sqrt(low * low + soft * soft * t * (1 - t))) / 2;
+            const angle = ta + (tb - ta) * at;
+            // The crown's tips at that height.
+            let reach = crown.reach(y) + tips[a % c]! + (tips[b % c]! - tips[a % c]!) * t;
+            // Level with the floor the thread runs straight: from rest to rest where that line clears the crown,
+            // else from each rest to where it comes to lie on the crown's tips.
+            let line = straight !== 0 ? straight / (ra * exact.sin((tb - ta) * t) + rb * exact.sin((tb - ta) * (1 - t))) : 0;
+            const leaveA = reach < ra ? exact.acos(reach / ra) : 0;
+            const leaveB = reach < rb ? exact.acos(reach / rb) : 0;
+            if (across * t < leaveA) line = Math.max(line, reach / exact.cos(leaveA - across * t));
+            if (across * (1 - t) < leaveB) line = Math.max(line, reach / exact.cos(leaveB - across * (1 - t)));
+            const lies = line - reach;
+            reach += (lies + Math.sqrt(lies * lies + soft * soft * t * (1 - t))) / 2;
+            into[o] = exact.sin(angle) * reach;
+            into[o + 1] = y;
+            into[o + 2] = exact.cos(angle) * reach;
+          };
+          // The chain is as deep as the thread is long.
+          const cuts = m * 4;
+          const pts = new Float64Array((cuts + 1) * 3);
+          const sums = new Float64Array(cuts + 1);
+          const measure = (deep: number): number => {
+            for (let j = 0; j <= cuts; j += 1) {
+              place(j / cuts, deep, pts, j * 3);
+              if (j > 0) sums[j] = sums[j - 1]! + exact.hypot(pts[j * 3]! - pts[j * 3 - 3]!, pts[j * 3 + 1]! - pts[j * 3 - 2]!, pts[j * 3 + 2]! - pts[j * 3 - 1]!);
+            }
+            return sums[cuts]!;
+          };
+          let deep = 0;
+          if (measure(0) < length) {
+            let low = 0;
+            let high: number = R.deep;
+            if (measure(high) > length) {
+              for (let f = 0; f < 24; f += 1) {
+                const mid = (low + high) / 2;
+                if (measure(mid) < length) low = mid;
+                else high = mid;
+              }
+            }
+            deep = high;
+          }
+          const total = measure(deep);
+          const hangs = deep > 1e-6 ? (wide / (2 * deep)) * (cosh(deep) - 1) : 0;
+          // A swag that would hang under the crown's lowest boughs is held up by them: a rest half way.
+          if (m >= R.least * 2 && (ya + yb) / 2 - hangs < crown.floor) {
+            let mid = a + Math.round(m / 2);
+            if (kinds[r.from + (mid % c)] !== 1) mid += 1;
+            all.push(mid % c);
+            all.sort((x, y) => x - y);
+            stands.set(mid % c, Math.max(need[r.from + (mid % c)]!, past(mid % c, a % c, Math.abs((mid >= c ? turn[mid - c]! + round : turn[mid]!) - ta)), past(mid % c, b % c, Math.abs(tb - (mid >= c ? turn[mid - c]! + round : turn[mid]!)))));
+            seatRest(mid % c);
+            todo.push([mid, b], [a, mid]);
+            continue;
+          }
+          sag = Math.max(sag, hangs);
+          // The beads at even steps along it.
+          const spot = new Float64Array(3);
+          let j = 0;
+          for (let k = 1; k < m; k += 1) {
+            const i = r.from + ((a + k) % c);
+            const want = (total * k) / m;
+            while (j < cuts - 1 && sums[j + 1]! < want) j += 1;
+            const part = sums[j + 1]! > sums[j]! ? (want - sums[j]!) / (sums[j + 1]! - sums[j]!) : 0;
+            place((j + part) / cuts, deep, spot, 0);
+            hung[i * 3] = spot[0]!;
+            hung[i * 3 + 1] = spot[1]!;
+            hung[i * 3 + 2] = spot[2]!;
+          }
+        }
+      });
+      return hung;
+    };
+    // On the hung line a bead may lie on another shoot: it stands off there as before.
+    line = seat(hang());
+    rests = restsOf.reduce((sum, all) => sum + all.length, 0);
+    need.fill(0);
+    for (let i = 0; i < n; i += 1) if (kinds[i] === 1 && !line.clearAt(i, 0)) need[i] = line.least(i, R.stride);
+  } else if (were === 0) return none;
+
+  const push = settle(line, need);
+  const places = new Float32Array(line.p);
+  const off = new Float32Array(n);
   let most = 0;
   let moved = 0;
   let inside = 0;
   for (let i = 0; i < n; i += 1) {
-    const e = off[i]!;
-    if (kinds[i] === 1 && !clearAt(i, e)) inside += 1;
-    if (e > 0) {
+    const e = push[i]!;
+    if (kinds[i] === 1 && !line.clearAt(i, e)) inside += 1;
+    places[i * 3] = places[i * 3]! + line.out[i * 2]! * e;
+    places[i * 3 + 2] = places[i * 3 + 2]! + line.out[i * 2 + 1]! * e;
+    const d = exact.hypot(places[i * 3]! - laid[i * 3]!, places[i * 3 + 1]! - laid[i * 3 + 1]!, places[i * 3 + 2]! - laid[i * 3 + 2]!);
+    off[i] = d;
+    if (d > 0) {
       moved += 1;
-      most = Math.max(most, e);
-      places[i * 3] = places[i * 3]! + out[i * 2]! * e;
-      places[i * 3 + 2] = places[i * 3 + 2]! + out[i * 2 + 1]! * e;
+      most = Math.max(most, off[i]!);
     }
   }
-  return { places, off, most, moved, were, inside };
+  return { places, off, most, moved, were, inside, rests, held, sag };
 }
 
 /** A laid garland's beads as they stand on a tree: its lengths, which piece carries a big bead, and where each rests. */
@@ -201,7 +450,8 @@ export function restedBeads(tree: object, run: Pick<GarlandRun, 'pieces' | 'coun
     const grown = tree as Partial<GrownTree>;
     const runs = beadRuns(run as GarlandRun, step);
     const kinds = beadKinds(runs, run.count);
-    made = { runs, kinds, rest: beadRest(run as GarlandRun, runs, kinds, grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null) };
+    const crown = typeof grown.height === 'number' && typeof grown.lowest === 'number' ? { reach: (y: number) => reachAt(tree as GrownTree, y), floor: grown.lowest } : null;
+    made = { runs, kinds, rest: beadRest(run as GarlandRun, runs, kinds, grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null, crown) };
     byRun.set(key, made);
   }
   return made;

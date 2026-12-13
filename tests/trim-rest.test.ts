@@ -1,9 +1,10 @@
-// Where the crystal beads rest (src/world/trim/beadRest.ts): off the laid pieces, straight away from the trunk,
-// until no shoot's middle line runs inside a big bead, eased along the length, the laid count and order kept.
+// Where the crystal beads rest (src/world/trim/beadRest.ts): hung from rest to rest on a tree whose outline is
+// told, a chain's sag between two rests; else off the laid pieces, straight away from the trunk. Either way no
+// shoot's middle line runs inside a big bead, and the laid count and order are kept.
 import { afterEach, describe, expect, it } from 'vitest';
 import { drawnTwigs } from '../src/world/tree/fraser';
-import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
-import { beadRest, restedBeads } from '../src/world/trim/beadRest';
+import { growTree, reachAt, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
+import { beadRest, restedBeads, type Crown } from '../src/world/trim/beadRest';
 import { beadKinds, beadLinks, beadRuns } from '../src/world/trim/beadShape';
 import { buildGarland, garlandNearOf } from '../src/world/trim/build';
 import type { RealBeads } from '../src/world/trim/realBeads';
@@ -42,11 +43,11 @@ function toShoots(twigs: Float32Array, x: number, y: number, z: number): number 
   return best;
 }
 
-const cases: { name: string; drape: string; run: GarlandRun; twigs: Float32Array }[] = [];
+const cases: { name: string; drape: string; run: GarlandRun; twigs: Float32Array; tree: GrownTree }[] = [];
 for (const [species, ft] of TREES) {
   const tree = growTree(species, ft, 20261210);
   const twigs = drawnTwigs(tree);
-  for (const drape of DRAPES) cases.push({ name: `${species} ${ft} ft ${drape}`, drape, run: layNamedGarland(tree, 'Crystal Beads', drape, 5), twigs });
+  for (const drape of DRAPES) cases.push({ name: `${species} ${ft} ft ${drape}`, drape, run: layNamedGarland(tree, 'Crystal Beads', drape, 5), twigs, tree });
 }
 const rested = cases.map((c) => {
   const runs = beadRuns(c.run, STEP);
@@ -54,7 +55,7 @@ const rested = cases.map((c) => {
   return { ...c, runs, kinds, rest: beadRest(c.run, runs, kinds, c.twigs) };
 });
 
-describe('where the beads rest', () => {
+describe('where the beads rest on a tree whose outline is not told', () => {
   it('is on the laid pieces where the tree has no shoots', () => {
     for (const { name, run, runs, kinds } of rested) {
       const rest = beadRest(run, runs, kinds, null);
@@ -135,6 +136,94 @@ describe('where the beads rest', () => {
     expect(rest.off[i + 1]!).toBeLessThan(rest.off[i]!);
     expect(rest.off[i - 1]!).toBeGreaterThan(0);
     expect(rest.off[runs[0]!.from + 20 + Math.floor(runs[0]!.count / 2)] ?? 0).toBe(0);
+  });
+});
+
+describe('the thread hung from rest to rest', () => {
+  const hung = rested.map((c) => {
+    const crown: Crown = { reach: (y) => reachAt(c.tree, y), floor: c.tree.lowest };
+    return { ...c, crown, rest: beadRest(c.run, c.runs, c.kinds, c.twigs, crown) };
+  });
+  const apart = (p: Float32Array, i: number, j: number): number => Math.hypot(p[i * 3]! - p[j * 3]!, p[i * 3 + 1]! - p[j * 3 + 1]!, p[i * 3 + 2]! - p[j * 3 + 2]!);
+
+  it('leaves no shoot\'s middle line inside a big bead', () => {
+    for (const { name, run, kinds, twigs, rest } of hung) {
+      expect(rest.inside, name).toBe(0);
+      for (let i = 0; i < run.count; i += 1) {
+        if (kinds[i] !== 1) continue;
+        expect(toShoots(twigs, rest.places[i * 3]!, rest.places[i * 3 + 1]!, rest.places[i * 3 + 2]!), `${name} bead ${i}`).toBeGreaterThanOrEqual(B.big / 2 + R.clear - 1e-5);
+      }
+    }
+  });
+
+  it('keeps the count and the order of the laid pieces: every bead of a ring goes on round the trunk the way the pieces do', () => {
+    for (const { name, drape, run, runs, rest } of hung) {
+      expect(rest.places.length, name).toBe(run.count * 3);
+      if (drape !== 'Swag') continue;
+      for (const r of runs) {
+        for (let k = 0; k + 1 < r.count; k += 1) {
+          const a = (r.from + k) * 3;
+          const b = a + 3;
+          const o = (r.from + k) * GARLAND_FLOATS;
+          const was = run.pieces[o]! * run.pieces[o + GARLAND_FLOATS + 2]! - run.pieces[o + 2]! * run.pieces[o + GARLAND_FLOATS]!;
+          const is = rest.places[a]! * rest.places[b + 2]! - rest.places[a + 2]! * rest.places[b]!;
+          expect(is * was, `${name} piece ${r.from + k}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('hangs every ring of a Swag from three rests or more, and sags between them, lower than it was laid on most rings and no lower than the lowest boughs', () => {
+    for (const { name, drape, run, runs, rest, tree } of hung) {
+      if (drape !== 'Swag') continue;
+      expect(rest.rests, name).toBeGreaterThanOrEqual(runs.length * 3);
+      expect(rest.held, name).toBeLessThanOrEqual(rest.rests);
+      expect(rest.sag, name).toBeGreaterThan(0.03);
+      let lower = 0;
+      for (const r of runs) {
+        let low = Infinity;
+        let laid = Infinity;
+        for (let k = 0; k < r.count; k += 1) {
+          low = Math.min(low, rest.places[(r.from + k) * 3 + 1]!);
+          laid = Math.min(laid, run.pieces[(r.from + k) * GARLAND_FLOATS + 1]!);
+        }
+        if (low < laid) lower += 1;
+        expect(low, `${name} ring from ${r.from}`).toBeGreaterThanOrEqual(tree.lowest - 1e-4);
+      }
+      // A small ring near the top may hang taut: its thread is no longer than the way round its rests.
+      expect(lower, name).toBeGreaterThanOrEqual(runs.length - 1);
+    }
+  });
+
+  it('keeps the beads about a step apart and the thread a fair line: no bead half a step out of the middle of its two neighbours', () => {
+    for (const { name, runs, rest } of hung) {
+      for (const r of runs) {
+        for (let k = 0; k < r.count; k += 1) {
+          if (!r.closed && (k === 0 || k === r.count - 1)) continue;
+          const i = r.from + k;
+          const h = r.from + ((k + r.count - 1) % r.count);
+          const j = r.from + ((k + 1) % r.count);
+          const step = apart(rest.places, i, j);
+          expect(step, `${name} bead ${i}`).toBeGreaterThan(STEP * 0.85);
+          expect(step, `${name} bead ${i}`).toBeLessThan(STEP * 1.5);
+          const out = Math.hypot(rest.places[i * 3]! - (rest.places[h * 3]! + rest.places[j * 3]!) / 2, rest.places[i * 3 + 1]! - (rest.places[h * 3 + 1]! + rest.places[j * 3 + 1]!) / 2, rest.places[i * 3 + 2]! - (rest.places[h * 3 + 2]! + rest.places[j * 3 + 2]!) / 2);
+          expect(out, `${name} bead ${i}`).toBeLessThan(STEP / 2);
+        }
+      }
+    }
+  });
+
+  it('gives the same places twice', () => {
+    for (const { name, run, runs, kinds, twigs, crown, rest } of hung.slice(0, 3)) {
+      expect(sum(beadRest(run, runs, kinds, twigs, crown).places), name).toBe(sum(rest.places));
+    }
+  });
+
+  it('is what the garland is built on and what the rule of the hang places reads', () => {
+    const { tree, run } = hung[1]!;
+    const made = restedBeads(tree, run, STEP);
+    expect(made.rest.rests).toBeGreaterThan(0);
+    expect(sum(made.rest.places)).toBe(sum(hung[1]!.rest.places));
   });
 });
 
