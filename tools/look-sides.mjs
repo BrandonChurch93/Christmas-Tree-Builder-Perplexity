@@ -391,6 +391,77 @@ if (process.argv.includes('--cuts')) {
   process.exit(0);
 }
 
+// --halo tells how large the bright places of a picture are as a share of its height, so that pictures of different
+// sizes can be read beside each other: npm run look:sides -- --halo --files a.png,b.png,c.jpg@1280:170:760:1060
+// (a file may name a cut as x:y:width:height after an @). At each level of luma (245, 200, 140, 80) the places are
+// the groups of pixels that touch by a side, each brighter than the level with red not under blue; the least group
+// is 4 pixels in a picture 1060 high and grows with the square of the height. Told: the count, and the width of the
+// group at one in ten, in the middle and at nine in ten (the width of a round place of the group's area) in
+// thousandths of the picture's height, and the share of the picture brighter than 250.
+if (process.argv.includes('--halo')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const told of files) {
+      const [name, cutText] = told.split('@');
+      const file = resolve(root, name);
+      if (!existsSync(file)) { console.log(`halo ${name}: no picture there`); continue; }
+      const cut = cutText ? cutText.split(':').map(Number) : null;
+      const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+      const r = await page.evaluate(async ({ src, cut }) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, -x, -y);
+        const d = g.getImageData(0, 0, w, h).data;
+        const luma = (i) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+        let bright = 0;
+        for (let i = 0; i < w * h; i += 1) if (luma(i) > 250) bright += 1;
+        const least = 4 * (h / 1060) * (h / 1060);
+        const levels = [];
+        for (const level of [245, 200, 140, 80]) {
+          const on = new Uint8Array(w * h);
+          for (let i = 0; i < w * h; i += 1) if (luma(i) > level && d[i * 4] >= d[i * 4 + 2]) on[i] = 1;
+          const sizes = [];
+          const stack = [];
+          for (let i = 0; i < w * h; i += 1) {
+            if (on[i] !== 1) continue;
+            on[i] = 2;
+            stack.push(i);
+            let n = 0;
+            while (stack.length) {
+              const k = stack.pop();
+              const kx = k % w, ky = (k - kx) / w;
+              n += 1;
+              if (kx + 1 < w && on[k + 1] === 1) { on[k + 1] = 2; stack.push(k + 1); }
+              if (kx > 0 && on[k - 1] === 1) { on[k - 1] = 2; stack.push(k - 1); }
+              if (ky + 1 < h && on[k + w] === 1) { on[k + w] = 2; stack.push(k + w); }
+              if (ky > 0 && on[k - w] === 1) { on[k - w] = 2; stack.push(k - w); }
+            }
+            if (n >= least) sizes.push(n);
+          }
+          sizes.sort((a, b) => a - b);
+          const wide = (share) => (sizes.length ? (2 * Math.sqrt(sizes[Math.min(sizes.length - 1, Math.floor(sizes.length * share))] / Math.PI) / h) * 1000 : 0);
+          levels.push({ level, count: sizes.length, low: wide(0.1), middle: wide(0.5), high: wide(0.9) });
+        }
+        return { w, h, bright: bright / (w * h), levels };
+      }, { src, cut });
+      console.log(`halo ${told}, ${r.w} by ${r.h} px: brighter than 250 ${r.bright.toFixed(4)} of the picture`);
+      for (const l of r.levels) console.log(`  over luma ${l.level}: ${l.count} places; width in thousandths of the height at one in ten ${l.low.toFixed(1)}, in the middle ${l.middle.toFixed(1)}, at nine in ten ${l.high.toFixed(1)}`);
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
 // --points counts the bulb points of a picture by one rule, on the approved pictures of the lit tree and on ours:
 // npm run look:sides -- --points [--of strand,strand-alone]. A point is a group of 4 pixels or more that touch by a
 // side, each brighter than the level (luma 0.2126 R + 0.7152 G + 0.0722 B over 245, and again over 225) with red
