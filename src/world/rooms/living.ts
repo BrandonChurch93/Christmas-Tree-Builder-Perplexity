@@ -125,9 +125,10 @@ uniform float uStoneOn, uStoneAcross;
 uniform vec4 uStoneLook, uStoneMean;
 // The measured material of the floor's boards, held as the stone's is. uBoardsLay: how many of the material's own
 // planks lie side by side across one repeat, the metres one repeat covers, how far a board's own tone moves it,
-// and where the first seam between two of its planks lies, as a share of the repeat.
+// and where the first seam between two of its planks lies, as a share of the repeat. uBoardsCut: the share of one
+// plank's width a board is cut from.
 uniform sampler2D uBoardsColour, uBoardsForm;
-uniform float uBoardsOn;
+uniform float uBoardsOn, uBoardsCut;
 uniform vec4 uBoardsLay;
 uniform vec4 uBoardsLook, uBoardsMean;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
@@ -216,9 +217,10 @@ void main() {
       // the material's mean; the material's normal turns the board's; a smooth place shines more than a rough one.
       float column = floor(h21(vec2(bi, 7.0)) * uBoardsLay.x);
       vec2 lie = p.xz / uBoardsLay.y;
-      vec2 at = vec2(uBoardsLay.w + (column + 0.5) / uBoardsLay.x + (fract(p.x / uBoard) - 0.5) * uBoard / uBoardsLay.y, lie.y + h21(vec2(bi, 11.0)));
+      vec2 at = vec2(uBoardsLay.w + (column + 0.5) / uBoardsLay.x + (fract(p.x / uBoard) - 0.5) * uBoardsCut / uBoardsLay.x, lie.y + h21(vec2(bi, 11.0)));
       // The place on the material jumps from board to board, so how fine it is read is told by the floor's own place.
-      vec2 stepX = dFdx(lie), stepY = dFdy(lie);
+      vec2 fine = vec2(uBoardsCut * uBoardsLay.y / (uBoardsLay.x * uBoard), 1.0);
+      vec2 stepX = dFdx(lie) * fine, stepY = dFdy(lie) * fine;
       vec3 seen = textureGrad(uBoardsColour, at, stepX, stepY).rgb / uBoardsMean.rgb;
       vec3 form = textureGrad(uBoardsForm, at, stepX, stepY).rgb;
       float light = dot(seen * uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -1211,7 +1213,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneMaps.on, uStoneAcross: { value: set.stone.map.across },
     uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
     uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
-    uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on,
+    uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on, uBoardsCut: { value: set.surfaces.boardsMap.cut },
     uBoardsLay: { value: new THREE.Vector4(set.surfaces.boardsMap.planks, set.surfaces.boardsMap.across, set.surfaces.boardsMap.tone, set.surfaces.boardsMap.first) },
     uBoardsLook: { value: new THREE.Vector4(set.surfaces.boardsMap.light, set.surfaces.boardsMap.hue, set.surfaces.boardsMap.relief, set.surfaces.boardsMap.shine) },
     uBoardsMean: { value: new THREE.Vector4(...set.surfaces.boardsMap.mean, set.surfaces.boardsMap.rough) },
