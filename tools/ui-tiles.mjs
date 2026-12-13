@@ -13,7 +13,17 @@
 //                                       for. Then the built page at desktop and phone size: before the Ornaments step
 //                                       and in it, no picture stands and no file of the folder is asked for while
 //                                       the list is empty. Told beside: the hash of the step's markup on the page.
-// The part that takes the pictures is not here yet: it waits for the door of the ornaments' unit (row 99).
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --looks [ids] [--sizes 480x640,360x480] [--tier preview]
+//                                       one sitting, after npm run build: takes the pictures of the looks for the
+//                                       tiles of the Themes step. Each is the page's own photo of the look (the
+//                                       picture Save image saves, __CTB.photo: the whole tree framed by photo mode's
+//                                       rule, no interface over it), a still at time 0 seen from the desktop's eye,
+//                                       taken upright at 1080 by 1440 px and scaled down to each size asked (3 to 4),
+//                                       WebP at quality 90. A look whose units are real (REAL_LOOKS) is taken with
+//                                       look=all; every other is taken on stand-ins, only to prove the line, and is
+//                                       written apart and named so. Written to out/work/ui/tiles/ alone: this line
+//                                       puts no file into public/assets/tiles and no row into the list.
+// The part that takes the ornaments' pictures is not here yet: it waits for the door of the ornaments' unit (row 99).
 // Exit 0: every line holds. 1: one or more do not. 2: no part named.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -39,8 +49,92 @@ if (process.argv.includes('--list')) {
   process.exit(got.faults.length ? 1 : 0);
 }
 
+if (process.argv.includes('--looks')) {
+  // The looks whose every chosen unit is real today, by the lead's word of Dec 13: one, Classic Red and Gold.
+  const REAL_LOOKS = ['classic'];
+  const config = JSON.parse(await readFile(join(root, 'config/showcase.json'), 'utf8'));
+  const all = config.catalogue.themes.map((t) => t.id);
+  const word = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : fallback; };
+  const named = process.argv.slice(process.argv.indexOf('--looks') + 1).filter((w, i, list) => !w.startsWith('--') && !(i > 0 && list[i - 1].startsWith('--')));
+  const ids = named.length ? named : all;
+  const unknown = ids.filter((id) => !all.includes(id));
+  if (unknown.length) { console.error(`ui-tiles: the catalogue holds no look named ${unknown.join(', ')}; it holds ${all.join(', ')}`); process.exit(2); }
+  const sizes = word('--sizes', '480x640').split(',').map((w) => w.split('x').map(Number));
+  if (sizes.some(([w, h]) => !(Number.isInteger(w) && Number.isInteger(h) && w >= 16 && h > w))) { console.error('ui-tiles: --sizes takes upright sizes in whole pixels, as 480x640,360x480'); process.exit(2); }
+  const tier = word('--tier', 'preview');
+  if (!config.tiers[tier]) { console.error(`ui-tiles: no tier named ${tier}`); process.exit(2); }
+  // One size of taking whatever sizes are asked, so a file of one form is the same bytes from any run of the line.
+  const taken = [1080, 1440];
+  if (sizes.some(([w, h]) => w * taken[1] !== h * taken[0] || w > taken[0])) { console.error(`ui-tiles: --sizes takes sizes of the taking's own shape, 3 to 4, no larger than ${taken[0]}x${taken[1]}`); process.exit(2); }
+  const { lookName } = await import('./ui-tiles-lib.mjs');
+  const { writeFile } = await import('node:fs/promises');
+  const { openCapture } = await import('./lib/browser.mjs');
+  const t0 = Date.now();
+  const OUT = join(root, 'out/work/ui/tiles');
+  let bad = 0;
+  for (const real of [true, false]) {
+    const group = ids.filter((id) => REAL_LOOKS.includes(id) === real);
+    if (!group.length) continue;
+    let cap = null;
+    try {
+      const t1 = Date.now();
+      cap = await openCapture({ query: `scene=blockout${real ? '&look=all' : ''}`, viewport: { width: 1920, height: 1080 } });
+      const page = cap.page;
+      console.log(`${real ? 'the real units (look=all)' : 'stand-ins, to prove the line only'}: the page opened in ${((Date.now() - t1) / 1000).toFixed(1)} s`);
+      for (const id of group) {
+        const t2 = Date.now();
+        const got = await page.evaluate(async ([look, size, sizes2, tier2]) => {
+          const api = window.__CTB;
+          api.setTheme(look);
+          // The desktop's window, so the photo is seen from the eye a visitor at a desktop has.
+          api.setWindow({ width: 1920, height: 1080 });
+          const shot = await api.photo({ width: size[0], height: size[1] }, tier2, 0);
+          const img = new Image();
+          img.src = shot.png;
+          await img.decode();
+          const files = [];
+          for (const [w, h] of sizes2) {
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const g = c.getContext('2d');
+            g.imageSmoothingEnabled = true;
+            g.imageSmoothingQuality = 'high';
+            g.drawImage(img, 0, 0, w, h);
+            files.push({ w, h, webp: c.toDataURL('image/webp', 0.9) });
+          }
+          const info = api.info();
+          return { files, hash: shot.hash, ms: shot.ms, width: shot.width, height: shot.height, real: info.lookSwitch ?? null, standins: info.standins ?? null, view: info.view ?? null, window: info.window ?? null, ornaments: info.design?.ornaments?.length ?? null, treeDetail: info.treeDetail ?? null, level: info.level ?? null, mode: info.mode ?? null };
+        }, [id, taken, sizes, tier]);
+        // The state each picture is taken in, said whole: the size, the tier, the time, the lights switch, and the rest.
+        const v = got.view ?? {};
+        console.log(`${id}: taken at ${got.width} by ${got.height} px, tier ${tier} (${config.tiers[tier].samples} samples), time 0 s on the app's clock, the lights switch ${v.lightsOut ? 'ON (the room lamps out)' : 'off (the room lamps lit)'}; level ${got.level}, the page in ${got.mode} mode, seen from the eye of a window of ${got.window ? `${got.window.width} by ${got.window.height}` : 'no size'}, turn ${v.turn}, tilt ${v.tilt}, closer ${v.closer}`);
+        console.log(`  the look set by the page's own setTheme is ${id}, ${got.ornaments} ornaments hang; real units on by the page's own word: ${got.real ? Object.entries(got.real).filter(([, on]) => on === true).map(([k]) => k).join(', ') || 'none' : 'not told'}; the scene names ${Array.isArray(got.standins) ? got.standins.length : 'no'} stand-in parts of its own; the tree's detail ${JSON.stringify(got.treeDetail)}`);
+        console.log(`  drawn in ${Math.round(got.ms)} ms, the still's hash ${String(got.hash).slice(0, 16)}, in all ${((Date.now() - t2) / 1000).toFixed(1)} s`);
+        for (const f of got.files) {
+          if (!f.webp.startsWith('data:image/webp;base64,')) { bad += 1; console.log(`  NOT ok ${f.w} by ${f.h}: the browser gave no WebP`); continue; }
+          const bytes = Buffer.from(f.webp.slice(f.webp.indexOf(',') + 1), 'base64');
+          const folder = join(OUT, `looks-${f.w}x${f.h}${real ? '' : '-stand-ins'}`);
+          await mkdir(folder, { recursive: true });
+          const name = lookName(id, bytes);
+          await writeFile(join(folder, name), bytes);
+          console.log(`  ${f.w} by ${f.h}: ${bytes.length} bytes, out/work/ui/tiles/looks-${f.w}x${f.h}${real ? '' : '-stand-ins'}/${name}`);
+        }
+      }
+      if (cap.errors.length) { bad += 1; console.log(`NOT ok the page raised ${cap.errors.length} errors: ${cap.errors.slice(0, 2).join(' | ')}`); }
+    } catch (err) {
+      bad += 1;
+      console.log(`NOT ok the taking ran to its end: ${String(err).split('\n')[0]}`);
+    } finally {
+      await cap?.close();
+    }
+  }
+  console.log(`uitiles looks: ${ids.length} looks asked, ${bad} faults, ${((Date.now() - t0) / 1000).toFixed(0)} s; nothing written outside out/work/ui/tiles`);
+  process.exit(bad ? 1 : 0);
+}
+
 if (!process.argv.includes('--slot')) {
-  console.error('ui-tiles: name a part: --list or --slot');
+  console.error('ui-tiles: name a part: --list, --slot or --looks');
   process.exit(2);
 }
 
@@ -162,7 +256,7 @@ const { transformWithOxc } = await import('vite');
 
 // Part two: the built page with its own list.
 {
-  const listed = await withModules(async (load) => (await load('/src/ui/tiles-list.ts')).TILES.length);
+  const { listed, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { listed: m.TILES.length, looks: m.LOOK_TILES }; });
   for (const [size, [width, height]] of Object.entries({ desktop: [1920, 1080], phone: [390, 844] })) {
     let cap = null;
     try {
@@ -170,15 +264,42 @@ const { transformWithOxc } = await import('vite');
       const page = cap.page;
       await page.waitForFunction(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading', null, { timeout: 120000 });
       const asked = () => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('assets/tiles')).length);
+      const themes = () => page.evaluate(() => [...document.querySelectorAll('#content [data-a="theme"]')].map((t) => {
+        const img = t.querySelector('.ph > img.pic');
+        const drawn = t.querySelector('.ph > svg');
+        const ph = t.querySelector('.ph').getBoundingClientRect();
+        const box = img?.getBoundingClientRect();
+        return { look: t.dataset.v, file: img ? img.getAttribute('src').split('/').pop() : '', in: !!img && img.classList.contains('in'), seen: img ? getComputedStyle(img).opacity : '', natural: img ? [img.naturalWidth, img.naturalHeight] : null, fills: !!box && Math.abs(box.width - ph.width) < 1 && Math.abs(box.height - ph.height) < 1, fit: img ? getComputedStyle(img).objectFit : '', shape: drawn ? getComputedStyle(drawn).visibility : 'none', ph: [ph.width, ph.height] };
+      }));
       const before = { asked: await asked(), imgs: await page.evaluate(() => document.querySelectorAll('#app img.pic').length) };
-      check(`${size}: at the first view no picture of a tile stands in the page and no file of the folder has been asked for`, before.asked === 0 && before.imgs === 0, `${before.imgs} pictures, ${before.asked} asked`);
+      if (looks.length === 0) check(`${size}: at the first view no picture of a tile stands in the page and no file of the folder has been asked for`, before.asked === 0 && before.imgs === 0, `${before.imgs} pictures, ${before.asked} asked`);
+      else {
+        // The Themes step is the first view: each look the list names has its picture there, every other its drawn tree.
+        await page.waitForFunction((n) => document.querySelectorAll('#content [data-a="theme"] .ph > img.pic.in').length === n, looks.length, { timeout: 20000 }).catch(() => {});
+        const got = await themes();
+        const want = (t) => looks.find((r) => r.look === t.look);
+        const wrong = got.filter((t) => { const r = want(t); return r ? !(t.file === r.file && t.in && t.seen === '1' && t.natural[0] === r.width && t.natural[1] === r.height && t.fills && t.fit === 'cover' && t.shape === 'hidden') : !(t.file === '' && t.shape === 'visible'); });
+        check(`${size}: on the Themes step each of the ${looks.length} looks the list names shows its picture whole, cut to the tile's shape, with the drawn tree under it hidden, and every other look its drawn tree`, got.length > 0 && wrong.length === 0, wrong.length ? JSON.stringify(wrong.slice(0, 2)) : `${got.length} tiles, the tile's picture box ${got[0].ph.map((v) => v.toFixed(1)).join(' by ')} CSS px`);
+        check(`${size}: each look's file was asked for once`, (await asked()) === looks.length, `${await asked()} asked for ${looks.length} rows`);
+        await page.screenshot({ path: join(root, `out/work/ui/tiles/slot-themes-${size}.png`), animations: 'disabled', timeout: 120000 }).catch((e) => console.log(`told: no picture of the Themes step kept at ${size}: ${String(e).split('\n')[0]}`));
+      }
       await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => b.dataset.v === 'Ornaments').click());
       await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'ornaments', null, { timeout: 20000 });
       await page.waitForTimeout(800);
       const html = await page.evaluate(() => document.getElementById('content').innerHTML);
       const inStep = { asked: await asked(), imgs: await page.evaluate(() => document.querySelectorAll('#app img.pic').length), tiles: await page.evaluate(() => document.querySelectorAll('#content .fam .tile .ph > svg, #content .fam .tile .ph > .art').length), swatches: await page.evaluate(() => document.querySelectorAll('#content .fin button > svg, #content .fin button > .art').length) };
-      if (listed === 0) check(`${size}: in the Ornaments step, with the list empty, every tile and swatch is its drawn shape, no picture stands and no file is asked for`, inStep.asked === 0 && inStep.imgs === 0 && inStep.tiles === 40 && inStep.swatches === 8, `${inStep.tiles} drawn tiles, ${inStep.swatches} drawn swatches, ${inStep.imgs} pictures, ${inStep.asked} asked`);
+      if (listed === 0) check(`${size}: in the Ornaments step, with the list empty, every tile and swatch is its drawn shape, no picture stands and no file is asked for`, inStep.asked === looks.length && inStep.imgs === 0 && inStep.tiles === 40 && inStep.swatches === 8, `${inStep.tiles} drawn tiles, ${inStep.swatches} drawn swatches, ${inStep.imgs} pictures, ${inStep.asked} asked`);
       else check(`${size}: in the Ornaments step every tile and swatch keeps its drawn shape under its picture`, inStep.tiles === 40 && inStep.swatches === 8, `${inStep.tiles} drawn tiles, ${inStep.swatches} drawn swatches, ${inStep.imgs} pictures, ${inStep.asked} files asked for`);
+      if (looks.length) {
+        const there = await asked();
+        check(`${size}: in the Ornaments step no picture of a look stands`, (await page.evaluate(() => document.querySelectorAll('#app img.pic[src*="/look-"]').length)) === 0, `${inStep.imgs} pictures in the page`);
+        await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => b.dataset.v === 'Themes').click());
+        await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'themes', null, { timeout: 20000 });
+        // Back on the Themes step the picture that stood is put back in the same task: read at once, no wait.
+        const back = await themes();
+        const shown = back.filter((t) => t.in && t.seen === '1').length;
+        check(`${size}: back on the Themes step every picture stands at once and no file is asked for a second time`, shown === looks.length && (await asked()) === there, `${shown} of ${looks.length} shown, ${await asked()} asked in all`);
+      }
       console.log(`told: ${size}, the Ornaments step's markup on the page: ${Buffer.byteLength(html)} bytes, sha256 ${createHash('sha256').update(html).digest('hex')}`);
       check(`${size}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 2).join(' | '));
     } catch (err) {
