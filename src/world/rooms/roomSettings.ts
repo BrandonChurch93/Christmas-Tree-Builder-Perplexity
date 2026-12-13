@@ -376,15 +376,18 @@ export const roomSettings = {
        * for the whole face: the sheet's light for the top, turned to the face, gives the middle 0.0204 and the
        * left end 0.0096 of the tree where the approved pair shows next to none, and that stays open. */
       besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 },
-      /** The share of the lamps' baked light that the chimney's stone and its mortar keep (the breast and the
-       * cheeks, the pieces that keep besidePlaces.stone of the tree's; no other place). One number at every
-       * setting of the lamps, with the tree lit or dark, through every lens; with the lamps out there is none of
-       * that light, so it does nothing. A NAMED DEPARTURE from the bake: the bake's lamps light the breast evenly
-       * where the approved lit room's breast is carried by the mantel's candles and falls away above them. Set
-       * at the corner lens at Evening by strips 40 pixels high over the left candle pair, from the flames up:
-       * the approved picture reads 0.056, 0.042, 0.064, 0.043, 0.037 in the sixth to the tenth (mean 0.048), ours
-       * at 1 stood at 0.099, 0.108, 0.107, 0.084, 0.083 (mean 0.096). To be measured again toward 1 when the
-       * lamps' layer is next baked with the lamps' shades in it. */
+      /** What the chimney's stone and its mortar keep of the lamps: the share of the lamps' whole light on them,
+       * the sheet's and the fill by rule alike (the breast and the cheeks, the pieces that keep
+       * besidePlaces.stone of the tree's; no other place). One rule for one light, one number at every setting
+       * of the lamps, with the tree lit or dark, through every lens; with the lamps out there is none of that
+       * light, so it does nothing. A NAMED DEPARTURE from the bake: the bake's lamps light the breast evenly
+       * where the approved lit room's breast is carried by the mantel's candles and falls away above them. The
+       * fill is the STOPGAP the shader names, the lamps' light come back off the ceiling and the walls made by
+       * rule: the day that light is baked, and when the lamps' layer is next baked with the lamps' shades in
+       * it, this share is measured again toward 1. Set at the corner lens at Evening by strips 40 pixels high
+       * over the left candle pair, from the flames up, the sixth to the tenth in the mean: the approved picture
+       * 0.048; ours with the share on the sheet alone 0.096 at 1, 0.070 at 0.5 and 0.047 at 0, of which the fill
+       * is 0.033, the candles' tail 0.009, and fire, tree and window 0.005. */
       stoneLamps: 0.5,
       /** The bounced light of the tree's and the window's layers, weighed apart from the light that comes straight
        * from the source: the pack takes straight plus this many times bounced, and the things lit by rule take

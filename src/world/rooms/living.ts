@@ -658,8 +658,9 @@ void main() {
     // why). The tree's gleam on it is drawn by rule and takes the tree's one share beside lamps, whatever the
     // place's number.
     if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }
-    // Of the lamps' baked light the same stone and its mortar keep one share at every setting (the settings say why).
-    if (piece >= 5 && piece <= 7) lampsTaken *= uStoneLamps;
+    // Of the lamps' whole light, the sheet's and the fill by rule alike, the same stone and its mortar keep one
+    // share at every setting (the settings say why).
+    if (piece >= 5 && piece <= 7) { lampsTaken *= uStoneLamps; fill *= uStoneLamps; }
     // The hearth stone's front and ends keep a share of their own of the tree's baked light beside lamps.
     if (slabFace) tT *= uSlabKeeps;
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
