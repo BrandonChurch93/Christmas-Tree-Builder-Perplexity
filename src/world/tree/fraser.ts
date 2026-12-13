@@ -458,6 +458,24 @@ export const fraserTerm = { value: 0 };
  * Nothing but a study sets another: it tells what the far shoot's rule gives against the needles it stands for.
  */
 export const fraserShoots = { value: 0 };
+/**
+ * The word the taker of a picture gives the fir for that one picture alone (the room as a mirror ball sees it, say).
+ * While it is given every twig of every Fraser fir is drawn as a far shoot, the least the twigs cost, and the
+ * frame's own sort is left standing: the lists the frame sorted are neither read nor written, so the frame after
+ * the picture draws what it would have drawn with no picture taken.
+ */
+export const fraserPicture = { far: false };
+
+/** Takes a picture with the word given, and takes the word back whatever happens in the taking. */
+export function takeWithFarFir<T>(take: () => T): T {
+  const before = fraserPicture.far;
+  fraserPicture.far = true;
+  try {
+    return take();
+  } finally {
+    fraserPicture.far = before;
+  }
+}
 
 function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
@@ -645,6 +663,8 @@ export interface FraserTwigs {
   mesh: THREE.Mesh;
   /** Triangles when every twig is at the far level: the least the twigs ever cost. */
   trianglesFar: number;
+  /** Triangles the twigs cost in a picture taken with the word of fraserPicture: every twig that has a length, as a far shoot. */
+  trianglesPicture: number;
   /** Triangles of one twig at each level (full, lighter, far card), averaged over the variants. */
   perTwig: [number, number, number];
   /** Triangles of one twig drawn as thin needles, averaged over the variants. */
@@ -658,6 +678,8 @@ export interface FraserTwigs {
   setAllFar(on: boolean): void;
   /** Draws every twig with its full needles whatever its size in the picture: the truth a far shoot is set beside. */
   setAllNear(on: boolean): void;
+  /** Every twig at one make of needles (lighter or thin) whatever its size, or null for the rule: for the study that reads the hand over between two makes. */
+  setAllMake(level: typeof LEVEL_MID | typeof LEVEL_THIN | null): void;
   dispose(): void;
 }
 
@@ -888,6 +910,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The lists are made again whenever the camera, the picture's height or the tree's own place has changed.
   let allFar = false;
   let allNear = false;
+  let allMake: typeof LEVEL_MID | typeof LEVEL_THIN | null = null;
   const levels = new Uint8Array(count);
   const far = new Float32Array(count);
   const byNear = new Uint32Array(count);
@@ -910,13 +933,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     shared.uCut.value = many ? 0.06 : 0.5;
     const everyFar = allFar || fraserShoots.value === 2;
     const everyNear = allNear || fraserShoots.value === 1;
-    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear}`;
+    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear},${allMake}`;
     if (now === key) return;
     key = now;
     sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail, view);
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
     if (everyFar) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_CARD;
     if (everyNear) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_FULL;
+    // Or for every twig at one make of needles, to set two makes side by side at the size where one hands over to the other.
+    if (allMake !== null) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = allMake;
     for (const b of batches) b.n = 0;
     // Nearest first, so that what is hidden behind nearer needles is thrown away before it is lit.
     let drawn = 0;
@@ -973,8 +998,55 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     key = '';
     sent = renderer;
   };
+  // The word of a picture (fraserPicture): every twig that has a length is drawn as a far shoot from lists of its
+  // own, made the first time the word is given, in the twigs' own order. The frame's lists and counts are not
+  // touched, and the cut, which every make shares, is set for the picture and put back as it stood.
+  const everyFarCount = new Uint32Array(models);
+  for (let i = 0; i < count; i += 1) if (twigs[i * TWIG_FLOATS + 6]! !== 0) everyFarCount[variantOf[i]!]! += 1;
+  let everyFarLists: THREE.DataTexture[] | null = null;
+  const cardBatch = (variant: number): Batch => batches[placeOf[LEVEL_CARD]! * models + variant]!;
+  const drawEveryFar = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void => {
+    if (!everyFarLists) {
+      everyFarLists = [];
+      for (let variant = 0; variant < models; variant += 1) {
+        const list = new Float32Array(ROW * rows);
+        let n = 0;
+        for (let i = 0; i < count; i += 1) {
+          if (variantOf[i] !== variant || twigs[i * TWIG_FLOATS + 6]! === 0) continue;
+          list[n] = i;
+          n += 1;
+        }
+        const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
+        tex.needsUpdate = true;
+        everyFarLists.push(tex);
+      }
+    }
+    const target = renderer.getRenderTarget();
+    const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
+    const cut = shared.uCut.value;
+    shared.uCut.value = many ? 0.06 : 0.5;
+    for (let variant = 0; variant < models; variant += 1) {
+      const n = everyFarCount[variant]!;
+      if (n === 0) continue;
+      const b = cardBatch(variant);
+      const list = b.material.uniforms.tList!;
+      list.value = everyFarLists[variant]!;
+      b.material.uniformsNeedUpdate = true;
+      b.geometry.instanceCount = n;
+      b.mesh.matrixWorld.copy(drawer.matrixWorld);
+      renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
+      list.value = b.tex;
+      b.material.uniformsNeedUpdate = true;
+      b.geometry.instanceCount = b.n;
+    }
+    shared.uCut.value = cut;
+  };
   drawer.onBeforeRender = (renderer, scene, camera) => {
     if (sent !== renderer) send(renderer as THREE.WebGLRenderer);
+    if (fraserPicture.far) {
+      drawEveryFar(renderer as THREE.WebGLRenderer, scene, camera);
+      return;
+    }
     sort(renderer as THREE.WebGLRenderer, camera);
     for (const b of batches) {
       if (b.n === 0) continue;
@@ -986,6 +1058,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   return {
     mesh: drawer,
     trianglesFar: Math.round(perTwig[2] * count),
+    trianglesPicture: everyFarCount.reduce((sum, n, variant) => sum + n * cardBatch(variant).triangles, 0),
     perTwig,
     perTwigThin,
     shade,
@@ -998,6 +1071,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     setAllNear(on) {
       allNear = on;
     },
+    setAllMake(level) {
+      allMake = level;
+    },
     setDetail(next) {
       detail = next;
     },
@@ -1007,6 +1083,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         b.material.dispose();
         b.tex.dispose();
       }
+      for (const t of everyFarLists ?? []) t.dispose();
       twigTex.dispose();
       shootTex.dispose();
       leanTex.dispose();
