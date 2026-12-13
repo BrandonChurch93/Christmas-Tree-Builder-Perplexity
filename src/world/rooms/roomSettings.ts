@@ -507,10 +507,12 @@ export const roomSettings = {
        * relief, shine: as for the stone; light is 1, all of the material's own light and dark. tone: how far one
        * board's own tone stands from the next's (0.3: from 0.85 to 1.15 of the floor's brown). seam: the seam
        * between two boards under the material, set beside the approved room's, where a seam is a fine line about
-       * half as light as the wood beside it (read at the corner lens: 0.46 to 0.6 of its surround at its darkest,
-       * where the rule's seam stood at 0.1 to 0.4). from: where it starts, as a share of the way from a board's
-       * middle to its edge (0.97: the last 2 mm each side, where the rule's took 3.25). dark: how much darker its
-       * middle is. dull: how much less it shines. The boards drawn by rule keep their own seam.
+       * three quarters as light as the wood beside it (read at the corner lens down thirteen columns of the near
+       * boards, every dip under 0.8 of its surround: the approved room's stand at 0.64 to 0.79, the middle one at
+       * 0.73; the rule's seam stood at 0.42 to 0.65, the middle one at 0.52). from: where it starts, as a share of
+       * the way from a board's middle to its edge (0.97: the last 2 mm each side, where the rule's took 3.25).
+       * dark: how much darker its middle is. dull: how much less it shines. The boards drawn by rule keep their
+       * own seam.
        * fine: grain drawn by rule where one pixel of the material covers more than one of the picture (the near
        * boards: a pixel of the full set is 1.66 mm), so the wood does not go soft there; it serves the app and the
        * film alike and needs no larger file. strength: how far a streak moves the wood's light (0.12: 6 parts in
@@ -518,7 +520,7 @@ export const roomSettings = {
        * finer ones the rule adds (400 and 12: 2.5 mm wide and 8 cm long, down to a quarter of that). */
       boardsMap: {
         files: 0 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
-        relief: 1, shine: 4, tone: 0.3, seam: { from: 0.97, dark: 0.45, dull: 0.5 },
+        relief: 1, shine: 4, tone: 0.3, seam: { from: 0.97, dark: 0.6, dull: 0.5 },
         fine: { strength: 0.12, across: 400, along: 12 },
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
