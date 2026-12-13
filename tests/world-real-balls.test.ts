@@ -10,7 +10,7 @@ import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import * as THREE from 'three';
 import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, hookOf, lacquerOf, ownFacesFor, pictureBytes, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
-import { drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
+import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
 import { ornamentSettings, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_HOOK, ornamentCentre } from '../src/world/ornaments/standin';
@@ -37,7 +37,7 @@ function firstDesign(feet: number) {
     const b = bulbAt(around.strand, i);
     bulbs.push({ mesh: 0, i, x: b.x, y: b.y, z: b.z, half: 0.006 });
   }
-  return { tree, balls, bulbs, asks: real };
+  return { tree, balls, bulbs, asks: real, all: asks };
 }
 
 describe('the real glass balls', () => {
@@ -263,12 +263,46 @@ describe('the real glass balls', () => {
       // How many of the 20 hooks are seated is the fir's own, by where its stems stand: 18 on the tall tree and 17 on
       // the short one on the fir of look 05aadad, 20 and 18 on the fir of look d43838c. On each it is as before the
       // raise, which the line above holds hook by hook; this line holds that most of them are seated at all.
-      expect(balls.length).toBe(30);
+      // The first view's real balls: 10 Mercury in Mirror and 10 Matte in Satin. Its 10 Ribbed in Mirror keep their
+      // stand-ins until the ribs are built (the lead's ruling of 10:30 AM MT, Dec 13).
+      expect(balls.length).toBe(20);
       expect(seated, `${feet} ft`).toBeGreaterThanOrEqual(17);
       console.log(`${feet} ft: ${seated} of ${balls.length} hooks seated; ${exact} of them on wires of 8 mm to the last place`);
     }
     // Each of the three sizes is among them.
     expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
+  });
+
+  it('draws real in the fir only what is built: a design that is not built keeps its stand-in, in a built finish too', () => {
+    const { tree, all, asks } = firstDesign(7.5);
+    const kinds = (list: readonly { design: string; finish: string }[]): Record<string, number> => {
+      const n: Record<string, number> = {};
+      for (const o of list) n[`${o.design} ${o.finish}`] = (n[`${o.design} ${o.finish}`] ?? 0) + 1;
+      return n;
+    };
+    // The first view (Classic): five kinds. Mercury in Mirror and Matte in Satin are the smooth ball and are real;
+    // Ribbed in Mirror (a shape that is not built), Quilted in Glitter and the Teardrop keep their stand-ins.
+    expect(kinds(all as never)).toEqual({ 'Mercury Mirror': 10, 'Matte Satin': 10, 'Ribbed Mirror': 10, 'Quilted Glitter': 9, 'Teardrop Mirror': 9 });
+    expect(kinds(asks as never)).toEqual({ 'Mercury Mirror': 10, 'Matte Satin': 10 });
+    setOrnamentLook(true);
+    try {
+      const part = buildOrnaments(tree, all as never, boxSpace('test', [-3, 0, -3], [3, 3, 3]));
+      try {
+        // The part holds the stand-ins and the real balls side by side: 28 and 20 of the 48. Of the stand-ins 19
+        // are glass (the 10 Ribbed and the 9 Quilted), 9 are the Teardrops, and each hangs on its pin.
+        const standIns = (of: { group: THREE.Group }): Record<string, number> => Object.fromEntries((of.group.children[0]!.children as THREE.InstancedMesh[]).map((m) => [m.userData.family as string, m.count]));
+        expect(part.count).toBe(48);
+        expect(standIns(part)).toEqual({ glass: 19, shaped: 9, pin: 28 });
+        // The same ornaments with every Ribbed ball asked as Mercury: ten more are real. The design alone parts them.
+        const smooth = buildOrnaments(tree, (all as { design: string }[]).map((o) => (o.design === 'Ribbed' ? { ...o, design: 'Mercury' } : o)) as never, boxSpace('test', [-3, 0, -3], [3, 3, 3]));
+        try {
+          expect(smooth.count).toBe(48);
+          expect(standIns(smooth)).toEqual({ glass: 9, shaped: 9, pin: 18 });
+        } finally { smooth.dispose(); }
+      } finally { part.dispose(); }
+    } finally {
+      setOrnamentLook(null);
+    }
   });
 
   it('says where an ornament is drawn: the real ball at its raised place with the switch on, every other at its stand-in\'s', () => {
@@ -290,6 +324,10 @@ describe('the real glass balls', () => {
         expect(isReal({ family: 'glass', finish: 'Satin' })).toBe(true);
         expect(drawnCentre(tree, { at: o.at, family: 'glass', size: o.size, finish: 'Satin' }), `hang point ${o.at}`).toEqual([...balls[i]!.centre]);
         expect(drawnCentre(tree, { at: o.at, family: 'shaped', size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual(ornamentCentre(tree, { at: o.at, family: 'shaped', size: o.size }));
+        // A design that is the smooth ball is drawn at the raised place; one that is not built keeps the stand-in's,
+        // in a finish that is built too.
+        for (const design of ['Mercury', 'Matte']) expect(drawnCentre(tree, { at: o.at, family: 'glass', design, size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual([...balls[i]!.centre]);
+        for (const design of ['Ribbed', 'Quilted', 'Starry Night', 'Snow Scene']) expect(drawnCentre(tree, { at: o.at, family: 'glass', design, size: o.size, finish: 'Mirror' }), `hang point ${o.at}`).toEqual(stood);
         if (balls[i]!.centre[1] > stood[1]) raised += 1;
       });
     } finally {

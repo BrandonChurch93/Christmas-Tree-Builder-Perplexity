@@ -12,8 +12,9 @@ import { ornamentSettings, realOrnamentsOn } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { buildStandInOrnaments, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
 
-/** What the scene tells about one ornament: the stand-in's own, and its finish by name. */
+/** What the scene tells about one ornament: the stand-in's own, its design by name (none: the family's plain ball) and its finish by name. */
 export interface OrnamentAsk extends OrnamentSpec {
+  design?: string | null;
   finish?: string;
 }
 
@@ -39,10 +40,14 @@ export interface BuiltOrnaments extends StandInOrnaments {
   firstDrawn: Promise<void> | null;
 }
 
-/** True for an ornament that is drawn real today. */
-export function isReal(o: Pick<OrnamentAsk, 'family' | 'finish'>): boolean {
-  const R = ornamentSettings.real;
-  return o.family === R.family && o.finish !== undefined && R.finishes.includes(o.finish);
+/**
+ * True for an ornament that is drawn real today: its family, design and finish stand in a row of what is built
+ * (ornamentSettings.built), the list the door reads too, so the fir draws real exactly what the door draws. An
+ * ornament with no design named is the family's plain ball.
+ */
+export function isReal(o: Pick<OrnamentAsk, 'family' | 'design' | 'finish'>): boolean {
+  const design = o.design ?? null;
+  return o.finish !== undefined && ornamentSettings.built.some((b) => b.family === o.family && b.design === design && b.finishes.includes(o.finish!));
 }
 
 // The twigs a tree is drawn with: the fir's own sprays while its switch is on. Kept for the tree that stands.
@@ -110,7 +115,7 @@ export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
  * Where an ornament's middle is drawn: the real ball's own place while the ornaments' switch is on and it is one
  * (placeBall), the stand-in's for every other. What aims at an ornament (the film's lens) reads this.
  */
-export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family' | 'size' | 'finish'>): [number, number, number] {
+export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family' | 'design' | 'size' | 'finish'>): [number, number, number] {
   if (!(realOrnamentsOn() && isReal(o))) return ornamentCentre(tree, o);
   // The place does not hang on the colour: any stands in for it here.
   const c = placeBall(tree, { ...o, colour: '#000000' }).centre;

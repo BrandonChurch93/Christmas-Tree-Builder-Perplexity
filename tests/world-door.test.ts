@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
+import { isReal } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { createBallStudy, createOneStudy } from '../src/world/ornaments/study';
 import { ORNAMENT_WIDTH } from '../src/world/ornaments/standin';
@@ -45,9 +46,15 @@ describe('the door for one ornament alone', () => {
 
   it('refuses every word it does not hold, naming the word and the reason, and never draws another ornament in its place', () => {
     const ok = '&finish=Mirror&colour=Red';
-    // Not built yet: each of the catalogue's forty designs, and each finish but the built ones.
+    // Not built yet: each of the catalogue's forty designs but the two that are the smooth ball, and each finish
+    // but the built ones.
     expect(designs.length).toBe(40);
-    for (const design of designs) expect(answer(`?design=${encodeURIComponent(design)}${ok}`), design).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    const smooth = ornamentSettings.built.map((b) => b.design).filter((d) => d !== null);
+    expect(smooth).toEqual(['Mercury', 'Matte']);
+    for (const design of designs) {
+      if (smooth.includes(design)) continue;
+      expect(answer(`?design=${encodeURIComponent(design)}${ok}`), design).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    }
     expect(cat.finishes.length).toBe(8);
     for (const finish of cat.finishes) {
       if (BUILT_FINISHES.includes(finish)) continue;
@@ -72,16 +79,51 @@ describe('the door for one ornament alone', () => {
     expect(answer('?finish=Mirror&colour=Red&size=Huge&ground=x')).toMatchObject({ word: 'size' });
   });
 
-  it('keeps a list of its own of what is built: rows of the catalogue, and today the plain glass ball in Mirror and in Satin', () => {
-    expect(ornamentSettings.built).toEqual([{ family: 'glass', design: null, finishes: BUILT_FINISHES }]);
-    // The fir draws what the door draws: the finishes of the real ball are the door's.
-    expect(ornamentSettings.real.finishes).toEqual(BUILT_FINISHES);
+  it('keeps one list of what is built, for the fir and the door: rows of the catalogue, today the smooth glass ball (plain, Mercury and Matte) in Mirror and in Satin', () => {
+    expect(ornamentSettings.built).toEqual([
+      { family: 'glass', design: null, finishes: BUILT_FINISHES },
+      { family: 'glass', design: 'Mercury', finishes: BUILT_FINISHES },
+      { family: 'glass', design: 'Matte', finishes: BUILT_FINISHES },
+    ]);
+    // One list (the lead's ruling of 10:30 AM MT, Dec 13): the settings hold no second list of what is real.
+    expect('real' in ornamentSettings).toBe(false);
     for (const row of ornamentSettings.built) {
       const family = cat.ornamentFamilies.find((f) => f.id === row.family);
       expect(family, row.family).toBeDefined();
       if (row.design !== null) expect(family!.designs).toContain(row.design);
       for (const finish of row.finishes) expect(cat.finishes).toContain(finish);
     }
+  });
+
+  it('draws a built design as it draws the plain ball, and the fir draws real exactly where the door answers built', () => {
+    // The designs Mercury and Matte are the smooth ball: the door draws them in the built finishes.
+    for (const design of ['Mercury', 'Matte']) for (const finish of BUILT_FINISHES) {
+      expect(answer(`?design=${design}&finish=${finish}&colour=Red`), `${design} ${finish}`).toMatchObject({ built: true, drew: { design, family: 'glass', finish, colour: 'Red' } });
+    }
+    // The design Mercury is not the finish Mercury, whose speckle is not built.
+    expect(answer('?design=Mercury&finish=Mercury&colour=Gold')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    // Every design and every finish of every family, and the plain ball of each: the fir's answer is the door's.
+    let real = 0;
+    let asked = 0;
+    for (const family of cat.ornamentFamilies) {
+      for (const design of [null, ...family.designs]) for (const finish of cat.finishes) {
+        asked += 1;
+        const fir = isReal({ family: family.id, design, finish });
+        // The door knows a plain ball of the glass family alone: no design named is its plain ball.
+        const door = design === null
+          ? family.id === ornamentSettings.door.plain && doorAnswer({ design: null, finish, colour: 'Red', size: null, ground: null }, cat).built
+          : doorAnswer({ design, finish, colour: 'Red', size: null, ground: null }, cat).built;
+        expect(fir, `${family.id} ${design ?? 'plain'} ${finish}`).toBe(door);
+        if (fir) real += 1;
+      }
+    }
+    expect(asked).toBe((40 + cat.ornamentFamilies.length) * cat.finishes.length);
+    // Three rows of two finishes, and nothing else in the catalogue.
+    expect(real).toBe(6);
+    // A design that is not built keeps its stand-in in the fir, in a finish that is built too.
+    for (const design of ['Ribbed', 'Quilted', 'Starry Night', 'Snow Scene']) for (const finish of BUILT_FINISHES) expect(isReal({ family: 'glass', design, finish }), `${design} ${finish}`).toBe(false);
+    // An ornament with no finish named is no real one.
+    expect(isReal({ family: 'glass', design: 'Mercury' })).toBe(false);
   });
 
   it('names a show look for each of the 40 designs, in the catalogue\'s words and order, each read from its family\'s approved picture', () => {

@@ -460,7 +460,7 @@ describe("S06's first ball", () => {
       let short = 0;
       let seen = 0;
       for (const o of design.ornaments) {
-        const ask = { at: o.at, family: familyOf(o.design, cat), size: o.size, finish: o.finish, colour: '#000000' };
+        const ask = { at: o.at, family: familyOf(o.design, cat), design: o.design, size: o.size, finish: o.finish, colour: '#000000' };
         if (!isReal(ask)) continue;
         seen += 1;
         const ball = placeBall(tree, ask);
@@ -488,8 +488,12 @@ describe("S06's first ball", () => {
       expect(wires.near?.length).toBe(2);
       expect(wires.near).toContain(subjects.ornamentAt);
       for (const size of ['Small', 'Medium', 'Large']) expect(wires[size]?.length ?? 0, size).toBeGreaterThan(0);
-      // Every glass ball of the theme in a built finish is drawn: 20 in Mirror and 10 in Satin.
-      expect(seen).toBe(30);
+      // Every glass ball of the theme that is built is drawn: 10 Mercury in Mirror and 10 Matte in Satin, and with
+      // them the ball of S10, which the film hangs as the smooth ball (BALL_SET: Mercury) in the place of one of the
+      // theme's Ribbed gold ones. The other 9 Ribbed in Mirror keep their stand-ins until the ribs are built.
+      expect(seen).toBe(21);
+      expect(design.ornaments.filter((o) => o.design === 'Ribbed').length).toBe(9);
+      expect(design.ornaments.filter((o) => o.design === 'Ribbed').some((o) => isReal({ family: familyOf(o.design, cat), design: o.design, finish: o.finish }))).toBe(false);
       // No more than one hook of the tree finds no stem within its reach; it keeps its stand-in's height.
       expect(unseated).toBeLessThanOrEqual(1);
       // And no more than one keeps a shorter wire under a stem that stands nearer than 8 mm.

@@ -26,15 +26,21 @@ export function realOrnamentsOn(): boolean {
 }
 
 export const ornamentSettings = {
-  /** Which ornaments are real today: the glass family in these finishes. Every other keeps its stand-in. */
-  real: { family: 'glass', finishes: ['Mirror', 'Satin'] as readonly string[] },
   /**
-   * What the door for one ornament alone draws today (./door.ts, kit/REQUESTS.md row 99): each row a design of a
-   * family with the finishes it stands in; design null is the family's plain ball. Every colour and size of the
-   * catalogue goes with a row. It is a list of its own: `real` says which ornaments of a tree are drawn real, by
-   * family and finish alone, and no design has a shape of its own yet.
+   * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a
+   * design of a family with the finishes it stands in; design null is the family's plain ball, the door's own
+   * word for a ball with no design named. An ornament of a tree is drawn real where its family, design and finish
+   * stand in a row (./build.ts, isReal), and the door for one ornament alone draws the same rows (./door.ts,
+   * kit/REQUESTS.md row 99); every other keeps its stand-in in the fir and is refused at the door. Every colour
+   * and size of the catalogue goes with a row. The designs Mercury and Matte are the smooth ball (the lead's word
+   * of 4:17 AM): their look is their finish. Ribbed and Quilted have a shape and Starry Night and Snow Scene a
+   * picture that is not built. The design Mercury is not the finish Mercury, whose speckle is not built.
    */
-  built: [{ family: 'glass', design: null, finishes: ['Mirror', 'Satin'] }] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
+  built: [
+    { family: 'glass', design: null, finishes: ['Mirror', 'Satin'] },
+    { family: 'glass', design: 'Mercury', finishes: ['Mirror', 'Satin'] },
+    { family: 'glass', design: 'Matte', finishes: ['Mirror', 'Satin'] },
+  ] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
   /**
    * The door's picture. plain: the family whose plain ball is drawn when no design is named. size: the size drawn
    * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight

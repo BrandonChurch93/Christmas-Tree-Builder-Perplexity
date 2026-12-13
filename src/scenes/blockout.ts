@@ -852,7 +852,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
           ? null
           : buildOrnaments(
               tree,
-              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat), finish: o.finish })),
+              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), design: o.design, size: o.size, colour: colourHex(o.colour, cat), finish: o.finish })),
               roomSpace(roomPlan(m.room.room)),
             ),
       );
