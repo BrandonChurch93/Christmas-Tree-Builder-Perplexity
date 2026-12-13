@@ -9,7 +9,7 @@ import { layTop, lookOn, lookSettings, type Rgb } from '../../core/lookSettings'
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
-import { makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
+import { mainBow, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
 import { BULB_POOL_GLSL, emptyPool, poolOf, type TreePool } from '../lights/pool';
 import { fireLamp, type RoomLight } from './roomLight';
@@ -38,7 +38,7 @@ uniform vec2 uTuftRoom; // the room about the leader's line a sleeve needs, and 
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
-#ifdef SHOOT_MAKE
+#if defined(SHOOT_MAKE) || defined(ONE_STEM)
 attribute float aFoot; // where the thing this corner belongs to stands on its shoot, along the model
 #endif
 #ifdef YOUNG_STEM
@@ -92,6 +92,14 @@ void main() {
   vec3 faced = normal;
   vec3 lined = aAxis;
   float roundTop = leader > 0.5 ? 0.0 : smoothstep(uRoundTop.x, uRoundTop.y, a.y);
+#ifdef ONE_STEM
+  // The look word onestem, a trial: the make bows a shoot up off its own line toward its tip, while the limb's
+  // wood under it and the turning of the needles below keep to the line, so on a shoot of the top two stems stood
+  // side by side and the needles' feet stood off their stem. Where the needles are turned the bow is taken off
+  // every corner by the place its thing has along the shoot, before the turning: stem, bud, wood and the needles'
+  // axis are one line. A far shoot's card lies on the line already and is left.
+  if (roundTop > 0.0 && aKind < 3.5) placed.z -= float(ONE_STEM) * aFoot * aFoot / uModelLength * roundTop;
+#endif
   if (roundTop > 0.0 && aKind < 1.5) {
     float turned = 6.2831853 * fract(aNeedle.w * 61.0 + hash(uint(id) + 517u)) * roundTop;
     mat2 about = mat2(cos(turned), sin(turned), -sin(turned), cos(turned));
@@ -691,7 +699,7 @@ function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   g.setAttribute('aAxis', new THREE.BufferAttribute(model.axis, 3));
   g.setAttribute('aNeedle', new THREE.BufferAttribute(model.needle, 4));
   g.setAttribute('aKind', new THREE.BufferAttribute(model.kind, 1));
-  if (ownMake()) g.setAttribute('aFoot', new THREE.BufferAttribute(model.foot, 1));
+  if (ownMake() || lookOn('onestem')) g.setAttribute('aFoot', new THREE.BufferAttribute(model.foot, 1));
   g.setIndex(new THREE.BufferAttribute(model.index, 1));
   g.instanceCount = 0;
   return g;
@@ -1286,7 +1294,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

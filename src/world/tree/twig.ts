@@ -79,9 +79,20 @@ interface Shoot {
   lift?: number;
 }
 
+/** How far a shoot rises off its own line by its tip, as a share of its length, where its make says nothing else. */
+export const SHOOT_BOW = 0.06;
+
+/**
+ * How far the one shoot of a twig rises off its own line by its tip, as a share of its length, as the twigs are
+ * made now: the look word `onestem` takes that much off again on the shoots of the top (./fraser.ts).
+ */
+export function mainBow(): number {
+  return lookOn('shoot') ? lookSettings.fraser.shootMake.lift : SHOOT_BOW;
+}
+
 /** A point of a shoot: it lifts a little toward its tip, the way a fir twig turns up. */
 function shootPoint(s: Shoot, t: number): V3 {
-  return add(add(s.from, s.along, s.length * t), s.up, s.length * (s.lift ?? 0.06) * t * t);
+  return add(add(s.from, s.along, s.length * t), s.up, s.length * (s.lift ?? SHOOT_BOW) * t * t);
 }
 
 function stem(m: Mesh, s: Shoot, sides: number, rings: number): void {
