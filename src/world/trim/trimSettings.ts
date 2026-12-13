@@ -76,6 +76,12 @@ export const trimSettings = {
    */
   contact: { close: 0.55, closeReach: 0.012, far: 0.32, farReach: 0.9 },
   /**
+   * The same shade on the room's floor, where a gift stands past the cloth's rim or on no cloth at all: a sheet
+   * that darkens what lies under it. `lift` is how far over the floor it lies, `wide` how many reaches of the soft
+   * shade it runs past a box's sides before it is gone, `share` how much of the shade the floor takes.
+   */
+  floor: { lift: 0.0005, wide: 2.5, share: 1 },
+  /**
    * The gifts (S1e): boxes in paper with a satin ribbon both ways and a bow, none like another. packGifts
    * (./standin.ts) says where each stands and how large it is; everything else of a gift comes from this seed and
    * the gift's own number, so adding a gift never changes the ones already there.

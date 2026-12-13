@@ -117,7 +117,7 @@ describe('what the real trimmings reach for', () => {
     real.dispose();
   });
 
-  it('hands the stand-in gifts with the word off, and the real ones with it on: two draws, three shapes', () => {
+  it('hands the stand-in gifts with the word off, and the real ones with it on: two draws and the shade on the floor, three shapes', () => {
     const packed = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 8, 20261210);
     const pair = ['#B58D62', '#B3121E'] as const;
     setTrimLook(false);
@@ -130,11 +130,13 @@ describe('what the real trimmings reach for', () => {
     expect(real.group.userData.standIn).toBeUndefined();
     expect(real.group.userData.real).toBe(true);
     expect(real.count).toBe(8);
-    expect(real.meshes).toBe(2);
-    expect(real.group.children.length).toBe(2);
-    expect(real.shapes).toEqual([8 * 446, 8 * 198, 8 * 158]);
+    // No real cloth lies under this tree here, so every gift lays its shade on the floor: one sheet, two triangles each.
+    expect(real.meshes).toBe(3);
+    expect(real.group.children.length).toBe(3);
+    expect(real.shapes).toEqual([8 * 446 + 16, 8 * 198 + 16, 8 * 158 + 16]);
     expect(real.triangles).toBe(real.shapes[0]);
-    for (const mesh of real.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {
+    expect(real.group.children[2]!.name).toBe('gift shade on the floor');
+    for (const mesh of real.group.children.slice(0, 2) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {
       real.setLevel(0.3);
       expect(mesh.material.uniforms.uLevel!.value).toBe(0.3);
       expect(mesh.geometry.drawRange.count).toBeGreaterThan(0);

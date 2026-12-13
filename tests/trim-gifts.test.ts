@@ -2,6 +2,7 @@
 // bytes twice, and no gift cutting into another.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { floorShadeAt, floorShadeMaterial, floorShadeReach, floorShadeShape } from '../src/world/trim/floorShade';
 import { boxShape } from '../src/world/trim/giftBox';
 import { PAPER_GLSL, paperMaterial, paperOf, paperSheet } from '../src/world/trim/giftPaper';
 import { trimLight } from '../src/world/trim/light';
@@ -375,5 +376,77 @@ describe('the bow of the gifts', () => {
       }
       expect(turned).toBe(faces);
     });
+  });
+});
+
+describe("the gifts' shade on the room's floor", () => {
+  const rim = trimSettings.skirt.reach;
+  const C = trimSettings.contact;
+
+  it('is the same sheet twice, to the byte', () => {
+    const a = floorShadeShape(gifts, rim);
+    const b = floorShadeShape(gifts, rim);
+    for (const key of ['positions', 'box', 'reach', 'index'] as const) expect(sum(a[key])).toBe(sum(b[key]));
+  });
+
+  it('has a patch of two triangles for each gift that reaches past the rim, and for every gift where no cloth lies', () => {
+    const past = gifts.map((g, i) => (Math.hypot(g.x, g.z) + Math.hypot(g.width / 2 + floorShadeReach(g), g.depth / 2 + floorShadeReach(g)) > rim ? i : -1)).filter((i) => i >= 0);
+    const sheet = floorShadeShape(gifts, rim);
+    expect(sheet.shaded).toEqual(past);
+    expect(sheet.triangles).toBe(2 * past.length);
+    expect(floorShadeShape(gifts, null).triangles).toBe(2 * gifts.length);
+    // A cloth wide enough for every patch needs no sheet at all.
+    expect(floorShadeShape(gifts, 10).triangles).toBe(0);
+    expect(floorShadeShape([], rim).triangles).toBe(0);
+  });
+
+  it('lies a hair over the floor and under the cloth, facing up, round its own gift', () => {
+    const sheet = floorShadeShape(gifts, null);
+    expect(trimSettings.floor.lift).toBeGreaterThan(0);
+    expect(trimSettings.floor.lift).toBeLessThan(trimSettings.skirt.thick);
+    const flats = flatsOf(gifts);
+    const at = (c: number): [number, number, number] => [sheet.positions[c * 3]!, sheet.positions[c * 3 + 1]!, sheet.positions[c * 3 + 2]!];
+    for (let t = 0; t < sheet.index.length; t += 3) {
+      const [a, b, c] = [at(sheet.index[t]!), at(sheet.index[t + 1]!), at(sheet.index[t + 2]!)];
+      expect((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), 'a triangle of the sheet faces down').toBeGreaterThan(0);
+    }
+    gifts.forEach((g, k) => {
+      for (let c = 0; c < 4; c += 1) {
+        const p = at(k * 4 + c);
+        expect(p[1]).toBe(Math.fround(trimSettings.floor.lift));
+        // Each corner is the patch's reach past its gift's corner, by the rule the cloth reads a footprint with.
+        expect(outsideFlat(flats[k]!, p[0], p[2])).toBeCloseTo(Math.SQRT2 * floorShadeReach(g), 5);
+        expect(Math.abs(sheet.box[(k * 4 + c) * 4]!)).toBeCloseTo(g.width / 2 + floorShadeReach(g), 6);
+        expect(Math.abs(sheet.box[(k * 4 + c) * 4 + 1]!)).toBeCloseTo(g.depth / 2 + floorShadeReach(g), 6);
+      }
+    });
+  });
+
+  it('is as deep at a box\'s side as the shade on the cloth, never brightens the floor, and is gone at the patch\'s edge', () => {
+    for (const g of gifts) {
+      const out = floorShadeReach(g);
+      expect(floorShadeAt(g.width / 2, 0, g)).toBeCloseTo((1 - C.close) * (1 - C.far) * trimSettings.floor.share + 1 - trimSettings.floor.share, 6);
+      expect(floorShadeAt(g.width / 2 + out, 0, g)).toBe(1);
+      expect(floorShadeAt(0, g.depth / 2 + out, g)).toBe(1);
+      let last = 0;
+      for (let i = 0; i <= 200; i += 1) {
+        const left = floorShadeAt(g.width / 2 + (out * i) / 200, 0, g);
+        expect(left).toBeLessThanOrEqual(1);
+        expect(left, 'the shade grows again further from the box').toBeGreaterThanOrEqual(last - 1e-9);
+        last = left;
+      }
+      // Half way out it is still the cloth's own rule, so cloth and floor meet without a step.
+      const half = 0.25 * out;
+      expect(floorShadeAt(g.width / 2 + half, 0, g)).toBeCloseTo((1 - C.close * Math.exp(-half / C.closeReach)) * (1 - C.far * Math.exp(-half / (C.farReach * g.height))), 6);
+    }
+  });
+
+  it('darkens what is drawn under it and writes no depth', () => {
+    const m = floorShadeMaterial();
+    expect(m.depthWrite).toBe(false);
+    expect(m.transparent).toBe(true);
+    expect(m.fragmentShader).toContain('uContact');
+    expect(m.uniforms.uContact!.value.toArray()).toEqual([C.close, C.closeReach, C.far, C.farReach]);
+    m.dispose();
   });
 });

@@ -2,8 +2,10 @@
 // another, each at one of three shapes picked by how wide a gift is in the picture, lit by the room's lamps and the
 // tree's bulbs (./light.ts). They stand where the packing rule put them (packGifts in ./standin.ts); when a real
 // skirt lies under the same tree they stand on its cloth and tell it their footprints, so it lies flat under them
-// and takes their shade. They stand behind the gifts' builder (buildGifts in ./build.ts).
+// and takes their shade; where a gift stands past the cloth, or on no cloth, a sheet lays its shade on the room's
+// floor (./floorShade.ts). They stand behind the gifts' builder (buildGifts in ./build.ts).
 import * as THREE from 'three';
+import { floorShadeGeometry, floorShadeMaterial, floorShadeShape } from './floorShade';
 import { boxShape } from './giftBox';
 import { bowShape } from './giftBow';
 import { paperMaterial, paperSheet } from './giftPaper';
@@ -141,12 +143,23 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     group.add(mesh);
   }
 
-  const shapes = LEVELS.map((level) => (boxes.ranges[level]![1] + bands.ranges[level]![1]) / 3) as [number, number, number];
+  // The shade on the room's floor: past the cloth's rim when a real cloth lies there, all round a gift when none does.
+  const floor = floorShadeShape(gifts, skirt ? trimSettings.skirt.reach : null);
+  const shadeGeometry = floor.triangles > 0 ? floorShadeGeometry(floor) : null;
+  const shadeMaterial = shadeGeometry ? floorShadeMaterial() : null;
+  if (shadeGeometry && shadeMaterial) {
+    const sheet = new THREE.Mesh(shadeGeometry, shadeMaterial);
+    sheet.name = 'gift shade on the floor';
+    sheet.userData = { part: 'gifts', real: true };
+    group.add(sheet);
+  }
+
+  const shapes = LEVELS.map((level) => (boxes.ranges[level]![1] + bands.ranges[level]![1]) / 3 + floor.triangles) as [number, number, number];
   skirt?.setGifts(gifts);
   return {
     group,
     count: gifts.length,
-    meshes: 2,
+    meshes: shadeGeometry ? 3 : 2,
     shapes,
     get triangles() {
       return shapes[drawn]!;
@@ -164,6 +177,8 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
       bands.geometry.dispose();
       wrap.dispose();
       satin.dispose();
+      shadeGeometry?.dispose();
+      shadeMaterial?.dispose();
       light.dispose();
     },
   };
