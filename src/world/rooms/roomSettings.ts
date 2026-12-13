@@ -651,7 +651,19 @@ export const roomSettings = {
        * and on the cheek a joint's row stood at 0.70 of the brick's. The approved room's joints are dark lines.
        * At 0.45 with no lit edge the joint's row stands at 0.41 of the brick's and no pale line is drawn. */
       brickJoint: { tone: 0.45, wide: 0.6, relief: 0 },
-      darkPaint: [0.022, 0.023, 0.027] as Rgb,
+      /** The dark paint: its colour, and its shine (the share of a light it gives back as a gleam, and how tight
+       * the gleam is). The two were set together, once, for all the dark paint in the room. The shine stood at
+       * 0.08, written in the rule, on a colour of 0.022, 0.023, 0.027: the window's bars, a pace from the tree,
+       * gave the tree back as a broad brown gleam and read 0.094 lit and 0.081 with the lamps out (hero lens,
+       * 2752 wide, the left stile) where the approved room's bars are near black (0.020, 0.021, and 0.012 with
+       * the tree dark). The shine alone at 0.014 cured the bars (0.010, 0.009, 0.002) and showed what it had
+       * stood in for: the cupboard's lower door (corner lens) fell from 0.0045 lit, 0.0032 tree dark and 0.0011
+       * lamps out to 0.0021, 0.0018 and 0.0004, the approved 0.0056, 0.0067 and 0.0034. So the paint was too
+       * dark and its gleam too strong. With the colour 2.5 times lighter: bars 0.021, 0.016 and 0.006; door
+       * 0.0062, 0.0054 and 0.0010. Still short: the bars with the tree dark (half), the door with the lamps out
+       * (0.29), both the rest light's, not the paint's. */
+      darkPaint: [0.055, 0.0575, 0.0675] as Rgb,
+      paintShine: [0.014, 30] as readonly [number, number],
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.09, 0.04, 0.021] as Rgb,
       rug: [0.28, 0.15, 0.15] as Rgb,

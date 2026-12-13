@@ -1109,6 +1109,23 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(bake).toContain('ON["fire"] * area_before / area_now');
   });
 
+  it('gives the dark paint a faint gleam and a colour that is dark, not black', () => {
+    // The rule held the paint's shine as a written 0.08, and the window's bars a pace from the tree gave the tree
+    // back as a brown gleam (0.094 lit at the hero lens where the approved room's read 0.020). The shine is a
+    // setting now, a few parts in a hundred, and the colour carries what the gleam had stood in for.
+    const surfaces = roomSettings.living.surfaces;
+    expect(surfaces.paintShine).toEqual([0.014, 30]);
+    expect(surfaces.paintShine[0]).toBeGreaterThan(0);
+    expect(surfaces.paintShine[0]).toBeLessThanOrEqual(0.03);
+    expect(surfaces.darkPaint).toEqual([0.055, 0.0575, 0.0675]);
+    for (const c of surfaces.darkPaint) expect(c).toBeLessThan(0.08);
+    expect(livingText).toContain('gloss = uPaintShine.x; power = uPaintShine.y;');
+    expect(livingText).not.toContain('gloss = 0.08; power = 30.0;');
+    const room = buildLivingRoom(roomPlan('living'));
+    expect(uniformsOf(room).uPaintShine!.value.toArray()).toEqual([0.014, 30]);
+    room.dispose();
+  });
+
   it('gives the chimney stone one share of the lamps, inside the span set for it, and none of the tree beside them', () => {
     // Measured at the corner lens on nine boxes over the mantel (strips 4 to 6, over each candle pair and between
     // them) in the two states with the lamps on: the squares are least at 0.83. The span is 0.5 to 1; outside it

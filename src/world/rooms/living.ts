@@ -103,6 +103,8 @@ uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
+// The painted wood's shine: how much of a light it gives back as a gleam, and how tight the gleam is.
+uniform vec2 uPaintShine;
 uniform vec3 uDrapeAlong, uDrapeFree;
 uniform vec2 uCloth, uClothNear, uClothRest, uDrapeGlass;
 uniform vec4 uDrapeFold;
@@ -456,7 +458,7 @@ void main() {
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
   } else if (uKind == 4) {
-    albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = 0.08; power = 30.0;
+    albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = uPaintShine.x; power = uPaintShine.y;
   } else if (uKind == 5) {
     float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
     albedo *= 0.6 + 0.9 * g; height = g; bump = 0.004; gloss = 0.05;
@@ -1617,6 +1619,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uTreeOnThings: { value: set.layers.tree.onThings },
     uTreeBounce: { value: set.layers.tree.bounce * set.baked.bounce.tree },
     uChairShine: { value: set.armchair.shine },
+    uPaintShine: { value: new THREE.Vector2(set.surfaces.paintShine[0], set.surfaces.paintShine[1]) },
     ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
