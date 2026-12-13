@@ -366,6 +366,26 @@ export const trimSettings = {
      */
     glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.2, kept: 0.08, tint: 1, even: 0.01, ridges: 0.22, from: [-0.75, 0.45, 0.48] as Rgb, over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
   },
+  /**
+   * The crystal beads (G1's second cell, S1-G): round beads of clear cut glass on a pale thread, a big one and a
+   * small one by turns, one on every piece the stand-in lays (./standin.ts, 0.017 m apart), so a pair lies on two
+   * pieces and no bead touches the next. big and small: a bead across, in metres. G1's big beads are of one size by
+   * the eye, so the sizes are even; the seed only rolls each bead about its thread, so no two show the same facets.
+   * apart: a new length of garland begins where a piece lies more than this many pieces' steps from the one before.
+   * cut: how each of the three shapes is cut, [facets round, rings of corners between the two holes], the big bead's
+   * and the small one's; every facet is a flat triangle. thread: its half width, and its sides at each shape (none
+   * at the lightest). shapeFrom as the gifts': the least width in pixels of a big bead for the first shape and for
+   * the second.
+   */
+  beads: {
+    seed: 20261213,
+    big: 0.024,
+    small: 0.008,
+    apart: 1.75,
+    cut: { big: [[10, 4], [8, 3], [6, 2]], small: [[6, 2], [5, 1], [4, 1]] } as Readonly<Record<'big' | 'small', readonly (readonly [number, number])[]>>,
+    thread: { half: 0.0006, sides: [3, 3, 0] as readonly [number, number, number] },
+    shapeFrom: [14, 5] as readonly [number, number],
+  },
 } as const;
 
 export type TrimSettings = typeof trimSettings;
