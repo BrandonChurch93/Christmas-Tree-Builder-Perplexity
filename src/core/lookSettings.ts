@@ -80,7 +80,7 @@ export const lookSettings = {
        * How a bulb hangs off its wire, by the seed: out toward the tips (or in, below 0) and up (or down, below 0),
        * each between its two numbers, and never nearer the tips than `inside`.
        */
-      hang: { out: [-0.006, 0.028], up: [-0.022, 0.008], inside: 0.004 },
+      hang: { out: [0.006, 0.03], up: [-0.014, 0.014], inside: 0.004 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
