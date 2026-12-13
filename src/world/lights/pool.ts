@@ -27,7 +27,7 @@
 //   vec3 glow = bulbGlowAt(place, -1);   // the sum of both, whatever way a surface faces
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
-import { lookOn, lookSettings } from '../../core/lookSettings';
+import { farRule, lookOn, lookSettings } from '../../core/lookSettings';
 import type { GrownTree } from '../tree/grow';
 import type { Strand } from './strand';
 
@@ -190,7 +190,7 @@ function farTexture(data: Uint16Array, nx: number, ny: number, nz: number): THRE
 
 /** What the far light holds of one bulb `dd` metres squared away, for a bulb of strength 1 and soft radius 1. */
 export function farOfOne(dd: number): number {
-  const F = lookSettings.lights.far;
+  const F = farRule();
   const left = Math.max(1 - dd / (F.reach * F.reach), 0);
   return (left * left * exact.exp(-Math.sqrt(dd) / F.fade)) / (dd + F.core * F.core);
 }
@@ -201,7 +201,7 @@ export function farOfOne(dd: number): number {
  * No cell holds a place nearer its bulb than half its own width. For a bulb of strength 1 and soft radius 1.
  */
 export function wholeOfOne(dd: number): number {
-  const F = lookSettings.lights.far;
+  const F = farRule();
   const P = lookSettings.lights.pool;
   const least = Math.max(dd, F.cell * F.cell * 0.25);
   const left = Math.max(1 - least / (P.reach * P.reach), 0);
@@ -213,7 +213,7 @@ export function wholeOfOne(dd: number): number {
 const FAR_STEPS = 2048;
 const farTables = new Map<string, Float32Array>();
 function farSteps(whole: boolean): Float32Array {
-  const F = lookSettings.lights.far;
+  const F = farRule();
   const P = lookSettings.lights.pool;
   const key = `${F.reach} ${F.fade} ${F.core} ${whole ? `${F.cell} ${P.reach} ${P.soft}` : ''}`;
   let values = farTables.get(key);
@@ -235,7 +235,7 @@ function farSteps(whole: boolean): Float32Array {
  * `light` three numbers a bulb. Half floats.
  */
 export function farLight(places: Float32Array, light: Float32Array, count: number, gain: number, whole = false): { data: Uint16Array; sums: Float32Array; min: [number, number, number]; n: [number, number, number] } {
-  const F = lookSettings.lights.far;
+  const F = farRule();
   if (count === 0) return { data: new Uint16Array(4), sums: new Float32Array(4), min: [0, 0, 0], n: [1, 1, 1] };
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
@@ -368,7 +368,7 @@ const lumaOf = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 
 
 function makePool(): TreePool {
   const P = lookSettings.lights.pool;
-  const FAR = lookSettings.lights.far;
+  const FAR = farRule();
   const uniforms: PoolUniforms = {
     tBulbCells: { value: cellsTexture(new Float32Array(4), 1, 1, 1) },
     tBulbs: { value: bulbsTexture(new Float32Array(8), 1) },

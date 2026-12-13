@@ -1,7 +1,7 @@
 // The limbs and the trunk of a real tree: the grown limbs as tapered tubes with bark, lit by the room's light.
 // The tubes are the ones the stand-in draws (./standin.ts, limbGeometry); what is real here is the bark and the light.
 import * as THREE from 'three';
-import { lookOn, lookSettings } from '../../core/lookSettings';
+import { farRule, lookOn, lookSettings } from '../../core/lookSettings';
 import { NO_TOPPER, shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
 import type { GrownTree } from './grow';
 import { BULB_POOL_GLSL, poolOf } from '../lights/pool';
@@ -157,7 +157,7 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uTopperFoot: { value: new THREE.Vector2(NO_TOPPER, tree.limbs[6]! * tree.limbs[6]!) },
       // The strand's bulbs, when one is on this tree.
       ...poolOf(tree).uniforms,
-      uPoolWood: { value: new THREE.Vector2(lookSettings.lights.pool.wood, lookSettings.lights.far.wood) },
+      uPoolWood: { value: new THREE.Vector2(lookSettings.lights.pool.wood, farRule().wood) },
     },
   });
   const fire = fireLamp(light, material.uniforms.uLightColour!.value as THREE.Vector3[]);

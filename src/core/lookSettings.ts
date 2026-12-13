@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -40,6 +40,15 @@ export function lookFromAddress(search: string): void {
   const names = asked.split(',').map((n) => n.trim());
   for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
   for (const part of LOOK_TRIALS) if (names.includes(part)) switchedOn.add(part);
+}
+
+/**
+ * The rule of the bulbs' far light: the lights' own, or with the look word `carry` the same with the numbers of
+ * lookSettings.lights.carry in place of its own.
+ */
+export interface FarRule { cell: number; reach: number; core: number; fade: number; needle: number; through: number; wood: number; edge: number; hue: number }
+export function farRule(): FarRule {
+  return lookOn('carry') ? { ...lookSettings.lights.far, ...lookSettings.lights.carry } : lookSettings.lights.far;
 }
 
 /** The share of the leader over the top whorl that the strand's winding goes on for: the lay's, or the lower one of the word `lowseat`. */
@@ -345,6 +354,18 @@ export const lookSettings = {
      * stays darker. At the level where a place reads no bulb of its own nothing changes.
      */
     pools: { fade: 0.04, far: 0.5, strength: 3 },
+    /**
+     * The carry (the look word `carry`, a trial that is off): the lit tree's tone at the hero. Between its bulbs
+     * the lit fir is darker than S1-lights: next to a bulb its needles are as bright (103 of 255 against 107), 6 to
+     * 9 cm from the nearest they read 44 against 65, and the lowest third of the crown is 0.62 of S1-lights' where
+     * the upper two are 0.71 and 0.72. With the word the far light is made by these numbers in place of its own:
+     * the needles on the way thin it to 1 in e every `fade` metres, it is gone at `reach` metres, and a needle
+     * takes `needle` of it and passes `through` of its through light. What the far light holds of a bulb is still
+     * taken off that bulb's own near light, so no bulb is counted twice; its neighbours' longer carry does add at
+     * it. The picture is the one the limbs' wood, the wire and the sockets read too: they take their own shares
+     * of the longer carry. The near views take the same light: there the dark between two bulbs goes.
+     */
+    carry: { fade: 0.6, reach: 0.6, needle: 0.5, through: 0.3 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */

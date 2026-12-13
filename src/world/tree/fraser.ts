@@ -5,7 +5,7 @@
 // so the same frame always draws the same twigs at the same levels.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { layTop, lookOn, lookSettings, type Rgb } from '../../core/lookSettings';
+import { farRule, layTop, lookOn, lookSettings, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
@@ -1267,7 +1267,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The strand's bulbs, when one is on this tree (src/world/lights/pool.ts).
     ...pool.uniforms,
     uToTree: { value: new THREE.Matrix4() },
-    uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, lookSettings.lights.far.needle, lookSettings.lights.far.through) },
+    uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, farRule().needle, farRule().through) },
   };
 
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number }
