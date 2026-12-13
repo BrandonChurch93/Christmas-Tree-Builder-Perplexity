@@ -43,6 +43,12 @@ import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['room-lamps'] as const;
+/**
+ * The most drawn moments of the live app the scene's `ready` waits for the real balls: four times the six faces
+ * of their first picture of the room. A frame is one drawn moment and a change of the design or the view one more,
+ * so the bound is told in moments and set wide. A page whose balls are not drawn by then opens without them.
+ */
+export const BALLS_WAIT_FRAMES = 24;
 
 const NO_WALLS: readonly string[] = [];
 export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'stand', 'gifts', 'dip', 'flash', 'title', 'print'] as const;
@@ -583,6 +589,32 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     wait.catch(() => undefined);
     roomWait = wait;
   };
+  // Row 111 (the lead's word of Dec 13, 7:00 AM MT): the wait for the real balls to be drawn, or null. The live app
+  // takes the first picture of the room a face a frame and draws no ball before it is whole, six frames on, so a
+  // preloader that waited for the room's light alone lifted on a tree without them. `ready` hands this wait after
+  // the room's, to a page that shows loads and to no other: a tool's page hands in no `loads`, nothing draws there
+  // but the tool's own call, and that call asks `ready` before it draws, so it would wait for its own frame. The
+  // wait is over in the frame the balls are first drawn, when they are let go for others, and at the latest after
+  // BALLS_WAIT_FRAMES drawn moments, so a ball that cannot be drawn keeps no visitor out.
+  let ballsWait: Promise<void> | null = null;
+  let endBallsWait: (() => void) | null = null;
+  let ballsWaited = 0;
+  const waitForBalls = (drawn: Promise<void> | null): void => {
+    endBallsWait?.();
+    if (!drawn) return;
+    let over!: () => void;
+    const wait = new Promise<void>((done) => { over = done; });
+    const end = (): void => {
+      if (endBallsWait !== end) return;
+      endBallsWait = null;
+      ballsWait = null;
+      over();
+    };
+    ballsWait = wait;
+    endBallsWait = end;
+    ballsWaited = 0;
+    void drawn.then(end);
+  };
   // The list of ornaments drawn last, and the tree it was drawn on: the same list on the same tree is not looked at again.
   let hung: readonly Ornament[] | null = null;
   let hungOn = '';
@@ -652,6 +684,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     // What hangs on the tree is drawn a little brighter than the twigs, so it reads against them.
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
     snow.part?.setLevel(dressed);
+    // The wait for the real balls ends by itself: a drawn moment of the live app counts, a frame drawn whole does not.
+    if (endBallsWait && !whole) {
+      ballsWaited += 1;
+      if (ballsWaited > BALLS_WAIT_FRAMES) endBallsWait();
+    }
     ornaments.part?.setLevel(dressed);
     ornaments.part?.setTime(time);
     ornaments.part?.setWhole(whole);
@@ -784,6 +821,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       );
       hung = list;
       hungOn = treeKey;
+      waitForBalls(ornaments.part?.firstDrawn ?? null);
     }
     // A part that is one piece is one design's or nobody's: the tree stands without it until its turn comes.
     const g = m.garland;
@@ -1052,7 +1090,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       return detailTold;
     },
     ready() {
-      return roomWait;
+      return roomWait ?? (loads ? ballsWait : null);
     },
     get loads() {
       return loads;
@@ -1167,6 +1205,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       // Nothing is told once the scene is gone.
       loads = null;
       loading = null;
+      endBallsWait?.();
       treeMesh?.dispose();
       for (const s of strands.values()) s.bulbs.dispose();
       strands.clear();
