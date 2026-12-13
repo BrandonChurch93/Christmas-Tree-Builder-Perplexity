@@ -326,6 +326,28 @@ describe('the film on the scene', () => {
     expect(there.ballOut).toEqual([straight[0], 0, straight[1]]);
   });
 
+  it('focuses S06 on the hook and the branch as the ball seats, then on the near face of the glass as the swing settles', () => {
+    const s06 = shot('S06');
+    const subjects = filmSubjects(driver(s06.startFrame / fps).design, config);
+    // The first ornament is a ball of the catalogue's sizes: its near face stands its radius before its middle.
+    expect([25, 33.5, 45]).toContain(Math.round(subjects.ornamentRadius * 2000) / 2);
+    const [seat, rest] = [s06.cues[1]!.frame, s06.cues[2]!.frame];
+    let before = Infinity;
+    for (let f = s06.startFrame; f < s06.endFrame; f += 1) {
+      const c = driver(f / fps).camera;
+      const away = Math.hypot(c.position[0] - subjects.ornament[0], c.position[1] - subjects.ornament[1], c.position[2] - subjects.ornament[2]);
+      const nearer = away - c.focus;
+      // To the seat: on the hook and the branch, which stand over the ball's middle. From the frame the swing
+      // settles: on the glass's near face. Between the two the focus only comes nearer.
+      if (f <= seat) expect(nearer, `frame ${f}`).toBeCloseTo(0, 12);
+      if (f >= rest) expect(nearer, `frame ${f}`).toBeCloseTo(subjects.ornamentRadius, 12);
+      expect(nearer, `frame ${f}`).toBeGreaterThanOrEqual(-1e-12);
+      expect(nearer, `frame ${f}`).toBeLessThanOrEqual(subjects.ornamentRadius + 1e-12);
+      if (f > s06.startFrame) expect(c.focus, `frame ${f}`).toBeLessThanOrEqual(before + 1e-12);
+      before = c.focus;
+    }
+  });
+
   it('focuses S10 on the room where the ball shows it: half a radius behind its glass, by way of the glass as the ball outgrows the frame', () => {
     const s10 = shot('S10');
     const subjects = filmSubjects(driver(s10.startFrame / fps).design, config);

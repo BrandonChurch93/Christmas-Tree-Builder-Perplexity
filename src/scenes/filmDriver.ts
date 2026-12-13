@@ -13,7 +13,7 @@ import { type Timeline, shotAtFrame } from '../film/timeline';
 import { STANDIN_BULB_WIDTH } from '../world/lights/standin';
 import { BULB_FLOATS } from '../world/lights/strand';
 import { ROOM_SIZE, type RoomPlan, inPlan, inWorld, roomPlan, roomTurn } from '../world/rooms/plan';
-import { ornamentCentre, ornamentWidth } from '../world/ornaments/standin';
+import { ornamentCentre, ornamentShape, ornamentWidth } from '../world/ornaments/standin';
 import { topperBox } from '../world/trim/standin';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { heroFrame } from './blockout';
@@ -232,6 +232,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     bulb,
     ornament,
     ornamentAt: first ? first.at : null,
+    ornamentRadius: first ? (ornamentWidth(first.size) * ornamentShape(familyOf(first.design, config.catalogue)).size[2]) / 2 : 0,
     ball,
     ballOut: ballLensWay(ball, fire),
     ballRadius: gold ? ornamentWidth(gold.size) / 2 : 0,

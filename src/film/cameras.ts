@@ -47,6 +47,8 @@ export interface FilmSubjects {
   ornament: V3;
   /** Which hang point of the tree that is, so the film hangs it first and S07 puts its tag on it; null when the design hangs no ornament. */
   ornamentAt: number | null;
+  /** How far that ornament's near face stands before its middle, toward a lens level with it, in metres: a ball's radius; 0 where S06 looks at a twig. */
+  ornamentRadius: number;
   /** The ball S10 pushes in on. */
   ball: V3;
   /** The level way the lens of S10 stands off that ball, of length 1: straight out from the trunk, or turned toward the room's fire. */
@@ -254,8 +256,12 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       const a = lerp(-10, 10, e) * RAD;
       const { out, right } = outOf(s.ornament);
       const eye = along(along(s.ornament, out, away * exact.cos(a)), right, away * exact.sin(a));
+      // The focus is on the hook and the branch as the ball seats (they stand over the ball's middle, as far from
+      // the lens as it), then goes to the near face of the glass, a radius nearer, as the swing settles.
+      const seat = cueAt(shot, 1, fps);
+      const near = smooth((local - seat) / Math.max(1e-6, cueAt(shot, 2, fps) - seat));
       // The ball sits just right of centre: the lens looks a little to the left of it.
-      return make(eye, along(s.ornament, right, -frameWidth(away) * 0.06), away);
+      return make(eye, along(s.ornament, right, -frameWidth(away) * 0.06), away - s.ornamentRadius * near);
     }
     case 'S07': {
       // Orbit at chest height through about 40 degrees, from the interface framing.

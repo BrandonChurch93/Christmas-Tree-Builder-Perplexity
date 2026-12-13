@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "86a3984a37d212f2d21be3c6a6cffaae0a146f65bc4e3e3d6c08d0d4c24c6465",
+   "standInHash": "3a6068e3fb3d7c9760b2ee91293d34c7d8118501a0c6bdf0ee2c755c10a2eff0",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
