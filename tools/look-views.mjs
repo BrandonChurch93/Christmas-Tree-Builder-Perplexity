@@ -29,6 +29,9 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
 };
 
 /** The tree study's own exposure, read from the look settings so a label names the number in use. */
+// What a quality level asks of a tree, in thousandths: its triangles over the best level's (src/scenes/levels.ts, levelAsk).
+const LEVELS = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).levels;
+const LEVEL_DETAIL = Object.fromEntries(['high', 'medium', 'low'].map((l) => [l, Math.round(Math.min(1, LEVELS[l].maxTriangles / LEVELS.high.maxTriangles) * 1000)]));
 const STUDY_GAIN = /studyTreeGain:\s*([0-9.]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? 'unknown';
 /** The tree study's lamps, read from the look settings so a label names them as they stand. */
 const STUDY_LAMPS = (() => {
@@ -137,11 +140,53 @@ export const VIEWS = [
   // tell whether near-lit and near-mid show real needles in every place the far pictures are held against.
   { id: 'near-lit-real', key: 'T1c', size: [1600, 893], study: 'tree.near', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'near-mid-real', key: 'T1c', size: [1600, 893], study: 'tree.near', asked: true, camera: cam([-0.95, 0.8, 1.25], [-0.45, 0.72, 0.45], 26), note: `the lens of near-mid, every shoot with its real needles, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  // The lens of near-lit again, with a small picture of the scene taken before every frame by the word that draws
+  // every twig as a far shoot for that picture alone (tree.picture): the frame must come out as near-lit does,
+  // byte for byte, and its count of triangles tells that the pictures were taken. Drawn only when asked for by name.
+  { id: 'near-lit-picture', key: 'T1c', size: [1600, 893], study: 'tree.picture', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit, a far picture taken before each frame, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same pair on the 7.5 ft tree.
   { id: 'tree-tall-near', key: 'T1', size: [896, 1200], study: 'tree.tall.near', asked: true, note: `7.5 ft, every shoot with its real needles, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
   { id: 'tree-tall-far', key: 'T1', size: [896, 1200], study: 'tree.tall.far', asked: true, note: `7.5 ft, every shoot a far shoot, gain ${STUDY_GAIN}, lamps 1.25x far, 1.56x ${STUDY_LAMPS}` },
   { id: 'close', key: 'M1', size: [1600, 893], study: 'tree', find: 'ball', note: 'the camera of m1 on the bare tree in the study' },
   // The lamp's side of the 6 ft crown from near, in the tree study's lamps: the lens stands 30 degrees toward the key.
+  // The strand of lights on the fir (?look=fraser,lights; run with --look fraser,lights). The tall tree study, framed
+  // as T1 frames its tree, with its lamps at the night share of the look settings and the gain as it stands: beside
+  // the tree of S1-lights cut out at full size, which is about as tall in pixels. With the wire, without it, and
+  // the strand by itself on black, where a row or a spiral would be read if there were one.
+  { id: 'strand', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.night', asked: true, note: `the 7.5 ft fir with 400 micro bulbs, warm white, steady, the wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'strand-800', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.800.night', asked: true, note: `the 7.5 ft fir with 800 micro bulbs, warm white, steady, the wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'strand-nowire', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.night.nowire', asked: true, note: `the same with no wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'strand-alone', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.alone', asked: true, note: 'the same strand by itself on black: bulbs, sockets and wire, no tree and no lamps' },
+  // The fair view: the 7.5 ft fir framed as the tree of S1-lights is in its cut (760 by 1060 from 1280, 170), the
+  // leader's tip and the lowest boughs about where the approved's stand, so the two are read at one scale. One for
+  // every amount a visitor can pick, each with its twin on black and its twin with no wire drawn:
+  // npm run look:views -- --look fraser,lights --only fair-400,fair-400-alone,fair-400-nowire
+  ...Array.from({ length: 16 }, (_, i) => (i + 1) * 50).flatMap((amount) => [['', '.night', 'the wire drawn'], ['-alone', '.alone', 'the strand by itself on black, no tree and no lamps'], ['-nowire', '.night.nowire', 'no wire drawn']].map(([name, words, what]) => (
+    { id: `fair-${amount}${name}`, key: 'S1-lights', size: [760, 1060], study: `tree.tall.lights.${amount}${words}`, asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir at the scale of the approved's cut with ${amount} micro bulbs, warm white, steady, ${what}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  ))),
+  // The same on the 6 ft fir, the lens as much nearer as the tree is shorter.
+  ...[['', '.night', 'the wire drawn'], ['-alone', '.alone', 'the strand by itself on black, no tree and no lamps'], ['-nofar', '.night.nofar', 'the wire drawn, the far light of all the bulbs left out']].map(([name, words, what]) => (
+    { id: `fair6-400${name}`, key: 'S1-lights', size: [760, 1060], study: `tree.lights.400${words}`, asked: true, camera: cam([0, 1.092, 3.224], [0, 0.98, 0], 30), note: `the 6 ft fir at the scale of the approved's cut with 400 micro bulbs, warm white, steady, ${what}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  )),
+  { id: 'fair-750-nofar', key: 'S1-lights', size: [760, 1060], study: 'tree.tall.lights.750.night.nofar', asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir with 750 micro bulbs, the far light of all the bulbs left out; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  // The strand at the two lighter quality levels: the study tells its tree the level's ask (the word detail and the
+  // ask in thousandths), and the tree's needles, the bulbs' light and the wire follow it.
+  ...['medium', 'low'].map((level) => (
+    { id: `fair-400-${level}`, key: 'S1-lights', size: [760, 1060], study: `tree.tall.lights.400.night.detail${LEVEL_DETAIL[level]}`, asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir with 400 micro bulbs as the ${level} level draws it (detail ${LEVEL_DETAIL[level] / 1000}); gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  )),
+  // The near view with a far picture taken before each frame (takeWithFarFir), as a mirror ball takes one: its
+  // bytes must be those of strand-near, and its draws tell that the strand was drawn in the picture too.
+  { id: 'strand-near-picture', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine.picture', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `strand-near with a far picture taken before each frame; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'strand-day', key: 'T1', size: [896, 1200], study: 'tree.tall.lights.400', asked: true, note: `the 7.5 ft fir with 400 micro bulbs under the study's own lamps; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'strand-near', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine', asked: true, camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lens of near-lit on the 6 ft fir with 400 micro bulbs, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  // One bulb of the strand from near. The study's word `bulb` stands its own lens before one bulb, picked by rule, so
+  // that glass and socket together are as tall in the picture as M2 shows its micro bulb (about 115 points in a
+  // picture 1536 high); `close` stands it as near as L1 shows its bulb. Fine shapes and plain, at night and by day.
+  { id: 'bulb-near', key: 'M2', size: [1600, 893], study: 'tree.lights.400.night.fine.bulb', asked: true, note: `one micro bulb of 400 on the 6 ft fir at the size M2 shows its bulb, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'bulb-near-plain', key: 'M2', size: [1600, 893], study: 'tree.lights.400.night.bulb', asked: true, note: `the same bulb in the shapes made for the whole tree; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'bulb-near-day', key: 'M2', size: [1600, 893], study: 'tree.lights.400.fine.bulb', asked: true, note: `the same bulb under the study's own lamps, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  { id: 'bulb-alone', key: 'M2', size: [1600, 893], study: 'tree.lights.400.alone.fine.bulb', asked: true, note: 'the same bulb with the strand by itself on black: glass, socket, leads and wire, no tree' },
+  { id: 'bulb-close', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine.bulb.close', asked: true, note: `the same bulb as near as L1 shows its bulb, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same lens and lamps on a picture so small that every shoot is a far shoot: near against far on one part of the crown.
   { id: 'far-lit', key: 'T1c', size: [448, 250], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown as far shoots, the lens of near-lit, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
@@ -228,7 +273,8 @@ export const SHOOT_HAND_VIEWS = ['above', 'tip'].flatMap((lamp) => [['level', 0,
 
 /**
  * The bare tree in the room through the hero lens, at both heights, turned on its stand by nothing, by a tenth of a
- * degree and by one degree (asked for with --only motion): look:crown -- --motion reads how far the crown's places
+ * degree and by one degree (asked for with --only motion; a name given beside it draws only that one, as in
+ * --only motion,turn-75-1): look:crown -- --motion reads how far the crown's places
  * change from one to the next, which is what shimmers when the tree turns.
  */
 export const MOTION_VIEWS = [[6, '6'], [7.5, '75']].flatMap(([heightFt, name]) => [[0, '0'], [0.1, 'tenth'], [1, '1']].map(([turn, by]) => (
@@ -311,7 +357,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
-  const wanted = only?.includes('motion') ? MOTION_VIEWS : only?.includes('shoot-hand') ? SHOOT_HAND_VIEWS : only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
+  const wanted = only?.includes('motion') ? MOTION_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('shoot-hand') ? SHOOT_HAND_VIEWS : only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
     const first = await firstBallCamera(arg('look', 'fraser'));
     const found = first.found;

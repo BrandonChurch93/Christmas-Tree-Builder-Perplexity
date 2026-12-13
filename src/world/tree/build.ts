@@ -6,6 +6,7 @@ import { lookSettings } from '../../core/lookSettings';
 import { buildFraserTwigs, type NeedleLight } from './fraser';
 import type { GrownTree } from './grow';
 import { barkFor } from './limbs';
+import { poolOf } from '../lights/pool';
 import { buildStandInTree, type StandInTree } from './standin';
 
 /** The tree a scene holds: the stand-in's shape, and the detail a quality level asks of it. */
@@ -32,6 +33,9 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
   if (limbs) {
     limbs.material = bark.material;
     limbs.name = 'tree limbs';
+    // The bark reads the strand's bulbs as they are this frame.
+    const pool = poolOf(tree);
+    limbs.onBeforeRender = () => pool.sync();
   }
   return {
     group: standIn.group,

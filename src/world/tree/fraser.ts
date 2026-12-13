@@ -11,6 +11,7 @@ import { reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
 import { makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
+import { BULB_POOL_GLSL, emptyPool, poolOf, type TreePool } from '../lights/pool';
 
 /** Twigs in a row of the twig texture and of a list texture. */
 const ROW = 64;
@@ -158,6 +159,9 @@ uniform float uLeaderKeeps;
 uniform float uLeaderOver; // how far over the leader the lens must stand to see its needles' upper sides
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
 uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky; 6 no light: the two faces of the needles in two flat colours
+uniform mat4 uToTree; // from the room to the tree's own frame, where the strand's bulbs have their places
+uniform vec4 uPoolNeedle; // of a bulb's light: the share a needle takes whatever way it faces and the share of its through light it passes; of the far light: the share it takes and the share of its through light it passes
+${BULB_POOL_GLSL}
 void main() {
   vec3 N = normalize(vNormal);
   vec3 T = normalize(vAxis);
@@ -274,6 +278,8 @@ void main() {
   float across = abs(vNeedle.x);
   float along = vNeedle.y;
   vec3 albedo;
+  // A needle's own green with no silver band in it: what light from no one way shows of a brush.
+  vec3 green = vec3(-1.0);
   float gloss = 0.0;
   float stripe = 0.0;
   float through = 0.0;
@@ -308,6 +314,7 @@ void main() {
     float sweepUp = smoothstep(0.0, uSweep, abs(lensOver));
     float isTop = card ? (cardUpright ? (lensOver > 0.0 ? mix(cardTop, 1.0, sweepUp) : cardTop * (1.0 - sweepUp)) : cardTop * smoothstep(-uSweep, uSweep, lensOver)) : smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);
+    green = mix(uUnder, top, isTop);
     albedoUpper = card ? top : albedo;
     albedoLower = card ? under : albedo;
     upperShare = isTop;
@@ -328,6 +335,7 @@ void main() {
     // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
     if (card) {
       albedo = mix(albedo * cardTone, uCardStem, cardLine * uCard.w);
+      green = mix(green * cardTone, uCardStem, cardLine * uCard.w);
       // The stem is no side of a needle: it takes the lamp as the side of the shoot the lens sees does.
       albedoUpper *= cardBody;
       albedoLower *= cardBody;
@@ -441,7 +449,27 @@ void main() {
     c += silver * (underSeen * turned * turned * smoothstep(uSilverTo.x, uSilverTo.y, dot(T, L))) * part.w;
     light += E * c;
   }
-  gl_FragColor = vec4(light * shade * uLevel, alpha);
+  // The strand's bulbs light what is near them: the face seen takes a bulb before it by its facing, and a bulb
+  // behind it shows through the needle. The crown's shade is not in it: a bulb lies among the needles it lights.
+  vec3 pool = vec3(0.0);
+  if (uTerm < 0.5 && (uBulbPool.w > 0.5 || uBulbFar.x > 0.0)) {
+    vec3 inTree = (uToTree * vec4(vWorld, 1.0)).xyz;
+    if (uBulbPool.w > 0.5) {
+      vec4 bulbTo[4];
+      vec3 bulbLight[4];
+      int bulbs = bulbsAt(inTree, bulbTo, bulbLight);
+      vec3 Nt = normalize(mat3(uToTree) * N);
+      for (int i = 0; i < bulbs; i += 1) {
+        float facing = dot(Nt, bulbTo[i].xyz);
+        pool += bulbLight[i] * (albedo * (uPoolNeedle.x + (1.0 - uPoolNeedle.x) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0)));
+      }
+    }
+    // And the light of all the bulbs together, from no one way: read at every quality level. Half of it comes
+    // from behind a needle and shows through it; the silver bands, which only a needle turned squarely to a lamp
+    // shows pale, are not in it.
+    pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
+  }
+  gl_FragColor = vec4(light * shade * uLevel + pool, alpha);
   // A study may ask for the two faces of the needles in two flat colours, to count through the lens which face
   // shows: the upper face red, the banded under face blue, wood and buds green. No lamp and no shade is in it.
   if (uTerm > 5.5) gl_FragColor = vec4(needle ? mix(vec3(0.0, 0.0, 0.6), vec3(0.6, 0.0, 0.0), upperShare) : vec3(0.0, 0.6, 0.0), alpha);
@@ -458,6 +486,24 @@ export const fraserTerm = { value: 0 };
  * Nothing but a study sets another: it tells what the far shoot's rule gives against the needles it stands for.
  */
 export const fraserShoots = { value: 0 };
+/**
+ * The word the taker of a picture gives the fir for that one picture alone (the room as a mirror ball sees it, say).
+ * While it is given every twig of every Fraser fir is drawn as a far shoot, the least the twigs cost, and the
+ * frame's own sort is left standing: the lists the frame sorted are neither read nor written, so the frame after
+ * the picture draws what it would have drawn with no picture taken.
+ */
+export const fraserPicture = { far: false };
+
+/** Takes a picture with the word given, and takes the word back whatever happens in the taking. */
+export function takeWithFarFir<T>(take: () => T): T {
+  const before = fraserPicture.far;
+  fraserPicture.far = true;
+  try {
+    return take();
+  } finally {
+    fraserPicture.far = before;
+  }
+}
 
 function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
@@ -645,6 +691,8 @@ export interface FraserTwigs {
   mesh: THREE.Mesh;
   /** Triangles when every twig is at the far level: the least the twigs ever cost. */
   trianglesFar: number;
+  /** Triangles the twigs cost in a picture taken with the word of fraserPicture: every twig that has a length, as a far shoot. */
+  trianglesPicture: number;
   /** Triangles of one twig at each level (full, lighter, far card), averaged over the variants. */
   perTwig: [number, number, number];
   /** Triangles of one twig drawn as thin needles, averaged over the variants. */
@@ -691,12 +739,22 @@ export function shadeTextures(shade?: CrownShade): ShadeTextures {
 /** The light a needle is drawn in: a sky above and below, and four lights with their places. */
 export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSettings.roomLight];
 
+/** The crown's shade of each tree whose real needles were built last, for what else lies in that crown. */
+const SHADES = new WeakMap<GrownTree, ShadeTextures>();
+
+/** The shade of a tree's crown as its real needles drew it, or nothing when they were never built: the strand's wire reads it. */
+export function shadeOf(tree: GrownTree): ShadeTextures | undefined {
+  return SHADES.get(tree);
+}
+
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const twigs = drawnTwigs(tree, forked);
   const T = lookSettings.fraser.limbForks.thinTop;
   const thin: readonly [number, number, number, number, number] = forked ? [T.from * tree.height, T.to * tree.height, T.share, T.leader, T.leaderKeeps] : [1e9, 2e9, 1, 1, 1];
-  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin);
+  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree));
+  SHADES.set(tree, built.shade);
+  return built;
 }
 
 /**
@@ -734,7 +792,7 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
  * each other. `tips` says which twigs carry buds; left out, every twig does.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1]): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool()): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -849,6 +907,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uSkyDown: { value: v3(room.skyDown) },
     uLightAt: { value: room.lights.map((l) => new THREE.Vector3(l.at[0], l.at[1], l.at[2])) },
     uLightColour: { value: room.lights.map((l) => v3(l.colour)) },
+    // The strand's bulbs, when one is on this tree (src/world/lights/pool.ts).
+    ...pool.uniforms,
+    uToTree: { value: new THREE.Matrix4() },
+    uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, lookSettings.lights.far.needle, lookSettings.lights.far.through) },
   };
 
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number }
@@ -978,8 +1040,58 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     key = '';
     sent = renderer;
   };
+  // The word of a picture (fraserPicture): every twig that has a length is drawn as a far shoot from lists of its
+  // own, made the first time the word is given, in the twigs' own order. The frame's lists and counts are not
+  // touched, and the cut, which every make shares, is set for the picture and put back as it stood.
+  const everyFarCount = new Uint32Array(models);
+  for (let i = 0; i < count; i += 1) if (twigs[i * TWIG_FLOATS + 6]! !== 0) everyFarCount[variantOf[i]!]! += 1;
+  let everyFarLists: THREE.DataTexture[] | null = null;
+  const cardBatch = (variant: number): Batch => batches[placeOf[LEVEL_CARD]! * models + variant]!;
+  const drawEveryFar = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void => {
+    if (!everyFarLists) {
+      everyFarLists = [];
+      for (let variant = 0; variant < models; variant += 1) {
+        const list = new Float32Array(ROW * rows);
+        let n = 0;
+        for (let i = 0; i < count; i += 1) {
+          if (variantOf[i] !== variant || twigs[i * TWIG_FLOATS + 6]! === 0) continue;
+          list[n] = i;
+          n += 1;
+        }
+        const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
+        tex.needsUpdate = true;
+        everyFarLists.push(tex);
+      }
+    }
+    const target = renderer.getRenderTarget();
+    const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
+    const cut = shared.uCut.value;
+    shared.uCut.value = many ? 0.06 : 0.5;
+    for (let variant = 0; variant < models; variant += 1) {
+      const n = everyFarCount[variant]!;
+      if (n === 0) continue;
+      const b = cardBatch(variant);
+      const list = b.material.uniforms.tList!;
+      list.value = everyFarLists[variant]!;
+      b.material.uniformsNeedUpdate = true;
+      b.geometry.instanceCount = n;
+      b.mesh.matrixWorld.copy(drawer.matrixWorld);
+      renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
+      list.value = b.tex;
+      b.material.uniformsNeedUpdate = true;
+      b.geometry.instanceCount = b.n;
+    }
+    shared.uCut.value = cut;
+  };
   drawer.onBeforeRender = (renderer, scene, camera) => {
     if (sent !== renderer) send(renderer as THREE.WebGLRenderer);
+    // The bulbs as they are this frame, and where the tree stands.
+    pool.sync();
+    shared.uToTree.value.copy(drawer.matrixWorld).invert();
+    if (fraserPicture.far) {
+      drawEveryFar(renderer as THREE.WebGLRenderer, scene, camera);
+      return;
+    }
     sort(renderer as THREE.WebGLRenderer, camera);
     for (const b of batches) {
       if (b.n === 0) continue;
@@ -991,6 +1103,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   return {
     mesh: drawer,
     trianglesFar: Math.round(perTwig[2] * count),
+    trianglesPicture: everyFarCount.reduce((sum, n, variant) => sum + n * cardBatch(variant).triangles, 0),
     perTwig,
     perTwigThin,
     shade,
@@ -1008,6 +1121,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     },
     setDetail(next) {
       detail = next;
+      pool.setDetail(next);
     },
     dispose() {
       for (const b of batches) {
@@ -1015,6 +1129,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         b.material.dispose();
         b.tex.dispose();
       }
+      for (const t of everyFarLists ?? []) t.dispose();
       twigTex.dispose();
       shootTex.dispose();
       leanTex.dispose();

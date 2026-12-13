@@ -41,25 +41,29 @@ export const ornamentSettings = {
     midFrom: 36,
     reach: 0.05,
     shapes: [
-      { round: 60, rings: 30, cap: 72, loop: [20, 5], hook: [44, 4, 2] },
-      { round: 28, rings: 14, cap: 24, loop: [8, 3], hook: [12, 3, 1] },
+      { round: 60, rings: 30, cap: 72, loop: [20, 5], hook: [44, 8, 2] },
+      { round: 28, rings: 14, cap: 28, loop: [8, 3], hook: [12, 3, 1] },
       { round: 12, rings: 6, cap: 8, loop: [4, 3], hook: [5, 3, 1] },
     ] as const,
   },
   /**
    * The cap, read off M1, M2 and O1g: a pressed brass cup over the ball's neck. width: how wide it is for each
    * size of ball. In the approved pictures a cap is 0.41 of a Small ball's width (M1) and 0.30 of a Large one's
-   * (M2, O1g); here it is 0.33 and 0.25, since the cap, the loop and the hook must stand in the 20 mm the
-   * stand-in keeps between the ball's top and its hang point (ORNAMENT_HOOK in ./standin.ts).
-   * style: which of the two caps a size wears: the plain cup of M1, rolled at its top and its foot, or the crown
-   * of M2 and O1g, whose skirt flares and is crimped into tips.
-   * The rest are shares of its radius: how tall the cup stands over the ball's top, the rolled rim's thickness,
-   * how far under the ball's top its foot reaches; for the crown, how far its skirt flares, the crimps round it
-   * (how many, how deep, and how high the notch between two tips is cut); and the neck of glass inside it.
+   * (M2, O1g). The Small one is M1's: 0.41 of 50 mm. The Medium and the Large stand at 0.29 and 0.25 of theirs.
+   * style: which of the two caps a size wears: the plain cup of M1 or the crown of M2 and O1g, whose skirt
+   * flares and is crimped into tips.
+   * The rest are shares of its radius. For the crown: how tall it stands over the ball's top, the rolled rim's
+   * thickness, how far under the ball's top its foot reaches, how far its skirt flares, the crimps round it (how
+   * many, how deep, and how high the notch between two tips is cut); and the neck of glass inside either cap.
+   * cup: the plain cup's own. M1's is squat: 0.38 of its own width from its foot to its top, which is 0.76 of
+   * its radius: `tall` over the ball's top and `under` below it, where a ball of 50 mm lies under a cap of
+   * 20.5 mm (25 less the root of 25 squared less 10.25 squared is 2.2 mm, 0.215 of 10.25). turn: the round its
+   * flat top turns over into the straight side with. foot: how far its foot's edge turns in.
    */
   cap: {
-    width: { Small: 0.0165, Medium: 0.0195, Large: 0.0225 } as Readonly<Record<string, number>>,
+    width: { Small: 0.0205, Medium: 0.0195, Large: 0.0225 } as Readonly<Record<string, number>>,
     style: { Small: 'plain', Medium: 'crown', Large: 'crown' } as Readonly<Record<string, 'plain' | 'crown'>>,
+    cup: { tall: 0.545, under: 0.215, turn: 0.15, foot: 0.035 },
     tall: 0.72,
     rim: 0.07,
     under: 0.2,
@@ -90,30 +94,86 @@ export const ornamentSettings = {
    * pale in a red ball as in M1) and weighed by `gain`.
    * glass: the share of light the bare glass face gives back head on; it rises to all of it at a low angle, which
    * is the white of the rim. wave: how far the blown glass's slow waves turn a mirrored line (radians, about) and
-   * how many of them lie round the ball. pits: specks where the silver is gone, to a ball: how many cells round,
-   * the share of cells that hold one, its size as a share of a cell, and what it keeps of the mirror. dust: the same
-   * for dust lying on the upper side, and how much of the room's soft light a speck gives back.
+   * how many of them lie round the ball.
+   * Old glass, read off M2 and M1. pits: brown specks where the silver is gone, to a ball: how many cells round,
+   * the share of cells that hold one, its size as a share of a cell, and what it keeps of each colour of the
+   * mirror. mottle: the silvering is not even: slow clouds, so many round the ball, take this share of the mirror
+   * away (deep) and give this share of the room's soft light in its place (haze). dust: pale specks lying on the
+   * shoulder and on the cap's top, as M1 has them: single, each anywhere in its own cell and of its own size.
+   * cells: how many cells lie along one ball radius of the upper side laid flat; size: a speck's half width at
+   * its largest, as a share of a cell (the smallest is three tenths of it, and most are small); the share of
+   * cells that hold one rises from none at the height `from` to `share` at `to` (heights in radii over the
+   * ball's middle; the rise is squared, so the dust is thick under the cap and thin a third of the way down);
+   * a speck gives back this much of the room's soft light. hairs: a few short hairs among them: one cell of
+   * theirs is `every` cells of the specks; the share of those that hold one; a hair's half length from and to,
+   * and its half width, as shares of its own cell; how much of a speck's light it gives.
+   * Both shares stand at 0 today and no dust is drawn: the one mend of the second step showed no speck at the
+   * close lens, so the dust waits for the third step (0.6 and 0.35 were the shares of that mend). The mottling
+   * is in, not seen in any pair: nothing is claimed for it until a picture shows where it lies.
+   * rim: toward its edge the ball is seen through more lacquer: inside `wide` (the cosine of
+   * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
    */
   mirror: {
-    lacquer: { power: 0.85, gain: 0.95 },
+    lacquer: { power: 0.6, gain: 0.95 },
     glass: 0.04,
     wave: { turn: 0.012, count: 5 },
-    pits: { cells: 46, share: 0.05, size: 0.16, keeps: 0.35 },
-    dust: { cells: 120, share: 0.1, size: 0.14, gives: 0.5 },
+    pits: { cells: 52, share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
+    mottle: { cells: 7, deep: 0.1, haze: 0.05 },
+    dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
+    rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
   },
-  /** The brass of the cap and the wire: its colour as a mirror, how rough each is (0 a mirror, 1 chalk), and the
-   * fine marks of the press round the cap: how many to its height and how far they turn a mirrored line. */
-  brass: { colour: [0.86, 0.7, 0.42] as Rgb, capRough: 0.6, wireRough: 0.3, marks: 90, marksTurn: 0.02 },
+  /**
+   * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
+   * no tree in it, so each ball is told the bulbs nearest to it and mirrors each as a round point where its
+   * mirrored line passes the bulb. most: how many bulbs a ball is told. reach: the farthest bulb a ball mirrors,
+   * metres from its middle; from `fade` of that on a bulb grows dim. gain: a bulb's light in the mirror as a share
+   * of the light it is drawn with. least: the least width of a point in pixels: a smaller one is drawn that wide and
+   * as much dimmer, so a far ball keeps its points without glittering.
+   */
+  lights: { most: 8, reach: 0.5, fade: 0.6, gain: 1, least: 1.2 },
+  /**
+   * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. colour: what it
+   * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,
+   * 1 chalk). soft: the share of the sheet's light that is the room's soft light and not a mirrored line. patina:
+   * how much darker the sheet's dark patches are, and how many of them lie round the cap. marks: the fine marks of
+   * the press round the cap: how many to its height, and how far they turn a mirrored line.
+   * cup: what the side of the plain cup wears beside, as M1's does: fine scratches in sheaves and one scuffed
+   * patch. sheaves: how many sheaves lie round the cup; lines: the most hairlines to each side of a sheaf's middle
+   * one; gap: how far apart they lie, thick: a line's width, reach: a line's half length from and to (all three in
+   * cap radii). bright: a bright line's light as a share of the brass in the room's soft light; dark: what a dark
+   * line keeps. scuff: the patch's half size round the cup and up it, in cap radii. hairs: the patch is a knot of
+   * dark hairlines: up, how many run up the cup across the patch; across, how many cross them at a slant; lean,
+   * how far the upright ones lean at most (radians, both ways together); haze, how much the patch dims the brass
+   * under them.
+   */
+  brass: {
+    colour: [0.8, 0.62, 0.36] as Rgb, capRough: 0.7, wireRough: 0.45, soft: 0.44, softKeeps: 0.6, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02,
+    cup: {
+      sheaves: 12, lines: 3, gap: 0.03, thick: 0.007, reach: [0.05, 0.17] as readonly [number, number], bright: 1.7, dark: 0.45,
+      scuff: [0.32, 0.24] as readonly [number, number], hairs: { up: 15, across: 4, lean: 0.3, haze: 0.14 },
+    },
+  },
+  /**
+   * The steel of the hook's wire (M1 shows it grey beside the brass loop): its colour as a mirror and how rough it
+   * is. soft: the share of its light that is the room's soft light and not a mirrored thing (a drawn wire is satin:
+   * without it the sides turned to the dark fir go black and the wire reads thinner than it is); softKeeps: how
+   * much of that soft light it gives. edge: a wire (this one and the loop's) is never taken as turned farther from
+   * the eye than this (the cosine), so its edge does not mirror a whole bulb in one pixel.
+   */
+  steel: { colour: [0.62, 0.63, 0.65] as Rgb, rough: 0.5, soft: 0.5, softKeeps: 1, edge: 0.4 },
   /**
    * The picture of the room the mirror shows. One picture is taken from the tree's middle with the tree and all
    * that hangs on it left out, and every ball reads it along its mirrored line as that line meets the room's walls.
    * The ball that is largest in the picture takes a picture of its own from its own middle, with the tree in it,
    * once it is `ownFrom` pixels wide. size: a face's width in pixels, the shared one and the own one. at: how high
    * up the tree the shared one is taken, as a share of the tree's height. near: the nearest thing an own picture
-   * shows, metres from the ball's middle. every: seconds of the scene's clock a picture is kept before it is made
-   * anew; 0 makes it anew for every frame.
+   * shows, metres from the ball's middle.
+   * A film frame and a still take the pictures they need anew, all six faces, at their own time. The live app
+   * takes one face a frame and shows a picture once it is whole; every: seconds of the scene's clock the live app
+   * keeps a picture before it begins the next. ownAt: the quality levels at which the live app takes a ball's own
+   * picture at all.
    */
-  picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25 },
+  picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25, ownAt: ['high', 'medium'] as readonly string[] },
   /**
    * The tree in the shared picture's place, where a mirrored line runs into the crown: the crown is a cone a little
    * inside the tree's outline (share), a metre of it hides this much (thick), and it shows as this colour times
