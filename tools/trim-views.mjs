@@ -15,6 +15,12 @@
 // off the difference. --tag goes into the file names. --gifts N sets how many gifts stand there (the theme's own
 // count without it). --out-lights draws the room with its lamps out. --level sets the quality level first.
 // --design sets fields of the design by name (paper=Red, topperSize=Large, topperGlow=true).
+// A still is drawn with the page at the level asked (high where none is) and the room and the trimmings at high, as
+// the scene draws every still; the head line of each view says so.
+// --live reads no still: it opens the live page at --level (medium where none is said), waits for its loader to go,
+// and counts the draws of whole frames of the page's own first view as the page draws them by itself (kit/REQUESTS.md
+// row 111): a frame that takes no face of a mirror picture, the heaviest frame, the main picture's own run, and each
+// face apart, beside the level's limit of draw calls. No picture is saved. With --bare it reads the stand-ins.
 // The numbers of each view (draw calls, triangles) are printed and written to views.json beside the pictures.
 // Under each view stand its draws by the picture they went into: the main picture alone, each face of the mirror
 // picture, and the passes after, counted at the page's own calls and set out by the size of the picture drawn into.
@@ -70,11 +76,10 @@ const dir = arg('out', join(root, 'out', 'work', 'trim', 'views'));
 mkdirSync(dir, { recursive: true });
 const wanted = VIEWS.filter((v) => !only || only.includes(v.id));
 const record = [];
-const cap = await openCapture({ query: `format=preview&scene=blockout&look=${LOOK}` });
-try {
-  // Every draw the page asks for is counted by the picture it goes into: a run is the draws into one picture
-  // before the page turns to another.
-  await cap.page.evaluate(() => {
+// Every draw the page asks for is counted by the picture it goes into: a run is the draws into one picture
+// before the page turns to another. A mark is laid where each of the page's frames begins.
+const countDraws = (page) =>
+  page.evaluate(() => {
     const P = WebGL2RenderingContext.prototype;
     const ids = new WeakMap();
     let next = 1;
@@ -96,12 +101,113 @@ try {
       const draw = P[name];
       P[name] = function (...a) {
         const last = log.runs[log.runs.length - 1];
-        if (last && last.on === log.on && last.size === log.size) last.draws += 1;
+        if (last && !log.fresh && last.on === log.on && last.size === log.size) last.draws += 1;
         else log.runs.push({ on: log.on, size: log.size, draws: 1 });
+        log.fresh = false;
         return draw.apply(this, a);
       };
     }
+    log.frames = [];
+    log.times = [];
+    let at = -1;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (step) =>
+      raf((t) => {
+        if (t !== at) {
+          at = t;
+          log.frames.push(log.runs.length);
+          log.times.push(performance.now());
+          // A frame's first draw begins a run of its own, so no run lies over two frames.
+          log.fresh = true;
+        }
+        step(t);
+      });
   });
+
+if (process.argv.includes('--live')) {
+  const { readFileSync } = await import('node:fs');
+  const asked = level ?? 'medium';
+  const limit = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).levels[asked]?.maxDrawCalls;
+  const size = { width: 1600, height: 893 };
+  // The live page with the real fir and room comes to its load later than the 30 s the opener's browser waits by
+  // itself (READ in the first reading's log: the wait ran out). The opener is not this tool's file, so for the
+  // length of the call each new page is given a longer wait, as tools/measure-budget.mjs does; nothing else moves.
+  const { chromium } = await import('playwright');
+  const launch = chromium.launch;
+  chromium.launch = async function patient(...args) {
+    const made = await launch.apply(this, args);
+    const newPage = made.newPage.bind(made);
+    made.newPage = async (...page) => {
+      const p = await newPage(...page);
+      p.setDefaultNavigationTimeout(150000);
+      return p;
+    };
+    return made;
+  };
+  let live;
+  try {
+    live = await openCapture({ mode: 'live', query: `scene=blockout&look=${LOOK}&level=${asked}`, viewport: size });
+  } finally {
+    delete chromium.launch;
+  }
+  let code = 0;
+  try {
+    await live.page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+    await countDraws(live.page);
+    const WANT = 26;
+    const read = await live.page.evaluate(
+      ({ want }) =>
+        new Promise((done) => {
+          const log = window.__trimPasses;
+          const t0 = performance.now();
+          const tick = () => {
+            const waited = performance.now() - t0;
+            if (log.frames.length > want || waited > 150000) done({ runs: log.runs.slice(), frames: log.frames.slice(), times: log.times.map((t) => t - t0), seconds: waited / 1000, level: window.__CTB.info?.().level ?? null });
+            else setTimeout(tick, 50);
+          };
+          tick();
+        }),
+      { want: WANT },
+    );
+    // Whole frames only: from one mark to the next, the first after the count began left out.
+    const frames = [];
+    for (let k = 1; k + 1 < read.frames.length; k += 1) frames.push(read.runs.slice(read.frames[k], read.frames[k + 1]));
+    const isFace = (run) => /^(\d+)x\1$/.test(run.size) && run.on !== 0;
+    const total = (f) => f.reduce((n, run) => n + run.draws, 0);
+    const plain = frames.filter((f) => !f.some(isFace));
+    const withFace = frames.filter((f) => f.some(isFace));
+    const most = (list) => list.reduce((a, f) => (a === null || total(f) > total(a) ? f : a), null);
+    const main = (f) => f.filter((run) => !isFace(run)).reduce((n, run) => Math.max(n, run.draws), 0);
+    const heaviest = most(frames);
+    console.log(`live   the page's own first view  level ${asked}${read.level && read.level !== asked ? ` (the page says ${read.level})` : ''}  ${size.width}x${size.height}  ${frames.length} whole frames over ${read.seconds.toFixed(1)} s  look=${LOOK}`);
+    // How long the page took over each whole frame, by its own clock: a slow machine shows as a number.
+    const took = [];
+    for (let k = 1; k + 1 < read.times.length; k += 1) took.push((read.times[k + 1] - read.times[k]) / 1000);
+    if (took.length) console.log(`         a frame took ${Math.min(...took).toFixed(2)} to ${Math.max(...took).toFixed(2)} s on this machine`);
+    if (!heaviest) {
+      console.log('         no whole frame was drawn in the wait');
+      code = 2;
+    } else {
+      const quiet = most(plain);
+      console.log(`         a frame that takes no face: ${quiet ? `${total(quiet)} draws at most (${plain.length} such frames), ${main(quiet)} of them the main picture's largest run` : 'none in the wait'}`);
+      console.log(`         the heaviest frame: ${total(heaviest)} draws${limit ? ` of ${limit} at ${asked}` : ''}${withFace.length ? ` (${withFace.length} frames took a face)` : ''}`);
+      const faces = {};
+      for (const f of frames) for (const run of f) if (isFace(run)) (faces[run.size] ??= []).push(run.draws);
+      for (const [name, draws] of Object.entries(faces)) console.log(`         faces ${name.padEnd(9)} ${draws.length} taken, the most ${Math.max(...draws)} draws; each: ${draws.join(' ')}`);
+      if (!Object.keys(faces).length) console.log('         no face of a mirror picture was taken in the wait');
+      writeFileSync(join(dir, `live${TAG ? `.${TAG}` : ''}.json`), JSON.stringify({ look: LOOK, level: asked, ...size, seconds: read.seconds, frames: frames.map((f) => ({ draws: total(f), main: main(f), faces: f.filter(isFace).map((run) => ({ size: run.size, draws: run.draws })) })), limit: limit ?? null }, null, 1) + '\n');
+      if (limit && total(heaviest) > limit) code = 1;
+    }
+    if (live.errors.length) console.log('errors on the page:\n' + live.errors.join('\n'));
+  } finally {
+    await live.close();
+  }
+  process.exit(code);
+}
+
+const cap = await openCapture({ query: `format=preview&scene=blockout&look=${LOOK}` });
+try {
+  await countDraws(cap.page);
   for (const v of wanted) {
     const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
     const started = Date.now();
@@ -134,7 +240,7 @@ try {
     await savePng(cap.page, file);
     const seconds = (Date.now() - started) / 1000;
     record.push({ id: v.id, key: v.key, note: v.note, look: LOOK, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn, passes: result.passes, topper: result.topper, paper: result.paper, base: result.base, ...(v.camera ? { camera: v.camera } : {}) });
-    console.log(`${v.id.padEnd(6)} beside ${v.key.padEnd(4)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles  base ${JSON.stringify(result.base)}  look=${LOOK}`);
+    console.log(`${v.id.padEnd(6)} beside ${v.key.padEnd(4)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles  base ${JSON.stringify(result.base)}  level ${level ?? 'high'}, room and trimmings at high  look=${LOOK}`);
     for (const p of result.passes) console.log(`         drawn into ${p.size.padEnd(10)} ${String(p.pictures).padStart(2)} picture(s), ${p.draws.length} run(s) of draws: ${p.draws.join(' ')}`);
   }
   if (cap.errors.length) console.log('errors on the page:\n' + cap.errors.join('\n'));
