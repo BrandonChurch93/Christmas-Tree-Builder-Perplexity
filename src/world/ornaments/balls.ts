@@ -9,6 +9,10 @@
 // The shared picture has no tree in it, so each ball is told the lit bulbs nearest to it and mirrors each as a
 // round point (the ball with a picture of its own sees the bulbs in that picture).
 //
+// A bulb reaches a ball from ONE place, so none is counted twice. The ball with its own picture reads that picture
+// and nothing else: its glass, its cap and its wire. Every other ball reads the list of bulbs for its glass, and its
+// cap, loop and hook read the strand's pool (src/world/lights/pool.ts), as the fir's wood and the strand's wire do.
+//
 // A film frame and a still take their pictures anew, all six faces, at their own time, so a frame draws the same
 // whatever was drawn before it. The live app takes one face a frame and shows a picture once it is whole. Every
 // draw of a picture counts in the frame it is made in.
@@ -20,6 +24,8 @@ import { pow } from '../../core/exact';
 import { sampleShare } from '../../core/samplePattern';
 // The look unit's word for the fir as far shoots in a picture (row 80): a ball's own picture is taken with it.
 import { takeWithFarFir } from '../tree/fraser';
+// The look unit's pool of the strand's bulbs (row 95): cap, loop and hook read it by its own names.
+import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape } from './ballShape';
 import { ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
@@ -81,11 +87,41 @@ export function hookOf(ball: PlacedBall): PlacedHook {
   return { foot, along, across: size > 0.2 ? unit(square) : own, length: seated ? length : H.short, seated };
 }
 
-/** What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer). */
+/**
+ * How far over the place it is given a ball is to hang for its hook's wire to be the settings' length (hook.wire),
+ * in metres: M1's ball hangs close under its twig. Nothing where no stem stands over it for a seated hook, and
+ * never down: a ball whose stem is nearer than that keeps its place and a shorter wire.
+ */
+export function hookRise(ball: PlacedBall): number {
+  const H = ornamentSettings.hook;
+  if (!ball.stem) return 0;
+  const far = H.wire - ornamentSettings.stem - 2 * H.strand + H.curl;
+  const foot = ball.centre[1] + ball.radius + hookFoot(ball.capRadius);
+  const dx = ball.stem.at[0] - ball.centre[0];
+  const dz = ball.stem.at[2] - ball.centre[2];
+  // A square root is the same in every browser; the built-in length is not (tests/exact.test.ts).
+  const level = Math.sqrt(dx * dx + dz * dz);
+  // A seated hook runs more up than half its length (hookOf): a stem far to the side keeps a longer wire, 0.6 up for 1 across.
+  const up = Math.max(Math.sqrt(Math.max(far * far - level * level, 0)), 0.6 * level);
+  return Math.max(0, ball.stem.at[1] - foot - up);
+}
+
+/** The catalogue colours whose lacquer has a hue of its own, as the balls carry their colour: linear. */
+const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
+  const c = new THREE.Color(h.of);
+  return { of: [c.r, c.g, c.b] as Rgb, hue: h.hue };
+});
+
+/**
+ * What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer): the
+ * colour taken as a hue, or the lacquer's own hue where the colour has one, raised to the power and weighed.
+ */
 export function lacquerOf(colour: Rgb): [number, number, number] {
   const L = ornamentSettings.mirror.lacquer;
+  const own = ownHues.find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
   const most = Math.max(colour[0], colour[1], colour[2], 1e-6);
-  return [L.gain * pow(colour[0] / most, L.power), L.gain * pow(colour[1] / most, L.power), L.gain * pow(colour[2] / most, L.power)];
+  const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
+  return [L.gain * pow(hue[0], L.power), L.gain * pow(hue[1], L.power), L.gain * pow(hue[2], L.power)];
 }
 
 /** The number a ball's pits, mottling, dust and press marks are laid by: its hang point's alone, so the same ball
@@ -141,6 +177,10 @@ export interface BallsAsk {
   /** Where the shared picture is taken, in the group's measure. */
   pictureAt: V3;
   space: RoomSpace;
+  /** The pool of the bulbs on the tree the balls hang on (poolOf of src/world/lights/pool.ts); left out, no bulb lights cap or wire. */
+  pool?: TreePool;
+  /** A layer the balls' own pictures see besides the frame's: what stands on it the balls show and the lens does not (the door's studio). */
+  studio?: number;
 }
 
 /** What the last frame drew and what the pictures cost, for the study tool. */
@@ -164,10 +204,19 @@ export interface BallStats {
   drawn: boolean;
   /** Bulbs the balls are told of, and the most one ball mirrors. */
   bulbs: [number, number];
+  /** Bulbs in the pool that cap and wire read, and how many of them one place reads at this level (four, two or none). */
+  pool: [number, number];
   /** Triangles of one ball with its hardware at each level. */
   perBall: [number, number, number];
   /** Draws of the balls themselves in the frame drawn last. */
   draws: number;
+  /**
+   * Whether the balls have been drawn by the frame's own camera since the scene's clock was last set (`setTime`,
+   * which the scene calls once before every sample of a frame): true says the pictures and the lists a later draw
+   * of this sample reads, the floor's second one, are this sample's own. False before that draw, and where the
+   * live app still waits for its first whole picture.
+   */
+  pictured: boolean;
 }
 
 export interface RealBalls {
@@ -181,6 +230,13 @@ export interface RealBalls {
   setTime(seconds: number): void;
   /** True for a film frame or a still: its pictures are made anew, whole, at its own time. False: the live app. */
   setWhole(on: boolean): void;
+  /**
+   * Over in the frame the balls are first drawn as they will stand: with the picture every ball shares whole, and
+   * with the widest ball's own where the view takes one (the live app takes a face a frame, six frames a picture,
+   * the shared one first; a frame drawn whole takes both at once). Over as well when the balls are let go before
+   * that. Null where there is no ball to draw.
+   */
+  firstDrawn: Promise<void> | null;
   /** The quality level the live app draws at (config levels: high, medium, low). */
   setQuality(level: string): void;
   /**
@@ -331,8 +387,11 @@ uniform vec4 uScuff;
 uniform vec4 uScuffIs;
 uniform vec4 uSteel;
 uniform vec3 uSteelIs;
+uniform vec2 uThin;
 uniform sampler2D tLights;
 uniform vec3 uLights;
+uniform vec3 uPoolMetal; // of a bulb's light: the share the sheet takes whatever way it faces, the share a wire takes, the share both take of the far light
+${BULB_POOL_GLSL}
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vField;
@@ -523,6 +582,8 @@ float scuffLines(vec2 p, float wide, float seed) {
 void main() {
   vec3 eye = normalize(cameraPosition - vWorld);
   vec3 n = normalize(vNormal);
+  // How far the face turns from one pixel to the next: about 1 on a wire three pixels wide, 0.1 on one thirty wide.
+  float turns = length(fwidth(n));
   vec3 col;
   if (vWhat.x < 0.5) {
     // Mirror glass: the room, tinted by the lacquer; the bare face of the glass adds its own white at a low angle.
@@ -573,15 +634,37 @@ void main() {
     // or the wire glitters in single pixels.
     float face = pow(1.0 - (sheet ? facing : max(facing, uSteelIs.z)), 5.0);
     vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);
+    float keeps = 1.0;
     if (sheet) {
       float worn = smoothstep(0.35, 0.75, cloud(vField * uDull.z + vWhat.y));
-      light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * (1.0 - uDull.y * worn);
+      keeps = 1.0 - uDull.y * worn;
+      light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * keeps;
       face *= 1.0 - uDull.x;
-    } else if (steel) {
-      light = mix(light, room(vWorld, n, uLods - 1.0) * uSteelIs.y, uSteelIs.x);
-      face *= 1.0 - uSteelIs.x;
+    } else {
+      // A wire a few pixels wide turns half round within them, so one pixel would mirror the fire and the next the
+      // dark fir: the thinner it is in the picture, the more of its light is the room's soft light (uThin), and a
+      // wire seen close keeps its glint.
+      float thin = smoothstep(uThin.x, uThin.y, turns);
+      float share = steel ? max(uSteelIs.x, thin) : thin;
+      light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);
+      face *= 1.0 - share;
     }
     col = light * mix(steel ? uSteel.rgb : uBrass, vec3(1.0), face);
+    // The strand's bulbs light the brass and the wire near them, read from the pool. The ball with its own picture
+    // reads none of it: its picture holds the bulbs, and a bulb reaches a ball from one place only.
+    if (uOwn < 0.5) {
+      vec3 at = (uToTree * vec4(vWorld, 1.0)).xyz;
+      vec3 lit = bulbFarAt(at) * uPoolMetal.z;
+      if (uBulbPool.w > 0.5) {
+        vec4 bulbTo[4];
+        vec3 bulbLight[4];
+        int bulbs = bulbsAt(at, bulbTo, bulbLight);
+        vec3 nt = normalize(mat3(uToTree) * n);
+        // A wire is thinner than a few pixels: it takes a bulb's light whatever way it faces, as the strand's own wire does.
+        for (int i = 0; i < bulbs; i += 1) lit += bulbLight[i] * (sheet ? uPoolMetal.x + (1.0 - uPoolMetal.x) * max(dot(nt, bulbTo[i].xyz), 0.0) : uPoolMetal.y);
+      }
+      col += lit * (steel ? uSteel.rgb : uBrass) * keeps;
+    }
     if (sheet && vWhat.x > 1.125 && up < 0.6) {
       // The side of a plain cup: one scuffed patch, a faint haze under a knot of dark hairlines, and fine scratches
       // beside, some bright and some dark. A line thinner than a pixel is drawn a pixel wide and as much fainter,
@@ -724,6 +807,11 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   // The two pictures of the room.
   const P = S.picture;
   const kept = pictures();
+  // What the pictures see: the frame's own layer, and the studio's where one is named.
+  for (const pic of [kept.shared, kept.own]) {
+    pic.cube.layers.set(0);
+    if (ask.studio !== undefined) pic.cube.layers.enable(ask.studio);
+  }
   // The room may have changed since the pictures were taken for the balls that hung before: both are made anew.
   // What the shared one holds is shown meanwhile; the own one was another ball's.
   kept.shared.at = null;
@@ -734,6 +822,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
 
   let space = ask.space;
   let level = 1;
+  // The pool of the tree's bulbs; with none handed in, one with no bulb in it, which lights nothing and is let go here.
+  const ownPool = ask.pool ? null : emptyPool();
+  const pool = ask.pool ?? ownPool!;
   const M = S.mirror;
   const brass = S.brass;
   const steel = S.steel;
@@ -767,6 +858,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uScuffIs: { value: new THREE.Vector4(brass.cup.hairs.up, brass.cup.hairs.across, brass.cup.hairs.haze, brass.cup.hairs.lean) },
     uSteel: { value: new THREE.Vector4(steel.colour[0], steel.colour[1], steel.colour[2], steel.rough) },
     uSteelIs: { value: new THREE.Vector3(steel.soft, steel.softKeeps, steel.edge) },
+    uThin: { value: new THREE.Vector2(S.hook.thin[0], S.hook.thin[1]) },
+    uPoolMetal: { value: new THREE.Vector3(S.pool.sheet, S.pool.wire, S.pool.far) },
+    ...pool.uniforms,
   };
   const pictureUniforms = (own: boolean): Record<string, THREE.IUniform> => ({
     tRoom: { value: (own ? kept.own : kept.shared).front.texture },
@@ -832,7 +926,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stats: BallStats = {
     levels: [0, 0, 0], out: 0, own: -1, taken: [0, 0],
     shared: { draws: 0, triangles: 0, mostFace: 0 }, ownPicture: { draws: 0, triangles: 0, mostFace: 0 },
-    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], perBall, draws: 0, ownFaces: kept.own.size,
+    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], pool: [0, 0], perBall, draws: 0, ownFaces: kept.own.size, pictured: false,
   };
 
   const drawerGeometry = new THREE.BufferGeometry();
@@ -997,6 +1091,15 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     common.uLights.value.x = stats.bulbs[0] > 0 ? 1 : 0;
   };
 
+  // The word that the balls are first drawn as they will stand (`firstDrawn`): said once, in that frame, or when
+  // they are let go.
+  let sayDrawn: (() => void) | null = null;
+  const firstDrawn: Promise<void> | null = count > 0 ? new Promise<void>((over) => { sayDrawn = over; }) : null;
+  const drawnNow = (): void => {
+    sayDrawn?.();
+    sayDrawn = null;
+  };
+
   const inverse = new THREE.Matrix4();
   const eye = new THREE.Vector3();
   const size = new THREE.Vector2();
@@ -1009,7 +1112,20 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     if (taking || count === 0) return;
     const renderer = r as THREE.WebGLRenderer;
     const scene = sc as THREE.Scene;
+    // The floor's second draw (row 96, part b): a camera that carries the mark `floorMirror` is handed the balls as
+    // the frame's own draw left them, drawn with the pictures in hand. Nothing else happens here: no picture is
+    // taken, no level is picked anew, and no list, count, uniform or number of `stats` is written. Before the first
+    // own draw, or while the live app still waits for its first whole picture, there is nothing in hand to draw.
+    if ((camera.userData as { floorMirror?: boolean }).floorMirror === true) {
+      if (sent !== renderer || !kept.shared.whole) return;
+      for (const b of batches) if (b.n > 0) renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
+      return;
+    }
     if (sent !== renderer) send(renderer);
+    // Cap and wire read the strand's bulbs as they are this frame.
+    pool.sync();
+    stats.pool[0] = pool.bulbs;
+    stats.pool[1] = pool.reads;
 
     // Each ball's level, by its width in pixels; the widest takes its own picture once it is wide enough.
     const to = renderer.getRenderTarget();
@@ -1126,6 +1242,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     // Until the first picture is whole the live app has nothing to show in the glass, and the balls wait.
     stats.drawn = shared.whole;
     if (!shared.whole) return;
+    // The word of the first drawing waits for the widest ball's own picture where this view takes one: the glass
+    // of the nearest ball does not change once more in view.
+    if (widest < 0 || owner === widest) drawnNow();
     for (const b of batches) {
       if (b.n === 0) continue;
       b.geometry.instanceCount = b.n;
@@ -1138,6 +1257,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
       stats.draws += 1;
     }
+    stats.pictured = true;
   };
 
   const stale = (): void => {
@@ -1147,6 +1267,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   return {
     group,
     count,
+    firstDrawn,
     triangles: perBall[2] * count,
     meshes: 1,
     setLevel(next) {
@@ -1156,6 +1277,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     },
     setTime(seconds) {
       time = seconds;
+      stats.pictured = false;
     },
     setWhole(on) {
       whole = on;
@@ -1177,6 +1299,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     stale,
     stats,
     dispose() {
+      // Whoever waits for balls that are let go undrawn is not kept waiting.
+      drawnNow();
       for (const g of geometries) g.dispose();
       for (const b of batches) {
         b.material.dispose();
@@ -1184,6 +1308,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       }
       ballTex.dispose();
       lightTex.dispose();
+      ownPool?.dispose();
       drawerGeometry.dispose();
       drawerMaterial.dispose();
     },

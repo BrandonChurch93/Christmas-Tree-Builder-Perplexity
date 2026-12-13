@@ -1,10 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/core/config';
-import { FRAME_FORMAT, crossed, frameFormat, frameSize, guideOf, insideGuide, markLines } from '../src/ui/photo';
+import { readFileSync } from 'node:fs';
+import { FRAME_FORMAT, FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, crossed, frameFormat, frameOnOpen, frameSize, guideOf, insideGuide, markLines } from '../src/ui/photo';
 
 const config = loadConfig();
 
 describe('photo frames', () => {
+  it('opens photo mode in Tall on a sheet layout as UI-P11 shows, as before on the others, and a chosen frame stands above both', () => {
+    const frames = config.catalogue.photoFrames;
+    expect(frames).toContain(SHEET_FRAME);
+    expect(SHEET_FRAME).toBe('Tall');
+    // A visit begins in the catalogue's first frame. On a sheet layout photo mode opens in Tall and the first is put aside.
+    const first = frames[0]!;
+    const onSheet = frameOnOpen('sheet', first, FRAME_RULE_START, frames);
+    expect(onSheet).toEqual({ frame: 'Tall', rule: { picked: false, before: first } });
+    // Opened again on the sheet: Tall still, and what was put aside is kept.
+    expect(frameOnOpen('sheet', 'Tall', onSheet.rule, frames)).toEqual({ frame: 'Tall', rule: onSheet.rule });
+    // On the other layouts it opens in the frame the view holds, whatever that is.
+    for (const layoutName of ['wide', 'compact']) for (const now of frames) expect(frameOnOpen(layoutName, now, FRAME_RULE_START, frames).frame).toBe(now);
+    // The screen is turned on its side between two openings: the frame the rule put aside comes back, once.
+    const turned = frameOnOpen('compact', 'Tall', onSheet.rule, frames);
+    expect(turned).toEqual({ frame: first, rule: FRAME_RULE_START });
+    expect(frameOnOpen('compact', first, turned.rule, frames).frame).toBe(first);
+    // A frame the visitor chose stands on every layout, Wide on a phone too.
+    for (const layoutName of ['sheet', 'wide', 'compact']) for (const now of frames) expect(frameOnOpen(layoutName, now, FRAME_RULE_PICKED, frames)).toEqual({ frame: now, rule: FRAME_RULE_PICKED });
+    // A catalogue with no Tall frame is left alone.
+    expect(frameOnOpen('sheet', 'Wide', FRAME_RULE_START, ['Wide', 'Square'])).toEqual({ frame: 'Wide', rule: FRAME_RULE_START });
+    // The page asks the rule at both places photo mode is opened, and a press on a frame is the visitor's choice.
+    const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
+    expect(mount.split('host.changeView({ photo: true, selected: null });').slice(1).map((after) => after.trimStart().startsWith('openFrame();'))).toEqual([true, true]);
+    expect(mount).toContain('frameRule = FRAME_RULE_PICKED;\n        host.changeView({ photoFrame: v });');
+  });
+
   it('gives every frame of the catalogue a format of the config, and no other', () => {
     expect(Object.keys(FRAME_FORMAT).sort()).toEqual([...config.catalogue.photoFrames].sort());
     for (const frame of config.catalogue.photoFrames) expect(frameSize(config, frame)).toEqual(config.formats[frameFormat(frame)]);

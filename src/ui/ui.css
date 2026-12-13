@@ -102,6 +102,11 @@ svg{display:block}
 .tile{position:relative;display:block;text-align:center;min-width:0}
 .tile .ph{position:relative;display:block;aspect-ratio:1;border-radius:.5rem;overflow:hidden;background:#1A1612}
 .tile .ph img{width:100%;height:100%;object-fit:cover}
+/* A picture of the real ornament over the drawn shape of a tile or a finish swatch (src/ui/tiles.ts). It is not seen
+   until its file stands whole (.in); the drawn shape under it is hidden only then. */
+img.pic{position:absolute;inset:0;opacity:0}
+img.pic.in{opacity:1}
+img.pic.in~svg,img.pic.in~.art{visibility:hidden}
 .tile .ph::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:box-shadow .16s ease}
 @media (hover:hover){.tile:hover .ph::after{box-shadow:inset 0 0 0 1px rgba(240,206,147,.55)}}
 .tile.on .ph::after{box-shadow:inset 0 0 0 2px var(--gold)}
@@ -685,7 +690,10 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
    by src/ui/film.ts on the pick's frame and the four after it, and the card is marked on those frames only. */
 /* A review control (row 94): the Real units switch, under the bar of the top right corner. It leaves with the last
    stand-in. Small and quiet: 2rem high, with the room a finger needs above and below it. Never in a film frame. */
-#hud-review{top:calc(var(--inset) + 2.875rem + .5rem);right:var(--inset)}
+/* Under a notice the switch steps down at once, before the notice has faded in; it comes back when the notice has
+   faded out (0.2 s), so at no moment does a notice lie over it. */
+#hud-review{top:calc(var(--inset) + 2.875rem + .5rem);right:var(--inset);transition:transform .2s ease .2s}
+#hud-review[data-under="notice"]{transform:translateY(var(--under,0px));transition:none}
 .pill.review{position:relative;height:2rem;padding:0 .8rem 0 .7rem;gap:.5rem;font-size:.75rem;font-weight:500;letter-spacing:.06em;white-space:nowrap;color:var(--ink-2);background:rgba(18,15,12,.4);box-shadow:none}
 .pill.review::after{content:"";position:absolute;left:0;right:0;top:calc((2rem - var(--touch,2.75rem)) / 2 - 1px);bottom:calc((2rem - var(--touch,2.75rem)) / 2 - 1px)}
 .pill.review i{flex:none;width:.5rem;height:.5rem;border-radius:50%;box-shadow:inset 0 0 0 1px var(--ink-2)}
