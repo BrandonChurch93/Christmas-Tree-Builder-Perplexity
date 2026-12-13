@@ -106,7 +106,7 @@ describe('the real glass balls', () => {
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
@@ -154,6 +154,28 @@ describe('the real glass balls', () => {
     // A colour a hair off the catalogue's gold is not gold glass: its own hue.
     const near = linear('#C9A24C');
     expect(lacquerOf(near)[2]).toBeGreaterThan(0.2);
+  });
+
+  it('draws a wire that is thin in the picture by the room\'s soft light, and keeps a near wire\'s glint', () => {
+    // A wire three pixels wide turns half round within them: as a mirror, one pixel holds the fire and the next the
+    // dark fir (the orange points on the hook's edge beside M1). The share of its light that is the soft light
+    // rises with how far the face turns from one pixel to the next, read before the face is turned to the eye.
+    const text = ballFragment();
+    const lines = text.split('\n').map((l) => l.trim());
+    const turnsAt = lines.indexOf('float turns = length(fwidth(n));');
+    expect(turnsAt).toBeGreaterThan(lines.indexOf('vec3 n = normalize(vNormal);'));
+    expect(turnsAt).toBeLessThan(lines.indexOf('if (dot(n, eye) < 0.0) n = -n;'));
+    expect(lines).toContain('float thin = smoothstep(uThin.x, uThin.y, turns);');
+    // The steel never gives less soft light than its own share; the loop's brass is a mirror when near.
+    expect(lines).toContain('float share = steel ? max(uSteelIs.x, thin) : thin;');
+    expect(lines).toContain('light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);');
+    expect(lines).toContain('face *= 1.0 - share;');
+    // A round wire W pixels wide turns about pi / W a pixel: wholly soft at 6 pixels and thinner (the hook beside
+    // M1 is 3), a mirror as before at 26 and wider.
+    const [from, to] = ornamentSettings.hook.thin;
+    expect(Math.PI / 6).toBeGreaterThanOrEqual(to);
+    expect(Math.PI / 26.5).toBeLessThanOrEqual(from);
+    expect(from).toBeLessThan(to);
   });
 
   it('gives the small ball the plain cup and the medium and the large the crown', () => {

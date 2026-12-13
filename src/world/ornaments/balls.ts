@@ -359,6 +359,7 @@ uniform vec4 uScuff;
 uniform vec4 uScuffIs;
 uniform vec4 uSteel;
 uniform vec3 uSteelIs;
+uniform vec2 uThin;
 uniform sampler2D tLights;
 uniform vec3 uLights;
 uniform vec3 uPoolMetal; // of a bulb's light: the share the sheet takes whatever way it faces, the share a wire takes, the share both take of the far light
@@ -553,6 +554,8 @@ float scuffLines(vec2 p, float wide, float seed) {
 void main() {
   vec3 eye = normalize(cameraPosition - vWorld);
   vec3 n = normalize(vNormal);
+  // How far the face turns from one pixel to the next: about 1 on a wire three pixels wide, 0.1 on one thirty wide.
+  float turns = length(fwidth(n));
   vec3 col;
   if (vWhat.x < 0.5) {
     // Mirror glass: the room, tinted by the lacquer; the bare face of the glass adds its own white at a low angle.
@@ -609,9 +612,14 @@ void main() {
       keeps = 1.0 - uDull.y * worn;
       light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * keeps;
       face *= 1.0 - uDull.x;
-    } else if (steel) {
-      light = mix(light, room(vWorld, n, uLods - 1.0) * uSteelIs.y, uSteelIs.x);
-      face *= 1.0 - uSteelIs.x;
+    } else {
+      // A wire a few pixels wide turns half round within them, so one pixel would mirror the fire and the next the
+      // dark fir: the thinner it is in the picture, the more of its light is the room's soft light (uThin), and a
+      // wire seen close keeps its glint.
+      float thin = smoothstep(uThin.x, uThin.y, turns);
+      float share = steel ? max(uSteelIs.x, thin) : thin;
+      light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);
+      face *= 1.0 - share;
     }
     col = light * mix(steel ? uSteel.rgb : uBrass, vec3(1.0), face);
     // The strand's bulbs light the brass and the wire near them, read from the pool. The ball with its own picture
@@ -817,6 +825,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uScuffIs: { value: new THREE.Vector4(brass.cup.hairs.up, brass.cup.hairs.across, brass.cup.hairs.haze, brass.cup.hairs.lean) },
     uSteel: { value: new THREE.Vector4(steel.colour[0], steel.colour[1], steel.colour[2], steel.rough) },
     uSteelIs: { value: new THREE.Vector3(steel.soft, steel.softKeeps, steel.edge) },
+    uThin: { value: new THREE.Vector2(S.hook.thin[0], S.hook.thin[1]) },
     uPoolMetal: { value: new THREE.Vector3(S.pool.sheet, S.pool.wire, S.pool.far) },
     ...pool.uniforms,
   };

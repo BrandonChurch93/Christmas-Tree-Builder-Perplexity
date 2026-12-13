@@ -82,9 +82,12 @@ export const ornamentSettings = {
    * to `lower[1]` degrees about its middle, the upper from `upper[0]` to `upper[1]`. twist: turns of the pair in a
    * metre (M1 shows a turn in about 4 mm). short: the least length from the loop's top to the upper curl's middle;
    * a hook whose stem is nearer stands above it. reach: the farthest stem a hook leans to; past it the hook stands
-   * straight up into the needles.
+   * straight up into the needles. thin: a wire (this one and the loop's) is drawn by the room's soft light alone
+   * where its face turns `thin[1]` or more from one pixel to the next (a wire some six pixels wide or thinner) and
+   * as a mirror where it turns `thin[0]` or less (some twenty five wide or more): a thin mirror glitters in single
+   * pixels of fire and bulb, as the hook's edge did beside M1.
    */
-  hook: { strand: 0.0003, curl: 0.0027, lower: [205, 360] as const, upper: [0, 235] as const, twist: 250, short: 0.0058, reach: 0.03 },
+  hook: { strand: 0.0003, curl: 0.0027, lower: [205, 360] as const, upper: [0, 235] as const, twist: 250, short: 0.0058, reach: 0.03, thin: [0.12, 0.5] as const },
   /** The stem of a drawn twig, for the hook to lie over (the fir's own number, src/world/tree/fraser.ts). */
   stem: 0.0017,
   /**
