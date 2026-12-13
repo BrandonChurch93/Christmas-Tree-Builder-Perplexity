@@ -1019,7 +1019,20 @@ export const roomSettings = {
       /** The bed's to is over 1: the coals spill before the mouth's line onto the slab, thinning to single
        * coals at their far end, as the approved picture has them before the grate's feet. */
       bed: {
-        wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 80, glow: 0.7,
+        wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 200, glow: 1.3,
+        /** The bed is a low heap of lumps. cells: the squares across and from back to front. high: how far the
+         * heap's crest stands over the bed's own thickness, metres (the bars stand 0.055 over the slab and the
+         * logs lie on them). crest: where the crest lies from the bed's back to its front (a share). lumps: how
+         * much of its height a corner may lose (0 is a smooth mound). */
+        heap: { cells: [16, 10] as [number, number], high: 0.035, crest: 0.45, lumps: 0.7 },
+        /** The thinning to single coals begins this far before the mouth's line, metres (a hand). */
+        thinFrom: 0.08,
+        /** Each coal is one lump (grain: the lumps to the metre). char: the bed's tone, a share of its colour, a
+         * dark char. rim: the dark rim's breadth, a share of a lump. from, whole: the levels between which a lump
+         * begins to glow and glows whole (a lump's level runs 0 to 1). deep: a lump's length from back to front as a
+         * multiple of its breadth (the eye looks along the bed, low). red: the share of the ember's green and blue that
+         * a lump keeps at the foot of its glow (a cooler coal is redder). */
+        lump: { char: 0.3, rim: 0.28, from: 0.2, whole: 0.6, deep: 2, red: 0.35 },
         /** With the lamps out the coals keep this share of their evening glow (the bed and the logs' undersides,
          * as drawn; the fire's light sinks further, layers.fire.lowWithLampsOut). */
         low: 0.9,

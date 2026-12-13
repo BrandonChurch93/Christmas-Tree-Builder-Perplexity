@@ -126,7 +126,9 @@ uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber, uGiltCol;
 uniform vec4 uGilt;
-uniform vec2 uBed, uSpill;
+uniform vec2 uSpill;
+uniform vec4 uBed;
+uniform vec4 uLump;
 uniform vec3 uMouthTop;
 // The mantel's beam: the middle and the size of its face up the room, and of its top into the room, metres.
 uniform vec4 uBeam;
@@ -530,11 +532,24 @@ void main() {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
     // own time, by two beats (uPulse: how deep a coal sinks at its lowest, as a share of its glow, and the slow
     // beat's turns in a second).
-    float coal = fbm((p.xz + p.y * vec2(0.37, 0.61)) * uBed.x);
-    // Before the mouth's line the bed thins to single coals on the slab: uSpill holds that line and the bed's end.
+    // The bed is lumps: each cell of the stones' rule is one coal with a dark rim, its own level and its own beat
+    // (uLump: the char's tone as a share of the bed's colour, the rim's breadth as a share of a cell, and the
+    // levels between which a coal begins to glow and glows whole). A coal's level is its own number and, for a
+    // lesser share, a slow noise, so the bright ones gather in drifts.
+    // On the heap's top a lump is laid by the floor's plan alone, and is uBed.z times as long from back to front as
+    // it is wide: the eye looks along the bed, low, and a square lump would read as a dash. On the bed's upright
+    // edges the plan is sheared by the height so a lump does not run down the edge as a stripe.
+    vec2 plan = n.y > 0.3 ? p.xz : p.xz + p.y * vec2(0.37, 0.61);
+    vec3 lump = stones(plan * vec2(uBed.x, uBed.x / uBed.z));
+    float coal = 0.6 * lump.y + 0.4 * fbm(p.xz * uBed.x * 0.15);
+    // Before the mouth's line the bed thins to single coals on the slab: uSpill holds where the thinning begins
+    // (a hand before that line) and the bed's end.
     if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;
-    albedo *= 0.6 + 0.8 * coal;
-    glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
+    float body = smoothstep(0.0, uLump.y, lump.x);
+    albedo *= uLump.x * (0.6 + 0.8 * coal);
+    // A cooler coal is redder: at the foot of its glow it keeps uBed.w of the ember's green and blue, whole of them when hot.
+    float heat = smoothstep(uLump.z, uLump.w, coal);
+    glow = uEmber * vec3(1.0, mix(uBed.w, 1.0, heat), mix(uBed.w, 1.0, heat)) * uBed.y * body * heat * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
   } else if (uKind == 11) {
     // A book: its own colour, and gilt bands across its spine.
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
@@ -1564,8 +1579,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uGilt: { value: new THREE.Vector4(set.bookcase.gilt.every, set.bookcase.gilt.wide, set.bookcase.gilt.over, set.bookcase.gilt.share) },
     uGiltCol: { value: v3(set.bookcase.gilt.colour) },
     uEmber: { value: v3(set.flame.ember) },
-    uBed: { value: new THREE.Vector2(set.grate.bed.grain, set.grate.bed.glow) },
-    uSpill: { value: new THREE.Vector2(hearthFront, fb.back + set.grate.bed.to * fb.depth) },
+    uBed: { value: new THREE.Vector4(set.grate.bed.grain, set.grate.bed.glow, set.grate.bed.lump.deep, set.grate.bed.lump.red) },
+    uSpill: { value: new THREE.Vector2(hearthFront + set.grate.bed.thinFrom, fb.back + set.grate.bed.to * fb.depth) },
+    uLump: { value: new THREE.Vector4(set.grate.bed.lump.char, set.grate.bed.lump.rim, set.grate.bed.lump.from, set.grate.bed.lump.whole) },
     uMouthTop: { value: new THREE.Vector3(hearthFront, fb.head, set.layers.fire.lip) },
     uBeam: { value: mantelBox ? new THREE.Vector4(mantelBox.at[1], mantelBox.size[1], mantelBox.at[2], mantelBox.size[2]) : new THREE.Vector4(0, 1, 0, 1) },
     uBeamGrain: { value: set.mantel.grain },
@@ -2825,7 +2841,55 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       // The ember bed lies on the firebox's floor under the grate and reaches before it.
       const bed = set.grate.bed;
-      span(g, 'ember', [mid - (wide * bed.wide) / 2, y, z + bed.from * fb.depth], [mid + (wide * bed.wide) / 2, y + bed.thick, z + bed.to * fb.depth]);
+      // A low heap of lumps, not a plate: a grid over the bed's own footprint whose height falls from under the
+      // grate's middle to the slab at its rim, each corner lifted by its own share (bed.heap), each face flat so a
+      // lump has sides. The heights come of the corner's place in the grid alone: the same heap every time.
+      const heap = bed.heap;
+      const [nx, nz] = heap.cells;
+      const x0 = mid - (wide * bed.wide) / 2;
+      const x1 = mid + (wide * bed.wide) / 2;
+      const z0 = z + bed.from * fb.depth;
+      const z1 = z + bed.to * fb.depth;
+      const lump = (i: number, j: number): number => {
+        const v = sin(i * 127.1 + j * 311.7 + 4.7) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const step = (e0: number, e1: number, v: number): number => {
+        const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+      };
+      const corner = (i: number, j: number): number[] => {
+        const u = i / nx;
+        const t = j / nz;
+        const across = 1 - (2 * u - 1) * (2 * u - 1);
+        const along = step(0, heap.crest, t) * (1 - step(heap.crest, 1, t));
+        const rim = i === 0 || i === nx || j === 0 || j === nz ? 0 : 1;
+        const high = rim * (bed.thick + heap.high * across * along) * (1 - heap.lumps * lump(i, j));
+        return [x0 + (x1 - x0) * u, y + 0.002 + high, z0 + (z1 - z0) * t];
+      };
+      const coalAt: number[] = [];
+      const coalNormal: number[] = [];
+      const face = (a: number[], b: number[], c: number[]): void => {
+        const e = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
+        const f = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
+        const n = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!];
+        const l = Math.sqrt(n[0]! * n[0]! + n[1]! * n[1]! + n[2]! * n[2]!) || 1;
+        for (const q of [a, b, c]) {
+          coalAt.push(...fromTrunk(plan, [q[0]!, q[1]!, q[2]!]));
+          coalNormal.push(n[0]! / l, n[1]! / l, n[2]! / l);
+        }
+      };
+      for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
+          const a = corner(i, j);
+          const b = corner(i + 1, j);
+          const c = corner(i + 1, j + 1);
+          const d = corner(i, j + 1);
+          // The cut across a square turns from square to square, so no ridge runs one way through the heap.
+          if ((i + j) % 2 === 0) { face(a, d, c); face(a, c, b); } else { face(a, d, b); face(b, d, c); }
+        }
+      }
+      mesh(g, 'ember', 'ember', coalAt, coalNormal);
     } else if (b.name === 'fire') {
       // The sheets stand in the plan's firebox by shares of it, so a move of the plan carries the fire.
       const across = fb.to - fb.from;
