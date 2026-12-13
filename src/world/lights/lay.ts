@@ -5,6 +5,7 @@
 // a tree by the squares of the plan it passes over, so a point finds the wood near it without reading the whole
 // tree. The wire itself is laid along the limbs in walk.ts; this file tells it where the wood is, moves a point
 // or a bulb clear of it, and strays the even winding as a hand does. The same tree and seed always give the same.
+import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { drawnTwigs } from '../tree/fraser';
@@ -346,6 +347,39 @@ export function hasAir(tree: GrownTree, x: number, y: number, z: number, air: nu
     if (inside(wood, k, x, y, z, air, AWAY) > 0) return false;
   }
   return true;
+}
+
+/**
+ * How well a point is seen from outside the tree, from 0 to 1: the share of the level lines of sight from it that
+ * no wood stands within `seen.near` of, from `seen.from` metres on. The lines go straight away from the trunk and
+ * to each side of that by each of the angles of `seen.sides`. A twig's stem carries needles on both sides, so a
+ * stem that near a line hides what lies behind it.
+ */
+export function seenFromOutside(tree: GrownTree, x: number, y: number, z: number): number {
+  const S = lookSettings.lights.lay.seen;
+  const r = Math.sqrt(x * x + z * z);
+  if (r < 1e-6) return 0;
+  const far = reachAt(tree, y) + S.past;
+  const air = Math.max(0, S.near - lookSettings.lights.lay.stem);
+  let clear = 0;
+  let lines = 0;
+  for (let n = -S.sides.length; n <= S.sides.length; n += 1) {
+    const a = n === 0 ? 0 : (n < 0 ? -1 : 1) * S.sides[Math.abs(n) - 1]!;
+    const c = exact.cos(a);
+    const s = exact.sin(a);
+    const dx = (x * c - z * s) / r;
+    const dz = (x * s + z * c) / r;
+    lines += 1;
+    let open = true;
+    for (let d = S.from; open; d += S.step) {
+      const px = x + dx * d;
+      const pz = z + dz * d;
+      if (px * px + pz * pz > far * far) break;
+      open = hasAir(tree, px, y, pz, air);
+    }
+    if (open) clear += 1;
+  }
+  return clear / lines;
 }
 
 /**

@@ -94,6 +94,17 @@ export const lookSettings = {
        * even steps of the count: 1 for `deep` is even steps of the wire's length, as a strand is made.
        */
       spread: { shell: 0.05, fade: 0.06, deep: 0.3 },
+      /**
+       * What of the wire is seen from outside the tree. A place has level lines of sight: one straight away from
+       * the trunk and one to each side of it by each angle of `sides` (radians). A line is clear when no wood
+       * stands within `near` metres of it, read from `from` metres on in steps of `step` (a twig's stem carries
+       * needles about that long on both sides) as far as `past` metres outside the outline, where the longest
+       * shoots end. A place is seen by the share of its lines that are clear. Wire
+       * that is not seen at all counts for bulbs by the share `hidden` of what it would: 1 and the bulbs take no
+       * heed of it, as before. With `turned` the hand turns each bulb to a side of its wire where it is seen by
+       * the share `well` or more, when there is one with room.
+       */
+      seen: { near: 0.008, from: 0.02, step: 0.006, past: 0.2, sides: [] as number[], hidden: 1, turned: false, well: 1 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
       /**
@@ -103,6 +114,8 @@ export const lookSettings = {
        * so it makes more turns.
        */
       rise: 0,
+      /** The winding gets no closer above the height where the tree is this share of its widest. */
+      riseTo: 0,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
       apart: 0.016,
       /**

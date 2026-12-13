@@ -7,7 +7,7 @@ import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { stream } from '../../core/random';
 import { reachAt, type GrownTree } from '../tree/grow';
-import { clearOfWood, hasAir, strayLine, woodWithin, type Laid } from './lay';
+import { clearOfWood, hasAir, seenFromOutside, strayLine, woodWithin, type Laid } from './lay';
 import { walkWire } from './walk';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -97,6 +97,8 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   // the winding is as long as the even one: the strand is as long as it is, so it makes more turns. With `rise`
   // at 0 every stretch keeps its even share.
   const rise = strandIsReal(tree) ? lookSettings.lights.lay.rise : 0;
+  const least = lookSettings.lights.lay.riseTo * tree.reach;
+  const tight = (width: number): number => exact.pow(Math.max(width, least), -rise);
   let closer = 1;
   if (rise > 0) {
     const wound = (scale: number): number => {
@@ -106,7 +108,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
         const r = strandReach(tree, bottom + dy * i);
         const slope = exact.hypot(dy, r - last);
         const mid = (r + last) / 2;
-        sum += exact.hypot(slope, mid * (slope / spacing) * Math.PI * 2 * (scale > 0 ? scale * exact.pow(mid, -rise) : 1));
+        sum += exact.hypot(slope, mid * (slope / spacing) * Math.PI * 2 * (scale > 0 ? scale * tight(mid) : 1));
         last = r;
       }
       return sum;
@@ -120,7 +122,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   for (let i = 1; i <= STEPS; i += 1) {
     const r = strandReach(tree, bottom + dy * i);
     const slope = exact.hypot(dy, r - before);
-    const turn = (slope / spacing) * Math.PI * 2 * (rise > 0 ? closer * exact.pow((r + before) / 2, -rise) : 1);
+    const turn = (slope / spacing) * Math.PI * 2 * (rise > 0 ? closer * tight((r + before) / 2) : 1);
     angle[i] = angle[i - 1]! + turn;
     wire[i] = wire[i - 1]! + exact.hypot(slope, ((r + before) / 2) * turn);
     before = r;
@@ -225,7 +227,10 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
     const y = (wire[o + 1]! + wire[o - 2]!) / 2;
     const z = (wire[o + 2]! + wire[o - 1]!) / 2;
     const depth = reachAt(tree, y) - exact.hypot(x, z);
-    const weight = Math.min(1, Math.max(D.deep, 1 - (depth - D.shell) / D.fade));
+    // Wire that no eye outside the tree can see carries fewer bulbs again (lay.seen): behind the twigs of its own
+    // bough a bulb only lights needles.
+    const seen = L.seen.hidden < 1 ? L.seen.hidden + (1 - L.seen.hidden) * seenFromOutside(tree, x, y, z) : 1;
+    const weight = Math.min(1, Math.max(D.deep, 1 - (depth - D.shell) / D.fade)) * seen;
     counted[i] = counted[i - 1]! + (along[i]! - along[i - 1]!) * weight;
   }
   const whole = counted[points - 1]!;
@@ -260,13 +265,17 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
       const w = exact.hypot(wx, wy, wz) || 1;
       ways.set([wx / w, wy / w, wz / w], k * 3);
     }
+    // The hand turns a bulb to where it is seen (lay.seen.turned): of the ways with room, one that is seen from
+    // outside the tree comes first.
     let good = false;
-    for (let level = 0; !good && level < S.air.length; level += 1) {
-      for (let k = 0; !good && k < S.ways; k += 1) {
-        at[0] = home[0] + ways[k * 3]! * off;
-        at[1] = home[1] + ways[k * 3 + 1]! * off;
-        at[2] = home[2] + ways[k * 3 + 2]! * off;
-        good = fits(S.air[level]!);
+    for (const mustSee of L.seen.turned ? [true, false] : [false]) {
+      for (let level = 0; !good && level < S.air.length; level += 1) {
+        for (let k = 0; !good && k < S.ways; k += 1) {
+          at[0] = home[0] + ways[k * 3]! * off;
+          at[1] = home[1] + ways[k * 3 + 1]! * off;
+          at[2] = home[2] + ways[k * 3 + 2]! * off;
+          good = fits(S.air[level]!) && (!mustSee || seenFromOutside(tree, at[0], at[1], at[2]) >= L.seen.well);
+        }
       }
     }
     // A bulb that would hang too far from any wood is held at its wire instead.
