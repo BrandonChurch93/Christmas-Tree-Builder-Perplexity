@@ -124,7 +124,7 @@ export const roomSettings = {
     fireboxSoot: {
       back: { tone: 0.12, rise: 0.5, band: 0.25 },
       cheek: 0.3,
-      stain: { from: [0.12, 0.14] as [number, number], to: [0.67, 0.6] as [number, number], wide: 0.06, tone: 0.35 },
+      stain: { from: [0.2, 0.04] as [number, number], to: [0.99, 0.99] as [number, number], wide: 0.13, tone: 0.3 },
     },
     /**
      * The fieldstone of the hearth. On the walls the stones stand in mortar: a course's height and a stone's
