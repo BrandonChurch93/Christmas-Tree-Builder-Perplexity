@@ -7,7 +7,9 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { setLook } from '../src/core/lookSettings';
 import { realRoomOn, roomFromAddress, setRoomLook } from '../src/world/rooms/roomSettings';
-import { ornamentsFromAddress, realOrnamentsOn, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
+import { ornamentSettings, ornamentsFromAddress, realOrnamentsOn, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
+import { DOOR_WHY } from '../src/world/ornaments/door';
+import { createOneStudy } from '../src/world/ornaments/study';
 import type { FrameRequest, FrameSource, Renderer } from '../src/core/renderer';
 import { installApi, type CtbApi, type FilmInterface } from '../src/capture/api';
 import type { ShotsFile } from '../src/film/cut';
@@ -454,5 +456,54 @@ describe('the real ornaments through the frame interface', () => {
     // A still keeps its tier's own count whatever frame it names.
     await api.still({ tier: 'preview', frameIndex: 920 });
     expect(drawn[drawn.length - 1]!.samples).toBe(4);
+  });
+});
+
+describe('the door for one ornament through the frame interface (row 99)', () => {
+  const page = (scene: Parameters<typeof installApi>[0]['scene']): CtbApi => {
+    const ctx = { drawingBufferWidth: 1, drawingBufferHeight: 1, RGBA: 0, UNSIGNED_BYTE: 0, readPixels: () => undefined, getParameter: () => 0, getExtension: () => null };
+    const renderer = { gl: { getContext: () => ctx, setRenderTarget: () => undefined }, size: { width: 256, height: 256 }, setSize: () => undefined, render: () => ({ width: 256, height: 256, samples: 1 }), finish: () => undefined, graphics: 'none', software: true, smoothOne: false } as unknown as Renderer;
+    const canvas = { style: {}, toDataURL: () => 'data:image/png;base64,' } as unknown as HTMLCanvasElement;
+    (globalThis as { window?: unknown }).window = { devicePixelRatio: 1 };
+    return installApi({ config, canvas, renderer, scene, mode: 'capture', level: 'high' });
+  };
+
+  it('hands new words to the door in the page that stands, answers as the door answers, and tells the answer in info()', () => {
+    const scene = createOneStudy('?finish=Mirror&colour=Red&size=Small');
+    const api = page(scene);
+    expect(api.info().door).toEqual({ built: true, drew: { design: null, family: 'glass', finish: 'Mirror', colour: 'Red', hex: '#B3121E', size: 'Small', ground: ornamentSettings.door.ground } });
+    // The words as the search of an address, and as a record of them: one answer.
+    const asSearch = api.door('?finish=Mirror&colour=Ice%20Blue&size=Large&ground=f4efe6');
+    expect(asSearch).toEqual({ built: true, drew: { design: null, family: 'glass', finish: 'Mirror', colour: 'Ice Blue', hex: '#9CC6DA', size: 'Large', ground: 'F4EFE6' } });
+    expect(api.info().door).toEqual(asSearch);
+    expect(api.door({ finish: 'Mirror', colour: 'Ice Blue', size: 'Large', ground: 'f4efe6' })).toEqual(asSearch);
+    // A word left out of a record is a word left out: Medium, on the door's own ground.
+    expect(api.door({ finish: 'Mirror', colour: 'Gold' })).toMatchObject({ built: true, drew: { size: 'Medium', ground: ornamentSettings.door.ground } });
+    // It refuses as the door refuses, each word by its reason, and info() holds the refusal: never the picture before.
+    for (const [words, word, why] of [
+      [{ design: 'Ribbed', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.notBuilt],
+      [{ design: 'Pineapple', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.none],
+      [{ finish: 'Satin', colour: 'Red' }, 'finish', DOOR_WHY.notBuilt],
+      [{ colour: 'Red' }, 'finish', DOOR_WHY.missing],
+      [{ finish: 'Mirror', colour: 7 }, 'colour', DOOR_WHY.missing],
+      [{ finish: 'Mirror', colour: 'Teal' }, 'colour', DOOR_WHY.none],
+      [{ finish: 'Mirror', colour: 'Red', size: 'Huge' }, 'size', DOOR_WHY.none],
+      [{ finish: 'Mirror', colour: 'Red', ground: '#fff' }, 'ground', DOOR_WHY.ground],
+      ['', 'finish', DOOR_WHY.missing],
+    ] as const) {
+      const refused = api.door(words as string | Record<string, unknown>);
+      expect(refused, JSON.stringify(words)).toEqual({ built: false, word, why });
+      expect(api.info().door).toEqual(refused);
+      expect(scene.counts.triangles).toBe(0);
+    }
+    expect(api.door({ finish: 'Mirror', colour: 'Navy' })).toMatchObject({ built: true });
+    expect(scene.counts.triangles).toBeGreaterThan(0);
+    scene.dispose();
+  });
+
+  it('is no call of a scene that is no door: it throws there, and info() says null', () => {
+    const { api } = open();
+    expect(api.info().door).toBeNull();
+    expect(() => api.door('?finish=Mirror&colour=Red')).toThrow(/not the door/);
   });
 });

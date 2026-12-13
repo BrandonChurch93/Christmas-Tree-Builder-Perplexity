@@ -7,6 +7,7 @@ import type { Moment } from './playing';
 import type { ChangeCause } from './transitions';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 import type { BallStats } from '../world/ornaments/balls';
+import type { DoorAnswer } from '../world/ornaments/door';
 
 /** A camera for a still: where it stands, what it looks at, its lens. */
 export interface StillCamera {
@@ -110,6 +111,10 @@ export interface AppScene extends FrameSource {
   readonly treeDetail?: number | null;
   /** What the real ornaments drew in the last frame, by level, with the draws of their pictures of the room; null while the stand-ins hang. */
   readonly ornaments?: BallStats | null;
+  /** Row 99: what the door for one ornament alone answered to the words it was last given (src/world/ornaments/door.ts). Left out: the scene is no such door. */
+  readonly door?: DoorAnswer;
+  /** Row 99: new words for the door in the page that stands, as the search of an address; its answer. */
+  setDoor?(search: string): DoorAnswer;
   /** True while a film frame or a still is drawn, false for the live app's own frames: a part that spreads work over live frames does it whole (src/world/ornaments/balls.ts). */
   setWhole?(on: boolean): void;
   /**

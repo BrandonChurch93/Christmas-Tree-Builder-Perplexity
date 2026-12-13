@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Config, FormatName, LevelName, TierName } from '../core/config';
 import { lookSettings } from '../core/lookSettings';
 import { realRoomOn } from '../world/rooms/roomSettings';
+import { DOOR_WORDS, type DoorAnswer } from '../world/ornaments/door';
 import { realOrnamentsOn } from '../world/ornaments/ornamentSettings';
 import { LEVEL_ORDER, levelAsk, type LevelAsk } from '../scenes/levels';
 import type { FrameStats, Renderer } from '../core/renderer';
@@ -132,6 +133,13 @@ export interface CtbApi {
   setReduced(reduced: boolean): void;
   /** What the scene draws at the time of the frame drawn last, in a plain shape, with the lamp setting. Null for a scene that is not built from a design. */
   moment(): (MomentReport & { lamps: number | null }) | null;
+  /**
+   * Row 99: new words for the door for one ornament alone, in the page that stands (no load of a page for each
+   * picture). The words as the search of an address ('?finish=Mirror&colour=Red') or as a record of them; a word
+   * left out of a record is a word left out. The answer is the door's own, and `info().door` holds it after: what
+   * it drew, or the word it refuses and why. On a scene that is no such door it throws.
+   */
+  door(words: string | Record<string, unknown>): DoorAnswer;
   still(spec?: StillSpec): Promise<DrawResult>;
   /**
    * One frame as the live app draws it: one sample, and a part that spreads its work over frames does one frame's
@@ -356,6 +364,8 @@ export function installApi(parts: ApiParts): CtbApi {
         // The detail the tree itself was last told (row 34): null where the scene has no tree that takes one.
         treeDetail: scene.treeDetail ?? null,
         ornaments: scene.ornaments ?? null,
+        // Row 99: the door's answer to its last words; null on a scene that is no such door.
+        door: scene.door ?? null,
         format: formatName,
         // Whether a function that shows the interface over the film's interface frames is set (`setFilmInterface`).
         filmInterface: showInterface !== null,
@@ -394,6 +404,13 @@ export function installApi(parts: ApiParts): CtbApi {
         // way to or from 0 while they fade after the Lights out switch. Null for a scene without lamps.
         lampLevel: scene.lamps === undefined ? null : Math.min(1, Math.max(0, scene.lamps / 100)),
       };
+    },
+    door(words) {
+      if (!scene.setDoor) throw new Error('this scene is not the door for one ornament (?scene=study&study=one)');
+      if (typeof words === 'string') return scene.setDoor(words);
+      const search = new URLSearchParams();
+      for (const word of DOOR_WORDS) if (typeof words?.[word] === 'string') search.set(word, words[word] as string);
+      return scene.setDoor(`?${search.toString()}`);
     },
     setFormat(format) {
       const size = typeof format === 'string' ? config.formats[format] : format;
