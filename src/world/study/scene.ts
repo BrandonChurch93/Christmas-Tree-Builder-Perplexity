@@ -16,6 +16,7 @@ import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_M
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree } from '../tree/build';
 import { buildBulbs } from '../lights/build';
+import { bulbFar } from '../lights/pool';
 import { setColours } from '../lights/standin';
 import { windStrand } from '../lights/strand';
 import { standShape } from '../tree/stand';
@@ -395,6 +396,8 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     triangles += stand.triangles;
     if (lightsAt > 0) {
       const amount = Number(words[lightsAt + 1]) > 0 ? Number(words[lightsAt + 1]) : 0;
+      // The word nofar leaves out the light of all the bulbs together, to tell what it costs and gives.
+      bulbFar.on = !words.includes('nofar');
       const strand = windStrand(grown, amount, seed);
       const bulbs = buildBulbs(grown, strand, 'micro', setColours('warm', ''), { wire: !words.includes('nowire'), fine: words.includes('fine'), light: lit });
       scene.add(bulbs.mesh);

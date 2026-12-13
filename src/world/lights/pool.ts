@@ -6,11 +6,20 @@
 // picture holds every bulb's place, whether it is shown, and its colour as its mesh has it this frame. A shader
 // reads its cell, then those bulbs, and no others: a place no bulb is near reads none and is lit by none.
 //
+// The far light. A third picture, small and in depth (lookSettings.lights.far), holds what arrives at each place from
+// ALL the bulbs, thinned by the needles on the way: the glow a lit tree has between its points. It is made again
+// only when a strand comes or goes or the bulbs change their hue; a strand that dims, blinks or fades scales it by
+// one number. It also holds how far up the strand the bulbs that light a place are, so a strand shown part of the
+// way lights only that part. It is read at every quality level. No light is counted twice: what the far light
+// already holds of a bulb is taken off that bulb's own near light.
+//
 // For any shader on the tree (the glass ornaments too): put BULB_POOL_GLSL before main, spread
 // poolOf(tree).uniforms into the material's uniforms, and call poolOf(tree).sync() in the mesh's onBeforeRender.
 // Places and directions are in the tree's own frame (metres, y up, the trunk on the y axis).
 //   int n = bulbsAt(place, to, light);   // to[i].xyz the way to bulb i, to[i].w its distance, light[i] what arrives
-//   vec3 glow = bulbGlowAt(place, -1);   // the sum of what arrives, whatever way a surface faces
+//   vec3 far = bulbFarAt(place);         // what arrives from all the bulbs together, from no one way
+//   vec3 glow = bulbGlowAt(place, -1);   // the sum of both, whatever way a surface faces
+import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
 import type { GrownTree } from '../tree/grow';
@@ -24,6 +33,25 @@ uniform sampler2D tBulbs;
 uniform vec3 uBulbMin; // the corner of the cells
 uniform vec4 uBulbCells; // how many cells each way, and one over a cell's size
 uniform vec4 uBulbPool; // the strength, the soft radius squared, one over the reach squared, how many bulbs a place reads
+uniform sampler3D tBulbFar;
+uniform vec3 uFarMin; // the corner of the far light's room
+uniform vec3 uFarInv; // one over that room's size
+uniform vec4 uBulbFar; // how much of the far light is on, between which two shares of the strand, and how soft that edge is
+uniform vec4 uFarShape; // the core squared, one over the fade, one over the reach squared, the strength times the soft radius squared
+// What the far light already holds of one bulb this far off.
+float bulbFarOf(float dd) {
+  if (uBulbFar.x <= 0.0) return 0.0;
+  float left = max(1.0 - dd * uFarShape.z, 0.0);
+  return uFarShape.w * left * left * exp(-sqrt(dd) * uFarShape.y) / (dd + uFarShape.x);
+}
+vec3 bulbFarAt(vec3 at) {
+  if (uBulbFar.x <= 0.0) return vec3(0.0);
+  vec3 uvw = (at - uFarMin) * uFarInv;
+  if (any(lessThan(uvw, vec3(0.0))) || any(greaterThan(uvw, vec3(1.0)))) return vec3(0.0);
+  vec4 far = texture(tBulbFar, uvw);
+  float shown = smoothstep(uBulbFar.y - uBulbFar.w, uBulbFar.y, far.a) * (1.0 - smoothstep(uBulbFar.z, uBulbFar.z + uBulbFar.w, far.a));
+  return far.rgb * (uBulbFar.x * shown);
+}
 int bulbsAt(vec3 at, out vec4 to[4], out vec3 light[4]) {
   int most = int(uBulbPool.w + 0.5);
   if (most == 0) return 0;
@@ -40,7 +68,7 @@ int bulbsAt(vec3 at, out vec4 to[4], out vec3 light[4]) {
     float dd = dot(d, d);
     // Whole at the glass, falling with the square of the distance, and gone at the reach.
     float left = max(1.0 - dd * uBulbPool.z, 0.0);
-    float share = bulb.w * uBulbPool.x * left * left * uBulbPool.y / (dd + uBulbPool.y);
+    float share = bulb.w * max(uBulbPool.x * left * left * uBulbPool.y / (dd + uBulbPool.y) - bulbFarOf(dd), 0.0);
     if (share <= 0.0) continue;
     to[n] = vec4(d * inversesqrt(max(dd, 1e-10)), sqrt(dd));
     light[n] = texelFetch(tBulbs, ivec2(1, id), 0).rgb * share;
@@ -49,12 +77,12 @@ int bulbsAt(vec3 at, out vec4 to[4], out vec3 light[4]) {
   return n;
 }
 vec3 bulbGlowAt(vec3 at, int skip) {
+  vec3 glow = bulbFarAt(at);
   int most = int(uBulbPool.w + 0.5);
-  if (most == 0) return vec3(0.0);
+  if (most == 0) return glow;
   vec3 cell = floor((at - uBulbMin) * uBulbCells.w);
-  if (any(lessThan(cell, vec3(0.0))) || any(greaterThanEqual(cell, uBulbCells.xyz))) return vec3(0.0);
+  if (any(lessThan(cell, vec3(0.0))) || any(greaterThanEqual(cell, uBulbCells.xyz))) return glow;
   vec4 ids = texelFetch(tBulbCells, ivec3(cell), 0);
-  vec3 glow = vec3(0.0);
   for (int k = 0; k < 4; k += 1) {
     if (k >= most) break;
     int id = int(ids[k] + 0.5) - 1;
@@ -64,7 +92,7 @@ vec3 bulbGlowAt(vec3 at, int skip) {
     vec3 d = bulb.xyz - at;
     float dd = dot(d, d);
     float left = max(1.0 - dd * uBulbPool.z, 0.0);
-    glow += texelFetch(tBulbs, ivec2(1, id), 0).rgb * (bulb.w * uBulbPool.x * left * left * uBulbPool.y / (dd + uBulbPool.y));
+    glow += texelFetch(tBulbs, ivec2(1, id), 0).rgb * (bulb.w * max(uBulbPool.x * left * left * uBulbPool.y / (dd + uBulbPool.y) - bulbFarOf(dd), 0.0));
   }
   return glow;
 }`;
@@ -76,7 +104,15 @@ export interface PoolUniforms extends Record<string, THREE.IUniform> {
   uBulbMin: { value: THREE.Vector3 };
   uBulbCells: { value: THREE.Vector4 };
   uBulbPool: { value: THREE.Vector4 };
+  tBulbFar: { value: THREE.Data3DTexture };
+  uFarMin: { value: THREE.Vector3 };
+  uFarInv: { value: THREE.Vector3 };
+  uBulbFar: { value: THREE.Vector4 };
+  uFarShape: { value: THREE.Vector4 };
 }
+
+/** The far light is drawn while this is true. Nothing but a study sets it false, to tell what the far light costs and gives. */
+export const bulbFar = { on: true };
 
 /** One strand's bulbs as the pool reads them. */
 export interface PoolSource {
@@ -101,6 +137,8 @@ export interface TreePool {
   setDetail(detail: number): void;
   /** How many bulbs a place reads now: four, two or none. */
   readonly reads: number;
+  /** Bytes the far light's picture holds, and how many times it was made since the tree was grown. */
+  readonly far: { bytes: number; made: number; cells: readonly [number, number, number] };
   /** Brings colours and shown bulbs up to this frame. Costs nothing when nothing changed. */
   sync(): void;
   dispose(): void;
@@ -122,6 +160,112 @@ function bulbsTexture(data: Float32Array, count: number): THREE.DataTexture {
   t.magFilter = THREE.NearestFilter;
   t.needsUpdate = true;
   return t;
+}
+
+function farTexture(data: Uint16Array, nx: number, ny: number, nz: number): THREE.Data3DTexture {
+  const t = new THREE.Data3DTexture(data, nx, ny, nz);
+  t.format = THREE.RGBAFormat;
+  t.type = THREE.HalfFloatType;
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.wrapR = THREE.ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** What the far light holds of one bulb `dd` metres squared away, for a bulb of strength 1 and soft radius 1. */
+export function farOfOne(dd: number): number {
+  const F = lookSettings.lights.far;
+  const left = Math.max(1 - dd / (F.reach * F.reach), 0);
+  return (left * left * exact.exp(-Math.sqrt(dd) / F.fade)) / (dd + F.core * F.core);
+}
+
+// The far light of one bulb by its distance squared, in steps of the reach squared: looked up, not worked out, for
+// every bulb and every cell near it.
+const FAR_STEPS = 2048;
+let farTable: { key: string; values: Float32Array } | null = null;
+function farSteps(): Float32Array {
+  const F = lookSettings.lights.far;
+  const key = `${F.reach} ${F.fade} ${F.core}`;
+  if (farTable?.key !== key) {
+    const values = new Float32Array(FAR_STEPS + 1);
+    for (let i = 0; i < FAR_STEPS; i += 1) values[i] = farOfOne(((i + 0.5) / FAR_STEPS) * F.reach * F.reach);
+    farTable = { key, values };
+  }
+  return farTable.values;
+}
+
+/**
+ * The far light of a set of bulbs: at the middle of every cell the light of all the bulbs within reach, each by
+ * `farOfOne` times `gain`, and in the fourth number how far up the strand those bulbs are (their shares, weighed by
+ * their light). `places` holds x y z and its share of the strand a bulb, `light` three numbers a bulb. Half floats.
+ */
+export function farLight(places: Float32Array, light: Float32Array, count: number, gain: number): { data: Uint16Array; sums: Float32Array; min: [number, number, number]; n: [number, number, number] } {
+  const F = lookSettings.lights.far;
+  if (count === 0) return { data: new Uint16Array(4), sums: new Float32Array(4), min: [0, 0, 0], n: [1, 1, 1] };
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < count; i += 1) {
+    for (let a = 0; a < 3; a += 1) {
+      const v = places[i * 4 + a]!;
+      if (v < lo[a]!) lo[a] = v;
+      if (v > hi[a]!) hi[a] = v;
+    }
+  }
+  const cell = F.cell;
+  const reach = F.reach;
+  const min: [number, number, number] = [lo[0]! - reach, lo[1]! - reach, lo[2]! - reach];
+  const n: [number, number, number] = [0, 0, 0];
+  for (let a = 0; a < 3; a += 1) n[a] = Math.max(1, Math.ceil((hi[a]! + reach - min[a]!) / cell));
+  const cells = n[0] * n[1] * n[2];
+  const sums = new Float32Array(cells * 4);
+  const weight = new Float32Array(cells);
+  const steps = farSteps();
+  const toStep = FAR_STEPS / (reach * reach);
+  for (let i = 0; i < count; i += 1) {
+    const x = places[i * 4]!;
+    const y = places[i * 4 + 1]!;
+    const z = places[i * 4 + 2]!;
+    const share = places[i * 4 + 3]!;
+    const r = light[i * 3]! * gain;
+    const g = light[i * 3 + 1]! * gain;
+    const b = light[i * 3 + 2]! * gain;
+    // The middles of the cells within reach of the bulb.
+    const x0 = Math.max(0, Math.ceil((x - reach - min[0]) / cell - 0.5));
+    const y0 = Math.max(0, Math.ceil((y - reach - min[1]) / cell - 0.5));
+    const z0 = Math.max(0, Math.ceil((z - reach - min[2]) / cell - 0.5));
+    const x1 = Math.min(n[0] - 1, Math.floor((x + reach - min[0]) / cell - 0.5));
+    const y1 = Math.min(n[1] - 1, Math.floor((y + reach - min[1]) / cell - 0.5));
+    const z1 = Math.min(n[2] - 1, Math.floor((z + reach - min[2]) / cell - 0.5));
+    for (let cz = z0; cz <= z1; cz += 1) {
+      const dz = min[2] + (cz + 0.5) * cell - z;
+      for (let cy = y0; cy <= y1; cy += 1) {
+        const dy = min[1] + (cy + 0.5) * cell - y;
+        const dyz = dy * dy + dz * dz;
+        let o = x0 + n[0] * (cy + n[1] * cz);
+        for (let cx = x0; cx <= x1; cx += 1, o += 1) {
+          const dx = min[0] + (cx + 0.5) * cell - x;
+          const at = (dx * dx + dyz) * toStep;
+          if (at >= FAR_STEPS) continue;
+          const k = steps[at | 0]!;
+          sums[o * 4] += r * k;
+          sums[o * 4 + 1] += g * k;
+          sums[o * 4 + 2] += b * k;
+          sums[o * 4 + 3] += share * k;
+          weight[o] += k;
+        }
+      }
+    }
+  }
+  const data = new Uint16Array(cells * 4);
+  for (let o = 0; o < cells; o += 1) {
+    const w = weight[o]!;
+    if (w > 0) sums[o * 4 + 3] = sums[o * 4 + 3]! / w;
+    for (let a = 0; a < 4; a += 1) data[o * 4 + a] = THREE.DataUtils.toHalfFloat(sums[o * 4 + a]!);
+  }
+  return { data, sums, min, n };
 }
 
 /** How many bulbs a place reads at a quality level's detail. */
@@ -188,14 +332,22 @@ export function poolCells(places: Float32Array, count: number, reach: number, ce
   return { data, min, n };
 }
 
+const lumaOf = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
 function makePool(): TreePool {
   const P = lookSettings.lights.pool;
+  const FAR = lookSettings.lights.far;
   const uniforms: PoolUniforms = {
     tBulbCells: { value: cellsTexture(new Float32Array(4), 1, 1, 1) },
     tBulbs: { value: bulbsTexture(new Float32Array(8), 1) },
     uBulbMin: { value: new THREE.Vector3() },
     uBulbCells: { value: new THREE.Vector4(1, 1, 1, 1 / P.cell) },
     uBulbPool: { value: new THREE.Vector4(P.strength, P.soft * P.soft, 1 / (P.reach * P.reach), 0) },
+    tBulbFar: { value: farTexture(new Uint16Array(4), 1, 1, 1) },
+    uFarMin: { value: new THREE.Vector3() },
+    uFarInv: { value: new THREE.Vector3(1, 1, 1) },
+    uBulbFar: { value: new THREE.Vector4(0, 0, 1, FAR.edge) },
+    uFarShape: { value: new THREE.Vector4(FAR.core * FAR.core, 1 / FAR.fade, 1 / (FAR.reach * FAR.reach), P.strength * P.soft * P.soft) },
   };
   interface Held { source: PoolSource; first: number; version: number; from: number; to: number }
   const held: Held[] = [];
@@ -203,8 +355,70 @@ function makePool(): TreePool {
   let total = 0;
   let cells = 1;
   let reads = poolReads(1);
+  let places = new Float32Array(4);
+  // The far light: the colours it was made with, their brightness summed, and how bright the bulbs are now beside that.
+  let farStale = true;
+  let farBuilt = new Float32Array(3);
+  let farSum = 0;
+  let farScale = 0;
+  let farBytes = 8;
+  let farMade = 0;
+  let farCells: [number, number, number] = [1, 1, 1];
   const told = (): void => {
     uniforms.uBulbPool.value.w = total > 0 ? reads : 0;
+    let from = Infinity;
+    let to = -Infinity;
+    for (const h of held) {
+      if (h.from < from) from = h.from;
+      if (h.to > to) to = h.to;
+    }
+    const shown = total > 0 && to > from;
+    uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
+  };
+  // The far light follows the bulbs' colours: made again when it is stale or a lit bulb's hue has moved from the
+  // one it was made with, and only scaled when the bulbs are brighter or dimmer than they were.
+  const farFollows = (): void => {
+    let sum = 0;
+    let lit = 0;
+    const mean = [0, 0, 0];
+    for (let i = 0; i < total; i += 1) {
+      const l = lumaOf(data[i * 8 + 4]!, data[i * 8 + 5]!, data[i * 8 + 6]!);
+      if (l <= 1e-6) continue;
+      sum += l;
+      lit += 1;
+      for (let a = 0; a < 3; a += 1) mean[a] += data[i * 8 + 4 + a]!;
+    }
+    if (lit === 0) {
+      farScale = 0;
+      return;
+    }
+    let again = farStale || farSum <= 0;
+    for (let i = 0; i < total && !again; i += 1) {
+      const l = lumaOf(data[i * 8 + 4]!, data[i * 8 + 5]!, data[i * 8 + 6]!);
+      if (l <= 1e-6) continue;
+      const was = lumaOf(farBuilt[i * 3]!, farBuilt[i * 3 + 1]!, farBuilt[i * 3 + 2]!);
+      for (let a = 0; a < 3; a += 1) if (Math.abs(data[i * 8 + 4 + a]! / l - farBuilt[i * 3 + a]! / was) > FAR.hue) again = true;
+    }
+    if (again) {
+      // A bulb that is dark now is taken for a bulb of the lit ones' mean colour: its hue is not known yet.
+      farBuilt = new Float32Array(total * 3);
+      farSum = 0;
+      for (let i = 0; i < total; i += 1) {
+        const l = lumaOf(data[i * 8 + 4]!, data[i * 8 + 5]!, data[i * 8 + 6]!);
+        for (let a = 0; a < 3; a += 1) farBuilt[i * 3 + a] = l > 1e-6 ? data[i * 8 + 4 + a]! : mean[a]! / lit;
+        farSum += lumaOf(farBuilt[i * 3]!, farBuilt[i * 3 + 1]!, farBuilt[i * 3 + 2]!);
+      }
+      const made = farLight(places, farBuilt, total, P.strength * P.soft * P.soft);
+      uniforms.tBulbFar.value.dispose();
+      uniforms.tBulbFar.value = farTexture(made.data, made.n[0], made.n[1], made.n[2]);
+      uniforms.uFarMin.value.set(made.min[0], made.min[1], made.min[2]);
+      uniforms.uFarInv.value.set(1 / (made.n[0] * FAR.cell), 1 / (made.n[1] * FAR.cell), 1 / (made.n[2] * FAR.cell));
+      farBytes = made.data.byteLength;
+      farCells = made.n;
+      farMade += 1;
+      farStale = false;
+    }
+    farScale = sum / farSum;
   };
   // The bulbs' places and the cells are made again whenever a strand comes or goes.
   const lay = (): void => {
@@ -215,7 +429,7 @@ function makePool(): TreePool {
       total += h.source.strand.count;
     }
     data = new Float32Array(Math.max(1, total) * 8);
-    const places = new Float32Array(Math.max(1, total) * 4);
+    places = new Float32Array(Math.max(1, total) * 4);
     for (const h of held) {
       const s = h.source.strand;
       for (let i = 0; i < s.count; i += 1) {
@@ -224,8 +438,11 @@ function makePool(): TreePool {
           data[o + a] = s.bulbs[i * h.source.floats + a]!;
           places[(h.first + i) * 4 + a] = s.bulbs[i * h.source.floats + a]!;
         }
+        places[(h.first + i) * 4 + 3] = s.bulbs[i * h.source.floats + 3]!;
       }
     }
+    farStale = true;
+    farScale = 0;
     const made = poolCells(places, total, P.reach, P.cell);
     cells = made.n[0] * made.n[1] * made.n[2];
     uniforms.tBulbCells.value.dispose();
@@ -246,6 +463,9 @@ function makePool(): TreePool {
     },
     get reads() {
       return total > 0 ? reads : 0;
+    },
+    get far() {
+      return { bytes: farBytes, made: farMade, cells: farCells };
     },
     add(source) {
       const h: Held = { source, first: 0, version: -1, from: NaN, to: NaN };
@@ -294,12 +514,17 @@ function makePool(): TreePool {
         }
         changed = true;
       }
-      if (changed) uniforms.tBulbs.value.needsUpdate = true;
+      if (changed) {
+        uniforms.tBulbs.value.needsUpdate = true;
+        farFollows();
+      }
+      told();
     },
     dispose() {
       held.length = 0;
       uniforms.tBulbCells.value.dispose();
       uniforms.tBulbs.value.dispose();
+      uniforms.tBulbFar.value.dispose();
     },
   };
 }

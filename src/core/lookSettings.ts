@@ -261,6 +261,18 @@ export const lookSettings = {
       wire: 0.5,
       socket: 0.5,
     },
+    /**
+     * The far light (src/world/lights/pool.ts): what arrives at a place from ALL the bulbs, kept in a small picture
+     * in depth with cells `cell` metres wide and read at every quality level. Of one bulb it holds the pool's
+     * strength falling with the square of the distance from a core of `core` metres (wider than the bulb, since a
+     * cell cannot hold less), thinned by the needles on the way to 1 in e every `fade` metres, and gone at `reach`
+     * metres: so no place lights that no bulb's light reaches, and the middle of the crown stays dark. That much is
+     * taken off the bulb's own near light, so nothing is counted twice. It comes from no one way: a needle takes
+     * `needle` of it on its own green (the silver bands, which only a needle turned squarely to a lamp shows pale,
+     * are not in it) and passes `through` of its through light, and wood takes `wood`. A strand shown part of the way lights with an edge `edge` of its length wide.
+     * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
+     */
+    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */

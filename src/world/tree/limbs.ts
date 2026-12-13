@@ -42,7 +42,7 @@ uniform vec4 uShape; // reach at the lowest whorl, height of the lowest whorl, o
 uniform float uInner;
 uniform float uLevel;
 uniform float uRough;
-uniform float uPoolWood; // of a bulb's light: the share wood takes whatever way it faces
+uniform vec2 uPoolWood; // of a bulb's light: the share wood takes whatever way it faces, and the share it takes of the far light
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vOwn;
@@ -96,8 +96,9 @@ void main() {
     vec3 bulbLight[4];
     int bulbs = bulbsAt(vOwn, bulbTo, bulbLight);
     vec3 No = normalize(vOwnNormal);
-    for (int i = 0; i < bulbs; i += 1) pool += bulbLight[i] * (uPoolWood + (1.0 - uPoolWood) * max(dot(No, bulbTo[i].xyz), 0.0));
+    for (int i = 0; i < bulbs; i += 1) pool += bulbLight[i] * (uPoolWood.x + (1.0 - uPoolWood.x) * max(dot(No, bulbTo[i].xyz), 0.0));
   }
+  pool += bulbFarAt(vOwn) * uPoolWood.y;
   gl_FragColor = vec4(light * uLevel + pool * albedo, 1.0);
 }`;
 
@@ -140,7 +141,7 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uRough: { value: B.rough },
       // The strand's bulbs, when one is on this tree.
       ...poolOf(tree).uniforms,
-      uPoolWood: { value: lookSettings.lights.pool.wood },
+      uPoolWood: { value: new THREE.Vector2(lookSettings.lights.pool.wood, lookSettings.lights.far.wood) },
     },
   });
   return {
