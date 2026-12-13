@@ -40,7 +40,7 @@ export interface LivingRoom extends StandInRoom {
   drawCalls: number;
 }
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -117,6 +117,8 @@ uniform vec3 uCleftLong, uCleftForm;
 uniform float uTreeSeen;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
+uniform vec2 uFar;
+uniform vec3 uFarLevel[4];
 uniform vec4 uCeilingTakes;
 uniform vec3 uLampFill, uLampFillTint;
 uniform vec3 uRegAt[20];
@@ -375,6 +377,11 @@ void main() {
     vec2 k = an.y > 0.6 ? p.xz : vec2(p.x + p.z, p.y);
     float rib = abs(sin(k.x * 70.0 + 0.9 * sin(k.y * 55.0)));
     albedo *= 0.62 + 0.45 * rib; height = rib; bump = 0.006;
+  } else if (uKind == 18) {
+    // The far wall's joinery and pictures, one mesh in its own colours. A corner whose colour stands over 1.5 is
+    // the window's pane: the night outside, 2 added to its colour, drawn at the window's own level and not lit.
+    if (vTint.r > 1.5) { gl_FragColor = vec4((vTint - 2.0) * uWindow, 1.0); return; }
+    albedo = vTint;
   }
   if (bump > 0.0) {
     vec3 dx = dFdx(vP), dy = dFdy(vP);
@@ -579,6 +586,20 @@ void main() {
       c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.2, -0.15, p.y - uCandleAt[i].y);
     }
     lit += c * uCandleCol * uLamps * shade;
+  }
+  // Past the open front the room has no place on the light sheets. From uFar.x on (metres from the back wall)
+  // what stands there takes one level by rule, come in over uFar.y: each baked layer's mean on the room's bare
+  // plaster (uFarLevel: fire, tree, lamps, window), weighed as the sheets are, and the lamps' fill. So the far half
+  // follows the room in every state. Before uFar.x nothing is changed.
+  if (uBaked > 0.5 && p.z > uFar.x) {
+    float farShare = smoothstep(uFar.x, uFar.x + uFar.y, p.z);
+    vec3 level = uFarLevel[0] * gain.x * uSheetFireCol * uFire * waver
+      + uFarLevel[1] * gain.y * uTreeCol * uTree
+      + uFarLevel[2] * gain.z * uSheetLampTint * uLamps
+      + uFarLevel[3] * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow
+      + fill;
+    lit = mix(lit, level, farShare);
+    spec *= 1.0 - farShare;
   }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
@@ -1054,6 +1075,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uPlaceKeeps: placeKeeps,
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
+    uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
+    uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
     uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
@@ -1078,7 +1101,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022],
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1],
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -1088,7 +1111,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         vertexShader: VERTEX,
         fragmentShader: SURFACE,
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
-        vertexColors: kind === 'book' || kind === 'fieldstone',
+        vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery',
       });
       m.name = `room ${kind}`;
       made.set(kind, m);
@@ -1392,6 +1415,98 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   }
   span(piece('front wall'), 'plaster', [-SHELL_REACH.left, 0, depth + far], [width, height, depth + far + t]);
+
+  // The far wall's dressing, for the tree's mirror balls: a cased doorway with a closed door, a skirting board, two
+  // framed pictures and a window of the room's own window's make, all one mesh in its own colours on the wall's
+  // face. No lens of the film or of the first view sees it. Every box is given by where it lies along the wall,
+  // how high, and how far it stands into the room; the face against the wall is left out.
+  {
+    const w = set.farWall;
+    const face = depth + far;
+    const at: number[] = [];
+    const normal: number[] = [];
+    const colour: number[] = [];
+    /** A corner on the wall: so far along, so high, so far into the room. */
+    const quad = (corners: readonly (readonly [number, number, number])[], n: readonly number[], tones: readonly Rgb[]): void => {
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        const c = corners[i]!;
+        at.push(...fromTrunk(plan, [c[0], c[1], face - c[2]]));
+        normal.push(n[0]!, n[1]!, n[2]!);
+        colour.push(...tones[i]!);
+      }
+    };
+    const block = (x0: number, x1: number, y0: number, y1: number, out: number, tone: Rgb): void => {
+      const four = [tone, tone, tone, tone];
+      quad([[x1, y0, out], [x0, y0, out], [x0, y1, out], [x1, y1, out]], [0, 0, -1], four);
+      quad([[x0, y0, out], [x0, y0, 0], [x0, y1, 0], [x0, y1, out]], [-1, 0, 0], four);
+      quad([[x1, y0, 0], [x1, y0, out], [x1, y1, out], [x1, y1, 0]], [1, 0, 0], four);
+      quad([[x1, y1, out], [x0, y1, out], [x0, y1, 0], [x1, y1, 0]], [0, 1, 0], four);
+      quad([[x1, y0, 0], [x0, y0, 0], [x0, y0, out], [x1, y0, out]], [0, -1, 0], four);
+    };
+    const paint = set.surfaces.darkPaint;
+    const d = w.door;
+    const d0 = d.at - d.wide / 2;
+    const d1 = d.at + d.wide / 2;
+    // The skirting, broken at the doorway.
+    block(0, d0 - d.casing, 0, w.skirting, 0.02, paint);
+    block(d1 + d.casing, width, 0, w.skirting, 0.02, paint);
+    // The casing, the door a little way back in it, its panels and its knob.
+    block(d0 - d.casing, d0, 0, d.high + d.casing, 0.035, paint);
+    block(d1, d1 + d.casing, 0, d.high + d.casing, 0.035, paint);
+    block(d0, d1, d.high, d.high + d.casing, 0.035, paint);
+    block(d0, d1, 0, d.high, 0.015, set.surfaces.timber);
+    const stile = d.stile;
+    const [across, up] = d.panels;
+    const pw = (d.wide - stile * (across + 1)) / across;
+    const ph = (d.high - stile * (up + 1) - 0.1) / up;
+    for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) {
+      const x = d0 + stile + i * (pw + stile);
+      const y = 0.1 + stile + j * (ph + stile);
+      block(x, x + pw, y, y + ph, 0.024, set.surfaces.timber.map((c) => c * d.sunk) as unknown as Rgb);
+    }
+    block(d1 - 0.09, d1 - 0.045, 0.98, 1.025, 0.07, d.knob);
+    // The pictures: a frame, a pale mount, and the picture in two tones.
+    for (const p of w.pictures) {
+      const [x0, x1, y0, y1] = [p.at[0] - p.size[0] / 2, p.at[0] + p.size[0] / 2, p.at[1] - p.size[1] / 2, p.at[1] + p.size[1] / 2];
+      block(x0, x1, y0, y1, 0.03, w.frame);
+      block(x0 + 0.04, x1 - 0.04, y0 + 0.04, y1 - 0.04, 0.034, w.mount);
+      const [a0, a1, b0, b1] = [x0 + 0.1, x1 - 0.1, y0 + 0.1, y1 - 0.1];
+      quad([[a1, b0, 0.038], [a0, b0, 0.038], [a0, b1, 0.038], [a1, b1, 0.038]], [0, 0, -1], [p.lower, p.lower, p.upper, p.upper]);
+    }
+    // The window, of the room's own window's make: the frame, the sill, the bars of two sashes with the meeting
+    // rail between them, and the pane. The pane's corners carry the night's colours with 2 added, which the
+    // surface reads as "not lit, at the window's own level": the snow on the ground at its foot, the far trees
+    // (the tone the night's own sheet gives them) and the sky over them.
+    const o = plan.openings[0];
+    if (o) {
+      const wide = o.to - o.from;
+      const high = o.head - o.sill;
+      const [x0, x1] = [w.window - wide / 2, w.window + wide / 2];
+      const rim = 0.05;
+      const bar = 0.022;
+      block(x0, x0 + rim, o.sill, o.head, 0.05, paint);
+      block(x1 - rim, x1, o.sill, o.head, 0.05, paint);
+      block(x0 + rim, x1 - rim, o.head - rim, o.head, 0.05, paint);
+      block(x0 - 0.03, x1 + 0.03, o.sill - 0.04, o.sill + rim, w.proud, paint);
+      const { across: cols, rows, rail } = set.panes;
+      for (let i = 1; i < cols; i++) block(x0 + (wide * i) / cols - bar / 2, x0 + (wide * i) / cols + bar / 2, o.sill + rim, o.head - rim, 0.03, paint);
+      for (let i = 1; i < rows; i++) {
+        const half = i * 2 === rows ? rail / 2 : bar / 2;
+        block(x0 + rim, x1 - rim, o.sill + (high * i) / rows - half, o.sill + (high * i) / rows + half, i * 2 === rows ? 0.04 : 0.032, paint);
+      }
+      const night = (c: Rgb): Rgb => [c[0] + 2, c[1] + 2, c[2] + 2];
+      const sky = (k: number): Rgb => night([0, 1, 2].map((i) => set.outside.skyLow[i]! + (set.outside.skyHigh[i]! - set.outside.skyLow[i]!) * k) as unknown as Rgb);
+      const trees = night([0.012, 0.022, 0.055]);
+      const [p0, p1, q0, q1] = [x0 + rim, x1 - rim, o.sill + rim, o.head - rim];
+      const snow = night(set.outside.ground.map((c) => c * w.sky.snowTone) as unknown as Rgb);
+      const drift = q0 + (q1 - q0) * w.sky.snow;
+      const line = q0 + (q1 - q0) * w.sky.trees;
+      quad([[p1, q0, 0.005], [p0, q0, 0.005], [p0, drift, 0.005], [p1, drift, 0.005]], [0, 0, -1], [snow, snow, snow, snow]);
+      quad([[p1, drift, 0.005], [p0, drift, 0.005], [p0, line, 0.005], [p1, line, 0.005]], [0, 0, -1], [trees, trees, trees, trees]);
+      quad([[p1, line, 0.005], [p0, line, 0.005], [p0, q1, 0.005], [p1, q1, 0.005]], [0, 0, -1], [sky(w.sky.foot), sky(w.sky.foot), sky(w.sky.head), sky(w.sky.head)]);
+    }
+    mesh(piece('far wall dressing'), 'far wall dressing', 'joinery', at, normal, colour);
+  }
 
   // The window: the night outside on a sheet a little way out, the frame and its bars, the falling snow.
   let snow: THREE.Mesh | null = null;

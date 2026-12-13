@@ -46,6 +46,51 @@ export const roomSettings = {
   living: {
     /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
     beyondFront: 4.5,
+    /** Past the open front the room has no place on the light sheets. From so far from the back wall on (from,
+     * metres) what stands there, the plaster, the floor, the ceiling and the far wall's joinery, is lit by rule at
+     * one level, which comes in over so far past that line (ease, metres) so that no line is drawn across the room.
+     * Between the open front and "from" nothing is changed. level: the light of each baked layer at that level,
+     * red, green and blue, before the page's own weights. They are NOT set by eye. Each is the mean of the shipped
+     * sheet over the left wall, the one wall of bare plaster in the room (the back wall stands behind the shelves
+     * and the hearth, the right wall behind the drapes and round the window), the fire's with its reach as the page
+     * draws it; tests/room-beyond.test.ts reads the sheets and holds these numbers to them. The page weighs them
+     * as it weighs the sheets, so with the lamps out the far half goes down with the room. */
+    beyond: {
+      from: 8.1,
+      ease: 0.6,
+      level: {
+        fire: [0.02031, 0.01878, 0.01727] as Rgb,
+        tree: [0.07835, 0.07525, 0.06933] as Rgb,
+        lamps: [1.92887, 1.45397, 0.96624] as Rgb,
+        window: [0.09671, 0.09368, 0.09055] as Rgb,
+      },
+    },
+    /** The wall that closes the room behind every lens, seen only in the tree's mirror balls: a cased doorway with
+     * a closed door, a skirting board, two framed pictures and a window of the room's own window's make, all one
+     * mesh on the wall's face. Places are metres along the wall from the left wall's line and up from the floor.
+     * proud: the furthest any of it stands into the room. door: its middle along the wall, its width, its height,
+     * the casing's width, and how many panels it has across and up. skirting: its height. pictures: each one's
+     * middle (along, up), its size (wide, high), and its picture's two tones, the upper and the lower. window:
+     * its middle along the wall; its size, sill and bars are the room's window's. sky: what the pane shows, as
+     * the room's own window shows the night's sheet 1.0 m behind its wall's face to an eye 1.2 m up and 2.75 m
+     * from that wall (half the room's width): the snow on the ground up to so high in the pane (a share of its
+     * height) at so much of the ground's colour, the far trees up to so high, and how far up the night's sky
+     * stands over the trees and at the pane's head (0 the sky low down, 1 high up). The casing, the skirting and
+     * the window's frame wear the room's dark paint and the door its timber; stile is the width of the door's
+     * rails and stiles and sunk the shade of its panels against them. */
+    farWall: {
+      proud: 0.09,
+      door: { at: 1.9, wide: 0.86, high: 2.04, casing: 0.11, panels: [2, 2] as readonly [number, number], stile: 0.11, sunk: 0.8, knob: [0.5, 0.36, 0.14] as Rgb },
+      skirting: 0.14,
+      pictures: [
+        { at: [0.72, 1.55], size: [0.5, 0.66], upper: [0.2, 0.19, 0.16] as Rgb, lower: [0.07, 0.09, 0.06] as Rgb },
+        { at: [3.02, 1.5], size: [0.72, 0.5], upper: [0.26, 0.22, 0.17] as Rgb, lower: [0.1, 0.07, 0.05] as Rgb },
+      ] as readonly { at: readonly [number, number]; size: readonly [number, number]; upper: Rgb; lower: Rgb }[],
+      frame: [0.3, 0.2, 0.08] as Rgb,
+      mount: [0.55, 0.52, 0.46] as Rgb,
+      window: 4.3,
+      sky: { snow: 0.07, snowTone: 0.87, trees: 0.34, foot: 0.13, head: 0.91 },
+    },
     /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. splay: how far in from
      * the mouth's side each cheek stands at the back (metres), so the cheeks face the fire and the back is narrower
      * than the mouth. Read off the approved lit picture: the line where the back meets the far cheek stands 0.456
