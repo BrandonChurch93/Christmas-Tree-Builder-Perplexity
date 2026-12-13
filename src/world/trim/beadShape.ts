@@ -137,6 +137,31 @@ export function beadLinks(run: GarlandRun, step: number, drape: string): BeadLin
   return { count: links, matrices, link, bead, big, small: run.count - big, runs };
 }
 
+/** The end a garland is drawn from as it draws itself: its top, as the garland's shot has it, or its foot. */
+export type DrawnFrom = 'top' | 'foot';
+
+/**
+ * The part of a garland that is drawn at a share of its length, as two places along it (0 its foot end, 1 its top
+ * end): a link is drawn while it lies between them. At share 1 and over the garland is whole, at 0 and under
+ * nothing of it is drawn. From the top a spiral winds down from its highest turn, a swag is drawn ring by ring
+ * from its highest ring down, and every strand of a cascade runs down from its own top, all of them together.
+ */
+export function drawnRange(share: number, from: DrawnFrom = 'top'): [number, number] {
+  const s = Number.isFinite(share) ? Math.min(1, Math.max(0, share)) : 1;
+  if (s >= 1) return [-1, 2];
+  return from === 'foot' ? [-1, s] : [1 - s, 2];
+}
+
+/** How many links of a garland are drawn within a range of drawnRange. */
+export function linksDrawn(links: BeadLinks, range: readonly [number, number]): number {
+  let n = 0;
+  for (let i = 0; i < links.count; i += 1) {
+    const along = links.link[i * 4 + 3]!;
+    if (along >= range[0] && along <= range[1]) n += 1;
+  }
+  return n;
+}
+
 /** One link's shape, ready to be drawn. */
 export interface LinkShape {
   /**

@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { growTree } from '../src/world/tree/grow';
-import { beadKinds, beadLinks, beadRuns, linkShape } from '../src/world/trim/beadShape';
+import { beadKinds, beadLinks, beadRuns, drawnRange, linkShape, linksDrawn } from '../src/world/trim/beadShape';
 import { buildGarland, garlandIsReal } from '../src/world/trim/build';
 import type { RealBeads } from '../src/world/trim/realBeads';
 import { GARLAND_FLOATS, garlandPiece, layNamedGarland, type GarlandRun } from '../src/world/trim/standin';
@@ -353,5 +353,100 @@ describe('the garland\'s door', () => {
     expect(lists(a)).toEqual(lists(b));
     a.dispose();
     b.dispose();
+  });
+});
+
+describe('the share of the garland that is drawn', () => {
+  const SHARES = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1] as const;
+
+  it('is whole at 1 and nothing at 0, from either end, and never fewer links at a greater share', () => {
+    for (const { name, drape, run } of laid) {
+      const links = beadLinks(run, STEP, drape);
+      for (const from of ['top', 'foot'] as const) {
+        expect(linksDrawn(links, drawnRange(1, from)), name).toBe(links.count);
+        expect(linksDrawn(links, drawnRange(0, from)), name).toBe(0);
+        let before = 0;
+        for (const share of SHARES) {
+          const n = linksDrawn(links, drawnRange(share, from));
+          expect(n, `${name} ${from} ${share}`).toBeGreaterThanOrEqual(before);
+          // The links drawn are the share of them, to within a link a length.
+          expect(Math.abs(n - share * links.count), `${name} ${from} ${share}`).toBeLessThanOrEqual(links.runs.length);
+          before = n;
+        }
+      }
+    }
+  });
+
+  it('draws from the top down where no end is named: the links drawn at a half stand over the ones that are not', () => {
+    for (const { name, drape, run } of laid) {
+      if (drape === 'Cascade') continue;
+      const links = beadLinks(run, STEP, drape);
+      const range = drawnRange(0.5);
+      expect(range).toEqual(drawnRange(0.5, 'top'));
+      let drawn = 0;
+      let left = 0;
+      let nDrawn = 0;
+      for (let i = 0; i < links.count; i += 1) {
+        const along = links.link[i * 4 + 3]!;
+        const y = links.matrices[i * 16 + 13]!;
+        if (along >= range[0] && along <= range[1]) {
+          drawn += y;
+          nDrawn += 1;
+        } else left += y;
+      }
+      expect(drawn / nDrawn, name).toBeGreaterThan(left / (links.count - nDrawn));
+      // And from the foot it is the other part, to within the one link that lies on the line.
+      expect(Math.abs(linksDrawn(links, drawnRange(0.5, 'foot')) - (links.count - nDrawn)), name).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('runs every strand of a cascade down from its own top together', () => {
+    for (const { name, drape, run } of laid) {
+      if (drape !== 'Cascade') continue;
+      const links = beadLinks(run, STEP, drape);
+      const range = drawnRange(0.3);
+      let link = 0;
+      for (const r of links.runs) {
+        const n = Math.ceil(r.count / 2);
+        let drawn = 0;
+        for (let k = 0; k < n; k += 1) {
+          const along = links.link[(link + k) * 4 + 3]!;
+          const on = along >= range[0] && along <= range[1];
+          // The strand is laid from its top: what is drawn of it is its first links and no other.
+          if (on) expect(k, name).toBe(drawn);
+          if (on) drawn += 1;
+        }
+        expect(Math.abs(drawn - 0.3 * n), name).toBeLessThanOrEqual(1);
+        link += n;
+      }
+    }
+  });
+
+  it('is told to the garland by setDrawn: whole until then, held to 0 and 1, the top where no end is named', () => {
+    setTrimLook(true);
+    const tree = growTree('fraser', 7.5, 20261210);
+    const real = buildGarland(tree, 'Crystal Beads', 'Spiral', 5) as RealBeads;
+    let mesh: THREE.InstancedMesh | null = null;
+    real.group.traverse((o) => {
+      if ((o as THREE.InstancedMesh).isInstancedMesh) mesh = o as THREE.InstancedMesh;
+    });
+    const told = (): number[] => ((mesh!.material as THREE.ShaderMaterial).uniforms.uDrawn!.value as THREE.Vector2).toArray();
+    expect(real.share).toBe(1);
+    expect(real.from).toBe('top');
+    expect(told()).toEqual(drawnRange(1));
+    real.setDrawn(0.25);
+    expect([real.share, real.from]).toEqual([0.25, 'top']);
+    expect(told()).toEqual(drawnRange(0.25, 'top'));
+    real.setDrawn(0.25, 'foot');
+    expect(told()).toEqual(drawnRange(0.25, 'foot'));
+    real.setDrawn(7, 'foot');
+    expect(real.share).toBe(1);
+    expect(told()).toEqual(drawnRange(1));
+    real.setDrawn(-3);
+    expect(real.share).toBe(0);
+    expect(told()).toEqual(drawnRange(0));
+    // The count the scene reads and the triangles said are the whole garland's at every share.
+    expect(real.count).toBe(real.big + real.small);
+    real.dispose();
   });
 });

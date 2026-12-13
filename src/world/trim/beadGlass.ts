@@ -111,14 +111,14 @@ void main() {
 /** The beads' material and what the scene sets on it. */
 export interface BeadGlass {
   material: THREE.ShaderMaterial;
-  /** The share of the garland's length that is drawn, as two shares of the way from its foot end to its top end. */
+  /** The part of the garland that is drawn, as two places along it (drawnRange in ./beadShape.ts): whole until it is set. */
   drawn: THREE.Vector2;
 }
 
 /** The glass of a garland of beads under a tree's light. */
 export function beadGlass(light: TrimLight): BeadGlass {
   const G = trimSettings.beads.glass;
-  const drawn = new THREE.Vector2(0, 1);
+  const drawn = new THREE.Vector2(-1, 2);
   const uniforms: Record<string, THREE.IUniform> = {
     ...light.uniforms,
     // The beads hang on the crown, not under it: the shade of the crown on the floor is not theirs.

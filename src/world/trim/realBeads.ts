@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { LevelName } from '../../core/config';
 import { beadGlass } from './beadGlass';
-import { beadLinks, linkShape } from './beadShape';
+import { beadLinks, drawnRange, type DrawnFrom, linkShape } from './beadShape';
 import { nearestShape, pickShape, trimLight } from './light';
 import { garlandPiece, layNamedGarland, type StandInPart } from './standin';
 import { trimSettings } from './trimSettings';
@@ -22,6 +22,15 @@ export interface RealBeads extends StandInPart {
   readonly drawn: 0 | 1 | 2;
   /** The tree's turn as drawn now, in radians about the up axis (row 106). Once told, the scene is not searched for it. */
   setTurn(turn: number): void;
+  /**
+   * The share of the garland's length that is drawn, 0 to 1, and the end it is drawn from: 'top' (the garland's
+   * shot draws it from the top down) where none is named, or 'foot'. Never called, the garland is whole. The share
+   * is one number for every draw of a frame, the mirror pictures among them.
+   */
+  setDrawn(share: number, from?: DrawnFrom): void;
+  /** The share and the end last told: 1 and 'top' until setDrawn is called. */
+  readonly share: number;
+  readonly from: DrawnFrom;
   /** The room's light apart from the tree's (row 106): the fire's lamp is kept up while the fire burns. */
   setRoomLight(light: { lamps: number; fire: number }): void;
   /** The quality level, as the room is told it (row 106): the finest shape drawn follows it, whole inside the call. */
@@ -83,6 +92,8 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
   mesh.frustumCulled = false;
   let drawn: 0 | 1 | 2 = 0;
   let nearest: 0 | 1 | 2 = 0;
+  let share = 1;
+  let from: DrawnFrom = 'top';
   const centre = new THREE.Vector3();
   const middle = tree.height / 2;
   mesh.onBeforeRender = (r, scene, camera) => {
@@ -119,6 +130,18 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
     },
     setRoomLight(room) {
       light.setRoomLight(room);
+    },
+    setDrawn(to, end = 'top') {
+      share = Number.isFinite(to) ? Math.min(1, Math.max(0, to)) : 1;
+      from = end === 'foot' ? 'foot' : 'top';
+      const range = drawnRange(share, from);
+      glass.drawn.set(range[0], range[1]);
+    },
+    get share() {
+      return share;
+    },
+    get from() {
+      return from;
     },
     setQuality(level) {
       nearest = nearestShape(level);
