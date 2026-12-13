@@ -1,6 +1,6 @@
 // Row 92 of kit/REQUESTS.md: the scene tells the room the quality level when the room is built and when the level
-// changes, where the room has setQuality; the film and every capture tell the room high and ask ready() after that,
-// before a frame is drawn. The room part is wrapped here with a setQuality that notes each call and a ready() that
+// changes, where the room has setQuality; the film and the maker's captures (a still, a loop frame) tell the room
+// high and ask ready() after that, before a frame is drawn. The visitor's photo is drawn at the level. The room part is wrapped here with a setQuality that notes each call and a ready() that
 // resolves when the test says so. The blockout and the frame interface are the real ones. Nothing is drawn: the
 // renderer only notes each frame it is asked for.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -102,7 +102,7 @@ describe('a room without setQuality', () => {
     scene.setLevel('medium');
     scene.setCapture(true);
     scene.setCapture(false);
-    expect(scene.ready()).toBeNull();
+    expect(scene.ready?.()).toBeNull();
     // A capture and a film frame are drawn in the call itself: nothing was waited for on the way.
     const still = api.still({ tier: 'preview' });
     const frame = api.frame(home.startFrame);
@@ -124,21 +124,21 @@ describe('a room with setQuality', () => {
     const { scene } = open();
     await arrive();
     noted();
-    expect(scene.ready()).toBeNull();
+    expect(scene.ready?.()).toBeNull();
     scene.setLevel('low');
     expect(noted()).toEqual([`${here} low`, `${here} ready`]);
-    expect(scene.ready()).not.toBeNull();
+    expect(scene.ready?.()).not.toBeNull();
     // The same level again is no change. Medium is one: the room is told, whichever set it then reads.
     scene.setLevel('low');
     expect(noted()).toEqual([]);
     await arrive();
-    expect(scene.ready()).toBeNull();
+    expect(scene.ready?.()).toBeNull();
     scene.setLevel('medium');
     expect(noted()).toEqual([`${here} medium`, `${here} ready`]);
     scene.setLevel('high');
     expect(noted()).toEqual([`${here} high`, `${here} ready`]);
     await arrive();
-    expect(scene.ready()).toBeNull();
+    expect(scene.ready?.()).toBeNull();
   });
 
   it('says nothing of a load to the app for a swap', async () => {
@@ -161,11 +161,11 @@ describe('a room with setQuality', () => {
     expect(noted()).toEqual([]);
   });
 
-  it('at a lower level tells the room high for a still, a photo and a loop frame, draws after the swap, and tells the level again after', async () => {
+  it('at a lower level tells the room high for a still and a loop frame, draws after the swap, and tells the level again after', async () => {
     const { api, scene, drawn } = open('low');
     await arrive();
     noted();
-    for (const ask of [() => api.still({ tier: 'preview' }), () => api.photo('hd'), () => api.loop(0)]) {
+    for (const ask of [() => api.still({ tier: 'preview' }), () => api.loop(0)]) {
       const before = drawn.length;
       const shot = ask();
       expect(noted()).toEqual([`${here} high`, `${here} ready`]);
@@ -176,20 +176,40 @@ describe('a room with setQuality', () => {
       expect(drawn.length).toBe(before + 1);
       // The capture is over: the room is told the level again, and the scene waits for that swap too.
       expect(noted()).toEqual([`${here} low`, `${here} ready`]);
-      expect(scene.ready()).not.toBeNull();
+      expect(scene.ready?.()).not.toBeNull();
       await arrive();
-      expect(scene.ready()).toBeNull();
+      expect(scene.ready?.()).toBeNull();
     }
     expect(scene.level).toBe('low');
   });
 
-  it('tells the level again when a capture throws', async () => {
-    const { api } = open('low');
+  it('draws the photo at the level: at a lower level the room is never told high and ready() is not asked again', async () => {
+    const { api, scene, drawn } = open('low');
     await arrive();
     noted();
-    const photo = api.photo('no such frame' as never);
+    // Drawn in the call itself: the visitor's tap waits for no swap.
+    const photo = api.photo('hd');
+    expect(drawn.length).toBe(1);
+    await photo;
+    expect(noted()).toEqual([]);
+    expect(scene.ready?.()).toBeNull();
+    // A photo asked beside a still is drawn with what the still waits for, and tells nothing of its own.
+    const asks = [api.still({ tier: 'preview' }), api.photo('hd')];
     await arrive();
-    await expect(photo).rejects.toThrow('unknown photo frame');
+    await Promise.all(asks);
+    await arrive();
+    expect(noted()).toEqual([`${here} high`, `${here} ready`, `${here} low`, `${here} ready`]);
+  });
+
+  it('tells the level again when a capture throws', async () => {
+    const { api, scene } = open('low');
+    await arrive();
+    noted();
+    // A loop frame needs a scene that can be turned; one that cannot throws after the wait.
+    (scene as { setView?: unknown }).setView = undefined;
+    const loop = api.loop(0);
+    await arrive();
+    await expect(loop).rejects.toThrow();
     expect(noted()).toEqual([`${here} high`, `${here} ready`, `${here} low`, `${here} ready`]);
   });
 
@@ -197,7 +217,7 @@ describe('a room with setQuality', () => {
     const { api, drawn } = open('low');
     await arrive();
     noted();
-    const asks = [api.still({ tier: 'preview' }), api.photo('hd'), api.loop(0)];
+    const asks = [api.still({ tier: 'preview' }), api.loop(0), api.still({ tier: 'preview' })];
     expect(noted()).toEqual([`${here} high`, `${here} ready`]);
     await arrive();
     await Promise.all(asks);
@@ -237,7 +257,7 @@ describe('a room with setQuality', () => {
     seen.ready = false;
     const { api, scene, drawn } = open('low');
     expect(noted()).toEqual([`${here} built`, `${here} high`, `${here} low`]);
-    expect(scene.ready()).toBeNull();
+    expect(scene.ready?.()).toBeNull();
     const still = api.still({ tier: 'preview' });
     expect(drawn.length).toBe(1);
     await still;

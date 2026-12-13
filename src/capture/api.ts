@@ -290,10 +290,12 @@ export function installApi(parts: ApiParts): CtbApi {
   };
   // The same, or null where there is nothing to wait for now: a call that draws then draws in its own turn, as before.
   const lightWait = (): Promise<void> | null => (scene.ready?.() ? roomLight() : null);
-  // Row 92: a still, a photo and a loop frame are drawn with the room's full set at any level (kit/06-ASSETS.md: a
-  // full set for the film; the lead's ruling of Dec 12, 9:53 PM MT: every capture). The scene is told before the wait
-  // is asked, so the wait is for the room's swap, and told again when the capture is over, drawn or thrown. A film
-  // frame needs no telling: the scene tells its room high while it draws the film. Captures asked together are counted.
+  // Row 92: a still and a loop frame, the maker's captures, are drawn with the room's full set at any level
+  // (kit/06-ASSETS.md: a full set for film and High). The scene is told before the wait is asked, so the wait is for
+  // the room's swap, and told again when the capture is over, drawn or thrown. A film frame needs no telling: the
+  // scene tells its room high while it draws the film. Captures asked together are counted.
+  // The photo is left out and must stay out (the lead's ruling of Dec 12, 10:05 PM MT): Save image is the visitor's
+  // page at the visitor's level, so at Medium and Low it is drawn with the lighter set and no full set is read on a tap.
   let captures = 0;
   const captured = <A extends unknown[], R>(body: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
     captures += 1;
@@ -670,9 +672,8 @@ export function installApi(parts: ApiParts): CtbApi {
       return canvas.toDataURL('image/png');
     },
   };
-  // Row 92: the three captures that are not film frames tell the scene so, from their call to their end.
+  // Row 92: the maker's two captures that are not film frames tell the scene so, from their call to their end. Not the photo.
   api.still = captured(api.still);
-  api.photo = captured(api.photo);
   api.loop = captured(api.loop);
   window.__CTB = api;
   return api;

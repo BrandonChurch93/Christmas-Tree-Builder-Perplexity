@@ -279,8 +279,9 @@ export interface BlockoutScene extends AppScene {
   readonly level: LevelName;
   setLevel(level: LevelName): void;
   /**
-   * Row 92: a capture (a still, a photo, a loop frame) is on its way, or is over. While one is, and while the film is
-   * drawn, a room with `setQuality` is told high whatever the level; `ready` asked after it waits for the room's swap.
+   * Row 92: a capture of the maker's (a still, a loop frame) is on its way, or is over. While one is, and while the
+   * film is drawn, a room with `setQuality` is told high whatever the level; `ready` asked after it waits for the
+   * room's swap. The visitor's photo is no such capture: it is drawn at the level.
    */
   setCapture(on: boolean): void;
   /** The detail the tree was last told (0 to 1), by a change of level or when it was built; null before any tree was told. */

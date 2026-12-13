@@ -113,8 +113,9 @@ export interface AppScene extends FrameSource {
   /** True while a film frame or a still is drawn, false for the live app's own frames: a part that spreads work over live frames does it whole (src/world/ornaments/balls.ts). */
   setWhole?(on: boolean): void;
   /**
-   * Row 92: true from the start of a capture (a still, a photo, a loop frame) to its end. A scene whose room has two
-   * sets of materials tells the room high for it, and its `ready` then waits for the room's swap. Left out: nothing to tell.
+   * Row 92: true from the start of a capture of the maker's (a still, a loop frame) to its end; the visitor's photo
+   * is not one. A scene whose room has two sets of materials tells the room high for it, and its `ready` then waits
+   * for the room's swap. Left out: nothing to tell.
    */
   setCapture?(on: boolean): void;
   /**
