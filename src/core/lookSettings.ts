@@ -374,9 +374,12 @@ export const lookSettings = {
      * middle hangs half its width and drop under its point, and it is judged on the level line straight out from the
      * trunk, from the ball's skin to out metres, as wide as the ball. rungs are the most shoots that may stand before
      * the ball on each rung of the ladder (0 is free air); a place on no rung is chosen as it was before. widths are
-     * a Small, a Medium and a Large ball in metres, and judge is which of them the ladder is read for.
+     * a Small, a Medium and a Large ball in metres, and judge is which of them the ladder is read for. end is the
+     * least length of shoot left past a place, in metres: a hook's curl closes over the shoot, so a place nearer the
+     * shoot's free end than a curl and a half moves in along its own shoot to that distance. It is the fir's own
+     * number; a test holds it at or above a curl and a half of the hook the ornaments hang by.
      */
-    hangPick: { on: true, under: 0.95, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1 },
+    hangPick: { on: true, under: 0.95, end: 0.0081, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1 },
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },

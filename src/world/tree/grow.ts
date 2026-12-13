@@ -156,6 +156,7 @@ export interface SpeciesRule {
 export interface HangPick {
   on: boolean;
   under: number;
+  end: number;
   drop: number;
   out: number;
   rungs: readonly number[];
@@ -218,7 +219,7 @@ export interface GrownTree {
 /** No two hang points are closer than this, so two small ornaments side by side never touch. */
 export const HANG_MIN_GAP = 0.085;
 /** A hang point sits this far under its twig, where the hook closes. */
-const HANG_DROP = 0.012;
+export const HANG_DROP = 0.012;
 const FEET = 0.3048;
 const TALL = 7.5 * FEET;
 const RAD = Math.PI / 180;
@@ -370,7 +371,10 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     // The youngest year of a limb always keeps its needles.
     const inner = j + 1 < years && (j + 1) / years <= bare;
     shoot(a, b, lerp(thick, thick * 0.3, j / years) * (years === 1 ? (forks.youngThick ?? 1) : 1), inner ? Infinity : years - 1 - j);
-    lists.hook(b);
+    // The limb's own tip is a free end: a place there stands in along the last shoot by the rule's least, so that a
+    // hook's curl has shoot to close over.
+    const back = j + 1 === years && rule.pick?.on ? Math.min(rule.pick.end, exact.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) : 0;
+    lists.hook(back > 0 ? add(b, unit(sub(a, b)), back) : b);
     // A side shoot goes on growing for as many years as its node is old, up to the rule's most.
     if (j + 1 < years && !inner) sides(b, unit(sub(b, a)), length / years, Math.min(forks.deep, years - j - 2));
   }
@@ -788,7 +792,10 @@ export function growTree(species: string, heightFt: number, seed: number, forked
       if (rung >= 0) found.push([x, y, z, exact.hypot(x, z) / Math.max(reachAt(shape, y), 1e-3), rung]);
     };
     for (let q = 0; q < lists.twigs.length; q += TWIG_FLOATS) {
-      const along = lists.twigs[q + 6]! * pick.under;
+      // A place stands under its shoot at the share of its length the rule names, and never nearer the shoot's free
+      // end than the rule's least: the hook's curl needs that much shoot to close over.
+      const length = lists.twigs[q + 6]!;
+      const along = Math.min(length * pick.under, length - pick.end);
       if (along > 0) tryAt(lists.twigs[q]! + lists.twigs[q + 3]! * along, lists.twigs[q + 1]! + lists.twigs[q + 4]! * along - HANG_DROP, lists.twigs[q + 2]! + lists.twigs[q + 5]! * along);
     }
     for (let i = 0; i < lists.hooks.length; i += 3) tryAt(lists.hooks[i]!, lists.hooks[i + 1]!, lists.hooks[i + 2]!);

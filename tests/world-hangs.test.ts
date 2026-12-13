@@ -4,9 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import * as exact from '../src/core/exact';
 import { lookSettings, setLook } from '../src/core/lookSettings';
+import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_WIDTH } from '../src/world/ornaments/standin';
 import { firBetween } from '../src/world/tree/between';
-import { growTree, HANG_BEFORE_FLOATS, HANG_FLOATS, HANG_MIN_GAP, hangBeforeAt, hangPoint, reachAt, treeBytes, type GrownTree } from '../src/world/tree/grow';
+import { growTree, HANG_BEFORE_FLOATS, HANG_DROP, HANG_FLOATS, HANG_MIN_GAP, hangBeforeAt, hangPoint, reachAt, treeBytes, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
 
 const pick = lookSettings.fraser.hangPick as { on: boolean };
 const HEIGHTS = [6, 7.5] as const;
@@ -128,6 +129,38 @@ describe('the hang points of the forked fir', () => {
     for (let i = 0; i < on.hangCount; i += 1) if (hangBeforeAt(on, i, P.judge)!.shoots <= P.rungs[1]!) now[third(hangPoint(on, i).y)]! += 1;
     for (let t = 0; t < 3; t += 1) expect(now[t]).toBeGreaterThan(was[t]!);
     expect(now[0]! + now[1]! + now[2]!).toBeGreaterThanOrEqual(3 * (was[0]! + was[1]! + was[2]!));
+  });
+
+  it('seats no hook nearer its shoot\'s free end than a curl and a half of the hook', () => {
+    const end = lookSettings.fraser.hangPick.end;
+    // The fir's own number stands at or above a curl and a half of the ornaments' hook, a curl being twice its radius.
+    expect(end).toBeGreaterThanOrEqual(1.5 * 2 * ornamentSettings.hook.curl - 1e-9);
+    for (const ft of HEIGHTS) {
+      const { on } = fir.get(ft)!;
+      const t = on.twigs;
+      let least = Infinity;
+      for (let i = 0; i < on.hangCount; i += 1) {
+        const p = hangPoint(on, i);
+        // The shoot the point hangs under passes straight over it, the hook's drop above: the length of it left past there.
+        let off = Infinity;
+        let left = 0;
+        for (let o = 0; o < t.length; o += TWIG_FLOATS) {
+          const length = t[o + 6]!;
+          const rx = p.x - t[o]!;
+          const ry = p.y + HANG_DROP - t[o + 1]!;
+          const rz = p.z - t[o + 2]!;
+          const along = Math.min(length, Math.max(0, rx * t[o + 3]! + ry * t[o + 4]! + rz * t[o + 5]!));
+          const gap = exact.hypot(rx - t[o + 3]! * along, ry - t[o + 4]! * along, rz - t[o + 5]! * along);
+          if (gap < off - 1e-6 || (gap <= off + 1e-6 && length - along > left)) {
+            off = Math.min(off, gap);
+            left = length - along;
+          }
+        }
+        expect(off, `${ft} ft, point ${i}`).toBeLessThan(0.0005);
+        least = Math.min(least, left);
+      }
+      expect(least, `${ft} ft`).toBeGreaterThanOrEqual(end - 2e-5);
+    }
   });
 
   it('leaves the stand-in tree as it was, with no mark', () => {
