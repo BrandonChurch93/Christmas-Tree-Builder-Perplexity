@@ -178,9 +178,12 @@ describe('the Real units switch under a notice', () => {
     }
   });
 
-  it('the style sheet moves the switch by that step and by nothing else', () => {
+  it('the style sheet moves the switch by that step and by nothing else, down at once and back after the fade', () => {
     const css = read('src/ui/ui.css');
-    expect(css).toContain('#hud-review[data-under="notice"]{transform:translateY(var(--under,0px))}');
+    // Down at once, with no slide during which the notice would lie over it; back only after the notice's own fade.
+    expect(css).toContain('#hud-review[data-under="notice"]{transform:translateY(var(--under,0px));transition:none}');
+    expect(css).toContain('right:var(--inset);transition:transform .2s ease .2s}');
+    expect(css).toMatch(/#toast\{[^}]*transition:opacity \.2s ease,transform \.2s ease;/);
     expect(css.split('data-under').length - 1).toBe(1);
   });
 });

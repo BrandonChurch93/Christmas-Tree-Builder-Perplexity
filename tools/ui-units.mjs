@@ -209,19 +209,23 @@ const readNotice = () => {
   return {
     words: t.textContent, shown: t.classList.contains('show'), opacity: Number(getComputedStyle(t).opacity), toast: box(t), sw: b, others,
     under: sw.parentElement.dataset.under ?? '',
+    // The step the page asks of the switch now, and the step it has taken on the screen.
+    asked: sw.parentElement.dataset.under ? parseFloat(sw.parentElement.style.getPropertyValue('--under')) : 0,
+    taken: b.t - sw.parentElement.offsetTop,
     // A press at the middle, 2 px in from each end, and at the head and foot of the finger's room (21.75 px from the middle).
     press: [at((b.l + b.r) / 2, y), at(b.l + 2, y), at(b.r - 2, y), at((b.l + b.r) / 2, y - 21.75), at((b.l + b.r) / 2, y + 21.75)],
   };
 };
-// The notice fades and the switch slides over 0.2 s of the page's own frames, which are slow here: read until the
-// notice stands whole (or is gone) and two readings 300 ms apart agree.
+// The notice fades over 0.2 s of the page's own frames, which are slow here, and the switch comes back only after
+// that fade: read until the notice stands whole (or is gone), the switch has taken the step the page asks of it, and
+// two readings 300 ms apart agree. A step never taken is not waited away: the judging lines read the boxes.
 async function noticeSettled(page, whole) {
   let last = '';
   for (let i = 0; i < 60; i += 1) {
     await page.waitForTimeout(300);
     const got = await page.evaluate(readNotice);
     const now = JSON.stringify(got);
-    if (now === last && (whole ? got.opacity > 0.99 : got.opacity < 0.01)) return got;
+    if (now === last && (whole ? got.opacity > 0.99 : got.opacity < 0.01) && Math.abs(got.taken - got.asked) < 0.5) return got;
     last = now;
   }
   return page.evaluate(readNotice);
@@ -245,7 +249,7 @@ async function notice() {
     const down = Math.max(0, Math.min(got.toast.b, got.sw.b) - Math.max(got.toast.t, got.sw.t));
     const hits = Object.entries(got.others).filter(([, b]) => !apart(got.sw, b)).map(([n]) => n);
     const stepped = got.sw.t - home.t;
-    console.log(`${name} "${got.words}" (${got.words.length} letters): the notice ${say(got.toast)}; the switch ${say(got.sw)}, ${stepped.toFixed(0)} px down from its place`);
+    console.log(`${name} "${got.words}" (${got.words.length} letters): the notice ${say(got.toast)}; the switch ${say(got.sw)}, ${stepped.toFixed(0)} px down from its place (asked ${got.asked.toFixed(0)})`);
     check(`${name}: the notice stands whole and lies over none of the switch`, got.shown && got.opacity > 0.99 && !(over > 0 && down > 0), `${over.toFixed(0)} px across, ${down.toFixed(0)} px down`);
     check(`${name}: a press reaches the switch at its middle, both ends, and the head and foot of its finger's room`, got.press.every(Boolean), got.press.map((p) => (p ? 'yes' : 'no')).join(' '));
     check(`${name}: the switch lies over nothing else, and is whole in the window`, hits.length === 0 && got.sw.l >= 0 && got.sw.r <= width && got.sw.b <= height, hits.join(', '));
