@@ -715,8 +715,11 @@ export const lookSettings = {
    * that light times its number in `gain`, and never more than its number in `most`: so the finest make a tight
    * core that a large bright thing cannot widen, the next a soft skirt, and the coarse ones, which would lay a
    * veil over the tree, nothing.
+   * The halo is a share of the picture and not a count of pixels: whatever the picture's size, it is first brought
+   * to `rows` rows (a larger picture by halvings and one last step, a smaller one as it is), and what is bright is
+   * found and blurred there, so one bulb's halo covers the same share of a frame 540, 1080 or 2160 rows high.
    */
-  halo: { from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  halo: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
   /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
    * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup and

@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "fd62062c62062f27fc9428ca995fdaa96238969348ed55bd3e6ac1f4d2d60dd2",
+   "standInHash": "4a9acfc62839ba12f818d4b20b6fcd9a6b21cc8cc70211b6272645e4dac5e002",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "fd62062c62062f27fc9428ca995fdaa96238969348ed55bd3e6ac1f4d2d60dd2",
+   "standInHash": "4a9acfc62839ba12f818d4b20b6fcd9a6b21cc8cc70211b6272645e4dac5e002",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {

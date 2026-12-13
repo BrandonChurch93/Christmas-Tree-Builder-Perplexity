@@ -273,6 +273,8 @@ export class Renderer {
   private accumRT!: THREE.WebGLRenderTarget;
   private down: THREE.WebGLRenderTarget[] = [];
   private up: THREE.WebGLRenderTarget[] = [];
+  /** For the halo: the picture halved until it is near the halo's rows, and then at those rows. */
+  private haloSteps: THREE.WebGLRenderTarget[] = [];
 
   private readonly quadScene = new THREE.Scene();
   private readonly quadCam = new THREE.Camera();
@@ -363,7 +365,7 @@ export class Renderer {
     this.sceneRT = null;
     this.sceneMsaa = -1;
     this.accumRT?.dispose();
-    for (const t of [...this.down, ...this.up]) t.dispose();
+    for (const t of [...this.down, ...this.up, ...this.haloSteps]) t.dispose();
     const make = (w: number, h: number) =>
       new THREE.WebGLRenderTarget(w, h, {
         type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
@@ -372,8 +374,23 @@ export class Renderer {
     this.accumRT = make(width, height);
     this.down = [];
     this.up = [];
+    this.haloSteps = [];
     let w = width;
     let h = height;
+    if (lookSettings.lights.real) {
+      // The halo is found at its own rows, whatever the picture's size: a large picture is halved until one last
+      // step of less than three times brings it there, and the glow's levels start from twice those rows.
+      const rows = lookSettings.halo.rows;
+      while (h > rows * 2.83) {
+        w = Math.max(2, Math.round(w / 2));
+        h = Math.max(2, Math.round(h / 2));
+        this.haloSteps.push(make(w, h));
+      }
+      const columns = Math.max(2, Math.round((rows * width) / height));
+      this.haloSteps.push(make(columns, rows));
+      w = columns * 2;
+      h = rows * 2;
+    }
     for (let i = 0; i < GLOW_LEVELS; i++) {
       w = Math.max(2, Math.round(w / 2));
       h = Math.max(2, Math.round(h / 2));
@@ -467,10 +484,26 @@ export class Renderer {
     const halo = lookSettings.lights.real ? lookSettings.halo : null;
     gl.autoClear = false;
     let from: THREE.WebGLRenderTarget = this.accumRT;
+    if (halo) {
+      // The picture at the halo's rows: plain averages, a halving at a time and then the last step, whose taps
+      // stand as far apart as they would on a picture of twice those rows.
+      for (let i = 0; i < this.haloSteps.length; i++) {
+        const to = this.haloSteps[i]!;
+        const last = i === this.haloSteps.length - 1;
+        this.downMat.uniforms.tMap!.value = from.texture;
+        (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(last ? 0.5 / to.width : 1 / from.width, last ? 0.5 / to.height : 1 / from.height);
+        this.downMat.uniforms.uFirst!.value = 0;
+        (this.downMat.uniforms.uBright!.value as THREE.Vector2).set(0, 0);
+        this.blit(this.downMat, to);
+        from = to;
+      }
+    }
     for (let i = 0; i < GLOW_LEVELS; i++) {
       const to = this.down[i]!;
       this.downMat.uniforms.tMap!.value = from.texture;
-      (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(1 / from.width, 1 / from.height);
+      // The halo's first level has the rows of the picture it reads: its taps stand as on a picture twice as large.
+      if (halo && i === 0) (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(0.5 / to.width, 0.5 / to.height);
+      else (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(1 / from.width, 1 / from.height);
       this.downMat.uniforms.uFirst!.value = i === 0 ? 1 : 0;
       (this.downMat.uniforms.uBright!.value as THREE.Vector2).set(halo ? halo.from : 0, halo && i === 0 ? halo.cap : 0);
       this.blit(this.downMat, to);
