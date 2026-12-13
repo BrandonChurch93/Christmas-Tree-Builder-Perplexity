@@ -256,7 +256,7 @@ async function notice() {
     const hits = Object.entries(got.others).filter(([, b]) => !apart(got.sw, b)).map(([n]) => n);
     const stepped = got.sw.t - home.t;
     console.log(`${name} "${got.words}" (${got.words.length} letters): the notice ${say(got.toast)}; the switch ${say(got.sw)}, ${stepped.toFixed(0)} px down from its place (asked ${got.asked.toFixed(0)})`);
-    check(`${name}: the notice stands whole and lies over none of the switch`, got.shown && got.opacity > 0.99 && !(over > 0 && down > 0), `${over.toFixed(0)} px across, ${down.toFixed(0)} px down`);
+    check(`${name}: the notice stands whole and lies over none of the switch`, got.shown && got.opacity > 0.99 && !(over > 0 && down > 0), `${over.toFixed(0)} px across, ${down.toFixed(0)} px down; shown ${got.shown ? 'yes' : 'no'}, opacity ${got.opacity.toFixed(2)}`);
     check(`${name}: a press reaches the switch at its middle, both ends, and the head and foot of its finger's room`, got.press.every(Boolean), got.press.map((p) => (p ? 'yes' : 'no')).join(' '));
     check(`${name}: the switch lies over nothing else, and is whole in the window`, hits.length === 0 && got.sw.l >= 0 && got.sw.r <= width && got.sw.b <= height, hits.join(', '));
     return stepped;
@@ -268,9 +268,12 @@ async function notice() {
     await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => /ornaments/i.test(b.dataset.v ?? ''))?.click());
     await page.waitForFunction(() => !!document.querySelector('#content [data-a="fill"]'), null, { timeout: 60000 });
     // 1. The page's own notice, raised by its own control.
+    // It stands 3.2 s by the page's clock, and a reading made of round trips can come after it has left (seen once at
+    // the upright tablet): this one is read inside the page, in one step, the moment it stands whole with the switch
+    // where the page asks. The step down has no slide, so one reading is the place.
+    await page.evaluate(`window.__readNotice = ${readNotice.toString()}`);
     await page.evaluate(() => document.querySelector('#content [data-a="fill"]').click());
-    await page.waitForFunction(() => document.getElementById('toast').classList.contains('show'), null, { timeout: 60000 });
-    const own = await noticeSettled(page, true);
+    const own = await (await page.waitForFunction(() => { const g = window.__readNotice(); return g.shown && g.opacity > 0.99 && Math.abs(g.taken - g.asked) < 0.5 ? g : null; }, null, { timeout: 60000, polling: 50 })).jsonValue();
     judge('the page\'s own notice', own, home);
     await writeFile(`${OUT}/${size}-notice-1.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
     // It goes by the page's own clock, and the switch comes back.
