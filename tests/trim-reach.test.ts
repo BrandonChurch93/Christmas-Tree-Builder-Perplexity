@@ -4,10 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { setLook } from '../src/core/lookSettings';
+import { lookSettings, setLook } from '../src/core/lookSettings';
 import { topperSeat } from '../src/world/tree/build';
 import { growTree } from '../src/world/tree/grow';
-import { TURNED, trimLight } from '../src/world/trim/light';
+import { TRIM_LIGHT_GLSL, TURNED, trimLight } from '../src/world/trim/light';
 import type { RealSkirt } from '../src/world/trim/realSkirt';
 import { buildBase, buildGifts, buildTopper, topperBoxOf } from '../src/world/trim/build';
 import type { RealStar } from '../src/world/trim/realStar';
@@ -118,6 +118,47 @@ describe('what the real trimmings reach for', () => {
     expect([skirt.shapes[0] + skirt.floorTriangles, gifts.shapes[0], star.shapes[0]]).toEqual([42832, 4464, 136]);
     expect([skirt.shapes[1] + skirt.floorTriangles, gifts.shapes[1], star.shapes[1]]).toEqual([17872, 2032, 88]);
     expect(skirt.meshes + gifts.meshes + star.meshes).toBe(5);
+    gifts.dispose();
+    skirt.dispose();
+    star.dispose();
+  });
+
+  it('keeps the fire\'s own lamp lit under low lamps where the scene hands the fire by name, and all else at the one level (row 106)', () => {
+    const light = trimLight(tree);
+    const up = light.uniforms.uLampUp!.value as number[];
+    const F = trimSettings.light.fire;
+    // Told a level only, every lamp is drawn at it: the picture of a scene that hands no fire is as it was.
+    light.setLevel(0.28);
+    expect(up).toEqual([1, 1, 1, 1]);
+    // The fire lit and the lamps out: the fire's lamp alone stands at its own level, the others at the room's.
+    light.setRoomLight({ lamps: 0, fire: 1 });
+    expect(up[0]).toBeCloseTo(F / 0.28, 12);
+    expect(up.slice(1)).toEqual([1, 1, 1]);
+    // From the page's Evening lamps up the fire's lamp is at the room's level as before, to the last bit.
+    light.setLevel(0.731);
+    expect(up).toEqual([1, 1, 1, 1]);
+    light.setLevel(1);
+    expect(up).toEqual([1, 1, 1, 1]);
+    // The fire off: all at the one level again, as on the fir.
+    light.setLevel(0.28);
+    light.setRoomLight({ lamps: 0, fire: 0 });
+    expect(up).toEqual([1, 1, 1, 1]);
+    light.dispose();
+    // The lamp raised is the one the room's rig names the fire; the shader multiplies each lamp by its own number.
+    expect(lookSettings.roomLight.living.lights[0]!.name).toBe('fire');
+    expect(TRIM_LIGHT_GLSL).toContain('mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i])');
+    // The cloth and the gifts carry the name; the star does not, and its light is as it was.
+    setTrimLook(true);
+    const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    const gifts = buildGifts(tree, packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 4, 20261210), ['#B58D62', '#B3121E']) as RealGifts;
+    const star = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;
+    for (const part of [skirt, gifts]) {
+      const mesh = part.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+      part.setRoomLight!({ lamps: 0, fire: 1 });
+      part.setLevel(0.28);
+      expect((mesh.material.uniforms.uLampUp!.value as number[])[0]).toBeCloseTo(F / 0.28, 12);
+    }
+    expect((star as Partial<RealSkirt>).setRoomLight).toBeUndefined();
     gifts.dispose();
     skirt.dispose();
     star.dispose();

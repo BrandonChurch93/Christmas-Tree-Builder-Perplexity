@@ -14,6 +14,7 @@ import { shadeOf, shadeTextures, type NeedleLight } from '../tree/fraser';
 import type { GrownTree } from '../tree/grow';
 import { trimSettings } from './trimSettings';
 import { flatsOf } from './skirt';
+import type { PackedGift } from './packing';
 import type { Gift } from './standin';
 
 /** The name the scene gives the group that turns with the tree. */
@@ -32,6 +33,7 @@ uniform vec3 uLightAt[4];
 uniform vec3 uLightColour[4];
 uniform mat4 uToTree; // from the room's frame into the turning tree's
 uniform float uLevel;
+uniform float uLampUp[4]; // how many times the level each lamp is drawn at: 1, but for the fire while the room is darker than the fire is
 uniform vec3 uTrimShade; // how far a lamp's light comes round, what the shade leaves of the sky and of a lamp
 uniform vec4 uTrimBulbs; // the first height read, the step to the next, one over the fall squared, the share
 uniform int uTrimSteps;
@@ -54,7 +56,7 @@ vec3 trimRoom(vec3 world, vec3 n) {
     vec3 toLight = uLightAt[i] - world;
     float dd = dot(toLight, toLight);
     float facing = max((dot(n, toLight) * inversesqrt(max(dd, 1e-8)) + uTrimShade.x) / (1.0 + uTrimShade.x), 0.0);
-    light += uLightColour[i] / max(dd, 0.09) * facing * (uTrimLamps * mix(uTrimShade.z, 1.0, lit[i]));
+    light += uLightColour[i] / max(dd, 0.09) * facing * (uTrimLamps * mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i]);
   }
   return light * (uLevel * uTrimShare * crownShade(own));
 }
@@ -70,7 +72,7 @@ vec3 trimSheen(vec3 world, vec3 n, vec3 thread, vec3 view, float tight) {
     vec3 l = toLight * inversesqrt(max(dd, 1e-8));
     float along = dot(thread, normalize(l + view));
     float facing = max(dot(n, l) * 0.6 + 0.4, 0.0);
-    light += uLightColour[i] / max(dd, 0.09) * pow(max(1.0 - along * along, 0.0), tight) * facing * mix(uTrimShade.z, 1.0, lit[i]);
+    light += uLightColour[i] / max(dd, 0.09) * pow(max(1.0 - along * along, 0.0), tight) * facing * (mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i]);
   }
   return light * (uLevel * uTrimShare * uTrimLamps);
 }
@@ -108,6 +110,13 @@ export interface TrimLight {
    * told and the scene is not searched for it.
    */
   setTurn(turn: number): void;
+  /**
+   * The room's light apart from the tree's (row 106): `lamps` the visitor's lamps as a share, `fire` the room's first
+   * switch, 1 on and 0 off. While the fire burns its own lamp is drawn no darker than `trimSettings.light.fire`,
+   * however low the lamps stand; every other light keeps the one level. The lamps' share is held and not used: the
+   * level told by setLevel carries it already. With the fire off, and until this is first called, all is as the level says.
+   */
+  setRoomLight(light: { lamps: number; fire: number }): void;
   /** Brings the bulbs up to this frame, and the tree's turn where the scene has not told it. Called before a trimming is drawn. */
   before(scene: THREE.Object3D): void;
   dispose(): void;
@@ -129,6 +138,13 @@ export function trimLight(tree: object, light: NeedleLight = lookSettings.roomLi
   const pool = grown ? poolOf(grown) : lone!;
   const toTree = new THREE.Matrix4();
   const level = { value: 1 };
+  // The fire's lamp among the room's four, where the rig names one.
+  const fireAt = light.lights.findIndex((l) => l.name === 'fire');
+  const lampUp = [1, 1, 1, 1];
+  let fire = 0;
+  const fit = (): void => {
+    if (fireAt >= 0) lampUp[fireAt] = level.value > 0 ? Math.max(1, (fire * L.fire) / level.value) : 1;
+  };
   const uniforms: Record<string, THREE.IUniform> = {
     ...pool.uniforms,
     tLit: { value: shade.lit },
@@ -141,6 +157,7 @@ export function trimLight(tree: object, light: NeedleLight = lookSettings.roomLi
     uLightColour: { value: light.lights.map((l) => new THREE.Vector3(l.colour[0], l.colour[1], l.colour[2])) },
     uToTree: { value: toTree },
     uLevel: level,
+    uLampUp: { value: lampUp },
     uTrimShade: { value: new THREE.Vector3(L.wrap, L.shadeLeast[0], L.shadeLeast[1]) },
     uTrimBulbs: { value: new THREE.Vector4(L.bulbs.from, L.bulbs.step, 1 / (L.bulbs.fall * L.bulbs.fall), L.bulbs.share) },
     uTrimSteps: { value: Math.min(6, L.bulbs.steps) },
@@ -157,6 +174,11 @@ export function trimLight(tree: object, light: NeedleLight = lookSettings.roomLi
     uniforms,
     setLevel(to) {
       level.value = to;
+      fit();
+    },
+    setRoomLight(room) {
+      fire = Math.min(1, Math.max(0, room.fire));
+      fit();
     },
     setTurn(turn) {
       told = true;
@@ -254,7 +276,7 @@ export function contactUniforms(): { uniforms: Record<string, THREE.IUniform>; s
       const flats = flatsOf(gifts.slice(0, SHADED_GIFTS));
       flats.forEach((f, i) => {
         spots[i]!.set(f.x, f.z, f.halfWidth, f.halfDepth);
-        const foot = (gifts[i] as { foot?: number }).foot;
+        const foot = (gifts[i] as PackedGift).foot;
         turns[i]!.set(f.cos, f.sin, gifts[i]!.height, foot !== undefined && foot > 0 ? foot : 0);
       });
       shaded.value = flats.length;

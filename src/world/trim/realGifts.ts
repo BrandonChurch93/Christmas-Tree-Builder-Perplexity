@@ -28,6 +28,8 @@ export interface RealGifts extends StandInPart {
   setTurn?(turn: number): void;
   /** The quality level, as the room is told it (row 106): the finest shape drawn follows it, whole inside the call. */
   setQuality?(level: LevelName): void;
+  /** The room's lamps and its fire apart (row 106): the fire's side stays lit while the lamps are low. */
+  setRoomLight?(light: { lamps: number; fire: number }): void;
 }
 
 /** One list of corners with a number of values each, to be joined with others. */
@@ -192,6 +194,9 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     },
     setTurn(turn) {
       light.setTurn(turn);
+    },
+    setRoomLight(room) {
+      light.setRoomLight(room);
     },
     setQuality(level) {
       nearest = nearestShape(level);

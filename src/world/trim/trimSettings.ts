@@ -68,6 +68,10 @@ export const trimSettings = {
    * crown: the shade of the crown on the floor under it, by rule from the tree: `least` is what it leaves of the
    * room's light by the trunk; it eases from `from` metres off the trunk out to `to` times the reach of the
    * lowest boughs (the drip line), where nothing of it is left. The bulbs' light is not shaded by it.
+   * fire: the least level the fire's own lamp is drawn at on a piece on the floor while the fire's switch is on,
+   * whatever the lamps (row 106, setRoomLight). It is the floor's level at the page's Evening lamps (0.731 by the
+   * scene's rule), so from Evening up the picture is as it was, and under it the fire's side of the cloth and of
+   * the gifts stays lit, as S1-out shows it. Read only where the scene hands the fire by name.
    * The bulbs' share and the crown's shade are fitted to the approved cloth before the gifts in both states: with
    * the lamps out it keeps about 0.7 of its light, so under the crown most of the light is the bulbs' and the
    * lamps add the lesser part. A gift that stands outside the crown keeps the lamps whole.
@@ -75,6 +79,7 @@ export const trimSettings = {
   light: {
     share: 0.36,
     lamps: 0.24,
+    fire: 0.73,
     wrap: 0.25,
     shadeLeast: [0.35, 0.12] as readonly [number, number],
     bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.75, lean: { out: 1, from: 0.15, to: 0.55 } },

@@ -84,6 +84,8 @@ export interface RealSkirt extends StandInPart {
   setTurn(turn: number): void;
   /** The quality level, as the room is told it (row 106): the finest shape drawn follows it, whole inside the call. */
   setQuality(level: LevelName): void;
+  /** The room's lamps and its fire apart (row 106): the fire's side stays lit while the lamps are low. */
+  setRoomLight(light: { lamps: number; fire: number }): void;
 }
 
 // The skirt that lies under a tree now, so the gifts built after it on the same tree can stand on it.
@@ -203,6 +205,9 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     },
     setTurn(turn) {
       light.setTurn(turn);
+    },
+    setRoomLight(room) {
+      light.setRoomLight(room);
     },
     setQuality(level) {
       nearest = nearestShape(level);
