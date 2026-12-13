@@ -5,7 +5,7 @@
 // The twig lies in its own space, in metres: y runs along the main shoot, z is up, x is to the side.
 // Pure numbers, no drawing: the same level, variant and seed always give the same arrays.
 import * as exact from '../../core/exact';
-import { lookSettings } from '../../core/lookSettings';
+import { lookOn, lookSettings } from '../../core/lookSettings';
 import { stream, type Rng } from '../../core/random';
 
 export interface TwigModel {
@@ -17,6 +17,8 @@ export interface TwigModel {
   needle: Float32Array;
   /** 0 a closed needle, 1 a flat needle, 2 stem, 3 bud. */
   kind: Float32Array;
+  /** Where along the model the thing a corner belongs to stands on its shoot (a needle's foot, a ring of the stem, a bud's foot), in metres: the look word `shoot` keeps each at its own make from there. */
+  foot: Float32Array;
   index: Uint32Array;
   triangles: number;
   needles: number;
@@ -48,6 +50,9 @@ class Mesh {
   readonly d: number[] = [];
   readonly k: number[] = [];
   readonly i: number[] = [];
+  readonly f: number[] = [];
+  /** Where the thing now being made stands on its shoot; nothing: each corner stands where it is. */
+  foot: number | null = null;
   get count(): number { return this.p.length / 3; }
   corner(p: V3, n: V3, axis: V3, across: number, along: number, side: number, seed: number, kind: number): number {
     this.p.push(p[0], p[1], p[2]);
@@ -55,6 +60,7 @@ class Mesh {
     this.a.push(axis[0], axis[1], axis[2]);
     this.d.push(across, along, side, seed);
     this.k.push(kind);
+    this.f.push(this.foot ?? p[1]);
     return this.count - 1;
   }
   tri(a: number, b: number, c: number): void { this.i.push(a, b, c); }
@@ -69,11 +75,13 @@ interface Shoot {
   length: number;
   /** 1 for the main shoot; a side shoot is thinner and its needles a little shorter. */
   size: number;
+  /** How far the shoot rises off its own line toward its tip, as a share of its length; left out, the make's own 0.06. */
+  lift?: number;
 }
 
 /** A point of a shoot: it lifts a little toward its tip, the way a fir twig turns up. */
 function shootPoint(s: Shoot, t: number): V3 {
-  return add(add(s.from, s.along, s.length * t), s.up, s.length * 0.06 * t * t);
+  return add(add(s.from, s.along, s.length * t), s.up, s.length * (s.lift ?? 0.06) * t * t);
 }
 
 function stem(m: Mesh, s: Shoot, sides: number, rings: number): void {
@@ -83,12 +91,14 @@ function stem(m: Mesh, s: Shoot, sides: number, rings: number): void {
     const t = r / rings;
     const c = shootPoint(s, t);
     const radius = lerp(F.stemRadius[0], F.stemRadius[1], t) * s.size;
+    m.foot = c[1];
     for (let q = 0; q < sides; q += 1) {
       const ang = (q / sides) * Math.PI * 2;
       const n = unit(add(scale(s.side, exact.cos(ang)), s.up, exact.sin(ang)));
       m.corner(add(c, n, radius), n, s.along, q / sides, t, 0, 0.5, KIND_STEM);
     }
   }
+  m.foot = null;
   for (let r = 0; r < rings; r += 1) {
     for (let q = 0; q < sides; q += 1) {
       const a = first + r * sides + q;
@@ -104,6 +114,7 @@ function bud(m: Mesh, at: V3, dir: V3, radius: number, around: number, rings: nu
   const side = unit(cross(dir, Math.abs(dir[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]));
   const up = cross(side, dir);
   const first = m.count;
+  m.foot = at[1];
   for (let r = 0; r <= rings; r += 1) {
     const lat = (r / rings) * Math.PI;
     const ringR = exact.sin(lat) * radius;
@@ -115,6 +126,7 @@ function bud(m: Mesh, at: V3, dir: V3, radius: number, around: number, rings: nu
       m.corner(add(add(at, dir, y), out, ringR), n, dir, q / around, r / rings, 0, seed, KIND_BUD);
     }
   }
+  m.foot = null;
   for (let r = 0; r < rings; r += 1) {
     for (let q = 0; q < around; q += 1) {
       const a = first + r * around + q;
@@ -148,7 +160,10 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   const F = lookSettings.fraser;
   // A traced shoot carries its needles at their true number and width: it is the picture a far shoot is drawn from.
   const rule = trace ? F.levels[0]! : level === 3 ? F.thin : F.levels[level]!;
-  const count = Math.max(4, Math.round(s.length * rule.density));
+  // The look word `shoot`, a trial: each level may carry more needles a length.
+  const M = F.shootMake;
+  const dense = lookOn('shoot') ? (trace || level === 0 ? M.dense[0] : level === 1 ? M.dense[1] : M.dense[2]) : 1;
+  const count = Math.max(4, Math.round(s.length * rule.density * dense));
   const turn = rng.next() * Math.PI * 2;
   const RINGS = rings();
   let made = 0;
@@ -175,7 +190,8 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const outUp = sn < 0 ? exact.sin(fan) : sn * F.combLift + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
     // A needle on top of the shoot lies more along it.
-    const sweep = (lerp(F.sweep[0], F.sweep[1], t * t) * (1 - F.topAlong * onTop) + (r3 - 0.5) * F.sweepJitter[0]) * RAD;
+    const lean = lookOn('shoot') ? M.sweep : F.sweep;
+    const sweep = (lerp(lean[0], lean[1], t * t) * (1 - F.topAlong * onTop) + (r3 - 0.5) * (lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0])) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
     // A little shorter at the base and at the tip of the shoot: its sides run nearly parallel and its end is blunt, as on T1.
     const shape = F.shootShape[0] + F.shootShape[1] * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
@@ -198,6 +214,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
       return { c, a, w, n: cross(w, a) };
     };
     const seed = r4;
+    m.foot = base[1];
     if (trace) trace(frame, half, seed);
     else if (level === 0) {
       const first = m.count;
@@ -249,6 +266,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     }
     made += 1;
   }
+  m.foot = null;
   return made;
 }
 
@@ -281,6 +299,8 @@ function card(m: Mesh, s: Shoot, seed: number): number {
 function shoots(rng: Rng, plain: boolean): Shoot[] {
   const F = lookSettings.fraser;
   const main: Shoot = { from: [0, 0, 0], along: [0, 1, 0], side: [1, 0, 0], up: [0, 0, 1], length: F.shootLength, size: 1 };
+  // The look word `shoot`, a trial: the main shoot lies on its own wood, so the limb it grows on is its one stem.
+  if (lookOn('shoot')) main.lift = F.shootMake.lift;
   const list = [main];
   for (const rule of plain ? [] : F.sideShoots) {
     const at = rule.at + (rng.next() - 0.5) * 0.1;
@@ -317,9 +337,13 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): T
       const rings = level === 0 ? 5 : 3;
       bud(m, tip, s.along, r, around, rings, 0.5);
       // Close up a bud is a cluster: two smaller scales sit beside the middle one.
-      if (level === 0) {
-        bud(m, add(add(tip, s.side, r * 0.95), s.along, -r * 0.5), unit(add(scale(s.along, 1), s.side, 0.5)), r * 0.72, 5, 3, 0.3);
-        bud(m, add(add(tip, s.side, -r * 0.9), s.along, -r * 0.6), unit(add(scale(s.along, 1), s.side, -0.55)), r * 0.66, 5, 3, 0.8);
+      // The look word `shoot`, a trial: the lighter level carries the cluster too, in fewer sides.
+      const few = level === 1 && lookOn('shoot') && F.shootMake.buds >= 3;
+      if (level === 0 || few) {
+        const sides = few ? F.shootMake.budSides[0] : 5;
+        const rows = few ? F.shootMake.budSides[1] : 3;
+        bud(m, add(add(tip, s.side, r * 0.95), s.along, -r * 0.5), unit(add(scale(s.along, 1), s.side, 0.5)), r * 0.72, sides, rows, 0.3);
+        bud(m, add(add(tip, s.side, -r * 0.9), s.along, -r * 0.6), unit(add(scale(s.along, 1), s.side, -0.55)), r * 0.66, sides, rows, 0.8);
       }
     }
   });
@@ -329,6 +353,7 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): T
     axis: new Float32Array(m.a),
     needle: new Float32Array(m.d),
     kind: new Float32Array(m.k),
+    foot: new Float32Array(m.f),
     index: new Uint32Array(m.i),
     triangles: m.i.length / 3,
     needles: made,

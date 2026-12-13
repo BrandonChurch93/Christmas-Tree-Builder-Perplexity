@@ -1,7 +1,7 @@
 // The limbs and the trunk of a real tree: the grown limbs as tapered tubes with bark, lit by the room's light.
 // The tubes are the ones the stand-in draws (./standin.ts, limbGeometry); what is real here is the bark and the light.
 import * as THREE from 'three';
-import { lookSettings } from '../../core/lookSettings';
+import { lookOn, lookSettings } from '../../core/lookSettings';
 import { NO_TOPPER, shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
 import type { GrownTree } from './grow';
 import { BULB_POOL_GLSL, poolOf } from '../lights/pool';
@@ -102,6 +102,10 @@ void main() {
     for (int i = 0; i < bulbs; i += 1) pool += bulbLight[i] * (uPoolWood.x + (1.0 - uPoolWood.x) * max(dot(No, bulbTo[i].xyz), 0.0));
   }
   pool += bulbFarAt(vOwn) * uPoolWood.y;
+#ifdef YOUNG_POOL
+  // The look word shoot: the young wood of the top takes less of a bulb's light, so it is no pale rod under the bulbs.
+  pool *= mix(1.0, float(YOUNG_POOL), youngTop);
+#endif
   gl_FragColor = vec4(light * uLevel + pool * albedo, 1.0);
 }`;
 
@@ -120,6 +124,7 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
   const B = lookSettings.fraser.bark;
   const v3 = (c: readonly [number, number, number]) => new THREE.Vector3(c[0], c[1], c[2]);
   const material = new THREE.ShaderMaterial({
+    defines: lookOn('shoot') ? { YOUNG_POOL: lookSettings.fraser.shootMake.woodPool.toFixed(3) } : {},
     vertexShader: VERT,
     fragmentShader: FRAG,
     uniforms: {

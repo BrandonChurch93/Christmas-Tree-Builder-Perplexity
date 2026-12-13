@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -541,6 +541,23 @@ export const lookSettings = {
     missing: 0.04,
     stemRadius: [0.0017, 0.0014],
     budRadius: 0.0027,
+    /**
+     * The make of a young shoot (the look word `shoot`, a trial that is off), read off T1's top whorl, T1c and S1e.
+     * What costs no triangle. lift is how far the main shoot of a twig rises off its own wood toward its tip, as a
+     * share of its length: as it stands the share is 0.06, and the twig's stem stands beside the limb it grows on as
+     * a second stem. ownMake keeps every needle, stem and bud at its own make on a shoot of any length: as it stands
+     * a short shoot is the model pressed together along its length, so its needles stand farther out the shorter it
+     * is. sweep is how far a needle leans away from its shoot at the shoot's base and at its tip, and sweepJitter how
+     * much one needle's lean differs from the next, in degrees (as it stands 64 and 50, and 24): T1's young shoots
+     * carry a neat brush that leans toward the tip, T1c's spray stands wider. topLean is how many degrees more the
+     * needles of an upright young shoot of the top lean toward its tip (where the look word `whorl` stands them all
+     * round the stem). woodPool is the share of a bulb's light the young wood of the top takes: S1e shows no pale wood under its
+     * bulbs. budShine is the share of a bud's gloss that is left: a bud is matt scales, not a bead.
+     * What costs triangles. dense is how many times the needles of a length each level carries (full, lighter,
+     * thin). buds is how many buds stand at a tip on the lighter level (the full level has three), and budSides how
+     * many sides and rings each of the two smaller ones has there.
+     */
+    shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 3, budSides: [3, 2] },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },

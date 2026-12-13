@@ -35,6 +35,9 @@ uniform vec2 uRoundTop; // between which two heights a shoot's needles come to s
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
+#ifdef SHOOT_MAKE
+attribute float aFoot; // where the thing this corner belongs to stands on its shoot, along the model
+#endif
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vAxis;
@@ -86,7 +89,21 @@ void main() {
     faced.xz = about * faced.xz;
     lined.xz = about * lined.xz;
   }
+#ifdef SHOOT_MAKE
+  // The look word shoot: only a thing's place along its shoot follows the twig's length. The thing keeps its own make.
+  vec3 off = vec3(placed.x, placed.y - aFoot, placed.z);
+  // An upright young shoot of the top carries its needles leaning toward its tip: each turns about its own foot.
+  float leanTop = roundTop * float(TOP_LEAN);
+  if (leanTop > 0.0 && aKind < 1.5) {
+    float out_ = length(off.xz);
+    float y2 = cos(leanTop) * off.y + sin(leanTop) * out_;
+    float o2 = max(cos(leanTop) * out_ - sin(leanTop) * off.y, 0.0);
+    off = vec3(off.x * (out_ > 1e-6 ? o2 / out_ : 0.0), y2, off.z * (out_ > 1e-6 ? o2 / out_ : 0.0));
+  }
+  vec3 local = a.xyz + frame * vec3(off.x * wide, aFoot * size + off.y * wide, off.z * wide);
+#else
   vec3 local = a.xyz + frame * (placed * vec3(wide, size, wide));
+#endif
   // A twig that begins on the trunk's line ends where a topper's sleeve begins, and its needles with it.
   vOverFoot = leader > 0.5 ? local.y - uTopperFoot : -1.0;
   vec4 world = modelMatrix * vec4(local, 1.0);
@@ -378,6 +395,9 @@ void main() {
     albedoUpper = albedo;
     albedoLower = albedo;
     gloss = 0.5;
+#ifdef BUD_SHINE
+    gloss *= float(BUD_SHINE);
+#endif
   }
   // Shade under the brush of a twig.
   // In a crown the foot of a far shoot lies under the tips of the shoots before it: only its outer part is in the open.
@@ -528,6 +548,9 @@ export function takeWithFarFir<T>(take: () => T): T {
   }
 }
 
+/** The look word `shoot`, a trial: every needle, stem and bud keeps its own make on a shoot of any length. */
+const ownMake = (): boolean => lookOn('shoot') && lookSettings.fraser.shootMake.ownMake;
+
 function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(model.position, 3));
@@ -535,6 +558,7 @@ function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   g.setAttribute('aAxis', new THREE.BufferAttribute(model.axis, 3));
   g.setAttribute('aNeedle', new THREE.BufferAttribute(model.needle, 4));
   g.setAttribute('aKind', new THREE.BufferAttribute(model.kind, 1));
+  if (ownMake()) g.setAttribute('aFoot', new THREE.BufferAttribute(model.foot, 1));
   g.setIndex(new THREE.BufferAttribute(model.index, 1));
   g.instanceCount = 0;
   return g;
@@ -985,7 +1009,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: level === LEVEL_CARD ? { CARD: '' } : {},
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
