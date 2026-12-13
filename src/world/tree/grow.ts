@@ -171,8 +171,10 @@ export interface SpeciesRule {
    * the waves are at its middle, so the fans of a row stand in steps, not on one line. Each fan stands out
    * past the outline or short of it by its own share of the reach there, between the two numbers of `proud`.
    * size is a broader crown that comes lower (the look word `size`): see SizeRule.
+   * lap is the boughs laid over one another (the look word `lap`): see LapRule. lapped is the same rule on a
+   * tree that grows with it; no settings name it.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; layers?: TierRule; boughs?: TierRule & { fan: number; stray: number; lean: number; sag: number; notch: number; edge: number; wave: number; waves: readonly (readonly number[])[]; drift: readonly number[]; proud: readonly number[] }; size?: SizeRule; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; layers?: TierRule; boughs?: TierRule & { fan: number; stray: number; lean: number; sag: number; notch: number; edge: number; wave: number; waves: readonly (readonly number[])[]; drift: readonly number[]; proud: readonly number[] }; size?: SizeRule; lap?: LapRule; lapped?: LapRule; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
 }
 
 /**
@@ -186,6 +188,18 @@ export interface SpeciesRule {
  * the word), so nothing near the trunk stands lower than without the word. Every shoot is grown: none is left out.
  */
 export interface SizeRule { by: number; upTo: number; reach: readonly (readonly [number, number])[]; edge: readonly (readonly [number, number])[]; droop: number; clear: number; near: readonly (readonly [number, number])[] }
+
+/**
+ * The boughs laid over one another, as shingles lie (the look word `lap`, a trial on the look word `boughs`).
+ * A limb arches: between its foot and its tip, which stay where they are, it stands higher by `arch` of its
+ * length at its crest, and the crest is nearer the foot the smaller `crest` is (1: half way out). So the outer
+ * part of a bough runs out lower than a straight limb's and its side shoots lean outward with it, over the root
+ * part of the bough under it. The youngest shoots still turn up at the tips, and with `lie` 0 those of a row
+ * are no longer pressed into the row's plate (the boughs' own `lie`), so a row's top is no level plate. A limb's
+ * spray is flatter: its side shoots leave `spread` over or under its flat and `cup` above it, and its flat is
+ * rolled by up to `roll` degrees.
+ */
+export interface LapRule { arch: number; crest: number; lie: number; spread: number; cup: number; roll: number }
 
 const SIZED = new WeakMap<object, readonly (readonly [number, number])[]>();
 /** The real fir's outline table as the look word `size` has it; the table itself with the word off. */
@@ -602,10 +616,13 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
   const room = within && forks.drawIn && tilt > 0 ? lerp(1, Math.min(1, within(tip[1] + tilt) / Math.max(within(tip[1]), 1e-6)), forks.drawIn) : 1;
   const foot = at(0);
   const fall = fallOf(tilt);
+  // The look word `lap`: the limb arches between its foot and its tip, so its outer part runs out lower.
+  const arch = forks.lapped ? forks.lapped.arch * length : 0;
+  const crest = forks.lapped ? forks.lapped.crest : 1;
   const on = (w: number): Vec => {
     const p = at(w);
     // No limb is tilted below the crown's lower edge.
-    const y = tilt < 0 ? Math.min(p[1], Math.max(p[1] + tilt * w * fall, lowY)) : p[1] + tilt * w;
+    const y = (tilt < 0 ? Math.min(p[1], Math.max(p[1] + tilt * w * fall, lowY)) : p[1] + tilt * w) + (arch > 0 ? arch * exact.sin(Math.PI * exact.pow(w, crest)) : 0);
     // A rising limb on a tier's line climbs early and lies along the line to its tip.
     const rise = tip[1] + tilt - foot[1];
     return [p[0] * room * short, level > 0 && rise > 0 ? lerp(y, foot[1] + rise * (1 - (1 - w) * (1 - w)), level) : y, p[2] * room * short];
@@ -830,7 +847,12 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   // The look switch chooses the Fraser fir's growth, here and nowhere else, so Node and the page grow the same tree.
   // A real Fraser fir's limbs fork at their nodes where that is asked for.
   const real: SpeciesRule = forked ? { ...lookSettings.fraser.growth, ...lookSettings.fraser.limbForks.over, between: lookSettings.fraser.limbForks.between, forks: lookSettings.fraser.limbForks, pick: lookSettings.fraser.hangPick } : lookSettings.fraser.growth;
-  const rule: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
+  const plain: SpeciesRule = known === 'fraser' && lookSettings.fraser.real ? real : SPECIES_RULES[known]!;
+  // The look word `lap`, on the boughs alone: the limbs arch, their sprays are flatter and the rows' rule is eased.
+  const lap = plain.forks?.lap && plain.forks.boughs && known === 'fraser' && lookSettings.fraser.real && lookOn('boughs') && lookOn('lap') ? plain.forks.lap : undefined;
+  const rule: SpeciesRule = lap && plain.forks?.boughs
+    ? { ...plain, forks: { ...plain.forks, lapped: lap, spread: lap.spread, cup: lap.cup, roll: lap.roll, boughs: { ...plain.forks.boughs, lie: lap.lie } } }
+    : plain;
   const whole = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
   // The look word `size`: the real fir that forks grows broader and comes lower, and carries a reach of its own.
