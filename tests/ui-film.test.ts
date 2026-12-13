@@ -6,7 +6,7 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { filmInterfaceAt } from '../src/film/interfaceCues';
 import { buildTimeline } from '../src/film/timeline';
-import { FILM_WINDOW, TAG_IN, filmFit, filmShown, stepNamed, type FilmUiState } from '../src/ui/film';
+import { FILM_WINDOW, RING_CARDS, RING_FROM, RING_IN, RING_TO, TAG_IN, ease, filmFit, filmRing, filmShown, ringAt, stepNamed, type FilmUiState } from '../src/ui/film';
 import { DISPLAY_FAMILY, FACES, UI_FAMILY, fontOf, fontsReady } from '../src/ui/fonts';
 
 const config = raw as unknown as Config;
@@ -135,5 +135,83 @@ describe('the panel in a film frame', () => {
     expect(ui).toContain('#app.film #panel{border-color:transparent}');
     expect(ui).toMatch(/#app\.film #panel::after\{[^}]*border:1px solid var\(--line\)/);
     expect(ui).toMatch(/#app\.film,#app\.film \*[^{]*\{transition:none !important;animation:none !important/);
+  });
+});
+
+describe('the picked card\'s ring in the film', () => {
+  const css = readFileSync(new URL('../src/ui/ui.css', import.meta.url), 'utf8');
+  const film = readFileSync(new URL('../src/ui/film.ts', import.meta.url), 'utf8');
+  const card = (id: string | null, ageSeconds: number): FilmUiState['picked'] => ({ index: 0, id, words: 'Winter White', ageSeconds });
+
+  it('takes its two ends and its time from the live page\'s own rules, which stand as they were', () => {
+    expect(css).toContain('.tile .ph::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:box-shadow .16s ease}');
+    expect(css).toContain('.tile.on .ph::after{box-shadow:inset 0 0 0 2px var(--gold)}');
+    expect(css).toContain('--gold:#D9AE6A;');
+    expect(RING_IN).toBe(0.16);
+    expect(RING_FROM).toEqual({ width: 1, colour: [255, 255, 255, 0.08] });
+    expect(RING_TO).toEqual({ width: 2, colour: [0xd9, 0xae, 0x6a, 1] });
+  });
+
+  it('follows the page\'s ease', () => {
+    // cubic-bezier(.25, .1, .25, 1) at a quarter, a half and three quarters of its time.
+    expect(ease(0)).toBe(0);
+    expect(ease(1)).toBe(1);
+    expect(ease(0.25)).toBeCloseTo(0.40851, 5);
+    expect(ease(0.5)).toBeCloseTo(0.8024, 5);
+    expect(ease(0.75)).toBeCloseTo(0.96046, 5);
+    for (let i = 1; i <= 100; i += 1) expect(ease(i / 100)).toBeGreaterThan(ease((i - 1) / 100));
+  });
+
+  it('is 1 px pale at 0 s, 1.802 px and near gold at 0.08 s, and the page\'s own 2 px gold from 0.16 s on', () => {
+    expect(ringAt(0)).toEqual({ width: 1, colour: 'rgba(255,255,255,0.08)' });
+    expect(ringAt(0.08)).toEqual({ width: 1.802, colour: 'rgba(217.73,175.56,108.88,0.8182)' });
+    // From 0.16 s on there is no ring of the film's: the style sheet's rule for a picked card draws it, as with no landing.
+    for (const age of [0.16, 5 / 30, 0.2, 0.6, 1, 100]) expect(ringAt(age), String(age)).toBeNull();
+    // At 30 frames a second: the pick's frame and the four after it, wider on each.
+    const widths = [0, 1, 2, 3, 4].map((f) => ringAt(f / 30)!.width);
+    expect(widths).toEqual([1, 1.314, 1.706, 1.901, 1.983]);
+    expect(ringAt(5 / 30)).toBeNull();
+  });
+
+  it('lands only on a card the pick names, with the panel open', () => {
+    expect(filmRing(state({ shot: 'S13', step: 'theme', picked: card('white', 0) }), steps)).toEqual({ id: 'white', width: 1, colour: 'rgba(255,255,255,0.08)' });
+    expect(filmRing(state({ shot: 'S13', step: 'theme', picked: card('white', 0.16) }), steps)).toBeNull();
+    expect(filmRing(state({ shot: 'S07', step: 'ornament', picked: card(null, 0) }), steps)).toBeNull();
+    expect(filmRing(state({ shot: 'S13', step: 'theme' }), steps)).toBeNull();
+    expect(filmRing(state({ shot: 'S19', lightsOut: true, picked: card('white', 0) }), steps)).toBeNull();
+    expect(filmRing(state({ shot: 'S20', lightsOut: true, photo: true, pressedFor: 1 / 30, picked: card('white', 0) }), steps)).toBeNull();
+    expect(filmRing(null, steps)).toBeNull();
+    // The rule from the state to what is shown is the one it was: the ring is beside it, not in it.
+    expect(filmShown(state({ shot: 'S13', step: 'theme', picked: card('white', 0) }), steps)).toEqual(filmShown(state({ shot: 'S13', step: 'theme', picked: card('white', 0.6) }), steps));
+  });
+
+  it('on the film\'s own timeline lands on the frame of each pick that names a card and the four after it, and on no other frame', () => {
+    const timeline = buildTimeline(shots as never, config);
+    const fps = timeline.grid.fps;
+    const want = new Set<number>();
+    const named = (word: string): boolean => [config.catalogue.lightColours, config.catalogue.themes, config.catalogue.species].some((list) => list.some((x) => word.toLowerCase().includes(x.name.toLowerCase())));
+    for (const shot of timeline.shots) {
+      if (!['S05', 'S07', 'S13', 'S14'].includes(shot.code)) continue;
+      for (const cue of shot.cues) {
+        if (!named(cue.do)) continue;
+        // A pick less than five frames before the next one is cut short by it; the last frames of a shot end with it.
+        for (let f = cue.frame; f < cue.frame + 5 && f < shot.endFrame; f += 1) want.add(f);
+      }
+    }
+    const got = new Set<number>();
+    for (let f = 0; f < timeline.frames; f += 1) if (filmRing(filmInterfaceAt(timeline, f / fps, config.catalogue) as FilmUiState | null, steps)) got.add(f);
+    expect(want.size).toBeGreaterThan(0);
+    expect([...got].sort((a, b) => a - b)).toEqual([...want].sort((a, b) => a - b));
+  });
+
+  it('is set from the frame: a card is marked while its ring lands and no mark or value is left after', () => {
+    expect(RING_CARDS).toEqual(['lightColour', 'theme', 'species']);
+    expect(css).toContain('#app.film .tile.on[data-land] .ph::after{box-shadow:inset 0 0 0 var(--film-ring-w,2px) var(--film-ring-c,var(--gold))}');
+    expect((css.match(/data-land/g) ?? []).length).toBe(1);
+    expect(film).toContain("for (const el of root.querySelectorAll('[data-land]')) el.removeAttribute('data-land');");
+    expect(film).toContain("root.style.removeProperty('--film-ring-w');");
+    expect(film).toContain("root.style.removeProperty('--film-ring-c');");
+    // The live page has no part in it: the mount and the steps do not know the mark.
+    for (const file of ['mount.ts', 'steps.ts']) expect(readFileSync(new URL(`../src/ui/${file}`, import.meta.url), 'utf8').includes('data-land'), file).toBe(false);
   });
 });

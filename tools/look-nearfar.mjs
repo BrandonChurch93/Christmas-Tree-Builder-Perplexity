@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { root } from './lib/load-ts.mjs';
+import { SHOOT_HAND_VIEWS } from './look-views.mjs';
 
 const at = (id) => join(root, 'out', 'work', 'look', 'views', `${id}.png`);
 // The pairs: the upper crown (near-lit, far-lit) and mid crown (near-mid, far-mid). A pair not drawn is passed over.
@@ -22,6 +23,58 @@ const at = (id) => join(root, 'out', 'work', 'look', 'views', `${id}.png`);
 // the same view with every shoot's real needles (tree-near, tree-tall-near). Both are one size already.
 
 const data = (id) => 'data:image/png;base64,' + readFileSync(at(id)).toString('base64');
+// With --hand: the hand over from one make of needles to the next (npm run look:views -- --only shoot-hand first).
+// One shoot at the size where the look settings change its make, drawn as each of the two makes through one lens
+// under one lamp. Read off each picture: the shoot's cover (the places that are not the ground), the mean colour of
+// those places (the mean taken in linear light, told as it is drawn, 0 to 255), and the whole light of the picture
+// over its ground in linear light. Then the second make over the first: tone (the places' mean brightness in linear
+// light), cover, whole light. 1.00 is no step at the hand over. A reading: no mark is held to it here.
+if (process.argv.includes('--hand')) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const read = (id) => page.evaluate(async (src) => {
+      const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+      const lin = (u8) => { const u = u8 / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); };
+      const enc = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(Math.max(0, v), 1 / 2.4) - 0.055);
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, img.width, img.height).data;
+      // The ground is the picture's upper left corner, where no needle stands.
+      const at0 = (2 * img.width + 2) * 4;
+      const ground = [0, 1, 2].map((k) => lin(d[at0 + k]));
+      const sum = [0, 0, 0];
+      const own = [0, 0, 0];
+      let places = 0;
+      for (let o = 0; o < d.length; o += 4) {
+        for (let k = 0; k < 3; k += 1) sum[k] += lin(d[o + k]) - ground[k];
+        if (Math.abs(d[o] - d[at0]) > 3 || Math.abs(d[o + 1] - d[at0 + 1]) > 3 || Math.abs(d[o + 2] - d[at0 + 2]) > 3) {
+          places += 1;
+          for (let k = 0; k < 3; k += 1) own[k] += lin(d[o + k]);
+        }
+      }
+      const mean = own.map((v) => v / Math.max(1, places));
+      return { size: [img.width, img.height], cover: places / (d.length / 4), mean, drawn: mean.map(enc), tone: 0.2126 * mean[0] + 0.7152 * mean[1] + 0.0722 * mean[2], light: sum.map((v) => (v / (d.length / 4)) * 1000) };
+    }, data(id));
+    const say = (name, r) => `${name} ${r.drawn.map((v) => v.toFixed(0)).join(' ')} (red over green ${(r.mean[0] / r.mean[1]).toFixed(2)}, blue over green ${(r.mean[2] / r.mean[1]).toFixed(2)}), cover ${r.cover.toFixed(3)}, light over the ground ${r.light[1].toFixed(2)}`;
+    let pairs = 0;
+    for (let i = 0; i + 1 < SHOOT_HAND_VIEWS.length; i += 2) {
+      const [va, vb] = [SHOOT_HAND_VIEWS[i], SHOOT_HAND_VIEWS[i + 1]];
+      if (!existsSync(at(va.id)) || !existsSync(at(vb.id))) continue;
+      const [a, b] = [await read(va.id), await read(vb.id)];
+      const [, lamp, lens, , first] = va.id.split('-');
+      const second = vb.id.split('-')[4];
+      pairs += 1;
+      console.log(`hand over at ${va.hand} px a needle (${a.size[0]} by ${a.size[1]}), lamp ${lamp === 'tip' ? 'past its tip' : 'above'}, lens ${{ level: 'level', over20: '20 deg over', under20: '20 deg under' }[lens]}: ${say(first, a)}; ${say(second, b)}; ${second} over ${first}: tone ${(b.tone / a.tone).toFixed(2)}, cover ${(b.cover / a.cover).toFixed(2)}, light ${(b.light[1] / a.light[1]).toFixed(2)}`);
+    }
+    if (pairs === 0) { console.error('look:nearfar: no pair of the hand over is drawn (npm run look:views -- --only shoot-hand first)'); process.exit(1); }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
 // With --shoot: one shoot alone as the tree's lens sees it (npm run look:views -- --only shoot-level first). The
 // whole light of the picture over its ground, in linear light, of the far shoot against its real needles: both
 // pictures hold the same framing, so the mean over all places is the same measure at both sizes.

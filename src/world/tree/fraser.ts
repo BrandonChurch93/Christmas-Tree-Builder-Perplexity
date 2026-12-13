@@ -658,6 +658,8 @@ export interface FraserTwigs {
   setAllFar(on: boolean): void;
   /** Draws every twig with its full needles whatever its size in the picture: the truth a far shoot is set beside. */
   setAllNear(on: boolean): void;
+  /** Every twig at one make of needles (lighter or thin) whatever its size, or null for the rule: for the study that reads the hand over between two makes. */
+  setAllMake(level: typeof LEVEL_MID | typeof LEVEL_THIN | null): void;
   dispose(): void;
 }
 
@@ -888,6 +890,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The lists are made again whenever the camera, the picture's height or the tree's own place has changed.
   let allFar = false;
   let allNear = false;
+  let allMake: typeof LEVEL_MID | typeof LEVEL_THIN | null = null;
   const levels = new Uint8Array(count);
   const far = new Float32Array(count);
   const byNear = new Uint32Array(count);
@@ -910,13 +913,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     shared.uCut.value = many ? 0.06 : 0.5;
     const everyFar = allFar || fraserShoots.value === 2;
     const everyNear = allNear || fraserShoots.value === 1;
-    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear}`;
+    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear},${allMake}`;
     if (now === key) return;
     key = now;
     sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail, view);
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
     if (everyFar) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_CARD;
     if (everyNear) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_FULL;
+    // Or for every twig at one make of needles, to set two makes side by side at the size where one hands over to the other.
+    if (allMake !== null) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = allMake;
     for (const b of batches) b.n = 0;
     // Nearest first, so that what is hidden behind nearer needles is thrown away before it is lit.
     let drawn = 0;
@@ -997,6 +1002,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     },
     setAllNear(on) {
       allNear = on;
+    },
+    setAllMake(level) {
+      allMake = level;
     },
     setDetail(next) {
       detail = next;
