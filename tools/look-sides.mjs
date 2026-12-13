@@ -396,7 +396,9 @@ if (process.argv.includes('--cuts')) {
 // side, each brighter than the level (luma 0.2126 R + 0.7152 G + 0.0722 B over 245, and again over 225) with red
 // not under blue: the lead's rule, which gives 218 points on the approved S1-lights. Told: the count, each point's nearest neighbour (mean in pixels, its spread over its
 // mean, the share nearer than half the mean), the middle point's size, the count in each third of the height, and
-// the share of the picture brighter than 250. The approved tree is cut out at full size (760 by 1060 from 1280, 170).
+// the share of the picture brighter than 250. Also the tone of the tree's middle (the share darker than luma 30,
+// brighter than 230, the mean) and the mean of the top left corner, a place far from any bulb.
+// The approved tree is cut out at full size (760 by 1060 from 1280, 170).
 // The edges: the points' height is cut in eight bands; in each the half width on a side is the farthest point from
 // the middle line (the middle point across), and a point is in the outer fifth when it stands farther out than 0.8
 // of that. Every band counts its own farthest point, so the share is never 0; a strand that runs round the outside
@@ -418,7 +420,22 @@ if (process.argv.includes('--points')) {
       const luma = (i) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
       let bright = 0;
       for (let i = 0; i < w * h; i += 1) if (luma(i) > 250) bright += 1;
-      const out = { w, h, bright: bright / (w * h), levels: [] };
+      // The tone of the tree's middle (from 0.33 to 0.72 of the width, 0.28 to 0.85 of the height) and of the corner
+      // at the top left (a tenth each way), which is far from any bulb.
+      const tone = { dark: 0, bright: 0, mean: 0, n: 0 };
+      for (let y = Math.round(h * 0.28); y < Math.round(h * 0.85); y += 1) {
+        for (let x = Math.round(w * 0.33); x < Math.round(w * 0.72); x += 1) {
+          const l = luma(y * w + x);
+          tone.n += 1;
+          tone.mean += l;
+          if (l < 30) tone.dark += 1;
+          if (l > 230) tone.bright += 1;
+        }
+      }
+      let corner = 0;
+      let cornerN = 0;
+      for (let y = 0; y < Math.round(h * 0.1); y += 1) for (let x = 0; x < Math.round(w * 0.1); x += 1) { corner += luma(y * w + x); cornerN += 1; }
+      const out = { w, h, bright: bright / (w * h), tone: { dark: tone.dark / tone.n, bright: tone.bright / tone.n, mean: tone.mean / tone.n }, corner: corner / cornerN, levels: [] };
       for (const level of [245, 225]) {
         const on = new Uint8Array(w * h);
         for (let i = 0; i < w * h; i += 1) if (luma(i) > level && d[i * 4] >= d[i * 4 + 2]) on[i] = 1;
@@ -465,6 +482,7 @@ if (process.argv.includes('--points')) {
     }, { src: `data:image/${type};base64,` + readFileSync(file).toString('base64'), cut });
     const say = (name, r) => {
       console.log(`points ${name}, ${r.w} by ${r.h} px: brighter than 250 ${r.bright.toFixed(4)} of the picture`);
+      console.log(`  tone of the tree's middle (0.33 to 0.72 across, 0.28 to 0.85 down): darker than luma 30 ${r.tone.dark.toFixed(2)}, brighter than 230 ${r.tone.bright.toFixed(3)}, mean luma ${r.tone.mean.toFixed(1)}; the top left corner (a tenth each way) mean luma ${r.corner.toFixed(2)}`);
       for (const l of r.levels) console.log(`  over luma ${l.level}: ${l.count} points; nearest neighbour ${l.mean.toFixed(1)} px in the mean, spread over mean ${l.over.toFixed(2)}, nearer than half the mean ${l.near.toFixed(2)}; the middle point ${l.size} px in size; top, middle and bottom third of the height ${l.thirds.join(' / ')} (${l.thirds.map((n) => (n / (l.count || 1)).toFixed(2)).join(' / ')} of the count); in the outer fifth of the half width, left and right, ${l.edge.map((e) => e.toFixed(2)).join(' and ')} of the count; the highest point ${l.top.toFixed(3)} of the picture's height under its top`);
     };
     const CUT = [1280, 170, 760, 1060];

@@ -164,6 +164,11 @@ export const VIEWS = [
   ...Array.from({ length: 16 }, (_, i) => (i + 1) * 50).flatMap((amount) => [['', '.night', 'the wire drawn'], ['-alone', '.alone', 'the strand by itself on black, no tree and no lamps'], ['-nowire', '.night.nowire', 'no wire drawn']].map(([name, words, what]) => (
     { id: `fair-${amount}${name}`, key: 'S1-lights', size: [760, 1060], study: `tree.tall.lights.${amount}${words}`, asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir at the scale of the approved's cut with ${amount} micro bulbs, warm white, steady, ${what}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
   ))),
+  // The same on the 6 ft fir, the lens as much nearer as the tree is shorter.
+  ...[['', '.night', 'the wire drawn'], ['-alone', '.alone', 'the strand by itself on black, no tree and no lamps'], ['-nofar', '.night.nofar', 'the wire drawn, the far light of all the bulbs left out']].map(([name, words, what]) => (
+    { id: `fair6-400${name}`, key: 'S1-lights', size: [760, 1060], study: `tree.lights.400${words}`, asked: true, camera: cam([0, 1.092, 3.224], [0, 0.98, 0], 30), note: `the 6 ft fir at the scale of the approved's cut with 400 micro bulbs, warm white, steady, ${what}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  )),
+  { id: 'fair-750-nofar', key: 'S1-lights', size: [760, 1060], study: 'tree.tall.lights.750.night.nofar', asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir with 750 micro bulbs, the far light of all the bulbs left out; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   // The strand at the two lighter quality levels: the study tells its tree the level's ask (the word detail and the
   // ask in thousandths), and the tree's needles, the bulbs' light and the wire follow it.
   ...['medium', 'low'].map((level) => (
