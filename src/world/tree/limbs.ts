@@ -124,14 +124,15 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
   const B = lookSettings.fraser.bark;
   const v3 = (c: readonly [number, number, number]) => new THREE.Vector3(c[0], c[1], c[2]);
   const material = new THREE.ShaderMaterial({
-    defines: lookOn('shoot') ? { YOUNG_POOL: lookSettings.fraser.shootMake.woodPool.toFixed(3) } : {},
+    // The look word `topwood`, a trial: the top's young wood in the stem's brown, with its own share of a bulb's light.
+    defines: lookOn('topwood') ? { YOUNG_POOL: lookSettings.fraser.topWood.pool.toFixed(3) } : lookOn('shoot') ? { YOUNG_POOL: lookSettings.fraser.shootMake.woodPool.toFixed(3) } : {},
     vertexShader: VERT,
     fragmentShader: FRAG,
     uniforms: {
       uBark: { value: v3(B.colour) },
       uBarkDark: { value: v3(B.dark) },
       uLeader: { value: v3(B.leader) },
-      uYoungWood: { value: v3(B.youngWood) },
+      uYoungWood: { value: lookOn('topwood') ? v3(lookSettings.fraser.colour.stem).multiplyScalar(lookSettings.fraser.topWood.tone) : v3(B.youngWood) },
       // The even growth keeps its brown wood to the top: the young wood begins far above its tip.
       uYoungTop: { value: lookSettings.fraser.forked ? new THREE.Vector2(lookSettings.fraser.limbForks.youngWood[0], lookSettings.fraser.limbForks.youngWood[1]) : new THREE.Vector2(-1000, 1001) },
       uYoung: { value: lookSettings.fraser.forked ? new THREE.Vector2(lookSettings.fraser.limbForks.youngBark[0], lookSettings.fraser.limbForks.youngBark[1]) : new THREE.Vector2(0, 0.08) },
