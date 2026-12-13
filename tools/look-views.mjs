@@ -141,6 +141,53 @@ async function firstBallCamera(look) {
     return { camera, second, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: gap, outShare: under[0]?.out ?? null, turn: under[0]?.turn ?? null, inTheWay: under[0]?.blocked ?? null, candidates: under.length, underTwig: under.length > 0, redBalls: red.length } };
   });
 }
+/** The tree's place in a picture is told in cells of this many pixels, and a twig counts this far round itself in metres (its needles and a bulb on them). */
+const MASK = { cell: 4, round: 0.035, steps: [0, 0.25, 0.5, 0.75, 1] };
+
+/**
+ * Writes <id>.tree.json beside each room still drawn through the first view's own lens: which cells of the picture
+ * the tree stands in. The tree is grown here with the page's own words, and each of its twigs is put in the frame
+ * by the film's own sum (placeInFilmFrame) through the first view's lens (heroFrame), as round places
+ * along it from its foot to its end. look:sides --lay reads the file and leaves out the points of light that are not
+ * on the tree (the fire, the candles, the window, the books).
+ */
+async function writeTreeMasks(dir, look, list) {
+  const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
+  await withModules(async (load) => {
+    const { setLook, lookOn, lookFromAddress } = await load('/src/core/lookSettings.ts');
+    const off = () => { for (const part of ['fraser', 'room', 'lights']) setLook(part, false); };
+    off();
+    if (look && look !== 'off') lookFromAddress(`?look=${look}`);
+    const { growTree, TWIG_FLOATS } = await load('/src/world/tree/grow.ts');
+    const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
+    const { heroFrame } = await load('/src/scenes/blockout.ts');
+    const { placeInFilmFrame } = await load('/src/film/cameras.ts');
+    for (const m of list) {
+      const tree = growTree(m.species, m.heightFt, config.seed);
+      const twigs = lookOn('fraser') && m.species === 'fraser' ? drawnTwigs(tree) : tree.twigs;
+      const camera = heroFrame(tree.height);
+      const { width, height } = m.size;
+      const cols = Math.ceil(width / MASK.cell), rows = Math.ceil(height / MASK.cell);
+      const grid = new Uint8Array(cols * rows);
+      for (let i = 0; i < twigs.length; i += TWIG_FLOATS) for (const along of MASK.steps) {
+        const reach = twigs[i + 6] * along;
+        const at = placeInFilmFrame(camera, width / height, [twigs[i] + twigs[i + 3] * reach, twigs[i + 1] + twigs[i + 4] * reach, twigs[i + 2] + twigs[i + 5] * reach]);
+        if (!at) continue;
+        const cx = (at.x * width) / MASK.cell, cy = (at.y * height) / MASK.cell;
+        const r = ((MASK.round / (2 * at.away * at.half)) * height) / MASK.cell;
+        for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(rows - 1, Math.ceil(cy + r)); y += 1) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(cols - 1, Math.ceil(cx + r)); x += 1) {
+          if ((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy) <= r * r) grid[y * cols + x] = 1;
+        }
+      }
+      const lines = [];
+      for (let y = 0; y < rows; y += 1) lines.push(Array.from(grid.subarray(y * cols, (y + 1) * cols)).join(''));
+      writeFileSync(join(dir, `${m.id}.tree.json`), JSON.stringify({ id: m.id, size: [width, height], cell: MASK.cell, round: MASK.round, tree: `${m.species} ${m.heightFt} ft`, look, rows: lines }) + '\n');
+      console.log(`${m.id.padEnd(7)} the tree's place: ${grid.reduce((a, b) => a + b, 0)} of ${cols * rows} cells of ${MASK.cell} px (${m.id}.tree.json)`);
+    }
+    off();
+  });
+}
+
 /** The fixed views: the approved picture each is set beside, the size of the picture, the design, and the camera. */
 export const VIEWS = [
   { id: 'hero', key: 'S1e', size: [1600, 893], note: 'the hero wide, the first view of the scene' },
@@ -403,6 +450,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   const record = [];
   const errors = [];
   const over = [];
+  const masks = [];
   const wanted = only?.includes('motion') ? MOTION_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('shoot-hand') ? SHOOT_HAND_VIEWS : only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
     const first = await firstBallCamera(arg('look', 'fraser'));
@@ -456,8 +504,12 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
             if (v.design) api.setDesign({ ...api.info().design, ...v.design });
             api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
           }
-          return api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+          const drawn = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+          const shown = api.info().design;
+          return { ...drawn, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
         }, { v, size, tier });
+        // A still of the room through the first view's own lens: the tree's place in it is written beside it.
+        if (!v.study && !v.camera && !v.find && result.grown) masks.push({ id: v.id, size, ...result.grown });
         if (result.moment) console.log(`${v.id}: film frame ${v.frame} shows ${result.moment.tree}, ${result.moment.strands.length} strands, ${result.moment.ornaments.length} ornaments, garland ${result.moment.garland}, topper ${result.moment.topper}, base ${result.moment.base}`);
         const file = join(dir, `${v.id}.png`);
         await savePng(cap.page, file);
@@ -475,6 +527,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
     }
   }
   if (errors.length) console.log('errors on the page:\n' + errors.join('\n'));
+  if (masks.length) await writeTreeMasks(dir, arg('look', 'fraser'), masks);
   writeFileSync(join(dir, 'views.json'), JSON.stringify(record, null, 1) + '\n');
   for (const line of over) console.error(`look:views: RED. ${line}`);
   if (errors.length || over.length) process.exit(1);
