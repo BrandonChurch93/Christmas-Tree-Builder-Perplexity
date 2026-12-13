@@ -21,6 +21,7 @@
     "film:loop": "node tools/film-loop.mjs",
     "look": "node tools/look.mjs",
     "look:views": "node tools/look-views.mjs",
+    "dress:views": "node tools/dress-views.mjs",
     "look:compare": "node tools/look-compare.mjs",
     "look:time": "node tools/look-time.mjs",
     "look:crown": "node tools/look-crown.mjs",

@@ -13,7 +13,12 @@
 //   Otherwise the hang point nearest the pointer in the window wins, taken or free, if it is within the reach
 //   (half the least touch size of the config, or the ornament's own radius when that is more). Nothing in reach is
 //   no hang point: the pointer is not on the tree.
+//
+// Row 72 (kit/REQUESTS.md), for hanging and moving an ornament by the keyboard alone: beside the place in the window,
+// each hang point has a seat on the tree that no view changes: how high it is, and which way round the trunk it
+// looks. Both are the tree's own numbers, so they need no window and no camera.
 import * as exact from '../core/exact';
+import { wrapTurn } from '../app/view';
 import { placeInFilmFrame } from '../film/cameras';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../world/ornaments/standin';
@@ -98,4 +103,45 @@ export function pickAt(sight: Sight, x: number, y: number, reach: number): numbe
     if (by <= Math.max(reach, s.taken ? s.r : 0) && (by < nearBy || (by === nearBy && s.away < nearAway))) { near = at; nearBy = by; nearAway = s.away; }
   }
   return on >= 0 ? on : near >= 0 ? near : null;
+}
+
+/** Where a hang point sits on the tree, whatever the view shows. */
+export interface HangSeat {
+  /** Its height as a share of the tree: 0 at the floor, 1 at the tip of the leader. */
+  height: number;
+  /**
+   * Its bearing round the trunk, in the degrees of `view.turn` (src/app/view.ts), from 0 up to but not 360: the turn
+   * of the view at which the point stands on the middle of the near side, straight before the trunk as the lens
+   * looks. At another turn it stands `sideAt(bearing, turn)` degrees round from there. A point on the trunk's own
+   * line looks no way: its bearing is 0.
+   */
+  bearing: number;
+}
+
+/** The seat of hang point `at` on a tree, or null when the tree has no such point. */
+export function seatOf(tree: GrownTree, at: number): HangSeat | null {
+  if (!Number.isInteger(at) || at < 0 || at >= tree.hangCount) return null;
+  const h = hangPoint(tree, at);
+  // The scene turns the tree by `turn` about the up axis (`seen`, above): a point that looks `round` radians from
+  // the lens' side at no turn looks `round + turn` from it then, so it faces the lens at the turn of `-round`.
+  const round = exact.hypot(h.x, h.z) > 1e-9 ? exact.atan2(h.x, h.z) : 0;
+  return { height: h.y / tree.height, bearing: wrapTurn((-round * 180) / Math.PI) };
+}
+
+/** The seat of every hang point of a tree, in the order of `at`. */
+export function seatsOf(tree: GrownTree): HangSeat[] {
+  const out: HangSeat[] = [];
+  for (let at = 0; at < tree.hangCount; at += 1) out.push(seatOf(tree, at)!);
+  return out;
+}
+
+/**
+ * How far round from the middle of the near side a hang point of this bearing stands at a turn of the view, in
+ * degrees from -180 up to but not 180: above 0 it is to the right of the trunk as the lens looks, as `view.turn`
+ * counts. Within a quarter round either way the point is on the lens' side of the trunk; whether the scene shows it
+ * is for `placeOf` to say, which asks the lens itself.
+ */
+export function sideAt(bearing: number, turn: number): number {
+  const d = wrapTurn(turn - bearing);
+  return d >= 180 ? d - 360 : d;
 }

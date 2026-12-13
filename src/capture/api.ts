@@ -321,6 +321,7 @@ export function installApi(parts: ApiParts): CtbApi {
         levelAsk: levelAsk(config.levels, scene.level ?? levelNow),
         // The detail the tree itself was last told (row 34): null where the scene has no tree that takes one.
         treeDetail: scene.treeDetail ?? null,
+        ornaments: scene.ornaments ?? null,
         format: formatName,
         // Whether a function that shows the interface over the film's interface frames is set (`setFilmInterface`).
         filmInterface: showInterface !== null,

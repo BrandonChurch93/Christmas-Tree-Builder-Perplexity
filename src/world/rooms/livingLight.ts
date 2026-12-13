@@ -4,8 +4,8 @@ export const LIVING_LIGHT_KEY = "4.500,1.650|bookshelf left:2.690,2.700,0.400@1.
 export const LIVING_LIGHT_SIZE = 512;
 /** Each layer's file and the light a full texel stands for: light = (texel squared) times range. */
 export const LIVING_LIGHT = {
-  fire: { file: 'living-light-fire.png', range: 11.011952 },
-  tree: { file: 'living-light-tree.png', range: 1.383804 },
-  lamps: { file: 'living-light-lamps.png', range: 55.097336 },
+  fire: { file: 'living-light-fire.png', range: 10.019497 },
+  tree: { file: 'living-light-tree.png', range: 1.383648 },
+  lamps: { file: 'living-light-lamps.png', range: 55.097298 },
   window: { file: 'living-light-window.png', range: 4.712507 },
 } as const;
