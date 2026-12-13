@@ -103,9 +103,14 @@ describe('the blockout and the foot of the topper (row 117)', () => {
       // Under the tree's height: the leader is cut, and the cut is inside the sleeve.
       if (trim) expect(feet()[0]!).toBeLessThan(tree.height);
       // A box that began under the seat would be handed the seat: here on a tree made with its top whorl at its
-      // tip, whose seat is over its height.
+      // tip, whose seat is over its height. The stand-in's topper begins under such a seat. The real star begins
+      // under it as well for as long as it keeps a seat of its own, and at it once it takes the tree's seat for
+      // its foot (row 118): the height handed is the seat either way.
       const made = { ...tree, highest: tree.height };
-      expect(topperSeat(made)!).toBeGreaterThan(topperBoxOf(made, first.topper!, first.topperSize).bottom);
+      const madeBox = topperBoxOf(made, first.topper!, first.topperSize).bottom;
+      expect(topperSeat(made)!).toBeGreaterThan(tree.height);
+      if (trim) expect(madeBox, 'the real star').toBeLessThanOrEqual(topperSeat(made)!);
+      else expect(madeBox, 'the stand-in\'s topper').toBeLessThan(topperSeat(made)!);
       expect(topperFootOf(made, { topper: first.topper!, topperSize: first.topperSize })).toBe(topperSeat(made));
       scene.dispose();
     }
