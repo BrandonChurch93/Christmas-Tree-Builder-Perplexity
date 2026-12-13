@@ -244,13 +244,19 @@ async function photoPart() {
     await opened(page);
     const frame = middle((await frameTimes(page, 20)).map((t) => t.ms));
     console.log(`THE SAVED PHOTO, by the page's own times (STATED: this machine's software drawing). A frame of the live page at ${WINDOW.width} by ${WINDOW.height}, 1 sample: ${frame.toFixed(0)} ms.`);
+    const shot = (format, tier) => page.evaluate(async ({ format, tier }) => { const t = performance.now(); const p = await window.__CTB.photo(format, tier, 5); return { ms: performance.now() - t, width: p.width, height: p.height }; }, { format, tier });
     for (const format of ['hd', 'square', 'tall']) {
-      const one = await page.evaluate(async (f) => { const t = performance.now(); const p = await window.__CTB.photo(f, 'look', 5); return { ms: performance.now() - t, width: p.width, height: p.height }; }, format);
-      const four = await page.evaluate(async (f) => { const t = performance.now(); const p = await window.__CTB.photo(f, 'preview', 5); return { ms: performance.now() - t, width: p.width, height: p.height }; }, format);
-      const each = (four.ms - one.ms) / 3;
-      const final = one.ms + 31 * each;
-      console.log(`  ${format} ${four.width} by ${four.height}: tier look (1 sample) ${(one.ms / 1000).toFixed(1)} s, tier preview (4) ${(four.ms / 1000).toFixed(1)} s, so ${(each / 1000).toFixed(2)} s a sample more; tier final (32) reckoned ${(final / 1000).toFixed(0)} s, ${(final / four.ms).toFixed(1)} times preview`);
-      check(`${format}: the photo is drawn at tier look and at tier preview at its own size`, one.width === four.width && one.height === four.height && four.ms > 0, `${four.width} by ${four.height}`);
+      // The first photo of a size pays for what is made once at that size: it is taken and not counted.
+      await shot(format, 'look');
+      const one = await shot(format, 'look');
+      const four = await shot(format, 'preview');
+      const each = Math.max(0, (four.ms - one.ms) / 3);
+      const reckoned = one.ms + 31 * each;
+      // Tier final is drawn for real where that stays short; else it is reckoned from the two.
+      const final = reckoned < 45000 ? await shot(format, 'final') : null;
+      const window1 = frame * ((four.width * four.height) / (WINDOW.width * WINDOW.height));
+      console.log(`  ${format} ${four.width} by ${four.height}: tier look (1 sample) ${(one.ms / 1000).toFixed(1)} s, tier preview (4) ${(four.ms / 1000).toFixed(1)} s, tier final (32) ${final ? `${(final.ms / 1000).toFixed(1)} s drawn for real, ${(final.ms / four.ms).toFixed(1)} times preview` : `not drawn, reckoned ${(reckoned / 1000).toFixed(0)} s`}; a sample more costs ${(each / 1000).toFixed(2)} s, and a live frame of 1 sample scaled to this size ${(window1 / 1000).toFixed(2)} s`);
+      check(`${format}: the photo is drawn at each tier at its own size`, one.width === four.width && one.height === four.height && four.ms > 0 && (!final || final.width === four.width), `${four.width} by ${four.height}`);
     }
     check('the photo page raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
