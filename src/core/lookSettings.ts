@@ -282,8 +282,11 @@ export const lookSettings = {
      * needles green, not amber. A place reads four of them at a quality level whose detail is at least
      * `four`, two at least `two`, and none below that (src/scenes/levels.ts, levelAsk). A needle takes `needle.round`
      * of that light whatever way it faces and the rest by its facing, and lets `needle.through` of its own through
-     * light pass from a bulb behind it. Wood takes `wood` whatever way it faces and the rest by its facing; the wire,
-     * its leads and a socket's husk take `wire` and `socket` of it on their own green.
+     * light pass from a bulb behind it. It shows its own shine toward the bulb as toward a lamp, `needle.shine` times
+     * over (a bulb's light is held far under a lamp's, and at one the shine is not seen), and `needle.brush` of the
+     * shade a brush casts on its own inner needles lies on the bulb's light too. A far shoot takes the bulb by the
+     * mean of its needles' facings at its true length. Wood takes `wood` whatever way it faces and the rest by its
+     * facing; the wire, its leads and a socket's husk take `wire` and `socket` of it on their own green.
      */
     pool: {
       strength: 1.4,
@@ -293,7 +296,7 @@ export const lookSettings = {
       white: 0.5,
       four: 0.9,
       two: 0.3,
-      needle: { round: 0.25, through: 1 },
+      needle: { round: 0.08, through: 1, shine: 6, brush: 1 },
       wood: 0.25,
       wire: 0.5,
       socket: 0.5,
