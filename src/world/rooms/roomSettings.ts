@@ -443,8 +443,11 @@ export const roomSettings = {
        * The lamps' light come back off the ceiling and the walls, which the bake's lamps (they
        * throw downward) do not hold: on what looks down (the ceiling, at the back wall, the share of it left toward the front of the room and how far from the back wall that is reached, metres), on what
        * stands upright, on what looks up, and its colour.
-       * It stays whole with the tree lit, as the lamps' own layer does. */
-      fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] as Rgb },
+       * It stays whole with the tree lit, as the lamps' own layer does. The upright term stood at 0.5 and came to
+       * 0.4: at 0.5 the wall beside the breast and the high right wall stood about a fifth over the approved at
+       * the hero lens, at 0.4 within 3 percent. What it costs is not the fill's to cure: the breast and the low
+       * right wall fall with it, and those are the fire's and the window's light to give. */
+      fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.4, up: 0, tint: [1, 0.76, 0.66] as Rgb },
       /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */

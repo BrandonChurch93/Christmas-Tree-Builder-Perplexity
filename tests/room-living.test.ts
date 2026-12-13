@@ -338,7 +338,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // One set of weights for all three states, and the tree's share beside lamps at the evening setting.
     expect(baked.gain).toEqual({ fire: 1.1, tree: 1.6, lamps: 0.22, window: 1.2 });
     expect(baked.beside).toEqual({ tree: 0.35, lampsAt: 0.62 });
-    expect(baked.fillDark).toEqual({ down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.5, up: 0, tint: [1, 0.76, 0.66] });
+    expect(baked.fillDark).toEqual({ down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.4, up: 0, tint: [1, 0.76, 0.66] });
     expect(Object.keys(baked).filter((k) => /dark$/i.test(k))).toEqual(['fillDark']);
     const room = buildLivingRoom(roomPlan('living'));
     const u = uniformsOf(room);
@@ -371,7 +371,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.setTreeGlow(0, colour);
     expect(u.uTree!.value).toBe(0);
     expect(gain()).toEqual(weights);
-    expect((u.uLampFill!.value as THREE.Vector3).toArray()).toEqual([1.1, 0.5, 0]);
+    expect((u.uLampFill!.value as THREE.Vector3).toArray()).toEqual([1.1, 0.4, 0]);
   });
 
   it('gains light only as the tree\'s glow grows, by the glow\'s own line: no place dips or overshoots on the way', () => {
