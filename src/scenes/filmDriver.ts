@@ -298,7 +298,10 @@ const seats = new WeakMap<Design, FirstSeat>();
  * pick is its Small red mirror ball nearest the lens in the band. It stays where it shows (showsToFirstLens) and
  * faces the room (firstTurn within FIRST_TURN). Else it goes to the nearest hang point that shows and that is free in
  * the design and fits by the hang rule (fitsAt), or that holds a Small ball of the design, which then takes the pick's
- * old place (the swap). The order: a point that faces the room before one turned from it; in each, the band first,
+ * old place (the swap). At every point it is asked too whether the ball's hook finds a stem there (`hookSeats`: a
+ * real ball's hook is seated by the dressing's own answer; a stand-in hangs at any point): the first ball never
+ * hangs on a hook that stands in the air, neither where the design has it nor where the film moves it. The order:
+ * a point that faces the room before one turned from it; in each, the band first,
  * then the nearest below it. Where no point that faces the room shows, a pick that shows stays, and the line says how
  * far it is turned. The count of the design and every other ornament stay as they are, and the catalogue's own design
  * is not changed: the move is the film's. No hang point is named by a number anywhere. Asked again for the same
@@ -324,7 +327,10 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
   const turn = (at: number): number => firstTurn(tree, at, pick.size);
   const faces = (at: number): boolean => turn(at) <= FIRST_TURN;
   const shows = (at: number): boolean => showsToFirstLens(tree, at, pick.size);
-  const pickShows = shows(pick.at);
+  // A ball of the film hangs only where a real ball's hook is seated (hookSeats; the lead's rulings of 4:46 and
+  // 5:23 AM MT, Dec 13): a point whose hook finds no stem is passed by, and so is the design's own pick there.
+  const hooks = (at: number): boolean => hookSeats(tree, cat, { ...pick, at });
+  const pickShows = hooks(pick.at) && shows(pick.at);
   if (pickShows && faces(pick.at)) return done(pick.at, `first ball: hang ${pick.at} shows and faces the room as the design has it; nothing is moved`);
   const around = aroundFor(design, seed);
   const from = hangPoint(tree, pick.at);
@@ -350,7 +356,7 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
         if (where === 'in the band' ? q.y < low || q.y > high : q.y >= low) continue;
         if (faces(q.at) !== facing) continue;
         const how = takes(q.at);
-        if (!how || !shows(q.at)) continue;
+        if (!how || !hooks(q.at) || !shows(q.at)) continue;
         const other = byAt.get(q.at);
         const ornaments = design.ornaments.map((o) => (o === pick ? { ...o, at: q.at } : o === other ? { ...o, at: pick.at } : o));
         const what = how === 'swap' && other ? `changes places with the ${other.size} ${other.colour} ${other.finish} there` : 'a free point that fits';
@@ -359,7 +365,7 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
       }
     }
   }
-  return done(pick.at, `first ball: no hang point shows to the lens; hang ${pick.at} stays`);
+  return done(pick.at, hooks(pick.at) ? `first ball: no hang point shows to the lens; hang ${pick.at} stays` : `first ball: no hang point shows to the lens with a stem for its hook; hang ${pick.at} stays`);
 }
 
 /** The fire of a room, in the world; null for a room that has none. */

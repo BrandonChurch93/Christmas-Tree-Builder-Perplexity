@@ -33,8 +33,13 @@ const name = (parts: readonly LookPart[]): string => parts.join(' and ') || 'no 
  * words are read as it grows, as in the page, where they are set before anything is drawn: so each look gets files
  * that have grown nothing yet.
  */
-async function under(parts: readonly LookPart[], real = false) {
+async function under(parts: readonly LookPart[], real = false, noStem: ((at: number) => boolean) | null = null) {
   vi.resetModules();
+  // A made tree for the seated term: the dressing's own answer says no stem stands for a hook at the points named.
+  if (noStem) vi.doMock('../src/world/ornaments/balls', async (original) => {
+    const own = await original<typeof import('../src/world/ornaments/balls')>();
+    return { ...own, hookOf: (ball: Parameters<typeof own.hookOf>[0]) => (noStem(ball.seed) ? { ...own.hookOf(ball), seated: false } : own.hookOf(ball)) };
+  });
   const look = await import('../src/core/lookSettings');
   for (const p of ['fraser', 'room', 'lights'] as const) look.setLook(p, parts.includes(p));
   // The real ornaments have a switch of their own (the look word ornaments): off unless a test asks for them.
@@ -65,7 +70,7 @@ async function under(parts: readonly LookPart[], real = false) {
     checks: await import('../src/scenes/framingChecks'),
   };
 }
-afterEach(() => { vi.restoreAllMocks(); vi.resetModules(); });
+afterEach(() => { vi.restoreAllMocks(); vi.doUnmock('../src/world/ornaments/balls'); vi.resetModules(); });
 const kind = (o: Ornament): string => `${o.design}|${o.colour}|${o.finish}|${o.size}`;
 
 describe("S06's first ball", () => {
@@ -344,6 +349,37 @@ describe("S06's first ball", () => {
       expect(macro.ok, macro.detail).toBe(true);
     }, 240000);
   }
+
+  it('hangs only where a real ball\'s hook is seated, and a stand-in hangs at any point (the seated term)', async () => {
+    const parts = ['fraser', 'lights'] as const;
+    const ask = (w: Awaited<ReturnType<typeof under>>, at: number): Ornament => ({ ...w.design.ornaments.find(w.isFirst)!, at });
+    // The tree as it grows, the real ornaments on: the first ball's hook is seated by the dressing's own answer.
+    const w = await under(parts, true);
+    const at = w.subjects.ornamentAt!;
+    const first = ask(w, at);
+    expect(w.film.hookSeats(w.tree, cat, first)).toBe(true);
+    expect(w.balls.hookOf(w.dressing.placeBall(w.tree, { at, family: w.film.BALL_FAMILY, size: first.size, finish: first.finish, colour: first.colour })).seated).toBe(true);
+    const line = w.said[0]!;
+    const from = /hang (\d+) to \d+/.exec(line)?.[1] ?? String(at);
+    // The same tree with no stem for a hook at that one point: the rule passes it by, though the lens still sees a
+    // ball there, and takes another point where the hook is seated. Nothing else of the rule is changed.
+    const next = await under(parts, true, (i) => i === at);
+    const to = next.subjects.ornamentAt!;
+    expect(next.film.hookSeats(next.tree, cat, ask(next, at))).toBe(false);
+    expect(next.film.showsToFirstLens(next.tree, at, first.size)).toBe(true);
+    expect(to).not.toBe(at);
+    expect(next.film.hookSeats(next.tree, cat, ask(next, to))).toBe(true);
+    expect(next.said[0]).toMatch(new RegExp(`^first ball: hang ${from} to ${to}, `));
+    expect(next.design.ornaments.length).toBe(w.design.ornaments.length);
+    // No stem at any point: the ball stays where the design has it, and the line says what is missing.
+    const none = await under(parts, true, () => true);
+    expect(none.said[0]).toBe(`first ball: no hang point shows to the lens with a stem for its hook; hang ${from} stays`);
+    expect(none.subjects.ornamentAt).toBe(Number(from));
+    // A stand-in has no hook: with the ornaments' word off the same made tree changes nothing of the rule's line.
+    const plain = (await under(parts)).said[0];
+    expect((await under(parts, false, () => true)).said[0]).toBe(plain);
+    expect(plain).toMatch(/^first ball: /);
+  }, 480000);
 
   for (const parts of [['fraser'], ['fraser', 'lights']] as const) {
     it(`hangs every real ball of its tree under its stem, on a wire of 8 mm, each of the three sizes (${name(parts)}, the real ornaments)`, async () => {
