@@ -122,7 +122,7 @@ uniform float uBeamGrain;
 // For the beam's front, its top and its ends: which of the material's planks runs along it, and from where.
 uniform vec2 uBeamPlank[3];
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
+uniform float uBoard, uGloss, uGleamOfTree, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
 uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
 uniform vec3 uFlameFeet[3];
@@ -617,7 +617,9 @@ void main() {
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
   // And its glow that has bounced round the room, as the lamps, the fire and the window have theirs: the share the
   // bake holds on a face turned from the tree, weighed as the tree's sheet is.
-  vec3 treeGleam = s * uTree * inRoom;
+  // The boards take a share only of the tree's gleam (uGleamOfTree): the rule knows the tree as one point, and one
+  // point in a soft polish is one wide pale pool, where the real tree is many small lights mirrored as thin streaks.
+  vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : 1.0);
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom; spec += treeGleam;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
@@ -1541,6 +1543,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
+    uGleamOfTree: { value: set.surfaces.floorGleamOfTree },
     uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
     // The back's nearest brick stands the firebox's depth less the fire's own setback from the fire: there the

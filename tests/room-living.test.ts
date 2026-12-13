@@ -430,6 +430,15 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
     expect(u.uFloorPower.value).toBe(16);
     expect(u.uGloss.value).toBe(0.395);
+    // Of the tree's gleam the boards take a share only, and nothing else does: the rule knows the tree as one point,
+    // which a soft polish gives back as one wide pale pool. Fitted once on the boards just before the cloth's rim
+    // at the hero lens, lit and with the lamps out together: the approved 0.107 and 0.108; ours 0.260 and 0.270
+    // at the whole gleam, 0.093 and 0.103 at 0.32, 0.102 and 0.113 at 0.36.
+    const share = roomSettings.living.surfaces.floorGleamOfTree;
+    expect(share).toBeGreaterThan(0);
+    expect(share).toBeLessThan(1);
+    expect(u.uGleamOfTree.value).toBe(share);
+    expect(livingText).toContain('vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : 1.0);');
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
     // inside when it is within a tenth of the approved picture's. The corner lens was read again after the plan

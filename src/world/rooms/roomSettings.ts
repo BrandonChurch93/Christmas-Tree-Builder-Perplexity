@@ -607,6 +607,15 @@ export const roomSettings = {
        * 8.1 times. 0.395 holds all three states inside a tenth, two of them at the edge. */
       floorGloss: 0.395,
       floorGleamNarrow: 16,
+      /** The share of the tree's gleam the boards take. The gleam is made by rule from the tree as one point at
+       * layers.tree.height, and one point in a soft polish is one wide pale pool; the real tree is many small
+       * lights, mirrored as thin streaks. Fitted once on the boards just before the cloth's rim at the hero lens,
+       * 1600 wide, lit and with the lamps out together: the approved 0.107 and 0.108; ours 0.260 and 0.270 at the
+       * whole gleam (of which the gleam is 0.235 and 0.238), 0.093 and 0.103 at 0.32, 0.102 and 0.113 at 0.36.
+       * Its cost: the boards at the front middle of the hero lens, which the same pool had lit, fall from 1.43 of
+       * the approved to 0.71 lit and from 1.29 to 0.41 with the lamps out. The pool's shape is not cured by a
+       * share; the streaks need the mirror. */
+      floorGleamOfTree: 0.36,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
