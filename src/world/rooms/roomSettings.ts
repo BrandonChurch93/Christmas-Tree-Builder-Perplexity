@@ -833,7 +833,8 @@ export const roomSettings = {
      * A candle's light does not follow the lamps' level: it stands at every setting as it stood at the evening
      * setting, and is out with the lamps out. wake: the lamps' light, as the room draws it, by which the candles
      * stand whole; under it they come up by a smooth step (the dimmest setting of the lamps is 0.029).
-     * strength and reach: 12.3 and 0.24. Read at the corner lens, 1600 wide, on strips 40 pixels high counted up
+     * strength and reach: 19.5 and 0.19, fitted again once the stone's own share of the lamps stood at 0.83
+     * (baked.stoneLamps). They stood at 12.3 and 0.24. Read at the corner lens, 1600 wide, on strips 40 pixels high counted up
      * from the mantel's top, over each pair and between the pairs: the second strip (40 to 80) and the third (80 to
      * 120), where there is stone in both pictures. The approved: 0.350, 0.343 and 0.138 between on the second, 0.171,
      * 0.164 and 0.108 on the third. A shorter, stronger light (32 and 0.15) was tried for the second strip alone and
@@ -842,13 +843,20 @@ export const roomSettings = {
      * breast has too little light of its own over the mantel (with the candles' light off the second strip reads
      * 0.047, 0.030 and 0.033). The fit is made again on both strips together when that is cured. The first strip
      * holds the candles themselves and waits for the greens.
+     * THE FIT MADE AGAIN, on the two strips, pairs and between, in the two states with the lamps on, by trials
+     * drawn and read (12.3 and 0.24, 17.5 and 0.19, 19.5 and 0.19, 19.5 and 0.20, 21 and 0.18): the squares of
+     * the twelve boxes fall from 0.0111 to 0.0077 at 19.5 and 0.19. Lit, ours then reads 0.376, 0.315 and 0.184
+     * between on the second strip and 0.191, 0.153 and 0.101 on the third. Not reached: between the pairs the
+     * second strip stays over (0.184 on 0.138), the right pair stays under the left where the approved's two
+     * are alike, and the first strip behind the right pair's flames is paler than before. A shorter reach takes
+     * light off the stone higher up, which the stone's share of the lamps then has to carry.
      */
     candles: {
-      strength: 12.3,
+      strength: 19.5,
       wake: 0.02,
       along: [0.1, 0.27, 0.73, 0.9],
       out: 0.02,
-      reach: 0.24,
+      reach: 0.19,
       colour: [1.0, 0.56, 0.3] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
       /** The wax of a candle's stick: a cream, so that with the candles out it takes the room's light as a pale

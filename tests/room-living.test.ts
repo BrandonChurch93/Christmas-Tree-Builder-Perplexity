@@ -441,14 +441,23 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : 1.0);');
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
-    // inside when it is within a tenth of the approved picture's. The corner lens was read again after the plan
-    // moved the hearth and lowered its slab (0.182, 0.019, 0.176 at the gloss of 0.46, the lit one over), and
-    // stands here at the gloss of 0.395.
-    const box = { lit: [0.146, 0.156, 0.1596], out: [0.018, 0.0278, 0.0163], bare: [0.155, 0.1431, 0.1539] };
+    // inside when it is within a tenth of the approved picture's.
+    // THE CORNER LENS COLUMN WAS READ AGAIN on Dec 13, on the tree of 974b18b with the candles at 19.5 and 0.19
+    // (the commit this record came in with), 1600 wide, Evening lit, the lamps out, and the tree bare and dark:
+    // 0.122, 0.013 and 0.118. The numbers that stood here before (0.1596, 0.0163 and 0.1539, read after the plan
+    // moved the hearth and lowered its slab) were no longer what the views gave: 0.123 and 0.014 were read two
+    // commits earlier, and which commit moved them is not known. The scene cannot leave the tree out, so no
+    // reading was made without it. TODAY THE BOX IS SHORT of the approved in all three states: 0.84, 0.72 and
+    // 0.76 of it. OPEN, with the firebox, where the fire's gleam before the hearth is fitted. The lines below
+    // say what holds, so that the day a reading comes inside this record is read and written again.
+    const box = { lit: [0.146, 0.156, 0.122], out: [0.018, 0.0278, 0.013], bare: [0.155, 0.1431, 0.118] };
     const inside = (approved: number, ours: number): boolean => ours >= approved * 0.9 && ours <= approved * 1.1;
-    expect(inside(box.lit[0], box.lit[2])).toBe(true);
-    expect(inside(box.bare[0], box.bare[2])).toBe(true);
-    expect(inside(box.out[0], box.out[2])).toBe(true);
+    expect(inside(box.lit[0], box.lit[2])).toBe(false);
+    expect(inside(box.bare[0], box.bare[2])).toBe(false);
+    expect(inside(box.out[0], box.out[2])).toBe(false);
+    expect(box.lit[2] / box.lit[0]).toBeCloseTo(0.84, 2);
+    expect(box.out[2] / box.out[0]).toBeCloseTo(0.72, 2);
+    expect(box.bare[2] / box.bare[0]).toBeCloseTo(0.76, 2);
     // THE HERO LENS COLUMN IS OUT OF USE and held to nothing here. Its three numbers are the old plan's: the box
     // they were read in (0.36, 0.86, 0.48, 0.93) lay on the streak before the hearth moved and lies beside it now
     // (0.054 lit, 0.016 with the lights out). No approved picture is made through that lens, and where a box is
@@ -459,22 +468,27 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(box.out[0] * 1.1).toBeCloseTo(0.0198, 6);
     // The same box in thirds from left to right, corner lens: approved, then ours. The approved pictures have the
     // streak too. Ours is steeper, and the gloss does not change that (12.4 to 1 at 0.46, 12.1 to 1 at 0.395).
+    // Ours READ AGAIN on Dec 13 with the box above, cut in three equal widths (the approved's three read 0.278,
+    // 0.121 and 0.035 lit by that cut, within two parts in a hundred of the record): ours is steeper still,
+    // 15.7 to 1, for its middle third stands at half of what was written here (0.066 lit, where 0.134 stood).
     const thirds = {
-      lit: [[0.2825, 0.1208, 0.0347], [0.3204, 0.1341, 0.0266]],
-      out: [[0.0309, 0.0118, 0.0113], [0.0297, 0.0125, 0.0069]],
-      bare: [[0.2889, 0.1379, 0.0388], [0.3164, 0.1281, 0.0194]],
+      lit: [[0.2825, 0.1208, 0.0347], [0.2924, 0.0659, 0.0186]],
+      out: [[0.0309, 0.0118, 0.0113], [0.0274, 0.0071, 0.0053]],
+      bare: [[0.2889, 0.1379, 0.0388], [0.2877, 0.0612, 0.014]],
     };
     const steep = (t: number[]): number => t[0] / t[2];
     expect(steep(thirds.lit[0])).toBeGreaterThan(8);
     expect(steep(thirds.lit[1])).toBeGreaterThan(steep(thirds.lit[0]));
-    // Why the whole box is 9.8 times brighter lit than with the lights out and the approved one 8.1 times: not
-    // the streak. The streak alone (the left third less the right) is 12.9 times stronger lit than out in ours and
+    // Why the whole box is 9.4 times brighter lit than with the lights out and the approved one 8.1 times: not
+    // the streak. The streak alone (the left third less the right) is 12.4 times stronger lit than out in ours and
     // 12.6 times in the approved pictures. The boards beside it (the right third) are darker in ours, and more so
-    // with the lights out (0.007 on 0.011) than lit (0.027 on 0.035).
+    // with the lights out (0.005 on 0.011) than lit (0.019 on 0.035). The middle third is short too (0.066 on
+    // 0.121 lit, 0.007 on 0.012 with the lights out): that is where the box falls short of the approved.
     const streak = (k: number): number => (thirds.lit[k][0] - thirds.lit[k][2]) / (thirds.out[k][0] - thirds.out[k][2]);
     expect(streak(0)).toBeCloseTo(12.6, 1);
-    expect(streak(1)).toBeCloseTo(12.9, 1);
+    expect(streak(1)).toBeCloseTo(12.4, 1);
     expect(thirds.out[1][2] / thirds.out[0][2]).toBeLessThan(thirds.lit[1][2] / thirds.lit[0][2]);
+    expect(thirds.lit[1][1] / thirds.lit[0][1]).toBeLessThan(0.6);
     // The other eight patches at the corner lens, lit at Evening, before and after: none moved. In the order
     // plaster right of the tree, plaster beside the window, ceiling, stone, rug, left drape, right drape, books.
     const before = [0.31, 0.22, 0.283, 0.081, 0.071, 0.168, 0.115, 0.02];
