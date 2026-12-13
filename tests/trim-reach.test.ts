@@ -88,6 +88,41 @@ describe('what the real trimmings reach for', () => {
     expect((buildBase(tree, 'Linen Skirt') as Partial<RealSkirt>).setTurn).toBeUndefined();
   });
 
+  it('draws no finer shape than the quality level it is told lets it, whole inside the call (row 106)', () => {
+    expect(trimSettings.nearest).toEqual({ high: 0, medium: 0, low: 1 });
+    setTrimLook(true);
+    const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    const gifts = buildGifts(tree, packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 8, 20261210), ['#B58D62', '#B3121E']) as RealGifts;
+    const star = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;
+    for (const part of [skirt, gifts, star]) {
+      const whole = part.triangles;
+      // Told nothing, and told High or Medium, a piece draws its finest shape near.
+      expect(part.drawn).toBe(0);
+      part.setQuality!('high');
+      part.setQuality!('medium');
+      expect(part.drawn).toBe(0);
+      expect(part.triangles).toBe(whole);
+      // At Low the finest is left out at once: the count and the range drawn are the second shape's.
+      part.setQuality!('low');
+      expect(part.drawn).toBe(1);
+      expect(part.triangles).toBeLessThan(whole);
+      for (const mesh of part.group.children as THREE.Mesh[]) {
+        if (!mesh.name.includes('shade')) expect(mesh.geometry.drawRange.count).toBeLessThan(mesh.geometry.getIndex()!.count);
+      }
+      // Back at High the finest comes back with the next picture that is wide enough, not before.
+      part.setQuality!('high');
+      expect(part.drawn).toBe(1);
+    }
+    // Said by level, the cloth with its floor shade, the eight gifts on it and the Medium star: 47,432 triangles at
+    // the finest shape (High and Medium, near), 19,992 at Low, and five draw calls at every level.
+    expect([skirt.shapes[0] + skirt.floorTriangles, gifts.shapes[0], star.shapes[0]]).toEqual([42832, 4464, 136]);
+    expect([skirt.shapes[1] + skirt.floorTriangles, gifts.shapes[1], star.shapes[1]]).toEqual([17872, 2032, 88]);
+    expect(skirt.meshes + gifts.meshes + star.meshes).toBe(5);
+    gifts.dispose();
+    skirt.dispose();
+    star.dispose();
+  });
+
   it('lays the crown\'s shade out to the drip line of the tree it is handed, and none under a tree that says no reach', () => {
     const shaded = trimLight({ lowest: 0.32, reach: 0.74 });
     const crown = shaded.uniforms.uTrimCrown!.value as THREE.Vector3;

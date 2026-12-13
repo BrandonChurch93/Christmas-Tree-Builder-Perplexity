@@ -4,7 +4,8 @@
 // floor (./floorShade.ts). It stands behind the base's builder (buildBase in ./build.ts) and is drawn while the
 // address says look=trim or look=all.
 import * as THREE from 'three';
-import { CONTACT_GLSL, HASH_GLSL, contactUniforms, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
+import type { LevelName } from '../../core/config';
+import { CONTACT_GLSL, HASH_GLSL, contactUniforms, nearestShape, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
 import { floorShadeGeometry, floorShadeMaterial, floorShadeShape, joinFloorShade, rimShadeShape, type FloorShadeShape } from './floorShade';
 import { skirtRule, skirtShape } from './skirt';
 import type { BaseProfile, Gift, StandInPart } from './standin';
@@ -81,6 +82,8 @@ export interface RealSkirt extends StandInPart {
   readonly drawn: number;
   /** The tree's turn as drawn now, in radians about the up axis (row 106). Once told, the scene is not searched for it. */
   setTurn(turn: number): void;
+  /** The quality level, as the room is told it (row 106): the finest shape drawn follows it, whole inside the call. */
+  setQuality(level: LevelName): void;
 }
 
 // The skirt that lies under a tree now, so the gifts built after it on the same tree can stand on it.
@@ -170,10 +173,11 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     made.geometry.setDrawRange(start, count);
   };
   show(0);
+  let nearest: 0 | 1 | 2 = 0;
   mesh.onBeforeRender = (r, scene, camera) => {
     light.before(scene);
     // The shape by the cloth's width in this picture: the draw's range is read after this call, so it holds at once.
-    show(pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 2 * S.reach, S.shapeFrom));
+    show(pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 2 * S.reach, S.shapeFrom, nearest));
   };
 
   const shapes = made.ranges.map((q) => q[1] / 3) as [number, number, number];
@@ -199,6 +203,10 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     },
     setTurn(turn) {
       light.setTurn(turn);
+    },
+    setQuality(level) {
+      nearest = nearestShape(level);
+      if (drawn < nearest) show(nearest);
     },
     setGifts(gifts) {
       if (gifts.length === 0 && told.length === 0) return;

@@ -10,7 +10,8 @@ import { boxShape } from './giftBox';
 import { bowShape } from './giftBow';
 import { paperMaterial, paperSheet } from './giftPaper';
 import { ribbonMaterial, ribbonShape } from './giftRibbon';
-import { contactUniforms, pickShape, trimLight } from './light';
+import type { LevelName } from '../../core/config';
+import { contactUniforms, nearestShape, pickShape, trimLight } from './light';
 import { skirtUnder } from './realSkirt';
 import type { PackedGift } from './packing';
 import type { Gift, StandInPart } from './standin';
@@ -25,6 +26,8 @@ export interface RealGifts extends StandInPart {
   readonly drawn: number;
   /** The tree's turn as drawn now, in radians about the up axis (row 106). Once told, the scene is not searched for it. */
   setTurn?(turn: number): void;
+  /** The quality level, as the room is told it (row 106): the finest shape drawn follows it, whole inside the call. */
+  setQuality?(level: LevelName): void;
 }
 
 /** One list of corners with a number of values each, to be joined with others. */
@@ -140,6 +143,11 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   made[1]!.mesh.name = 'gift ribbons and bows';
 
   let drawn = 0;
+  let nearest: 0 | 1 | 2 = 0;
+  const show = (shape: number): void => {
+    drawn = shape;
+    for (const { joined } of made) joined.geometry.setDrawRange(joined.ranges[shape]![0], joined.ranges[shape]![1]);
+  };
   const centre = new THREE.Vector3();
   for (const { mesh, joined } of made) {
     mesh.userData = { part: 'gifts', real: true };
@@ -147,7 +155,7 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     mesh.onBeforeRender = (r, scene, camera) => {
       light.before(scene);
       // The shape by a gift's width in this picture, read at the foot of the tree the gifts stand round.
-      drawn = pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 0.2, G.shapeFrom);
+      drawn = pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 0.2, G.shapeFrom, nearest);
       const [start, count] = joined.ranges[drawn]!;
       joined.geometry.setDrawRange(start, count);
     };
@@ -184,6 +192,10 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     },
     setTurn(turn) {
       light.setTurn(turn);
+    },
+    setQuality(level) {
+      nearest = nearestShape(level);
+      if (drawn < nearest) show(nearest);
     },
     dispose() {
       // The cloth forgets these gifts unless others were told to it since.

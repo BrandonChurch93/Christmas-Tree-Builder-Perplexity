@@ -44,6 +44,12 @@ export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[] },
   /**
+   * The nearest of a piece's three shapes that a quality level draws (row 106, setQuality): 0 the finest. High and
+   * Medium draw every shape; Low leaves the finest out. A shape is still picked by the piece's width in the
+   * picture; this is only the finest it may pick. A piece that is told no level draws as at High.
+   */
+  nearest: { high: 0, medium: 0, low: 1 } as Readonly<Record<'high' | 'medium' | 'low', 0 | 1 | 2>>,
+  /**
    * How the room's light and the bulbs' light fall on a trimming that stands on the floor. The lamps and the sky
    * are the fir's own (lookSettings.roomLight), less where the crown's shade hides them.
    * share: how much of the fir's rig a piece on the floor takes. The rig is set for needles, which show a lamp

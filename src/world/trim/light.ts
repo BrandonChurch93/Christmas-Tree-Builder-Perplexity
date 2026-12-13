@@ -6,6 +6,7 @@
 // name TURNED (src/scenes/blockout.ts), and until the first setTurn the group is found by that name;
 // tests/trim-reach.test.ts fails if that name moves while the scene still has no setTurn.
 import * as THREE from 'three';
+import type { LevelName } from '../../core/config';
 import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { BULB_POOL_GLSL, emptyPool, poolOf, type TreePool } from '../lights/pool';
@@ -278,15 +279,21 @@ float noise2(vec2 p) {
 const SIZE = new THREE.Vector2();
 const EYE = new THREE.Vector3();
 
+/** The finest shape a quality level draws (trimSettings.nearest): 0 at High and Medium, 1 at Low. */
+export function nearestShape(level: LevelName): 0 | 1 | 2 {
+  return trimSettings.nearest[level];
+}
+
 /**
  * Which of a piece's three shapes a picture draws: by the piece's width in that picture, in pixels. `from` holds the
- * least width of the first shape and of the second.
+ * least width of the first shape and of the second; `nearest` is the finest shape the quality level lets it pick.
  */
-export function pickShape(renderer: THREE.WebGLRenderer, camera: THREE.Camera, centre: THREE.Vector3, width: number, from: readonly [number, number]): 0 | 1 | 2 {
+export function pickShape(renderer: THREE.WebGLRenderer, camera: THREE.Camera, centre: THREE.Vector3, width: number, from: readonly [number, number], nearest: 0 | 1 | 2 = 0): 0 | 1 | 2 {
   const to = renderer.getRenderTarget();
   const height = to ? to.height : renderer.getDrawingBufferSize(SIZE).y;
   const px = (height * camera.projectionMatrix.elements[5]!) / 2;
   const far = EYE.setFromMatrixPosition(camera.matrixWorld).distanceTo(centre);
   const wide = (width * px) / Math.max(far, 1e-4);
-  return wide >= from[0] ? 0 : wide >= from[1] ? 1 : 2;
+  const picked = wide >= from[0] ? 0 : wide >= from[1] ? 1 : 2;
+  return picked < nearest ? nearest : picked;
 }
