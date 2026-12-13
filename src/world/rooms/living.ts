@@ -58,7 +58,7 @@ export interface LivingRoom extends StandInRoom {
 const KERB_MORTAR = 0.0015;
 const KERB_SHADE = 0.001;
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19, beam: 20 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -116,6 +116,11 @@ uniform vec3 uMortar, uRugBlue, uEmber, uGiltCol;
 uniform vec4 uGilt;
 uniform vec2 uBed, uSpill;
 uniform vec3 uMouthTop;
+// The mantel's beam: the middle and the size of its face up the room, and of its top into the room, metres.
+uniform vec4 uBeam;
+uniform float uBeamGrain;
+// For the beam's front, its top and its ends: which of the material's planks runs along it, and from where.
+uniform vec2 uBeamPlank[3];
 uniform vec4 uRugAt;
 uniform float uBoard, uGloss, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
@@ -454,6 +459,24 @@ void main() {
   } else if (uKind == 5) {
     float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
     albedo *= 0.6 + 0.9 * g; height = g; bump = 0.004; gloss = 0.05;
+  } else if (uKind == 20) {
+    // The mantel's beam: old timber of its own colour. Its grain is the floor boards' own material, one of its
+    // planks run along each face of the beam and fitted to the face's breadth, taken as the boards take it: the
+    // material's light and dark and its change of hue about its mean (uBeamGrain: by how much). No file of its
+    // own. Until the material is in hand the grain is drawn by rule, as the room's other timber.
+    float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
+    height = g; bump = 0.004; gloss = 0.05;
+    if (uBoardsOn > 0.5) {
+      int face = an.y > 0.6 ? 1 : (an.x > 0.6 ? 2 : 0);
+      float across = an.y > 0.6 ? (p.z - uBeam.z) / uBeam.w : (p.y - uBeam.x) / uBeam.y;
+      float run = (an.x > 0.6 ? p.z : p.x) / uBoardsLay.y;
+      vec2 plank = face == 1 ? uBeamPlank[1] : (face == 2 ? uBeamPlank[2] : uBeamPlank[0]);
+      vec2 lie = vec2(clamp(across, -0.5, 0.5) * uBoardsCut / uBoardsLay.x, run);
+      vec2 at = vec2(uBoardsLay.w + (plank.x + 0.5) / uBoardsLay.x + lie.x, lie.y + plank.y);
+      vec3 seen = textureGrad(uBoardsColour, at, dFdx(lie), dFdy(lie)).rgb / uBoardsMean.rgb;
+      float light = dot(seen * uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722));
+      albedo *= mix(vec3(1.0), light * clamp(seen / max(light, 0.001), 0.5, 2.0), uBeamGrain);
+    } else albedo *= 0.6 + 0.9 * g;
   } else if (uKind == 6) {
     albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.1; power = 7.0;
   } else if (uKind == 7) {
@@ -1309,6 +1332,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBed: { value: new THREE.Vector2(set.grate.bed.grain, set.grate.bed.glow) },
     uSpill: { value: new THREE.Vector2(hearthFront, fb.back + set.grate.bed.to * fb.depth) },
     uMouthTop: { value: new THREE.Vector3(hearthFront, fb.head, set.layers.fire.lip) },
+    uBeam: { value: mantelBox ? new THREE.Vector4(mantelBox.at[1], mantelBox.size[1], mantelBox.at[2], mantelBox.size[2]) : new THREE.Vector4(0, 1, 0, 1) },
+    uBeamGrain: { value: set.mantel.grain },
+    // A plank of the material ends once in each repeat. The run starts so that this end lies half a repeat from
+    // the middle of the beam's face, off the beam: no butt joint shows in a beam of one piece.
+    uBeamPlank: { value: set.mantel.planks.map(([plank, end], i) => new THREE.Vector2(plank, end + 0.5 - (mantelBox ? mantelBox.at[i === 2 ? 2 : 0] : 0) / set.surfaces.boardsMap.across)) },
     uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
@@ -1413,7 +1441,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1],
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -2556,15 +2584,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       layKerb([hi[0]!, 0, hi[2]!], [0, 0, -1], [0, 1, 0], [1, 0, 0], deep, hi[1]!, 24, along((p) => long - p[0], (p) => p[1], deep, [true, false]));
       kerbRun.to = stoneAt.length / 3;
     } else {
-      const kind: Kind = b.name === 'mantel' ? 'timber' : b.name === 'rug' ? 'rug' : 'darkPaint';
+      const kind: Kind = b.name === 'mantel' ? 'beam' : b.name === 'rug' ? 'rug' : 'darkPaint';
       if (b.name === 'mantel') {
         // A rough beam, a stand-in: its edges eased, and a few dark checks along its face.
         const at: number[] = [];
         const normal: number[] = [];
         if (set.mantel.round > 0) {
           pillow(at, normal, lo, hi, set.mantel.round);
-          mesh(g, 'mantel beam', 'timber', at, normal);
-        } else span(g, 'timber', lo, hi);
+          mesh(g, 'mantel beam', 'beam', at, normal);
+        } else span(g, 'beam', lo, hi);
         const long = hi[0]! - lo[0]!;
         set.mantel.checks.forEach(([from, to, up]) => {
           const y = lo[1]! + up * (hi[1]! - lo[1]!);
