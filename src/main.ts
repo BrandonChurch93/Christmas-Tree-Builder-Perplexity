@@ -13,6 +13,7 @@ import { createLevelMeter, pixelRatioFor } from './scenes/levels';
 import { busyFromAddress } from './ui/busy';
 import { frameFormat } from './ui/photo';
 import { installApi } from './capture/api';
+import { budgetFromAddress } from './app/budget';
 import { createEaser, type Easer } from './app/easing';
 import { installGestures } from './app/input';
 import { copy } from './ui/copy';
@@ -68,6 +69,9 @@ function start(): void {
   const blockout = params.get('scene') !== 'test';
   // The interface is mounted on the live page of the scene built from a design. Every other page stays as it was.
   const withUi = blockout && mode === 'live';
+  // A page asked with `budget` in its address counts what it draws and holds (src/app/budget.ts, npm run measure -- --budget).
+  // The watch is set before the renderer makes its first texture; every other page pays nothing.
+  const budget = budgetFromAddress(location.search, window.WebGL2RenderingContext?.prototype, window);
   let renderer: Renderer;
   try {
     if (withUi && !document.createElement('canvas').getContext('webgl2')) throw new Error('no WebGL2');
@@ -80,6 +84,7 @@ function start(): void {
     showCannotDraw();
     return;
   }
+  budget?.watch(renderer.gl);
 
   // The design a visitor starts from: the link's, then the one kept in this browser, then the first view.
   const cat = config.catalogue;
@@ -307,6 +312,7 @@ function start(): void {
     clock = t;
     renderer.render(scene, { time: t, shutter: 0, samples: 1, frameIndex: frames });
     frames++;
+    budget?.frame();
     if (ui) {
       if (mark < 0) mark = now;
       else if (now - mark >= 500) {
