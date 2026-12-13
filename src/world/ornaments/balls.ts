@@ -20,7 +20,7 @@
 // One mesh stands in the scene for all the balls, as one stands for the fir's twigs (src/world/tree/fraser.ts):
 // when its turn comes it picks each ball's level, takes the pictures that are due, and draws every batch itself.
 import * as THREE from 'three';
-import { pow } from '../../core/exact';
+import { atan2, pow } from '../../core/exact';
 import { sampleShare } from '../../core/samplePattern';
 // The look unit's word for the fir as far shoots in a picture (row 80): a ball's own picture is taken with it.
 import { takeWithFarFir } from '../tree/fraser';
@@ -47,7 +47,29 @@ export interface PlacedBall {
   noHook?: boolean;
   /** The finish of its glass, as the catalogue spells it: one of BALL_FINISHES. Left out: Mirror. */
   finish?: string;
+  /** True for a ball that wears the ribs of ornamentSettings.ribs. Left out: smooth. */
+  ribbed?: boolean;
   seed: number;
+}
+
+/**
+ * A ribbed ball's lobe at a place of the unit ball, in plain numbers: the sums of the drawing's own ribLobe
+ * (RIBS_GLSL below), which tests/world-ribs.test.ts holds against that text. inside: how far the glass lies inside
+ * the round; round, up: that depth's slope round the ball (by the waist's own length) and up it.
+ */
+export function ribLobe(unit: V3, count: number, deep: number, crease: number): { inside: number; round: number; up: number } {
+  const waist = Math.sqrt(Math.max(1 - unit[1] * unit[1], 0));
+  const turn = (atan2(-unit[2], unit[0]) * count) / (2 * Math.PI);
+  const t = waist > 1e-6 ? turn - Math.floor(turn) - 0.5 : 0;
+  const s = 2 * Math.abs(t);
+  const fall = s < crease ? s * s : crease * crease + crease * (1 - crease) - (crease * (1 - s) * (1 - s)) / (1 - crease);
+  const slope = s < crease ? 2 * s : (2 * crease * (1 - s)) / (1 - crease);
+  return { inside: (deep * waist * fall) / crease, round: (deep * slope * Math.sign(t) * count) / (Math.PI * crease), up: (-deep * unit[1] * fall) / crease };
+}
+
+/** True for a design whose ball wears ribs. */
+export function isRibbed(design: string | null | undefined): boolean {
+  return typeof design === 'string' && ornamentSettings.ribs.designs.includes(design);
 }
 
 /** The finishes the glass is drawn in, in the order of the number the drawing reads for each (0 the mirror). */
@@ -293,6 +315,27 @@ function halvings(size: number): number {
 const ROW = 64;
 const WIDE = 6;
 
+/**
+ * A ribbed ball's lobe at a place of the unit ball (y up, the turn round it measured as the ball is turned, from x
+ * toward -z): how far the glass lies inside the round there, and the slope of that round the ball and up it, each
+ * a share of the radius. is: how deep a crease lies at the waist, and the share of a lobe's half width that is a
+ * plain round. From crest to crease the glass falls as a square does, then turns over to lie level in the crease.
+ */
+const RIBS_GLSL = /* glsl */ `
+vec3 ribLobe(vec3 unit, float count, vec2 is) {
+  float waist = sqrt(max(1.0 - unit.y * unit.y, 0.0));
+  // At the very top and foot there is no turn to read: any stands for it, since the lobes are nothing there.
+  float t = waist > 1e-6 ? fract(atan(-unit.z, unit.x) * count / 6.2831853) - 0.5 : 0.0;
+  float s = 2.0 * abs(t);
+  float fall = s < is.y ? s * s : is.y * is.y + is.y * (1.0 - is.y) - is.y * (1.0 - s) * (1.0 - s) / (1.0 - is.y);
+  float slope = s < is.y ? 2.0 * s : 2.0 * is.y * (1.0 - s) / (1.0 - is.y);
+  float deep = is.x * waist;
+  // Inside the round by deep * fall / is.y. Round the ball the turn's own length is the waist; up the ball the
+  // creases grow shallow as the waist narrows.
+  return vec3(deep * fall / is.y, is.x * slope * sign(t) * count / (3.14159265 * is.y), -is.x * unit.y * fall / is.y);
+}
+`;
+
 const VERT_HEAD = /* glsl */ `
 uniform sampler2D tBalls;
 uniform sampler2D tList;
@@ -303,6 +346,7 @@ varying vec3 vLacquer;
 varying vec3 vWhat;
 varying vec3 vLocal;
 varying float vId;
+varying vec4 vShape; // the ball's own upright in the world, and how many ribs it wears (none: 0)
 int ballId() {
   return int(texelFetch(tList, ivec2(gl_InstanceID % ${ROW}, gl_InstanceID / ${ROW}), 0).r + 0.5);
 }
@@ -314,15 +358,21 @@ attribute vec3 capPos;
 attribute vec3 capPlain;
 attribute vec3 normalPlain;
 attribute float mat;
+uniform vec4 uRibs; // how deep a crease lies, the share of a lobe that is a plain round, and the pixels of a lobe drawn smooth and in full
+uniform float uRibsIn; // 1 where this level's corners are enough to draw the lobes in, else 0
+${RIBS_GLSL}
 void main() {
   int id = ballId();
   vec4 a = texelFetch(tBalls, ivec2(0, id), 0);
   vec4 b = texelFetch(tBalls, ivec2(1, id), 0);
   vec4 c = texelFetch(tBalls, ivec2(2, id), 0);
   float plain = texelFetch(tBalls, ivec2(4, id), 0).w;
+  float ribs = texelFetch(tBalls, ivec2(5, id), 0).w;
   vec3 cp = mix(capPos, capPlain, plain);
   vec3 n = mix(normal, normalPlain, plain);
-  vec3 p = position * a.w + cp * c.x;
+  // A ribbed ball's glass is drawn in by its lobes: the crests stay on the round.
+  float drawnIn = mat < 0.5 && ribs > 0.5 ? 1.0 - uRibsIn * ribLobe(position, ribs, uRibs.xy).x : 1.0;
+  vec3 p = position * (a.w * drawnIn) + cp * c.x;
   // The ball is turned about its own upright so that its loop stands across its hook.
   vec3 local = a.xyz + vec3(c.y * p.x - c.z * p.z, p.y, c.z * p.x + c.y * p.z);
   vec3 turned = vec3(c.y * n.x - c.z * n.z, n.y, c.z * n.x + c.y * n.z);
@@ -335,6 +385,7 @@ void main() {
   vWhat = vec3(mat > 0.5 && mat < 1.5 ? mat + 0.25 * plain : mat, c.w, b.w);
   vLocal = local;
   vId = float(id);
+  vShape = vec4(normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0)), ribs);
   gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -367,6 +418,7 @@ void main() {
   vWhat = vec3(3.0, c.w, b.w);
   vLocal = local;
   vId = float(id);
+  vShape = vec4(0.0);
   gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -416,6 +468,9 @@ varying vec3 vLacquer;
 varying vec3 vWhat;
 varying vec3 vLocal;
 varying float vId;
+varying vec4 vShape;
+uniform vec4 uRibs;
+${RIBS_GLSL}
 
 float hash3(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -641,6 +696,27 @@ void main() {
   vec3 n = normalize(vNormal);
   // How far the face turns from one pixel to the next: about 1 on a wire three pixels wide, 0.1 on one thirty wide.
   float turns = length(fwidth(n));
+  if (vWhat.x < 0.5 && vShape.w > 0.5) {
+    // A ribbed ball: the face leans by its lobe's own slope, round the ball and up it. A lobe narrower than a few
+    // pixels is drawn smooth.
+    vec3 unit = normalize(vField);
+    vec3 lobe = ribLobe(unit, vShape.w, uRibs.xy);
+    float waist = sqrt(max(1.0 - unit.y * unit.y, 0.0));
+    float wide = waist / max(length(fwidth(unit)) * vShape.w / 6.2831853, 1e-6);
+    float fine = smoothstep(uRibs.z, uRibs.w, wide);
+    vec3 up = normalize(vShape.xyz);
+    vec3 rise = up - n * dot(up, n);
+    float tall = length(rise);
+    if (tall > 1e-4 && fine > 0.0) {
+      rise /= tall;
+      vec3 round = cross(rise, n);
+      vec3 leant = normalize(n + fine * (round * lobe.y + rise * lobe.z) / (1.0 - lobe.x));
+      // A face that leans away from the eye is hidden by its own lobe: the nearest that is seen stands for it.
+      float away = dot(leant, eye);
+      if (dot(n, eye) > 0.0 && away < 0.02) leant = normalize(leant + eye * (0.02 - away));
+      n = leant;
+    }
+  }
   vec3 col;
   if (vWhat.x < 0.5 && vWhat.z > 0.5) {
     // Satin glass: a lacquer that scatters. It shows the room as a wide gleam about the mirrored line and as the
@@ -842,7 +918,7 @@ export function ballRows(balls: readonly PlacedBall[]): Float32Array {
       ball.capRadius, turn[0], turn[1], ageSeedOf(ball),
       hook.foot[0], hook.foot[1], hook.foot[2], hook.length,
       hook.along[0], hook.along[1], hook.along[2], ball.plainCap ? 1 : 0,
-      hook.across[0], hook.across[1], hook.across[2], 0,
+      hook.across[0], hook.across[1], hook.across[2], ball.ribbed ? ornamentSettings.ribs.count : 0,
     ], i * WIDE * 4);
   });
   return data;
@@ -928,6 +1004,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uRim: { value: new THREE.Vector3(M.rim.wide, M.rim.deep, M.rim.keeps) },
     uSatin: { value: new THREE.Vector4(S.satin.gleam, S.satin.soft, S.satin.white[0], S.satin.white[1]) },
     uSatinIs: { value: new THREE.Vector3(S.satin.wide, S.satin.copy, 0) },
+    uRibs: { value: new THREE.Vector4(S.ribs.deep, S.ribs.crease, S.ribs.fine[0], S.ribs.fine[1]) },
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
@@ -989,10 +1066,13 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     perBall[lv] = shape.triangles + bent.triangles;
     // Two strands wind round the line at the near level; farther off one wire as thick as the pair stands on it.
     const wire = { uWire: { value: lv === 0 ? new THREE.Vector2(H.strand, H.strand) : new THREE.Vector2(0, 1.8 * H.strand) }, uTwist: { value: new THREE.Vector3(2 * Math.PI * H.twist, H.curl, bent.shank) } };
-    bodies.push(batch(`glass balls level ${lv}`, body, shape.triangles, VERT_BALL, false, {}));
+    // The lobes are drawn into the corners where there are enough of them: a whole number to a lobe, three or more.
+    const lobes = S.levels.shapes[lv].round / S.ribs.count;
+    const ribsIn = { uRibsIn: { value: lobes >= 3 && Number.isInteger(lobes) ? 1 : 0 } };
+    bodies.push(batch(`glass balls level ${lv}`, body, shape.triangles, VERT_BALL, false, ribsIn));
     hookBatches.push(batch(`ornament hooks level ${lv}`, hook, bent.triangles, VERT_HOOK, false, wire));
     if (lv === 0) {
-      bodies.push(batch('glass ball with its own picture', body, shape.triangles, VERT_BALL, true, {}));
+      bodies.push(batch('glass ball with its own picture', body, shape.triangles, VERT_BALL, true, ribsIn));
       hookBatches.push(batch('ornament hook with its own picture', hook, bent.triangles, VERT_HOOK, true, wire));
     }
   }

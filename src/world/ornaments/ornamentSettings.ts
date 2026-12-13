@@ -33,14 +33,30 @@ export const ornamentSettings = {
    * stand in a row (./build.ts, isReal), and the door for one ornament alone draws the same rows (./door.ts,
    * kit/REQUESTS.md row 99); every other keeps its stand-in in the fir and is refused at the door. Every colour
    * and size of the catalogue goes with a row. The designs Mercury and Matte are the smooth ball (the lead's word
-   * of 4:17 AM): their look is their finish. Ribbed and Quilted have a shape and Starry Night and Snow Scene a
-   * picture that is not built. The design Mercury is not the finish Mercury, whose speckle is not built.
+   * of 4:17 AM): their look is their finish. Ribbed is the ball with its ribs (`ribs` below). Quilted has a shape
+   * and Starry Night and Snow Scene a picture that is not built. The design Mercury is not the finish Mercury,
+   * whose speckle is not built.
    */
   built: [
     { family: 'glass', design: null, finishes: ['Mirror', 'Satin'] },
     { family: 'glass', design: 'Mercury', finishes: ['Mirror', 'Satin'] },
     { family: 'glass', design: 'Matte', finishes: ['Mirror', 'Satin'] },
+    { family: 'glass', design: 'Ribbed', finishes: ['Mirror', 'Satin'] },
   ] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
+  /**
+   * The ribs of the design Ribbed, read off O2's ribbed ball (REASONED): round lobes that run from the cap to the
+   * foot with a narrow crease between each two, as a blown mould leaves them.
+   * designs: the designs that wear them. count: lobes round the ball. deep: how far a crease lies inside the
+   * ball's round at its waist, a share of the radius; the crests stay on the round, so a ribbed ball is never
+   * larger than a smooth one, and the creases grow shallow toward cap and foot as the lobes grow narrow.
+   * crease: the share of a lobe's half width, from its crest, that is a plain round; past it the lobe turns over
+   * into the crease, so the crease is a soft line and not a cut.
+   * fine: a lobe narrower than the first number of pixels is drawn smooth, one wider than the second in full.
+   * How it is made: the ball's own corners are drawn in by the lobe where the level has enough of them (the near
+   * level: 60 round, three to a lobe), and every pixel reads the lobe's own slope for the way it faces. It costs
+   * no triangle.
+   */
+  ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const },
   /**
    * The door's picture. plain: the family whose plain ball is drawn when no design is named. size: the size drawn
    * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight
