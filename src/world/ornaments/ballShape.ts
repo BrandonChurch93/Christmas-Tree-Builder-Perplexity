@@ -156,17 +156,24 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
   }
 
   // Round the cap: a turn, and the crimp's wave at that turn (1 at a tip of the skirt, -1 in the notch between two).
+  // The tabs are as many as the settings say, or the most under that which let a notch fall on a corner (four
+  // corners or more to a tab): a level with fewer corners round wears fewer tabs, each still whole.
   const round = L.cap;
+  const tabs = tabsRound(round);
   const turn = (j: number): [number, number, number] => {
     const a = (TAU * j) / round;
-    return [cos(a), sin(a), cos(a * C.crimps)];
+    // 1 on a tab, -1 in the notch between two; the tab is broad and the notch narrow as cap.tab says.
+    const cut = (1 - cos(a * tabs)) / 2;
+    let narrow = cut;
+    for (let k = 1; k < C.tab; k += 1) narrow *= cut;
+    return [cos(a), sin(a), 1 - 2 * narrow];
   };
   const inCap = (p: readonly [number, number, number]): { ball: number[]; cap: number[] } => ({ ball: TOP, cap: [p[0], p[1], p[2]] });
 
   // The neck of glass inside the cap: seen in the notches of the skirt. Left out of the far level.
   if (level < 2) {
     const n = Math.max(8, Math.round(round / 3));
-    const rows = [C.tall * 0.5, -C.under * 1.6].map((y) => Array.from({ length: n }, (_, j) => {
+    const rows = [C.tall * 0.8, -C.neckFoot].map((y) => Array.from({ length: n }, (_, j) => {
       const a = (TAU * j) / n;
       return [C.neck * cos(a), y, -C.neck * sin(a)] as const;
     }));
@@ -178,7 +185,7 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
   // stands on the ball's shoulder, its foot's edge turned a little in. Each line is how far out, how high, and how
   // much of the crimp a row takes.
   {
-    const s = 0.18;
+    const s = C.roll;
     const head: [number, number, number][] = [
       [0, C.tall * 1.03, 0],
       [0.45, C.tall * 1.022, 0],
@@ -189,10 +196,14 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
       [1 + C.rim, C.tall - s - C.rim * 1.2, 0],
       [1, C.tall - s - C.rim * 2.4, 0],
     ];
+    // Under the rim the wall runs straight down to where the notches end, and from there the tabs hang to the
+    // foot. The middle row takes the root of a half of the cut, so that a notch closes on it and the sheet does
+    // not fold over itself there.
+    const notch = Math.min(-C.under + C.scallop, C.tall - s - C.rim * 2.4 - 0.02);
     const crown: [number, number, number][] = [
       ...head,
-      [1, C.tall * 0.3, 0],
-      [(1 + C.flare) / 2 - 0.02, C.tall * 0.135 - C.under * 0.55, 0.5],
+      [1, notch, 0],
+      [(1 + C.flare) / 2, (notch - C.under) / 2, Math.SQRT1_2],
       [C.flare, -C.under, 1],
     ];
     const K = C.cup;
@@ -222,7 +233,7 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
         // The far level has too few corners round to carry a crimp.
         const w = level === 2 ? 0 : wave * crimp;
         const r = out + C.crimpDeep * w;
-        const y = high + C.scallop * crimp * crimp * (0.5 - 0.5 * (level === 2 ? 1 : wave));
+        const y = high + (notch + C.under) * crimp * crimp * (0.5 - 0.5 * (level === 2 ? 1 : wave));
         return [r * c, y, -r * sn] as const;
       });
     });
@@ -261,6 +272,13 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
     index: Uint32Array.from(mesh.index),
     triangles: mesh.index.length / 3,
   };
+}
+
+/** How many tabs a cap of so many corners round is cut into: cap.crimps, or the most under it that divide the
+ * corners into fours or more. None where no such count is. */
+export function tabsRound(round: number): number {
+  for (let n = ornamentSettings.cap.crimps; n >= 2; n -= 1) if (round % n === 0 && round / n >= 4) return n;
+  return 0;
 }
 
 /** How high over the ball's top the hook's lower curl rests in the loop, in metres, for a cap of this radius. */

@@ -29,6 +29,7 @@ import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape } from './ballShape';
 import { ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
+import { ornamentWidth } from './standin';
 
 type V3 = readonly [number, number, number];
 
@@ -142,6 +143,18 @@ export function isDrop(design: string | null | undefined): boolean {
  */
 export function glassHalf(design: string | null | undefined, width: number): number {
   return isDrop(design) ? (width * ornamentSettings.drop.tall) / 2 : width / 2;
+}
+
+/**
+ * How wide an ornament's cap is, in metres. A ball wears its size's cap (ornamentSettings.cap.width). A drop's cap
+ * follows its glass at every size (the lead's ruling of 1:49 PM MT, Dec 13): the glass is as many cap widths
+ * across at each size as a Medium drop is under a Medium ball's cap, 3.09 (O3's drop: 3.1). So a Small drop
+ * wears a cap of 14.6 mm where the Small ball's is 20.5, and a Large one 26.2 mm where the Large ball's is 22.5.
+ */
+export function capWidth(design: string | null | undefined, size: string): number {
+  const C = ornamentSettings.cap;
+  if (!isDrop(design)) return C.width[size] ?? C.width.Medium!;
+  return C.width.Medium! * (ornamentWidth(size) / ornamentWidth('Medium'));
 }
 
 /** What the drawing reads of the drop's outline (dropOutline): half its greatest width and where its widest place

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { acos, cos, exp, hypot, sin, tan } from '../../core/exact';
 import { rawConfig } from '../../core/config';
-import { buildRealBalls, glassHalf, isDrop, isQuilted, isRibbed, type RealBalls } from './balls';
+import { buildRealBalls, capWidth, glassHalf, isDrop, isQuilted, isRibbed, type RealBalls } from './balls';
 import { doorAnswer, doorAsk, type DoorAnswer, type DoorCatalogue } from './door';
 import { hexDisplay, sceneFor } from './ground';
 import { ornamentSettings } from './ornamentSettings';
@@ -364,7 +364,7 @@ export function createOneStudy(search: string = typeof location !== 'undefined' 
         setGround(drew.ground);
         const colour = new THREE.Color(drew.hex);
         const radius = glassHalf(drew.design, ORNAMENT_WIDTH[drew.size]!);
-        const capRadius = (S.cap.width[drew.size] ?? S.cap.width.Medium!) / 2;
+        const capRadius = capWidth(drew.design, drew.size) / 2;
         box = { low: -radius, high: radius + capRadius * (S.cap.tall + S.loop.over + S.loop.ring + S.loop.wire) };
         balls = buildRealBalls(
           [{ centre: [0, 0, 0], radius, capRadius, plainCap: (S.cap.style[drew.size] ?? 'crown') === 'plain', colour: [colour.r, colour.g, colour.b], stem: null, noHook: true, finish: drew.finish, ...(isRibbed(drew.design) ? { ribbed: true } : {}), ...(isQuilted(drew.design) ? { quilted: true } : {}), ...(isDrop(drew.design) ? { drop: true } : {}), seed: 7 }],

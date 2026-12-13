@@ -9,11 +9,11 @@ import { growTree, hangPoint } from '../src/world/tree/grow';
 import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import * as THREE from 'three';
 import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, hookOf, isQuilted, isRibbed, lacquerOf, ownFacesFor, pictureBytes, SHAPE_DROP, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
-import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
+import { ballShape, hookShape, MAT_SHEET, tabsRound } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
 import { ornamentSettings, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
-import { ORNAMENT_HOOK, ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
+import { ORNAMENT_HOOK, ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
 import { aroundFor } from '../src/scenes/trees';
@@ -352,9 +352,10 @@ describe('the real glass balls', () => {
     }
     // Each of the three sizes is among them.
     expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
-    // Three keep a shorter wire today: a Matte ball of the tall tree and a Ribbed one of the short on 7.6 mm,
-    // and one drop of the short tree on 6.2.
-    expect(short).toEqual(['7.5 ft 420 Matte 7.6', '6 ft 118 Teardrop 6.2', '6 ft 399 Ribbed 7.6']);
+    // Two keep a shorter wire today: a Matte ball of the tall tree and a Ribbed one of the short on 7.6 mm. The
+    // Small drop of the short tree at hang point 118, on 6.2 mm under the Small ball's wide cup, hangs on 8 mm
+    // since a drop's cap follows its glass (capWidth).
+    expect(short).toEqual(['7.5 ft 420 Matte 7.6', '6 ft 399 Ribbed 7.6']);
   });
 
   it('draws real in the fir only what is built: a design that is not built keeps its stand-in, in a built finish too; the ribbed ball alone wears ribs and the quilted one alone its diamonds', () => {
@@ -506,6 +507,54 @@ describe('the real glass balls', () => {
       }
       expect(differs).toBeGreaterThan(0);
     }
+  });
+
+  it('wears a crown lower than it was under a loop taller than it was, the loop\'s top where it stood, and cuts the skirt into whole tabs', () => {
+    const C = ornamentSettings.cap;
+    const O = ornamentSettings.loop;
+    // The film aims by the loop's top (loopOver) and the hook hangs by it (hookFoot), with or without a look word:
+    // the sums are the ones the cap of 0.72 and the loop of 0.42 over 0.2 gave, to the last bit, so that no ball,
+    // hook or lens moves.
+    expect(C.tall + O.over + O.ring + O.wire).toBe(0.72 + 0.2 + 0.42 + 0.042);
+    expect(C.tall + O.over + O.ring - O.wire).toBe(0.72 + 0.2 + 0.42 - 0.042);
+    expect(C.tall).toBeLessThan(0.72);
+    // What of the loop stands over the cap's top: 0.66 of the cap's radius before, 0.91 on O1.
+    const over = O.over + O.ring + O.wire;
+    expect(over).toBeGreaterThan(0.8);
+    expect(over).toBeLessThanOrEqual(0.98);
+    // The ring's foot is in either cap's top, the crown's and the plain cup's.
+    expect(C.tall + O.over - O.ring - O.wire).toBeLessThan(Math.min(C.tall, C.cup.tall));
+    // The crown's side is straight and its foot stands at the ball's top, not on its shoulder: the neck of glass
+    // runs from inside the cap to under the top of the smallest ball that wears it.
+    expect(C.flare).toBe(1);
+    expect(C.under).toBeLessThan(0.05);
+    for (const size of ['Small', 'Medium', 'Large']) {
+      const [r, c] = [ORNAMENT_WIDTH[size]! / 2, C.width[size]! / 2];
+      expect(C.neckFoot * c, size).toBeGreaterThan(r - Math.sqrt(r * r - C.neck * c * C.neck * c));
+    }
+    // Nine tabs at the near level, eight corners to each; seven at the middle one, four to each. The far level has
+    // too few corners round to carry a tab: its foot is straight.
+    expect([0, 1].map((level) => tabsRound(ornamentSettings.levels.shapes[level]!.cap))).toEqual([9, 7]);
+    const far = ballShape(2);
+    const farRound = ornamentSettings.levels.shapes[2].cap;
+    const farFoot: number[] = [];
+    for (let k = far.mat.length - 1; k >= 0 && farFoot.length < farRound; k -= 1) if (far.mat[k] === MAT_SHEET) farFoot.push(far.cap[k * 3 + 1]!);
+    for (const y of farFoot) expect(y).toBeCloseTo(-C.under, 6);
+    const shape = ballShape(0);
+    const round = ornamentSettings.levels.shapes[0].cap;
+    // The skirt's foot: the sheet's lowest corners are the tabs' tips, and its corners in a notch stand more than
+    // half the cap's height over them.
+    let low = Infinity;
+    for (let k = 0; k < shape.mat.length; k += 1) if (shape.mat[k] === MAT_SHEET) low = Math.min(low, shape.cap[k * 3 + 1]!);
+    expect(low).toBeCloseTo(-C.under, 6);
+    const foot: number[] = [];
+    for (let k = shape.mat.length - 1; k >= 0 && foot.length < round; k -= 1) if (shape.mat[k] === MAT_SHEET) foot.push(shape.cap[k * 3 + 1]!);
+    expect(foot.length).toBe(round);
+    const notch = Math.max(...foot);
+    expect(notch + C.under).toBeGreaterThan(0.5 * (C.tall + C.under));
+    expect(foot.filter((y) => y > notch - 1e-6).length).toBe(9);
+    // A tab is broad: most of the foot's corners stand at the tips' height, or near it.
+    expect(foot.filter((y) => y < -C.under + 0.1 * (notch + C.under)).length).toBeGreaterThanOrEqual(round - 3 * 9);
   });
 
   it('keeps one ball with its hardware at 5,800, 1,062 and 198 triangles at the three levels', () => {

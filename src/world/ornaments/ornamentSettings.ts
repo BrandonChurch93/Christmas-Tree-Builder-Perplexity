@@ -80,7 +80,8 @@ export const ornamentSettings = {
    * designs: the designs of this shape. wide: its greatest width, in widths of its size. O3's drop is 3.1 of its
    * cap's width across, and the kit gives the shaped ornaments the balls' own caps (kit/02-SUBJECT.md, the table
    * of families): with a Medium ball's cap that is 0.9 of a Medium ball's width, and the other sizes keep the
-   * share. tall: its height from its foot to its top under the cap, in the same widths (O3: 1.45 of its own
+   * share. The cap's width follows the glass at every size (capWidth in ./balls.ts): a Small drop does not wear
+   * the Small ball's wide cup. tall: its height from its foot to its top under the cap, in the same widths (O3: 1.45 of its own
    * width). waist: how far down from its top its widest place lies, a share of that height. turn: the share of
    * the shoulder's height, from the widest place up, over which the glass turns from upright into its straight
    * run. neck: how wide the glass is at its top, in cap radii: the cap's skirt rests on it.
@@ -216,8 +217,17 @@ export const ornamentSettings = {
    * style: which of the two caps a size wears: the plain cup of M1 or the crown of M2 and O1g, whose skirt
    * flares and is crimped into tips.
    * The rest are shares of its radius. For the crown: how tall it stands over the ball's top, the rolled rim's
-   * thickness, how far under the ball's top its foot reaches, how far its skirt flares, the crimps round it (how
-   * many, how deep, and how high the notch between two tips is cut); and the neck of glass inside either cap.
+   * thickness, how far under the ball's top its foot reaches, how far its skirt flares, the tabs its skirt is cut
+   * into (crimps: how many round; crimpDeep: how far a tab's tip stands out and a notch in; scallop: how high the
+   * notch between two tabs is cut, from the foot; tab: how broad a tab is beside its notch, 1 an even wave and
+   * more a broad tab with a narrow notch); and the neck of glass inside either cap (neck: its radius; neckFoot:
+   * how far under the ball's top it runs, so that it meets the glass of every size).
+   * roll: the round the crown's flat top turns over into its side with.
+   * The crown is read off the tiles O1, O1g and O2 (MEASURED on the door at 384 px, the cap 75 px wide): 0.77
+   * to 0.83 of its radius from its foot to its top, its side straight, its foot at the ball's top and not on
+   * the shoulder, so that a short neck of glass shows under it; O1's skirt is cut into nine broad tabs with
+   * narrow notches that run more than half way up. This one is lower than the tiles', 0.6 of its radius: see
+   * the loop.
    * cup: the plain cup's own. M1's is squat: 0.38 of its own width from its foot to its top, which is 0.76 of
    * its radius: `tall` over the ball's top and `under` below it, where a ball of 50 mm lies under a cap of
    * 20.5 mm (25 less the root of 25 squared less 10.25 squared is 2.2 mm, 0.215 of 10.25). turn: the round its
@@ -227,18 +237,27 @@ export const ornamentSettings = {
     width: { Small: 0.0205, Medium: 0.0195, Large: 0.0225 } as Readonly<Record<string, number>>,
     style: { Small: 'plain', Medium: 'crown', Large: 'crown' } as Readonly<Record<string, 'plain' | 'crown'>>,
     cup: { tall: 0.545, under: 0.215, turn: 0.15, foot: 0.035 },
-    tall: 0.72,
-    rim: 0.07,
-    under: 0.2,
-    flare: 1.06,
-    crimps: 14,
-    crimpDeep: 0.05,
-    scallop: 0.26,
+    tall: 0.57,
+    roll: 0.08,
+    rim: 0.03,
+    under: 0.03,
+    flare: 1,
+    crimps: 9,
+    crimpDeep: 0.025,
+    scallop: 0.4,
+    tab: 10,
     neck: 0.8,
+    neckFoot: 0.32,
   },
-  /** The loop on the cap, shares of the cap's radius: the ring's radius, how far its middle stands over the cap's
-   * top, and the wire's radius. */
-  loop: { ring: 0.42, over: 0.2, wire: 0.042 },
+  /**
+   * The loop on the cap, shares of the cap's radius: the ring's radius, how far its middle stands over the cap's
+   * top, and the wire's radius. The tiles' loop stands 0.91 to 0.98 of the cap's radius over the cap (MEASURED: O1
+   * 0.91, M1 0.95, O2 0.98); this one 0.81, where it stood 0.66. The loop's top is held where it was, 1.382 of the
+   * cap's radius over the ball's top (cap.tall and these three together): the film aims by it (loopOver in
+   * src/scenes/filmDriver.ts) and the hook hangs by it (hookFoot), with or without a look word, so the cap is
+   * the lower by as much as the loop is the taller and no ball, hook or lens moves.
+   */
+  loop: { ring: 0.44, over: 0.33, wire: 0.042 },
   /**
    * The hook: two wires twisted, a curl through the loop below and a curl over the twig's stem above. strand: one
    * wire's radius. curl: the radius of each curl, to the pair's middle line. The lower curl runs from `lower[0]`
@@ -351,7 +370,9 @@ export const ornamentSettings = {
    */
   pool: { sheet: 0.3, wire: 0.5, far: 0.3 },
   /**
-   * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. colour: what it
+   * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. It is the darker
+   * old brass of the tiles (O1, O1g, O2, O3) since the lead's order of 1:07 PM MT, Dec 13: before that 0.8, 0.62,
+   * 0.36, rough 0.7, soft 0.44 keeping 0.6, patina 0.4. colour: what it
    * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,
    * 1 chalk). soft: the share of the sheet's light that is the room's soft light and not a mirrored line. patina:
    * how much darker the sheet's dark patches are, and how many of them lie round the cap. marks: the fine marks of
@@ -366,7 +387,7 @@ export const ornamentSettings = {
    * under them.
    */
   brass: {
-    colour: [0.8, 0.62, 0.36] as Rgb, capRough: 0.7, wireRough: 0.45, soft: 0.44, softKeeps: 0.6, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02,
+    colour: [0.5, 0.435, 0.34] as Rgb, capRough: 0.8, wireRough: 0.45, soft: 0.7, softKeeps: 0.7, patina: 0.55, patches: 5, marks: 90, marksTurn: 0.02,
     cup: {
       sheaves: 12, lines: 3, gap: 0.03, thick: 0.007, reach: [0.05, 0.17] as readonly [number, number], bright: 1.7, dark: 0.45,
       scuff: [0.32, 0.24] as readonly [number, number], hairs: { up: 15, across: 4, lean: 0.3, haze: 0.14 },

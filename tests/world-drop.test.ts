@@ -2,14 +2,14 @@
 // held against the text the drawing runs and against the shape they claim. No picture is drawn here.
 import { describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { ballRows, ballVertex, dropIs, dropOutline, glassHalf, isDrop, SHAPE_DROP, shapeCode } from '../src/world/ornaments/balls';
+import { ballRows, ballVertex, capWidth, dropIs, dropOutline, glassHalf, isDrop, SHAPE_DROP, shapeCode } from '../src/world/ornaments/balls';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_SHAPES, ORNAMENT_WIDTH } from '../src/world/ornaments/standin';
 
 const D = ornamentSettings.drop;
 const [wide, mid, turn] = dropIs();
 /** The glass's top half width in half heights of the drop, for a size. */
-const topOf = (size: string): number => (D.neck * (ornamentSettings.cap.width[size]! / 2)) / glassHalf('Teardrop', ORNAMENT_WIDTH[size]!);
+const topOf = (size: string): number => (D.neck * (capWidth('Teardrop', size) / 2)) / glassHalf('Teardrop', ORNAMENT_WIDTH[size]!);
 const at = (y: number, size = 'Medium') => dropOutline(y, wide, mid, turn, topOf(size));
 
 describe('the drop of the teardrop', () => {
@@ -18,6 +18,12 @@ describe('the drop of the teardrop', () => {
     // O3's drop is 1.45 of its own width tall, and 3.1 of its cap's width across: a Medium ball's cap on a Medium drop.
     expect(D.tall / D.wide).toBeCloseTo(1.444, 3);
     expect((ORNAMENT_WIDTH.Medium! * D.wide) / ornamentSettings.cap.width.Medium!).toBeCloseTo(3.09, 2);
+    // The cap's width follows the glass at every size (the lead's ruling of 1:49 PM MT, Dec 13): each drop is as many
+    // cap widths across as the Medium one, which keeps the Medium ball's cap to the last bit. A ball keeps its own.
+    for (const size of ['Small', 'Medium', 'Large']) expect((ORNAMENT_WIDTH[size]! * D.wide) / capWidth('Teardrop', size), size).toBeCloseTo(3.0923, 4);
+    expect(capWidth('Teardrop', 'Medium')).toBe(ornamentSettings.cap.width.Medium);
+    expect([capWidth('Teardrop', 'Small'), capWidth('Teardrop', 'Large')].map((w) => Math.round(w * 1e5) / 100)).toEqual([14.55, 26.19]);
+    for (const size of ['Small', 'Medium', 'Large']) for (const design of [null, undefined, 'Ribbed', 'Quilted']) expect(capWidth(design, size)).toBe(ornamentSettings.cap.width[size]);
     // What the drawing reads: half the width and the widest place, in half heights; the turn; the neck in cap radii.
     expect(dropIs().map((n) => +n.toFixed(6))).toEqual([+(0.9 / 1.3).toFixed(6), -0.22, 0.54, 0.85]);
     // The designs of this shape, and no other: a drop is of the catalogue's shaped family.
@@ -34,7 +40,7 @@ describe('the drop of the teardrop', () => {
       expect(top.high).toBeCloseTo(1, 12);
       expect(top.out).toBeCloseTo(topOf(size), 12);
       // The top is narrower than the cap, which rests over it, and wider than the cap's own neck of glass.
-      const capRadius = ornamentSettings.cap.width[size]! / 2 / glassHalf('Teardrop', ORNAMENT_WIDTH[size]!);
+      const capRadius = capWidth('Teardrop', size) / 2 / glassHalf('Teardrop', ORNAMENT_WIDTH[size]!);
       expect(top.out).toBeLessThan(capRadius);
       expect(top.out).toBeGreaterThan(ornamentSettings.cap.neck * capRadius);
       const widest = at(0, size);

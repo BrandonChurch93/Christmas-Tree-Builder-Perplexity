@@ -7,7 +7,7 @@ import { lookSettings } from '../../core/lookSettings';
 import { poolOf } from '../lights/pool';
 import { drawnTwigs } from '../tree/fraser';
 import { hangPoint, reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
-import { buildRealBalls, glassHalf, hookRise, isDrop, isQuilted, isRibbed, type BallStats, type Crown, type PlacedBall } from './balls';
+import { buildRealBalls, capWidth, glassHalf, hookRise, isDrop, isQuilted, isRibbed, type BallStats, type Crown, type PlacedBall } from './balls';
 import { ornamentSettings, realOrnamentsOn } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { buildStandInOrnaments, ORNAMENT_HOOK, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
@@ -104,7 +104,7 @@ export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
   const ball: PlacedBall = {
     centre: [at.x, at.y - ORNAMENT_HOOK - half, at.z],
     radius: half,
-    capRadius: (C.width[o.size] ?? C.width.Medium!) / 2,
+    capRadius: capWidth(o.design, o.size) / 2,
     plainCap: (C.style[o.size] ?? 'crown') === 'plain',
     colour: [colour.r, colour.g, colour.b],
     stem: stem ? { at: stem.at, dir: stem.dir } : null,
