@@ -29,6 +29,21 @@ export const ornamentSettings = {
   /** Which ornaments are real today: the glass family in these finishes. Every other keeps its stand-in. */
   real: { family: 'glass', finishes: ['Mirror'] as readonly string[] },
   /**
+   * What the door for one ornament alone draws today (./door.ts, kit/REQUESTS.md row 99): each row a design of a
+   * family with the finishes it stands in; design null is the family's plain ball. Every colour and size of the
+   * catalogue goes with a row. It is a list of its own: `real` says which ornaments of a tree are drawn real, by
+   * family and finish alone, and no design has a shape of its own yet.
+   */
+  built: [{ family: 'glass', design: null, finishes: ['Mirror'] }] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
+  /**
+   * The door's picture. plain: the family whose plain ball is drawn when no design is named. size: the size drawn
+   * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight
+   * on and level with the middle of what is drawn. fill: the share of the frame's shorter side that the longer
+   * side of the box round ball, cap and loop takes (no hook is drawn). studio: the layer the door's studio stands
+   * on, which the ball's own pictures see and the lens does not.
+   */
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1 },
+  /**
    * The three levels of one ball with its hardware, picked by how many pixels its width takes in the picture:
    * the near level from `nearFrom` up, the far level under `midFrom`. Each line is what a level is turned from:
    * the ball's segments round and rings down; the cap's segments round; the loop's steps and sides; the hook's
