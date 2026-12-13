@@ -161,12 +161,17 @@ export const trimSettings = {
    * close over the cloth, and how far up that goes. edgeLight and edgeWide: how much paler the paper is where it
    * is drawn over a box's edge, and how far from the edge that reaches, so an edge catches the light and is no
    * razor line. soft and softWide: the few soft creases of a handled sheet, each a little lighter on one side and
-   * darker on the other, and how wide one is.
+   * darker on the other, and how wide one is. softOn: the share of them a top, a long side and an end carry:
+   * S1e's and B1's tops and long sides lie smooth, and the sheet is handled where it is folded.
    * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
    * it lies over the paper; tight and sheen: how narrow and how strong the satin's sheen is; pale: how much of
    * the sheen is white; edge: how much darker its woven edges are; body: the share of a plain light the satin gives
    * back dull, so its red is deep in its shade and bright only in its sheen.
    * through: satin is thin, so a face turned from the light takes this share of what falls on its other side.
+   * across: how narrow the sheen is across the threads (nothing: as wide as the face). streak, streakWide and
+   * streakLong: the satin lies in soft streaks along its threads; how far its face turns aside in one (as a share
+   * of its own facing), and a streak's width and length in metres. wide: the share of the room's and the bulbs'
+   * one-sided light the satin gives back as sheen (the lamps' own sheen is `sheen`).
    * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
    * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
    * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
@@ -228,8 +233,8 @@ export const trimSettings = {
       ] as readonly PackSlot[],
     },
     tone: 0.07,
-    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007 },
-    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5, through: 0.6 },
+    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007, softOn: [0, 0, 1] as readonly [number, number, number] },
+    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
       span: [0.05, 0.12] as readonly [number, number],

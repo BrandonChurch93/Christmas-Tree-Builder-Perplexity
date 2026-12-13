@@ -72,6 +72,7 @@ uniform vec3 uPaper;
 uniform vec4 uPaperGrain; // how uneven the fibres, a fibre's length and width, the size of a patch
 uniform vec4 uPaperFold; // how dark a crease and how wide, how much darker the foot and how far up
 uniform vec4 uPaperSoft; // how much paler over an edge and how far from it, how strong a soft crease and how wide
+uniform vec3 uPaperSoftOn; // the share of the soft creases a top, a side and an end carry
 ${HASH_GLSL}
 vec3 paperAt(vec3 sheet, vec4 wrap) {
   vec2 at = sheet.xy;
@@ -100,12 +101,14 @@ vec3 paperAt(vec3 sheet, vec4 wrap) {
   }
   if (kind > 0.5) tone *= 1.0 - uPaperFold.z * exp(-(at.y + wrap.y) / uPaperFold.w);
   // A few soft creases of a handled sheet: each a line across the side, lighter on one flank and darker on the other.
+  // S1e's and B1's tops and long sides lie smooth; the sheet is handled where it is folded, on the ends.
+  float softHere = uPaperSoft.z * (kind > 1.5 ? uPaperSoftOn.z : kind > 0.5 ? uPaperSoftOn.y : uPaperSoftOn.x);
   for (int i = 0; i < 3; i += 1) {
     float seed = wrap.w * 53.0 + kind * 7.0 + float(i) * 3.1 + wrap.x * 91.0;
     float turn = 6.2831853 * hash1(vec2(seed, 0.5));
     vec2 across = vec2(cos(turn), sin(turn));
     float d = dot(at - (vec2(hash1(vec2(seed, 1.7)), hash1(vec2(seed, 4.3))) - 0.5) * wrap.xy, across) / max(uPaperSoft.w, px);
-    tone *= 1.0 + uPaperSoft.z * (uPaperSoft.w / max(uPaperSoft.w, px)) * 2.3 * d * exp(-d * d);
+    tone *= 1.0 + softHere * (uPaperSoft.w / max(uPaperSoft.w, px)) * 2.3 * d * exp(-d * d);
   }
   // Drawn over an edge of the box the paper is paler, so the edge catches the light.
   // A side's foot stands on the cloth and is no such edge.
@@ -168,6 +171,7 @@ export function paperUniforms(colour: THREE.ColorRepresentation): Record<string,
     uPaperGrain: { value: new THREE.Vector4(P.grain, P.fibre[0], P.fibre[1], P.patch) },
     uPaperFold: { value: new THREE.Vector4(P.crease, P.creaseWide, P.low, P.lowReach) },
     uPaperSoft: { value: new THREE.Vector4(P.edgeLight, P.edgeWide, P.soft, P.softWide) },
+    uPaperSoftOn: { value: new THREE.Vector3(P.softOn[0], P.softOn[1], P.softOn[2]) },
   };
 }
 

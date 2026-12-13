@@ -61,8 +61,11 @@ vec3 trimRoom(vec3 world, vec3 n) {
   return light * (uLevel * uTrimShare * crownShade(own));
 }
 // The sheen of a thing with threads that run one way (a satin ribbon): bright where the thread lies across the
-// line halfway between the lamp and the eye.
-vec3 trimSheen(vec3 world, vec3 n, vec3 thread, vec3 view, float tight) {
+// line halfway between the lamp and the eye. The last number is how narrow the sheen is the other way, across the
+// threads: at nothing it is as wide as the face, as a single thread's is; a woven face's is narrower, so a face
+// that turns a little aside across its threads is brighter or duller along its whole length.
+vec3 trimSheen(vec3 world, vec3 n, vec3 thread, vec3 view, float tight, float across) {
+  vec3 side = normalize(cross(n, thread));
   vec3 own = (uToTree * vec4(world, 1.0)).xyz;
   vec4 lit = texture(tLit, (own - uShadeMin) / uShadeSize);
   vec3 light = vec3(0.0);
@@ -70,9 +73,11 @@ vec3 trimSheen(vec3 world, vec3 n, vec3 thread, vec3 view, float tight) {
     vec3 toLight = uLightAt[i] - world;
     float dd = dot(toLight, toLight);
     vec3 l = toLight * inversesqrt(max(dd, 1e-8));
-    float along = dot(thread, normalize(l + view));
+    vec3 half_ = normalize(l + view);
+    float along = dot(thread, half_);
+    float aside = dot(side, half_);
     float facing = max(dot(n, l) * 0.6 + 0.4, 0.0);
-    light += uLightColour[i] / max(dd, 0.09) * pow(max(1.0 - along * along, 0.0), tight) * facing * (mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i]);
+    light += uLightColour[i] / max(dd, 0.09) * pow(max(1.0 - along * along, 0.0), tight) * pow(max(1.0 - aside * aside, 1e-4), across) * facing * (mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i]);
   }
   return light * (uLevel * uTrimShare * uTrimLamps);
 }
