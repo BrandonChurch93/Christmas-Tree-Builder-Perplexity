@@ -283,8 +283,15 @@ describe('the still: what is quiet', () => {
       { strands: [{ of: whole.strands[0]!.of, from: 0, to: 0.5 }] },
       { strands: [{ of: {}, from: 0, to: 1 }] },
       { come: { ...whole.come, garland: 0.4 } },
+      // A part that is new in the later moment and comes whole at once.
+      { come: { ...whole.come, snow: 1 } },
+      // A part that is gone from the later moment.
+      { come: Object.fromEntries(Object.entries(whole.come).slice(1)) },
     ];
     for (const p of plays) expect(sameMoment(whole, { ...whole, ...p }), Object.keys(p).join()).toBe(false);
+    // And the other way round: the earlier moment is the one that lacks the part.
+    expect(sameMoment({ ...whole, come: Object.fromEntries(Object.entries(whole.come).slice(1)) }, whole)).toBe(false);
+    expect(Object.keys(whole.come).length).toBeGreaterThan(1);
   });
 });
 

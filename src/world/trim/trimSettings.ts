@@ -1,0 +1,323 @@
+// The trim settings. Every tuning value of the real trimmings lives here, in one place, and is typed nowhere else.
+// Numbers the kit sets stay in config/showcase.json; the measures other folders read stay in ./standin.ts.
+// Lengths are metres unless a line says otherwise; colours are linear light; angles are radians.
+
+export type Rgb = readonly [number, number, number];
+
+type Span = readonly [number, number];
+
+/** One gift of the real packing, in the order the gifts are added (see `gifts.pack`). */
+export interface PackSlot {
+  row: 'back' | 'front' | 'on';
+  side?: 1 | -1;
+  between?: readonly [number, number];
+  on?: number;
+  width: Span;
+  depth: Span;
+  height: Span;
+}
+
+// The switch. The page draws the stand-in trimmings unless its address says ?look=trim or ?look=all.
+// A test or a tool sets it by setTrimLook; null hands the choice back to the page address.
+let asked: boolean | null = null;
+
+/** Switches the real trimmings on or off by hand; null hands the choice back to the page address. */
+export function setTrimLook(on: boolean | null): void {
+  asked = on;
+}
+
+/** Whether an address asks for the real trimmings: ?look=trim, a comma list that holds trim, or ?look=all. */
+export function trimFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('trim') || names.includes('all');
+}
+
+/** True while the real trimmings are drawn in place of their stand-ins. */
+export function realTrimOn(): boolean {
+  if (asked !== null) return asked;
+  return typeof location !== 'undefined' && typeof location.search === 'string' && trimFromAddress(location.search);
+}
+
+export const trimSettings = {
+  /** Which trimmings are real today. Every other keeps its stand-in. */
+  real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[] },
+  /**
+   * How the room's light and the bulbs' light fall on a trimming that stands on the floor. The lamps and the sky
+   * are the fir's own (lookSettings.roomLight), less where the crown's shade hides them.
+   * share: how much of the fir's rig a piece on the floor takes. The rig is set for needles, which show a lamp
+   * only a part of themselves; a flat cloth that faces it whole takes this share, read off S1e's cloth.
+   * wrap: how far a lamp's light comes round a face that turns from it (0 not at all).
+   * shadeLeast: what the crown's shade leaves at its darkest, of the sky and of a lamp.
+   * bulbs: the bulbs over a place on the floor. The tree's far light is read at `steps` heights, the first `from`
+   * over the place and each `step` higher; a height counts for less by its square over `fall` squared; the sum
+   * is drawn `share` strong. A bulb near enough to be read by itself is added whole.
+   * crown: the shade of the crown on the floor under it, by rule from the tree: `least` is what it leaves of the
+   * room's light by the trunk; it eases from `from` metres off the trunk out to `to` times the reach of the
+   * lowest boughs (the drip line), where nothing of it is left. The bulbs' light is not shaded by it.
+   */
+  light: {
+    share: 0.36,
+    wrap: 0.25,
+    shadeLeast: [0.35, 0.12] as readonly [number, number],
+    bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.5 },
+    crown: { least: 0.45, from: 0.05, to: 1 },
+  },
+  /**
+   * The linen itself (B1): its colour as linear light, and its weave, made by rule in the cloth's own sheet.
+   * colour: B1's hue, a little warmer, at the level where the open lit cloth reads as bright as S1e's does under
+   * the room's own lamps (about two thirds of B1's pale cloth under its studio light).
+   * pitch: one thread and its gap. shade: how much darker the gap between threads is than a thread's crown.
+   * slub: how much one thread differs from the next in brightness, as linen's uneven yarn does.
+   * mottle: the low unevenness left when the threads are too small to tell apart, and the size of a patch of it.
+   * sheen: the brightening of the cloth seen along its face.
+   * told: a thread is told apart while it is wider in the picture than the first number (in pixels); between the
+   * two numbers the weave fades to its mean, so it never shimmers.
+   */
+  cloth: {
+    colour: [0.4, 0.365, 0.315] as Rgb,
+    pitch: 0.0011,
+    shade: 0.3,
+    slub: 0.22,
+    mottle: 0.05,
+    mottleSize: 0.035,
+    sheen: 0.1,
+    told: [1.1, 2.6] as readonly [number, number],
+  },
+  /**
+   * The shade a gift lays on the cloth it stands on: dark close under its sides (`close` deep, gone `closeReach`
+   * out) and soft further out (`far` deep, gone over `farReach` times the box's height).
+   */
+  contact: { close: 0.55, closeReach: 0.012, far: 0.32, farReach: 0.9 },
+  /**
+   * The same shade on the room's floor, where a gift stands past the cloth's rim or on no cloth at all: a sheet
+   * that darkens what lies under it. `lift` is how far over the floor it lies, `wide` how many reaches of the soft
+   * shade it runs past a box's sides before it is gone, `share` how much of the shade the floor takes. rim: the
+   * shade of the cloth's own edge on the floor, `deep` at the edge and gone `reach` out, drawn `out` past the edge
+   * and `under` inside it, at `spokes` places round.
+   */
+  floor: { lift: 0.0005, wide: 2.5, share: 1, rim: { deep: 0.35, reach: 0.012, out: 0.06, under: 0.01, spokes: 96 } },
+  /**
+   * The gifts (S1e): boxes in paper with a satin ribbon both ways and a bow, none like another. packGifts
+   * (./standin.ts) says where each stands and how large it is; everything else of a gift comes from this seed and
+   * the gift's own number, so adding a gift never changes the ones already there.
+   * edge: how round the paper lies over a box's edges. tone: how far one gift's paper differs from the next.
+   * paper: grain is how uneven the paper's fibres make it, fibre a fibre's length and width, patch the size of
+   * the paper's broad unevenness, sheen its brightening seen along its face, grey how far the
+   * paper answers to how bright the light is and not to its colour (kraft under a warm fire stays a dull brown,
+   * S1e), deep the one power every paper's colour is taken at, so that a deep paper and a pale one stand to their
+   * catalogue colours alike under the picture's finish (1 would be the colour itself), take the share
+   * of the light a matte sheet gives back, crease how
+   * dark the line of a fold on its ends is and creaseWide how wide; low and lowReach: how much darker a side is
+   * close over the cloth, and how far up that goes. edgeLight and edgeWide: how much paler the paper is where it
+   * is drawn over a box's edge, and how far from the edge that reaches, so an edge catches the light and is no
+   * razor line. soft and softWide: the few soft creases of a handled sheet, each a little lighter on one side and
+   * darker on the other, and how wide one is.
+   * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
+   * it lies over the paper; tight and sheen: how narrow and how strong the satin's sheen is; pale: how much of
+   * the sheen is white; edge: how much darker its woven edges are; body: the share of a plain light the satin gives
+   * back dull, so its red is deep in its shade and bright only in its sheen.
+   * through: satin is thin, so a face turned from the light takes this share of what falls on its other side.
+   * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
+   * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
+   * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
+   * tails: their length as a share range of a loop's, and the range of angles they lie off the loops.
+   * roll: how far a loop's band is rolled about its own line at its far end (radians, to either side), so a loop
+   * shows its face from the side as S1e's do.
+   * full: how much wider the ribbon lies open in a loop than drawn tight round the box, tailFull the same for a tail. uneven: a loop's own
+   * length as a share range of the bow's, so the two loops of a bow are unlike. bulge: how far a loop's face rounds
+   * across its width (0 flat), which the light reads as a full, soft loop; tails round by a quarter of it.
+   * under: how deep a loop's lower run hangs, as a share of its upper run's height. pinch: how narrow the band is
+   * gathered at the knot, as a share of its width. knot (shares of the ribbon's width): how high the loops leave
+   * it over the bands (lift), how wide it is along the loops, how far it reaches across them, and how tall it is.
+   * shapes: the three shapes, near to far: steps round a box edge, along a loop, along a tail and over the knot.
+   * shapeFrom: the first shape while a gift 0.2 m wide is this many pixels wide in the picture, the second down to the next.
+   */
+  gifts: {
+    seed: 20261210,
+    edge: 0.0035,
+    /**
+     * The real packing (row 115, ./packing.ts): a heap at the crown's edge. `heap` is the bearing of its middle
+     * from the front, in radians; `gap` the air between two boxes; `lean` how far a box is turned from square to
+     * the trunk, either way; `step` and `turnStep` how finely a seat is sought, in metres and radians.
+     * `clear`: a box under the crown keeps its top `over` under the crown's lower edge there; any other stands
+     * its near side `side` outside the farthest the crown reaches at or under the height of its top.
+     * `tuck`: whether a gift low enough may stand under the crown at all; off, every gift stands outside it.
+     * `needles`: how far needles reach past a twig on a tree whose look gives no needle length.
+     * `fir`: the lower, wider Fraser fir of row 115, by the lead's numbers of 7:05 AM MT, Dec 13, as shares of the
+     * tree's height: its lower edge with needles (`low`), its farthest shoot end (`far`) with `pad` metres of
+     * needles; within `inner` metres of the trunk its lower edge is `innerLow`. The packer packs under the lower
+     * and wider of this and the crown the tree's doors hand, so one packing holds on both.
+     * `slots`: the gifts in the order they are added. `row` back stands at the crown's edge, to the `side` of the
+     * heap (1 right, -1 left); front stands outside the seam `between` two earlier ones; on stands on the top of
+     * gift `on`, which then carries no bow. Each with its width, depth and own height, least and most.
+     */
+    pack: {
+      heap: 0.2,
+      gap: 0.012,
+      lean: 0.3,
+      step: 0.005,
+      turnStep: 0.01,
+      clear: { over: 0.1, side: 0.05 },
+      tuck: true,
+      needles: 0.03,
+      fir: { low: 0.09, far: 0.342, pad: 0.024, inner: 0.2, innerLow: 0.116 },
+      slots: [
+        { row: 'back', side: 1, width: [0.24, 0.28], depth: [0.2, 0.24], height: [0.28, 0.33] },
+        { row: 'back', side: -1, width: [0.32, 0.38], depth: [0.24, 0.28], height: [0.17, 0.21] },
+        { row: 'front', between: [0, 1], width: [0.22, 0.27], depth: [0.18, 0.21], height: [0.12, 0.16] },
+        { row: 'on', on: 1, width: [0.14, 0.17], depth: [0.11, 0.14], height: [0.07, 0.1] },
+        { row: 'back', side: 1, width: [0.2, 0.25], depth: [0.16, 0.2], height: [0.2, 0.25] },
+        { row: 'back', side: -1, width: [0.24, 0.3], depth: [0.18, 0.22], height: [0.1, 0.14] },
+        { row: 'front', between: [0, 4], width: [0.15, 0.19], depth: [0.13, 0.16], height: [0.08, 0.11] },
+        { row: 'on', on: 5, width: [0.13, 0.16], depth: [0.1, 0.13], height: [0.06, 0.09] },
+      ] as readonly PackSlot[],
+    },
+    tone: 0.07,
+    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007 },
+    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5, through: 0.6 },
+    bow: {
+      loop: [0.36, 0.44] as readonly [number, number],
+      span: [0.05, 0.12] as readonly [number, number],
+      turn: 0.35,
+      tall: 0.44,
+      rise: [0.04, 0.12] as readonly [number, number],
+      roll: [0.2, 0.42] as readonly [number, number],
+      lean: 0.22,
+      tails: [0.9, 1.5] as readonly [number, number],
+      tailsOff: [0.75, 1.25] as readonly [number, number],
+      under: 0.5,
+      pinch: 0.45,
+      full: 1.9,
+      tailFull: 1.2,
+      uneven: [0.72, 1] as readonly [number, number],
+      bulge: 0.7,
+      knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
+    },
+    shapes: [
+      { edge: 2, loop: 28, tail: 10, knot: 8 },
+      { edge: 1, loop: 14, tail: 6, knot: 4 },
+      { edge: 1, loop: 8, tail: 3, knot: 2 },
+    ] as const,
+    shapeFrom: [110, 34] as readonly [number, number],
+  },
+  /**
+   * The linen skirt (B1, S1e): one disc of cloth, cut along one line from its hole to its rim, lying inside the
+   * plain shape the stand-in declares for it (baseProfile in ./standin.ts): a cone from the floor at the rim up to
+   * the trunk's hole. Its folds come from a height rule.
+   */
+  skirt: {
+    /**
+     * The door of the base hands no seed, so the cloth's folds come from this number and are the same under every
+     * tree: one cloth.
+     */
+    seed: 20261210,
+    /**
+     * How far the cloth reaches from the trunk on the floor: past the foot of the part that stands up (the profile's
+     * edge), lying flat. S1e's rim reads about 0.83 m; it is held under the nearest thing that stands on a floor of
+     * the three rooms, the living room's hearth slab, whose corner is 0.819 m from the trunk
+     * (src/world/rooms/plan.ts), so the cloth runs under nothing.
+     */
+    reach: 0.8,
+    /** How thick the cloth lies on the floor. */
+    thick: 0.002,
+    /** The hole round the trunk: its radius, and how far the cloth's edge turns down into it. */
+    hole: 0.075,
+    holeTurn: 0.018,
+    /**
+     * The tent: the cloth leaves the floor `foot` from the trunk and rises to `collar` under the profile's height
+     * at the hole, sagging by `sag` (1 is a straight line, more hangs lower between the two).
+     */
+    foot: 0.5,
+    collar: 0.017,
+    sag: 1.7,
+    /**
+     * The rim. It lies up to `in` inside the reach, never outside it, in a few large waves (`turns` of them round
+     * the cloth). Low waves (`liftTurns`) lift it by up to `wave` over the last `waveFrom` of the cloth. The hem is
+     * the cloth turned under twice: `hem` wide, standing `hemRise` proud, `edge` thick at the rim, with a line of
+     * stitching along its inner side that is this much darker (`stitch`, as a hollow is).
+     * over: where the cloth stands over the profile's cone: from `overWithin` inside the profile's edge, where the
+     * cone comes down to nothing, and on out to the rim, the cloth with its thickness, low folds, waves and hem
+     * may stand this far over the cone's line (0.002 of cloth, 0.0022 more where one edge laps the other, 0.02 of
+     * wave, 0.0028 of hem). Nearer the trunk it lies under it.
+     */
+    rim: { in: 0.045, turns: [2, 3, 5], liftTurns: [3, 5, 8], wave: 0.02, waveFrom: 0.24, hem: 0.016, hemRise: 0.0028, edge: 0.005, stitch: 0.15, over: 0.03, overWithin: 0.03 },
+    /**
+     * The folds: broad soft pleats that run from the hole toward the rim, where the cone takes up less cloth than
+     * the disc has, fewer, wider and lower on their way out. count of them round the cloth, each set off its even place by up to `jitter` of a spacing; half as wide
+     * as `width` at the profile's edge and narrower toward the hole by the square root of the distance; as high as
+     * `depth`; ending between the two radii of `end`; bent by up to `bend` on its way out; leaning to one side by up
+     * to `lean`. cap: no place stands higher on its folds than this, nor than the cone leaves room for. Past the foot of the part that stands up the
+     * rule leaves them only the few millimetres the cloth may stand there.
+     */
+    folds: { count: 9, jitter: 0.4, width: [0.07, 0.14], depth: [0.02, 0.04], end: [0.45, 0.8], bend: 0.3, lean: 0.3, cap: 0.045 },
+    /** The small wrinkles between the folds: how many, how wide, how high, and how long each runs. */
+    wrinkles: { count: 10, width: [0.02, 0.045], depth: [0.0012, 0.003], run: [0.12, 0.3] },
+    /** Under a gift the cloth lies flat; its folds and waves come back over this distance from the box's side. */
+    flat: { ease: 0.05, margin: 0.004 },
+    /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
+    seam: { lap: 0.016, lift: 0.0022, ease: 0.035 },
+    /**
+     * How dark the bottom of a fold is against open cloth: the share taken for each unit of hollow, the most taken,
+     * and how far to either side the cloth is read to tell a hollow: wide, so a hollow is soft and no thin line.
+     */
+    hollow: { each: 0.7, most: 0.3, reach: 0.04 },
+    /** The three shapes, near to far: rings from the hole to the rim, and spokes round. */
+    shapes: [
+      { rings: 72, spokes: 288 },
+      { rings: 44, spokes: 192 },
+      { rings: 26, spokes: 120 },
+    ] as const,
+    /** Which shape is drawn: the first while the cloth is at least this wide in the picture (pixels), the second down to the next number. */
+    shapeFrom: [520, 170] as readonly [number, number],
+  },
+  /**
+   * The gold star (P1's first cell, S1e): five points, each face ridged from the middle to its tip, front and back
+   * alike, two halves meeting in a seam round the outline; under it a cone sleeve that slips over the fir's leader
+   * (S1e), the fixing that shows. Satin brushed brass, no punched dots (S1e's star has them; P1's has not).
+   * tall: the star from its lowest tips to its top tip, by the visitor's size. Medium is row 74's.
+   * Every other length is a share of `tall`, so the three sizes are one star.
+   * inner: how far a valley lies from the middle, as a share of a tip's distance. deep: front to back at the middle.
+   * seam: how thick the seam is where the two halves meet. soft: how wide a ridge, a valley and the rolled edge
+   * turn from one face to the next.
+   * sleeve: its length, its radius at the top and at the foot, how far its foot lies under the leader's tip
+   * (`seat`), how far its top stands up inside the star past the lowest valley (`into`), and its rolled lip.
+   * sides: how many sides the sleeve has at each of the three shapes; shapeFrom as the gifts' (the star's height
+   * in pixels).
+   */
+  star: {
+    tall: { Small: 0.2, Medium: 0.27, Large: 0.355 } as Readonly<Record<string, number>>,
+    inner: 0.42,
+    deep: 0.3,
+    seam: 0.012,
+    soft: { ridge: 0.014, valley: 0.005, rim: 0.012 },
+    sleeve: { tall: 0.32, top: 0.03, foot: 0.058, seat: 0.2, into: 0.05, lip: 0.012, lipWide: 1.14 },
+    sides: [24, 12, 8] as readonly [number, number, number],
+    shapeFrom: [160, 40] as readonly [number, number],
+    /**
+     * The brass: its colour as linear light; how rough it is along the brushing and across it; `satin` the share
+     * of the room's wide light it gives back as a face looks at it; `mirror` the share it gives back along the
+     * mirrored line, made by rule from the room's own sky and lamps, and `split` how soon that mirrored room
+     * turns from its floor's colour to its ceiling's; `coat` the lacquer's share of a lamp, given back uncoloured; `bulbs` its share of the tree's
+     * bulbs; `edge` how much brighter it is seen along a face; `lines` how far a brushed line leans the face and
+     * `linesIn` how many of them lie in one star's height; `sleeveDark` what the sleeve keeps of the brass.
+     */
+    metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120 },
+    /**
+     * The glow (row 106's fifth name), the star's own warm light. At share 1 a face turned to where the glow falls
+     * from (`from`, in the room, so the lit faces move as the tree turns) gives back `faces` of the brass's own
+     * colour, tinted `tint` of the way to the glow's; a face turned from it keeps `kept` of that; `even` of the
+     * glow's colour is added to every face alike, kept small since an even light is what flattens the star; the
+     * ridges add `ridges` of the glow's colour. Past share 1 the faces climb by the root of the share and the ridges
+     * straight, so in the film's burst the facets still read and the ridges are what burns. Until the scene hands the share by setGlow, what stands over `over` in the one level number is
+     * read as the share: the film's burst, and nothing of the steady glow, which one number cannot tell from the
+     * room's light.
+     * `burn`: what the film's burst adds, by the share over 1 alone, so that at share 1 and under nothing of it is
+     * seen: `ridges` of the burning colour along the ridges in a band `wide` times the ridge's soft width, and
+     * `core` of it at the star's middle, falling off over `reach` of the star's height; the burning colour is the
+     * glow's, `white` of the way to white.
+     */
+    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.8, kept: 0.08, tint: 1, even: 0.01, ridges: 0.22, from: [-0.75, 0.45, 0.48] as Rgb, over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
+  },
+} as const;
+
+export type TrimSettings = typeof trimSettings;

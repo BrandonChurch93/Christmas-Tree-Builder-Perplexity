@@ -27,6 +27,37 @@ export function guideOf(config: Pick<Config, 'formats'>, frame: string, window: 
   return photoGuide(window, size.width / size.height, safe);
 }
 
+/** The frame the approved pictures show on a sheet layout (an upright screen): UI-P11. */
+export const SHEET_FRAME = 'Tall';
+
+/**
+ * What the page remembers of the frame between two openings of photo mode. `picked`: the visitor has chosen a frame
+ * in this visit, and that choice stands above the rule from then on. `before`: the frame this rule put aside when it
+ * opened photo mode in the sheet's frame, or null when it put none aside.
+ */
+export interface FrameRule {
+  readonly picked: boolean;
+  readonly before: string | null;
+}
+
+/** The rule as a visit begins: nothing chosen, nothing put aside. */
+export const FRAME_RULE_START: FrameRule = { picked: false, before: null };
+
+/**
+ * The frame photo mode opens in. On a sheet layout it opens in the frame the approved picture shows there; on the
+ * other layouts it opens in the frame the view holds, as before, and a frame this rule put aside on a sheet layout
+ * comes back. A frame the visitor chose stands above all of it. A catalogue with no such frame is left alone.
+ */
+export function frameOnOpen(layoutName: string, now: string, rule: FrameRule, frames: readonly string[]): { frame: string; rule: FrameRule } {
+  if (rule.picked || !frames.includes(SHEET_FRAME)) return { frame: now, rule };
+  if (layoutName === 'sheet') return now === SHEET_FRAME ? { frame: now, rule } : { frame: SHEET_FRAME, rule: { picked: false, before: now } };
+  if (rule.before !== null && now === SHEET_FRAME && frames.includes(rule.before)) return { frame: rule.before, rule: FRAME_RULE_START };
+  return { frame: now, rule: FRAME_RULE_START };
+}
+
+/** The rule once the visitor has chosen a frame: the choice stands until the visit ends. */
+export const FRAME_RULE_PICKED: FrameRule = { picked: true, before: null };
+
 /** A box in CSS pixels from the window's top left. */
 export interface Box {
   left: number;

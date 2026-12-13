@@ -29,6 +29,71 @@ export const ornamentSettings = {
   /** Which ornaments are real today: the glass family in these finishes. Every other keeps its stand-in. */
   real: { family: 'glass', finishes: ['Mirror'] as readonly string[] },
   /**
+   * What the door for one ornament alone draws today (./door.ts, kit/REQUESTS.md row 99): each row a design of a
+   * family with the finishes it stands in; design null is the family's plain ball. Every colour and size of the
+   * catalogue goes with a row. It is a list of its own: `real` says which ornaments of a tree are drawn real, by
+   * family and finish alone, and no design has a shape of its own yet.
+   */
+  built: [{ family: 'glass', design: null, finishes: ['Mirror'] }] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
+  /**
+   * The door's picture. plain: the family whose plain ball is drawn when no design is named. size: the size drawn
+   * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight
+   * on and level with the middle of what is drawn. fill: the share of the frame's shorter side that the longer
+   * side of the box round ball, cap and loop takes (no hook is drawn). studio: the layer the door's studio stands
+   * on, which the ball's own pictures see and the lens does not.
+   */
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1 },
+  /**
+   * The show look of each design: the finish, colour and size a design is shown in where nothing else is said (a
+   * design's tile; the door, for a named design, takes from here every word the address leaves out and tells it
+   * back). One row for each of the catalogue's 40 designs, in the catalogue's order, every word as the catalogue
+   * spells it. key: the approved picture the row was read from (references/approved/KEYS.md); sheet: what that
+   * picture shows of the design, in plain words. Where the picture's colour is none of the catalogue's ten, the
+   * nearest is named and `sheet` says so. Read from the pictures by the dressing builder, REASONED; the lead rules.
+   */
+  show: [
+    { design: 'Mercury', finish: 'Mercury', colour: 'Gold', size: 'Medium', key: 'O2', sheet: 'a gold ball of speckled mercury glass' },
+    { design: 'Matte', finish: 'Satin', colour: 'Forest', size: 'Medium', key: 'O2', sheet: 'a green ball with a soft sheen' },
+    { design: 'Starry Night', finish: 'Satin', colour: 'Navy', size: 'Medium', key: 'O2', sheet: 'a dark blue ball with silver stars and dots' },
+    { design: 'Ribbed', finish: 'Pearl', colour: 'Champagne', size: 'Medium', key: 'O2', sheet: 'a pale ribbed ball with a pearly sheen' },
+    { design: 'Quilted', finish: 'Mirror', colour: 'Silver', size: 'Medium', key: 'O2', sheet: 'a silver ball of mirrored facets' },
+    { design: 'Snow Scene', finish: 'Clear', colour: 'Pearl', size: 'Medium', key: 'O2', sheet: 'a clear ball with a small green tree on snow inside' },
+    { design: 'Teardrop', finish: 'Mercury', colour: 'Burgundy', size: 'Medium', key: 'O3', sheet: 'a deep red mirrored drop with fine specks' },
+    { design: 'Spire', finish: 'Mirror', colour: 'Gold', size: 'Medium', key: 'O3', sheet: 'a gold mirrored spire' },
+    { design: 'Onion', finish: 'Mirror', colour: 'Ice Blue', size: 'Medium', key: 'O3', sheet: 'a teal mirrored onion with gold bands; the catalogue has no teal' },
+    { design: 'Icicle', finish: 'Clear', colour: 'Silver', size: 'Medium', key: 'O3', sheet: 'a clear twisted icicle' },
+    { design: 'Bell', finish: 'Mercury', colour: 'Silver', size: 'Medium', key: 'O3', sheet: 'a silver bell of speckled mercury glass' },
+    { design: 'Acorn', finish: 'Mercury', colour: 'Gold', size: 'Medium', key: 'O3', sheet: 'a copper acorn of speckled mercury glass; the catalogue has no copper' },
+    { design: 'Star', finish: 'Satin', colour: 'Champagne', size: 'Medium', key: 'O3', sheet: 'a pale star with a soft sheen and a glitter line along its edge' },
+    { design: 'Heart', finish: 'Mirror', colour: 'Red', size: 'Medium', key: 'O3', sheet: 'a red mirrored heart' },
+    { design: 'Nutcracker', finish: 'Satin', colour: 'Red', size: 'Medium', key: 'O4', sheet: 'a painted wooden soldier in a red coat and a black hat' },
+    { design: 'Reindeer', finish: 'Satin', colour: 'Gold', size: 'Medium', key: 'O4', sheet: 'a standing deer of aged brass' },
+    { design: 'Gingerbread', finish: 'Satin', colour: 'Gold', size: 'Medium', key: 'O4', sheet: 'a glazed brown biscuit man with white icing; the catalogue has no brown' },
+    { design: 'Santa', finish: 'Glitter', colour: 'Red', size: 'Medium', key: 'O4', sheet: 'a red glass Santa with white glitter trim' },
+    { design: 'Snowman', finish: 'Frosted', colour: 'Pearl', size: 'Medium', key: 'O4', sheet: 'a white felt snowman with a red scarf and a black hat' },
+    { design: 'Angel', finish: 'Pearl', colour: 'Pearl', size: 'Medium', key: 'O4', sheet: 'a white porcelain angel with gold edges' },
+    { design: 'Rocking Horse', finish: 'Satin', colour: 'Burgundy', size: 'Medium', key: 'O4', sheet: 'a cream painted horse with a dark red saddle and rocker' },
+    { design: 'Robin', finish: 'Frosted', colour: 'Red', size: 'Medium', key: 'O4', sheet: 'a felt robin with a red breast and a feather tail' },
+    { design: 'Pine Cone', finish: 'Frosted', colour: 'Pearl', size: 'Medium', key: 'O5', sheet: 'a brown cone with white tips' },
+    { design: 'Orange Slice', finish: 'Clear', colour: 'Gold', size: 'Medium', key: 'O5', sheet: 'a dried slice of orange the light comes through; the catalogue has no orange' },
+    { design: 'Cinnamon', finish: 'Satin', colour: 'Red', size: 'Medium', key: 'O5', sheet: 'brown cinnamon sticks tied with red and white twine, a star anise on them' },
+    { design: 'Berries', finish: 'Mirror', colour: 'Red', size: 'Medium', key: 'O5', sheet: 'a sprig of glossy red berries with two leaves' },
+    { design: 'Wood Star', finish: 'Satin', colour: 'Pearl', size: 'Medium', key: 'O5', sheet: 'a star of pale raw wood' },
+    { design: 'Straw Star', finish: 'Satin', colour: 'Champagne', size: 'Medium', key: 'O5', sheet: 'a star of straw bound with red thread' },
+    { design: 'Reflector', finish: 'Mirror', colour: 'Blush', size: 'Medium', key: 'O6', sheet: 'a pink mirrored ball with a silver dish pressed into its front' },
+    { design: 'Stencil', finish: 'Mirror', colour: 'Ice Blue', size: 'Medium', key: 'O6', sheet: 'a pale blue green mirrored ball with white bands and leaves, worn' },
+    { design: 'Starburst', finish: 'Mirror', colour: 'Silver', size: 'Medium', key: 'O6', sheet: 'silver rods from one middle, a coloured bead on each' },
+    { design: 'Clip Bird', finish: 'Mercury', colour: 'Silver', size: 'Medium', key: 'O6', sheet: 'a silver glass bird on a clip, with a tail of white fibres' },
+    { design: 'Striped Top', finish: 'Mirror', colour: 'Gold', size: 'Medium', key: 'O6', sheet: 'a gold mirrored top with red and green bands' },
+    { design: 'Glass Cone', finish: 'Mercury', colour: 'Gold', size: 'Medium', key: 'O6', sheet: 'a pale gold glass cone, its silvering worn' },
+    { design: 'Photo Frame', finish: 'Satin', colour: 'Gold', size: 'Medium', key: 'O7', sheet: 'a brushed gold ring round a photograph' },
+    { design: 'Year', finish: 'Pearl', colour: 'Pearl', size: 'Medium', key: 'O7', sheet: 'a white glazed disc with a gold rim and the year in gold' },
+    { design: 'First Christmas', finish: 'Pearl', colour: 'Pearl', size: 'Medium', key: 'O7', sheet: 'a cream glazed star with stamped letters' },
+    { design: 'Tiny Globe', finish: 'Clear', colour: 'Pearl', size: 'Medium', key: 'O7', sheet: 'a clear dome with a cabin and a tree on snow inside' },
+    { design: 'Handprint', finish: 'Frosted', colour: 'Pearl', size: 'Medium', key: 'O7', sheet: 'a disc of matt white clay with a hand pressed into it' },
+    { design: 'Monogram', finish: 'Satin', colour: 'Gold', size: 'Medium', key: 'O7', sheet: 'a disc of brushed brass with a letter cut into it' },
+  ] as readonly { design: string; finish: string; colour: string; size: string; key: string; sheet: string }[],
+  /**
    * The three levels of one ball with its hardware, picked by how many pixels its width takes in the picture:
    * the near level from `nearFrom` up, the far level under `midFrom`. Each line is what a level is turned from:
    * the ball's segments round and rings down; the cap's segments round; the loop's steps and sides; the hook's
@@ -82,16 +147,24 @@ export const ornamentSettings = {
    * to `lower[1]` degrees about its middle, the upper from `upper[0]` to `upper[1]`. twist: turns of the pair in a
    * metre (M1 shows a turn in about 4 mm). short: the least length from the loop's top to the upper curl's middle;
    * a hook whose stem is nearer stands above it. reach: the farthest stem a hook leans to; past it the hook stands
-   * straight up into the needles.
+   * straight up into the needles. wire: the length of a seated hook's wire (M1's ball hangs close under its twig,
+   * the loop's top about a cap's height under the stem): a real ball hangs as far over its stand-in's place as
+   * brings its wire to this, and never under it. thin: a wire (this one and the loop's) is drawn by the room's soft light alone
+   * where its face turns `thin[1]` or more from one pixel to the next (a wire some six pixels wide or thinner) and
+   * as a mirror where it turns `thin[0]` or less (some twenty five wide or more): a thin mirror glitters in single
+   * pixels of fire and bulb, as the hook's edge did beside M1.
    */
-  hook: { strand: 0.0003, curl: 0.0027, lower: [205, 360] as const, upper: [0, 235] as const, twist: 250, short: 0.0058, reach: 0.03 },
+  hook: { strand: 0.0003, curl: 0.0027, lower: [205, 360] as const, upper: [0, 235] as const, twist: 250, short: 0.0058, reach: 0.03, wire: 0.008, thin: [0.12, 0.5] as const },
   /** The stem of a drawn twig, for the hook to lie over (the fir's own number, src/world/tree/fraser.ts). */
   stem: 0.0017,
   /**
    * The mirror finish: silvered glass under a clear lacquer of the ball's colour.
    * lacquer: what the mirror keeps of each colour of light. The ball's colour is taken as a hue (its strongest
    * part made 1), raised to `power` (under 1 lets a little of the other colours through, so a bright thing shows
-   * pale in a red ball as in M1) and weighed by `gain`.
+   * pale in a red ball as in M1) and weighed by `gain`. hues: a catalogue colour whose lacquer has a hue of its
+   * own, not the colour's (linear, strongest part 1). Gold glass: by `power` and `gain` its mirror keeps 0.95,
+   * 0.55, 0.15 of red, green and blue, read off O1g and M2 (the lead's step B of 1:03 AM MT, Dec 13). The
+   * catalogue's colour stays as it is, for every other finish and for the interface.
    * glass: the share of light the bare glass face gives back head on; it rises to all of it at a low angle, which
    * is the white of the rim. wave: how far the blown glass's slow waves turn a mirrored line (radians, about) and
    * how many of them lie round the ball.
@@ -114,7 +187,7 @@ export const ornamentSettings = {
    * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
    */
   mirror: {
-    lacquer: { power: 0.6, gain: 0.95 },
+    lacquer: { power: 0.6, gain: 0.95, hues: [{ of: '#C9A24B', hue: [1, 0.4022, 0.0461] as Rgb }] },
     glass: 0.04,
     wave: { turn: 0.012, count: 5 },
     pits: { cells: 52, share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
@@ -131,6 +204,15 @@ export const ornamentSettings = {
    * as much dimmer, so a far ball keeps its points without glittering.
    */
   lights: { most: 8, reach: 0.5, fade: 0.6, gain: 1, least: 1.2 },
+  /**
+   * What cap, loop and hook take of the strand's bulbs near them, read from the look unit's pool
+   * (src/world/lights/pool.ts) on every ball but the one with its own picture, which holds the bulbs in that
+   * picture. sheet: the share of a bulb's light the pressed sheet takes whatever way it faces; the rest it takes by
+   * how squarely it faces the bulb. wire: the share a wire takes, whatever way it faces (it is thinner than a few
+   * pixels, as the strand's own wire). far: the share both take of the far light, which comes from no one way.
+   * The metal's own colour is laid over all of it.
+   */
+  pool: { sheet: 0.3, wire: 0.5, far: 0.3 },
   /**
    * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. colour: what it
    * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,

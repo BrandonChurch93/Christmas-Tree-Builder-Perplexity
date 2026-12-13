@@ -1,0 +1,268 @@
+// The bow of a gift (B1, S1e): where the two bands of the ribbon cross on the box's top, two loops of the same
+// ribbon standing out and up, a knot over their roots and two tails lying on the paper. Everything of it comes
+// from the gifts' seed and the gift's number, so no two bows are alike and adding a gift never changes the ones
+// already there. It is drawn as the ribbon is (./giftRibbon.ts): the same numbers a corner, the same material.
+// In plan it stays over the box's top. It stands over the gift's declared height by no more than BOW_RISE.
+import * as exact from '../../core/exact';
+import { hash01 } from '../../core/random';
+import { ribbonWidth, type RibbonShape } from './giftRibbon';
+import type { Gift } from './standin';
+import { trimSettings } from './trimSettings';
+
+const G = trimSettings.gifts;
+
+/** The most a bow stands over the top of its gift's declared box: one number, for the measures that hold a gift clear. */
+export const BOW_RISE =
+  2 * G.ribbon.proud + G.bow.knot.lift * G.ribbon.most + G.bow.span[1] * (G.bow.rise[1] + G.bow.tall / 2) + G.bow.full * G.ribbon.most * exact.sin(G.bow.roll[1]);
+
+/** What the rule gives one gift's bow. Lengths in metres, angles in radians, in the box's own frame. */
+export interface BowOf {
+  /** The length of the longer loop, and the way the first loop points (0 along the box's width). */
+  loop: number;
+  turn: number;
+  /** For each loop: its own length as a share of `loop`, so the two are unlike. */
+  size: readonly [number, number];
+  /** For each loop: how far its far end stands up, and how far it leans aside, as shares of its length. */
+  rise: readonly [number, number];
+  lean: readonly [number, number];
+  /** For each loop: how far its band is rolled about its own line at its far end, so its face shows from the side. */
+  roll: readonly [number, number];
+  /** For each tail: its length, and the way it points. */
+  tails: readonly [number, number];
+  tailTurn: readonly [number, number];
+}
+
+/** The bow of the gift with this number (0 the first packed). */
+export function bowOf(gift: Gift, index: number): BowOf {
+  const B = G.bow;
+  const h = (n: number): number => hash01(G.seed, index, n);
+  const between = (r: readonly [number, number], n: number): number => r[0] + (r[1] - r[0]) * h(n);
+  const longer = Math.max(gift.width, gift.depth);
+  const shorter = Math.min(gift.width, gift.depth);
+  const off = B.turn * (2 * h(5) - 1);
+  const turn = (gift.width >= gift.depth ? 0 : Math.PI / 2) + off;
+  // Never longer than leaves the loop, turned, leaning and as wide as the ribbon, over the flat of the box's top.
+  const co = Math.abs(exact.cos(off));
+  const si = Math.abs(exact.sin(off));
+  const halfWide = (B.full * ribbonWidth(gift, index)) / 2;
+  const fitsLong = (longer / 2 - G.edge - halfWide * si) / (co + B.lean * si);
+  const fitsShort = (shorter / 2 - G.edge - halfWide * co) / (si + B.lean * co);
+  const loop = Math.max(0, Math.min(B.span[1], Math.max(B.span[0], between(B.loop, 4) * longer), fitsLong, fitsShort));
+  const side = h(14) < 0.5 ? -1 : 1;
+  return {
+    loop,
+    turn,
+    // One loop keeps the whole length, the other is shorter: which one comes from the gift's number too.
+    size: h(16) < 0.5 ? [1, between(B.uneven, 15)] : [between(B.uneven, 15), 1],
+    rise: [between(B.rise, 6), between(B.rise, 7)],
+    lean: [B.lean * (2 * h(8) - 1), B.lean * (2 * h(9) - 1)],
+    roll: [(h(17) < 0.5 ? -1 : 1) * between(B.roll, 18), (h(19) < 0.5 ? -1 : 1) * between(B.roll, 20)],
+    tails: [between(B.tails, 10) * loop, between(B.tails, 11) * loop],
+    tailTurn: [turn + side * between(B.tailsOff, 12), turn + Math.PI - side * between(B.tailsOff, 13)],
+  };
+}
+
+type P3 = [number, number, number];
+
+/** One band laid along a line: `at` gives the middle of the band and half its width at a share of its length. */
+interface Run {
+  steps: number;
+  /** `roll` is how far the band is rolled about its own line there (radians); none when left out. */
+  at(t: number): { p: P3; half: number; roll?: number };
+  /** The way the band is wide, level with the floor. */
+  wide: P3;
+  /** How far the band's two edges are cut apart along it at its end (a slanted end); which edge by its sign. */
+  cut: number;
+  /** How far the band's face rounds across its width: its two edges face this far aside. */
+  bulge: number;
+}
+
+/**
+ * The bow of a gift at one of the three shapes (0 the nearest), in the numbers the ribbon is drawn with. `foot` is
+ * how high the box's foot stands over the floor.
+ */
+export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0): RibbonShape {
+  const B = G.bow;
+  const S = G.shapes[level];
+  const bow = bowOf(gift, index);
+  const wide = ribbonWidth(gift, index);
+  // In the bow the ribbon lies open, wider than where it is drawn tight round the box.
+  const half = (B.full * wide) / 2;
+  const hx = gift.width / 2;
+  const hz = gift.depth / 2;
+  const soft = Math.min(G.edge, hx / 3, (gift.height - foot) / 6, hz / 3);
+  const top = gift.height + 2 * G.ribbon.proud;
+  const root = top + B.knot.lift * wide;
+  const runs: Run[] = [];
+
+  // The two loops: each leaves the knot, stands out and up, turns and comes back under itself.
+  for (let k = 0; k < 2; k += 1) {
+    const angle = bow.turn + k * Math.PI;
+    const dx = exact.cos(angle);
+    const dz = exact.sin(angle);
+    const L = bow.loop * bow.size[k]!;
+    runs.push({
+      steps: S.loop,
+      wide: [-dz, 0, dx],
+      cut: 0,
+      bulge: B.bulge,
+      at(t) {
+        const f = t * 2 * Math.PI;
+        const out = (L * (1 - exact.cos(f))) / 2;
+        const open = exact.sin(f / 2);
+        // The upper run stands a share of the loop's length over its middle line, the lower run hangs less.
+        const up = ((B.tall * L) / 2) * exact.sin(f) * open * ((1 + B.under) / 2 + ((1 - B.under) / 2) * exact.cos(f / 2));
+        const aside = bow.lean[k]! * L * (out / L) * (out / L);
+        const wideHere = half * (B.pinch + (1 - B.pinch) * Math.min(1, 2.2 * open));
+        // The band is flat at the knot and rolls on its way out; it is lifted by what its lower edge would drop.
+        const roll = bow.roll[k]! * open;
+        return {
+          p: [dx * out - dz * aside, root + bow.rise[k]! * out + up + wideHere * Math.abs(exact.sin(roll)), dz * out + dx * aside],
+          half: wideHere,
+          roll,
+        };
+      },
+    });
+  }
+
+  // The two tails: each leaves the knot and comes down to lie on the paper, its end cut on the slant.
+  for (let k = 0; k < 2; k += 1) {
+    const dx = exact.cos(bow.tailTurn[k]!);
+    const dz = exact.sin(bow.tailTurn[k]!);
+    // A tail lies less open than a loop.
+    const flat = (wide / 2) * B.tailFull;
+    // No further than the flat of the box's top.
+    const room = Math.min((hx - soft - flat) / Math.max(Math.abs(dx), 1e-6), (hz - soft - flat) / Math.max(Math.abs(dz), 1e-6));
+    const length = Math.max(0, Math.min(bow.tails[k]!, room));
+    // The second tail lies over the first where they cross.
+    const lie = top + G.ribbon.proud * (1 + k / 2);
+    runs.push({
+      steps: S.tail,
+      wide: [-dz, 0, dx],
+      cut: Math.min(flat, length / 3) * (k === 0 ? 1 : -1),
+      bulge: B.bulge / 4,
+      at(t) {
+        const out = length * t;
+        const down = (1 - t) * (1 - t);
+        return { p: [dx * out, lie + (root - lie) * down, dz * out], half: flat * (B.pinch + (1 - B.pinch) * Math.min(1, 4 * t)) };
+      },
+    });
+  }
+
+  // The knot: one short band over the roots of the loops, from one side of them to the other.
+  {
+    const dx = exact.cos(bow.turn);
+    const dz = exact.sin(bow.turn);
+    const across = B.knot.across * half;
+    const tall = B.knot.tall * wide;
+    runs.push({
+      steps: S.knot,
+      wide: [-dx, 0, -dz],
+      cut: 0,
+      bulge: B.bulge,
+      at(t) {
+        const a = t * Math.PI;
+        return { p: [dz * across * exact.cos(a), top + tall * exact.sin(a), -dx * across * exact.cos(a)], half: (B.knot.wide * wide) / 2 };
+      },
+    });
+  }
+
+  const corners = runs.reduce((sum, r) => sum + (r.steps + 1) * 2, 0);
+  const positions = new Float32Array(corners * 3);
+  const normals = new Float32Array(corners * 3);
+  const threads = new Float32Array(corners * 3);
+  const band = new Float32Array(corners * 4);
+  const index_ = new Uint32Array(runs.reduce((sum, r) => sum + r.steps * 6, 0));
+  const cos = exact.cos(gift.turn);
+  const sin = exact.sin(gift.turn);
+  const small = 1e-3;
+  let c = 0;
+  let k = 0;
+  for (const run of runs) {
+    const first = c;
+    let along = 0;
+    let last: P3 | null = null;
+    for (let i = 0; i <= run.steps; i += 1) {
+      const t = i / run.steps;
+      const here = run.at(t);
+      // The way the band runs: read a little before and a little after, inside the band's own length.
+      const a = run.at(Math.max(0, t - small)).p;
+      const b = run.at(Math.min(1, t + small)).p;
+      let tx = b[0] - a[0];
+      let ty = b[1] - a[1];
+      let tz = b[2] - a[2];
+      const len = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+      tx /= len;
+      ty /= len;
+      tz /= len;
+      // It faces a quarter turn from the way it is wide and the way it runs. A rolled band is wide a little upward.
+      const rolled = here.roll ?? 0;
+      const level = rolled === 0 ? 1 : exact.cos(rolled);
+      const wx = run.wide[0] * level;
+      const wy = rolled === 0 ? 0 : exact.sin(rolled);
+      const wz = run.wide[2] * level;
+      let nx = wy * tz - wz * ty;
+      let ny = wz * tx - wx * tz;
+      let nz = wx * ty - wy * tx;
+      const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= nl;
+      ny /= nl;
+      nz /= nl;
+      // The way the band is wide, squared to the way it runs: its edges face aside along it, by the bulge.
+      const wt = wx * tx + wy * ty + wz * tz;
+      let ax = wx - wt * tx;
+      let ay = wy - wt * ty;
+      let az = wz - wt * tz;
+      const al = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+      ax /= al;
+      ay /= al;
+      az /= al;
+      if (last) {
+        const ex = here.p[0] - last[0];
+        const ey = here.p[1] - last[1];
+        const ez = here.p[2] - last[2];
+        along += Math.sqrt(ex * ex + ey * ey + ez * ez);
+      }
+      last = here.p;
+      for (let s = 0; s < 2; s += 1) {
+        const v = (s === 0 ? -1 : 1) * here.half;
+        // A slanted end: one edge of the band stands back along it, more and more toward the end, so no row
+        // crosses the one before it.
+        const back = Math.max(0, (s === 0 ? 1 : -1) * run.cut) * t * t;
+        const x = here.p[0] + wx * v - tx * back;
+        const y = here.p[1] + wy * v;
+        const z = here.p[2] + wz * v - tz * back;
+        positions[c * 3] = gift.x + x * cos + z * sin;
+        positions[c * 3 + 1] = y;
+        positions[c * 3 + 2] = gift.z - x * sin + z * cos;
+        const side = (s === 0 ? -1 : 1) * run.bulge;
+        const bl = Math.sqrt(1 + run.bulge * run.bulge);
+        const fx = (nx + side * ax) / bl;
+        const fy = (ny + side * ay) / bl;
+        const fz = (nz + side * az) / bl;
+        normals[c * 3] = fx * cos + fz * sin;
+        normals[c * 3 + 1] = fy;
+        normals[c * 3 + 2] = -fx * sin + fz * cos;
+        threads[c * 3] = tx * cos + tz * sin;
+        threads[c * 3 + 1] = ty;
+        threads[c * 3 + 2] = -tx * sin + tz * cos;
+        band[c * 4] = v;
+        band[c * 4 + 1] = along;
+        band[c * 4 + 2] = here.half;
+        band[c * 4 + 3] = y - foot;
+        c += 1;
+      }
+    }
+    for (let i = 0; i < run.steps; i += 1) {
+      const o = first + i * 2;
+      index_[k] = o;
+      index_[k + 1] = o + 1;
+      index_[k + 2] = o + 2;
+      index_[k + 3] = o + 1;
+      index_[k + 4] = o + 3;
+      index_[k + 5] = o + 2;
+      k += 6;
+    }
+  }
+  return { positions, normals, threads, band, index: index_, triangles: index_.length / 3 };
+}

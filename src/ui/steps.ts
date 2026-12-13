@@ -9,6 +9,8 @@ import { CANDLE, lightStops, stopOf } from './amount';
 import { bulbArt, strandArt, themeArt } from './art';
 import { baseArt, garlandArt, roomArt, snowArt, speciesArt, topperArt } from './choice-art';
 import { finishArt, ornamentArt } from './ornament-art';
+import { lookPicture, tilePicture } from './tiles';
+import { LOOK_TILES, TILES, type LookRow, type TileRow } from './tiles-list';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -53,10 +55,12 @@ interface TileOptions {
   art?: string;
   /** A stand-in picture, drawn by src/ui/art.ts, in place of the plain glow. */
   pic?: string;
+  /** A picture of the real thing, laid over the drawn one (src/ui/tiles.ts); '' or left out for none. */
+  over?: string;
 }
 
 function tile(name: string, on: boolean, o: TileOptions): string {
-  const art = o.pic || `<span class="art"${o.art ? ` style="${esc(o.art)}"` : ''}></span>`;
+  const art = (o.over ?? '') + (o.pic || `<span class="art"${o.art ? ` style="${esc(o.art)}"` : ''}></span>`);
   const cap = o.cap ? `<span class="cp"><b>${esc(name)}</b>${o.desc ? `<small>${esc(o.desc)}</small>` : ''}</span>` : '';
   return (
     `<button class="tile${on ? ' on' : ''}${o.cls ? ` ${o.cls}` : ''}" type="button" aria-pressed="${on}" data-a="${esc(o.a)}" data-v="${esc(o.v)}">` +
@@ -140,7 +144,11 @@ export function nextLabel(step: string, cat: Catalogue): string {
   return next ? copy.panel.next(next) : copy.room.takePhoto;
 }
 
-export function stepHtml(s: PanelState, ctx: Ctx): string {
+/**
+ * The open step's markup. `pictures`: the pictures of the real ornaments that exist (src/ui/tiles-list.ts); with none
+ * every tile and swatch of the Ornaments step is its drawn shape alone.
+ */
+export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] = TILES, looks: readonly LookRow[] = LOOK_TILES): string {
   const { cat } = ctx;
   const d = s.design;
   const next = nextLabel(s.step, cat);
@@ -150,7 +158,7 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
       const worn = themeOf(d, ctx);
       return (
         head(s.step, right, SURPRISE) +
-        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true, pic: themeArt(t) })).join('') + START_OVER_TILE, 'portrait looks', 2) + START_OVER_ROW, '', acts(SURPRISE.label, SURPRISE.a, next))
+        wrap(tiles(cat.themes.map((t) => tile(t.name, t.id === worn, { a: 'theme', v: t.id, cap: true, pic: themeArt(t), over: lookPicture(looks, t.id) })).join('') + START_OVER_TILE, 'portrait looks', 2) + START_OVER_ROW, '', acts(SURPRISE.label, SURPRISE.a, next))
       );
     }
     case 'Tree':
@@ -205,12 +213,12 @@ export function stepHtml(s: PanelState, ctx: Ctx): string {
               const shown = f.id === s.family ? '' : 'no-sheet';
               return (
                 (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
-                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex) })).join(''))}</div>`
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: tilePicture(pictures, { design: n, finish: k.finish, colour: k.colour }) })).join(''))}</div>`
               );
             })
             .join(''),
           `<div class="grp">${sub(copy.ornaments.finish, k.finish)}<div class="fin" role="group" aria-label="${esc(copy.ornaments.finish)}">${cat.finishes
-            .map((n, i) => `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}">${finishArt(n, hex) || `<span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span>`}</button>`)
+            .map((n, i) => `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}">${tilePicture(pictures, { design: '', finish: n, colour: k.colour })}${finishArt(n, hex) || `<span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span>`}</button>`)
             .join('')}</div></div>` +
             `<div class="grp">${sub(copy.ornaments.colour, colourName(k.colour, cat))}<div class="sw" role="group" aria-label="${esc(copy.ornaments.colour)}">${cat.colours
               .map(([n, c]) => `<button type="button" class="${n === k.colour ? 'on' : ''}" aria-pressed="${n === k.colour}" style="--c:${esc(c ?? '')}" aria-label="${esc(n ?? '')}" title="${esc(n ?? '')}" data-a="brush-colour" data-v="${esc(n ?? '')}"></button>`)

@@ -1,0 +1,218 @@
+// The real linen skirt (B1, S1e) as the scene holds it: the cloth's shape (./skirt.ts) drawn in one call with a
+// linen made by rule, lit by the room's lamps and the tree's bulbs (./light.ts), and shaded close under each gift
+// that stands on it. A second call lays the shade of its edge, and of any gift that stands past it, on the room's
+// floor (./floorShade.ts). It stands behind the base's builder (buildBase in ./build.ts) and is drawn while the
+// address says look=trim or look=all.
+import * as THREE from 'three';
+import { CONTACT_GLSL, HASH_GLSL, contactUniforms, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
+import { floorShadeGeometry, floorShadeMaterial, floorShadeShape, joinFloorShade, rimShadeShape, type FloorShadeShape } from './floorShade';
+import { skirtRule, skirtShape } from './skirt';
+import type { BaseProfile, Gift, StandInPart } from './standin';
+import { trimSettings } from './trimSettings';
+
+const VERTEX = /* glsl */ `
+in vec3 cloth;
+out vec3 vWorld;
+out vec3 vNormal;
+out vec3 vCloth;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  vNormal = mat3(modelMatrix) * normal;
+  vCloth = cloth;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const FRAGMENT = /* glsl */ `
+precision highp float;
+${TRIM_LIGHT_GLSL}
+${CONTACT_GLSL}
+in vec3 vWorld;
+in vec3 vNormal;
+in vec3 vCloth;
+uniform vec3 uCloth;
+uniform vec4 uWeave; // one thread and its gap, how dark the gap, how uneven the yarn, the sheen
+uniform vec4 uTold; // a thread is told apart between these two widths in pixels; the mottle and its patch
+out vec4 colour;
+${HASH_GLSL}
+void main() {
+  vec3 n = normalize(vNormal);
+  if (!gl_FrontFacing) n = -n;
+  vec3 view = normalize(cameraPosition - vWorld);
+
+  // The weave: warp and weft cross one over one. A thread is round across and humps where it lies on top.
+  vec2 t = vCloth.xy / uWeave.x;
+  vec2 w = fwidth(t);
+  float told = smoothstep(uTold.x, uTold.y, 1.0 / max(max(w.x, w.y), 1e-5));
+  vec2 id = floor(t);
+  vec2 f = fract(t) - 0.5;
+  float over = mod(id.x + id.y, 2.0);
+  float warp = max(1.0 - 4.0 * f.x * f.x, 0.0);
+  float weft = max(1.0 - 4.0 * f.y * f.y, 0.0);
+  float crown = mix(sqrt(weft) * (0.6 + 0.4 * warp), sqrt(warp) * (0.6 + 0.4 * weft), over);
+  // The mean of the crown over one crossing, so the cloth is as bright with its threads told apart as without.
+  float woven = mix(1.0, (1.0 - uWeave.y * (1.0 - crown)) / (1.0 - uWeave.y * 0.32), told);
+  // Linen's yarn is uneven: each thread has its own brightness, drifting along its length.
+  float thread = mix(noise2(vec2(id.y * 7.0 + 0.5, t.x * 0.035)), noise2(vec2(id.x * 7.0 + 400.5, t.y * 0.035)), over);
+  float yarn = 1.0 + uWeave.z * (thread - 0.5) * told;
+  float uneven = 1.0 + uTold.z * (noise2(vCloth.xy / uTold.w) + 0.5 * noise2(vCloth.xy * 2.7 / uTold.w + 31.0) - 0.75);
+
+  vec3 cloth = uCloth * woven * yarn * uneven;
+  float hollow = 1.0 - vCloth.z;
+  vec3 room = trimRoom(vWorld, n) * hollow * giftShade(vWorld.xz);
+  vec3 bulbs = trimBulbs(vWorld, n) * hollow;
+  float along = 1.0 - max(dot(n, view), 0.0);
+  colour = vec4(cloth * (room + bulbs) * (1.0 + uWeave.w * along * along * along), 1.0);
+}`;
+
+/** The real skirt: a part of the scene as its stand-in is, and the gifts that stand on it are told to it. */
+export interface RealSkirt extends StandInPart {
+  /** The gifts that stand on the cloth: it lies flat under each and takes its shade. */
+  setGifts(gifts: readonly Gift[]): void;
+  /** The gifts it was last told: the very list, so the one who told it can know it is still theirs. */
+  readonly gifts: readonly Gift[];
+  /** Triangles of each of the three shapes of the cloth, the nearest first. */
+  readonly shapes: readonly [number, number, number];
+  /** Triangles of the shade on the floor, the same at every shape. */
+  readonly floorTriangles: number;
+  /** Which shape the last picture drew: 0 the nearest. */
+  readonly drawn: number;
+}
+
+// The skirt that lies under a tree now, so the gifts built after it on the same tree can stand on it.
+let standing: { tree: object; skirt: RealSkirt } | null = null;
+
+/** The real skirt that was built for this tree and still lies there; null when there is none. */
+export function skirtUnder(tree: object): RealSkirt | null {
+  return standing && standing.tree === tree ? standing.skirt : null;
+}
+
+interface Made {
+  geometry: THREE.BufferGeometry;
+  ranges: [number, number][];
+  /** The shade on the room's floor: the band along the edge, and a patch for each gift that stands past it. */
+  floor: FloorShadeShape;
+}
+
+function make(profile: BaseProfile, gifts: readonly Gift[]): Made {
+  const rule = skirtRule(profile, gifts);
+  const shapes = [skirtShape(rule, 0), skirtShape(rule, 1), skirtShape(rule, 2)];
+  const corners = shapes.reduce((sum, s) => sum + s.positions.length / 3, 0);
+  const positions = new Float32Array(corners * 3);
+  const normals = new Float32Array(corners * 3);
+  const cloth = new Float32Array(corners * 3);
+  const index = new Uint32Array(shapes.reduce((sum, s) => sum + s.index.length, 0));
+  const ranges: [number, number][] = [];
+  let corner = 0;
+  let at = 0;
+  for (const s of shapes) {
+    positions.set(s.positions, corner * 3);
+    normals.set(s.normals, corner * 3);
+    cloth.set(s.cloth, corner * 3);
+    for (let i = 0; i < s.index.length; i += 1) index[at + i] = s.index[i]! + corner;
+    ranges.push([at, s.index.length]);
+    at += s.index.length;
+    corner += s.positions.length / 3;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute('cloth', new THREE.BufferAttribute(cloth, 3));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.computeBoundingSphere();
+  const S = trimSettings.skirt;
+  const floor = joinFloorShade(rimShadeShape(rule), floorShadeShape(gifts, S.reach - S.rim.in));
+  return { geometry, ranges, floor };
+}
+
+/** Builds the real skirt for a tree. `tree` is the tree as the scene grew it, whose bulbs and shade light the cloth. */
+export function buildRealSkirt(tree: object, base: string, profile: BaseProfile): RealSkirt {
+  const S = trimSettings.skirt;
+  const C = trimSettings.cloth;
+  const light = trimLight(tree);
+  const contact = contactUniforms();
+  const material = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    side: THREE.DoubleSide,
+    uniforms: {
+      ...light.uniforms,
+      uCloth: { value: new THREE.Vector3(...C.colour) },
+      uWeave: { value: new THREE.Vector4(C.pitch, C.shade, C.slub, C.sheen) },
+      uTold: { value: new THREE.Vector4(C.told[0], C.told[1], C.mottle, C.mottleSize) },
+      ...contact.uniforms,
+    },
+  });
+  let made = make(profile, []);
+  const mesh = new THREE.Mesh(made.geometry, material);
+  mesh.name = `base ${base}`;
+  mesh.userData = { part: 'base', real: true };
+  const group = new THREE.Group();
+  group.name = 'base';
+  group.userData = { part: 'base', base, real: true };
+  group.add(mesh);
+  const shadeMaterial = floorShadeMaterial();
+  const sheet = new THREE.Mesh(floorShadeGeometry(made.floor), shadeMaterial);
+  sheet.name = 'base shade on the floor';
+  sheet.userData = { part: 'base', real: true };
+  group.add(sheet);
+
+  let drawn = 0;
+  const centre = new THREE.Vector3();
+  const show = (shape: number): void => {
+    drawn = shape;
+    const [start, count] = made.ranges[shape]!;
+    made.geometry.setDrawRange(start, count);
+  };
+  show(0);
+  mesh.onBeforeRender = (r, scene, camera) => {
+    light.before(scene);
+    // The shape by the cloth's width in this picture: the draw's range is read after this call, so it holds at once.
+    show(pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 2 * S.reach, S.shapeFrom));
+  };
+
+  const shapes = made.ranges.map((q) => q[1] / 3) as [number, number, number];
+  let told: readonly Gift[] = [];
+  const skirt: RealSkirt = {
+    group,
+    meshes: 2,
+    shapes,
+    get triangles() {
+      return shapes[drawn]! + made.floor.triangles;
+    },
+    get floorTriangles() {
+      return made.floor.triangles;
+    },
+    get drawn() {
+      return drawn;
+    },
+    get gifts() {
+      return told;
+    },
+    setLevel(level) {
+      light.setLevel(level);
+    },
+    setGifts(gifts) {
+      if (gifts.length === 0 && told.length === 0) return;
+      told = gifts;
+      contact.set(gifts);
+      made.geometry.dispose();
+      made = make(profile, gifts);
+      mesh.geometry = made.geometry;
+      sheet.geometry.dispose();
+      sheet.geometry = floorShadeGeometry(made.floor);
+      show(drawn);
+    },
+    dispose() {
+      if (standing?.skirt === skirt) standing = null;
+      made.geometry.dispose();
+      sheet.geometry.dispose();
+      material.dispose();
+      shadeMaterial.dispose();
+      light.dispose();
+    },
+  };
+  standing = { tree, skirt };
+  return skirt;
+}

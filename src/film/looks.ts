@@ -553,6 +553,30 @@ export const SHAFTS = { by: { S02: 1.3, S11: 1.2, S12: 1.2, S17: 1.4, S18: 1.3, 
 export const OWN_PICTURE_FACES: Readonly<Record<string, number>> = { S10: 1024 };
 
 /**
+ * The least count of samples a film frame is drawn with, by frame range (both ends in it), where a tier's own count
+ * is too few (the lead's ruling of Dec 12, 11:22 PM MT). S10 pulls its focus from the glass to the room in it over
+ * these frames: the room stands out of focus, and at the preview tier's four samples each shape in it stood four
+ * times, one for each point on the lens, where the final tier's 32 draw one soft picture (MEASURED at frame 920 of
+ * the preview's size). A tier takes the larger of its own count and the row's (`filmSamples`), so the final tier,
+ * over every row, is untouched.
+ */
+export const LEAST_SAMPLES: readonly { shot: string; from: number; to: number; samples: number }[] = [
+  { shot: 'S10', from: 886, to: 930, samples: 16 },
+];
+
+/**
+ * The count of samples a film frame is drawn with at a tier whose own count is `tier`: the larger of that and the
+ * frame's row in LEAST_SAMPLES. A tier of one sample keeps one: it looks through the lens's middle alone
+ * (lensSample, src/core/sampler.ts), so it draws nothing out of focus and no shape twice.
+ */
+export function filmSamples(tier: number, frame: number): number {
+  if (tier <= 1) return tier;
+  let most = tier;
+  for (const row of LEAST_SAMPLES) if (frame >= row.from && frame <= row.to) most = Math.max(most, row.samples);
+  return most;
+}
+
+/**
  * How hard the tree's light lands on the room, as the approved draft has it (film.js, `st.spill`): for each shot
  * that sets it a `base` and what a pulse adds (`more`), the pulse dying at `rate` a second; 1 on every shot not
  * named. S03: the pulse as every bulb comes on, on bar `bar`. S05: a pulse on each colour, one `every` half

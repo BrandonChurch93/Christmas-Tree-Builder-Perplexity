@@ -19,6 +19,9 @@ const ROW = 64;
 const BANDS = lookSettings.fraser.underBands.edges.map((e) => e.toFixed(4));
 const BAND_FAR = lookSettings.fraser.underBands.farShare.toFixed(4);
 
+/** The height told to the drawing when no topper stands on the tree: far over any tree, so nothing is left out. */
+export const NO_TOPPER = 1e6;
+
 const VERT = /* glsl */ `
 uniform sampler2D tTwigs;
 uniform float uEdgeOn;
@@ -27,6 +30,7 @@ uniform float uModelLength;
 uniform float uKeepNeedles;
 uniform vec4 uThin; // between which two heights the needles of a shoot grow shorter, to what share, and the share the leader's own keep
 uniform float uLeaderKeeps; // the share of its needles the leader keeps: under 1 they stand sparse and the pale stem shows between them
+uniform float uTopperFoot; // where a topper's sleeve begins, in metres over the tree's foot
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
@@ -39,6 +43,7 @@ varying vec3 vTwig;
 varying vec4 vLit;
 varying vec3 vOpen; // how much of the sky this place sees, how far along its shoot it is, and how many metres inside the crown its twig is
 varying float vLeader; // 1 on the leader's own twigs
+varying float vOverFoot; // on a twig that begins on the trunk's line: how many metres over the foot of a topper's sleeve this place is
 float hash(uint x) {
   x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
   return float(x >> 8) / 16777216.0;
@@ -68,6 +73,8 @@ void main() {
   if (leader > 0.5) wide *= uThin.w;
   vLeader = leader;
   vec3 local = a.xyz + frame * (position * vec3(wide, size, wide));
+  // A twig that begins on the trunk's line ends where a topper's sleeve begins, and its needles with it.
+  vOverFoot = leader > 0.5 ? local.y - uTopperFoot : -1.0;
   vec4 world = modelMatrix * vec4(local, 1.0);
   mat3 turn = mat3(modelMatrix);
   vWorld = world.xyz;
@@ -155,6 +162,7 @@ varying vec3 vTwig;
 varying vec4 vLit;
 varying vec3 vOpen;
 varying float vLeader;
+varying float vOverFoot;
 uniform float uLeaderKeeps;
 uniform float uLeaderOver; // how far over the leader the lens must stand to see its needles' upper sides
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
@@ -163,6 +171,7 @@ uniform mat4 uToTree; // from the room to the tree's own frame, where the strand
 uniform vec4 uPoolNeedle; // of a bulb's light: the share a needle takes whatever way it faces and the share of its through light it passes; of the far light: the share it takes and the share of its through light it passes
 ${BULB_POOL_GLSL}
 void main() {
+  if (vOverFoot > 0.0) discard;
   vec3 N = normalize(vNormal);
   vec3 T = normalize(vAxis);
   vec3 V = normalize(cameraPosition - vWorld);
@@ -702,6 +711,10 @@ export interface FraserTwigs {
   setLevel(level: number): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
+  /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
+  setTopperFoot(height: number | null): void;
+  /** The height the twigs' drawing holds for that: NO_TOPPER while the leader is whole. */
+  topperFoot(): number;
   /** Every twig as a far shoot, whatever its distance: for the study that sets a far shoot beside its spray. */
   setAllFar(on: boolean): void;
   /** Draws every twig with its full needles whatever its size in the picture: the truth a far shoot is set beside. */
@@ -755,6 +768,21 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
   const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree));
   SHADES.set(tree, built.shade);
   return built;
+}
+
+/**
+ * Greens of a room from the fir's own shoot (a bough on a mantel, a garland of fir): every shoot of the list is one
+ * shoot alone with the tree's own needles, stem, far card and rule of light, so that a room has one foliage.
+ * `shoots` is a plain list (TWIG_FLOATS a shoot: its foot, its way at unit length, its length in metres) in the
+ * tree's own frame, and the mesh goes where the tree's meshes go: `light` holds its lamps in that frame. The shoots
+ * shade nothing of each other. `pool` is the strand's bulbs where they should light the greens (poolOf of the
+ * tree); left out, no bulb does. The models and the far card's pictures are the tree's own (the look settings'
+ * model seed), so the pictures are worked out once for both. With the Fraser fir switched off it hands nothing,
+ * and the room keeps its stand-in.
+ */
+export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool()): FraserTwigs | null {
+  if (!lookSettings.fraser.real) return null;
+  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool);
 }
 
 /**
@@ -865,6 +893,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
     uThin: { value: new THREE.Vector4(thin[0], thin[1], thin[2], thin[3]) },
     uLeaderKeeps: { value: thin[4] ?? 1 },
+    // No topper: the leader's twigs are whole.
+    uTopperFoot: { value: NO_TOPPER },
     uLeaderOver: { value: F.limbForks.thinTop.leaderOver },
     uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
     uTop: { value: v3(F.colour.top).multiply(tint) },
@@ -1109,6 +1139,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     shade,
     setLevel(level) {
       shared.uLevel.value = level;
+    },
+    setTopperFoot(height) {
+      shared.uTopperFoot.value = height ?? NO_TOPPER;
+    },
+    topperFoot() {
+      return shared.uTopperFoot.value;
     },
     setAllFar(on) {
       allFar = on;

@@ -11,10 +11,11 @@
 // A still may bring its own camera; left out, the camera below is used. Nothing here moves with time.
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
+import { createBallStudy, createOneStudy } from '../ornaments/study';
 import { lookSettings } from '../../core/lookSettings';
 import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN, takeWithFarFir } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
-import { buildTree } from '../tree/build';
+import { buildTree, topperSeat } from '../tree/build';
 import { buildBulbs } from '../lights/build';
 import { bulbFar } from '../lights/pool';
 import { setColours } from '../lights/standin';
@@ -168,11 +169,15 @@ export interface StudyScene {
   fixedCamera: StudyCamera | null;
   setTime(seconds: number): void;
   lens(): { aperture: number; focus: number };
+  /** True where the study was asked for with the word straight: the renderer then finishes the frame with no glow, vignette or grain. */
+  straight?: boolean;
   dispose(): void;
 }
 
 export function createStudy(seed: number, asked: string | null): StudyScene {
   const words = (asked ?? '').split('.');
+  if (words[0] === 'ball') return createBallStudy(words);
+  if (words[0] === 'one') return createOneStudy();
   // The tree study may be asked for with one part of the needles' light by itself: tree.only.shine, tree.tall.only.body.
   const onlyAt = words.indexOf('only');
   const term = onlyAt > 0 ? Math.max(0, (FRASER_TERMS as readonly string[]).indexOf(words[onlyAt + 1] ?? '')) : 0;
@@ -192,7 +197,9 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   // lamps to the share the look settings name, so the bulbs are what lights the picture; nowire leaves the wire
   // out; fine draws the shapes made for a picture from close; alone draws the strand by itself on black.
   const lightsAt = words[0] === 'tree' ? words.indexOf('lights') : -1;
-  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1 || shoots > 0 || picture || lightsAt > 0) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
+  // The tree study may cut the leader where a topper's sleeve would begin: tree.seat, tree.tall.seat, tree.foot1740.
+  const cut = words[0] === 'tree' && (words.includes('seat') || words.some((w) => /^foot\d+$/.test(w)));
+  const of: StudyOf = words[0] === 'tree' && (words.length === 1 || tall || onlyAt === 1 || shoots > 0 || picture || lightsAt > 0 || cut) ? 'tree' : asked === 'far' ? 'far' : words[0] === 'shoot' ? 'shoot' : words[0] === 'limb' ? 'limb' : 'spray';
   const scene = new THREE.Scene();
   scene.background = GROUND.clone();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.02, 60);
@@ -342,6 +349,11 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     // A word such as detail462 tells the tree a quality level's ask in thousandths, as a scene tells it (setDetail).
     const detail = words.find((w) => /^detail\d+$/.test(w));
     if (detail) tree.setDetail(Number(detail.slice(6)) / 1000);
+    // The word seat cuts the leader at the lowest place a topper's sleeve may begin, as a scene with a topper does;
+    // a word such as foot1740 cuts it at that many millimetres over the tree's foot.
+    const foot = words.find((w) => /^foot\d+$/.test(w));
+    if (words.includes('seat')) tree.setTopperFoot(topperSeat(grown));
+    else if (foot) tree.setTopperFoot(Number(foot.slice(4)) / 1000);
     standIns = ['tree limbs (stand-in)'];
     if (picture) {
       // The taker stands in the scene as a thing that draws nothing. Before each frame its turn comes first: it
@@ -424,6 +436,8 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     counts: { triangles },
     standIns,
     fixedCamera: null,
+    // Any study may be asked for with a last word straight (spray.straight, tree.tall.straight).
+    ...(words.includes('straight') ? { straight: true } : {}),
     setTime() {
       const c = api.fixedCamera ?? own ?? CAMERAS[of];
       camera.position.set(...c.position);

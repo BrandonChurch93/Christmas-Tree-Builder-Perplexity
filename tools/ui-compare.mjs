@@ -410,7 +410,12 @@ try {
       await page.click('#hud-tr [data-a="photo"]');
       await page.waitForTimeout(500);
       await page.click(`#frames [data-a="frame"][data-v="${p.frame ?? 'Tall'}"]`);
-      if ((await page.getAttribute('#photo [data-a="lightsOut"], [data-a="lightsOut"]', 'aria-checked')) !== 'true') await page.locator('[data-a="lightsOut"]:visible').first().click();
+      // Photo mode opens with the lights switch as the visitor left it and does not put the lights out by itself. The
+      // approved picture has them out, so the switch is pressed here and named: the state set for a like for like reading.
+      if ((await page.getAttribute('#photo [data-a="lightsOut"], [data-a="lightsOut"]', 'aria-checked')) !== 'true') {
+        await page.locator('[data-a="lightsOut"]:visible').first().click();
+        console.log(`${p.key}: the lights were put out by the tool's own press, the state set for a like for like reading; photo mode opens with the switch as the visitor left it`);
+      }
     } else {
       await page.click(`#rail [data-a="step"][data-v="${p.step}"]`);
       await page.waitForTimeout(300);
