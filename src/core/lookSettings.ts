@@ -223,6 +223,31 @@ export const lookSettings = {
        */
       lens: { up: 0.2, band: [0.3, 0.75], side: [-0.6, 0.8], facing: -1, fov: 30, near: 0.075, close: 0.6, turns: [0, -20, 20, -40, 40, -60, 60], lifts: [0, 15, -15, 30], level: 0.4, over: 22, sight: [0.6, 0.012], clear: 0.05, alone: 0.06 },
     },
+    /**
+     * The light a bulb throws on what is near it (src/world/lights/pool.ts). At the glass a surface takes `strength`
+     * of the bulb's colour as its mesh holds it; from there it falls with the square of the distance, half way at
+     * `soft` metres, and is gone at `reach` metres. The room round the bulbs is cut into cells `cell` metres wide,
+     * each naming the four bulbs nearest it. The light is the bulb's colour drawn `white` of the way to a white as
+     * bright: the approved pictures are taken for the strand's warm light, and in them a warm bulb lights green
+     * needles green, not amber. A place reads four of them at a quality level whose detail is at least
+     * `four`, two at least `two`, and none below that (src/scenes/levels.ts, levelAsk). A needle takes `needle.round`
+     * of that light whatever way it faces and the rest by its facing, and lets `needle.through` of its own through
+     * light pass from a bulb behind it. Wood takes `wood` whatever way it faces and the rest by its facing; the wire,
+     * its leads and a socket's husk take `wire` and `socket` of it on their own green.
+     */
+    pool: {
+      strength: 1.2,
+      soft: 0.014,
+      reach: 0.15,
+      cell: 0.05,
+      white: 0.5,
+      four: 0.9,
+      two: 0.3,
+      needle: { round: 0.25, through: 1 },
+      wood: 0.25,
+      wire: 0.5,
+      socket: 0.5,
+    },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */

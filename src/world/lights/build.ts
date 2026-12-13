@@ -13,6 +13,7 @@ import { lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import type { GrownTree } from '../tree/grow';
+import { BULB_POOL_GLSL, poolOf, type TreePool } from './pool';
 import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
 
@@ -83,6 +84,15 @@ function pixelsTeller(px: { value: number }): THREE.Object3D['onBeforeRender'] {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
     px.value = (height * (camera as THREE.PerspectiveCamera).projectionMatrix.elements[5]!) / 2;
+  };
+}
+
+/** A mesh that reads the tree's pool brings it up to the frame before it draws, and then does what it did before. */
+function syncBefore(mesh: THREE.Object3D, pool: TreePool): void {
+  const before = mesh.onBeforeRender;
+  mesh.onBeforeRender = function (...told) {
+    pool.sync();
+    before.apply(this, told);
   };
 }
 
@@ -239,10 +249,13 @@ void main() {
 }`;
 
 const SOCKET_VERTEX = /* glsl */ `${ROOM_LIGHT}
+${BULB_POOL_GLSL}
 uniform float uTop;
+uniform float uPoolFirst; // where this strand's first bulb stands in the tree's pool
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vLight;
+varying vec3 vPool;
 varying vec3 vBulb;
 varying float vUp;
 varying float vDown;
@@ -252,6 +265,8 @@ void main() {
   vNormal = normalMatrix * mat3(instanceMatrix) * normal;
   vView = -mv.xyz;
   vLight = roomLight(own.xyz, (modelMatrix * own).xyz);
+  // The bulbs near it light it too. Its own is left out here: that one lights its rim, below.
+  vPool = bulbGlowAt(own.xyz, int(uPoolFirst + 0.5) + gl_InstanceID);
   // What its own bulb gives it: the bulb's colour, how far this is under the rim, how much it looks up at the glass.
   vBulb = instanceColor;
   vUp = normal.y;
@@ -264,9 +279,11 @@ uniform vec3 uColour;
 uniform float uLevel;
 uniform vec3 uRim;
 uniform float uSheen;
+uniform float uPoolShare;
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vLight;
+varying vec3 vPool;
 varying vec3 vBulb;
 varying float vUp;
 varying float vDown;
@@ -276,10 +293,11 @@ void main() {
   // just under the rim, which the light comes through.
   float rim = (uRim.x * max(0.0, vUp) + uRim.y) * exp(-max(0.0, vDown) / uRim.z);
   // The husk shines a little too: that share of the bulb's light comes back in the bulb's colour, not the green's.
-  gl_FragColor = vec4(uColour * vLight * uLevel * (0.45 + 0.55 * facing) + (uColour + uSheen) * vBulb * rim, 1.0);
+  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) + (uColour + uSheen) * vBulb * rim, 1.0);
 }`;
 
 const WIRE_VERTEX = /* glsl */ `${ROOM_LIGHT}
+${BULB_POOL_GLSL}
 attribute vec3 along;
 attribute vec3 mark;
 uniform float uPx;
@@ -292,8 +310,11 @@ varying float vShare;
 varying float vPixels;
 varying float vFade;
 varying vec3 vLight;
+varying vec3 vPool;
 void main() {
   vLight = roomLight(position, (modelMatrix * vec4(position, 1.0)).xyz);
+  // The bulbs near a piece of wire light it: its own two leads most of all.
+  vPool = bulbGlowAt(position, -1);
   // One ribbon that turns its flat side to the lens: each point steps half the wire's width to its side.
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vec3 run = normalize((modelViewMatrix * vec4(along, 0.0)).xyz);
@@ -320,12 +341,14 @@ uniform float uLevel;
 uniform float uTwist;
 uniform float uFrom;
 uniform float uTo;
+uniform float uPoolShare;
 varying float vSide;
 varying float vAt;
 varying float vShare;
 varying float vPixels;
 varying float vFade;
 varying vec3 vLight;
+varying vec3 vPool;
 void main() {
   if (vShare < uFrom || vShare >= uTo) discard;
   float bump;
@@ -341,7 +364,7 @@ void main() {
   float twisted = 0.3 + 0.7 * bump;
   // From far the twist is smaller than a pixel and the wire is one even line.
   float shade = mix(0.75, twisted, smoothstep(2.0, 5.0, vPixels));
-  gl_FragColor = vec4(uColour * vLight * uLevel * shade, vFade);
+  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * shade, vFade);
 }`;
 
 interface WirePart {
@@ -533,6 +556,7 @@ function buildWire(strand: Strand, px: { value: number }, room: Record<string, T
       uColour: { value: new THREE.Vector3(...W.colour) },
       uLevel: { value: W.level },
       uTwist: { value: W.twist },
+      uPoolShare: { value: lookSettings.lights.pool.wire },
       uFrom: { value: 0 },
       uTo: { value: 2 },
     },
@@ -587,10 +611,13 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const px = { value: 1 };
   // The crown's shade is the needles' own when they were built for this tree; a strand built before them is shaded by nothing.
   const own = shadeOf(tree) ? null : shadeTextures();
-  const room = roomLightUniforms(ask.light ?? lookSettings.roomLight.living, shadeOf(tree) ?? own!);
+  // The tree's pool of bulb light: this strand's bulbs go into it, and its wire and sockets read it as the needles do.
+  const pool = poolOf(tree);
+  const room = { ...roomLightUniforms(ask.light ?? lookSettings.roomLight.living, shadeOf(tree) ?? own!), ...pool.uniforms };
   const length = wireLengths(strand);
   const directions = bulbDirections(strand, length);
   const wire = ask.wire === false ? null : buildWire(strand, px, room, length, bulb === 'micro' ? { directions, fine: ask.fine === true } : null);
+  if (wire) syncBefore(wire.mesh, pool);
 
   // Every other bulb is still its stand-in's ball, on the laid wire.
   if (bulb !== 'micro') {
@@ -599,13 +626,14 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     const setShown = plain.setShown;
     const dispose = plain.dispose;
     if (wire) plain.mesh.add(wire.mesh);
+    const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => plain.mesh.instanceColor, range: () => range });
     return Object.defineProperties(plain, {
       real: { value: true, enumerable: true },
       draws: { value: wire ? 2 : 1, enumerable: true },
       range: { get: () => range, enumerable: true },
       triangles: { value: plain.triangles + (wire ? wire.triangles : 0), enumerable: true },
       setShown: { value: (from: number, to: number) => { range = [from, to]; setShown(from, to); wire?.setShown(from, to); }, enumerable: true },
-      dispose: { value: () => { wire?.dispose(); own?.lit.dispose(); own?.sky.dispose(); dispose(); }, enumerable: true },
+      dispose: { value: () => { held.remove(); wire?.dispose(); own?.lit.dispose(); own?.sky.dispose(); dispose(); }, enumerable: true },
     }) as Bulbs;
   }
 
@@ -644,6 +672,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uTop: { value: socketTop() },
       uRim: { value: new THREE.Vector3(M.rim.top, M.rim.through, M.rim.depth) },
       uSheen: { value: M.rim.sheen },
+      uPoolShare: { value: lookSettings.lights.pool.socket },
+      uPoolFirst: { value: 0 },
     },
     vertexShader: SOCKET_VERTEX,
     fragmentShader: SOCKET_FRAGMENT,
@@ -697,6 +727,11 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
 
   let shown = count;
   let range: readonly [number, number] = [0, 1];
+  const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => mesh.instanceColor, range: () => range });
+  sockets.onBeforeRender = () => {
+    pool.sync();
+    socketMaterial.uniforms.uPoolFirst!.value = held.first;
+  };
   const glassTriangles = glass.index!.count / 3;
   const socketTriangles = socket.index!.count / 3;
   return {
@@ -730,6 +765,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       tell(t, motion, level);
     },
     dispose() {
+      held.remove();
       wire?.dispose();
       own?.lit.dispose();
       own?.sky.dispose();
