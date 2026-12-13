@@ -72,7 +72,9 @@ uniform vec4 uPaperFold; // how dark a crease and how wide, how much darker the 
 ${HASH_GLSL}
 vec3 paperAt(vec3 sheet, vec4 wrap) {
   vec2 at = sheet.xy;
-  float kind = mod(wrap.z, 3.0);
+  // The kind of side and which flap lies over, told apart without a division, which a machine may round either way.
+  float flap = step(2.5, wrap.z);
+  float kind = wrap.z - 3.0 * flap;
   float px = max(max(fwidth(at.x), fwidth(at.y)), 1e-6);
   // The fibres lie along the sheet; they fade to their mean before they are too small to be told apart.
   float told = smoothstep(1.0, 2.5, uPaperGrain.z / px);
@@ -90,9 +92,8 @@ vec3 paperAt(vec3 sheet, vec4 wrap) {
     float wideAs = max(uPaperFold.y, px);
     tone *= 1.0 - uPaperFold.x * (uPaperFold.y / wideAs) * (1.0 - smoothstep(0.0, wideAs, away));
     // The flap that lies over the other stands a sheet's thickness nearer the light.
-    float flap = step(3.0, wrap.z) * 2.0 - 1.0;
     float upper = wide ? step(inside.y, inside.x) * sign(at.y) : step(inside.x, inside.y) * sign(at.x);
-    tone *= 1.0 + 0.12 * uPaperFold.x * upper * flap;
+    tone *= 1.0 + 0.12 * uPaperFold.x * upper * (flap * 2.0 - 1.0);
   }
   if (kind > 0.5) tone *= 1.0 - uPaperFold.z * exp(-(at.y + wrap.y) / uPaperFold.w);
   return uPaper * tone;

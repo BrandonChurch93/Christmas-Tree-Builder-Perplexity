@@ -75,7 +75,8 @@ export function boxShape(gift: Gift, level: 0 | 1 | 2, foot = 0): BoxShape {
         // The nearest place of the box drawn in by the soft edge, and from it straight out by that edge.
         let len = 0;
         for (let axis = 0; axis < 3; axis += 1) {
-          q[axis] = Math.min(half[axis]! - soft, Math.max(soft - half[axis]!, p[axis]!));
+          // The foot is not rounded: the sides stand straight down on the cloth.
+          q[axis] = Math.min(half[axis]! - soft, axis === 1 ? p[axis]! : Math.max(soft - half[axis]!, p[axis]!));
           len += (p[axis]! - q[axis]!) * (p[axis]! - q[axis]!);
         }
         len = Math.sqrt(len) || 1;

@@ -102,10 +102,10 @@ export const trimSettings = {
     edge: 0.0035,
     tone: 0.07,
     paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03 },
-    ribbon: { width: [0.11, 0.15] as readonly [number, number], least: 0.016, most: 0.03, proud: 0.0012, tight: 14, sheen: 0.55, pale: 0.4, edge: 0.25 },
+    ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 14, sheen: 0.55, pale: 0.4, edge: 0.25 },
     bow: {
-      loop: [0.2, 0.25] as readonly [number, number],
-      span: [0.034, 0.075] as readonly [number, number],
+      loop: [0.26, 0.32] as readonly [number, number],
+      span: [0.04, 0.092] as readonly [number, number],
       turn: 0.3,
       tall: 0.42,
       rise: [0.3, 0.5] as readonly [number, number],

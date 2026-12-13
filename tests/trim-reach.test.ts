@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { TURNED, trimLight } from '../src/world/trim/light';
 import type { RealSkirt } from '../src/world/trim/realSkirt';
-import { buildBase } from '../src/world/trim/build';
+import { buildBase, buildGifts } from '../src/world/trim/build';
+import type { RealGifts } from '../src/world/trim/realGifts';
 import { baseEdge, baseProfile, buildStandInBase, packGifts } from '../src/world/trim/standin';
 import { setTrimLook, trimFromAddress, trimSettings } from '../src/world/trim/trimSettings';
 
@@ -114,5 +115,63 @@ describe('what the real trimmings reach for', () => {
     const first = (mesh.material.uniforms.uGifts!.value as THREE.Vector4[])[0]!;
     expect([first.x, first.y]).toEqual([gifts[0]!.x, gifts[0]!.z]);
     real.dispose();
+  });
+
+  it('hands the stand-in gifts with the word off, and the real ones with it on: two draws, three shapes', () => {
+    const packed = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 8, 20261210);
+    const pair = ['#B58D62', '#B3121E'] as const;
+    setTrimLook(false);
+    const plain = buildGifts(tree, packed, pair);
+    expect(plain.group.userData.standIn).toBe(true);
+    expect(plain.count).toBe(8);
+    plain.dispose();
+    setTrimLook(true);
+    const real = buildGifts(tree, packed, pair) as RealGifts;
+    expect(real.group.userData.standIn).toBeUndefined();
+    expect(real.group.userData.real).toBe(true);
+    expect(real.count).toBe(8);
+    expect(real.meshes).toBe(2);
+    expect(real.group.children.length).toBe(2);
+    expect(real.shapes).toEqual([8 * 446, 8 * 198, 8 * 158]);
+    expect(real.triangles).toBe(real.shapes[0]);
+    for (const mesh of real.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {
+      real.setLevel(0.3);
+      expect(mesh.material.uniforms.uLevel!.value).toBe(0.3);
+      expect(mesh.geometry.drawRange.count).toBeGreaterThan(0);
+      expect(mesh.geometry.drawRange.count).toBeLessThan(mesh.geometry.getIndex()!.count);
+    }
+    real.dispose();
+    const none = buildGifts(tree, [], pair) as RealGifts;
+    expect(none.count).toBe(0);
+    expect(none.group.children.length).toBe(0);
+    none.dispose();
+  });
+
+  it('tells the cloth under the same tree where the gifts stand, and takes them off it only while they are still its own', () => {
+    setTrimLook(true);
+    const pair = ['#B58D62', '#B3121E'] as const;
+    const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    const four = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 4, 20261210);
+    const six = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 6, 20261210);
+    const first = buildGifts(tree, four, pair);
+    expect(skirt.gifts).toBe(four);
+    // The boxes stand on the cloth: no corner under its upper face.
+    const boxes = first.group.children[0] as THREE.Mesh;
+    const at = boxes.geometry.getAttribute('position');
+    let lowest = Infinity;
+    for (let i = 0; i < at.count; i += 1) lowest = Math.min(lowest, at.getY(i));
+    expect(lowest).toBeCloseTo(trimSettings.skirt.thick, 6);
+    // The scene builds the next gifts before it lets the last go: the cloth keeps the next ones.
+    const second = buildGifts(tree, six, pair);
+    expect(skirt.gifts).toBe(six);
+    first.dispose();
+    expect(skirt.gifts).toBe(six);
+    second.dispose();
+    expect(skirt.gifts.length).toBe(0);
+    // Under another tree nothing is told.
+    const other = buildGifts({ lowest: 0.32 }, four, pair);
+    expect(skirt.gifts.length).toBe(0);
+    other.dispose();
+    skirt.dispose();
   });
 });

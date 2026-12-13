@@ -67,6 +67,8 @@ void main() {
 export interface RealSkirt extends StandInPart {
   /** The gifts that stand on the cloth: it lies flat under each and takes its shade. */
   setGifts(gifts: readonly Gift[]): void;
+  /** The gifts it was last told: the very list, so the one who told it can know it is still theirs. */
+  readonly gifts: readonly Gift[];
   /** Triangles of each of the three shapes, the nearest first. */
   readonly shapes: readonly [number, number, number];
   /** Which shape the last picture drew: 0 the nearest. */
@@ -168,6 +170,9 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     },
     get drawn() {
       return drawn;
+    },
+    get gifts() {
+      return told;
     },
     setLevel(level) {
       light.setLevel(level);

@@ -1,0 +1,170 @@
+// The real gifts (B1, S1e) as the scene holds them: the boxes in their paper in one call, the ribbons and bows in
+// another, each at one of three shapes picked by how wide a gift is in the picture, lit by the room's lamps and the
+// tree's bulbs (./light.ts). They stand where the packing rule put them (packGifts in ./standin.ts); when a real
+// skirt lies under the same tree they stand on its cloth and tell it their footprints, so it lies flat under them
+// and takes their shade. They stand behind the gifts' builder (buildGifts in ./build.ts).
+import * as THREE from 'three';
+import { boxShape } from './giftBox';
+import { bowShape } from './giftBow';
+import { paperMaterial, paperSheet } from './giftPaper';
+import { ribbonMaterial, ribbonShape } from './giftRibbon';
+import { pickShape, trimLight } from './light';
+import { skirtUnder } from './realSkirt';
+import type { Gift, StandInPart } from './standin';
+import { trimSettings } from './trimSettings';
+
+/** The real gifts: a part of the scene as their stand-in is. */
+export interface RealGifts extends StandInPart {
+  count: number;
+  /** Triangles of each of the three shapes, the nearest first. */
+  readonly shapes: readonly [number, number, number];
+  /** Which shape the last picture drew: 0 the nearest. */
+  readonly drawn: number;
+}
+
+/** One list of corners with a number of values each, to be joined with others. */
+type Lists = Record<string, { size: number; parts: Float32Array[] }>;
+
+interface Joined {
+  geometry: THREE.BufferGeometry;
+  ranges: [number, number][];
+}
+
+/** Joins the pieces of the three shapes into one geometry, and says where each shape's corners are named. */
+function join(shapes: { lists: Lists; index: Uint32Array[] }[]): Joined {
+  const names = Object.keys(shapes[0]!.lists);
+  const count = (s: { lists: Lists }): number => s.lists.position!.parts.reduce((sum, p) => sum + p.length / 3, 0);
+  const corners = shapes.reduce((sum, s) => sum + count(s), 0);
+  const index = new Uint32Array(shapes.reduce((sum, s) => sum + s.index.reduce((n, i) => n + i.length, 0), 0));
+  const geometry = new THREE.BufferGeometry();
+  for (const name of names) {
+    const size = shapes[0]!.lists[name]!.size;
+    const all = new Float32Array(corners * size);
+    let at = 0;
+    for (const s of shapes) {
+      for (const p of s.lists[name]!.parts) {
+        all.set(p, at);
+        at += p.length;
+      }
+    }
+    geometry.setAttribute(name, new THREE.BufferAttribute(all, size));
+  }
+  const ranges: [number, number][] = [];
+  let corner = 0;
+  let at = 0;
+  for (const s of shapes) {
+    const start = at;
+    s.index.forEach((list, i) => {
+      for (let k = 0; k < list.length; k += 1) index[at + k] = list[k]! + corner;
+      at += list.length;
+      corner += s.lists.position!.parts[i]!.length / 3;
+    });
+    ranges.push([start, at - start]);
+  }
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.computeBoundingSphere();
+  return { geometry, ranges };
+}
+
+const LEVELS = [0, 1, 2] as const;
+
+/**
+ * Builds the real gifts for a tree. `tree` is the tree as the scene grew it, whose bulbs and shade light them;
+ * `paper` is the pair the visitor chose: the paper's colour, then the ribbon's.
+ */
+export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: readonly [THREE.ColorRepresentation, THREE.ColorRepresentation]): RealGifts {
+  const G = trimSettings.gifts;
+  const group = new THREE.Group();
+  group.name = 'gifts';
+  group.userData = { part: 'gifts', gifts: gifts.length, real: true };
+  const skirt = skirtUnder(tree);
+  const foot = skirt ? trimSettings.skirt.thick : 0;
+  if (gifts.length === 0) {
+    return { group, count: 0, meshes: 0, triangles: 0, shapes: [0, 0, 0], drawn: 0, setLevel() {}, dispose() {} };
+  }
+
+  const boxes = join(
+    LEVELS.map((level) => {
+      const lists: Lists = { position: { size: 3, parts: [] }, normal: { size: 3, parts: [] }, sheet: { size: 3, parts: [] }, paper: { size: 4, parts: [] } };
+      const index: Uint32Array[] = [];
+      gifts.forEach((g, i) => {
+        const s = boxShape(g, level, foot);
+        lists.position!.parts.push(s.positions);
+        lists.normal!.parts.push(s.normals);
+        lists.sheet!.parts.push(s.sheet);
+        lists.paper!.parts.push(paperSheet(g, i, s));
+        index.push(s.index);
+      });
+      return { lists, index };
+    }),
+  );
+  const bands = join(
+    LEVELS.map((level) => {
+      const lists: Lists = { position: { size: 3, parts: [] }, normal: { size: 3, parts: [] }, thread: { size: 3, parts: [] }, band: { size: 4, parts: [] } };
+      const index: Uint32Array[] = [];
+      gifts.forEach((g, i) => {
+        for (const s of [ribbonShape(g, i, level, foot), bowShape(g, i, level, foot)]) {
+          lists.position!.parts.push(s.positions);
+          lists.normal!.parts.push(s.normals);
+          lists.thread!.parts.push(s.threads);
+          lists.band!.parts.push(s.band);
+          index.push(s.index);
+        }
+      });
+      return { lists, index };
+    }),
+  );
+
+  const light = trimLight(tree);
+  const wrap = paperMaterial(light, paper[0]);
+  const satin = ribbonMaterial(light, paper[1]);
+  const made: { mesh: THREE.Mesh; joined: Joined }[] = [
+    { mesh: new THREE.Mesh(boxes.geometry, wrap), joined: boxes },
+    { mesh: new THREE.Mesh(bands.geometry, satin), joined: bands },
+  ];
+  made[0]!.mesh.name = 'gift boxes';
+  made[1]!.mesh.name = 'gift ribbons and bows';
+
+  let drawn = 0;
+  const centre = new THREE.Vector3();
+  for (const { mesh, joined } of made) {
+    mesh.userData = { part: 'gifts', real: true };
+    // The gifts stand in a ring wider than any one of them: the whole ring is in the picture or its sphere says not.
+    mesh.onBeforeRender = (r, scene, camera) => {
+      light.before(scene);
+      // The shape by a gift's width in this picture, read at the foot of the tree the gifts stand round.
+      drawn = pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 0.2, G.shapeFrom);
+      const [start, count] = joined.ranges[drawn]!;
+      joined.geometry.setDrawRange(start, count);
+    };
+    joined.geometry.setDrawRange(joined.ranges[0]![0], joined.ranges[0]![1]);
+    group.add(mesh);
+  }
+
+  const shapes = LEVELS.map((level) => (boxes.ranges[level]![1] + bands.ranges[level]![1]) / 3) as [number, number, number];
+  skirt?.setGifts(gifts);
+  return {
+    group,
+    count: gifts.length,
+    meshes: 2,
+    shapes,
+    get triangles() {
+      return shapes[drawn]!;
+    },
+    get drawn() {
+      return drawn;
+    },
+    setLevel(level) {
+      light.setLevel(level);
+    },
+    dispose() {
+      // The cloth forgets these gifts unless others were told to it since.
+      if (skirt && skirt.gifts === gifts && skirtUnder(tree) === skirt) skirt.setGifts([]);
+      boxes.geometry.dispose();
+      bands.geometry.dispose();
+      wrap.dispose();
+      satin.dispose();
+      light.dispose();
+    },
+  };
+}

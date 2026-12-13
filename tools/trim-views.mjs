@@ -69,11 +69,11 @@ try {
       if (level) api.setLevel(level);
       if (gifts !== null) {
         const design = api.info().design;
-        api.setDesign({ ...design, base: { ...design.base, gifts: Number(gifts) } });
+        api.setDesign({ ...design, gifts: Number(gifts) });
       }
       api.setView({ ...(api.info().view ?? {}), lightsOut: dark, turn: 0, tilt: 0, closer: 0 });
       const r = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
-      return { ...r, base: api.info().design.base };
+      return { ...r, base: api.info().design.base, gifts: api.info().design.gifts };
     }, { v, size, tier, gifts, level, dark });
     const file = join(dir, `${v.id}${TAG ? `.${TAG}` : ''}.png`);
     await savePng(cap.page, file);

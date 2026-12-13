@@ -150,6 +150,8 @@ uniform vec2 uRibbonLow; // how much darker the foot of a band and how far up
 out vec4 colour;
 void main() {
   vec3 n = normalize(vNormal);
+  // A loop of the bow is seen from inside too.
+  if (!gl_FrontFacing) n = -n;
   vec3 thread = normalize(vThread);
   vec3 view = normalize(cameraPosition - vWorld);
   // The woven edges: the outer tenth of the band each side, a little darker.
@@ -160,7 +162,10 @@ void main() {
   colour = vec4(satin * light + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
 }`;
 
-/** The material of the gifts' ribbon under a tree's light. A band drawn with it carries `thread` and `band`. */
+/**
+ * The material of the gifts' ribbon under a tree's light. A band drawn with it carries `thread` and `band`. It is
+ * drawn from both sides, since the bow's loops (./giftBow.ts) are seen from inside too.
+ */
 export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentation): THREE.ShaderMaterial {
   const G = trimSettings.gifts;
   const c = new THREE.Color(colour);
@@ -169,6 +174,7 @@ export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentati
     glslVersion: THREE.GLSL3,
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
+    side: THREE.DoubleSide,
     uniforms: {
       ...light.uniforms,
       uRibbon: { value: new THREE.Vector3(c.r, c.g, c.b) },
