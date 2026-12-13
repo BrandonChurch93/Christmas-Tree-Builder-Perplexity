@@ -84,7 +84,7 @@ describe('the word for the real strand of lights', () => {
 
 describe('the wire laid on the real twigs', () => {
   for (const feet of [6, 7.5]) {
-    it(`carries the count asked for on the ${feet} ft fir, the same strand every time, on the stand-in's turns`, () => {
+    it(`carries the count asked for on the ${feet} ft fir, the same strand every time, along the limbs`, () => {
       setLook('fraser', true);
       const tree = growTree('fraser', feet, SEED);
       for (const count of AMOUNTS) {
@@ -100,17 +100,22 @@ describe('the wire laid on the real twigs', () => {
         for (const v of strand.wire) expect(Number.isFinite(v)).toBe(true);
         expect(mark(windStrand(tree, count, SEED))).toBe(mark(strand));
         expect(mark(windStrand(tree, count, SEED + 1))).not.toBe(mark(strand));
-        // The winding is the stand-in's rule carried on a little way up the shoots round the leader, so it has more
-        // turns; it has as many points; and the wire, which strays and dips, is about as long as the even winding.
+        // The winding the hand follows is the stand-in's rule carried on a little way up the shoots round the leader,
+        // so it has more turns, and the wire has as many points.
         expect(strand.turns).toBeGreaterThan(wound.turns);
         expect(strand.turns).toBeLessThan(wound.turns * 1.25);
         expect(strand.wirePoints).toBe(wound.wirePoints);
-        expect(strand.length).toBeGreaterThan(wound.length * 0.9);
-        expect(strand.length).toBeLessThan(wound.length * 1.4);
+        // The wire runs along the limbs, in toward the trunk and out again, so it is far longer than the even
+        // winding round the outside: 2.1 to 2.8 times it on these two trees. Bounds moved with the lay: the first
+        // lay stood between 0.9 and 1.4 times the even winding (its floor had been 1 before that), this one between 1.8 and 3.
+        expect(strand.length).toBeGreaterThan(wound.length * 1.8);
+        expect(strand.length).toBeLessThan(wound.length * 3);
         expect(strand.spacing).toBeCloseTo(strand.length / count, 9);
-        // It comes down onto the branches, never lower than its fall, and some of it rests.
+        // Most of the wire rests on wood: not under 0.7 of its length (it was 0.15 for the first lay). Where it
+        // crosses air it hangs no lower than the lay allows, and few of the places the hand meant are passed by.
+        expect(strand.laid!.resting).toBeGreaterThanOrEqual(0.7);
         expect(strand.laid!.deepest).toBeLessThanOrEqual(L.drop + 1e-6);
-        expect(strand.laid!.resting).toBeGreaterThan(0.15);
+        expect(strand.laid!.far).toBeLessThan(40);
         // The bulbs go up the strand in order.
         for (let b = 0; b < count; b += 1) expect(strand.bulbs[b * BULB_FLOATS + 3]).toBeCloseTo((b + 0.5) / count, 6);
       }
@@ -135,6 +140,8 @@ describe('the wire laid on the real twigs', () => {
           const [x, y, z] = [s.bulbs[o]!, s.bulbs[o + 1]!, s.bulbs[o + 2]!];
           // Out of every limb, the trunk and every twig's stem, by half a bulb's width. Float32 keeps a bulb's place to a hundredth of a millimetre.
           expect(airToWood(tree, x, y, z), `${count} bulbs, bulb ${b}`).toBeGreaterThan(L.bulb - 2e-5);
+          // On a branch: no bulb hangs in the air farther than 5 cm from wood.
+          expect(airToWood(tree, x, y, z), `${count} bulbs, bulb ${b}`).toBeLessThan(0.05);
           // Inside the tips.
           expect(Math.hypot(x, z), `${count} bulbs, bulb ${b}`).toBeLessThan(reachAt(tree, y));
           // Near the point of the wire it sits on, which is at its even step of the wire's length.

@@ -58,19 +58,14 @@ export const lookSettings = {
       return switchedOn.has('lights');
     },
     /**
-     * How the wire is laid on the real twigs (src/world/lights/lay.ts). The wire keeps the winding of the stand-in
-     * (its turns, its depth inside the tips) and from that line comes to rest on what it crosses.
+     * The wire on the real tree (src/world/lights/lay.ts reads the wood, walk.ts lays the wire along it): what
+     * holds it, how it hangs where it crosses air, and how each bulb sits off it.
      */
     lay: {
       /** A twig or limb holds the wire where it passes this near under it, seen from above: a twig's needles hold it too. */
       holds: 0.018,
-      /**
-       * The wire comes down this far at most from its winding to find a twig to rest on. The winding runs on the
-       * crown's smooth outline; the real branches stand in tiers with air between them, and the wire lies on a tier.
-       */
+      /** Where the wire crosses air from one limb to the next it hangs down this far at most. */
       drop: 0.08,
-      /** It rides over a twig that stands this far above its winding at most. */
-      lift: 0.012,
       /** Half the thickness of a twig's stem. */
       stem: 0.002,
       /** Between two rests the wire hangs down this share of the wire between them. */
@@ -87,7 +82,7 @@ export const lookSettings = {
        */
       hang: { out: [-0.006, 0.028], up: [-0.022, 0.008], inside: 0.004 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
-      top: 0.4,
+      top: 0.63,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
       apart: 0.016,
       /**
@@ -106,13 +101,58 @@ export const lookSettings = {
         inset: [0.008, 0.035],
         insetEvery: 0.6,
         /** Pushed into the tree by up to this share of the way to the trunk, a new push every this many metres of wire. */
-        deep: 0.15,
+        deep: 0,
         inEvery: 0.36,
         /** The stray comes in over this much wire at each end. */
         ease: 0.3,
         /** The wire comes no nearer the trunk than this. */
         trunk: 0.05,
       },
+    },
+    /**
+     * How the hand lays the wire along the limbs (src/world/lights/walk.ts): the limbs are a web of places the
+     * wire can lie, and between two places the hand sets it down the wire takes the cheapest way over the web.
+     */
+    walk: {
+      /** A limb is walked in steps of about this length: its pieces are straight, so a place at each end of a piece is enough. */
+      node: 0.09,
+      /** A twig carries wire to the end of its stem when that end lies no deeper inside the tips than this. */
+      shell: 0.08,
+      /** Two limbs this near to each other are joined by a step through the air. */
+      jump: 0.06,
+      /** From one place at most this many steps through the air are kept, the shortest. */
+      steps: 4,
+      /** From this share of the crown's height under the highest whorl up, the wire lies as near the trunk as the limbs go, and on the trunk. */
+      open: 0.12,
+      /** A step through the air costs this many times its length, and this much besides. */
+      air: 4,
+      toll: 0.02,
+      /** Wood that already carries wire costs this much more for each time it does. */
+      used: 0.03,
+      /** No wire nearer the trunk than this share of the way out to the tips, below the highest whorl. */
+      inner: 0.45,
+      /** No wire within this of the tips. */
+      edge: 0.004,
+      /** The hand sets the wire down every this many metres of the winding, more or less by this share, by the seed. */
+      step: 0.25,
+      stepPlay: 0.4,
+      /** This share of those places lie near the tips, between these two depths inside them. */
+      shallow: 0.65,
+      inset: [0.005, 0.04],
+      /** The others lie deeper than this, as far as this share of the way from the tips to the trunk and no deeper than `deepMost` metres. */
+      deepFrom: 0.05,
+      deepest: 0.5,
+      deepMost: 0.25,
+      /** Coming to a place costs this much for every metre it lies deeper than `deepFrom`. */
+      sink: 2,
+      /** Up the leader the wire goes once round every this many metres. */
+      leaderTurn: 0.12,
+      /** A way between two places is given up after this many places have been tried. */
+      most: 6000,
+      /** The search leans toward its goal by this much: over 1 it is quicker and its way a little longer. */
+      haste: 2,
+      /** A bulb hangs no farther than this from wood. */
+      reach: 0.045,
     },
     /**
      * The micro bulb as it is drawn (src/world/lights/build.ts): a small clear glass with a rounded tip in a dark
@@ -122,7 +162,7 @@ export const lookSettings = {
       /** The glass: half its width, its length from the socket's rim to its tip, and where its shoulder turns in. */
       glass: { radius: 0.0026, length: 0.012, shoulder: 0.75, sides: 5, fineSides: 12 },
       /** The socket: half its width, its length, its tab's width and length, its colour (linear light). */
-      socket: { radius: 0.0034, length: 0.011, tab: 0.0045, tabLength: 0.008, sides: 4, fineSides: 10, colour: [0.01, 0.028, 0.015] as Rgb },
+      socket: { radius: 0.0034, length: 0.011, tab: 0.0045, tabLength: 0.008, sides: 4, fineSides: 10, colour: [0.024, 0.058, 0.032] as Rgb },
       /**
        * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
        * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
@@ -143,12 +183,19 @@ export const lookSettings = {
     study: { night: 0.12 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
-      /** A piece of the drawn wire is this long. */
+      /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
       piece: 0.03,
+      pieces: 2400,
       /** One whole twist of the pair takes this much wire. */
       twist: 0.016,
-      colour: [0.008, 0.026, 0.013] as Rgb,
-      /** How brightly wire and sockets are drawn until the bulbs light them (the second trial). */
+      /** What the wire's green cover gives back of the light that falls on it (linear, matte): darker than the bark it lies on. */
+      colour: [0.02, 0.05, 0.028] as Rgb,
+      /** A round wire turns this share of itself to a lamp, taken over all the ways it can lie. */
+      round: 0.32,
+      /**
+       * Wire and sockets stand in the light the tree stands in and in the crown's own shade, times this, until the
+       * bulbs light them too (the second trial).
+       */
       level: 1,
       /** The wire is gone where it is narrower than `gone` pixels and whole from `whole` pixels on. */
       gone: 0.7,

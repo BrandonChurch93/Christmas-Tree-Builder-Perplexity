@@ -1,12 +1,10 @@
-// The wire of the real strand, laid on the real Fraser fir (kit/02-SUBJECT.md, The lights): it rests on the
-// branches it crosses and dips between them, and its bulbs sit at even steps of its true length.
-// Everything is in metres, y up, the trunk on the y axis. Nothing here draws.
+// The wood of the real Fraser fir as the strand of lights meets it (kit/02-SUBJECT.md, The lights), and the winding
+// a hand follows round the tree. Everything is in metres, y up, the trunk on the y axis. Nothing here draws.
 //
-// The rule. The wire starts as the stand-in's winding: the same turns, at the same depth inside the tips. Each
-// point of that line then looks straight down and a little up for wood: a twig or a limb that passes under it,
-// seen from above, within reach of its fall. Where there is one the wire rests on its top. Between two rests it
-// hangs, deeper the longer the span, a little more or less by the seed, and never lower than its fall allows, so
-// it cannot pass through a branch it did not find. The same tree, count and seed always give the same wire.
+// The wood is every limb and every drawn twig's stem, each a straight piece with its thickness. It is sorted once
+// a tree by the squares of the plan it passes over, so a point finds the wood near it without reading the whole
+// tree. The wire itself is laid along the limbs in walk.ts; this file tells it where the wood is, moves a point
+// or a bulb clear of it, and strays the even winding as a hand does. The same tree and seed always give the same.
 import { lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { drawnTwigs } from '../tree/fraser';
@@ -21,20 +19,28 @@ interface Wood {
   /** FLOATS a piece: a x y z, b x y z, half thickness at a, half thickness at b. */
   pieces: Float32Array;
   count: number;
-  /** For each square of the plan, the pieces that pass over it. */
-  cells: Map<number, number[]>;
+  /** The squares of the plan, nx by nz of them from x0 and z0: the pieces over square c are list[first[c]] to list[first[c + 1] - 1], the lowest first. */
+  x0: number;
+  z0: number;
+  nx: number;
+  nz: number;
+  first: Int32Array;
+  list: Int32Array;
   /** The lowest and the highest any skin of each piece comes: what is not level with a point is passed over at once. */
   low: Float32Array;
   high: Float32Array;
+  /** The most any sorted piece stands tall, and the few taller ones (the trunk), which every point reads. */
+  tall: number;
+  long: Int32Array;
 }
 const FLOATS = 8;
-
-const cellOf = (x: number, z: number): number => (Math.floor(x / CELL) + 512) * 1024 + (Math.floor(z / CELL) + 512);
+/** A piece that stands taller than this is not sorted into the squares. */
+const LONG = 0.3;
 
 // The wood of a tree is the same for every strand on it, so it is sorted once a tree.
 const woodKept = new WeakMap<GrownTree, Wood>();
 
-/** Every limb but the trunk, and every drawn twig's stem, sorted by the squares of the plan they pass over. */
+/** Every limb and every drawn twig's stem, sorted by the squares of the plan they pass over. */
 function woodOf(tree: GrownTree): Wood {
   const kept = woodKept.get(tree);
   if (kept) return kept;
@@ -43,7 +49,7 @@ function woodOf(tree: GrownTree): Wood {
   const twigCount = twigs.length / TWIG_FLOATS;
   const pieces = new Float32Array((tree.limbCount + twigCount) * FLOATS);
   let count = 0;
-  // The trunk is the first limb. The wire winds round it and never rests on it; a bulb keeps clear of it all the same.
+  // The trunk is the first limb. The wire winds round it at the top; a bulb keeps clear of it everywhere.
   for (let i = 0; i < tree.limbCount; i += 1) {
     pieces.set(tree.limbs.subarray(i * LIMB_FLOATS, i * LIMB_FLOATS + FLOATS), count * FLOATS);
     count += 1;
@@ -63,32 +69,131 @@ function woodOf(tree: GrownTree): Wood {
     pieces[q + 7] = L.stem;
     count += 1;
   }
-  const cells = new Map<number, number[]>();
   const low = new Float32Array(count);
   const high = new Float32Array(count);
+  // The squares each piece passes over, with the room of a bulb and a twig's hold round it: from x, to x, from z, to z.
+  const span = new Int32Array(count * 4);
+  let tall = 0;
+  const long: number[] = [];
   for (let i = 0; i < count; i += 1) {
-    const q = i * FLOATS;
-    const thick = Math.max(pieces[q + 6]!, pieces[q + 7]!);
-    low[i] = Math.min(pieces[q + 1]!, pieces[q + 4]!) - thick;
-    high[i] = Math.max(pieces[q + 1]!, pieces[q + 4]!) + thick;
-    const pad = Math.max(pieces[q + 6]!, pieces[q + 7]!) + L.holds + L.bulb;
-    const x0 = Math.floor((Math.min(pieces[q]!, pieces[q + 3]!) - pad) / CELL);
-    const x1 = Math.floor((Math.max(pieces[q]!, pieces[q + 3]!) + pad) / CELL);
-    const z0 = Math.floor((Math.min(pieces[q + 2]!, pieces[q + 5]!) - pad) / CELL);
-    const z1 = Math.floor((Math.max(pieces[q + 2]!, pieces[q + 5]!) + pad) / CELL);
-    for (let x = x0; x <= x1; x += 1) {
-      for (let z = z0; z <= z1; z += 1) {
-        const key = (x + 512) * 1024 + (z + 512);
-        const list = cells.get(key);
-        if (list) list.push(i);
-        else cells.set(key, [i]);
-      }
-    }
+    const stands = spanOf(pieces, i, L.holds + L.bulb, low, high, span);
+    if (stands > LONG) long.push(i);
+    else if (stands > tall) tall = stands;
   }
-  const wood = { pieces: pieces.subarray(0, count * FLOATS), count, cells, low, high };
+  let x0 = 0;
+  let z0 = 0;
+  let x1 = 0;
+  let z1 = 0;
+  for (let i = 0; i < count; i += 1) {
+    if (span[i * 4]! > span[i * 4 + 1]!) continue;
+    if (span[i * 4]! < x0) x0 = span[i * 4]!;
+    if (span[i * 4 + 1]! > x1) x1 = span[i * 4 + 1]!;
+    if (span[i * 4 + 2]! < z0) z0 = span[i * 4 + 2]!;
+    if (span[i * 4 + 3]! > z1) z1 = span[i * 4 + 3]!;
+  }
+  // The pieces from the lowest up, so every square's own list is in that order.
+  const order = new Int32Array(count);
+  for (let i = 0; i < count; i += 1) order[i] = i;
+  order.sort((a, b) => low[a]! - low[b]! || a - b);
+  const nx = x1 - x0 + 1;
+  const nz = z1 - z0 + 1;
+  const first = new Int32Array(nx * nz + 1);
+  for (let i = 0; i < count; i += 1) overSquares(span, i, x0, z0, nz, first, null);
+  for (let c = 0; c < nx * nz; c += 1) first[c + 1]! += first[c]!;
+  const fill = first.slice(0, nx * nz);
+  const list = new Int32Array(first[nx * nz]!);
+  for (let n = 0; n < count; n += 1) overSquares(span, order[n]!, x0, z0, nz, fill, list);
+  const wood: Wood = { pieces: pieces.subarray(0, count * FLOATS), count, x0, z0, nx, nz, first, list, low, high, tall, long: new Int32Array(long) };
   woodKept.set(tree, wood);
   return wood;
 }
+
+/**
+ * Reads one piece: the lowest and the highest its skin comes, and the squares it passes over with `pad` round it.
+ * Returns how tall it stands. A piece taller than LONG is given no squares (from 1 to 0).
+ */
+function spanOf(pieces: Float32Array, i: number, pad: number, low: Float32Array, high: Float32Array, span: Int32Array): number {
+  const q = i * FLOATS;
+  const thick = Math.max(pieces[q + 6]!, pieces[q + 7]!);
+  low[i] = Math.min(pieces[q + 1]!, pieces[q + 4]!) - thick;
+  high[i] = Math.max(pieces[q + 1]!, pieces[q + 4]!) + thick;
+  const stands = high[i]! - low[i]!;
+  if (stands > LONG) {
+    span[i * 4] = 1;
+    span[i * 4 + 1] = 0;
+    return stands;
+  }
+  span[i * 4] = Math.floor((Math.min(pieces[q]!, pieces[q + 3]!) - thick - pad) / CELL);
+  span[i * 4 + 1] = Math.floor((Math.max(pieces[q]!, pieces[q + 3]!) + thick + pad) / CELL);
+  span[i * 4 + 2] = Math.floor((Math.min(pieces[q + 2]!, pieces[q + 5]!) - thick - pad) / CELL);
+  span[i * 4 + 3] = Math.floor((Math.max(pieces[q + 2]!, pieces[q + 5]!) + thick + pad) / CELL);
+  return stands;
+}
+
+/** Goes over the squares of piece i: counts it in each (into `at`, one place on) or, given a list, writes it there. */
+function overSquares(span: Int32Array, i: number, x0: number, z0: number, nz: number, at: Int32Array, list: Int32Array | null): void {
+  const z1 = span[i * 4 + 3]!;
+  for (let x = span[i * 4]!; x <= span[i * 4 + 1]!; x += 1) {
+    for (let z = span[i * 4 + 2]!; z <= z1; z += 1) {
+      const c = (x - x0) * nz + (z - z0);
+      if (list) {
+        list[at[c]!] = i;
+        at[c]! += 1;
+      } else at[c + 1]! += 1;
+    }
+  }
+}
+
+/** The wood of a tree as straight pieces (WOOD_FLOATS a piece: a x y z, b x y z, half thickness at a and at b): the limbs first, `limbs` of them, then the twigs' stems. */
+export function woodPieces(tree: GrownTree): { pieces: Float32Array; limbs: number; count: number } {
+  const wood = woodOf(tree);
+  return { pieces: wood.pieces, limbs: tree.limbCount, count: wood.count };
+}
+export const WOOD_FLOATS = 8;
+
+/** The square of the plan over a point, or -1 where no wood was sorted. */
+function squareOf(wood: Wood, cx: number, cz: number): number {
+  const x = cx - wood.x0;
+  const z = cz - wood.z0;
+  return x < 0 || z < 0 || x >= wood.nx || z >= wood.nz ? -1 : x * wood.nz + z;
+}
+
+/** Where in a square's list the wood begins that can be level with `y` less `room`: what lies before it ends lower. */
+function levelFrom(wood: Wood, c: number, y: number, room: number): number {
+  const under = y - room - wood.tall;
+  let a = wood.first[c]!;
+  let b = wood.first[c + 1]!;
+  while (a < b) {
+    const mid = (a + b) >> 1;
+    if (wood.low[wood.list[mid]!]! < under) a = mid + 1;
+    else b = mid;
+  }
+  return a;
+}
+
+/** How far a point is inside the room a piece keeps (its half thickness and `air`), with the way out of it in `away`; 0 or less when it is outside. */
+function inside(wood: Wood, k: number, x: number, y: number, z: number, air: number, away: [number, number, number]): number {
+  const p = wood.pieces;
+  const q = k * FLOATS;
+  const ex = p[q + 3]! - p[q]!;
+  const ey = p[q + 4]! - p[q + 1]!;
+  const ez = p[q + 5]! - p[q + 2]!;
+  const span = ex * ex + ey * ey + ez * ez;
+  const t = span > 0 ? Math.max(0, Math.min(1, ((x - p[q]!) * ex + (y - p[q + 1]!) * ey + (z - p[q + 2]!) * ez) / span)) : 0;
+  const need = p[q + 6]! + (p[q + 7]! - p[q + 6]!) * t + air;
+  const dx = x - (p[q]! + ex * t);
+  const dy = y - (p[q + 1]! + ey * t);
+  const dz = z - (p[q + 2]! + ez * t);
+  const d2 = dx * dx + dy * dy + dz * dz;
+  if (d2 >= need * need) return 0;
+  const d = Math.sqrt(d2);
+  // Straight away from the wood; a point on the wood's own line goes up.
+  if (d < 1e-6) { away[0] = 0; away[1] = 1; away[2] = 0; } else { away[0] = dx / d; away[1] = dy / d; away[2] = dz / d; }
+  return need - d;
+}
+const AWAY: [number, number, number] = [0, 0, 0];
+/** A point moves no farther than this while one square's wood is read. */
+const MOVES = 0.03;
 
 /** What a laid wire tells of itself, for a reader and for the measures. */
 export interface Laid {
@@ -96,8 +201,12 @@ export interface Laid {
   resting: number;
   /** How many separate rests the wire has. */
   rests: number;
-  /** The deepest any point of the wire hangs under its winding, in metres. */
+  /** The deepest any stretch of the wire hangs between the two places that hold it, in metres. */
   deepest: number;
+  /** How many times the wire crosses from limb to limb through the air. */
+  hops: number;
+  /** How many places the hand meant to set the wire down and passed by, because it found no way over the wood to them. */
+  far: number;
 }
 
 /** A smooth run of numbers from 0 to 1 along the wire: one drawn by the seed every `every` metres, eased between. */
@@ -127,7 +236,7 @@ export function strayLine(tree: GrownTree, line: Float32Array, along: Float64Arr
     // Nothing at the two ends, all of it a little way in.
     const ends = Math.min(1, Math.min(at, whole - at) / S.ease);
     const rise = ends * up * ((2 * drift(seed, at, S.upEvery, 811) - 1) + S.fine * (2 * drift(seed, at, S.upEvery * S.fineEvery, 812) - 1));
-    const y = Math.min(tree.highest, Math.max(tree.lowest, line[o + 1]! + rise));
+    const y = Math.min(line[(n - 1) * WIRE_FLOATS + 1]!, Math.max(tree.lowest, line[o + 1]! + rise));
     const push = drift(seed, at, S.inEvery, 813);
     const deep = ends * S.deep * push * push * (0.6 + 0.8 * drift(seed, at, S.inEvery * S.fineEvery, 814));
     // How far inside the tips the wire runs is the seed's too: here almost at the tips, there a hand's breadth in.
@@ -142,224 +251,35 @@ export function strayLine(tree: GrownTree, line: Float32Array, along: Float64Arr
 }
 
 /**
- * Lays a winding on the tree. `line` is the winding as points (x y z each), from the bottom of the tree to the
- * top, `inset` how deep inside the tips it runs. The points keep their place seen from above and move up or down
- * only, but for the few that would end in wood, which step aside. Returns the laid line, the wire's length up to
- * each point, and what the wire tells of itself.
- */
-export function layWire(tree: GrownTree, line: Float32Array, seed: number, inset: number): { wire: Float32Array; along: Float64Array; laid: Laid } {
-  const L = lookSettings.lights.lay;
-  const wood = woodOf(tree);
-  const n = line.length / WIRE_FLOATS;
-  const p = wood.pieces;
-  // How low each point may come. Its fall under its winding, and no lower than where the crown's outline, which
-  // draws in toward the foot of the tree, would leave it less deep inside the tips than its winding is.
-  const floor = new Float64Array(n);
-  for (let i = 0; i < n; i += 1) {
-    const x = line[i * WIRE_FLOATS]!;
-    const wound = line[i * WIRE_FLOATS + 1]!;
-    const z = line[i * WIRE_FLOATS + 2]!;
-    const r = Math.sqrt(x * x + z * z) - 1e-6;
-    let low = wound - L.drop;
-    if (reachAt(tree, low) - inset < r) {
-      let high = wound;
-      for (let pass = 0; pass < 12; pass += 1) {
-        const mid = (low + high) / 2;
-        if (reachAt(tree, mid) - inset < r) low = mid;
-        else high = mid;
-      }
-      low = high;
-    }
-    floor[i] = low;
-  }
-  // The top of the wood under each point, or NaN where the point finds none.
-  const rest = new Float64Array(n).fill(Number.NaN);
-  for (let i = 0; i < n; i += 1) {
-    const x = line[i * WIRE_FLOATS]!;
-    const y = line[i * WIRE_FLOATS + 1]!;
-    const z = line[i * WIRE_FLOATS + 2]!;
-    const under = wood.cells.get(cellOf(x, z));
-    if (!under) continue;
-    let top = Number.NaN;
-    for (const k of under) {
-      // The trunk holds nothing, and neither does wood that is nowhere level with the wire's fall.
-      if (k === 0 || wood.high[k]! < floor[i]! || wood.low[k]! > y + L.lift) continue;
-      const q = k * FLOATS;
-      const ex = p[q + 3]! - p[q]!;
-      const ez = p[q + 5]! - p[q + 2]!;
-      const span = ex * ex + ez * ez;
-      const t = span > 0 ? Math.max(0, Math.min(1, ((x - p[q]!) * ex + (z - p[q + 2]!) * ez) / span)) : 0;
-      const half = p[q + 6]! + (p[q + 7]! - p[q + 6]!) * t;
-      const dx = p[q]! + ex * t - x;
-      const dz = p[q + 2]! + ez * t - z;
-      if (dx * dx + dz * dz > (L.holds + half) * (L.holds + half)) continue;
-      const at = p[q + 1]! + (p[q + 4]! - p[q + 1]!) * t;
-      // Wood whose body reaches into the wire's fall holds it: the wire lies on its top.
-      if (at + half < floor[i]! || at - half > y + L.lift) continue;
-      if (!(top >= at + half)) top = at + half;
-    }
-    // Half the wire's own thickness above the wood. The wire is 4 mm thick (WIRE_WIDTH of strand.ts).
-    if (top === top) rest[i] = top + 0.002;
-  }
-  // The wire's length along its winding, up to each point.
-  const step = new Float64Array(n);
-  for (let i = 1; i < n; i += 1) {
-    const dx = line[i * WIRE_FLOATS]! - line[(i - 1) * WIRE_FLOATS]!;
-    const dy = line[i * WIRE_FLOATS + 1]! - line[(i - 1) * WIRE_FLOATS + 1]!;
-    const dz = line[i * WIRE_FLOATS + 2]! - line[(i - 1) * WIRE_FLOATS + 2]!;
-    step[i] = step[i - 1]! + Math.sqrt(dx * dx + dy * dy + dz * dz);
-  }
-  // A wire does not follow every twig down and up again: it lies on the higher ones and passes over a lower one
-  // between them. A rest is let go when the wire hanging from the rest before it to the rest after it stays above it.
-  const sagAt = (from: number, to: number, k: number): number => {
-    const span = step[to]! - step[from]!;
-    const u = span > 0 ? (step[k]! - step[from]!) / span : 0;
-    return 4 * L.dip * span * u * (1 - u);
-  };
-  const kept: number[] = [];
-  for (let i = 0; i < n; i += 1) {
-    if (rest[i] !== rest[i]) continue;
-    while (kept.length >= 2) {
-      const a = kept[kept.length - 2]!;
-      const b = kept[kept.length - 1]!;
-      const u = (step[b]! - step[a]!) / (step[i]! - step[a]! || 1);
-      if (rest[b]! >= rest[a]! + (rest[i]! - rest[a]!) * u - sagAt(a, i, b)) break;
-      kept.pop();
-    }
-    kept.push(i);
-  }
-  // Between two rests the wire hangs: deeper the longer the span, by the seed a little more or less, and never
-  // lower under its winding than its fall.
-  const y = new Float64Array(n);
-  for (let r = 0; r <= kept.length; r += 1) {
-    const from = r > 0 ? kept[r - 1]! : -1;
-    const to = r < kept.length ? kept[r]! : n;
-    if (to < n) y[to] = rest[to]!;
-    if (to - from < 2) continue;
-    const a = from >= 0 ? rest[from]! : Number.NaN;
-    const b = to < n ? rest[to]! : Number.NaN;
-    const first = Math.max(0, from);
-    const span = step[Math.min(n - 1, to)]! - step[first]!;
-    const dip = L.dip * span * (1 + L.dipPlay * (2 * hash01(seed, first, 733) - 1));
-    for (let k = from + 1; k < to; k += 1) {
-      const wound = line[k * WIRE_FLOATS + 1]!;
-      const u = (step[k]! - step[first]!) / (span || 1);
-      // An end of the wire past its last rest goes from that rest's height to its winding's.
-      const level = a === a && b === b ? a + (b - a) * u : a === a ? a + (wound - a) * u : b === b ? wound + (b - wound) * u : wound;
-      y[k] = Math.max(floor[k]!, level - 4 * dip * u * (1 - u));
-    }
-  }
-  // A wire has some stiffness: the corners are eased, twice. No point is eased into wood it found under it.
-  for (let pass = 0; pass < 2; pass += 1) {
-    let last = y[0]!;
-    for (let i = 1; i + 1 < n; i += 1) {
-      const eased = (last + 2 * y[i]! + y[i + 1]!) / 4;
-      last = y[i]!;
-      y[i] = eased;
-    }
-  }
-  for (let i = 0; i < n; i += 1) {
-    // Easing may not take a point under its fall where the hand strayed up beside it.
-    if (y[i]! < floor[i]!) y[i] = floor[i]!;
-    if (rest[i] === rest[i] && y[i]! < rest[i]!) y[i] = rest[i]!;
-    // Wood it did not find, because it stands above its fall or leans steeply: the wire goes over it.
-    const x = line[i * WIRE_FLOATS]!;
-    const z = line[i * WIRE_FLOATS + 2]!;
-    const under = wood.cells.get(cellOf(x, z));
-    for (let pass = 0; under && pass < 3; pass += 1) {
-      let up = 0;
-      for (const k of under) {
-        if (wood.high[k]! + 0.002 < y[i]! || wood.low[k]! - 0.002 > y[i]!) continue;
-        const q = k * FLOATS;
-        const ex = p[q + 3]! - p[q]!;
-        const ey = p[q + 4]! - p[q + 1]!;
-        const ez = p[q + 5]! - p[q + 2]!;
-        const span = ex * ex + ey * ey + ez * ez;
-        const t = span > 0 ? Math.max(0, Math.min(1, ((x - p[q]!) * ex + (y[i]! - p[q + 1]!) * ey + (z - p[q + 2]!) * ez) / span)) : 0;
-        const need = p[q + 6]! + (p[q + 7]! - p[q + 6]!) * t + 0.002;
-        const dx = x - (p[q]! + ex * t);
-        const dy = y[i]! - (p[q + 1]! + ey * t);
-        const dz = z - (p[q + 2]! + ez * t);
-        const flat = dx * dx + dz * dz;
-        if (flat + dy * dy >= need * need) continue;
-        // Straight up until it is clear of this piece.
-        up = Math.max(up, Math.sqrt(Math.max(0, need * need - flat)) - dy);
-      }
-      if (up <= 0) break;
-      y[i] = y[i]! + up + 1e-5;
-    }
-  }
-  const wire = new Float32Array(line.length);
-  const point: [number, number, number] = [0, 0, 0];
-  for (let i = 0; i < n; i += 1) {
-    const o = i * WIRE_FLOATS;
-    point[0] = line[o]!;
-    point[1] = y[i]!;
-    point[2] = line[o + 2]!;
-    // Wood that leans too steeply to climb over: the wire steps aside, by the shortest way out.
-    pushClear(wood, point, 0.002);
-    wire[o] = point[0];
-    wire[o + 1] = point[1];
-    wire[o + 2] = point[2];
-    y[i] = point[1];
-  }
-  // What the wire tells, read off the wire as it lies: a point rests when it lies on the wood it found.
-  let rests = 0;
-  let resting = 0;
-  let wasResting = false;
-  for (let i = 0; i < n; i += 1) {
-    const here = rest[i] === rest[i] && y[i]! <= rest[i]! + 0.001;
-    if (here) {
-      resting += 1;
-      if (!wasResting) rests += 1;
-    }
-    wasResting = here;
-  }
-  const along = new Float64Array(n);
-  let deepest = 0;
-  for (let i = 0; i < n; i += 1) {
-    const o = i * WIRE_FLOATS;
-    deepest = Math.max(deepest, line[o + 1]! - y[i]!);
-    if (i > 0) {
-      const dx = wire[o]! - wire[o - 3]!;
-      const dy = wire[o + 1]! - wire[o - 2]!;
-      const dz = wire[o + 2]! - wire[o - 1]!;
-      along[i] = along[i - 1]! + Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
-  }
-  return { wire, along, laid: { resting: resting / n, rests, deepest } };
-}
-
-/**
  * Moves a point out of every piece of wood near it until it has `air` to each skin, by the shortest way out of
  * each. True when it moved.
  */
 function pushClear(wood: Wood, at: [number, number, number], air: number): boolean {
-  const p = wood.pieces;
   let any = false;
   for (let pass = 0; pass < 6; pass += 1) {
     let moved = false;
-    for (const k of wood.cells.get(cellOf(at[0], at[2])) ?? []) {
-      if (wood.high[k]! + air < at[1] || wood.low[k]! - air > at[1]) continue;
-      const q = k * FLOATS;
-      const ex = p[q + 3]! - p[q]!;
-      const ey = p[q + 4]! - p[q + 1]!;
-      const ez = p[q + 5]! - p[q + 2]!;
-      const span = ex * ex + ey * ey + ez * ez;
-      const t = span > 0 ? Math.max(0, Math.min(1, ((at[0] - p[q]!) * ex + (at[1] - p[q + 1]!) * ey + (at[2] - p[q + 2]!) * ez) / span)) : 0;
-      const need = p[q + 6]! + (p[q + 7]! - p[q + 6]!) * t + air;
-      let dx = at[0] - (p[q]! + ex * t);
-      let dy = at[1] - (p[q + 1]! + ey * t);
-      let dz = at[2] - (p[q + 2]! + ez * t);
-      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (d >= need) continue;
-      // Straight away from the wood; a point on the wood's own line goes up.
-      if (d < 1e-6) { dx = 0; dy = 1; dz = 0; } else { dx /= d; dy /= d; dz /= d; }
-      const by = need - d + 1e-5;
-      at[0] += dx * by;
-      at[1] += dy * by;
-      at[2] += dz * by;
+    for (let n = 0; n < wood.long.length; n += 1) {
+      const by = inside(wood, wood.long[n]!, at[0], at[1], at[2], air, AWAY);
+      if (by <= 0) continue;
+      at[0] += AWAY[0] * (by + 1e-5);
+      at[1] += AWAY[1] * (by + 1e-5);
+      at[2] += AWAY[2] * (by + 1e-5);
       moved = true;
+    }
+    const c = squareOf(wood, Math.floor(at[0] / CELL), Math.floor(at[2] / CELL));
+    if (c >= 0) {
+      const end = wood.first[c + 1]!;
+      for (let e = levelFrom(wood, c, at[1], air + MOVES); e < end; e += 1) {
+        const k = wood.list[e]!;
+        if (wood.low[k]! - air - MOVES > at[1]) break;
+        if (wood.high[k]! + air < at[1] || wood.low[k]! - air > at[1]) continue;
+        const by = inside(wood, k, at[0], at[1], at[2], air, AWAY);
+        if (by <= 0) continue;
+        at[0] += AWAY[0] * (by + 1e-5);
+        at[1] += AWAY[1] * (by + 1e-5);
+        at[2] += AWAY[2] * (by + 1e-5);
+        moved = true;
+      }
     }
     if (!moved) break;
     any = true;
@@ -368,25 +288,62 @@ function pushClear(wood: Wood, at: [number, number, number], air: number): boole
 }
 
 /**
+ * Moves a point clear of the wood by `air` metres, by the shortest way out. `at` is x y z and is changed in place.
+ * A point wedged between two pieces, which the way out of one sends into the other, takes the nearest free place
+ * round it, tried in a fixed order.
+ */
+export function stepClear(tree: GrownTree, at: [number, number, number], air: number): void {
+  if (!pushClear(woodOf(tree), at, air)) return;
+  if (hasAir(tree, at[0], at[1], at[2], air / 2)) return;
+  for (const far of [0.004, 0.007, 0.011, 0.016, 0.024]) {
+    for (const [dx, dy, dz] of AROUND) {
+      if (!hasAir(tree, at[0] + dx * far, at[1] + dy * far, at[2] + dz * far, air)) continue;
+      at[0] += dx * far;
+      at[1] += dy * far;
+      at[2] += dz * far;
+      return;
+    }
+  }
+}
+
+/** True when some wood's skin is within `most` metres of a point. */
+export function woodWithin(tree: GrownTree, x: number, y: number, z: number, most: number): boolean {
+  const L = lookSettings.lights.lay;
+  const wood = woodOf(tree);
+  for (let n = 0; n < wood.long.length; n += 1) if (inside(wood, wood.long[n]!, x, y, z, most, AWAY) > 0) return true;
+  // A square holds every piece within a bulb's room and a twig's hold of it; farther wood is in the squares round it.
+  const rings = Math.max(0, Math.ceil((most - L.holds - L.bulb) / CELL));
+  const cx = Math.floor(x / CELL);
+  const cz = Math.floor(z / CELL);
+  for (let dx = -rings; dx <= rings; dx += 1) for (let dz = -rings; dz <= rings; dz += 1) {
+    const c = squareOf(wood, cx + dx, cz + dz);
+    if (c < 0) continue;
+    const end = wood.first[c + 1]!;
+    for (let e = levelFrom(wood, c, y, most); e < end; e += 1) {
+      const k = wood.list[e]!;
+      if (wood.low[k]! - most > y) break;
+      if (wood.high[k]! + most < y) continue;
+      if (inside(wood, k, x, y, z, most, AWAY) > 0) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * True when a point has at least `air` metres to the skin of every piece of wood. It reads only the wood sorted
  * near the point, so `air` may not be more than a bulb's own room plus what a twig holds.
  */
 export function hasAir(tree: GrownTree, x: number, y: number, z: number, air: number): boolean {
   const wood = woodOf(tree);
-  const p = wood.pieces;
-  for (const k of wood.cells.get(cellOf(x, z)) ?? []) {
-    if (wood.high[k]! + air < y || wood.low[k]! - air > y) continue;
-    const q = k * FLOATS;
-    const ex = p[q + 3]! - p[q]!;
-    const ey = p[q + 4]! - p[q + 1]!;
-    const ez = p[q + 5]! - p[q + 2]!;
-    const span = ex * ex + ey * ey + ez * ez;
-    const t = span > 0 ? Math.max(0, Math.min(1, ((x - p[q]!) * ex + (y - p[q + 1]!) * ey + (z - p[q + 2]!) * ez) / span)) : 0;
-    const need = p[q + 6]! + (p[q + 7]! - p[q + 6]!) * t + air;
-    const dx = x - (p[q]! + ex * t);
-    const dy = y - (p[q + 1]! + ey * t);
-    const dz = z - (p[q + 2]! + ez * t);
-    if (dx * dx + dy * dy + dz * dz < need * need) return false;
+  for (let n = 0; n < wood.long.length; n += 1) if (inside(wood, wood.long[n]!, x, y, z, air, AWAY) > 0) return false;
+  const c = squareOf(wood, Math.floor(x / CELL), Math.floor(z / CELL));
+  if (c < 0) return true;
+  const end = wood.first[c + 1]!;
+  for (let e = levelFrom(wood, c, y, air); e < end; e += 1) {
+    const k = wood.list[e]!;
+    if (wood.low[k]! - air > y) break;
+    if (wood.high[k]! + air < y) continue;
+    if (inside(wood, k, x, y, z, air, AWAY) > 0) return false;
   }
   return true;
 }

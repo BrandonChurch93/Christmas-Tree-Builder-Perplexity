@@ -7,7 +7,8 @@ import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { stream } from '../../core/random';
 import { reachAt, type GrownTree } from '../tree/grow';
-import { clearOfWood, hasAir, layWire, strayLine, type Laid } from './lay';
+import { clearOfWood, hasAir, strayLine, woodWithin, type Laid } from './lay';
+import { walkWire } from './walk';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['micro-strand', 'strand-wire', 'light-amount'] as const;
@@ -116,7 +117,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   }
   if (strandIsReal(tree)) {
     const strayed = strayLine(tree, line, wire, seed, spacing);
-    return realStrand(tree, n, seed, strayed, rng, angle[STEPS]! / (Math.PI * 2));
+    return realStrand(tree, n, seed, strayed, wire, rng, angle[STEPS]! / (Math.PI * 2));
   }
   const bulbs = new Float32Array(n * BULB_FLOATS);
   let step = 0;
@@ -139,9 +140,10 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
  * true length. A bulb sits a little off the wire, out or in and up or down by the seed as on the stand-in, then
  * clear of the wood and inside the tips.
  */
-function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array, rng: ReturnType<typeof stream>, turns: number): Strand {
+function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array, guide: Float64Array, rng: ReturnType<typeof stream>, turns: number): Strand {
   const L = lookSettings.lights.lay;
-  const { wire, along, laid } = layWire(tree, line, seed, L.stray.inset[0]);
+  const { wire, along, laid } = walkWire(tree, line, guide, seed, n, STEPS + 1);
+  const W = lookSettings.lights.walk;
   // The bulbs placed so far, by squares of the space, so that a bulb finds the ones near it.
   const placed = new Map<number, number[]>();
   const square = (x: number, y: number, z: number): number => ((Math.floor(x / L.apart) + 512) * 1024 + (Math.floor(y / L.apart) + 512)) * 1024 + (Math.floor(z / L.apart) + 512);
@@ -150,6 +152,44 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
   const bulbs = new Float32Array(n * BULB_FLOATS);
   let step = 0;
   const at: [number, number, number] = [0, 0, 0];
+  // Moves the bulb away from every placed bulb nearer than `apart`, once round. True when it moved.
+  const part = (): boolean => {
+    let moved = false;
+    const cx = Math.floor(at[0] / L.apart);
+    const cy = Math.floor(at[1] / L.apart);
+    const cz = Math.floor(at[2] / L.apart);
+    for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) for (let dz = -1; dz <= 1; dz += 1) {
+      for (const other of placed.get(((cx + dx + 512) * 1024 + (cy + dy + 512)) * 1024 + (cz + dz + 512)) ?? []) {
+        const q = other * BULB_FLOATS;
+        let ex = at[0] - bulbs[q]!;
+        let ey = at[1] - bulbs[q + 1]!;
+        let ez = at[2] - bulbs[q + 2]!;
+        const d = exact.hypot(ex, ey, ez);
+        if (d >= L.apart) continue;
+        // Away from the other bulb; two bulbs at one place part upward.
+        if (d < 1e-6) { ex = 0; ey = 1; ez = 0; } else { ex /= d; ey /= d; ez /= d; }
+        at[0] += ex * (L.apart - d + 1e-5);
+        at[1] += ey * (L.apart - d + 1e-5);
+        at[2] += ez * (L.apart - d + 1e-5);
+        moved = true;
+      }
+    }
+    return moved;
+  };
+  // True when the bulb has its room: clear of the wood, inside the tips, near wood, and apart from every placed bulb.
+  const fits = (): boolean => {
+    if (!hasAir(tree, at[0], at[1], at[2], L.bulb)) return false;
+    if (exact.hypot(at[0], at[2]) > Math.max(NEAREST_TRUNK, reachAt(tree, at[1]) - L.hang.inside) + 1e-6) return false;
+    if (!woodWithin(tree, at[0], at[1], at[2], W.reach)) return false;
+    const x = at[0];
+    const y = at[1];
+    const z = at[2];
+    const moved = part();
+    at[0] = x;
+    at[1] = y;
+    at[2] = z;
+    return !moved;
+  };
   for (let b = 0; b < n; b += 1) {
     const share = (b + 0.5) / n;
     const where = share * length;
@@ -165,33 +205,36 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
     // A bulb hangs off its wire by its socket: toward the tips more than toward the trunk, down more than up.
     const r = exact.hypot(home[0], home[2]) || 1;
     const out = rng.range(L.hang.out[0], L.hang.out[1]);
-    at[0] = home[0] + (home[0] / r) * out;
-    at[1] = home[1] + rng.range(L.hang.up[0], L.hang.up[1]);
-    at[2] = home[2] + (home[2] / r) * out;
-    settle(tree, at, home);
-    // Two passes of the wire can lie on one twig. A bulb keeps its distance from every bulb placed before it.
-    for (let pass = 0; pass < 8; pass += 1) {
-      let moved = false;
-      const cx = Math.floor(at[0] / L.apart);
-      const cy = Math.floor(at[1] / L.apart);
-      const cz = Math.floor(at[2] / L.apart);
-      for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) for (let dz = -1; dz <= 1; dz += 1) {
-        for (const other of placed.get(((cx + dx + 512) * 1024 + (cy + dy + 512)) * 1024 + (cz + dz + 512)) ?? []) {
-          const q = other * BULB_FLOATS;
-          let ex = at[0] - bulbs[q]!;
-          let ey = at[1] - bulbs[q + 1]!;
-          let ez = at[2] - bulbs[q + 2]!;
-          const d = exact.hypot(ex, ey, ez);
-          if (d >= L.apart) continue;
-          // Away from the other bulb; two bulbs at one place part upward.
-          if (d < 1e-6) { ex = 0; ey = 1; ez = 0; } else { ex /= d; ey /= d; ez /= d; }
-          at[0] += ex * (L.apart - d + 1e-5);
-          at[1] += ey * (L.apart - d + 1e-5);
-          at[2] += ez * (L.apart - d + 1e-5);
-          moved = true;
-        }
+    const up = rng.range(L.hang.up[0], L.hang.up[1]);
+    // A bulb that would hang too far from any wood is held at its wire instead.
+    let good = false;
+    for (const hung of [1, 0]) {
+      at[0] = home[0] + (home[0] / r) * out * hung;
+      at[1] = home[1] + up * hung;
+      at[2] = home[2] + (home[2] / r) * out * hung;
+      settle(tree, at, home);
+      // Two passes of the wire can lie on one twig. A bulb keeps its distance from every bulb placed before it.
+      for (let pass = 0; pass < 8; pass += 1) {
+        if (!part()) break;
+        settle(tree, at, home);
       }
-      if (!moved) break;
+      good = fits();
+      if (good) break;
+    }
+    // Still without its room: the nearest free place round its point of the wire, tried in a fixed order.
+    for (let k = 0; !good && k < ROUND.length * FARTHER.length; k += 1) {
+      const far = FARTHER[Math.floor(k / ROUND.length)]!;
+      const way = ROUND[k % ROUND.length]!;
+      at[0] = home[0] + way[0] * far;
+      at[1] = home[1] + way[1] * far;
+      at[2] = home[2] + way[2] * far;
+      good = fits();
+    }
+    if (!good) {
+      // No free place within reach: the bulb stays at its wire, clear of the wood.
+      at[0] = home[0];
+      at[1] = home[1];
+      at[2] = home[2];
       settle(tree, at, home);
     }
     const key = square(at[0], at[1], at[2]);
@@ -202,6 +245,15 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
   }
   return { bulbs, count: n, wire, wirePoints: points, spacing: length / n, length, turns, standIn: false, laid };
 }
+
+/** Fourteen directions round a point: down first, then the sides, the corners and up. */
+const ROUND: readonly (readonly [number, number, number])[] = [
+  [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1],
+  [0.577, -0.577, 0.577], [-0.577, -0.577, 0.577], [0.577, -0.577, -0.577], [-0.577, -0.577, -0.577],
+  [0.577, 0.577, 0.577], [-0.577, 0.577, 0.577], [0.577, 0.577, -0.577], [-0.577, 0.577, -0.577], [0, 1, 0],
+];
+/** How far from its point of the wire a bulb looks for a free place, nearest first, in metres. */
+const FARTHER: readonly number[] = [0.012, 0.018, 0.025, 0.033, 0.042];
 
 /**
  * Brings a bulb to a place that is both clear of the wood and inside the tips. Each of the two can undo the other,

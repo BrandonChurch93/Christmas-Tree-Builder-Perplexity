@@ -332,7 +332,8 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const base = (night === 1 ? placed : { ...placed, skyUp: less(placed.skyUp), skyDown: less(placed.skyDown), lights: placed.lights.map((l) => ({ ...l, colour: less(l.colour) })) }) as unknown as typeof study;
     const gain = lookSettings.studyTreeGain;
     const more = (c: readonly [number, number, number]): [number, number, number] => [c[0] * gain, c[1] * gain, c[2] * gain];
-    const tree = buildTree(grown, { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base);
+    const lit = { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base;
+    const tree = buildTree(grown, lit);
     scene.add(tree.group);
     disposables.push(tree);
     triangles = tree.triangles;
@@ -391,7 +392,7 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     if (lightsAt > 0) {
       const amount = Number(words[lightsAt + 1]) > 0 ? Number(words[lightsAt + 1]) : 0;
       const strand = windStrand(grown, amount, seed);
-      const bulbs = buildBulbs(grown, strand, 'micro', setColours('warm', ''), { wire: !words.includes('nowire'), fine: words.includes('fine') });
+      const bulbs = buildBulbs(grown, strand, 'micro', setColours('warm', ''), { wire: !words.includes('nowire'), fine: words.includes('fine'), light: lit });
       scene.add(bulbs.mesh);
       disposables.push(bulbs);
       triangles += bulbs.triangles;

@@ -711,12 +711,22 @@ export function shadeTextures(shade?: CrownShade): ShadeTextures {
 /** The light a needle is drawn in: a sky above and below, and four lights with their places. */
 export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSettings.roomLight];
 
+/** The crown's shade of each tree whose real needles were built last, for what else lies in that crown. */
+const SHADES = new WeakMap<GrownTree, ShadeTextures>();
+
+/** The shade of a tree's crown as its real needles drew it, or nothing when they were never built: the strand's wire reads it. */
+export function shadeOf(tree: GrownTree): ShadeTextures | undefined {
+  return SHADES.get(tree);
+}
+
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const twigs = drawnTwigs(tree, forked);
   const T = lookSettings.fraser.limbForks.thinTop;
   const thin: readonly [number, number, number, number, number] = forked ? [T.from * tree.height, T.to * tree.height, T.share, T.leader, T.leaderKeeps] : [1e9, 2e9, 1, 1, 1];
-  return buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin);
+  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin);
+  SHADES.set(tree, built.shade);
+  return built;
 }
 
 /**

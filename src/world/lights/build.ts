@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
+import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import type { GrownTree } from '../tree/grow';
 import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
@@ -29,6 +30,50 @@ export interface BulbsAsk {
   fine?: boolean;
   /** False draws no wire. */
   wire?: boolean;
+  /** The light the tree stands in, as buildTree was given it: wire and sockets stand in it too. Left out: the living room's. */
+  light?: NeedleLight;
+}
+
+// The light of the room on a thing in the crown, as the bark of the limbs has it (src/world/tree/limbs.ts): the sky
+// and the four lamps, each less where the crown's own shade hides it. A round thing: no side of it is told apart.
+const ROOM_LIGHT = /* glsl */ `
+precision highp sampler3D;
+uniform sampler3D tLit;
+uniform sampler3D tSky;
+uniform vec3 uShadeMin;
+uniform vec3 uShadeSize;
+uniform vec2 uInnerLit;
+uniform vec3 uSkyUp;
+uniform vec3 uSkyDown;
+uniform vec3 uLightAt[4];
+uniform vec3 uLightColour[4];
+uniform float uRound;
+vec3 roomLight(vec3 own, vec3 world) {
+  vec3 box = (own - uShadeMin) / uShadeSize;
+  vec4 lit = texture(tLit, box);
+  vec3 light = mix(uSkyDown, uSkyUp, 0.5) * mix(uInnerLit.x, 1.0, texture(tSky, box).r);
+  for (int i = 0; i < 4; i += 1) {
+    vec3 toLight = uLightAt[i] - world;
+    light += uLightColour[i] / max(dot(toLight, toLight), 0.09) * mix(uInnerLit.y, 1.0, lit[i]) * uRound;
+  }
+  return light;
+}`;
+
+/** The uniforms of ROOM_LIGHT for a tree in a light. `shade` is the crown's own, or one that shades nothing. */
+function roomLightUniforms(light: NeedleLight, shade: ShadeTextures): Record<string, THREE.IUniform> {
+  const B = lookSettings.fraser.bark;
+  return {
+    tLit: { value: shade.lit },
+    tSky: { value: shade.sky },
+    uShadeMin: { value: shade.min },
+    uShadeSize: { value: shade.size },
+    uInnerLit: { value: new THREE.Vector2(B.innerShade, B.innerLit) },
+    uSkyUp: { value: new THREE.Vector3(...light.skyUp) },
+    uSkyDown: { value: new THREE.Vector3(...light.skyDown) },
+    uLightAt: { value: light.lights.map((l) => new THREE.Vector3(l.at[0], l.at[1], l.at[2])) },
+    uLightColour: { value: light.lights.map((l) => new THREE.Vector3(l.colour[0], l.colour[1], l.colour[2])) },
+    uRound: { value: lookSettings.lights.wire.round },
+  };
 }
 
 /** Pixels a metre takes at one metre from the lens, told to every shader of the strand before it draws. */
@@ -155,13 +200,16 @@ void main() {
   gl_FragColor = vec4(vColour * (uBody + uCore * pow(facing, uCoreTight)), 1.0);
 }`;
 
-const SOCKET_VERTEX = /* glsl */ `
+const SOCKET_VERTEX = /* glsl */ `${ROOM_LIGHT}
 varying vec3 vNormal;
 varying vec3 vView;
+varying vec3 vLight;
 void main() {
-  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  vec4 own = instanceMatrix * vec4(position, 1.0);
+  vec4 mv = modelViewMatrix * own;
   vNormal = normalMatrix * mat3(instanceMatrix) * normal;
   vView = -mv.xyz;
+  vLight = roomLight(own.xyz, (modelMatrix * own).xyz);
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -170,12 +218,13 @@ uniform vec3 uColour;
 uniform float uLevel;
 varying vec3 vNormal;
 varying vec3 vView;
+varying vec3 vLight;
 void main() {
   float facing = abs(dot(normalize(vNormal), normalize(vView)));
-  gl_FragColor = vec4(uColour * uLevel * (0.45 + 0.55 * facing), 1.0);
+  gl_FragColor = vec4(uColour * vLight * uLevel * (0.45 + 0.55 * facing), 1.0);
 }`;
 
-const WIRE_VERTEX = /* glsl */ `
+const WIRE_VERTEX = /* glsl */ `${ROOM_LIGHT}
 attribute vec3 along;
 attribute vec3 mark;
 uniform float uPx;
@@ -187,7 +236,9 @@ varying float vAt;
 varying float vShare;
 varying float vPixels;
 varying float vFade;
+varying vec3 vLight;
 void main() {
+  vLight = roomLight(position, (modelMatrix * vec4(position, 1.0)).xyz);
   // One ribbon that turns its flat side to the lens: each point steps half the wire's width to its side.
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vec3 run = normalize((modelViewMatrix * vec4(along, 0.0)).xyz);
@@ -217,6 +268,7 @@ varying float vAt;
 varying float vShare;
 varying float vPixels;
 varying float vFade;
+varying vec3 vLight;
 void main() {
   if (vShare < uFrom || vShare >= uTo) discard;
   // Two round strands twisted round each other: each swings from one side of the ribbon to the other.
@@ -226,7 +278,7 @@ void main() {
   float twisted = 0.3 + 0.7 * bump;
   // From far the twist is smaller than a pixel and the wire is one even line.
   float shade = mix(0.75, twisted, smoothstep(2.0, 5.0, vPixels));
-  gl_FragColor = vec4(uColour * uLevel * shade, vFade);
+  gl_FragColor = vec4(uColour * vLight * uLevel * shade, vFade);
 }`;
 
 interface WirePart {
@@ -236,8 +288,8 @@ interface WirePart {
   dispose(): void;
 }
 
-/** The laid wire as one ribbon, in pieces of about `piece` metres. */
-function buildWire(strand: Strand, px: { value: number }): WirePart {
+/** The laid wire as one ribbon, in pieces of about `piece` metres and in no more than `pieces` of them. */
+function buildWire(strand: Strand, px: { value: number }, room: Record<string, THREE.IUniform>): WirePart {
   const W = lookSettings.lights.wire;
   // The wire's length up to each of its points, and the points kept: one every `piece` metres, and the last.
   const n = strand.wirePoints;
@@ -250,8 +302,9 @@ function buildWire(strand: Strand, px: { value: number }): WirePart {
     length[i] = length[i - 1]! + Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
   const whole = length[n - 1]! || 1;
+  const piece = Math.max(W.piece, whole / W.pieces);
   const kept: number[] = [0];
-  for (let i = 1; i < n - 1; i += 1) if (length[i]! - length[kept[kept.length - 1]!]! >= W.piece) kept.push(i);
+  for (let i = 1; i < n - 1; i += 1) if (length[i]! - length[kept[kept.length - 1]!]! >= piece) kept.push(i);
   if (n > 1) kept.push(n - 1);
   const points = kept.length;
   const position = new Float32Array(points * 2 * 3);
@@ -284,6 +337,7 @@ function buildWire(strand: Strand, px: { value: number }): WirePart {
   geometry.setIndex(index);
   const material = new THREE.ShaderMaterial({
     uniforms: {
+      ...room,
       uPx: px,
       uWidth: { value: WIRE_WIDTH },
       uGone: { value: W.gone },
@@ -343,7 +397,10 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   }
   const M = lookSettings.lights.micro;
   const px = { value: 1 };
-  const wire = ask.wire === false ? null : buildWire(strand, px);
+  // The crown's shade is the needles' own when they were built for this tree; a strand built before them is shaded by nothing.
+  const own = shadeOf(tree) ? null : shadeTextures();
+  const room = roomLightUniforms(ask.light ?? lookSettings.roomLight.living, shadeOf(tree) ?? own!);
+  const wire = ask.wire === false ? null : buildWire(strand, px, room);
 
   // Every other bulb is still its stand-in's ball, on the laid wire.
   if (bulb !== 'micro') {
@@ -358,7 +415,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       range: { get: () => range, enumerable: true },
       triangles: { value: plain.triangles + (wire ? wire.triangles : 0), enumerable: true },
       setShown: { value: (from: number, to: number) => { range = [from, to]; setShown(from, to); wire?.setShown(from, to); }, enumerable: true },
-      dispose: { value: () => { wire?.dispose(); dispose(); }, enumerable: true },
+      dispose: { value: () => { wire?.dispose(); own?.lit.dispose(); own?.sky.dispose(); dispose(); }, enumerable: true },
     }) as Bulbs;
   }
 
@@ -386,7 +443,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
 
   const socket = socketGeometry(fine);
   const socketMaterial = new THREE.ShaderMaterial({
-    uniforms: { uColour: { value: new THREE.Vector3(...M.socket.colour) }, uLevel: { value: lookSettings.lights.wire.level } },
+    uniforms: { ...room, uColour: { value: new THREE.Vector3(...M.socket.colour) }, uLevel: { value: lookSettings.lights.wire.level } },
     vertexShader: SOCKET_VERTEX,
     fragmentShader: SOCKET_FRAGMENT,
     side: THREE.DoubleSide,
@@ -499,6 +556,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     },
     dispose() {
       wire?.dispose();
+      own?.lit.dispose();
+      own?.sky.dispose();
       glass.dispose();
       glassMaterial.dispose();
       socket.dispose();
