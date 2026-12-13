@@ -71,6 +71,10 @@ export const VIEWS = [
   // left wall left out by this tool whatever the rule says.
   { id: 'loop', key: 'S1e', ...same('hero'), size: [1600, 900], camera: cam([0, 1.326, 7.79], [0, 1.326, 0], 22.9), note: 'the loop\'s still lens, the walls as the scene\'s rule leaves them' },
   { id: 'loop-open', key: 'S1e', ...same('hero'), size: [1600, 900], camera: cam([0, 1.326, 7.79], [0, 1.326, 0], 22.9), hide: 'left wall', note: 'the loop\'s still lens, the left wall left out by this tool' },
+  // No approved picture and no other lens here shows the left wall. This one stands 0.6 m right of the trunk and 3.2 m
+  // before it and looks at the wall's middle, so the wall, its ceiling line and its corner at the shelves are in frame.
+  { id: 'leftwall', key: 'S1e', ...same('hero'), size: [1600, 893], camera: withRoom(cam([0.6, 1.35, 3.2], [-4.5, 1.35, 0.4], 50)), note: 'the left wall, the one wall of bare plaster, and its corner with the back wall, from beside the tree' },
+  { id: 'leftwall-bare', key: 'S1-bare', ...same('bare'), size: [1600, 893], camera: withRoom(cam([0.6, 1.35, 3.2], [-4.5, 1.35, 0.4], 50)), note: 'the left wall, the tree bare and dark' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
   { id: 'hearth-out', key: 'S1-out', size: [748, 1200], design: BARE, show: { lightsOut: true }, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, lights out' },
