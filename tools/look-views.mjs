@@ -37,6 +37,8 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
 /** The tree study's own exposure, read from the look settings so a label names the number in use. */
 // What a quality level asks of a tree, in thousandths: its triangles over the best level's (src/scenes/levels.ts, levelAsk).
 const LEVELS = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).levels;
+// The widths, in pixels of a picture 1080 high, at which the views pick-* show a bulb's glass.
+const PICK_WIDTHS = [6, 8, 9, 10, 11, 12, 13, 14, 16, 20, 28];
 const LEVEL_DETAIL = Object.fromEntries(['high', 'medium', 'low'].map((l) => [l, Math.round(Math.min(1, LEVELS[l].maxTriangles / LEVELS.high.maxTriangles) * 1000)]));
 // The most triangles the hero wide may draw: the number is the look's own setting, and this line fails over it.
 const HERO_LIMIT = Number(/heroTriangles:\s*([0-9]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? NaN);
@@ -526,6 +528,20 @@ export const VIEWS = [
   { id: 'bulb-near-plain', key: 'M2', size: [1600, 893], study: 'tree.lights.400.night.bulb', asked: true, note: `the same bulb in the shapes made for the whole tree; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'bulb-near-day', key: 'M2', size: [1600, 893], study: 'tree.lights.400.fine.bulb', asked: true, note: `the same bulb under the study's own lamps, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'bulb-alone', key: 'M2', size: [1600, 893], study: 'tree.lights.400.alone.fine.bulb', asked: true, note: 'the same bulb with the strand by itself on black: glass, socket, leads and wire, no tree' },
+  // The fine bulb's pick (the look word finebulb, lights.micro.pick): one bulb of 400 with its glass so many pixels
+  // wide in a picture 1080 high, in the shapes for the whole tree, and with the word `fine` in every bulb's fine
+  // shapes. Under --look ...,finebulb the plain ones show what the pick does at that width. Drawn only when asked.
+  ...PICK_WIDTHS.flatMap((px) => ['', '.fine'].map((fine) => (
+    { id: `pick-${String(px).replace('.', '_')}${fine ? '-fine' : ''}`, key: 'M2', size: [1920, 1080], study: `tree.lights.400.night${fine}.bulb.share${Math.round((px / 1080) * 10000)}`, asked: true, note: `one micro bulb of 400 on the 6 ft fir, its glass ${px} px wide in a picture 1080 high (${Math.round((px / 1080) * 10000)} ten thousandths of the height), ${fine ? 'every bulb in the fine shapes' : 'the shapes for the whole tree, or the pick with the word finebulb'}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  ))),
+  // The page's nearest view of a tree with 400 micro bulbs at each quality level: what the pick costs a visitor.
+  ...[6, 7.5].flatMap((heightFt) => ['high', 'medium', 'low'].map((level) => (
+    { id: `nearest-${String(heightFt).replace('.', '')}-${level}`, key: 'S1-lights', size: [1920, 1080], asked: true, level, design: { species: 'fraser', heightFt, bulb: 'micro', lights: 400, ornaments: [], garland: null, gifts: 0 }, show: { closer: 1 }, note: `the page's nearest view of the ${heightFt} ft fir with 400 bulbs, the ${level} level, the room's own lamps (the study's gain is not in it)` }
+  ))),
+  // Frames of the film in which a micro bulb stands near the lens: S04 (its first set-up), S10 and S19.
+  ...[367, 900, 950, 1682, 1700].map((frame) => (
+    { id: `film-${frame}`, key: 'M2', size: [1920, 1080], frame, asked: true, note: `film frame ${frame}, the shot's own camera, the film room's lamps (the study's gain is not in it)` }
+  )),
   { id: 'bulb-close', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine.bulb.close', asked: true, note: `the same bulb as near as L1 shows its bulb, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same lens and lamps on a picture so small that every shoot is a far shoot: near against far on one part of the crown.
@@ -758,11 +774,16 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
             if (v.design) api.setDesign({ ...api.info().design, ...v.design });
             api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
           }
+          // A view may ask for a quality level; the page goes back to its own after the still.
+          const levelBefore = api.info().level;
+          if (v.level) api.setLevel(v.level);
           const drawn = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+          const levelDrawn = api.info().level;
+          if (v.level) api.setLevel(levelBefore);
           const shown = api.info().design;
           // A view of the hang points says what the page hung and where, to hold against what was asked.
           const hung = v.hang ? { hung: shown.ornaments.map((o) => o.at), hangs: api.info().counts?.hangs ?? null } : {};
-          return { ...drawn, ...hung, level: api.info().level, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
+          return { ...drawn, ...hung, level: levelDrawn, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
         }, { v, size, tier });
         if (v.hang) {
           const asked = v.design.ornaments.map((o) => o.at);
