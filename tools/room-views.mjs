@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame] [--level medium]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -132,7 +132,12 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
     process.exit(1);
   }
   const record = [];
-  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
+  // --level medium draws the views asked for at that level of the app (high, medium, low): the live page with the
+  // level named in its address, and each view as the visitor's photo, which is drawn at the level. A maker's still
+  // is drawn at high whatever the level (row 92), so it cannot show a level. Only views with no lens of their own.
+  const level = arg('level', null);
+  if (level && !['high', 'medium', 'low'].includes(level)) throw new Error(`room:views: no level named ${level}`);
+  const cap = await openCapture(level ? { mode: 'live', query: `level=${level}&scene=blockout&look=${look}` } : { query: `format=preview&scene=blockout&look=${look}` });
   try {
     for (const view of VIEWS) {
       if (only && !only.includes(view.id)) continue;
@@ -193,9 +198,10 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         if (!hidden) throw new Error('room:views: --noflame found no flame sheet to leave out');
       }
       const started = Date.now();
-      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, windowed, at }) => {
+      if (level && v.camera) throw new Error(`room:views: --level draws the app's own view; ${v.id} has a lens of its own`);
+      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, windowed, at, level }) => {
         const api = window.__CTB;
-        api.setFormat(size);
+        if (!level) api.setFormat(size);
         // With a size asked for (--size, the formats) the scene is told its window too, and that the photo frame is
         // all of it, so that a view with no camera of its own is framed as the app's photo of that size is (as an
         // app window under --frame window). The study views at their own sizes keep the framing of the look unit's
@@ -208,14 +214,27 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         api.setTheme('classic');
         if (v.design || strand || lamps !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}) });
         api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
+        if (level) {
+          // The room's swap to the level's files is waited for, then the photo is taken as the visitor takes it.
+          await api.ready;
+          await new Promise((done) => setTimeout(done, 1500));
+          const shot = await api.photo(size, tier, at);
+          const { png, ...rest } = shot;
+          window.__CTB_ROOM_SHOT = png;
+          return { ...rest, treeShare: null, level: api.info().level };
+        }
         const out = await api.still({ tier, time: at, ...(v.camera ? { camera: v.camera } : {}) });
         // How much of the picture's height the whole tree's box takes (the topper's tip to the base and the gifts),
         // where the scene can say (it can with a window).
         const box = windowed ? api.treeBox() : null;
         return { ...out, treeShare: box ? (box.bottom - box.top) / size.height : null };
-      }, { v, size, tier, strand, lamps, windowed: sized ? frame : '', at: Number(arg('time', '0')) });
+      }, { v, size, tier, strand, lamps, windowed: sized ? frame : '', at: Number(arg('time', '0')), level });
       const file = join(dir, `${v.id}.png`);
-      await savePng(cap.page, file);
+      if (level) {
+        if (result.level !== level) throw new Error(`room:views: the page stands at ${result.level}, not at ${level}`);
+        const data = await cap.page.evaluate(() => window.__CTB_ROOM_SHOT);
+        writeFileSync(file, Buffer.from(data.slice(data.indexOf(',') + 1), 'base64'));
+      } else await savePng(cap.page, file);
       const seconds = (Date.now() - started) / 1000;
       // Framed as: the study view's own lens, the visitor's photo of the size asked for, or the app's window of it.
       const framed = !sized || v.camera ? 'own lens' : frame === 'photo' ? 'photo' : 'app window, the sheet\'s place empty';
