@@ -95,6 +95,12 @@ export const lookSettings = {
        */
       spread: { shell: 0.05, fade: 0.06, deep: 0.3 },
       /**
+       * Where the tips of the tree are for the wire and the bulbs. Not `real`: the smooth outline, as before.
+       * `real`: where the wood of that side and height ends (the trunk's round cut in `sectors` ways, the height
+       * in bands of `band` metres), `past` metres beyond the stem for its needles, and never short of the outline.
+       */
+      tips: { real: false, sectors: 72, band: 0.04, past: 0.008 },
+      /**
        * What of the wire is seen from outside the tree. A place has level lines of sight: one straight away from
        * the trunk and one to each side of it by each angle of `sides` (radians). A line is clear when no wood
        * stands within `near` metres of it, read from `from` metres on in steps of `step` (a twig's stem carries
@@ -114,7 +120,7 @@ export const lookSettings = {
        * so it makes more turns.
        */
       rise: 0,
-      /** The winding gets no closer above the height where the tree is this share of its widest. */
+      /** The winding stops getting closer, little by little, where the tree is about this share of its widest. */
       riseTo: 0,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
       apart: 0.016,

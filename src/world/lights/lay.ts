@@ -349,6 +349,62 @@ export function hasAir(tree: GrownTree, x: number, y: number, z: number, air: nu
   return true;
 }
 
+/** How far the real tips reach from the trunk, by the way round the trunk and by height: `sectors` ways, bands of `band` metres. */
+interface Tips {
+  rows: number;
+  far: Float32Array;
+}
+const tipsKept = new WeakMap<GrownTree, Tips>();
+
+function tipsOf(tree: GrownTree): Tips {
+  const kept = tipsKept.get(tree);
+  if (kept) return kept;
+  const T = lookSettings.lights.lay.tips;
+  const wood = woodOf(tree);
+  const rows = Math.max(1, Math.ceil(tree.height / T.band) + 1);
+  const far = new Float32Array(rows * T.sectors);
+  const p = wood.pieces;
+  for (let k = 0; k < wood.count; k += 1) {
+    const q = k * FLOATS;
+    const ex = p[q + 3]! - p[q]!;
+    const ey = p[q + 4]! - p[q + 1]!;
+    const ez = p[q + 5]! - p[q + 2]!;
+    const parts = Math.max(1, Math.ceil(Math.sqrt(ex * ex + ey * ey + ez * ez) / (T.band / 2)));
+    for (let j = 0; j <= parts; j += 1) {
+      const f = j / parts;
+      const x = p[q]! + ex * f;
+      const y = p[q + 1]! + ey * f;
+      const z = p[q + 2]! + ez * f;
+      const c = tipsCell(T, rows, x, y, z);
+      const r = Math.sqrt(x * x + z * z) + T.past;
+      if (r > far[c]!) far[c] = r;
+    }
+  }
+  const tips: Tips = { rows, far };
+  tipsKept.set(tree, tips);
+  return tips;
+}
+
+function tipsCell(T: { sectors: number; band: number }, rows: number, x: number, y: number, z: number): number {
+  const row = Math.min(rows - 1, Math.max(0, Math.floor(y / T.band)));
+  const turn = (exact.atan2(z, x) + Math.PI) / (Math.PI * 2);
+  return row * T.sectors + (Math.min(T.sectors - 1, Math.max(0, Math.floor(turn * T.sectors))));
+}
+
+/**
+ * How far the tips reach from the trunk at a place, in metres. The outline of the tree (reachAt) is a smooth
+ * line and the shoots of a real fir end before it here and well past it there, so with `tips.real` the tips are
+ * where the wood of that side and height really ends, a needle's stand past the stem, and never short of the
+ * outline. Without it they are the outline, as before.
+ */
+export function tipsAt(tree: GrownTree, x: number, y: number, z: number): number {
+  const reach = reachAt(tree, y);
+  const T = lookSettings.lights.lay.tips;
+  if (!T.real) return reach;
+  const tips = tipsOf(tree);
+  return Math.max(reach, tips.far[tipsCell(T, tips.rows, x, y, z)]!);
+}
+
 /**
  * How well a point is seen from outside the tree, from 0 to 1: the share of the level lines of sight from it that
  * no wood stands within `seen.near` of, from `seen.from` metres on. The lines go straight away from the trunk and
