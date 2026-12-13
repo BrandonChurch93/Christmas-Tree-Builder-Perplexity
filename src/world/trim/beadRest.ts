@@ -8,9 +8,10 @@
 import * as exact from '../../core/exact';
 import { drawnTwigs } from '../tree/fraser';
 import { reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
+import { dipLine, type DipLine } from './beadDip';
 import { beadKinds, beadRuns, type BeadRun } from './beadShape';
 import { GARLAND_FLOATS, type GarlandRun } from './standin';
-import { trimSettings } from './trimSettings';
+import { trimSettings, trimTrialOn } from './trimSettings';
 
 /** Where each bead of a laid garland stands. */
 export interface BeadRest {
@@ -292,15 +293,21 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
   let rests = 0;
   let held = 0;
   let sag = 0;
+  // The most times the beads are set at even steps after some stood off a shoot; the trial laying has its own.
+  let evens: number = R.even;
   if (crown && R.swag > 0) {
     // The rests of each length, once. The two ends of an open length hold the thread; then the beads a shoot
     // holds out, the farthest out first, none within a swag of one already taken.
     const restsOf: number[][] = [];
+    // The trial laying (the word dip, ./beadDip.ts): the lengths it hangs, each with its thread. Off, none.
+    const dipOn = trimTrialOn('dip');
+    const dips: (DipLine | null)[] = [];
     for (const r of runs) {
       const c = r.count;
       const all: number[] = [];
       restsOf.push(all);
-      if (c < 3) continue;
+      dips.push(dipOn && !r.closed ? dipLine(laid, r.from, c, crown) : null);
+      if (c < 3 || dips[dips.length - 1]) continue;
       const taken: number[] = r.closed ? [] : [0, c - 1];
       const apart = (a: number, b: number): number => (r.closed ? Math.min(Math.abs(a - b), c - Math.abs(a - b)) : Math.abs(a - b));
       const asked: number[] = [];
@@ -337,6 +344,12 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
       runs.forEach((r, at) => {
         const c = r.count;
         const all = restsOf[at]!;
+        const dip = dips[at];
+        if (dip) {
+          hung.set(dip.places, r.from * 3);
+          sag = Math.max(sag, dip.sag);
+          return;
+        }
         if (c < 3 || all.length === 0) return;
         // Each bead of the length by its turn about the trunk, counted on round the tree, and its way off the
         // crown's tips as laid.
@@ -551,6 +564,8 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
     // On the hung line a bead may lie on another shoot: it stands off there as before.
     line = seat(hang());
     rests = restsOf.reduce((sum, all) => sum + all.length, 0);
+    for (const dip of dips) if (dip) rests += dip.rests;
+    if (dips.some((dip) => dip !== null)) evens = R.dip.even;
     need.fill(0);
     for (let i = 0; i < n; i += 1) if (kinds[i] === 1 && !line.clearAt(i, 0)) need[i] = line.least(i, R.stride);
   } else if (were === 0) return none;
@@ -594,7 +609,7 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
       }
       return to;
     };
-    for (let pass = 0; pass < R.even; pass += 1) {
+    for (let pass = 0; pass < evens; pass += 1) {
       line = seat(spaced(places));
       need.fill(0);
       let asks = false;
@@ -650,7 +665,8 @@ export function restedBeads(tree: object, run: Pick<GarlandRun, 'pieces' | 'coun
     mark = `${run.count}|${h}`;
     marks.set(run.pieces, mark);
   }
-  const key = `${step}|${mark}`;
+  // The trial laying's places are kept apart from the places with the word off.
+  const key = trimTrialOn('dip') ? `${step}|${mark}|dip` : `${step}|${mark}`;
   let byRun = kept.get(tree);
   if (!byRun) kept.set(tree, (byRun = new Map()));
   let made = byRun.get(key);
