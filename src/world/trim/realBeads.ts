@@ -4,7 +4,10 @@
 import * as THREE from 'three';
 import type { LevelName } from '../../core/config';
 import { beadGlass } from './beadGlass';
-import { beadLinks, drawnRange, type DrawnFrom, linkShape } from './beadShape';
+import { drawnTwigs } from '../tree/fraser';
+import type { GrownTree } from '../tree/grow';
+import { beadRest } from './beadRest';
+import { beadKinds, beadLinks, beadRuns, drawnRange, type DrawnFrom, linkShape } from './beadShape';
 import { nearestShape, pickShape, trimLight } from './light';
 import { garlandPiece, layNamedGarland, type StandInPart } from './standin';
 import { trimSettings } from './trimSettings';
@@ -17,6 +20,11 @@ export interface RealBeads extends StandInPart {
   small: number;
   /** The links drawn: an instance each. */
   links: number;
+  /**
+   * How the beads rest off the laid pieces (./beadRest.ts): the most a bead stands off, in metres, how many stand
+   * off, the big beads a shoot's middle line ran inside on the laid pieces and those it still runs inside.
+   */
+  rest: { most: number; moved: number; were: number; inside: number };
   /** The triangles of the whole garland at each of the three shapes, and which is drawn now. */
   shapes: readonly [number, number, number];
   readonly drawn: 0 | 1 | 2;
@@ -48,7 +56,12 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
 
   const piece = garlandPiece(garland);
   const run = layNamedGarland(tree, garland, drape, rows);
-  const links = beadLinks(run, piece.size[0] + piece.gap, drape);
+  const step = piece.size[0] + piece.gap;
+  // The beads rest off the tree's shoots where a laid piece lies on one; an outline alone has no shoots.
+  const grown = tree as Partial<GrownTree>;
+  const runs = beadRuns(run, step);
+  const rest = beadRest(run, runs, beadKinds(runs, run.count), grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null);
+  const links = beadLinks(run, step, drape, rest.moved > 0 ? rest.places : null);
 
   // The three shapes in one geometry: the same corners' lists end to end, a range of the index each.
   const made = LEVELS.map((level) => linkShape(level));
@@ -119,6 +132,7 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
     big: links.big,
     small: links.small,
     links: links.count,
+    rest: { most: rest.most, moved: rest.moved, were: rest.were, inside: rest.inside },
     shapes,
     get triangles() {
       return shapes[drawn]!;

@@ -377,6 +377,12 @@ export const trimSettings = {
    * (some sixteen facets round); the two lighter ones are for a bead of a few pixels. thread: its half width, and its sides at each shape (none
    * at the lightest). shapeFrom as the gifts': the least width in pixels of a big bead for the first shape and for
    * the second.
+   * rest: where a bead stands off its laid piece so that no shoot's middle line runs inside a big bead
+   * (./beadRest.ts). `clear` the least way from a big bead's skin to a shoot's middle line; `stride` the step the
+   * way off is sought by and `most` the farthest a bead may stand off; `ease` what a bead gives up of its
+   * neighbour's way off a metre farther along the garland, and `round` the length along it over which the line
+   * turns from level to that; `fair` the times the beads between two that moved are
+   * drawn out toward the line of their neighbours; `passes` the most times the beads are eased and read again.
    */
   beads: {
     seed: 20261213,
@@ -386,6 +392,7 @@ export const trimSettings = {
     cut: { big: [[16, 7], [8, 3], [6, 2]], small: [[8, 3], [5, 1], [4, 1]] } as Readonly<Record<'big' | 'small', readonly (readonly [number, number])[]>>,
     thread: { half: 0.0006, sides: [3, 3, 0] as readonly [number, number, number] },
     shapeFrom: [10, 4.5] as readonly [number, number],
+    rest: { clear: 0.001, stride: 0.001, most: 0.2, ease: 0.5, round: 0.04, fair: 12, passes: 24 },
     /**
      * The glass, made by rule: nothing of the picture is read, so a bead costs one plain draw. `colour` the glass's
      * own, as linear light. `body` the share of the room's light, taken from both sides of a facet, that a facet

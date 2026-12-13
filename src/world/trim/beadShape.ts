@@ -79,12 +79,15 @@ export interface BeadLinks {
  * The links of a laid garland. `step` is the stand-in's step from piece to piece; `drape` is the garland's drape.
  * How far along a link lies: a spiral and a swag are laid from the foot up, so a piece's place in the laid order
  * says it; a cascade's strands each run from the top down side by side, so every strand counts from its own foot
- * and the strands come down, or go up, together.
+ * and the strands come down, or go up, together. `rest` is where each bead's middle stands where it does not
+ * stand on its laid piece (beadRest of ./beadRest.ts); the runs, the kinds, the count and the order are the laid ones.
  */
-export function beadLinks(run: GarlandRun, step: number, drape: string): BeadLinks {
+export function beadLinks(run: GarlandRun, step: number, drape: string, rest: Float32Array | null = null): BeadLinks {
   const B = trimSettings.beads;
   const runs = beadRuns(run, step);
   const kinds = beadKinds(runs, run.count);
+  // Where a bead's middle stands: on its laid piece, or where it rests off it (three numbers a piece).
+  const standsAt = (i: number): [number, number, number] => (rest ? [rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!] : placeOf(run, i));
   const links = runs.reduce((n, r) => n + Math.ceil(r.count / 2), 0);
   const matrices = new Float32Array(links * 16);
   const link = new Float32Array(links * 4);
@@ -99,7 +102,7 @@ export function beadLinks(run: GarlandRun, step: number, drape: string): BeadLin
     for (let k = 0; k < r.count; k += 2) {
       const i = r.from + k;
       const o = i * GARLAND_FLOATS;
-      const p = placeOf(run, i);
+      const p = standsAt(i);
       // The frame as the stand-in sets a piece: along the garland, and out from the trunk squared up to that.
       let x: [number, number, number] = [run.pieces[o + 3]!, run.pieces[o + 4]!, run.pieces[o + 5]!];
       const xl = exact.hypot(x[0], x[1], x[2]) || 1;
@@ -123,7 +126,7 @@ export function beadLinks(run: GarlandRun, step: number, drape: string): BeadLin
       matrices.set([x[0], x[1], x[2], 0, yr[0]!, yr[1]!, yr[2]!, 0, zr[0]!, zr[1]!, zr[2]!, 0, p[0], p[1], p[2], 1], at * 16);
       const pair = k + 1 < r.count;
       if (pair) {
-        const q = placeOf(run, i + 1);
+        const q = standsAt(i + 1);
         const v = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
         link.set([v[0]! * x[0] + v[1]! * x[1] + v[2]! * x[2], v[0]! * yr[0]! + v[1]! * yr[1]! + v[2]! * yr[2]!, v[0]! * zr[0]! + v[1]! * zr[1]! + v[2]! * zr[2]!, (along(k) + along(k + 1)) / 2], at * 4);
         bead.set([across(i), across(i + 1)], at * 2);
