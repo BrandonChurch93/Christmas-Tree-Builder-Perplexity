@@ -151,7 +151,17 @@ export interface BeadGlass {
   drawn: THREE.Vector2;
   /** Says which of the three shapes is drawn: the window's facet is as wide as that shape's cut. */
   setShape(shape: 0 | 1 | 2): void;
+  /** The garland is let go. The kept material stays for the next garland; one made for this garland alone goes. */
+  free(): void;
 }
+
+// The page lets a garland go before it makes the next one. A material let go takes its program with it, and the
+// next garland's first frame then waits for the same program to be made again (MEASURED on the page: about 3.9 s
+// where the picture is drawn by software, at every change of garland, drape or rows). So one material is kept from
+// garland to garland and lent to one garland at a time, its numbers set anew at each lending. A second garland
+// that stands while the first still holds it gets a material of its own, let go with it, as before.
+let kept: THREE.ShaderMaterial | null = null;
+let lent = false;
 
 /** The glass of a garland of beads under a tree's light. */
 export function beadGlass(light: TrimLight): BeadGlass {
@@ -182,9 +192,28 @@ export function beadGlass(light: TrimLight): BeadGlass {
   };
   // Laid over what is drawn before it (the light it gives is whole, the picture behind keeps what the bead does not hide);
   // the beads still write how far they stand, so a nearer bead hides a farther one and the lens knows them.
-  const material = new THREE.ShaderMaterial({ name: 'crystal beads', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, premultipliedAlpha: true });
+  const make = (): THREE.ShaderMaterial =>
+    new THREE.ShaderMaterial({ name: 'crystal beads', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, premultipliedAlpha: true });
+  let material: THREE.ShaderMaterial;
+  if (lent) material = make();
+  else {
+    lent = true;
+    if (kept) {
+      // The same list the renderer holds, with this garland's numbers in it: every name is set anew.
+      for (const name of Object.keys(kept.uniforms)) delete kept.uniforms[name];
+      Object.assign(kept.uniforms, uniforms);
+    } else kept = make();
+    material = kept;
+  }
+  let gone = false;
   return {
     material,
+    free() {
+      if (gone) return;
+      gone = true;
+      if (material === kept) lent = false;
+      else material.dispose();
+    },
     drawn,
     setShape(shape) {
       window.set(G.window.from[shape]![0], G.window.from[shape]![1], G.window.gain, G.window.most);

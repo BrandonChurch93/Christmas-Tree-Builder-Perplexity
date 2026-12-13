@@ -166,7 +166,7 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
     },
     dispose() {
       geometry.dispose();
-      glass.material.dispose();
+      glass.free();
       light.dispose();
     },
   };

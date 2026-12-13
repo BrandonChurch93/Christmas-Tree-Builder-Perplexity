@@ -354,6 +354,54 @@ describe('the garland\'s door', () => {
     a.dispose();
     b.dispose();
   });
+
+  it('keeps the glass from garland to garland: one material, the next garland\'s numbers in it', () => {
+    setTrimLook(true);
+    const glassOf = (part: RealBeads): THREE.ShaderMaterial => {
+      let found: THREE.ShaderMaterial | null = null;
+      part.group.traverse((o) => {
+        const mesh = o as THREE.InstancedMesh;
+        if (mesh.isInstancedMesh) found = mesh.material as THREE.ShaderMaterial;
+      });
+      return found!;
+    };
+    // As the page does it: the old garland let go, then the new one made.
+    const first = buildGarland(tree, 'Crystal Beads', 'Swag', 5) as RealBeads;
+    const glass = glassOf(first);
+    let let_go = 0;
+    glass.addEventListener('dispose', () => (let_go += 1));
+    const list = glass.uniforms;
+    const names = Object.keys(list).sort();
+    first.setDrawn(0.5);
+    expect((list.uDrawn!.value as THREE.Vector2).toArray()).not.toEqual([-1, 2]);
+    first.dispose();
+    first.dispose();
+    const second = buildGarland(tree, 'Crystal Beads', 'Cascade', 5) as RealBeads;
+    expect(glassOf(second)).toBe(glass);
+    expect(let_go).toBe(0);
+    // The list is the one the renderer holds; every name is there, and none carries the first garland's state.
+    expect(glass.uniforms).toBe(list);
+    expect(Object.keys(list).sort()).toEqual(names);
+    expect((list.uDrawn!.value as THREE.Vector2).toArray()).toEqual([-1, 2]);
+    second.setDrawn(0.25, 'foot');
+    const told = (list.uDrawn!.value as THREE.Vector2).toArray();
+    // A garland that stands beside it has a material of its own, with its own numbers, let go with it.
+    const beside = buildGarland(tree, 'Crystal Beads', 'Spiral', 5) as RealBeads;
+    const own = glassOf(beside);
+    expect(own).not.toBe(glass);
+    expect(own.uniforms).not.toBe(list);
+    expect((own.uniforms.uDrawn!.value as THREE.Vector2).toArray()).toEqual([-1, 2]);
+    expect((list.uDrawn!.value as THREE.Vector2).toArray()).toEqual(told);
+    let gone = 0;
+    own.addEventListener('dispose', () => (gone += 1));
+    beside.dispose();
+    expect(gone).toBe(1);
+    second.dispose();
+    expect(let_go).toBe(0);
+    const third = buildGarland(tree, 'Crystal Beads', 'Swag', 5) as RealBeads;
+    expect(glassOf(third)).toBe(glass);
+    third.dispose();
+  });
 });
 
 describe('the share of the garland that is drawn', () => {
