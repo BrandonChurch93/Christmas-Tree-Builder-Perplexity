@@ -5,6 +5,7 @@
 // picture by a fraction of a pixel, and looks through its own point on the lens. Samples are averaged in
 // linear light in a half-float buffer. The glow, tone curve, grade and grain run once, after the average.
 import * as THREE from 'three';
+import { lookSettings } from './lookSettings';
 import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
@@ -96,10 +97,21 @@ const GLOW_DOWN_FRAG = /* glsl */ `
 uniform sampler2D tMap;
 uniform vec2 uTexel;
 uniform float uFirst;
+uniform vec2 uBright; // the halo's first step: what a place must be brighter than, and the most it may give; off at 0
 varying vec2 vUv;
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// For the halo only the truly bright feeds the glow: what a place has over the mark, and no more than the cap.
+vec3 tap(vec2 by) {
+  vec3 c = texture2D(tMap, vUv + uTexel * by).rgb;
+  if (uBright.y > 0.0) {
+    float l = luma(c);
+    float over = max(l - uBright.x, 0.0);
+    c *= uBright.y * over / ((uBright.y + over) * max(l, 1e-5));
+  }
+  return c;
+}
 vec3 group(vec3 a, vec3 b, vec3 c, vec3 d) {
-  if (uFirst < 0.5) return (a + b + c + d) * 0.25;
+  if (uFirst < 0.5 || uBright.y > 0.0) return (a + b + c + d) * 0.25;
   float wa = 1.0 / (1.0 + luma(a));
   float wb = 1.0 / (1.0 + luma(b));
   float wc = 1.0 / (1.0 + luma(c));
@@ -107,20 +119,19 @@ vec3 group(vec3 a, vec3 b, vec3 c, vec3 d) {
   return (a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd);
 }
 void main() {
-  vec2 t = uTexel;
-  vec3 a = texture2D(tMap, vUv + t * vec2(-2.0,  2.0)).rgb;
-  vec3 b = texture2D(tMap, vUv + t * vec2( 0.0,  2.0)).rgb;
-  vec3 c = texture2D(tMap, vUv + t * vec2( 2.0,  2.0)).rgb;
-  vec3 d = texture2D(tMap, vUv + t * vec2(-2.0,  0.0)).rgb;
-  vec3 e = texture2D(tMap, vUv).rgb;
-  vec3 f = texture2D(tMap, vUv + t * vec2( 2.0,  0.0)).rgb;
-  vec3 g = texture2D(tMap, vUv + t * vec2(-2.0, -2.0)).rgb;
-  vec3 h = texture2D(tMap, vUv + t * vec2( 0.0, -2.0)).rgb;
-  vec3 i = texture2D(tMap, vUv + t * vec2( 2.0, -2.0)).rgb;
-  vec3 j = texture2D(tMap, vUv + t * vec2(-1.0,  1.0)).rgb;
-  vec3 k = texture2D(tMap, vUv + t * vec2( 1.0,  1.0)).rgb;
-  vec3 l = texture2D(tMap, vUv + t * vec2(-1.0, -1.0)).rgb;
-  vec3 m = texture2D(tMap, vUv + t * vec2( 1.0, -1.0)).rgb;
+  vec3 a = tap(vec2(-2.0,  2.0));
+  vec3 b = tap(vec2( 0.0,  2.0));
+  vec3 c = tap(vec2( 2.0,  2.0));
+  vec3 d = tap(vec2(-2.0,  0.0));
+  vec3 e = tap(vec2( 0.0,  0.0));
+  vec3 f = tap(vec2( 2.0,  0.0));
+  vec3 g = tap(vec2(-2.0, -2.0));
+  vec3 h = tap(vec2( 0.0, -2.0));
+  vec3 i = tap(vec2( 2.0, -2.0));
+  vec3 j = tap(vec2(-1.0,  1.0));
+  vec3 k = tap(vec2( 1.0,  1.0));
+  vec3 l = tap(vec2(-1.0, -1.0));
+  vec3 m = tap(vec2( 1.0, -1.0));
   vec3 col = group(j, k, l, m) * 0.5
     + group(a, b, d, e) * 0.125 + group(b, c, e, f) * 0.125
     + group(d, e, g, h) * 0.125 + group(e, f, h, i) * 0.125;
@@ -133,7 +144,14 @@ uniform sampler2D tMap;
 uniform sampler2D tAdd;
 uniform vec2 uTexel;
 uniform float uSpread;
+uniform vec4 uHalo; // the halo: the gain and the most of the level beside, then of the smaller level; off below 0
 varying vec2 vUv;
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// A level's share of the halo: its light times its gain, and never more than its most.
+vec3 held(vec3 c, vec2 rule) {
+  c *= rule.x;
+  return rule.y > 0.0 ? c * (rule.y / (rule.y + luma(c))) : c;
+}
 void main() {
   vec2 t = uTexel;
   vec3 s = texture2D(tMap, vUv + t * vec2(-1.0,  1.0)).rgb
@@ -146,6 +164,10 @@ void main() {
     + texture2D(tMap, vUv + t * vec2( 0.0, -1.0)).rgb * 2.0
     + texture2D(tMap, vUv + t * vec2( 1.0, -1.0)).rgb;
   vec3 add = texture2D(tAdd, vUv).rgb;
+  if (uHalo.x >= 0.0) {
+    gl_FragColor = vec4(held(add, uHalo.xy) + held(s / 16.0, uHalo.zw), 1.0);
+    return;
+  }
   gl_FragColor = vec4(mix(add, s / 16.0, uSpread), 1.0);
 }`;
 
@@ -157,6 +179,7 @@ uniform vec2 uSize;
 uniform float uExposure;
 uniform float uGlow;
 uniform float uGlowAdd;
+uniform float uHalo; // above 0 the glow is the halo of the bright things alone, and is added as it stands
 uniform float uContrast;
 uniform float uSaturation;
 uniform float uWarmth;
@@ -204,6 +227,8 @@ void main() {
   if (uView == 2) { gl_FragColor = vec4(toDisplay(curve(glow)), 1.0); return; }
 
   vec3 col = mix(scene, glow, uGlow) + glow * uGlowAdd * smoothstep(0.6, 4.0, luma(glow));
+  // The halo: no share of the picture is given up for a veil, and what is added falls to nothing off a point.
+  if (uHalo > 0.0) col = scene + glow;
   col *= exp2(uExposure);
   col *= vec3(1.0 + uWarmth, 1.0, 1.0 - uWarmth);
 
@@ -248,6 +273,8 @@ export class Renderer {
   private accumRT!: THREE.WebGLRenderTarget;
   private down: THREE.WebGLRenderTarget[] = [];
   private up: THREE.WebGLRenderTarget[] = [];
+  /** For the halo: the picture halved until it is near the halo's rows, and then at those rows. */
+  private haloSteps: THREE.WebGLRenderTarget[] = [];
 
   private readonly quadScene = new THREE.Scene();
   private readonly quadCam = new THREE.Camera();
@@ -310,11 +337,11 @@ export class Renderer {
     this.accumMat.blendDst = THREE.OneMinusConstantAlphaFactor;
     this.accumMat.blendSrcAlpha = THREE.ConstantAlphaFactor;
     this.accumMat.blendDstAlpha = THREE.OneMinusConstantAlphaFactor;
-    this.downMat = pass(GLOW_DOWN_FRAG, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
-    this.upMat = pass(GLOW_UP_FRAG, { tMap: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE.Vector2() }, uSpread: { value: 0.6 } });
+    this.downMat = pass(GLOW_DOWN_FRAG, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uBright: { value: new THREE.Vector2() } });
+    this.upMat = pass(GLOW_UP_FRAG, { tMap: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE.Vector2() }, uSpread: { value: 0.6 }, uHalo: { value: new THREE.Vector4(-1, 0, 0, 0) } });
     this.finishMat = pass(FINISH_FRAG, {
       tScene: { value: null }, tGlow: { value: null }, uSize: { value: new THREE.Vector2(1, 1) },
-      uExposure: { value: 0 }, uGlow: { value: 0 }, uGlowAdd: { value: 0 }, uContrast: { value: 1 },
+      uExposure: { value: 0 }, uGlow: { value: 0 }, uGlowAdd: { value: 0 }, uHalo: { value: 0 }, uContrast: { value: 1 },
       uSaturation: { value: 1 }, uWarmth: { value: 0 }, uVignette: { value: 0 }, uGrain: { value: 0 },
       uFrame: { value: 0 }, uView: { value: 0 },
     });
@@ -338,7 +365,7 @@ export class Renderer {
     this.sceneRT = null;
     this.sceneMsaa = -1;
     this.accumRT?.dispose();
-    for (const t of [...this.down, ...this.up]) t.dispose();
+    for (const t of [...this.down, ...this.up, ...this.haloSteps]) t.dispose();
     const make = (w: number, h: number) =>
       new THREE.WebGLRenderTarget(w, h, {
         type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
@@ -347,8 +374,23 @@ export class Renderer {
     this.accumRT = make(width, height);
     this.down = [];
     this.up = [];
+    this.haloSteps = [];
     let w = width;
     let h = height;
+    if (lookSettings.lights.real) {
+      // The halo is found at its own rows, whatever the picture's size: a large picture is halved until one last
+      // step of less than three times brings it there, and the glow's levels start from twice those rows.
+      const rows = lookSettings.halo.rows;
+      while (h > rows * 2.83) {
+        w = Math.max(2, Math.round(w / 2));
+        h = Math.max(2, Math.round(h / 2));
+        this.haloSteps.push(make(w, h));
+      }
+      const columns = Math.max(2, Math.round((rows * width) / height));
+      this.haloSteps.push(make(columns, rows));
+      w = columns * 2;
+      h = rows * 2;
+    }
     for (let i = 0; i < GLOW_LEVELS; i++) {
       w = Math.max(2, Math.round(w / 2));
       h = Math.max(2, Math.round(h / 2));
@@ -423,6 +465,9 @@ export class Renderer {
       gl.info.reset();
       gl.setRenderTarget(sceneRT);
       gl.autoClear = true;
+      // The mark of the frame's own draw of the scene, on this camera and no other: a part that makes a second draw
+      // of its own (a floor that mirrors) makes it only for a camera that carries the mark.
+      cam.userData.frameOwn = true;
       gl.render(src.scene, cam);
       if (i === 0) {
         // The first sample carries the shadow pass too, so this is what one live frame costs.
@@ -436,14 +481,34 @@ export class Renderer {
       this.blit(this.accumMat, this.accumRT);
     }
 
-    // The glow: down six halvings, then back up.
+    // The glow: down six halvings, then back up. With the real strand on it is the halo of the bright things alone
+    // (lookSettings.halo): the first halving keeps only what is truly bright, and each level on the way back up
+    // adds its own share and no more.
+    const halo = lookSettings.lights.real ? lookSettings.halo : null;
     gl.autoClear = false;
     let from: THREE.WebGLRenderTarget = this.accumRT;
+    if (halo) {
+      // The picture at the halo's rows: plain averages, a halving at a time and then the last step, whose taps
+      // stand as far apart as they would on a picture of twice those rows.
+      for (let i = 0; i < this.haloSteps.length; i++) {
+        const to = this.haloSteps[i]!;
+        const last = i === this.haloSteps.length - 1;
+        this.downMat.uniforms.tMap!.value = from.texture;
+        (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(last ? 0.5 / to.width : 1 / from.width, last ? 0.5 / to.height : 1 / from.height);
+        this.downMat.uniforms.uFirst!.value = 0;
+        (this.downMat.uniforms.uBright!.value as THREE.Vector2).set(0, 0);
+        this.blit(this.downMat, to);
+        from = to;
+      }
+    }
     for (let i = 0; i < GLOW_LEVELS; i++) {
       const to = this.down[i]!;
       this.downMat.uniforms.tMap!.value = from.texture;
-      (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(1 / from.width, 1 / from.height);
+      // The halo's first level has the rows of the picture it reads: its taps stand as on a picture twice as large.
+      if (halo && i === 0) (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(0.5 / to.width, 0.5 / to.height);
+      else (this.downMat.uniforms.uTexel!.value as THREE.Vector2).set(1 / from.width, 1 / from.height);
       this.downMat.uniforms.uFirst!.value = i === 0 ? 1 : 0;
+      (this.downMat.uniforms.uBright!.value as THREE.Vector2).set(halo ? halo.from : 0, halo && i === 0 ? halo.cap : 0);
       this.blit(this.downMat, to);
       from = to;
     }
@@ -453,6 +518,11 @@ export class Renderer {
       this.upMat.uniforms.tMap!.value = small.texture;
       this.upMat.uniforms.tAdd!.value = this.down[i]!.texture;
       (this.upMat.uniforms.uTexel!.value as THREE.Vector2).set(1 / small.width, 1 / small.height);
+      const rule = this.upMat.uniforms.uHalo!.value as THREE.Vector4;
+      if (!halo) rule.set(-1, 0, 0, 0);
+      // The smallest level comes in by its own rule once; after that what is handed up is already ruled.
+      else if (i === GLOW_LEVELS - 2) rule.set(halo.gain[i]!, halo.most[i]!, halo.gain[i + 1]!, halo.most[i + 1]!);
+      else rule.set(halo.gain[i]!, halo.most[i]!, 1, 0);
       this.blit(this.upMat, to);
       small = to;
     }
@@ -465,6 +535,7 @@ export class Renderer {
     u.uExposure!.value = look.exposure;
     u.uGlow!.value = look.glow;
     u.uGlowAdd!.value = look.glowAdd;
+    u.uHalo!.value = halo ? 1 : 0;
     u.uContrast!.value = look.contrast;
     u.uSaturation!.value = look.saturation;
     u.uWarmth!.value = look.warmth;

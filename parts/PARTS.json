@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "14c3f1c673e508d67b94da48c3b1faeb5767f40e131dfd99592c56624c3acb94",
+   "standInHash": "ded6de732b38b8fde356b1cf7183c4936179a4fe0969f93166877f8d3f018082",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "14c3f1c673e508d67b94da48c3b1faeb5767f40e131dfd99592c56624c3acb94",
+   "standInHash": "ded6de732b38b8fde356b1cf7183c4936179a4fe0969f93166877f8d3f018082",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -138,7 +138,7 @@
    "files": [
     "src/world/tree/grow.ts"
    ],
-   "standInHash": "8ed1432a746224ca37523a101dc91f7c2da2f7985e7ae152886810c2b5b68349",
+   "standInHash": "68b29ad84d701345b4beb9b2ab48ed61ba4de28bbcce80458e4cf3fe40a2c1b2",
    "note": "Grown from first numbers read off the approved pictures."
   },
   {
@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "8d9eec5882eb518609dd89903053e85e293aecd93b3c96aa0bb091a8d8c6e66d",
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "8d9eec5882eb518609dd89903053e85e293aecd93b3c96aa0bb091a8d8c6e66d",
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d",
    "note": "A plain tapered tube."
   },
   {
@@ -225,7 +225,7 @@
     "src/world/lights/strand.ts",
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "d6245f09c80ef50c35b34b2cb23a944789279b3da30263780bd478a7fdaf5b40",
+   "standInHash": "ab7f54717e051a4662ba1687f6747631ee66337c53ae611262ede1cc4bb05c54",
    "note": "One small unlit shape a bulb on a path wound round the outline."
   },
   {
@@ -237,7 +237,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "dcc3da5bb9207c63937ead455c101fd03eb8cc7ab883aadb6c3a897f7f604763",
+   "standInHash": "c95ad82e49b7b17c7197d1ebb969c568c01d761d77dead8c01c31619f6363c97",
    "note": "Not drawn: the path exists, the wire does not."
   },
   {
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "8d9eec5882eb518609dd89903053e85e293aecd93b3c96aa0bb091a8d8c6e66d"
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d"
   },
   {
    "id": "tree-spruce",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "8d9eec5882eb518609dd89903053e85e293aecd93b3c96aa0bb091a8d8c6e66d"
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d"
   },
   {
    "id": "tree-aluminum",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "8d9eec5882eb518609dd89903053e85e293aecd93b3c96aa0bb091a8d8c6e66d"
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d"
   },
   {
    "id": "tree-heights",
@@ -493,7 +493,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "8d9eec5882eb518609dd89903053e85e293aecd93b3c96aa0bb091a8d8c6e66d"
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d"
   },
   {
    "id": "tree-snow",
@@ -593,7 +593,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "dcc3da5bb9207c63937ead455c101fd03eb8cc7ab883aadb6c3a897f7f604763"
+   "standInHash": "c95ad82e49b7b17c7197d1ebb969c568c01d761d77dead8c01c31619f6363c97"
   },
   {
    "id": "design-teardrop",

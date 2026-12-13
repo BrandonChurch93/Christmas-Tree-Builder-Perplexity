@@ -160,7 +160,7 @@ uniform float uLeaderOver; // how far over the leader the lens must stand to see
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
 uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky; 6 no light: the two faces of the needles in two flat colours
 uniform mat4 uToTree; // from the room to the tree's own frame, where the strand's bulbs have their places
-uniform vec2 uPoolNeedle; // of a bulb's light: the share a needle takes whatever way it faces, and the share of its through light it passes
+uniform vec4 uPoolNeedle; // of a bulb's light: the share a needle takes whatever way it faces and the share of its through light it passes; of the far light: the share it takes and the share of its through light it passes
 ${BULB_POOL_GLSL}
 void main() {
   vec3 N = normalize(vNormal);
@@ -278,6 +278,8 @@ void main() {
   float across = abs(vNeedle.x);
   float along = vNeedle.y;
   vec3 albedo;
+  // A needle's own green with no silver band in it: what light from no one way shows of a brush.
+  vec3 green = vec3(-1.0);
   float gloss = 0.0;
   float stripe = 0.0;
   float through = 0.0;
@@ -312,6 +314,7 @@ void main() {
     float sweepUp = smoothstep(0.0, uSweep, abs(lensOver));
     float isTop = card ? (cardUpright ? (lensOver > 0.0 ? mix(cardTop, 1.0, sweepUp) : cardTop * (1.0 - sweepUp)) : cardTop * smoothstep(-uSweep, uSweep, lensOver)) : smoothstep(-0.35, 0.35, side);
     albedo = mix(under, top, isTop);
+    green = mix(uUnder, top, isTop);
     albedoUpper = card ? top : albedo;
     albedoLower = card ? under : albedo;
     upperShare = isTop;
@@ -332,6 +335,7 @@ void main() {
     // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
     if (card) {
       albedo = mix(albedo * cardTone, uCardStem, cardLine * uCard.w);
+      green = mix(green * cardTone, uCardStem, cardLine * uCard.w);
       // The stem is no side of a needle: it takes the lamp as the side of the shoot the lens sees does.
       albedoUpper *= cardBody;
       albedoLower *= cardBody;
@@ -448,15 +452,22 @@ void main() {
   // The strand's bulbs light what is near them: the face seen takes a bulb before it by its facing, and a bulb
   // behind it shows through the needle. The crown's shade is not in it: a bulb lies among the needles it lights.
   vec3 pool = vec3(0.0);
-  if (uBulbPool.w > 0.5 && uTerm < 0.5) {
-    vec4 bulbTo[4];
-    vec3 bulbLight[4];
-    int bulbs = bulbsAt((uToTree * vec4(vWorld, 1.0)).xyz, bulbTo, bulbLight);
-    vec3 Nt = normalize(mat3(uToTree) * N);
-    for (int i = 0; i < bulbs; i += 1) {
-      float facing = dot(Nt, bulbTo[i].xyz);
-      pool += bulbLight[i] * (albedo * (uPoolNeedle.x + (1.0 - uPoolNeedle.x) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0)));
+  if (uTerm < 0.5 && (uBulbPool.w > 0.5 || uBulbFar.x > 0.0)) {
+    vec3 inTree = (uToTree * vec4(vWorld, 1.0)).xyz;
+    if (uBulbPool.w > 0.5) {
+      vec4 bulbTo[4];
+      vec3 bulbLight[4];
+      int bulbs = bulbsAt(inTree, bulbTo, bulbLight);
+      vec3 Nt = normalize(mat3(uToTree) * N);
+      for (int i = 0; i < bulbs; i += 1) {
+        float facing = dot(Nt, bulbTo[i].xyz);
+        pool += bulbLight[i] * (albedo * (uPoolNeedle.x + (1.0 - uPoolNeedle.x) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0)));
+      }
     }
+    // And the light of all the bulbs together, from no one way: read at every quality level. Half of it comes
+    // from behind a needle and shows through it; the silver bands, which only a needle turned squarely to a lamp
+    // shows pale, are not in it.
+    pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
   }
   gl_FragColor = vec4(light * shade * uLevel + pool, alpha);
   // A study may ask for the two faces of the needles in two flat colours, to count through the lens which face
@@ -899,7 +910,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The strand's bulbs, when one is on this tree (src/world/lights/pool.ts).
     ...pool.uniforms,
     uToTree: { value: new THREE.Matrix4() },
-    uPoolNeedle: { value: new THREE.Vector2(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through) },
+    uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, lookSettings.lights.far.needle, lookSettings.lights.far.through) },
   };
 
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number }

@@ -32,6 +32,8 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
 // What a quality level asks of a tree, in thousandths: its triangles over the best level's (src/scenes/levels.ts, levelAsk).
 const LEVELS = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).levels;
 const LEVEL_DETAIL = Object.fromEntries(['high', 'medium', 'low'].map((l) => [l, Math.round(Math.min(1, LEVELS[l].maxTriangles / LEVELS.high.maxTriangles) * 1000)]));
+// The most triangles the hero wide may draw: the number is the look's own setting, and this line fails over it.
+const HERO_LIMIT = Number(/heroTriangles:\s*([0-9]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? NaN);
 const STUDY_GAIN = /studyTreeGain:\s*([0-9.]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? 'unknown';
 /** The tree study's lamps, read from the look settings so a label names them as they stand. */
 const STUDY_LAMPS = (() => {
@@ -164,6 +166,11 @@ export const VIEWS = [
   ...Array.from({ length: 16 }, (_, i) => (i + 1) * 50).flatMap((amount) => [['', '.night', 'the wire drawn'], ['-alone', '.alone', 'the strand by itself on black, no tree and no lamps'], ['-nowire', '.night.nowire', 'no wire drawn']].map(([name, words, what]) => (
     { id: `fair-${amount}${name}`, key: 'S1-lights', size: [760, 1060], study: `tree.tall.lights.${amount}${words}`, asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir at the scale of the approved's cut with ${amount} micro bulbs, warm white, steady, ${what}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
   ))),
+  // The same on the 6 ft fir, the lens as much nearer as the tree is shorter.
+  ...[['', '.night', 'the wire drawn'], ['-alone', '.alone', 'the strand by itself on black, no tree and no lamps'], ['-nofar', '.night.nofar', 'the wire drawn, the far light of all the bulbs left out']].map(([name, words, what]) => (
+    { id: `fair6-400${name}`, key: 'S1-lights', size: [760, 1060], study: `tree.lights.400${words}`, asked: true, camera: cam([0, 1.092, 3.224], [0, 0.98, 0], 30), note: `the 6 ft fir at the scale of the approved's cut with 400 micro bulbs, warm white, steady, ${what}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  )),
+  { id: 'fair-750-nofar', key: 'S1-lights', size: [760, 1060], study: 'tree.tall.lights.750.night.nofar', asked: true, camera: cam([0, 1.365, 4.03], [0, 1.225, 0], 30), note: `the 7.5 ft fir with 750 micro bulbs, the far light of all the bulbs left out; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   // The strand at the two lighter quality levels: the study tells its tree the level's ask (the word detail and the
   // ask in thousandths), and the tree's needles, the bulbs' light and the wire follow it.
   ...['medium', 'low'].map((level) => (
@@ -352,6 +359,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   const record = [];
   const errors = [];
+  const over = [];
   const wanted = only?.includes('motion') ? MOTION_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('shoot-hand') ? SHOOT_HAND_VIEWS : only?.includes('shoot-round-terms') ? SHOOT_ROUND_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-round') ? SHOOT_ROUND_VIEWS : only?.includes('shoot-level-terms') ? SHOOT_LEVEL_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.lamp)) : only?.includes('shoot-level') ? SHOOT_LEVEL_VIEWS : only?.includes('near-terms') ? NEAR_TERM_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('terms') ? TERM_VIEWS : only?.includes('faces') ? FACE_VIEWS.filter((v) => only.length === 1 || only.includes(v.id)) : only?.includes('faces-m1') ? FACE_VIEWS.filter((v) => v.find) : only?.includes('shoot') ? SHOOT_VIEWS : VIEWS.filter((v) => (only ? only.includes(v.id) : !v.asked));
   if (wanted.some((v) => v.find)) {
     const first = await firstBallCamera(arg('look', 'fraser'));
@@ -401,6 +409,10 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
         const seconds = (Date.now() - started) / 1000;
         record.push({ id: v.id, key: v.key, note: v.note, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn });
         console.log(`${v.id.padEnd(7)} beside ${(v.key ?? '').padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
+        if (v.id === 'hero') {
+          if (!(result.trianglesDrawn <= HERO_LIMIT)) over.push(`the hero draws ${result.trianglesDrawn} triangles, over its limit of ${HERO_LIMIT} (heroTriangles in src/core/lookSettings.ts)`);
+          else console.log(`hero    ${result.trianglesDrawn} triangles, ${HERO_LIMIT - result.trianglesDrawn} under its limit of ${HERO_LIMIT}`);
+        }
       }
       errors.push(...cap.errors);
     } finally {
@@ -409,5 +421,6 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   }
   if (errors.length) console.log('errors on the page:\n' + errors.join('\n'));
   writeFileSync(join(dir, 'views.json'), JSON.stringify(record, null, 1) + '\n');
-  if (errors.length) process.exit(1);
+  for (const line of over) console.error(`look:views: RED. ${line}`);
+  if (errors.length || over.length) process.exit(1);
 }

@@ -87,15 +87,41 @@ export const lookSettings = {
        * more than another, 1 hardly ever toward the trunk). A way is taken when the bulb's middle keeps the first
        * of `air` from all wood there; with none, the next less.
        */
-      stand: { off: [0.021, 0.024], ways: 8, out: 0.6, air: [0.019, 0.014, 0.01] },
+      stand: { off: [0.021, 0.024], ways: 12, out: 0.6, air: [0.019, 0.014, 0.01] },
       /**
        * How the bulbs are shared along the wire. Wire that lies no deeper than `shell` metres inside the tips
        * counts whole; deeper, it counts less, down to the share `deep` at `fade` metres more. The bulbs stand at
        * even steps of the count: 1 for `deep` is even steps of the wire's length, as a strand is made.
        */
       spread: { shell: 0.05, fade: 0.06, deep: 0.3 },
+      /**
+       * Where the tips of the tree are for the wire and the bulbs. Not `real`: the smooth outline, as before.
+       * `real`: where the wood of that side and height ends (the trunk's round cut in `sectors` ways, the height
+       * in bands of `band` metres), `past` metres beyond the stem for its needles, and never short of the outline.
+       */
+      tips: { real: true, sectors: 72, band: 0.04, past: 0.008 },
+      /**
+       * What of the wire is seen from outside the tree. A place has level lines of sight: one straight away from
+       * the trunk and one to each side of it by each angle of `sides` (radians). A line is clear when no wood
+       * stands within `near` metres of it, read from `from` metres on in steps of `step` (a twig's stem carries
+       * needles about that long on both sides) as far as `past` metres outside the outline, where the longest
+       * shoots end. A place is seen by the share of its lines that are clear. Wire
+       * that is not seen at all counts for bulbs by the share `hidden` of what it would: 1 and the bulbs take no
+       * heed of it, as before. With `turned` the hand turns each bulb to a side of its wire where it is seen by
+       * the share `well` or more, when there is one with room.
+       */
+      seen: { near: 0.008, from: 0.02, step: 0.006, past: 0.2, sides: [] as number[], hidden: 1, turned: false, well: 1 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
+      /**
+       * How much closer the hand winds where the tree is narrow. 0: the turns stand evenly apart up the outline,
+       * so the bulbs share the surface and most of them hang low. 1: every height carries the same length of
+       * wire, so the three thirds of the crown carry the same number of bulbs. The winding stays as long as it was,
+       * so it makes more turns.
+       */
+      rise: 2,
+      /** The winding stops getting closer, little by little, where the tree is about this share of its widest. */
+      riseTo: 0.4,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
       apart: 0.016,
       /**
@@ -181,7 +207,15 @@ export const lookSettings = {
        * The socket, a green husk: half its width, its length, its foot's width as a share of that, the height of the
        * collar round its rim (the fine shapes), its colour (linear light).
        */
-      socket: { radius: 0.0046, length: 0.016, foot: 0.82, collar: 0.0026, sides: 4, fineSides: 12, colour: [0.024, 0.058, 0.032] as Rgb },
+      socket: {
+        radius: 0.0046, length: 0.016, foot: 0.82, collar: 0.0026, sides: 4, fineSides: 12, colour: [0.024, 0.058, 0.032] as Rgb,
+        /**
+         * The husk's ribs, drawn in its shading and not in its shape: `count` of them round it, a groove darker by
+         * `dark` and a rib's back lighter by `lift`, between the shares `band` of the husk's length under its rim, coming in as the husk grows from
+         * `from` to `whole` pixels wide in the picture.
+         */
+        ribs: { count: 12, dark: 0.8, lift: 0.5, band: [0.3, 0.95], from: 10, whole: 22 },
+      },
       /**
        * The socket in its own bulb's light, in times the bulb's brightness on the socket's green: the top of the
        * collar, which looks up at the glass, takes `top` and the husk just under the rim, which the light comes
@@ -198,11 +232,13 @@ export const lookSettings = {
       /**
        * The glass from near (references/approved M2). Where the glass is wider in the picture than `from` pixels the
        * far glow gives way, by `whole` pixels altogether, to this: the wall of the glass glows by `wall` times the
-       * bulb's brightness and by `middle` more where the lens looks straight through it, and the filament is a
-       * place `filament` brighter, `filamentAt` along the glass from its middle (-1 its lower end, 1 its tip) and
-       * `filamentSize` of half its length in size.
+       * bulb's brightness, by `middle` more where the lens looks straight through it and by `rim` more where it
+       * looks along the wall, in the bulb's colour paled by `pale`: little enough that the glass is not burnt out
+       * and its shape is seen. The filament is a place `filament` brighter, `filamentAt` along the glass from its
+       * middle (-1 its lower end, 1 its tip), `filamentSize` of half its length in size, and kept to the middle
+       * line of the glass by the power `filamentTight`.
        */
-      near: { from: 7, whole: 12, wall: 0.7, middle: 2, filament: 6, filamentAt: -0.25, filamentSize: 0.45 },
+      near: { from: 7, whole: 12, wall: 0.06, middle: 0.2, rim: 0.45, pale: 0.25, filament: 14, filamentAt: -0.25, filamentSize: 0.26, filamentTight: 12 },
       /**
        * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
        * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
@@ -261,6 +297,20 @@ export const lookSettings = {
       wire: 0.5,
       socket: 0.5,
     },
+    /**
+     * The far light (src/world/lights/pool.ts): what arrives at a place from ALL the bulbs, kept in a small picture
+     * in depth with cells `cell` metres wide and read at every quality level. Of one bulb it holds the pool's
+     * strength falling with the square of the distance from a core of `core` metres (wider than the bulb, since a
+     * cell cannot hold less), thinned by the needles on the way to 1 in e every `fade` metres, and gone at `reach`
+     * metres: so no place lights that no bulb's light reaches, and the middle of the crown stays dark. That much is
+     * taken off the bulb's own near light, so nothing is counted twice. It comes from no one way: a needle takes
+     * `needle` of it on its own green (the silver bands, which only a needle turned squarely to a lamp shows pale,
+     * are not in it) and passes `through` of its through light, and wood takes `wood`. A strand shown part of the
+     * way lights with an edge `edge` of its length wide. At the level where a place reads no bulb of its own the
+     * picture holds each bulb's near light too, from half a cell out.
+     * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
+     */
+    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
@@ -316,7 +366,7 @@ export const lookSettings = {
      * youngWood is the same two lengths for the wood of the limbs there: the shoots of the top whorls are young and tan.
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: -0.1, down: 36, edge: 0.12, few: 0.8, sway: 0.45 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.5, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.18], [0.2, 0.256], [0.3, 0.25], [0.383, 0.24], [0.47, 0.186], [0.559, 0.163], [0.735, 0.124], [0.86, 0.076], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [45, 60], between: 0, bare: 0.34, limbs: 0.7, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: 0, down: 28, edge: 0.12, few: 0.3, sway: 0.45, swayBetween: 0.2, downBetween: 0.5 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.98, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.266], [0.2, 0.274], [0.3, 0.283], [0.383, 0.255], [0.44, 0.225], [0.5, 0.199], [0.559, 0.186], [0.65, 0.155], [0.735, 0.122], [0.86, 0.08], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [32, 52], between: 0.4, bare: 0.25, limbs: 0.9, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, drawIn: 1, shootMost: 0.17, leaderRound: 3, youngThick: 0.5, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
     forked: true,
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
@@ -652,6 +702,11 @@ export const lookSettings = {
     },
   },
   /**
+   * The most triangles the hero wide may draw with every part on (the first view of the scene, 1600 by 893, at the
+   * preview tier). The count line of the look's views exits red over it: npm run look:views -- --only hero
+   */
+  heroTriangles: 114709,
+  /**
    * The whole tree study is exposed this much more than the spray study, as the photograph T1 is exposed
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
    */
@@ -684,6 +739,19 @@ export const lookSettings = {
    * its lens, and how near a drawn twig counts as standing in the sight line (metres).
    */
   firstBall: { band: [0.3, 0.7], underTwig: 0.016, outer: 0.75, distance: 0.15, offLevel: 4, fov: 24, aperture: 0.002, sightClear: 0.03 },
+  /**
+   * The halo round a point of light (src/core/renderer.ts), drawn in place of the stand-in's glow where the real
+   * strand is on (?look=lights). Only what is brighter than `from` (linear light) feeds it, by what it has over
+   * that, and no one place by more than `cap`. Each halving of the picture, the finest first, adds its own blur of
+   * that light times its number in `gain`, and never more than its number in `most`: so the finest make a tight
+   * core that a large bright thing cannot widen, the next a soft skirt, and the coarse ones, which would lay a
+   * veil over the tree, nothing.
+   * The halo is a share of the picture and not a count of pixels: whatever the picture's size, it is first brought
+   * to `rows` rows (a larger picture by halvings and one last step, a smaller one brought up in that one step),
+   * and what is bright is found and blurred there, so one bulb's halo covers the same share of a frame 540, 1080
+   * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
+   */
+  halo: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
   /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
    * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup and

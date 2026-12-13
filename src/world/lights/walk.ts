@@ -10,8 +10,8 @@
 import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
-import { LIMB_FLOATS, reachAt, type GrownTree } from '../tree/grow';
-import { WOOD_FLOATS, hasAir, stepClear, woodPieces, type Laid } from './lay';
+import { LIMB_FLOATS, type GrownTree } from '../tree/grow';
+import { WOOD_FLOATS, hasAir, stepClear, tipsAt, woodPieces, type Laid } from './lay';
 
 const WIRE_FLOATS = 3;
 /** Half the wire's thickness: its middle lies this far off the wood's skin. */
@@ -189,7 +189,7 @@ function walkPiece(m: Making, tree: GrownTree, i: number, open: number): void {
     const z = az + (bz - az) * f;
     const half = limbs[o + 6]! + (limbs[o + 7]! - limbs[o + 6]!) * f;
     const r = Math.sqrt(x * x + z * z);
-    const reach = reachAt(tree, y);
+    const reach = tipsAt(tree, x, y, z);
     // No wire at the very tips, and under `open` none near the trunk.
     if (r > reach - W.edge || (y < open && r < reach * W.inner)) { m.last = -1; continue; }
     const lift = half + WIRE_HALF;
@@ -226,7 +226,7 @@ function walkTwig(m: Making, tree: GrownTree, pieces: Float32Array, i: number): 
     const x = ax + tx * far;
     const y = ay + ty * far;
     const z = az + tz * far;
-    const depth = reachAt(tree, y) - Math.sqrt(x * x + z * z);
+    const depth = tipsAt(tree, x, y, z) - Math.sqrt(x * x + z * z);
     if (depth >= W.edge) {
       if (depth > W.shell) return;
       // The wire lies on the stem's upper side, or beside an upright stem.
@@ -436,7 +436,7 @@ function webOf(tree: GrownTree): Web {
   for (let i = 0; i < count; i += 1) {
     const y = at[i * 3 + 1]!;
     if (y >= tree.highest) continue;
-    const depth = reachAt(tree, y) - Math.sqrt(at[i * 3]! * at[i * 3]! + at[i * 3 + 2]! * at[i * 3 + 2]!);
+    const depth = tipsAt(tree, at[i * 3]!, y, at[i * 3 + 2]!) - Math.sqrt(at[i * 3]! * at[i * 3]! + at[i * 3 + 2]! * at[i * 3 + 2]!);
     deep[i] = W.sink * Math.max(0, depth - W.deepFrom);
   }
   const web: Web = { count, at, on: new Float32Array(m.on), first, to, cost, air, deep, boxes, top };
@@ -593,7 +593,7 @@ export function walkWire(tree: GrownTree, guide: Float32Array, along: Float64Arr
     while (i < n - 1 && along[i + 1]! < s) i += 1;
     const o = i * WIRE_FLOATS;
     const y = guide[o + 1]!;
-    const reach = reachAt(tree, y);
+    const reach = tipsAt(tree, guide[o]!, y, guide[o + 2]!);
     // Here near the tips, there deep inside, as far as a share of the way to the trunk.
     const pick = hash01(seed, j, 822);
     let depth: number;
