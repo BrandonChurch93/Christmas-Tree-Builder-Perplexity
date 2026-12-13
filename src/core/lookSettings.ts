@@ -13,8 +13,8 @@ export interface TwigLevelRule {
 }
 
 /** The real parts that can be switched on while the page draws stand-ins by default. */
-export type LookPart = 'fraser' | 'room';
-const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room'];
+export type LookPart = 'fraser' | 'room' | 'lights';
+const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -28,7 +28,7 @@ export function lookOn(part: LookPart): boolean {
   return switchedOn.has(part);
 }
 
-/** Reads the switches from a page address: ?look=fraser, a comma list, or ?look=all. */
+/** Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. */
 export function lookFromAddress(search: string): void {
   const asked = new URLSearchParams(search).get('look');
   if (!asked) return;
@@ -49,6 +49,42 @@ export interface FillSpray {
 }
 
 export const lookSettings = {
+  lights: {
+    /**
+     * True: the strand of lights is the real one. False, the default: the stand-in. Set by ?look=lights.
+     * The real strand lies on the real Fraser fir alone, so without ?look=fraser the stand-in is drawn all the same.
+     */
+    get real(): boolean {
+      return switchedOn.has('lights');
+    },
+    /**
+     * How the wire is laid on the real twigs (src/world/lights/lay.ts). The wire keeps the winding of the stand-in
+     * (its turns, its depth inside the tips) and from that line comes to rest on what it crosses.
+     */
+    lay: {
+      /** A twig or limb holds the wire where it passes this near under it, seen from above: a twig's needles hold it too. */
+      holds: 0.018,
+      /**
+       * The wire comes down this far at most from its winding to find a twig to rest on. The winding runs on the
+       * crown's smooth outline; the real branches stand in tiers with air between them, and the wire lies on a tier.
+       */
+      drop: 0.12,
+      /** It rides over a twig that stands this far above its winding at most. */
+      lift: 0.012,
+      /** Half the thickness of a twig's stem. */
+      stem: 0.002,
+      /** Between two rests the wire hangs down this share of the wire between them. */
+      dip: 0.16,
+      /** One dip is this much deeper or shallower than the rule, by the seed. */
+      dipPlay: 0.35,
+      /** Half the width of a micro bulb in its socket: the air a bulb's middle keeps from wood. */
+      bulb: 0.006,
+      /** A bulb's middle sits this far off the wire at most once it has been moved clear of wood. */
+      leash: 0.02,
+      /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
+      apart: 0.016,
+    },
+  },
   fraser: {
     /** True: Fraser twigs are drawn as real needles. False, the default: the stand-in blades. Set by ?look=fraser. */
     get real(): boolean {

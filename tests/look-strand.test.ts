@@ -1,0 +1,161 @@
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import config from '../config/showcase.json';
+import { lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
+import { airToWood } from '../src/world/lights/lay';
+import { BULB_FLOATS, WIRE_FLOATS, strandIsReal, windStrand, type Strand } from '../src/world/lights/strand';
+import { growTree, reachAt } from '../src/world/tree/grow';
+
+const SEED = config.seed;
+const L = lookSettings.lights.lay;
+const AMOUNTS = [config.catalogue.lightAmount.min, config.catalogue.lightAmount.default, config.catalogue.lightAmount.max];
+
+/** Everything a strand is, as one short mark. */
+function mark(s: Strand): string {
+  const h = createHash('sha256');
+  h.update(Buffer.from(s.bulbs.buffer));
+  h.update(Buffer.from(s.wire.buffer));
+  h.update(`${s.count},${s.wirePoints},${s.spacing},${s.length},${s.turns},${s.standIn}`);
+  return h.digest('hex').slice(0, 16);
+}
+
+// The marks of the stand-in's strands as they stood before the real strand was written, the fir's own switch off
+// and on (the fir grows differently with it on). With the lights' word off every strand must still be these.
+const BEFORE: Readonly<Record<string, string>> = {
+  'fir off fraser 6 50': '26fcfb861fdfa88d',
+  'fir off fraser 6 400': '8aaa1eaa52a726d5',
+  'fir off fraser 6 800': 'e70cdc080ac77021',
+  'fir off fraser 7.5 50': '993287d22fa07c56',
+  'fir off fraser 7.5 400': '1f387b2eb9da4682',
+  'fir off fraser 7.5 800': 'd89268d2eb103a2e',
+  'fir off noble 6 400': '0f5e99b8b3750610',
+  'fir off noble 7.5 800': 'edf400c599f9b355',
+  'fir on fraser 6 50': 'd51be8b95f19e74c',
+  'fir on fraser 6 400': '1e1147220dd39409',
+  'fir on fraser 6 800': '65041755831c13ee',
+  'fir on fraser 7.5 50': '702970cb1ea005db',
+  'fir on fraser 7.5 400': '58e2fbb99ea2ab5c',
+  'fir on fraser 7.5 800': 'a2b9052b270166e7',
+  'fir on noble 6 400': '0f5e99b8b3750610',
+  'fir on noble 7.5 800': 'edf400c599f9b355',
+};
+
+afterEach(() => {
+  setLook('fraser', false);
+  setLook('lights', false);
+});
+
+describe('the word for the real strand of lights', () => {
+  it('is off until it is asked for, and the address of the page asks for it by name, in a list, or with all', () => {
+    expect(lookSettings.lights.real).toBe(false);
+    lookFromAddress('?look=fraser');
+    expect(lookSettings.lights.real).toBe(false);
+    lookFromAddress('?look=fraser,lights');
+    expect(lookSettings.lights.real).toBe(true);
+    setLook('lights', false);
+    lookFromAddress('?look=all');
+    expect(lookSettings.lights.real).toBe(true);
+  });
+
+  it('leaves every strand as it was while it is off, the fir real or not', () => {
+    for (const [name, was] of Object.entries(BEFORE)) {
+      const [, fir, species, feet, count] = name.split(' ');
+      setLook('fraser', fir === 'on');
+      expect(mark(windStrand(growTree(species!, Number(feet), SEED), Number(count), SEED)), name).toBe(was);
+    }
+  });
+
+  it('lays the real strand on the real Fraser fir alone: without the fir, and on every other tree, the stand-in stays', () => {
+    setLook('lights', true);
+    expect(strandIsReal({ species: 'fraser' })).toBe(false);
+    for (const [name, was] of Object.entries(BEFORE)) {
+      const [, fir, species, feet, count] = name.split(' ');
+      if (fir === 'on' && species === 'fraser') continue;
+      setLook('fraser', fir === 'on');
+      const strand = windStrand(growTree(species!, Number(feet), SEED), Number(count), SEED);
+      expect(strand.standIn, name).toBe(true);
+      expect(mark(strand), name).toBe(was);
+    }
+    setLook('fraser', true);
+    expect(strandIsReal({ species: 'fraser' })).toBe(true);
+    expect(strandIsReal({ species: 'noble' })).toBe(false);
+  });
+});
+
+describe('the wire laid on the real twigs', () => {
+  for (const feet of [6, 7.5]) {
+    it(`carries the count asked for on the ${feet} ft fir, the same strand every time, on the stand-in's turns`, () => {
+      setLook('fraser', true);
+      const tree = growTree('fraser', feet, SEED);
+      for (const count of AMOUNTS) {
+        setLook('lights', false);
+        const wound = windStrand(tree, count, SEED);
+        setLook('lights', true);
+        const strand = windStrand(tree, count, SEED);
+        expect(strand.count).toBe(count);
+        expect(strand.bulbs.length).toBe(count * BULB_FLOATS);
+        expect(strand.standIn).toBe(false);
+        expect(strand.laid).toBeDefined();
+        for (const v of strand.bulbs) expect(Number.isFinite(v)).toBe(true);
+        for (const v of strand.wire) expect(Number.isFinite(v)).toBe(true);
+        expect(mark(windStrand(tree, count, SEED))).toBe(mark(strand));
+        expect(mark(windStrand(tree, count, SEED + 1))).not.toBe(mark(strand));
+        // The winding is the stand-in's: as many turns, as many points, and a wire a little longer for its dips.
+        expect(strand.turns).toBe(wound.turns);
+        expect(strand.wirePoints).toBe(wound.wirePoints);
+        expect(strand.length).toBeGreaterThan(wound.length);
+        expect(strand.length).toBeLessThan(wound.length * 1.2);
+        expect(strand.spacing).toBeCloseTo(strand.length / count, 9);
+        // It comes down onto the branches, never lower than its fall, and some of it rests.
+        expect(strand.laid!.deepest).toBeLessThanOrEqual(L.drop + 1e-6);
+        expect(strand.laid!.resting).toBeGreaterThan(0.15);
+        // The bulbs go up the strand in order.
+        for (let b = 0; b < count; b += 1) expect(strand.bulbs[b * BULB_FLOATS + 3]).toBeCloseTo((b + 0.5) / count, 6);
+      }
+    });
+
+    it(`keeps every bulb of the ${feet} ft fir out of the wood, inside the tips, near its wire and apart from the next`, () => {
+      setLook('fraser', true);
+      setLook('lights', true);
+      const tree = growTree('fraser', feet, SEED);
+      for (const count of AMOUNTS) {
+        const s = windStrand(tree, count, SEED);
+        // The length of wire between two neighbours is the same all the way up: the bulbs stand at even steps of it.
+        const along = new Float64Array(s.wirePoints);
+        for (let i = 1; i < s.wirePoints; i += 1) {
+          const o = i * WIRE_FLOATS;
+          along[i] = along[i - 1]! + Math.hypot(s.wire[o]! - s.wire[o - 3]!, s.wire[o + 1]! - s.wire[o - 2]!, s.wire[o + 2]! - s.wire[o - 1]!);
+        }
+        expect(along[s.wirePoints - 1]).toBeCloseTo(s.length, 6);
+        let least = Infinity;
+        for (let b = 0; b < count; b += 1) {
+          const o = b * BULB_FLOATS;
+          const [x, y, z] = [s.bulbs[o]!, s.bulbs[o + 1]!, s.bulbs[o + 2]!];
+          // Out of every limb, the trunk and every twig's stem, by half a bulb's width. Float32 keeps a bulb's place to a hundredth of a millimetre.
+          expect(airToWood(tree, x, y, z), `${count} bulbs, bulb ${b}`).toBeGreaterThan(L.bulb - 2e-5);
+          // Inside the tips.
+          expect(Math.hypot(x, z), `${count} bulbs, bulb ${b}`).toBeLessThan(reachAt(tree, y));
+          // Near the point of the wire it sits on, which is at its even step of the wire's length.
+          const at = ((b + 0.5) / count) * s.length;
+          let i = 0;
+          while (i < s.wirePoints - 2 && along[i + 1]! < at) i += 1;
+          const f = (at - along[i]!) / (along[i + 1]! - along[i]! || 1);
+          const w = i * WIRE_FLOATS;
+          const off = Math.hypot(s.wire[w]! + (s.wire[w + 3]! - s.wire[w]!) * f - x, s.wire[w + 1]! + (s.wire[w + 4]! - s.wire[w + 1]!) * f - y, s.wire[w + 2]! + (s.wire[w + 5]! - s.wire[w + 2]!) * f - z);
+          expect(off, `${count} bulbs, bulb ${b}`).toBeLessThan(L.leash + L.bulb + L.apart);
+          for (let a = 0; a < b; a += 1) {
+            const q = a * BULB_FLOATS;
+            least = Math.min(least, Math.hypot(x - s.bulbs[q]!, y - s.bulbs[q + 1]!, z - s.bulbs[q + 2]!));
+          }
+        }
+        // No two bulbs in one place, at any amount.
+        expect(least, `${count} bulbs`).toBeGreaterThan(L.bulb * 2);
+        // The wire's own middle is never inside wood.
+        for (let i = 0; i < s.wirePoints; i += 1) {
+          const o = i * WIRE_FLOATS;
+          expect(airToWood(tree, s.wire[o]!, s.wire[o + 1]!, s.wire[o + 2]!), `${count} bulbs, wire point ${i}`).toBeGreaterThan(0);
+        }
+      }
+    });
+  }
+});
