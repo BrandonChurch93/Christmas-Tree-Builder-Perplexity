@@ -33,7 +33,10 @@ const arg = (name, fallback) => {
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 // --bare: the same views with the stand-ins in place of the real ornaments, so a view's own cost can be read off.
-const LOOK = process.argv.includes('--bare') ? 'fraser,room' : 'fraser,room,ornaments';
+// --lights: the strand as the look builds it (the lights word), on a tree that holds that part: the ball then
+// stands in the strand's own light. The design is made with the word on, as the page makes it.
+const LIGHTS = process.argv.includes('--lights');
+const LOOK = (process.argv.includes('--bare') ? 'fraser,room' : 'fraser,room,ornaments') + (LIGHTS ? ',lights' : '');
 // --tag is put into the file names, so two pictures of one view stand side by side.
 const TAG = arg('tag', '');
 const ADDRESS = `look=${LOOK}`;
@@ -80,6 +83,7 @@ async function foundCameras() {
   return withModules(async (load) => {
     const { setLook } = await load('/src/core/lookSettings.ts');
     setLook('fraser', true);
+    if (LIGHTS) setLook('lights', true);
     try {
       const { growTree, hangPoint } = await load('/src/world/tree/grow.ts');
       const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
@@ -173,6 +177,7 @@ async function foundCameras() {
       return { m1, m2: pick.lens, 'm2-back': pick.back, 'm1-own': ownPick.lens, swap, found: { m1: first, m2: pick.o, 'm1-own': ownPick.o } };
     } finally {
       setLook('fraser', false);
+      if (LIGHTS) setLook('lights', false);
     }
   });
 }
