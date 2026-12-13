@@ -68,6 +68,11 @@ const frameFile = (folder, n) => join(folder, `f${String(n).padStart(6, '0')}.jp
 const CLOCK_START = Date.UTC(2026, 11, 24, 18, 0, 0);
 /** About 6 minutes: a part that will take longer is named with its cost before it runs. */
 const LONG_PART_MS = 360000;
+/**
+ * The most one picture of the window may take. The first picture of a page carries everything the page draws for the
+ * first time (read at desktop: 23 s once, over 30 s once), so the browser's own limit of 30 s is too short for it.
+ */
+const SHOT_MS = 120000;
 /** The real wait before a frame for work that is off the network and off the clock. */
 const SETTLE_MS = 30;
 
@@ -117,6 +122,8 @@ const meanFrameMs = () => {
   return frames ? all.reduce((n, s) => n + s.frameMs * s.frames, 0) / frames : null;
 };
 const lastPageUp = () => record.sittings.at(-1)?.pageUpMs ?? null;
+/** The time in hand a sitting keeps at its end for closing the browser and writing the list. */
+const CLOSE_MS = 10000;
 
 function planLines() {
   const plan = planOf(route, fps);
@@ -130,7 +137,7 @@ function planLines() {
     const more = left.some((p) => p.more) ? ' and the frames its preloader takes' : '';
     let cost = 'cost not read yet';
     if (ms !== null && up !== null) {
-      const sittingFrames = Math.max(1, Math.floor((sittingMs - up - 10000) / ms));
+      const sittingFrames = Math.max(1, Math.floor((sittingMs - up - CLOSE_MS) / ms));
       const sittings = Math.max(1, Math.ceil(frames / sittingFrames));
       const whole = frames * ms + sittings * up;
       cost = `about ${Math.round(whole / 1000)} s in ${sittings} sitting${sittings === 1 ? '' : 's'} of ${sittingMs / 1000} s (${Math.round(ms)} ms a frame, the page up in ${Math.round(up / 1000)} s)`;
@@ -206,6 +213,7 @@ const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle
 const errors = [];
 let frameCount = 0;
 let frameTime = 0;
+let firstFrameMs = null;
 
 /** A page in a browser context of its own, its clock held from before its first script. */
 async function openPage(address) {
@@ -271,10 +279,15 @@ const { page } = view;
 async function frame(of = view) {
   const t = Date.now();
   await of.turn();
-  await of.page.screenshot({ path: frameFile(framesDir, record.frames), type: 'jpeg', quality: 92 });
+  await of.page.screenshot({ path: frameFile(framesDir, record.frames), type: 'jpeg', quality: 92, timeout: SHOT_MS });
   record.frames += 1;
-  frameCount += 1;
-  frameTime += Date.now() - t;
+  // The first frame of a sitting carries what the page does once when it first draws: it is counted with the page
+  // coming up, not with the cost of a frame.
+  if (firstFrameMs === null) firstFrameMs = Date.now() - t;
+  else {
+    frameCount += 1;
+    frameTime += Date.now() - t;
+  }
 }
 const hold = async (seconds, of = view) => {
   for (let i = framesOf(seconds, fps); i > 0; i--) await frame(of);
@@ -554,7 +567,7 @@ try {
     const plan = planOf(todo.slice(i, i + chain), fps);
     const ms = frameCount ? frameTime / frameCount : meanFrameMs() ?? 2500;
     const loads = plan.filter((p) => p.more).length * (lastPageUp() ?? 60000) + (plan.some((p) => p.id === 'save') ? 20000 : 0);
-    const need = plan.reduce((n, p) => n + p.frames, 0) * ms + loads + 8000;
+    const need = plan.reduce((n, p) => n + p.frames, 0) * ms + loads + CLOSE_MS;
     if (i > 0 && left() < need) {
       ended = `time is up before ${step.id}: it${chain > 1 ? ` and the ${chain - 1} after it that cannot be left` : ''} would take about ${Math.round(need / 1000)} s and ${Math.round(left() / 1000)} s are left`;
       break;
@@ -579,9 +592,10 @@ await browser.close();
 await site.close();
 
 const frameMs = frameCount ? frameTime / frameCount : 0;
-record.sittings.push({ part, seconds: Math.round((Date.now() - began) / 100) / 10, frames: frameCount, frameMs: Math.round(frameMs), pageUpMs: pageUpMs ?? Date.now() - upBegan, ended: failed ? `could not go on: ${failed.message}` : ended });
+const upMs = first ? pageUpMs ?? Date.now() - upBegan : (pageUpMs ?? Date.now() - upBegan) + (firstFrameMs ?? 0);
+record.sittings.push({ part, seconds: Math.round((Date.now() - began) / 100) / 10, frames: frameCount, frameMs: Math.round(frameMs), pageUpMs: upMs, ended: failed ? `could not go on: ${failed.message}` : ended });
 save();
-console.log(`the sitting: ${((Date.now() - began) / 1000).toFixed(1)} s; ${first ? 'the page up (its preloader in the clip)' : 'the page up and brought back'} in ${((pageUpMs ?? 0) / 1000).toFixed(1)} s; ${frameCount} frames at ${Math.round(frameMs)} ms a frame; ${failed ? `COULD NOT GO ON: ${failed.message}` : ended}`);
+console.log(`the sitting: ${((Date.now() - began) / 1000).toFixed(1)} s; ${first ? 'the page up (its preloader in the clip)' : 'the page up, brought back and drawn once'} in ${(upMs / 1000).toFixed(1)} s; ${frameCount} frames more at ${Math.round(frameMs)} ms a frame; ${failed ? `COULD NOT GO ON: ${failed.message}` : ended}`);
 if (errors.length) console.log(`the page's own errors: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
 const v = passVerdict(route, record.steps);
 console.log(`pass: ${v.summary}`);
