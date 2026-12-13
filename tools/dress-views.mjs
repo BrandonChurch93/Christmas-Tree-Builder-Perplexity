@@ -8,8 +8,8 @@
 //              the hearth, 30 degrees: the hearth stands in the middle of the ball                    beside M2
 //   m2-back    the same ball on the same line from 0.9 m, where it shows the picture of the room that
 //              every ball shares and not one of its own                                               beside M2
-//   m1-own     a lens of the dressing's own on a red mirror ball whose stem runs across the picture,
-//              the hook's upper curl over it (--m1-own-at N names the hang point)                     beside M1
+//   m1-own     the lens the M1 pair is judged at: M1's measures on a red mirror ball whose stem runs
+//              across the picture (--m1-own-at N names the hang point)                                beside M1
 //   ball-red   one ball alone in the grey studio (src/world/ornaments/study.ts)                       beside O1
 //   ball-gold  the same in gold                                                                       beside O1g
 //   levels     the gold ball alone at the three sizes its three levels are drawn at
@@ -103,37 +103,73 @@ async function foundCameras() {
       console.log(`m1: hang point ${first.at}, a ${first.size} ${first.colour} ${first.design} ball the theme hangs in ${first.finish}; drawn for this picture as ${mirror.design} in ${mirror.finish}`);
       const swap = { at: first.at, design: mirror.design, finish: mirror.finish };
       const pick = await m2Pick(load, design, tree, twigs);
-      // m1-own: a lens of the dressing's own on a real red ball whose hook lies over its stem and whose stem runs
-      // most level and most across the sight of a lens that stands outside the crown, level with the hook.
+      // m1-own: the lens the M1 pair is judged at, the dressing's own, set to M1's measures: the ball 43.5 per cent
+      // of the frame's width and right of its middle, 51 per cent of its height in the frame, the lens 9 degrees
+      // over the ball's middle. It stands on a real red ball whose hook lies over its stem, where that stem runs
+      // across the sight (above 0.75) with a clear sight; of such balls the one whose stem runs most level. The stem
+      // wins over the face: of its clear lenses those with the stem most across, and of them the one that stands
+      // nearest the way to the fire, so that the face holds what it can of the hearth. MEASURED at 9:30 PM over every
+      // red ball of the theme and 72 lenses round each: no hang point shows the fire in the ball's face.
       const { isReal, placeBall } = await load('/src/world/ornaments/build.ts');
       const { hookOf } = await load('/src/world/ornaments/balls.ts');
       const { familyOf } = await load('/src/app/design.ts');
+      const { lookSettings } = await load('/src/core/lookSettings.ts');
+      const plan = roomPlan('living');
+      const fireBox = plan.boxes.find((b) => b.name === 'fire');
+      if (!fireBox) throw new Error('dress:views: the living room has no fire to turn the lens of m1-own to');
+      const fire = inWorld(plan, fireBox.at);
+      const M1 = { wide: 0.435, cut: 0.51, side: 0.235, over: 9, fov: lookSettings.firstBall.fov, across: 0.75 };
+      const lensOf = (c, width, az, focusAt) => {
+        const frameW = width / M1.wide;
+        const frameH = (frameW * 893) / 1600;
+        const far = frameH / (2 * Math.tan((M1.fov * Math.PI) / 360));
+        const over = (M1.over * Math.PI) / 180;
+        const position = [c[0] + far * Math.cos(over) * Math.cos(az), c[1] + far * Math.sin(over), c[2] + far * Math.cos(over) * Math.sin(az)];
+        // The frame's right, level: the sight turned a quarter to the right.
+        const sight = [c[0] - position[0], c[2] - position[2]];
+        const n = Math.hypot(sight[0], sight[1]);
+        const right = [-sight[1] / n, 0, sight[0] / n];
+        const target = [c[0] - right[0] * M1.side * frameW, c[1] + width / 2 - M1.cut * width + frameH / 2, c[2] - right[2] * M1.side * frameW];
+        // Sharp on the hook's foot, the opening as the look lens's for its distance.
+        const focus = Math.hypot(position[0] - focusAt[0], position[1] - focusAt[1], position[2] - focusAt[2]);
+        return { position, target, fov: M1.fov, aperture: (lookSettings.firstBall.aperture * far) / lookSettings.firstBall.distance, focus };
+      };
       const reds = design.ornaments
         .map((o) => (o.at === swap.at ? { ...o, design: swap.design, finish: swap.finish } : o))
         .filter((o) => o.colour === FIRST_COLOUR)
         .map((o) => ({ o, ask: { at: o.at, family: familyOf(o.design, config.catalogue), size: o.size, colour: '#ffffff', finish: o.finish } }))
         .filter((x) => isReal(x.ask));
-      const own = reds.map(({ o, ask }) => {
+      const ownAsk = Number(arg('m1-own-at', '-1'));
+      const own = [];
+      for (const { o, ask } of reds) {
+        if (ownAsk >= 0 && o.at !== ownAsk) continue;
         const ball = placeBall(tree, ask);
         const hook = hookOf(ball);
+        if (!hook.seated || !ball.stem) continue;
         const c = ball.centre;
-        const r = Math.hypot(c[0], c[2]);
-        const out = [c[0] / r, 0, c[2] / r];
-        const d = ball.stem ? ball.stem.dir : [0, 1, 0];
-        // How much of the stem's run lies across the sight (1: all of it), and how level it runs (0: level).
-        const across = Math.hypot(d[0] - out[0] * (d[0] * out[0] + d[2] * out[2]), d[2] - out[2] * (d[0] * out[0] + d[2] * out[2]));
-        const top = c[1] + ball.radius;
-        // The lens looks a little to the ball's left of the cap, so the ball stands right of the middle and is seen in part.
-        const left = [-out[2], 0, out[0]];
-        const aim = [c[0] + left[0] * 0.012, top + 0.004, c[2] + left[2] * 0.012];
-        const lens = cam([aim[0] + out[0] * 0.28, aim[1] + 0.012, aim[2] + out[2] * 0.28], aim, 14, 0.004);
-        return { o, lens, seated: hook.seated, across, tilt: Math.abs(d[1]), blocked: inTheWay(twigs, lens), length: hook.length };
-      }).filter((x) => x.seated).sort((a, b) => (a.blocked - b.blocked) || ((b.across - b.tilt) - (a.across - a.tilt)));
-      for (const x of own.slice(0, 6)) console.log(`m1-own could take hang point ${x.o.at} (${x.o.size} ${x.o.design} in ${x.o.finish}): stem across ${x.across.toFixed(2)}, off level ${x.tilt.toFixed(2)}, hook ${(x.length * 1000).toFixed(1)} mm, in the way ${x.blocked.toFixed(2)}`);
-      const ownAsk = Number(arg('m1-own-at', '-1'));
-      const ownPick = own.find((x) => x.o.at === ownAsk) ?? own[0];
-      if (!ownPick) throw new Error('dress:views: no real red ball hangs seated on its stem for m1-own');
-      console.log(`m1-own: hang point ${ownPick.o.at}, a ${ownPick.o.size} ${ownPick.o.colour} ${ownPick.o.design} ball in ${ownPick.o.finish}`);
+        const d = ball.stem.dir;
+        const toFire = Math.atan2(fire[2] - c[2], fire[0] - c[0]);
+        const clear = [];
+        for (let k = 0; k < 72; k += 1) {
+          const az = (k * 5 * Math.PI) / 180;
+          const along = d[0] * Math.cos(az) + d[2] * Math.sin(az);
+          // How much of the stem's run lies across the sight (1: all of it).
+          const across = Math.hypot(d[0] - Math.cos(az) * along, d[2] - Math.sin(az) * along);
+          const lens = lensOf(c, ball.radius * 2, az, hook.foot);
+          if (across <= M1.across || inTheWay(twigs, lens) > 0) continue;
+          const off = Math.abs(((((az - toFire) * 180) / Math.PI + 540) % 360) - 180);
+          clear.push({ lens, across, off, az: k * 5 });
+        }
+        // The stem wins: of the clear lenses those within 0.03 of the most across, and of them the nearest the fire.
+        const most = Math.max(0, ...clear.map((x) => x.across));
+        const best = clear.filter((x) => x.across >= most - 0.03).sort((a, b) => a.off - b.off)[0];
+        if (best) own.push({ o, ...best, tilt: Math.abs(d[1]), length: hook.length });
+      }
+      own.sort((a, b) => a.tilt - b.tilt);
+      for (const x of own.slice(0, 6)) console.log(`m1-own could take hang point ${x.o.at} (${x.o.size} ${x.o.design} in ${x.o.finish}): stem off level ${x.tilt.toFixed(2)}, across ${x.across.toFixed(2)} at the lens ${x.off.toFixed(0)} degrees off the way to the fire, hook ${(x.length * 1000).toFixed(1)} mm`);
+      const ownPick = own[0];
+      if (!ownPick) throw new Error('dress:views: no real red ball hangs seated on a stem that runs across a clear sight for m1-own');
+      console.log(`m1-own: hang point ${ownPick.o.at}, a ${ownPick.o.size} ${ownPick.o.colour} ${ownPick.o.design} ball in ${ownPick.o.finish}, the lens at ${ownPick.az} degrees round it`);
       return { m1, m2: pick.lens, 'm2-back': pick.back, 'm1-own': ownPick.lens, swap, found: { m1: first, m2: pick.o, 'm1-own': ownPick.o } };
     } finally {
       setLook('fraser', false);
@@ -154,7 +190,7 @@ export const VIEWS = [
   { id: 'm1', key: 'M1', size: [1600, 893], find: 'm1', note: 'the first red ball on its twig at the look unit\'s lens, given the Mirror finish for this picture' },
   { id: 'm2', key: 'M2', size: [1600, 893], find: 'm2', note: 'the room in a Large gold mirror ball, the lens with its back to the hearth' },
   { id: 'm2-back', key: 'M2', size: [1600, 893], find: 'm2-back', note: 'the same ball on the same line from 0.9 m: it shows the picture of the room every ball shares' },
-  { id: 'm1-own', key: 'M1', size: [1600, 893], find: 'm1-own', swap: true, note: 'a lens of the dressing\'s own on a red mirror ball whose stem runs across the picture, the hook\'s upper curl over it' },
+  { id: 'm1-own', key: 'M1', size: [1600, 893], find: 'm1-own', swap: true, note: 'the lens the M1 pair is judged at: M1\'s measures on a red mirror ball whose stem runs across the picture' },
   { id: 'ball-red', key: 'O1', size: [1200, 1200], study: `ball.${RED}.Medium`, note: 'one red mirror ball alone in the grey studio' },
   { id: 'ball-gold', key: 'O1g', size: [1200, 1200], study: `ball.${GOLD}.Medium`, note: 'one gold mirror ball alone in the grey studio' },
   // The three levels: the same ball and lens on pictures small enough that the middle and the far level are drawn.
