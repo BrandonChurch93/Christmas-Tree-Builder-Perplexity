@@ -409,8 +409,12 @@ export const roomSettings = {
        * stone, MEASURED AGAIN with stoneLamps below on the nine boxes over the mantel: the whole of the tree's
        * light there (a share of 1) adds 0.015 to 0.024 to each box, where the approved pair is 0.002 to 0.006
        * darker with the tree lit than with it dark. With both numbers free the squares of the two states fall
-       * by one part in forty at a share of 0.26, which is no finding. It stays 0 and stays a departure. */
-      besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 },
+       * by one part in forty at a share of 0.26, which is no finding. It stays 0 and stays a departure.
+       * boards: the floor's boards keep 2.5 times the room's share of the tree's baked light beside lamps, so the
+       * tree's light lies broad on the floor of the lit room as S1e shows it; with the lamps out they keep the
+       * whole, as every place does. A named departure from the bake. Known and taken: the floor's front left then
+       * stands at 1.55 of the approved. */
+      besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2, boards: 2.5 },
       /** What the chimney's stone and its mortar keep of the lamps: the share of the lamps' whole light on them,
        * the sheet's and the fill by rule alike (the breast and the cheeks, the pieces that keep
        * besidePlaces.stone of the tree's; no other place). One rule for one light, one number at every setting

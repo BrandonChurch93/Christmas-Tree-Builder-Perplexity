@@ -149,7 +149,7 @@ uniform vec3 uCandleCol, uWaxLit, uWaxCol;
 uniform float uCandleReach, uCandleLit, uBedLight;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
-uniform float uBaked, uSheetSide, uRake, uLampRake, uStoneLamps, uStoneBump;
+uniform float uBoardsKeeps, uBaked, uSheetSide, uRake, uLampRake, uStoneLamps, uStoneBump;
 // The measured material of the breast's stones: its colour, and its normal (red, green) and roughness (blue).
 // uStoneOn is 1 once both have come. uStoneLook: how much of its light and dark, of its hue, of its normal, and of
 // its roughness a stone takes. uStoneMean: the colour's mean and, last, the roughness's.
@@ -739,6 +739,9 @@ void main() {
     if (piece >= 5 && piece <= 7) { lampsTaken *= uStoneLamps; fill *= uStoneLamps; }
     // The hearth stone's front and ends keep a share of their own of the tree's baked light beside lamps.
     if (slabFace) tT *= uSlabKeeps;
+    // The boards keep a share of their own of the tree's baked light beside lamps (the settings say why); with the
+    // lamps out they keep the whole.
+    if (piece == 0 && uKind == 1) tT *= uBoardsKeeps;
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
@@ -1320,10 +1323,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // And the three places that keep less still of it beside lamps: the ceiling, the chimney's stone, the drapes.
   const placeKeeps = { value: new THREE.Vector3(1, 1, 1) };
   const slabKeeps = { value: 1 };
+  const boardsKeeps = { value: 1 };
   const seePlaces = (level: number): void => {
     const [ceiling, stone, cloth] = treeBesideLampsAt(level);
     placeKeeps.value.set(ceiling, stone, cloth);
     slabKeeps.value = treeBesideLampsOnSlabFace(level);
+    boardsKeeps.value = 1 + (roomSettings.living.baked.besidePlaces.boards - 1) * lampsOn(level);
   };
   seePlaces(1);
   const time = { value: 0 };
@@ -1681,6 +1686,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSlab: { value: slabBox ? new THREE.Vector3(slabBox.at[0] - slabBox.size[0] / 2, slabBox.at[0] + slabBox.size[0] / 2, slabBox.at[2] + slabBox.size[2] / 2) : new THREE.Vector3(-1000, 1000, 1000) },
     uSlabFace: { value: set.stone.slabFace.lamps },
     uSlabKeeps: slabKeeps,
+    uBoardsKeeps: boardsKeeps,
     uKerbGrain: { value: new THREE.Vector4(set.stone.slabFace.grain.dark, set.stone.slabFace.grain.blotches, set.stone.slabFace.grain.sand, set.stone.slabFace.grain.grains) },
     uKerbMortar: { value: new THREE.Vector2(0.0005, KERB_MORTAR + KERB_SHADE + 0.0002) },
     // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand

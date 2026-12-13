@@ -1196,7 +1196,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
     const at = roomSettings.living.baked.besidePlaces;
-    expect(at).toEqual({ ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 });
+    expect(at).toEqual({ ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2, boards: 2.5 });
     const shares = [at.ceiling, at.stone, at.cloth];
     // Lamps out: every place keeps the whole, so a room with the lamps out does not move by these.
     expect(treeBesideLampsAt(0)).toEqual([1, 1, 1]);
