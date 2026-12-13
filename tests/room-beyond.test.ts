@@ -206,8 +206,9 @@ describe('the room past its open front', () => {
     expect(right).toBeLessThanOrEqual(width + 1e-6);
     // It is behind the line the light by rule begins at, so it is lit at the far half's level like the wall it hangs on.
     expect(nearest).toBeGreaterThan(set.beyond.from + set.beyond.ease);
-    // One draw more than the room had (53), and no more.
-    expect(room.drawCalls).toBe(54);
+    // One draw more than the room had (53), and no more; the tree's lights mirrored in the window's glass are one
+    // further draw of their own (55).
+    expect(room.drawCalls).toBe(55);
     room.dispose();
   });
 

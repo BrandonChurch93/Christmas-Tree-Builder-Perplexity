@@ -642,6 +642,13 @@ export const roomSettings = {
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,
     },
+    /** The tree's lights mirrored in the window's glass, by rule (the room is not told where each bulb hangs): so
+     * many lights on a cone at the tree's place, from so high (foot) to so high (top), so wide at the foot
+     * (radius), each a soft disc of this radius (disc), all in metres. light: a bulb's own light, as a count of
+     * the strand's colour at the level the room is told. gives: the share of a light the glass gives back seen
+     * straight on; seen aslant it gives back more, by the rule for glass. glass: how far behind the wall's inner
+     * face the glass lies. A count of 0 draws none. */
+    glassLights: { count: 150, foot: 0.4, top: 2.0, radius: 0.7, disc: 0.011, light: 200, gives: 0.04, glass: 0.055 },
     /** The flames: how bright the core is, and its colours from the core to the edge. */
     flame: {
       bright: 6,

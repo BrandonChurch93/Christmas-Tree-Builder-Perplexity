@@ -849,6 +849,48 @@ void main() {
 }
 `;
 
+// The tree's lights mirrored in the window's glass. A light's place is its mirror image behind the glass, so it
+// moves in the glass as the eye moves, as a mirrored thing does. Each is drawn where the line from the eye to that
+// image passes the glass, as large as the image looks at its true distance, so the bars, the drapes and the tree
+// hide it as they hide the glass, and the night's sheets behind the glass do not.
+const GLASS_LIGHTS_VERTEX = /* glsl */ `
+attribute vec2 corner;
+varying vec2 vCorner;
+varying float vGives;
+// uGlassAt: a point of the glass; uGlassIn: the way from the glass into the room; both in the room's own frame.
+// uDisc: a light's radius, metres; the share of light glass gives back seen straight on.
+uniform vec3 uGlassAt, uGlassIn;
+uniform vec2 uDisc;
+void main() {
+  vec3 image = (modelMatrix * vec4(position, 1.0)).xyz;
+  vec3 glass = (modelMatrix * vec4(uGlassAt, 1.0)).xyz;
+  vec3 inward = normalize(mat3(modelMatrix) * uGlassIn);
+  vec3 line = image - cameraPosition;
+  float share = dot(glass - cameraPosition, inward) / min(dot(line, inward), -0.0001);
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  vec3 at = cameraPosition + line * share + share * uDisc.x * (corner.x * normalize(cross(up, inward)) + corner.y * up);
+  // Glass gives back more of a light the more aslant it is seen.
+  float aslant = 1.0 - abs(dot(normalize(line), inward));
+  vGives = uDisc.y + (1.0 - uDisc.y) * aslant * aslant * aslant * aslant * aslant;
+  vCorner = corner;
+  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  // An eye behind the glass sees no mirror image.
+  if (share <= 0.0 || share >= 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}
+`;
+
+const GLASS_LIGHTS = /* glsl */ `
+precision highp float;
+varying vec2 vCorner;
+varying float vGives;
+uniform vec3 uBulb;
+uniform float uTree, uBulbLight;
+void main() {
+  float soft = exp(-4.0 * dot(vCorner, vCorner));
+  gl_FragColor = vec4(uBulb * (uTree * uBulbLight * vGives * soft), 1.0);
+}
+`;
+
 const FLAME = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
@@ -1104,6 +1146,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   seePlaces(1);
   const time = { value: 0 };
   const treeColour = { value: v3(set.layers.tree.colour) };
+  // The strand's own colour as the scene hands it, for the lights mirrored in the glass.
+  const bulbColour = { value: v3(set.layers.tree.strand) };
+  let glassLights: THREE.Mesh | null = null;
   const rug = plan.boxes.find((b) => b.name === 'rug');
   const win = plan.openings.find((o) => o.name === 'window');
   // A place on a wall of the plan: so far along it, so high, so far into the room (less than nothing is outside).
@@ -2288,6 +2333,60 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       materials.push(flakes);
       snow = add(piece('snowfall'), sheet, flakes, [w + 1.2, h + 0.8, 1], onWall(o.wall, mid, y, -t - 0.3));
       snow.rotation.y = turn;
+      // The tree's lights mirrored in the glass, by rule: the room is not told where each bulb hangs, so the
+      // lights stand by rule on a cone at the tree's own place, on the side of it that looks at the glass, and
+      // each is mirrored in the glass's plane. They take the strand's colour and level as the room is told them
+      // and are not drawn while the tree is dark. One mesh, one draw.
+      const gm = set.glassLights;
+      if (gm.count > 0) {
+        const glassAt = onWall(o.wall, mid, y, -gm.glass);
+        const inward = onWall(o.wall, 0, 0, 1).map((c, i) => c - onWall(o.wall, 0, 0, 0)[i]!);
+        const places: number[] = [];
+        const corners: number[] = [];
+        const order: number[] = [];
+        let kept = 0;
+        for (let k = 0; kept < gm.count && k < gm.count * 8; k++) {
+          const up = 1 - Math.sqrt(hash01(4177, k, 0));
+          const turnAt = 2 * Math.PI * hash01(4177, k, 1);
+          const out = gm.radius * (1 - up) * (0.7 + 0.3 * hash01(4177, k, 2));
+          const dx = out * cos(turnAt);
+          const dz = out * sin(turnAt);
+          // The side of the tree that looks away from the glass is hidden from it by the tree.
+          if (dx * inward[0]! + dz * inward[2]! > 0.15 * out) continue;
+          const bulb = [plan.tree[0] + dx, gm.foot + (gm.top - gm.foot) * up, plan.tree[1] + dz];
+          const off = 2 * ((bulb[0]! - glassAt[0]) * inward[0]! + (bulb[1]! - glassAt[1]) * inward[1]! + (bulb[2]! - glassAt[2]) * inward[2]!);
+          const image = fromTrunk(plan, [bulb[0]! - off * inward[0]!, bulb[1]! - off * inward[1]!, bulb[2]! - off * inward[2]!]);
+          for (const c of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { places.push(...image); corners.push(c[0]!, c[1]!); }
+          order.push(kept * 4, kept * 4 + 1, kept * 4 + 2, kept * 4, kept * 4 + 2, kept * 4 + 3);
+          kept += 1;
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
+        geometry.setAttribute('corner', new THREE.Float32BufferAttribute(corners, 2));
+        geometry.setIndex(order);
+        geometries.push(geometry);
+        const mirrored = new THREE.ShaderMaterial({
+          vertexShader: GLASS_LIGHTS_VERTEX,
+          fragmentShader: GLASS_LIGHTS,
+          uniforms: {
+            uGlassAt: { value: v3(fromTrunk(plan, glassAt)) }, uGlassIn: { value: v3(inward) }, uDisc: { value: new THREE.Vector2(gm.disc, gm.gives) },
+            uBulb: bulbColour, uTree: treeGlow, uBulbLight: { value: gm.light },
+          },
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        materials.push(mirrored);
+        glassLights = new THREE.Mesh(geometry, mirrored);
+        glassLights.name = 'tree lights in the glass';
+        // The corners are placed by the eye, so the mesh's own bounds say nothing of where it is drawn.
+        glassLights.frustumCulled = false;
+        glassLights.visible = treeGlow.value > 0;
+        g.add(glassLights);
+        triangles += kept * 2;
+        drawCalls += 1;
+      }
     }
   }
 
@@ -2786,6 +2885,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     setTreeGlow(strength, colour) {
       treeGlow.value = strength;
+      bulbColour.value.set(Math.max(0, colour.r), Math.max(0, colour.g), Math.max(0, colour.b));
+      if (glassLights) glassLights.visible = strength > 0;
       // The caller's colour object is reused each frame: its numbers are taken, the object is not kept.
       // The room's own colour for the glow was set beside the approved room under the warm white strand, so the
       // strand's colour is taken against that strand's: warm white gives the room's colour exactly. Any other
