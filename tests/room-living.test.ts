@@ -677,9 +677,51 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(roomSettings.living.flame.form).toEqual({ foot: 0.1, swell: 0.25, side: 0.2 });
     expect(flame).toContain('float gather = mix(uForm.x, 1.0, smoothstep(0.0, uForm.y, y));');
     expect(flame).toContain('float side = 1.0 - smoothstep(1.0 - uForm.z, 1.0, abs(x));');
-    expect(flame).toContain('float width = (1.0 - y) * (0.5 + 0.5 * n) * gather;');
+    // The body's breadth in its sheet is a number of the settings now (flame.broad), on the same line.
+    expect(flame).toContain('float width = (1.0 - y) * (0.5 + 0.5 * n) * gather * uBody.x;');
     expect(flame).toContain('float f = body * tongues * smoothstep(0.0, 0.06, y) * side;');
     expect(flame).toContain('float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;');
+  });
+
+  it('stands the flame larger in its sheets and cuts it into more points, by the settings and the app clock alone', () => {
+    const set = roomSettings.living.flame;
+    // Measured at the hero lens, 2752 wide, on the white body (linear light over 0.75) against the mouth: the
+    // approved lit picture's body is 0.52 of the mouth wide and 0.60 of it high, its top 0.26 under the head, in
+    // four runs at half its height. Ours stood 0.31 wide (the tall body alone), 0.50 high, its top 0.38 under, in
+    // one run. So the body is broader, thins out later, keeps its heat higher, and its top is cut from lower down.
+    expect(set.broad).toBeGreaterThan(1);
+    expect(set.broad).toBeLessThanOrEqual(1.5);
+    expect(set.cools).toBeGreaterThan(0);
+    expect(set.cools).toBeLessThan(0.55);
+    expect(set.rise.thins).toBeGreaterThan(0.4);
+    expect(set.rise.thins).toBeLessThan(0.95);
+    expect(set.rise.from).toBeLessThan(0.3);
+    expect(set.rise.steep).toBeGreaterThan(0);
+    expect(set.rise.fine).toBeGreaterThanOrEqual(9);
+    // Still no tongue reaches the head: the reach's height is as it was, only the fade under it is shorter.
+    expect(set.reach.under).toBe(0.12);
+    expect(set.reach.fade).toBeGreaterThan(0);
+    expect(set.reach.fade).toBeLessThanOrEqual(0.2);
+    const room = buildLivingRoom(roomPlan('living'));
+    const flames: THREE.ShaderMaterial[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && m.uniforms && m.uniforms.uReach) flames.push(m);
+    });
+    expect(flames.length).toBe(set.sheets.length);
+    for (const m of flames) {
+      expect((m.uniforms.uRise!.value as THREE.Vector4).toArray()).toEqual([set.rise.thins, set.rise.from, set.rise.steep, set.rise.fine]);
+      expect((m.uniforms.uBody!.value as THREE.Vector2).toArray()).toEqual([set.broad, set.cools]);
+      // One set of numbers for every sheet, and no clock but the app's.
+      expect(m.uniforms.uRise).toBe(flames[0]!.uniforms.uRise);
+      expect(m.uniforms.uTime).toBe(flames[0]!.uniforms.uTime);
+    }
+    const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
+    expect(flame).toContain('float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * uRise.x + 0.3);');
+    expect(flame).toContain('tongues *= smoothstep(-0.12, 0.12, comb - (y - uRise.y) * uRise.z);');
+    expect(flame).not.toMatch(/random|Date|performance/);
+    expect(room.drawCalls).toBe(54);
+    room.dispose();
   });
 
   it('stands the grate at the front of the firebox: the front log on the mouth\'s line, coals spilled before it', () => {

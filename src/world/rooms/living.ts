@@ -944,6 +944,8 @@ uniform vec3 uCore, uEdge;
 uniform vec4 uThin;
 uniform vec3 uLean, uForm;
 uniform vec2 uReach;
+uniform vec4 uRise;
+uniform vec2 uBody;
 ${NOISE}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
@@ -957,12 +959,15 @@ void main() {
   float n = fbm(vec2(x * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2 = vnoise(vec2(x * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
   // Over the swell the flame narrows as it rises and leans by the noise; tongues break its top.
-  float width = (1.0 - y) * (0.5 + 0.5 * n) * gather;
+  // uBody: how broad the body is in its sheet, and how much of its white heat it loses by its top. uRise: how fast the flame thins out with the height, the height
+  // (a share of the sheet's) from which its top is cut into points, how fast the cut deepens over that, and how
+  // fine the points are across the sheet.
+  float width = (1.0 - y) * (0.5 + 0.5 * n) * gather * uBody.x;
   float body = smoothstep(0.0, 0.3, width - abs(x + 0.3 * (n2 - 0.5) * y));
-  float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * 0.95 + 0.3);
-  // Above its lower third the flame is cut into points by a finer noise that rises with it.
-  float comb = vnoise(vec2(x * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
-  tongues *= smoothstep(-0.12, 0.12, comb - (y - 0.3) * 1.3);
+  float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * uRise.x + 0.3);
+  // Over the height uRise.y the flame is cut into points by a finer noise that rises with it.
+  float comb = vnoise(vec2(x * uRise.w + uSeed * 2.3, y * 3.0 - uTime * 2.4));
+  tongues *= smoothstep(-0.12, 0.12, comb - (y - uRise.y) * uRise.z);
   float f = body * tongues * smoothstep(0.0, 0.06, y) * side;
   // The outer tongues: the same flame drawn wider and taller, thin enough to see the brick through. uThin holds
   // how much wider, how strong, how much taller (a share under 1 stretches it up) and what the body's own rim keeps.
@@ -973,15 +978,15 @@ void main() {
   float xl = x - (uLean.x * clamp(x * 3.0, -1.0, 1.0) + uLean.y * (vnoise(vec2(uSeed * 5.1 + y * 2.0, uTime * 0.9)) - 0.5)) * y;
   float nl = fbm(vec2(xl * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2l = vnoise(vec2(xl * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
-  float combl = vnoise(vec2(xl * 9.0 + uSeed * 2.3, y * 3.0 - uTime * 2.4));
-  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * gather * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
-  float tonguesOut = smoothstep(0.3, 0.7, nl + 0.35 * n2l - yo * 0.95 + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - 0.3 + uLean.z) * 1.3);
+  float combl = vnoise(vec2(xl * uRise.w + uSeed * 2.3, y * 3.0 - uTime * 2.4));
+  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * gather * uBody.x * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
+  float tonguesOut = smoothstep(0.3, 0.7, nl + 0.35 * n2l - yo * uRise.x + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - uRise.y + uLean.z) * uRise.z);
   float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;
   // No tongue reaches the firebox's head: each ends in a point at or under the sheet's height uReach.x, sooner
   // where its comb is low, fading over uReach.y, so the flame's top is ragged and never cut flat.
   veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);
   f *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - comb), uReach.x - uReach.y * (1.0 - comb), y);
-  vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - 0.55 * y)));
+  vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - uBody.y * y)));
   float dense = f * mix(uThin.w, 1.0, f) + uThin.y * veil * (1.0 - f);
   gl_FragColor = vec4(c * dense * uBright * uFlame, 1.0);
 }
@@ -2679,11 +2684,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // The sheets stand in the plan's firebox by shares of it, so a move of the plan carries the fire.
       const across = fb.to - fb.from;
       const tall = fb.head - slabTop;
+      // One set of the flame's own numbers for all its sheets; the page holds them for the study tool alone.
+      const rise = set.flame.rise;
+      const flameRise = { value: new THREE.Vector4(rise.thins, rise.from, rise.steep, rise.fine) };
+      const flameBody = { value: new THREE.Vector2(set.flame.broad, set.flame.cools) };
+      if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_FLAME?: unknown }).__CTB_ROOM_FLAME = { uRise: flameRise, uBody: flameBody };
       set.flame.sheets.forEach((s, i) => {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) } },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) }, uRise: flameRise, uBody: flameBody },
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,

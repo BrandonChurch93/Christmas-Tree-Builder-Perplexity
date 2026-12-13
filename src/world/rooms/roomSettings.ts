@@ -752,7 +752,15 @@ export const roomSettings = {
       /** No tongue reaches the firebox's head: the highest may end so far under it (a share of the mouth's height;
        * the approved lit picture's highest tongue ends 0.15 under), and a tongue fades to its point over so much
        * of its sheet's height. */
-      reach: { under: 0.12, fade: 0.2 },
+      reach: { under: 0.12, fade: 0.1 },
+      /** How the flame stands in its sheet. broad: the body's breadth, 1 as it was first drawn. cools: the share
+       * of its white heat the body loses by the sheet's top, so its points are orange. rise: thins is how
+       * fast the flame thins out with the height (less is a taller body), from the share of the sheet's height over
+       * which its top is cut into points, steep how fast the cut deepens over that (more is more and shorter
+       * points), fine how many points lie across the sheet. */
+      broad: 1.4,
+      cools: 0.35,
+      rise: { thins: 0.66, from: -0.1, steep: 0.9, fine: 10 },
       /** The flame's sheets as they stand at the evening setting of the lamps, each by shares of the plan's firebox,
        * so a move of the plan carries the fire: how wide of the firebox's width, how high of its height from the
        * slab to its head, where its middle stands across (0 the left side, 1 the right), how high its foot stands

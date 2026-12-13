@@ -153,8 +153,9 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         await cap.page.evaluate((tries) => {
           const u = window.__CTB_ROOM_UNIFORMS;
           if (!u) throw new Error('the room has no uniforms to set: is the switch on');
-          // The window's own uniforms (the night, the flakes) stand beside the room's; uFirs.2 names the third of a list.
-          const more = window.__CTB_ROOM_OUTSIDE ?? {};
+          // The window's own uniforms (the night, the flakes) and the flame's stand beside the room's; uFirs.2 names
+          // the third of a list.
+          const more = { ...(window.__CTB_ROOM_OUTSIDE ?? {}), ...(window.__CTB_ROOM_FLAME ?? {}) };
           for (const t of tries) {
             const [name, index] = t.name.split('.');
             const at = u[name] ?? more[name];
