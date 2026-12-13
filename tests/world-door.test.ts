@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, type DoorCatalogue } from '../src/world/ornaments/door';
+import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { createBallStudy, createOneStudy } from '../src/world/ornaments/study';
 import { ORNAMENT_WIDTH } from '../src/world/ornaments/standin';
@@ -75,6 +75,40 @@ describe('the door for one ornament alone', () => {
       if (row.design !== null) expect(family!.designs).toContain(row.design);
       for (const finish of row.finishes) expect(cat.finishes).toContain(finish);
     }
+  });
+
+  it('names a show look for each of the 40 designs, in the catalogue\'s words and order, each read from its family\'s approved picture', () => {
+    const show = ornamentSettings.show;
+    expect(show.map((r) => r.design)).toEqual(designs);
+    expect(show.length).toBe(40);
+    const families = config.catalogue.ornamentFamilies;
+    for (const r of show) {
+      expect(cat.finishes, r.design).toContain(r.finish);
+      expect(cat.colours.map((c) => c[0]), r.design).toContain(r.colour);
+      expect(cat.ornamentSizes, r.design).toContain(r.size);
+      expect(r.key, r.design).toBe(families.find((f) => f.designs.includes(r.design))!.key);
+      expect(r.sheet.length, r.design).toBeGreaterThan(10);
+      expect(showLook(r.design)).toEqual({ finish: r.finish, colour: r.colour, size: r.size });
+    }
+    // The plain ball has no show look, and a name the catalogue does not hold has none.
+    expect(showLook(null)).toBeNull();
+    expect(showLook('Pineapple')).toBeNull();
+  });
+
+  it('draws a named design in its show look where the address leaves a word out, and tells it back; a word that is written stands', () => {
+    // No design has a shape of its own today, so the list of the day the Ribbed ball is built is handed in.
+    const built = [...ornamentSettings.built, { family: 'glass', design: 'Ribbed', finishes: ['Pearl', 'Mirror'] }];
+    const on = (words: string) => doorAnswer(doorAsk(words), cat, built);
+    const ribbed = showLook('Ribbed')!;
+    expect(ribbed).toEqual({ finish: 'Pearl', colour: 'Champagne', size: 'Medium' });
+    expect(on('?design=Ribbed')).toEqual({ built: true, drew: { design: 'Ribbed', family: 'glass', finish: 'Pearl', colour: 'Champagne', hex: '#E2CEA5', size: 'Medium', ground: D.ground } });
+    expect(on('?design=Ribbed&finish=Mirror&size=Large')).toMatchObject({ built: true, drew: { finish: 'Mirror', colour: 'Champagne', size: 'Large' } });
+    expect(on('?design=Ribbed&colour=Red')).toMatchObject({ built: true, drew: { finish: 'Pearl', colour: 'Red' } });
+    // A finish the built row does not hold is refused though it is written; the plain ball still needs its words.
+    expect(on('?design=Ribbed&finish=Glitter')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    expect(on('?colour=Red')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.missing });
+    // With the settings' own list the same address is refused at the design: not built yet.
+    expect(answer('?design=Ribbed')).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
   });
 
   it('frames every size alike: the box round ball, cap and loop takes 80 per cent of the frame\'s shorter side, in its middle, through a lens of 8 degrees straight on', () => {

@@ -4,8 +4,10 @@
 //   ?mode=capture&scene=study&study=one&design=Ribbed&finish=Mirror&colour=Red&size=Small&ground=1C1C1F
 //
 // Every word is spelled as config/showcase.json spells it. design: a design's name; left out, the plain ball of
-// the glass family. finish, colour: named, always. size: left out, Medium. ground: six digits of a colour, the
-// plain ground behind the ornament; left out, the door's own (ornamentSettings.door.ground).
+// the glass family. finish, colour: named, always, for the plain ball; for a named design a word left out is
+// taken from the design's show look (ornamentSettings.show) and told back. size: left out, the show look's for a
+// named design, else Medium. ground: six digits of a colour, the plain ground behind the ornament; left out, the
+// door's own (ornamentSettings.door.ground).
 // The door draws what the list ornamentSettings.built holds and refuses every other word, saying which word and
 // why: an ornament that is not built yet is never drawn as another one.
 import { ornamentSettings } from './ornamentSettings';
@@ -57,8 +59,14 @@ export function doorAsk(search: string): DoorAsk {
   return { design: read('design'), finish: read('finish'), colour: read('colour'), size: read('size'), ground: read('ground') };
 }
 
-/** What the door answers to what is asked, by the catalogue and the list of what is built. */
-export function doorAnswer(ask: DoorAsk, cat: DoorCatalogue): DoorAnswer {
+/** The show look of a design (ornamentSettings.show): its finish, colour and size; none for the plain ball or a name the list does not hold. */
+export function showLook(design: string | null): { finish: string; colour: string; size: string } | null {
+  const row = design === null ? undefined : ornamentSettings.show.find((r) => r.design === design);
+  return row ? { finish: row.finish, colour: row.colour, size: row.size } : null;
+}
+
+/** What the door answers to what is asked, by the catalogue and the list of what is built (the settings' own list when none is handed). */
+export function doorAnswer(ask: DoorAsk, cat: DoorCatalogue, built: typeof ornamentSettings.built = ornamentSettings.built): DoorAnswer {
   const D = ornamentSettings.door;
   const no = (word: DoorWord, why: string): DoorAnswer => ({ built: false, word, why });
   // The design: a name of the catalogue, or none for the plain ball.
@@ -68,17 +76,21 @@ export function doorAnswer(ask: DoorAsk, cat: DoorCatalogue): DoorAnswer {
     if (!of) return no('design', DOOR_WHY.none);
     family = of.id;
   }
-  const row = ornamentSettings.built.find((b) => b.family === family && b.design === ask.design);
+  const row = built.find((b) => b.family === family && b.design === ask.design);
   if (!row) return no('design', DOOR_WHY.notBuilt);
-  if (ask.finish === null) return no('finish', DOOR_WHY.missing);
-  if (!cat.finishes.includes(ask.finish)) return no('finish', DOOR_WHY.none);
-  if (!row.finishes.includes(ask.finish)) return no('finish', DOOR_WHY.notBuilt);
-  if (ask.colour === null) return no('colour', DOOR_WHY.missing);
-  const colour = cat.colours.find((c) => c[0] === ask.colour);
+  // A named design shows in its show look where the address leaves a word out; the plain ball has none.
+  const show = showLook(ask.design);
+  const finish = ask.finish ?? show?.finish ?? null;
+  if (finish === null) return no('finish', DOOR_WHY.missing);
+  if (!cat.finishes.includes(finish)) return no('finish', DOOR_WHY.none);
+  if (!row.finishes.includes(finish)) return no('finish', DOOR_WHY.notBuilt);
+  const named = ask.colour ?? show?.colour ?? null;
+  if (named === null) return no('colour', DOOR_WHY.missing);
+  const colour = cat.colours.find((c) => c[0] === named);
   if (!colour) return no('colour', DOOR_WHY.none);
-  const size = ask.size ?? D.size;
+  const size = ask.size ?? show?.size ?? D.size;
   if (!cat.ornamentSizes.includes(size)) return no('size', DOOR_WHY.none);
   const ground = ask.ground ?? D.ground;
   if (!/^[0-9A-Fa-f]{6}$/.test(ground)) return no('ground', DOOR_WHY.ground);
-  return { built: true, drew: { design: ask.design, family, finish: ask.finish, colour: colour[0], hex: colour[1], size, ground: ground.toUpperCase() } };
+  return { built: true, drew: { design: ask.design, family, finish, colour: colour[0], hex: colour[1], size, ground: ground.toUpperCase() } };
 }
