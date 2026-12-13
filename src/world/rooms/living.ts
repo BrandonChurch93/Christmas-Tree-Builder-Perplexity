@@ -225,7 +225,10 @@ void main() {
       vec3 form = textureGrad(uBoardsForm, at, stepX, stepY).rgb;
       float light = dot(seen * uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722));
       float seam = smoothstep(0.95, 0.995, gx);
-      albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), seen, uBoardsLook.y), uBoardsLook.x) * (1.0 - 0.75 * seam);
+      // A place's hue leaves the mean's by no more than twice either way: the material's weakest colour is near
+      // nothing in the mean, and a pale chip in it would else come out as a bright speck of that colour.
+      vec3 hued = light * clamp(seen / max(light, 0.001), 0.5, 2.0);
+      albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), hued, uBoardsLook.y), uBoardsLook.x) * (1.0 - 0.75 * seam);
       vec2 turn = form.xy * 2.0 - 1.0;
       n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
       float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
