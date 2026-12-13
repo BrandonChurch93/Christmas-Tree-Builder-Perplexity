@@ -86,53 +86,75 @@ describe("S10's ball and the fit rules", () => {
     expect(line).toEqual([`${w.film.BALL_SHOT} ball: the ${pick.size} ${pick.colour} ${pick.finish} ball at hang ${pick.at} hangs as a Large Champagne Mirror ball in the film`]);
   }, 240000);
 
-  it('with every real unit on, the Large ball is in the wire\'s way at the gold ball\'s point and goes to the nearest hang point that takes it', async () => {
+  it('with every real unit on, hangs the Large ball at the gold ball\'s point where it fits there, on a seated hook', async () => {
+    // On the lay of look e4aeb42 (rise 1: the bulbs spread by the crown's surface) the wire is clear of the gold
+    // ball's point for the film's Large ball too; on the lay before it (look d43838c) it was not, and the ball went
+    // on to the nearest point. The rule's other way is held by the next test, with every real unit on as here.
     const w0 = await under(['fraser', 'room', 'lights'], true);
     const w = { ...w0, rooms: await import('../src/world/rooms/plan') };
     const pick = goldPick(w, w.seated, w.first);
     const large: Ornament = { ...pick, ...w.film.BALL_SET };
     const rest = w.seated.ornaments.filter((o) => o !== pick);
-    // The gold ball as the theme hangs it fits; the film's Large ball there comes within the wire's clear room.
     expect(w.placing.fitsAt(w.tree, w.around, cat, rest, pick)).toBe(true);
-    expect(w.placing.fitsAt(w.tree, w.around, cat, rest, large)).toBe(false);
-    expect(w.placing.onWire(w.tree, w.around.strand, cat, large)).toBe(true);
-    // The film hangs one ball of its mark, at another point, where it fits by the hang rule.
+    expect(w.placing.fitsAt(w.tree, w.around, cat, rest, large)).toBe(true);
+    expect(w.placing.onWire(w.tree, w.around.strand, cat, large)).toBe(false);
+    expect(w.film.hookSeats(w.tree, cat, large)).toBe(true);
+    // The film hangs one ball of its mark, at the gold ball's own point, and changes nothing else.
     const set = w.frame.design.ornaments.filter(w.isSet);
-    expect(set.length).toBe(1);
-    const to = set[0]!.at;
-    expect(to).not.toBe(pick.at);
-    expect(set[0]).toEqual({ ...large, at: to });
-    const how = takes(w, w.seated, pick, w.first, to);
-    expect(how).not.toBeNull();
-    expect(w.placing.fitsAt(w.tree, w.around, cat, w.frame.design.ornaments.filter((o) => o !== set[0]), set[0]!)).toBe(true);
-    expect(w.placing.inTheWay(w.tree, w.around, cat, set[0]!)).toBe(false);
+    expect(set).toEqual([large]);
+    expect(w.placing.inTheWay(w.tree, w.around, cat, large)).toBe(false);
+    const changed = w.frame.design.ornaments.filter((o, i) => JSON.stringify(o) !== JSON.stringify(w.seated.ornaments[i]));
+    expect(changed).toEqual([large]);
     // Its hook is seated on a stem there, on a wire of 8 mm: the ball the lens pushes in on hangs on no hook in the air.
-    const hook = w.balls.hookOf(w.dressing.placeBall(w.tree, { at: to, family: w.film.BALL_FAMILY, size: set[0]!.size, finish: set[0]!.finish, colour: '#000000' }));
+    const hook = w.balls.hookOf(w.dressing.placeBall(w.tree, { at: pick.at, family: w.film.BALL_FAMILY, size: large.size, finish: large.finish, colour: '#000000' }));
     expect(hook.seated).toBe(true);
     expect(hook.length * 1000).toBeCloseTo(8, 6);
-    // It is the nearest: no hang point nearer to the gold ball's takes the ball.
-    const reach = w.far(pick.at, to);
-    for (let i = 0; i < w.tree.hangCount; i += 1) {
-      if (i === pick.at || i === to) continue;
-      const d = w.far(pick.at, i);
-      if (d < reach || (d === reach && i < to)) expect(takes(w, w.seated, pick, w.first, i), `hang ${i}`).toBeNull();
-    }
-    // Nothing else of the design is changed but the ball it changed places with, if it did.
-    const changed = w.frame.design.ornaments.filter((o, i) => JSON.stringify(o) !== JSON.stringify(w.seated.ornaments[i]));
-    expect(w.frame.design.ornaments.length).toBe(w.seated.ornaments.length);
-    expect(changed.length).toBe(how === 'swap' ? 2 : 1);
-    // The gold ball's point is left free, or holds the ball that changed places.
-    const there = w.frame.design.ornaments.find((o) => o.at === pick.at);
-    if (how === 'free') expect(there).toBeUndefined(); else expect(there).toEqual({ ...w.seated.ornaments.find((o) => o.at === to)!, at: pick.at });
-    // The film says so in one line, with the reason and the way.
+    // The film says so in one line.
     const line = w.said.filter((l) => l.startsWith(`${w.film.BALL_SHOT} ball:`));
-    expect(line.length).toBe(1);
-    expect(line[0]).toContain(`the ${pick.size} ${pick.colour} ${pick.finish} ball at hang ${pick.at} does not fit there as a Large Champagne Mirror ball (in the way of the strand's wire); it hangs at hang ${to}, ${reach.toFixed(2)} m, `);
-    expect(line[0]!.endsWith(how === 'free' ? 'a free point that fits' : 'there')).toBe(true);
-    // The lens of S10 looks at the ball where it now hangs, and its first ornament is another.
+    expect(line).toEqual([`${w.film.BALL_SHOT} ball: the ${pick.size} ${pick.colour} ${pick.finish} ball at hang ${pick.at} hangs as a Large Champagne Mirror ball in the film`]);
+    console.log(line[0], `(hang ${pick.at} of ${w.tree.hangCount}, at ${(w.grow.hangPoint(w.tree, pick.at).y / w.tree.height).toFixed(2)} of the height)`);
+    // The lens of S10 looks at the ball where it hangs, and its first ornament is another.
     const subjects = w.film.filmSubjects(w.frame.design, config);
-    expect(subjects.ball).toEqual(w.dressing.drawnCentre(w.tree, { at: to, family: w.film.BALL_FAMILY, size: w.film.BALL_SET.size, finish: w.film.BALL_SET.finish }));
-    expect(subjects.ornamentAt).not.toBe(to);
+    expect(subjects.ball).toEqual(w.dressing.drawnCentre(w.tree, { at: pick.at, family: w.film.BALL_FAMILY, size: w.film.BALL_SET.size, finish: w.film.BALL_SET.finish }));
+    expect(subjects.ornamentAt).not.toBe(pick.at);
+  }, 240000);
+
+  it('with every real unit on, a Large ball in the wire\'s way goes to the nearest hang point that takes it, on a seated hook', async () => {
+    const w0 = await under(['fraser', 'room', 'lights'], true);
+    const w = { ...w0, rooms: await import('../src/world/rooms/plan') };
+    const gold: Omit<Ornament, 'at'> = { design: 'Ribbed', colour: w.film.BALL_COLOUR, finish: w.film.BALL_FINISH, size: 'Small' };
+    const bare: Design = { ...w.theme, ornaments: [] };
+    // A made design of one gold ball, found by the rule's own questions and by no number: at the first hang point
+    // where a Small ball fits on a seated hook and the film's Large one comes within the wire's clear room.
+    let a = -1;
+    for (let i = 0; i < w.tree.hangCount && a < 0; i += 1) {
+      const small: Ornament = { ...gold, at: i };
+      const large: Ornament = { ...gold, ...w.film.BALL_SET, at: i };
+      if (w.placing.fitsAt(w.tree, w.around, cat, [], small) && w.film.hookSeats(w.tree, cat, small) && w.placing.onWire(w.tree, w.around.strand, cat, large)) a = i;
+    }
+    expect(a).toBeGreaterThanOrEqual(0);
+    const pick: Ornament = { ...gold, at: a };
+    const design: Design = { ...bare, ornaments: [pick] };
+    const out = w.film.setBall(design, cat, config.seed, w.ballLook.room, null);
+    const to = out.at!;
+    expect(to).not.toBe(a);
+    const moved: Ornament = { ...pick, ...w.film.BALL_SET, at: to };
+    expect(out.design.ornaments).toEqual([moved]);
+    expect(takes(w, design, pick, null, to)).toBe('free');
+    expect(w.placing.fitsAt(w.tree, w.around, cat, [], moved)).toBe(true);
+    expect(w.placing.inTheWay(w.tree, w.around, cat, moved)).toBe(false);
+    const hook = w.balls.hookOf(w.dressing.placeBall(w.tree, { at: to, family: w.film.BALL_FAMILY, size: moved.size, finish: moved.finish, colour: '#000000' }));
+    expect(hook.seated).toBe(true);
+    // It is the nearest: no hang point nearer to the gold ball's takes the ball.
+    const reach = w.far(a, to);
+    for (let i = 0; i < w.tree.hangCount; i += 1) {
+      if (i === a || i === to) continue;
+      const d = w.far(a, i);
+      if (d < reach || (d === reach && i < to)) expect(takes(w, design, pick, null, i), `hang ${i}`).toBeNull();
+    }
+    // The film says so in one line, with the reason and the way; the design it was handed is as it was.
+    expect(out.said).toBe(`${w.film.BALL_SHOT} ball: the Small ${pick.colour} ${pick.finish} ball at hang ${a} does not fit there as a Large Champagne Mirror ball (in the way of the strand's wire); it hangs at hang ${to}, ${reach.toFixed(2)} m, a free point that fits`);
+    expect(design.ornaments).toEqual([pick]);
   }, 240000);
 
   it('changes places with the ball at the nearest point where both fit after it, and never with the first ornament', async () => {

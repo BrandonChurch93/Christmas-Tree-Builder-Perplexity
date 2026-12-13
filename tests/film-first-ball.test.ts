@@ -345,10 +345,19 @@ describe("S06's first ball", () => {
       expect(w.cameras.S06_STEM_EDGE).toBe(MACRO_EDGE);
       expect(last.y).toBeGreaterThanOrEqual(MACRO_EDGE * ASPECT - 1e-9);
       if (real) {
-        // The real ball: M1's cut, and the stem where M1's stands.
+        // The real ball: M1's cut, and the stem where M1's stands. The stem that is drawn is the fir's own, the one
+        // the hook lies on (the drawn ball's own answer), and the 8 mm wire hangs the ball from that one: it is the
+        // one measured against M1. The film's point for the stem (STEM_OVER_HANG over the hang point, the stand-in's
+        // rule) is over it by what the fir's stem stands nearer the hang point than that, and is in the frame too.
         expect(Math.abs(cutLast - M1.cut)).toBeLessThan(0.001);
-        expect(last.y).toBeGreaterThan(M1.stem[0]);
-        expect(last.y).toBeLessThan(M1.stem[1]);
+        const ball = w.dressing.placeBall(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.film.FIRST_SIZE, finish: w.film.FIRST_FINISH, colour: '#000000' });
+        expect(w.balls.hookOf(ball).seated).toBe(true);
+        expect(ball.stem!.at[1]).toBeLessThanOrEqual(s.stem[1]);
+        const drawn = placeInFilmFrame(driver((s06.endFrame - 1) / fps).camera, ASPECT, [s.ornament[0], ball.stem!.at[1], s.ornament[2]])!;
+        expect(drawn.y).toBeGreaterThan(M1.stem[0]);
+        expect(drawn.y).toBeLessThan(M1.stem[1]);
+        expect(last.y).toBeLessThanOrEqual(drawn.y);
+        console.log(`S06 at hang ${s.ornamentAt}: the fir's stem at ${drawn.y.toFixed(3)} of the frame's height (M1's ${M1.stem[0]} to ${M1.stem[1]}), the film's point for it at ${last.y.toFixed(3)}, ${((s.stem[1] - ball.stem!.at[1]) * 1000).toFixed(1)} mm over it`);
       } else {
         // The stand-in hangs 20 mm lower under its stem: M1's cut would put the stem 4.6 percent of the width
         // from the top edge, so the stem is held on the frame's line and more of the ball is under the edge.
@@ -437,6 +446,7 @@ describe("S06's first ball", () => {
       const subjects = w.film.filmSubjects(design, config);
       const wires: Record<string, number[]> = {};
       let unseated = 0;
+      let short = 0;
       let seen = 0;
       for (const o of design.ornaments) {
         const ask = { at: o.at, family: familyOf(o.design, cat), size: o.size, finish: o.finish, colour: '#000000' };
@@ -447,8 +457,13 @@ describe("S06's first ball", () => {
         if (!hook.seated) { unseated += 1; continue; }
         // Under the stem: the top of the loop on the cap stands below the stem the hook hangs from.
         expect(ball.centre[1] + ball.radius + loopOver(o.size), `hang point ${o.at}`).toBeLessThan(ball.stem!.at[1]);
-        // The wire's length, loop to curl.
-        expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeGreaterThanOrEqual(WIRE_MM[0]);
+        // The wire's length, loop to curl: 8 mm. A ball whose stem stands nearer than that is not moved down for it
+        // (hookRise): it keeps its stand-in's place and a shorter wire.
+        const stood = w.standin.ornamentCentre(tree, { at: o.at, family: ask.family, size: o.size });
+        if (ball.centre[1] === stood[1]) {
+          expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeLessThan(8);
+          short += 1;
+        } else expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeGreaterThanOrEqual(WIRE_MM[0]);
         expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeLessThanOrEqual(WIRE_MM[1]);
         (wires[o.size] ??= []).push(hook.length * 1000);
         // The two balls the film goes near hang on wires of 8 mm to the last place.
@@ -465,6 +480,8 @@ describe("S06's first ball", () => {
       // No more than one hook of the tree finds no stem within its reach; it keeps its stand-in's height.
       expect(seen).toBe(20);
       expect(unseated).toBeLessThanOrEqual(1);
+      // And no more than one keeps a shorter wire under a stem that stands nearer than 8 mm.
+      expect(short).toBeLessThanOrEqual(1);
     }, 240000);
   }
 });
