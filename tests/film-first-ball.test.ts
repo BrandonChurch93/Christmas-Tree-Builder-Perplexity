@@ -24,6 +24,9 @@ const STANDIN_CUT: readonly [number, number] = [0.5, 0.56];
 /** The wire of a seated hook on the film's tree, in millimetres: 8 by the dressing's setting, and this band round it. */
 const WIRE_MM: readonly [number, number] = [7.5, 8.5];
 
+/** One cone of sight the first ball's rule asked of the fir. */
+interface Sight { from: [number, number, number]; to: [number, number, number] }
+
 /** The looks the rule is asked under: the app as it stands, the real fir, and the real fir with the real strand. */
 const LOOKS: readonly (readonly LookPart[])[] = [[], ['fraser'], ['fraser', 'lights']];
 const name = (parts: readonly LookPart[]): string => parts.join(' and ') || 'no look word';
@@ -33,8 +36,17 @@ const name = (parts: readonly LookPart[]): string => parts.join(' and ') || 'no 
  * words are read as it grows, as in the page, where they are set before anything is drawn: so each look gets files
  * that have grown nothing yet.
  */
-async function under(parts: readonly LookPart[], real = false, noStem: ((at: number) => boolean) | null = null) {
+async function under(parts: readonly LookPart[], real = false, noStem: ((at: number) => boolean) | null = null, sights: Sight[] | null = null) {
   vi.resetModules();
+  // The fir's door with a list beside it: every cone the rule asks, from where to where.
+  if (sights) vi.doMock('../src/world/tree/between', async (original) => {
+    const own = await original<typeof import('../src/world/tree/between')>();
+    const firBetween: typeof own.firBetween = (tree, from, to, radius, ask) => {
+      if (ask?.radiusAtEnd !== undefined) sights.push({ from: [from[0], from[1], from[2]], to: [to[0], to[1], to[2]] });
+      return own.firBetween(tree, from, to, radius, ask);
+    };
+    return { ...own, firBetween };
+  });
   // A made tree for the seated term: the dressing's own answer says no stem stands for a hook at the points named.
   if (noStem) vi.doMock('../src/world/ornaments/balls', async (original) => {
     const own = await original<typeof import('../src/world/ornaments/balls')>();
@@ -70,7 +82,7 @@ async function under(parts: readonly LookPart[], real = false, noStem: ((at: num
     checks: await import('../src/scenes/framingChecks'),
   };
 }
-afterEach(() => { vi.restoreAllMocks(); vi.doUnmock('../src/world/ornaments/balls'); vi.resetModules(); });
+afterEach(() => { vi.restoreAllMocks(); vi.doUnmock('../src/world/ornaments/balls'); vi.doUnmock('../src/world/tree/between'); vi.resetModules(); });
 const kind = (o: Ornament): string => `${o.design}|${o.colour}|${o.finish}|${o.size}`;
 
 describe("S06's first ball", () => {
@@ -380,6 +392,38 @@ describe("S06's first ball", () => {
     expect((await under(parts, false, () => true)).said[0]).toBe(plain);
     expect(plain).toMatch(/^first ball: /);
   }, 480000);
+
+  for (const real of [false, true]) {
+    it(`asks the sight at the place of the ball that is drawn: ${real ? "the real ball's with the ornaments' word on" : "the stand-in's with it off"}`, async () => {
+      const sights: Sight[] = [];
+      const w = await under(['fraser', 'lights'], real, null, sights);
+      const { FIRST_LENS, FIRST_SIZE, FIRST_FINISH, BALL_FAMILY, showsToFirstLens } = w.film;
+      const at = w.subjects.ornamentAt!;
+      const stood = w.standin.ornamentCentre(w.tree, { at, family: BALL_FAMILY, size: FIRST_SIZE });
+      const drawn = w.dressing.drawnCentre(w.tree, { at, family: BALL_FAMILY, size: FIRST_SIZE, finish: FIRST_FINISH });
+      // The real ball hangs over its stand-in's place, close under its stem; a stand-in is its own place.
+      if (real) expect(drawn[1]).toBeGreaterThan(stood[1] + 0.005);
+      else expect(drawn).toEqual(stood);
+      expect([drawn[0], drawn[2]]).toEqual([stood[0], stood[2]]);
+      // The seat shows, and the rule asked it of the fir: two cones from each of the five places of the lens.
+      sights.length = 0;
+      expect(showsToFirstLens(w.tree, at, FIRST_SIZE, FIRST_FINISH)).toBe(true);
+      expect(sights.length).toBe(2 * FIRST_LENS.length);
+      const r = w.standin.ornamentWidth(FIRST_SIZE) / 2;
+      sights.forEach((s, i) => {
+        // Every lens place is level with the middle of the ball that is drawn, at the shot's own distance from it.
+        expect(s.from[1]).toBe(drawn[1]);
+        expect(Math.hypot(s.from[0] - drawn[0], s.from[2] - drawn[2])).toBeCloseTo(FIRST_LENS[i >> 1]![1], 9);
+        // The first cone of a place runs level to that ball's front; the second rises to ball, cap and loop.
+        if (i % 2 === 0) {
+          expect(s.to[1]).toBe(drawn[1]);
+          expect(Math.hypot(s.to[0] - drawn[0], s.to[2] - drawn[2])).toBeCloseTo(r, 9);
+        } else expect(s.to[1]).toBeGreaterThan(drawn[1]);
+      });
+      // The shot's lens looks at the same ball: the film's subject is the drawn ball's middle.
+      expect(w.subjects.ornament).toEqual(drawn);
+    }, 240000);
+  }
 
   for (const parts of [['fraser'], ['fraser', 'lights']] as const) {
     it(`hangs every real ball of its tree under its stem, on a wire of 8 mm, each of the three sizes (${name(parts)}, the real ornaments)`, async () => {

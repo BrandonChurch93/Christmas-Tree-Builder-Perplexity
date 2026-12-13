@@ -237,15 +237,17 @@ export const FIRST_OWN = 0.05;
 export const STEM_OVER_HANG = 0.012;
 
 /**
- * True where a ball of this size, hung at this point, shows to S06's lens: at each of the five lens places the glass
+ * True where a ball of this size and finish, hung at this point, shows to S06's lens as it is drawn there (the real
+ * ball in its own place, a stand-in in the stand-in's): at each of the five lens places the glass
  * is free (no shoot with its needles and no wood before it) and the cone to ball, cap and loop holds no wood and no
  * shoot but those of the growth it hangs from. The fir is read through its own door only (firBetween).
  */
-export function showsToFirstLens(tree: GrownTree, at: number, size: string): boolean {
+export function showsToFirstLens(tree: GrownTree, at: number, size: string, finish: string = FIRST_FINISH): boolean {
   const p = hangPoint(tree, at);
-  // The sight is asked to the stand-in's place, under every look word: so the film hangs its first ball on one
-  // point whether the real ball is drawn or not. The real ball hangs up to 13 mm higher there (drawnCentre).
-  const c = ornamentCentre(tree, { at, family: BALL_FAMILY, size });
+  // The sight is asked to the ball that is drawn (the lead's ruling of 5:23 AM MT, Dec 13): the real ball's place
+  // with the ornaments' word on, where it hangs up to 13 mm higher under its stem, and the stand-in's with it off
+  // (drawnCentre). So the lens that is asked is the lens that draws, level with the ball's own middle.
+  const c = drawnCentre(tree, { at, family: BALL_FAMILY, size, finish });
   const r = ornamentWidth(size) / 2;
   const top = r + loopOver(size);
   const n = exact.hypot(c[0], c[2]) || 1;
@@ -283,6 +285,7 @@ export function showsToFirstLens(tree: GrownTree, at: number, size: string): boo
 export const FIRST_TURN = 60;
 /** How many degrees round the trunk a ball hung at this point stands from the hero lens's way. */
 export function firstTurn(tree: GrownTree, at: number, size: string): number {
+  // Round the trunk only: a real ball hangs straight over its stand-in's place, so the turn is the same for both.
   const c = ornamentCentre(tree, { at, family: BALL_FAMILY, size });
   const lens = heroFrame(tree.height).position;
   const n = (exact.hypot(c[0], c[2]) || 1) * (exact.hypot(lens[0], lens[2]) || 1);
@@ -326,7 +329,7 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
   if (!pick) return done(null, 'first ball: the design hangs no Small red mirror ball; nothing is moved');
   const turn = (at: number): number => firstTurn(tree, at, pick.size);
   const faces = (at: number): boolean => turn(at) <= FIRST_TURN;
-  const shows = (at: number): boolean => showsToFirstLens(tree, at, pick.size);
+  const shows = (at: number): boolean => showsToFirstLens(tree, at, pick.size, pick.finish);
   // A ball of the film hangs only where a real ball's hook is seated (hookSeats; the lead's rulings of 4:46 and
   // 5:23 AM MT, Dec 13): a point whose hook finds no stem is passed by, and so is the design's own pick there.
   const hooks = (at: number): boolean => hookSeats(tree, cat, { ...pick, at });
