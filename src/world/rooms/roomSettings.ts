@@ -889,9 +889,12 @@ export const roomSettings = {
        * sheets' size above. A flame does not grow when the lamps are turned up past evening. lowWide: the share of
        * its evening breadth a sheet keeps with the lamps out, on the same line as its height. The approved lights
        * out picture has one slim flame whose top stands at half the mouth's height: about four fifths as high as
-       * the lit body from the same foot, and a sixth to three tenths as broad. */
+       * the lit body from the same foot, and a sixth to three tenths as broad. low stood at 0.8 and the flame
+       * stood 125 rows over the logs at the hero lens 2752 wide where the approved's stands 73 (MEASURED, light
+       * over 0.2): 0.6 now and 73 rows, 0.57 tried first and 66. The flame's colour as it stands now is 237, 172,
+       * 93 where the approved's is 241, 182, 119, and its white share 0.25 on 0.32. */
       evening: 1,
-      low: 0.8,
+      low: 0.6,
       lowWide: 0.25,
       /** What the flame keeps of its own brightness with the lamps out, on top of the fire's low share: a low fire
        * is small, not dim. The approved lights out picture has a small flame with a white heart. From the evening

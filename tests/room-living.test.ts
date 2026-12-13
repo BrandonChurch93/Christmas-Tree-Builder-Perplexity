@@ -918,7 +918,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // With the lamps out the fire is one low flame: each sheet keeps the low share of its height and the low share
     // of its breadth, and stands that same share of its distance from the fire's middle. Back at evening every
     // sheet is where the settings have it.
-    expect(set.flame.low).toBe(0.8);
+    expect(set.flame.low).toBe(0.6);
     expect(set.flame.lowWide).toBe(0.25);
     room.setLamps(0.62);
     const high = flames.map((mesh) => mesh.scale.y);
