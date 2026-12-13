@@ -427,7 +427,18 @@ void main() {
     // Bark: grey brown with darker rings where old needles sat.
     // Woody and grey brown at the foot of the twig, yellow green on its young shoots, with the small dark scars
     // old needles leave.
+#ifdef NEEDLE_MAKE
+    // The look word needle: no scars on a square grid. The skin is mottled: soft patches, each row set off from
+    // the next and closed round the stem.
+    vec2 skin = vec2(along * float(SCAR_ALONG), vNeedle.x * float(SCAR_ROUND));
+    skin.y += 0.5 * mod(floor(skin.x), 2.0) + 0.37 * sin(floor(skin.x) * 12.9898);
+    vec2 cell = floor(skin);
+    vec2 inCell = fract(skin) - 0.5;
+    float blot = fract(sin(dot(vec2(cell.x, mod(cell.y, float(SCAR_ROUND))), vec2(12.9898, 78.233))) * 43758.5453);
+    float scar = float(SCAR_DARK) * 2.0 * blot * (1.0 - smoothstep(0.1, 0.5, length(inCell)));
+#else
     float scar = step(0.84, fract(sin(dot(floor(vec2(along * 120.0, vNeedle.x * 9.0)), vec2(12.9898, 78.233))) * 43758.5453));
+#endif
     albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.5 * scar);
 #ifdef YOUNG_STEM
     // The look word shoot: a shoot of the top whorls lies on young wood and is its one stem, so it has that wood's colour.
@@ -438,6 +449,13 @@ void main() {
     gloss = 0.04;
   } else {
     albedo = uBud * (0.7 + 0.6 * vNeedle.w);
+#ifdef NEEDLE_MAKE
+    // The look word needle: lines of scales. Each scale ends in a blunt point toward the bud's tip, lies over
+    // the foot of the next, and is paler at its edge than where it comes out from under the one before.
+    float scaleAt = vNeedle.y * float(BUD_ALONG) + 0.5 * abs(2.0 * fract(vNeedle.x * float(BUD_ROUND) + vNeedle.w) - 1.0);
+    float inScale = fract(scaleAt);
+    albedo *= (1.0 - float(BUD_LINE) * (1.0 - smoothstep(0.0, 0.14, inScale))) * (0.82 + 0.3 * inScale);
+#endif
     albedoUpper = albedo;
     albedoLower = albedo;
     gloss = 0.5;
@@ -624,6 +642,21 @@ export function takeWithFarFir<T>(take: () => T): T {
 }
 
 /** The look word `shoot`, a trial: every needle, stem and bud keeps its own make on a shoot of any length. */
+/** The look word `needle`, a trial: what the drawing is told of the needle's own make (the bud's scales and finish, the stem's skin). */
+const needleDefines = (): Record<string, string> => {
+  const N = lookSettings.fraser.needleMake;
+  return {
+    NEEDLE_MAKE: '',
+    BUD_SHINE: lookSettings.fraser.shootMake.budShine.toFixed(3),
+    BUD_ROUND: N.bud.round.toFixed(1),
+    BUD_ALONG: N.bud.along.toFixed(1),
+    BUD_LINE: N.bud.line.toFixed(3),
+    SCAR_ALONG: N.scar.along.toFixed(1),
+    SCAR_ROUND: N.scar.round.toFixed(1),
+    SCAR_DARK: N.scar.dark.toFixed(3),
+  };
+};
+
 const ownMake = (): boolean => lookOn('shoot') && lookSettings.fraser.shootMake.ownMake;
 
 function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
@@ -1161,7 +1194,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uThrough: { value: v3(F.colour.through).multiply(tint) },
     uStem: { value: v3(F.colour.stem) },
     uStemDark: { value: v3(F.colour.stemDark) },
-    uBud: { value: v3(lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
+    uBud: { value: v3(lookOn('shoot') || lookOn('needle') ? F.shootMake.budColour : F.colour.bud) },
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
     uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },
@@ -1226,7 +1259,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

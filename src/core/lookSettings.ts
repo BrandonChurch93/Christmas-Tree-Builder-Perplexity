@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -607,6 +607,50 @@ export const lookSettings = {
       again: 1,
       clear: 0.025,
       over: 0.008,
+    },
+    /**
+     * The needle's own make on the near levels (the look word `needle`, a trial that is off), by the numbers read
+     * off T1c on sheet M4. The far shoot's picture is not touched: it is traced from the needles as they stand.
+     * No part of it costs a triangle.
+     * rings is where the rings of a full needle sit along it and how wide it is at each (shares of its width):
+     * T1c's needle keeps its width from a short pale pad at its foot to a blunt round end; tipOut is how far past
+     * the last ring the middle of the end stands, in half widths (as it stands the middle sits back, a notch).
+     * flat is the same for the lighter needle's three rows. long is the length (T1c's 145 to our 170) and wide
+     * the width, as shares of what stands (11.5 to 1 with them).
+     * stem is how many times its radius a shoot's stem has: two needle widths across on T1c's young shoot. The
+     * stem as it stands is nearly that already (22 px in the close spray's frame to T1c's 24): what read as one
+     * width on sheet M4 was the half of it the needles lying over it left open.
+     * sweep is how far a needle leans off its shoot at the shoot's foot and at its tip (degrees; about 60 on
+     * T1c's young shoot), sweepJitter how much one differs from the next. One model serves shoots of every age,
+     * so the 72 of T1c's grey wood is not made. topAlong, topOver and topPart are the same three numbers as the
+     * make's own: under the word no needle lies along the stem or over it, and the needles of the top lean to
+     * their own sides, so the stem shows down the parting from above (the near shoot's midrib).
+     * cup brings the last needles up about the bud: from which share of the shoot's length on, how far off the
+     * shoot the last of them leans (degrees), what share of its length it keeps, how far it reaches round
+     * the top of the shoot again (0 parted as the rest, 1 all round), and how hard they are drawn up toward the
+     * shoot's end (1 where they stand; 2 leaves the first of them and brings the rest up by the square), so the
+     * bud sits down among needles. No needle is added.
+     * bud is the lines of scales the drawing gives a bud: how many scales round and along, and how dark the line
+     * under a scale's edge is. The bud has T1c's colour (shootMake.budColour) and the shoot word's matt finish.
+     * scar is the stem's skin: the dark scars of the make stand on a square grid and show as a chequer on a
+     * wider stem, so under the word the skin is mottled instead: how many patches along a metre and round, and
+     * how dark the darkest is.
+     */
+    needleMake: {
+      rings: [[0, 0.78], [0.1, 1], [0.55, 1], [0.95, 1], [1, 0.62]] as readonly (readonly [number, number])[],
+      tipOut: 0.25,
+      flat: [[0, 0.8], [0.5, 1], [1, 0.8]] as readonly (readonly [number, number])[],
+      long: 0.853,
+      wide: 0.89,
+      stem: 1.1,
+      sweep: [65, 57] as readonly [number, number],
+      sweepJitter: 16,
+      topAlong: 0,
+      topOver: 0,
+      topPart: 1,
+      cup: { from: 0.8, lean: 24, long: 0.55, round: 1, up: 2 },
+      bud: { round: 3, along: 3, line: 0.45 },
+      scar: { along: 90, round: 7, dark: 0.22 },
     },
     /**
      * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, the matt brown of

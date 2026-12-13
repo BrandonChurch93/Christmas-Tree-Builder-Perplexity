@@ -87,12 +87,16 @@ function shootPoint(s: Shoot, t: number): V3 {
 function stem(m: Mesh, s: Shoot, sides: number, rings: number): void {
   const F = lookSettings.fraser;
   const first = m.count;
+  // The look word `needle`, a trial: the drawing mottles the skin round the stem, so each ring closes on a
+  // corner of its own and the way round runs from 0 to 1 with no break. The triangles are the same.
+  const seam = lookOn('needle') ? 1 : 0;
+  const row = sides + seam;
   for (let r = 0; r <= rings; r += 1) {
     const t = r / rings;
     const c = shootPoint(s, t);
-    const radius = lerp(F.stemRadius[0], F.stemRadius[1], t) * s.size;
+    const radius = lerp(F.stemRadius[0], F.stemRadius[1], t) * s.size * stemWide();
     m.foot = c[1];
-    for (let q = 0; q < sides; q += 1) {
+    for (let q = 0; q < row; q += 1) {
       const ang = (q / sides) * Math.PI * 2;
       const n = unit(add(scale(s.side, exact.cos(ang)), s.up, exact.sin(ang)));
       m.corner(add(c, n, radius), n, s.along, q / sides, t, 0, 0.5, KIND_STEM);
@@ -101,25 +105,32 @@ function stem(m: Mesh, s: Shoot, sides: number, rings: number): void {
   m.foot = null;
   for (let r = 0; r < rings; r += 1) {
     for (let q = 0; q < sides; q += 1) {
-      const a = first + r * sides + q;
-      const b = first + r * sides + ((q + 1) % sides);
-      m.tri(a, b, a + sides);
-      m.tri(b, b + sides, a + sides);
+      const a = first + r * row + q;
+      const b = first + r * row + (seam ? q + 1 : (q + 1) % sides);
+      m.tri(a, b, a + row);
+      m.tri(b, b + row, a + row);
     }
   }
 }
+
+/** The look word `needle`, a trial: how many times its radius a shoot's stem has on the near levels. */
+const stemWide = (): number => (lookOn('needle') ? lookSettings.fraser.needleMake.stem : 1);
 
 /** A bud: a small egg at the tip of a shoot. */
 function bud(m: Mesh, at: V3, dir: V3, radius: number, around: number, rings: number, seed: number): void {
   const side = unit(cross(dir, Math.abs(dir[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]));
   const up = cross(side, dir);
   const first = m.count;
+  // The look word `needle`, a trial: the drawing lays lines of scales round a bud, so each ring closes on a
+  // corner of its own and the way round runs from 0 to 1 with no break. The triangles are the same.
+  const seam = lookOn('needle') ? 1 : 0;
+  const row = around + seam;
   m.foot = at[1];
   for (let r = 0; r <= rings; r += 1) {
     const lat = (r / rings) * Math.PI;
     const ringR = exact.sin(lat) * radius;
     const y = (1 - exact.cos(lat)) * radius * 1.25;
-    for (let q = 0; q < around; q += 1) {
+    for (let q = 0; q < row; q += 1) {
       const ang = (q / around) * Math.PI * 2;
       const out = add(scale(side, exact.cos(ang)), up, exact.sin(ang));
       const n = unit(add(scale(out, exact.sin(lat)), dir, -exact.cos(lat) * 0.8));
@@ -129,10 +140,10 @@ function bud(m: Mesh, at: V3, dir: V3, radius: number, around: number, rings: nu
   m.foot = null;
   for (let r = 0; r < rings; r += 1) {
     for (let q = 0; q < around; q += 1) {
-      const a = first + r * around + q;
-      const b = first + r * around + ((q + 1) % around);
-      m.tri(a, b, a + around);
-      m.tri(b, b + around, a + around);
+      const a = first + r * row + q;
+      const b = first + r * row + (seam ? q + 1 : (q + 1) % around);
+      m.tri(a, b, a + row);
+      m.tri(b, b + row, a + row);
     }
   }
 }
@@ -165,7 +176,10 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   const dense = lookOn('shoot') ? (trace || level === 0 ? M.dense[0] : level === 1 ? M.dense[1] : M.dense[2]) : 1;
   const count = Math.max(4, Math.round(s.length * rule.density * dense));
   const turn = rng.next() * Math.PI * 2;
-  const RINGS = rings();
+  // The look word `needle`, a trial: the needle's own make on the near levels. A traced shoot keeps the make as
+  // it stands, so the far shoot's picture does not move.
+  const N = lookOn('needle') && !trace ? F.needleMake : null;
+  const RINGS = N ? N.rings : rings();
   let made = 0;
   for (let i = 0; i < count; i += 1) {
     const r1 = rng.next();
@@ -175,7 +189,10 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const r5 = rng.next();
     if (r5 < F.missing) continue;
     // More needles stand at the foot of a shoot than at its tip.
-    const t = lerp(0.03, 0.985, exact.pow((i + r1 * 0.8) / count, F.footDense));
+    const grown = lerp(0.03, N ? 1 : 0.985, exact.pow((i + r1 * 0.8) / count, F.footDense));
+    // The last needles stand up about the bud: 0 down the shoot, 1 at its end. They are drawn up toward the end.
+    const cup = N ? 1 - exact.pow(1 - Math.min(1, Math.max(0, (grown - N.cup.from) / (1 - N.cup.from))), N.cup.up) : 0;
+    const t = N && cup > 0 ? lerp(N.cup.from, 1, cup) : grown;
     const phi = turn + i * GOLDEN + (r2 - 0.5) * 0.5;
     const cs = exact.cos(phi);
     const sn = exact.sin(phi);
@@ -185,25 +202,28 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const onTop = Math.max(sn, 0);
     const fan = lerp(F.underFan[0], F.underFan[1], r5) * RAD;
     // A needle on top keeps over the stem, but the top parts a little down the middle and the stem shows from above.
-    const outSide = sn < 0 ? (cs < 0 ? -1 : 1) * exact.cos(fan) : (cs < 0 ? -1 : 1) * Math.max(Math.abs(cs) * (1 - F.topOver * onTop), F.topPart);
+    const topOver = N ? N.topOver : F.topOver;
+    const topPart = N ? N.topPart * (1 - N.cup.round * cup) : F.topPart;
+    const outSide = sn < 0 ? (cs < 0 ? -1 : 1) * exact.cos(fan) : (cs < 0 ? -1 : 1) * Math.max(Math.abs(cs) * (1 - topOver * onTop), topPart);
     // No two needles leave in quite the same plane.
     const outUp = sn < 0 ? exact.sin(fan) : sn * F.combLift + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
     // A needle on top of the shoot lies more along it.
-    const lean = lookOn('shoot') ? M.sweep : F.sweep;
-    const sweep = (lerp(lean[0], lean[1], t * t) * (1 - F.topAlong * onTop) + (r3 - 0.5) * (lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0])) * RAD;
+    const lean = N ? N.sweep : lookOn('shoot') ? M.sweep : F.sweep;
+    const leans = lerp(lerp(lean[0], lean[1], t * t), N ? N.cup.lean : 0, cup);
+    const sweep = (leans * (1 - (N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0])) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
     // A little shorter at the base and at the tip of the shoot: its sides run nearly parallel and its end is blunt, as on T1.
     const shape = F.shootShape[0] + F.shootShape[1] * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
-    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop);
+    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop) * (N ? N.long * lerp(1, N.cup.long, cup) : 1);
     const bow = lerp(F.bow[0], F.bow[1], r1) * length;
     // It leaves the twig steeply and bends forward, toward the tip of the shoot.
     const curl = lerp(F.curl[0], F.curl[1], r2) * length;
-    const half = (F.needleWidth * rule.widen * (0.9 + 0.2 * r2)) / 2;
+    const half = (F.needleWidth * rule.widen * (0.9 + 0.2 * r2) * (N ? N.wide : 1)) / 2;
     const thick = F.needleThick / 2;
     const stemAt = shootPoint(s, t);
     const radial = unit(add(scale(s.side, cs), s.up, sn));
-    const base = add(stemAt, radial, lerp(F.stemRadius[0], F.stemRadius[1], t) * s.size * 0.8);
+    const base = add(stemAt, radial, lerp(F.stemRadius[0], F.stemRadius[1], t) * s.size * 0.8 * (N ? N.stem : 1));
     // The flat top of the needle looks up, forward along the shoot and away from it.
     // Each needle is also twisted about its own length by its own amount, so from any side some show their breadth.
     const face = unit(add(add(add(scale(s.up, F.needleFace[0]), out, F.needleFace[1]), s.along, F.needleFace[2]), s.side, (r3 - 0.5) * F.twist));
@@ -238,12 +258,13 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
       }
       // The blunt tip, with its notch: the middle of the end sits a little back.
       const end = frame(1);
-      const tip = m.corner(add(end.c, end.a, -half * 0.3), end.a, end.a, 0, 1, 0, seed, KIND_NEEDLE);
+      // The middle of a round end looks the way the needle's top does and a little on, so the end takes no glint of its own.
+      const tip = m.corner(add(end.c, end.a, half * (N ? N.tipOut : -0.3)), N ? unit(add(end.n, end.a, 0.5)) : end.a, end.a, 0, 1, 0, seed, KIND_NEEDLE);
       const last = first + (RINGS.length - 1) * around;
       for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), tip);
     } else if (level === 1) {
       const first = m.count;
-      const rows: readonly (readonly [number, number])[] = [[0, F.needleShape.foot], [0.35, 1], [1, 0.5 + 0.5 * F.needleShape.tip]];
+      const rows: readonly (readonly [number, number])[] = N ? N.flat : [[0, F.needleShape.foot], [0.35, 1], [1, 0.5 + 0.5 * F.needleShape.tip]];
       for (const [u, wide] of rows) {
         const f = frame(u);
         // A flat needle's third number is half its width there, in metres: the drawing gives it thickness edge on.
