@@ -101,17 +101,25 @@ async function firstBallCamera(look) {
     const on = lookOn('fraser');
     const { growTree, hangPoint } = await load('/src/world/tree/grow.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
-    const { ballsOf, pickBall, filmSubjects, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
+    const { ballsOf, pickBall, filmSubjects, FIRST_COLOUR, BALL_FAMILY } = await load('/src/scenes/filmDriver.ts');
     const { ornamentCentre } = await load('/src/world/ornaments/standin.ts');
     const { firstBallChoices, levelCamera, nearestTwig } = await load('/src/world/study/firstBall.ts');
     const tree = growTree(design.species, design.heightFt, config.seed);
     const h = tree.height;
     const twigs = on && design.species === 'fraser' ? drawnTwigs(tree) : tree.twigs;
-    const red = ballsOf(design, config.catalogue, FIRST_COLOUR, null).filter((o) => o.colour === FIRST_COLOUR);
+    const redAll = ballsOf(design, config.catalogue, FIRST_COLOUR, null).filter((o) => o.colour === FIRST_COLOUR);
+    // m1 takes only a ball the ornaments draw real: which ones are real is the ornaments' own word (isReal reads
+    // the entry real of their settings), so the view follows the dressing as finishes come.
+    const { isReal } = await load('/src/world/ornaments/build.ts');
+    const redReal = redAll.filter((o) => isReal({ ...o, family: BALL_FAMILY }));
     // The rule itself lives in src/world/study/firstBall.ts, where tests/world-first-ball.test.ts holds it.
     const twigGap = (p) => nearestTwig(twigs, p).gap;
     const level = (p, o) => levelCamera(tree, p, o);
-    const under = firstBallChoices(tree, twigs, red);
+    const underReal = firstBallChoices(tree, twigs, redReal);
+    // With no red ball drawn real under a twig by the rule, the tool says so and the rule is not loosened: the
+    // view then shows the rule's ball among all the red ones, a stand-in.
+    if (!underReal.length) console.log(`m1: no ${FIRST_COLOUR} ball the ornaments draw real passes the rule: the design hangs ${redAll.length} ${FIRST_COLOUR} balls, ${redReal.length} of them drawn real, 0 of those under a twig by the rule; the ball shown is a stand-in`);
+    const under = underReal.length ? underReal : firstBallChoices(tree, twigs, redAll);
     for (const x of under) console.log(`m1 could take hang point ${x.o.at}: ${x.o.size}, out ${x.out.toFixed(2)}, across ${x.across.toFixed(2)}, in the way ${x.blocked.toFixed(1)}`);
     const ball = under[0]?.o ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 });
     if (!ball) { off(); throw new Error('look:views: the design hangs no ball for m1 to find'); }
@@ -138,7 +146,7 @@ async function firstBallCamera(look) {
       ? `m2: the film's own ball of S10, hang point ${gold.at}, a ${gold.size} ${gold.colour} ${gold.design} ball in ${gold.finish} at ${(middle[1] / h).toFixed(2)} of the height; the lens ${M2_LENS.distance} m off its middle on the film's way, lifted ${M2_LENS.lift} degrees`
       : `m2: the film names no gold mirror ball on this tree; the lens looks at the place its S10 looks at`);
     off();
-    return { camera, second, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: gap, outShare: under[0]?.out ?? null, turn: under[0]?.turn ?? null, inTheWay: under[0]?.blocked ?? null, candidates: under.length, underTwig: under.length > 0, redBalls: red.length } };
+    return { camera, second, found: { at: ball.at, colour: ball.colour, finish: ball.finish, size: ball.size, hang: [p.x, p.y, p.z], centre, twigGap: gap, outShare: under[0]?.out ?? null, turn: under[0]?.turn ?? null, inTheWay: under[0]?.blocked ?? null, candidates: under.length, underTwig: under.length > 0, redBalls: redAll.length, redBallsReal: redReal.length } };
   });
 }
 /** The tree's place in a picture is told in cells of this many pixels, and a twig counts this far round itself in metres (its needles and a bulb on them). */
@@ -511,7 +519,7 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
           }
           const drawn = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
           const shown = api.info().design;
-          return { ...drawn, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
+          return { ...drawn, level: api.info().level, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
         }, { v, size, tier });
         // A still of the room through the first view's own lens: the tree's place in it is written beside it.
         if (!v.study && !v.camera && !v.find && result.grown) masks.push({ id: v.id, size, ...result.grown });
@@ -522,8 +530,21 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
         record.push({ id: v.id, key: v.key, note: v.note, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn });
         console.log(`${v.id.padEnd(7)} beside ${(v.key ?? '').padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
         if (v.id === 'hero') {
-          if (!(result.trianglesDrawn <= HERO_LIMIT)) over.push(`the hero draws ${result.trianglesDrawn} triangles, over its limit of ${HERO_LIMIT} (heroTriangles in src/core/lookSettings.ts)`);
-          else console.log(`hero    ${result.trianglesDrawn} triangles, ${HERO_LIMIT - result.trianglesDrawn} under its limit of ${HERO_LIMIT}`);
+          // The fir's own limit holds the fir with its strand alone: the words fraser,lights and no other. Under
+          // any other words the hero is told beside the limits of the level the page draws at, and is red over those.
+          const words = arg('look', 'fraser').split(',').map((w) => w.trim()).filter(Boolean).sort().join(',');
+          if (words === 'fraser,lights') {
+            if (!(result.trianglesDrawn <= HERO_LIMIT)) over.push(`the hero draws ${result.trianglesDrawn} triangles, over the fir's limit of ${HERO_LIMIT} (heroTriangles in src/core/lookSettings.ts)`);
+            else console.log(`hero    ${result.trianglesDrawn} triangles, ${HERO_LIMIT - result.trianglesDrawn} under the fir's limit of ${HERO_LIMIT} (the words fraser,lights)`);
+          } else {
+            const most = LEVELS[result.level];
+            if (!most) over.push(`the hero is drawn at a level the config does not name: ${result.level}`);
+            else {
+              console.log(`hero    under ${words === 'off' || !words ? 'no look word' : `the words ${words}`}: ${result.trianglesDrawn} triangles and ${result.drawCalls} draw calls beside the ${result.level} level's ${most.maxTriangles} and ${most.maxDrawCalls}; the fir's own limit of ${HERO_LIMIT} is held under the words fraser,lights alone`);
+              if (!(result.trianglesDrawn <= most.maxTriangles)) over.push(`the hero draws ${result.trianglesDrawn} triangles, over the ${result.level} level's ${most.maxTriangles}`);
+              if (!(result.drawCalls <= most.maxDrawCalls)) over.push(`the hero draws in ${result.drawCalls} draw calls, over the ${result.level} level's ${most.maxDrawCalls}`);
+            }
+          }
         }
       }
       errors.push(...cap.errors);
