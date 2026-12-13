@@ -101,7 +101,7 @@ describe('the real glass balls', () => {
     const uniforms = [...text.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
     expect(uniforms).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uRim', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
@@ -165,11 +165,11 @@ describe('the real glass balls', () => {
       const hook = 2 * L.hook[0] * L.hook[1] * L.hook[2];
       return [glass + neck + cap + loop, hook];
     });
-    expect(sums).toEqual([[5096, 704], [990, 72], [168, 30]]);
+    expect(sums).toEqual([[5096, 1408], [990, 72], [168, 30]]);
     ([0, 1, 2] as const).forEach((level) => {
       expect(ballShape(level).triangles).toBe(sums[level]![0]);
       expect(hookShape(level).triangles).toBe(sums[level]![1]);
     });
-    expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([5800, 1062, 198]);
+    expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([6504, 1062, 198]);
   });
 });

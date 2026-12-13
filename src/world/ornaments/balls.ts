@@ -308,6 +308,7 @@ uniform vec4 uScratchIs;
 uniform vec4 uScuff;
 uniform vec4 uScuffIs;
 uniform vec4 uSteel;
+uniform vec3 uSteelIs;
 uniform sampler2D tLights;
 uniform vec3 uLights;
 varying vec3 vWorld;
@@ -546,12 +547,17 @@ void main() {
       n = normalize(n + vec3(0.0, uBrassIs.w * mark, 0.0));
     }
     float facing = max(dot(n, eye), 0.0);
-    float face = pow(1.0 - facing, 5.0);
+    // A wire is thinner than a few pixels: its edge, where the glancing light would be a whole bulb, is held back,
+    // or the wire glitters in single pixels.
+    float face = pow(1.0 - (sheet ? facing : max(facing, uSteelIs.z)), 5.0);
     vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);
     if (sheet) {
       float worn = smoothstep(0.35, 0.75, cloud(vField * uDull.z + vWhat.y));
       light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * (1.0 - uDull.y * worn);
       face *= 1.0 - uDull.x;
+    } else if (steel) {
+      light = mix(light, room(vWorld, n, uLods - 1.0) * uSteelIs.y, uSteelIs.x);
+      face *= 1.0 - uSteelIs.x;
     }
     col = light * mix(steel ? uSteel.rgb : uBrass, vec3(1.0), face);
     if (sheet && vWhat.x > 1.125 && up < 0.6) {
@@ -714,6 +720,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
     uScuffIs: { value: new THREE.Vector4(brass.cup.hairs.up, brass.cup.hairs.across, brass.cup.hairs.haze, brass.cup.hairs.lean) },
     uSteel: { value: new THREE.Vector4(steel.colour[0], steel.colour[1], steel.colour[2], steel.rough) },
+    uSteelIs: { value: new THREE.Vector3(steel.soft, steel.softKeeps, steel.edge) },
   };
   const pictureUniforms = (own: boolean): Record<string, THREE.IUniform> => ({
     tRoom: { value: (own ? kept.own : kept.shared).front.texture },

@@ -41,7 +41,7 @@ export const ornamentSettings = {
     midFrom: 36,
     reach: 0.05,
     shapes: [
-      { round: 60, rings: 30, cap: 72, loop: [20, 5], hook: [44, 4, 2] },
+      { round: 60, rings: 30, cap: 72, loop: [20, 5], hook: [44, 8, 2] },
       { round: 28, rings: 14, cap: 28, loop: [8, 3], hook: [12, 3, 1] },
       { round: 12, rings: 6, cap: 8, loop: [4, 3], hook: [5, 3, 1] },
     ] as const,
@@ -114,7 +114,7 @@ export const ornamentSettings = {
    * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
    */
   mirror: {
-    lacquer: { power: 0.85, gain: 0.95 },
+    lacquer: { power: 0.6, gain: 0.95 },
     glass: 0.04,
     wave: { turn: 0.012, count: 5 },
     pits: { cells: 52, share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
@@ -153,8 +153,14 @@ export const ornamentSettings = {
       scuff: [0.32, 0.24] as readonly [number, number], hairs: { up: 15, across: 4, lean: 0.3, haze: 0.14 },
     },
   },
-  /** The steel of the hook's wire (M1 shows it grey beside the brass loop): its colour as a mirror and how rough it is. */
-  steel: { colour: [0.62, 0.63, 0.65] as Rgb, rough: 0.35 },
+  /**
+   * The steel of the hook's wire (M1 shows it grey beside the brass loop): its colour as a mirror and how rough it
+   * is. soft: the share of its light that is the room's soft light and not a mirrored thing (a drawn wire is satin:
+   * without it the sides turned to the dark fir go black and the wire reads thinner than it is); softKeeps: how
+   * much of that soft light it gives. edge: a wire (this one and the loop's) is never taken as turned farther from
+   * the eye than this (the cosine), so its edge does not mirror a whole bulb in one pixel.
+   */
+  steel: { colour: [0.62, 0.63, 0.65] as Rgb, rough: 0.5, soft: 0.5, softKeeps: 1, edge: 0.4 },
   /**
    * The picture of the room the mirror shows. One picture is taken from the tree's middle with the tree and all
    * that hangs on it left out, and every ball reads it along its mirrored line as that line meets the room's walls.
