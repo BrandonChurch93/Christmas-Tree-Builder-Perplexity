@@ -63,11 +63,12 @@ export interface WatchedPictures {
 /**
  * Watches the pictures inside `root`. A picture is shown (class `in`) once its file has loaded whole, and the drawn
  * shape under it is hidden then; a picture whose file fails is taken out, and is not asked for again in this visit.
- * The markup of a step is written again at every change, so a file that has stood whole once is shown again at once
- * if the browser still holds it, with no frame of the drawn shape between.
+ * The markup of a step is written again at every change. A picture that has stood whole is kept, and when the
+ * markup names its file again the kept picture itself is put in the new one's place: it is shown in the same task,
+ * with no frame of the drawn shape between and no second fetch, whatever the host says of caching.
  */
 export function watchPictures(root: HTMLElement): WatchedPictures {
-  const stood = new Set<string>();
+  const stood = new Map<string, HTMLImageElement>();
   const failed = new Set<string>();
   const picture = (e: Event): HTMLImageElement | null => {
     const t = e.target;
@@ -77,7 +78,7 @@ export function watchPictures(root: HTMLElement): WatchedPictures {
     const img = picture(e);
     if (!img) return;
     if (img.naturalWidth > 0) {
-      stood.add(img.getAttribute('src') ?? '');
+      stood.set(img.getAttribute('src') ?? '', img);
       img.classList.add('in');
     } else onFail(img);
   };
@@ -96,8 +97,10 @@ export function watchPictures(root: HTMLElement): WatchedPictures {
     drawn(): void {
       for (const img of Array.from(root.querySelectorAll<HTMLImageElement>('img.pic'))) {
         const src = img.getAttribute('src') ?? '';
+        const kept = stood.get(src);
         if (failed.has(src)) img.remove();
-        else if (stood.has(src) && img.complete && img.naturalWidth > 0) img.classList.add('in');
+        // The kept picture goes where the markup names its file. One file named twice: the second waits for its own load.
+        else if (kept && kept !== img && !kept.isConnected) img.replaceWith(kept);
       }
     },
     stop(): void {

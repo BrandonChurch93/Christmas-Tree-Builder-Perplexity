@@ -1,7 +1,9 @@
 // The slot for the pictures of the real ornaments on the tiles and finish swatches of the Ornaments step
 // (src/ui/tiles.ts): what the list may hold, which row answers, where the picture stands in the markup, and that
 // with an empty list no step's markup carries anything of it.
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
@@ -11,6 +13,7 @@ import type { Ctx } from '../src/ui/actions';
 import { stepHtml, type PanelState } from '../src/ui/steps';
 import { SWATCH_PX, TILE_FILE, TILE_FOLDER, TILE_PX, tilePicture, tileRow } from '../src/ui/tiles';
 import { TILES, type TileRow } from '../src/ui/tiles-list';
+import { TILE_FILE as TOOL_FILE, checkList, hash8, slug, tileName, webpSize } from '../tools/ui-tiles-lib.mjs';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -107,5 +110,75 @@ describe('the pictures on the tiles', () => {
     expect(mount).toContain('content.innerHTML = html;\n    pictures.drawn();');
     // No picture is asked for before the step's markup is written: nothing of the folder stands in the page's first file.
     expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).not.toContain('assets/tiles');
+  });
+});
+
+// A WebP file's head and nothing more: enough for the tool, which reads the head and hashes the bytes.
+function webpHead(side: number, salt = 0): Buffer {
+  const b = Buffer.alloc(34);
+  b.write('RIFF', 0, 'latin1');
+  b.writeUInt32LE(26, 4);
+  b.write('WEBP', 8, 'latin1');
+  b.write('VP8X', 12, 'latin1');
+  b.writeUInt32LE(10, 16);
+  b.writeUInt8(0x10, 20);
+  b.writeUIntLE(side - 1, 24, 3);
+  b.writeUIntLE(side - 1, 27, 3);
+  b.writeUInt32LE(salt, 30);
+  return b;
+}
+
+describe('the tool\'s line that sets the list beside the folder', () => {
+  it('names a file by its words and its bytes, as the page accepts', () => {
+    expect(TOOL_FILE.source).toBe(TILE_FILE.source);
+    expect(slug('Starry Night')).toBe('starry-night');
+    const bytes = webpHead(256);
+    expect(tileName({ design: 'Starry Night', finish: '', colour: '' }, bytes)).toBe(`starry-night.${hash8(bytes)}.webp`);
+    expect(tileName({ design: '', finish: 'Mirror', colour: 'Ice Blue' }, bytes)).toBe(`ball-mirror-ice-blue.${hash8(bytes)}.webp`);
+    // Every name the catalogue can ask for is one the page accepts.
+    for (const d of designs) expect(tileName({ design: d, finish: '', colour: '' }, bytes)).toMatch(TILE_FILE);
+    for (const f of cat.finishes) for (const c of colours) expect(tileName({ design: '', finish: f, colour: c }, bytes)).toMatch(TILE_FILE);
+    expect(webpSize(bytes)).toEqual({ width: 256, height: 256 });
+    expect(webpSize(Buffer.from('this is no picture, whatever its length may be'))).toBeNull();
+  });
+
+  it('holds for an empty list beside no folder, and for the list compiled into the page beside public/assets/tiles', () => {
+    expect(checkList([], join(tmpdir(), 'ctb-no-such-folder-of-tiles'))).toEqual({ faults: [], rows: 0, files: 0, bytes: 0 });
+    expect(checkList(TILES, new URL('../public/assets/tiles', import.meta.url).pathname).faults).toEqual([]);
+  });
+
+  it('finds a file that is missing, changed, of another side or unlisted, and a row that stands twice', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'ctb-tiles-'));
+    try {
+      mkdirSync(folder, { recursive: true });
+      const put = (design: string, finish: string, colour: string, side: number, salt = 0): TileRow => {
+        const bytes = webpHead(side, salt);
+        const file = tileName({ design, finish, colour }, bytes);
+        writeFileSync(join(folder, file), bytes);
+        return { design, finish, colour, drawn: 'Mirror, Gold', file, px: side, bytes: bytes.length };
+      };
+      const ribbed = put('Ribbed', '', '', 256, 1);
+      const ball = put('', 'Mirror', 'Gold', 96, 2);
+      expect(checkList([ribbed, ball], folder)).toEqual({ faults: [], rows: 2, files: 2, bytes: 68 });
+      // Unlisted: a file no row names.
+      expect(checkList([ribbed], folder).faults).toEqual([`${ball.file} lies in the folder and no row names it`]);
+      // Missing: a row whose file is not there.
+      const gone = { ...ribbed, design: 'Matte', file: 'matte.00000000.webp' };
+      expect(checkList([ribbed, ball, gone], folder).faults).toEqual(['Matte: its file matte.00000000.webp is not in the folder']);
+      // Another side, another size in bytes than the row says.
+      expect(checkList([{ ...ribbed, px: 512, bytes: 35 }, ball], folder).faults).toEqual([
+        `Ribbed: ${ribbed.file} is 34 bytes, the row says 35`,
+        `Ribbed: ${ribbed.file} is 256 by 256, the row says 512 square`,
+      ]);
+      // Changed after it was named: the bytes no longer give the name's hash.
+      writeFileSync(join(folder, ball.file), webpHead(96, 3));
+      expect(checkList([ribbed, ball], folder).faults).toEqual([`the plain ball, Mirror, Gold: ${ball.file} carries a hash that is not its bytes' (${hash8(webpHead(96, 3))})`]);
+      writeFileSync(join(folder, ball.file), webpHead(96, 2));
+      // A row twice, and a name the page would not accept.
+      expect(checkList([ribbed, ball, ribbed], folder).faults).toEqual(['Ribbed: the row stands twice', `Ribbed: its file ${ribbed.file} is named by another row too`]);
+      expect(checkList([ribbed, ball, { ...ribbed, design: 'Matte', file: '../x.webp' }], folder).faults).toEqual(['Matte: its file\'s name "../x.webp" is not as the page accepts']);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
