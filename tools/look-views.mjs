@@ -151,6 +151,7 @@ export const VIEWS = [
   // the tree of S1-lights cut out at full size, which is about as tall in pixels. With the wire, without it, and
   // the strand by itself on black, where a row or a spiral would be read if there were one.
   { id: 'strand', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.night', asked: true, note: `the 7.5 ft fir with 400 micro bulbs, warm white, steady, the wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
+  { id: 'strand-800', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.800.night', asked: true, note: `the 7.5 ft fir with 800 micro bulbs, warm white, steady, the wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'strand-nowire', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.night.nowire', asked: true, note: `the same with no wire drawn; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'strand-alone', key: 'S1-lights', size: [896, 1200], study: 'tree.tall.lights.400.alone', asked: true, note: 'the same strand by itself on black: bulbs, sockets and wire, no tree and no lamps' },
   { id: 'strand-day', key: 'T1', size: [896, 1200], study: 'tree.tall.lights.400', asked: true, note: `the 7.5 ft fir with 400 micro bulbs under the study's own lamps; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
