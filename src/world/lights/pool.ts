@@ -11,7 +11,8 @@
 // only when a strand comes or goes or the bulbs change their hue; a strand that dims, blinks or fades scales it by
 // one number. It also holds how far up the strand the bulbs that light a place are, so a strand shown part of the
 // way lights only that part. It is read at every quality level. No light is counted twice: what the far light
-// already holds of a bulb is taken off that bulb's own near light.
+// already holds of a bulb is taken off that bulb's own near light. At the level where a place reads no bulb of its
+// own the far light holds each bulb's near light as well, as far as a cell can, and is made again for that level.
 //
 // For any shader on the tree (the glass ornaments too): put BULB_POOL_GLSL before main, spread
 // poolOf(tree).uniforms into the material's uniforms, and call poolOf(tree).sync() in the mesh's onBeforeRender.
@@ -182,27 +183,46 @@ export function farOfOne(dd: number): number {
   return (left * left * exact.exp(-Math.sqrt(dd) / F.fade)) / (dd + F.core * F.core);
 }
 
+/**
+ * What the far light holds of one bulb where a place reads no bulb of its own (the lightest level): the far light
+ * or the bulb's own near light, whichever is more, so the tree keeps the light the nearest bulbs would have given.
+ * No cell holds a place nearer its bulb than half its own width. For a bulb of strength 1 and soft radius 1.
+ */
+export function wholeOfOne(dd: number): number {
+  const F = lookSettings.lights.far;
+  const P = lookSettings.lights.pool;
+  const least = Math.max(dd, F.cell * F.cell * 0.25);
+  const left = Math.max(1 - least / (P.reach * P.reach), 0);
+  return Math.max(farOfOne(dd), (left * left) / (least + P.soft * P.soft));
+}
+
 // The far light of one bulb by its distance squared, in steps of the reach squared: looked up, not worked out, for
 // every bulb and every cell near it.
 const FAR_STEPS = 2048;
-let farTable: { key: string; values: Float32Array } | null = null;
-function farSteps(): Float32Array {
+const farTables = new Map<string, Float32Array>();
+function farSteps(whole: boolean): Float32Array {
   const F = lookSettings.lights.far;
-  const key = `${F.reach} ${F.fade} ${F.core}`;
-  if (farTable?.key !== key) {
-    const values = new Float32Array(FAR_STEPS + 1);
-    for (let i = 0; i < FAR_STEPS; i += 1) values[i] = farOfOne(((i + 0.5) / FAR_STEPS) * F.reach * F.reach);
-    farTable = { key, values };
+  const P = lookSettings.lights.pool;
+  const key = `${F.reach} ${F.fade} ${F.core} ${whole ? `${F.cell} ${P.reach} ${P.soft}` : ''}`;
+  let values = farTables.get(key);
+  if (!values) {
+    values = new Float32Array(FAR_STEPS + 1);
+    for (let i = 0; i < FAR_STEPS; i += 1) {
+      const dd = ((i + 0.5) / FAR_STEPS) * F.reach * F.reach;
+      values[i] = whole ? wholeOfOne(dd) : farOfOne(dd);
+    }
+    farTables.set(key, values);
   }
-  return farTable.values;
+  return values;
 }
 
 /**
  * The far light of a set of bulbs: at the middle of every cell the light of all the bulbs within reach, each by
- * `farOfOne` times `gain`, and in the fourth number how far up the strand those bulbs are (their shares, weighed by
- * their light). `places` holds x y z and its share of the strand a bulb, `light` three numbers a bulb. Half floats.
+ * `farOfOne` times `gain` (by `wholeOfOne` when `whole` is asked), and in the fourth number how far up the strand
+ * those bulbs are (their shares, weighed by their light). `places` holds x y z and its share of the strand a bulb,
+ * `light` three numbers a bulb. Half floats.
  */
-export function farLight(places: Float32Array, light: Float32Array, count: number, gain: number): { data: Uint16Array; sums: Float32Array; min: [number, number, number]; n: [number, number, number] } {
+export function farLight(places: Float32Array, light: Float32Array, count: number, gain: number, whole = false): { data: Uint16Array; sums: Float32Array; min: [number, number, number]; n: [number, number, number] } {
   const F = lookSettings.lights.far;
   if (count === 0) return { data: new Uint16Array(4), sums: new Float32Array(4), min: [0, 0, 0], n: [1, 1, 1] };
   const lo = [Infinity, Infinity, Infinity];
@@ -222,7 +242,7 @@ export function farLight(places: Float32Array, light: Float32Array, count: numbe
   const cells = n[0] * n[1] * n[2];
   const sums = new Float32Array(cells * 4);
   const weight = new Float32Array(cells);
-  const steps = farSteps();
+  const steps = farSteps(whole);
   const toStep = FAR_STEPS / (reach * reach);
   for (let i = 0; i < count; i += 1) {
     const x = places[i * 4]!;
@@ -408,7 +428,7 @@ function makePool(): TreePool {
         for (let a = 0; a < 3; a += 1) farBuilt[i * 3 + a] = l > 1e-6 ? data[i * 8 + 4 + a]! : mean[a]! / lit;
         farSum += lumaOf(farBuilt[i * 3]!, farBuilt[i * 3 + 1]!, farBuilt[i * 3 + 2]!);
       }
-      const made = farLight(places, farBuilt, total, P.strength * P.soft * P.soft);
+      const made = farLight(places, farBuilt, total, P.strength * P.soft * P.soft, reads === 0);
       uniforms.tBulbFar.value.dispose();
       uniforms.tBulbFar.value = farTexture(made.data, made.n[0], made.n[1], made.n[2]);
       uniforms.uFarMin.value.set(made.min[0], made.min[1], made.min[2]);
@@ -484,7 +504,10 @@ function makePool(): TreePool {
       };
     },
     setDetail(detail) {
-      reads = poolReads(detail);
+      const now = poolReads(detail);
+      // Where a place reads no bulb of its own the far light holds the whole light: it is made again for that.
+      if ((now === 0) !== (reads === 0)) farStale = true;
+      reads = now;
       told();
     },
     sync() {
@@ -514,10 +537,9 @@ function makePool(): TreePool {
         }
         changed = true;
       }
-      if (changed) {
-        uniforms.tBulbs.value.needsUpdate = true;
-        farFollows();
-      }
+      if (changed) uniforms.tBulbs.value.needsUpdate = true;
+      // Made again too when the level went to or from the one that reads no bulb, once it has been made at all.
+      if (changed || (farStale && farMade > 0)) farFollows();
       told();
     },
     dispose() {

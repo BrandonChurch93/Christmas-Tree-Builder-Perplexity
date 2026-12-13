@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
-import { farLight, farOfOne, poolOf } from '../src/world/lights/pool';
+import { farLight, farOfOne, poolOf, wholeOfOne } from '../src/world/lights/pool';
 import { setColours } from '../src/world/lights/standin';
 import { BULB_FLOATS, windStrand } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
@@ -91,6 +91,50 @@ describe('the far light: what arrives at a place from all the bulbs together', (
     expect(F.core).toBeGreaterThanOrEqual(F.cell * 0.75);
   });
 
+  it('holds the whole light of a bulb where a place reads no bulb of its own: the near light from half a cell out, the far light past it', () => {
+    const near = (dd: number): number => {
+      const left = Math.max(1 - dd / (P.reach * P.reach), 0);
+      return (left * left) / (dd + P.soft * P.soft);
+    };
+    const half = F.cell * 0.5;
+    // Never less than the far light, never more than the bulb's own light at the glass.
+    for (let d = 0; d < F.reach; d += 0.005) {
+      expect(wholeOfOne(d * d)).toBeGreaterThanOrEqual(farOfOne(d * d));
+      expect(wholeOfOne(d * d)).toBeLessThanOrEqual(near(0));
+      if (d > 0) expect(wholeOfOne(d * d)).toBeLessThanOrEqual(wholeOfOne((d - 0.005) * (d - 0.005)));
+    }
+    // Nearer than half a cell it is what it is at half a cell; from there to the near reach, the near light.
+    expect(wholeOfOne(0)).toBe(near(half * half));
+    expect(wholeOfOne(0.05 * 0.05)).toBe(near(0.05 * 0.05));
+    // Past the near reach it is the far light alone.
+    expect(wholeOfOne(0.2 * 0.2)).toBe(farOfOne(0.2 * 0.2));
+    // On a strand it adds light beside the bulbs and none far from them.
+    setLook('fraser', true);
+    setLook('lights', true);
+    const tree = growTree('fraser', 6, SEED);
+    const strand = windStrand(tree, config.catalogue.lightAmount.default, SEED);
+    const places = new Float32Array(strand.count * 4);
+    for (let i = 0; i < strand.count; i += 1) for (let a = 0; a < 4; a += 1) places[i * 4 + a] = strand.bulbs[i * BULB_FLOATS + a]!;
+    const light = new Float32Array(strand.count * 3).fill(1);
+    const far = farLight(places, light, strand.count, 1);
+    const whole = farLight(places, light, strand.count, 1, true);
+    expect(whole.n).toEqual(far.n);
+    let sumFar = 0;
+    let sumWhole = 0;
+    let more = 0;
+    for (let o = 0; o < far.sums.length; o += 4) {
+      expect(whole.sums[o]!).toBeGreaterThanOrEqual(far.sums[o]!);
+      if (far.sums[o] === 0) expect(whole.sums[o]).toBe(0);
+      if (whole.sums[o]! > far.sums[o]!) more += 1;
+      sumFar += far.sums[o]!;
+      sumWhole += whole.sums[o]!;
+    }
+    console.log(`whole light, 6 ft with ${strand.count} bulbs: ${(sumWhole / sumFar).toFixed(3)} times the far light summed over the cells, more in ${more} of ${far.sums.length / 4} cells`);
+    expect(sumWhole / sumFar).toBeGreaterThan(1.02);
+    expect(sumWhole / sumFar).toBeLessThan(1.5);
+    expect(more).toBeLessThan(far.sums.length / 8);
+  });
+
   it('is on at every level, follows a strand that dims without being made again, and is made again when the hue moves', () => {
     setLook('fraser', true);
     setLook('lights', true);
@@ -107,25 +151,36 @@ describe('the far light: what arrives at a place from all the bulbs together', (
     expect(told.x).toBeCloseTo(1, 6);
     expect([told.y, told.z]).toEqual([0, 1]);
     expect(pool.far.bytes).toBe(pool.far.cells[0] * pool.far.cells[1] * pool.far.cells[2] * 8);
-    // The lightest level reads no bulb of its own and still has the far light.
-    pool.setDetail(0.1);
+    // The middle level reads fewer bulbs of its own from the same picture.
+    pool.setDetail((P.two + P.four) / 2);
+    pool.sync();
+    expect(pool.uniforms.uBulbPool.value.w).toBe(2);
+    expect(pool.far.made).toBe(1);
+    // The lightest level reads no bulb of its own: the far light is made again to hold the bulbs' near light too.
+    pool.setDetail(P.two / 2);
     pool.sync();
     expect(pool.uniforms.uBulbPool.value.w).toBe(0);
+    expect(pool.far.made).toBe(2);
     expect(told.x).toBeCloseTo(1, 6);
+    pool.sync();
+    expect(pool.far.made).toBe(2);
     pool.setDetail(1);
+    pool.sync();
+    expect(pool.far.made).toBe(3);
+    expect(pool.uniforms.uBulbPool.value.w).toBe(4);
     // Every bulb at half: the same picture, read at half.
     const a = colours.array as Float32Array;
     for (let i = 0; i < a.length; i += 1) a[i] = a[i]! * 0.5;
     colours.needsUpdate = true;
     pool.sync();
-    expect(pool.far.made).toBe(1);
+    expect(pool.far.made).toBe(3);
     expect(told.x).toBeCloseTo(0.5, 5);
     // Every bulb dark: nothing, and nothing made.
     const kept = Float32Array.from(a);
     a.fill(0);
     colours.needsUpdate = true;
     pool.sync();
-    expect(pool.far.made).toBe(1);
+    expect(pool.far.made).toBe(3);
     expect(told.x).toBe(0);
     // Another hue: made again.
     for (let i = 0; i < a.length; i += 3) {
@@ -135,7 +190,7 @@ describe('the far light: what arrives at a place from all the bulbs together', (
     }
     colours.needsUpdate = true;
     pool.sync();
-    expect(pool.far.made).toBe(2);
+    expect(pool.far.made).toBe(4);
     expect(told.x).toBeCloseTo(1, 6);
     // A strand shown part of the way tells the far light which part.
     bulbs.setShown(0, 0.5);

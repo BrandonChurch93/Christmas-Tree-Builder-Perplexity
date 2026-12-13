@@ -269,7 +269,9 @@ export const lookSettings = {
      * metres: so no place lights that no bulb's light reaches, and the middle of the crown stays dark. That much is
      * taken off the bulb's own near light, so nothing is counted twice. It comes from no one way: a needle takes
      * `needle` of it on its own green (the silver bands, which only a needle turned squarely to a lamp shows pale,
-     * are not in it) and passes `through` of its through light, and wood takes `wood`. A strand shown part of the way lights with an edge `edge` of its length wide.
+     * are not in it) and passes `through` of its through light, and wood takes `wood`. A strand shown part of the
+     * way lights with an edge `edge` of its length wide. At the level where a place reads no bulb of its own the
+     * picture holds each bulb's near light too, from half a cell out.
      * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
      */
     far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
