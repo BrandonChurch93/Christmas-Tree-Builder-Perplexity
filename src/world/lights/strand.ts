@@ -92,13 +92,35 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   const spacing = Math.sqrt(area / n);
 
   // Walk up the outline. For every metre up the slope the wire goes round 1 / spacing times.
+  // On the real strand the hand can wind closer where the tree is narrow (lay.rise): the turns of a stretch are
+  // then its even share times the stretch's width to the power of minus `rise`, and the whole is scaled so that
+  // the winding is as long as the even one: the strand is as long as it is, so it makes more turns. With `rise`
+  // at 0 every stretch keeps its even share.
+  const rise = strandIsReal(tree) ? lookSettings.lights.lay.rise : 0;
+  let closer = 1;
+  if (rise > 0) {
+    const wound = (scale: number): number => {
+      let sum = 0;
+      let last = strandReach(tree, bottom);
+      for (let i = 1; i <= STEPS; i += 1) {
+        const r = strandReach(tree, bottom + dy * i);
+        const slope = exact.hypot(dy, r - last);
+        const mid = (r + last) / 2;
+        sum += exact.hypot(slope, mid * (slope / spacing) * Math.PI * 2 * (scale > 0 ? scale * exact.pow(mid, -rise) : 1));
+        last = r;
+      }
+      return sum;
+    };
+    const even = wound(0);
+    for (let pass = 0; pass < 4; pass += 1) closer *= even / wound(closer);
+  }
   const angle = new Float64Array(STEPS + 1);
   const wire = new Float64Array(STEPS + 1);
   before = strandReach(tree, bottom);
   for (let i = 1; i <= STEPS; i += 1) {
     const r = strandReach(tree, bottom + dy * i);
     const slope = exact.hypot(dy, r - before);
-    const turn = (slope / spacing) * Math.PI * 2;
+    const turn = (slope / spacing) * Math.PI * 2 * (rise > 0 ? closer * exact.pow((r + before) / 2, -rise) : 1);
     angle[i] = angle[i - 1]! + turn;
     wire[i] = wire[i - 1]! + exact.hypot(slope, ((r + before) / 2) * turn);
     before = r;

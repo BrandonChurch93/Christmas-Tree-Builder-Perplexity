@@ -96,6 +96,13 @@ export const lookSettings = {
       spread: { shell: 0.05, fade: 0.06, deep: 0.3 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
+      /**
+       * How much closer the hand winds where the tree is narrow. 0: the turns stand evenly apart up the outline,
+       * so the bulbs share the surface and most of them hang low. 1: every height carries the same length of
+       * wire, so the three thirds of the crown carry the same number of bulbs. The winding stays as long as it was,
+       * so it makes more turns.
+       */
+      rise: 0,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
       apart: 0.016,
       /**
