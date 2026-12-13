@@ -6,9 +6,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { TURNED, trimLight } from '../src/world/trim/light';
 import type { RealSkirt } from '../src/world/trim/realSkirt';
-import { buildBase, buildGifts } from '../src/world/trim/build';
+import { buildBase, buildGifts, buildTopper, topperBoxOf } from '../src/world/trim/build';
+import type { RealStar } from '../src/world/trim/realStar';
+import { glowOf } from '../src/world/trim/starMetal';
+import { starOf } from '../src/world/trim/starShape';
 import type { RealGifts } from '../src/world/trim/realGifts';
-import { baseEdge, baseProfile, buildStandInBase, packGifts } from '../src/world/trim/standin';
+import { TOPPER_SHAPES, baseEdge, baseProfile, buildStandInBase, buildStandInTopper, packGifts, topperBox } from '../src/world/trim/standin';
 import { setTrimLook, trimFromAddress, trimSettings } from '../src/world/trim/trimSettings';
 
 const scene = readFileSync(new URL('../src/scenes/blockout.ts', import.meta.url), 'utf8');
@@ -178,5 +181,82 @@ describe('what the real trimmings reach for', () => {
     expect(skirt.gifts.length).toBe(0);
     other.dispose();
     skirt.dispose();
+  });
+
+  it('hands the stand-in topper and its box with the word off, and the real star and its own box only for a topper that has one', () => {
+    const fir = { height: 2.286 };
+    setTrimLook(false);
+    const plain = buildTopper(fir, 'Gold Star', 'Medium');
+    expect(plain.group.userData.standIn).toBe(true);
+    expect(plain.group.name).toBe('topper (stand-in)');
+    expect(plain.setGlow).toBeUndefined();
+    plain.dispose();
+    for (const size of ['Small', 'Medium', 'Large']) expect(topperBoxOf(fir, 'Gold Star', size)).toEqual(topperBox(fir, 'Gold Star', size));
+    setTrimLook(true);
+    const still = buildStandInTopper(fir, 'Gold Star', 'Medium');
+    expect(still.group.userData.standIn).toBe(true);
+    still.dispose();
+    for (const topper of Object.keys(TOPPER_SHAPES)) {
+      if (trimSettings.real.toppers.includes(topper)) continue;
+      const other = buildTopper(fir, topper, 'Medium');
+      expect(other.group.userData.standIn, `${topper} has no real piece yet and is its stand-in`).toBe(true);
+      other.dispose();
+      expect(topperBoxOf(fir, topper, 'Medium')).toEqual(topperBox(fir, topper, 'Medium'));
+    }
+    expect(trimSettings.real.toppers).toEqual(['Gold Star']);
+    const real = buildTopper(fir, 'Gold Star', 'Medium') as RealStar;
+    expect(real.group.userData.standIn).toBeUndefined();
+    expect(real.group.userData).toMatchObject({ part: 'topper', topper: 'Gold Star', size: 'Medium', real: true });
+    // One draw: the star and its sleeve are one mesh of one metal.
+    expect(real.meshes).toBe(1);
+    expect(real.group.children.length).toBe(1);
+    expect(real.shapes).toEqual([136, 88, 72]);
+    expect(real.triangles).toBe(136);
+    // The group stands at the tree's foot as the stand-in's does (the scene lifts it whole), the star at the leader's tip.
+    expect(real.group.position.y).toBe(0);
+    expect(real.group.children[0]!.position.y).toBe(fir.height);
+    const m = starOf('Medium');
+    const box = topperBoxOf(fir, 'Gold Star', 'Medium');
+    expect(box.bottom).toBeCloseTo(fir.height + m.sleeveFoot, 9);
+    expect(box.top).toBeCloseTo(fir.height + m.top, 9);
+    expect(box.width).toBeCloseTo(0.284, 3);
+    expect(box.depth).toBeCloseTo(0.081, 6);
+    // Every corner of the star lies in the box that is told of it.
+    const at = (real.group.children[0] as THREE.Mesh).geometry.getAttribute('position');
+    for (let i = 0; i < at.count; i += 1) {
+      expect(at.getY(i) + fir.height).toBeGreaterThanOrEqual(box.bottom - 1e-6);
+      expect(at.getY(i) + fir.height).toBeLessThanOrEqual(box.top + 1e-6);
+      expect(Math.abs(at.getX(i))).toBeLessThanOrEqual(box.width / 2 + 1e-6);
+      expect(Math.abs(at.getZ(i))).toBeLessThanOrEqual(box.depth / 2 + 1e-6);
+    }
+    real.dispose();
+  });
+
+  it('reads the glow from the one level the scene tells the topper, until the scene hands it by name', () => {
+    // The line this reading hangs on: the room's level, or 0.95 at least while the star glows, times one and the burst.
+    expect(scene).toContain('topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed)');
+    expect(scene).toContain('const dressed = Math.min(1, treeLevel + DRESSED_LIFT);');
+    // The scene lifts the topper's group whole.
+    expect(scene).toContain('topper.part.group.position.y = starAbove');
+    expect(glowOf(0.4)).toEqual({ room: 0.4, glow: 0 });
+    expect(glowOf(0.95)).toEqual({ room: 0.95, glow: 0 });
+    expect(glowOf(1)).toEqual({ room: 1, glow: 0 });
+    const burst = glowOf(0.95 * 1.8);
+    expect(burst.room).toBe(1);
+    expect(burst.glow).toBeCloseTo(0.71, 9);
+    setTrimLook(true);
+    const real = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;
+    const u = ((real.group.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+    real.setLevel(1.5);
+    expect(u.uLevel!.value).toBe(1);
+    expect(u.uGlow!.value.w).toBe(0.5);
+    // Once the scene hands the share, the level is the room's alone.
+    real.setGlow(1);
+    real.setLevel(0.3);
+    expect(u.uLevel!.value).toBe(0.3);
+    expect(u.uGlow!.value.w).toBe(1);
+    real.setGlow(0);
+    expect(u.uGlow!.value.w).toBe(0);
+    real.dispose();
   });
 });

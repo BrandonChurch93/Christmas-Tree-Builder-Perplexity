@@ -4,7 +4,8 @@
 import type * as THREE from 'three';
 import { buildRealGifts } from './realGifts';
 import { buildRealSkirt } from './realSkirt';
-import { baseProfile, buildStandInBase, buildStandInGifts, type Gift, type StandInPart } from './standin';
+import { buildRealStar, realStarBox } from './realStar';
+import { baseProfile, buildStandInBase, buildStandInGifts, buildStandInTopper, topperBox, type Gift, type StandInPart } from './standin';
 import { realTrimOn, trimSettings } from './trimSettings';
 
 /** True for a base that is drawn as its real piece now. */
@@ -34,4 +35,28 @@ export function giftsAreReal(): boolean {
 export function buildGifts(tree: object, gifts: readonly Gift[], paper: readonly [THREE.ColorRepresentation, THREE.ColorRepresentation]): StandInPart & { count: number } {
   if (giftsAreReal()) return buildRealGifts(tree, gifts, paper);
   return buildStandInGifts(gifts, paper);
+}
+
+/** True for a topper that is drawn as its real piece now. */
+export function topperIsReal(topper: string): boolean {
+  return realTrimOn() && trimSettings.real.toppers.includes(topper);
+}
+
+/**
+ * The topper of a tree, seated on its leader. `tree` is the tree as the scene grew it: the stand-in reads its
+ * height only, the real star its bulbs too. A real topper has setGlow as well (row 106's fifth name).
+ */
+export function buildTopper(tree: Parameters<typeof buildStandInTopper>[0], topper: string, size: string): StandInPart & { setGlow?(share: number): void } {
+  if (topperIsReal(topper)) return buildRealStar(tree, topper, size);
+  return buildStandInTopper(tree, topper, size);
+}
+
+/**
+ * Where the topper that buildTopper hands stands on a tree: its foot, its top, its width and depth, in metres.
+ * The real star's box is its own (taller than the stand-in's, its foot lower on the leader); every other time
+ * it is the stand-in's.
+ */
+export function topperBoxOf(tree: Parameters<typeof topperBox>[0], topper: string, size: string): ReturnType<typeof topperBox> {
+  if (topperIsReal(topper)) return realStarBox(tree, size);
+  return topperBox(tree, topper, size);
 }

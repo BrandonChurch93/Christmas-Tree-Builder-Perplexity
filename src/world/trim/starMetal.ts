@@ -1,0 +1,152 @@
+// The gold star's metal (P1's first cell): satin brass, brushed from the middle of each face out to its tip. The
+// faces are flat (./starShape.ts); here a ridge, a valley and the rolled edge are turned softly from one face to
+// the next, so a ridge catches a line of light as a pressed one does. The brass gives back the room by rule (the
+// room's own sky colours and its four lamps), with no reach into the picture the glass balls mirror. Its glow is
+// a share handed by setGlow (row 106's fifth name); until the scene hands it, glowOf reads it from the one level.
+import * as THREE from 'three';
+import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import { trimSettings } from './trimSettings';
+
+/**
+ * The glow's share read from the scene's one level number, and what is left for the room's light. The scene
+ * writes the film's burst as a level over 1, and that is all one number can tell: a steady glow in a dim room and
+ * a bright room come to the same number. This is the one place that reading stands; setGlow takes its place.
+ */
+export function glowOf(level: number): { room: number; glow: number } {
+  const over = trimSettings.star.glow.over;
+  return { room: Math.min(level, over), glow: Math.max(0, level - over) };
+}
+
+const VERTEX = /* glsl */ `
+in vec4 ridge;
+in vec4 valley;
+in vec4 rim;
+in vec3 brush;
+in float piece;
+out vec3 vWorld;
+out vec3 vOwn;
+out vec3 vNormal;
+out vec4 vRidge;
+out vec4 vValley;
+out vec4 vRim;
+out vec3 vBrush;
+out float vPiece;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  mat3 turn = mat3(modelMatrix);
+  vWorld = world.xyz;
+  vOwn = position;
+  vNormal = turn * normal;
+  vRidge = vec4(turn * ridge.xyz, ridge.w);
+  vValley = vec4(turn * valley.xyz, valley.w);
+  vRim = vec4(turn * rim.xyz, rim.w);
+  vBrush = turn * brush;
+  vPiece = piece;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const FRAGMENT = /* glsl */ `
+precision highp float;
+${TRIM_LIGHT_GLSL}
+${HASH_GLSL}
+in vec3 vWorld;
+in vec3 vOwn;
+in vec3 vNormal;
+in vec4 vRidge;
+in vec4 vValley;
+in vec4 vRim;
+in vec3 vBrush;
+in float vPiece;
+uniform vec3 uBrass;
+uniform vec3 uSoft; // how wide a ridge, a valley and the rolled edge turn, in metres
+uniform vec4 uRough; // rough along the brushing and across it, how deep the brushed lines, how many a metre
+uniform vec4 uGives; // the share of the room given back, of the lamps, of the bulbs, and how much brighter along a face
+uniform vec4 uGlow; // the glow's colour and its share now
+uniform vec3 uGlowOn; // how much the faces glow, how much more the ridges, how much darker the sleeve
+out vec4 colour;
+void main() {
+  vec3 flat_ = normalize(vNormal);
+  float onRidge = 1.0 - smoothstep(0.0, uSoft.x, vRidge.w);
+  float inValley = 1.0 - smoothstep(0.0, uSoft.y, vValley.w);
+  float atRim = 1.0 - smoothstep(0.0, uSoft.z, vRim.w);
+  vec3 n = normalize(flat_ + (vRidge.xyz - flat_) * onRidge + (vValley.xyz - flat_) * inValley + (vRim.xyz - flat_) * atRim);
+  vec3 view = normalize(cameraPosition - vWorld);
+  vec3 along = normalize(vBrush - n * dot(vBrush, n));
+  vec3 across = cross(n, along);
+  // The brushed lines: fine scratches along the brushing, each leaning the face a little; gone before they are
+  // finer than the picture's grain, so they never shimmer.
+  float lines = dot(vOwn, cross(flat_, normalize(vBrush))) * uRough.w;
+  float fine = 1.0 - smoothstep(0.35, 1.0, fwidth(lines));
+  float lean = (noise2(vec2(lines, dot(vOwn, vBrush) * 9.0)) - 0.5) * uRough.z * fine;
+  n = normalize(n + across * lean);
+  across = cross(n, along);
+
+  vec3 own = (uToTree * vec4(vWorld, 1.0)).xyz;
+  vec4 lit = texture(tLit, clamp((own - uShadeMin) / uShadeSize, 0.0, 1.0));
+  // The room given back: the sky's two colours where the mirrored line looks, softened as satin softens it.
+  vec3 back = reflect(-view, n);
+  vec3 room = mix(uSkyDown, uSkyUp, smoothstep(-0.9, 0.9, back.y)) * uGives.x;
+  // The lamps: each a stretched light, narrow along the brushing and wide across it.
+  vec3 lamps = vec3(0.0);
+  for (int i = 0; i < 4; i += 1) {
+    vec3 toLight = uLightAt[i] - vWorld;
+    float dd = dot(toLight, toLight);
+    vec3 l = toLight * inversesqrt(max(dd, 1e-8));
+    vec3 h = normalize(l + view);
+    float up = max(dot(h, n), 1e-3);
+    float a = dot(h, along) / uRough.x;
+    float b = dot(h, across) / uRough.y;
+    float lobe = exp(-(a * a + b * b) / (up * up));
+    float facing = max(dot(n, l) * 0.7 + 0.3, 0.0);
+    lamps += uLightColour[i] / max(dd, 0.09) * lobe * facing * mix(uTrimShade.z, 1.0, lit[i]);
+  }
+  float edge = 1.0 - max(dot(n, view), 0.0);
+  edge = edge * edge * edge * edge * edge;
+  vec3 brass = mix(uBrass, vec3(1.0), uGives.w * edge) * (1.0 - uGlowOn.z * vPiece);
+  vec3 light = (room + lamps * uGives.y) * (uLevel * uTrimShare) + trimBulbs(vWorld, n) * uGives.z;
+  // The glow: the star's own warm light, strongest along the ridges, none on the sleeve.
+  vec3 glow = uGlow.rgb * (uGlow.a * (uGlowOn.x + uGlowOn.y * onRidge) * (1.0 - vPiece));
+  colour = vec4(brass * light + glow, 1.0);
+}`;
+
+/** The star's material and the two numbers the scene sets on it. */
+export interface StarMetal {
+  material: THREE.ShaderMaterial;
+  /** The room's level as the scene tells it. Until setGlow is called, what stands over 1 in it is the glow. */
+  setLevel(level: number): void;
+  /** The glow's share: 0 off, 1 on the page, 1 x (1 + burst) in the film. Once called, the level is the room's alone. */
+  setGlow(share: number): void;
+}
+
+/** The star's metal under a tree's light, for a star `tall` metres from its lowest tips to its top. */
+export function starMetal(light: TrimLight, tall: number): StarMetal {
+  const S = trimSettings.star;
+  const glow = new THREE.Vector4(S.glow.colour[0], S.glow.colour[1], S.glow.colour[2], 0);
+  const uniforms: Record<string, THREE.IUniform> = {
+    ...light.uniforms,
+    uBrass: { value: new THREE.Vector3(S.metal.colour[0], S.metal.colour[1], S.metal.colour[2]) },
+    uSoft: { value: new THREE.Vector3(S.soft.ridge * tall, S.soft.valley * tall, S.soft.rim * tall) },
+    uRough: { value: new THREE.Vector4(S.metal.along, S.metal.across, S.metal.lines, S.metal.linesIn / tall) },
+    uGives: { value: new THREE.Vector4(S.metal.mirror, S.metal.lamps, S.metal.bulbs, S.metal.edge) },
+    uGlow: { value: glow },
+    uGlowOn: { value: new THREE.Vector3(S.glow.faces, S.glow.ridges, 1 - S.metal.sleeveDark) },
+  };
+  const material = new THREE.ShaderMaterial({ name: 'gold star', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
+  let handed = false;
+  return {
+    material,
+    setLevel(level) {
+      if (handed) {
+        light.setLevel(level);
+        return;
+      }
+      const read = glowOf(level);
+      light.setLevel(read.room);
+      glow.w = read.glow;
+    },
+    setGlow(share) {
+      handed = true;
+      glow.w = Math.max(0, share);
+    },
+  };
+}
