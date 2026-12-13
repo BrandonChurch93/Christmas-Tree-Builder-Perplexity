@@ -238,8 +238,10 @@ describe("S06's first ball", () => {
       // other design of the film is touched.
       const { buildTimeline } = await import('../src/film/timeline');
       for (const shot of buildTimeline(shots as unknown as ShotsFile, config).shots) for (const f of [shot.startFrame, shot.endFrame - 1]) w.driver(f / fps);
-      expect(w.said.length).toBe(1);
+      // The film's other line is the ball of S10, set once on the theme S10 shows (the lead's ruling of 2:39 AM MT, Dec 13).
+      expect(w.said.length).toBe(2);
       expect(w.said[0]).toMatch(/^first ball: /);
+      expect(w.said[1]).toMatch(/^S10 ball: the (Small|Medium|Large) Gold Mirror ball at hang \d+ hangs as a Large Champagne Mirror ball in the film$/);
       expect(end.moment.ornaments.length).toBe(1);
       expect(end.moment.ornaments[0]!.at).toBe(w.subjects.ornamentAt);
       expect(w.isFirst(end.moment.ornaments[0]!)).toBe(true);

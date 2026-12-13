@@ -99,9 +99,19 @@ export function nearestToLens(points: readonly V3[], low: number, high: number):
  * first ornament (S06 hangs it, S07 puts its tag on it, S19 pulls back from it) and the ball S10 pushes in on.
  */
 export const BALL_FAMILY = 'glass';
-/** The ball of S10: gold, mirror by choice. */
+/** The ball of S10 as the design's own theme hangs it: gold, mirror by choice. The film finds it by this. */
 export const BALL_COLOUR = 'Gold';
 export const BALL_FINISH = 'Mirror';
+/**
+ * The ball of S10 as the film hangs it: a Large Champagne Mirror ball, as the approved M2's is (the lead's ruling of
+ * 2:39 AM MT, Dec 13). It is the film's own, set in the film's design (`setBall`): the theme of the catalogue is
+ * not touched and the app's Classic hangs what it hangs. No ball of this mark hangs in the theme itself, so in the
+ * film's design the mark finds one ball, on any growth and in any order. The design's name stays the ball's own:
+ * no design has a shape of its own today; when designs get shapes this ball stays a smooth one.
+ */
+export const BALL_SET = { colour: 'Champagne', finish: 'Mirror', size: 'Large' } as const;
+/** The shot the ball is set for: its theme is the one that carries the ball, its room the one whose fire the ball is turned to. */
+export const BALL_SHOT = 'S10';
 /** The first ornament: by the cut "a red glass ball", in any finish. */
 export const FIRST_COLOUR = 'Red';
 
@@ -124,6 +134,12 @@ export function ballsOf(design: Design, cat: Catalogue, colour: string = BALL_CO
   const coloured = balls.filter((o) => o.colour === colour);
   const finished = finish === null ? [] : coloured.filter((o) => o.finish === finish);
   return finished.length ? finished : coloured.length ? coloured : balls;
+}
+
+/** The balls of a design that carry the film's own mark (BALL_SET); with none, the design's balls as `ballsOf` gives them. */
+export function filmBalls(design: Design, cat: Catalogue, not: Ornament | null = null): Ornament[] {
+  const set = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY && o.colour === BALL_SET.colour && o.finish === BALL_SET.finish && o.size === BALL_SET.size);
+  return set.length ? set : ballsOf(design, cat, BALL_COLOUR, BALL_FINISH, not);
 }
 
 /** The ornament of a list that hangs farthest toward the open side of the room, inside a band of heights. */
@@ -343,6 +359,35 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
   return done(pick.at, `first ball: no hang point shows to the lens; hang ${pick.at} stays`);
 }
 
+/** The fire of a room, in the world; null for a room that has none. */
+function fireOf(room: string): V3 | null {
+  const plan = roomPlan(room);
+  const box = plan.boxes.find((b) => b.name === BALL_MIRRORS);
+  return box ? inWorld(plan, box.at) : null;
+}
+
+/** What `setBall` did: the film's design, the hang point of S10's ball (null when nothing was set), and the film's one line on it. */
+export interface BallSeat { design: Design; at: number | null; said: string }
+
+/**
+ * The film's design with the ball of S10 hung as the film hangs it (BALL_SET). The ball is the design's own gold
+ * mirror ball that hangs most toward the fire of `room` (the room S10 shows), never `not` (the first ornament); in
+ * a room with no fire, the nearest to the lens in S10's band of heights. It keeps its hang point and its design's
+ * name and takes the film's colour, finish and size. The count of the design and every other ornament stay as they
+ * are, and the catalogue's theme is not changed. No hang point is named by a number: on another growth the same
+ * rule finds its ball. A design with no gold mirror ball is handed back as it is.
+ */
+export function setBall(design: Design, cat: Catalogue, seed: number, room: string = design.room, not: Ornament | null = null): BallSeat {
+  const tree = treeOf(design.species, design.heightFt, seed);
+  const h = tree.height;
+  const own = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY && o.colour === BALL_COLOUR && o.finish === BALL_FINISH);
+  const fire = fireOf(room);
+  const pick = fire ? ornamentToward(own, tree, fire) : nearestOrnament(own, tree, h * 0.3, h * 0.55) ?? nearestOrnament(own, tree, 0, h);
+  if (!pick) return { design, at: null, said: `${BALL_SHOT} ball: the design hangs no ${BALL_COLOUR} ${BALL_FINISH} ball; nothing is changed` };
+  const ornaments = design.ornaments.map((o) => (o === pick ? { ...o, ...BALL_SET } : o));
+  return { design: { ...design, ornaments }, at: pick.at, said: `${BALL_SHOT} ball: the ${pick.size} ${pick.colour} ${pick.finish} ball at hang ${pick.at} hangs as a ${BALL_SET.size} ${BALL_SET.colour} ${BALL_SET.finish} ball in the film` };
+}
+
 /** What the cameras look at on the tree a design stands on. */
 export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'formats' | 'catalogue'>): FilmSubjects {
   const tree: GrownTree = treeOf(design.species, design.heightFt, config.seed);
@@ -367,17 +412,16 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const first = (seat === undefined || seat.at === null ? undefined : design.ornaments.find((o) => o.at === seat.at))
     ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 }) ?? nearestOrnament(design.ornaments, tree, h * 0.4, h * 0.62);
   const ornament = first ? drawnCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), size: first.size, finish: first.finish }) : twig;
-  // The ball of S10: gold and mirror by choice, never the first ornament. The lens looks at the middle of the ball,
-  // which hangs below its hang point (where the ornaments part puts it). Where the room has a fire it is the one of
-  // those balls that hangs most toward the fire, at any height: the lens then stands with its back to the hearth
-  // and the ball's face holds the firebox with its fire (the lead's ruling of 9:25 PM, by the approved M2). In a
-  // room with no fire it is the nearest to the lens in its band of heights, as before.
+  // The ball of S10, never the first ornament: the ball that carries the film's own mark (BALL_SET, set by setBall
+  // in the film's design); in a design that holds none, a gold mirror ball as before. The lens looks at the middle
+  // of the ball, which hangs below its hang point (where the ornaments part puts it). Where the room has a fire it
+  // is the one of those balls that hangs most toward the fire, at any height: the lens then stands with its back to
+  // the hearth and the ball's face holds the firebox with its fire (the lead's ruling of 9:25 PM, by the approved
+  // M2). In a room with no fire it is the nearest to the lens in its band of heights, as before.
   const plan = roomPlan(design.room);
-  const fireBox = plan.boxes.find((b) => b.name === BALL_MIRRORS);
-  const fire = fireBox ? inWorld(plan, fireBox.at) : null;
-  const gold = fire
-    ? ornamentToward(ballsOf(design, config.catalogue, BALL_COLOUR, BALL_FINISH, first), tree, fire)
-    : pickBall(design, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first });
+  const fire = fireOf(design.room);
+  const balls = filmBalls(design, config.catalogue, first ?? null);
+  const gold = fire ? ornamentToward(balls, tree, fire) : nearestOrnament(balls, tree, h * 0.3, h * 0.55) ?? nearestOrnament(balls, tree, 0, h);
   const ball = gold
     ? drawnCentre(tree, { at: gold.at, family: BALL_FAMILY, size: gold.size, finish: gold.finish })
     : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
@@ -460,6 +504,9 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
   // The theme the film hangs its first ball on: the one S06 shows.
   const firstShot = timeline.shots.find((x) => x.code === FIRST_SHOT);
   const firstTheme = firstShot ? shotLook(timeline, firstShot, 0, config).theme : null;
+  // The theme the film sets its own ball in, and the room whose fire that ball is turned to: the ones S10 shows.
+  const ballShot = timeline.shots.find((x) => x.code === BALL_SHOT);
+  const ballLook = ballShot ? shotLook(timeline, ballShot, 0, config) : null;
   const view0 = openingView(cat);
 
   const designOf = (look: FilmLook): { key: string; design: Design } => {
@@ -473,6 +520,13 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
       if (seat) {
         d = seat.design;
         if (!said.has(seat.said)) { said.add(seat.said); if (typeof console !== 'undefined') console.info(seat.said); }
+      }
+      // The ball of S10 is set on the theme S10 shows, as the catalogue gives it and before any edit, by the fire of
+      // S10's room: the same ball at the same point in every shot of that theme. One line, once.
+      if (ballLook && look.theme === ballLook.theme) {
+        const set = setBall(d, cat, config.seed, ballLook.room, seat && seat.at !== null ? d.ornaments.find((o) => o.at === seat.at) ?? null : null);
+        d = set.design;
+        if (!said.has(set.said)) { said.add(set.said); if (typeof console !== 'undefined') console.info(set.said); }
       }
       // Another tree is an edit as the app makes it: each ornament goes to where it hung.
       const other = look.species !== null && look.species !== undefined && look.species !== d.species;

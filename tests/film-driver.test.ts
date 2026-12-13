@@ -8,7 +8,7 @@ import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scen
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, S10_FILLS, S10_PULL_BY, S10_WHOLE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, FIRST_FINISH, FIRST_SIZE, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, seatFirst, shownDesign } from '../src/scenes/filmDriver';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, BALL_SET, filmBalls, FIRST_COLOUR, FIRST_FINISH, FIRST_SIZE, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, seatFirst, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ballShape, MAT_WIRE } from '../src/world/ornaments/ballShape';
@@ -20,7 +20,7 @@ import { ROOM_SIZE, inPlan, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
 import { OWN_PICTURE_FACES, STAR_RAYS } from '../src/film/looks';
 import { ownFaceShare } from '../src/film/lens';
-import { firstView } from '../src/scenes/themes';
+import { firstView, themeDesign } from '../src/scenes/themes';
 
 const config = raw as unknown as Config;
 const tl = buildTimeline(shots as unknown as ShotsFile, config);
@@ -265,11 +265,38 @@ describe('the film on the scene', () => {
       const to = level(p, fire);
       return out[0] * to[0] + out[1] * to[1];
     };
-    // Of the gold mirror balls it is the one that hangs most toward the fire, and it hangs within 45 degrees of it.
-    const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt) ?? null;
-    const golds = ballsOf(fr.design, config.catalogue, BALL_COLOUR, BALL_FINISH, first);
+    // Of the gold mirror balls of the theme as the catalogue gives it (its first ball seated) it is the one that
+    // hangs most toward the fire, and it hangs within 45 degrees of it.
+    const cat = config.catalogue;
+    const theme = themeDesign(fr.look.theme, cat, config.defaults, config.seed);
+    const seat = seatFirst(theme, cat, config.seed);
+    const golds = ballsOf(seat.design, cat, BALL_COLOUR, BALL_FINISH, seat.design.ornaments.find((o) => o.at === seat.at) ?? null);
+    expect(golds.length).toBeGreaterThan(1);
+    expect(golds.every((o) => familyOf(o.design, cat) === BALL_FAMILY && o.colour === BALL_COLOUR && o.finish === BALL_FINISH)).toBe(true);
     const picked = ornamentToward(golds, tree, fire)!;
-    expect(ornamentCentre(tree, { at: picked.at, family: BALL_FAMILY, size: picked.size })).toEqual(subjects.ball);
+    // The film hangs that one ball as its own (the lead's ruling of 2:39 AM MT, Dec 13): a Large Champagne Mirror
+    // ball at the same hang point, under the same design's name. It is the one ball of that mark in the film's
+    // design, and the lens of S10 looks at it where a ball of its size hangs.
+    expect(BALL_SET).toEqual({ colour: 'Champagne', finish: 'Mirror', size: 'Large' });
+    const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt) ?? null;
+    const set = filmBalls(fr.design, cat, first);
+    expect(set).toEqual([{ ...picked, ...BALL_SET }]);
+    expect(ornamentCentre(tree, { at: picked.at, family: BALL_FAMILY, size: BALL_SET.size })).toEqual(subjects.ball);
+    expect(subjects.ballRadius).toBe(ornamentWidth(BALL_SET.size) / 2);
+    // Nothing else of the design is changed: the same count, every other ornament as the catalogue's theme has it.
+    expect(fr.design.ornaments.length).toBe(seat.design.ornaments.length);
+    expect(fr.design.ornaments.filter((o, i) => JSON.stringify(o) !== JSON.stringify(seat.design.ornaments[i])).map((o) => o.at)).toEqual([picked.at]);
+    // The theme itself is not touched, and hangs no ball of the film's mark: the app's Classic hangs what it hangs.
+    const again = themeDesign(fr.look.theme, cat, config.defaults, config.seed);
+    expect(again).toEqual(theme);
+    expect(again.ornaments.some((o) => familyOf(o.design, cat) === BALL_FAMILY && o.colour === BALL_SET.colour)).toBe(false);
+    expect(again.ornaments.find((o) => o.at === picked.at)).toMatchObject({ colour: BALL_COLOUR, finish: BALL_FINISH });
+    // Every shot of that theme on its own tree holds the same ball at the same point.
+    for (const x of tl.shots) {
+      const at = driver(x.startFrame / fps);
+      if (at.look.theme !== fr.look.theme || at.look.edit || at.design.species !== fr.design.species) continue;
+      expect(filmBalls(at.design, cat).map((o) => o.at), x.code).toEqual([picked.at]);
+    }
     for (const o of golds) { const p = hangPoint(tree, o.at); expect(fit([p.x, p.y, p.z]), `hang point ${o.at}`).toBeLessThanOrEqual(fit([hangPoint(tree, picked.at).x, 0, hangPoint(tree, picked.at).z]) + 1e-12); }
     expect(fit(subjects.ball)).toBeGreaterThan(Math.SQRT1_2);
     // The lens's way is level, of length 1, halfway between straight out from the trunk and the way to the fire.
@@ -319,9 +346,9 @@ describe('the film on the scene', () => {
     const shape = ballShape(0);
     let top = -Infinity;
     for (let k = 0; k < shape.mat.length; k += 1) if (shape.mat[k] === MAT_WIRE) top = Math.max(top, shape.cap[k * 3 + 1]!);
-    const capRadius = ornamentSettings.cap.width[picked.size]! / 2;
+    const capRadius = ornamentSettings.cap.width[BALL_SET.size]! / 2;
     expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(top * capRadius, 6);
-    expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(loopOver(picked.size), 12);
+    expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(loopOver(BALL_SET.size), 12);
     // 15.5 mm over a Large ball's top, 14.2 mm over a Small one's (its plain cup, 20.5 mm wide, since the dressing's
     // commit 83b7802; 11.4 mm under the crown of 16.5 mm before it). With no look word, as this file runs, the
     // ball is the stand-in's and its top is 20 mm under the hang point, so the loop's top is under it too. The real
@@ -331,15 +358,22 @@ describe('the film on the scene', () => {
     expect(subjects.ball[1] + subjects.ballOver).toBeLessThan(hangPoint(tree, picked.at).y);
     expect(wholeFrames[0]).toBe(s10.startFrame);
     expect(wholeFrames.length).toBeGreaterThan(20);
-    // A room with no fire: the ball is the nearest to the lens in its band, the lens straight out from the trunk.
-    const studio = { ...fr.design, room: 'studio' };
+    // A room with no fire. The film's design keeps its own ball, the one of its mark, the lens straight out from the
+    // trunk. A design with no ball of that mark (the theme as the catalogue gives it) takes its gold mirror ball
+    // nearest to the lens in the band, as before.
     expect(roomPlan('studio').boxes.some((b) => b.name === BALL_MIRRORS)).toBe(false);
-    const h = tree.height;
-    const near = pickBall(studio, config.catalogue, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: first })!;
-    const there = filmSubjects(studio, config);
-    expect(there.ball).toEqual(ornamentCentre(tree, { at: near.at, family: BALL_FAMILY, size: near.size }));
+    const there = filmSubjects({ ...fr.design, room: 'studio' }, config);
+    expect(there.ball).toEqual(subjects.ball);
     const straight = level([0, 0, 0], there.ball);
     expect(there.ballOut).toEqual([straight[0], 0, straight[1]]);
+    const h = tree.height;
+    const studio = { ...seat.design, room: 'studio' };
+    const ownFirst = studio.ornaments.find((o) => o.at === filmSubjects(studio, config).ornamentAt) ?? null;
+    const near = pickBall(studio, cat, tree, { colour: BALL_COLOUR, finish: BALL_FINISH, low: h * 0.3, high: h * 0.55, not: ownFirst })!;
+    const plain = filmSubjects(studio, config);
+    expect(plain.ball).toEqual(ornamentCentre(tree, { at: near.at, family: BALL_FAMILY, size: near.size }));
+    const out2 = level([0, 0, 0], plain.ball);
+    expect(plain.ballOut).toEqual([out2[0], 0, out2[1]]);
   });
 
   it("keeps S06's focus on the plane of the ball's middle through the shot, a ball of the catalogue's sizes", () => {
@@ -410,7 +444,7 @@ describe('the film on the scene', () => {
     const subjects = filmSubjects(fr.design, config);
     const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt) ?? null;
     const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
-    const ball = ballsOf(fr.design, config.catalogue, BALL_COLOUR, BALL_FINISH, first).find((o) => ornamentCentre(tree, { at: o.at, family: BALL_FAMILY, size: o.size }).every((v, k) => v === subjects.ball[k]))!;
+    const ball = filmBalls(fr.design, config.catalogue, first).find((o) => ornamentCentre(tree, { at: o.at, family: BALL_FAMILY, size: o.size }).every((v, k) => v === subjects.ball[k]))!;
     const radius = ornamentWidth(ball.size) / 2;
     const lines = config.formats.preview.height;
     // The measure itself: a lens 10 cm from the middle of a 90 mm ball, 19.16 degrees upright in 540 lines, sees
@@ -446,8 +480,8 @@ describe('the film on the scene', () => {
     const ball = fr.design.ornaments.find((o) => JSON.stringify(hangs(o)) === JSON.stringify(fr.subject))!;
     expect(ball).toBeDefined();
     expect(familyOf(ball.design, cat)).toBe(BALL_FAMILY);
-    expect(ball.colour).toBe(BALL_COLOUR);
-    expect(ball.finish).toBe(BALL_FINISH);
+    // The film's own mark: a Large Champagne Mirror ball (BALL_SET).
+    expect({ colour: ball.colour, finish: ball.finish, size: ball.size }).toEqual(BALL_SET);
     // The same design with its ornaments in another order, and with other ornaments put before them: the same ball.
     const subjects = filmSubjects(fr.design, config);
     expect(subjects.ball).toEqual(fr.subject);
@@ -455,8 +489,16 @@ describe('the film on the scene', () => {
     expect(filmSubjects(turned, config).ball).toEqual(subjects.ball);
     const rotated = { ...fr.design, ornaments: [...fr.design.ornaments.slice(17), ...fr.design.ornaments.slice(0, 17)] };
     expect(filmSubjects(rotated, config).ball).toEqual(subjects.ball);
-    // A design with no gold ball takes a ball of another colour before anything that is no ball.
-    const noGold = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => o.colour !== BALL_COLOUR) };
+    // A design with no ball of the film's mark takes a gold mirror ball, the one most toward the fire, as before.
+    const plan = roomPlan(fr.design.room);
+    const fire = inWorld(plan, plan.boxes.find((b) => b.name === BALL_MIRRORS)!.at);
+    const noSet = { ...fr.design, ornaments: fr.design.ornaments.filter((o) => o !== ball) };
+    const firstOf = noSet.ornaments.find((o) => o.at === filmSubjects(noSet, config).ornamentAt) ?? null;
+    const gold = ornamentToward(ballsOf(noSet, cat, BALL_COLOUR, BALL_FINISH, firstOf), tree, fire)!;
+    expect([gold.colour, gold.finish]).toEqual([BALL_COLOUR, BALL_FINISH]);
+    expect(filmSubjects(noSet, config).ball).toEqual(hangs(gold));
+    // A design with no gold ball either takes a ball of another colour before anything that is no ball.
+    const noGold = { ...noSet, ornaments: noSet.ornaments.filter((o) => o.colour !== BALL_COLOUR) };
     expect(ballsOf(noGold, cat).length).toBeGreaterThan(0);
     expect(ballsOf(noGold, cat).every((o) => familyOf(o.design, cat) === BALL_FAMILY)).toBe(true);
     expect(ballsOf(noGold, cat).map(hangs)).toContainEqual(filmSubjects(noGold, config).ball);
