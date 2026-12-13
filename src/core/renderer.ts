@@ -465,6 +465,9 @@ export class Renderer {
       gl.info.reset();
       gl.setRenderTarget(sceneRT);
       gl.autoClear = true;
+      // The mark of the frame's own draw of the scene, on this camera and no other: a part that makes a second draw
+      // of its own (a floor that mirrors) makes it only for a camera that carries the mark.
+      cam.userData.frameOwn = true;
       gl.render(src.scene, cam);
       if (i === 0) {
         // The first sample carries the shadow pass too, so this is what one live frame costs.

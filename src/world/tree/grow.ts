@@ -122,7 +122,9 @@ export interface SpeciesRule {
    * gap; roll how many degrees a limb's flat is turned about the limb; betweenAt between which two shares of the gap the
    * limbs between two whorls stand; foot makes the lowest limbs longer and slants them down: below which share of the
    * crown, by what share longer and by how many degrees, most at the lowest whorl, and edge is the share of the
-   * tree's height the deepest limb's own line reaches; few is the power by which only a few limbs dip far; sway is the share of the limbs' unlike rise the foot keeps.
+   * tree's height the deepest limb's own line reaches; few is the power by which only a few limbs dip far; sway is the share of the limbs' unlike rise the foot keeps,
+   * swayBetween the share the limbs between two whorls keep there (left out: all of it), and downBetween the share
+   * of the slant down those limbs take (left out: none).
    * topWhorl is the top whorl: the length of its shoots as a share of the tree's height, and between which two angles they rise, in degrees.
    * liftMost is the steepest a limb may rise, in degrees.
    * whorlSpread is the share of the gap between two whorls by which a limb of a whorl may stand above or below it.
@@ -144,7 +146,7 @@ export interface SpeciesRule {
    * leaderRound is how many times each of the leader's twigs is laid, turned on about the stem (left out: once).
    * youngThick is the share of a limb's thickness a limb of one year keeps (left out: all): a young shoot is thin wood.
    */
-  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
+  forks?: { year: number; years: readonly number[]; angle: number; sway: number; lead: number; side: number; least: number; up: number; green: number; deep: number; spread: number; tilt: number; cup: number; leaderTip: number; bud: readonly number[]; reach: readonly number[]; liftSway: number; whorl: number; roll: number; betweenAt: readonly number[]; foot: { below: number; longer: number; down: number; edge: number; few: number; sway: number; swayBetween?: number; downBetween?: number }; betweenTop: number; leaderTwigs: number; underBud?: readonly number[]; hangWithin: number; hangAbove: number; whorlSpread: number; liftMost: number; topWhorl: { shoot: number; lift: readonly number[] }; upper?: { from: number; full: number; lift: readonly number[]; between: number; bare: number; limbs: number; hangFrom: number; hangClear: number }; drawIn?: number; shootMost?: number; leaderRound?: number; youngThick?: number };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -636,7 +638,13 @@ export function growTree(species: string, heightFt: number, seed: number, forked
         const yb = y + gap * (rule.forks ? rng.range(rule.forks.betweenAt[0]!, rule.forks.betweenAt[1]!) : rng.range(0.3, 0.7));
         if (rule.forks) {
           const sway = rng.range(-1, 1);
-          const free = Math.min(rule.forks.liftMost * RAD, level + rule.forks.liftSway * sway * RAD);
+          // At the foot a limb between two whorls keeps only a share of its unlike rise, as the whorls' limbs do: none
+          // stands up steeply through the tiers over it and leaves a hole where it left the trunk.
+          const keeps = rule.forks.foot.swayBetween === undefined ? 1 : lerp(1, rule.forks.foot.swayBetween, foot);
+          // And it slants down with them by a share of their slant, so no gap opens between a whorl that dips and
+          // the limbs over it that do not.
+          const down = (rule.forks.foot.downBetween ?? 0) * rule.forks.foot.down * foot;
+          const free = Math.min(rule.forks.liftMost * RAD, level + (rule.forks.liftSway * keeps * sway - down) * RAD);
           lift = Math.max(up && upper > 0 ? lerp(free, lerp(up.lift[0]!, up.lift[1]!, (sway + 1) / 2) * RAD, upper) : free, exact.atan2((rule.skirtEdge ?? rule.skirt) * height + fall * bend - yb, outline(yb, true)));
         }
         const angle = rng.range(0, Math.PI * 2);

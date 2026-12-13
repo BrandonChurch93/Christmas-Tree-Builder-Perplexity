@@ -606,6 +606,9 @@ if (process.argv.includes('--lay')) {
 // --outline tells the outline of a tree in a picture by height, so that pictures of different sizes and rooms can
 // be read beside each other: npm run look:sides -- --outline --files a.png,b.jpg@1280:170:760:1060#room
 // (a file may name a cut as x:y:width:height after an @, and the word room after a #).
+// A file may also give the tree's own frame as =top:foot before the #, as shares of the picture's (or the cut's)
+// height: a.png=0.075:0.785. The bands are then cut by that frame and not by what the picture reads as tree, so a
+// before and an after are told in the same bands whatever the lowest boughs touch.
 // On a study picture (grey paper) a place is the tree's when its green stands 4 or more over its red and 2 or more
 // over its blue, or when it is the tan of young wood (red 6 or more over green, green 12 or more over blue, luma 60
 // or over). With the word room (a tree before a warm wall) a place is the tree's when its green is no more than 8
@@ -632,12 +635,14 @@ if (process.argv.includes('--outline')) {
     const page = await browser.newPage();
     for (const told of files) {
       const [spec, word] = told.split('#');
-      const [name, cutText] = spec.split('@');
+      const [named, frameText] = spec.split('=');
+      const [name, cutText] = named.split('@');
+      const frame = frameText ? frameText.split(':').map(Number) : null;
       const file = resolve(root, name);
       if (!existsSync(file)) { console.log(`outline ${name}: no picture there`); continue; }
       const cut = cutText ? cutText.split(':').map(Number) : null;
       const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
-      const r = await page.evaluate(async ({ src, cut, room }) => {
+      const r = await page.evaluate(async ({ src, cut, room, frame }) => {
         const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
         const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
         const c = document.createElement('canvas');
@@ -702,6 +707,11 @@ if (process.argv.includes('--outline')) {
         for (let cy = top; cy < ch; cy += 1) widest = Math.max(widest, wide(cy));
         let foot = ch - 1;
         while (foot > top && wide(foot) * 10 < widest) foot -= 1;
+        // A given frame stands in place of the top and the foot read off the picture.
+        if (frame) {
+          top = Math.min(ch - 2, Math.max(0, Math.round((frame[0] * h) / cell)));
+          foot = Math.min(ch - 1, Math.max(top + 1, Math.round((frame[1] * h) / cell) - 1));
+        }
         const tall = foot - top + 1;
         // The axis: the middle of the highest twentieth of the tree, where the leader stands.
         let [axis, axisN] = [0, 0];
@@ -720,8 +730,8 @@ if (process.argv.includes('--outline')) {
         let bare = 0;
         while (top + bare < foot && wide(top + bare) * 20 < tall) bare += 1;
         return { w, h, cell, groups, share: bestN / Math.max(1, on.reduce((p, q) => p + q, 0)), top: (top * cell) / h, foot: ((foot + 1) * cell) / h, tall: (tall * cell) / h, bands, bare: bare / tall };
-      }, { src, cut, room: word === 'room' });
-      console.log(`outline ${told}, ${r.w} by ${r.h} px, cells of ${r.cell} px, read as ${word === 'room' ? 'a tree in a room' : 'a tree on paper'}: the tree from ${r.top.toFixed(3)} to ${r.foot.toFixed(3)} of the picture's height (${r.tall.toFixed(3)} tall); the largest group holds ${(100 * r.share).toFixed(1)} percent of the cells found, of ${r.groups} groups`);
+      }, { src, cut, room: word === 'room', frame });
+      console.log(`outline ${told}, ${r.w} by ${r.h} px, cells of ${r.cell} px, read as ${word === 'room' ? 'a tree in a room' : 'a tree on paper'}: the tree from ${r.top.toFixed(3)} to ${r.foot.toFixed(3)} of the picture's height (${r.tall.toFixed(3)} tall${frame ? ', the frame as given' : ''}); the largest group holds ${(100 * r.share).toFixed(1)} percent of the cells found, of ${r.groups} groups`);
       console.log('  from the top   widest row   middle row   left of the axis   right of it   cover   (widths as shares of the tree\'s height in the picture)');
       for (const b of r.bands) console.log(`  ${b.from.toFixed(2)} to ${(b.from + 0.05).toFixed(2)}   ${b.widest.toFixed(3)}        ${b.middle.toFixed(3)}        ${b.left.toFixed(3)}              ${b.right.toFixed(3)}         ${b.cover.toFixed(2)}`);
       let widestBand = 0;
