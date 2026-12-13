@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -578,6 +578,36 @@ export const lookSettings = {
      * card's rule (0 its own rule, 1 the upright card's).
      */
     farLight: { round: 0.3, through: 0 },
+    /**
+     * The tuft under a topper (the look word `tuft`, a trial that is off; the seat's third variant). On S1e the
+     * star's sleeve stands in a fine dense tuft: no bare stick shows under it, and the top whorl is full. The tuft
+     * is drawn only, and only while a topper stands on the tree: the growth, the strand and the hang points do not
+     * know it, it casts no shade, and with no topper the tree is drawn as with the word off. Every shoot of it is
+     * a twig of the drawing's own (src/world/tree/fraser.ts, tuftTwigs), no longer than the top whorl's.
+     * leader clothes the leader from the top whorl to the sleeve's foot: short shoots that lie in its skin, one
+     * every `every` metres up it, each `long` metres and turned on round it by the golden angle; `sunk` is how far
+     * under the skin a shoot's line lies, so that its stem is hidden and only its needles stand out of the bark.
+     * seat is the ring of short shoots that stand out from the leader just under the sleeve's foot: how many, how
+     * long each is, how far off the leader's line it leans (degrees), how far under the foot the highest of them
+     * begins and how far under that each next one begins.
+     * whorl is the shoots the top whorl gains, each set where the widest gap between its neighbours is: how many;
+     * between which two shares of the whorl's own shoot they are long; between which two angles they rise
+     * (degrees), the higher ones steeper; up to what share of the way from the whorl to the sleeve's foot they
+     * begin; how far the outer half of a shoot turns up (degrees).
+     * again is how many times more each twig of the whorl's shoots, its own and the gained ones, is laid in its
+     * place, needles only, so that its needles stand closer.
+     * clear and over are the room a sleeve needs: within `clear` metres of the leader's line nothing of the tuft
+     * stands over the sleeve's foot (the widest sleeve's lip is 0.0235), and outside it a needle may stand `over`
+     * metres past the foot, beside the sleeve.
+     */
+    tuft: {
+      leader: { every: 0.01, long: 0.05, sunk: 0.002 },
+      seat: { count: 6, long: 0.03, lean: 50, under: 0.02, step: 0.004 },
+      whorl: { count: 5, long: [0.5, 0.8] as readonly [number, number], rise: [42, 58] as readonly [number, number], upTo: 0.2, turn: 8 },
+      again: 1,
+      clear: 0.025,
+      over: 0.008,
+    },
     /**
      * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, the matt brown of
      * T1c's tips: a bud is seen as a body only close, so the close picture sets it. What reads pale at the tips of
