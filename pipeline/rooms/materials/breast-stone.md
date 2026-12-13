@@ -37,7 +37,40 @@ Rock 05 (https://polyhaven.com/a/rock_05, browner, with pale pits) and Rock Boul
 (https://polyhaven.com/a/rock_boulder_dry, pale grey with large round marks) were fetched at 1k as the trial's
 two other variants. They stay outside the repo.
 
-## Still to write here
+## The lossless files the set is made from (fetched 2026-12-12, the same way)
 
-The command that makes the shipped set from these files, the sizes of the full set and of the lighter set, the
-takes, and the date, once the trial is ruled on.
+| Map | URL | Bytes | sha256 |
+| --- | --- | --- | --- |
+| colour, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_08/rock_08_diff_2k.png | 8,494,190 | d6d790f123f3c7bc16198391cca6fceea1c0473fbddc273c111aec36f116c7f6 |
+| normal (GL), 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_08/rock_08_nor_gl_2k.png | 7,831,504 | d7f01008d159f013311dfa2b062a6c51bafd181355214c4af6cfeedd50704ed4 |
+| shade, roughness, metal, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_08/rock_08_arm_2k.png | 5,767,401 | 9719e4c32761e03221350f7cba830be0dead7599aac0919599dcb62daa09bd29 |
+
+## The command (Python 3 with Pillow 13.0.0 and NumPy)
+
+    python3 -B pipeline/rooms/pack_material.py --colour rock_08_diff_2k.png --normal rock_08_nor_gl_2k.png \
+      --arm rock_08_arm_2k.png --name stone --out public/world/rooms
+
+It printed: the lean taken out of the normal 0.1484 0.1464; the colour's mean in linear light 0.2788 0.2105
+0.1353; the roughness's mean 0.5166. The last two are the settings' stone.map.mean and stone.map.rough.
+
+## What it makes (one take)
+
+| File | Pixels | Bytes |
+| --- | --- | --- |
+| living-stone-colour-2048.webp | 2048 by 2048 | 1,400,264 |
+| living-stone-form-2048.webp | 2048 by 2048 | 1,312,648 |
+| living-stone-colour-1024.webp | 1024 by 1024 | 353,222 |
+| living-stone-form-1024.webp | 1024 by 1024 | 367,680 |
+| living-stone-colour-512.webp | 512 by 512 | 86,256 |
+| living-stone-form-512.webp | 512 by 512 | 90,104 |
+
+The colour is WebP at quality 88 (it leaves the source by 2.4 of 255 a channel in the mean). The form file holds
+the normal's two ways across the face in red and green and the roughness in blue, WebP at quality 90: the normal
+read back leaves the source by 3.5 degrees in the mean, where the source's own mean lean is 15.5 degrees. The
+shade map is not used. No file compressed for the graphics card is made: this machine has no tool that writes
+one, and the kit asks for proof of the reader first.
+
+## What is not decided
+
+Whether the files ship, where they lie, and which size each level reads. Until then the settings name no files
+(stone.map.files is 0) and the room draws its stones by rule.
