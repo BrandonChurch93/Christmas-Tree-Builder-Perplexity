@@ -121,7 +121,7 @@ uniform float uBaked, uSheetSide, uRake, uStoneBump;
 // uStoneOn is 1 once both have come. uStoneLook: how much of its light and dark, of its hue, of its normal, and of
 // its roughness a stone takes. uStoneMean: the colour's mean and, last, the roughness's.
 uniform sampler2D uStoneColour, uStoneForm;
-uniform float uStoneOn;
+uniform float uStoneOn, uStoneAcross;
 uniform vec4 uStoneLook, uStoneMean;
 uniform vec4 uSheetRange, uSheetGain, uBreast, uFlags;
 uniform vec3 uSlab;
@@ -345,24 +345,26 @@ void main() {
     }
     height = rough + 0.5 * fineBump * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
-    // A wall stone of the breast carries its own place on the measured material (past 1 both ways; a flag and the
-    // hearth stone's front carry none). The material gives the surface: the stone keeps its own tone and takes
-    // the material's light and dark and its change of hue about the material's mean; the material's normal turns
-    // the stone's, in the frame of the stone's place on it; a smooth place shines a little more than a rough one.
+    // A wall stone of the breast carries its own move on the measured material (past 1 both ways; a flag and the
+    // hearth stone's front carry none). The material is laid by the place in the room along the room's three
+    // ways, each weighed by how far the stone's surface faces that way, so it is not drawn out down a steep side
+    // of a stone. The material gives the surface: the stone keeps its own tone and takes the material's light and
+    // dark and its change of hue about the material's mean; the material's normal turns the stone's; a smooth
+    // place shines a little more than a rough one.
     if (uStoneOn > 0.5 && vUv.x > 1.0) {
-      vec3 seen = texture2D(uStoneColour, vUv).rgb / uStoneMean.rgb;
-      vec3 form = texture2D(uStoneForm, vUv).rgb;
+      vec3 at = p / uStoneAcross;
+      // How the surface itself lies, read off the picture's own neighbours and not off the stone's soft normal: a
+      // steep side of a bump is laid from its own side.
+      vec3 share = abs(normalize(cross(dFdx(vP), dFdy(vP))));
+      share *= share; share *= share; share /= share.x + share.y + share.z;
+      vec2 atX = at.zy + vUv, atY = at.xz + vUv, atZ = at.xy + vUv;
+      vec3 seen = (texture2D(uStoneColour, atX).rgb * share.x + texture2D(uStoneColour, atY).rgb * share.y + texture2D(uStoneColour, atZ).rgb * share.z) / uStoneMean.rgb;
+      vec3 formX = texture2D(uStoneForm, atX).rgb, formY = texture2D(uStoneForm, atY).rgb, formZ = texture2D(uStoneForm, atZ).rgb;
+      vec3 form = formX * share.x + formY * share.y + formZ * share.z;
       float light = dot(seen * uStoneMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uStoneMean.rgb, vec3(0.2126, 0.7152, 0.0722));
       albedo = vTint * mix(vec3(1.0), mix(vec3(light), seen, uStoneLook.y), uStoneLook.x);
-      vec3 dpx = dFdx(vP), dpy = dFdy(vP);
-      vec2 dux = dFdx(vUv), duy = dFdy(vUv);
-      vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
-      vec3 along = r1 * dux.x + r2 * duy.x, up = r1 * dux.y + r2 * duy.y;
-      float longest = max(dot(along, along), dot(up, up));
-      if (longest > 0.0) {
-        vec2 turn = (form.xy * 2.0 - 1.0) * uStoneLook.z * inversesqrt(longest);
-        n = normalize(n * sqrt(max(1.0 - dot(form.xy * 2.0 - 1.0, form.xy * 2.0 - 1.0), 0.0)) + along * turn.x + up * turn.y);
-      }
+      vec2 turnX = (formX.xy * 2.0 - 1.0) * share.x, turnY = (formY.xy * 2.0 - 1.0) * share.y, turnZ = (formZ.xy * 2.0 - 1.0) * share.z;
+      n = normalize(n + uStoneLook.z * (vec3(0.0, turnX.y, turnX.x) + vec3(turnY.x, 0.0, turnY.y) + vec3(turnZ.x, turnZ.y, 0.0)));
       gloss *= clamp(1.0 + uStoneLook.w * (uStoneMean.w - form.b), 0.0, 3.0);
       bump = 0.0;
     }
@@ -1168,7 +1170,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSheetSide: { value: lightAt.side },
     uRake: { value: set.baked.rake },
     uStoneBump: { value: set.stone.fine },
-    uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneOn,
+    uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneOn, uStoneAcross: { value: set.stone.map.across },
     uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
     uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
     uFine: { value: new THREE.Vector2(...set.stone.flag.fine) },
@@ -1384,7 +1386,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const stoneAt: number[] = [];
   const stoneNormal: number[] = [];
   const stoneColour: number[] = [];
-  // Each wall stone's place on the measured material, two numbers a point; a flag and the hearth stone's front
+  // Each wall stone's own move on the measured material, two numbers a point; a flag and the hearth stone's front
   // have none (nothing and nothing).
   const stoneMap: number[] = [];
   const stoneRise = { flat: 0, wall: 0 };
@@ -1392,7 +1394,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const kerbRun = { from: 0, to: 0 };
   type V = readonly [number, number, number];
   const layStones = (o: V, u: V, v: V, n: V, w: number, h: number, seed: number, flat = false, face: FaceRule = {}): void => {
-    type Laid = { at: number[]; nm: number[]; cl: number[]; on: [number, number] };
+    type Laid = { at: number[]; nm: number[]; cl: number[] };
     const c = set.stone;
     const relief = flat ? c.flag.rise[1] : c.relief;
     const place = (x: number, y: number, z: number): number[] => {
@@ -1438,7 +1440,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       if (flat) levels.splice(0, 3, [0, 0, c.flag.lean[0], 1, c.flag.foot], [c.flag.edge[0], 0.6, c.flag.lean[1], 1, (1 + c.flag.foot) / 2], [c.flag.edge[1], 1, 0, 1, 1]);
       const pt = (i: number, level: number): Laid => {
         const q = stone.outline[i % N]!;
-        if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint, on: [q[0], q[1]] };
+        if (stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
         const [inward, high, outward, facing, light] = levels[level]!;
         const dx = q[0] - cx;
         const dy = q[1] - cy;
@@ -1447,14 +1449,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const x = cx + dx * keep;
         const y = cy + dy * keep;
         const z = high * Math.max(0.3 * tall, tall + (level === 2 ? tx * (x - cx) + ty * (y - cy) : 0));
-        return { at: place(x, y, z), nm: lean((dx / l) * outward - (level === 2 ? tx : 0), (dy / l) * outward - (level === 2 ? ty : 0), facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light], on: [x, y] };
+        return { at: place(x, y, z), nm: lean((dx / l) * outward - (level === 2 ? tx : 0), (dy / l) * outward - (level === 2 ? ty : 0), facing), cl: [tint[0]! * light, tint[1]! * light, tint[2]! * light] };
       };
-      // The stone's place on the measured material: the material turned the stone's own way about the stone's
-      // middle and moved its own way, so no two stones show the same piece of it and nothing of it runs on from
-      // one stone into the next. It is moved past 1 both ways, by which the surface knows a stone that has a place.
-      const mapTurn = 2 * Math.PI * r(11);
-      const mapCos = cos(mapTurn) / c.map.across;
-      const mapSin = sin(mapTurn) / c.map.across;
+      // The stone's own move on the measured material, one for the whole stone: the material is laid by the place
+      // in the room, along the three ways of the room, and each stone moves it its own way, so no two stones show
+      // the same piece of it and nothing of it runs on from one stone into the next. The move is past 1 both ways,
+      // by which the surface knows a stone that takes the material.
       const mapAt: [number, number] = [8 + r(12), 8 + r(13)];
       const push = (p: Laid): void => {
         // What was laid before this stone with no place on the material (the hearth stone's front) has none.
@@ -1463,9 +1463,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         stoneNormal.push(...p.nm);
         stoneColour.push(...p.cl);
         if (flat) stoneMap.push(0, 0);
-        else stoneMap.push(mapAt[0] + (p.on[0] - cx) * mapCos - (p.on[1] - cy) * mapSin, mapAt[1] + (p.on[0] - cx) * mapSin + (p.on[1] - cy) * mapCos);
+        else stoneMap.push(mapAt[0], mapAt[1]);
       };
-      const top: Laid = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint, on: [cx, cy] };
+      const top = { at: place(cx, cy, tall * (1 + c.bulge)), nm: lean(-tx, -ty, 1), cl: tint };
       if (flat || c.rough <= 0) {
         for (let i = 0; i < N; i++) {
           for (let level = 0; level < 2; level++) {
@@ -1504,7 +1504,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const inner = (i: number, ring: number): Laid => {
         // Ring 0 is the shoulder's top (level 2); the last ring is the middle.
         const q = stone.outline[i % N]!;
-        if (ring === 0 && stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint, on: [q[0], q[1]] };
+        if (ring === 0 && stone.onRim?.[i % N]) return { at: place(q[0], q[1], relief), nm: lean(0, 0, 1), cl: tint };
         const dx = q[0] - cx;
         const dy = q[1] - cy;
         const l = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -1519,7 +1519,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const sy = (bump(x, y + e) - bump(x, y - e)) / (2 * e);
         const out = ring === 0 ? 0.22 : 0;
         const shadeHere = 1 + c.roughShade * (bump(x, y) / (2 * c.rough));
-        return { at: place(x, y, z), nm: lean((dx / l) * out - tx - fade * sx, (dy / l) * out - ty - fade * sy, 1), cl: [tint[0]! * shadeHere, tint[1]! * shadeHere, tint[2]! * shadeHere], on: [x, y] };
+        return { at: place(x, y, z), nm: lean((dx / l) * out - tx - fade * sx, (dy / l) * out - ty - fade * sy, 1), cl: [tint[0]! * shadeHere, tint[1]! * shadeHere, tint[2]! * shadeHere] };
       };
       for (let i = 0; i < N; i++) {
         for (let level = 0; level < 2; level++) {
