@@ -34,16 +34,17 @@ export const ornamentSettings = {
    * kit/REQUESTS.md row 99); every other keeps its stand-in in the fir and is refused at the door. Every colour
    * and size of the catalogue goes with a row. The designs Mercury and Matte are the smooth ball (the lead's word
    * of 4:17 AM): their look is their finish. Ribbed is the ball with its ribs (`ribs` below) and Quilted the ball
-   * with its diamonds (`quilt` below). Teardrop is the drop (`drop` below), the first of the shaped family. Starry Night and Snow Scene have a picture that is not built. The design Mercury is not the finish Mercury,
-   * whose speckle is not built.
+   * with its diamonds (`quilt` below). Teardrop is the drop (`drop` below), the first of the shaped family. Starry Night and Snow Scene have a picture that is not built. The design Mercury is not the finish Mercury
+   * (`mercury` below: the old silvering), which every row but the ribbed ball's stands in; no ribbed ball in it
+   * has been drawn and seen.
    */
   built: [
-    { family: 'glass', design: null, finishes: ['Mirror', 'Satin', 'Glitter'] },
-    { family: 'glass', design: 'Mercury', finishes: ['Mirror', 'Satin', 'Glitter'] },
-    { family: 'glass', design: 'Matte', finishes: ['Mirror', 'Satin', 'Glitter'] },
+    { family: 'glass', design: null, finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
+    { family: 'glass', design: 'Mercury', finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
+    { family: 'glass', design: 'Matte', finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
     { family: 'glass', design: 'Ribbed', finishes: ['Mirror', 'Satin'] },
-    { family: 'glass', design: 'Quilted', finishes: ['Mirror', 'Satin', 'Glitter'] },
-    { family: 'shaped', design: 'Teardrop', finishes: ['Mirror', 'Satin', 'Glitter'] },
+    { family: 'glass', design: 'Quilted', finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
+    { family: 'shaped', design: 'Teardrop', finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
   ] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
   /**
    * The ribs of the design Ribbed, read off O2's ribbed ball (REASONED): round lobes that run from the cap to the
@@ -311,6 +312,47 @@ export const ornamentSettings = {
     mottle: { cells: 7, deep: 0.1, haze: 0.05 },
     dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
     rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
+  },
+  /**
+   * The finish Mercury: antique silvering (kit/02-SUBJECT.md line 64: "mottled, speckled, darker patches"), read
+   * off O2's gold ball and O3's red drop by the dressing builder (REASONED; the lead's word of 1:49 PM MT, Dec 13).
+   * It is the mirror with its age laid over it: a rule on the glass, with no triangle, no texture and no draw more.
+   * One rule gives both pictures: in a pale lacquer it is bright and milky with brown specks (O2), in a deep one
+   * dark with pale specks (O3).
+   * lacquer: as the mirror's, from the mirror's own hues.
+   * thin: an old lacquer of a light colour lies thin and lets the silver through. From the lacquer's brightness
+   * `from` to `to` it gains up to `white` of white: the gold is a pale champagne on its lamps.
+   * thick: a deep lacquer (under `from`) lies thick: it colours the mirror `over` times over and keeps `keeps` of
+   * it, and has `veil` of the milk's veil: the red drop is deeper than a new mirror of its colour, and not milky.
+   * milk: old silver is not clear. `soft`: the share of the mirrored room read from a copy halved `copy` times,
+   * so a lamp's edge is soft; `veil`: the share of the room's soft light the glass gives over all, in the
+   * lacquer's own colour, so that the mirrored dark is a gold and not a black.
+   * worn: slow clouds where the silvering is thin, as the mirror's mottle and stronger: so many round the ball,
+   * the share of the mirror they take away, the share of the room's soft light they give in its place.
+   * spots: places where the silver is gone, at three widths. cells: how many cells across the ball for each;
+   * share: the share of cells that hold one where they stand thickest (a slow cloud says where they are many and
+   * where none, so they stand in clusters); size: a spot's half width, a share of its cell; the widest are
+   * ragged. gives: a spot shows the lacquer lit by the room's soft light, this much of it, coloured `deep` times
+   * over: so it is a brown speck on a gold ball's mirrored lamp.
+   * chips: places where the lacquer is gone and the silver shows uncoloured: cells across the ball, the share of
+   * cells that hold one, its half width, and how much of the uncoloured mirror it gives. They are the white
+   * specks of O3's drop.
+   * rim: as the mirror's.
+   * wall: the silvering stands inside a wall of clear glass, which is the ball's dark edge: it begins where the
+   * glass faces the lens by `from` (1 square on, 0 at the outline) and its edge is `soft` wide. It mirrors the
+   * room as plain glass does and gives `gives` of the lacquer in the room's soft light. The silvering flakes
+   * first along that edge: for `flakes` inside it the spots stand `thick` (1: as thick as in their clusters).
+   */
+  mercury: {
+    lacquer: { power: 0.6, gain: 0.95 },
+    thin: { from: 0.4, to: 0.6, white: 0.75 },
+    thick: { over: 1.3, keeps: 0.5, veil: 0.08 },
+    milk: { soft: 0.7, copy: 3, veil: 0.9 },
+    worn: { cells: 5, deep: 0.5, haze: 0.3 },
+    spots: { cells: [70, 30, 12] as readonly [number, number, number], share: [0.7, 0.5, 0.4] as readonly [number, number, number], size: [0.32, 0.34, 0.44] as readonly [number, number, number], gives: 0.65, deep: 1.8 },
+    chips: { cells: 40, share: 0.12, size: 0.3, gives: 1.1 },
+    rim: { wide: 0.5, deep: 0.4, keeps: 0.85 },
+    wall: { from: 0.48, soft: 0.08, gives: 0.18, flakes: 0.25, thick: 1.5 },
   },
   /**
    * The satin finish, read off O1 and O1g: a lacquer of the ball's colour that scatters. No line of the room shows

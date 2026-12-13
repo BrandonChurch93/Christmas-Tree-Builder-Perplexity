@@ -21,8 +21,8 @@ const groundOf = (study: { scene: THREE.Scene }): string => {
 };
 
 /** The finishes of the plain glass ball that are built today; the list grows by each. */
-const BUILT_FINISHES = ['Mirror', 'Satin', 'Glitter'];
-/** The finishes of the ribbed ball that are built today: no ribbed ball in Glitter has been drawn and seen. */
+const BUILT_FINISHES = ['Mirror', 'Satin', 'Glitter', 'Mercury'];
+/** The finishes of the ribbed ball that are built today: no ribbed ball in Glitter or in Mercury has been drawn and seen. */
 const RIBBED_FINISHES = ['Mirror', 'Satin'];
 
 describe('the door for one ornament alone', () => {
@@ -116,7 +116,7 @@ describe('the door for one ornament alone', () => {
     for (const design of ['Mercury', 'Matte', 'Ribbed', 'Quilted']) for (const finish of design === 'Ribbed' ? RIBBED_FINISHES : BUILT_FINISHES) {
       expect(answer(`?design=${design}&finish=${finish}&colour=Red`), `${design} ${finish}`).toMatchObject({ built: true, drew: { design, family: 'glass', finish, colour: 'Red' } });
     }
-    // The Teardrop is the ball's glass drawn to a drop, of the shaped family, in the three built finishes.
+    // The Teardrop is the ball's glass drawn to a drop, of the shaped family, in the four built finishes.
     for (const finish of BUILT_FINISHES) {
       expect(answer(`?design=Teardrop&finish=${finish}&colour=Burgundy`), `Teardrop ${finish}`).toMatchObject({ built: true, drew: { design: 'Teardrop', family: 'shaped', finish, colour: 'Burgundy' } });
       expect(isReal({ family: 'shaped', design: 'Teardrop', finish })).toBe(true);
@@ -124,8 +124,9 @@ describe('the door for one ornament alone', () => {
     // The ribbed ball in Glitter is not: refused at the finish, and a stand-in in the fir.
     expect(answer('?design=Ribbed&finish=Glitter&colour=Red')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
     expect(isReal({ family: 'glass', design: 'Ribbed', finish: 'Glitter' })).toBe(false);
-    // The design Mercury is not the finish Mercury, whose speckle is not built.
-    expect(answer('?design=Mercury&finish=Mercury&colour=Gold')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    // The design Mercury is not the finish Mercury: the smooth ball stands in the old silvering as in every other.
+    expect(answer('?design=Mercury&finish=Mercury&colour=Gold')).toMatchObject({ built: true, drew: { design: 'Mercury', family: 'glass', finish: 'Mercury', colour: 'Gold' } });
+    expect(answer('?design=Ribbed&finish=Mercury&colour=Gold')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
     // Every design and every finish of every family, and the plain ball of each: the fir's answer is the door's.
     let real = 0;
     let asked = 0;
@@ -142,8 +143,8 @@ describe('the door for one ornament alone', () => {
       }
     }
     expect(asked).toBe((40 + cat.ornamentFamilies.length) * cat.finishes.length);
-    // Five rows of three finishes and one of two, and nothing else in the catalogue.
-    expect(real).toBe(17);
+    // Five rows of four finishes and one of two, and nothing else in the catalogue.
+    expect(real).toBe(22);
     // A design that is not built keeps its stand-in in the fir, in a finish that is built too.
     for (const design of ['Starry Night', 'Snow Scene']) for (const finish of BUILT_FINISHES) expect(isReal({ family: 'glass', design, finish }), `${design} ${finish}`).toBe(false);
     for (const design of ['Spire', 'Onion']) for (const finish of BUILT_FINISHES) expect(isReal({ family: 'shaped', design, finish }), `${design} ${finish}`).toBe(false);
@@ -195,10 +196,9 @@ describe('the door for one ornament alone', () => {
     expect(showLook('Ribbed')).toEqual({ finish: 'Pearl', colour: 'Champagne', size: 'Medium' });
     expect(answer('?design=Ribbed')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
     expect(answer('?design=Ribbed&finish=Satin')).toEqual({ built: true, drew: { design: 'Ribbed', family: 'glass', finish: 'Satin', colour: 'Champagne', hex: '#E2CEA5', size: 'Medium', ground: D.ground } });
-    // The Teardrop is built, in Mirror, Satin and Glitter. Its show look's finish is Mercury, which is not: refused
-    // at the finish with none written, and drawn in its show look's Burgundy with a built one.
+    // The Teardrop is built in its show look's own finish, Mercury: drawn whole with no word written.
     expect(showLook('Teardrop')).toEqual({ finish: 'Mercury', colour: 'Burgundy', size: 'Medium' });
-    expect(answer('?design=Teardrop')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    expect(answer('?design=Teardrop')).toMatchObject({ built: true, drew: { design: 'Teardrop', family: 'shaped', finish: 'Mercury', colour: 'Burgundy', size: 'Medium' } });
     expect(answer('?design=Teardrop&finish=Mirror')).toMatchObject({ built: true, drew: { design: 'Teardrop', family: 'shaped', finish: 'Mirror', colour: 'Burgundy', size: 'Medium' } });
   });
 

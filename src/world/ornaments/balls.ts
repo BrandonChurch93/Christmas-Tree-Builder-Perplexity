@@ -173,7 +173,7 @@ export function shapeCode(ball: Pick<PlacedBall, 'ribbed' | 'quilted' | 'drop'>)
 }
 
 /** The finishes the glass is drawn in, in the order of the number the drawing reads for each (0 the mirror). */
-export const BALL_FINISHES = ['Mirror', 'Satin', 'Glitter'] as const;
+export const BALL_FINISHES = ['Mirror', 'Satin', 'Glitter', 'Mercury'] as const;
 
 /** The number the drawing reads for a finish. A finish that is not built is never drawn as another one: it throws. */
 export function finishCode(finish: string | undefined): number {
@@ -251,10 +251,10 @@ const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
  * colour taken as a hue, or the lacquer's own hue where the colour has one, raised to the power and weighed.
  * The satin lacquer by its own power and weight (ornamentSettings.satin.lacquer), from the same hue: O1g's satin
  * gold is the amber of its mirror gold, not the catalogue's paler one. The glitter's flakes by theirs
- * (ornamentSettings.glitter.lacquer).
+ * (ornamentSettings.glitter.lacquer), the old silvering by its own (ornamentSettings.mercury.lacquer).
  */
 export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, number, number] {
-  const L = finish === 'Satin' ? ornamentSettings.satin.lacquer : finish === 'Glitter' ? ornamentSettings.glitter.lacquer : ornamentSettings.mirror.lacquer;
+  const L = finish === 'Satin' ? ornamentSettings.satin.lacquer : finish === 'Glitter' ? ornamentSettings.glitter.lacquer : finish === 'Mercury' ? ornamentSettings.mercury.lacquer : ornamentSettings.mirror.lacquer;
   const own = ownHues.find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
   const most = Math.max(colour[0], colour[1], colour[2], 1e-6);
   const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
@@ -630,6 +630,18 @@ uniform vec2 uDustAt;
 uniform vec4 uHair;
 uniform vec3 uHairIs;
 uniform vec3 uRim;
+uniform vec3 uOldMilk;   // the finish Mercury: the share of the mirrored room read soft, the halvings of the copy it is read from, the veil of soft light in white
+uniform vec3 uOldWorn;   // its thin places: cells to the radius, what they take of the mirror, what they give of the soft light
+uniform vec3 uOldCells;  // its spots at three widths: cells to the radius
+uniform vec3 uOldShare;  // the share of cells that hold one, each width
+uniform vec3 uOldSize;   // a spot's half width in its cell, each width
+uniform vec2 uOldGone;   // what a spot gives of the lacquer in the soft light, and how many times over the lacquer colours it
+uniform vec3 uOldThin;   // a light lacquer lies thin: the lacquer's brightness from which and to which, and the share of white it then lets through
+uniform vec3 uOldDeep;   // a deep lacquer lies thick: how many times over it colours, what it keeps, the share of the veil it has
+uniform vec3 uOldWall;   // the wall of clear glass round the silvering: the facing it begins at, how soft its edge, what it gives of the lacquer in the soft light
+uniform vec2 uOldEdge;   // the flaking along the silvering's edge: how far inside it reaches (in facing), how thick the spots stand there
+uniform vec4 uOldChips;  // the chips of the lacquer: cells to the radius, share, half width, what they give of the uncoloured mirror
+uniform vec3 uOldRim;    // its rim, as uRim
 uniform vec4 uSatin;
 uniform vec3 uSatinIs;
 uniform vec4 uGlitter;   // the flakes: the cells to the ball's radius at the finest, the fewest pixels across a cell, how far a flake leans (radians), how many times the cells may double in width
@@ -965,7 +977,7 @@ void main() {
     }
   }
   vec3 col;
-  if (vWhat.x < 0.5 && vWhat.z > 1.5) {
+  if (vWhat.x < 0.5 && vWhat.z > 1.5 && vWhat.z < 2.5) {
     // Glitter: the ball's lacquer under a coat of fine flakes (flake, above), brighter where the room is bright
     // about the mirrored line and a point of light where one flake mirrors a lamp or a bulb. A flake is never
     // drawn narrower than uGlitter.y pixels: where the finest cells would be, cells of twice the width take their
@@ -1001,7 +1013,7 @@ void main() {
     float edge = 1.0 - (1.0 - uGlitterRim.w) * smoothstep(uGlitterRim.z, 1.0, 1.0 - dot(n, eye));
     vec3 soft = room(vWorld, n, uLods - 1.0);
     col = vLacquer * uGlitterOf.z * soft + mix(vLacquer, vec3(1.0), uGlitterOf.y) * uGlitterHue.rgb * uGlitterOf.x * thin * edge * lit;
-  } else if (vWhat.x < 0.5 && vWhat.z > 0.5) {
+  } else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {
     // Satin glass: a lacquer that scatters. It shows the room as a wide gleam about the mirrored line and as the
     // soft light that falls on it, both in the lacquer's colour; over them a little of the gleam in its own white,
     // more at a low angle. No line of the room is seen in it, and it wears none of the mirror's age.
@@ -1022,20 +1034,59 @@ void main() {
     float facing = max(dot(n, eye), 0.0);
     float face = uGlass + (1.0 - uGlass) * pow(1.0 - facing, 5.0);
     vec3 way = reflect(-eye, n);
-    vec3 seen = room(vWorld, way, 0.0) + bulbs(way);
+    // The finish Mercury is the mirror with its age laid over it: old silver is not clear, so a share of the room
+    // is read from a soft copy; its thin places and its rim are the mirror's, by its own numbers.
+    bool old = vWhat.z > 2.5;
+    vec3 seen = room(vWorld, way, 0.0);
+    if (old) seen = mix(seen, room(vWorld, way, uOldMilk.y), uOldMilk.x);
+    seen += bulbs(way);
     vec3 soft = room(vWorld, n, uLods - 2.0);
     // Toward the rim the ball is seen through more of its lacquer.
-    float rim = 1.0 - smoothstep(0.0, uRim.x, facing);
-    vec3 tint = pow(vLacquer, vec3(1.0 + uRim.y * rim)) * mix(1.0, uRim.z, rim);
+    vec3 rimIs = old ? uOldRim : uRim;
+    float rim = 1.0 - smoothstep(0.0, rimIs.x, facing);
+    // An old lacquer of a light colour lies thin and lets the silver through: O2's gold is a pale champagne on
+    // its lamps. A deep one lies thick and covers: O3's red is deeper than a new mirror's and has no milk.
+    float light = smoothstep(uOldThin.x, uOldThin.y, dot(vLacquer, vec3(0.2126, 0.7152, 0.0722)));
+    vec3 lac = old ? mix(pow(vLacquer, vec3(uOldDeep.x)) * uOldDeep.y, mix(vLacquer, vec3(1.0), uOldThin.z), light) : vLacquer;
+    vec3 tint = pow(lac, vec3(1.0 + rimIs.y * rim)) * mix(1.0, rimIs.z, rim);
     // The silvering is not even: slow clouds where it is thin.
-    float m = 0.65 * cloud(b * uMottle.x + vWhat.y) + 0.35 * cloud(b * uMottle.x * 2.7 + vWhat.y * 1.3);
-    vec3 silver = seen * (1.0 - uMottle.y * smoothstep(0.35, 0.8, m)) + soft * uMottle.z * smoothstep(0.3, 0.9, m);
+    vec3 thin = old ? uOldWorn : uMottle;
+    float m = 0.65 * cloud(b * thin.x + vWhat.y) + 0.35 * cloud(b * thin.x * 2.7 + vWhat.y * 1.3);
+    vec3 silver = seen * (1.0 - thin.y * smoothstep(0.35, 0.8, m)) + soft * thin.z * smoothstep(0.3, 0.9, m);
     // A speck smaller than a pixel is left out, so that a far ball does not glitter with them.
     float pitFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b * uPits.x)));
     // The pits stand in clusters, as M2 has them: a slow cloud says where they are many and where none.
     vec3 bp = vec3(0.6 * b.x + 0.8 * b.y, -0.48 * b.x + 0.36 * b.y + 0.8 * b.z, 0.64 * b.x - 0.48 * b.y + 0.6 * b.z);
     float pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uPits.z, vWhat.y);
     col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), uPitKeeps, pit);
+    if (old) {
+      // The old silvering. Over all a veil of the room's soft light in the lacquer's own colour: the milk of O2's
+      // ball, which is why its mirrored dark is a gold and not a black.
+      col += soft * vLacquer * uOldMilk.z * mix(uOldDeep.z, 1.0, light);
+      // Spots where the silver is gone, at three widths, in clusters: each shows the lacquer in the room's soft
+      // light, a little of it uncoloured. So a spot is dark on a mirrored lamp and pale on the mirrored dark. A
+      // spot narrower than a pixel is left out.
+      vec3 bq = vec3(0.8 * b.x - 0.6 * b.z, b.y, 0.6 * b.x + 0.8 * b.z);
+      // They stand thickest along the edge of the silvering, where it flakes first.
+      float flakes = 1.0 - smoothstep(uOldWall.x, uOldWall.x + uOldEdge.x, facing);
+      float many = max(smoothstep(0.3, 0.7, cloud(b * 3.1 + vWhat.y * 1.9)), uOldEdge.y * flakes);
+      float few = smoothstep(0.35, 0.7, cloud(b * 1.7 + vWhat.y * 2.7));
+      vec3 fineOf = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldCells);
+      float gone = fineOf.x * speck(bq * uOldCells.x, uOldShare.x * many, uOldSize.x, vWhat.y + 21.0);
+      // The wider two are ragged: their places are pushed about by a cloud a little finer than they are.
+      vec3 rag = vec3(cloud(b * uOldCells.z * 2.3 + vWhat.y + 3.0), cloud(b * uOldCells.z * 2.3 + vWhat.y + 11.0), cloud(b * uOldCells.z * 2.3 + vWhat.y + 19.0)) - 0.5;
+      vec3 ragMid = vec3(cloud(b * uOldCells.y * 2.3 + vWhat.y + 5.0), cloud(b * uOldCells.y * 2.3 + vWhat.y + 13.0), cloud(b * uOldCells.y * 2.3 + vWhat.y + 23.0)) - 0.5;
+      gone = max(gone, fineOf.y * speck(bp * uOldCells.y + 0.5 * ragMid, uOldShare.y * many, uOldSize.y, vWhat.y + 37.0));
+      gone = max(gone, fineOf.z * speck(bq.zxy * uOldCells.z + 0.7 * rag, uOldShare.z * few, uOldSize.z, vWhat.y + 53.0));
+      col = mix(col, soft * pow(vLacquer, vec3(uOldGone.y)) * uOldGone.x, gone);
+      // Chips where the lacquer is gone and the silver shows uncoloured: the white specks of O3's drop.
+      float chipFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldChips.x);
+      float chip = chipFine * speck(bp.yzx * uOldChips.x, uOldChips.y, uOldChips.z, vWhat.y + 71.0);
+      col = mix(col, (seen + soft) * uOldChips.w, chip);
+      // The silvering stands inside a wall of clear glass: outside its edge the ball is the glass and its lacquer.
+      // It mirrors the room as plain glass does and shows the lacquer in the room's soft light.
+      col = mix(col, seen * face + soft * vLacquer * uOldWall.z, 1.0 - smoothstep(uOldWall.x - uOldWall.y, uOldWall.x, facing));
+    }
     // The dust lies on the ball's upper side, thickest under the cap and thinned out a third of the way down. That
     // side is laid flat about the ball's top with its areas kept, so the specks lie as thick wherever the share says.
     vec2 lay = b.xz * sqrt(2.0 / max(1.0 + b.y, 0.2)) * uDust.x;
@@ -1294,6 +1345,18 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uHairIs: { value: new THREE.Vector3(M.dust.hairs.reach[0], M.dust.hairs.reach[1], M.dust.hairs.thick) },
     uDustAt: { value: new THREE.Vector2(M.dust.from, M.dust.to) },
     uRim: { value: new THREE.Vector3(M.rim.wide, M.rim.deep, M.rim.keeps) },
+    uOldMilk: { value: new THREE.Vector3(S.mercury.milk.soft, S.mercury.milk.copy, S.mercury.milk.veil) },
+    uOldWorn: { value: new THREE.Vector3(S.mercury.worn.cells / 2, S.mercury.worn.deep, S.mercury.worn.haze) },
+    uOldCells: { value: new THREE.Vector3(...S.mercury.spots.cells).multiplyScalar(0.5) },
+    uOldShare: { value: new THREE.Vector3(...S.mercury.spots.share) },
+    uOldSize: { value: new THREE.Vector3(...S.mercury.spots.size) },
+    uOldGone: { value: new THREE.Vector2(S.mercury.spots.gives, S.mercury.spots.deep) },
+    uOldThin: { value: new THREE.Vector3(S.mercury.thin.from, S.mercury.thin.to, S.mercury.thin.white) },
+    uOldDeep: { value: new THREE.Vector3(S.mercury.thick.over, S.mercury.thick.keeps, S.mercury.thick.veil) },
+    uOldWall: { value: new THREE.Vector3(S.mercury.wall.from, S.mercury.wall.soft, S.mercury.wall.gives) },
+    uOldEdge: { value: new THREE.Vector2(S.mercury.wall.flakes, S.mercury.wall.thick) },
+    uOldChips: { value: new THREE.Vector4(S.mercury.chips.cells / 2, S.mercury.chips.share, S.mercury.chips.size, S.mercury.chips.gives) },
+    uOldRim: { value: new THREE.Vector3(S.mercury.rim.wide, S.mercury.rim.deep, S.mercury.rim.keeps) },
     uSatin: { value: new THREE.Vector4(S.satin.gleam, S.satin.soft, S.satin.white[0], S.satin.white[1]) },
     uSatinIs: { value: new THREE.Vector3(S.satin.wide, S.satin.copy, 0) },
     uRibs: { value: new THREE.Vector4(S.ribs.deep, S.ribs.crease, S.ribs.fine[0], S.ribs.fine[1]) },
