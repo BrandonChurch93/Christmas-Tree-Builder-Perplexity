@@ -104,7 +104,7 @@ uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
 uniform vec3 uDrapeAlong, uDrapeFree;
-uniform vec2 uCloth;
+uniform vec2 uCloth, uClothNear, uDrapeGlass;
 uniform vec4 uDrapeFold;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
@@ -722,7 +722,7 @@ void main() {
   if (uBaked > 0.5 && uKind == 12 && uDrapePiece >= 0.0) {
     float along = dot(p, uDrapeAlong);
     bool first = along < uDrapeFree.z;
-    vec3 eF = vec3(0.0), eT = vec3(0.0), eL = vec3(0.0), eW = vec3(0.0);
+    vec3 eF = vec3(0.0), eT = vec3(0.0), eL = vec3(0.0), eW = vec3(0.0), eG = vec3(0.0);
     float sum = 0.0;
     for (int i = 14; i < 20; i++) {
       if ((i < 17) != first) continue;
@@ -736,8 +736,17 @@ void main() {
       // The window's light is read off the face alone. Only the one flank at the window's edge sees the glass; the
       // flank the bake holds there would paint that light on every fold of the drape.
       if (i == 14 || i == 17) eW = q * q;
+      // The flank at the window's edge, each drape's own: the first drape's after, the second's before.
+      if (i == 16 || i == 18) eG = q * q;
     }
     float share = 1.0 / max(sum, 0.25);
+    // By the window the cloth does see the glass. Within a reach of the window's edge along the wall the cloth
+    // takes a share of what that flank holds, most at the edge and none at the reach, and more on a fold that
+    // looks toward the window than on one turned from it. Past the reach the face's value stands alone.
+    float side = clamp(along, uDrapeGlass.x, uDrapeGlass.y) - along;
+    float near = 1.0 - smoothstep(0.0, uClothNear.y, abs(side));
+    float toward = 0.5 + 0.5 * dot(n, uDrapeAlong) * sign(side);
+    eW += eG * uClothNear.x * near * near * toward;
     eW /= share;
     // The cloth's own rule on top, where the settings ask for it: a flank turned from the fire or the tree keeps a
     // share of their light. At 1 the bake alone speaks.
@@ -1055,7 +1064,7 @@ export function lampsAtEvening(): number {
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const c = roomSettings.living.curtain;
   const hung = drapesOf(plan, c);
-  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) } };
+  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) } };
   if (hung.length === 0) return none;
   const wall = hung[0]!.wall;
   const from = Math.min(...hung.map((d) => d.from));
@@ -1066,7 +1075,11 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const foldOf = (d: { from: number; to: number }): number => (d.to - d.from) / Math.max(2, Math.round((d.to - d.from) / c.fold));
   const a = onWallOf(wall, 0, 0, 0);
   const b = onWallOf(wall, 1, 0, 0);
+  // The window the drapes hang by, along the wall. With no window there the cloth takes none of the flank's light.
+  const win = plan.openings.find((o) => o.name === 'window' && o.wall === wall);
   return {
+    uClothNear: { value: win ? new THREE.Vector2(c.cloth.near[0], c.cloth.near[1]) : new THREE.Vector2(0, 1) },
+    uDrapeGlass: { value: win ? new THREE.Vector2(win.from, win.to) : new THREE.Vector2(0, 1) },
     uDrapePiece: { value: DRAPE_REGION },
     uDrapeAlong: { value: new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]) },
     uDrapeFree: { value: new THREE.Vector3(from, to, (from + to) / 2) },

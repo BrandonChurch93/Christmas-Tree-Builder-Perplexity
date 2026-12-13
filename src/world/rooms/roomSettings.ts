@@ -345,8 +345,12 @@ export const roomSettings = {
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
     /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
      * the share a flank turned from the light keeps (one turned to it keeps all); valley, how dark the valley of
-     * a fold is against its ridge under any light. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.5 }, rings: 7, ring: 0.026 },
+     * a fold is against its ridge under any light; near, the window's light by the window: the share the cloth
+     * takes of what the bake holds on the drape's flank at the window's edge, and the reach along the wall from
+     * that edge, metres, past which it takes none. Fitted on both states at once, lit and lamps out, to the blue
+     * share of the left drape's middle third and third by the window at the hero lens (the approved 0.216 and 0.326
+     * lit, 0.212 and 0.336 lamps out; ours 0.208 and 0.314, 0.199 and 0.360). */
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.5, near: [0.23, 0.25] as [number, number] }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
