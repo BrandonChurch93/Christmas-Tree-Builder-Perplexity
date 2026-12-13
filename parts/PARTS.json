@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "4a9acfc62839ba12f818d4b20b6fcd9a6b21cc8cc70211b6272645e4dac5e002",
+   "standInHash": "ded6de732b38b8fde356b1cf7183c4936179a4fe0969f93166877f8d3f018082",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "4a9acfc62839ba12f818d4b20b6fcd9a6b21cc8cc70211b6272645e4dac5e002",
+   "standInHash": "ded6de732b38b8fde356b1cf7183c4936179a4fe0969f93166877f8d3f018082",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -138,7 +138,7 @@
    "files": [
     "src/world/tree/grow.ts"
    ],
-   "standInHash": "1ef9690518e93324017c951d73281323eef9666d0fdb07b9930677eb03edab51",
+   "standInHash": "68b29ad84d701345b4beb9b2ab48ed61ba4de28bbcce80458e4cf3fe40a2c1b2",
    "note": "Grown from first numbers read off the approved pictures."
   },
   {
@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "47e1a4f8d90081dcc2b76f71b9586fda0fc7aa6e4c891e813b641dd1d9416941",
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "47e1a4f8d90081dcc2b76f71b9586fda0fc7aa6e4c891e813b641dd1d9416941",
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d",
    "note": "A plain tapered tube."
   },
   {
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "47e1a4f8d90081dcc2b76f71b9586fda0fc7aa6e4c891e813b641dd1d9416941"
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d"
   },
   {
    "id": "tree-spruce",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "47e1a4f8d90081dcc2b76f71b9586fda0fc7aa6e4c891e813b641dd1d9416941"
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d"
   },
   {
    "id": "tree-aluminum",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "47e1a4f8d90081dcc2b76f71b9586fda0fc7aa6e4c891e813b641dd1d9416941"
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d"
   },
   {
    "id": "tree-heights",
@@ -493,7 +493,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "47e1a4f8d90081dcc2b76f71b9586fda0fc7aa6e4c891e813b641dd1d9416941"
+   "standInHash": "dc18a12ef332c742850c558276464d762251df74f69d38f8284fe00c48de048d"
   },
   {
    "id": "tree-snow",
