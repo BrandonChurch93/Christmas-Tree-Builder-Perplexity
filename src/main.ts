@@ -224,9 +224,10 @@ function start(): void {
       focusTree: () => canvas.focus(),
       treeFocused: () => document.activeElement === canvas,
       touch: () => e.touch(),
-      // Save image: the guide alone, at the size of the frame's format, as the scene shows it at this moment.
+      // Save image: the guide alone, at the size of the frame's format, as the scene shows it at this moment. Asked
+      // at tier preview (row 93): a saved photo averages the tier's jittered samples, as kit/03-METHOD.md has it.
       photo: async (frame) => {
-        const shot = await api.photo(frameFormat(frame), 'look', clock);
+        const shot = await api.photo(frameFormat(frame), 'preview', clock);
         return { url: shot.png, width: shot.width, height: shot.height };
       },
       photoFrame: (rect) => api.setPhotoFrame(rect),
