@@ -9,7 +9,9 @@
 // The tree's box is the scene's own (__CTB.treeBox: round the tip of the topper, the crown, the base and the gifts),
 // in CSS pixels of the window.
 //   node tools/ui-framing.mjs --rule     no browser: what the framing rule itself asks at this size, in pixels
-// Writes out/work/ui/framing/<size>.json and one picture a reading. Exit 0: every reading was taken. 1: not.
+// With --photo photo mode only: as it opens, then each frame, with the guide and where the look's name stands.
+// Writes out/work/ui/framing/<size>.json and one picture a reading. Exit 0: every reading was taken and photo mode
+// opened in Tall (both sizes here are sheet layouts). 1: not.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { openCapture } from './lib/browser.mjs';
 
@@ -24,7 +26,10 @@ const [width, height] = SIZES[size];
 const lookAt = process.argv.indexOf('--look');
 const look = lookAt > 0 ? process.argv[lookAt + 1] : '';
 const brief = process.argv.includes('--brief');
-const tag = look ? `${size}-look-${look.replace(/[^a-z0-9]+/gi, '-')}` : size;
+// --photo reads photo mode only: as it opens, then each frame.
+const photoOnly = process.argv.includes('--photo');
+let opensIn = '';
+const tag = `${look ? `${size}-look-${look.replace(/[^a-z0-9]+/gi, '-')}` : size}${photoOnly ? '-photo' : ''}`;
 const opened = (page) => page.waitForFunction(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading', null, { timeout: 170000, polling: 500 });
 
 const read = () => {
@@ -38,6 +43,12 @@ const read = () => {
     tree: t ? { left: r1(t.left + canvas.left), top: r1(t.top + canvas.top), right: r1(t.right + canvas.left), bottom: r1(t.bottom + canvas.top) } : null,
     panel: box(app.querySelector('#panel')), topLeft: box(app.querySelector('#hud-tl > *')), topRight: [...app.querySelectorAll('#hud-tr > *')].map(box).filter(Boolean),
     back: box(app.querySelector('#btn-back')), bar: box(app.querySelector('.bar')),
+    // Photo mode: the frame that is on, the guide (round its four corner marks), and the look's name and its line of counts.
+    frame: app.dataset.state === 'photo' ? (app.querySelector('#frames button.on')?.dataset.v ?? '') : '',
+    guide: (() => { const m = [...app.querySelectorAll('#photo .corners i')].map(box).filter(Boolean); return m.length ? { left: Math.min(...m.map((b) => b.left)), top: Math.min(...m.map((b) => b.top)), right: Math.max(...m.map((b) => b.right)), bottom: Math.max(...m.map((b) => b.bottom)) } : null; })(),
+    capName: app.dataset.state === 'photo' ? { words: app.querySelector('#cap-b')?.textContent ?? '', box: box(app.querySelector('#cap-b')) } : null,
+    capLine: app.dataset.state === 'photo' ? { words: app.querySelector('#cap-s')?.textContent ?? '', box: box(app.querySelector('#cap-s')) } : null,
+    capAt: app.querySelector('#photo')?.dataset.capAt ?? '',
     window: [innerWidth, innerHeight],
   };
 };
@@ -102,6 +113,7 @@ const take = async (name, picture) => {
   if (!got || !got.tree) missed += 1;
   rows.push({ name, ...(got ?? {}) });
   console.log(`${name}: the tree ${say(got?.tree)}; the sheet's top ${got?.panel ? got.panel.top.toFixed(0) : 'none'}; state ${got?.state}, sheet ${got?.sheet}`);
+  if (got?.state === 'photo') console.log(`  the frame on: ${got.frame}; the guide ${say(got.guide)}; the name "${got.capName?.words}" ${say(got.capName?.box)}; its line "${got.capLine?.words}" ${say(got.capLine?.box)}; placed by the ${got.capAt}`);
   if (picture) await writeFile(`${OUT}/${tag}-${String(rows.length).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.jpg`, await page.screenshot({ type: 'jpeg', quality: 85, animations: 'disabled', caret: 'hide', timeout: 120000 }));
   return got;
 };
@@ -113,7 +125,7 @@ try {
   console.log(`the framing at ${size}, ${width} by ${height}${look ? `, look=${look}` : ', stand-ins'}; opened in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await take('first view', true);
   const steps = await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].map((b) => b.dataset.v));
-  for (const step of brief ? steps.slice(0, 1) : steps) {
+  for (const step of photoOnly ? [] : brief ? steps.slice(0, 1) : steps) {
     await page.evaluate((v) => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => b.dataset.v === v).click(), step);
     await take(`${step}, sheet up`, true);
     await page.evaluate(() => document.getElementById('grab').click());
@@ -125,13 +137,16 @@ try {
   await page.evaluate(() => [...document.querySelectorAll('#rail button[data-a="step"]')].find((b) => /^tree$/i.test(b.dataset.v ?? '')).click());
   await page.waitForFunction(() => !!document.querySelector('#content [data-a="heightFt"]'), null, { timeout: 60000 });
   const heights = await page.evaluate(() => [...document.querySelectorAll('#content [data-a="heightFt"]')].sort((x, y) => Number(x.classList.contains('on')) - Number(y.classList.contains('on'))).map((b) => b.dataset.v));
-  for (const h of brief ? [] : heights) {
+  for (const h of brief || photoOnly ? [] : heights) {
     await page.evaluate((v) => document.querySelector(`#content [data-a="heightFt"][data-v="${v}"]`).click(), h);
     await take(`Tree at ${h} ft, sheet up`, true);
   }
-  // Photo mode, in each of its frames.
+  // Photo mode: as it opens (on a sheet layout in Tall, as UI-P11 shows; src/ui/photo.ts, frameOnOpen), then in each
+  // of its frames.
   await page.evaluate(() => document.querySelector('#hud-tr [data-a="photo"]').click());
   await page.waitForFunction(() => document.getElementById('app').dataset.state === 'photo', null, { timeout: 60000 });
+  const asOpened = await take('photo mode as it opens', true);
+  opensIn = asOpened?.frame ?? '';
   const frames = await page.evaluate(() => [...document.querySelectorAll('#frames [data-a="frame"]')].map((b) => b.dataset.v));
   for (const f of brief ? frames.slice(-1) : frames) {
     await page.evaluate((v) => document.querySelector(`#frames [data-a="frame"][data-v="${v}"]`).click(), f);
@@ -145,5 +160,7 @@ try {
   await cap.close();
 }
 await writeFile(`${OUT}/${tag}.json`, JSON.stringify({ size, window: [width, height], scene: 'blockout', look, rows }, null, 2));
-console.log(`uiframing: ${rows.length} readings taken, ${missed} missed, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-process.exit(missed ? 1 : 0);
+// The one thing judged here: both sizes of this tool are sheet layouts, where photo mode opens in Tall.
+const opensRight = opensIn === 'Tall';
+console.log(`uiframing: ${rows.length} readings taken, ${missed} missed, photo mode opens in ${opensIn || 'no frame read'} (${opensRight ? 'ok' : 'NOT ok'}: Tall is asked on a sheet layout), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+process.exit(missed || !opensRight ? 1 : 0);
