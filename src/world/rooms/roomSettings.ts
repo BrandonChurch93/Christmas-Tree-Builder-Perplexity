@@ -174,16 +174,26 @@ export const roomSettings = {
           tone: [0.58, 0.28] as [number, number], ends: [0.15, 0.6] as [number, number], uneven: 0.7, sway: 0.5,
         },
       },
-      /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
-      shade: [0.9, 0.2] as [number, number],
+      /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. With the
+       * lamps out the approved room's stones stand dark grey brown beside tan: of 14 stones' middles the
+       * thirteenth is 4.26 times the second; at 0.9 to 1.1 ours stood at 2.84. The eight tones span 2.3 by
+       * themselves. */
+      shade: [0.7, 0.65] as [number, number],
       /** How far a wall stone's front stands off the wall's face (a flag of the hearth stone: flag.rise). */
       relief: 0.045,
       /** A stone's own share of that: the least, and how much more the most. */
       proud: [0.9, 0.2] as [number, number],
       /** The mortar the wall stones stand in: how far its face stands off the wall's face, so a stone's front
-       * stands 0.0065 to 0.0155 m over it; and its colour. The approved pictures' mortar is grey brown and stands at
-       * 0.62 to 0.69 of the stones' light in all three states (12 places in the bed against 13 stones). */
-      bed: 0.034,
+       * stands 0.0285 to 0.0375 m over it and each stone shows a side; and its colour. The approved room's joint is
+       * a hollow: rim to rim 0.033 to 0.039 m, its dark floor 0.016 to 0.02 m, a rounded shoulder on each side (one
+       * row of the lit picture at one pixel). The bed stood at 0.034, a front 0.0065 to 0.0155 m over it, and the
+       * wall read flat.
+       * bedLight: the share of the light at its place that the mortar keeps down in the hollow, the room's own and
+       * what the stones' sides throw back. Read off three joints on one row of the corner lens, the darkest of each
+       * over the fronts beside it: the approved room 0.18, 0.05, 0.16 lit; ours 0.03, 0.02, 0.06 at 0.15, 0.08,
+       * 0.06, 0.08 at 0.3 and 0.13, 0.07, 0.08 at 0.45. */
+      bed: 0.012,
+      bedLight: 0.45,
       mortar: [0.196, 0.177, 0.156] as Rgb,
       /** A wall stone's front, as the approved room's: flat, cleft in broad planes, with a chipped rim.
        * planes: the most planes a front is cleft in (one to so many). least: a stone under this area (square
@@ -193,10 +203,11 @@ export const roomSettings = {
        * likewise. rim: how far in from the outline the front begins, the least and the most; most points by
        * little, a few by more. chip: the outline's long edges are cut in pieces about so long, and wander: each
        * new point leaves the line by up to so much, either way. foot: the share of its tone a stone keeps where
-       * its rim meets the mortar. */
+       * its rim meets the mortar. The rim stood 0.014 to 0.03 m in and the foot at 0.75: a broad ramp. Drawn in
+       * by 0.008 to 0.014 m over the deeper bed the fall is a side of 65 to 75 degrees, dark at its foot. */
       front: {
         planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08,
-        rim: [0.014, 0.03] as [number, number], chip: 0.04, wander: 0.002, foot: 0.75,
+        rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3,
       },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,

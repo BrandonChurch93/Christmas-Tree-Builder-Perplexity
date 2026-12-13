@@ -132,7 +132,7 @@ uniform vec2 uCheek, uPulse;
 // The mantel's candles: where each stands, their colour, and how far their light reaches (0 strength: none).
 uniform vec3 uCandleAt[4];
 uniform vec3 uCandleCol;
-uniform float uCandleReach, uCandleLit;
+uniform float uCandleReach, uCandleLit, uBedLight;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
 uniform float uBaked, uSheetSide, uRake, uLampRake, uStoneLamps, uStoneBump;
@@ -780,6 +780,8 @@ void main() {
     }
     lit += c * uCandleCol * uCandleLit * shade;
   }
+  // The mortar lies down in the hollow between the stones and sees a share only of the room (uBedLight).
+  if (uKind == 19) { lit *= uBedLight; spec *= uBedLight; }
   // Past the open front the room has no place on the light sheets. From uFar.x on (metres from the back wall)
   // what stands there takes one level by rule, come in over uFar.y: each baked layer's mean on the room's bare
   // plaster (uFarLevel: fire, tree, lamps, window), weighed as the sheets are, and the lamps' fill. So the far half
@@ -1390,6 +1392,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCorner: { value: new THREE.Vector2(set.corner.dark, set.corner.reach) },
     uUnder: { value: new THREE.Vector2(set.underTree.dark, set.underTree.reach) },
     uMortar: { value: v3(set.surfaces.mortar) },
+    uBedLight: { value: set.stone.bedLight },
     uRugBlue: { value: v3(set.surfaces.rugBlue) },
     uGilt: { value: new THREE.Vector4(set.bookcase.gilt.every, set.bookcase.gilt.wide, set.bookcase.gilt.over, set.bookcase.gilt.share) },
     uGiltCol: { value: v3(set.bookcase.gilt.colour) },
