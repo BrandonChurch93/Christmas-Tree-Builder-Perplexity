@@ -186,6 +186,7 @@ uniform float uSideBounce;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
 uniform vec3 uFillOver;
+uniform vec3 uFillPlaster;
 uniform vec2 uFar;
 uniform vec3 uFarLevel[4];
 uniform vec4 uCeilingTakes;
@@ -750,6 +751,18 @@ void main() {
       fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(uprightOver, fillCeiling, -n.y) : mix(uprightOver, uLampFill.z, n.y));
     }
     if (piece >= 5 && piece <= 7) { lampsTaken *= uStoneLamps; fill *= uStoneLamps; }
+    // On the plaster the fill takes the shade of the shell's corners. Each baked layer holds that shade by itself,
+    // which is why the rule's own is set aside below on every baked piece; the fill is made by rule and held none,
+    // so it stood level into every corner and under the ceiling. Its term in height on the plaster runs from
+    // uFillPlaster.y at the floor to 1 at the ceiling, at the level uFillPlaster.x, and of the room's corner shade
+    // it takes the share uFillPlaster.z, counted toward the ceiling and the upright corners and not toward the
+    // floor. With the lamps out the fill is nothing, so that state is as it was.
+    if (uKind == 0) {
+      float toCorner = an.z > 0.6 ? min(min(p.x, uRoom.x - p.x), uRoom.y - p.y) : min(p.z, uRoom.y - p.y);
+      float cornerShade = mix(1.0 - uCorner.x, 1.0, smoothstep(0.0, uCorner.y, max(toCorner, 0.0)));
+      float uprightPlaster = uFillPlaster.x * mix(uFillPlaster.y, 1.0, clamp(p.y / uRoom.y, 0.0, 1.0)) * mix(1.0, cornerShade, uFillPlaster.z);
+      fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(uprightPlaster, fillCeiling, -n.y) : mix(uprightPlaster, uLampFill.z, n.y));
+    }
     // The hearth stone's front and ends keep a share of their own of the tree's baked light beside lamps.
     if (slabFace) tT *= uSlabKeeps;
     // The boards keep a share of their own of the tree's baked light beside lamps (the settings say why); with the
@@ -1706,6 +1719,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uPlaceKeeps: placeKeeps,
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uFillOver: { value: new THREE.Vector3(set.baked.fillDark.overMantel.ceiling, set.baked.fillDark.overMantel.across[0], set.baked.fillDark.overMantel.across[1]) },
+    uFillPlaster: { value: new THREE.Vector3(set.baked.fillOnPlaster.upright, set.baked.fillOnPlaster.foot, set.baked.fillOnPlaster.corner) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
     uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },

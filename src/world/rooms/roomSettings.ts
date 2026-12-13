@@ -504,6 +504,11 @@ export const roomSettings = {
        * the breast's upper right reads brighter than its upper left. The right's shape in height is not the
        * fill's to fit further: it waits for the candles' light on the stone and a shade under the ceiling. */
       fillDark: { down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.4, up: 0, tint: [1, 0.76, 0.66] as Rgb, overMantel: { ceiling: 0.5, across: [0.72, 2.07] as [number, number] } },
+      /** The same STOPGAP on the plaster of the walls, and struck with it. upright: its level there. foot: its
+       * term in height at the floor, running straight to 1 at the ceiling. corner: the share it takes of the
+       * room's own corner shade (corner.dark and corner.reach below), counted toward the ceiling and the upright
+       * corners and not toward the floor: the approved's walls are not dark at their foot. */
+      fillOnPlaster: { upright: 0.65, foot: 0.34, corner: 1 },
       /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */

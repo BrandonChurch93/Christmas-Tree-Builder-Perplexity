@@ -1192,6 +1192,60 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.dispose();
   });
 
+  it('shades the lamps\' fill on the plaster toward the ceiling and the upright corners, and on nothing else', () => {
+    // Set at the hero lens beside S1e and S1-bare on nine places of the right wall. Right of the tree's top the
+    // plaster right under the ceiling over the plaster 110 to 140 px under it read 0.85 lit and 0.94 with the tree
+    // dark where the approved pictures read 0.60 and 0.635; with this pair it reads 0.636 and 0.610, and the low
+    // wall right of the window stays where it was (0.90 and 1.00 of the approved). Outside this pair a word first.
+    const baked = roomSettings.living.baked;
+    expect(baked.fillOnPlaster).toEqual({ upright: 0.65, foot: 0.34, corner: 1 });
+    expect(roomSettings.living.corner).toEqual({ dark: 0.5, reach: 0.55 });
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    expect((u.uFillPlaster!.value as THREE.Vector3).toArray()).toEqual([0.65, 0.34, 1]);
+    expect((u.uCorner!.value as THREE.Vector2).toArray()).toEqual([0.5, 0.55]);
+    // The plaster alone takes it: one block on the plaster's kind, inside the baked pieces, which sets the fill
+    // again and touches no sheet's light. The shade is counted to the ceiling and the upright corners, not the floor.
+    const block = [
+      '    if (uKind == 0) {',
+      '      float toCorner = an.z > 0.6 ? min(min(p.x, uRoom.x - p.x), uRoom.y - p.y) : min(p.z, uRoom.y - p.y);',
+      '      float cornerShade = mix(1.0 - uCorner.x, 1.0, smoothstep(0.0, uCorner.y, max(toCorner, 0.0)));',
+      '      float uprightPlaster = uFillPlaster.x * mix(uFillPlaster.y, 1.0, clamp(p.y / uRoom.y, 0.0, 1.0)) * mix(1.0, cornerShade, uFillPlaster.z);',
+      '      fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(uprightPlaster, fillCeiling, -n.y) : mix(uprightPlaster, uLampFill.z, n.y));',
+      '    }',
+    ].join('\n');
+    expect(livingText).toContain(block);
+    expect(livingText.split('uprightPlaster').length - 1).toBe(3);
+    expect(livingText).toContain('const KIND = { plaster: 0,');
+    // Lamps out: the fill is a product with the lamps' level, and that level is nothing, so that state is as it was.
+    room.setLevel(LEVEL_LAMPS_OUT);
+    expect(u.uLamps!.value).toBe(0);
+    // The rule in numbers, by the room's own height: the fill's upright term as it was on every upright face and
+    // as it is now on the plaster, so far under the ceiling and far from an upright corner.
+    const height = (u.uRoom!.value as THREE.Vector3).y;
+    expect(height).toBe(2.7);
+    const ease = (x: number): number => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+    const was = (under: number): number => baked.fillDark.upright * (0.6 + 0.4 * (1 - under / height));
+    const now = (under: number): number => {
+      const shade = 1 - roomSettings.living.corner.dark * (1 - ease(under / roomSettings.living.corner.reach));
+      const term = baked.fillOnPlaster.foot + (1 - baked.fillOnPlaster.foot) * (1 - under / height);
+      return baked.fillOnPlaster.upright * term * (1 + (shade - 1) * baked.fillOnPlaster.corner);
+    };
+    expect(now(0)).toBeCloseTo(0.325, 12);
+    expect(now(0) / was(0)).toBeCloseTo(0.8125, 12);
+    expect(now(0.55) / was(0.55)).toBeCloseTo(1.531, 3);
+    expect(now(height)).toBeCloseTo(0.221, 12);
+    expect(now(height) / was(height)).toBeCloseTo(0.921, 3);
+    // Darker than it was only in a narrow band under the ceiling and at the foot; brighter between.
+    for (let under = 0; under <= height + 1e-9; under += 0.05) {
+      const darker = now(under) < was(under);
+      expect(darker).toBe(under < 0.19 || under > height - 0.19);
+    }
+    // It deepens without a step toward the ceiling: no fall of more than a tenth of the level in 5 cm.
+    for (let under = 0.05; under <= 0.55; under += 0.05) expect(now(under) - now(under - 0.05)).toBeLessThan(0.065);
+    room.dispose();
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
