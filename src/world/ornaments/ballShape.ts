@@ -174,8 +174,9 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
   }
 
   // The cap, twice over the same corners. The crown: its top, the rolled shoulder, the wall, the skirt that flares
-  // and is crimped. The plain cup: the same top and shoulder, a straight wall, a rolled foot on the ball's
-  // shoulder. Each line is how far out, how high, and how much of the crimp a row takes.
+  // and is crimped. The plain cup of M1: squat, its flat top turned over in one round into a straight side that
+  // stands on the ball's shoulder, its foot's edge turned a little in. Each line is how far out, how high, and how
+  // much of the crimp a row takes.
   {
     const s = 0.18;
     const head: [number, number, number][] = [
@@ -194,14 +195,26 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
       [(1 + C.flare) / 2 - 0.02, C.tall * 0.135 - C.under * 0.55, 0.5],
       [C.flare, -C.under, 1],
     ];
+    const K = C.cup;
+    const t = K.turn;
+    // The straight side, from under the round of the top to over the foot's edge.
+    const [sideTop, sideFoot] = [K.tall - t, K.foot - K.under];
+    const side = (share: number): number => sideTop + (sideFoot - sideTop) * share;
     const plain: [number, number, number][] = [
-      ...head,
-      [1, C.rim * 2.4 - C.under, 0],
-      [1 + C.rim, C.rim * 1.2 - C.under, 0],
-      [1 - C.rim * 0.5, -C.under, 0],
+      [0, K.tall * 1.02, 0],
+      [0.45, K.tall * 1.014, 0],
+      [1 - t, K.tall, 0],
+      [1 - t + t * sin(Math.PI / 6), K.tall - t + t * cos(Math.PI / 6), 0],
+      [1 - t + t * sin(Math.PI / 3), K.tall - t + t * cos(Math.PI / 3), 0],
+      [1, sideTop, 0],
+      [1, side(1 / 4), 0],
+      [1, side(2 / 4), 0],
+      [1, side(3 / 4), 0],
+      [1, sideFoot, 0],
+      [1 - K.foot, -K.under, 0],
     ];
-    const pick = (full: [number, number, number][]): [number, number, number][] =>
-      level === 0 ? full : level === 1 ? [full[0]!, full[2]!, full[5]!, full[8]!, full[10]!] : [full[0]!, [1, C.tall, 0], full[10]!];
+    const pick = (full: [number, number, number][], tall: number): [number, number, number][] =>
+      level === 0 ? full : level === 1 ? [full[0]!, full[2]!, full[5]!, full[8]!, full[10]!] : [full[0]!, [1, tall, 0], full[10]!];
     const rowsOf = (profile: [number, number, number][]): (readonly [number, number, number])[][] => profile.map(([out, high, crimp]) => {
       if (out === 0) return [[0, high, 0] as const];
       return Array.from({ length: round }, (_, j) => {
@@ -214,9 +227,9 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
       });
     });
     const base = mesh.count;
-    skin(mesh, rowsOf(pick(crown)), MAT_SHEET, inCap);
+    skin(mesh, rowsOf(pick(crown, C.tall)), MAT_SHEET, inCap);
     const other = new Mesh();
-    skin(other, rowsOf(pick(plain)), MAT_SHEET, inCap);
+    skin(other, rowsOf(pick(plain, K.tall)), MAT_SHEET, inCap);
     mesh.plainFrom(base, other);
   }
 

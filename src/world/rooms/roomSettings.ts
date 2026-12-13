@@ -5,6 +5,7 @@
 import { pow } from '../../core/exact';
 import { lookOn } from '../../core/lookSettings';
 import type { StoneRule } from './fieldstone';
+import type { KerbRule } from './kerb';
 
 export type Rgb = readonly [number, number, number];
 
@@ -44,8 +45,58 @@ export function lampsLevel(share: number): number {
 
 export const roomSettings = {
   living: {
+    /** The measured materials' files by the page's quality level, in pixels a side: the full set for high (the
+     * film is drawn at high), the lighter one for medium and low. The scene tells the room its level by
+     * setQuality; until it does the room reads the size each material's own "files" names. A material whose
+     * "files" is 0 reads none at any level. */
+    materialSets: { high: 1024, medium: 512, low: 512 } as const,
     /** The room goes on past its open front by this much, so a lens that looks that way sees a dark room and not nothing. */
     beyondFront: 4.5,
+    /** Past the open front the room has no place on the light sheets. From so far from the back wall on (from,
+     * metres) what stands there, the plaster, the floor, the ceiling and the far wall's joinery, is lit by rule at
+     * one level, which comes in over so far past that line (ease, metres) so that no line is drawn across the room.
+     * Between the open front and "from" nothing is changed. level: the light of each baked layer at that level,
+     * red, green and blue, before the page's own weights. They are NOT set by eye. Each is the mean of the shipped
+     * sheet over the left wall, the one wall of bare plaster in the room (the back wall stands behind the shelves
+     * and the hearth, the right wall behind the drapes and round the window), the fire's with its reach as the page
+     * draws it; tests/room-beyond.test.ts reads the sheets and holds these numbers to them. The page weighs them
+     * as it weighs the sheets, so with the lamps out the far half goes down with the room. */
+    beyond: {
+      from: 8.1,
+      ease: 0.6,
+      level: {
+        fire: [0.02031, 0.01878, 0.01727] as Rgb,
+        tree: [0.07835, 0.07525, 0.06933] as Rgb,
+        lamps: [1.92887, 1.45397, 0.96624] as Rgb,
+        window: [0.09671, 0.09368, 0.09055] as Rgb,
+      },
+    },
+    /** The wall that closes the room behind every lens, seen only in the tree's mirror balls: a cased doorway with
+     * a closed door, a skirting board, two framed pictures and a window of the room's own window's make, all one
+     * mesh on the wall's face. Places are metres along the wall from the left wall's line and up from the floor.
+     * proud: the furthest any of it stands into the room. door: its middle along the wall, its width, its height,
+     * the casing's width, and how many panels it has across and up. skirting: its height. pictures: each one's
+     * middle (along, up), its size (wide, high), and its picture's two tones, the upper and the lower. window:
+     * its middle along the wall; its size, sill and bars are the room's window's. sky: what the pane shows, as
+     * the room's own window shows the night's sheet 1.0 m behind its wall's face to an eye 1.2 m up and 2.75 m
+     * from that wall (half the room's width): the snow on the ground up to so high in the pane (a share of its
+     * height) at so much of the ground's colour, the far trees up to so high, and how far up the night's sky
+     * stands over the trees and at the pane's head (0 the sky low down, 1 high up). The casing, the skirting and
+     * the window's frame wear the room's dark paint and the door its timber; stile is the width of the door's
+     * rails and stiles and sunk the shade of its panels against them. */
+    farWall: {
+      proud: 0.09,
+      door: { at: 1.9, wide: 0.86, high: 2.04, casing: 0.11, panels: [2, 2] as readonly [number, number], stile: 0.11, sunk: 0.8, knob: [0.5, 0.36, 0.14] as Rgb },
+      skirting: 0.14,
+      pictures: [
+        { at: [0.72, 1.55], size: [0.5, 0.66], upper: [0.2, 0.19, 0.16] as Rgb, lower: [0.07, 0.09, 0.06] as Rgb },
+        { at: [3.02, 1.5], size: [0.72, 0.5], upper: [0.26, 0.22, 0.17] as Rgb, lower: [0.1, 0.07, 0.05] as Rgb },
+      ] as readonly { at: readonly [number, number]; size: readonly [number, number]; upper: Rgb; lower: Rgb }[],
+      frame: [0.3, 0.2, 0.08] as Rgb,
+      mount: [0.55, 0.52, 0.46] as Rgb,
+      window: 4.3,
+      sky: { snow: 0.07, snowTone: 0.87, trees: 0.34, foot: 0.13, head: 0.91 },
+    },
     /** The firebox: how deep it goes into the stone. Its width and its head are the plan's. splay: how far in from
      * the mouth's side each cheek stands at the back (metres), so the cheeks face the fire and the back is narrower
      * than the mouth. Read off the approved lit picture: the line where the back meets the far cheek stands 0.456
@@ -82,10 +133,50 @@ export const roomSettings = {
       /** Stones on a wall and flags on the hearth stone: the grid their middles are scattered on, the share left out
        * so neighbours grow, how much wider than tall they run, the joint, and how much of a corner is taken off. */
       wall: { cell: [0.17, 0.125], thin: 0.5, stretch: 1.3, joint: 0.012, corner: 0.04, coursed: { height: [0.16, 0.27], width: [0.09, 0.41], joint: [0.018, 0.03], move: 0.035, arc: 3, lintel: [0.5, 0.14], tall: 0.4 } } as StoneRule,
-      flat: { cell: [0.36, 0.26], thin: 0.2, stretch: 1.2, joint: 0.014, corner: 0.04 } as StoneRule,
+      /** The hearth stone's flags: about four across its width and two deep, as the approved lit picture shows
+       * (three broad flags along the front in view, a fourth behind the wood, smaller ones behind them). They lie as
+       * one level floor: the joint is a thin line (in the approved picture the lines that run toward the lens are
+       * 1 to 3 of its pixels wide, 0.002 to 0.0065 m by the lens, and in places closed), the corners are angular
+       * and the edges wander a little from straight (bend: how far, over what length). */
+      flat: { cell: [0.37, 0.19], thin: 0, stretch: 1.2, joint: 0.004, corner: 0.012, bend: [0.008, 0.09] } as StoneRule,
+      /** The flags' own look. light: the least and the most light of a flag's own tone (it keeps the hue of the tone
+       * it draws). The approved lit picture's three flags in view stand within 0.92 to 1.17 of the light's own
+       * fall along the stone, most over least 1.27; ours keep that spread about the middle the two old flags had
+       * (0.166 and 0.100). rise: how far a flag's top stands over the joint's fill, the least and the most, so no
+       * flag stands far over its neighbour and the joint is filled nearly to the tops. tilt: how far a flag may
+       * lean its own way (the wall's stones lean by stone.tilt; flags lie level). edge: a flag's top is flat to its
+       * edge, which falls to the joint within these two measures in from the outline (metres). lean: how far the
+       * fall's normal leans out at its foot and half way up (the top's is 1 up). foot: the share of
+       * its tone a flag keeps at the foot of that fall. fine: the fine grain is about 2 cm wide; it is whole where
+       * one pixel of the picture covers this first share of a grain or less by its longer way on the stone, and
+       * gone at the second share or more, so a close lens keeps the grain and a far one does not speckle or crawl.
+       * cleft: the marks cleft stone has, places where a flake has come off the top, by the approved lit picture's
+       * own measure at one pixel (26 marks of 10 pixels or longer on the 0.34 square metres of top it shows;
+       * lengths 0.02 to 0.22 m with the middle at 0.05; 1.3 to 4.3 pixels thick whichever way they lie, which on
+       * the top is 0.015 to 0.05 m, the long ones wider; 0.26 to 0.59 of the stone's tone, the long ones darker;
+       * both sides hard within a pixel or two; 2 of 26 bent; no lit lip). cell: the cell one may lie in (along the
+       * stone and across it, metres). share: the share of the cells that hold one; it is 0, so no mark is drawn: in
+       * three trials the marks read as stains on a smooth board and not as the approved picture's, and the cleft
+       * stays open until the room is judged whole. long: the shortest length,
+       * what an even spread adds, and what the few long ones add (metres). turn: how far a flag's own way turns
+       * from the stone's length and how far a mark turns from its flag's way (radians, either side). hook: the
+       * share of the marks that hook and how far the hook leaves the line (of the half length). wide: the width
+       * of the shortest and of the longest mark (metres). tone: the share of its tone the stone keeps on the
+       * shortest and on the longest. ends: one end is blunt and the other drawn out, each over this share of the
+       * half length. uneven: how much the width varies along a mark, so a narrow one breaks in places. sway: how
+       * far the line bends and wavers. */
+      flag: {
+        light: [0.117, 0.149] as [number, number], rise: [0.004, 0.006] as [number, number], tilt: 0.008,
+        edge: [0.002, 0.004] as [number, number], lean: [0.3, 0.15] as [number, number], foot: 0.8, fine: [0.25, 0.5] as [number, number],
+        cleft: {
+          cell: [0.115, 0.08] as [number, number], share: 0, long: [0.03, 0.02, 0.19] as [number, number, number],
+          turn: [0.6, 0.9] as [number, number], hook: [0.08, 0.6] as [number, number], wide: [0.012, 0.028] as [number, number],
+          tone: [0.58, 0.28] as [number, number], ends: [0.15, 0.6] as [number, number], uneven: 0.7, sway: 0.5,
+        },
+      },
       /** How light or dark a stone is beside its tone: the darkest, and how much lighter the lightest. */
       shade: [0.53, 1.35] as [number, number],
-      /** How far a stone stands out of its joint on a wall and on the hearth stone, and how much more at its middle. */
+      /** How far a stone stands out of its joint on a wall (a flag of the hearth stone: flag.rise), and how much more at its middle. */
       relief: 0.045,
       /** A stone's own share of that: the least, and how much more the most. */
       proud: [0.75, 0.5] as [number, number],
@@ -99,7 +190,6 @@ export const roomSettings = {
       roughStep: 2,
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
-      reliefFlat: 0.012,
       bulge: 0.02,
       /** The soft edge: how far in the shoulder and the flat face begin, metres. */
       edge: [0.008, 0.03],
@@ -117,6 +207,97 @@ export const roomSettings = {
        * stand over it). Read by the stone as drawn, a fifth left the line at 0.044 on the picture's 0.093; 0.47
        * brings it to 0.092. */
       ash: { darkest: 0.47, reach: 0.9, past: 0.25, uneven: 0.3 },
+      /** The hearth stone's front and its two ends, by the approved lit picture's own measure (its picture's
+       * pixels turned to metres by the lens read off it and the floor line under each place, so within a tenth).
+       * It shows a face 0.11 to 0.126 m high (ours is the plan's 0.10) in three bands. Uppermost the edge of the
+       * top's own flags, four of them along the front, 0.019 to 0.041 m thick, each standing its own way over what
+       * lies under it: the shade under an edge is 0.005 to 0.013 m high, and where two flags meet the edge steps by
+       * 0.01 to 0.02 m. Under it one course of dark stones in pale mortar: six stones in 1.53 m, 0.07 (at the
+       * corner), 0.18, 0.24, 0.175, 0.20 and 0.18 m long and 0.041 to 0.051 m high (one 0.067), their faces flat and
+       * nearly flush with the mortar, 0.005 to 0.024 m of mortar between two and 0.005 to 0.025 m over and under.
+       * The mortar is about as light as the flags' edge and three times as light as the stones.
+       * Measured again for the third trial, in columns at ten places along it: the edge's own face is 0.024 to
+       * 0.044 m high, and the dark shade under it 0.006 to 0.041 m, deepest where the edge stands out most; what
+       * the eye takes for an edge half the face high is the edge and its shade together. The mortar there is
+       * hardly paler than the stones, and blotched.
+       * rim: the flags' edge. thick: least and most; over: how far it stands out past the face, least and most.
+       * The flags along one face share each of the two among themselves, each flag in a part of its own, so no
+       * two edges of a face are alike, and so do they share face, the least and the most of the flag's tone an
+       * edge's front keeps. draws: which of a flag's draws set how far out, how thick and what share; the second
+       * is chosen so that along the front a thin edge lies between two thick ones. worn: how far an edge's upper
+       * corner is worn off, least and most, down its face and in along its top; the strip that is left looks up
+       * and out, as it lies. wander: how far the edge leaves its line along a flag, every step metres; uneven: how much
+       * the thickness varies; face, side, under: the share of the flag's tone its front, its ends and its
+       * underside keep (under is also the share of its tone the mortar keeps in the shade of the edge that
+       * stands out furthest; a lesser edge shades it less); shade: the height of the shade under it as a share of
+       * how far it stands out, and it fades over as much again (0.72 is the lamp's own slant: it stands 2.1 m
+       * over the top and 2.9 m before the face); fall: how much the edge's own top falls
+       * outward, metres to the metre (it is a worn shoulder past the flag's flat top, not part of that top); tilt: how
+       * far a flag's lower edge falls or climbs from its one end to its other, each way. Two flags' edges meet
+       * with no gap: the step from one to the next is the break.
+       * bed: the mortar under the stones and, at the least, over them.
+       * stones: the course's rule (kerb.ts says each number). The approved lit picture shows 6 stones along its
+       * front, 0.175 to 0.24 long where whole, 0.041 to 0.051 high and one of 0.067 that fills the course, with
+       * joints of 0.005 to 0.024 between them, not all upright. Ours are of unlike lengths and heights, with a
+       * small stone here and there between two large ones: 7 along the front, 2 of them small.
+       * relief: how far a stone's face stands over the mortar. flush: the share of a face's stones that lie
+       * nearly flush with it, and how far those stand out. edge: how far in its shoulder's two steps lie.
+       * lump: how far the face rises and sinks, as a share of its relief. tilt: how far a face leans its own way,
+       * end to end and foot to top, as a share of its relief. No stone stands out past the edge over it.
+       * foot: the share of its tone a stone keeps where it meets the mortar. light: the least and the most light of
+       * a stone's own tone. mottle: how far its darker and its paler patches leave that light; the darker keeps the
+       * stone's hue, the paler draws a hue of its own. twoTones: the share of the stones that have two tones and
+       * not three. patch: a patch's size along the face and up it. mortar: the mortar's colour, near the stones'
+       * own light, so that across the room the stones hardly part from it. grain: the mortar's blotches and its
+       * sand, drawn by rule on the page: dark, the share of its tone a blotch takes; blotches, how many to the
+       * metre; sand, how far a grain leaves the tone each way; grains, how many to the metre (the sand fades out
+       * where a pixel covers half a grain, by the flags' rule fine).
+       * lamps: how many times the lamps' light their own turn to the lamp gives the front and the ends take. The
+       * sheet holds that light for the top, which looks up; the page weighs each face of the front by its own turn
+       * to the lamp that weighs (2.35, 2.2, 3.8), which stands 2.9 m before the face and 2.1 m over the top: at 1
+       * an upright face takes 1.27 of the top's by the stones' rule of turn, and 1 is the geometry as it is.
+       * 2.7 is a NAMED DEPARTURE from it, fitted to S1e: with the lamps on the approved face stands at 0.0518,
+       * 0.0557 and 0.0553 of linear light left under the logs, in the middle and at the right end, ours at 1 at
+       * 0.43, 0.61 and 0.46 of that and at 2.7 at 0.82, 1.20 and 0.68 (the second trial's face). With the lamps
+       * out it changes nothing. As the face stands since the third trial (darker mortar, lighter stones, the
+       * tree's share of baked.besidePlaces) it reads at 2.7: 0.86, 1.07 and 0.78 lit, 0.66, 0.72 and 0.63 with the
+       * tree dark beside S1-bare, 0.24, 0.74 and 0.73 with the lamps out beside S1-out.
+       * The floor's light thrown back on the face is not drawn; it would give about a tenth of what is missing:
+       * with the lamps out the boards before the left end stand at 0.05 of linear light, a face that sees them
+       * over half its view and keeps a tenth of what falls on it takes 0.003 from them, and 0.021 is missing. */
+      slabFace: {
+        rim: { thick: [0.019, 0.041] as [number, number], over: [0.008, 0.024] as [number, number], draws: [11, 37, 13] as [number, number, number], wander: 0.004, step: 0.07, uneven: 0.005, tilt: 0.006, fall: 0.03, face: [0.8, 1.05] as [number, number], side: 0.6, under: 0.25, shade: 0.72, worn: [0.002, 0.008] as [number, number] },
+        bed: [0.003, 0.004] as [number, number],
+        stones: { long: [0.16, 0.29], small: [0.06, 0.1], smallShare: 0.28, high: [0.03, 0.06], over: 0.024, fills: 0.067, fillsFrom: 1, joint: [0.005, 0.024], slant: 0.02, upright: 0.3, corner: [0.008, 0.024], uneven: 0.009, hump: 0.012, rough: 0.0015 } as KerbRule,
+        relief: [0.005, 0.014] as [number, number],
+        flush: { share: 0.3, relief: [0.002, 0.003] as [number, number] },
+        edge: [0.004, 0.012] as [number, number],
+        lump: 0.25,
+        tilt: 0.6,
+        foot: 0.6,
+        light: [0.07, 0.133] as [number, number],
+        mottle: 0.45,
+        twoTones: 0.4,
+        patch: [0.06, 0.03] as [number, number],
+        mortar: [0.147, 0.123, 0.098] as Rgb,
+        grain: { dark: 0.45, blotches: 60, sand: 0.25, grains: 220 },
+        lamps: 2.7,
+      },
+      /** The measured material of the breast's stones (assets-src/rooms/RECIPE.md; the files lie in
+       * public/assets/rooms/): the surface of a real rock face, laid on each wall stone of the chimney. The stones'
+       * form, count and joints stay the room's own; the hearth stone's flags and its front keep their own surface.
+       * files: the size of the two files read (1024 pixels a side is the full set, for the film and High; 512 the
+       * lighter one, for Medium and Low; 0 reads none and the stones are drawn by rule as before). It is the size read
+       * until the scene tells the room its level; from then on the size is materialSets' for that level. across: how
+       * many metres one repeat of it covers (the collection gives it as 1.5). mean: the colour's mean in linear
+       * light, so a stone keeps its own tone and the material moves it about that. light: how much of the
+       * material's own light and dark a stone takes (1 all of it). hue: how much of its own change of hue. relief:
+       * how strongly its normal turns the stone's (1 as measured). shine: how much more a smooth place shines than
+       * a rough one, about the roughness's mean (rough). */
+      map: {
+        files: 1024 as 0 | 1024 | 512, across: 1.5, mean: [0.2788, 0.2105, 0.1353] as Rgb, light: 1, hue: 1, relief: 1,
+        shine: 4, rough: 0.5166,
+      },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
@@ -179,8 +360,14 @@ export const roomSettings = {
        * out, on the line the share above runs on, so a room with the lamps out does not move by them, and a bare
        * tree's room does not either. Set on the lit room at Evening beside S1e, where the stone shows none of
        * the tree's light and the ceiling less than the bake gives. A NAMED DEPARTURE from the bake, as the share
-       * above is: lamps do not take light away, an eye set for a lit room sees less of it. */
-      besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85 },
+       * above is: lamps do not take light away, an eye set for a lit room sees less of it.
+       * slabFace: the hearth stone's front and its ends keep this share of the tree's baked light beside lamps,
+       * on the same line to 1 with the lamps out. It stands ABOVE 1, a NAMED DEPARTURE of its own: the face keeps
+       * 1.2 times the room's share. Set by the measure at the right end: the approved pictures with the tree lit
+       * and dark (S1e, S1-bare) differ there by 0.0235 of linear light, ours by 0.0227 at 1.2. It is one number
+       * for the whole face: the sheet's light for the top, turned to the face, gives the middle 0.0204 and the
+       * left end 0.0096 of the tree where the approved pair shows next to none, and that stays open. */
+      besidePlaces: { ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 },
       /** The bounced light of the tree's and the window's layers, weighed apart from the light that comes straight
        * from the source: the pack takes straight plus this many times bounced, and the things lit by rule take
        * the same on their bounced part. 1 and 1 are the bake as it is, and that is where they stand. Any other
@@ -303,6 +490,37 @@ export const roomSettings = {
       /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
       floorSheenOf: [0.6, 0.15, 0.04] as Rgb,
       board: 0.13,
+      /** The measured material of the boards (assets-src/rooms/RECIPE.md; the files lie in public/assets/rooms/):
+       * the surface of a real wood floor. The boards' width and their seams stay the room's own: each board is cut
+       * from the middle of one of the material's planks, at the material's own scale, and moved along its length
+       * by its own share, so no two boards show the same wood; where a board ends is the material's to say. files:
+       * the size of the two files read (1024 pixels a side the full set, 512 the lighter one; 0 reads none and the
+       * boards are drawn by rule as before). ends: 1 where the boards end by the room's own rule, as before the
+       * material (for a material with no boards of its own, a veneer), 0 where the material says where they end.
+       * planks: how many of the material's planks lie side by side across one repeat. first: where the first seam
+       * between two of them lies, as a share of the repeat (0 at its edge). cut: the share of a plank's width a
+       * board is cut from. A plank of the material is 0.189 m wide and a board 0.13, so 0.688 is the material's own
+       * scale across, and the seam between two planks stays out of the board. Along the board the scale is the
+       * material's own. across: the metres one repeat covers, as the collection gives it. mean and rough: the
+       * colour's mean in linear light and the roughness's mean, both over the part of each plank a board is cut
+       * from, so a board keeps the floor's brown and its shine and the material moves them about that. light, hue,
+       * relief, shine: as for the stone; light is 1, all of the material's own light and dark. tone: how far one
+       * board's own tone stands from the next's (0.3: from 0.85 to 1.15 of the floor's brown). seam: the seam
+       * between two boards under the material, set beside the approved room's, where a seam is a fine line about
+       * half as light as the wood beside it (read at the corner lens: 0.46 to 0.6 of its surround at its darkest,
+       * where the rule's seam stood at 0.1 to 0.4). from: where it starts, as a share of the way from a board's
+       * middle to its edge (0.97: the last 2 mm each side, where the rule's took 3.25). dark: how much darker its
+       * middle is. dull: how much less it shines. The boards drawn by rule keep their own seam.
+       * fine: grain drawn by rule where one pixel of the material covers more than one of the picture (the near
+       * boards: a pixel of the full set is 1.66 mm), so the wood does not go soft there; it serves the app and the
+       * film alike and needs no larger file. strength: how far a streak moves the wood's light (0.12: 6 parts in
+       * 100 either way). across, along: how many streaks lie in a metre across a board and along it, before the
+       * finer ones the rule adds (400 and 12: 2.5 mm wide and 8 cm long, down to a quarter of that). */
+      boardsMap: {
+        files: 0 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
+        relief: 1, shine: 4, tone: 0.3, seam: { from: 0.97, dark: 0.45, dull: 0.5 },
+        fine: { strength: 0.12, across: 400, along: 12 },
+      },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
        * the hearth that the study views measure is the fire's streak on the boards for 93 parts in 100 (with the

@@ -23,6 +23,8 @@ export interface FilmUiState {
   step: string | null;
   /** The choice the newest cue picked. `at` is the hang point of the ornament it picked, when the film names one. */
   picked: { index: number; id: string | null; words: string; ageSeconds: number; at?: number | null } | null;
+  /** The catalogue id the pick before the newest named: the card that is left. Null or absent: no card is left. */
+  pickedBefore?: string | null;
   lightsOut: boolean;
   photo: boolean;
   /** Seconds since the camera button was pressed; null before it. */
@@ -128,14 +130,29 @@ const round = (n: number, places: number): number => Math.round(n * places) / pl
  * style sheet's own rule draws the ring, and the picture is the one with no landing.
  */
 export function ringAt(ageSeconds: number): { width: number; colour: string } | null {
+  return ringBetween(RING_FROM, RING_TO, ageSeconds);
+}
+
+/**
+ * The ring of the card that is left, at an age: the same change run the other way, from the gold ring to the pale
+ * one, over the same seconds and by the same ease, as the page does it. Null from RING_IN on: the style sheet's
+ * rule for a card not picked draws the pale ring.
+ */
+export function ringLeftAt(ageSeconds: number): { width: number; colour: string } | null {
+  return ringBetween(RING_TO, RING_FROM, ageSeconds);
+}
+
+type RingEnd = { readonly width: number; readonly colour: readonly [number, number, number, number] };
+
+function ringBetween(from: RingEnd, to: RingEnd, ageSeconds: number): { width: number; colour: string } | null {
   if (!(ageSeconds < RING_IN)) return null;
   const k = ease(share(ageSeconds, RING_IN));
-  const [r0, g0, b0, a0] = RING_FROM.colour;
-  const [r1, g1, b1, a1] = RING_TO.colour;
+  const [r0, g0, b0, a0] = from.colour;
+  const [r1, g1, b1, a1] = to.colour;
   const alpha = a0 + (a1 - a0) * k;
-  const mix = (from: number, to: number): number => round((from * a0 * (1 - k) + to * a1 * k) / alpha, 100);
+  const mix = (a: number, b: number): number => round((a * a0 * (1 - k) + b * a1 * k) / alpha, 100);
   return {
-    width: round(RING_FROM.width + (RING_TO.width - RING_FROM.width) * k, 1000),
+    width: round(from.width + (to.width - from.width) * k, 1000),
     colour: `rgba(${mix(r0, r1)},${mix(g0, g1)},${mix(b0, b1)},${round(alpha, 10000)})`,
   };
 }
@@ -148,6 +165,19 @@ export function filmRing(ui: FilmUiState | null, steps: readonly string[]): Film
   if (filmShown(ui, steps).shows !== 'panel' || !ui || !ui.picked || ui.picked.id === null) return null;
   const ring = ringAt(ui.picked.ageSeconds);
   return ring ? { id: ui.picked.id, ...ring } : null;
+}
+
+/**
+ * The ring of the card that is left, for one frame: the card the pick before the newest named, while the newest
+ * pick's ring lands on another card. Only with the panel open, only when both picks name a card by id and the two
+ * differ. The tick and the brighter name leave on the pick's own frame, as on the page; only the ring goes back.
+ */
+export function filmRingLeft(ui: FilmUiState | null, steps: readonly string[]): FilmRing | null {
+  if (filmShown(ui, steps).shows !== 'panel' || !ui || !ui.picked || ui.picked.id === null) return null;
+  const left = ui.pickedBefore ?? null;
+  if (left === null || left === ui.picked.id) return null;
+  const ring = ringLeftAt(ui.picked.ageSeconds);
+  return ring ? { id: left, ...ring } : null;
 }
 
 /** How much the interface is scaled to fill a capture of this size, and where its top left corner goes. */
@@ -245,6 +275,28 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     } else {
       root.style.removeProperty('--film-ring-w');
       root.style.removeProperty('--film-ring-c');
+    }
+    // The card that is left: its ring goes back over the same frames. It is marked only beside the picked card, in
+    // the picked card's own list, and only while it is not the card that is on.
+    const left = filmRingLeft(frame.ui, cat.steps);
+    for (const el of root.querySelectorAll('[data-left]')) el.removeAttribute('data-left');
+    let leaves = false;
+    if (left && frame.ui?.picked) {
+      const picked = frame.ui.picked.id;
+      const tiles = [...root.querySelectorAll<HTMLElement>('#panel .tile')].filter((el) => RING_CARDS.includes(el.dataset.a ?? ''));
+      const on = tiles.find((el) => el.classList.contains('on') && el.dataset.v === picked);
+      for (const el of tiles) {
+        if (!on || el.classList.contains('on') || el.dataset.v !== left.id || el.dataset.a !== on.dataset.a) continue;
+        el.setAttribute('data-left', '');
+        leaves = true;
+      }
+    }
+    if (left && leaves) {
+      root.style.setProperty('--film-left-w', `${left.width}px`);
+      root.style.setProperty('--film-left-c', left.colour);
+    } else {
+      root.style.removeProperty('--film-left-w');
+      root.style.removeProperty('--film-left-c');
     }
     // The frame is taken only once the styles are worked out and every face is in.
     void root.offsetHeight;
