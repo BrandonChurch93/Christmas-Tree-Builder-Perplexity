@@ -496,21 +496,18 @@ export const roomSettings = {
        * by its own share, so no two boards show the same wood; where a board ends is the material's to say. files:
        * the size of the two files read (1024 pixels a side the full set, 512 the lighter one; 0 reads none and the
        * boards are drawn by rule as before). ends: 1 where the boards end by the room's own rule, as before the
-       * material (for a material with no boards of its own, a veneer), 0 where the material says where they end. planks: how many of the material's planks lie side by side across one
-       * repeat. first: where the first seam between two of them lies, as a share of the repeat (0 at its edge).
-       * cut: the share of a plank's width a board is cut from. A plank of the material is 0.15 m wide and a board
-       * 0.13, so 0.867 would be the material's own scale across; at 0.8 the wood is drawn out across the board by 8
-       * parts in 100, and the gap between two planks of the deck (9 to 15 mm wide, and up to 3 mm out of its place)
-       * stays out of the board. Along the board the scale is the material's own.
-       * across: the metres one repeat covers, as the collection gives it. mean and rough: the colour's mean
-       * in linear light and the roughness's mean, both over the part of each plank a board is cut from, so a board
-       * keeps the floor's brown and its shine and the material moves them about that. light, hue, relief, shine: as
-       * for the stone. light is under 1, a departure from the material as measured: the material is a worn deck,
-       * and with all of its light and dark the boards before the hearth stood at 1.30, 1.56 and 1.83 times the
-       * approved pictures' fine light and dark (lit, lamps out, tree dark). tone: how far one board's own tone
-       * stands from the next's (0.3: from 0.85 to 1.15 of the floor's brown). */
+       * material (for a material with no boards of its own, a veneer), 0 where the material says where they end.
+       * planks: how many of the material's planks lie side by side across one repeat. first: where the first seam
+       * between two of them lies, as a share of the repeat (0 at its edge). cut: the share of a plank's width a
+       * board is cut from. A plank of the material is 0.189 m wide and a board 0.13, so 0.688 is the material's own
+       * scale across, and the seam between two planks stays out of the board. Along the board the scale is the
+       * material's own. across: the metres one repeat covers, as the collection gives it. mean and rough: the
+       * colour's mean in linear light and the roughness's mean, both over the part of each plank a board is cut
+       * from, so a board keeps the floor's brown and its shine and the material moves them about that. light, hue,
+       * relief, shine: as for the stone; light is 1, all of the material's own light and dark. tone: how far one
+       * board's own tone stands from the next's (0.3: from 0.85 to 1.15 of the floor's brown). */
       boardsMap: {
-        files: 0 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 12, first: 0.0017, cut: 0.8, across: 1.8, mean: [0.1583, 0.0319, 0.0028] as Rgb, rough: 0.4156, light: 0.65, hue: 1,
+        files: 0 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
         relief: 1, shine: 4, tone: 0.3,
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
