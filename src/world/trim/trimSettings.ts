@@ -4,6 +4,19 @@
 
 export type Rgb = readonly [number, number, number];
 
+type Span = readonly [number, number];
+
+/** One gift of the real packing, in the order the gifts are added (see `gifts.pack`). */
+export interface PackSlot {
+  row: 'back' | 'front' | 'on';
+  side?: 1 | -1;
+  between?: readonly [number, number];
+  on?: number;
+  width: Span;
+  depth: Span;
+  height: Span;
+}
+
 // The switch. The page draws the stand-in trimmings unless its address says ?look=trim or ?look=all.
 // A test or a tool sets it by setTrimLook; null hands the choice back to the page address.
 let asked: boolean | null = null;
@@ -122,6 +135,43 @@ export const trimSettings = {
   gifts: {
     seed: 20261210,
     edge: 0.0035,
+    /**
+     * The real packing (row 115, ./packing.ts): a heap at the crown's edge. `heap` is the bearing of its middle
+     * from the front, in radians; `gap` the air between two boxes; `lean` how far a box is turned from square to
+     * the trunk, either way; `step` and `turnStep` how finely a seat is sought, in metres and radians.
+     * `clear`: a box under the crown keeps its top `over` under the crown's lower edge there; any other stands
+     * its near side `side` outside the farthest the crown reaches at or under the height of its top.
+     * `tuck`: whether a gift low enough may stand under the crown at all; off, every gift stands outside it.
+     * `needles`: how far needles reach past a twig on a tree whose look gives no needle length.
+     * `fir`: the lower, wider Fraser fir of row 115, by the lead's numbers of 7:05 AM MT, Dec 13, as shares of the
+     * tree's height: its lower edge with needles (`low`), its farthest shoot end (`far`) with `pad` metres of
+     * needles; within `inner` metres of the trunk its lower edge is `innerLow`. The packer packs under the lower
+     * and wider of this and the crown the tree's doors hand, so one packing holds on both.
+     * `slots`: the gifts in the order they are added. `row` back stands at the crown's edge, to the `side` of the
+     * heap (1 right, -1 left); front stands outside the seam `between` two earlier ones; on stands on the top of
+     * gift `on`, which then carries no bow. Each with its width, depth and own height, least and most.
+     */
+    pack: {
+      heap: 0.2,
+      gap: 0.012,
+      lean: 0.3,
+      step: 0.005,
+      turnStep: 0.01,
+      clear: { over: 0.1, side: 0.05 },
+      tuck: true,
+      needles: 0.03,
+      fir: { low: 0.09, far: 0.342, pad: 0.024, inner: 0.2, innerLow: 0.116 },
+      slots: [
+        { row: 'back', side: 1, width: [0.24, 0.28], depth: [0.2, 0.24], height: [0.28, 0.33] },
+        { row: 'back', side: -1, width: [0.32, 0.38], depth: [0.24, 0.28], height: [0.17, 0.21] },
+        { row: 'front', between: [0, 1], width: [0.22, 0.27], depth: [0.18, 0.21], height: [0.12, 0.16] },
+        { row: 'on', on: 1, width: [0.14, 0.17], depth: [0.11, 0.14], height: [0.07, 0.1] },
+        { row: 'back', side: 1, width: [0.2, 0.25], depth: [0.16, 0.2], height: [0.2, 0.25] },
+        { row: 'back', side: -1, width: [0.24, 0.3], depth: [0.18, 0.22], height: [0.1, 0.14] },
+        { row: 'front', between: [0, 4], width: [0.15, 0.19], depth: [0.13, 0.16], height: [0.08, 0.11] },
+        { row: 'on', on: 5, width: [0.13, 0.16], depth: [0.1, 0.13], height: [0.06, 0.09] },
+      ] as readonly PackSlot[],
+    },
     tone: 0.07,
     paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007 },
     ribbon: { width: [0.14, 0.19] as readonly [number, number], least: 0.018, most: 0.034, proud: 0.0012, tight: 9, sheen: 1.0, pale: 0.2, edge: 0.25, body: 0.5, through: 0.6 },
