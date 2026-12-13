@@ -161,3 +161,30 @@ describe('the window\'s two sashes', () => {
     room.dispose();
   });
 });
+
+// The drapes' cloth (roomSettings.living.surfaces.linen) and the candles' wax, which wore the cloth's colour before.
+describe('the drapes\' cloth', () => {
+  it('is a grey linen of its own, and the candles\' sticks keep the colour they had', () => {
+    const set = roomSettings.living;
+    // Measured at the hero lens, lit, the left drape's own box, red green blue as shares: the approved 0.449 0.305
+    // 0.246; ours with the cloth at [0.42, 0.375, 0.325] 0.525 0.298 0.178; now 0.450 0.301 0.249.
+    const [r, g, b] = set.surfaces.linen;
+    expect(b).toBeGreaterThan(r);
+    expect(Math.abs(g - r)).toBeLessThan(0.05);
+    expect(set.candles.wax).toEqual([0.42, 0.375, 0.325]);
+    const room = buildLivingRoom(roomPlan('living'));
+    const base = (name: string): number[] | undefined => {
+      let found: number[] | undefined;
+      room.group.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+        if (m && !Array.isArray(m) && m.name === name) found = (m.uniforms.uBase!.value as THREE.Vector3).toArray();
+      });
+      return found;
+    };
+    expect(base('room linen')).toEqual(set.surfaces.linen);
+    expect(base('room wax')).toEqual(set.candles.wax);
+    expect(room.drawCalls).toBe(54);
+    room.dispose();
+  });
+});
+

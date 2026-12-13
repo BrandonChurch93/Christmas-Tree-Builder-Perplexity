@@ -58,7 +58,7 @@ export interface LivingRoom extends StandInRoom {
 const KERB_MORTAR = 0.0015;
 const KERB_SHADE = 0.001;
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19, beam: 20 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19, beam: 20, wax: 21 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -1558,7 +1558,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour,
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -2904,7 +2904,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         for (const c of candleAt) {
           const top = hi[1]!;
           const tall = c.y - top - 0.03;
-          add(g, round, surface('linen'), [0.022, tall, 0.022], [c.x, top + tall / 2, c.z]);
+          add(g, round, surface('wax'), [0.022, tall, 0.022], [c.x, top + tall / 2, c.z]);
           const flameOf = add(g, round, lit, [0.008, 0.035, 0.008], [c.x, c.y, c.z]);
           candleFlames.push(flameOf);
           rod(glassAt, glassNormal, [c.x, top, c.z], [c.x, top + set.candles.glass[1], c.z], set.candles.glass[0], 14);

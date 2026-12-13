@@ -621,7 +621,7 @@ export const roomSettings = {
       rug: [0.28, 0.15, 0.15] as Rgb,
       rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
-      linen: [0.42, 0.375, 0.325] as Rgb,
+      linen: [0.398, 0.404, 0.438] as Rgb,
       /** The throw over the armchair's back, cream wool (a stand-in). */
       knit: [0.5, 0.44, 0.34] as Rgb,
     },
@@ -812,6 +812,8 @@ export const roomSettings = {
       reach: 0.24,
       colour: [1.0, 0.56, 0.3] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
+      /** The wax of a candle's stick: the colour the sticks had while they wore the drapes' cloth. */
+      wax: [0.42, 0.375, 0.325] as Rgb,
       /** The glass round a candle: its radius, its height, how much of it shows (0 to 1); and its colour. */
       glass: [0.042, 0.2, 0.07] as [number, number, number],
       glassColour: [0.9, 0.8, 0.6] as Rgb,
