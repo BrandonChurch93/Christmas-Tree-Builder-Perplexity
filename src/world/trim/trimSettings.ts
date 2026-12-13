@@ -27,7 +27,7 @@ export function realTrimOn(): boolean {
 
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
-  real: { bases: ['Linen Skirt'] as readonly string[], gifts: true },
+  real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[] },
   /**
    * How the room's light and the bulbs' light fall on a trimming that stands on the floor. The lamps and the sky
    * are the fir's own (lookSettings.roomLight), less where the crown's shade hides them.
@@ -198,6 +198,43 @@ export const trimSettings = {
     ] as const,
     /** Which shape is drawn: the first while the cloth is at least this wide in the picture (pixels), the second down to the next number. */
     shapeFrom: [520, 170] as readonly [number, number],
+  },
+  /**
+   * The gold star (P1's first cell, S1e): five points, each face ridged from the middle to its tip, front and back
+   * alike, two halves meeting in a seam round the outline; under it a cone sleeve that slips over the fir's leader
+   * (S1e), the fixing that shows. Satin brushed brass, no punched dots (S1e's star has them; P1's has not).
+   * tall: the star from its lowest tips to its top tip, by the visitor's size. Medium is row 74's.
+   * Every other length is a share of `tall`, so the three sizes are one star.
+   * inner: how far a valley lies from the middle, as a share of a tip's distance. deep: front to back at the middle.
+   * seam: how thick the seam is where the two halves meet. soft: how wide a ridge, a valley and the rolled edge
+   * turn from one face to the next.
+   * sleeve: its length, its radius at the top and at the foot, how far its foot lies under the leader's tip
+   * (`seat`), how far its top stands up inside the star past the lowest valley (`into`), and its rolled lip.
+   * sides: how many sides the sleeve has at each of the three shapes; shapeFrom as the gifts' (the star's height
+   * in pixels).
+   */
+  star: {
+    tall: { Small: 0.2, Medium: 0.27, Large: 0.355 } as Readonly<Record<string, number>>,
+    inner: 0.42,
+    deep: 0.3,
+    seam: 0.012,
+    soft: { ridge: 0.014, valley: 0.005, rim: 0.012 },
+    sleeve: { tall: 0.32, top: 0.022, foot: 0.058, seat: 0.2, into: 0.05, lip: 0.012, lipWide: 1.14 },
+    sides: [24, 12, 8] as readonly [number, number, number],
+    shapeFrom: [160, 40] as readonly [number, number],
+    /**
+     * The brass: its colour as linear light; how rough it is along the brushing and across it; `mirror` the share
+     * of the room it gives back, made by rule from the room's own sky and lamps; `bulbs` its share of the tree's
+     * bulbs; `edge` how much brighter it is seen along a face.
+     */
+    metal: { colour: [0.58, 0.4, 0.15] as Rgb, along: 0.09, across: 0.42, mirror: 0.55, lamps: 1.6, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8 },
+    /**
+     * The glow (row 106's fifth name): at share 1 the faces give this much warm light of their own, more along
+     * the ridges. Until the scene hands the share by setGlow, what stands over `over` in the one level number is
+     * read as the share: the film's burst, and nothing of the steady glow, which one number cannot tell from the
+     * room's light.
+     */
+    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.55, ridges: 0.9, over: 1 },
   },
 } as const;
 
