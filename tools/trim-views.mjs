@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // node tools/trim-views.mjs [--only hero,foot,b1,close] [--tier preview] [--scale 1] [--out out/work/trim/views]
 //                           [--tag T] [--bare] [--gifts N] [--out-lights] [--level high] [--design key=value,...]
+//                           [--words boughs,size]
 // The study views of the trimmings at the tree's foot, each to be set beside an approved picture
 // (references/approved): the Classic Red and Gold theme in the Fireside Living Room with the real fir, room,
 // ornaments and lights on, and the real trimmings behind the word look=trim.
@@ -27,7 +28,9 @@ const arg = (name, fallback) => {
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 const BARE = process.argv.includes('--bare');
-const LOOK = `fraser,room,ornaments,lights${BARE ? '' : ',trim'}`;
+// --words adds look words to the address, as a trial word of another folder on a private join.
+const WORDS = arg('words', '');
+const LOOK = `fraser,room,ornaments,lights${BARE ? '' : ',trim'}${WORDS ? `,${WORDS}` : ''}`;
 const TAG = arg('tag', '');
 const cam = (position, target, fov, aperture = 0) => ({
   position, target, fov, aperture,

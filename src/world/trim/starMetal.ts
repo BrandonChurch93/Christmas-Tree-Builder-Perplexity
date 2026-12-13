@@ -156,6 +156,9 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     ...light.uniforms,
     // The crown lays no shade on the star: it stands over the crown.
     uTrimCrown: { value: new THREE.Vector3(1, 0, 0) },
+    // The star keeps its own share of the rig and of the far bulbs: the floor's are fitted to the cloth.
+    uTrimShare: { value: S.metal.share },
+    uTrimBulbs: { value: (light.uniforms.uTrimBulbs!.value as THREE.Vector4).clone().setW(S.metal.far) },
     uSatin: { value: S.metal.satin },
     uCoat: { value: new THREE.Vector2(S.metal.coat, S.metal.split) },
     uBrass: { value: new THREE.Vector3(S.metal.colour[0], S.metal.colour[1], S.metal.colour[2]) },

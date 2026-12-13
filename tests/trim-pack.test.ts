@@ -115,10 +115,15 @@ describe('the real packing of the gifts', () => {
       }
       // With the word `tuck` a low box may stand under the crown, its top `over` under the lower edge there; a
       // box that is not so low may not.
-      const low = { x: 0, z: 0.3, turn: 0, width: 0.1, depth: 0.1, height: lowest - C.over - 0.02 };
+      // The edge is read over the box's own ring, since the lowest boughs of a wide fir hang lowest at their ends.
+      const at = { x: 0, z: 0.3, turn: 0, width: 0.1, depth: 0.1, height: 0 };
+      const ring = reachOf(at);
+      const edge = crown.under(Math.max(0, ring.near - C.side), ring.far);
+      expect(edge).toBeGreaterThanOrEqual(lowest - 1e-9);
+      const low = { ...at, height: edge - C.over - 0.02 };
       expect(clearOfCrown(low, crown, true)).toBe(true);
       expect(clearOfCrown(low, crown, false)).toBe(false);
-      expect(clearOfCrown({ ...low, height: lowest - C.over + 0.02 }, crown, true)).toBe(false);
+      expect(clearOfCrown({ ...low, height: edge - C.over + 0.02 }, crown, true)).toBe(false);
     }
   });
 

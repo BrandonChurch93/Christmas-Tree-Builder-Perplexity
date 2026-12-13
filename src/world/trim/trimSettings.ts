@@ -56,13 +56,16 @@ export const trimSettings = {
    * crown: the shade of the crown on the floor under it, by rule from the tree: `least` is what it leaves of the
    * room's light by the trunk; it eases from `from` metres off the trunk out to `to` times the reach of the
    * lowest boughs (the drip line), where nothing of it is left. The bulbs' light is not shaded by it.
+   * The bulbs' share and the crown's shade are fitted to the approved cloth before the gifts in both states: with
+   * the lamps out it keeps about 0.7 of its light, so under the crown most of the light is the bulbs' and the
+   * lamps add the lesser part. A gift that stands outside the crown keeps the lamps whole.
    */
   light: {
     share: 0.36,
     wrap: 0.25,
     shadeLeast: [0.35, 0.12] as readonly [number, number],
-    bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.5 },
-    crown: { least: 0.45, from: 0.05, to: 1 },
+    bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.75 },
+    crown: { least: 0.1, from: 0.2, to: 1.1 },
   },
   /**
    * The linen itself (B1): its colour as linear light, and its weave, made by rule in the cloth's own sheet.
@@ -303,8 +306,10 @@ export const trimSettings = {
      * turns from its floor's colour to its ceiling's; `coat` the lacquer's share of a lamp, given back uncoloured; `bulbs` its share of the tree's
      * bulbs; `edge` how much brighter it is seen along a face; `lines` how far a brushed line leans the face and
      * `linesIn` how many of them lie in one star's height; `sleeveDark` what the sleeve keeps of the brass.
+     * `share` and `far`: the star's own share of the fir's rig and of the far bulbs, kept apart from the floor's
+     * (`light.share`, `light.bulbs.share`), so that a fit of the cloth's light does not move the star.
      */
-    metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120 },
+    metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120, share: 0.36, far: 0.5 },
     /**
      * The glow (row 106's fifth name), the star's own warm light. At share 1 a face turned to where the glow falls
      * from (`from`, in the room, so the lit faces move as the tree turns) gives back `faces` of the brass's own
