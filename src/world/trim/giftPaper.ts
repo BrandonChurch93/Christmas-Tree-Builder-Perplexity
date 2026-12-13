@@ -5,6 +5,7 @@
 // no two are alike and adding a gift never changes the ones already there.
 // The seam of the paper lies under the box, where nothing sees it, so none is drawn.
 import * as THREE from 'three';
+import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
 import type { BoxShape } from './giftBox';
 import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
@@ -123,7 +124,7 @@ in vec3 vNormal;
 in vec3 vSheet;
 in vec4 vWrap;
 uniform float uPaperSheen;
-uniform vec3 uPaperAnswer; // how far the paper answers to the light's brightness alone, how plain what it gives back, the share it gives back
+uniform vec2 uPaperAnswer; // how far the paper answers to the light's brightness alone, and the share of the light it gives back
 out vec4 colour;
 ${PAPER_GLSL}
 void main() {
@@ -133,8 +134,7 @@ void main() {
   vec3 light = trimRoom(vWorld, n) + trimBulbs(vWorld, n);
   // A matte sheet under a warm light stays duller and greyer than the light's own colour would paint it.
   light = mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), uPaperAnswer.x);
-  vec3 back = paperAt(vSheet, vWrap) * light;
-  back = mix(back, vec3(dot(back, vec3(0.2126, 0.7152, 0.0722))), uPaperAnswer.y) * uPaperAnswer.z;
+  vec3 back = paperAt(vSheet, vWrap) * light * uPaperAnswer.y;
   colour = vec4(back * (1.0 + uPaperSheen * along * along * along), 1.0);
 }`;
 
@@ -142,8 +142,12 @@ void main() {
 export function paperUniforms(colour: THREE.ColorRepresentation): Record<string, THREE.IUniform> {
   const P = trimSettings.gifts.paper;
   const c = new THREE.Color(colour);
+  // One answer for every paper of the catalogue: the picture's finish deepens a dark tone more than a middle one,
+  // so each part of the paper's colour is taken at one power (trimSettings.gifts.paper.deep) that makes up for it.
+  // A deep red then stands to its catalogue colour as kraft stands to its own.
+  const deep = (v: number): number => exact.pow(Math.max(v, 1e-6), P.deep);
   return {
-    uPaper: { value: new THREE.Vector3(c.r, c.g, c.b) },
+    uPaper: { value: new THREE.Vector3(deep(c.r), deep(c.g), deep(c.b)) },
     uPaperGrain: { value: new THREE.Vector4(P.grain, P.fibre[0], P.fibre[1], P.patch) },
     uPaperFold: { value: new THREE.Vector4(P.crease, P.creaseWide, P.low, P.lowReach) },
   };
@@ -157,7 +161,7 @@ export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentatio
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     uniforms: { ...light.uniforms, ...paperUniforms(colour), uPaperSheen: { value: trimSettings.gifts.paper.sheen },
-      uPaperAnswer: { value: new THREE.Vector3(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.dull, trimSettings.gifts.paper.take) },
+      uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
     },
   });
 }
