@@ -801,18 +801,22 @@ export const roomSettings = {
      * A candle's light does not follow the lamps' level: it stands at every setting as it stood at the evening
      * setting, and is out with the lamps out. wake: the lamps' light, as the room draws it, by which the candles
      * stand whole; under it they come up by a smooth step (the dimmest setting of the lamps is 0.029).
-     * strength: set by the first strip over the left candle pair at the corner lens (40 pixels high, from the
-     * mantel's top up), on the fill's upright term at 0.4 and the stones' side bounce: the approved picture 0.368;
-     * ours 0.316 at 10, 0.362 at 12, 0.404 at 14, so 12.3. The right pair stays under the approved (0.333), and
-     * the second strip stands over it: the approved has its flames and their glass in the first strip, and ours
-     * has neither yet, so the light's strength does the work a drawn flame should.
+     * strength and reach: fitted together at the corner lens, 1600 wide, once the flames and the glass were drawn,
+     * on strips 40 pixels high counted up from the mantel's top: the second strip (40 to 80) over each pair and
+     * between the pairs, where there is stone in both pictures. The approved: 0.350 over the left pair, 0.343 over
+     * the right, 0.138 between, so between is 0.40 of the pairs. Ours at 12.3 and 0.24: 0.346, 0.300, 0.172, 0.53.
+     * At 32 and 0.15: 0.357, 0.285, 0.133, 0.41. A shorter reach keeps each pair's light by its pair. Not reached
+     * by these two numbers: the first strip, which holds the candles themselves (0.527 and 0.666 against 0.318 and
+     * 0.375; the approved has greens over its foot), and the third (0.141, 0.104 and 0.062 between against 0.171,
+     * 0.164 and 0.108), where the breast has too little light of its own: with the candles' light off the second
+     * strip reads 0.047, 0.030 and 0.033.
      */
     candles: {
-      strength: 12.3,
+      strength: 32,
       wake: 0.02,
       along: [0.1, 0.27, 0.73, 0.9],
       out: 0.02,
-      reach: 0.24,
+      reach: 0.15,
       colour: [1.0, 0.56, 0.3] as Rgb,
       flame: [1.0, 0.78, 0.4] as Rgb,
       /** The wax of a candle's stick: the colour the sticks had while they wore the drapes' cloth. */

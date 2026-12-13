@@ -40,6 +40,26 @@ describe('the mantel\'s candles', () => {
     expect(new Set(set.sticks.map((s) => s[1])).size).toBe(4);
   });
 
+  it('keeps each pair\'s light by its pair: the reach is under half the way between the pairs', () => {
+    // Fitted at the corner lens on the second strip over the mantel: between the pairs the approved has 0.40 of
+    // what it has over the pairs; ours had 0.53 at a reach of 0.24 m and has 0.41 at 0.15.
+    const between = (set.along[2]! - set.along[1]!) * mantel.size[0];
+    expect(set.reach).toBeGreaterThan(0);
+    expect(set.reach).toBeLessThan(between / 2);
+    const room = buildLivingRoom(plan);
+    let reach = -1, colour: number[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && !Array.isArray(m) && m.uniforms && m.uniforms.uCandleReach) {
+        reach = m.uniforms.uCandleReach.value as number;
+        colour = (m.uniforms.uCandleCol!.value as THREE.Vector3).toArray();
+      }
+    });
+    expect(reach).toBe(set.reach);
+    colour.forEach((c, i) => expect(c).toBeCloseTo(set.colour[i]! * set.strength, 9));
+    room.dispose();
+  });
+
   it('stands each pillar on the mantel\'s top and each flame over its own wax', () => {
     const room = buildLivingRoom(plan);
     room.group.updateMatrixWorld(true);
