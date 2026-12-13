@@ -38,6 +38,10 @@ attribute float aKind;
 #ifdef SHOOT_MAKE
 attribute float aFoot; // where the thing this corner belongs to stands on its shoot, along the model
 #endif
+#ifdef YOUNG_STEM
+uniform vec2 uYoungStem; // between which two heights a twig's stem comes to be young wood, as the limbs' wood does there
+varying float vYoung;
+#endif
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vAxis;
@@ -76,6 +80,9 @@ void main() {
   wide *= mix(1.0, uThin.z, smoothstep(uThin.x, uThin.y, a.y));
   if (leader > 0.5) wide *= uThin.w;
   vLeader = leader;
+#ifdef YOUNG_STEM
+  vYoung = leader > 0.5 ? 0.0 : smoothstep(uYoungStem.x, uYoungStem.y, a.y);
+#endif
   // A young shoot of the top that stands up carries its needles all round its stem and not as a comb: each needle
   // is turned about the stem by its own number, the more the higher its shoot begins between the two heights.
   vec3 placed = position;
@@ -153,6 +160,10 @@ uniform vec3 uThrough;
 uniform vec3 uStem;
 uniform vec3 uStemDark;
 uniform vec3 uCardStem; // the stem's colour where a far shoot's picture has stem
+#ifdef YOUNG_STEM
+uniform vec3 uYoungWood; // the young wood of the top's shoots, as the limbs have it
+varying float vYoung;
+#endif
 uniform vec3 uBud;
 uniform vec4 uGloss; // stripe, stripe power, gloss, gloss power
 uniform float uThroughShare;
@@ -387,6 +398,10 @@ void main() {
     // old needles leave.
     float scar = step(0.84, fract(sin(dot(floor(vec2(along * 120.0, vNeedle.x * 9.0)), vec2(12.9898, 78.233))) * 43758.5453));
     albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.5 * scar);
+#ifdef YOUNG_STEM
+    // The look word shoot: a shoot of the top whorls lies on young wood and is its one stem, so it has that wood's colour.
+    albedo = mix(albedo, uYoungWood * (1.0 - 0.3 * scar), vYoung);
+#endif
     albedoUpper = albedo;
     albedoLower = albedo;
     gloss = 0.04;
@@ -512,6 +527,10 @@ void main() {
     // shows pale, are not in it.
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
   }
+#ifdef YOUNG_STEM
+  // And it takes less of a bulb's light, as that wood does: no pale rod under the bulbs.
+  if (!needle && vKind < 2.5) pool *= mix(1.0, float(YOUNG_POOL), vYoung);
+#endif
   gl_FragColor = vec4(light * shade * uLevel + pool, alpha);
   // A study may ask for the two faces of the needles in two flat colours, to count through the lens which face
   // shows: the upper face red, the banded under face blue, wood and buds green. No lamp and no shade is in it.
@@ -806,7 +825,10 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
   // The look word `whorl`, a trial: the shoots of the top carry their needles all round (TopOrder in grow.ts).
   const O = lookSettings.fraser.limbForks.topOrder;
   const round: readonly [number, number] = forked && lookOn('whorl') ? [O.round[0]! * tree.height, O.round[1]! * tree.height] : [1e9, 2e9];
-  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round);
+  // The look word `shoot`, a trial: a twig's stem is young wood where the limbs' wood is (the bark's youngWood, between the same two heights).
+  const Y = lookSettings.fraser.limbForks.youngWood;
+  const young: readonly [number, number] = forked && lookOn('shoot') ? [tree.highest - Y[0]!, tree.highest + Y[1]!] : [1e9, 2e9];
+  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round, young);
   SHADES.set(tree, built.shade);
   return built;
 }
@@ -861,7 +883,7 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
  * each other. `tips` says which twigs carry buds; left out, every twig does.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9]): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9]): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -939,6 +961,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uTopperFoot: { value: NO_TOPPER },
     uLeaderOver: { value: F.limbForks.thinTop.leaderOver },
     uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
+    uYoungStem: { value: new THREE.Vector2(young[0], young[1]) },
+    uYoungWood: { value: v3(F.bark.youngWood) },
     uTop: { value: v3(F.colour.top).multiply(tint) },
     uTopYoung: { value: v3(F.colour.topYoung).multiply(tint) },
     uUnder: { value: v3(F.colour.under).multiply(tint) },
@@ -1009,7 +1033,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

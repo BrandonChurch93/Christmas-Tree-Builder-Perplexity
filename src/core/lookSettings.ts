@@ -553,11 +553,13 @@ export const lookSettings = {
      * needles of an upright young shoot of the top lean toward its tip (where the look word `whorl` stands them all
      * round the stem). woodPool is the share of a bulb's light the young wood of the top takes: S1e shows no pale wood under its
      * bulbs. budShine is the share of a bud's gloss that is left: a bud is matt scales, not a bead.
+     * With one stem a twig's own stem lies in the young wood of the top, so there it takes that wood's colour
+     * and the same share of a bulb's light, and the top's shoots stay the pale tan they are in T1.
      * What costs triangles. dense is how many times the needles of a length each level carries (full, lighter,
      * thin). buds is how many buds stand at a tip on the lighter level (the full level has three), and budSides how
      * many sides and rings each of the two smaller ones has there.
      */
-    shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 3, budSides: [3, 2] },
+    shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 3, budSides: [4, 3] },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
