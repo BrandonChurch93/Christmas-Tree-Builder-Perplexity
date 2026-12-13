@@ -67,6 +67,8 @@
 // and the width of one needle in pixels at the nearest, the middle and the farthest shoot. The lens of near-lit
 // is told beside them as a close lens, and the size at which a shoot changes its make.
 // npm run look:sides -- --levels
+// --outline tells a tree's outline by height off any picture (the approved ones too): see the note at its code.
+// npm run look:sides -- --outline --files out/work/look/views/tree-tall.png,references/approved/T1.jpg
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
@@ -455,6 +457,151 @@ if (process.argv.includes('--halo')) {
       }, { src, cut });
       console.log(`halo ${told}, ${r.w} by ${r.h} px: brighter than 250 ${r.bright.toFixed(4)} of the picture`);
       for (const l of r.levels) console.log(`  over luma ${l.level}: ${l.count} places; width in thousandths of the height at one in ten ${l.low.toFixed(1)}, in the middle ${l.middle.toFixed(1)}, at nine in ten ${l.high.toFixed(1)}`);
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
+// --outline tells the outline of a tree in a picture by height, so that pictures of different sizes and rooms can
+// be read beside each other: npm run look:sides -- --outline --files a.png,b.jpg@1280:170:760:1060#room
+// (a file may name a cut as x:y:width:height after an @, and the word room after a #).
+// On a study picture (grey paper) a place is the tree's when its green stands 4 or more over its red and 2 or more
+// over its blue, or when it is the tan of young wood (red 6 or more over green, green 12 or more over blue, luma 60
+// or over). With the word room (a tree before a warm wall) a place is the tree's when its green is no more than 8
+// under its red and 10 or more over its blue, or 4 or more over its red and no more than 8 under its blue; tan is
+// the wall there and is not counted. In both the three colours must sum to 24 or more, so a needle in black shade
+// is not counted: on a study picture read the lamp's side (the left), in the approved room the side before the
+// plain wall (the right; shelves stand behind the left).
+// The picture is read in cells of a two hundredth of its height; a cell is the tree's when a quarter of its places
+// are; the tree is the largest group of cells that touch or stand one cell apart. Its top is its highest cell and its
+// foot the lowest row of cells that is at least a tenth as wide as the widest. Told in twenty bands from the top
+// down: the widest row of the band and its middle row, as shares of the tree's height in the picture, and how much
+// of the widest row is tree (cover). Then the waists: every band above the widest that is narrower than 0.95 of
+// the widest band over it, with how much narrower; the width at each tenth beside an even cone from the top to
+// the widest band; and on a study picture the bare top: how far down from the top the tree stays narrower than a
+// twentieth of its height.
+if (process.argv.includes('--outline')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const told of files) {
+      const [spec, word] = told.split('#');
+      const [name, cutText] = spec.split('@');
+      const file = resolve(root, name);
+      if (!existsSync(file)) { console.log(`outline ${name}: no picture there`); continue; }
+      const cut = cutText ? cutText.split(':').map(Number) : null;
+      const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+      const r = await page.evaluate(async ({ src, cut, room }) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, -x, -y);
+        const d = g.getImageData(0, 0, w, h).data;
+        const tree = (i) => {
+          const [R, G, B] = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]];
+          if (R + G + B < 24) return false;
+          if (room) return (G >= R - 8 && G >= B + 10) || (G >= R + 4 && G >= B - 8);
+          return (G >= R + 4 && G >= B + 2) || (R >= G + 6 && G >= B + 12 && 0.2126 * R + 0.7152 * G + 0.0722 * B >= 60);
+        };
+        const cell = Math.max(1, Math.round(h / 200));
+        const [cw, ch] = [Math.floor(w / cell), Math.floor(h / cell)];
+        const on = new Uint8Array(cw * ch);
+        for (let cy = 0; cy < ch; cy += 1) for (let cx = 0; cx < cw; cx += 1) {
+          let n = 0;
+          for (let j = 0; j < cell; j += 1) for (let i = 0; i < cell; i += 1) if (tree((cy * cell + j) * w + cx * cell + i)) n += 1;
+          if (n * 4 >= cell * cell) on[cy * cw + cx] = 1;
+        }
+        // The largest group of cells that touch by a side or a corner or stand one cell apart: the groups are found
+        // on the cells grown by one cell all round, and only the tree's own cells of the largest are kept.
+        const grown = new Uint8Array(cw * ch);
+        for (let cy = 0; cy < ch; cy += 1) for (let cx = 0; cx < cw; cx += 1) {
+          if (on[cy * cw + cx] !== 1) continue;
+          for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+            const [qx, qy] = [cx + dx, cy + dy];
+            if (qx >= 0 && qy >= 0 && qx < cw && qy < ch) grown[qy * cw + qx] = 1;
+          }
+        }
+        const group = new Int32Array(cw * ch);
+        let [best, bestN, groups] = [0, 0, 0];
+        const stack = [];
+        for (let i = 0; i < cw * ch; i += 1) {
+          if (grown[i] !== 1 || group[i] !== 0) continue;
+          groups += 1;
+          group[i] = groups;
+          stack.push(i);
+          let n = 0;
+          while (stack.length) {
+            const k = stack.pop();
+            const kx = k % cw, ky = (k - kx) / cw;
+            if (on[k] === 1) n += 1;
+            for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+              const [qx, qy] = [kx + dx, ky + dy];
+              if (qx < 0 || qy < 0 || qx >= cw || qy >= ch) continue;
+              const q = qy * cw + qx;
+              if (grown[q] === 1 && group[q] === 0) { group[q] = groups; stack.push(q); }
+            }
+          }
+          if (n > bestN) { bestN = n; best = groups; }
+        }
+        const left = new Array(ch).fill(-1);
+        const right = new Array(ch).fill(-1);
+        const count = new Array(ch).fill(0);
+        for (let cy = 0; cy < ch; cy += 1) for (let cx = 0; cx < cw; cx += 1) if (on[cy * cw + cx] === 1 && group[cy * cw + cx] === best) { if (left[cy] < 0) left[cy] = cx; right[cy] = cx; count[cy] += 1; }
+        const wide = (cy) => (left[cy] < 0 ? 0 : right[cy] - left[cy] + 1);
+        let top = 0;
+        while (top < ch && left[top] < 0) top += 1;
+        let widest = 0;
+        for (let cy = top; cy < ch; cy += 1) widest = Math.max(widest, wide(cy));
+        let foot = ch - 1;
+        while (foot > top && wide(foot) * 10 < widest) foot -= 1;
+        const tall = foot - top + 1;
+        // The axis: the middle of the highest twentieth of the tree, where the leader stands.
+        let [axis, axisN] = [0, 0];
+        for (let cy = top; cy < top + Math.max(1, Math.round(tall / 20)); cy += 1) if (left[cy] >= 0) { axis += (left[cy] + right[cy] + 1) / 2; axisN += 1; }
+        axis /= Math.max(1, axisN);
+        const bands = [];
+        for (let b = 0; b < 20; b += 1) {
+          const [a, z] = [top + Math.round((b * tall) / 20), top + Math.round(((b + 1) * tall) / 20)];
+          const rows = [];
+          for (let cy = a; cy < Math.max(z, a + 1); cy += 1) rows.push(cy);
+          rows.sort((p, q) => wide(p) - wide(q));
+          const most = rows[rows.length - 1];
+          const mid = rows[rows.length >> 1];
+          bands.push({ from: b / 20, widest: wide(most) / tall, middle: wide(mid) / tall, cover: count[most] / Math.max(1, wide(most)), left: left[most] < 0 ? 0 : (axis - left[most]) / tall, right: left[most] < 0 ? 0 : (right[most] + 1 - axis) / tall });
+        }
+        let bare = 0;
+        while (top + bare < foot && wide(top + bare) * 20 < tall) bare += 1;
+        return { w, h, cell, groups, share: bestN / Math.max(1, on.reduce((p, q) => p + q, 0)), top: (top * cell) / h, foot: ((foot + 1) * cell) / h, tall: (tall * cell) / h, bands, bare: bare / tall };
+      }, { src, cut, room: word === 'room' });
+      console.log(`outline ${told}, ${r.w} by ${r.h} px, cells of ${r.cell} px, read as ${word === 'room' ? 'a tree in a room' : 'a tree on paper'}: the tree from ${r.top.toFixed(3)} to ${r.foot.toFixed(3)} of the picture's height (${r.tall.toFixed(3)} tall); the largest group holds ${(100 * r.share).toFixed(1)} percent of the cells found, of ${r.groups} groups`);
+      console.log('  from the top   widest row   middle row   left of the axis   right of it   cover   (widths as shares of the tree\'s height in the picture)');
+      for (const b of r.bands) console.log(`  ${b.from.toFixed(2)} to ${(b.from + 0.05).toFixed(2)}   ${b.widest.toFixed(3)}        ${b.middle.toFixed(3)}        ${b.left.toFixed(3)}              ${b.right.toFixed(3)}         ${b.cover.toFixed(2)}`);
+      let widestBand = 0;
+      for (let b = 0; b < 20; b += 1) if (r.bands[b].widest > r.bands[widestBand].widest) widestBand = b;
+      const waists = [];
+      let over = 0;
+      for (let b = 0; b < widestBand; b += 1) {
+        if (r.bands[b].widest < 0.95 * over) waists.push(`${b / 20} to ${(b + 1) / 20}: ${r.bands[b].widest.toFixed(3)} under ${over.toFixed(3)} above it (${(100 * (1 - r.bands[b].widest / over)).toFixed(0)} percent narrower)`);
+        over = Math.max(over, r.bands[b].widest);
+      }
+      console.log(`  the widest band stands ${widestBand / 20} to ${(widestBand + 1) / 20} from the top, ${r.bands[widestBand].widest.toFixed(3)} wide; waists above it: ${waists.length ? waists.join('; ') : 'none'}`);
+      const tenths = [];
+      for (let t = 1; t <= 9; t += 1) {
+        const b = r.bands[t * 2 - 1];
+        const cone = (r.bands[widestBand].widest * Math.min(1, (t / 10) / ((widestBand + 1) / 20)));
+        tenths.push(`${t / 10}: ${b.widest.toFixed(3)} (cone ${cone.toFixed(3)}, ${b.widest >= cone ? '+' : ''}${(100 * (b.widest / cone - 1)).toFixed(0)} percent)`);
+      }
+      console.log(`  beside an even cone from the top to the widest band, the band that ends at each tenth: ${tenths.join('; ')}`);
+      if (word !== 'room') console.log(`  the bare top: the tree stays narrower than a twentieth of its height for the first ${r.bare.toFixed(3)} of it`);
     }
   } finally {
     await browser.close();
