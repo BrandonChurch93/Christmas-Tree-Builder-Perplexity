@@ -167,6 +167,7 @@ uniform vec2 uFine;
 uniform vec4 uCleft, uCleftWay, uCleftLook;
 uniform vec3 uCleftLong, uCleftForm;
 uniform float uTreeSeen;
+uniform float uSideBounce;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
 uniform vec2 uFar;
@@ -707,6 +708,12 @@ void main() {
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
+    // A steep side of one of the chimney's stones is turned from its wall's face, and the sheets hold the light of
+    // that face alone: by the turn the side takes none of the fire or the tree it is turned from. It takes the
+    // light that has bounced round the room, the fire's, the night's and the tree's as the settings hold them, by
+    // how far it is turned from its wall's face and by the one number the settings give. A front and the mortar
+    // lie as the wall does and take none.
+    if (piece >= 5 && piece <= 7) lit += uSideBounce * (1.0 - max(dot(n, face), 0.0)) * (uFireBounce * uFire * waver + uWinBounce * uWindow + uTreeCol * uTreeBounce * gain.y * uTree);
     shade = 1.0;
   }
   // A drape is cloth that stands off the wall: it takes the baked light of its own place, its face and the two
@@ -1451,6 +1458,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRake: { value: set.baked.rake },
     uLampRake: { value: set.baked.lampRake },
     uStoneLamps: { value: set.baked.stoneLamps },
+    uSideBounce: { value: set.baked.sideBounce },
     uStoneBump: { value: set.stone.fine },
     uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneMaps.on, uStoneAcross: { value: set.stone.map.across },
     uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },

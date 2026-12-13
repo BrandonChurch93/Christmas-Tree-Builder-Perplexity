@@ -406,6 +406,17 @@ export const roomSettings = {
        * 0.048; ours with the share on the sheet alone 0.096 at 1, 0.070 at 0.5 and 0.047 at 0, of which the fill
        * is 0.033, the candles' tail 0.009, and fire, tree and window 0.005. */
       stoneLamps: 0.5,
+      /** The bounced light a steep side of the chimney's stones takes. On the baked pieces the sheets stand in the
+       * place of the light by rule, and they hold the light of the wall's flat face: a stone's side turned from
+       * the fire and the tree takes 0 of both by its turn, so with the lamps out the joints stood black where the
+       * approved room's stay seen. The side takes the room's bounced light (layers.fire.bounce,
+       * layers.window.bounce and layers.tree.bounce, as plain things take them) by how far it is turned from its
+       * wall's face, times this number. A NAMED DEPARTURE in its size: those three were sized for the light by
+       * rule on plain things, not for the sheets, and a side needs 8 times them to stand as the approved room's.
+       * Read by the breast's and the cheeks' stones' turned faces alone; a front and the mortar take none.
+       * Measured at the corner lens across three joints, the darkest of each joint over the fronts beside it,
+       * lamps out: the approved room 0.11, 0.06, 0.07; ours 0.01, 0.01, 0.00 at 0 and 0.10, 0.06, 0.04 at 8. */
+      sideBounce: 8,
       /** The bounced light of the tree's and the window's layers, weighed apart from the light that comes straight
        * from the source: the pack takes straight plus this many times bounced, and the things lit by rule take
        * the same on their bounced part. 1 and 1 are the bake as it is, and that is where they stand. Any other
