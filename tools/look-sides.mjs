@@ -15,12 +15,16 @@
 // --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
 // --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
+// --hangs --free tells as well how deep the points stand and what share has no shoot before a ball of each size.
+// --hangs --widest tells by thirds the widest ball that hangs free at each place, by the tree's own mark.
 // --strand tells the real strand of lights laid on the real fir (?look=fraser,lights) at both heights and at 50,
 // 400 and 800 bulbs: the count, the wire's rests and dips, the bulbs' air to the wood and to the tips, the time
 // the laying takes, and whether the default theme's ornaments still all place: npm run look:sides -- --strand
 // It tells the lay by its own measure too: the share of the wire's length that rests (the wire's skin within 1 mm
 // of wood's), the crossings through the air, how deep the bulbs lie inside the tips, and how far under the leader's
 // tip the highest bulb stands. --counts 400 lays other amounts, the first of them as the first strand on its tree.
+// --top tells the top of the fir for a topper's seat at both heights: the top whorl's root and its shoots' ends, the
+// leader over them, the strand's last turn, the seat and what stands over it: npm run look:sides -- --top
 // --star tells how much of a star on the leader's tip is seen from a low place beside the tree, by the shoots:
 // npm run look:sides -- --star --feet 7.5 [--from 1.86,0.2]
 // --tufts tells how the shoots stand together by fifths of the height: their length, rise, nearest neighbour and
@@ -415,9 +419,26 @@ if (process.argv.includes('--halo')) {
       if (!existsSync(file)) { console.log(`halo ${name}: no picture there`); continue; }
       const cut = cutText ? cutText.split(':').map(Number) : null;
       const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
-      const r = await page.evaluate(async ({ src, cut }) => {
+      const r = await page.evaluate(async ({ src, cut, place }) => {
         const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
         const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        // Whether a place of the whole picture, in its own pixels, stands on the tree.
+        const onTree = (px, py) => {
+          if (!place) return true;
+          if (place.outline) {
+            let inside = false;
+            const o = place.outline;
+            for (let a = 0, b = o.length - 1; a < o.length; b = a, a += 1) {
+              if ((o[a][1] > py) !== (o[b][1] > py) && px < ((o[b][0] - o[a][0]) * (py - o[a][1])) / (o[b][1] - o[a][1]) + o[a][0]) inside = !inside;
+            }
+            return inside;
+          }
+          // The file's cells are in the pixels of the size it was written for.
+          const k = place.size[0] / img.width;
+          const row = place.rows[Math.floor((py * k) / place.cell)];
+          return !!row && row[Math.floor((px * k) / place.cell)] === '1';
+        };
+        let left = 0;
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         const g = c.getContext('2d', { willReadFrequently: true });
@@ -464,9 +485,243 @@ if (process.argv.includes('--halo')) {
   process.exit(0);
 }
 
+// --flat tells how even a picture of a plain ground is: npm run look:sides -- --flat --files a.png,b.png
+// (a file may name a cut as x:y:width:height after an @). Told for red, green and blue in levels of 255: the least,
+// the middle and the most level of the whole picture, how many different levels it holds, and the mean of a square
+// in the middle beside the mean of the four corners (each square a tenth of the picture's height). A straight
+// finish leaves only the dither on a plain ground: the levels stand within one or two of the middle one and the
+// corners equal the middle. A vignette shows as corners under the middle, grain as a wider run of levels.
+if (process.argv.includes('--flat')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const told of files) {
+      const [name, cutText] = told.split('@');
+      const file = resolve(root, name);
+      if (!existsSync(file)) { console.log(`flat ${name}: no picture there`); continue; }
+      const cut = cutText ? cutText.split(':').map(Number) : null;
+      const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+      const r = await page.evaluate(async ({ src, cut }) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, -x, -y);
+        const d = g.getImageData(0, 0, w, h).data;
+        const side = Math.max(1, Math.round(h / 10));
+        const mean = (x0, y0, k) => {
+          let t = 0;
+          for (let yy = y0; yy < y0 + side; yy += 1) for (let xx = x0; xx < x0 + side; xx += 1) t += d[(yy * w + xx) * 4 + k];
+          return t / (side * side);
+        };
+        return {
+          w, h,
+          channels: [0, 1, 2].map((k) => {
+            const counts = new Array(256).fill(0);
+            for (let i = 0; i < w * h; i += 1) counts[d[i * 4 + k]] += 1;
+            const held = counts.map((n, v) => (n > 0 ? v : -1)).filter((v) => v >= 0);
+            let run = 0, middle = 0;
+            for (let v = 0; v < 256; v += 1) { run += counts[v]; if (run * 2 >= w * h) { middle = v; break; } }
+            const corners = [[0, 0], [w - side, 0], [0, h - side], [w - side, h - side]].map(([cx, cy]) => mean(cx, cy, k));
+            return { least: held[0], middle, most: held[held.length - 1], levels: held.length, centre: mean((w - side) >> 1, (h - side) >> 1, k), corners: corners.reduce((a, b) => a + b, 0) / 4 };
+          }),
+        };
+      }, { src, cut });
+      console.log(`flat ${told}, ${r.w} by ${r.h} px`);
+      ['red', 'green', 'blue'].forEach((word, k) => {
+        const c = r.channels[k];
+        console.log(`  ${word}: least ${c.least}, middle ${c.middle}, most ${c.most}, ${c.levels} levels; the middle square ${c.centre.toFixed(2)}, the four corners ${c.corners.toFixed(2)} (${(c.corners - c.centre >= 0 ? '+' : '') + (c.corners - c.centre).toFixed(2)})`);
+      });
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
+// --lay tells how the points of light of a picture are shared between bare, half hidden and deep, by their size
+// and strength: npm run look:sides -- --lay --files a.png,b.jpg@1280:170:760:1060
+// (a file may name a cut as x:y:width:height after an @). All lengths are thousandths of the picture's height, so
+// pictures of different sizes can be read beside each other.
+// The luma is smoothed over a square of 5 thousandths. A point is a place where the smoothed luma is over 140, red
+// is not under blue, and nothing within 7 thousandths is brighter. Its strength is the smoothed luma there. Its
+// core is the group of pixels brighter than 245 (unsmoothed, touching by a side) that lies within 2 thousandths of
+// it, and the core's width is that of a round place of the same area; two points on one core count once.
+// Bare: a core 4 thousandths wide or wider (the glass is seen whole and clips). Half hidden: a narrower core, or
+// no core and a strength of 200 or over (the glass is seen in part). Deep: no core and a strength under 200 (only
+// the needles it lights are seen). Told: the count and share of each sort, the middle strength and middle core
+// of each, the shares in the upper, middle and lower third of the points' height, and the widths of all cores at
+// one in ten, in the middle and at nine in ten.
+// THE TREE'S PLACE. A picture of the room holds other points of light than the tree's (the fire, the candles, the
+// window, the books), so the lay counts only the points that stand on the tree where it is told the tree's place:
+// by a file <name>.tree.json beside the picture, which look:views writes for a room still through the first view's
+// lens (the tree's twigs put in the frame, in cells), or by an outline typed after a % as x:y/x:y/... in the
+// picture's own pixels (for a picture with no such file, as an approved one; a typed outline is drawn by eye). The
+// line tells which of the two was used and how many points were left out as off the tree. With neither, every point
+// of the picture or the cut is counted, and the line says so. The lengths stay thousandths of the height of the
+// picture or of its cut, so to read two pictures beside each other give each the cut round its tree as before
+// and the tree's place with it: a.png@715:75:530:708 (its a.tree.json is found) and b.jpg@1280:170:760:1060%x:y/x:y/...
+if (process.argv.includes('--lay')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const told of files) {
+      const [named, outlineText] = told.split('%');
+      const [name, cutText] = named.split('@');
+      const file = resolve(root, name);
+      if (!existsSync(file)) { console.log(`lay ${name}: no picture there`); continue; }
+      const cut = cutText ? cutText.split(':').map(Number) : null;
+      const maskFile = file.replace(/\.[a-z]+$/i, '.tree.json');
+      const outline = outlineText ? outlineText.split('/').map((p) => p.split(':').map(Number)) : null;
+      const place = outline ? { outline } : existsSync(maskFile) ? JSON.parse(readFileSync(maskFile, 'utf8')) : null;
+      const placeWord = outline ? `the tree's place by a typed outline of ${outline.length} corners` : place ? `the tree's place by ${maskFile.slice(maskFile.lastIndexOf('/') + 1)}` : 'no place of the tree told, so every point of the picture counts';
+      const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+      const r = await page.evaluate(async ({ src, cut, place }) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
+        // Whether a place of the whole picture, in its own pixels, stands on the tree.
+        const onTree = (px, py) => {
+          if (!place) return true;
+          if (place.outline) {
+            let inside = false;
+            const o = place.outline;
+            for (let a = 0, b = o.length - 1; a < o.length; b = a, a += 1) {
+              if ((o[a][1] > py) !== (o[b][1] > py) && px < ((o[b][0] - o[a][0]) * (py - o[a][1])) / (o[b][1] - o[a][1]) + o[a][0]) inside = !inside;
+            }
+            return inside;
+          }
+          // The file's cells are in the pixels of the size it was written for.
+          const k = place.size[0] / img.width;
+          const row = place.rows[Math.floor((py * k) / place.cell)];
+          return !!row && row[Math.floor((px * k) / place.cell)] === '1';
+        };
+        let left = 0;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, -x, -y);
+        const d = g.getImageData(0, 0, w, h).data;
+        const luma = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i += 1) luma[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+        const unit = h / 1000;
+        // Smoothed over a square of 5 thousandths, by sums of rows then of columns.
+        const half = Math.max(1, Math.round(2.5 * unit));
+        const rows = new Float32Array(w * h);
+        const soft = new Float32Array(w * h);
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          let t = 0, n = 0;
+          for (let k = Math.max(0, xx - half); k <= Math.min(w - 1, xx + half); k += 1) { t += luma[yy * w + k]; n += 1; }
+          rows[yy * w + xx] = t / n;
+        }
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          let t = 0, n = 0;
+          for (let k = Math.max(0, yy - half); k <= Math.min(h - 1, yy + half); k += 1) { t += rows[k * w + xx]; n += 1; }
+          soft[yy * w + xx] = t / n;
+        }
+        // The cores: groups brighter than 245, each with its area.
+        const group = new Int32Array(w * h);
+        const areas = [0];
+        const stack = [];
+        for (let i = 0; i < w * h; i += 1) {
+          if (luma[i] <= 245 || d[i * 4] < d[i * 4 + 2] || group[i] !== 0) continue;
+          const id = areas.length;
+          let n = 0;
+          group[i] = id;
+          stack.push(i);
+          while (stack.length) {
+            const k = stack.pop();
+            const kx = k % w, ky = (k - kx) / w;
+            n += 1;
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = kx + dx, ny = ky + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const q = ny * w + nx;
+              if (group[q] === 0 && luma[q] > 245 && d[q * 4] >= d[q * 4 + 2]) { group[q] = id; stack.push(q); }
+            }
+          }
+          areas.push(n);
+        }
+        // The points: the brightest smoothed place within 7 thousandths.
+        const reach = Math.max(2, Math.round(7 * unit));
+        const near = Math.max(1, Math.round(2 * unit));
+        const points = [];
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          const i = yy * w + xx;
+          const v = soft[i];
+          if (v <= 140 || d[i * 4] < d[i * 4 + 2]) continue;
+          let most = true;
+          for (let dy = -reach; dy <= reach && most; dy += 1) for (let dx = -reach; dx <= reach; dx += 1) {
+            if (dx * dx + dy * dy > reach * reach || (dx === 0 && dy === 0)) continue;
+            const nx = xx + dx, ny = yy + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            const q = ny * w + nx;
+            if (soft[q] > v || (soft[q] === v && q < i)) { most = false; break; }
+          }
+          if (!most) continue;
+          if (!onTree(xx + x, yy + y)) { left += 1; continue; }
+          let core = 0;
+          for (let dy = -near; dy <= near; dy += 1) for (let dx = -near; dx <= near; dx += 1) {
+            const nx = xx + dx, ny = yy + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            const id = group[ny * w + nx];
+            if (id !== 0 && (core === 0 || areas[id] > areas[core])) core = id;
+          }
+          points.push({ y: yy, strength: v, core });
+        }
+        // Two points on one core count once: the stronger stays.
+        points.sort((a, b) => b.strength - a.strength);
+        const taken = new Set();
+        const kept = [];
+        for (const p of points) {
+          if (p.core !== 0) { if (taken.has(p.core)) continue; taken.add(p.core); }
+          kept.push({ y: p.y, strength: p.strength, wide: p.core === 0 ? 0 : (2 * Math.sqrt(areas[p.core] / Math.PI)) / unit });
+        }
+        const top = Math.min(...kept.map((p) => p.y));
+        const foot = Math.max(...kept.map((p) => p.y));
+        const middle = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1] : 0);
+        const sorts = [[], [], []];
+        for (const p of kept) sorts[p.wide >= 4 ? 0 : p.wide > 0 || p.strength >= 200 ? 1 : 2].push(p);
+        const cores = kept.filter((p) => p.wide > 0).map((p) => p.wide).sort((a, b) => a - b);
+        return {
+          w, h, count: kept.length, left,
+          sorts: sorts.map((list) => ({
+            count: list.length,
+            strength: middle(list.map((p) => p.strength)),
+            wide: middle(list.filter((p) => p.wide > 0).map((p) => p.wide)),
+            thirds: [0, 1, 2].map((t) => list.filter((p) => Math.min(2, Math.floor(((p.y - top) / Math.max(1, foot - top)) * 3)) === t).length),
+          })),
+          cores: [0.1, 0.5, 0.9].map((share) => (cores.length ? cores[Math.min(cores.length - 1, Math.floor(cores.length * share))] : 0)),
+        };
+      }, { src, cut, place });
+      console.log(`lay ${named}, ${r.w} by ${r.h} px: ${placeWord}${place ? `, ${r.left} points left out as off the tree` : ''}; ${r.count} points; cores (brighter than 245) ${r.cores.map((v) => v.toFixed(1)).join(' / ')} thousandths of the height wide at one in ten, in the middle, at nine in ten`);
+      ['bare', 'half hidden', 'deep'].forEach((word, k) => {
+        const s = r.sorts[k];
+        console.log(`  ${word}: ${s.count} (${(s.count / Math.max(1, r.count)).toFixed(2)}); strength in the middle ${s.strength.toFixed(0)}${s.wide > 0 ? `, core in the middle ${s.wide.toFixed(1)}` : ''}; upper, middle and lower third of the points' height ${s.thirds.join(' / ')}`);
+      });
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
 // --outline tells the outline of a tree in a picture by height, so that pictures of different sizes and rooms can
 // be read beside each other: npm run look:sides -- --outline --files a.png,b.jpg@1280:170:760:1060#room
 // (a file may name a cut as x:y:width:height after an @, and the word room after a #).
+// A file may also give the tree's own frame as =top:foot before the #, as shares of the picture's (or the cut's)
+// height: a.png=0.075:0.785. The bands are then cut by that frame and not by what the picture reads as tree, so a
+// before and an after are told in the same bands whatever the lowest boughs touch.
 // On a study picture (grey paper) a place is the tree's when its green stands 4 or more over its red and 2 or more
 // over its blue, or when it is the tan of young wood (red 6 or more over green, green 12 or more over blue, luma 60
 // or over). With the word room (a tree before a warm wall) a place is the tree's when its green is no more than 8
@@ -493,12 +748,14 @@ if (process.argv.includes('--outline')) {
     const page = await browser.newPage();
     for (const told of files) {
       const [spec, word] = told.split('#');
-      const [name, cutText] = spec.split('@');
+      const [named, frameText] = spec.split('=');
+      const [name, cutText] = named.split('@');
+      const frame = frameText ? frameText.split(':').map(Number) : null;
       const file = resolve(root, name);
       if (!existsSync(file)) { console.log(`outline ${name}: no picture there`); continue; }
       const cut = cutText ? cutText.split(':').map(Number) : null;
       const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
-      const r = await page.evaluate(async ({ src, cut, room }) => {
+      const r = await page.evaluate(async ({ src, cut, room, frame }) => {
         const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
         const [x, y, w, h] = cut ?? [0, 0, img.width, img.height];
         const c = document.createElement('canvas');
@@ -563,6 +820,11 @@ if (process.argv.includes('--outline')) {
         for (let cy = top; cy < ch; cy += 1) widest = Math.max(widest, wide(cy));
         let foot = ch - 1;
         while (foot > top && wide(foot) * 10 < widest) foot -= 1;
+        // A given frame stands in place of the top and the foot read off the picture.
+        if (frame) {
+          top = Math.min(ch - 2, Math.max(0, Math.round((frame[0] * h) / cell)));
+          foot = Math.min(ch - 1, Math.max(top + 1, Math.round((frame[1] * h) / cell) - 1));
+        }
         const tall = foot - top + 1;
         // The axis: the middle of the highest twentieth of the tree, where the leader stands.
         let [axis, axisN] = [0, 0];
@@ -581,8 +843,8 @@ if (process.argv.includes('--outline')) {
         let bare = 0;
         while (top + bare < foot && wide(top + bare) * 20 < tall) bare += 1;
         return { w, h, cell, groups, share: bestN / Math.max(1, on.reduce((p, q) => p + q, 0)), top: (top * cell) / h, foot: ((foot + 1) * cell) / h, tall: (tall * cell) / h, bands, bare: bare / tall };
-      }, { src, cut, room: word === 'room' });
-      console.log(`outline ${told}, ${r.w} by ${r.h} px, cells of ${r.cell} px, read as ${word === 'room' ? 'a tree in a room' : 'a tree on paper'}: the tree from ${r.top.toFixed(3)} to ${r.foot.toFixed(3)} of the picture's height (${r.tall.toFixed(3)} tall); the largest group holds ${(100 * r.share).toFixed(1)} percent of the cells found, of ${r.groups} groups`);
+      }, { src, cut, room: word === 'room', frame });
+      console.log(`outline ${told}, ${r.w} by ${r.h} px, cells of ${r.cell} px, read as ${word === 'room' ? 'a tree in a room' : 'a tree on paper'}: the tree from ${r.top.toFixed(3)} to ${r.foot.toFixed(3)} of the picture's height (${r.tall.toFixed(3)} tall${frame ? ', the frame as given' : ''}); the largest group holds ${(100 * r.share).toFixed(1)} percent of the cells found, of ${r.groups} groups`);
       console.log('  from the top   widest row   middle row   left of the axis   right of it   cover   (widths as shares of the tree\'s height in the picture)');
       for (const b of r.bands) console.log(`  ${b.from.toFixed(2)} to ${(b.from + 0.05).toFixed(2)}   ${b.widest.toFixed(3)}        ${b.middle.toFixed(3)}        ${b.left.toFixed(3)}              ${b.right.toFixed(3)}         ${b.cover.toFixed(2)}`);
       let widestBand = 0;
@@ -906,19 +1168,150 @@ await withModules(async (load) => {
     if (!at || !(path[path.length - 1] in at)) { console.error(`look:sides: the forked growth has no field ${name}`); process.exit(1); }
     at[path[path.length - 1]] = JSON.parse(value);
   }
+  // --light name=value (more than once) sets one field of the strand's settings for this run alone, by its dotted
+  // name under lookSettings.lights, to read a lay by the count before any picture is drawn:
+  // --strand --counts 400 --light lay.rise=1 --light lay.top=0.4
+  for (const one of process.argv.flatMap((w, i) => (w === '--light' ? [process.argv[i + 1] ?? ''] : []))) {
+    const [name, value] = one.split('=');
+    const path = name.split('.');
+    let at = lookSettings.lights;
+    for (const step of path.slice(0, -1)) at = at?.[step];
+    if (!at || !(path[path.length - 1] in at)) { console.error(`look:sides: the strand has no setting ${name}`); process.exit(1); }
+    at[path[path.length - 1]] = JSON.parse(value);
+  }
+  // --top tells the top of the fir at both heights, for a topper's seat: where the top whorl leaves the trunk, how
+  // high its shoots end, how much leader stands over them, the real strand's last turn and its highest bulb and
+  // wire, the lowest place a topper's sleeve may begin (src/world/tree/build.ts, topperSeat) and what of the tree
+  // stands over that place. Numbers only; nothing is drawn.
+  if (process.argv.includes('--top')) {
+    const { windStrand, BULB_FLOATS, WIRE_FLOATS } = await load('/src/world/lights/strand.ts');
+    const { topperSeat } = await load('/src/world/tree/build.ts');
+    setLook('lights', true);
+    const lay = lookSettings.lights.lay;
+    const m = (v) => v.toFixed(3);
+    for (const ft of [6, 7.5]) {
+      const t = growTree('fraser', ft, config.seed);
+      const last = t.highest + (t.height - t.highest) * lay.top;
+      const seat = typeof topperSeat === 'function' ? topperSeat(t) : null;
+      const whorl = [];
+      let onLine = 0;
+      let cut = 0;
+      let whole = 0;
+      let others = 0;
+      let nearest = Infinity;
+      for (let i = 0; i < t.twigCount; i += 1) {
+        const o = i * TWIG_FLOATS;
+        const out = Math.hypot(t.twigs[o], t.twigs[o + 2]);
+        const length = t.twigs[o + 6];
+        const end = [t.twigs[o] + t.twigs[o + 3] * length, t.twigs[o + 1] + t.twigs[o + 4] * length, t.twigs[o + 2] + t.twigs[o + 5] * length];
+        if (out < 0.03 && Math.abs(t.twigs[o + 1] - t.highest) < 0.02) whorl.push(end[1]);
+        const top = Math.max(t.twigs[o + 1], end[1]);
+        if (out < 1e-3) {
+          onLine += 1;
+          if (seat !== null && top > seat) cut += 1;
+          if (seat !== null && Math.min(t.twigs[o + 1], end[1]) >= seat) whole += 1;
+        } else if (seat !== null && top > seat) {
+          others += 1;
+          nearest = Math.min(nearest, end[1] > t.twigs[o + 1] ? Math.hypot(end[0], end[2]) : out);
+        }
+      }
+      whorl.sort((a, b) => a - b);
+      console.log(`top ${ft} ft: the tree's height ${m(t.height)} m; the top whorl leaves the trunk at ${m(t.highest)}, its ${whorl.length} shoots end at ${m(whorl[0])} to ${m(whorl[whorl.length - 1])}; the leader over the whorl's root ${m(t.height - t.highest)}, over its shoots' ends ${m(t.height - whorl[whorl.length - 1])} to ${m(t.height - whorl[0])}`);
+      console.log(`  the strand's last turn (the lay's share ${lay.top} of the leader) at ${m(last)}`);
+      for (const count of [400, 750]) {
+        const s = windStrand(t, count, config.seed);
+        let bulb = -Infinity;
+        let wire = -Infinity;
+        for (let b = 0; b < s.count; b += 1) bulb = Math.max(bulb, s.bulbs[b * BULB_FLOATS + 1]);
+        for (let i = 0; i < s.wirePoints; i += 1) wire = Math.max(wire, s.wire[i * WIRE_FLOATS + 1]);
+        console.log(`  ${count} bulbs, ${s.standIn ? 'the stand-in winding' : 'the real strand'}: the highest bulb's place ${m(bulb)}, the wire's highest ${m(wire)}`);
+      }
+      if (seat === null) { console.log('  no seat is handed for this tree'); continue; }
+      console.log(`  the seat: a topper's sleeve may begin at ${m(seat)}, ${m(seat - last)} over the last turn and ${m(t.height - seat)} under the tree's height`);
+      console.log(`  with the leader cut there: of ${onLine} twigs that begin on the trunk's line ${cut} are cut (${whole} of them whole); ${others} other shoots have a part over the seat${others > 0 ? `, the nearest ${m(nearest)} m from the trunk's line` : ''}`);
+    }
+    return;
+  }
   // --hangs tells the hang points of the design's seed at both heights against their floors, with the limbs and
   // twigs grown, and nothing else: the first reading of any trial of the growth.
   if (process.argv.includes('--hangs')) {
     for (const [ft, floor] of [[6, 266], [7.5, 405]]) {
       const t = growTree('fraser', ft, config.seed);
       console.log(`hangs ${ft} ft: ${t.hangCount} hang points (floor ${floor}${t.hangCount < floor ? ', UNDER IT' : ''}); ${t.limbCount} pieces of wood, ${t.twigCount} shoots`);
+      if (process.argv.includes('--widest')) {
+        // --widest: by the mark the tree keeps beside its hang points, the widest ball that hangs at each place
+        // with no wood before it and no more shoots than a rung of the pick allows; told by thirds of the crown's
+        // height (from the lowest hang height to the tip) beside the places the list holds there, and by thirds of
+        // the list's numbers, as the fills are sized.
+        const { hangBeforeAt, hangPoint } = await load('/src/world/tree/grow.ts');
+        const P = lookSettings.fraser.hangPick;
+        const from = lookSettings.fraser.limbForks.hangAbove;
+        const names = ['Small', 'Medium', 'Large'];
+        const byHeight = (at) => Math.min(2, Math.max(0, Math.floor((hangPoint(t, at).y / t.height - from) / ((1 - from) / 3))));
+        const byNumber = (at) => Math.min(2, Math.floor((at / (t.hangCount - 1)) * 3));
+        const row = (v) => `${v[2]} / ${v[1]} / ${v[0]}`;
+        for (const [thirds, third] of [['thirds of the crown\'s height', byHeight], ['thirds of the list\'s numbers', byNumber]]) {
+          const holds = [0, 0, 0];
+          for (let at = 0; at < t.hangCount; at += 1) holds[third(at)] += 1;
+          console.log(`  by ${thirds}, upper / middle / lower: the list holds ${row(holds)}`);
+          for (const rung of P.rungs.slice(0, 2)) {
+            const fits = names.map(() => [0, 0, 0]);
+            const widest = [...names, 'none'].map(() => [0, 0, 0]);
+            for (let at = 0; at < t.hangCount; at += 1) {
+              let best = 3;
+              names.forEach((_, size) => {
+                const before = hangBeforeAt(t, at, size);
+                if (before.wood || before.shoots > rung) return;
+                fits[size][third(at)] += 1;
+                best = size;
+              });
+              widest[best][third(at)] += 1;
+            }
+            console.log(`    no wood and at most ${rung} shoots before the ball: ${names.map((n, i) => `${n} (${(P.widths[i] * 1000).toFixed(0)} mm) fits ${row(fits[i])}`).join('; ')}`);
+            console.log(`      the widest that fits: ${[...names, 'none'].map((n, i) => `${n} ${row(widest[i])}`).join('; ')}`);
+          }
+          const clear = names.map(() => [0, 0, 0]);
+          for (let at = 0; at < t.hangCount; at += 1) names.forEach((_, size) => { if (hangPoint(t, at).clear >= P.widths[size] / 2) clear[size][third(at)] += 1; });
+          console.log(`    the point's clear radius is at least half the ball's width: ${names.map((n, i) => `${n} ${row(clear[i])}`).join('; ')}`);
+        }
+        continue;
+      }
+      if (!process.argv.includes('--free')) continue;
+      // --free: how deep the points stand inside the outline, and what share of them has no shoot before a ball of
+      // each size along the level line straight out from the trunk's axis: the ball's whole width swept from its
+      // skin out to 0.6 m, the ball hung with its middle half its width and 15 mm under the point.
+      const { firBetween, needleReach } = await load('/src/world/tree/between.ts');
+      const { reachAt } = await load('/src/world/tree/grow.ts');
+      const { ORNAMENT_WIDTH } = await load('/src/world/ornaments/standin.ts');
+      const step = t.hangs.length / t.hangCount;
+      const deep = [];
+      for (let i = 0; i < t.hangCount; i += 1) deep.push(reachAt(t, t.hangs[i * step + 1]) - Math.hypot(t.hangs[i * step], t.hangs[i * step + 2]));
+      deep.sort((a, b) => a - b);
+      console.log(`  inside the outline by ${[0.1, 0.5, 0.9].map((q) => (deep[Math.floor(t.hangCount * q)] * 100).toFixed(0)).join(' / ')} cm at one in ten, in the middle, at nine in ten`);
+      for (const [name, width] of Object.entries(ORNAMENT_WIDTH)) {
+        for (const needles of [needleReach(t), 0.008]) {
+          let free = 0;
+          const before = [];
+          for (let i = 0; i < t.hangCount; i += 1) {
+            const x = t.hangs[i * step];
+            const y = t.hangs[i * step + 1] - (width / 2 + 0.015);
+            const z = t.hangs[i * step + 2];
+            const far = Math.hypot(x, z);
+            const found = firBetween(t, [x + (x / far) * (width / 2), y, z + (z / far) * (width / 2)], [x + (x / far) * 0.6, y, z + (z / far) * 0.6], width / 2, { needles });
+            if (found.shoots === 0) free += 1;
+            before.push(found.shoots);
+          }
+          before.sort((a, b) => a - b);
+          console.log(`  ${name} (${(width * 100).toFixed(1)} cm), ${(needles * 1000).toFixed(0)} mm of needle round each shoot: free ${free} of ${t.hangCount} (${(free / t.hangCount).toFixed(2)}); shoots before a ball ${before[t.hangCount >> 1]} in the middle, ${before[Math.floor(t.hangCount * 0.9)]} at nine in ten`);
+        }
+      }
     }
     return;
   }
   // --strand: the real strand, laid on the real fir. Numbers only; nothing is drawn.
   if (process.argv.includes('--strand')) {
     const { windStrand, BULB_FLOATS, WIRE_FLOATS } = await load('/src/world/lights/strand.ts');
-    const { airToWood } = await load('/src/world/lights/lay.ts');
+    const { airToWood, hasAir, seenFromOutside } = await load('/src/world/lights/lay.ts');
     const { reachAt } = await load('/src/world/tree/grow.ts');
     const half = lookSettings.lights.lay.bulb;
     const cm = (v) => (v * 100).toFixed(1);
@@ -1030,6 +1423,71 @@ await withModules(async (load) => {
         const thirdsOf = [0, 0, 0];
         for (let b = 0; b < s.count; b += 1) thirdsOf[Math.min(2, Math.floor(((tree.height - s.bulbs[b * BULB_FLOATS + 1]) / (tree.height - tree.lowest)) * 3))] += 1;
         console.log(`  lay: ${((wireRests / s.wirePoints) * 100).toFixed(1)} percent of the wire's length rests on wood (skin within 1 mm of wood's skin); ${s.laid?.hops ?? 'not told'} crossings through the air, ${s.laid?.far ?? 'not told'} places passed by; bulbs deeper than 5 cm inside the tips ${(depths.filter((d) => d > 0.05).length / s.count).toFixed(2)} of them, deeper than 10 cm ${(depths.filter((d) => d > 0.1).length / s.count).toFixed(2)}, the deepest ${deepestShare.toFixed(2)} of the way to the trunk; the highest bulb ${((tree.height - topBulb) / tree.height).toFixed(3)} of the tree's height under the leader's tip; bulbs in the top, middle and bottom third of the crown's height ${thirdsOf.map((n) => (n / s.count).toFixed(2)).join(' / ')}`);
+        // The lay by thirds of the crown's height, from the top: the bulbs laid in each, the share of the tips'
+        // surface each third holds (the outline turned round the trunk, by sum), the bulbs deeper than 5 cm inside
+        // the tips, the middle depth, and the bulbs of the near half (toward the front, where the hero's lens stands).
+        {
+          const span = tree.height - tree.lowest;
+          const third = (y) => Math.min(2, Math.max(0, Math.floor(((tree.height - y) / span) * 3)));
+          const surface = [0, 0, 0];
+          const cuts = 3000;
+          let last = reachAt(tree, tree.lowest);
+          for (let k = 1; k <= cuts; k += 1) {
+            const y = tree.lowest + (span * k) / cuts;
+            const r = reachAt(tree, y);
+            surface[third(y - span / cuts / 2)] += Math.PI * (r + last) * Math.hypot(span / cuts, r - last);
+            last = r;
+          }
+          const whole = surface[0] + surface[1] + surface[2];
+          const deepIn = [0, 0, 0];
+          const front = [0, 0, 0];
+          const frontDeep = [0, 0, 0];
+          const depthIn = [[], [], []];
+          for (let b = 0; b < s.count; b += 1) {
+            const t = third(s.bulbs[b * BULB_FLOATS + 1]);
+            depthIn[t].push(depths[b]);
+            if (depths[b] > 0.05) deepIn[t] += 1;
+            if (s.bulbs[b * BULB_FLOATS + 2] > 0) {
+              front[t] += 1;
+              if (depths[b] > 0.05) frontDeep[t] += 1;
+            }
+          }
+          // What of them a lens before the tree can see: a bulb is clear to the lens when no wood stands within
+          // the lay's own nearness (lay.seen.near, a stem with its needles) of the straight line from it to the
+          // lens, read from lay.seen.from on until the line is past the longest shoots. The lens stands where
+          // the fair view's does (0, 1.365, 4.03 at 7.5 ft, by the tree's height for another). Clear straight out
+          // is the lay's own measure (seenFromOutside): the level line away from the trunk.
+          const S = lookSettings.lights.lay.seen;
+          const lensAt = [0, (1.365 * tree.height) / 2.286, (4.03 * tree.height) / 2.286];
+          const air = Math.max(0, S.near - lookSettings.lights.lay.stem);
+          const toLens = [0, 0, 0];
+          const toLensShallow = [0, 0, 0];
+          const shallow = [0, 0, 0];
+          const out = [0, 0, 0];
+          for (let b = 0; b < s.count; b += 1) {
+            const [x, y, z] = [s.bulbs[b * BULB_FLOATS], s.bulbs[b * BULB_FLOATS + 1], s.bulbs[b * BULB_FLOATS + 2]];
+            const t = third(y);
+            if (seenFromOutside(tree, x, y, z) >= 1) out[t] += 1;
+            const far = Math.hypot(lensAt[0] - x, lensAt[1] - y, lensAt[2] - z);
+            const way = [(lensAt[0] - x) / far, (lensAt[1] - y) / far, (lensAt[2] - z) / far];
+            let open = true;
+            for (let d = S.from; open && d < far; d += S.step) {
+              const [px, py, pz] = [x + way[0] * d, y + way[1] * d, z + way[2] * d];
+              if (py > tree.height || py < 0) break;
+              const edge = reachAt(tree, py) + S.past;
+              if (px * px + pz * pz > edge * edge) break;
+              open = hasAir(tree, px, py, pz, air);
+            }
+            if (z > 0 && depths[b] <= 0.05) shallow[t] += 1;
+            if (open) {
+              toLens[t] += 1;
+              if (z > 0 && depths[b] <= 0.05) toLensShallow[t] += 1;
+            }
+          }
+          const mid = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1] : 0);
+          const row = (list, f = (v) => String(v)) => list.map(f).join(' / ');
+          console.log(`  lay by thirds of the crown from the top: bulbs laid ${row(thirdsOf)} (shares ${row(thirdsOf, (v) => (v / s.count).toFixed(2))}); the surface's shares ${row(surface, (v) => (v / whole).toFixed(2))}; bulbs for a square metre of surface ${row(thirdsOf.map((v, t) => v / surface[t]), (v) => v.toFixed(0))}; deeper than 5 cm inside the tips ${row(deepIn)} (shares of the third ${row(deepIn.map((v, t) => v / Math.max(1, thirdsOf[t])), (v) => v.toFixed(2))}); middle depth ${row(depthIn.map(mid), (v) => cm(v))} cm; of the near half ${row(front)}, deeper than 5 cm ${row(frontDeep)}; clear straight out ${row(out)}; clear to a lens before the tree ${row(toLens)} (${toLens[0] + toLens[1] + toLens[2]} of ${s.count}), and of the near half's bulbs no deeper than 5 cm ${row(toLensShallow)} of ${row(shallow)}`);
+        }
         airs.sort((a, b) => a - b);
         console.log(`  bulbs in the air: from a bulb's middle to the nearest wood ${cm(airs[airs.length >> 1])} cm in the middle, ${cm(airs[Math.floor(airs.length * 0.9)])} cm at nine in ten, ${cm(airs[airs.length - 1])} cm at the most; farther than 5 cm from any wood ${airs.filter((a) => a > 0.05).length}, than 10 cm ${airs.filter((a) => a > 0.1).length}, nearer than a needle's length (2 cm) ${airs.filter((a) => a < 0.02).length} of ${airs.length}`);
         console.log(`  bulbs to each other: a bulb's nearest other bulb ${mm(nearest[0])} mm at the least, ${mm(nearest[Math.floor(nearest.length * 0.1)])} mm at one in ten, ${mm(nearest[nearest.length >> 1])} mm in the middle; bulbs with another nearer than 3 cm ${nearest.filter((d) => d < 0.03).length} of ${nearest.length}`);

@@ -2,7 +2,7 @@
 // The tubes are the ones the stand-in draws (./standin.ts, limbGeometry); what is real here is the bark and the light.
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
-import { shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
+import { NO_TOPPER, shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
 import type { GrownTree } from './grow';
 import { BULB_POOL_GLSL, poolOf } from '../lights/pool';
 
@@ -28,6 +28,7 @@ uniform vec3 uShadeMin;
 uniform vec3 uShadeSize;
 uniform vec2 uInnerLit;
 uniform vec2 uClear;
+uniform vec2 uTopperFoot; // where a topper's sleeve begins, in metres over the tree's foot, and the trunk's half width at its foot, squared
 uniform vec3 uBark;
 uniform vec3 uBarkDark;
 uniform vec3 uLeader;
@@ -61,6 +62,8 @@ float noise(vec3 p) {
              mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 void main() {
+  // The leader ends where a topper's sleeve begins: over that height the wood on the trunk's line is not drawn.
+  if (vOwn.y > uTopperFoot.x && dot(vOwn.xz, vOwn.xz) < uTopperFoot.y) discard;
   // Bark: plates and cracks that run along the limb, finer on thin limbs because the pattern is in metres.
   float plates = noise(vOwn * vec3(90.0, 28.0, 90.0));
   float fine = noise(vOwn * 420.0);
@@ -105,6 +108,8 @@ void main() {
 export interface BarkLimbs {
   material: THREE.ShaderMaterial;
   setLevel(level: number): void;
+  /** Where a topper's sleeve begins, in metres over the tree's foot: the leader's wood ends there. Nothing: the leader is whole. */
+  setTopperFoot(height: number | null): void;
   dispose(): void;
 }
 
@@ -139,6 +144,8 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uShadeSize: { value: shadow.size },
       uLevel: { value: 1 },
       uRough: { value: B.rough },
+      // No topper: the leader is whole. The trunk is the first limb, and its half width at its foot is the widest the wood on the trunk's line gets.
+      uTopperFoot: { value: new THREE.Vector2(NO_TOPPER, tree.limbs[6]! * tree.limbs[6]!) },
       // The strand's bulbs, when one is on this tree.
       ...poolOf(tree).uniforms,
       uPoolWood: { value: new THREE.Vector2(lookSettings.lights.pool.wood, lookSettings.lights.far.wood) },
@@ -148,6 +155,9 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
     material,
     setLevel(level) {
       material.uniforms.uLevel!.value = level;
+    },
+    setTopperFoot(height) {
+      (material.uniforms.uTopperFoot!.value as THREE.Vector2).x = height ?? NO_TOPPER;
     },
     dispose() {
       own?.lit.dispose();

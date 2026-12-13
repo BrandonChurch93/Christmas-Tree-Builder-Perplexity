@@ -5,6 +5,7 @@
 // a tree by the squares of the plan it passes over, so a point finds the wood near it without reading the whole
 // tree. The wire itself is laid along the limbs in walk.ts; this file tells it where the wood is, moves a point
 // or a bulb clear of it, and strays the even winding as a hand does. The same tree and seed always give the same.
+import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { drawnTwigs } from '../tree/fraser';
@@ -346,6 +347,95 @@ export function hasAir(tree: GrownTree, x: number, y: number, z: number, air: nu
     if (inside(wood, k, x, y, z, air, AWAY) > 0) return false;
   }
   return true;
+}
+
+/** How far the real tips reach from the trunk, by the way round the trunk and by height: `sectors` ways, bands of `band` metres. */
+interface Tips {
+  rows: number;
+  far: Float32Array;
+}
+const tipsKept = new WeakMap<GrownTree, Tips>();
+
+function tipsOf(tree: GrownTree): Tips {
+  const kept = tipsKept.get(tree);
+  if (kept) return kept;
+  const T = lookSettings.lights.lay.tips;
+  const wood = woodOf(tree);
+  const rows = Math.max(1, Math.ceil(tree.height / T.band) + 1);
+  const far = new Float32Array(rows * T.sectors);
+  const p = wood.pieces;
+  for (let k = 0; k < wood.count; k += 1) {
+    const q = k * FLOATS;
+    const ex = p[q + 3]! - p[q]!;
+    const ey = p[q + 4]! - p[q + 1]!;
+    const ez = p[q + 5]! - p[q + 2]!;
+    const parts = Math.max(1, Math.ceil(Math.sqrt(ex * ex + ey * ey + ez * ez) / (T.band / 2)));
+    for (let j = 0; j <= parts; j += 1) {
+      const f = j / parts;
+      const x = p[q]! + ex * f;
+      const y = p[q + 1]! + ey * f;
+      const z = p[q + 2]! + ez * f;
+      const c = tipsCell(T, rows, x, y, z);
+      const r = Math.sqrt(x * x + z * z) + T.past;
+      if (r > far[c]!) far[c] = r;
+    }
+  }
+  const tips: Tips = { rows, far };
+  tipsKept.set(tree, tips);
+  return tips;
+}
+
+function tipsCell(T: { sectors: number; band: number }, rows: number, x: number, y: number, z: number): number {
+  const row = Math.min(rows - 1, Math.max(0, Math.floor(y / T.band)));
+  const turn = (exact.atan2(z, x) + Math.PI) / (Math.PI * 2);
+  return row * T.sectors + (Math.min(T.sectors - 1, Math.max(0, Math.floor(turn * T.sectors))));
+}
+
+/**
+ * How far the tips reach from the trunk at a place, in metres. The outline of the tree (reachAt) is a smooth
+ * line and the shoots of a real fir end before it here and well past it there, so with `tips.real` the tips are
+ * where the wood of that side and height really ends, a needle's stand past the stem, and never short of the
+ * outline. Without it they are the outline, as before.
+ */
+export function tipsAt(tree: GrownTree, x: number, y: number, z: number): number {
+  const reach = reachAt(tree, y);
+  const T = lookSettings.lights.lay.tips;
+  if (!T.real) return reach;
+  const tips = tipsOf(tree);
+  return Math.max(reach, tips.far[tipsCell(T, tips.rows, x, y, z)]!);
+}
+
+/**
+ * How well a point is seen from outside the tree, from 0 to 1: the share of the level lines of sight from it that
+ * no wood stands within `seen.near` of, from `seen.from` metres on. The lines go straight away from the trunk and
+ * to each side of that by each of the angles of `seen.sides`. A twig's stem carries needles on both sides, so a
+ * stem that near a line hides what lies behind it.
+ */
+export function seenFromOutside(tree: GrownTree, x: number, y: number, z: number): number {
+  const S = lookSettings.lights.lay.seen;
+  const r = Math.sqrt(x * x + z * z);
+  if (r < 1e-6) return 0;
+  const far = reachAt(tree, y) + S.past;
+  const air = Math.max(0, S.near - lookSettings.lights.lay.stem);
+  let clear = 0;
+  let lines = 0;
+  for (let n = -S.sides.length; n <= S.sides.length; n += 1) {
+    const a = n === 0 ? 0 : (n < 0 ? -1 : 1) * S.sides[Math.abs(n) - 1]!;
+    const c = exact.cos(a);
+    const s = exact.sin(a);
+    const dx = (x * c - z * s) / r;
+    const dz = (x * s + z * c) / r;
+    lines += 1;
+    let open = true;
+    for (let d = S.from; open; d += S.step) {
+      const px = x + dx * d;
+      const pz = z + dz * d;
+      if (px * px + pz * pz > far * far) break;
+      open = hasAir(tree, px, y, pz, air);
+    }
+    if (open) clear += 1;
+  }
+  return clear / lines;
 }
 
 /**

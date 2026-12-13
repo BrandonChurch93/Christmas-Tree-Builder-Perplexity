@@ -75,11 +75,14 @@ describe('how a bulb stands off the wood and where the bulbs are along the wire'
       expect(off[n >> 1]!).toBeGreaterThan(L.stand.off[0] - 0.001);
       expect(off[n >> 1]!).toBeLessThan(L.stand.off[1] + 0.001);
       expect(off[n - 1]!).toBeLessThanOrEqual(L.leash + 1e-6);
-      // Not all one way: most toward the tips, some toward the trunk, and as many up as down.
+      // Not all one way: most toward the tips, some toward the trunk, and neither all up nor all down. The wire
+      // lies on the boughs, so more bulbs stand up than down where the boughs are level: in the lower third of
+      // the 7.5 ft crown 130 of 201 do. By count the side is worth nothing to the lens: of 400 bulbs 110 stand
+      // clear to the hero's lens as they are, 115 with the two sides evened, 113 with each bulb turned toward the eye.
       expect(out / n).toBeGreaterThan(0.6);
       expect(out / n).toBeLessThan(0.9);
       expect(up / n).toBeGreaterThan(0.4);
-      expect(up / n).toBeLessThan(0.6);
+      expect(up / n).toBeLessThan(0.7);
       // Wire that runs in along a bough carries fewer bulbs: no more than 15 in 100 lie deeper than 10 cm inside the tips.
       expect(deep / n).toBeLessThan(0.15);
       console.info(`${feet} ft, ${amount} bulbs: air to wood ${(air[n >> 1]! * 1000).toFixed(1)} mm in the middle, ${(air.filter((a) => a >= 0.014).length / n).toFixed(2)} at 14 mm or more; off the wire ${(off[n >> 1]! * 1000).toFixed(1)} mm in the middle, ${(off[n - 1]! * 1000).toFixed(1)} mm at the most; toward the tips ${(out / n).toFixed(2)}, up ${(up / n).toFixed(2)}; deeper than 10 cm ${(deep / n).toFixed(2)}`);

@@ -87,15 +87,48 @@ export const lookSettings = {
        * more than another, 1 hardly ever toward the trunk). A way is taken when the bulb's middle keeps the first
        * of `air` from all wood there; with none, the next less.
        */
-      stand: { off: [0.021, 0.024], ways: 8, out: 0.6, air: [0.019, 0.014, 0.01] },
+      stand: { off: [0.021, 0.024], ways: 12, out: 0.6, air: [0.019, 0.014, 0.01] },
       /**
        * How the bulbs are shared along the wire. Wire that lies no deeper than `shell` metres inside the tips
        * counts whole; deeper, it counts less, down to the share `deep` at `fade` metres more. The bulbs stand at
        * even steps of the count: 1 for `deep` is even steps of the wire's length, as a strand is made.
        */
       spread: { shell: 0.05, fade: 0.06, deep: 0.3 },
+      /**
+       * Where the tips of the tree are for the wire and the bulbs. Not `real`: the smooth outline, as before.
+       * `real`: where the wood of that side and height ends (the trunk's round cut in `sectors` ways, the height
+       * in bands of `band` metres), `past` metres beyond the stem for its needles, and never short of the outline.
+       */
+      tips: { real: true, sectors: 72, band: 0.04, past: 0.008 },
+      /**
+       * What of the wire is seen from outside the tree. A place has level lines of sight: one straight away from
+       * the trunk and one to each side of it by each angle of `sides` (radians). A line is clear when no wood
+       * stands within `near` metres of it, read from `from` metres on in steps of `step` (a twig's stem carries
+       * needles about that long on both sides) as far as `past` metres outside the outline, where the longest
+       * shoots end. A place is seen by the share of its lines that are clear. Wire
+       * that is not seen at all counts for bulbs by the share `hidden` of what it would: 1 and the bulbs take no
+       * heed of it, as before. With `turned` the hand turns each bulb to a side of its wire where it is seen by
+       * the share `well` or more, when there is one with room.
+       */
+      seen: { near: 0.008, from: 0.02, step: 0.006, past: 0.2, sides: [] as number[], hidden: 1, turned: false, well: 1 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
+      /**
+       * How far over the strand's last turn a topper's sleeve may begin, in metres (src/world/tree/build.ts,
+       * topperSeat): a bulb on that turn standing upright reaches 0.028 over its place, glass and socket, and the
+       * rest is air between its tip and the sleeve.
+       */
+      seat: 0.04,
+      /**
+       * How much closer the hand winds where the tree is narrow. 0: the turns stand evenly apart up the outline,
+       * so the bulbs share the surface and most of them hang low. 1: every height carries the same length of
+       * wire, so the three thirds of the crown carry the same number of bulbs. The winding stays as long as it was,
+       * so it makes more turns. With riseTo below it, 1 lays 400 bulbs on the 7.5 ft fir by thirds of the crown
+       * about as its surface is shared; 2 knotted them under the leader.
+       */
+      rise: 1,
+      /** The winding stops getting closer, little by little, where the tree is about this share of its widest. */
+      riseTo: 0.4,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
       apart: 0.016,
       /**
@@ -340,8 +373,20 @@ export const lookSettings = {
      * youngWood is the same two lengths for the wood of the limbs there: the shoots of the top whorls are young and tan.
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: -0.1, down: 36, edge: 0.12, few: 0.8, sway: 0.45 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.5, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.18], [0.2, 0.256], [0.3, 0.25], [0.383, 0.24], [0.47, 0.186], [0.559, 0.163], [0.735, 0.124], [0.86, 0.076], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [45, 60], between: 0, bare: 0.34, limbs: 0.7, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: 0, down: 28, edge: 0.12, few: 0.3, sway: 0.45, swayBetween: 0.2, downBetween: 0.5 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.98, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.266], [0.2, 0.274], [0.3, 0.283], [0.383, 0.255], [0.44, 0.225], [0.5, 0.199], [0.559, 0.186], [0.65, 0.155], [0.735, 0.122], [0.86, 0.08], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [32, 52], between: 0.4, bare: 0.25, limbs: 0.9, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, drawIn: 1, shootMost: 0.17, leaderRound: 3, youngThick: 0.5, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
     forked: true,
+    /**
+     * How the forked fir chooses its hang points (kit/REQUESTS.md, row 97): the places with the most free air before
+     * a ball come first. under is where under a shoot a place is offered, as a share of the shoot's length. A ball's
+     * middle hangs half its width and drop under its point, and it is judged on the level line straight out from the
+     * trunk, from the ball's skin to out metres, as wide as the ball. rungs are the most shoots that may stand before
+     * the ball on each rung of the ladder (0 is free air); a place on no rung is chosen as it was before. widths are
+     * a Small, a Medium and a Large ball in metres, and judge is which of them the ladder is read for. end is the
+     * least length of shoot left past a place, in metres: a hook's curl closes over the shoot, so a place nearer the
+     * shoot's free end than a curl and a half moves in along its own shoot to that distance. It is the fir's own
+     * number; a test holds it at or above a curl and a half of the hook the ornaments hang by.
+     */
+    hangPick: { on: true, under: 0.95, end: 0.0081, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1 },
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },
@@ -675,6 +720,13 @@ export const lookSettings = {
       ],
     },
   },
+  /**
+   * The most triangles the fir with its strand alone may draw in the hero wide: the first view of the scene, 1600
+   * by 893, at the preview tier, under the look words fraser,lights and no other. The count line of the look's
+   * views exits red over it: npm run look:views -- --look fraser,lights --only hero. Under any other words that
+   * line tells the hero beside the limits of the level the page draws at (levels in config/showcase.json).
+   */
+  heroTriangles: 114709,
   /**
    * The whole tree study is exposed this much more than the spray study, as the photograph T1 is exposed
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
