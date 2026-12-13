@@ -1323,7 +1323,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       (cheekFront - set.fireboxSoot.stain.to[0] * cheekRun) * cheekLong / cheekRun, slabTop + set.fireboxSoot.stain.to[1] * (fb.head - slabTop)) },
     uStainLook: { value: new THREE.Vector3(set.fireboxSoot.stain.tone, set.fireboxSoot.stain.wide, cheekLong / cheekRun) },
     uCandleAt: { value: candleAt },
-    uCandleCol: { value: v3(set.candles.colour) },
+    uCandleCol: { value: v3(set.candles.colour).multiplyScalar(set.candles.strength) },
     uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
     uSheen: { value: set.surfaces.floorSheen },
     uBaked: baked,
