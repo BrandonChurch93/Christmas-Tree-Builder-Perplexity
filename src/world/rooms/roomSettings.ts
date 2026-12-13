@@ -622,11 +622,22 @@ export const roomSettings = {
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
     panes: { across: 4, rows: 4, rail: 0.056 },
-    /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. */
+    /** The night outside: the sky high and low, the snow on the ground, and how bright a flake is. The sky stands
+     * toward green blue, as the approved room's glass does (its red, green and blue lie as 0.08, 0.28, 0.63).
+     * trees: the far trees' colour, how high their line stands in the view (a share of its height), how soft the
+     * line's edge is and how much of their dark shows: in falling snow the line is soft and half gone.
+     * haze: the snow in the air between the glass and the trees, its colour, how much of it lies high in the view
+     * and low in it, and how uneven it is (0 is even).
+     * flakes: three sizes, the near ones large and few. For each: how many cells lie in a metre, the share of the
+     * cells that hold a flake, a flake's radius as a share of its cell, and its light. Before, 1305 flakes lay in
+     * a square metre (cells of 14, 24 and 40 a metre, 0.55 of them filled), each with a hard rim. */
     outside: {
-      skyHigh: [0.012, 0.03, 0.1] as Rgb,
-      skyLow: [0.05, 0.1, 0.26] as Rgb,
-      ground: [0.16, 0.24, 0.48] as Rgb,
+      skyHigh: [0.005, 0.03, 0.08] as Rgb,
+      skyLow: [0.02, 0.088, 0.2] as Rgb,
+      ground: [0.08, 0.19, 0.34] as Rgb,
+      trees: { colour: [0.01, 0.03, 0.06] as Rgb, line: 0.36, soft: 0.05, dark: 0.6 },
+      haze: { colour: [0.043, 0.17, 0.34] as Rgb, high: 0.12, low: 0.34, uneven: 0.9 },
+      flakes: [[8, 0.5, 0.14, 0.7], [15, 0.5, 0.14, 0.85], [28, 0.8, 0.12, 1]] as [number, number, number, number][],
       flake: 0.9,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,

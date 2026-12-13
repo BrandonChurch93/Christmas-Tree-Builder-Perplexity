@@ -800,17 +800,24 @@ void main() {
 const OUTSIDE = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
-uniform vec3 uHigh, uLow, uGround;
+uniform vec3 uHigh, uLow, uGround, uTrees, uHaze;
+// uTreeLine: how high the far trees' line stands, how soft its edge is, how much of their dark shows.
+// uHazeLay: how much haze lies high in the view and low in it, and how uneven it is.
+uniform vec3 uTreeLine, uHazeLay;
 uniform float uWindow;
 ${NOISE}
 void main() {
   float y = vUv.y;
   vec3 c = mix(uLow, uHigh, smoothstep(0.25, 1.0, y));
-  // A line of far trees, then the snow on the ground.
-  float ridge = 0.36 + 0.12 * fbm(vec2(vUv.x * 9.0, 1.0)) + 0.04 * vnoise(vec2(vUv.x * 70.0, 2.0));
-  c = mix(c, vec3(0.012, 0.022, 0.055), 1.0 - smoothstep(ridge - 0.012, ridge + 0.012, y));
+  // A line of far trees, soft in the falling snow, then the snow on the ground.
+  float ridge = uTreeLine.x + 0.12 * fbm(vec2(vUv.x * 9.0, 1.0)) + 0.04 * vnoise(vec2(vUv.x * 70.0, 2.0));
+  c = mix(c, uTrees, uTreeLine.z * (1.0 - smoothstep(ridge - uTreeLine.y, ridge + uTreeLine.y, y)));
   float ground = 1.0 - smoothstep(0.23, 0.27, y + 0.03 * vnoise(vec2(vUv.x * 5.0, 4.0)));
   c = mix(c, uGround * (0.45 + 2.0 * y), ground);
+  // The snow in the air between the glass and the far trees is a haze: it lifts the dark toward its own colour,
+  // more toward the ground, in slow uneven drifts.
+  float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * fbm(vUv * vec2(4.0, 2.5) + 9.0) - 1.0));
+  c = mix(c, uHaze, clamp(haze, 0.0, 1.0));
   gl_FragColor = vec4(c * uWindow, 1.0);
 }
 `;
@@ -820,20 +827,24 @@ precision highp float;
 varying vec2 vUv;
 uniform vec2 uSize;
 uniform float uTime, uFlake, uFall, uWindow;
+// Flakes of three sizes, the near ones large and few, the far ones small and many. For each size: how many cells
+// lie in a metre, the share of the cells that hold a flake, a flake's radius as a share of its cell, its light.
+uniform vec4 uFlakes[3];
 ${NOISE}
-float flakes(vec2 at, float scale, float speed, float seed) {
-  vec2 q = at * scale;
-  q.y += uTime * speed * scale;
+float flakes(vec2 at, vec4 kind, float speed, float seed) {
+  vec2 q = at * kind.x;
+  q.y += uTime * speed * kind.x;
   q.x += 0.3 * sin(q.y * 0.7 + seed);
   vec2 c = floor(q);
   vec2 f = fract(q) - 0.5;
-  vec2 o = (h22(c + seed) - 0.5) * 0.7;
-  float size = 0.05 + 0.1 * h21(c + seed * 3.1);
-  return step(0.45, h21(c + seed * 7.7)) * (1.0 - smoothstep(size * 0.3, size, length(f - o)));
+  vec2 o = (h22(c + seed) - 0.5) * 0.6;
+  // A flake is soft: its light falls away from its middle with no hard rim.
+  float far = length(f - o) / (kind.z * (0.6 + 0.8 * h21(c + seed * 3.1)));
+  return step(1.0 - kind.y, h21(c + seed * 7.7)) * kind.w * exp(-2.5 * far * far);
 }
 void main() {
   vec2 at = vUv * uSize;
-  float f = flakes(at, 14.0, uFall, 1.0) + 0.6 * flakes(at, 24.0, uFall * 0.7, 5.0) + 0.35 * flakes(at, 40.0, uFall * 0.5, 9.0);
+  float f = flakes(at, uFlakes[0], uFall, 1.0) + flakes(at, uFlakes[1], uFall * 0.7, 5.0) + flakes(at, uFlakes[2], uFall * 0.5, 9.0);
   gl_FragColor = vec4(vec3(0.62, 0.76, 1.0) * f * uFlake * uWindow, 1.0);
 }
 `;
@@ -2181,7 +2192,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const outside = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: OUTSIDE,
-      uniforms: { uTurnBack: turnBack, uHigh: { value: v3(set.outside.skyHigh) }, uLow: { value: v3(set.outside.skyLow) }, uGround: { value: v3(set.outside.ground) }, uWindow: windowLight },
+      uniforms: {
+        uTurnBack: turnBack, uHigh: { value: v3(set.outside.skyHigh) }, uLow: { value: v3(set.outside.skyLow) }, uGround: { value: v3(set.outside.ground) }, uWindow: windowLight,
+        uTrees: { value: v3(set.outside.trees.colour) }, uTreeLine: { value: new THREE.Vector3(set.outside.trees.line, set.outside.trees.soft, set.outside.trees.dark) },
+        uHaze: { value: v3(set.outside.haze.colour) }, uHazeLay: { value: new THREE.Vector3(set.outside.haze.high, set.outside.haze.low, set.outside.haze.uneven) },
+      },
     });
     materials.push(outside);
     add(g, sheet, outside, [w + 3.2, h + 1.6, 1], onWall(o.wall, mid, y, -t - 0.9)).rotation.y = turn;
@@ -2265,7 +2280,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
-        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
+        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFlakes: { value: set.outside.flakes.map((k) => new THREE.Vector4(...k)) }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
