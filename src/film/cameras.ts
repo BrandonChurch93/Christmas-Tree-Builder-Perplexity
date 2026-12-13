@@ -49,6 +49,10 @@ export interface FilmSubjects {
   ornamentAt: number | null;
   /** The ball S10 pushes in on. */
   ball: V3;
+  /** The level way the lens of S10 stands off that ball, of length 1: straight out from the trunk, or turned toward the room's fire. */
+  ballOut: V3;
+  /** Half the width of that ball in metres; 0 where S10 looks at a thing that mirrors nothing. A ball shows the far room half of it behind its glass. */
+  ballRadius: number;
   /** How far the tree reaches from its trunk at its widest, in metres: where its skirt ends. */
   treeReach: number;
   /** Floor to the middle of the topper the design carries, on the trunk line, in metres. */
@@ -61,6 +65,10 @@ export interface FilmSubjects {
 
 const ASPECT = 16 / 9;
 const RAD = Math.PI / 180;
+/** S10: the ball's height over the frame's height from which the focus leaves the room in the ball for the glass's face, and at which it stands on it. */
+export const S10_FILLS = { from: 0.9, to: 1.5 } as const;
+/** S10: the share of the time from the first cue to the black by which the focus has reached the room in the ball, so the room stands sharp for the rest of it. */
+export const S10_PULL_BY = 2 / 3;
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
@@ -269,12 +277,23 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
     }
     case 'S10': {
       // Dolly: one long push straight at the ball, from 1.2 m to 10 cm, slowing as it arrives at the beat of black.
+      // The lens stands off the ball on the way the subjects name (`ballOut`), level with its middle.
       const arrive = cueAt(shot, 2, fps);
       const away = lerp(1.2, 0.1, easeOut(local / Math.max(1e-6, arrive)));
-      const cam = macro(s.ball, away, 0, 0);
-      // The focus stays on the ball for the push, then goes to the room in its reflection.
-      const pull = smooth((local - cueAt(shot, 1, fps)) / Math.max(1e-6, arrive - cueAt(shot, 1, fps)));
-      return { ...cam, focus: lerp(away, away + 2.5, pull * pull) };
+      const cam = make(along(s.ball, s.ballOut, away), s.ball, away);
+      // The focus stays on the ball for the push, then goes to the room in its reflection. A ball is a curved
+      // mirror: it shows the far room half its radius behind its glass, so the room in it stands (away - r / 2)
+      // from the lens, never metres off as in a flat mirror. (MEASURED at frame 942 of the preview: focused 2.5 m
+      // off, the frame stood 41 of 255 away from the same frame with no opening, on average; focused on that
+      // image, 5.) While the ball stands whole in the frame the focus is on the image: the room in the ball is
+      // sharp, and the cap, the rim and the glass's face lie as near to it as they can, half a radius to either
+      // side. As the ball outgrows the frame the focus settles on the glass's own face, its pits and marks, and
+      // from the first cue it is pulled through the glass to the room, where it stands for the last third of the bar.
+      const r = s.ballRadius;
+      const image = away - r / 2;
+      const fills = smooth((r / (away * exact.tan((fov * RAD) / 2)) - S10_FILLS.from) / (S10_FILLS.to - S10_FILLS.from));
+      const pull = smooth((local - cueAt(shot, 1, fps)) / Math.max(1e-6, (arrive - cueAt(shot, 1, fps)) * S10_PULL_BY));
+      return { ...cam, focus: lerp(lerp(image, away - r, fills), image, pull * pull) };
     }
     case 'S11': {
       // Dolly: a slow push in on the hero wide.
