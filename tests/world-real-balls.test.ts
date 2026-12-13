@@ -108,8 +108,8 @@ describe('the real glass balls', () => {
     const pool = named(BULB_POOL_GLSL);
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
-      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterHue', 'uGlitterIs', 'uGlitterOf', 'uGlitterRim',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterHue', 'uGlitterIs', 'uGlitterOf', 'uGlitterRim',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMatte', 'uMottle', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
@@ -507,6 +507,35 @@ describe('the real glass balls', () => {
       }
       expect(differs).toBeGreaterThan(0);
     }
+  });
+
+  it('wears two brasses: the crown a matte sheet lit from all its side of the room, the plain cup the brass it was taken in', () => {
+    // The lead's order of 2:14 PM MT, Dec 13: the crown's front mirrored the dark room and stood black at the door
+    // ((26,16,11) under a mean of (103,83,66)). Its finish alone moves: no form, no triangle, no pin.
+    const brass = ornamentSettings.brass;
+    // The plain cup keeps the brass of 83b7802, taken beside M1 on Dec 12, number for number.
+    expect(brass.cup.colour).toEqual([0.8, 0.62, 0.36]);
+    expect([brass.cup.rough, brass.cup.soft, brass.cup.softKeeps, brass.cup.patina]).toEqual([0.7, 0.44, 0.6, 0.4]);
+    // The crown is matte: most of its light is the room's soft light, and that is read five ways.
+    expect(brass.soft).toBeGreaterThanOrEqual(0.8);
+    expect(brass.lean).toBeGreaterThan(30);
+    expect(brass.lean).toBeLessThan(90);
+    expect(brass.ownPool).toBeGreaterThan(0);
+    expect(brass.ownPool).toBeLessThan(1);
+    const text = ballFragment();
+    const lines = text.split('\n').map((l) => l.trim());
+    // The cup is told from the crown by the sheet's own number (1.25 for 1), and each takes its own brass.
+    expect(lines).toContain('bool cup = sheet && vWhat.x > 1.125;');
+    expect(lines).toContain('vec3 metal = steel ? uSteel.rgb : (abs(fract(vWhat.x + 0.5) - 0.75) < 0.125 ? uCup : uBrass);');
+    // The loop over a plain cup is of the cup's brass: its wire is told as the sheet is (2.25 for 2).
+    expect(readFileSync(new URL('../src/world/ornaments/balls.ts', import.meta.url), 'utf8')).toContain('vWhat = vec3(mat > 0.5 && mat < 2.5 ? mat + 0.25 * plain : mat, c.w, b.w);');
+    expect(lines).toContain('vec4 dull = cup ? vec4(uCupIs.y, uCupIs.z, uDull.z, uCupIs.w) : uDull;');
+    // The cup reads the room the one way it faces, as it did; the crown what falls on it from all its side.
+    expect(lines).toContain('vec3 falls = cup ? room(vWorld, n, uLods - 1.0) : fallsOn(vWorld, n, uLods - 1.0);');
+    const falls = text.slice(text.indexOf('vec3 fallsOn('), text.indexOf('// The lit bulbs near this ball along a mirrored line'));
+    expect(falls.split('room(from,').length - 1).toBe(5);
+    // No clock, no chance and no lens in it: the sheet's own face and place alone.
+    expect(falls).not.toMatch(/uTime|cameraPosition|gl_FragCoord|hash3/);
   });
 
   it('wears a crown lower than it was under a loop taller than it was, the loop\'s top where it stood, and cuts the skirt into whole tabs', () => {

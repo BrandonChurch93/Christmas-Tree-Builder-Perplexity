@@ -66,7 +66,7 @@ function filled(): TreePool {
 }
 
 describe('the real glass balls and the strand\'s pool', () => {
-  it('reads the pool in the drawing of cap and wire only, and never on the ball with its own picture', () => {
+  it('reads the pool in the drawing of cap and wire only; on the ball with its own picture the matte crown alone takes a share', () => {
     const text = ballFragment();
     // The look unit's piece stands in the drawing once, whole, as its file hands it out.
     expect(text.split(BULB_POOL_GLSL).length).toBe(2);
@@ -79,8 +79,12 @@ describe('the real glass balls and the strand\'s pool', () => {
     expect(rest.split('bulbGlowAt(').length).toBe(1);
     expect(rest.indexOf('bulbsAt(')).toBeGreaterThan(metal);
     expect(rest.indexOf('bulbFarAt(')).toBeGreaterThan(metal);
-    // Both stand behind the word that says this batch has no picture of its own.
-    const gate = rest.indexOf('if (uOwn < 0.5) {', metal);
+    // Both stand behind the word that says this batch has no picture of its own. One thing passes it since the
+    // lead's order of 2:14 PM MT, Dec 13 (the cap's matte finish): the crown's sheet of a ball with its own
+    // picture, by the settings' own share; the wire, the hook and the plain cup of such a ball read none.
+    expect(rest).toContain('float pooled = uOwn < 0.5 ? 1.0 : (sheet && !cup ? uMatte.z : 0.0);');
+    expect(rest).toContain('col += lit * metal * keeps * pooled;');
+    const gate = rest.indexOf('if (pooled > 0.0) {', metal);
     expect(gate).toBeGreaterThan(metal);
     expect(rest.indexOf('bulbFarAt(')).toBeGreaterThan(gate);
     expect(rest.indexOf('bulbsAt(')).toBeGreaterThan(gate);

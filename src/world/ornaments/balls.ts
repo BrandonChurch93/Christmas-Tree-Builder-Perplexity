@@ -20,7 +20,7 @@
 // One mesh stands in the scene for all the balls, as one stands for the fir's twigs (src/world/tree/fraser.ts):
 // when its turn comes it picks each ball's level, takes the pictures that are due, and draws every batch itself.
 import * as THREE from 'three';
-import { atan2, log, pow } from '../../core/exact';
+import { atan2, cos, log, pow, sin } from '../../core/exact';
 import { sampleShare } from '../../core/samplePattern';
 // The look unit's word for the fir as far shoots in a picture (row 80): a ball's own picture is taken with it.
 import { takeWithFarFir } from '../tree/fraser';
@@ -558,7 +558,8 @@ void main() {
   vField = mat < 0.5 ? q + cp * (c.x / a.w) : cp;
   vLacquer = b.rgb;
   // The sheet of a plain cup is told apart from the crown's (1.25 for 1): it alone wears M1's scratches and scuff.
-  vWhat = vec3(mat > 0.5 && mat < 1.5 ? mat + 0.25 * plain : mat, c.w, b.w);
+  // The loop's wire over a plain cup is told the same way (2.25 for 2): it is of the cup's brass.
+  vWhat = vec3(mat > 0.5 && mat < 2.5 ? mat + 0.25 * plain : mat, c.w, b.w);
   vLocal = local;
   vId = float(id);
   // A drop wears neither ribs nor diamonds: the glass's own drawing reads it as smooth.
@@ -632,6 +633,9 @@ uniform vec4 uGlitterOf; // the share of its light a flake gives back, how much 
 uniform vec3 uBrass;
 uniform vec4 uBrassIs;
 uniform vec4 uDull;
+uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
+uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
+uniform vec3 uMatte;    // the crown's matte sheet: the sine and the cosine of how far its four side reads lean from the way it faces, and the share of the pool it takes on a ball with its own picture
 uniform vec4 uScratch;
 uniform vec4 uScratchIs;
 uniform vec4 uScuff;
@@ -747,6 +751,17 @@ vec3 room(vec3 from, vec3 way, float blur) {
     stride *= 1.45;
   }
   return mix(seen, uCrown.rgb, 1.0 - exp(-uCrown.a * inside));
+}
+
+// The light that falls on a matte face from its own side of the room: five soft reads, one the way the face looks
+// and four leant from it all round, each weighed as a matte face takes it. So a face turned to a dark place still
+// holds the light of the lamps beside that place, as a mirrored line does not.
+vec3 fallsOn(vec3 from, vec3 n, float lod) {
+  vec3 a = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0));
+  vec3 c = cross(n, a);
+  vec3 sum = room(from, n, lod);
+  sum += uMatte.y * (room(from, n * uMatte.y + a * uMatte.x, lod) + room(from, n * uMatte.y - a * uMatte.x, lod) + room(from, n * uMatte.y + c * uMatte.x, lod) + room(from, n * uMatte.y - c * uMatte.x, lod));
+  return sum / (1.0 + 4.0 * uMatte.y);
 }
 
 // The lit bulbs near this ball along a mirrored line: each a round point where the line passes it. A point
@@ -1028,7 +1043,12 @@ void main() {
     if (dot(n, eye) < 0.0) n = -n;
     bool sheet = vWhat.x < 1.5;
     bool steel = vWhat.x > 2.5;
-    float rough = sheet ? uBrassIs.x : (steel ? uSteel.a : uBrassIs.y);
+    // The plain cup and the loop over it keep the brass they were taken in beside M1; the crown and its loop wear
+    // the old brass of the tiles, and the crown's sheet is matte.
+    bool cup = sheet && vWhat.x > 1.125;
+    vec3 metal = steel ? uSteel.rgb : (abs(fract(vWhat.x + 0.5) - 0.75) < 0.125 ? uCup : uBrass);
+    vec4 dull = cup ? vec4(uCupIs.y, uCupIs.z, uDull.z, uCupIs.w) : uDull;
+    float rough = sheet ? (cup ? uCupIs.x : uBrassIs.x) : (steel ? uSteel.a : uBrassIs.y);
     float up = n.y;
     if (sheet) {
       float mark = sin(vField.y * uBrassIs.z + 3.0 * sin(atan(vField.z, vField.x) * 5.0 + vWhat.y));
@@ -1041,10 +1061,11 @@ void main() {
     vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);
     float keeps = 1.0;
     if (sheet) {
-      float worn = smoothstep(0.35, 0.75, cloud(vField * uDull.z + vWhat.y));
-      keeps = 1.0 - uDull.y * worn;
-      light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * keeps;
-      face *= 1.0 - uDull.x;
+      float worn = smoothstep(0.35, 0.75, cloud(vField * dull.z + vWhat.y));
+      keeps = 1.0 - dull.y * worn;
+      vec3 falls = cup ? room(vWorld, n, uLods - 1.0) : fallsOn(vWorld, n, uLods - 1.0);
+      light = mix(light, falls * dull.w, dull.x) * keeps;
+      face *= 1.0 - dull.x;
     } else {
       // A wire a few pixels wide turns half round within them, so one pixel would mirror the fire and the next the
       // dark fir: the thinner it is in the picture, the more of its light is the room's soft light (uThin), and a
@@ -1054,10 +1075,13 @@ void main() {
       light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);
       face *= 1.0 - share;
     }
-    col = light * mix(steel ? uSteel.rgb : uBrass, vec3(1.0), face);
+    col = light * mix(metal, vec3(1.0), face);
     // The strand's bulbs light the brass and the wire near them, read from the pool. The ball with its own picture
-    // reads none of it: its picture holds the bulbs, and a bulb reaches a ball from one place only.
-    if (uOwn < 0.5) {
+    // reads none of it in its wire, its hook and its plain cup: its picture holds the bulbs, and a bulb reaches a
+    // ball from one place only. Its crown's matte sheet alone takes a share of the pool there (uMatte.z): a bulb
+    // in a small soft copy of a picture lights no matte sheet, and the picture holds the fir the bulbs light.
+    float pooled = uOwn < 0.5 ? 1.0 : (sheet && !cup ? uMatte.z : 0.0);
+    if (pooled > 0.0) {
       vec3 at = (uToTree * vec4(vWorld, 1.0)).xyz;
       vec3 lit = bulbFarAt(at) * uPoolMetal.z;
       if (uBulbPool.w > 0.5) {
@@ -1068,7 +1092,7 @@ void main() {
         // A wire is thinner than a few pixels: it takes a bulb's light whatever way it faces, as the strand's own wire does.
         for (int i = 0; i < bulbs; i += 1) lit += bulbLight[i] * (sheet ? uPoolMetal.x + (1.0 - uPoolMetal.x) * max(dot(nt, bulbTo[i].xyz), 0.0) : uPoolMetal.y);
       }
-      col += lit * (steel ? uSteel.rgb : uBrass) * keeps;
+      col += lit * metal * keeps * pooled;
     }
     if (sheet && vWhat.x > 1.125 && up < 0.6) {
       // The side of a plain cup: one scuffed patch, a faint haze under a knot of dark hairlines, and fine scratches
@@ -1084,7 +1108,7 @@ void main() {
       float wide = max(uScratch.z, px);
       float fine = uScratch.z / wide * (1.0 - smoothstep(2.0, 5.0, px / uScratch.z));
       vec2 mark = scratches(at, wide, vWhat.y) * vec2(fine, 1.0);
-      col = mix(col, mark.y > 0.5 ? room(vWorld, n, uLods - 1.0) * uBrass * uScuff.w : col * uScuff.z, mark.x);
+      col = mix(col, mark.y > 0.5 ? room(vWorld, n, uLods - 1.0) * metal * uScuff.w : col * uScuff.z, mark.x);
       col = mix(col, col * uScuff.z, fine * scuffLines(from, wide, vWhat.y));
     }
     if (sheet) {
@@ -1277,6 +1301,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
+    uCup: { value: new THREE.Vector3(...brass.cup.colour) },
+    uCupIs: { value: new THREE.Vector4(brass.cup.rough, brass.cup.soft, brass.cup.patina, brass.cup.softKeeps) },
+    uMatte: { value: new THREE.Vector3(sin((brass.lean * Math.PI) / 180), cos((brass.lean * Math.PI) / 180), brass.ownPool) },
     uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
     uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
     uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },

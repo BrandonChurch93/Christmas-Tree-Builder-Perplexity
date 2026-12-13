@@ -371,8 +371,16 @@ export const ornamentSettings = {
   pool: { sheet: 0.3, wire: 0.5, far: 0.3 },
   /**
    * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. It is the darker
-   * old brass of the tiles (O1, O1g, O2, O3) since the lead's order of 1:07 PM MT, Dec 13: before that 0.8, 0.62,
-   * 0.36, rough 0.7, soft 0.44 keeping 0.6, patina 0.4. colour: what it
+   * old brass of the tiles (O1, O1g, O2, O3) since the lead's order of 1:07 PM MT, Dec 13, and matte since the
+   * lead's order of 2:14 PM: the crown's soft light is what falls on it from all its side of the room (five soft
+   * reads, four of them leant `lean` degrees from the way the sheet faces), so its front holds its colour where
+   * it faces a dark place; no black patch, and brass again in the fir. The plain cup keeps the brass it was
+   * taken in beside M1 on Dec 12 (83b7802), a finish of its own (cup.colour, cup.rough, cup.soft, cup.softKeeps,
+   * cup.patina), read the one way it faces as then. ownPool: the share of the bulbs' pool the crown's matte sheet
+   * takes on a ball that has its own picture (the hero, the nearest balls): such a ball's brass read none of the
+   * pool before, since its picture holds the bulbs, but a bulb in a small soft copy of a picture lights no matte
+   * sheet, and the cap stood a dark lid among lit needles. A ball that shares the room's picture takes the pool
+   * whole, as before. colour: what it
    * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,
    * 1 chalk). soft: the share of the sheet's light that is the room's soft light and not a mirrored line. patina:
    * how much darker the sheet's dark patches are, and how many of them lie round the cap. marks: the fine marks of
@@ -387,8 +395,9 @@ export const ornamentSettings = {
    * under them.
    */
   brass: {
-    colour: [0.5, 0.435, 0.34] as Rgb, capRough: 0.8, wireRough: 0.45, soft: 0.7, softKeeps: 0.7, patina: 0.55, patches: 5, marks: 90, marksTurn: 0.02,
+    colour: [0.5, 0.44, 0.27] as Rgb, capRough: 0.8, wireRough: 0.45, soft: 0.85, softKeeps: 0.7, lean: 60, ownPool: 0.2, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02,
     cup: {
+      colour: [0.8, 0.62, 0.36] as Rgb, rough: 0.7, soft: 0.44, softKeeps: 0.6, patina: 0.4,
       sheaves: 12, lines: 3, gap: 0.03, thick: 0.007, reach: [0.05, 0.17] as readonly [number, number], bright: 1.7, dark: 0.45,
       scuff: [0.32, 0.24] as readonly [number, number], hairs: { up: 15, across: 4, lean: 0.3, haze: 0.14 },
     },
