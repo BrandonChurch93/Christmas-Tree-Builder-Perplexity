@@ -4,7 +4,8 @@
 // the page. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-film.mjs
 //   node tools/ui-film.mjs --land        the picked card's ring over its 0.16 s, by hand (alone)
-//   node tools/ui-film.mjs --land-hook   the same through the film's hook, around a pick of the cut (alone)
+//   node tools/ui-film.mjs --land-hook   the same through the film's hook, around a pick of the cut (alone), with the
+//                                        card that is left giving its ring back over the same frames (row 79)
 // Writes out/work/ui/film/<shot>.png and checks, one line each: the same frame asked twice and after another frame is
 // the same picture to the last byte; no state takes no pixel; every face is loaded; the capture at half size is the
 // same layout scaled.
@@ -228,6 +229,10 @@ const readCards = () => {
     ring: ring(card), rest: ring(other), box: card ? box(card.querySelector('.ph')) : null,
     tick: card ? getComputedStyle(card.querySelector('.ck')).opacity : null, name: card ? getComputedStyle(card.querySelector('.cp b, .nm')).color : null,
     w: app.style.getPropertyValue('--film-ring-w'), c: app.style.getPropertyValue('--film-ring-c'),
+    // The card that is left (row 79): the cards marked as left, the ring of every card a cue can name, and the values set.
+    left: [...app.querySelectorAll('[data-left]')].map((el) => `${el.dataset.a} ${el.dataset.v}`),
+    rings: Object.fromEntries([...app.querySelectorAll('#panel .tile')].filter((el) => ['lightColour', 'theme', 'species'].includes(el.dataset.a)).map((el) => [`${el.dataset.a} ${el.dataset.v}`, ring(el)])),
+    lw: app.style.getPropertyValue('--film-left-w'), lc: app.style.getPropertyValue('--film-left-c'),
   };
 };
 
@@ -325,6 +330,13 @@ async function landHook() {
     check(`through the film's hook, the pick of frame ${pick}: the picked card is on and marked on the pick's frame and the four after it, and its ring grows`, [pick, pick + 2, pick + 4].every((f) => at(f).marked.length === 1 && at(f).on.includes(at(f).marked[0])) && (ringOf(at(pick).ring)?.w ?? 9) === 1 && (ringOf(at(pick + 2).ring)?.w ?? 0) > 1 && (ringOf(at(pick + 4).ring)?.w ?? 0) > (ringOf(at(pick + 2).ring)?.w ?? 9), say);
     check(`through the film's hook, the pick of frame ${pick}: from the fifth frame after it no card is marked and the ring is the page's own 2 px gold`, [pick + 5, pick + 12].every((f) => at(f).marked.length === 0 && nearRing(ringOf(at(f).ring), { w: 2, r: 217, g: 174, b: 106, a: 1 }) && at(f).w === ''), `${pick + 5}: ${at(pick + 5).ring}; ${pick + 12}: ${at(pick + 12).ring}`);
     check(`through the film's hook, the pick of frame ${pick}: the frame before the pick marks no card`, at(pick - 1).marked.length === 0, `on ${at(pick - 1).on.join(', ') || 'none'}; ring ${at(pick - 1).ring}`);
+    // The card that is left: the card that was on the frame before the pick gives its ring back over the same frames.
+    const was = at(pick - 1).on.find((c) => /^(lightColour|theme|species) /.test(c)) ?? '';
+    const leftW = (f) => ringOf(at(f).rings[was])?.w ?? 0;
+    const sayLeft = [pick - 1, pick, pick + 2, pick + 4, pick + 5, pick + 12].map((f) => `${f}: left ${at(f).left.join(', ') || 'none'}; ring ${at(f).rings[was]}; set "${at(f).lw}" "${at(f).lc}"`).join(' | ');
+    check(`through the film's hook, the pick of frame ${pick}: the card that is left (${was}) is marked on the pick's frame and the four after it, is not on, and its ring goes from 2 px gold thinner on each`, was !== '' && [pick, pick + 2, pick + 4].every((f) => at(f).left.join() === was && !at(f).on.includes(was)) && nearRing(ringOf(at(pick).rings[was]), { w: 2, r: 217, g: 174, b: 106, a: 1 }) && leftW(pick + 2) < 2 && leftW(pick + 4) < leftW(pick + 2) && leftW(pick + 4) > 1, sayLeft);
+    check(`through the film's hook, the pick of frame ${pick}: from the fifth frame after it no card is marked as left, no value is left, and that card's ring is the page's own 1 px pale`, [pick + 5, pick + 12].every((f) => at(f).left.length === 0 && at(f).lw === '' && at(f).lc === '' && nearRing(ringOf(at(f).rings[was]), { w: 1, r: 255, g: 255, b: 255, a: 0.08 })), sayLeft);
+    check(`through the film's hook, the pick of frame ${pick}: the frame before the pick marks no card as left and the card is on with the 2 px gold ring`, at(pick - 1).left.length === 0 && nearRing(ringOf(at(pick - 1).rings[was]), { w: 2, r: 217, g: 174, b: 106, a: 1 }), sayLeft);
     const twice = rows.filter((r) => r.f === pick);
     check(`through the film's hook, the pick of frame ${pick}: asked again after other frames the page is the same picture`, twice.length === 2 && twice[0].page === twice[1].page, twice.map((r) => r.page).join(' then '));
     check('the landing through the film\'s hook raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
