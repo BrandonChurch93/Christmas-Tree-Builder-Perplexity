@@ -253,12 +253,16 @@ export const trimSettings = {
      */
     metal: { colour: [0.6, 0.46, 0.28] as Rgb, along: 0.09, across: 0.34, satin: 0.16, mirror: 0.62, split: 0.65, lamps: 2.6, coat: 0.35, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120 },
     /**
-     * The glow (row 106's fifth name): at share 1 the faces give this much warm light of their own, more along
-     * the ridges. Until the scene hands the share by setGlow, what stands over `over` in the one level number is
+     * The glow (row 106's fifth name), the star's own warm light. At share 1 a face turned to where the glow falls
+     * from (`from`, in the room, so the lit faces move as the tree turns) gives back `faces` of the brass's own
+     * colour, tinted `tint` of the way to the glow's; a face turned from it keeps `kept` of that; `even` of the
+     * glow's colour is added to every face alike, kept small since an even light is what flattens the star; the
+     * ridges add `ridges` of the glow's colour. Past share 1 the faces climb by the root of the share and the ridges
+     * straight, so in the film's burst the facets still read and the ridges are what burns. Until the scene hands the share by setGlow, what stands over `over` in the one level number is
      * read as the share: the film's burst, and nothing of the steady glow, which one number cannot tell from the
      * room's light.
      */
-    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.55, ridges: 0.9, over: 1 },
+    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.8, kept: 0.08, tint: 1, even: 0.01, ridges: 0.22, from: [-0.75, 0.45, 0.48] as Rgb, over: 1 },
   },
 } as const;
 
