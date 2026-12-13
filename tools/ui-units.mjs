@@ -15,6 +15,7 @@
 //                                        the page puts it: the switch steps down under it, a press reaches it at its
 //                                        middle and both ends, it lies over nothing else, and it comes back after.
 //                                        Pictures out/work/ui/units/phone-notice-1.png, -longest.png and -link.png
+//                                        With --size tablet-portrait the same at 834 by 1194, the other sheet layout
 // --sheet takes the real units' time: on this machine's software drawing they need about 26 s to the first view.
 // Exit 0: every line holds. 1: one or more do not.
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -241,7 +242,12 @@ async function notice() {
     ['linkCopied', a.linkCopied, ''], ['photoSaved', a.photoSaved, ''], ['lightFailed', copy.loader.lightFailed, ''], ['linkShown', a.linkShown, link],
   ];
   const longest = wordings.filter((w) => !w[2]).reduce((m, w) => (w[1].length > m[1].length ? w : m));
-  const [width, height] = SIZES.phone;
+  // The phone, or with --size the other size named (tablet-portrait is the other sheet layout).
+  const at = process.argv.indexOf('--size');
+  const size = at > 0 ? process.argv[at + 1] : 'phone';
+  if (!SIZES[size]) { check(`the notice: a size named ${size}`, false, Object.keys(SIZES).join(', ')); return; }
+  const [width, height] = SIZES[size];
+  console.log(`the notice at ${size}, ${width} by ${height}`);
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
   const page = cap.page;
   const judge = (name, got, home) => {
@@ -266,7 +272,7 @@ async function notice() {
     await page.waitForFunction(() => document.getElementById('toast').classList.contains('show'), null, { timeout: 60000 });
     const own = await noticeSettled(page, true);
     judge('the page\'s own notice', own, home);
-    await writeFile(`${OUT}/phone-notice-1.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
+    await writeFile(`${OUT}/${size}-notice-1.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
     // It goes by the page's own clock, and the switch comes back.
     await page.waitForFunction(() => !document.getElementById('toast').classList.contains('show'), null, { timeout: 60000 });
     const back = await noticeSettled(page, false);
@@ -283,10 +289,13 @@ async function notice() {
       }, [words, url]);
       const got = await noticeSettled(page, true);
       if (judge(`${key}${key === longest[0] ? ', the longest of the copy' : ''}${url ? ', with the link\'s field' : ''}`, got, home) > 0) steps += 1;
-      if (key === longest[0]) await writeFile(`${OUT}/phone-notice-longest.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
-      if (url) await writeFile(`${OUT}/phone-notice-link.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
+      if (key === longest[0]) await writeFile(`${OUT}/${size}-notice-longest.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
+      if (url) await writeFile(`${OUT}/${size}-notice-link.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
     }
-    check('the check bit: one or more wordings were wide enough to make the switch step', steps > 0, `${steps} of ${wordings.length}`);
+    // On the phone the wide wordings must make the switch step, or the line judges nothing. On a wider window a
+    // notice may stand beside the switch whatever its length: told, not judged.
+    if (size === 'phone') check('the check bit: one or more wordings were wide enough to make the switch step', steps > 0, `${steps} of ${wordings.length}`);
+    else console.log(`at ${size}, ${steps} of ${wordings.length} wordings made the switch step`);
     await page.evaluate(() => document.getElementById('toast').classList.remove('show'));
     const end = await noticeSettled(page, false);
     check('the last notice gone: the switch is back in its place, unmarked', end.under === '' && end.sw.t === home.t && end.sw.l === home.l, `${say(end.sw)}; mark "${end.under}"`);
