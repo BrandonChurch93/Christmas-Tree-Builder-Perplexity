@@ -31,6 +31,8 @@ export const trimSettings = {
   /**
    * How the room's light and the bulbs' light fall on a trimming that stands on the floor. The lamps and the sky
    * are the fir's own (lookSettings.roomLight), less where the crown's shade hides them.
+   * share: how much of the fir's rig a piece on the floor takes. The rig is set for needles, which show a lamp
+   * only a part of themselves; a flat cloth that faces it whole takes this share, read off S1e's cloth.
    * wrap: how far a lamp's light comes round a face that turns from it (0 not at all).
    * shadeLeast: what the crown's shade leaves at its darkest, of the sky and of a lamp.
    * bulbs: the bulbs over a place on the floor. The tree's far light is read at `steps` heights, the first `from`
@@ -38,6 +40,7 @@ export const trimSettings = {
    * is drawn `share` strong. A bulb near enough to be read by itself is added whole.
    */
   light: {
+    share: 0.42,
     wrap: 0.25,
     shadeLeast: [0.35, 0.12] as readonly [number, number],
     bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.5 },
@@ -52,7 +55,7 @@ export const trimSettings = {
    * two numbers the weave fades to its mean, so it never shimmers.
    */
   cloth: {
-    colour: [0.62, 0.53, 0.44] as Rgb,
+    colour: [0.6, 0.545, 0.48] as Rgb,
     pitch: 0.0011,
     shade: 0.3,
     slub: 0.22,

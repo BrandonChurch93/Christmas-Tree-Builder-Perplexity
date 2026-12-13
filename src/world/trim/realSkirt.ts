@@ -85,9 +85,9 @@ void main() {
   // Linen's yarn is uneven: each thread has its own brightness, drifting along its length.
   float thread = mix(noise2(vec2(id.y * 7.0 + 0.5, t.x * 0.035)), noise2(vec2(id.x * 7.0 + 400.5, t.y * 0.035)), over);
   float yarn = 1.0 + uWeave.z * (thread - 0.5) * told;
-  float patch = 1.0 + uTold.z * (noise2(vCloth.xy / uTold.w) + 0.5 * noise2(vCloth.xy * 2.7 / uTold.w + 31.0) - 0.75);
+  float uneven = 1.0 + uTold.z * (noise2(vCloth.xy / uTold.w) + 0.5 * noise2(vCloth.xy * 2.7 / uTold.w + 31.0) - 0.75);
 
-  vec3 cloth = uCloth * woven * yarn * patch;
+  vec3 cloth = uCloth * woven * yarn * uneven;
   float hollow = 1.0 - vCloth.z;
   vec3 room = trimRoom(vWorld, n) * hollow * giftShade(vWorld.xz);
   vec3 bulbs = trimBulbs(vWorld, n) * hollow;

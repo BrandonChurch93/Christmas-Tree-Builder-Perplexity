@@ -29,6 +29,7 @@ uniform float uLevel;
 uniform vec3 uTrimShade; // how far a lamp's light comes round, what the shade leaves of the sky and of a lamp
 uniform vec4 uTrimBulbs; // the first height read, the step to the next, one over the fall squared, the share
 uniform int uTrimSteps;
+uniform float uTrimShare; // how much of the fir's rig a piece on the floor takes
 vec3 trimRoom(vec3 world, vec3 n) {
   vec3 own = (uToTree * vec4(world, 1.0)).xyz;
   vec3 box = (own - uShadeMin) / uShadeSize;
@@ -40,7 +41,7 @@ vec3 trimRoom(vec3 world, vec3 n) {
     float facing = max((dot(n, toLight) * inversesqrt(max(dd, 1e-8)) + uTrimShade.x) / (1.0 + uTrimShade.x), 0.0);
     light += uLightColour[i] / max(dd, 0.09) * facing * mix(uTrimShade.z, 1.0, lit[i]);
   }
-  return light * uLevel;
+  return light * (uLevel * uTrimShare);
 }
 vec3 trimBulbs(vec3 world, vec3 n) {
   vec3 own = (uToTree * vec4(world, 1.0)).xyz;
@@ -104,6 +105,7 @@ export function trimLight(tree: object, light: NeedleLight = lookSettings.roomLi
     uTrimShade: { value: new THREE.Vector3(L.wrap, L.shadeLeast[0], L.shadeLeast[1]) },
     uTrimBulbs: { value: new THREE.Vector4(L.bulbs.from, L.bulbs.step, 1 / (L.bulbs.fall * L.bulbs.fall), L.bulbs.share) },
     uTrimSteps: { value: Math.min(6, L.bulbs.steps) },
+    uTrimShare: { value: L.share },
   };
   let turned: THREE.Object3D | null = null;
   let root: THREE.Object3D | null = null;
