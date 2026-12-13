@@ -286,7 +286,7 @@ export const lookSettings = {
        * and the lens of the page pick alike and a picture 1080 high and one 2160 high pick the same bulbs. Every
        * other bulb keeps the shapes made for the whole tree. The leads keep those shapes on every bulb.
        */
-      pick: { share: 0.0111, frame: 1.1 },
+      pick: { share: 0.0092, frame: 1.1 },
     },
     /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give the share `night` of the study's own. */
     study: {

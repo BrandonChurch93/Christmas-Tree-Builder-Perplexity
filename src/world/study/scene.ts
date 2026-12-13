@@ -464,7 +464,12 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
       if (!bulbs.real) standIns = [...standIns, 'bulbs (stand-in)'];
       // The word bulb stands the lens before one bulb of the strand (close: as near as L1 shows its bulb).
       if (words.includes('bulb') && bulbs.real) {
-        const lens = bulbLens(grown, bulbs.mesh as THREE.InstancedMesh, words.includes('close') ? lookSettings.lights.study.lens.close : lookSettings.lights.study.lens.near);
+        // A word such as share111 stands the lens so far off that the glass is that many ten thousandths of the
+        // picture's height wide: the measure the fine shapes are picked by (lights.micro.pick).
+        const wide = words.find((w) => /^share\d+$/.test(w));
+        const micro = lookSettings.lights.micro;
+        const asked = wide ? ((Number(wide.slice(5)) / 10000) * (micro.glass.length + micro.socket.length)) / (micro.glass.radius * 2) : 0;
+        const lens = bulbLens(grown, bulbs.mesh as THREE.InstancedMesh, asked > 0 ? asked : words.includes('close') ? lookSettings.lights.study.lens.close : lookSettings.lights.study.lens.near);
         if (lens) own = { position: lens.position, target: lens.target, fov: lens.fov, aperture: lens.aperture };
       }
       if (words.includes('alone')) {
