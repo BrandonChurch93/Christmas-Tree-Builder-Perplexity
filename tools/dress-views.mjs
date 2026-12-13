@@ -108,7 +108,8 @@ async function foundCameras() {
       const swap = { at: first.at, design: mirror.design, finish: mirror.finish };
       const pick = await m2Pick(load, design, tree, twigs);
       // m1-own: the lens the M1 pair is judged at, the dressing's own, set to M1's measures: the ball 43.5 per cent
-      // of the frame's width and right of its middle, 51 per cent of its height in the frame, the lens 9 degrees
+      // of the frame's width and right of its middle, 55 per cent of its height in the frame (0.45 under the bottom
+      // edge, read anew at 2:00 AM MT, Dec 13, by a circle laid on M1; 51 per cent before), the lens 9 degrees
       // over the ball's middle. It stands on a real red ball whose hook lies over its stem, where that stem runs
       // across the sight (above 0.75) with a clear sight; of such balls the one whose stem runs most level. The stem
       // wins over the face: of its clear lenses those with the stem most across, and of them the one that stands
@@ -122,7 +123,7 @@ async function foundCameras() {
       const fireBox = plan.boxes.find((b) => b.name === 'fire');
       if (!fireBox) throw new Error('dress:views: the living room has no fire to turn the lens of m1-own to');
       const fire = inWorld(plan, fireBox.at);
-      const M1 = { wide: 0.435, cut: 0.51, side: 0.235, over: 9, fov: lookSettings.firstBall.fov, across: 0.75 };
+      const M1 = { wide: 0.435, cut: 0.55, side: 0.235, over: 9, fov: lookSettings.firstBall.fov, across: 0.75 };
       const lensOf = (c, width, az, focusAt) => {
         const frameW = width / M1.wide;
         const frameH = (frameW * 893) / 1600;

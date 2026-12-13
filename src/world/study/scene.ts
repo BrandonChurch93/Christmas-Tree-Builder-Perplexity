@@ -11,6 +11,7 @@
 // A still may bring its own camera; left out, the camera below is used. Nothing here moves with time.
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
+import { createBallStudy, createOneStudy } from '../ornaments/study';
 import { lookSettings } from '../../core/lookSettings';
 import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN, takeWithFarFir } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
@@ -175,6 +176,8 @@ export interface StudyScene {
 
 export function createStudy(seed: number, asked: string | null): StudyScene {
   const words = (asked ?? '').split('.');
+  if (words[0] === 'ball') return createBallStudy(words);
+  if (words[0] === 'one') return createOneStudy();
   // The tree study may be asked for with one part of the needles' light by itself: tree.only.shine, tree.tall.only.body.
   const onlyAt = words.indexOf('only');
   const term = onlyAt > 0 ? Math.max(0, (FRASER_TERMS as readonly string[]).indexOf(words[onlyAt + 1] ?? '')) : 0;
