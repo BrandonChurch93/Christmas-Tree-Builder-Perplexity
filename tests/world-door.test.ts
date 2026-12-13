@@ -260,8 +260,10 @@ describe('the door for one ornament alone', () => {
     });
     expect(study.camera.layers.mask).toBe(1);
     // Each lamp has a hot middle that falls to its edge (the lead's word of 11:22 AM MT, Dec 13): its brightest
-    // place stands inside the sheet, at its own light or just under; along every edge it keeps no more than a
-    // tenth of that; and from the middle to each edge it only falls.
+    // place stands inside the sheet, at its own light or just under, and from the middle to each edge it only
+    // falls. The sheet is cut clean (the lead's word of 1:07 PM MT, Dec 13): nothing runs out at its edge, where
+    // it keeps the share the settings name or more, and its dimmest place is still brighter than the brightest
+    // wall, so every edge of it shows against the room.
     const room = ornamentSettings.doorStudio;
     for (const lamp of room.lamps) {
       const mesh = study.scene.getObjectByName(`door lamp ${lamp.name}`) as THREE.Mesh;
@@ -272,13 +274,17 @@ describe('the door for one ornament alone', () => {
       let most = 0;
       let at: [number, number] = [0, 0];
       let rim = 0;
+      let least = Infinity;
       for (let j = 0; j <= nv; j += 1) for (let i = 0; i <= nu; i += 1) {
         if (red(i, j) > most) { most = red(i, j); at = [i, j]; }
         if (i === 0 || j === 0 || i === nu || j === nv) rim = Math.max(rim, red(i, j));
+        least = Math.min(least, red(i, j));
       }
       expect(most, lamp.name).toBeLessThanOrEqual(lamp.light[0]);
       expect(most, lamp.name).toBeGreaterThan(0.95 * lamp.light[0]);
-      expect(rim, lamp.name).toBeLessThan(0.1 * most);
+      expect(rim, lamp.name).toBeLessThan(most);
+      expect(least, lamp.name).toBeGreaterThanOrEqual(lamp.low * lamp.light[0] - 1e-6);
+      expect(least, lamp.name).toBeGreaterThan(1.3 * room.wall.high[0]);
       expect(at[0] > 2 && at[0] < nu - 2 && at[1] > 2 && at[1] < nv - 2, lamp.name).toBe(true);
       // The hot middle is where the settings say: within one square of it.
       expect(Math.abs((at[0] / nu) * 2 - 1 - lamp.hot[0]), lamp.name).toBeLessThanOrEqual(2 / nu);
@@ -290,6 +296,10 @@ describe('the door for one ornament alone', () => {
       expect(lamp.low, lamp.name).toBeGreaterThan(0);
       expect(lamp.low, lamp.name).toBeLessThan(0.1);
     }
+    expect(room.soft.keeps).toBe(1);
+    // The room between the lamps is dim, not black: its walls give back light at the floor too.
+    expect(room.wall.low[0]).toBeGreaterThan(0.02);
+    expect(room.wall.high[0]).toBeLessThan(0.1);
     // The side lamps stand past the ball's own plane, so that the glass is lit to its rim: seen from the ball,
     // each reaches more than 130 degrees round from the lens's line.
     for (const lamp of room.lamps.filter((l) => !l.flat)) {

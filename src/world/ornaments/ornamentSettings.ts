@@ -101,7 +101,7 @@ export const ornamentSettings = {
   door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1 },
   /**
    * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
-   * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dark
+   * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim
    * room with three large soft lamps about the ball: one overhead, one to the left, one to the right; a floor the
    * lamps light most under the ball; the lens on its stand in the middle, small and dark, before a dark wall with
    * a darker doorway. The ball's middle is 0, 0, 0 and the lens looks along -z from +z; metres.
@@ -119,23 +119,26 @@ export const ornamentSettings = {
    * half widths and half heights, low: the share of the light the sheet keeps far from the middle. The side
    * lamps are wide and stand past the ball's own plane, so that the glass is lit to its rim at the left and the
    * right as O1's is. soft: the share of a lamp's half width over which its edge runs out, and the share of its
-   * light the edge keeps.
+   * light the edge keeps: 1 is a sheet cut clean at its edge, as the third variant's is (the lead's word of
+   * 1:07 PM MT, Dec 13: the first variant's clean edge, the second's fall inside the panel and its reach round
+   * the rim, and the room between the lamps dim, not black). A sheet's dimmest place is still brighter than the
+   * wall behind it, so every edge of it shows.
    * stand: the lens's stand, at the lens's own distance: the body's width and height about the lens's line, the
    * column's width down to the floor, how far the three feet spread, and its tone (near the doorway's own, so
    * that it is no figure of its own in the glass).
    */
   doorStudio: {
     box: { low: [-2.4, -0.7, -2] as const, high: [2.4, 1.9, 2.6] as const },
-    wall: { low: [0.016, 0.015, 0.014] as Rgb, high: [0.068, 0.065, 0.06] as Rgb },
-    ceiling: [0.068, 0.065, 0.06] as Rgb,
-    floor: { far: [0.02, 0.019, 0.018] as Rgb, near: [0.14, 0.135, 0.125] as Rgb, reach: 0.9 },
+    wall: { low: [0.026, 0.0245, 0.023] as Rgb, high: [0.076, 0.0725, 0.067] as Rgb },
+    ceiling: [0.076, 0.0725, 0.067] as Rgb,
+    floor: { far: [0.026, 0.0245, 0.023] as Rgb, near: [0.1, 0.0965, 0.089] as Rgb, reach: 0.9 },
     door: { at: [0.05, 0] as const, size: [1, 1.15] as const, keeps: 0.3, soft: 0.12 },
     lamps: [
-      { name: 'overhead', at: [0.1, 0.62, 0.2] as const, size: [1, 0.8] as const, light: [8, 7.4, 6.6] as Rgb, flat: true, hot: [0, 0] as const, falls: [0.45, 0.45] as const, low: 0.025 },
-      { name: 'left', at: [-0.9, 0.2, -0.15] as const, size: [2.2, 1] as const, light: [8, 7.4, 6.6] as Rgb, flat: false, hot: [0.35, 0.1] as const, falls: [0.18, 0.42] as const, low: 0.02 },
-      { name: 'right', at: [0.9, 0, -0.05] as const, size: [1.9, 1.2] as const, light: [6, 5.55, 4.95] as Rgb, flat: false, hot: [-0.3, 0] as const, falls: [0.18, 0.42] as const, low: 0.02 },
+      { name: 'overhead', at: [0.1, 0.62, 0.2] as const, size: [1, 0.8] as const, light: [6.5, 6, 5.36] as Rgb, flat: true, hot: [0, 0.2] as const, falls: [0.34, 0.48] as const, low: 0.05 },
+      { name: 'left', at: [-0.9, 0.2, -0.15] as const, size: [2.2, 1] as const, light: [6.5, 6, 5.36] as Rgb, flat: false, hot: [0.7, 0.2] as const, falls: [0.19, 0.42] as const, low: 0.022 },
+      { name: 'right', at: [0.9, 0, -0.05] as const, size: [1.9, 1.2] as const, light: [5.2, 4.81, 4.29] as Rgb, flat: false, hot: [-0.65, 0.1] as const, falls: [0.19, 0.42] as const, low: 0.022 },
     ],
-    soft: { edge: 0.3, keeps: 0.4 },
+    soft: { edge: 0.04, keeps: 1 },
     stand: { body: [0.09, 0.07] as const, column: 0.012, feet: 0.16, tone: [0.008, 0.008, 0.008] as Rgb },
   },
   /**
