@@ -401,9 +401,9 @@ export const trimSettings = {
      */
     glass: {
       colour: [0.93, 0.96, 0.98] as Rgb,
-      body: 0.2,
+      body: 0.3,
       differ: 0.75,
-      rim: 1.1,
+      rim: 1.4,
       rimFrom: 0.5,
       mirror: 0.8,
       lamps: 3,
@@ -411,7 +411,7 @@ export const trimSettings = {
       inner: 0.6,
       bulbs: 2.2,
       bulbsTight: 40,
-      glow: 0.35,
+      glow: 0.5,
       speck: 0.1,
       speckDeep: 0.75,
       thread: [0.78, 0.76, 0.7] as Rgb,
