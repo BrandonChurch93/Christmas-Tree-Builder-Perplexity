@@ -306,6 +306,14 @@ describe('what the real trimmings reach for', () => {
     expect(u.uGlow!.value.w).toBe(1);
     real.setGlow(0);
     expect(u.uGlow!.value.w).toBe(0);
+    // The burst's burning of ridges and core is by the share over 1 alone, about the star's own middle.
+    const fragment = ((real.group.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).fragmentShader;
+    expect(fragment).toContain('float over = max(uGlow.a - 1.0, 0.0);');
+    expect(fragment).toContain('* over) * (1.0 - vPiece);');
+    expect(u.uBurnAt!.value.x).toBe(starOf('Medium').centre);
+    expect(u.uBurn!.value.w).toBeCloseTo(trimSettings.star.glow.burn.reach * 0.27, 12);
+    real.setGlow(2.5);
+    expect(u.uGlow!.value.w).toBe(2.5);
     real.dispose();
   });
 });

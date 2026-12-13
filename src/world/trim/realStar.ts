@@ -81,7 +81,7 @@ export function buildRealStar(tree: StarTree, topper: string, size: string): Rea
   geometry.computeBoundingSphere();
 
   const light = trimLight(tree);
-  const metal = starMetal(light, m.tall);
+  const metal = starMetal(light, m.tall, m.centre);
   const mesh = new THREE.Mesh(geometry, metal.material);
   mesh.name = `topper ${topper}`;
   mesh.userData = { part: 'topper', real: true };

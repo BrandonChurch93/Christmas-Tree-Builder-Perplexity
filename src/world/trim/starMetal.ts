@@ -67,6 +67,8 @@ uniform vec4 uGlow; // the glow's colour and its share now
 uniform vec3 uGlowOn; // how much the faces glow, how much more the ridges, how much darker the sleeve
 uniform vec4 uGlowBy; // the little that is added evenly, what a face turned from the glow keeps, how far the glow tints the brass
 uniform vec3 uGlowFrom; // where the glow falls from, in the room
+uniform vec4 uBurn; // over share 1: what the ridges add, how wide their band, what the core adds, how far it reaches
+uniform vec2 uBurnAt; // the height of the star's middle over its zero, and how far the burning pales to white
 out vec4 colour;
 void main() {
   vec3 flat_ = normalize(vNormal);
@@ -123,6 +125,14 @@ void main() {
   // the ridges climb straight, so they are what burns.
   float faces = min(uGlow.a, sqrt(uGlow.a));
   vec3 glow = (given * faces + uGlow.rgb * ((uGlowBy.x + uGlowOn.y * onRidge) * uGlow.a)) * (1.0 - vPiece);
+  // The burst alone (the share over 1): the ridges burn in a wider band and the middle of the star burns as a
+  // core, both paler than the glow and brighter than white, so the frame's own glow can take them. At share 1
+  // and under this adds nothing.
+  float over = max(uGlow.a - 1.0, 0.0);
+  float band = 1.0 - smoothstep(0.0, uSoft.x * uBurn.y, vRidge.w);
+  vec2 off = vec2(vOwn.x, vOwn.y - uBurnAt.x) / uBurn.w;
+  float core = exp(-dot(off, off));
+  glow += mix(uGlow.rgb, vec3(1.0), uBurnAt.y) * ((uBurn.x * band * band + uBurn.z * core) * over) * (1.0 - vPiece);
   colour = vec4(brass * light + coat + glow, 1.0);
 }`;
 
@@ -135,8 +145,11 @@ export interface StarMetal {
   setGlow(share: number): void;
 }
 
-/** The star's metal under a tree's light, for a star `tall` metres from its lowest tips to its top. */
-export function starMetal(light: TrimLight, tall: number): StarMetal {
+/**
+ * The star's metal under a tree's light, for a star `tall` metres from its lowest tips to its top whose middle
+ * stands `centre` metres over its zero.
+ */
+export function starMetal(light: TrimLight, tall: number, centre: number): StarMetal {
   const S = trimSettings.star;
   const glow = new THREE.Vector4(S.glow.colour[0], S.glow.colour[1], S.glow.colour[2], 0);
   const uniforms: Record<string, THREE.IUniform> = {
@@ -153,6 +166,8 @@ export function starMetal(light: TrimLight, tall: number): StarMetal {
     uGlowOn: { value: new THREE.Vector3(S.glow.faces, S.glow.ridges, 1 - S.metal.sleeveDark) },
     uGlowBy: { value: new THREE.Vector4(S.glow.even, S.glow.kept, S.glow.tint, 0) },
     uGlowFrom: { value: new THREE.Vector3(S.glow.from[0], S.glow.from[1], S.glow.from[2]).normalize() },
+    uBurn: { value: new THREE.Vector4(S.glow.burn.ridges, S.glow.burn.wide, S.glow.burn.core, S.glow.burn.reach * tall) },
+    uBurnAt: { value: new THREE.Vector2(centre, S.glow.burn.white) },
   };
   const material = new THREE.ShaderMaterial({ name: 'gold star', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
   let handed = false;

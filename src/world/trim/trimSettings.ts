@@ -311,8 +311,12 @@ export const trimSettings = {
      * straight, so in the film's burst the facets still read and the ridges are what burns. Until the scene hands the share by setGlow, what stands over `over` in the one level number is
      * read as the share: the film's burst, and nothing of the steady glow, which one number cannot tell from the
      * room's light.
+     * `burn`: what the film's burst adds, by the share over 1 alone, so that at share 1 and under nothing of it is
+     * seen: `ridges` of the burning colour along the ridges in a band `wide` times the ridge's soft width, and
+     * `core` of it at the star's middle, falling off over `reach` of the star's height; the burning colour is the
+     * glow's, `white` of the way to white.
      */
-    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.8, kept: 0.08, tint: 1, even: 0.01, ridges: 0.22, from: [-0.75, 0.45, 0.48] as Rgb, over: 1 },
+    glow: { colour: [1.0, 0.72, 0.36] as Rgb, faces: 0.8, kept: 0.08, tint: 1, even: 0.01, ridges: 0.22, from: [-0.75, 0.45, 0.48] as Rgb, over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
   },
 } as const;
 
