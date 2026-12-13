@@ -2,6 +2,7 @@
 // told, a chain's sag between two rests; else off the laid pieces, straight away from the trunk. Either way no
 // shoot's middle line runs inside a big bead, and the laid count and order are kept.
 import { afterEach, describe, expect, it } from 'vitest';
+import { setLook } from '../src/core/lookSettings';
 import { drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
 import { beadRest, restedBeads, type Crown } from '../src/world/trim/beadRest';
@@ -218,6 +219,36 @@ describe('the thread hung from rest to rest', () => {
   it('gives the same places twice', () => {
     for (const { name, run, runs, kinds, twigs, crown, rest } of hung.slice(0, 3)) {
       expect(sum(beadRest(run, runs, kinds, twigs, crown).places), name).toBe(sum(rest.places));
+    }
+  });
+
+  it('finds the same places to the bit the quick way and the plain way, with a crown and without, on every tree and drape', { timeout: 240000 }, () => {
+    const same = (a: ReturnType<typeof beadRest>, b: ReturnType<typeof beadRest>, name: string): void => {
+      expect(Array.from(new Uint32Array(b.places.buffer, b.places.byteOffset, b.places.length)), name).toEqual(Array.from(new Uint32Array(a.places.buffer, a.places.byteOffset, a.places.length)));
+      expect(Array.from(new Uint32Array(b.off.buffer, b.off.byteOffset, b.off.length)), name).toEqual(Array.from(new Uint32Array(a.off.buffer, a.off.byteOffset, a.off.length)));
+      expect([b.most, b.moved, b.were, b.inside, b.rests, b.held, b.sag], name).toEqual([a.most, a.moved, a.were, a.inside, a.rests, a.held, a.sag]);
+    };
+    for (const { name, run, runs, kinds, twigs, crown, rest } of hung) {
+      same(rest, beadRest(run, runs, kinds, twigs, crown, true), `${name}, hung`);
+    }
+    for (const { name, run, runs, kinds, twigs, rest } of rested) {
+      same(rest, beadRest(run, runs, kinds, twigs, null, true), `${name}, no crown`);
+    }
+    // The fir with its real shoots, the tree of the first view: many times the shoots of the trees above.
+    setLook('fraser', true);
+    try {
+      const tree = growTree('fraser', 7.5, 20261210);
+      const twigs = drawnTwigs(tree);
+      expect(twigs.length / TWIG_FLOATS).toBeGreaterThan(5000);
+      const crown: Crown = { reach: (y) => reachAt(tree, y), floor: tree.lowest };
+      for (const drape of DRAPES) {
+        const run = layNamedGarland(tree, 'Crystal Beads', drape, 5);
+        const runs = beadRuns(run, STEP);
+        const kinds = beadKinds(runs, run.count);
+        same(beadRest(run, runs, kinds, twigs, crown), beadRest(run, runs, kinds, twigs, crown, true), `the fir with its real shoots, ${drape}`);
+      }
+    } finally {
+      setLook('fraser', false);
     }
   });
 

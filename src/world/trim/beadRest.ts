@@ -49,8 +49,11 @@ const cosh = (x: number): number => (exact.exp(x) + exact.exp(-x)) / 2;
  * them as a chain does, as deep as its own length allows, which is the length of the laid pieces between the two.
  * The beads lie along it at even steps, in the laid order. Without a crown a bead only stands straight out from
  * its laid piece.
+ *
+ * `plain` asks for the shoots near a bead the first way they were found, by a pass over every shoot for every bead:
+ * the same places to the bit, many times slower, kept for the test that says so.
  */
-export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null, crown: Crown | null = null): BeadRest {
+export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null, crown: Crown | null = null, plain = false): BeadRest {
   const B = trimSettings.beads;
   const R = B.rest;
   const n = run.count;
@@ -60,6 +63,52 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
   if (!twigs || twigs.length < TWIG_FLOATS) return none;
   const count = Math.floor(twigs.length / TWIG_FLOATS);
   const keep = B.big / 2 + R.clear;
+
+  // The shoots sorted into the cells of a grid by the middle of each, with half its length. A bead goes out along
+  // a level line; a shoot can meet it only if its middle lies within half its length and the bead's keep of that
+  // line, so a bead asks only the cells its line passes by.
+  const CELL = 0.06;
+  const shoots = plain ? 0 : count;
+  const middles = new Float32Array(shoots * 4);
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  let longest = 0;
+  for (let t = 0; t < shoots; t += 1) {
+    const o = t * TWIG_FLOATS;
+    const half = twigs[o + 6]! / 2;
+    for (let k = 0; k < 3; k += 1) middles[t * 4 + k] = twigs[o + k]! + twigs[o + 3 + k]! * half;
+    middles[t * 4 + 3] = half;
+    for (let k = 0; k < 3; k += 1) {
+      low[k] = Math.min(low[k]!, middles[t * 4 + k]!);
+      high[k] = Math.max(high[k]!, middles[t * 4 + k]!);
+    }
+    longest = Math.max(longest, middles[t * 4 + 3]!);
+  }
+  const cellAt = (v: number, k: number): number => Math.floor((v - low[k]!) / CELL);
+  const cells = [0, 1, 2].map((k) => (shoots > 0 ? cellAt(high[k]!, k) + 1 : 0));
+  // The shoots of a cell stand together in `sorted` (the middle, half the length) and `shootAt` (which shoot).
+  const starts = new Uint32Array(cells[0]! * cells[1]! * cells[2]! + 1);
+  const cellOf = (t: number): number => (cellAt(middles[t * 4 + 1]!, 1) * cells[2]! + cellAt(middles[t * 4 + 2]!, 2)) * cells[0]! + cellAt(middles[t * 4]!, 0);
+  for (let t = 0; t < shoots; t += 1) starts[cellOf(t) + 1]! += 1;
+  for (let c = 1; c < starts.length; c += 1) starts[c]! += starts[c - 1]!;
+  const sorted = new Float32Array(shoots * 4);
+  const shootAt = new Uint32Array(shoots);
+  const filled = new Uint32Array(starts.length);
+  for (let t = 0; t < shoots; t += 1) {
+    const c = cellOf(t);
+    const at = starts[c]! + filled[c]!;
+    filled[c]! += 1;
+    for (let k = 0; k < 4; k += 1) sorted[at * 4 + k] = middles[t * 4 + k]!;
+    shootAt[at] = t * TWIG_FLOATS;
+  }
+  // What is added to a shoot's reach so that no rounding of a sum leaves out a shoot that could touch: 10 microns.
+  const SURE = 1e-5;
+  // A bead's list is made with room to spare and kept while the bead's way out, at both its ends, lies within that
+  // room of the way the list was made for. The line is seated many times and moves little between most of them; a
+  // longer list changes no answer.
+  const SPARE = 0.02;
+  const lists: number[][] = [];
+  const madeFor = new Float32Array(plain ? 0 : n * 5);
 
   // A line of beads as it stands before any of them is pushed off it: the way out from the trunk at each bead,
   // level with the floor, and the shoots a big bead could meet anywhere on its way out.
@@ -81,6 +130,62 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
       const px = p[i * 3]!;
       const py = p[i * 3 + 1]!;
       const pz = p[i * 3 + 2]!;
+      if (!plain) {
+        // The bead's way out is a level line as long as the settings' most. A shoot is listed if its middle lies
+        // within half its length and the bead's keep of that line: one whose middle lies farther off touches the
+        // bead nowhere on it, so the answers of clearAt are the same as with the longer list of the plain way.
+        const ox = out[i * 2]!;
+        const oz = out[i * 2 + 1]!;
+        const way = R.most + SURE;
+        const ex = px + ox * way;
+        const ez = pz + oz * way;
+        const kept = lists[i];
+        if (kept) {
+          const m = i * 5;
+          const dy = py - madeFor[m + 1]!;
+          const ax = px - madeFor[m]!;
+          const az = pz - madeFor[m + 2]!;
+          const bx = ex - madeFor[m + 3]!;
+          const bz = ez - madeFor[m + 4]!;
+          const room = (SPARE - SURE) * (SPARE - SURE);
+          if (ax * ax + dy * dy + az * az <= room && bx * bx + dy * dy + bz * bz <= room) {
+            near[i] = kept;
+            continue;
+          }
+        }
+        madeFor[i * 5] = px;
+        madeFor[i * 5 + 1] = py;
+        madeFor[i * 5 + 2] = pz;
+        madeFor[i * 5 + 3] = ex;
+        madeFor[i * 5 + 4] = ez;
+        lists[i] = list;
+        const pad = longest + keep + SURE + SPARE;
+        const cut = (v: number, k: number): number => Math.min(cells[k]! - 1, Math.max(0, cellAt(v, k)));
+        const x0 = cut(Math.min(px, ex) - pad, 0);
+        const x1 = cut(Math.max(px, ex) + pad, 0);
+        const y0 = cut(py - pad, 1);
+        const y1 = cut(py + pad, 1);
+        const z0 = cut(Math.min(pz, ez) - pad, 2);
+        const z1 = cut(Math.max(pz, ez) + pad, 2);
+        for (let cy = y0; cy <= y1; cy += 1) {
+          for (let cz = z0; cz <= z1; cz += 1) {
+            const row = (cy * cells[2]! + cz) * cells[0]!;
+            const end = starts[row + x1 + 1]!;
+            for (let k = starts[row + x0]!; k < end; k += 1) {
+              const reach = sorted[k * 4 + 3]! + keep + SURE + SPARE;
+              const dy = sorted[k * 4 + 1]! - py;
+              if (dy > reach || dy < -reach) continue;
+              const dx = sorted[k * 4]! - px;
+              const dz = sorted[k * 4 + 2]! - pz;
+              const u = Math.min(way, Math.max(0, dx * ox + dz * oz));
+              const qx = dx - ox * u;
+              const qz = dz - oz * u;
+              if (qx * qx + dy * dy + qz * qz <= reach * reach) list.push(shootAt[k]!);
+            }
+          }
+        }
+        continue;
+      }
       for (let t = 0; t < count; t += 1) {
         const o = t * TWIG_FLOATS;
         const reach = twigs[o + 6]! + R.most + keep;
@@ -310,11 +415,33 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
           // its way off the trunk are read a little nearer the rest than the bead stands.
           const turnBy = Math.min(0.25, R.round / Math.max(wide, 1e-6));
           const rounder = 0.5 / (Math.sqrt(0.25 + turnBy * turnBy) - turnBy);
-          const place = (at: number, deep: number, into: Float64Array, o: number): void => {
+          // The chain's depth is sought by many measures of the same cuts of the span. What a cut's place owes to
+          // where it lies along the span alone is worked out the first time and read after (`known`), and the
+          // depth's own term once for each depth: the same sums of the same numbers, so the same places. The
+          // plain way works every one out each time.
+          const cuts = m * 4;
+          const known = new Uint8Array(plain ? 0 : cuts + 1);
+          const flats = new Float64Array(known.length);
+          const sines = new Float64Array(known.length);
+          const cosines = new Float64Array(known.length);
+          let depthOf = Number.NaN;
+          let topOf = 0;
+          const place = (at: number, deep: number, into: Float64Array, o: number, cut = -1): void => {
             const side = Math.min(at, 1 - at);
             const read = (Math.sqrt(side * side + turnBy * turnBy) - turnBy) * rounder;
             const t = at < 0.5 ? read : 1 - read;
-            const drop = deep > 1e-6 ? (wide / (2 * deep)) * (cosh(deep) - cosh(deep * (2 * t - 1))) : 0;
+            let top = 0;
+            if (deep > 1e-6) {
+              if (plain) top = cosh(deep);
+              else {
+                if (deep !== depthOf) {
+                  depthOf = deep;
+                  topOf = cosh(deep);
+                }
+                top = topOf;
+              }
+            }
+            const drop = deep > 1e-6 ? (wide / (2 * deep)) * (top - cosh(deep * (2 * t - 1))) : 0;
             // It hangs no lower than the crown's lowest boughs.
             const low = ya + (yb - ya) * at - drop - floor;
             const y = floor + (low + Math.sqrt(low * low + soft * soft * t * (1 - t))) / 2;
@@ -323,24 +450,40 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
             let reach = crown.reach(y) + tips[a % c]! + (tips[b % c]! - tips[a % c]!) * t;
             // Level with the floor the thread runs straight: from rest to rest where that line clears the crown,
             // else from each rest to where it comes to lie on the crown's tips.
-            let line = straight !== 0 ? straight / (ra * exact.sin((tb - ta) * t) + rb * exact.sin((tb - ta) * (1 - t))) : 0;
+            let line: number;
+            let sine: number;
+            let cosine: number;
+            if (cut >= 0 && known[cut] === 1) {
+              line = flats[cut]!;
+              sine = sines[cut]!;
+              cosine = cosines[cut]!;
+            } else {
+              line = straight !== 0 ? straight / (ra * exact.sin((tb - ta) * t) + rb * exact.sin((tb - ta) * (1 - t))) : 0;
+              sine = exact.sin(angle);
+              cosine = exact.cos(angle);
+              if (cut >= 0) {
+                flats[cut] = line;
+                sines[cut] = sine;
+                cosines[cut] = cosine;
+                known[cut] = 1;
+              }
+            }
             const leaveA = reach < ra ? exact.acos(reach / ra) : 0;
             const leaveB = reach < rb ? exact.acos(reach / rb) : 0;
             if (across * t < leaveA) line = Math.max(line, reach / exact.cos(leaveA - across * t));
             if (across * (1 - t) < leaveB) line = Math.max(line, reach / exact.cos(leaveB - across * (1 - t)));
             const lies = line - reach;
             reach += (lies + Math.sqrt(lies * lies + soft * soft * t * (1 - t))) / 2;
-            into[o] = exact.sin(angle) * reach;
+            into[o] = sine * reach;
             into[o + 1] = y;
-            into[o + 2] = exact.cos(angle) * reach;
+            into[o + 2] = cosine * reach;
           };
           // The chain is as deep as the thread is long.
-          const cuts = m * 4;
           const pts = new Float64Array((cuts + 1) * 3);
           const sums = new Float64Array(cuts + 1);
           const measure = (deep: number): number => {
             for (let j = 0; j <= cuts; j += 1) {
-              place(j / cuts, deep, pts, j * 3);
+              place(j / cuts, deep, pts, j * 3, plain ? -1 : j);
               if (j > 0) sums[j] = sums[j - 1]! + exact.hypot(pts[j * 3]! - pts[j * 3 - 3]!, pts[j * 3 + 1]! - pts[j * 3 - 2]!, pts[j * 3 + 2]! - pts[j * 3 - 1]!);
             }
             return sums[cuts]!;
