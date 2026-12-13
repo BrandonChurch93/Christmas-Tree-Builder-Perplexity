@@ -716,8 +716,14 @@ export const roomSettings = {
      * rail is, each sash's rail where the two meet, and the lower sash's foot rail. bar: how wide a glazing bar's
      * face is and deep: how far it stands off the glass. upper, lower: each sash's back and front, metres behind
      * the wall's inner face; the upper one hangs behind the lower, as a sash window's does. latch: how wide, tall
-     * and deep the catch on the lower sash's top rail is. */
+     * and deep the catch on the lower sash's top rail is.
+     * edge: the pale line at a pane's left side, foot and head, the night's light on the glass's rim. Measured on
+     * the approved room at the hero lens, 2752 wide: 2 px broad where a bar is 9 to 11, its middle 113, 176, 219
+     * lit, 152, 197, 239 with the lamps out and 108, 171, 217 with the tree dark, on a pane of 26, 58, 93. wide:
+     * its breadth; deep and proud: how far behind the bars' face it begins and how far before it it ends, metres;
+     * colour: its light, at the window's own level, not lit by the room. */
     sash: {
+      edge: { wide: 0.0036, deep: 0.002, proud: 0.0004, colour: [0.128, 0.34, 0.61] as Rgb },
       stile: 0.03, top: 0.045, meeting: 0.045, bottom: 0.06, bar: 0.018, deep: 0.014,
       upper: [0.07, 0.05] as [number, number], lower: [0.034, 0.012] as [number, number],
       latch: [0.06, 0.012, 0.02] as [number, number, number],

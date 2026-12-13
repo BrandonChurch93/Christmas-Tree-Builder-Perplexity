@@ -105,6 +105,8 @@ uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
 // The painted wood's shine: how much of a light it gives back as a gleam, and how tight the gleam is.
 uniform vec2 uPaintShine;
+// The pale line at a pane's edge, in the night's own light.
+uniform vec3 uPaneEdge;
 uniform vec3 uDrapeAlong, uDrapeFree;
 uniform vec2 uCloth, uClothNear, uClothRest, uDrapeGlass;
 uniform vec4 uDrapeFold;
@@ -458,6 +460,9 @@ void main() {
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
   } else if (uKind == 4) {
+    // A box of the paint's mesh whose corners are marked is the pale line at a pane's edge: the night's light on
+    // the glass's rim, drawn at the window's own level and not lit, as the far wall's pane is.
+    if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow, 1.0); return; }
     albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = uPaintShine.x; power = uPaintShine.y;
   } else if (uKind == 5) {
     float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
@@ -1620,6 +1625,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uTreeBounce: { value: set.layers.tree.bounce * set.baked.bounce.tree },
     uChairShine: { value: set.armchair.shine },
     uPaintShine: { value: new THREE.Vector2(set.surfaces.paintShine[0], set.surfaces.paintShine[1]) },
+    uPaneEdge: { value: v3(set.sash.edge.colour) },
     ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
@@ -1698,13 +1704,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   };
   // The boxes of one piece that wear one surface are gathered and drawn as one mesh (flushed once the room is laid out).
   const gathered = new Map<THREE.Object3D, Map<Kind, number[][]>>();
-  /** A box from one corner to the other. */
-  const span = (to: THREE.Object3D, kind: Kind, lo: readonly number[], hi: readonly number[]): void => {
+  /** A box from one corner to the other. A marked box carries its mark at every corner for its surface to read. */
+  const span = (to: THREE.Object3D, kind: Kind, lo: readonly number[], hi: readonly number[], mark = 0): void => {
     let kinds = gathered.get(to);
     if (!kinds) gathered.set(to, (kinds = new Map()));
     let list = kinds.get(kind);
     if (!list) kinds.set(kind, (list = []));
-    list.push([lo[0]!, lo[1]!, lo[2]!, hi[0]!, hi[1]!, hi[2]!]);
+    list.push([lo[0]!, lo[1]!, lo[2]!, hi[0]!, hi[1]!, hi[2]!, mark]);
   };
   const box = (to: THREE.Object3D, kind: Kind, size: readonly number[], at: readonly number[]): void =>
     span(to, kind, [at[0]! - size[0]! / 2, at[1]! - size[1]! / 2, at[2]! - size[2]! / 2], [at[0]! + size[0]! / 2, at[1]! + size[1]! / 2, at[2]! + size[2]! / 2]);
@@ -1802,16 +1808,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (const [kind, list] of kinds) {
         const at: number[] = [];
         const normal: number[] = [];
+        const marks: number[] = [];
         for (const b of list) {
           for (const [n, corners] of BOX_FACES) {
             for (const i of [0, 1, 2, 0, 2, 3]) {
               const q = corners[i]!;
               at.push(...fromTrunk(plan, [b[0]! + (b[3]! - b[0]!) * q[0]!, b[1]! + (b[4]! - b[1]!) * q[1]!, b[2]! + (b[5]! - b[2]!) * q[2]!]));
               normal.push(...n);
+              marks.push(b[6]!, 0);
             }
           }
         }
-        mesh(to, kind, kind, at, normal);
+        mesh(to, kind, kind, at, normal, undefined, list.some((b) => b[6] !== 0) ? marks : undefined);
       }
     }
     gathered.clear();
@@ -2422,10 +2430,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const long = o.wall === 'back' ? width : depth;
     const turn = o.wall === 'back' ? 0 : o.wall === 'left' ? Math.PI / 2 : -Math.PI / 2;
     /** A box on this wall: from so far along, so high, so far into the room, to the same of its other corner. */
-    const on = (kind: Kind, a: readonly [number, number, number], b: readonly [number, number, number]): void => {
+    const on = (kind: Kind, a: readonly [number, number, number], b: readonly [number, number, number], mark = 0): void => {
       const p = onWall(o.wall, a[0], a[1], a[2]);
       const q = onWall(o.wall, b[0], b[1], b[2]);
-      span(g, kind, [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.min(p[2], q[2])], [Math.max(p[0], q[0]), Math.max(p[1], q[1]), Math.max(p[2], q[2])]);
+      span(g, kind, [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.min(p[2], q[2])], [Math.max(p[0], q[0]), Math.max(p[1], q[1]), Math.max(p[2], q[2])], mark);
     };
     const outside = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
@@ -2466,6 +2474,20 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (let i = 1; i < rows / 2; i++) {
         const at = q0 + ((q1 - q0) * i * 2) / rows;
         on('darkPaint', [p0, at - sash.bar / 2, front - sash.deep], [p1, at + sash.bar / 2, front - 0.002]);
+      }
+      // Each pane's pale line: a thin strip at the face of the bars along the pane's left side, its foot and its
+      // head, as the approved room's panes have it. Marked boxes of the same mesh, so no draw is added.
+      const e = sash.edge;
+      for (let i = 0; i < across; i++) {
+        const left = i === 0 ? p0 : p0 + ((p1 - p0) * i) / across + sash.bar / 2;
+        const right = i === across - 1 ? p1 : p0 + ((p1 - p0) * (i + 1)) / across - sash.bar / 2;
+        for (let k = 0; k < rows / 2; k++) {
+          const low0 = k === 0 ? q0 : q0 + ((q1 - q0) * k * 2) / rows + sash.bar / 2;
+          const high0 = k === rows / 2 - 1 ? q1 : q0 + ((q1 - q0) * (k + 1) * 2) / rows - sash.bar / 2;
+          on('darkPaint', [left, low0, front - e.deep], [left + e.wide, high0, front + e.proud], 2);
+          on('darkPaint', [left + e.wide, low0, front - e.deep], [right, low0 + e.wide, front + e.proud], 2);
+          on('darkPaint', [left + e.wide, high0 - e.wide, front - e.deep], [right, high0, front + e.proud], 2);
+        }
       }
     };
     sashOf(meet - sash.meeting / 2, head, sash.upper, sash.meeting, sash.top);

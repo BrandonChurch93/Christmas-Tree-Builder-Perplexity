@@ -155,9 +155,50 @@ describe('the window\'s two sashes', () => {
     const boxes = paint!.geometry.getAttribute('position').count / 36;
     const { across, rows } = set.panes;
     const sashBoxes = 4 + (across - 1) + (rows / 2 - 1);
-    // The frame's four, each sash's four and its bars, the catch, and the two brackets of the drapes' rod.
-    expect(boxes).toBe(4 + 2 * sashBoxes + 1 + 2);
+    // Each pane's pale line is three thin boxes of the same mesh: along its left side, its foot and its head.
+    const edgeBoxes = 3 * across * (rows / 2);
+    // The frame's four, each sash's four, its bars and its panes' lines, the catch, and the two brackets of the
+    // drapes' rod.
+    expect(boxes).toBe(4 + 2 * (sashBoxes + edgeBoxes) + 1 + 2);
     expect(room.drawCalls).toBe(54);
+    room.dispose();
+  });
+
+  it('draws a pale line at each pane\'s left side, foot and head in the paint\'s own mesh, marked and not lit', () => {
+    // Measured on the approved room at the hero lens, 2752 wide: 2 px broad where a bar is 9 to 11, its middle
+    // 113, 176, 219 lit on a pane of 26, 58, 93. Ours at the same lens: 2 px, and its colour is in the settings.
+    const edge = sash.edge;
+    expect(edge.wide).toBeGreaterThan(0.002);
+    expect(edge.wide).toBeLessThan(sash.bar / 3);
+    expect(edge.deep).toBeLessThan(sash.deep);
+    expect(edge.proud).toBeGreaterThan(0);
+    expect(edge.proud).toBeLessThan(0.001);
+    // Paler than the night behind it and blue as the night is.
+    expect(edge.colour[2]).toBeGreaterThan(edge.colour[1]);
+    expect(edge.colour[1]).toBeGreaterThan(edge.colour[0]);
+    expect(edge.colour[2]).toBeGreaterThan(3 * set.outside.skyLow[2]);
+    const room = buildLivingRoom(roomPlan('living'));
+    let paint: THREE.Mesh | undefined;
+    room.group.traverse((o) => {
+      if (o.name === 'window view (stand-in)') for (const c of o.children) if (c.name === 'darkPaint') paint = c as THREE.Mesh;
+    });
+    const uv = paint!.geometry.getAttribute('uv');
+    let marked = 0;
+    for (let i = 0; i < uv.count; i++) if (uv.getX(i) > 1.5) marked += 1;
+    expect(marked).toBe(36 * 2 * 3 * set.panes.across * (set.panes.rows / 2));
+    const m = paint!.material as THREE.ShaderMaterial;
+    expect(m.uniforms.uPaneEdge!.value.toArray()).toEqual([...edge.colour]);
+    expect(m.fragmentShader).toContain('if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow, 1.0); return; }');
+    // No other dark paint in the room carries the mark.
+    let others = 0;
+    room.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && mesh !== paint && (mesh.material as THREE.ShaderMaterial).name === 'room darkPaint') {
+        const map = mesh.geometry.getAttribute('uv');
+        for (let i = 0; i < map.count; i++) if (map.getX(i) > 1.5) others += 1;
+      }
+    });
+    expect(others).toBe(0);
     room.dispose();
   });
 });
