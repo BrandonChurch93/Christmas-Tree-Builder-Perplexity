@@ -1436,7 +1436,7 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1') || process
 }
 
 await withModules(async (load) => {
-  const { lookSettings, setLook } = await load('/src/core/lookSettings.ts');
+  const { lookSettings, setLook, layTop } = await load('/src/core/lookSettings.ts');
   const { growTree, TWIG_FLOATS } = await load('/src/world/tree/grow.ts');
   const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
   const { CAMERAS } = await load('/src/world/study/scene.ts');
@@ -1489,7 +1489,9 @@ await withModules(async (load) => {
     const m = (v) => v.toFixed(3);
     for (const ft of [6, 7.5]) {
       const t = growTree('fraser', ft, config.seed);
-      const last = t.highest + (t.height - t.highest) * lay.top;
+      // The share in force: the lay's, or the lower one when a word asks for it.
+      const share = typeof layTop === 'function' ? layTop() : lay.top;
+      const last = t.highest + (t.height - t.highest) * share;
       const seat = typeof topperSeat === 'function' ? topperSeat(t) : null;
       const whorl = [];
       let onLine = 0;
@@ -1515,7 +1517,7 @@ await withModules(async (load) => {
       }
       whorl.sort((a, b) => a - b);
       console.log(`top ${ft} ft: the tree's height ${m(t.height)} m; the top whorl leaves the trunk at ${m(t.highest)}, its ${whorl.length} shoots end at ${m(whorl[0])} to ${m(whorl[whorl.length - 1])}; the leader over the whorl's root ${m(t.height - t.highest)}, over its shoots' ends ${m(t.height - whorl[whorl.length - 1])} to ${m(t.height - whorl[0])}`);
-      console.log(`  the strand's last turn (the lay's share ${lay.top} of the leader) at ${m(last)}`);
+      console.log(`  the strand's last turn (the lay's share ${share} of the leader) at ${m(last)}`);
       for (const count of [400, 750]) {
         const s = windStrand(t, count, config.seed);
         let bulb = -Infinity;
