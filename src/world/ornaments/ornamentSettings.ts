@@ -44,6 +44,56 @@ export const ornamentSettings = {
    */
   door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1 },
   /**
+   * The show look of each design: the finish, colour and size a design is shown in where nothing else is said (a
+   * design's tile; the door, for a named design, takes from here every word the address leaves out and tells it
+   * back). One row for each of the catalogue's 40 designs, in the catalogue's order, every word as the catalogue
+   * spells it. key: the approved picture the row was read from (references/approved/KEYS.md); sheet: what that
+   * picture shows of the design, in plain words. Where the picture's colour is none of the catalogue's ten, the
+   * nearest is named and `sheet` says so. Read from the pictures by the dressing builder, REASONED; the lead rules.
+   */
+  show: [
+    { design: 'Mercury', finish: 'Mercury', colour: 'Gold', size: 'Medium', key: 'O2', sheet: 'a gold ball of speckled mercury glass' },
+    { design: 'Matte', finish: 'Satin', colour: 'Forest', size: 'Medium', key: 'O2', sheet: 'a green ball with a soft sheen' },
+    { design: 'Starry Night', finish: 'Satin', colour: 'Navy', size: 'Medium', key: 'O2', sheet: 'a dark blue ball with silver stars and dots' },
+    { design: 'Ribbed', finish: 'Pearl', colour: 'Champagne', size: 'Medium', key: 'O2', sheet: 'a pale ribbed ball with a pearly sheen' },
+    { design: 'Quilted', finish: 'Mirror', colour: 'Silver', size: 'Medium', key: 'O2', sheet: 'a silver ball of mirrored facets' },
+    { design: 'Snow Scene', finish: 'Clear', colour: 'Pearl', size: 'Medium', key: 'O2', sheet: 'a clear ball with a small green tree on snow inside' },
+    { design: 'Teardrop', finish: 'Mercury', colour: 'Burgundy', size: 'Medium', key: 'O3', sheet: 'a deep red mirrored drop with fine specks' },
+    { design: 'Spire', finish: 'Mirror', colour: 'Gold', size: 'Medium', key: 'O3', sheet: 'a gold mirrored spire' },
+    { design: 'Onion', finish: 'Mirror', colour: 'Ice Blue', size: 'Medium', key: 'O3', sheet: 'a teal mirrored onion with gold bands; the catalogue has no teal' },
+    { design: 'Icicle', finish: 'Clear', colour: 'Silver', size: 'Medium', key: 'O3', sheet: 'a clear twisted icicle' },
+    { design: 'Bell', finish: 'Mercury', colour: 'Silver', size: 'Medium', key: 'O3', sheet: 'a silver bell of speckled mercury glass' },
+    { design: 'Acorn', finish: 'Mercury', colour: 'Gold', size: 'Medium', key: 'O3', sheet: 'a copper acorn of speckled mercury glass; the catalogue has no copper' },
+    { design: 'Star', finish: 'Satin', colour: 'Champagne', size: 'Medium', key: 'O3', sheet: 'a pale star with a soft sheen and a glitter line along its edge' },
+    { design: 'Heart', finish: 'Mirror', colour: 'Red', size: 'Medium', key: 'O3', sheet: 'a red mirrored heart' },
+    { design: 'Nutcracker', finish: 'Satin', colour: 'Red', size: 'Medium', key: 'O4', sheet: 'a painted wooden soldier in a red coat and a black hat' },
+    { design: 'Reindeer', finish: 'Satin', colour: 'Gold', size: 'Medium', key: 'O4', sheet: 'a standing deer of aged brass' },
+    { design: 'Gingerbread', finish: 'Satin', colour: 'Gold', size: 'Medium', key: 'O4', sheet: 'a glazed brown biscuit man with white icing; the catalogue has no brown' },
+    { design: 'Santa', finish: 'Glitter', colour: 'Red', size: 'Medium', key: 'O4', sheet: 'a red glass Santa with white glitter trim' },
+    { design: 'Snowman', finish: 'Frosted', colour: 'Pearl', size: 'Medium', key: 'O4', sheet: 'a white felt snowman with a red scarf and a black hat' },
+    { design: 'Angel', finish: 'Pearl', colour: 'Pearl', size: 'Medium', key: 'O4', sheet: 'a white porcelain angel with gold edges' },
+    { design: 'Rocking Horse', finish: 'Satin', colour: 'Burgundy', size: 'Medium', key: 'O4', sheet: 'a cream painted horse with a dark red saddle and rocker' },
+    { design: 'Robin', finish: 'Frosted', colour: 'Red', size: 'Medium', key: 'O4', sheet: 'a felt robin with a red breast and a feather tail' },
+    { design: 'Pine Cone', finish: 'Frosted', colour: 'Pearl', size: 'Medium', key: 'O5', sheet: 'a brown cone with white tips' },
+    { design: 'Orange Slice', finish: 'Clear', colour: 'Gold', size: 'Medium', key: 'O5', sheet: 'a dried slice of orange the light comes through; the catalogue has no orange' },
+    { design: 'Cinnamon', finish: 'Satin', colour: 'Red', size: 'Medium', key: 'O5', sheet: 'brown cinnamon sticks tied with red and white twine, a star anise on them' },
+    { design: 'Berries', finish: 'Mirror', colour: 'Red', size: 'Medium', key: 'O5', sheet: 'a sprig of glossy red berries with two leaves' },
+    { design: 'Wood Star', finish: 'Satin', colour: 'Pearl', size: 'Medium', key: 'O5', sheet: 'a star of pale raw wood' },
+    { design: 'Straw Star', finish: 'Satin', colour: 'Champagne', size: 'Medium', key: 'O5', sheet: 'a star of straw bound with red thread' },
+    { design: 'Reflector', finish: 'Mirror', colour: 'Blush', size: 'Medium', key: 'O6', sheet: 'a pink mirrored ball with a silver dish pressed into its front' },
+    { design: 'Stencil', finish: 'Mirror', colour: 'Ice Blue', size: 'Medium', key: 'O6', sheet: 'a pale blue green mirrored ball with white bands and leaves, worn' },
+    { design: 'Starburst', finish: 'Mirror', colour: 'Silver', size: 'Medium', key: 'O6', sheet: 'silver rods from one middle, a coloured bead on each' },
+    { design: 'Clip Bird', finish: 'Mercury', colour: 'Silver', size: 'Medium', key: 'O6', sheet: 'a silver glass bird on a clip, with a tail of white fibres' },
+    { design: 'Striped Top', finish: 'Mirror', colour: 'Gold', size: 'Medium', key: 'O6', sheet: 'a gold mirrored top with red and green bands' },
+    { design: 'Glass Cone', finish: 'Mercury', colour: 'Gold', size: 'Medium', key: 'O6', sheet: 'a pale gold glass cone, its silvering worn' },
+    { design: 'Photo Frame', finish: 'Satin', colour: 'Gold', size: 'Medium', key: 'O7', sheet: 'a brushed gold ring round a photograph' },
+    { design: 'Year', finish: 'Pearl', colour: 'Pearl', size: 'Medium', key: 'O7', sheet: 'a white glazed disc with a gold rim and the year in gold' },
+    { design: 'First Christmas', finish: 'Pearl', colour: 'Pearl', size: 'Medium', key: 'O7', sheet: 'a cream glazed star with stamped letters' },
+    { design: 'Tiny Globe', finish: 'Clear', colour: 'Pearl', size: 'Medium', key: 'O7', sheet: 'a clear dome with a cabin and a tree on snow inside' },
+    { design: 'Handprint', finish: 'Frosted', colour: 'Pearl', size: 'Medium', key: 'O7', sheet: 'a disc of matt white clay with a hand pressed into it' },
+    { design: 'Monogram', finish: 'Satin', colour: 'Gold', size: 'Medium', key: 'O7', sheet: 'a disc of brushed brass with a letter cut into it' },
+  ] as readonly { design: string; finish: string; colour: string; size: string; key: string; sheet: string }[],
+  /**
    * The three levels of one ball with its hardware, picked by how many pixels its width takes in the picture:
    * the near level from `nearFrom` up, the far level under `midFrom`. Each line is what a level is turned from:
    * the ball's segments round and rings down; the cap's segments round; the loop's steps and sides; the hook's
