@@ -80,7 +80,8 @@ export const trimSettings = {
    * (./standin.ts) says where each stands and how large it is; everything else of a gift comes from this seed and
    * the gift's own number, so adding a gift never changes the ones already there.
    * edge: how round the paper lies over a box's edges. tone: how far one gift's paper differs from the next.
-   * paper: grain is how uneven the paper's fibres make it, sheen its brightening seen along its face, crease how
+   * paper: grain is how uneven the paper's fibres make it, fibre a fibre's length and width, patch the size of
+   * the paper's broad unevenness, sheen its brightening seen along its face, crease how
    * dark the line of a fold on its ends is and creaseWide how wide; low and lowReach: how much darker a side is
    * close over the cloth, and how far up that goes.
    * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
@@ -97,7 +98,7 @@ export const trimSettings = {
     seed: 20261210,
     edge: 0.0035,
     tone: 0.07,
-    paper: { grain: 0.16, sheen: 0.25, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03 },
+    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03 },
     ribbon: { width: [0.11, 0.15] as readonly [number, number], least: 0.016, most: 0.03, proud: 0.0012, tight: 14, sheen: 0.55, pale: 0.4, edge: 0.25 },
     bow: {
       loop: [0.2, 0.25] as readonly [number, number],

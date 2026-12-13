@@ -2,6 +2,8 @@
 // bytes twice, and no gift cutting into another.
 import { describe, expect, it } from 'vitest';
 import { boxShape } from '../src/world/trim/giftBox';
+import { PAPER_GLSL, paperMaterial, paperOf, paperSheet } from '../src/world/trim/giftPaper';
+import { trimLight } from '../src/world/trim/light';
 import { flatsOf, outsideFlat } from '../src/world/trim/skirt';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
 import { trimSettings } from '../src/world/trim/trimSettings';
@@ -109,5 +111,57 @@ describe('the boxes of the gifts', () => {
         }
       });
     });
+  });
+});
+
+describe('the paper of the gifts', () => {
+  it('is the same paper twice, to the byte, and no two gifts have one tone', () => {
+    const tones = gifts.map((g, i) => paperOf(g, i).tone);
+    expect(new Set(tones).size).toBe(gifts.length);
+    for (const t of tones) expect(Math.abs(t - 1)).toBeLessThanOrEqual(G.tone);
+    gifts.forEach((g, i) => {
+      const shape = boxShape(g, 0, foot);
+      expect(sum(paperSheet(g, i, shape))).toBe(sum(paperSheet(g, i, shape)));
+    });
+  });
+
+  it('keeps a gift its paper when gifts are added after it', () => {
+    const fewer = packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 3, 20261210);
+    fewer.forEach((g, i) => expect(paperOf(g, i).tone).toBe(paperOf(gifts[i]!, i).tone));
+  });
+
+  it('folds the paper on the two smaller upright sides of a box, and says each side as wide and as tall as it is', () => {
+    gifts.forEach((g, i) => {
+      const shape = boxShape(g, 0, foot);
+      const paper = paperSheet(g, i, shape);
+      const across = g.width >= g.depth;
+      for (let c = 0; c < paper.length / 4; c += 1) {
+        const side = shape.sheet[c * 3 + 2]!;
+        const kind = paper[c * 4 + 2]! % 3;
+        const end = side >= 3 ? across : side >= 1 ? !across : false;
+        expect(kind).toBe(side === 0 ? 0 : end ? 2 : 1);
+        const wide = side === 0 || side === 1 || side === 2 ? g.width : g.depth;
+        const tall = side === 0 ? g.depth : g.height - foot;
+        expect(paper[c * 4]!).toBeCloseTo(wide / 2, 5);
+        expect(paper[c * 4 + 1]!).toBeCloseTo(tall / 2, 5);
+        expect(Math.abs(shape.sheet[c * 3]!)).toBeLessThanOrEqual(paper[c * 4]! + 1e-6);
+      }
+    });
+  });
+
+  it('is one material under the tree\'s light, with every number its rule reads', () => {
+    const light = trimLight(tree);
+    const material = paperMaterial(light, '#B58D62');
+    for (const name of ['uPaper', 'uPaperGrain', 'uPaperFold', 'uPaperSheen', 'uLevel', 'uToTree', 'uTrimCrown']) {
+      expect(material.uniforms[name], `the paper's material has no ${name}`).toBeDefined();
+      expect(material.fragmentShader).toContain(name);
+    }
+    for (const name of /uniform \w+ (\w+)/g[Symbol.matchAll](PAPER_GLSL)) expect(material.uniforms[name[1]!]).toBeDefined();
+    // The colour is taken as linear light: kraft's red is brighter than its blue.
+    const colour = material.uniforms.uPaper!.value as { x: number; z: number };
+    expect(colour.x).toBeGreaterThan(colour.z);
+    expect(colour.x).toBeLessThan(0xb5 / 255);
+    material.dispose();
+    light.dispose();
   });
 });
