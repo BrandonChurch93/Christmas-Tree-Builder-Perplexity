@@ -1061,7 +1061,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   }
   // The measured material of the breast's stones: two files of the size the settings name, read only in a browser.
   // Until both have come, and if either fails, the stones are drawn by rule as before. The room's ready() waits
-  // for them as it does for the light sheets, so the first frame is the same on every load.
+  // for them as it does for the light sheets, so the first frame is the same on every load. A room taken down
+  // before they came waits no longer, and a file that comes later is let go at once.
+  let mapsGone: () => void = () => {};
   const stoneOn = { value: 0 };
   const stoneMaps: Record<'colour' | 'form', { value: THREE.Texture | null }> = { colour: { value: null }, form: { value: null } };
   if (typeof document !== 'undefined' && set.stone.map.files > 0) {
@@ -1069,6 +1071,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const mapsReady = new Promise<void>((done) => { mapsSettled = done; });
     const light = lightReady;
     lightReady = Promise.all([light, mapsReady]).then(([word]) => word);
+    mapsGone = (): void => mapsSettled();
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 2;
     const loader = new THREE.TextureLoader();
@@ -1083,7 +1086,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
     };
     for (const name of ['colour', 'form'] as const) {
-      loader.load(`./world/rooms/living-stone-${name}-${set.stone.map.files}.webp`, (t) => {
+      loader.load(`./assets/rooms/living-stone-${name}-${set.stone.map.files}.webp`, (t) => {
         if (gone) {
           t.dispose();
           settle();
@@ -2506,6 +2509,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     dispose() {
       gone = true;
       lightGone();
+      mapsGone();
       takeFromPage(group);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
