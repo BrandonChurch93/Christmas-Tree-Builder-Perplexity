@@ -32,7 +32,7 @@ import { lampsBetween, showing, type ChangeCause } from './transitions';
 import { buildEndCard, type EndCard } from './endCard';
 import { buildPhotoPrint, type PhotoPrint } from './photoPrint';
 import { endCardWords, type ShotsFile } from '../film/cut';
-import { FLASH_COLOUR } from '../film/looks';
+import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
@@ -618,6 +618,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     ornaments.part?.setTime(time);
     ornaments.part?.setWhole(whole);
     ornaments.part?.setQuality(levelNow);
+    // The film's ask for a wider own picture in this shot (OWN_PICTURE_FACES), where the ornaments have the call.
+    (ornaments.part as { setOwnFaces?: (faces: number | null) => void } | null)?.setOwnFaces?.(filmFrame ? OWN_PICTURE_FACES[filmFrame.look.shot] ?? null : null);
     ornaments.part?.setBulbs([...strands.values()].map((q) => q.bulbs.mesh));
     ornaments.part?.setSpace(roomSpace(r.room ? roomPlan(r.room) : roomPlan('living')));
     garland.part?.setLevel(dressed);

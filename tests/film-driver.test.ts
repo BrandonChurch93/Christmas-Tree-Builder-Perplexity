@@ -11,12 +11,13 @@ import { BULB_SHARE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, placeInFilmFra
 import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, FIRST_COLOUR, ballLensWay, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
-import { ornamentCentre } from '../src/world/ornaments/standin';
+import { ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
 import { topperBox } from '../src/world/trim/standin';
 import { ROOM_SIZE, inPlan, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
-import { STAR_RAYS } from '../src/film/looks';
+import { OWN_PICTURE_FACES, STAR_RAYS } from '../src/film/looks';
+import { ownFaceShare } from '../src/film/lens';
 import { firstView } from '../src/scenes/themes';
 
 const config = raw as unknown as Config;
@@ -304,6 +305,39 @@ describe('the film on the scene', () => {
     expect(there.ball).toEqual(ornamentCentre(tree, { at: near.at, family: BALL_FAMILY, size: near.size }));
     const straight = level([0, 0, 0], there.ball);
     expect(there.ballOut).toEqual([straight[0], 0, straight[1]]);
+  });
+
+  it('asks the ball of S10 a picture of the room wide enough for the lens that stands in it', () => {
+    const s10 = shot('S10');
+    const fr = driver(s10.startFrame / fps);
+    const subjects = filmSubjects(fr.design, config);
+    const first = fr.design.ornaments.find((o) => o.at === subjects.ornamentAt) ?? null;
+    const tree = treeOf(fr.design.species, fr.design.heightFt, config.seed);
+    const ball = ballsOf(fr.design, config.catalogue, BALL_COLOUR, BALL_FINISH, first).find((o) => ornamentCentre(tree, { at: o.at, family: BALL_FAMILY, size: o.size }).every((v, k) => v === subjects.ball[k]))!;
+    const radius = ornamentWidth(ball.size) / 2;
+    const lines = config.formats.preview.height;
+    // The measure itself: a lens 10 cm from the middle of a 90 mm ball, 19.16 degrees upright in 540 lines, sees
+    // one 929th of a face in a pixel; twice the lines, twice as fine; with the lens on the glass, the pixel's own angle.
+    expect(Math.round(1 / ownFaceShare(0.1, 0.045, 19.16, 540))).toBe(929);
+    expect(ownFaceShare(0.1, 0.045, 19.16, 1080)).toBeCloseTo(ownFaceShare(0.1, 0.045, 19.16, 540) / 2, 12);
+    expect(ownFaceShare(0.045, 0.045, 19.16, 540)).toBeCloseTo(Math.tan((19.16 * Math.PI) / 360) / 540, 12);
+    // On every frame of the push, at the preview tier's size, no square of the picture asked is as wide as a pixel.
+    let most = 0;
+    for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
+      const c = driver(f / fps).camera;
+      const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
+      const needs = 1 / ownFaceShare(away, radius, c.fov, lines);
+      expect(needs, `frame ${f}`).toBeLessThanOrEqual(OWN_PICTURE_FACES.S10!);
+      most = Math.max(most, needs);
+    }
+    // And the ask is not for nothing: the ball may be a large one, and the ornaments' own 512 would not hold the
+    // mark for it at the end of the push, where the ask does.
+    const large = 1 / ownFaceShare(0.1, ornamentWidth('Large') / 2, driver((s10.endFrame - 1) / fps).camera.fov, lines);
+    expect(large).toBeGreaterThan(512);
+    expect(large).toBeLessThanOrEqual(OWN_PICTURE_FACES.S10!);
+    expect(most).toBeLessThanOrEqual(large);
+    // No other shot asks one.
+    expect(Object.keys(OWN_PICTURE_FACES)).toEqual(['S10']);
   });
 
   it('finds the ball of S10 by what it is, so it holds when the order of the design changes', () => {
