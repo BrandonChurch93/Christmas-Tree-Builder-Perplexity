@@ -168,6 +168,8 @@ export interface StudyScene {
   fixedCamera: StudyCamera | null;
   setTime(seconds: number): void;
   lens(): { aperture: number; focus: number };
+  /** True where the study was asked for with the word straight: the renderer then finishes the frame with no glow, vignette or grain. */
+  straight?: boolean;
   dispose(): void;
 }
 
@@ -424,6 +426,8 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     counts: { triangles },
     standIns,
     fixedCamera: null,
+    // Any study may be asked for with a last word straight (spray.straight, tree.tall.straight).
+    ...(words.includes('straight') ? { straight: true } : {}),
     setTime() {
       const c = api.fixedCamera ?? own ?? CAMERAS[of];
       camera.position.set(...c.position);
