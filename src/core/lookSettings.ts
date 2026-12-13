@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -324,6 +324,15 @@ export const lookSettings = {
      * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
      */
     far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    /**
+     * The pools (the look word `pools`, a trial that is off): a bulb's near light is thinned by the needles that
+     * stand between the bulb and the place it lights, to 1 in e every `fade` metres, as the far light already is
+     * by its own length; where a place reads a bulb of its own the far light is held back to `far` of itself, and
+     * what it holds of a bulb is taken off that bulb's near light by the same share; the near light's strength is
+     * `strength` times the pool's. So each bulb lights a small pool of needles and the crown between two bulbs
+     * stays darker. At the level where a place reads no bulb of its own nothing changes.
+     */
+    pools: { fade: 0.04, far: 0.5, strength: 3 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
