@@ -151,6 +151,8 @@ export interface BallStats {
   out: number;
   /** The ball that holds its own picture, or -1. */
   own: number;
+  /** The width in pixels of a face of the own picture in the frame drawn last. */
+  ownFaces: number;
   /** Pictures made whole since the build: the shared one and the own one. */
   taken: [number, number];
   /** Draws and triangles of the picture made whole last, each kind, all six faces, and the most draws one face took. */
@@ -181,6 +183,13 @@ export interface RealBalls {
   setWhole(on: boolean): void;
   /** The quality level the live app draws at (config levels: high, medium, low). */
   setQuality(level: string): void;
+  /**
+   * The width in pixels of a face of the own picture in the frames drawn whole from now on; null is the settings'
+   * own (`picture.ownSize`). The film asks a wider one for a shot whose lens stands close before one ball, where a
+   * square of the settings' picture would read in the frame. The live app's frames keep the settings' size whatever
+   * was asked, so the page's balls cost what they cost.
+   */
+  setOwnFaces(faces: number | null): void;
   /** The bulbs that are drawn, as the scene draws them: where each is and the light it is drawn with are read from the meshes. */
   setBulbs(meshes: readonly THREE.InstancedMesh[]): void;
   setSpace(space: RoomSpace): void;
@@ -188,6 +197,19 @@ export interface RealBalls {
   stale(): void;
   stats: BallStats;
   dispose(): void;
+}
+
+/** The width of a face of the own picture: what was asked for a frame drawn whole, the settings' own for every other. */
+export function ownFacesFor(whole: boolean, asked: number | null): number {
+  const own = ornamentSettings.picture.ownSize;
+  return whole && asked !== null && Number.isInteger(asked) && asked > own ? asked : own;
+}
+
+/** What one picture of the room takes on the card, in bytes: six faces of four half floats a pixel, with their smaller copies. */
+export function pictureBytes(faces: number): number {
+  let pixels = 0;
+  for (let s = faces; s >= 1; s = Math.floor(s / 2)) pixels += s * s;
+  return pixels * 6 * 4 * 2;
 }
 
 /** How many times a picture of this width halves down to one pixel. */
@@ -590,6 +612,8 @@ void main() {
 
 /** One picture of the room: the six faces the balls read (front) and the six being taken (back). */
 interface Picture {
+  /** The width of a face in pixels. */
+  size: number;
   front: THREE.WebGLCubeRenderTarget;
   back: THREE.WebGLCubeRenderTarget;
   cube: THREE.CubeCamera;
@@ -611,16 +635,38 @@ interface Picture {
   cost: { draws: number; triangles: number; mostFace: number };
 }
 
+const pictureTarget = (size: number): THREE.WebGLCubeRenderTarget =>
+  new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+
+/**
+ * The own picture at another width: its faces are let go and made anew, and it is to be taken anew. At the settings'
+ * width it has a front and a back, as the live app needs them (one is read while the other is taken, a face a
+ * frame). A wider one is only ever taken whole, within one frame, with no ball drawn meanwhile: it is one set of
+ * faces, taken into and read from, so the card holds it once.
+ */
+function resizeOwn(pic: Picture, size: number): void {
+  if (pic.size === size) return;
+  pic.front.dispose();
+  if (pic.back !== pic.front) pic.back.dispose();
+  pic.size = size;
+  pic.front = pictureTarget(size);
+  pic.back = size > ornamentSettings.picture.ownSize ? pic.front : pictureTarget(size);
+  pic.whole = false;
+  pic.at = null;
+  pic.of = -1;
+  pic.backOf = -1;
+  pic.face = 0;
+}
+
 // The two pictures are kept from one build of the balls to the next, so that hanging or moving an ornament does
 // not leave the live app without a picture while a new one is taken.
 let kept: { shared: Picture; own: Picture } | null = null;
 function pictures(): { shared: Picture; own: Picture } {
   if (kept) return kept;
   const P = ornamentSettings.picture;
-  const target = (size: number): THREE.WebGLCubeRenderTarget => new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   const picture = (size: number, near: number): Picture => {
-    const front = target(size);
-    return { front, back: target(size), cube: new THREE.CubeCamera(near, P.far, front), whole: false, at: null, face: 0, begun: 0, of: -1, backOf: -1, frontAt: new THREE.Vector3(), backAt: new THREE.Vector3(), cost: { draws: 0, triangles: 0, mostFace: 0 } };
+    const front = pictureTarget(size);
+    return { size, front, back: pictureTarget(size), cube: new THREE.CubeCamera(near, P.far, front), whole: false, at: null, face: 0, begun: 0, of: -1, backOf: -1, frontAt: new THREE.Vector3(), backAt: new THREE.Vector3(), cost: { draws: 0, triangles: 0, mostFace: 0 } };
   };
   kept = { shared: picture(P.size, 0.05), own: picture(P.ownSize, P.near) };
   return kept;
@@ -725,7 +771,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const pictureUniforms = (own: boolean): Record<string, THREE.IUniform> => ({
     tRoom: { value: (own ? kept.own : kept.shared).front.texture },
     uOwn: { value: own ? 1 : 0 },
-    uLods: { value: halvings(own ? P.ownSize : P.size) },
+    uLods: { value: halvings((own ? kept.own : kept.shared).size) },
     // Where the picture this batch reads was taken, in the room's box (the shared one alone reads it).
     uTakenAt: { value: new THREE.Vector3() },
   });
@@ -786,7 +832,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stats: BallStats = {
     levels: [0, 0, 0], out: 0, own: -1, taken: [0, 0],
     shared: { draws: 0, triangles: 0, mostFace: 0 }, ownPicture: { draws: 0, triangles: 0, mostFace: 0 },
-    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], perBall, draws: 0,
+    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], perBall, draws: 0, ownFaces: kept.own.size,
   };
 
   const drawerGeometry = new THREE.BufferGeometry();
@@ -820,6 +866,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   let time = 0;
   let whole = false;
   let quality = 'high';
+  // The width asked for the own picture of a frame drawn whole (setOwnFaces); null: the settings' own.
+  let ownFaces: number | null = null;
   let taking = false;
   let frameWidest = -1;
   // Which of the two pictures the live app made whole last: when both are due the other has its turn.
@@ -1006,6 +1054,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     const { shared, own } = kept;
     if (sampleShare.value === 0) {
       stats.frame = { faces: 0, draws: 0, triangles: 0 };
+      // The own picture at the width this frame is to have: the film's wider one, or the settings' own again.
+      resizeOwn(own, ownFacesFor(whole, ownFaces));
+      stats.ownFaces = own.size;
       if (whole) {
         // A film frame or a still: both anew, whole, at this frame's own time.
         begin(shared, sharedPlace(), -1);
@@ -1082,6 +1133,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       b.mesh.matrixWorld.copy(drawer.matrixWorld);
       const pic = b.own ? own : shared;
       b.material.uniforms.tRoom!.value = pic.front.texture;
+      b.material.uniforms.uLods!.value = halvings(pic.size);
       (b.material.uniforms.uTakenAt!.value as THREE.Vector3).copy(pic.frontAt);
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
       stats.draws += 1;
@@ -1110,6 +1162,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     },
     setQuality(next) {
       quality = next;
+    },
+    setOwnFaces(faces) {
+      ownFaces = faces;
     },
     setBulbs(meshes) {
       bulbMeshes = meshes;

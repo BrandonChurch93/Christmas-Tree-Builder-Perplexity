@@ -24,6 +24,8 @@ export interface BuiltOrnaments extends StandInOrnaments {
   setWhole(on: boolean): void;
   /** The quality level the live app draws at. */
   setQuality(level: string): void;
+  /** The width of a face of the own picture in the frames drawn whole from now on; null: the settings' own (./balls.ts). */
+  setOwnFaces(faces: number | null): void;
   /** The bulbs that are drawn, for the glass to mirror. */
   setBulbs(meshes: readonly THREE.InstancedMesh[]): void;
   /** The room the ornaments hang in, as a mirror reads it. */
@@ -100,7 +102,7 @@ export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
  * balls in a real finish are drawn real, each where its stand-in hung, and the rest keep their stand-ins.
  */
 export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[], space: RoomSpace): BuiltOrnaments {
-  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setBulbs() {}, setSpace() {}, stale() {}, stats: null });
+  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setSpace() {}, stale() {}, stats: null });
   const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
   const standIn = buildStandInOrnaments(tree, hung.filter((o) => !isReal(o)));
   const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space });
@@ -120,6 +122,7 @@ export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[
     setTime: real.setTime,
     setWhole: real.setWhole,
     setQuality: real.setQuality,
+    setOwnFaces: real.setOwnFaces,
     setBulbs: real.setBulbs,
     setSpace: real.setSpace,
     stale: real.stale,

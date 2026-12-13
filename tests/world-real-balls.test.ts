@@ -6,7 +6,7 @@ import config from '../config/showcase.json';
 import { setLook } from '../src/core/lookSettings';
 import { bulbAt } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
-import { ageSeedOf, ballFragment, bulbsFor, type ToldBulb } from '../src/world/ornaments/balls';
+import { ageSeedOf, ballFragment, bulbsFor, ownFacesFor, pictureBytes, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET } from '../src/world/ornaments/ballShape';
 import { isReal, placeBall } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
@@ -171,5 +171,23 @@ describe('the real glass balls', () => {
       expect(hookShape(level).triangles).toBe(sums[level]![1]);
     });
     expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([6504, 1062, 198]);
+  });
+
+  it('takes a wider own picture only for a frame drawn whole that asks one, and says what a picture weighs', () => {
+    const own = ornamentSettings.picture.ownSize;
+    // The live app's frames keep the settings' width whatever the film asked.
+    expect(ownFacesFor(false, null)).toBe(own);
+    expect(ownFacesFor(false, 1024)).toBe(own);
+    expect(ownFacesFor(true, null)).toBe(own);
+    expect(ownFacesFor(true, 1024)).toBe(1024);
+    // Never a narrower one, and nothing that is not a whole number of pixels.
+    expect(ownFacesFor(true, own / 2)).toBe(own);
+    expect(ownFacesFor(true, 1000.5)).toBe(own);
+    // Six faces of four half floats a pixel, with the smaller copies: a third more than the faces alone.
+    expect(pictureBytes(1)).toBe(48);
+    expect(pictureBytes(2)).toBe(48 * 5);
+    expect(pictureBytes(512) / 2 ** 20).toBeCloseTo(16, 0);
+    expect(pictureBytes(1024) / 2 ** 20).toBeCloseTo(64, 0);
+    expect(pictureBytes(1024) / pictureBytes(512)).toBeCloseTo(4, 3);
   });
 });
