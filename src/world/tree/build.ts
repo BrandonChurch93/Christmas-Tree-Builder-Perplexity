@@ -2,7 +2,7 @@
 // part taking its stand-in's place as the look settings switch it on (src/core/lookSettings.ts).
 // Today the real parts are the Fraser fir's twigs (./fraser.ts) and the bark of its limbs (./limbs.ts), off by default.
 import type * as THREE from 'three';
-import { lookSettings } from '../../core/lookSettings';
+import { layTop, lookSettings } from '../../core/lookSettings';
 import { buildFraserTwigs, type NeedleLight } from './fraser';
 import type { GrownTree } from './grow';
 import { barkFor } from './limbs';
@@ -32,8 +32,7 @@ export interface BuiltTree extends StandInTree {
  */
 export function topperSeat(tree: Pick<GrownTree, 'species' | 'height' | 'highest'>): number | null {
   if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return null;
-  const lay = lookSettings.lights.lay;
-  return tree.highest + (tree.height - tree.highest) * lay.top + lay.seat;
+  return tree.highest + (tree.height - tree.highest) * layTop() + lookSettings.lights.lay.seat;
 }
 
 /**

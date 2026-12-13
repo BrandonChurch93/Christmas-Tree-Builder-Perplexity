@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -40,6 +40,11 @@ export function lookFromAddress(search: string): void {
   const names = asked.split(',').map((n) => n.trim());
   for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
   for (const part of LOOK_TRIALS) if (names.includes(part)) switchedOn.add(part);
+}
+
+/** The share of the leader over the top whorl that the strand's winding goes on for: the lay's, or the lower one of the word `lowseat`. */
+export function layTop(): number {
+  return lookOn('lowseat') ? lookSettings.lights.lay.topLow : lookSettings.lights.lay.top;
 }
 
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
@@ -119,6 +124,13 @@ export const lookSettings = {
       seen: { near: 0.008, from: 0.02, step: 0.006, past: 0.2, sides: [] as number[], hidden: 1, turned: false, well: 1 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
+      /**
+       * The same share with the look word `lowseat` on (a trial that is off): the winding ends lower on the
+       * leader, so that a topper's seat stands about 0.095 of its own height over the top whorl, as the star's
+       * foot does in the approved picture of the dressed tree (0.097 at 6 ft, 0.093 at 7.5 ft). Nothing of the
+       * growth moves with it. layTop() hands the share in force.
+       */
+      topLow: 0.345,
       /**
        * How far over the strand's last turn a topper's sleeve may begin, in metres (src/world/tree/build.ts,
        * topperSeat): a bulb on that turn standing upright reaches 0.028 over its place, glass and socket, and the
