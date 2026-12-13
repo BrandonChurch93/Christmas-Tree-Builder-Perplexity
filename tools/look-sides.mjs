@@ -13,6 +13,7 @@
 // npm run look:sides -- --needles [--spray] [--lens x,y,z --target x,y,z --fov 26 --aspect 1.79]
 // --spray reads the spray study's spray and its key; without it the 6 ft tree (or --feet) and the tree study's key.
 // --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
+// --word name switches a trial word of the look on for a run of --hangs or --strand: --hangs --word boughs
 // --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
 // --hangs --free tells as well how deep the points stand and what share has no shoot before a ball of each size.
@@ -1305,6 +1306,9 @@ await withModules(async (load) => {
   const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
   const { CAMERAS } = await load('/src/world/study/scene.ts');
   setLook('fraser', true);
+  // --word name (more than once) switches a trial word of the look on for this run alone: --word boughs
+  const words = process.argv.flatMap((w, i) => (w === '--word' ? [process.argv[i + 1] ?? ''] : [])).filter(Boolean);
+  for (const word of words) setLook(word, true);
   const lift = arg('lift', '');
   const curve = arg('curve', '');
   if (lift) lookSettings.fraser.limbForks.over.lift = lift.split(',').map(Number);
@@ -1429,6 +1433,7 @@ await withModules(async (load) => {
       const L = await fresh('/src/core/lookSettings.ts');
       L.setLook('fraser', true);
       L.setLook('lights', lights);
+      for (const word of words) L.setLook(word, true);
       const { themeDesign, themeKinds } = await fresh('/src/scenes/themes.ts');
       const { aroundFor, treeOf } = await fresh('/src/scenes/trees.ts');
       const { fillTree, wireCrossings } = await fresh('/src/scenes/placing.ts');
