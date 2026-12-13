@@ -125,11 +125,13 @@ function bud(m: Mesh, at: V3, dir: V3, radius: number, around: number, rings: nu
   // corner of its own and the way round runs from 0 to 1 with no break. The triangles are the same.
   const seam = lookOn('needle') ? 1 : 0;
   const row = around + seam;
+  // Under the word the bud is an egg: longer than a ball and narrower toward its tip.
+  const B = lookOn('needle') ? lookSettings.fraser.needleMake.bud : null;
   m.foot = at[1];
   for (let r = 0; r <= rings; r += 1) {
     const lat = (r / rings) * Math.PI;
-    const ringR = exact.sin(lat) * radius;
-    const y = (1 - exact.cos(lat)) * radius * 1.25;
+    const ringR = exact.sin(lat) * radius * (B ? 1 - B.taper * (r / rings) : 1);
+    const y = (1 - exact.cos(lat)) * radius * (B ? B.long : 1.25);
     for (let q = 0; q < row; q += 1) {
       const ang = (q / around) * Math.PI * 2;
       const out = add(scale(side, exact.cos(ang)), up, exact.sin(ang));
@@ -157,6 +159,18 @@ const SECTION: readonly (readonly [number, number, number, number, number])[] = 
   [0.7, -1, -1, 0.4, -1],
   [-0.7, -1, -1, -0.4, -1],
 ];
+/** The look word `needle`, a trial: the blade's section, flat over most of its width with a narrow shoulder at each edge. The corners are as many. */
+const bladeSection = (): typeof SECTION => {
+  const B = lookSettings.fraser.needleMake.section;
+  return [
+    [-1, 0, 0, -1, 0],
+    [-B.top, 1, 1, B.lean, 1],
+    [B.top, 1, 1, -B.lean, 1],
+    [1, 0, 0, 1, 0],
+    [B.under, -1, -1, B.underLean, -1],
+    [-B.under, -1, -1, -B.underLean, -1],
+  ];
+};
 /** Where the rings of a closed needle sit along it, and how wide the needle is there. */
 // A needle leaves the twig from a narrow foot, is widest a third of the way along, and narrows a little to a blunt tip.
 const rings = (): readonly (readonly [number, number])[] => {
@@ -180,6 +194,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   // it stands, so the far shoot's picture does not move.
   const N = lookOn('needle') && !trace ? F.needleMake : null;
   const RINGS = N ? N.rings : rings();
+  const ACROSS = N ? bladeSection() : SECTION;
   let made = 0;
   for (let i = 0; i < count; i += 1) {
     const r1 = rng.next();
@@ -241,13 +256,13 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
       for (let r = 0; r < RINGS.length; r += 1) {
         const [u, wide] = RINGS[r]!;
         const f = frame(u);
-        for (const [across, high, side, lean, updown] of SECTION) {
+        for (const [across, high, side, lean, updown] of ACROSS) {
           const p = add(add(f.c, f.w, across * half * wide), f.n, high * thick);
           const n = updown === 0 ? scale(f.w, lean) : unit(add(scale(f.n, updown), f.w, lean));
           m.corner(p, n, f.a, across, u, side, seed, KIND_NEEDLE);
         }
       }
-      const around = SECTION.length;
+      const around = ACROSS.length;
       for (let r = 0; r < RINGS.length - 1; r += 1) {
         for (let q = 0; q < around; q += 1) {
           const a = first + r * around + q;
@@ -355,15 +370,17 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): T
       // A bud at the tip of each shoot, about two needles across. Only a twig at a limb's tip shows its buds.
       // The look word `shoot`, a trial: the one bud of the lighter level is as wide as the knot of three it stands for.
       const r = F.budRadius * s.size * (level === 1 && lookOn('shoot') ? F.shootMake.budKnot : 1);
-      const around = level === 0 ? 7 : 4;
-      const rings = level === 0 ? 5 : 3;
+      // The look word `needle`, a trial: the buds of the full level have more sides, so none reads flat sided.
+      const round = level === 0 && lookOn('needle') ? F.needleMake.bud.sides : null;
+      const around = round ? round[0] : level === 0 ? 7 : 4;
+      const rings = round ? round[1] : level === 0 ? 5 : 3;
       bud(m, tip, s.along, r, around, rings, 0.5);
       // Close up a bud is a cluster: two smaller scales sit beside the middle one.
       // The look word `shoot`, a trial: the lighter level carries the cluster too, in fewer sides.
       const few = level === 1 && lookOn('shoot') && F.shootMake.buds >= 3;
       if (level === 0 || few) {
-        const sides = few ? F.shootMake.budSides[0] : 5;
-        const rows = few ? F.shootMake.budSides[1] : 3;
+        const sides = few ? F.shootMake.budSides[0] : round ? round[2] : 5;
+        const rows = few ? F.shootMake.budSides[1] : round ? round[3] : 3;
         bud(m, add(add(tip, s.side, r * 0.95), s.along, -r * 0.5), unit(add(scale(s.along, 1), s.side, 0.5)), r * 0.72, sides, rows, 0.3);
         bud(m, add(add(tip, s.side, -r * 0.9), s.along, -r * 0.6), unit(add(scale(s.along, 1), s.side, -0.55)), r * 0.66, sides, rows, 0.8);
       }

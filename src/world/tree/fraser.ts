@@ -402,16 +402,31 @@ void main() {
     upperShare = isTop;
     // The pale foot of the needle, where it joins the twig.
     if (!card) {
+#ifdef NEEDLE_MAKE
+      // The look word needle: the upper side is a dark flat face that grows lighter only at its edge, as on T1c.
+      albedo = mix(albedo, uTopYoung * 1.3, isTop * float(EDGE_LIGHT) * smoothstep(float(EDGE_FROM), 1.0, across));
+#endif
       albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
       albedoUpper = albedo;
       albedoLower = albedo;
     }
     gloss = uGloss.z * uShine * mix(0.35, 1.0, isTop);
     // The shine is a thin line down the middle of the upper side, as on T1c.
-    stripe = uGloss.x * uShine * isTop * (card ? uCard.x : 1.0 - smoothstep(0.1, 0.38, across));
+#ifdef NEEDLE_MAKE
+    // The look word needle: a fine pale line, not a stripe over a third of the breadth, and weaker against the face.
+    float shineLine = 1.0 - smoothstep(float(LINE_FROM), float(LINE_TO), across);
+    stripe = uGloss.x * uShine * isTop * (card ? uCard.x : float(LINE_SHARE) * shineLine);
+#else
+    float shineLine = 1.0 - smoothstep(0.1, 0.38, across);
+    stripe = uGloss.x * uShine * isTop * (card ? uCard.x : shineLine);
+#endif
     through = uThroughShare;
     // No needle shines over its whole breadth: the shine keeps to the middle of the upper side.
-    float middle = card ? uCard.y : mix(0.3, 1.0, 1.0 - smoothstep(0.1, 0.38, across));
+#ifdef NEEDLE_MAKE
+    float middle = card ? uCard.y : mix(0.3, float(LINE_GLOSS), shineLine);
+#else
+    float middle = card ? uCard.y : mix(0.3, 1.0, shineLine);
+#endif
     gloss *= middle;
     sheen = isTop * middle;
     // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
@@ -455,6 +470,8 @@ void main() {
     float scaleAt = vNeedle.y * float(BUD_ALONG) + 0.5 * abs(2.0 * fract(vNeedle.x * float(BUD_ROUND) + vNeedle.w) - 1.0);
     float inScale = fract(scaleAt);
     albedo *= (1.0 - float(BUD_LINE) * (1.0 - smoothstep(0.0, 0.14, inScale))) * (0.82 + 0.3 * inScale);
+    // Its edge is pale: the scales read as bands across the bud.
+    albedo *= 1.0 + float(BUD_EDGE) * smoothstep(0.72, 0.92, inScale);
 #endif
     albedoUpper = albedo;
     albedoLower = albedo;
@@ -651,9 +668,16 @@ const needleDefines = (): Record<string, string> => {
     BUD_ROUND: N.bud.round.toFixed(1),
     BUD_ALONG: N.bud.along.toFixed(1),
     BUD_LINE: N.bud.line.toFixed(3),
+    BUD_EDGE: N.bud.edge.toFixed(3),
     SCAR_ALONG: N.scar.along.toFixed(1),
     SCAR_ROUND: N.scar.round.toFixed(1),
     SCAR_DARK: N.scar.dark.toFixed(3),
+    LINE_FROM: N.shine.line[0].toFixed(3),
+    LINE_TO: N.shine.line[1].toFixed(3),
+    LINE_SHARE: N.shine.lineShare.toFixed(3),
+    LINE_GLOSS: N.shine.lineGloss.toFixed(3),
+    EDGE_FROM: N.shine.edge[0].toFixed(3),
+    EDGE_LIGHT: N.shine.edge[1].toFixed(3),
   };
 };
 
@@ -1194,7 +1218,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uThrough: { value: v3(F.colour.through).multiply(tint) },
     uStem: { value: v3(F.colour.stem) },
     uStemDark: { value: v3(F.colour.stemDark) },
-    uBud: { value: v3(lookOn('shoot') || lookOn('needle') ? F.shootMake.budColour : F.colour.bud) },
+    uBud: { value: v3(lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
     uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },

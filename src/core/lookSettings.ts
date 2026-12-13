@@ -630,11 +630,25 @@ export const lookSettings = {
      * the top of the shoot again (0 parted as the rest, 1 all round), and how hard they are drawn up toward the
      * shoot's end (1 where they stand; 2 leaves the first of them and brings the rest up by the square), so the
      * bud sits down among needles. No needle is added.
-     * bud is the lines of scales the drawing gives a bud: how many scales round and along, and how dark the line
-     * under a scale's edge is. The bud has T1c's colour (shootMake.budColour) and the shoot word's matt finish.
+     * bud is the lines of scales the drawing gives a bud: how many scales round and along, how dark the line
+     * under a scale's edge is (0: no dark crack) and how much paler the edge of each scale is, so the scales read
+     * as bands across the bud. colour is the bud's own, set by measure on T1c's buds (hue 23 to 27 degrees);
+     * long is how many times its radius half the bud's length is (the make has 1.25, nearly a ball) and taper how
+     * much narrower it grows to its tip, an egg; sides are how many sides and rings the middle bud of the full
+     * level has, and the two beside it (the make has 7 and 5, 5 and 3: flat sided). It keeps the shoot word's
+     * matt finish.
      * scar is the stem's skin: the dark scars of the make stand on a square grid and show as a chequer on a
      * wider stem, so under the word the skin is mottled instead: how many patches along a metre and round, and
      * how dark the darkest is.
+     * section is the blade's cross section: the make's top is flat over half the width and its shoulders roll over
+     * the rest, so a needle is lit as a rod. top and under are the shares of the half width over which the upper
+     * and the under side are flat; lean and underLean are how far the facing leans at their corners (the upper
+     * side leans in to its middle, a shallow groove; the under side leans out, a keel).
+     * shine is the upper side's pale line and edge: line is between which two shares of the half width, out from
+     * the middle, the line dies away (the make has 0.1 and 0.38, a stripe over a third of the width); lineShare is
+     * the share of the make's stripe it keeps, and lineGloss the share of the plain shine the line keeps (the face
+     * beside it keeps 0.3 of it, as in the make); edge is from which share of the half width the face grows lighter
+     * toward its edge, and by how much.
      */
     needleMake: {
       rings: [[0, 0.78], [0.1, 1], [0.55, 1], [0.95, 1], [1, 0.62]] as readonly (readonly [number, number])[],
@@ -649,8 +663,10 @@ export const lookSettings = {
       topOver: 0,
       topPart: 1,
       cup: { from: 0.8, lean: 24, long: 0.55, round: 1, up: 2 },
-      bud: { round: 3, along: 3, line: 0.45 },
+      bud: { round: 2, along: 4, line: 0, edge: 0.3, colour: [0.162, 0.1, 0.071] as Rgb, long: 1.5, taper: 0.3, sides: [10, 6, 8, 4] as readonly [number, number, number, number] },
       scar: { along: 90, round: 7, dark: 0.22 },
+      section: { top: 0.86, under: 0.8, lean: 0.06, underLean: 0.3 },
+      shine: { line: [0.05, 0.2] as readonly [number, number], lineShare: 0.3, lineGloss: 0.72, edge: [0.78, 0.5] as readonly [number, number] },
     },
     /**
      * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, the matt brown of

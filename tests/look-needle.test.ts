@@ -12,6 +12,8 @@ const SEED = F.modelSeed;
 /** The twig of one shoot alone: it lies along y from the model's foot, its side is x and its up is z. */
 const PLAIN = F.variants;
 const LEVELS = [0, 1, 2, 3] as const;
+/** How many triangles more the three rounder buds of a shoot of the full level are. */
+const BUD_MORE = 2 * (N.bud.sides[0] * N.bud.sides[1] - 7 * 5) + 4 * (N.bud.sides[2] * N.bud.sides[3] - 5 * 3);
 
 afterEach(() => {
   for (const word of ['fraser', 'room', 'lights', 'whorl', 'needle', 'shoot'] as const) setLook(word, false);
@@ -116,7 +118,7 @@ describe("the needle's own make on the near levels: a trial behind the word need
     for (const level of [0, 1, 3]) expect(on[level]).not.toEqual(before[level]);
   });
 
-  it('costs no triangle and no needle on any level, and leaves the far shoot as it stands: its card and its three pictures', () => {
+  it('costs no needle on any level and no triangle but the rounder buds of the full level, and leaves the far shoot as it stands: its card and its three pictures', () => {
     const off = LEVELS.map((level) => [PLAIN, 0, 1, 2].map((variant) => makeTwig(level, variant, SEED)));
     const pictures = [shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => digest(l.data)));
     const sides = JSON.stringify(shootSideFacings(SEED));
@@ -124,7 +126,14 @@ describe("the needle's own make on the near levels: a trial behind the word need
     for (const level of LEVELS) {
       [PLAIN, 0, 1, 2].forEach((variant, k) => {
         const on = makeTwig(level, variant, SEED);
-        expect(on.triangles).toBe(off[level]![k]!.triangles);
+        // A shoot of the full level has three buds: the middle one goes from 7 sides and 5 rings to 10 and 6, the
+        // two beside it from 5 and 3 to 8 and 4. That is 118 triangles a shoot, and the twig of one shoot has one.
+        const more = on.triangles - off[level]![k]!.triangles;
+        if (level === 0) {
+          expect(more).toBeGreaterThan(0);
+          expect(more % BUD_MORE).toBe(0);
+          if (variant === PLAIN) expect(more).toBe(BUD_MORE);
+        } else expect(more).toBe(0);
         expect(on.needles).toBe(off[level]![k]!.needles);
         if (level === 2) expect(whole(on)).toEqual(whole(off[level]![k]!));
       });
@@ -212,7 +221,7 @@ describe("the needle's own make on the near levels: a trial behind the word need
         expect(Math.max(...round(on))).toBe(1);
         expect(round(on).length).toBeGreaterThan(round(off).length);
       }
-      expect(on.triangles).toBe(off.triangles);
+      expect(on.triangles).toBe(off.triangles + (level === 0 ? BUD_MORE : 0));
       // The lighter needle keeps its three rows and is as wide at its end as at its foot.
       if (level === 1) {
         const i = on.kind.indexOf(KIND_FLAT_NEEDLE);
@@ -237,9 +246,60 @@ describe("the needle's own make on the near levels: a trial behind the word need
     for (const m of on) {
       expect(m.defines).toHaveProperty('NEEDLE_MAKE');
       expect(m.defines!.BUD_SHINE).toBe(F.shootMake.budShine.toFixed(3));
-      expect((m.uniforms.uBud!.value as THREE.Vector3).toArray()).toEqual(new THREE.Vector3(...F.shootMake.budColour).toArray());
+      expect((m.uniforms.uBud!.value as THREE.Vector3).toArray()).toEqual(new THREE.Vector3(...N.bud.colour).toArray());
     }
+    // The bud's colour under the word is redder than the shoot word's and as light: the hue is moved, not the light.
+    const hue = (c: readonly number[]): number => (60 * (Math.sqrt(c[1]!) - Math.sqrt(c[2]!))) / (Math.sqrt(c[0]!) - Math.sqrt(c[2]!));
+    const light = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    expect(hue(N.bud.colour)).toBeLessThan(hue(F.shootMake.budColour) - 5);
+    expect(light(N.bud.colour) / light(F.shootMake.budColour)).toBeGreaterThan(0.85);
+    expect(light(N.bud.colour) / light(F.shootMake.budColour)).toBeLessThan(1.05);
     expect(F.shootMake.budColour).toEqual([0.16, 0.115, 0.07]);
     expect(F.shootMake.budKnot).toBe(1);
+  });
+
+  it('gives a full needle a blade for a section: flat over most of its width above and below, at the same six corners and the same thickness', () => {
+    const off = makeTwig(0, PLAIN, SEED);
+    setLook('needle', true);
+    const on = makeTwig(0, PLAIN, SEED);
+    // The six corners of a needle's first ring: how far across each stands (a share of the half width) and on which side.
+    const ring = (t: TwigModel): [number, number][] => {
+      const first = t.kind.indexOf(KIND_NEEDLE);
+      return [0, 1, 2, 3, 4, 5].map((q) => [t.needle[(first + q) * 4]!, t.needle[(first + q) * 4 + 2]!]);
+    };
+    const flat = (t: TwigModel, side: number): number => Math.max(...ring(t).filter((c) => c[1] === side).map((c) => Math.abs(c[0])));
+    expect(flat(off, 1)).toBeCloseTo(0.5, 5);
+    expect(flat(on, 1)).toBeCloseTo(N.section.top, 5);
+    expect(flat(on, -1)).toBeCloseTo(N.section.under, 5);
+    expect(N.section.top).toBeGreaterThanOrEqual(0.8);
+    expect(N.section.lean).toBeLessThan(0.22);
+    // The edges stand where they stood, and the needle is as thick: the upper side over the under side.
+    expect(flat(on, 0)).toBe(1);
+    const thick = (t: TwigModel): number => {
+      const first = t.kind.indexOf(KIND_NEEDLE);
+      return far(at(t, first + 1), at(t, first + 5));
+    };
+    expect(thick(on)).toBeGreaterThan(F.needleThick * 0.99);
+    expect(thick(on)).toBeLessThan(F.needleThick * 1.05);
+  });
+
+  it("draws the upper side's shine as a fine line and a lighter edge only with the word on", () => {
+    setLook('fraser', true);
+    setLook('whorl', true);
+    for (const m of materials()) for (const name of ['LINE_FROM', 'LINE_TO', 'LINE_SHARE', 'LINE_GLOSS', 'EDGE_FROM', 'EDGE_LIGHT', 'BUD_EDGE']) expect(m.defines).not.toHaveProperty(name);
+    setLook('needle', true);
+    for (const m of materials()) {
+      expect(m.defines!.LINE_FROM).toBe(N.shine.line[0].toFixed(3));
+      expect(m.defines!.LINE_TO).toBe(N.shine.line[1].toFixed(3));
+      expect(m.defines!.LINE_SHARE).toBe(N.shine.lineShare.toFixed(3));
+      expect(m.defines!.LINE_GLOSS).toBe(N.shine.lineGloss.toFixed(3));
+      expect(m.defines!.EDGE_LIGHT).toBe(N.shine.edge[1].toFixed(3));
+      expect(m.defines!.BUD_EDGE).toBe(N.bud.edge.toFixed(3));
+      expect(m.fragmentShader).toContain('smoothstep(float(LINE_FROM), float(LINE_TO), across)');
+    }
+    // The line is half as wide as the make's stripe or less (the make's dies away between 0.1 and 0.38), and the bud has no dark crack.
+    expect((N.shine.line[0] + N.shine.line[1]) / 2).toBeLessThanOrEqual(0.24 / 2 + 0.005);
+    expect(N.shine.lineShare).toBeLessThan(1);
+    expect(N.bud.line).toBe(0);
   });
 });
