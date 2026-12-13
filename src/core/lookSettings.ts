@@ -159,10 +159,37 @@ export const lookSettings = {
      * green socket with a flat tab (references/approved L1). Lengths in metres. First numbers, open to tuning.
      */
     micro: {
-      /** The glass: half its width, its length from the socket's rim to its tip, and where its shoulder turns in. */
-      glass: { radius: 0.0026, length: 0.012, shoulder: 0.75, sides: 5, fineSides: 12 },
-      /** The socket: half its width, its length, its tab's width and length, its colour (linear light). */
-      socket: { radius: 0.0034, length: 0.011, tab: 0.0045, tabLength: 0.008, sides: 4, fineSides: 10, colour: [0.024, 0.058, 0.032] as Rgb },
+      /**
+       * The glass: half its width, its length from the socket's rim to its tip, where its shoulder turns in, and the
+       * small sealed point at its tip (half its width, its length), which the fine shapes draw.
+       */
+      glass: { radius: 0.0028, length: 0.012, shoulder: 0.8, sides: 5, fineSides: 12, point: [0.001, 0.0015] },
+      /**
+       * The socket, a green husk: half its width, its length, its foot's width as a share of that, the height of the
+       * collar round its rim (the fine shapes), its colour (linear light).
+       */
+      socket: { radius: 0.0046, length: 0.016, foot: 0.82, collar: 0.0026, sides: 4, fineSides: 12, colour: [0.024, 0.058, 0.032] as Rgb },
+      /**
+       * The socket in its own bulb's light, in times the bulb's brightness on the socket's green: the top of the
+       * collar, which looks up at the glass, takes `top` and the husk just under the rim, which the light comes
+       * through, takes `through`, both at the rim and less below it, down to nothing over a few times `depth` metres.
+       * `sheen` is the share of that light the husk gives back as it came, in the bulb's own colour.
+       */
+      rim: { top: 2.5, through: 0.05, depth: 0.002, sheen: 0.015 },
+      /**
+       * The two leads of a bulb: single strands from the wire into the foot of its socket. Each is `width` thick,
+       * leaves the wire `reach` metres before or after the bulb's place on it, goes into the foot `apart` to one
+       * side of its middle and `inside` deep, and in the fine shapes bends over `bend` metres in `fineSteps` pieces.
+       */
+      leads: { width: 0.0018, reach: 0.012, apart: 0.0014, inside: 0.001, bend: 0.006, fineSteps: 5 },
+      /**
+       * The glass from near (references/approved M2). Where the glass is wider in the picture than `from` pixels the
+       * far glow gives way, by `whole` pixels altogether, to this: the wall of the glass glows by `wall` times the
+       * bulb's brightness and by `middle` more where the lens looks straight through it, and the filament is a
+       * place `filament` brighter, `filamentAt` along the glass from its middle (-1 its lower end, 1 its tip) and
+       * `filamentSize` of half its length in size.
+       */
+      near: { from: 7, whole: 12, wall: 0.7, middle: 2, filament: 6, filamentAt: -0.25, filamentSize: 0.45 },
       /**
        * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
        * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
@@ -179,8 +206,23 @@ export const lookSettings = {
        */
       leastPixels: 1.6,
     },
-    /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give this share of the study's own. */
-    study: { night: 0.12 },
+    /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give the share `night` of the study's own. */
+    study: {
+      night: 0.12,
+      /**
+       * The lens of the study's word `bulb` (src/world/study/bulbLens.ts), which looks at one bulb from near. The
+       * bulb it picks points up by at least `up` (1 is straight up), sits between the two shares of the tree's height
+       * in `band`, on the side of the crown that `side` (x, z) names by at least `facing`. Glass and socket together
+       * take `near` of the picture's height (references/approved M2: about 115 points of 1536), or `close` with the
+       * word close (L1). The lens stands straight out from the trunk or turned and lifted from there by the degrees
+       * in `turns` and `lifts` (and no steeper up or down than `level`, 1 being straight up), whichever way has the
+       * most air round the glass and the line of sight to it: air is looked for as far as `sight[0]` metres off the
+       * bulb every `sight[1]`, and more than `clear` is no better. No other bulb is nearer the one picked than
+       * `alone`. The lens stands `over` degrees toward the bulb's tip from square to it, so that it looks a little
+       * down on the socket's rim as M2's lens does.
+       */
+      lens: { up: 0.2, band: [0.3, 0.75], side: [-0.6, 0.8], facing: -1, fov: 30, near: 0.075, close: 0.6, turns: [0, -20, 20, -40, 40, -60, 60], lifts: [0, 15, -15, 30], level: 0.4, over: 22, sight: [0.6, 0.012], clear: 0.05, alone: 0.06 },
+    },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
