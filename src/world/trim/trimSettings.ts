@@ -78,9 +78,11 @@ export const trimSettings = {
   /**
    * The same shade on the room's floor, where a gift stands past the cloth's rim or on no cloth at all: a sheet
    * that darkens what lies under it. `lift` is how far over the floor it lies, `wide` how many reaches of the soft
-   * shade it runs past a box's sides before it is gone, `share` how much of the shade the floor takes.
+   * shade it runs past a box's sides before it is gone, `share` how much of the shade the floor takes. rim: the
+   * shade of the cloth's own edge on the floor, `deep` at the edge and gone `reach` out, drawn `out` past the edge
+   * and `under` inside it, at `spokes` places round.
    */
-  floor: { lift: 0.0005, wide: 2.5, share: 1 },
+  floor: { lift: 0.0005, wide: 2.5, share: 1, rim: { deep: 0.35, reach: 0.012, out: 0.06, under: 0.01, spokes: 96 } },
   /**
    * The gifts (S1e): boxes in paper with a satin ribbon both ways and a bow, none like another. packGifts
    * (./standin.ts) says where each stands and how large it is; everything else of a gift comes from this seed and

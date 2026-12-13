@@ -2,8 +2,8 @@
 // another, each at one of three shapes picked by how wide a gift is in the picture, lit by the room's lamps and the
 // tree's bulbs (./light.ts). They stand where the packing rule put them (packGifts in ./standin.ts); when a real
 // skirt lies under the same tree they stand on its cloth and tell it their footprints, so it lies flat under them
-// and takes their shade; where a gift stands past the cloth, or on no cloth, a sheet lays its shade on the room's
-// floor (./floorShade.ts). They stand behind the gifts' builder (buildGifts in ./build.ts).
+// and takes their shade, and lays the shade of any that stands past it on the room's floor; where no real cloth
+// lies they lay it there themselves, on a sheet of their own (./floorShade.ts). They stand behind the gifts' builder (buildGifts in ./build.ts).
 import * as THREE from 'three';
 import { floorShadeGeometry, floorShadeMaterial, floorShadeShape } from './floorShade';
 import { boxShape } from './giftBox';
@@ -143,8 +143,8 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     group.add(mesh);
   }
 
-  // The shade on the room's floor: past the cloth's rim when a real cloth lies there, all round a gift when none does.
-  const floor = floorShadeShape(gifts, skirt ? trimSettings.skirt.reach : null);
+  // The shade on the room's floor: the cloth lays it when a real cloth lies there, the gifts themselves when none does.
+  const floor = floorShadeShape(skirt ? [] : gifts, null);
   const shadeGeometry = floor.triangles > 0 ? floorShadeGeometry(floor) : null;
   const shadeMaterial = shadeGeometry ? floorShadeMaterial() : null;
   if (shadeGeometry && shadeMaterial) {

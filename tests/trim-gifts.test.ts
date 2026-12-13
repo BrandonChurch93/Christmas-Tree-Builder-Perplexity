@@ -2,13 +2,14 @@
 // bytes twice, and no gift cutting into another.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { floorShadeAt, floorShadeMaterial, floorShadeReach, floorShadeShape } from '../src/world/trim/floorShade';
+import * as THREE from 'three';
+import { floorShadeAt, floorShadeMaterial, floorShadeReach, floorShadeShape, joinFloorShade, rimShadeAt, rimShadeShape } from '../src/world/trim/floorShade';
 import { boxShape } from '../src/world/trim/giftBox';
 import { PAPER_GLSL, paperMaterial, paperOf, paperSheet } from '../src/world/trim/giftPaper';
 import { trimLight } from '../src/world/trim/light';
 import { ribbonMaterial, ribbonShape, ribbonWidth } from '../src/world/trim/giftRibbon';
 import { BOW_RISE, bowOf, bowShape } from '../src/world/trim/giftBow';
-import { flatsOf, outsideFlat } from '../src/world/trim/skirt';
+import { flatsOf, outsideFlat, rimAt, skirtRule } from '../src/world/trim/skirt';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
 import { trimSettings } from '../src/world/trim/trimSettings';
 
@@ -386,7 +387,7 @@ describe("the gifts' shade on the room's floor", () => {
   it('is the same sheet twice, to the byte', () => {
     const a = floorShadeShape(gifts, rim);
     const b = floorShadeShape(gifts, rim);
-    for (const key of ['positions', 'box', 'reach', 'index'] as const) expect(sum(a[key])).toBe(sum(b[key]));
+    for (const key of ['positions', 'box', 'depth', 'gone', 'index'] as const) expect(sum(a[key])).toBe(sum(b[key]));
   });
 
   it('has a patch of two triangles for each gift that reaches past the rim, and for every gift where no cloth lies', () => {
@@ -445,8 +446,47 @@ describe("the gifts' shade on the room's floor", () => {
     const m = floorShadeMaterial();
     expect(m.depthWrite).toBe(false);
     expect(m.transparent).toBe(true);
-    expect(m.fragmentShader).toContain('uContact');
-    expect(m.uniforms.uContact!.value.toArray()).toEqual([C.close, C.closeReach, C.far, C.farReach]);
+    expect(m.blending).toBe(THREE.CustomBlending);
+    expect([m.blendSrc, m.blendDst]).toEqual([THREE.DstColorFactor, THREE.ZeroFactor]);
+    // Each corner carries the numbers of the shade it draws: a gift's are the cloth's own.
+    const sheet = floorShadeShape(gifts, null);
+    expect(Array.from(sheet.depth.slice(0, 4))).toEqual([C.close, C.closeReach, C.far, C.farReach * gifts[0]!.height].map(Math.fround));
     m.dispose();
+  });
+
+  it('has a band along the cloth\'s own edge: under it, past it, facing up, the same twice', () => {
+    const R = trimSettings.floor.rim;
+    const rule = skirtRule(baseProfile('Linen Skirt', tree), gifts);
+    const band = rimShadeShape(rule);
+    const again = rimShadeShape(rule);
+    for (const key of ['positions', 'box', 'depth', 'gone', 'index'] as const) expect(sum(band[key])).toBe(sum(again[key]));
+    expect(band.triangles).toBe(2 * R.spokes);
+    for (let j = 0; j < R.spokes; j += 1) {
+      const angle = (j / R.spokes) * 2 * Math.PI;
+      const rim = rimAt(rule, angle);
+      const inner = Math.hypot(band.positions[j * 6]!, band.positions[j * 6 + 2]!);
+      const outer = Math.hypot(band.positions[j * 6 + 3]!, band.positions[j * 6 + 5]!);
+      expect(inner).toBeCloseTo(rim - R.under, 5);
+      expect(outer).toBeCloseTo(rim + R.out, 5);
+      // The same angle as the cloth's own corners: sine to x, cosine to z.
+      expect(band.positions[j * 6 + 3]!).toBeCloseTo(Math.sin(angle) * (rim + R.out), 5);
+      expect(band.positions[j * 6 + 1]!).toBe(Math.fround(trimSettings.floor.lift));
+    }
+    const at = (c: number): [number, number] => [band.positions[c * 3]!, band.positions[c * 3 + 2]!];
+    for (let t = 0; t < band.index.length; t += 3) {
+      const [a, b, c] = [at(band.index[t]!), at(band.index[t + 1]!), at(band.index[t + 2]!)];
+      expect((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]), 'a triangle of the band faces down').toBeGreaterThan(0);
+    }
+    // Deepest at the edge, never brighter than the floor, gone before the band ends.
+    expect(rimShadeAt(0)).toBeCloseTo(1 - R.deep * trimSettings.floor.share, 6);
+    expect(rimShadeAt(-0.005)).toBe(rimShadeAt(0));
+    expect(rimShadeAt(R.out)).toBe(1);
+    expect(R.out).toBeGreaterThan(4 * R.reach);
+    // Joined with the gifts' patches it is one sheet: the band's corners first, the patches named after them.
+    const patches = floorShadeShape(gifts, trimSettings.skirt.reach);
+    const both = joinFloorShade(band, patches);
+    expect(both.triangles).toBe(band.triangles + patches.triangles);
+    expect(both.index[band.index.length]).toBe(patches.index[0]! + band.positions.length / 3);
+    expect(Math.max(...both.index)).toBe(both.positions.length / 3 - 1);
   });
 });

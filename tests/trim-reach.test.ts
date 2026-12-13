@@ -84,11 +84,14 @@ describe('what the real trimmings reach for', () => {
     const real = buildBase(tree, 'Linen Skirt') as RealSkirt;
     expect(real.group.userData.standIn).toBeUndefined();
     expect(real.group.userData.real).toBe(true);
-    expect(real.meshes).toBe(1);
-    expect(real.group.children.length).toBe(1);
+    // Two draws: the cloth, and the shade of its edge on the room's floor.
+    expect(real.meshes).toBe(2);
+    expect(real.group.children.length).toBe(2);
+    expect(real.group.children[1]!.name).toBe('base shade on the floor');
     const S = trimSettings.skirt.shapes;
     expect(real.shapes).toEqual(S.map((q) => q.rings * q.spokes * 2 + q.spokes * 4));
-    expect(real.triangles).toBe(real.shapes[0]);
+    expect(real.floorTriangles).toBe(2 * trimSettings.floor.rim.spokes);
+    expect(real.triangles).toBe(real.shapes[0] + real.floorTriangles);
     real.dispose();
   });
 

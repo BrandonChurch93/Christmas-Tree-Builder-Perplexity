@@ -1,9 +1,11 @@
 // The real linen skirt (B1, S1e) as the scene holds it: the cloth's shape (./skirt.ts) drawn in one call with a
 // linen made by rule, lit by the room's lamps and the tree's bulbs (./light.ts), and shaded close under each gift
-// that stands on it. It stands behind the base's builder (buildBase in ./build.ts) and is drawn while the
+// that stands on it. A second call lays the shade of its edge, and of any gift that stands past it, on the room's
+// floor (./floorShade.ts). It stands behind the base's builder (buildBase in ./build.ts) and is drawn while the
 // address says look=trim or look=all.
 import * as THREE from 'three';
 import { CONTACT_GLSL, HASH_GLSL, contactUniforms, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
+import { floorShadeGeometry, floorShadeMaterial, floorShadeShape, joinFloorShade, rimShadeShape, type FloorShadeShape } from './floorShade';
 import { skirtRule, skirtShape } from './skirt';
 import type { BaseProfile, Gift, StandInPart } from './standin';
 import { trimSettings } from './trimSettings';
@@ -69,8 +71,10 @@ export interface RealSkirt extends StandInPart {
   setGifts(gifts: readonly Gift[]): void;
   /** The gifts it was last told: the very list, so the one who told it can know it is still theirs. */
   readonly gifts: readonly Gift[];
-  /** Triangles of each of the three shapes, the nearest first. */
+  /** Triangles of each of the three shapes of the cloth, the nearest first. */
   readonly shapes: readonly [number, number, number];
+  /** Triangles of the shade on the floor, the same at every shape. */
+  readonly floorTriangles: number;
   /** Which shape the last picture drew: 0 the nearest. */
   readonly drawn: number;
 }
@@ -86,6 +90,8 @@ export function skirtUnder(tree: object): RealSkirt | null {
 interface Made {
   geometry: THREE.BufferGeometry;
   ranges: [number, number][];
+  /** The shade on the room's floor: the band along the edge, and a patch for each gift that stands past it. */
+  floor: FloorShadeShape;
 }
 
 function make(profile: BaseProfile, gifts: readonly Gift[]): Made {
@@ -114,7 +120,9 @@ function make(profile: BaseProfile, gifts: readonly Gift[]): Made {
   geometry.setAttribute('cloth', new THREE.BufferAttribute(cloth, 3));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   geometry.computeBoundingSphere();
-  return { geometry, ranges };
+  const S = trimSettings.skirt;
+  const floor = joinFloorShade(rimShadeShape(rule), floorShadeShape(gifts, S.reach - S.rim.in));
+  return { geometry, ranges, floor };
 }
 
 /** Builds the real skirt for a tree. `tree` is the tree as the scene grew it, whose bulbs and shade light the cloth. */
@@ -144,6 +152,11 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   group.name = 'base';
   group.userData = { part: 'base', base, real: true };
   group.add(mesh);
+  const shadeMaterial = floorShadeMaterial();
+  const sheet = new THREE.Mesh(floorShadeGeometry(made.floor), shadeMaterial);
+  sheet.name = 'base shade on the floor';
+  sheet.userData = { part: 'base', real: true };
+  group.add(sheet);
 
   let drawn = 0;
   const centre = new THREE.Vector3();
@@ -163,10 +176,13 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   let told: readonly Gift[] = [];
   const skirt: RealSkirt = {
     group,
-    meshes: 1,
+    meshes: 2,
     shapes,
     get triangles() {
-      return shapes[drawn]!;
+      return shapes[drawn]! + made.floor.triangles;
+    },
+    get floorTriangles() {
+      return made.floor.triangles;
     },
     get drawn() {
       return drawn;
@@ -184,12 +200,16 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
       made.geometry.dispose();
       made = make(profile, gifts);
       mesh.geometry = made.geometry;
+      sheet.geometry.dispose();
+      sheet.geometry = floorShadeGeometry(made.floor);
       show(drawn);
     },
     dispose() {
       if (standing?.skirt === skirt) standing = null;
       made.geometry.dispose();
+      sheet.geometry.dispose();
       material.dispose();
+      shadeMaterial.dispose();
       light.dispose();
     },
   };

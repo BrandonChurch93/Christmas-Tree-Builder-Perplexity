@@ -1,9 +1,11 @@
-// The shade of the gifts on the room's floor: one flat sheet a hair over the boards, a patch round each gift that
-// stands past the cloth's rim (or on no cloth at all), drawn in one call. It darkens what lies under it by the
-// same rule the cloth takes its shade from (trimSettings.contact), so the shade runs on unbroken from the cloth
-// to the floor. Under the cloth the sheet is hidden by the cloth itself.
+// The shade of the trimmings on the room's floor: one flat sheet a hair over the boards, drawn in one call. It has
+// a patch round each gift that stands past the cloth's rim (or on no cloth at all), which darkens what lies under
+// it by the same rule the cloth takes its shade from (trimSettings.contact), so the shade runs on unbroken from
+// the cloth to the floor; and a narrow band along the cloth's own edge. Under the cloth the sheet is hidden by
+// the cloth itself.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
+import { rimAt, type SkirtRule } from './skirt';
 import type { Gift } from './standin';
 import { trimSettings } from './trimSettings';
 
@@ -12,8 +14,10 @@ export interface FloorShadeShape {
   positions: Float32Array;
   /** Across and deep in the gift's frame from its middle, then half its width and half its depth. */
   box: Float32Array;
-  /** The gift's height, then how far past its sides the patch runs. */
-  reach: Float32Array;
+  /** How deep and how far the close shade, how deep and how far the soft one. */
+  depth: Float32Array;
+  /** How far past its sides the patch runs before it is gone. */
+  gone: Float32Array;
   index: Uint32Array;
   /** The gifts that have a patch, by their number in the list. */
   shaded: number[];
@@ -40,7 +44,9 @@ export function floorShadeShape(gifts: readonly Gift[], rim: number | null): Flo
   });
   const positions = new Float32Array(shaded.length * 12);
   const box = new Float32Array(shaded.length * 16);
-  const reach = new Float32Array(shaded.length * 8);
+  const depth = new Float32Array(shaded.length * 16);
+  const gone = new Float32Array(shaded.length * 4);
+  const C = trimSettings.contact;
   const index = new Uint32Array(shaded.length * 6);
   shaded.forEach((i, k) => {
     const g = gifts[i]!;
@@ -62,11 +68,79 @@ export function floorShadeShape(gifts: readonly Gift[], rim: number | null): Flo
       positions[at * 3 + 1] = lift;
       positions[at * 3 + 2] = g.z - across * sin + deep * cos;
       box.set([across, deep, g.width / 2, g.depth / 2], at * 4);
-      reach.set([g.height, out], at * 2);
+      depth.set([C.close, C.closeReach, C.far, C.farReach * g.height], at * 4);
+      gone[at] = out;
     });
     index.set([k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3], k * 6);
   });
-  return { positions, box, reach, index, shaded, triangles: shaded.length * 2 };
+  return { positions, box, depth, gone, index, shaded, triangles: shaded.length * 2 };
+}
+
+/**
+ * The band along the cloth's edge: the shade of the hem on the floor, deepest at the edge and gone a little way
+ * out. It follows the rim the cloth's rule gives (rimAt), so it stays under the edge wherever that lies.
+ */
+export function rimShadeShape(rule: SkirtRule): FloorShadeShape {
+  const F = trimSettings.floor;
+  const R = F.rim;
+  const n = R.spokes;
+  const positions = new Float32Array(n * 2 * 3);
+  const box = new Float32Array(n * 2 * 4);
+  const depth = new Float32Array(n * 2 * 4);
+  const gone = new Float32Array(n * 2);
+  const index = new Uint32Array(n * 6);
+  for (let j = 0; j < n; j += 1) {
+    const angle = (j / n) * 2 * Math.PI;
+    const sin = exact.sin(angle);
+    const cos = exact.cos(angle);
+    const rim = rimAt(rule, angle);
+    [-R.under, R.out].forEach((away, side) => {
+      const at = j * 2 + side;
+      positions[at * 3] = sin * (rim + away);
+      positions[at * 3 + 1] = F.lift;
+      positions[at * 3 + 2] = cos * (rim + away);
+      // Read as a box one metre wide and endless: what the sheet's rule takes as "outside" is how far past the edge.
+      box.set([away + 1, 0, 1, 1000], at * 4);
+      depth.set([R.deep, R.reach, 0, 1], at * 4);
+      gone[at] = R.out;
+    });
+    const a = j * 2;
+    const b = ((j + 1) % n) * 2;
+    // Seen from above the angle runs so that inner, outer, next outer faces up.
+    index.set([a, a + 1, b + 1, a, b + 1, b], j * 6);
+  }
+  return { positions, box, depth, gone, index, shaded: [], triangles: n * 2 };
+}
+
+/** Two sheets as one, the first's corners first. */
+export function joinFloorShade(a: FloorShadeShape, b: FloorShadeShape): FloorShadeShape {
+  const cat = (x: Float32Array, y: Float32Array): Float32Array => {
+    const out = new Float32Array(x.length + y.length);
+    out.set(x);
+    out.set(y, x.length);
+    return out;
+  };
+  const corners = a.positions.length / 3;
+  const index = new Uint32Array(a.index.length + b.index.length);
+  index.set(a.index);
+  for (let i = 0; i < b.index.length; i += 1) index[a.index.length + i] = b.index[i]! + corners;
+  return {
+    positions: cat(a.positions, b.positions),
+    box: cat(a.box, b.box),
+    depth: cat(a.depth, b.depth),
+    gone: cat(a.gone, b.gone),
+    index,
+    shaded: [...a.shaded, ...b.shaded],
+    triangles: a.triangles + b.triangles,
+  };
+}
+
+/** How much of the floor's light is left this far outside the cloth's edge: the band's rule in plain numbers. */
+export function rimShadeAt(away: number): number {
+  const F = trimSettings.floor;
+  const out = Math.max(away, 0);
+  const t = Math.min(1, Math.max(0, (out - 0.5 * F.rim.out) / (0.5 * F.rim.out)));
+  return 1 - F.rim.deep * exact.exp(-out / F.rim.reach) * (1 - t * t * (3 - 2 * t)) * F.share;
 }
 
 /** How much of the floor's light is left at a place of a gift's patch: the rule the sheet draws, in plain numbers. */
@@ -84,40 +158,41 @@ export function floorShadeAt(across: number, deep: number, gift: Gift): number {
 
 const VERTEX = /* glsl */ `
 in vec4 box;
-in vec2 reach;
+in vec4 depth;
+in float gone;
 out vec4 vBox;
-out vec2 vReach;
+out vec4 vDepth;
+out float vGone;
 void main() {
   vBox = box;
-  vReach = reach;
+  vDepth = depth;
+  vGone = gone;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }`;
 
 const FRAGMENT = /* glsl */ `
 precision highp float;
 in vec4 vBox;
-in vec2 vReach;
-uniform vec4 uContact; // how deep and how far the close shade, how deep and how far (in heights) the soft one
+in vec4 vDepth; // how deep and how far the close shade, how deep and how far the soft one
+in float vGone;
 uniform float uShare;
 out vec4 colour;
 void main() {
   vec2 q = abs(vBox.xy) - vBox.zw;
   float away = max(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), 0.0);
-  float shade = (1.0 - uContact.x * exp(-away / uContact.y)) * (1.0 - uContact.z * exp(-away / (uContact.w * vReach.x)));
+  float shade = (1.0 - vDepth.x * exp(-away / vDepth.y)) * (1.0 - vDepth.z * exp(-away / vDepth.w));
   // Gone before the patch's own edge, so no edge of the sheet is ever seen.
-  float gone = smoothstep(0.5 * vReach.y, vReach.y, away);
+  float gone = smoothstep(0.5 * vGone, vGone, away);
   colour = vec4(vec3(1.0 + (shade - 1.0) * (1.0 - gone) * uShare), 1.0);
 }`;
 
 /** The sheet as the scene draws it: what is already in the picture under it is darkened by what it draws. */
 export function floorShadeMaterial(): THREE.ShaderMaterial {
-  const C = trimSettings.contact;
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     uniforms: {
-      uContact: { value: new THREE.Vector4(C.close, C.closeReach, C.far, C.farReach) },
       uShare: { value: trimSettings.floor.share },
     },
     transparent: true,
@@ -136,7 +211,8 @@ export function floorShadeGeometry(shape: FloorShadeShape): THREE.BufferGeometry
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(shape.positions, 3));
   geometry.setAttribute('box', new THREE.BufferAttribute(shape.box, 4));
-  geometry.setAttribute('reach', new THREE.BufferAttribute(shape.reach, 2));
+  geometry.setAttribute('depth', new THREE.BufferAttribute(shape.depth, 4));
+  geometry.setAttribute('gone', new THREE.BufferAttribute(shape.gone, 1));
   geometry.setIndex(new THREE.BufferAttribute(shape.index, 1));
   geometry.computeBoundingSphere();
   return geometry;
