@@ -255,8 +255,12 @@ void main() {
       albedo *= (1.0 + uBoardsLay.z * (h21(vec2(bi, 5.0 + piece)) - 0.5)) * mix(vec3(1.0), mix(vec3(light), hued, uBoardsLook.y), uBoardsLook.x) * (1.0 - uBoardsSeam.y * seam);
       // Close to the lens one pixel of the material covers more than one of the picture and the wood goes soft.
       // There, and only there, fine streaks along the board are drawn by rule, each board's own: they come in as a
-      // pixel of the material grows from one of the picture's to two.
-      float covered = max(length(stepX), length(stepY)) * uBoardsSize;
+      // pixel of the material grows from one of the picture's to two. The floor is seen at a slant, so a pixel of
+      // the picture covers a long thin patch of it; the wood goes soft across the patch's short side, and that
+      // side is the one measured here.
+      float spread = dot(stepX, stepX) + dot(stepY, stepY);
+      float area = stepX.x * stepY.y - stepX.y * stepY.x;
+      float covered = sqrt(max(0.5 * (spread - sqrt(max(spread * spread - 4.0 * area * area, 0.0))), 0.0)) * uBoardsSize;
       float under = smoothstep(1.0, 2.0, 1.0 / max(covered, 0.0001));
       albedo *= 1.0 + uBoardsFine.x * under * (fbm(vec2(p.x * uBoardsFine.y + bi * 17.0, (p.z + piece * 3.1) * uBoardsFine.z)) - 0.5);
       vec2 turn = form.xy * 2.0 - 1.0;
