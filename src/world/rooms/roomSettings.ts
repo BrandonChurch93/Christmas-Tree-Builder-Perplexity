@@ -201,6 +201,43 @@ export const roomSettings = {
        * stand over it). Read by the stone as drawn, a fifth left the line at 0.044 on the picture's 0.093; 0.47
        * brings it to 0.092. */
       ash: { darkest: 0.47, reach: 0.9, past: 0.25, uneven: 0.3 },
+      /** The hearth stone's front and its two ends, by the approved lit picture's own measure (its picture's
+       * pixels turned to metres by the lens read off it and the floor line under each place, so within a tenth).
+       * It shows a face 0.11 to 0.126 m high (ours is the plan's 0.10) in three bands. Uppermost the edge of the
+       * top's own flags, four of them along the front, 0.019 to 0.041 m thick, each standing its own way over what
+       * lies under it: the shade under an edge is 0.005 to 0.013 m high, and where two flags meet the edge steps by
+       * 0.01 to 0.02 m. Under it one course of dark stones in pale mortar: six stones in 1.53 m, 0.07 (at the
+       * corner), 0.18, 0.24, 0.175, 0.20 and 0.18 m long and 0.041 to 0.051 m high (one 0.067), their faces flat and
+       * nearly flush with the mortar, 0.005 to 0.024 m of mortar between two and 0.005 to 0.025 m over and under.
+       * The mortar is about as light as the flags' edge and three times as light as the stones.
+       * rim: the flags' edge. thick: least and most; over: how far it stands out past the face, least and most, a
+       * flag's own; wander: how far the edge leaves its line along a flag, every step metres; uneven: how much
+       * the thickness varies; face, side, under: the share of the flag's tone its front, its ends and its
+       * underside keep (under is also the share of its tone the mortar keeps in the shade of the edge that
+       * stands out furthest; a lesser edge shades it less); shade: the height of the shade under it as a share of
+       * how far it stands out, and it fades over as much again; fall: how much the edge's own top falls
+       * outward, metres to the metre (it is a worn shoulder past the flag's flat top, not part of that top); tilt: how
+       * far a flag's lower edge falls or climbs from its one end to its other, each way. Two flags' edges meet
+       * with no gap: the step from one to the next is the break.
+       * bed: the mortar under the stones and, at the least, over them; the stones' own joint comes on it.
+       * course: the stones' rule, one course. high: a stone's height as a share of the course, least and most.
+       * rough: how far a point of a stone's outline leaves its place, each way. relief: how far a stone's face stands
+       * over the mortar. edge: how far in its shoulder and its flat face begin. tilt: how far a face leans its own
+       * way. foot: the share of its tone a stone keeps where it meets the mortar. light: the least and the most
+       * light of a stone's own tone (it keeps the hue of the tone it draws). mortar: the mortar's colour. */
+      slabFace: {
+        rim: { thick: [0.02, 0.04] as [number, number], over: [0.008, 0.024] as [number, number], wander: 0.004, step: 0.07, uneven: 0.005, tilt: 0.006, fall: 0.03, face: 1, side: 0.6, under: 0.25, shade: 0.55 },
+        bed: [0.003, 0.004] as [number, number],
+        course: { cell: [0.2, 0.05], thin: 0, stretch: 1, joint: 0.012, corner: 0.008, coursed: { height: [1, 1], width: [0.15, 0.26], joint: [0.006, 0.02], move: 0.006, arc: 3, lintel: [0.5, 0.14], tall: 0 } } as StoneRule,
+        high: [0.85, 1] as [number, number],
+        rough: 0.006,
+        relief: [0.003, 0.012] as [number, number],
+        edge: [0.004, 0.012] as [number, number],
+        tilt: 0.15,
+        foot: 0.6,
+        light: [0.05, 0.095] as [number, number],
+        mortar: [0.16, 0.14, 0.12] as Rgb,
+      },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
