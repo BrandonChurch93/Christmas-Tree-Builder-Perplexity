@@ -3,13 +3,10 @@
 // that stands on it. It stands behind the base's builder (buildBase in ./build.ts) and is drawn while the
 // address says look=trim or look=all.
 import * as THREE from 'three';
-import { TRIM_LIGHT_GLSL, trimLight } from './light';
-import { flatsOf, skirtRule, skirtShape } from './skirt';
+import { CONTACT_GLSL, HASH_GLSL, contactUniforms, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
+import { skirtRule, skirtShape } from './skirt';
 import type { BaseProfile, Gift, StandInPart } from './standin';
 import { trimSettings } from './trimSettings';
-
-/** The most gifts whose shade the cloth takes: the most the catalogue lets a visitor choose. */
-export const SHADED_GIFTS = 8;
 
 const VERTEX = /* glsl */ `
 in vec3 cloth;
@@ -24,25 +21,6 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
-/** The shade of the gifts on a place of the floor or the cloth: 1 where none falls. */
-export const CONTACT_GLSL = /* glsl */ `
-uniform vec4 uGifts[${SHADED_GIFTS}]; // where a gift stands (x, z) and half its width and depth
-uniform vec4 uGiftTurn[${SHADED_GIFTS}]; // the cosine and sine of its turn, and its height
-uniform int uGiftCount;
-uniform vec4 uContact; // how deep and how far the close shade, how deep and how far (in heights) the soft one
-float giftShade(vec2 at) {
-  float left = 1.0;
-  for (int i = 0; i < ${SHADED_GIFTS}; i += 1) {
-    if (i >= uGiftCount) break;
-    vec2 d = at - uGifts[i].xy;
-    vec2 q = abs(vec2(d.x * uGiftTurn[i].x - d.y * uGiftTurn[i].y, d.x * uGiftTurn[i].y + d.y * uGiftTurn[i].x)) - uGifts[i].zw;
-    float away = max(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), 0.0);
-    left *= 1.0 - uContact.x * exp(-away / uContact.y);
-    left *= 1.0 - uContact.z * exp(-away / (uContact.w * uGiftTurn[i].z));
-  }
-  return left;
-}`;
-
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
@@ -54,17 +32,7 @@ uniform vec3 uCloth;
 uniform vec4 uWeave; // one thread and its gap, how dark the gap, how uneven the yarn, the sheen
 uniform vec4 uTold; // a thread is told apart between these two widths in pixels; the mottle and its patch
 out vec4 colour;
-float hash1(vec2 p) {
-  uvec2 q = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
-  uint n = (q.x ^ q.y) * 1597334673u;
-  return float(n) * (1.0 / 4294967295.0);
-}
-float noise2(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash1(i), hash1(i + vec2(1.0, 0.0)), f.x), mix(hash1(i + vec2(0.0, 1.0)), hash1(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${HASH_GLSL}
 void main() {
   vec3 n = normalize(vNormal);
   if (!gl_FrontFacing) n = -n;
@@ -105,6 +73,14 @@ export interface RealSkirt extends StandInPart {
   readonly drawn: number;
 }
 
+// The skirt that lies under a tree now, so the gifts built after it on the same tree can stand on it.
+let standing: { tree: object; skirt: RealSkirt } | null = null;
+
+/** The real skirt that was built for this tree and still lies there; null when there is none. */
+export function skirtUnder(tree: object): RealSkirt | null {
+  return standing && standing.tree === tree ? standing.skirt : null;
+}
+
 interface Made {
   geometry: THREE.BufferGeometry;
   ranges: [number, number][];
@@ -143,11 +119,8 @@ function make(profile: BaseProfile, gifts: readonly Gift[]): Made {
 export function buildRealSkirt(tree: object, base: string, profile: BaseProfile): RealSkirt {
   const S = trimSettings.skirt;
   const C = trimSettings.cloth;
-  const K = trimSettings.contact;
   const light = trimLight(tree);
-  const spots = Array.from({ length: SHADED_GIFTS }, () => new THREE.Vector4());
-  const turns = Array.from({ length: SHADED_GIFTS }, () => new THREE.Vector4(1, 0, 1, 0));
-  const shaded = { value: 0 };
+  const contact = contactUniforms();
   const material = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     vertexShader: VERTEX,
@@ -158,10 +131,7 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
       uCloth: { value: new THREE.Vector3(...C.colour) },
       uWeave: { value: new THREE.Vector4(C.pitch, C.shade, C.slub, C.sheen) },
       uTold: { value: new THREE.Vector4(C.told[0], C.told[1], C.mottle, C.mottleSize) },
-      uGifts: { value: spots },
-      uGiftTurn: { value: turns },
-      uGiftCount: shaded,
-      uContact: { value: new THREE.Vector4(K.close, K.closeReach, K.far, K.farReach) },
+      ...contact.uniforms,
     },
   });
   let made = make(profile, []);
@@ -174,8 +144,6 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   group.add(mesh);
 
   let drawn = 0;
-  const size = new THREE.Vector2();
-  const eye = new THREE.Vector3();
   const centre = new THREE.Vector3();
   const show = (shape: number): void => {
     drawn = shape;
@@ -186,17 +154,12 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   mesh.onBeforeRender = (r, scene, camera) => {
     light.before(scene);
     // The shape by the cloth's width in this picture: the draw's range is read after this call, so it holds at once.
-    const renderer = r as THREE.WebGLRenderer;
-    const to = renderer.getRenderTarget();
-    const height = to ? to.height : renderer.getDrawingBufferSize(size).y;
-    const px = (height * camera.projectionMatrix.elements[5]!) / 2;
-    const far = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(centre.setFromMatrixPosition(mesh.matrixWorld));
-    const wide = (2 * S.reach * px) / Math.max(far, 1e-4);
-    show(wide >= S.shapeFrom[0] ? 0 : wide >= S.shapeFrom[1] ? 1 : 2);
+    show(pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 2 * S.reach, S.shapeFrom));
   };
 
   const shapes = made.ranges.map((q) => q[1] / 3) as [number, number, number];
-  return {
+  let told: readonly Gift[] = [];
+  const skirt: RealSkirt = {
     group,
     meshes: 1,
     shapes,
@@ -210,21 +173,21 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
       light.setLevel(level);
     },
     setGifts(gifts) {
-      const flats = flatsOf(gifts.slice(0, SHADED_GIFTS));
-      flats.forEach((f, i) => {
-        spots[i]!.set(f.x, f.z, f.halfWidth, f.halfDepth);
-        turns[i]!.set(f.cos, f.sin, gifts[i]!.height, 0);
-      });
-      shaded.value = flats.length;
+      if (gifts.length === 0 && told.length === 0) return;
+      told = gifts;
+      contact.set(gifts);
       made.geometry.dispose();
       made = make(profile, gifts);
       mesh.geometry = made.geometry;
       show(drawn);
     },
     dispose() {
+      if (standing?.skirt === skirt) standing = null;
       made.geometry.dispose();
       material.dispose();
       light.dispose();
     },
   };
+  standing = { tree, skirt };
+  return skirt;
 }

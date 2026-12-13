@@ -27,7 +27,7 @@ export function realTrimOn(): boolean {
 
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
-  real: { bases: ['Linen Skirt'] as readonly string[] },
+  real: { bases: ['Linen Skirt'] as readonly string[], gifts: true },
   /**
    * How the room's light and the bulbs' light fall on a trimming that stands on the floor. The lamps and the sky
    * are the fir's own (lookSettings.roomLight), less where the crown's shade hides them.
@@ -40,7 +40,7 @@ export const trimSettings = {
    * is drawn `share` strong. A bulb near enough to be read by itself is added whole.
    */
   light: {
-    share: 0.42,
+    share: 0.36,
     wrap: 0.25,
     shadeLeast: [0.35, 0.12] as readonly [number, number],
     bulbs: { from: 0.12, step: 0.16, steps: 4, fall: 0.45, share: 0.5 },
@@ -55,7 +55,7 @@ export const trimSettings = {
    * two numbers the weave fades to its mean, so it never shimmers.
    */
   cloth: {
-    colour: [0.6, 0.545, 0.48] as Rgb,
+    colour: [0.58, 0.55, 0.5] as Rgb,
     pitch: 0.0011,
     shade: 0.3,
     slub: 0.22,
@@ -69,6 +69,47 @@ export const trimSettings = {
    * out) and soft further out (`far` deep, gone over `farReach` times the box's height).
    */
   contact: { close: 0.55, closeReach: 0.012, far: 0.32, farReach: 0.9 },
+  /**
+   * The gifts (S1e): boxes in paper with a satin ribbon both ways and a bow, none like another. packGifts
+   * (./standin.ts) says where each stands and how large it is; everything else of a gift comes from this seed and
+   * the gift's own number, so adding a gift never changes the ones already there.
+   * edge: how round the paper lies over a box's edges. tone: how far one gift's paper differs from the next.
+   * paper: grain is how uneven the paper's fibres make it, sheen its brightening seen along its face, crease how
+   * dark the line of a fold on its ends is and creaseWide how wide; low and lowReach: how much darker a side is
+   * close over the cloth, and how far up that goes.
+   * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
+   * it lies over the paper; tight and sheen: how narrow and how strong the satin's sheen is; pale: how much of
+   * the sheen is white; edge: how much darker its woven edges are.
+   * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
+   * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
+   * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
+   * tails: their length as a share range of a loop's, and the range of angles they lie off the loops.
+   * shapes: the three shapes, near to far: steps round a box edge, along a loop, along a tail and over the knot.
+   * shapeFrom: the first shape while a gift 0.2 m wide is this many pixels wide in the picture, the second down to the next.
+   */
+  gifts: {
+    seed: 20261210,
+    edge: 0.0035,
+    tone: 0.07,
+    paper: { grain: 0.16, sheen: 0.25, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03 },
+    ribbon: { width: [0.11, 0.15] as readonly [number, number], least: 0.016, most: 0.03, proud: 0.0012, tight: 14, sheen: 0.55, pale: 0.4, edge: 0.25 },
+    bow: {
+      loop: [0.2, 0.25] as readonly [number, number],
+      span: [0.034, 0.075] as readonly [number, number],
+      turn: 0.3,
+      tall: 0.42,
+      rise: [0.3, 0.5] as readonly [number, number],
+      lean: 0.12,
+      tails: [1.0, 1.45] as readonly [number, number],
+      tailsOff: [0.75, 1.25] as readonly [number, number],
+    },
+    shapes: [
+      { edge: 2, loop: 28, tail: 10, knot: 8 },
+      { edge: 1, loop: 14, tail: 6, knot: 4 },
+      { edge: 1, loop: 8, tail: 3, knot: 2 },
+    ] as const,
+    shapeFrom: [110, 34] as readonly [number, number],
+  },
   /**
    * The linen skirt (B1, S1e): one disc of cloth, cut along one line from its hole to its rim, lying inside the
    * plain shape the stand-in declares for it (baseProfile in ./standin.ts): a cone from the floor at the rim up to

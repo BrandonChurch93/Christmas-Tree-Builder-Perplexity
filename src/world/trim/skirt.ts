@@ -166,6 +166,11 @@ function waveMost(r: number): number {
  * The lift of the lapped edge at the cut is not in it (skirtShape adds it to the one edge).
  */
 export function clothAt(rule: SkirtRule, r: number, angle: number, rimR: number = rimAt(rule, angle)): number {
+  return clothWith(rule, r, angle, rimR, 0.5 + 0.5 * waveAt(rule.lift, angle), exact.sin(angle) * r, exact.cos(angle) * r);
+}
+
+/** clothAt with what hangs on the angle alone handed in: the rim there, the rim's lift (0 to 1) and the place on the floor. */
+function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift: number, x: number, z: number): number {
   const S = trimSettings.skirt;
   const p = rule.profile;
   const tent = tentAt(p, r);
@@ -196,17 +201,19 @@ export function clothAt(rule: SkirtRule, r: number, angle: number, rimR: number 
   // No place stands higher on its folds than the cap, and no higher than the cone leaves room for.
   const capped = folds / (1 + folds / S.folds.cap);
   const most = waveMost(r);
-  const lift = 0.5 + 0.5 * waveAt(rule.lift, angle);
   const hemAt = (r - (rimR - S.rim.hem / 2)) / (S.rim.hem / 2);
   const hem = hemAt > -1 && hemAt < 1 ? S.rim.hemRise * (1 - hemAt * hemAt) * (1 - hemAt * hemAt) : 0;
   const room = coneAt(p, r) + overAt(p, r) - S.thick - tent - most - S.rim.hemRise - S.seam.lift - 0.0005;
   const share = Math.min(1, Math.max(0, room / S.folds.cap));
   // Under a gift the cloth lies flat, and it comes back to its folds a little way from the box.
   let free = 1;
-  if (rule.flats.length > 0) {
-    const x = exact.sin(angle) * r;
-    const z = exact.cos(angle) * r;
-    for (const f of rule.flats) free = Math.min(free, smooth((outsideFlat(f, x, z) - S.flat.margin) / S.flat.ease));
+  for (const f of rule.flats) {
+    // A box too far off to flatten this place is not measured to the corner.
+    const dx = x - f.x;
+    const dz = z - f.z;
+    const near = S.flat.margin + S.flat.ease;
+    if (Math.abs(dx * f.cos - dz * f.sin) - f.halfWidth >= near || Math.abs(dx * f.sin + dz * f.cos) - f.halfDepth >= near) continue;
+    free = Math.min(free, smooth((outsideFlat(f, x, z) - S.flat.margin) / S.flat.ease));
   }
   return S.thick + tent + free * (share * capped + most * lift * lift) + hem;
 }
@@ -248,53 +255,53 @@ export function skirtShape(rule: SkirtRule, level: 0 | 1 | 2): SkirtShape {
     if (i === rings - 1) return hemFrom + (1 - hemFrom) * 0.5;
     return (hemFrom * i) / (rings - 2);
   };
-  const place = (ring: number, u: number, out: number[]): void => {
-    // The cut: the first edge lies `lap` past the cut's line, over the last edge.
-    const nominal = S.hole + (S.reach - S.hole) * Math.min(1, ring / rings);
-    const lapTurn = S.seam.lap / Math.max(nominal, S.hole);
-    const angle = rule.seamAt - lapTurn + u * (TAU + lapTurn);
-    const rimR = rimAt(rule, angle);
-    const whole = Math.floor(ring);
-    const part = ring - whole;
-    const share = ringShare(whole, rimR) + (ringShare(whole + 1, rimR) - ringShare(whole, rimR)) * part;
-    const r = S.hole + (rimR - S.hole) * Math.min(1, Math.max(0, share));
-    const fromEdge = u * (TAU + lapTurn) * r;
-    const eased = Math.max(0, 1 - fromEdge / S.seam.ease);
-    const y = clothAt(rule, r, angle, rimR) + S.seam.lift * eased * eased;
-    out[0] = exact.sin(angle) * r;
-    out[1] = y;
-    out[2] = exact.cos(angle) * r;
-    out[3] = r;
-    out[4] = angle;
-  };
   const top = (rings + 1) * (spokes + 1);
   const count = top + 2 * (spokes + 1) * 2;
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
   const cloth = new Float32Array(count * 3);
-  const p: number[] = [0, 0, 0, 0, 0];
-  const a: number[] = [0, 0, 0, 0, 0];
-  const b: number[] = [0, 0, 0, 0, 0];
-  const c: number[] = [0, 0, 0, 0, 0];
-  const d: number[] = [0, 0, 0, 0, 0];
-  const du = 0.25 / spokes;
-  const dv = 0.25;
+  // The cut: the first edge lies past the cut's line, over the last edge, by `lap` at the reach and by less
+  // toward the hole, as two edges of one straight cut do. So a spoke keeps one angle from the hole to the rim.
+  const lapTurn = S.seam.lap / S.reach;
+  const heights = new Float64Array(top);
+  const radii = new Float64Array(top);
+  for (let j = 0; j <= spokes; j += 1) {
+    const u = j / spokes;
+    const angle = rule.seamAt - lapTurn + u * (TAU + lapTurn);
+    const sin = exact.sin(angle);
+    const cos = exact.cos(angle);
+    const rimR = rimAt(rule, angle);
+    const lift = 0.5 + 0.5 * waveAt(rule.lift, angle);
+    for (let i = 0; i <= rings; i += 1) {
+      const o = i * (spokes + 1) + j;
+      const r = S.hole + (rimR - S.hole) * Math.min(1, Math.max(0, ringShare(i, rimR)));
+      const fromEdge = u * (TAU + lapTurn) * r;
+      const eased = Math.max(0, 1 - fromEdge / S.seam.ease);
+      const here = clothWith(rule, r, angle, rimR, lift, sin * r, cos * r);
+      heights[o] = here;
+      radii[o] = r;
+      positions[o * 3] = sin * r;
+      positions[o * 3 + 1] = here + S.seam.lift * eased * eased;
+      positions[o * 3 + 2] = cos * r;
+      const run = runAt(r);
+      cloth[o * 3] = sin * run;
+      cloth[o * 3 + 1] = cos * run;
+    }
+  }
   for (let i = 0; i <= rings; i += 1) {
     for (let j = 0; j <= spokes; j += 1) {
       const o = i * (spokes + 1) + j;
-      const u = j / spokes;
-      place(i, u, p);
-      place(i, Math.max(0, u - du), a);
-      place(i, Math.min(1, u + du), b);
-      place(Math.max(0, i - dv), u, c);
-      place(Math.min(rings, i + dv), u, d);
-      // Round the cloth is b - a, out along it is d - c; their cross product stands up from the cloth.
-      const rx = b[0]! - a[0]!;
-      const ry = b[1]! - a[1]!;
-      const rz = b[2]! - a[2]!;
-      const ox = d[0]! - c[0]!;
-      const oy = d[1]! - c[1]!;
-      const oz = d[2]! - c[2]!;
+      // Round the cloth and out along it, from the corners to either side; their cross product stands up from the cloth.
+      const a = (i * (spokes + 1) + Math.max(0, j - 1)) * 3;
+      const b = (i * (spokes + 1) + Math.min(spokes, j + 1)) * 3;
+      const c = (Math.max(0, i - 1) * (spokes + 1) + j) * 3;
+      const d = (Math.min(rings, i + 1) * (spokes + 1) + j) * 3;
+      const rx = positions[b]! - positions[a]!;
+      const ry = positions[b + 1]! - positions[a + 1]!;
+      const rz = positions[b + 2]! - positions[a + 2]!;
+      const ox = positions[d]! - positions[c]!;
+      const oy = positions[d + 1]! - positions[c + 1]!;
+      const oz = positions[d + 2]! - positions[c + 2]!;
       let nx = oy * rz - oz * ry;
       let ny = oz * rx - ox * rz;
       let nz = ox * ry - oy * rx;
@@ -303,24 +310,18 @@ export function skirtShape(rule: SkirtRule, level: 0 | 1 | 2): SkirtShape {
         ny = -ny;
         nz = -nz;
       }
-      const len = exact.hypot(nx, ny, nz) || 1;
-      positions[o * 3] = p[0]!;
-      positions[o * 3 + 1] = p[1]!;
-      positions[o * 3 + 2] = p[2]!;
+      const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
       normals[o * 3] = nx / len;
       normals[o * 3 + 1] = ny / len;
       normals[o * 3 + 2] = nz / len;
-      const r = p[3]!;
-      const angle = p[4]!;
-      const s = runAt(r);
-      cloth[o * 3] = exact.sin(angle) * s;
-      cloth[o * 3 + 1] = exact.cos(angle) * s;
-      // How hollow: how far the cloth to either side round the trunk stands over this place.
-      const side = S.hollow.reach / Math.max(r, S.hole);
-      const rimR = rimAt(rule, angle);
-      const here = clothAt(rule, r, angle, rimR);
-      const over = (clothAt(rule, r, angle - side) + clothAt(rule, r, angle + side)) / 2 - here;
-      cloth[o * 3 + 2] = Math.min(S.hollow.most, Math.max(0, (over / S.hollow.reach) * S.hollow.each));
+      // How hollow: how far the cloth to either side round the trunk, `reach` away, stands over this place.
+      const r = radii[o]!;
+      const apart = ((TAU + lapTurn) * r) / spokes;
+      const k = Math.max(1, Math.round(S.hollow.reach / apart));
+      const left = heights[i * (spokes + 1) + Math.max(0, j - k)]!;
+      const right = heights[i * (spokes + 1) + Math.min(spokes, j + k)]!;
+      const over = (left + right) / 2 - heights[o]!;
+      cloth[o * 3 + 2] = Math.min(S.hollow.most, Math.max(0, (over / (k * apart)) * S.hollow.each));
     }
   }
   // The two edges: the rim goes down to the floor, and the hole's edge turns down round the trunk.
