@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -560,6 +560,14 @@ export const lookSettings = {
      * many sides and rings each of the two smaller ones has there. It is 1, as it stands with the word off: the
      * cluster of three was shown and thrown back, since it read as a lump and cost as much as the needles.
      */
+    /**
+     * The pale line down a far shoot (the look word `midrib`, a trial that is off; a study on one bough): on T1 a
+     * shoot seen from over it is a flat comb parted along its top, and the stem shows as a pale line from foot to
+     * tip. part is how far to each side of the stem's line the far shoot's picture from above holds no needle, in
+     * metres; wide is how many times its own radius the stem is drawn at there; stem is the line's colour and line
+     * how much of it shows.
+     */
+    midrib: { part: 0.0022, wide: 1.3, stem: [0.2, 0.16, 0.1] as Rgb, line: 1 },
     shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 1, budSides: [4, 3] },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
@@ -845,8 +853,11 @@ export const lookSettings = {
    * level direction it points nearest to: x to the right, z to the camera); rows is the
    * height of its picture in points at the tree study's own scale, and treeRows the height of the tree study's
    * picture, so the limb is as large as it is there. Drawn three times as large it is the same lens on more points.
+   * fan is the study's own shaping of that limb when asked (the word flat): hold is the share of its rise out of
+   * the fan's plane that is taken away, taper the share of its length a side shoot at the limb's tip keeps. step
+   * is how far to the side the lens stands for each step asked (the words step1, step2), in metres.
    */
-  limbStudy: { height: 0.45, band: 0.06, toward: [-0.7, 0.7], rows: 300, treeRows: 1200 },
+  limbStudy: { height: 0.45, band: 0.06, toward: [-0.7, 0.7], rows: 300, treeRows: 1200, fan: { hold: 0.8, taper: 0.55 }, step: 0.003 },
   /**
    * The shoot study: one shoot alone, drawn as a far shoot or with its real needles, under one lamp at a time.
    * The light all round it, the lamp's colour, where each lamp stands (metres from the shoot), where the camera

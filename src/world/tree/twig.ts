@@ -408,10 +408,14 @@ export function shootSideFacings(seed: number): SideFacings {
   return shootPictures(seed).side;
 }
 
-let kept: { seed: number; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
+let kept: { seed: number; parted: boolean; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
 
 function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } {
-  if (kept && kept.seed === seed) return kept;
+  // The look word `midrib`, a trial: the picture from above is parted along the stem's line.
+  const parted = lookOn('midrib');
+  const part = parted ? lookSettings.fraser.midrib.part : 0;
+  const stemWide = parted ? lookSettings.fraser.midrib.wide : 1;
+  if (kept && kept.seed === seed && kept.parted === parted) return kept;
   const F = lookSettings.fraser;
   const P = F.card.picture;
   const W = P.along * P.fine;
@@ -468,7 +472,7 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
       const t = (0.55 + 0.45 * k * k * (3 - 2 * k)) * (0.75 + 0.5 * r);
       for (let b = 0; b <= nw; b += 1) {
         const p = add(f.c, f.w, ((b / nw) * 2 - 1) * halfWide * wide);
-        put(0, p, f.n[2] >= 0 ? 1 : 2, t, f.n);
+        if (!(Math.abs(p[0]) < part)) put(0, p, f.n[2] >= 0 ? 1 : 2, t, f.n);
         put(1, p, f.n[0] >= 0 ? 1 : 2, t, f.n, f.w);
       }
     }
@@ -482,8 +486,17 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     for (let b = 0; b <= nq; b += 1) {
       const q = (b / nq) * 2 - 1;
       const rise = radius * Math.sqrt(Math.max(0, 1 - q * q));
-      put(0, [c[0] + q * radius, c[1], c[2] + rise], 3, 0.9, [q, 0, rise / radius]);
+      if (stemWide === 1) put(0, [c[0] + q * radius, c[1], c[2] + rise], 3, 0.9, [q, 0, rise / radius]);
       put(1, [c[0] + rise, c[1], c[2] + q * radius], 3, 0.9, [rise / radius, 0, q]);
+    }
+    // A wider stem from above is the same stem at more places across; from its side it stays as it is.
+    if (stemWide !== 1) {
+      const nw = Math.max(2, Math.ceil((radius * stemWide * 3.2) / step));
+      for (let b = 0; b <= nw; b += 1) {
+        const q = (b / nw) * 2 - 1;
+        const rise = radius * Math.sqrt(Math.max(0, 1 - q * q));
+        put(0, [c[0] + q * radius * stemWide, c[1], c[2] + rise], 3, 0.9, [q, 0, rise / radius]);
+      }
     }
   }
   // The largest size: the mean over each place's fine places, the two views one above the other.
@@ -558,6 +571,6 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) underAcross[r * 3 + c] = underAcross[r * 3 + c]! + breadth[o * 3 + r]! * breadth[o * 3 + c]!;
   }
   for (let i = 0; i < 9; i += 1) underAcross[i] = underAcross[i]! / Math.max(1, unders);
-  kept = { seed, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross } };
+  kept = { seed, parted, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross } };
   return kept;
 }
