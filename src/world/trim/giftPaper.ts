@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
 import type { BoxShape } from './giftBox';
+import { keeper, type Lent } from './kept';
 import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
 import { trimSettings } from './trimSettings';
@@ -175,13 +176,24 @@ export function paperUniforms(colour: THREE.ColorRepresentation): Record<string,
  * is the gifts as told to contactUniforms (./light.ts), whose shade falls on the paper; none when left out.
  */
 export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    name: 'gift paper',
-    glslVersion: THREE.GLSL3,
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
-    uniforms: { ...light.uniforms, ...shade, ...paperUniforms(colour), uPaperSheen: { value: trimSettings.gifts.paper.sheen },
-      uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
-    },
-  });
+  return make(numbers(light, colour, shade));
 }
+
+/**
+ * The same material, kept from one set of gifts to the next (./kept.ts): its program is the same for every paper,
+ * the numbers are this paper's. The gifts let it go by `free`.
+ */
+export function paperLent(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): Lent {
+  return lend(numbers(light, colour, shade));
+}
+
+const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> => ({
+  ...light.uniforms,
+  ...shade,
+  ...paperUniforms(colour),
+  uPaperSheen: { value: trimSettings.gifts.paper.sheen },
+  uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
+});
+const make = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({ name: 'gift paper', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
+const lend = keeper(make);

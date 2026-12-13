@@ -5,6 +5,7 @@
 // a share handed by setGlow (row 106's fifth name); until the scene hands it, glowOf reads it from the one level.
 import * as THREE from 'three';
 import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import { keeper } from './kept';
 import { trimSettings } from './trimSettings';
 
 /**
@@ -161,7 +162,12 @@ export interface StarMetal {
   setLevel(level: number): void;
   /** The glow's share: 0 off, 1 on the page, 1 x (1 + burst) in the film. Once called, the level is the room's alone. */
   setGlow(share: number): void;
+  /** The star is let go. The kept material stays for the next star; one made for this star alone goes. */
+  free(): void;
 }
+
+// One material kept from star to star (./kept.ts): its program is the same for every star, the numbers are the star's.
+const lend = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'gold star', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms }));
 
 /**
  * The star's metal under a tree's light, for a star `tall` metres from its lowest tips to its top whose middle
@@ -195,10 +201,11 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     uPunch: { value: new THREE.Vector4(S.punch.rows / tall, S.punch.size, S.punch.press, (S.punch.clear * tall) / S.punch.rows) },
     uPunchOn: { value: new THREE.Vector4(S.punch.dark, S.punch.points, S.punch.told[0], S.punch.told[1]) },
   };
-  const material = new THREE.ShaderMaterial({ name: 'gold star', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
+  const lent = lend(uniforms);
   let handed = false;
   return {
-    material,
+    material: lent.material,
+    free: lent.free,
     setLevel(level) {
       if (handed) {
         light.setLevel(level);

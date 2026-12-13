@@ -134,7 +134,7 @@ export function buildRealStar(tree: StarTree, topper: string, size: string): Rea
     },
     dispose() {
       geometry.dispose();
-      metal.material.dispose();
+      metal.free();
       light.dispose();
     },
   };

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
+import { keeper, type Lent } from './kept';
 import { BETWEEN_GLSL, CONTACT_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
 import { trimSettings } from './trimSettings';
@@ -171,20 +172,28 @@ void main() {
  * drawn from both sides, since the bow's loops (./giftBow.ts) are seen from inside too.
  */
 export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): THREE.ShaderMaterial {
+  return make(numbers(light, colour, shade));
+}
+
+/**
+ * The same material, kept from one set of gifts to the next (./kept.ts): its program is the same for every
+ * ribbon, the numbers are this ribbon's. The gifts let it go by `free`.
+ */
+export function ribbonLent(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): Lent {
+  return lend(numbers(light, colour, shade));
+}
+
+const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> => {
   const G = trimSettings.gifts;
   const c = new THREE.Color(colour);
-  return new THREE.ShaderMaterial({
-    name: 'gift ribbon',
-    glslVersion: THREE.GLSL3,
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
-    side: THREE.DoubleSide,
-    uniforms: {
-      ...light.uniforms,
-      ...shade,
-      uRibbon: { value: new THREE.Vector3(c.r, c.g, c.b) },
-      uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
-      uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
-    },
-  });
-}
+  return {
+    ...light.uniforms,
+    ...shade,
+    uRibbon: { value: new THREE.Vector3(c.r, c.g, c.b) },
+    uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
+    uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
+  };
+};
+const make = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({ name: 'gift ribbon', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms });
+const lend = keeper(make);

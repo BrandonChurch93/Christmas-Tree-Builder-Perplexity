@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import { floorShadeGeometry, floorShadeMaterial, floorShadeShape } from './floorShade';
 import { boxShape } from './giftBox';
 import { bowShape } from './giftBow';
-import { paperMaterial, paperSheet } from './giftPaper';
-import { ribbonMaterial, ribbonShape } from './giftRibbon';
+import { paperLent, paperSheet } from './giftPaper';
+import { ribbonLent, ribbonShape } from './giftRibbon';
 import type { LevelName } from '../../core/config';
 import { contactUniforms, nearestShape, pickShape, trimLight } from './light';
 import { skirtUnder } from './realSkirt';
@@ -135,11 +135,12 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   // Every gift lays its shade on the faces of the others, the stacked ones too.
   const between = contactUniforms();
   between.set(gifts);
-  const wrap = paperMaterial(light, paper[0], between.uniforms);
-  const satin = ribbonMaterial(light, paper[1], between.uniforms);
+  // The paper and the ribbon are kept from one set of gifts to the next (./kept.ts).
+  const wrap = paperLent(light, paper[0], between.uniforms);
+  const satin = ribbonLent(light, paper[1], between.uniforms);
   const made: { mesh: THREE.Mesh; joined: Joined }[] = [
-    { mesh: new THREE.Mesh(boxes.geometry, wrap), joined: boxes },
-    { mesh: new THREE.Mesh(bands.geometry, satin), joined: bands },
+    { mesh: new THREE.Mesh(boxes.geometry, wrap.material), joined: boxes },
+    { mesh: new THREE.Mesh(bands.geometry, satin.material), joined: bands },
   ];
   made[0]!.mesh.name = 'gift boxes';
   made[1]!.mesh.name = 'gift ribbons and bows';
@@ -207,8 +208,8 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
       if (skirt && skirt.gifts === standing && skirtUnder(tree) === skirt) skirt.setGifts([]);
       boxes.geometry.dispose();
       bands.geometry.dispose();
-      wrap.dispose();
-      satin.dispose();
+      wrap.free();
+      satin.free();
       shadeGeometry?.dispose();
       shadeMaterial?.dispose();
       light.dispose();

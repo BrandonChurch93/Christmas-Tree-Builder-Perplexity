@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { LevelName } from '../../core/config';
 import { CONTACT_GLSL, HASH_GLSL, contactUniforms, nearestShape, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
 import { floorShadeGeometry, floorShadeMaterial, floorShadeShape, joinFloorShade, rimShadeShape, type FloorShadeShape } from './floorShade';
+import { keeper } from './kept';
 import { skirtRule, skirtShape } from './skirt';
 import type { BaseProfile, Gift, StandInPart } from './standin';
 import { trimSettings } from './trimSettings';
@@ -134,25 +135,23 @@ function make(profile: BaseProfile, gifts: readonly Gift[]): Made {
   return { geometry, ranges, floor };
 }
 
+// One material kept from cloth to cloth (./kept.ts): its program is the same for every cloth, the numbers are the cloth's.
+const lend = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms }));
+
 /** Builds the real skirt for a tree. `tree` is the tree as the scene grew it, whose bulbs and shade light the cloth. */
 export function buildRealSkirt(tree: object, base: string, profile: BaseProfile): RealSkirt {
   const S = trimSettings.skirt;
   const C = trimSettings.cloth;
   const light = trimLight(tree);
   const contact = contactUniforms();
-  const material = new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3,
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
-    side: THREE.DoubleSide,
-    uniforms: {
-      ...light.uniforms,
-      uCloth: { value: new THREE.Vector3(...C.colour) },
-      uWeave: { value: new THREE.Vector4(C.pitch, C.shade, C.slub, C.sheen) },
-      uTold: { value: new THREE.Vector4(C.told[0], C.told[1], C.mottle, C.mottleSize) },
-      ...contact.uniforms,
-    },
+  const lent = lend({
+    ...light.uniforms,
+    uCloth: { value: new THREE.Vector3(...C.colour) },
+    uWeave: { value: new THREE.Vector4(C.pitch, C.shade, C.slub, C.sheen) },
+    uTold: { value: new THREE.Vector4(C.told[0], C.told[1], C.mottle, C.mottleSize) },
+    ...contact.uniforms,
   });
+  const material = lent.material;
   let made = make(profile, []);
   const mesh = new THREE.Mesh(made.geometry, material);
   mesh.name = `base ${base}`;
@@ -228,7 +227,7 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
       if (standing?.skirt === skirt) standing = null;
       made.geometry.dispose();
       sheet.geometry.dispose();
-      material.dispose();
+      lent.free();
       shadeMaterial.dispose();
       light.dispose();
     },
