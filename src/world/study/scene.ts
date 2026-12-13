@@ -338,6 +338,9 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     scene.add(tree.group);
     disposables.push(tree);
     triangles = tree.triangles;
+    // A word such as detail462 tells the tree a quality level's ask in thousandths, as a scene tells it (setDetail).
+    const detail = words.find((w) => /^detail\d+$/.test(w));
+    if (detail) tree.setDetail(Number(detail.slice(6)) / 1000);
     standIns = ['tree limbs (stand-in)'];
     if (picture) {
       // The taker stands in the scene as a thing that draws nothing. Before each frame its turn comes first: it

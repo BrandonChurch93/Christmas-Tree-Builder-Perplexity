@@ -116,8 +116,30 @@ describe('the wire laid on the real twigs', () => {
         expect(strand.laid!.resting).toBeGreaterThanOrEqual(0.7);
         expect(strand.laid!.deepest).toBeLessThanOrEqual(L.drop + 1e-6);
         expect(strand.laid!.far).toBeLessThan(40);
-        // The bulbs go up the strand in order.
-        for (let b = 0; b < count; b += 1) expect(strand.bulbs[b * BULB_FLOATS + 3]).toBeCloseTo((b + 0.5) / count, 6);
+        // The bulbs go up the strand in order, at even steps of the wire as it is counted: a piece no deeper than
+        // `spread.shell` inside the tips counts whole, a deeper one less, down to the share `spread.deep`. (Until
+        // trial 2 every piece counted whole, and a bulb's share was its even step of the wire's length.)
+        const along = new Float64Array(strand.wirePoints);
+        const counted = new Float64Array(strand.wirePoints);
+        for (let i = 1; i < strand.wirePoints; i += 1) {
+          const o = i * WIRE_FLOATS;
+          const piece = Math.hypot(strand.wire[o]! - strand.wire[o - 3]!, strand.wire[o + 1]! - strand.wire[o - 2]!, strand.wire[o + 2]! - strand.wire[o - 1]!);
+          const depth = reachAt(tree, (strand.wire[o + 1]! + strand.wire[o - 2]!) / 2) - Math.hypot((strand.wire[o]! + strand.wire[o - 3]!) / 2, (strand.wire[o + 2]! + strand.wire[o - 1]!) / 2);
+          along[i] = along[i - 1]! + piece;
+          counted[i] = counted[i - 1]! + piece * Math.min(1, Math.max(L.spread.deep, 1 - (depth - L.spread.shell) / L.spread.fade));
+        }
+        let i = 0;
+        let before = 0;
+        for (let b = 0; b < count; b += 1) {
+          const share = strand.bulbs[b * BULB_FLOATS + 3]!;
+          expect(share).toBeGreaterThan(before);
+          expect(share).toBeLessThan(1);
+          before = share;
+          const at = share * along[strand.wirePoints - 1]!;
+          while (i < strand.wirePoints - 2 && along[i + 1]! < at) i += 1;
+          const f = (at - along[i]!) / (along[i + 1]! - along[i]! || 1);
+          expect((counted[i]! + (counted[i + 1]! - counted[i]!) * f) / counted[strand.wirePoints - 1]!, `${count} bulbs, bulb ${b}`).toBeCloseTo((b + 0.5) / count, 4);
+        }
       }
     });
 
@@ -127,7 +149,7 @@ describe('the wire laid on the real twigs', () => {
       const tree = growTree('fraser', feet, SEED);
       for (const count of AMOUNTS) {
         const s = windStrand(tree, count, SEED);
-        // The length of wire between two neighbours is the same all the way up: the bulbs stand at even steps of it.
+        // The wire's length up to each of its points: a bulb's fourth number is its share of it.
         const along = new Float64Array(s.wirePoints);
         for (let i = 1; i < s.wirePoints; i += 1) {
           const o = i * WIRE_FLOATS;
@@ -144,8 +166,8 @@ describe('the wire laid on the real twigs', () => {
           expect(airToWood(tree, x, y, z), `${count} bulbs, bulb ${b}`).toBeLessThan(0.05);
           // Inside the tips.
           expect(Math.hypot(x, z), `${count} bulbs, bulb ${b}`).toBeLessThan(reachAt(tree, y));
-          // Near the point of the wire it sits on, which is at its even step of the wire's length.
-          const at = ((b + 0.5) / count) * s.length;
+          // Near the point of the wire it sits on, which its fourth number names.
+          const at = s.bulbs[o + 3]! * s.length;
           let i = 0;
           while (i < s.wirePoints - 2 && along[i + 1]! < at) i += 1;
           const f = (at - along[i]!) / (along[i + 1]! - along[i]! || 1);

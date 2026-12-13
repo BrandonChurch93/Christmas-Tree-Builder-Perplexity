@@ -36,7 +36,8 @@ describe('the micro bulb as it is drawn', () => {
     const glass = (bulbs.mesh as THREE.InstancedMesh).geometry.index!.count / 3;
     const sockets = bulbs.mesh.children.find((c) => c.name === 'bulb sockets') as THREE.InstancedMesh;
     const wire = wireOf(bulbs.mesh);
-    expect(bulbs.triangles).toBe((glass + sockets.geometry.index!.count / 3) * strand.count + wire.geometry.index!.count / 3);
+    // The wire's list holds its two lighter levels after the whole wire: the run that is drawn is the count told.
+    expect(bulbs.triangles).toBe((glass + sockets.geometry.index!.count / 3) * strand.count + wire.geometry.drawRange.count / 3);
     bulbs.dispose();
   });
 

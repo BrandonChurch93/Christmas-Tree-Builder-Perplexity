@@ -94,7 +94,9 @@ describe('the light a strand throws on what is near it', () => {
       expect(picture()[i * 8 + 4]!).toBeGreaterThan(0);
     }
     expect(shown).toBe(first.shown + second.shown);
-    expect(first.shown).toBe(50);
+    // The first half of the wire's length: fewer than all of the bulbs, and not none.
+    expect(first.shown).toBeGreaterThan(20);
+    expect(first.shown).toBeLessThan(80);
     // The lightest level reads none; the best reads four again.
     pool.setDetail(0.1);
     expect(pool.uniforms.uBulbPool.value.w).toBe(0);

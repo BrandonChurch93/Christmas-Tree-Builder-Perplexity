@@ -88,10 +88,18 @@ function pixelsTeller(px: { value: number }): THREE.Object3D['onBeforeRender'] {
 }
 
 /** A mesh that reads the tree's pool brings it up to the frame before it draws, and then does what it did before. */
-function syncBefore(mesh: THREE.Object3D, pool: TreePool): void {
+function syncBefore(wire: WirePart, pool: TreePool): void {
+  const mesh = wire.mesh;
   const before = mesh.onBeforeRender;
+  // The wire follows the level the tree was told (the tree's setDetail reaches the pool): it asks before each
+  // frame, so nothing new has to be called on the strand.
+  let drawn = 4;
   mesh.onBeforeRender = function (...told) {
     pool.sync();
+    if (pool.reads !== drawn) {
+      drawn = pool.reads;
+      wire.setReads(drawn);
+    }
     before.apply(this, told);
   };
 }
@@ -369,7 +377,10 @@ void main() {
 
 interface WirePart {
   mesh: THREE.Mesh;
+  /** The triangles of the whole wire and its leads, as the best level draws them. */
   triangles: number;
+  /** The level the wire is drawn at, by how many bulbs a place reads at it: four, two or none (./pool, poolReads). */
+  setReads(reads: number): void;
   setShown(from: number, to: number): void;
   dispose(): void;
 }
@@ -483,6 +494,7 @@ function buildWire(strand: Strand, px: { value: number }, room: Record<string, T
   }
   const index: number[] = [];
   for (let k = 0; k + 1 < points; k += 1) index.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 2, k * 2 + 1, k * 2 + 3);
+  const fullEnd = index.length;
   if (leads) {
     const M = lookSettings.lights.micro;
     // A lead is one strand of the pair: its width is a share of the wire's, and its mark says it is not twisted.
@@ -541,7 +553,24 @@ function buildWire(strand: Strand, px: { value: number }, room: Record<string, T
       }
     }
   }
+  // The lighter levels draw the same wire through fewer of its points: every second one at the middle level, with
+  // the leads, and every third at the lightest, without them. The list holds the whole wire, the leads, then the
+  // two lighter wires, so that each level is one run of it.
+  const leadsEnd = index.length;
+  const thinned = (every: number): void => {
+    let last = 0;
+    for (let k = every; last < points - 1; k += every) {
+      const next = Math.min(points - 1, k);
+      index.push(last * 2, last * 2 + 1, next * 2, next * 2, last * 2 + 1, next * 2 + 1);
+      last = next;
+    }
+  };
+  thinned(W.levels[0]);
+  const halfEnd = index.length;
+  thinned(W.levels[1]);
+  const runs: Record<number, readonly [number, number]> = { 4: [0, leadsEnd], 2: [fullEnd, halfEnd - fullEnd], 0: [halfEnd, index.length - halfEnd] };
   const geometry = new THREE.BufferGeometry();
+  geometry.setDrawRange(0, leadsEnd);
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geometry.setAttribute('along', new THREE.BufferAttribute(along, 3));
   geometry.setAttribute('mark', new THREE.BufferAttribute(mark, 3));
@@ -568,12 +597,17 @@ function buildWire(strand: Strand, px: { value: number }, room: Record<string, T
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'strand wire';
-  mesh.userData = { part: 'strand-wire' };
+  // The triangles of each level, by how many bulbs a place reads at it (four, two, none: ./pool).
+  mesh.userData = { part: 'strand-wire', triangles: { 4: runs[4]![1] / 3, 2: runs[2]![1] / 3, 0: runs[0]![1] / 3 } };
   mesh.frustumCulled = false;
   mesh.onBeforeRender = pixelsTeller(px);
   return {
     mesh,
-    triangles: index.length / 3,
+    triangles: leadsEnd / 3,
+    setReads(reads) {
+      const run = runs[reads] ?? runs[4]!;
+      geometry.setDrawRange(run[0], run[1]);
+    },
     setShown(from, to) {
       material.uniforms.uFrom!.value = from;
       // The whole strand ends at 1, and its last point is drawn too.
@@ -617,7 +651,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const length = wireLengths(strand);
   const directions = bulbDirections(strand, length);
   const wire = ask.wire === false ? null : buildWire(strand, px, room, length, bulb === 'micro' ? { directions, fine: ask.fine === true } : null);
-  if (wire) syncBefore(wire.mesh, pool);
+  if (wire) syncBefore(wire, pool);
 
   // Every other bulb is still its stand-in's ball, on the laid wire.
   if (bulb !== 'micro') {

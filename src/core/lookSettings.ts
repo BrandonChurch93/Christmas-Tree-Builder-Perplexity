@@ -81,6 +81,19 @@ export const lookSettings = {
        * each between its two numbers, and never nearer the tips than `inside`.
        */
       hang: { out: [0.006, 0.03], up: [-0.014, 0.014], inside: 0.004 },
+      /**
+       * How a bulb stands off the wood where there is room: `off` metres from its point of the wire (about a
+       * needle's length), one of `ways` ways round it by the seed, each leaning toward the tips by `out` (0 no way
+       * more than another, 1 hardly ever toward the trunk). A way is taken when the bulb's middle keeps the first
+       * of `air` from all wood there; with none, the next less.
+       */
+      stand: { off: [0.021, 0.024], ways: 8, out: 0.6, air: [0.019, 0.014, 0.01] },
+      /**
+       * How the bulbs are shared along the wire. Wire that lies no deeper than `shell` metres inside the tips
+       * counts whole; deeper, it counts less, down to the share `deep` at `fade` metres more. The bulbs stand at
+       * even steps of the count: 1 for `deep` is even steps of the wire's length, as a strand is made.
+       */
+      spread: { shell: 0.05, fade: 0.06, deep: 0.3 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
       /** The middles of two bulbs are never nearer to each other than this: a micro bulb in its socket is 12 mm wide at the most. */
@@ -236,9 +249,9 @@ export const lookSettings = {
      * its leads and a socket's husk take `wire` and `socket` of it on their own green.
      */
     pool: {
-      strength: 1.2,
-      soft: 0.014,
-      reach: 0.15,
+      strength: 1.4,
+      soft: 0.017,
+      reach: 0.14,
       cell: 0.05,
       white: 0.5,
       four: 0.9,
@@ -253,6 +266,8 @@ export const lookSettings = {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
       piece: 0.03,
       pieces: 2400,
+      /** The middle level draws the wire through every this many of its points, and the lightest through every this many. */
+      levels: [2, 3],
       /** One whole twist of the pair takes this much wire. */
       twist: 0.016,
       /** What the wire's green cover gives back of the light that falls on it (linear, matte): darker than the bark it lies on. */
