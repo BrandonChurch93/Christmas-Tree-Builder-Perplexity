@@ -179,3 +179,9 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
   side turns in (4.5 and not 5), which sets how long the side stands upright. If every bar holds on it, its
   numbers are the drawing. If one fails, read 14's numbers are the drawing and go to the gate with their one
   failing line.
+- Read 15 (turns 4.5, the rest as read 14): 0.63 0.62 0.40 0.57 0.54, middle 0.57, none under 0.36 (second
+  reading 0.65 0.62 0.33 0.50 0.50, middle 0.50); upright 0.47 0.32 0.25 0.30 0.36, middle 0.32, none over 0.52
+  (second 0.39 0.22 0.33 0.31 0.33, middle 0.33); points 6 7 6 5 6, middle 6, none under 4; free 8 8 8 10 7
+  dots; area 4704 4534 4400 4573 4931. Every lit bar holds. By the rule named before it, its numbers are the
+  drawing: ground 0.042 and 0.03 m, tall 0.533 and 0.249, broad 0.55, turns 4.5, sinks 0.9, rate 3. Not run yet:
+  the lamps out bar, the strips, the reads with the licks struck, the six checks.
