@@ -612,6 +612,16 @@ the head alone, D2t the head with the first thread (4 mm, 0.19), D3 what is kept
 | left, lit over lamps out at the foot | 1.04 | 0.87 | | 0.87 | 0.87 | 0.87 | carried | carried, to the tree's light by height |
 | grain, left's clear cloth, lit | 0.046 | 0.022 | | 0.021 | 0.077 | 0.020 | 0.034 to 0.058 | FAILED: no thread is on |
 
+Faults of the kept drawing by the lead's eye (Decision (171) point 5), named for the quality hours and not drawn
+now. On the heads close: the approved's head is a stitched tape with tall narrow pinch pleats gathered under it;
+ours is a blank pale sheet about twice as tall as that tape, with no stitch line and no pleat reaching into it,
+and the shadows under it are soft smudges where the approved's are narrow and sharp. On the body at one pixel: our
+folds are broader than the approved's and smooth as paint without the thread. So three faults of form stand: the
+stitch line, the band's height, the sharpness of the pleats. The grain's band (0.034 to 0.058, ours 0.020) stands
+failed and goes to the quality hours with the thread; when the film's final size is named, the frames whose lens
+sees a drape are read once with the thread on at that size (a reading, not a fourth drawing). The head's light is
+the next question's.
+
 The form is the approved's and its light is not. The approved's head is its darkest part and ours is the
 lightest. Read on the approved, nothing drawn: the faces between its creases read 0.128 under the band, 0.270 a
 fifth down, 0.328 in the body, and the creases take the same share of the width at all three, so its dark head is
