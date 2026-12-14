@@ -389,3 +389,30 @@ open part fell partly out of sight and the frame wholly. And the case's back sta
 
 Seen with it and left: the case's front at the shelves' height stands under the approved (our right stile 19.2
 13.8 7.1, a board's front 16.1 11.2 6.3; S1e's stile 44.0 36.3 22.3, boards 39.0 27.4 16.3 and 47.0 34.0 20.3).
+
+## The right case's front, the approved room read again (Dec 14, 4:03 PM MT)
+
+MEASURED on references/approved at 2752 wide, each box opened drawn on its picture first.
+The numbers of drawing 1's mail for the stile (44.0) and the boards (39.0 to 47.0) were wrong: the stile's box ran
+into the tree's bulbs and the boards' boxes lay on the books' feet. They are withdrawn.
+
+| box (2752 wide) | S1e | S1-out | S1-bare |
+| --- | --- | --- | --- |
+| right stile, columns 1426 to 1442, rows 300 to 560 | 33.5 28.7 19.4 | 32.4 25.4 17.4 | 35.4 28.2 21.0 |
+| board 1's front along its slope (centre row 368 + (x - 1300) * 0.19, x 1250 to 1390, 7 rows) | 42.1 34.7 24.9 | 40.4 31.1 23.1 | 43.4 34.1 27.4 |
+| cupboard | 35.1 28.8 18.5 | 38.6 29.4 20.1 | 22.7 19.2 15.1 |
+
+The approved's stile and board hold with the lamps out and with the tree dark, so a lift does not lie on the
+tree's line: it is the paint's own value on the front faces, by height.
+
+The aim as the lead took it (decision 345): lit, hero lens, the right stile's red within 5 of 33.5, board 1's
+front within 5 of 42.1, the cupboard within 5 of where it stands (35.3 on 35.1). A second constant for the boards'
+fronts alone is allowed, not over 1.3 times the stiles'. Five reads in all for the front.
+
+Ours before the lift (hero lens, 1600 wide): the right stile at columns 856 to 859, rows 150 to 330, red 21 lit;
+board 1's front 21; the cupboard 35.3.
+
+MEASURED too: ours' right side board shows its inner face over about 40 columns (815 to 855) left of its 4 column
+front, where the approved shows a 9 column stile and the dark back right up to it. A box for "the back" in ours
+must stay left of column 818; the boxes of drawing 1's mail (800 to 840 and 822 to 845) lay partly on that inner
+face. Ours' back by the boxes 800,150,818,200 and 800,245,815,290: 15.7 and 17.3 red lit before any shade.
