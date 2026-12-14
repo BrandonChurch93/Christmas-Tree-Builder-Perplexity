@@ -11,10 +11,19 @@
 //   (three.js `renderer.info.render.triangles` and `.calls`), summed over every pass of that turn: the scene pass with
 //   its shadow pass, every picture the scene takes for itself, and the full-window passes of the average, the glow and
 //   the grade (one triangle and one call each). The renderer clears its count before each scene pass, so the count is
-//   added up at every clearing and nothing is lost. The level is judged on the heaviest of 16 frames drawn at rest
-//   over 3.5 seconds or more, after the preloader has gone and the design is set (the real ornaments take one face of
-//   a mirror picture a frame, twelve by turns); the heaviest frame since the page was loaded is told beside it and is
-//   not judged.
+//   added up at every clearing and nothing is lost. The level is judged on every frame of a hold
+//   at rest, after the preloader has gone and the design is set. The hold runs from the first frame read at rest
+//   until BOTH are so: 16 frames are read, and a round and one frame more have gone by the clock the page steps its
+//   scene by. A round is the time from a mirror picture's beginning to its next, a quarter of a second of the scene's
+//   clock (the real ornaments take one face of a picture a frame). The reader also holds 3.5 seconds, its own floor
+//   and no bound of the rule; the frames read through it are judged with the rest. The output says which bound, how
+//   many frames were judged and how long the hold was. The triangles are the heaviest frame's. The draw calls are the
+//   most of one frame and, where the page tells its faces, no less than the heaviest main picture and the one
+//   heaviest face together; where it does not, the line says "not told" and the frames stand alone. The heaviest
+//   frame since the page was loaded is told beside it and is not judged.
+//   The page keeps its newest 600 frames (FRAMES_KEPT, src/app/budget.ts) and the hold reads its times from them. A
+//   hold of more than 600 frames loses its first ones, so above about 171 frames a second by the scene's clock (600
+//   over 3.5 s) the floor is never met: the line then says the hold is not whole and the level is not measured.
 //   The texture memory is every texture and every render buffer the graphics context holds at that moment, each as
 //   width times height times the bytes of a pixel of its format, for every level and face, a buffer times its
 //   samples; 1 MB is 1,048,576 bytes. The canvas's own picture is the browser's and is not counted.
@@ -59,12 +68,14 @@ const RECORD = join(root, 'out', 'work', 'measure-budget.json');
 /** Frames left to pass after a change before frames are read. */
 const SKIP_FRAMES = 1;
 /**
- * The frames at rest a level is judged on, and the least time they are read over, in seconds of the page's clock. The
- * real ornaments take one face of a mirror picture a frame, twelve faces by turns, a turn each quarter of a second:
- * sixteen frames over three and a half seconds or more meet every face on a slow machine and on a quick one.
+ * The least frames of the hold a level is judged on, and this reader's own floor under the hold in seconds. The rule's
+ * two bounds are the frames and one round and a frame more; the floor is not one of them. It is kept because a longer
+ * hold is only slower, and every frame read through it is judged.
  */
 const REST_FRAMES = 16;
-const REST_SECONDS = 3.5;
+const OWN_FLOOR_SECONDS = 3.5;
+/** One round in seconds, read from the ornaments' settings when the tool runs. */
+const HOLD = { round: null };
 /** The frames read on the page as this machine draws it, which is told and not judged, and for each design of the search. */
 const PLAIN_FRAMES = 3;
 const SEARCH_FRAMES = 2;
@@ -78,7 +89,8 @@ const STARTED = Date.now();
 const HOW =
   'A frame is one turn of the page\'s loop. Triangles and draw calls are the renderer\'s own count (three.js renderer.info.render), summed over every pass of the turn: ' +
   'the scene pass with its shadow pass, every picture the scene takes for itself, and the full-window passes of the average, the glow and the grade. ' +
-  'The level is judged on the heaviest of 16 frames drawn at rest over 3.5 seconds or more. Texture memory is every texture and render buffer the context holds, width times height times the bytes of a pixel of its format, ' +
+  'The level is judged on every frame of a hold at rest: until 16 frames are read and a round (the time from a mirror picture\'s beginning to its next) and a frame more have gone by the scene\'s clock, and through this reader\'s own floor of 3.5 seconds. ' +
+  'The triangles are the heaviest frame\'s; the draw calls the most of one frame and, where the page tells its faces, no less than the heaviest main picture and the one heaviest face together. Texture memory is every texture and render buffer the context holds, width times height times the bytes of a pixel of its format, ' +
   'every level and face, a buffer times its samples; 1 MB is 1,048,576 bytes; the canvas\'s own picture is not counted. ' +
   'The judged verdict is of the page as a card holds it (budget=card in the address: the scene\'s picture smoothed at four samples); the page as this machine draws it is told beside it.';
 
@@ -212,37 +224,44 @@ async function findCandidates(look) {
 }
 
 /**
- * Waits in the page until `take` more frames are closed after `skip`, and until `seconds` have passed, and hands back
- * every frame closed after the skipped ones, with the whole report. After `untilMs` it waits no longer and hands back
- * the frames it has, which may be none. `marks` says when each frame closed, so a slow first frame after a change is
- * told apart from the frames at rest.
+ * Holds the page at rest and hands back every frame closed after the `skip` first ones, with the whole report. The
+ * hold runs until BOTH are so: `take` frames are read, and one frame more is read after the first that stands a round
+ * past the first frame. A round is the time from a mirror picture's beginning to its next (`rule.round` seconds), by
+ * the clock the page steps its scene by, which each frame carries; a page that does not tell it is timed by when its
+ * frames were seen closed. `seconds` is this reader's own floor under the hold and no bound of the rule: the hold
+ * also runs that long, and every frame read in it is judged. After `untilMs` the hold ends as it stands, which may
+ * be with no frame. `marks` says when each frame was first seen closed, so a slow first frame is told apart.
  */
-function framesAtRest(page, skip, take, seconds, untilMs = WAIT_MS) {
-  const read = page.evaluate(
-    ({ skip, take, seconds, untilMs }) =>
-      new Promise((done) => {
-        const b = window.__CTB_BUDGET;
-        const from = b.report().frameCount;
-        const t0 = performance.now();
-        // When each frame was first seen closed, in milliseconds from the start of the wait, the skipped ones too.
-        const marks = [];
-        const tick = () => {
-          const r = b.report();
-          while (marks.length < r.frameCount - from) marks.push(Math.round(performance.now() - t0));
-          const got = r.frameCount - from - skip;
-          const full = got >= take && performance.now() - t0 >= seconds * 1000;
-          if (full || performance.now() - t0 >= untilMs) done({ rest: got > 0 ? r.frames.slice(-Math.min(got, r.frames.length)) : [], seconds: (performance.now() - t0) / 1000, report: r, cut: !full, marks });
-          else setTimeout(tick, 50);
-        };
-        tick();
-      }),
-    { skip, take, seconds, untilMs: Math.max(0, untilMs) },
-  );
+function framesAtRest(page, skip, take, seconds, untilMs = WAIT_MS, rule = null) {
+  let over = false;
+  const read = (async () => {
+    const until = Math.max(0, untilMs);
+    const first = await page.evaluate(() => ({ from: window.__CTB_BUDGET.report().frameCount, now: performance.now() }));
+    const marks = [];
+    for (;;) {
+      const { r, now } = await page.evaluate(() => ({ r: window.__CTB_BUDGET.report(), now: performance.now() }));
+      while (marks.length < r.frameCount - first.from) marks.push(Math.round(now - first.now));
+      const got = r.frameCount - first.from - skip;
+      const rest = got > 0 ? r.frames.slice(-Math.min(got, r.frames.length)) : [];
+      const byScene = rest.length > 0 && rest.every((f) => typeof f.time === 'number');
+      const times = byScene ? rest.map((f) => f.time) : rest.length ? marks.slice(-rest.length).map((m) => m / 1000) : [];
+      const gone = now - first.now;
+      const hold = rule
+        ? rule.holdOf(times, take, rule.round, seconds)
+        : { full: rest.length >= take && gone >= seconds * 1000, bound: null, frames: rest.length, seconds: times.length ? times[times.length - 1] - times[0] : 0 };
+      if (hold.full || gone >= until || over) return { rest, seconds: gone / 1000, report: r, cut: !hold.full, marks, hold: { ...hold, byScene } };
+      await new Promise((go) => setTimeout(go, 50));
+    }
+  })();
+  read.catch(() => {});
   let timer;
   const late = new Promise((_, no) => {
     timer = setTimeout(() => no(new Error(`${skip + take} frames were not drawn inside ${WAIT_MS} ms`)), WAIT_MS);
   });
-  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+  return Promise.race([read, late]).finally(() => {
+    over = true;
+    clearTimeout(timer);
+  });
 }
 
 const heaviest = (frames) => frames.reduce((a, f) => (!a || f.triangles > a.triangles || (f.triangles === a.triangles && f.drawCalls > a.drawCalls) ? f : a), null);
@@ -262,6 +281,8 @@ const pageInfo = (page) =>
       standins: i.standins ?? null,
       counts: i.counts ?? null,
       lookSwitch: i.lookSwitch ?? null,
+      // The most draws one face of a mirror picture took, of the pictures made whole last: null where the page does not tell it.
+      faces: i.ornaments ? { shared: i.ornaments.shared?.mostFace ?? null, own: i.ornaments.ownPicture?.mostFace ?? null } : null,
       pixelRatio: window.devicePixelRatio,
     };
   });
@@ -338,7 +359,7 @@ async function search(browser, record, found, lookWord, save) {
  * how many frames at rest this sitting reads; a level whose frames were begun in an earlier sitting is added to.
  * A sitting whose time runs out keeps the frames it has, which may be none.
  */
-async function readLevel(browser, level, levels, design, lookWord, card, frames, before, sittingMs) {
+async function readLevel(browser, level, levels, design, lookWord, card, frames, before, sittingMs, rule) {
   const t0 = Date.now();
   const ratio = levels[level].pixelRatioMax;
   // The page opens on the heaviest design by its link, so the scene is built once and not twice (with the real fir
@@ -353,18 +374,21 @@ async function readLevel(browser, level, levels, design, lookWord, card, frames,
     const byLink = holds((await pageInfo(cap.page)).counts);
     if (!byLink) await cap.page.evaluate((d) => window.__CTB.setDesign(d), design.design);
     const dressed = Date.now() - t0 - opened;
-    const seconds = card ? REST_SECONDS : 0;
+    const seconds = card ? OWN_FLOOR_SECONDS : 0;
     // The sitting's own clock: what is left of it, less the time the page's last words take, is all the frames may wait.
-    const read = await framesAtRest(cap.page, SKIP_FRAMES, frames, seconds, Math.min(WAIT_MS - 1000, sittingMs - (Date.now() - STARTED) - CLOSE_MS));
+    const read = await framesAtRest(cap.page, SKIP_FRAMES, frames, seconds, Math.min(WAIT_MS - 1000, sittingMs - (Date.now() - STARTED) - CLOSE_MS), { holdOf: rule.holdOf, round: card ? rule.round : 0 });
     const { seconds: took, report } = read;
-    const rest = read.rest.slice(0, frames);
+    // Every frame read in the hold is judged, not the first ones of it.
+    const rest = read.rest;
     const info = await pageInfo(cap.page);
+    const said = [info.faces?.shared, info.faces?.own, before?.faceTold].filter((v) => typeof v === 'number');
+    const faceTold = said.length ? Math.max(...said) : null;
     const held = report.held;
     const all = [...(before?.rest ?? []), ...rest];
     return {
       at: new Date().toISOString(),
       ms: (before?.ms ?? 0) + Date.now() - t0,
-      sittings: [...(before?.sittings ?? []), { ms: Date.now() - t0, openedMs: opened, dressedMs: dressed, frames: rest.length, seconds: Math.round(took * 100) / 100, byLink, skipped: SKIP_FRAMES, closedAtMs: read.marks ?? [] }],
+      sittings: [...(before?.sittings ?? []), { ms: Date.now() - t0, openedMs: opened, dressedMs: dressed, frames: rest.length, seconds: Math.round(took * 100) / 100, hold: read.hold, byLink, skipped: SKIP_FRAMES, closedAtMs: read.marks ?? [] }],
       card,
       asked: level,
       pageLevel: info.level,
@@ -383,7 +407,11 @@ async function readLevel(browser, level, levels, design, lookWord, card, frames,
       lookSwitch: info.lookSwitch,
       rest: all,
       framesWanted: card ? REST_FRAMES : PLAIN_FRAMES,
-      judged: heaviest(all),
+      judged: rule.judgedOf(all, faceTold),
+      faceTold,
+      faces: info.faces,
+      // The hold over every sitting: whole when the frames are all read and the last sitting's hold met its bounds.
+      hold: { frames: all.length, seconds: (before?.hold?.seconds ?? 0) + read.hold.seconds, bound: read.hold.bound, byScene: read.hold.byScene && (before?.hold?.byScene ?? true), full: read.hold.full && all.length >= (card ? REST_FRAMES : PLAIN_FRAMES) },
       lightest: all.reduce((a, f) => (!a || f.triangles < a.triangles ? f : a), null),
       heaviestSinceLoad: heaviest([...(before?.heaviestSinceLoad ? [before.heaviestSinceLoad] : []), ...report.frames]),
       held,
@@ -421,6 +449,32 @@ function unitsSaid(look, readings) {
 
 const mb = (bytes) => (bytes / 1048576).toFixed(2);
 
+/** The hold of a reading in words: which bound bound it, how many frames were judged and how long it was. */
+function holdText(r) {
+  const h = r.hold;
+  const short = r.rest.length < r.framesWanted || h?.full === false;
+  if (!h) return `${r.rest.length} of ${r.framesWanted} frames at rest${short ? ' (NOT ALL READ YET)' : ''}, read before the hold was told`;
+  const bound =
+    h.bound === 'frames'
+      ? `the ${r.framesWanted} frames`
+      : h.bound === 'round'
+        ? `the round (${HOLD.round ?? 'a quarter'} s and a frame more)`
+        : h.bound === 'floor'
+          ? `this reader's own floor of ${OWN_FLOOR_SECONDS} s, which is no bound of the rule`
+          : 'nothing yet';
+  return `the hold at rest: ${h.frames} frames judged over ${h.seconds.toFixed(2)} s by ${h.byScene ? "the scene's clock" : "the page's clock, as the frames were seen closed"}, bound by ${bound}${short ? ' (THE HOLD IS NOT WHOLE YET)' : ''}`;
+}
+
+/** What a reading is judged on, in words: the heaviest frame, and the draw calls with the heaviest face where the page tells it. */
+function judgedText(r) {
+  const j = r.judged;
+  const draws =
+    typeof j.main === 'number'
+      ? `${j.drawCalls} draw calls (the heaviest main picture ${j.main} and the one heaviest face ${j.face}${typeof r.faceTold === 'number' ? `, the page telling ${r.faces?.shared ?? 'nothing'} of the shared picture and ${r.faces?.own ?? 'nothing'} of a ball's own` : ', seen in the hold'}; the most of one frame ${j.mostDraws})`
+      : `${j.drawCalls} draw calls (the most of one frame; the heaviest face: not told)`;
+  return `the heaviest ${n0(j.triangles)} triangles, ${j.passes} passes, ${draws}`;
+}
+
 /** One reading as a line of text. */
 function levelText(l, r) {
   const big = (r.held?.largest ?? []).slice(0, 4).map((t) => `${t.kind} ${t.width} by ${t.height}${t.layers > 1 ? ` by ${t.layers}` : ''} ${t.format}${t.kind === 'buffer' && t.levels > 1 ? ` of ${t.levels} samples` : ''} ${mb(t.bytes)} MB`);
@@ -428,7 +482,7 @@ function levelText(l, r) {
   return (
     `${l}${r.card ? ', as a card holds it' : ', as this machine draws it'}: the page says ${r.pageLevel}${r.levelHeld ? '' : ` WHERE ${l} WAS ASKED`}, pixel ratio ${r.pixelRatio}, picture ${r.picture?.width} by ${r.picture?.height}, ` +
     `the scene's ask of detail ${r.detail === null ? 'not said' : r.detail.toFixed(3)} and the tree told ${r.treeDetail === null ? 'nothing' : r.treeDetail.toFixed(3)}; design ${r.design}${r.designHeld ? '' : ' NOT AS ASKED'}; ` +
-    `${r.rest.length} of ${r.framesWanted} frames at rest${r.rest.length < r.framesWanted ? ' (NOT ALL READ YET)' : ''}: ${r.judged ? `the heaviest ${n0(r.judged.triangles)} triangles, ${r.judged.drawCalls} draw calls, ${r.judged.passes} passes; the lightest ${n0(r.lightest.triangles)} triangles, ${r.lightest.drawCalls} draw calls, ${r.lightest.passes} passes` : 'no frame read yet'}; ` +
+    `${holdText(r)}: ${r.judged ? `${judgedText(r)}; the lightest ${n0(r.lightest.triangles)} triangles, ${r.lightest.drawCalls} draw calls, ${r.lightest.passes} passes` : 'no frame read yet'}; ` +
     `the heaviest frame since load ${n0(r.heaviestSinceLoad.triangles)} triangles, ${r.heaviestSinceLoad.drawCalls} draw calls, ${r.heaviestSinceLoad.passes} passes (not judged); ` +
     `held ${r.held ? `${r.held.megabytes.toFixed(2)} MB in ${r.held.textures} textures (${mb(r.held.textureBytes)} MB) and ${r.held.buffers} render ${r.held.buffers === 1 ? 'buffer' : 'buffers'} (${mb(r.held.bufferBytes)} MB), the most samples ${r.held.samplesMost}` : 'not read'}; the largest: ${big.join('; ') || 'none'}` +
     `${r.held?.unknownFormats?.length ? `; formats not in the list, taken as 4 bytes a pixel: ${r.held.unknownFormats.join(', ')}` : ''}; smoothOne ${r.smoothOne}; ${r.graphics}${r.software ? ' (software)' : ''}; read in ${sat}`
@@ -440,7 +494,7 @@ function sound(r) {
   if (!r) return { frames: false, memory: false };
   const asked = r.levelHeld && r.designHeld;
   return {
-    frames: asked && r.rest.length >= r.framesWanted,
+    frames: asked && r.rest.length >= r.framesWanted && r.hold?.full !== false,
     memory: asked && !!r.held && (r.held.unknownFormats ?? []).length === 0 && (!r.card || r.held.samplesMost > 1),
   };
 }
@@ -481,10 +535,13 @@ export async function runBudget(args) {
     record.at = new Date().toISOString();
     writeFileSync(RECORD, `${JSON.stringify(record, null, 1)}\n`);
   };
-  const { verdictOf, lineText } = await withModules(async (load) => {
+  const { verdictOf, lineText, rule } = await withModules(async (load) => {
     const m = await load('/src/app/budget.ts');
-    return { verdictOf: m.budgetVerdict, lineText: m.budgetLineText };
+    // One round: the seconds of the scene's clock the live app keeps a mirror picture before it begins the next.
+    const { ornamentSettings } = await load('/src/world/ornaments/ornamentSettings.ts');
+    return { verdictOf: m.budgetVerdict, lineText: m.budgetLineText, rule: { holdOf: m.holdOf, judgedOf: m.judgedOf, round: ornamentSettings.picture.every } };
   });
+  HOLD.round = rule.round;
   const levels = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).levels;
 
   record.built = { dist: browser.dist, revision };
@@ -514,10 +571,10 @@ export async function runBudget(args) {
         const book = card ? record.levels : record.plain;
         const wanted = card ? REST_FRAMES : PLAIN_FRAMES;
         // A level whose frames were begun and not ended is added to; one that was read whole is read anew.
-        const before = book[level] && book[level].rest.length < wanted ? book[level] : null;
-        const left = wanted - (before?.rest.length ?? 0);
+        const before = book[level] && (book[level].rest.length < wanted || book[level].hold?.full === false) ? book[level] : null;
+        const left = Math.max(1, wanted - (before?.rest.length ?? 0));
         const frames = Number.isFinite(framesAsked) && framesAsked > 0 ? Math.min(left, Math.floor(framesAsked)) : left;
-        book[level] = await readLevel(browser, level, levels, design, lookWord, card, frames, before, sittingMs);
+        book[level] = await readLevel(browser, level, levels, design, lookWord, card, frames, before, sittingMs, rule);
       }
     } catch (err) {
       failed.push(`${part}: ${String(err?.message ?? err).split('\n')[0]}`);
@@ -563,7 +620,7 @@ export async function runBudget(args) {
     );
   const verdict = verdictFor(record.levels);
   const told = verdictFor(record.plain);
-  console.log(`AS A CARD HOLDS IT (budget=card, the scene's picture smoothed at four samples; ${REST_FRAMES} frames at rest over ${REST_SECONDS} s or more). THE JUDGED VERDICT:`);
+  console.log(`AS A CARD HOLDS IT (budget=card, the scene's picture smoothed at four samples; every frame of a hold at rest of ${REST_FRAMES} frames or more, ${rule.round} s and a frame more, and the reader's own ${OWN_FLOOR_SECONDS} s). THE JUDGED VERDICT:`);
   for (const line of verdict.lines) console.log(lineText(line));
   console.log(`as this machine draws it (budget, ${PLAIN_FRAMES} frames at rest). Told, not judged:`);
   for (const line of told.lines) console.log(lineText(line));
