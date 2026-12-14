@@ -64,3 +64,13 @@ where they meet; a fine pale speckle lies on the faces; ours carry one repeating
 one from the next. The slanted stain is S and is kept for a later drawing.
 
 A lack of its own, nothing drawn for it now: the bright strip of rough stone at the mouth's inner edge.
+
+## Read before drawing 1 (numbers only, no picture opened)
+
+In the box of the back's top the back's own soot rules (tone 0.12), not the head's: the head's soot is full only
+in the last few centimetres under the head, so a darker head value alone leaves the box where it was (0.055).
+The far cheek falls toward the mouth with or without the stain (0.55 at the back corner to 0.36 at the mouth,
+stain off): its back corner stands 0.25 m in from the mouth's side, nearer the fire and turned more toward it.
+A softer fall with the way (0.15, 0.25 for 0.06) lifts the cheek's top more than its middle (top 0.358 and 0.401)
+and does not level the cheek. The picture's finish answers steeply in the dark: 0.7 of the scene's light at the
+back's top gave 0.53 of the picture's.
