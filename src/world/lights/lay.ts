@@ -6,7 +6,7 @@
 // tree. The wire itself is laid along the limbs in walk.ts; this file tells it where the wood is, moves a point
 // or a bulb clear of it, and strays the even winding as a hand does. The same tree and seed always give the same.
 import * as exact from '../../core/exact';
-import { lookSettings } from '../../core/lookSettings';
+import { laySeen, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { drawnTwigs } from '../tree/fraser';
 import { LIMB_FLOATS, TWIG_FLOATS, reachAt, type GrownTree } from '../tree/grow';
@@ -412,7 +412,7 @@ export function tipsAt(tree: GrownTree, x: number, y: number, z: number): number
  * stem that near a line hides what lies behind it.
  */
 export function seenFromOutside(tree: GrownTree, x: number, y: number, z: number): number {
-  const S = lookSettings.lights.lay.seen;
+  const S = laySeen();
   const r = Math.sqrt(x * x + z * z);
   if (r < 1e-6) return 0;
   const far = reachAt(tree, y) + S.past;

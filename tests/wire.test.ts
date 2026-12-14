@@ -26,7 +26,7 @@ const mixed: Kind[] = [
   { design: 'Teardrop', finish: 'Glitter', colour: 'Silver', size: 'Small' },
   { design: 'Reflector', finish: 'Mirror', colour: 'Red', size: 'Medium' },
 ];
-/** The first design on the 7.5 ft Fraser with its 400 bulbs and a bare tree. */
+/** The first design on the 7.5 ft Fraser with its 600 bulbs (decision (100): the classic theme's amount, 400 before) and a bare tree. */
 const bare: Design = { ...firstDesign(cat, defaults), ornaments: [] };
 /** Every amount the slider gives, and every amount a theme carries. */
 const sliderAmounts: number[] = [];
@@ -53,7 +53,7 @@ describe('the strand a design carries', () => {
   it('is none on the Aluminum 1965 tree and with no lights, and the design keeps its count', () => {
     expect(cat.species.some((s) => s.id === NO_STRAND)).toBe(true);
     expect(bare.species).toBe('fraser');
-    expect(bare.lights).toBe(400);
+    expect(bare.lights).toBe(600);
     for (const h of cat.heightsFt) expect(strandFor({ ...bare, species: NO_STRAND, heightFt: h }, seed)).toBeNull();
     expect(strandBulbs({ species: NO_STRAND, lights: 400 })).toBe(0);
     for (const lights of [0, -5, 0.9, Number.NaN, Number.POSITIVE_INFINITY]) {
@@ -71,7 +71,8 @@ describe('the strand a design carries', () => {
 
   it('is wound once and kept, and is the strand a fresh winding gives', () => {
     expect(strandOf('fraser', 7.5, 400, seed)).toBe(strand400);
-    expect(strandFor(bare, seed)).toBe(strand400);
+    expect(strandFor(bare, seed)).toBe(strandOf('fraser', 7.5, 600, seed));
+    expect(strandFor({ ...bare, lights: 400 }, seed)).toBe(strand400);
     const fresh = windStrand(fraser, 400, seed);
     expect(fresh).not.toBe(strand400);
     expect(strand400.bulbs).toEqual(fresh.bulbs);
@@ -262,7 +263,7 @@ describe('ornaments keep clear of the wire', () => {
 
   it('settles a design again when its amount of lights changes, and leaves it alone when no wire is in its way', () => {
     const classic = themeDesign('classic', cat, defaults, seed);
-    expect(classic.lights).toBe(400);
+    expect(classic.lights).toBe(600);
     expect(settleDesign(classic, fraser, strandOnly(strandFor(classic, seed)), cat).design).toBe(classic);
     const dark: Design = { ...classic, lights: 0 };
     expect(settleDesign(dark, fraser, strandOnly(strandFor(dark, seed)), cat).design).toBe(dark);

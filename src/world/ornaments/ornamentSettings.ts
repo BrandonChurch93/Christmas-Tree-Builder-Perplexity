@@ -98,9 +98,12 @@ export const ornamentSettings = {
    * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight
    * on and level with the middle of what is drawn. fill: the share of the frame's shorter side that the longer
    * side of the box round ball, cap and loop takes (no hook is drawn). studio: the layer the door's studio stands
-   * on, which the ball's own pictures see and the lens does not.
+   * on, which the ball's own pictures see and the lens does not. seed: the number the marks of the door's ball are
+   * laid by. shown: in the finish Mercury a design whose show look is an approved picture of a ball that is not
+   * worn (O2, O3) is laid by a number of its own, one whose worn lacquer is next to none, so that the door shows
+   * its picture's wear and not that of O1's fourth tile; in every other finish it keeps the door's one number.
    */
-  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1 },
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
   /**
    * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
    * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim
@@ -216,37 +219,47 @@ export const ornamentSettings = {
    * size of ball. In the approved pictures a cap is 0.41 of a Small ball's width (M1) and 0.30 of a Large one's
    * (M2, O1g). The Small one is M1's: 0.41 of 50 mm. The Medium and the Large stand at 0.29 and 0.25 of theirs.
    * style: which of the two caps a size wears: the plain cup of M1 or the crown of M2 and O1g, whose skirt
-   * flares and is crimped into tips.
+   * is cut into pointed tabs.
    * The rest are shares of its radius. For the crown: how tall it stands over the ball's top, the rolled rim's
-   * thickness, how far under the ball's top its foot reaches, how far its skirt flares, the tabs its skirt is cut
-   * into (crimps: how many round; crimpDeep: how far a tab's tip stands out and a notch in; scallop: how high the
-   * notch between two tabs is cut, from the foot; tab: how broad a tab is beside its notch, 1 an even wave and
-   * more a broad tab with a narrow notch); and the neck of glass inside either cap (neck: its radius; neckFoot:
-   * how far under the ball's top it runs, so that it meets the glass of every size).
-   * roll: the round the crown's flat top turns over into its side with.
+   * thickness, how far under the ball's top its tabs' tips reach, how far out they lean there (flare), and the
+   * neck of glass inside either cap (neck: its radius; neckFoot: how far under the ball's top it runs, so that
+   * it meets the glass of every size). roll: the round the crown's flat top turns over into its side with.
    * The crown is read off the tiles O1, O1g and O2 (MEASURED on the door at 384 px, the cap 75 px wide): 0.77
-   * to 0.83 of its radius from its foot to its top, its side straight, its foot at the ball's top and not on
-   * the shoulder, so that a short neck of glass shows under it; O1's skirt is cut into nine broad tabs with
-   * narrow notches that run more than half way up. This one is lower than the tiles', 0.6 of its radius: see
-   * the loop.
+   * to 0.83 of its radius from its tips to its top, its side straight; O1's skirt is cut into nine broad tabs
+   * by thin slits that run nearly to the rim, each tab flat, pressed with a motif and ending in a point, and
+   * they hang down over a neck of glass. The top stands where the loop holds it (see the loop), so the height
+   * comes from below (the lead's order of 2:14 PM MT, Dec 13): the tabs hang `under` below the ball's top and
+   * lean out by `flare` to lie on the shoulder. 0.75 from tips to top; more would stand in the glass (a Medium
+   * ball's glass lies 0.188 of the cap's radius under its top at 1.12 of that radius, a Large one's 0.160).
+   * The tabs are a rule on the sheet where it is drawn and cost no corner (tabs): count, how many round; scallop,
+   * how high over the tips the slits run; slit, a slit's half width; tip, the height over which a tab narrows to
+   * its point, and point, its half width there; facet, how flat a tab lies (1 a flat leaf, 0 the round wall);
+   * dark, what is taken from the sheet in a slit: over the points a slit is the dark inside of the cap, between
+   * them the sheet is cut through where the cut is wider than a pixel and a half, and the neck of glass shows.
+   * press: the pressing of each tab, a rule as well: a figure of four bosses (a leaf, a smaller one on either
+   * side, a bud under it) raised from a field. turn: how far the bosses turn the way the sheet faces; hollow:
+   * what the field between them loses to the dark that lies in it, against the bosses' rubbed tops (the mean of
+   * a tab is kept); grain: how far the pebbling of the die, which
+   * is all over the crown, turns the way the sheet faces and how far it lightens and darkens it, and grainCells, how many pebbles to the cap's radius.
+   * A pressing finer than a pixel is left out and its mean kept.
    * cup: the plain cup's own. M1's is squat: 0.38 of its own width from its foot to its top, which is 0.76 of
    * its radius: `tall` over the ball's top and `under` below it, where a ball of 50 mm lies under a cap of
    * 20.5 mm (25 less the root of 25 squared less 10.25 squared is 2.2 mm, 0.215 of 10.25). turn: the round its
-   * flat top turns over into the straight side with. foot: how far its foot's edge turns in.
+   * flat top turns over into the straight side with. foot: how far its foot's edge turns in. loop: the plain
+   * cup's loop keeps the wire it was taken with beside M1, and its middle's height (see the loop).
    */
   cap: {
     width: { Small: 0.0205, Medium: 0.0195, Large: 0.0225 } as Readonly<Record<string, number>>,
     style: { Small: 'plain', Medium: 'crown', Large: 'crown' } as Readonly<Record<string, 'plain' | 'crown'>>,
-    cup: { tall: 0.545, under: 0.215, turn: 0.15, foot: 0.035 },
+    cup: { tall: 0.545, under: 0.215, turn: 0.15, foot: 0.035, loop: { over: 0.33, wire: 0.042 } },
     tall: 0.57,
     roll: 0.08,
     rim: 0.03,
-    under: 0.03,
-    flare: 1,
-    crimps: 9,
-    crimpDeep: 0.025,
-    scallop: 0.4,
-    tab: 10,
+    under: 0.18,
+    flare: 1.12,
+    scallop: 0.54,
+    tabs: { count: 9, slit: 0.03, tip: 0.17, point: 0.09, facet: 0.7, dark: 0.9 },
+    press: { turn: 0.2, hollow: 0.3, grain: 0.22, grainCells: 40 },
     neck: 0.8,
     neckFoot: 0.32,
   },
@@ -255,10 +268,13 @@ export const ornamentSettings = {
    * top, and the wire's radius. The tiles' loop stands 0.91 to 0.98 of the cap's radius over the cap (MEASURED: O1
    * 0.91, M1 0.95, O2 0.98); this one 0.81, where it stood 0.66. The loop's top is held where it was, 1.382 of the
    * cap's radius over the ball's top (cap.tall and these three together): the film aims by it (loopOver in
-   * src/scenes/filmDriver.ts) and the hook hangs by it (hookFoot), with or without a look word, so the cap is
-   * the lower by as much as the loop is the taller and no ball, hook or lens moves.
+   * src/scenes/filmDriver.ts), with or without a look word, so the cap is the lower by as much as the loop is the
+   * taller and no ball or lens moves. The crown's wire is O1's, 0.028 where it was 0.042 (the lead's order of
+   * 2:14 PM MT, Dec 13): the loop's middle stands the higher by as much as the wire is the thinner, so its top
+   * is held, and the place in it where the hook rests (hookFoot) is 0.028 of the cap's radius higher (0.27 mm
+   * on a Medium ball, 0.32 on a Large one). The plain cup's loop keeps its own (cap.cup.loop).
    */
-  loop: { ring: 0.44, over: 0.33, wire: 0.042 },
+  loop: { ring: 0.44, over: 0.344, wire: 0.028 },
   /**
    * The hook: two wires twisted, a curl through the loop below and a curl over the twig's stem above. strand: one
    * wire's radius. curl: the radius of each curl, to the pair's middle line. The lower curl runs from `lower[0]`
@@ -342,6 +358,20 @@ export const ornamentSettings = {
    * glass faces the lens by `from` (1 square on, 0 at the outline) and its edge is `soft` wide. It mirrors the
    * room as plain glass does and gives `gives` of the lacquer in the room's soft light. The silvering flakes
    * first along that edge: for `flakes` inside it the spots stand `thick` (1: as thick as in their clusters).
+   * bare: the worn lacquer of O1's fourth tile: one ragged place where the lacquer is gone and the silver stands
+   * bare, grey and dull: a matte face lit from all its side of the room, as the crown's sheet is. share: the least and the most of a ball's face it takes (the
+   * pixels inside 0.85 of the radius, the place toward the lens): a number of the ball between the two, by the
+   * ball's own number; O3's drop has none, and with its islands and its haze the most worn ball's picture measures
+   * the 0.21 of O1's red ball. silver: the grey of the bare silver. mirror:
+   * the share of the soft copy of the room it gives, the rest what falls on a matte face. cells: the cells across the
+   * ball of the clouds that tear its edge; torn: how far they move the edge, in the place's half width; edge: how
+   * soft the edge. at: how low and how high on the ball the middle of the place lies (-1 the foot, 1 the top).
+   * isles: small islands of silver round it: cells across the ball, the share of cells that hold one at the
+   * edge, an island's half width in its cell, how far out the ring reaches in the place's half width, how far
+   * the widest spots' clouds push an island about in its cell. left: islands of lacquer left inside the place: cells across
+   * the ball, the share of cells that hold one, an island's half width in its cell. haze: fine
+   * islands at the shoulder: the heights it begins and is whole at, its cells across the ball, the share of
+   * cells that hold one on the most worn ball.
    */
   mercury: {
     lacquer: { power: 0.6, gain: 0.95 },
@@ -353,6 +383,18 @@ export const ornamentSettings = {
     chips: { cells: 40, share: 0.12, size: 0.3, gives: 1.1 },
     rim: { wide: 0.5, deep: 0.4, keeps: 0.85 },
     wall: { from: 0.48, soft: 0.08, gives: 0.18, flakes: 0.25, thick: 1.5 },
+    bare: {
+      share: [0, 0.19] as readonly [number, number],
+      silver: [0.78, 0.73, 0.73] as readonly [number, number, number],
+      mirror: 0.6,
+      cells: 20,
+      torn: 1.2,
+      edge: 0.03,
+      at: [0, 0.45] as readonly [number, number],
+      isles: { cells: 22, share: 0.5, size: 0.45, ring: 0.7, rag: 0.9 },
+      left: { cells: 18, share: 0.3, size: 0.45 },
+      haze: { from: 0.45, to: 0.85, cells: 70, share: 0.4 },
+    },
   },
   /**
    * The satin finish, read off O1 and O1g: a lacquer of the ball's colour that scatters. No line of the room shows
@@ -426,7 +468,10 @@ export const ornamentSettings = {
    * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,
    * 1 chalk). soft: the share of the sheet's light that is the room's soft light and not a mirrored line. patina:
    * how much darker the sheet's dark patches are, and how many of them lie round the cap. marks: the fine marks of
-   * the press round the cap: how many to its height, and how far they turn a mirrored line.
+   * the press round the cap: how many to its height, and how far they turn a mirrored line. wire: what the
+   * crown's loop keeps of the brass's colour (the plain cup's loop keeps its own). MEASURED on O1's first two
+   * tiles, the loop's pixels at four times the door's size: median (126,108,94) and (119,100,88). At 1 this
+   * loop's median would stand near (135,117,82), at 0.6 it stood at (112,97,68).
    * cup: what the side of the plain cup wears beside, as M1's does: fine scratches in sheaves and one scuffed
    * patch. sheaves: how many sheaves lie round the cup; lines: the most hairlines to each side of a sheaf's middle
    * one; gap: how far apart they lie, thick: a line's width, reach: a line's half length from and to (all three in
@@ -437,7 +482,7 @@ export const ornamentSettings = {
    * under them.
    */
   brass: {
-    colour: [0.5, 0.44, 0.27] as Rgb, capRough: 0.8, wireRough: 0.45, soft: 0.85, softKeeps: 0.7, lean: 60, ownPool: 0.2, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02,
+    colour: [0.5, 0.44, 0.27] as Rgb, capRough: 0.8, wireRough: 0.45, soft: 0.85, softKeeps: 0.7, lean: 60, ownPool: 0.2, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02, wire: 0.75,
     cup: {
       colour: [0.8, 0.62, 0.36] as Rgb, rough: 0.7, soft: 0.44, softKeeps: 0.6, patina: 0.4,
       sheaves: 12, lines: 3, gap: 0.03, thick: 0.007, reach: [0.05, 0.17] as readonly [number, number], bright: 1.7, dark: 0.45,

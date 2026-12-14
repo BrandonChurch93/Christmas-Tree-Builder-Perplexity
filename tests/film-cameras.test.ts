@@ -238,5 +238,5 @@ describe('the film cameras', () => {
 function driverSubjects() {
   const c = cameraAt(shot('S11').startFrame);
   const place = { position: c.position, target: c.target, shift: c.shift };
-  return { treeHeight: 2.286, hero: place, panel: place, twig: [0, 1, 0.6] as [number, number, number], bulb: [0, 1, 0.6] as [number, number, number], ornament: [0, 1, 0.6] as [number, number, number], ornamentAt: null, ornamentRadius: 0.025, stem: [0, 1.057, 0.6] as [number, number, number], ball: [0, 1, 0.6] as [number, number, number], ballOut: [0, 0, 1] as [number, number, number], ballRadius: 0.045, ballOver: 0.073, treeReach: 0.8, starMiddle: 2.341, bulbWidth: 0.012, leftEnd: null };
+  return { treeHeight: 2.286, hero: place, panel: place, twig: [0, 1, 0.6] as [number, number, number], bulb: [0, 1, 0.6] as [number, number, number], ornament: [0, 1, 0.6] as [number, number, number], ornamentAt: null, ornamentRadius: 0.025, stem: [0, 1.057, 0.6] as [number, number, number], ball: [0, 1, 0.6] as [number, number, number], ballOut: [0, 0, 1] as [number, number, number], ballFrom: 1.2, ballRadius: 0.045, ballOver: 0.073, treeReach: 0.8, starMiddle: 2.341, bulbWidth: 0.012, leftEnd: null };
 }

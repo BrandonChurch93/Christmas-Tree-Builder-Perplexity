@@ -76,7 +76,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Move: Rising orbit. A quarter turn around the tree, the camera travelling to its right, lifting from 1.0 m to 1.6 m over the two bars.
 - Framing: The whole tree, a little looser than the hero wide so the string can be followed from the lowest bulb to the top. A branch tip crosses close on the left in the first bar.
 - Focus: Follows the spark up the string and rests on the middle of the tree from 6.1, when every bulb pulses.
-- Shows: 400 bulbs light in a spiral from the bottom to the top over one bar, then twinkle.
+- Shows: 600 bulbs light in a spiral from the bottom to the top over one bar, then twinkle.
 - Light: A spark leads the chase up the string. Every bulb pulses when it reaches the top, then a sparkle pass.
 - Cues:
   - 5.1 (kick): First bulb lights, a spark leads the chase up the string
@@ -180,7 +180,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Bars 15.1 to 17.1, frames 840 to 960 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: M2.
 - Way in: Flare from the star.
 - Lens: 60 mm at f/4 (19.2 degrees tall, lens opening 15.0 mm).
-- Move: Dolly. One long push straight at a gold ball, from 1.2 m to 10 cm, slowing as it arrives.
+- Move: Dolly. One long push straight at a gold ball, from 1.2 m to 10 cm, slowing as it arrives. Where the hearth stands nearer the ball than 1.2 m on the lens's way, the push starts 5 cm before it.
 - Framing: The ball centred. By 16.3 the ball fills the frame and the room mirrored in it is the picture.
 - Focus: On the surface of the ball for the push, then pulled to the room in the reflection as it fills the frame.
 - Shows: The whole room, the fire and the lit tree, mirrored in a gold ball. Every light goes out on 16.4.

@@ -15,12 +15,17 @@ export interface TwigLevelRule {
 /**
  * The real parts that can be switched on while the page draws stand-ins by default, and after them the trials: a
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
- * its own name does (?look=fraser,lights,boughs).
+ * its own name does (?look=fraser,lights,boughs). A trial that is kept (LOOK_KEPT) is on without being named.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry'];
-const switchedOn = new Set<LookPart>();
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow'];
+/**
+ * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
+ * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
+ */
+export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
+const switchedOn = new Set<LookPart>(LOOK_KEPT);
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
 export function setLook(part: LookPart, on: boolean): void {
@@ -33,13 +38,17 @@ export function lookOn(part: LookPart): boolean {
   return switchedOn.has(part);
 }
 
-/** Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. */
+/**
+ * Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. A word with a
+ * minus before it is switched off (?look=fraser,lights,-glow): so a kept trial can be left out for a comparison.
+ */
 export function lookFromAddress(search: string): void {
   const asked = new URLSearchParams(search).get('look');
   if (!asked) return;
   const names = asked.split(',').map((n) => n.trim());
   for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
   for (const part of LOOK_TRIALS) if (names.includes(part)) switchedOn.add(part);
+  for (const part of [...LOOK_PARTS, ...LOOK_TRIALS]) if (names.includes(`-${part}`)) switchedOn.delete(part);
 }
 
 /**
@@ -54,6 +63,28 @@ export function farRule(): FarRule {
 /** The share of the leader over the top whorl that the strand's winding goes on for: the lay's, or the lower one of the word `lowseat`. */
 export function layTop(): number {
   return lookOn('lowseat') ? lookSettings.lights.lay.topLow : lookSettings.lights.lay.top;
+}
+
+/**
+ * What of the wire is seen from outside the tree, for the sharing and the turning of the bulbs: the lay's own, or
+ * with the look word `seen` the same with the numbers of lookSettings.lights.seenTrial in place of its own.
+ */
+export interface SeenRule { near: number; from: number; step: number; past: number; sides: number[]; hidden: number; turned: boolean; well: number }
+export function laySeen(): SeenRule {
+  const own = lookSettings.lights.lay.seen;
+  if (lookOn('face')) return { ...own, ...lookSettings.lights.seenTrial, ...lookSettings.lights.faceTrial.seen };
+  return lookOn('seen') ? { ...own, ...lookSettings.lights.seenTrial } : own;
+}
+
+/**
+ * Where the hand sets the wire down near the tips (walkWire): the walk's own share of such places and how far
+ * inside the tips they lie, or with the look word `face` the numbers of lookSettings.lights.faceTrial.walk in
+ * place of its own. The web of the limbs is made by the walk's own numbers under either.
+ */
+export interface WalkStops { shallow: number; inset: readonly [number, number] }
+export function layStops(): WalkStops {
+  const W = lookSettings.lights.walk;
+  return lookOn('face') ? lookSettings.lights.faceTrial.walk : W;
 }
 
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
@@ -366,6 +397,35 @@ export const lookSettings = {
      * of the longer carry. The near views take the same light: there the dark between two bulbs goes.
      */
     carry: { fade: 0.6, reach: 0.6, needle: 0.5, through: 0.3 },
+    /**
+     * The seat (the look word `seen`, kept and on by decision (95); H8's first variant): each bulb seated where it is
+     * seen. The count of bulbs stays and so does the wire. These numbers take the place of the lay's own `seen`
+     * (laySeen()): with `turned` the hand turns each bulb to a side of its wire where it has a clear level line
+     * out of the tree, straight away from the trunk or to a side of that by one of `sides` (radians), when there
+     * is such a side with room. With the word off no bulb moves.
+     */
+    seenTrial: { turned: true, sides: [0.5, 1.0] as number[] },
+    /**
+     * The face (the look word `face`, kept and on by decision (95); H8's second variant, standing on the seat): more of
+     * the bulbs out at the tips where a lens sees them, so that the face of the tree between its middle and its
+     * edge is not thinner in bulbs than the edge. The count of bulbs stays. `walk` takes the place of the walk's
+     * own numbers of where the hand sets the wire down (layStops()): nine places in ten near the tips, and those
+     * no deeper than 12 mm. `seen` stands on top of the seat's (laySeen()): wire that no eye outside the tree
+     * sees carries a twentieth of the bulbs it would. With the word off no bulb and no wire moves.
+     */
+    faceTrial: {
+      walk: { shallow: 0.9, inset: [0, 0.012] as readonly [number, number] },
+      seen: { hidden: 0.05 },
+    },
+    /**
+     * The spot (the look word `glow`, kept and on by decision (95); H8's third variant): a far bulb's glass is drawn
+     * `swell` times as wide and as long as it is, as bright as it was, while it is under `from` pixels wide in the
+     * picture; from there it comes back to its own size, which it has at `whole` pixels. So a far bulb sends more
+     * light to the lens and to the halo round it, as a small hot source does in a lens, and a near one is the glass
+     * it was. No needle, wood or wire takes any light more: the carry, which this is not, lit the crown between
+     * the bulbs. With the word off the glass is drawn by the shader it always had.
+     */
+    glowTrial: { swell: 1.4, from: 3, whole: 12 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */

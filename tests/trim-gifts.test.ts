@@ -162,10 +162,9 @@ describe('the paper of the gifts', () => {
       expect(material.fragmentShader).toContain(name);
     }
     for (const name of /uniform \w+ (\w+)/g[Symbol.matchAll](PAPER_GLSL)) expect(material.uniforms[name[1]!]).toBeDefined();
-    // The soft creases of a handled sheet lie on the ends alone: a top and a long side carry none (S1e, B1).
+    // No side carries the soft creases of a handled sheet: S1e's and B1's lie smooth, an end shows its folds alone.
     const softOn = material.uniforms.uPaperSoftOn!.value as { x: number; y: number; z: number };
-    expect([softOn.x, softOn.y]).toEqual([0, 0]);
-    expect(softOn.z).toBeGreaterThan(0);
+    expect([softOn.x, softOn.y, softOn.z]).toEqual([0, 0, 0]);
     expect(PAPER_GLSL).toContain('uPaperSoftOn.z : kind > 0.5 ? uPaperSoftOn.y : uPaperSoftOn.x');
     // The colour is taken as linear light: kraft's red is brighter than its blue.
     const colour = material.uniforms.uPaper!.value as { x: number; z: number };

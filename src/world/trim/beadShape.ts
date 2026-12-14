@@ -1,5 +1,6 @@
 // The shape of the crystal beads (G1's second cell, S1-G): a big cut bead and a small one by turns on a thread, one
-// bead on every piece the stand-in lays (layNamedGarland in ./standin.ts), in the laid order and the laid count.
+// bead on every piece the stand-in lays (layNamedGarland in ./standin.ts), in the laid order and the laid count
+// (for a Swag, on every piece of the one string its beads stand on: restedBeads of ./beadRest.ts).
 // Nothing here moves a piece: the scene's fingerprint and its rule of what stands near a hang place read the laid
 // pieces, and the beads stand on them.
 // A link is what one instance draws: a bead, the bead after it, and the thread through both. A piece left over at
