@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // node tools/trim-views.mjs [--only hero,foot,b1,close] [--tier preview] [--scale 1] [--out out/work/trim/views]
 //                           [--tag T] [--bare] [--gifts N] [--out-lights] [--level high] [--design key=value,...]
-//                           [--words boughs,size]
+//                           [--words boughs,size] [--turn degrees]
 // The study views of the trimmings at the tree's foot, each to be set beside an approved picture
 // (references/approved): the Classic Red and Gold theme in the Fireside Living Room with the real fir, room,
 // ornaments and lights on, and the real trimmings behind the word look=trim.
@@ -75,6 +75,8 @@ const tier = arg('tier', 'preview');
 const scale = Number(arg('scale', '1'));
 const gifts = arg('gifts', null);
 const level = arg('level', null);
+// --turn D turns the tree on its stand by D degrees from the first view, as a visitor turns it (0 without it).
+const turn = Number(arg('turn', '0'));
 const dark = process.argv.includes('--out-lights');
 const fields = Object.fromEntries((arg('design', '') || '').split(',').filter(Boolean).map((pair) => {
   const [key, value] = pair.split('=');
@@ -220,7 +222,7 @@ try {
   for (const v of wanted) {
     const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
     const started = Date.now();
-    const result = await cap.page.evaluate(async ({ v, size, tier, gifts, level, dark, fields }) => {
+    const result = await cap.page.evaluate(async ({ v, size, tier, gifts, level, dark, fields, turn }) => {
       const api = window.__CTB;
       api.setFormat(size);
       api.setDiagnostic('final');
@@ -231,7 +233,7 @@ try {
         api.setDesign({ ...design, gifts: Number(gifts) });
       }
       if (Object.keys(fields).length) api.setDesign({ ...api.info().design, ...fields });
-      api.setView({ ...(api.info().view ?? {}), lightsOut: dark, turn: 0, tilt: 0, closer: 0 });
+      api.setView({ ...(api.info().view ?? {}), lightsOut: dark, turn, tilt: 0, closer: 0 });
       window.__trimPasses.runs.length = 0;
       const r = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
       // The runs by the size of the picture drawn into, in the order the page first drew into each.
@@ -244,7 +246,7 @@ try {
       }
       const d = api.info().design;
       return { ...r, base: d.base, gifts: d.gifts, topper: `${d.topper} ${d.topperSize}`, paper: d.paper, passes: bySize.map((b) => ({ size: b.size, pictures: b.pictures.length, draws: b.draws })) };
-    }, { v, size, tier, gifts, level, dark, fields });
+    }, { v, size, tier, gifts, level, dark, fields, turn });
     const file = join(dir, `${v.id}${TAG ? `.${TAG}` : ''}.png`);
     await savePng(cap.page, file);
     const seconds = (Date.now() - started) / 1000;
