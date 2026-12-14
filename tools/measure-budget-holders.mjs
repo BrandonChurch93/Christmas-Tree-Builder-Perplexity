@@ -204,7 +204,12 @@ function findMaps(root, dist, scripts, build, revision, say) {
     const out = mkdtempSync(join(tmpdir(), 'ctb-holders-'));
     try {
       say(`  building this tree with maps (${short}) to read the lines back ...`);
-      const made = spawnSync('npx', ['vite', 'build', '--sourcemap', '--outDir', out, '--emptyOutDir', ...more], { cwd: root, encoding: 'utf8' });
+      // npm run build names its commit in the script (tools/build.mjs, VITE_CTB_COMMIT): the second build must name
+      // the same one, or no script of it is the built page's to the byte. The record's revision is taken; where the
+      // record tells none, this tree's HEAD, as tools/build.mjs takes it.
+      const head = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' });
+      const commit = revision || (head.status === 0 ? head.stdout.trim() : '');
+      const made = spawnSync('npx', ['vite', 'build', '--sourcemap', '--outDir', out, '--emptyOutDir', ...more], { cwd: root, encoding: 'utf8', env: { ...process.env, VITE_CTB_COMMIT: commit } });
       if (made.status !== 0) {
         say(`  that build failed: ${(made.stderr || made.stdout || '').trim().split('\n').pop()}`);
         continue;
