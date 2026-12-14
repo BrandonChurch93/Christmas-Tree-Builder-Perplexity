@@ -3,7 +3,7 @@
 // from the catalogue and the words from ./copy. A control says what it does in `data-a` (the action) and `data-v` (the
 // value); ./mount hands those to ./actions. Pure: nothing here reads the page, and tests/ui-steps.test.ts reads the markup.
 import { colourHex, lampName, type Catalogue, type Design } from '../app/design';
-import { THEMES_STEP, finishesFor } from '../app/release';
+import { THEMES_STEP, finishesFor, fitKind } from '../app/release';
 import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
 import { CANDLE, lightStops, stopOf } from './amount';
@@ -232,7 +232,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
               const shown = f.id === s.family ? '' : 'no-sheet';
               return (
                 (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
-                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: tilePicture(pictures, { design: n, finish: k.finish, colour: k.colour }) })).join(''))}</div>`
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: tilePicture(pictures, { design: n, finish: fitKind({ ...k, design: n }, cat).finish, colour: k.colour }) })).join(''))}</div>`
               );
             })
             .join(''),

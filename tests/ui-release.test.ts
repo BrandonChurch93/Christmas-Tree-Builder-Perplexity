@@ -255,6 +255,29 @@ describe('door (a), the panels', () => {
     expect(controls(all, 'brush-finish')).toEqual([...whole.finishes]);
   });
 
+  it('shows Ribbed\'s own picture on its tile, in the finish the brush would take with it', () => {
+    // Ribbed is built, but not in its show look's finish (Pearl), so its tile has no picture of the show look: it
+    // has one for each finish it stands in (decision (273), B.3). The tile asks for the finish the brush would be
+    // fitted to on a press: the brush's own where Ribbed stands in it, else Ribbed's first.
+    const ribbedPicture = (html: string): string | null => /data-a="brush-design" data-v="Ribbed"[^>]*>(?:(?!<\/button>).)*?<img class="pic" src="[^"]*\/(ribbed[^"]*)"/s.exec(html)?.[1] ?? null;
+    const mercury = brushes.find((k) => k.design === 'Mercury')!;
+    const shown = (finish: string, cat: Catalogue = cut): string | null => ribbedPicture(stepHtml({ ...at('Ornaments', { ...mercury, finish }), family: 'glass' }, { ...ctx, cat }));
+    expect(shown('Mirror')).toMatch(/^ribbed-mirror\.[0-9a-f]{8}\.webp$/);
+    expect(shown('Satin')).toMatch(/^ribbed-satin\.[0-9a-f]{8}\.webp$/);
+    expect(shown('Glitter')).toBe(shown('Mirror'));
+    expect(shown('Mercury')).toBe(shown('Mirror'));
+    // The brush on Ribbed itself: the tile shows what hangs.
+    const ribbed = brushes.find((k) => k.design === 'Ribbed')!;
+    expect(ribbedPicture(stepHtml(at('Ornaments', { ...ribbed, finish: 'Satin' }), ctx))).toBe(shown('Satin'));
+    // Under the whole catalogue a brush in a finish Ribbed is not built in keeps the drawn shape: no picture lies.
+    expect(shown('Glitter', whole)).toBeNull();
+    expect(shown('Satin', whole)).toBe(shown('Satin'));
+    // Every other design's tile is its show look's picture, whatever the brush.
+    const others = (finish: string): string[] => [...stepHtml({ ...at('Ornaments', { ...mercury, finish }), family: 'glass' }, ctx).matchAll(/<img class="pic" src="[^"]*\/([a-z]+\.[0-9a-f]{8}\.webp)" alt="" width="256"/g)].map((m) => m[1]!);
+    expect(others('Mirror').length).toBeGreaterThan(0);
+    expect(others('Glitter')).toEqual(others('Mirror'));
+  });
+
   it('keeps Start over within reach on the small layouts, and the one garland\'s tile as on and off', () => {
     // Start over stood in the Themes step on the compact and sheet layouts; with Themes gone it is the first step's last row.
     const tree = stepHtml(at('Tree'), ctx);
