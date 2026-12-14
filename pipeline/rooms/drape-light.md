@@ -622,6 +622,13 @@ failed and goes to the quality hours with the thread; when the film's final size
 sees a drape are read once with the thread on at that size (a reading, not a fourth drawing). The head's light is
 the next question's.
 
+Beside those faults, by the lead's eye and these numbers (Decision (176) point 5), nothing drawn: the columns with
+rings read nearer the approved at the head than the kept head does (lit top over foot 1.22 against 1.65). The
+head stays on: the approved has a tape and pleats, not rings, and the form's question is closed at three. It says
+where the rest of the gap lies: a flat band lit as a ridge, the 1.4 of the head over the body by the fold's shade
+alone. For the quality hours. The armchair's own places on the sheets take no reach of the fire either: named,
+closed, a fault of the chair's and not of the cloth's.
+
 The form is the approved's and its light is not. The approved's head is its darkest part and ours is the
 lightest. Read on the approved, nothing drawn: the faces between its creases read 0.128 under the band, 0.270 a
 fifth down, 0.328 in the body, and the creases take the same share of the width at all three, so its dark head is
@@ -731,3 +738,61 @@ The tree's own fall on the cloth, read with the rest light off (a read, no pictu
 bands head to foot 0.025 0.036 0.035 0.034 0.035 0.037 0.041 0.045 0.049 0.052, top over foot 0.64; the approved
 0.054 to 0.222, 0.36. The level rest light covers this fall. A rest light that takes this profile and keeps its
 mean is named to the lead as a way, by sum only, not built.
+
+### The head's light, drawing 2 (mailed in 88, failed the lead's rule of decision 176, not built in)
+
+The rest light by height: the row of the face's own baked tree sheet at this height (ten rows up the face, three
+places across each) over the mean of the ten, so the rest light keeps its mean on the face. No new setting. The
+patch is kept beside the others. Picture numbers, hero lens at 1600: approved / kept / drawing 1 / drawing 2.
+
+| read | approved | kept | drawing 1 | drawing 2 |
+| --- | --- | --- | --- | --- |
+| left lit, top over foot | 0.46 | 1.65 | 1.41 | 1.12 |
+| left lit, first band | 0.079 | 0.301 | 0.244 | 0.209 |
+| left lit, mean | 0.1817 | 0.2067 | 0.1861 | 0.1798 |
+| left lit, lightest tenth | 0.359 | 0.351 | 0.306 | 0.295 |
+| left lamps out, top over foot | 0.36 | 1.06 | 1.02 | 0.45 |
+| left lamps out, first band | 0.054 | 0.203 | 0.194 | 0.093 |
+| left lamps out, mean | 0.1614 | 0.1793 | 0.1761 | 0.1574 |
+| right lit, top over foot | 0.88 | 1.93 | 1.84 | 1.78 |
+| right lit, first band | 0.085 | 0.257 | 0.231 | 0.237 |
+| right lit, mean | 0.1153 | 0.1446 | 0.1362 | 0.1429 |
+| right lamps out, top over foot | 0.68 | 1.32 | 1.28 | 1.15 |
+| right lamps out, first band | 0.022 | 0.052 | 0.049 | 0.061 |
+| right lamps out, mean | 0.0387 | 0.0397 | 0.0386 | 0.0537 |
+
+Tree dark it is drawing 1 dot for dot, since the rest light is times the tree's light. It failed on the right
+drape alone: the first band further in both lit states, the lit mean further by 0.0067 and the lamps out mean by
+0.0149, where the rule allowed 0.003. The cause: the right face's baked tree sheet is nothing over its lowest
+0.9 m, behind the chair, so keeping the mean on the whole face lifts the part the lens sees about 1.4 times. On
+the left it does what was meant (lamps out, top over foot 1.02 to 0.45 against the approved's 0.36).
+
+Where the lightest tenth lies, left, lit, as the share of its dots in the top fifth of the cloth: approved 0.00,
+kept 0.69, drawing 1 0.44, drawing 2 0.31, rings 0.35. The approved's lies low and by the window (0.73 of it in
+the third there). So the kept head met the bar of over 0.32 by its head.
+
+Two sums on drawing 1, nothing built (the finish undone on each drape's box, the light times a factor by picture
+row, the finish laid on again). A: the wall's corner shade on all the cloth's light, 0.65 at the cloth's top and
+1 from 0.35 m down. B: every row's mean of the fold's shade set to the body's (0.76 left, 0.69 right; the head
+reads 1.19 and 1.18). Approved / drawing 1 / A / B.
+
+| read | approved | drawing 1 | A | B |
+| --- | --- | --- | --- | --- |
+| left lit, top over foot | 0.46 | 1.41 | 1.25 | 1.03 |
+| left lit, first band | 0.079 | 0.244 | 0.187 | 0.158 |
+| left lit, mean (bar 0.165 to 0.200) | 0.1817 | 0.1861 | 0.1795 | 0.1678 |
+| left lit, lightest tenth (bar over 0.32) | 0.359 | 0.306 | 0.296 | 0.276 |
+| left lamps out, top over foot | 0.36 | 1.02 | 0.90 | 0.73 |
+| left lamps out, mean (bar to 0.1720) | 0.1614 | 0.1761 | 0.1705 | 0.1603 |
+| left tree dark, top over foot | 0.65 | 1.68 | 1.47 | 1.18 |
+| left tree dark, mean (bar 0.1160 to 0.1418) | 0.1352 | 0.1221 | 0.1170 | 0.1082 |
+| right lit, top over foot | 0.88 | 1.84 | 1.59 | 1.22 |
+| right lit, first band | 0.085 | 0.231 | 0.173 | 0.125 |
+| right lit, mean (bar 0.100 to 0.125) | 0.1153 | 0.1362 | 0.1298 | 0.1165 |
+| right lamps out, top over foot | 0.68 | 1.28 | 1.08 | 0.79 |
+| right lamps out, mean | 0.0387 | 0.0386 | 0.0370 | 0.0332 |
+| right tree dark, top over foot | 0.94 | 1.92 | 1.64 | 1.25 |
+| right tree dark, mean | 0.1121 | 0.1204 | 0.1144 | 0.1023 |
+
+Sum B lands on the render of the rings' head with drawing 1 within 0.004 in every mean and 0.04 in every top over
+foot: it is the light the rings' head had, on the kept form.
