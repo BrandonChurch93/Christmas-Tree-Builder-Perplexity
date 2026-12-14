@@ -658,6 +658,7 @@ uniform vec4 uPitCore;
 uniform vec2 uPitFar;
 uniform vec3 uPitKeeps;
 uniform vec4 uOldPits;
+uniform float uOldPitShare;
 uniform vec3 uMottle;
 uniform vec4 uDust;
 uniform vec2 uDustAt;
@@ -682,7 +683,7 @@ uniform vec4 uOldLeft;   // the islands of lacquer left in it: cells to the radi
 uniform vec4 uOldLesser; // the lesser patches: the cells of their cloud to the radius, the height the cloud must stand over on a ball not worn and on the most worn, how far the tearing clouds move their edge
 uniform vec4 uOldFleck;  // the flecks at two widths: cells to the radius and share on the most worn ball, of the wider and of the finer
 uniform vec4 uOldTarnish; // the tarnish: how far inside its edge the silver is whole (in the place's half width), how dark it is at the edge, how deep its grain, and how bright the lacquer left in it
-uniform vec3 uOldGrain;  // the cells of the grain and of the slow blotches to the radius, and how much of the edge's tarnish a blotch has
+uniform vec4 uOldGrain;  // the cells of the grain and of the slow blotches to the radius, how much of the edge's tarnish a blotch has, and the grain's mean over a face
 uniform vec3 uOldWarm;   // the colour the tarnish turns the silver
 uniform vec3 uOldTears;  // how much of the tearing each of its three clouds is, the widest first
 uniform vec3 uOldRagged; // how far the middle spots' clouds push the parts of a wider fleck, of a finer fleck and of a flake about (in the cell)
@@ -1179,8 +1180,9 @@ void main() {
       float field = uPitFields.w + (1.0 - uPitFields.w) * smoothstep(uPitFields.x, uPitFields.y, cloud(b * uPitFields.z + vWhat.y * 0.7));
       pit = pitFine * pitAt(bp * uPits.x, bp, uPits.y * field, pitStep, own);
     } else if (pitFine > 0.0) {
-      // The old silvering keeps its pits as they were drawn when its looks were approved (uOldPits.w: their size).
-      pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uOldPits.w, own);
+      // The old silvering keeps its pits as they were drawn when its looks were approved: their share of the
+      // cells and their size are its own (uOldPitShare, uOldPits.w), and it reads none of a new mirror's but the cells.
+      pit = pitFine * speck(bp * uPits.x, uOldPitShare * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uOldPits.w, own);
     }
     col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), old ? uOldPits.rgb : uPitKeeps, pit);
     if (old) {
@@ -1270,8 +1272,8 @@ void main() {
         // for it).
         float grainFine = 1.0 - smoothstep(0.25, 0.5, length(fwidth(b)) * uOldGrain.x);
         // The grain is of single round dark places, one to a cell or none, each anywhere in its cell and of its
-        // own size (no cloud, which draws it in soft patches); 0.21 is their mean over a face.
-        float grain = mix(0.21, speck(bp * uOldGrain.x + vWhat.y + 113.0, 0.8, 0.7, own + 131.0), grainFine);
+        // own size (no cloud, which draws it in soft patches); uOldGrain.w is their mean over a face.
+        float grain = mix(uOldGrain.w, speck(bp * uOldGrain.x + vWhat.y + 113.0, 0.8, 0.7, own + 131.0), grainFine);
         float dark = max(1.0 - deep, uOldGrain.z * smoothstep(0.4, 0.75, cloud(bq * uOldGrain.y + vWhat.y + 127.0)));
         vec3 tarnish = mix(vec3(1.0), uOldWarm, max(dark, grain)) * (1.0 - uOldTarnish.y * dark) * (1.0 - uOldTarnish.z * grain);
         vec3 falls = fallsOn(vWorld, n, uLods - 1.0);
@@ -1617,6 +1619,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uPitCore: { value: new THREE.Vector4(M.pits.small.core, M.pits.small.from, M.pits.small.to, M.pits.edge) },
     uPitFar: { value: new THREE.Vector2(M.pits.far[0], M.pits.far[1]) },
     uOldPits: { value: new THREE.Vector4(...S.mercury.pits.keeps, S.mercury.pits.size) },
+    uOldPitShare: { value: S.mercury.pits.share },
     uPitKeeps: { value: new THREE.Vector3(...M.pits.keeps) },
     uMottle: { value: new THREE.Vector3(M.mottle.cells / 2, M.mottle.deep, M.mottle.haze) },
     uDust: { value: new THREE.Vector4(M.dust.cells, M.dust.share, M.dust.size, M.dust.gives) },
@@ -1642,7 +1645,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uOldLesser: { value: new THREE.Vector4(S.mercury.bare.lesser.cells / 2, S.mercury.bare.lesser.none, S.mercury.bare.lesser.most, S.mercury.bare.lesser.torn) },
     uOldFleck: { value: new THREE.Vector4(S.mercury.bare.flecks.cells[0] / 2, S.mercury.bare.flecks.share[0], S.mercury.bare.flecks.cells[1] / 2, S.mercury.bare.flecks.share[1]) },
     uOldTarnish: { value: new THREE.Vector4(S.mercury.bare.tarnish.wide, S.mercury.bare.tarnish.dark, S.mercury.bare.tarnish.grain, S.mercury.bare.left.bright) },
-    uOldGrain: { value: new THREE.Vector3(S.mercury.bare.tarnish.cells / 2, S.mercury.bare.tarnish.blotches / 2, S.mercury.bare.tarnish.blotch) },
+    uOldGrain: { value: new THREE.Vector4(S.mercury.bare.tarnish.cells / 2, S.mercury.bare.tarnish.blotches / 2, S.mercury.bare.tarnish.blotch, S.mercury.bare.tarnish.mean) },
     uOldWarm: { value: new THREE.Vector3(...S.mercury.bare.tarnish.warm) },
     uOldTears: { value: new THREE.Vector3(...S.mercury.bare.tears) },
     uOldRagged: { value: new THREE.Vector3(S.mercury.bare.flecks.ragged[0], S.mercury.bare.flecks.ragged[1], S.mercury.bare.flakes.ragged) },

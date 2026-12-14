@@ -21,8 +21,9 @@
 //
 // LOW (row 129): at Low the picture rests as at the other levels, and is asked with 1 sample all the same, so that
 // Low need not hold what the renderer makes for a frame of more samples alone. (READ in src/core/renderer.ts as it
-// stands beside this file: it sums every frame, a frame of one sample too, in the one buffer, so what Low saves by
-// this is the renderer's to make so.)
+// stands since the 36th batch: the buffer the samples are summed in is made by the first frame of more than one
+// sample and not before, so a page that only ever asks with 1 never holds it: width by height by 8 bytes saved,
+// MEASURED by tools/ui-rest.mjs --check as 10,368,000 bytes at 1440 by 900.)
 import type { Config, LevelName } from '../core/config';
 import { LONGEST_FRAME_MS } from '../scenes/levels';
 

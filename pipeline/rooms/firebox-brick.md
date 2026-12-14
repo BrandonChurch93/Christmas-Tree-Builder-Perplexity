@@ -256,3 +256,53 @@ The joints in motion at one sample (lens a quarter pixel a frame, nine frames), 
 neighbours in the cheek's box, head / drawing 2: unsmoothed, before the batch, mean 0.0169 / 0.0144, largest
 0.204 / 0.129; smoothed, as the page draws it now, mean 0.0163 / 0.0135, largest 0.162 / 0.098. The head here is
 the merge 3a159d1 built to a copy of dist.
+
+## Drawing 3 (Decisions (185) point 5 and (199) point 6): W, the form and its private reads
+
+The form: each brick a thing of its own. Its corners round where a bed joint and a head joint meet; a joint's
+depth and breadth waver along its length by a slow noise; the dark pits are struck and a fine speckle stands in
+their place, looked up at each brick's own place in the noise; a share of the bricks are darker toward one end.
+
+Why every face carried the same net of flecks, REASONED from the rule as written: the pits were a value noise
+of 260 cells to the metre and its hash comes round every 50 cells across, 0.192 m, where a brick is 0.21 m long.
+
+Reads made for it on the true frames (2752 wide, lit, the cheek's box), approved / drawing 2: a bed joint's foot
+over the face beside it by narrow strips, the tenth, the middle and the nine tenths of all dips 0.40 0.73 0.94 /
+0.67 0.77 0.93 (spread 0.204 / 0.096); a dot over the mean of the 3 by 3 round it, spread 0.132 / 0.057, and how
+one sided (under 0 leans dark) -0.24 / -0.78; a course's face over the two beside it in the same strip, spread
+0.260 / 0.106 (the approved's carries its stain and is no aim by itself).
+
+- Read 1 (joint's depth wavering 0.35 either way, speckle pale only 0.25 at 200 to the metre and fading from
+  half a speck a dot, ends 0.4 of the bricks by 0.22): J 0.84, face 0.474, R over G 2.32, cheek top 0.322; joint
+  spread 0.143; dot spread 0.046.
+- Read 2 (joint 0.6 wavering 0.55, speckle 0.6 at 300 fading from one speck a dot to three, ends 0.5 by 0.35):
+  J 0.79, face 0.491, R over G 2.23, cheek top 0.341 (over its bar by 0.001: the pale specks lifted the face);
+  joint 0.51 0.75 0.96 spread 0.186; dot spread 0.089, leaning pale +0.44.
+- Read 3 (the speckle told about its own mean, with dark specks half as strong as the pale; 0.75; ends 0.5 by
+  0.5; the bricks' least tone 0.88): J 0.75, face 0.474, R over G 2.27, cheek top 0.311; joint 0.45 0.68 0.92
+  spread 0.193; dot spread 0.169, over the approved's; grain at 1600 0.149 against 0.086.
+- Read 4 (speckle 0.5, least tone 0.86): J 0.76, face 0.464, R over G 2.33, cheek top 0.309; grain at 1600
+  0.108 lit and 0.264 with the lamps out (approved 0.086 and 0.137); dot spread at 2752 0.117.
+- Read 5 (speckle 0.35, its fifth and last value): lit J 0.75, face 0.459, R over G 2.36, R over B 18.0, cheek
+  top 0.312, back over cheek 0.11, grain 0.081; lamps out J 0.55, face 0.046, grain 0.196; joint foot 0.49 0.74
+  0.96, spread 0.192; dot spread 0.089, lean -0.19; a bed joint's breadth over the course by strips 0.079
+  (approved 0.068, drawing 2 0.066).
+- The same in motion (one sample, smoothed, lens a quarter pixel a frame, the cheek's box), head / drawing 2 /
+  read 5: the change of a dot between neighbours mean 0.0163 / 0.0135 / 0.0211, largest 0.162 / 0.098 / 0.140;
+  four frames on and moved back one pixel mean 0.0064 / 0.0071 / 0.0082, largest 0.063 / 0.061 / 0.145. The
+  specks are finer than a dot at 1600 and faded only from one speck a dot to three, so they blink as the lens
+  moves. Rule named before the next run: the mean change between neighbours stays at or under the head's
+  0.0163; the speckle fades from half a speck a dot to one and a half, as first written, with specks of 200 to
+  the metre; if the mean is still over, the speckle ends its fade at one speck a dot.
+- Read 6 (specks of 200 to the metre, fading from half a speck a dot to one and a half), in motion: mean 0.0147,
+  under the head's 0.0163: the rule holds. Largest 0.143 (head 0.162); four frames on and moved back mean 0.0070,
+  largest 0.099 (head 0.063, drawing 2 0.061).
+- A bed joint's breadth over the course by strips, read on the lit hero at 2752 (approved 0.068, drawing 2 0.066):
+  read 6 with the breadth wavering 0.4 either way 0.088; wavering 0.2, 0.078; wavering 0.2 with the joint's mean
+  breadth 0.45 for 0.5, 0.083 on a course read as 24.5 dots for 27.5. The measure moves by 0.005 to 0.010 with
+  where its strips fall, so the mean breadth goes back to 0.5, drawing 2's own, and the wavering stays 0.2.
+  With them: joint foot 0.44 0.76 0.95, spread 0.188 (approved 0.204, drawing 2 0.096); a face over its two
+  neighbours 0.116; a dot over its 3 by 3 0.0725.
+- Final numbers of drawing 3, private until its gate: faces tones 0.86 to 1 and 0.32, burnt 0.1 by 0.8, cloud
+  0.75 and 0.55 at 14, speckle 0.35 at 200 to the metre, ends 0.5 of the bricks by 0.5, wander 0.006 at 7;
+  joints tone 0.6, breadth 0.5, round 0.008 m, depth wavering 0.55 and breadth 0.2 at 9 places a metre.

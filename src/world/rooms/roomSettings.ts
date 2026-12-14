@@ -863,8 +863,11 @@ export const roomSettings = {
       brickSize: [0.21, 0.0665] as [number, number],
       /** A firebrick's face. tones: a brick's own tone, the least and how much more at the most. burnt: the share
        * of the bricks that came from the kiln burnt, and the tone such a brick keeps. grain: the face's cloudy
-       * grain, the least, how much more, and so many to the metre. pits: how deep the face's fine pits are and so
-       * many to the metre. wander: how far a joint wanders off the rule, metres, in drifts so many to the metre.
+       * grain, the least, how much more, and so many to the metre. speckle: how strong the face's fine speckle is
+       * (pale specks, and dark ones half as strong) and so many specks to the metre; each brick reads its own
+       * place in the noise, so no two carry the same specks, and the speckle fades where a dot of the picture is
+       * broader than a speck. end: the share of the bricks that are darker toward one end, and how much darker
+       * there. wander: how far a joint wanders off the rule, metres, in drifts so many to the metre.
        * These stood written in the rule (0.7 and 0.6, grain 0.8 and 0.5 at 14, no burnt brick, no pit, no
        * wander) and the cheek read flat and ruled. MEASURED at the hero lens 2752 wide on the near cheek, the
        * approved, ours before, ours now: mean 0.330, 0.308, 0.355; darkest tenth 0.086, 0.143, 0.148; brightest
@@ -873,12 +876,18 @@ export const roomSettings = {
        * over 0.65 to 1.3 with an eighth burnt to 0.72 read as a patchwork the approved does not have: not kept
        * either, and the spread is narrower than it stood. NOT reached: the darkest
        * tenth (the approved's stain is broader), the brightest tenth, and which way the light lies along the
-       * cheek (the approved's brightens toward the mouth, ours toward the back). */
+       * cheek (the approved's brightens toward the mouth, ours toward the back). The face carried dark pits of
+       * 260 to the metre; their noise comes round every 0.192 m where a brick is 0.21 m long, so every face
+       * showed one net of flecks. The speckle stands in their place. MEASURED on the far cheek at the hero lens
+       * 2752 wide, lit, the approved, with the pits, with the speckle: a dot over the mean of the 3 by 3 round
+       * it, spread 0.132, 0.057, 0.073; a course's face over the two beside it, spread 0.260, 0.106, 0.116. NOT
+       * reached: the approved's broad soft stains; and the speckle is finer and denser than the approved's. */
       brickFace: {
-        tones: [0.84, 0.32] as [number, number],
+        tones: [0.86, 0.32] as [number, number],
         burnt: [0.1, 0.8] as [number, number],
         grain: [0.75, 0.55, 14] as [number, number, number],
-        pits: [0.22, 260] as [number, number],
+        speckle: [0.35, 200] as [number, number],
+        end: [0.5, 0.5] as [number, number],
         wander: [0.006, 7] as [number, number],
       },
       /** The firebrick's joints: their tone as a share of the brick's own, how wide of the joint's first width
@@ -893,8 +902,14 @@ export const roomSettings = {
        * joint's breadth at half its depth over the course's height, by narrow upright strips at the approved's
        * own size, 0.068 against our 0.117. The approved's joints are shallower than ours were and narrower:
        * 0.65 and 0.5 now (0.80 and 0.066 by the same reads), the edge still unlit. A joint is drawn as its mean
-       * over the dot of the picture it falls in, so it does not come and go as the lens moves. */
-      brickJoint: { tone: 0.65, wide: 0.5, relief: 0 },
+       * over the dot of the picture it falls in, so it does not come and go as the lens moves. round: the radius of
+       * a brick's corner where a bed joint and a head joint meet, metres. waver: how much a joint's depth and its
+       * breadth waver along its length, shares either way, in places so many to the metre; the tone came from
+       * 0.65 to 0.6 with it. MEASURED the same way, the approved, before, now: a bed joint's foot over the face
+       * beside it at the tenth, the middle and the nine tenths of all dips 0.40 0.73 0.94, 0.67 0.77 0.93, 0.44
+       * 0.76 0.95; the breadth over the course 0.068, 0.066, 0.078. NOT reached: the approved's joints are dark
+       * in more places, and in line ours waver little. */
+      brickJoint: { tone: 0.6, wide: 0.5, relief: 0, round: 0.008, waver: [0.55, 0.2, 9] as [number, number, number] },
       /** The dark paint: its colour, and its shine (the share of a light it gives back as a gleam, and how tight
        * the gleam is). The two were set together, once, for all the dark paint in the room. The shine stood at
        * 0.08, written in the rule, on a colour of 0.022, 0.023, 0.027: the window's bars, a pace from the tree,
@@ -1062,11 +1077,10 @@ export const roomSettings = {
        * (a share of the body's light), how much taller (the share of the sheet's height the body's top is drawn at,
        * under 1 is taller), and what the body's own rim keeps of its light, so its edge fades and is not cut. */
       thin: { wider: 1.25, strong: 0.26, taller: 0.64, rim: 0.4 },
-      /** The outer tongues lean and part, as the approved lit picture's do: how far out from the flame's middle a
-       * tongue stands at its sheet's top (a share of the sheet's half width), how far it sways to a side as it
-       * climbs (the same share; the sway changes with the height, so a tongue curls), and how much sooner than the
-       * body's points the tongues part from one another (a share of the sheet's height). */
-      lean: { out: 0.35, sway: 0.5, part: 0.12 },
+      /** The outer tongues lean, as the approved lit picture's do: how far out from the flame's middle a tongue
+       * stands at its sheet's top (a share of the sheet's half width), and how far it sways to a side as it climbs
+       * (the same share; the sway changes with the height, so a tongue curls). */
+      lean: { out: 0.35, sway: 0.5 },
       /** A sheet's outline: gathered at its foot and swelling over the wood. The share of its full breadth it has at
        * its foot, the share of its height at which it has all of it, and the share of its half breadth over which it
        * fades to nothing toward its own side. Read off the approved lit picture at full size: the white body is a
@@ -1077,24 +1091,28 @@ export const roomSettings = {
        * the approved lit picture's highest tongue ends 0.15 under), and a tongue fades to its point over so much
        * of its sheet's height. */
       reach: { under: 0.12, fade: 0.1 },
-      /** How the flame stands in its sheet. broad: the body's breadth, 1 as it was first drawn. cools: the share
-       * of its white heat the body loses by the sheet's top, so its points are orange. rise: thins is how
-       * fast the flame thins out with the height (less is a taller body), from the share of the sheet's height over
-       * which its top is cut into points, steep how fast the cut deepens over that (more is more and shorter
-       * points), fine how many points lie across the sheet. */
+      /** How the flame stands in its sheet. broad: the breadth its tongues stand inside, 1 as it was first drawn.
+       * cools: the share of its white heat the body loses by the sheet's top, so its points are orange. */
       broad: 1.25,
       cools: 0.35,
-      /** How hard the flame's outline is. edge: over what share of a sheet's half breadth the body comes on from
-       * its side (less is a harder side). points: the two levels of the flame's noise between which a tongue
-       * comes on (nearer one another is a harder tongue). These stood written in the rule at 0.3, and 0.3 and
-       * 0.7, and the flame read as soft yellow sheets with the brick seen through them; the approved's has a
-       * hard outline. With the harder side the body grows, so broad came from 1.4 to 1.25. MEASURED at the hero
-       * lens 2752 wide, the white body (linear light over 0.75) as a share of the mouth's area: the approved
-       * 0.117, ours before 0.108, at 1.4 with the hard side 0.138, now 0.121; its breadth of the mouth's 0.54,
-       * 0.45, 0.59 (the third lick joined it), now 0.45. NOT reached: the body's breadth, its one mass (ours is
-       * two columns), and the many short points of the approved's top (ours are long upright streaks). */
-      sharp: { edge: 0.1, points: [0.42, 0.58] as [number, number] },
-      rise: { thins: 0.66, from: -0.1, steep: 0.9, fine: 10 },
+      /** How hard the flame's outline is. edge: over what share of a sheet's half breadth a tongue comes on from
+       * its side (less is a harder side). It stood written in the rule at 0.3 and the flame read as soft yellow
+       * sheets with the brick seen through them; the approved's has a hard outline. */
+      sharp: { edge: 0.05 },
+      /** fine: how fine across a sheet the noise is that sets where under the head a tongue ends (reach). */
+      rise: { fine: 10 },
+      /** The flame is a gathering of tongues, each a leaf that stands on the wood, and the same leaves drawn wider
+       * and taller are its thin outer tongues. ground: the breadth of ground one large tongue stands on, and one
+       * small one, metres. tall: the tallest large tongue and the tallest small one, shares of the sheet's height.
+       * broad: how fast a tongue's half breadth grows down from its point, metres a metre. turns: how late a
+       * tongue's side turns in to its point (at 2 evenly from foot to point; over 2 it stands upright longer and
+       * turns in near the point). At its foot a tongue is twice broad over turns of its own height broad (0.3
+       * here), so a small tongue has the form of a large one. sinks: the least share of its height a tongue sinks to.
+       * rate: how fast a tongue grows and sinks, a second, on the app's clock. MEASURED at the hero lens on five
+       * moments, lit: a point's breadth half way down its free height over that height 0.45 to 1.06, and the
+       * white body's upper outline in 3 to 5 points where the approved's shows 8. NOT reached: the approved's
+       * many small points, and its orange only where a tongue thins. */
+      tongues: { ground: [0.075, 0.05] as [number, number], tall: [0.75, 0.35] as [number, number], broad: 0.6, turns: 4, sinks: 0.35, rate: 3 },
       /** The flame's sheets as they stand at the evening setting of the lamps, each by shares of the plan's firebox,
        * so a move of the plan carries the fire: how wide of the firebox's width, how high of its height from the
        * slab to its head, where its middle stands across (0 the left side, 1 the right), how high its foot stands
