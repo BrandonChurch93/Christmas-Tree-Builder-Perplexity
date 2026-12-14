@@ -8,7 +8,7 @@
 import { LEVEL_ORDER, levelAsk } from './levels';
 import * as THREE from 'three';
 import type { Config, LevelName } from '../core/config';
-import { colourHex, familyOf, type Design, type Ornament } from '../app/design';
+import { colourHex, designFromTheme, familyOf, type Design, type Ornament } from '../app/design';
 import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
@@ -406,10 +406,12 @@ export interface RoomCalls {
   /** The app clock in seconds: the same time the bulbs and the film are drawn at. */
   setTime(seconds: number): void;
   /**
-   * The tree's glow now. Strength 1 is TREE_GLOW_WHOLE: the tree's whole strand drawn at its steady glow, as the app
-   * shows a lit tree at rest. It is the share of the strand's bulbs that are drawn (under 1 while a strand climbs or
-   * leaves), times the film's lift of the bulbs (1 at rest and in the app, above 1 only where a shot lifts them). It
-   * is 0 on a tree with no strand and while no bulb is drawn. A bulb's own motion (twinkle, fade, chase) is not in it:
+   * The tree's glow now. Strength 1 is TREE_GLOW_WHOLE: the first view's strand, whole, drawn at its steady glow, as
+   * the app shows its first tree at rest. It follows the strand's amount (row 154, the lead's decision (326) of
+   * Dec 14): the bulbs drawn over the first view's count, the plain share since light adds, so a strand of fewer
+   * bulbs gives less and one of more gives more than 1, with no cap. It is under the strand's own whole while the
+   * strand climbs or leaves, and it is times the film's lift of the bulbs (1 at rest and in the app, above 1 only
+   * where a shot lifts them). It is 0 on a tree with no strand and while no bulb is drawn. A bulb's own motion (twinkle, fade, chase) is not in it:
    * the room has the clock. The colour is the mean of the drawn bulbs' colours in the renderer's working (linear)
    * colour space, one object reused each frame: copy it, do not keep it. With strength 0 it is the last colour drawn.
    */
@@ -440,8 +442,15 @@ export interface RoomCalls {
 }
 /** The room as the scene holds it: today's room, with each of the calls where the room has it. */
 export type RoomNow = StandInRoom & Partial<RoomCalls>;
-/** The strength of the tree's glow with its whole strand drawn at its steady glow. */
+/** The strength of the tree's glow with the first view's whole strand drawn at its steady glow. */
 export const TREE_GLOW_WHOLE = 1;
+/**
+ * How many bulbs the first view's strand has: the count the tree's glow is whole at (row 154). Read from the default
+ * theme as the config has it, so it is no value of this file's; 0 where the first view has no strand.
+ */
+export function firstViewBulbs(config: Pick<Config, 'catalogue' | 'defaults'>): number {
+  return strandBulbs(designFromTheme(config.defaults.theme, config.catalogue, config.defaults));
+}
 
 /**
  * Where the tree is told its leader ends in the drawing (kit/REQUESTS.md row 117): the foot of the topper's box
@@ -467,8 +476,13 @@ export function fineBulbs(frame: Pick<FilmFrame, 'subject'> | null): boolean {
   return frame !== null && frame.subject !== null;
 }
 
-/** The tree's glow for the strands drawn: each with how many bulbs it has, how many are drawn and their mean colour. */
-export function treeGlow(strands: readonly { count: number; shown: number; mean: THREE.Color }[], lift: number, into: THREE.Color): number {
+/**
+ * The tree's glow for the strands drawn: each with how many bulbs it has, how many are drawn and their mean colour.
+ * `full` is the count the glow is whole at, the first view's (firstViewBulbs): the glow is the bulbs drawn over that
+ * count. Two strands that pass each other are one strand: together they count no more bulbs than the larger has.
+ * Where no count is given (a first view with no strand) the strand's own count is the whole.
+ */
+export function treeGlow(strands: readonly { count: number; shown: number; mean: THREE.Color }[], lift: number, into: THREE.Color, full = 0): number {
   let whole = 0;
   let shown = 0;
   let r = 0;
@@ -484,7 +498,7 @@ export function treeGlow(strands: readonly { count: number; shown: number; mean:
   }
   if (whole <= 0 || shown <= 0) return 0;
   into.setRGB(r / shown, g / shown, b / shown);
-  return TREE_GLOW_WHOLE * Math.min(1, shown / whole) * Math.max(0, 1 + lift);
+  return TREE_GLOW_WHOLE * (Math.min(whole, shown) / (full > 0 ? full : whole)) * Math.max(0, 1 + lift);
 }
 
 /** The mean of a strand's colours. */
@@ -570,6 +584,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let room: RoomNow | null = null;
   // The tree's glow handed to the room: its colour is kept from frame to frame.
   const glowColour = new THREE.Color(1, 1, 1);
+  // Row 154: the count the tree's glow is whole at, the first view's.
+  const glowFull = firstViewBulbs(config);
   // The detail the tree was last told, for `treeDetail`: null until a tree has been told one.
   let detailTold: number | null = null;
   // The dip through dark of a change of room: one black sheet before the lens, as dark as the moment says, in the scene
@@ -782,7 +798,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     if (room?.setTreeGlow) {
       const drawn: { count: number; shown: number; mean: THREE.Color }[] = [];
       for (const s of strands.values()) drawn.push({ count: s.bulbs.count, shown: s.bulbs.shown, mean: s.mean });
-      room.setTreeGlow(treeGlow(drawn, bulbLift, glowColour) * bulbMaster, glowColour);
+      room.setTreeGlow(treeGlow(drawn, bulbLift, glowColour, glowFull) * bulbMaster, glowColour);
     }
     // The unlit tree takes the room's level, a little more while its own bulbs are on, and what the room's
     // fire, stove or colour wheel throws on it while that switch is on.
