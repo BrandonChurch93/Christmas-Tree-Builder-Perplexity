@@ -153,6 +153,31 @@ describe("the mantel's greens", () => {
     expect(G.top[G.top.length - 1]![0]).toBe(1);
   });
 
+  it('sits on the beam: the rope starts at the front edge, the left end is made of many shoots, no run of the fringe hangs alike', () => {
+    const a = layGreens(plan, lo, hi);
+    // The rope's feet stand before the face of the beam at its top edge, so no stone shows under it.
+    for (let n = 0; n < G.edge; n++) {
+      expect(a[n * 7 + 2]! + plan.tree[1], `rope shoot ${n}`).toBeGreaterThan(hi[2]!);
+      expect(a[n * 7 + 1]!).toBeGreaterThanOrEqual(hi[1]! + G.inset.edgeLift[0] - 1e-6);
+      expect(a[n * 7 + 1]!).toBeLessThanOrEqual(hi[1]! + G.inset.edgeLift[1] + 1e-6);
+    }
+    expect(G.inset.edgeLift[1]).toBeLessThanOrEqual(0.004);
+    // The mass at the left end: a tenth of the body's shoots or more on the first share of the beam.
+    let atEnd = 0;
+    for (let n = G.edge; n < G.edge + G.body; n++) if ((a[n * 7]! + plan.tree[0] - lo[0]!) / (hi[0]! - lo[0]!) < G.inset.endTo) atEnd += 1;
+    expect(atEnd).toBeGreaterThanOrEqual(G.body / 10);
+    // The fringe: both leans are there, and no three neighbours share a length (within 4 mm) and a lean (within 3 degrees).
+    const from = G.edge + G.body;
+    const hang: { len: number; lean: number }[] = [];
+    for (let n = from; n < from + G.front; n++) hang.push({ len: a[n * 7 + 6]!, lean: (Math.asin(a[n * 7 + 3]!) * 180) / Math.PI });
+    expect(hang.filter((h) => h.lean > 3).length).toBeGreaterThanOrEqual(G.front / 4);
+    expect(hang.filter((h) => h.lean < -3).length).toBeGreaterThanOrEqual(G.front / 4);
+    for (let n = 2; n < hang.length; n++) {
+      const alike = (p: { len: number; lean: number }, q: { len: number; lean: number }): boolean => Math.abs(p.len - q.len) < 0.004 && Math.abs(p.lean - q.lean) < 3;
+      expect(alike(hang[n - 2]!, hang[n - 1]!) && alike(hang[n - 1]!, hang[n]!), `fringe shoots ${n - 2} to ${n}`).toBe(false);
+    }
+  });
+
   it("stand in the tree's own light, the fire's colour alone scaled", () => {
     const own = lookSettings.roomLight.living;
     const light = greensLight();

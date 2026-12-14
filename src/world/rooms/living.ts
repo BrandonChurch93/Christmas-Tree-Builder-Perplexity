@@ -1313,7 +1313,7 @@ export function layGreens(plan: RoomPlan, lo: readonly number[], hi: readonly nu
     for (let k = 1; k <= 6; k++) {
       const at = [foot[0]! + (way[0]! * len * k) / 6, foot[1]! + (way[1]! * len * k) / 6, foot[2]! + (way[2]! * len * k) / 6];
       // The beam, and the stone and the shelves behind and beside it.
-      if (at[0]! > lo[0]! - 0.004 && at[0]! < hi[0]! + 0.004 && at[1]! < hi[1]! + 0.004 && at[1]! > lo[1]! - 0.004 && at[2]! < hi[2]! + 0.004) return true;
+      if (at[0]! > lo[0]! - 0.004 && at[0]! < hi[0]! + 0.004 && at[1]! < hi[1]! + 0.001 && at[1]! > lo[1]! - 0.004 && at[2]! < hi[2]! + 0.001) return true;
       for (const b of solid) {
         if (Math.abs(at[0]! - b.at[0]) < b.size[0] / 2 + 0.01 && Math.abs(at[1]! - b.at[1]) < b.size[1] / 2 + 0.01 && Math.abs(at[2]! - b.at[2]) < b.size[2] / 2 + 0.01) return true;
       }
@@ -1338,28 +1338,32 @@ export function layGreens(plan: RoomPlan, lo: readonly number[], hi: readonly nu
     return [side * flat * (across[0]! * c + toLens[0]! * s), rise, side * flat * (across[2]! * c + toLens[2]! * s)];
   };
   // A lying shoot is laid the way it is asked; where that ends in the beam, the stone or a glass it is laid the
-  // other way, and where that fails too it stands up.
-  const lay = (foot: number[], side: number, rise: number, swing: number, len: number): void => {
+  // other way, and where that fails too it stands up (a body shoot) or hangs before the beam's face (a rope shoot).
+  const lay = (foot: number[], side: number, rise: number, swing: number, len: number, last = 0.95): void => {
     let way = lying(side, rise, swing);
     if (blocked(foot, way, len)) way = lying(-side, Math.max(rise, 0.05), swing);
-    if (blocked(foot, way, len)) way = lying(side, 0.95, swing);
+    if (blocked(foot, way, len)) way = lying(side, last, swing);
     put(foot, way, len);
   };
-  // The rope along the front edge: low and flat. Shoots that run out to the room may droop over the edge.
+  // The rope along the front edge: low and flat, its feet at the edge itself so that it sits on the beam, and
+  // thicker toward the left end. Shoots that run out to the room droop over the edge, deeper between the pairs,
+  // where they cross the fringe.
   for (let i = 0; i < G.edge; i++) {
-    const f = (i + 0.5) / G.edge + 0.008 * (hash01(i, 74) - 0.5);
+    const f = Math.min(1, Math.max(0, pow((i + 0.5) / G.edge, G.edgeLeft) + 0.008 * (hash01(i, 74) - 0.5)));
     const side = hash01(i, 75) < G.outward ? 1 : -1;
     const h = hash01(i, 72);
-    const rise = side > 0 ? G.droop[0] + (G.droop[1] - G.droop[0]) * h : G.droop[1] * h;
+    const droop = f > G.swag.from && f < G.swag.to ? G.droopSwag : G.droop;
+    const rise = side > 0 ? droop[0] + (droop[1] - droop[0]) * h : G.droop[1] * h;
     const swing = (hash01(i, 71) - 0.5) * 2 * G.swing * rad;
-    lay([lo[0]! + f * wide, hi[1]! + G.lift + 0.008 * hash01(i, 76), hi[2]! - G.inset.edge + 0.01 * (hash01(i, 77) - 0.5)], side, rise, swing, lengthOf(hash01(i, 73)));
+    lay([lo[0]! + f * wide, hi[1]! + G.inset.edgeLift[0] + (G.inset.edgeLift[1] - G.inset.edgeLift[0]) * hash01(i, 76), hi[2]! - G.inset.edge + 0.004 * (hash01(i, 77) - 0.5)], side, rise, swing, lengthOf(hash01(i, 73)), -0.9);
   }
   // The body behind the rope: more shoots where the top line stands higher, each rising toward it.
   const steps = 400;
   const weight: number[] = [];
   let all = 0;
   for (let k = 0; k < steps; k++) {
-    all += Math.max(0, topAt((k + 0.5) / steps) - G.low);
+    // The left end is weighted, so its mass is made of more shoots and not of height before the candles.
+    all += Math.max(0, topAt((k + 0.5) / steps) - G.low) * ((k + 0.5) / steps < G.inset.endTo ? G.inset.endMore : 1);
     weight.push(all);
   }
   let step = 0;
@@ -1368,31 +1372,35 @@ export function layGreens(plan: RoomPlan, lo: readonly number[], hi: readonly nu
     while (step < steps - 1 && weight[step]! < want) step += 1;
     const f = (step + hash01(i, 94)) / steps;
     const top = topAt(f);
-    const len = lengthOf(hash01(i, 93));
-    // At the beam's left end the mass lies over its whole depth; elsewhere it lies behind the rope.
-    const depth = f < G.inset.endTo ? G.inset.end : G.inset.body;
+    // A low tuft is made of short shoots that stand, so it stays narrow between the candles.
+    const full = Math.min(1, (top - G.low) / G.tall);
+    const len = G.long[0] * (0.8 + 0.2 * full) + (G.long[1] - G.long[0]) * full * hash01(i, 93);
+    // At the beam's left end the mass lies over its whole depth; right of the second candle the body starts
+    // behind the candle line; elsewhere it lies behind the rope.
+    const depth = f < G.inset.endTo ? G.inset.end : f > G.inset.behindAt[0] && f < G.inset.behindAt[1] ? G.inset.behind : G.inset.body;
     const foot = [lo[0]! + f * wide, hi[1]! + G.lift + G.thick * (top - G.low) * hash01(i, 96), hi[2]! - depth[0] - (depth[1] - depth[0]) * hash01(i, 97)];
     // Its tip ends under the top line, more often near it than low.
     const tip = G.low * 0.6 + (top - G.needle - G.low * 0.6) * Math.sqrt(hash01(i, 92));
     const rise = Math.min(0.95, Math.max(-0.1, (hi[1]! + tip - foot[1]!) / len));
-    // The mass at the left end leans away from the candles, out past the beam's end.
-    lay(foot, hash01(i, 95) < (f < G.inset.endTo ? G.inset.endOut : 0.5) ? 1 : -1, rise, (hash01(i, 91) - 0.5) * 2 * G.swing * rad, len);
+    // The mass at the left end leans away from the candles, out past the beam's end; so does the one at the right.
+    lay(foot, f > G.inset.rightEnd ? 1 : hash01(i, 95) < (f < G.inset.endTo ? G.inset.endOut : 0.5) ? 1 : -1, rise, (hash01(i, 91) - 0.5) * 2 * G.swing * rad, len);
   }
-  // The fringe over the front between the pairs: shoots hung before the beam's face, close to straight down,
-  // deepest at the middle.
+  // The fringe over the front between the pairs: shoots hung before the beam's face, deepest at the middle. Each
+  // leans along the beam to the left or the right by its own angle and ends at its own share of the depth, so no
+  // run of neighbours hangs alike.
   for (let i = 0; i < G.front; i++) {
-    const f = G.swag.from + (G.swag.to - G.swag.from) * ((i + 0.5) / G.front + (0.6 / G.front) * (hash01(i, 64) - 0.5));
+    const f = G.swag.from + (G.swag.to - G.swag.from) * ((i + 0.5) / G.front + (0.9 / G.front) * (hash01(i, 64) - 0.5));
     const off = (2 * (f - G.swag.from)) / (G.swag.to - G.swag.from) - 1;
-    const drop = G.swag.drop[0] + (G.swag.drop[1] - G.swag.drop[0]) * (1 - off * off) * (0.5 + 0.5 * hash01(i, 62));
+    const drop = G.swag.drop[0] + (G.swag.drop[1] - G.swag.drop[0]) * (1 - off * off) * (G.swag.least + (1 - G.swag.least) * hash01(i, 62));
     const lean = G.swag.lean * hash01(i, 61) * rad;
     // A shoot hangs from inside the rope: it starts no higher over the beam's top than the rope stands.
     const len = Math.min(lengthOf(hash01(i, 63)), (drop + G.low) / cos(lean));
-    const to = hash01(i, 65) < 0.6 ? across : [-1, 0, 0];
-    put([lo[0]! + f * wide, hi[1]! + len * cos(lean) - drop, hi[2]! + G.swag.off], [to[0]! * sin(lean), -cos(lean), to[2]! * sin(lean)], len);
+    const to = hash01(i, 65) < 0.5 ? 1 : -1;
+    put([lo[0]! + f * wide, hi[1]! + len * cos(lean) - drop, hi[2]! + G.swag.off + 0.006 * hash01(i, 66)], [to * sin(lean), -cos(lean), 0], len);
   }
   // A tail: shoots down a line beside the beam's end, running down it and fanned across the line of sight, closer
   // to the line toward its tip.
-  for (const [e, x] of [[0, lo[0]! - 0.015], [1, hi[0]! + 0.015]] as const) {
+  for (const [e, x] of [[0, lo[0]! - 0.005 - G.tailWide[0] / 2], [1, hi[0]! + 0.005 + G.tailWide[1] / 2]] as const) {
     const n = G.tails[e];
     for (let i = 0; i < n; i++) {
       const t = i / Math.max(1, n - 1);
@@ -1400,7 +1408,7 @@ export function layGreens(plan: RoomPlan, lo: readonly number[], hi: readonly nu
       const about = i * 2.399963;
       // The last shoots hang straight down, so the tail ends where its drop ends.
       const open = t > 0.9 ? 0 : G.tailOpen[e] * (1 - (2 / 3) * t) * (0.35 + 0.65 * hash01(i, 83 + e)) * rad;
-      const foot = [x + 0.02 * (hash01(i, 85 + e) - 0.5), hi[1]! + G.lift * (1 - t) - t * (G.drop[e] - G.long[1]), hi[2]! - 0.05 + 0.02 * (hash01(i, 87 + e) - 0.5)];
+      const foot = [x + G.tailWide[e] * (hash01(i, 85 + e) - 0.5), hi[1]! + G.lift * (1 - t) - t * (G.drop[e] - G.long[1]), hi[2]! - 0.05 + 0.02 * (hash01(i, 87 + e) - 0.5)];
       const fan = (side: number): number[] => [sin(open) * (side * cos(about) * across[0]! + G.tailDeep * sin(about) * toLens[0]!), -cos(open), sin(open) * (side * cos(about) * across[2]! + G.tailDeep * sin(about) * toLens[2]!)];
       // Beside the beam's end no shoot points into the beam: one that would is fanned to the other side, or hangs straight.
       let way = fan(1);
