@@ -15,12 +15,26 @@
 //   format, for every level and face it holds; a buffer the same times its samples. A megabyte is 1,048,576 bytes.
 //   A card may hold more than the format says (a three byte pixel in four); the count is by the format.
 //
-// `budget=card` in the address asks for the page as a machine with a graphics card holds it: the renderer smooths the
-// scene's picture at four samples on a card and not under software drawing, and the levels are limits for machines
-// with a card. src/main.ts then sets the renderer's `smoothOne`, so the buffers are made and counted here too.
+//   Each thing held is told with two names beside its size, so that its maker can be found: the lines of the script
+//   that stood behind the call that first sized it (`made`, the nearest first), and the shader's words it was read
+//   through at a draw (`readAs`, the names of its samplers). The lines are those of the built page's script;
+//   `npm run measure -- --budget --holders` reads them back to the files of src (tools/measure-budget.mjs).
+//
+// `budget=card` in the address names the page that is measured as a machine with a graphics card holds it: the
+// levels are limits for machines with a card. Such a machine takes a still while the picture rests (src/app/rest.ts):
+// a frame of 2 to 4 samples, summed in a buffer. Under software drawing the rule never takes one by itself, so a
+// measure there would miss whatever the renderer makes for such a frame alone. The word changes nothing the page draws
+// (row 129: it no longer sets the renderer's `smoothOne`). The measure sets the still's count while the page runs,
+// by `window.__CTB_BUDGET.still(count)`: 1 through its hold, since a frame of N samples draws the scene N times and
+// the judged triangles and draw calls are those of a frame of one sample, which is what the page draws whenever
+// anything moves; then 2, and it reads the memory when frames of 2 samples have been drawn. That the buffer is the
+// same at 2, 3 and 4 is REASONED from the renderer and not yet measured. Each frame tells the samples it was asked
+// with and when it was closed, so a still's own count and time are told beside the judged ones. At Low the rule
+// asks 1 whatever is set, and Low never makes the buffer.
 //
 // Nothing here draws, and a page without the word pays nothing: nothing is wrapped and no count is kept.
 import type { Config, LevelName } from '../core/config';
+import { STILL_NEVER_AT, forceStill, stillAsked } from './rest';
 
 /** A megabyte, in bytes. */
 export const MEGABYTE = 1048576;
@@ -43,6 +57,17 @@ const UNSIGNED_SHORT_4_4_4_4 = 0x8033;
 const UNSIGNED_SHORT_5_5_5_1 = 0x8034;
 const UNSIGNED_SHORT_5_6_5 = 0x8363;
 const UNSIGNED_INT_24_8 = 0x84fa;
+
+// The kinds of a shader's sampler, by number, each with the binding it reads.
+const SAMPLERS: ReadonlyMap<number, number> = new Map([
+  ...[0x8b5e, 0x8b62, 0x8dca, 0x8dd2].map((t): [number, number] => [t, TEXTURE_2D]),
+  ...[0x8b60, 0x8dc5, 0x8dcc, 0x8dd4].map((t): [number, number] => [t, TEXTURE_CUBE_MAP]),
+  ...[0x8b5f, 0x8dcb, 0x8dd3].map((t): [number, number] => [t, TEXTURE_3D]),
+  ...[0x8dc1, 0x8dc4, 0x8dcf, 0x8dd7].map((t): [number, number] => [t, TEXTURE_2D_ARRAY]),
+]);
+/** The most lines kept of the call that sized a thing, and the most of a shader's words kept for one texture. */
+export const MADE_LINES = 24;
+export const READ_WORDS = 8;
 
 /** The bytes of one pixel of a sized format, with the format's name. */
 const SIZED: Readonly<Record<number, readonly [string, number]>> = {
@@ -96,6 +121,43 @@ export interface HeldThing {
   levels: number;
   format: string;
   bytes: number;
+  /**
+   * The call that first sized it: the lines of the script behind that call, the nearest first, each a function's
+   * name (where it has one) and a file with its line and column. Empty where none was told.
+   */
+  made: string[];
+  /** The shader's words it was read through at a draw: the names of its samplers. Empty for a buffer, and for a texture no draw read. */
+  readAs: string[];
+  /**
+   * True for a thing a picture is drawn into: every render buffer, and a texture that was set on a frame buffer.
+   * Its maker's lines lead to the one that drew into it first; a texture that is only read is sized at the first
+   * draw that reads it, so its lines lead to that draw and its words say more of whose it is.
+   */
+  target: boolean;
+}
+
+/**
+ * The lines of a script's own account of where it stands (an error's `stack`), each cut to a function's name and
+ * a file with its line and column: the address's host goes, the path stays. The first `skip` lines are left out.
+ */
+export function madeLines(stack: string | undefined, skip = 0, most = MADE_LINES): string[] {
+  const out: string[] = [];
+  for (const raw of (stack ?? '').split('\n')) {
+    const line = raw.trim();
+    let name = '';
+    let where = '';
+    const v8 = /^at (?:(.+?) \()?(.+?)\)?$/.exec(line);
+    if (v8) {
+      name = v8[1] ?? '';
+      where = v8[2]!;
+    } else if (line.includes('@')) {
+      name = line.slice(0, line.lastIndexOf('@'));
+      where = line.slice(line.lastIndexOf('@') + 1);
+    } else continue;
+    where = where.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*\//i, '');
+    out.push(name ? `${name} ${where}` : where);
+  }
+  return out.slice(skip, skip + most);
 }
 
 /** What the ledger says of a context. */
@@ -111,7 +173,7 @@ export interface HeldReport {
   samplesMost: number;
   /** Formats met that are in no list here, each taken as four bytes a pixel. Empty when every format was known. */
   unknownFormats: string[];
-  /** The largest things held, the largest first. */
+  /** The things held, the largest first: all of them, unless the report was asked for fewer. */
   largest: HeldThing[];
 }
 
@@ -159,6 +221,13 @@ export interface Ledger {
   buffer(buffer: object, format: number, width: number, height: number, samples: number): void;
   /** A texture or a render buffer is let go. */
   drop(thing: object): void;
+  /** The lines of the call that sized a thing (madeLines). The first told are kept. */
+  made(thing: object, lines: readonly string[]): void;
+  /** A texture was read at a draw through a shader's word. The first READ_WORDS are kept. */
+  readAs(texture: object, word: string): void;
+  /** A texture was set on a frame buffer: a picture is drawn into it. */
+  drawnInto(texture: object): void;
+  /** What is held. `most` cuts the list of things to so many of the largest; without it all are given. */
   report(most?: number): HeldReport;
 }
 
@@ -166,6 +235,10 @@ export function createLedger(): Ledger {
   const textures = new Map<object, TextureRecord>();
   const buffers = new Map<object, BufferRecord>();
   const unknown = new Set<string>();
+  const makers = new Map<object, string[]>();
+  const words = new Map<object, Set<string>>();
+  const targets = new Set<object>();
+  const names = (thing: object): Pick<HeldThing, 'made' | 'readAs'> => ({ made: makers.get(thing) ?? [], readAs: [...(words.get(thing) ?? [])] });
   const record = (texture: object): TextureRecord => {
     let r = textures.get(texture);
     if (!r) {
@@ -246,22 +319,36 @@ export function createLedger(): Ledger {
     drop(thing) {
       textures.delete(thing);
       buffers.delete(thing);
+      makers.delete(thing);
+      words.delete(thing);
+      targets.delete(thing);
     },
-    report(most = 12) {
+    drawnInto(texture) {
+      targets.add(texture);
+    },
+    made(thing, lines) {
+      if (!makers.has(thing)) makers.set(thing, lines.slice(0, MADE_LINES));
+    },
+    readAs(texture, word) {
+      let set = words.get(texture);
+      if (!set) words.set(texture, (set = new Set()));
+      if (set.size < READ_WORDS) set.add(word);
+    },
+    report(most = Number.POSITIVE_INFINITY) {
       const things: HeldThing[] = [];
       let textureBytes = 0;
       let bufferBytes = 0;
-      for (const r of textures.values()) {
+      for (const [texture, r] of textures) {
         let bytes = 0;
         for (const b of r.parts.values()) bytes += b;
         textureBytes += bytes;
-        things.push({ kind: 'texture', width: r.width, height: r.height, layers: layersOf(r), levels: levelsOf(r), format: r.format, bytes });
+        things.push({ kind: 'texture', width: r.width, height: r.height, layers: layersOf(r), levels: levelsOf(r), format: r.format, bytes, ...names(texture), target: targets.has(texture) });
       }
       let samplesMost = 1;
-      for (const b of buffers.values()) {
+      for (const [buffer, b] of buffers) {
         bufferBytes += b.bytes;
         samplesMost = Math.max(samplesMost, b.samples);
-        things.push({ kind: 'buffer', width: b.width, height: b.height, layers: 1, levels: b.samples, format: b.format, bytes: b.bytes });
+        things.push({ kind: 'buffer', width: b.width, height: b.height, layers: 1, levels: b.samples, format: b.format, bytes: b.bytes, ...names(buffer), target: true });
       }
       things.sort((a, b) => b.bytes - a.bytes);
       const bytes = textureBytes + bufferBytes;
@@ -305,12 +392,19 @@ export function watchContexts(proto: object): (context: object) => Ledger | null
     unit: number;
     bound: Map<string, object | null>;
     buffer: object | null;
+    /** The things whose maker is told already. */
+    named: WeakSet<object>;
+    /** The program in use; a program's samplers by name with the binding each reads; a sampler's place with its name; a program's samplers by the unit each was set to. */
+    program: object | null;
+    samplers: WeakMap<object, Map<string, number>>;
+    places: WeakMap<object, { word: string; target: number }>;
+    units: WeakMap<object, Map<number, { word: string; target: number }>>;
   }
   const states = new WeakMap<object, State>();
   const state = (context: object): State => {
     let s = states.get(context);
     if (!s) {
-      s = { ledger: createLedger(), unit: TEXTURE0, bound: new Map(), buffer: null };
+      s = { ledger: createLedger(), unit: TEXTURE0, bound: new Map(), buffer: null, named: new WeakSet(), program: null, samplers: new WeakMap(), places: new WeakMap(), units: new WeakMap() };
       states.set(context, s);
     }
     return s;
@@ -318,17 +412,43 @@ export function watchContexts(proto: object): (context: object) => Ledger | null
   const isFace = (target: number): boolean => target >= CUBE_FACE_FIRST && target <= CUBE_FACE_LAST;
   const textureAt = (s: State, target: number): object | null => s.bound.get(`${s.unit}:${isFace(target) ? TEXTURE_CUBE_MAP : target}`) ?? null;
   const faceOf = (target: number): number => (isFace(target) ? target - CUBE_FACE_FIRST : 0);
-  const wrap = (name: string, seen: (s: State, args: readonly unknown[]) => void): void => {
+  // `seen` answers with the thing the call sized, if it sized one: its maker is told once, from where the call stands.
+  const wrap = (name: string, seen: (s: State, args: readonly unknown[]) => object | null | void): void => {
     const own = calls[name];
     if (typeof own !== 'function') return;
     calls[name] = function wrapped(this: object, ...args: never[]): unknown {
       // The count never stands in the way of the call: a slip in it is swallowed.
       try {
-        seen(state(this), args as readonly unknown[]);
+        const s = state(this);
+        const sized = seen(s, args as readonly unknown[]);
+        if (sized && !s.named.has(sized)) {
+          s.named.add(sized);
+          const E = Error as { stackTraceLimit?: number };
+          const limit = E.stackTraceLimit;
+          E.stackTraceLimit = MADE_LINES + 1;
+          const stack = new Error().stack;
+          E.stackTraceLimit = limit;
+          // The first line is this wrapper's own.
+          s.ledger.made(sized, madeLines(stack, 1));
+        }
       } catch {
         /* the call goes on */
       }
       return own.apply(this, args);
+    };
+  };
+  // The same for a call whose answer is read: the call is made first.
+  const wrapAnswer = (name: string, seen: (s: State, args: readonly unknown[], answer: unknown) => void): void => {
+    const own = calls[name];
+    if (typeof own !== 'function') return;
+    calls[name] = function wrapped(this: object, ...args: never[]): unknown {
+      const answer = own.apply(this, args);
+      try {
+        seen(state(this), args as readonly unknown[], answer);
+      } catch {
+        /* the answer goes back as it is */
+      }
+      return answer;
     };
   };
   const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -351,33 +471,39 @@ export function watchContexts(proto: object): (context: object) => Ledger | null
   // texImage2D(target, level, format, width, height, border, format, type, pixels) or (target, level, format, format, type, picture).
   wrap('texImage2D', (s, a) => {
     const t = textureAt(s, n(a[0]));
-    if (!t) return;
+    if (!t) return null;
     const [w, h] = a.length >= 9 ? [n(a[3]), n(a[4])] : sourceSize(a[5]);
     s.ledger.image(t, faceOf(n(a[0])), n(a[1]), n(a[2]), n(a.length >= 9 ? a[7] : a[4]), w, h, 1, false);
+    return t;
   });
   wrap('texImage3D', (s, a) => {
     const t = textureAt(s, n(a[0]));
     if (t) s.ledger.image(t, 0, n(a[1]), n(a[2]), n(a[8]), n(a[3]), n(a[4]), n(a[5]), n(a[0]) === TEXTURE_3D);
+    return t;
   });
   wrap('copyTexImage2D', (s, a) => {
     const t = textureAt(s, n(a[0]));
     if (t) s.ledger.image(t, faceOf(n(a[0])), n(a[1]), n(a[2]), UNSIGNED_BYTE, n(a[5]), n(a[6]), 1, false);
+    return t;
   });
   wrap('texStorage2D', (s, a) => {
     const t = textureAt(s, n(a[0]));
     if (t) s.ledger.storage(t, n(a[0]) === TEXTURE_CUBE_MAP ? 6 : 1, n(a[1]), n(a[2]), n(a[3]), n(a[4]), 1, false);
+    return t;
   });
   wrap('texStorage3D', (s, a) => {
     const t = textureAt(s, n(a[0]));
     if (t) s.ledger.storage(t, 1, n(a[1]), n(a[2]), n(a[3]), n(a[4]), n(a[5]), n(a[0]) === TEXTURE_3D);
+    return t;
   });
   // compressedTexImage2D(target, level, format, width, height, border, data) or (..., border, size, offset).
   wrap('compressedTexImage2D', (s, a) => {
     const t = textureAt(s, n(a[0]));
-    if (!t) return;
+    if (!t) return null;
     const data = a[6] as { byteLength?: number } | number | null;
     const bytes = typeof data === 'number' ? data : n(data?.byteLength);
     s.ledger.packed(t, faceOf(n(a[0])), n(a[1]), bytes, n(a[3]), n(a[4]), n(a[2]));
+    return t;
   });
   wrap('generateMipmap', (s, a) => {
     const t = textureAt(s, n(a[0]));
@@ -385,12 +511,59 @@ export function watchContexts(proto: object): (context: object) => Ledger | null
   });
   wrap('renderbufferStorage', (s, a) => {
     if (s.buffer) s.ledger.buffer(s.buffer, n(a[1]), n(a[2]), n(a[3]), 1);
+    return s.buffer;
   });
   wrap('renderbufferStorageMultisample', (s, a) => {
     if (s.buffer) s.ledger.buffer(s.buffer, n(a[2]), n(a[3]), n(a[4]), n(a[1]));
+    return s.buffer;
   });
-  void TEXTURE_2D;
-  void TEXTURE_2D_ARRAY;
+
+  // framebufferTexture2D(target, attachment, texture's target, texture, level), framebufferTextureLayer(target, attachment, texture, level, layer).
+  wrap('framebufferTexture2D', (s, a) => {
+    if (a[3]) s.ledger.drawnInto(a[3] as object);
+  });
+  wrap('framebufferTextureLayer', (s, a) => {
+    if (a[2]) s.ledger.drawnInto(a[2] as object);
+  });
+
+  // The shader's words a texture is read through. A program tells its samplers by name and kind (getActiveUniform)
+  // and the place of each (getUniformLocation); a place is set to a unit (uniform1i, uniform1iv); at a draw every
+  // sampler of the program in use reads what is bound at its unit.
+  wrapAnswer('getActiveUniform', (s, a, answer) => {
+    const told = answer as { name?: unknown; type?: unknown } | null;
+    const target = SAMPLERS.get(n(told?.type));
+    if (!a[0] || target === undefined || typeof told?.name !== 'string') return;
+    let of = s.samplers.get(a[0] as object);
+    if (!of) s.samplers.set(a[0] as object, (of = new Map()));
+    of.set(told.name, target);
+  });
+  wrapAnswer('getUniformLocation', (s, a, answer) => {
+    const target = a[0] ? s.samplers.get(a[0] as object)?.get(String(a[1])) : undefined;
+    if (answer && target !== undefined) s.places.set(answer as object, { word: String(a[1]).replace(/\[0\]$/, ''), target });
+  });
+  wrap('useProgram', (s, a) => {
+    s.program = (a[0] as object | null) ?? null;
+  });
+  const set = (s: State, place: unknown, units: readonly number[]): void => {
+    const sampler = place ? s.places.get(place as object) : undefined;
+    if (!sampler || !s.program) return;
+    let of = s.units.get(s.program);
+    if (!of) s.units.set(s.program, (of = new Map()));
+    // A unit a sampler has left is no longer its own.
+    for (const [unit, at] of of) if (at.word === sampler.word || at.word.startsWith(`${sampler.word}[`)) of.delete(unit);
+    units.forEach((unit, i) => of.set(unit, { word: units.length > 1 ? `${sampler.word}[${i}]` : sampler.word, target: sampler.target }));
+  };
+  wrap('uniform1i', (s, a) => set(s, a[0], [n(a[1])]));
+  wrap('uniform1iv', (s, a) => set(s, a[0], Array.from((a[1] as ArrayLike<number> | null) ?? [], n)));
+  for (const draw of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements'])
+    wrap(draw, (s) => {
+      const of = s.program ? s.units.get(s.program) : undefined;
+      if (!of) return;
+      for (const [unit, at] of of) {
+        const texture = s.bound.get(`${TEXTURE0 + unit}:${at.target}`);
+        if (texture) s.ledger.readAs(texture, at.word);
+      }
+    });
   return (context) => states.get(context)?.ledger ?? null;
 }
 
@@ -410,6 +583,10 @@ export interface FrameCount {
   passes: number;
   /** The scene's clock at the frame, in seconds, where the page tells it. */
   time?: number;
+  /** The samples the frame was asked with (the still, src/app/rest.ts): 1 on a page that takes no still. */
+  samples?: number;
+  /** When the frame was closed, in milliseconds of the page's own clock: a frame's time is this less the one before. */
+  at?: number;
   /** Faces of the ornaments' mirror pictures taken in the frame and their draw calls, where the page tells them. They are inside `drawCalls`. */
   faces?: number;
   faceDraws?: number;
@@ -453,6 +630,10 @@ export interface BudgetReport {
   frames: FrameCount[];
   /** How many frames were closed in all. */
   frameCount: number;
+  /** The still's count as `still` last set it; null when it was never called or the rule was given back to itself. */
+  still: number | null;
+  /** How many frames were closed that were asked with more than one sample. */
+  stillFrames: number;
   held: HeldReport | null;
   /** The size of the canvas's own picture in real pixels. It is the browser's and is not in the count. */
   canvas: { width: number; height: number } | null;
@@ -464,15 +645,16 @@ export const FRAMES_KEPT = 600;
 /** The page's side of the budget: null unless the address asks for it. */
 export interface Budget {
   /**
-   * True when the address says `budget=card`: the page is to hold what a machine with a graphics card holds. The
-   * renderer smooths the scene's picture at four samples on a card and not under software drawing (its `smoothOne`),
-   * so a measure under software drawing would miss those buffers. src/main.ts sets `smoothOne` for such a page.
+   * True when the address says `budget=card`: the page is the one measured as a machine with a graphics card holds
+   * it. The word changes nothing the page draws; the measure sets such a page's still by `still` (see the head).
    */
   readonly card: boolean;
   /** Hands the watch the renderer: its count, and its context for the ledger. */
   watch(renderer: { info: RenderCount; getContext(): object; domElement?: { width: number; height: number } }): void;
   /** Closes a frame. `time` is the scene's clock in seconds and `faces` what its mirror pictures took in the frame, where the caller has them. */
   frame(time?: number, faces?: FacesTold | null): FrameCount | null;
+  /** Sets the still's count while the page runs (`forceStill`, src/app/rest.ts): 1 to 4, or null for the rule itself. Hands back what it set. */
+  still(count: number | null): number | null;
   report(): BudgetReport;
 }
 
@@ -487,7 +669,7 @@ export function budgetCard(search: string): boolean {
 }
 
 /**
- * Sets the watch up for a page whose address asks for it, and puts `report` and `frame` on `window.__CTB_BUDGET`.
+ * Sets the watch up for a page whose address asks for it, and puts `report`, `frame` and `still` on `window.__CTB_BUDGET`.
  * `proto` is the prototype the contexts share, `window.WebGL2RenderingContext.prototype` on a page. Null when the
  * address does not ask, or there is nothing to wrap.
  */
@@ -499,6 +681,8 @@ export function budgetFromAddress(search: string, proto: object | null | undefin
   let canvas: { width: number; height: number } | null = null;
   const frames: FrameCount[] = [];
   let closed = 0;
+  let still: number | null = null;
+  let stillFrames = 0;
   const budget: Budget = {
     card: budgetCard(search),
     watch(renderer) {
@@ -514,21 +698,31 @@ export function budgetFromAddress(search: string, proto: object | null | undefin
         f.faces = faces.faces;
         f.faceDraws = faces.draws;
       }
+      f.samples = stillAsked();
+      if (f.samples > 1) stillFrames += 1;
+      const at = (globalThis as { performance?: { now(): number } }).performance?.now();
+      if (typeof at === 'number') f.at = at;
       frames.push(f);
       if (frames.length > FRAMES_KEPT) frames.shift();
       closed += 1;
       return f;
     },
+    still(count) {
+      still = forceStill(count);
+      return still;
+    },
     report() {
       return {
         frames: frames.slice(),
         frameCount: closed,
+        still,
+        stillFrames,
         held: context ? (ledgerOf(context)?.report() ?? null) : null,
         canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
       };
     },
   };
-  if (page) (page as { __CTB_BUDGET?: Pick<Budget, 'frame' | 'report'> }).__CTB_BUDGET = { frame: (time, faces) => budget.frame(time, faces), report: () => budget.report() };
+  if (page) (page as { __CTB_BUDGET?: Pick<Budget, 'frame' | 'report' | 'still'> }).__CTB_BUDGET = { frame: (time, faces) => budget.frame(time, faces), report: () => budget.report(), still: (count) => budget.still(count) };
   return budget;
 }
 
@@ -644,6 +838,59 @@ export function holdOf(times: readonly number[], frames: number, round: number, 
   const need = Math.max(frames, byRound, byFloor);
   const full = n >= need;
   return { full, bound: !full ? null : need === frames ? 'frames' : need === byRound ? 'round' : 'floor', frames: n, seconds: n ? times[n - 1] - from : 0 };
+}
+
+/** The count the measure asks a still with on a card's page, once its hold is read, and the frames of it it waits for. */
+export const STILL_ASK = 2;
+export const STILL_FRAMES = 2;
+
+/** The frames of one sample among `frames`: the ones a level is judged on. A frame that does not say its samples is of one. */
+export function oneSample(frames: readonly FrameCount[]): FrameCount[] {
+  return frames.filter((f) => (f.samples ?? 1) === 1);
+}
+
+/** What the measure did of the still on a page before it read the memory. */
+export interface StillRead {
+  /** The count the entry was called with after the hold; null when it was not called. */
+  asked: number | null;
+  /** The frames of more than one sample the page closed between that call and the reading of the memory. */
+  frames: number;
+}
+
+/**
+ * Whether the memory read on a page is the memory its level is judged on. On a card's page at a level that takes
+ * stills it is so only when the entry was called with a count over 1 and a frame of more than one sample was closed
+ * before the memory was read: a reading without it is "not measured", never a pass. A level that never takes a
+ * still (STILL_NEVER_AT) is read with one, and the page as this machine draws it is told, not judged.
+ */
+export function memoryAsHeld(card: boolean, level: LevelName, still: StillRead | null | undefined): boolean {
+  if (!card || level === STILL_NEVER_AT) return true;
+  return !!still && still.asked !== null && still.asked > 1 && still.frames >= 1;
+}
+
+/** A still frame's own count and its time, told beside the judged numbers and not judged. */
+export interface StillTold {
+  samples: number;
+  triangles: number;
+  drawCalls: number;
+  passes: number;
+  /** Milliseconds from the frame before to this one, by when the page closed them; null where the page does not say. */
+  ms: number | null;
+}
+
+/**
+ * The heaviest frame of more than one sample among `frames`, in the order the page closed them, with the time it
+ * took: its closing less that of the frame before it. Null with no such frame.
+ */
+export function stillTold(frames: readonly FrameCount[]): StillTold | null {
+  let out: StillTold | null = null;
+  frames.forEach((f, i) => {
+    if ((f.samples ?? 1) <= 1) return;
+    if (out && f.triangles <= out.triangles) return;
+    const before = i > 0 ? frames[i - 1] : undefined;
+    out = { samples: f.samples ?? 1, triangles: f.triangles, drawCalls: f.drawCalls, passes: f.passes, ms: typeof f.at === 'number' && typeof before?.at === 'number' ? f.at - before.at : null };
+  });
+  return out;
 }
 
 /** The numbers a level is judged on, and how the draw calls were come by. */

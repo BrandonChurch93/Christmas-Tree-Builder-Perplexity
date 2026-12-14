@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_WITH_ALL, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildFraserTwigs, fraserCards } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { shootLean, shootPicture, shootSideFacings } from '../src/world/tree/twig';
@@ -45,6 +45,7 @@ describe('the far shoot lit by one rule on both its cards: a trial behind the wo
     expect(LOOK_TRIALS).toContain('farlight');
     lookFromAddress('?look=all');
     expect(lookOn('farlight')).toBe(false);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
   });
 
   it('with the word off no material of the fir is told of it, and none draws one card alone', () => {

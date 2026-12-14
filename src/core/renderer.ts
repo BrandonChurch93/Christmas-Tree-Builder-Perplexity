@@ -9,6 +9,7 @@ import { lookSettings } from './lookSettings';
 import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
+import { SMOOTH_ONE_GLSL } from './smoothOne';
 import { viewOffset, type LensShift } from './shift';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -192,9 +193,12 @@ uniform float uVignette;
 uniform float uGrain;
 uniform float uFrame;
 uniform int uView;
+uniform float uSmooth; // 1 for a frame of one sample: its edges are smoothed here, as the picture is read (row 90, way A)
+uniform vec3 uSmoothRule;
 varying vec2 vUv;
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+${SMOOTH_ONE_GLSL}
 
 // Whole-number hash, the same on every graphics card.
 uint pcg(uint v) {
@@ -230,6 +234,7 @@ void main() {
   vec3 glow = texture2D(tGlow, vUv).rgb;
   if (uView == 1) { gl_FragColor = vec4(toDisplay(clamp(scene, 0.0, 1.0)), 1.0); return; }
   if (uView == 2) { gl_FragColor = vec4(toDisplay(curve(glow)), 1.0); return; }
+  if (uSmooth > 0.5) scene = smoothOne(scene);
 
   vec3 col = mix(scene, glow, uGlow) + glow * uGlowAdd * smoothstep(0.6, 4.0, luma(glow));
   // The halo: no share of the picture is given up for a veil, and what is added falls to nothing off a point.
@@ -275,7 +280,13 @@ export class Renderer {
   private height = 0;
   private sceneRT: THREE.WebGLRenderTarget | null = null;
   private sceneMsaa = -1;
-  private accumRT!: THREE.WebGLRenderTarget;
+  /**
+   * The buffer a frame's samples are summed in. The first frame of more than one sample makes it, not before: a
+   * frame of one sample has nothing to sum, and the glow and the finish read the scene's own picture. A change of
+   * the picture's size lets it go, and only the next frame of more than one sample makes it again; it is not made
+   * and dropped as the picture moves and rests (decision (147), point 3 (a)).
+   */
+  private accumRT: THREE.WebGLRenderTarget | null = null;
   private down: THREE.WebGLRenderTarget[] = [];
   private up: THREE.WebGLRenderTarget[] = [];
   /** For the halo: the picture halved until it is near the halo's rows, and then at those rows. */
@@ -301,7 +312,11 @@ export class Renderer {
   readonly graphics: string;
   /** True when frames are drawn by the processor, with no graphics card. */
   readonly software: boolean;
-  /** Smooth a one-sample frame with 4x multisampling. More samples smooth themselves. */
+  /**
+   * Smooth a one-sample frame with 4x multisampling: a buffer of four samples and its depth beside the scene's own.
+   * False at every level, on a card as in software (row 90): a one-sample frame is smoothed in the finish pass
+   * instead (src/core/smoothOne.ts, lookSettings.smooth), with no buffer of its own. More samples smooth themselves.
+   */
   smoothOne: boolean;
 
   constructor(canvas: HTMLCanvasElement, opts: { keepBuffer: boolean }) {
@@ -319,8 +334,8 @@ export class Renderer {
     const dbg = ctx.getExtension('WEBGL_debug_renderer_info');
     this.graphics = dbg ? String(ctx.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'unknown';
     this.software = /swiftshader|llvmpipe|softpipe|software/i.test(this.graphics);
-    // Multisampling costs a software renderer four times the work, so a lone sample goes unsmoothed there.
-    this.smoothOne = !this.software;
+    // Row 90: no four-sample buffer at any level. At 2400 by 1350 it and its depth held 148 MB of a frame's memory.
+    this.smoothOne = false;
     gl.setPixelRatio(1);
     gl.toneMapping = THREE.NoToneMapping;
     gl.shadowMap.enabled = true;
@@ -348,7 +363,7 @@ export class Renderer {
       tScene: { value: null }, tGlow: { value: null }, uSize: { value: new THREE.Vector2(1, 1) },
       uExposure: { value: 0 }, uGlow: { value: 0 }, uGlowAdd: { value: 0 }, uHalo: { value: 0 }, uContrast: { value: 1 },
       uSaturation: { value: 1 }, uWarmth: { value: 0 }, uVignette: { value: 0 }, uGrain: { value: 0 },
-      uFrame: { value: 0 }, uView: { value: 0 },
+      uFrame: { value: 0 }, uView: { value: 0 }, uSmooth: { value: 0 }, uSmoothRule: { value: new THREE.Vector3() },
     });
 
     this.quad = new THREE.Mesh(geo, this.copyMat);
@@ -360,6 +375,19 @@ export class Renderer {
     return { width: this.width, height: this.height };
   }
 
+  /** Whether the buffer a frame's samples are summed in is held: false until a frame of more than one sample is drawn at this size. */
+  get holdsSummed(): boolean {
+    return this.accumRT !== null;
+  }
+
+  /** A picture with no depth of its own, for the passes over the whole picture. */
+  private plain(w: number, h: number): THREE.WebGLRenderTarget {
+    return new THREE.WebGLRenderTarget(w, h, {
+      type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+    });
+  }
+
   /** Sets the picture size in real pixels. */
   setSize(width: number, height: number): void {
     if (width === this.width && height === this.height) return;
@@ -369,14 +397,11 @@ export class Renderer {
     this.sceneRT?.dispose();
     this.sceneRT = null;
     this.sceneMsaa = -1;
+    // The buffer the samples are summed in is let go here and not made: the next frame of more than one sample makes it.
     this.accumRT?.dispose();
+    this.accumRT = null;
     for (const t of [...this.down, ...this.up, ...this.haloSteps]) t.dispose();
-    const make = (w: number, h: number) =>
-      new THREE.WebGLRenderTarget(w, h, {
-        type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
-        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
-      });
-    this.accumRT = make(width, height);
+    const make = (w: number, h: number) => this.plain(w, h);
     this.down = [];
     this.up = [];
     this.haloSteps = [];
@@ -426,8 +451,12 @@ export class Renderer {
     const gl = this.gl;
     const { width, height } = this;
     const n = Math.max(1, Math.floor(req.samples));
-    // A single sample has nothing to average over, so a graphics card smooths it instead.
+    // A single sample has nothing to average over: the finish pass smooths it (below). smoothOne is false (row 90).
     const sceneRT = this.sceneTarget(n === 1 && this.smoothOne ? 4 : 0);
+    // More than one sample is summed in a buffer of its own, made by the first such frame at this size. One sample
+    // has nothing to sum: the glow and the finish read the scene's own picture, and no buffer is made for it.
+    const summed = n > 1 ? (this.accumRT ??= this.plain(width, height)) : null;
+    const picture = summed ?? sceneRT;
     const stats: FrameStats = { width, height, samples: n, drawCalls: 0, trianglesDrawn: 0 };
     const cam = this.cam;
 
@@ -480,10 +509,12 @@ export class Renderer {
         stats.trianglesDrawn = gl.info.render.triangles;
       }
 
-      gl.autoClear = false;
-      this.accumMat.uniforms.tMap!.value = sceneRT.texture;
-      this.accumMat.blendAlpha = 1 / (i + 1);
-      this.blit(this.accumMat, this.accumRT);
+      if (summed) {
+        gl.autoClear = false;
+        this.accumMat.uniforms.tMap!.value = sceneRT.texture;
+        this.accumMat.blendAlpha = 1 / (i + 1);
+        this.blit(this.accumMat, summed);
+      }
     }
 
     // The glow: down six halvings, then back up. With the real strand on it is the halo of the bright things alone
@@ -491,7 +522,7 @@ export class Renderer {
     // adds its own share and no more.
     const halo = lookSettings.lights.real ? lookSettings.halo : null;
     gl.autoClear = false;
-    let from: THREE.WebGLRenderTarget = this.accumRT;
+    let from: THREE.WebGLRenderTarget = picture;
     if (halo) {
       // The picture at the halo's rows: plain averages, a halving at a time and then the last step, whose taps
       // stand as far apart as they would on a picture of twice those rows.
@@ -534,7 +565,7 @@ export class Renderer {
 
     const u = this.finishMat.uniforms;
     const look = this.look;
-    u.tScene!.value = this.accumRT.texture;
+    u.tScene!.value = picture.texture;
     u.tGlow!.value = small.texture;
     (u.uSize!.value as THREE.Vector2).set(width, height);
     u.uExposure!.value = look.exposure;
@@ -550,6 +581,10 @@ export class Renderer {
     u.uGrain!.value = straight ? 0 : look.grain;
     u.uFrame!.value = req.frameIndex;
     u.uView!.value = this.view;
+    // Row 90, way A: a frame of one sample is smoothed here, in the pass that reads the picture for the grade.
+    const smooth = lookSettings.smooth;
+    u.uSmooth!.value = n === 1 && smooth.one ? 1 : 0;
+    (u.uSmoothRule!.value as THREE.Vector3).set(smooth.from, smooth.share, smooth.span);
     this.blit(this.finishMat, null);
     return stats;
   }

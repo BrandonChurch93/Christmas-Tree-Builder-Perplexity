@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_WITH_ALL, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
 import { BULB_POOL_GLSL, poolOf } from '../src/world/lights/pool';
 import { setColours } from '../src/world/lights/standin';
@@ -36,6 +36,7 @@ describe('the pools: a bulb lights the needles near it and the crown between two
     expect(lookOn('pools')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('pools')).toBe(false);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
     setLook('room', false);
   });
 

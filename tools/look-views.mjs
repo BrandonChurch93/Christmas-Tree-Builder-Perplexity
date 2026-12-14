@@ -37,6 +37,8 @@ const outside = (at, distance, fov, aperture, turn = 0, lift = 0) => {
 /** The tree study's own exposure, read from the look settings so a label names the number in use. */
 // What a quality level asks of a tree, in thousandths: its triangles over the best level's (src/scenes/levels.ts, levelAsk).
 const LEVELS = JSON.parse(readFileSync(new URL('../config/showcase.json', import.meta.url), 'utf8')).levels;
+// The widths, in pixels of a picture 1080 high, at which the views pick-* show a bulb's glass.
+const PICK_WIDTHS = [6, 8, 9, 10, 11, 12, 13, 14, 16, 20, 28];
 const LEVEL_DETAIL = Object.fromEntries(['high', 'medium', 'low'].map((l) => [l, Math.round(Math.min(1, LEVELS[l].maxTriangles / LEVELS.high.maxTriangles) * 1000)]));
 // The most triangles the hero wide may draw: the number is the look's own setting, and this line fails over it.
 const HERO_LIMIT = Number(/heroTriangles:\s*([0-9]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? NaN);
@@ -185,7 +187,7 @@ async function hangDesigns(look, views) {
   }
   const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
   await withModules(async (load) => {
-    const { setLook, lookSettings, LOOK_TRIALS, LOOK_KEPT } = await load('/src/core/lookSettings.ts');
+    const { setLook, lookSettings, LOOK_TRIALS, LOOK_KEPT, lookAsked, lookLeftOut } = await load('/src/core/lookSettings.ts');
     const { growTree, hangBeforeAt, hangPoint, reachAt, TWIG_FLOATS, HANG_DROP } = await load('/src/world/tree/grow.ts');
     const { ballsOf, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
@@ -205,11 +207,14 @@ async function hangDesigns(look, views) {
     const pick = lookSettings.fraser.hangPick;
     const most = pick.rungs[1];
     setLook('fraser', true);
-    setLook('lights', look.split(',').includes('lights'));
     // A trial word of the look is set here as the page reads it, so the tree grown here is the page's.
-    // A kept trial is on unless the look names it with a minus before it (-glow), as the page reads it.
+    // The word all switches the lights and the kept list on, as on the page (lookAsked). A trial that is on from
+    // the start (LOOK_KEPT) is on unless the look names it with a minus before it (-glow), as the page reads it.
     const named = look.split(',').map((w) => w.trim());
-    for (const word of LOOK_TRIALS) setLook(word, named.includes(word) || (LOOK_KEPT.includes(word) && !named.includes(`-${word}`)));
+    const asked = lookAsked(named);
+    const out = lookLeftOut(named);
+    setLook('lights', asked.includes('lights') && !out.includes('lights'));
+    for (const word of LOOK_TRIALS) setLook(word, (asked.includes(word) || LOOK_KEPT.includes(word)) && !out.includes(word));
     for (const v of views) {
       pick.on = true;
       const tree = growTree('fraser', v.heightFt, config.seed);
@@ -450,6 +455,8 @@ export const VIEWS = [
   { id: 'bare-film', key: 'S1-bare', size: [1600, 893], frame: BARE_FRAME, note: `the bare tree in the room: film frame ${BARE_FRAME}, the last of S02 (the bare tree), settled on the hero framing` },
   // The same two states as stills of the design, which carry its topper and base. room:views takes the bare design from here.
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only, a still of the design (with its topper and base)' },
+  // The same with 600 bulbs, the classic theme's amount by decision (100). Drawn only when asked.
+  { id: 'lights-600', key: 'S1-lights', size: [1600, 893], asked: true, design: { ...LIGHTS_ONLY, lights: 600 }, note: 'lights only with 600 bulbs, a still of the design (with its topper and base)' },
   { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room, a still of the design (with its topper and base)' },
   // The hero once more, beside the approved picture with the garland added: lights, balls and garland.
   { id: 's1g', key: 'S1-G', size: [1600, 893], note: 'the hero wide with its lights, balls and garland' },
@@ -530,6 +537,31 @@ export const VIEWS = [
   { id: 'bulb-near-plain', key: 'M2', size: [1600, 893], study: 'tree.lights.400.night.bulb', asked: true, note: `the same bulb in the shapes made for the whole tree; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'bulb-near-day', key: 'M2', size: [1600, 893], study: 'tree.lights.400.fine.bulb', asked: true, note: `the same bulb under the study's own lamps, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   { id: 'bulb-alone', key: 'M2', size: [1600, 893], study: 'tree.lights.400.alone.fine.bulb', asked: true, note: 'the same bulb with the strand by itself on black: glass, socket, leads and wire, no tree' },
+  // The fine bulb's pick (the look word finebulb, lights.micro.pick): one bulb of 400 with its glass so many pixels
+  // wide in a picture 1080 high, in the shapes for the whole tree, and with the word `fine` in every bulb's fine
+  // shapes. Under --look ...,finebulb the plain ones show what the pick does at that width. Drawn only when asked.
+  ...PICK_WIDTHS.flatMap((px) => ['', '.fine'].map((fine) => (
+    { id: `pick-${String(px).replace('.', '_')}${fine ? '-fine' : ''}`, key: 'M2', size: [1920, 1080], study: `tree.lights.400.night${fine}.bulb.share${Math.round((px / 1080) * 10000)}`, asked: true, note: `one micro bulb of 400 on the 6 ft fir, its glass ${px} px wide in a picture 1080 high (${Math.round((px / 1080) * 10000)} ten thousandths of the height), ${fine ? 'every bulb in the fine shapes' : 'the shapes for the whole tree, or the pick with the word finebulb'}; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` }
+  ))),
+  // The page's nearest view of a tree with 400 micro bulbs at each quality level: what the pick costs a visitor.
+  ...[6, 7.5].flatMap((heightFt) => ['high', 'medium', 'low'].map((level) => (
+    { id: `nearest-${String(heightFt).replace('.', '')}-${level}`, key: 'S1-lights', size: [1920, 1080], asked: true, level, design: { species: 'fraser', heightFt, bulb: 'micro', lights: 400, ornaments: [], garland: null, gifts: 0 }, show: { closer: 1 }, note: `the page's nearest view of the ${heightFt} ft fir with 400 bulbs, the ${level} level, the room's own lamps (the study's gain is not in it)` }
+  ))),
+  // The page's first view (the classic theme as it opens, the hero's own lens) and its nearest view at each quality
+  // level: what a trial costs a visitor who has touched nothing, and one who has come as near as the page lets him.
+  // The same with 600 bulbs, the classic theme's amount by decision (100).
+  ...['', '600'].flatMap((amount) => ['high', 'medium', 'low'].flatMap((level) => {
+    const more = amount ? { design: { lights: Number(amount) } } : {};
+    const with_ = amount ? ` with ${amount} bulbs` : '';
+    return [
+      { id: `first${amount && '-'}${amount}-${level}`, key: 'S1e', size: [1920, 1080], asked: true, level, ...more, note: `the page's first view${with_}, the ${level} level` },
+      { id: `first-near${amount && '-'}${amount}-${level}`, key: 'S1e', size: [1920, 1080], asked: true, level, ...more, show: { closer: 1 }, note: `the page's nearest view of the tree it opens with${with_}, the ${level} level` },
+    ];
+  })),
+  // Frames of the film in which a micro bulb stands near the lens: S04 (its first set-up), S10 and S19.
+  ...[367, 900, 950, 1682, 1700].map((frame) => (
+    { id: `film-${frame}`, key: 'M2', size: [1920, 1080], frame, asked: true, note: `film frame ${frame}, the shot's own camera, the film room's lamps (the study's gain is not in it)` }
+  )),
   { id: 'bulb-close', key: 'L1', size: [1600, 893], study: 'tree.lights.400.night.fine.bulb.close', asked: true, note: `the same bulb as near as L1 shows its bulb, the fine shapes; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS} at the night share` },
   { id: 'near-lit', key: 'T1c', size: [1600, 893], study: 'tree', camera: cam([-0.75, 1.12, 1.05], [-0.3, 1.05, 0.3], 26), note: `the lamp side of the 6 ft crown from near, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   // The same lens and lamps on a picture so small that every shoot is a far shoot: near against far on one part of the crown.
@@ -708,6 +740,8 @@ export function staleDist() {
 if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   const only = arg('only', null)?.split(',');
   const tier = arg('tier', 'preview');
+  // --times N draws each still N times more and tells the frame's time: the least and the middle, in milliseconds.
+  const again = Math.max(0, Math.floor(Number(arg('times', '0'))));
   const scale = Number(arg('scale', '1'));
   const dir = arg('out', join(root, 'out', 'work', 'look', 'views'));
   mkdirSync(dir, { recursive: true });
@@ -753,12 +787,13 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   // One page for the designed scene and one for each study, opened one after the other.
   const pages = [...new Set(wanted.map((v) => v.study ?? ''))];
   for (const study of pages) {
-    const cap = await openCapture({ query: `format=preview&scene=${study ? `study&study=${study}` : 'blockout'}&look=${arg('look', 'fraser')}` });
+    // --smooth off: a frame of one sample (--tier look) is drawn without the finish pass's smoothing (row 90).
+    const cap = await openCapture({ query: `format=preview&scene=${study ? `study&study=${study}` : 'blockout'}&look=${arg('look', 'fraser')}${arg('smooth', '') === 'off' ? '&smooth=off' : ''}` });
     try {
       for (const v of wanted.filter((x) => (x.study ?? '') === study)) {
         const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
         const started = Date.now();
-        const result = await cap.page.evaluate(async ({ v, size, tier }) => {
+        const result = await cap.page.evaluate(async ({ v, size, tier, again }) => {
           const api = window.__CTB;
           api.setFormat(size);
           // A view may be a frame of the film: what the film shows at that frame, through its shot's own camera.
@@ -774,12 +809,20 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
             if (v.design) api.setDesign({ ...api.info().design, ...v.design });
             api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
           }
+          // A view may ask for a quality level; the page goes back to its own after the still.
+          const levelBefore = api.info().level;
+          if (v.level) api.setLevel(v.level);
           const drawn = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+          // --times N: the same still drawn N times more, for the frame's time (the first carries what is built once).
+          const times = [];
+          for (let i = 0; i < again; i += 1) times.push((await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) })).ms);
+          const levelDrawn = api.info().level;
+          if (v.level) api.setLevel(levelBefore);
           const shown = api.info().design;
           // A view of the hang points says what the page hung and where, to hold against what was asked.
           const hung = v.hang ? { hung: shown.ornaments.map((o) => o.at), hangs: api.info().counts?.hangs ?? null } : {};
-          return { ...drawn, ...hung, level: api.info().level, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
-        }, { v, size, tier });
+          return { ...drawn, ...hung, times, level: levelDrawn, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
+        }, { v, size, tier, again });
         if (v.hang) {
           const asked = v.design.ornaments.map((o) => o.at);
           const kept = asked.filter((at) => result.hung.includes(at)).length;
@@ -794,6 +837,10 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
         const seconds = (Date.now() - started) / 1000;
         record.push({ id: v.id, key: v.key, note: v.note, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn });
         console.log(`${v.id.padEnd(7)} beside ${(v.key ?? '').padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
+        if (result.times?.length) {
+          const sorted = [...result.times].sort((x, y) => x - y);
+          console.log(`${v.id.padEnd(7)} frame time, ${tier} tier (${result.samples} sample${result.samples === 1 ? '' : 's'}), ${sorted.length} draws: least ${sorted[0].toFixed(1)} ms, middle ${sorted[Math.floor(sorted.length / 2)].toFixed(1)} ms, most ${sorted[sorted.length - 1].toFixed(1)} ms`);
+        }
         if (v.id === 'hero') {
           // The fir's own limit holds the fir with its strand alone: the words fraser,lights and no other. Under
           // any other words the hero is told beside the limits of the level the page draws at, and is red over those.
