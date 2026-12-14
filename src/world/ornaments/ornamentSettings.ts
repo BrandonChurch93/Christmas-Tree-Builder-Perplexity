@@ -303,8 +303,29 @@ export const ornamentSettings = {
    * is the white of the rim. wave: how far the blown glass's slow waves turn a mirrored line (radians, about) and
    * how many of them lie round the ball.
    * Old glass, read off M2 and M1. pits: brown specks where the silver is gone, to a ball: how many cells round,
-   * the share of cells that hold one, its size as a share of a cell, and what it keeps of each colour of the
-   * mirror. mottle: the silvering is not even: slow clouds, so many round the ball, take this share of the mirror
+   * the share of cells that may hold one, a pit's half width at its largest as a share of a cell (`least` of that
+   * at the smallest, and most are small: a pit's own chance is raised to `skew`), and what its core keeps of each
+   * colour of the mirror. core: the share of its half width that is whole; from there it pales to nothing at its
+   * edge (M2's pit is a dark core in a paler fringe). thick: a pit is there where the glass passes its middle by
+   * no further than this (cells), and `edge` is the share of that over which it ends: a wide edge drew whole
+   * pits as pale smears. rag: how far the outline is pushed in and out (in half widths) by a cloud of so many
+   * cells along a half width; fine: the same of a finer cloud (a strong fine cloud drew thorns).
+   * dash: the share of the small pits drawn out, and how many times as long as wide at the most and at the least.
+   * lay: all of a ball's pits lie nearly one way, as M2's dashes do; `stray` is how far one turns from it (0: all
+   * one way), `oval` how many times as long as wide a pit is that is no dash, and a dash takes `gains` of its
+   * shape in length and the rest out of its width. pale: M2's small pits are paler than its large: a pit under
+   * `from` of the largest width is `least` as deep, one from `to` on wholly deep, and the large are no dashes.
+   * small: a small pit is flat across: its core is this share of its half width under `from` of the largest
+   * width, and `core` above from `to` on. split: the share of pits
+   * a bare line cuts across, and that line's width in half widths. fields: the pits stand in fields with bare
+   * places between: a slow cloud, `across` cells to a ball radius, holds none under `from` and all from `to`; of
+   * the pits of a bare place the share `bare` stands all the same. far: as a ball grows small all its pits fade:
+   * from where a pixel spans the first of these (in cells: a ball about 245 px across in the picture, at 52
+   * cells round) to none at the second (about 163 px), so that a far ball does not glitter. (M2, by the sheet's read with its ball 1,075 px
+   * across: widths 0.28% to 1.12% of the ball, 0.47% at the middle; core 0.33, 0.19, 0.18 of the glass beside
+   * it, the whole place 0.52, 0.39, 0.37; 6.3 places to a per cent of the disc in its thickest field, and 3.4
+   * when it is shrunk to a ball 381 px across: a count holds only between two balls of one width.)
+   * mottle: the silvering is not even: slow clouds, so many round the ball, take this share of the mirror
    * away (deep) and give this share of the room's soft light in its place (haze). dust: pale specks lying on the
    * shoulder and on the cap's top, as M1 has them: single, each anywhere in its own cell and of its own size.
    * cells: how many cells lie along one ball radius of the upper side laid flat; size: a speck's half width at
@@ -324,7 +345,13 @@ export const ornamentSettings = {
     lacquer: { power: 0.6, gain: 0.95, hues: [{ of: '#C9A24B', hue: [1, 0.4022, 0.0461] as Rgb }] },
     glass: 0.04,
     wave: { turn: 0.012, count: 5 },
-    pits: { cells: 52, share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
+    pits: {
+      cells: 52, share: 1, size: 0.46, least: 0.18, skew: 2.2, keeps: [0.42, 0.3, 0.28] as Rgb, core: 0.25, thick: 0.34, edge: 0.03,
+      rag: [0.45, 1.5] as readonly [number, number], fine: [0.05, 4] as readonly [number, number],
+      dash: [0.5, 3.6, 2.2] as readonly [number, number, number], split: [0.2, 0.35] as readonly [number, number],
+      lay: { stray: 0.35, oval: 1.3, gains: 0.25 }, pale: { from: 0.45, to: 0.75, least: 0.5 }, small: { core: 0.6, from: 0.25, to: 0.5 },
+      fields: { from: 0.36, to: 0.56, across: 2, bare: 0.12 }, far: [0.3, 0.45] as readonly [number, number],
+    },
     mottle: { cells: 7, deep: 0.1, haze: 0.05 },
     dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
     rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
@@ -385,6 +412,8 @@ export const ornamentSettings = {
    */
   mercury: {
     lacquer: { power: 0.6, gain: 0.95 },
+    /** A pit of the old silvering, as its looks were approved, round and soft: its size as a share of a cell of the mirror's pits, and what it keeps of each colour. */
+    pits: { size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
     thin: { from: 0.4, to: 0.6, white: 0.75 },
     thick: { over: 1.3, keeps: 0.5, veil: 0.08 },
     milk: { soft: 0.7, copy: 3, veil: 0.9 },
