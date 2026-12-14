@@ -1025,6 +1025,9 @@ void main() {
   float fillUpright = uLampFill.y * (0.6 + 0.4 * clamp(p.y / uRoom.y, 0.0, 1.0));
   float fillCeiling = uLampFill.x * mix(1.0, uLampFillFront.x, smoothstep(0.0, uLampFillFront.y, p.z));
   vec3 fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(fillUpright, fillCeiling, -n.y) : mix(fillUpright, uLampFill.z, n.y));
+  // The walls' fall toward the ceiling (uWallFall): one on every face that is not a wall's plaster. The baked room
+  // takes it below and the far half's one level takes it too, so the two fall alike where they meet.
+  float wallFall = uKind == 0 && an.y < 0.5 ? mix(uWallFall.x, 1.0, clamp((uRoom.y - p.y) / uWallFall.y, 0.0, 1.0)) : 1.0;
   int piece = uBaked > 0.5 ? pieceOf(p, n) : -1;
   if (piece >= 0) {
     vec3 d = p - uRegAt[piece];
@@ -1130,8 +1133,8 @@ void main() {
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
     // The plaster of the walls is darker toward the ceiling than the bake and the fill leave it: its whole light
-    // falls evenly from its own level, so far under the ceiling, to a share of it at the ceiling (uWallFall).
-    if (uKind == 0 && an.y < 0.5) lit *= mix(uWallFall.x, 1.0, clamp((uRoom.y - p.y) / uWallFall.y, 0.0, 1.0));
+    // falls evenly from its own level, so far under the ceiling, to a share of it at the ceiling (wallFall).
+    lit *= wallFall;
     // A steep side of one of the chimney's stones is turned from its wall's face, and the sheets hold the light of
     // that face alone: by the turn the side takes none of the fire or the tree it is turned from. It takes the
     // light that has bounced round the room, the fire's, the night's and the tree's as the settings hold them, by
@@ -1326,7 +1329,8 @@ void main() {
   // Past the open front the room has no place on the light sheets. From uFar.x on (metres from the back wall)
   // what stands there takes one level by rule, come in over uFar.y: each baked layer's mean on the room's bare
   // plaster (uFarLevel: fire, tree, lamps, window), weighed as the sheets are, and the lamps' fill. So the far half
-  // follows the room in every state. Before uFar.x nothing is changed.
+  // follows the room in every state. Before uFar.x nothing is changed. The level takes the walls' fall toward the
+  // ceiling as the baked room does (wallFall), or a step would stand under the ceiling where the far half begins.
   if (uBaked > 0.5 && p.z > uFar.x) {
     float farShare = smoothstep(uFar.x, uFar.x + uFar.y, p.z);
     vec3 level = uFarLevel[0] * gain.x * uSheetFireCol * uFire * waver
@@ -1334,7 +1338,7 @@ void main() {
       + uFarLevel[2] * gain.z * uSheetLampTint * uLamps
       + uFarLevel[3] * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow
       + fill;
-    lit = mix(lit, level, farShare);
+    lit = mix(lit, level * wallFall, farShare);
     spec *= 1.0 - farShare;
   }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
@@ -1721,6 +1725,15 @@ export function treeBesideLampsOnSlabFace(lamps: number): number {
   return 1 + (roomSettings.living.baked.besidePlaces.slabFace - 1) * lampsOn(lamps);
 }
 
+/** The plaster walls' fall toward the ceiling as the room draws it at this level of the lamps: the share at the
+ * ceiling and the reach under it, metres. The settings' pair for lamps out at 0, their pair for evening at the
+ * evening setting and above, each number on the same straight line between. */
+export function wallFallAt(lamps: number): [number, number] {
+  const { evening, out } = roomSettings.living.baked.wallFall;
+  const on = lampsOn(lamps);
+  return [out.ceiling + (evening.ceiling - out.ceiling) * on, out.reach + (evening.reach - out.reach) * on];
+}
+
 /** The straight line treeBesideLamps runs on, by itself: 0 with the lamps out, 1 at the evening setting and at
  * every setting above it. The fire and its flame run on the same line from their low state to their evening one,
  * so a fire does not grow when the lamps are turned up past evening. */
@@ -2067,7 +2080,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const placeKeeps = { value: new THREE.Vector3(1, 1, 1) };
   const slabKeeps = { value: 1 };
   const boardsKeeps = { value: 1 };
+  const wallFall = { value: new THREE.Vector2() };
   const seePlaces = (level: number): void => {
+    wallFall.value.set(...wallFallAt(level));
     const [ceiling, stone, cloth] = treeBesideLampsAt(level);
     placeKeeps.value.set(ceiling, stone, cloth);
     slabKeeps.value = treeBesideLampsOnSlabFace(level);
@@ -2475,7 +2490,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uFillOver: { value: new THREE.Vector3(set.baked.fillDark.overMantel.ceiling, set.baked.fillDark.overMantel.across[0], set.baked.fillDark.overMantel.across[1]) },
     uFillPlaster: { value: new THREE.Vector3(set.baked.fillOnPlaster.upright, set.baked.fillOnPlaster.foot, set.baked.fillOnPlaster.corner) },
-    uWallFall: { value: new THREE.Vector2(set.baked.wallFall.ceiling, set.baked.wallFall.reach) },
+    uWallFall: wallFall,
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
     uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },

@@ -6,7 +6,7 @@ import config from '../config/showcase.json';
 import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
-import { buildLivingRoom, type RoomLight, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace } from '../src/world/rooms/living';
+import { buildLivingRoom, type RoomLight, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace, wallFallAt } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -1444,23 +1444,53 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   });
 
   it('lets the plaster walls\' whole light fall toward the ceiling, evenly over its reach, and touches nothing under it', () => {
-    // Decision (265) point 4, one drawing. At the hero lens, lit, the red of one box on the wall by the left drape
-    // by thirds from the top stood 177 184 188 where the approved's stands 167 178 192, and stands 169 181 188;
-    // the box's mean moved by 4.0 3.9 3.5 of 255. It lies over the corner shade of the test below and is its own
-    // pair: outside it a word first.
-    const fall = roomSettings.living.baked.wallFall;
-    expect(fall).toEqual({ ceiling: 0.79, reach: 0.6 });
+    // Decisions (265) point 4, (278) point 3 and (283). At the hero lens, lit, the red of one box on the wall by
+    // the left drape by thirds from the top stands 164.6 174.6 184.1 where the approved's stands 167 178 192
+    // (before any fall 177 184 188), its coarse 7.1 and its mean 174.5 141.6 111.3. It lies over the corner
+    // shade of the test below, and the two were set together: outside them a word first.
+    const { evening: fall, out } = roomSettings.living.baked.wallFall;
+    expect(roomSettings.living.baked.wallFall).toEqual({ evening: { ceiling: 0.66, reach: 0.75 }, out: { ceiling: 0.79, reach: 0.6 } });
+    // The pair follows the lamps (Decision (283)): with lamps out there is no fill for the corner shade to ease,
+    // so the deeper fall would work alone there. Out at 0, evening at the evening setting and above, each number
+    // on the one straight line between.
+    expect(wallFallAt(0)).toEqual([0.79, 0.6]);
+    expect(wallFallAt(lampsAtEvening())).toEqual([0.66, 0.75]);
+    expect(wallFallAt(1)).toEqual([0.66, 0.75]);
+    const between = wallFallAt(lampsAtEvening() / 2);
+    expect(between[0]).toBeCloseTo((out.ceiling + fall.ceiling) / 2, 12);
+    expect(between[1]).toBeCloseTo((out.reach + fall.reach) / 2, 12);
     const room = buildLivingRoom(roomPlan('living'));
     const u = uniformsOf(room);
-    expect((u.uWallFall!.value as THREE.Vector2).toArray()).toEqual([0.79, 0.6]);
+    const drawn = (): number[] => (u.uWallFall!.value as THREE.Vector2).toArray();
+    expect(drawn()).toEqual([0.66, 0.75]);
+    // The room hands the shader the pair of the lamps' level it draws, by either of its two doors.
+    room.setLamps(0);
+    expect(drawn()).toEqual([0.79, 0.6]);
+    room.setLamps(0.5);
+    expect(drawn()).toEqual(wallFallAt(room.layers().lamps));
+    room.setLamps(1);
+    expect(drawn()).toEqual([0.66, 0.75]);
+    room.setLevel(LEVEL_LAMPS_OUT);
+    expect(drawn()).toEqual([0.79, 0.6]);
+    room.setLevel(1);
+    expect(drawn()).toEqual([0.66, 0.75]);
     const height = (u.uRoom!.value as THREE.Vector3).y;
     room.dispose();
     // The plaster's kind alone, on the walls and not on a face that lies level, after every baked layer and the
     // fill are summed: the whole light, whatever the state.
-    const line = '    if (uKind == 0 && an.y < 0.5) lit *= mix(uWallFall.x, 1.0, clamp((uRoom.y - p.y) / uWallFall.y, 0.0, 1.0));';
+    const share = '  float wallFall = uKind == 0 && an.y < 0.5 ? mix(uWallFall.x, 1.0, clamp((uRoom.y - p.y) / uWallFall.y, 0.0, 1.0)) : 1.0;';
+    const line = '    lit *= wallFall;';
     expect(livingText.split('uWallFall.x').length - 1).toBe(1);
+    expect(livingText.split(share).length - 1).toBe(1);
+    expect(livingText.split(line).length - 1).toBe(1);
     expect(livingText.indexOf(line)).toBeGreaterThan(livingText.indexOf('      + fill;\n'));
     expect(livingText.indexOf(line)).toBeLessThan(livingText.indexOf('    shade = 1.0;\n  }'));
+    // Decision (278) point 2: the far half's one level takes the same fall, so no step stands under the ceiling
+    // where the baked room ends. In the view far-out with lamps out, read on the wall 10 to 18 px under its top,
+    // the red of the far side over the red of the baked side stood 1.44 on the left wall and 1.27 on the right
+    // before the fall, 1.72 and 1.51 with the fall on the room alone, and stands 1.48 and 1.28 (Decision (281):
+    // no greater than before the fall by more than 0.05 in display levels).
+    expect(livingText).toContain('    lit = mix(lit, level * wallFall, farShare);');
     // The same sum by hand: the share at the ceiling, the whole at the reach and everywhere under it.
     const at = (under: number): number => fall.ceiling + (1 - fall.ceiling) * Math.min(Math.max(under / fall.reach, 0), 1);
     expect(at(0)).toBe(fall.ceiling);
@@ -1469,6 +1499,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(at(fall.reach / 2)).toBeCloseTo((1 + fall.ceiling) / 2, 12);
     expect(fall.ceiling).toBeLessThan(1);
     expect(fall.reach).toBeLessThan(height / 2);
+    expect(out.ceiling).toBeLessThan(1);
+    expect(out.reach).toBeLessThan(height / 2);
   });
 
   it('shades the lamps\' fill on the plaster toward the ceiling and the upright corners, and on nothing else', () => {
@@ -1476,14 +1508,16 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // plaster right under the ceiling over the plaster 110 to 140 px under it read 0.85 lit and 0.94 with the tree
     // dark where the approved pictures read 0.60 and 0.635; with this pair it reads 0.636 and 0.610, and the low
     // wall right of the window stays where it was (0.90 and 1.00 of the approved). Outside this pair a word first.
-    // Since the wall's fall (baked.wallFall, laid over this shade) the same read, taken again on Dec 14 from the
-    // hero lens, stands at 0.494 lit and 0.460 with the tree dark; the pair itself was not moved.
+    // The wall's fall (baked.wallFall) was then laid over this shade and the same read fell to 0.494 lit and 0.460
+    // with the tree dark. Decision (278) point 3: the fill's share of the corner shade eased from 1 to 0.4 and the
+    // fall's pair set with it, by three reads; the read stands 0.564 lit and 0.578 with the tree dark. With the
+    // lamps out there is no fill, and the read stands 0.425 where the approved's stands 0.529: open, not chased.
     const baked = roomSettings.living.baked;
-    expect(baked.fillOnPlaster).toEqual({ upright: 0.65, foot: 0.34, corner: 1 });
+    expect(baked.fillOnPlaster).toEqual({ upright: 0.65, foot: 0.34, corner: 0.4 });
     expect(roomSettings.living.corner).toEqual({ dark: 0.5, reach: 0.55 });
     const room = buildLivingRoom(roomPlan('living'));
     const u = uniformsOf(room);
-    expect((u.uFillPlaster!.value as THREE.Vector3).toArray()).toEqual([0.65, 0.34, 1]);
+    expect((u.uFillPlaster!.value as THREE.Vector3).toArray()).toEqual([0.65, 0.34, 0.4]);
     expect((u.uCorner!.value as THREE.Vector2).toArray()).toEqual([0.5, 0.55]);
     // The plaster alone takes it: one block on the plaster's kind, inside the baked pieces, which sets the fill
     // again and touches no sheet's light. The shade is counted to the ceiling and the upright corners, not the floor.
@@ -1512,18 +1546,31 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       const term = baked.fillOnPlaster.foot + (1 - baked.fillOnPlaster.foot) * (1 - under / height);
       return baked.fillOnPlaster.upright * term * (1 + (shade - 1) * baked.fillOnPlaster.corner);
     };
-    expect(now(0)).toBeCloseTo(0.325, 12);
-    expect(now(0) / was(0)).toBeCloseTo(0.8125, 12);
+    // Restated with the share of the corner shade at 0.4 (Decision (278) point 3; with the share at 1 these stood
+    // 0.325 and 0.8125). The fill by itself is no longer darker under the ceiling than it was: the walls' fall
+    // (baked.wallFall, the test above) lies on the plaster's whole light there, and with the evening pair on it
+    // the fill stands at 0.3432 at the ceiling, 0.858 of what it was.
+    expect(now(0)).toBeCloseTo(0.52, 12);
+    expect(now(0) / was(0)).toBeCloseTo(1.3, 12);
     expect(now(0.55) / was(0.55)).toBeCloseTo(1.531, 3);
     expect(now(height)).toBeCloseTo(0.221, 12);
     expect(now(height) / was(height)).toBeCloseTo(0.921, 3);
-    // Darker than it was only in a narrow band under the ceiling and at the foot; brighter between.
+    const fall = baked.wallFall.evening;
+    const fallen = (under: number): number => now(under) * (fall.ceiling + (1 - fall.ceiling) * Math.min(Math.max(under / fall.reach, 0), 1));
+    expect(fallen(0)).toBeCloseTo(0.3432, 12);
+    expect(fallen(0) / was(0)).toBeCloseTo(0.858, 12);
+    // Darker than it was only in a narrow band under the ceiling (with the walls' fall on it) and at the foot;
+    // brighter between. By itself the fill is darker than it was at the foot alone.
     for (let under = 0; under <= height + 1e-9; under += 0.05) {
-      const darker = now(under) < was(under);
-      expect(darker).toBe(under < 0.19 || under > height - 0.19);
+      expect(fallen(under) < was(under)).toBe(under < 0.19 || under > height - 0.19);
+      expect(now(under) < was(under)).toBe(under > height - 0.19);
     }
-    // It deepens without a step toward the ceiling: no fall of more than a tenth of the level in 5 cm.
-    for (let under = 0.05; under <= 0.55; under += 0.05) expect(now(under) - now(under - 0.05)).toBeLessThan(0.065);
+    // It deepens without a step toward the ceiling: no fall of more than a tenth of the level in 5 cm, with the
+    // walls' fall on it or without.
+    for (let under = 0.05; under <= 0.75; under += 0.05) {
+      expect(now(under) - now(under - 0.05)).toBeLessThan(0.065);
+      expect(fallen(under) - fallen(under - 0.05)).toBeLessThan(0.065);
+    }
     room.dispose();
   });
 

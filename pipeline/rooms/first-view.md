@@ -207,3 +207,29 @@ out stands at 145.6 114.3 80.6 (head 152.4 120.5 85.6, approved 163.4 126.4 93.7
 left wall by the case (view leftwall) stands 151.3 124.7 110.0 against 181.9 154.7 138.4 further off, as at
 head. The step with read 3's pair: left 1.51 in display levels on 1.44 before the fall (0.07 greater, 0.05
 allowed) and 1.55 on 1.53 in scene light; right 1.29 on 1.27 and 1.26 on 1.26. The lead rules which stands.
+
+## The pair follows the lamps (Decision (283)): committed with the step's mend and the corner
+
+The lead's order: the corner's pair (0.66 over 0.75 m) whole at the evening setting and above, the older pair
+(0.79 over 0.6 m) with the lamps out, each number on the straight line between by the lamps' level (wallFallAt
+in living.ts, the same line the fire and the tree's share run on). The share is still taken once, so the baked
+room and the far half take the same. The step's bar stays in display levels at 0.05 and holds, since with the
+lamps out the pair is the older one.
+
+By hash, all four as the lead named them: the hero lens lit is read 3's picture (d0d87531752ee7e6); the tree
+dark is read 3's (44eea674d0270f06); lamps out is the step's mend alone (8931f4cba35084d1); the view far-out
+with lamps out is the step's mend alone (8873dd8648d9fe6a), so the step stands 1.48 on 1.44 left and 1.28 on
+1.27 right, and with lamps out the corner's read stays 0.425 and the box 152.4 120.5 85.6.
+
+Told, no condition. At Dark (lamps 8), hero lens: the corner's read 0.438 (0.430 before), the box by the left
+drape 154.5 122.3 87.7, thirds 140.1 153.7 168.2. At Dark in the new view far (the far wall straight on, lit,
+--lamps 8): left wall under the ceiling 54.3 38.2 26.1 against 71.1 59.4 59.5, red 1.31, mid height 1.22;
+right wall 56.9 48.1 49.8 against 66.1 55.1 55.1, red 1.16, mid height 1.07.
+
+The five proof pictures now hash: the hero lens lit d0d87531752ee7e6, the tree dark 44eea674d0270f06, lamps out
+8931f4cba35084d1, film frame 270 2c702aaed4aed3f6 (47813 dots moved, greatest step 12), film frame 1800
+e48f62aed5bf9ef7 (2759 dots, greatest step 3).
+
+Open, not chased (the held point of Decision (274) point 5, after row 138): with the lamps out the wall stands
+under the approved, the box's mean 152.4 120.5 85.6 against 163.4 126.4 93.7 and the corner's read 0.425
+against 0.529.

@@ -712,15 +712,20 @@ export const roomSettings = {
        * term in height at the floor, running straight to 1 at the ceiling. corner: the share it takes of the
        * room's own corner shade (corner.dark and corner.reach below), counted toward the ceiling and the upright
        * corners and not toward the floor: the approved's walls are not dark at their foot. */
-      fillOnPlaster: { upright: 0.65, foot: 0.34, corner: 1 },
-      /** The plaster walls' fall toward the ceiling (Decision (265) point 4): their whole light at the ceiling,
-       * as a share of what the rest gives, and how far under the ceiling the whole stands again, metres, even
-       * between. In every state, over the corner shade the fill takes. MEASURED at the hero lens in one box on
-       * the wall by the left drape, the red of 255 by thirds from the top: lit, the approved 167 178 192, ours
-       * before 177 184 188, now 169 181 188; the tree dark 144 154 162, 156 163 160, 147 159 160; lamps out 149
-       * 162 180, 146 155 168, 138 152 168. The wall under the window lies under the reach and does not move. Two
-       * reads set the pair. */
-      wallFall: { ceiling: 0.79, reach: 0.6 },
+      fillOnPlaster: { upright: 0.65, foot: 0.34, corner: 0.4 },
+      /** The plaster walls' fall toward the ceiling (Decisions (265) point 4, (278) point 3 and (283)): their whole
+       * light at the ceiling, as a share of what the rest gives (ceiling), and how far under the ceiling the whole
+       * stands again, metres, even between (reach). It lies over the corner shade the fill takes. The pair follows
+       * the lamps: out with the lamps out, evening at the evening setting and above, each number on the straight
+       * line between by the lamps' level (lampsOn). Why two: with the lamps out there is no fill for the corner
+       * shade to ease, so the deeper fall works alone there and goes the wrong way.
+       * MEASURED at the hero lens. Lit, with fillOnPlaster.corner at 0.4: right of the tree's top the plaster
+       * right under the ceiling over the plaster 110 to 140 px under it reads 0.564 (approved 0.60); one box on
+       * the wall by the left drape, the red of 255 by thirds from the top, 164.6 174.6 184.1 (approved 167 178
+       * 192), its coarse 7.1 and its mean 174.5 141.6 111.3. With the lamps out, the head's pair: the same read
+       * 0.425 (approved 0.529), the box's mean 152.4 120.5 85.6 (approved 163.4 126.4 93.7). The far half past
+       * the open front takes the same share, so no step is added under the ceiling where the baked room ends. */
+      wallFall: { evening: { ceiling: 0.66, reach: 0.75 }, out: { ceiling: 0.79, reach: 0.6 } },
       /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */
