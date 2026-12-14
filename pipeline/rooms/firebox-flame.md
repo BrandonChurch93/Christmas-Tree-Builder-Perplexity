@@ -160,3 +160,22 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
   middle 0.55 (second reading 0.50 0.33 0.21 0.54 0.41, middle 0.41, a hundredth under); upright 0.47 0.32
   0.40 0.42 0.40, middle 0.40; points 5 5 9 5 6, middle 5. What is lost: where the two tall sheets' tongues
   stand at one height their tips fall between each other, and a point there stands 1 to 3 dots free.
+- Read 11 (the veil 0.25 strong and not 0.4; a lick to each 0.03 m of ground): 0.62 0.36 0.50 0.50 0.62, middle
+  0.50 (second reading 0.75 0.36 0.35 0.33 0.50, middle 0.36, under 0.42); upright 0.49 0.39 0.46 0.44 0.39,
+  middle 0.44; points 7 9 6 6 6. The second reading's slim points were licks standing whole beside the body's
+  right flank, where a lick's foot is low: thin upright lines by eye.
+- A rule of the lick set right after read 11, not a number: a lick is as long as its sheet is high where it
+  stands (tall in the middle, low toward the sides), as a tongue is. Before it only its foot followed that.
+- Read 12 (with that rule): 0.67 0.44 0.38 0.62 0.65, middle 0.62 (second reading 0.75 0.50 0.21 0.52 0.67,
+  middle 0.52); upright 0.43 0.34 0.25 0.32 0.36, middle 0.34; points 6 6 5 5 5, middle 5. Many tips stood 1 to
+  3 dots free.
+- Read 13 (a tongue's half breadth growing 0.5 m a metre down from its point and not 0.6, so the clefts are
+  deeper): points 9 8 8 6 9; 0.46 0.41 0.33 0.33 0.40, middle 0.40, under the bar; upright 0.59 0.43 0.33 0.44
+  0.42, one over 0.52.
+- Read 14 (0.55): 0.55 0.43 0.43 0.50 0.50, middle 0.50 (second reading 0.52 0.50 0.36 0.46 0.50, middle 0.50);
+  upright 0.53 0.37 0.25 0.37 0.39, middle 0.37, the first a hundredth over 0.52 (second 0.40 0.25 0.34 0.34
+  0.35); points 8 8 5 6 7, middle 7, none under 4. One line fails.
+- A rule named before read 15: it is the last read of this drawing. It moves one number, how late a tongue's
+  side turns in (4.5 and not 5), which sets how long the side stands upright. If every bar holds on it, its
+  numbers are the drawing. If one fails, read 14's numbers are the drawing and go to the gate with their one
+  failing line.
