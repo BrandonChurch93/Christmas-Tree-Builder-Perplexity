@@ -74,3 +74,35 @@ stain off): its back corner stands 0.25 m in from the mouth's side, nearer the f
 A softer fall with the way (0.15, 0.25 for 0.06) lifts the cheek's top more than its middle (top 0.358 and 0.401)
 and does not level the cheek. The picture's finish answers steeply in the dark: 0.7 of the scene's light at the
 back's top gave 0.53 of the picture's.
+
+## Drawing 1 of the brick (not committed: one line of the gate failed)
+
+One build, kept as a patch: the joint's tone 0.65 and width 0.74 (for 0.3 and 0.85); the brick's light takes a
+share 0.056 of the flame's core colour; a cheek takes 1.094 of the line's light; a cheek's soot begins where the
+white body ends, its share 0.49 (for 0.3); under the head the back keeps 0.76 of what its own soot leaves.
+
+Hero lens 1600, approved / head / drawing 1:
+
+| read | lit | tree dark | lamps out |
+| --- | --- | --- | --- |
+| joint over face | 0.76 / 0.27 / 0.72 | 0.75 / 0.27 / 0.73 | 0.64 / 0.17 / 0.59 |
+| face light | 0.469 / 0.343 / 0.422 | 0.462 / 0.343 / 0.421 | 0.064 / 0.025 / 0.038 |
+| R over G | 2.46 / 3.07 / 2.49 | 2.56 / 3.08 / 2.50 | 4.89 / 5.75 / 4.93 |
+| R over B | 17.5 / 46.7 / 20.1 | 17.7 / 47.5 / 20.3 | 33.4 / 74.9 / 45.2 |
+| far cheek's top | 0.305 / 0.286 / 0.323 | 0.308 / 0.286 / 0.323 | 0.016 / 0.014 / 0.017 |
+| back's top | 0.037 / 0.055 / 0.040 | 0.046 / 0.055 / 0.040 | 0.002 / 0.002 / 0.001 |
+| back's top over cheek's top | 0.12 / 0.19 / 0.12 | 0.15 / 0.19 / 0.12 | 0.13 / 0.12 / 0.07 |
+| back's top, R over B | 29.8 / 110 / 55.7 | 27.7 / 115 / 56.8 | 2.8 / 18.7 / 12.3 |
+| bed joint's width at half depth, 2752 wide | 2.8 / 3.5 / 3.0 | 3.7 / 3.5 / 3.0 | 3.3 / 3.8 / 3.2 |
+
+The width is read by a script now kept (the median row's light over a 21 dot running mean; dips 18 dots apart
+or more and 0.04 deep or more; a dip's width where it crosses half way between its foot and the 75th centile of
+the 25 rows about it; the median of the dips). The first script was not kept and read the approved at 2.6, 3.3,
+3.4: the approved's reading moves with the method by up to 0.6 dots, ours by 0.1.
+
+What failed, by eye: a step at the cheek's corner. The dark back meets the bright cheek in one upright line. It
+stands on the head too and grew: across the corner at mid height 0.40 to 0.50 on the head, 0.41 to 0.60 on the
+drawing; under the head 0.026 to 0.337, then 0.020 to 0.384. The approved's light crosses its corner in a slow
+rise (0.022, 0.061, 0.09, 0.18, 0.24 over 40 dots under the head): its cheek is dark beside the corner, where
+its stain lies. Also by eye: at equal joint over face our joints look weaker than the approved's, which are thin
+lines with a dark core where ours are broad soft bands.
