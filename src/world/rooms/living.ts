@@ -4,13 +4,15 @@
 // Surfaces are made by rule in the shader (no pictures to load, the same on every machine). The light is worked out
 // for each pixel from the layers' lights with no cast shadows yet: the baked layers replace it (kit/03-METHOD.md).
 // Nothing here reads a clock: the time is handed in by setTime.
-// The bookcases carry books made by rule. The armchair and the rug are still plain shapes with a surface.
+// The bookcases carry books made by rule and the armchair has its form by rule. The rug is still a plain shape with a surface.
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { drapeDeep, drapesOf, onWallOf } from './drapes';
 import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
+import { lookSettings } from '../../core/lookSettings';
+import { buildFirShoots, type FraserTwigs, type NeedleLight } from '../tree/fraser';
 import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
@@ -48,6 +50,12 @@ export interface LivingRoom extends StandInRoom {
    * asked after a change waits for it and never rejects, also where a change was taken back before its files came.
    */
   setQuality(level: RoomQuality): void;
+  /**
+   * The tree's detail number as the scene works it out for the level (0 to 1, levelAsk in src/scenes/levels.ts),
+   * for what the room draws with the fir's own shoots: the mantel's greens. Once handed it stands in place of the
+   * settings' number for the level, whichever of setQuality and setDetail is called first.
+   */
+  setDetail(detail: number): void;
   /** The layers as they stand: lamps, fire, window, tree. */
   layers(): { lamps: number; fire: number; window: number; tree: number };
   drawCalls: number;
@@ -103,6 +111,10 @@ uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
+uniform vec4 uHide, uCrease, uKnit, uKnitLook, uKnitStrand;
+uniform vec3 uHideLook, uHideRoom, uHideLap, uChairFoot, uChairTall;
+uniform vec4 uChairAt;
+uniform vec2 uHideWay, uHideTip, uHideSide;
 // The painted wood's shine: how much of a light it gives back as a gleam, and how tight the gleam is.
 uniform vec2 uPaintShine;
 // uBrickSize: a firebrick's length and the height of a course, joint and all, in metres.
@@ -137,7 +149,7 @@ uniform float uBeamGrain;
 // For the beam's front, its top and its ends: which of the material's planks runs along it, and from where.
 uniform vec2 uBeamPlank[3];
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uGleamOfTree, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
+uniform float uBoard, uGloss, uGleamOfTree, uGleamOfWindow, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
 uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
 uniform vec3 uFlameFeet[3];
@@ -236,6 +248,24 @@ void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, f
   lit += e * max(dot(n, l) * 0.85 + 0.15, 0.0);
   spec += e * gloss * pow(max(dot(n, normalize(l + v)), 0.0), power) * step(0.0, dot(n, l)) * 4.0;
 }
+// The knitted throw's form at a place of the cloth (how many cables across, how many metres up from the hem): how
+// high the wool stands there, 0 at a furrow's bottom to 1 at the top of the strand in front, and how far the place
+// lies from the middle of the strand it is on. Cables lie side by side along the cloth, each two strands that
+// cross over and under like a rope; at the two side edges a border of ridges across the cloth, at the hem ribs
+// along it. A strand is round, rising from a level foot to a level top.
+vec2 knitForm(vec2 c) {
+  float cell = fract(c.x) - 0.5;
+  float turn = (c.y / uKnit.z + floor(c.x) * 0.37) * 6.2832;
+  float s1 = (cell - uKnitStrand.x * sin(turn)) / uKnitStrand.y, s2 = (cell + uKnitStrand.x * sin(turn)) / uKnitStrand.y;
+  float over = 0.5 * uKnitStrand.z * cos(turn);
+  float h1 = smoothstep(0.0, 1.0, 1.0 - s1 * s1) * (1.0 - 0.5 * uKnitStrand.z + over);
+  float h2 = smoothstep(0.0, 1.0, 1.0 - s2 * s2) * (1.0 - 0.5 * uKnitStrand.z - over);
+  float ridge = 0.3 - 0.3 * cos(6.2832 * c.y / (0.8 * uKnit.w));
+  float rib = 0.3 - 0.3 * cos(6.2832 * c.x * uKnitLook.x);
+  float inBody = step(0.0, c.x) * step(c.x, uKnit.x);
+  return vec2(c.y < uKnit.y ? rib : mix(ridge, max(h1, h2), inBody), h1 > h2 ? s1 : s2);
+}
+
 void main() {
   // The room weighs its baked layers by the tree's glow, as an eye does: one set with the tree dark, one with it lit.
   // The layers' weights are the same in every state but for the tree's: beside lamps that are on, the tree's
@@ -503,7 +533,30 @@ void main() {
       albedo *= mix(vec3(1.0), light * clamp(seen / max(light, 0.001), 0.5, 2.0), uBeamGrain);
     } else albedo *= 0.6 + 0.9 * g;
   } else if (uKind == 6) {
-    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.1; power = 7.0;
+    // A hide: soft patches where it is pulled and worn, a fine grain, and creases. Each is read on three planes of
+    // the chair's own frame (its top, its sides, its front and back) and weighed by how far the face looks each
+    // way, so a round arm has no seam and no plane reads its pattern stretched. On a face that looks up the
+    // creases are long soft folds that run from the chair's front to its back; on an upright face they are a
+    // mottle with no direction, and weaker. A fold lies a little darker and tips the face.
+    // uHide: patches to the metre, how deep their tone is, the grain to the metre, how deep its tone is.
+    // uCrease: folds to the metre across and along, how far one tips the face (metres), how much darker a fold.
+    // uHideSide: an upright face's share of the creases, and its mottle to the metre.
+    // uHideWay: the way the chair's depth runs in the room.
+    vec2 own = vec2(dot(p.xz, uHideWay), dot(p.xz, vec2(-uHideWay.y, uHideWay.x)));
+    vec2 looks = vec2(dot(n.xz, uHideWay), dot(n.xz, vec2(-uHideWay.y, uHideWay.x)));
+    vec3 w = vec3(looks.x * looks.x, n.y * n.y, looks.y * looks.y);
+    vec2 top = own, side = vec2(own.x, p.y) + 5.3, front = vec2(own.y, p.y) + 11.7;
+    float pull = w.y * fbm(top * uHide.x) + w.z * fbm(side * uHide.x) + w.x * fbm(front * uHide.x);
+    float grain = w.y * vnoise(top * uHide.z) + w.z * vnoise(side * uHide.z) + w.x * vnoise(front * uHide.z);
+    vec2 c = top * uCrease.yx + 2.0 * pull;
+    float fold = w.y * (0.65 * vnoise(c) + 0.35 * vnoise(c * 2.03 + 7.1))
+      + w.z * (0.65 * vnoise(side * uHideSide.y) + 0.35 * vnoise(side * uHideSide.y * 2.03 + 7.1))
+      + w.x * (0.65 * vnoise(front * uHideSide.y) + 0.35 * vnoise(front * uHideSide.y * 2.03 + 7.1));
+    float much = mix(uHideSide.x, 1.0, w.y);
+    albedo *= (1.0 + uHide.y * (2.0 * pull - 1.0)) * (1.0 + uHide.w * (2.0 * grain - 1.0)) * (1.0 - uCrease.w * much * (1.0 - smoothstep(0.2, 0.55, fold)));
+    height = much * fold; bump = uCrease.z;
+    // uHideLook: how much of a light the hide gives back as a gleam, how tight the gleam is, its share of the tree's.
+    gloss = uHideLook.x; power = uHideLook.y;
   } else if (uKind == 7) {
     vec2 q = (p.xz - uRugAt.xy) / uRugAt.zw;
     float edge = max(abs(q.x), abs(q.y));
@@ -567,10 +620,32 @@ void main() {
     // Linen: a coarse weave. Its folds are in its shape.
     albedo *= 0.86 + 0.28 * fbm(p.zy * vec2(70.0, 26.0) + p.x * 31.0);
   } else if (uKind == 16) {
-    // A knitted throw, a stand-in for cable knit: ribs that run down it, each a twisted rope.
-    vec2 k = an.y > 0.6 ? p.xz : vec2(p.x + p.z, p.y);
-    float rib = abs(sin(k.x * 70.0 + 0.9 * sin(k.y * 55.0)));
-    albedo *= 0.62 + 0.45 * rib; height = rib; bump = 0.006;
+    // A knitted throw, a stand-in for cable knit, read in the cloth's own two measures so it follows the cloth
+    // where it bends: vUv.x is how many cables across from the border's inner edge, vUv.y how many metres up
+    // from the hem (uKnit: how many cables, the hem's height, the length of one whole twist, the length of a
+    // stitch; uKnitStrand: how far a strand swings from the cable's middle and how thick it is, in cables, how
+    // much lower the strand behind lies, and how dark the wool is between two stitches; uKnitLook: ribs to a
+    // cable, the tone at the furrow's bottom, the tone gained at a strand's top, the relief in metres).
+    vec2 knit = knitForm(vUv);
+    // The stitches are drawn in the wool's tone and not in the relief: small chevrons along a strand. One too
+    // small for the lens to hold (under two picture points) is left out and comes in as the lens nears.
+    float fine = clamp(0.5 * uKnit.w / max(fwidth(vUv.y), 0.00001) - 1.0, 0.0, 1.0);
+    float stitch = 0.5 - 0.5 * cos(6.2832 * (vUv.y / uKnit.w + 1.2 * abs(knit.y)));
+    float inBody = step(0.0, vUv.x) * step(vUv.x, uKnit.x) * step(uKnit.y, vUv.y);
+    albedo *= (uKnitLook.y + uKnitLook.z * knit.x) * (1.0 - uKnitStrand.w * fine * inBody * stitch);
+    // The knit's slant is worked out from its own rule: the form a small step to each side across and along the
+    // cloth. The card's differences between neighbour picture points are one value for each square of four, and a
+    // slant made of them stood in squares where a point of light fell on the cloth (with the lamps out). Only
+    // the cloth's own lie, which is smooth, is still taken from them.
+    vec2 step2 = vec2(0.02, 0.02 * uKnit.z);
+    float across = (knitForm(vUv + vec2(step2.x, 0.0)).x - knitForm(vUv - vec2(step2.x, 0.0)).x) / (2.0 * step2.x);
+    float up = (knitForm(vUv + vec2(0.0, step2.y)).x - knitForm(vUv - vec2(0.0, step2.y)).x) / (2.0 * step2.y);
+    vec3 dx = dFdx(vP), dy = dFdy(vP);
+    vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+    float hx = across * ux.x + up * ux.y, hy = across * uy.x + up * uy.y;
+    vec3 r1 = cross(dy, n), r2 = cross(n, dx);
+    float det = dot(dx, r1);
+    n = normalize(abs(det) * n - uKnitLook.w * sign(det) * (hx * r1 + hy * r2));
   } else if (uKind == 18) {
     // The far wall's joinery and pictures, one mesh in its own colours. A corner whose colour stands over 1.5 is
     // the window's pane: the night outside, 2 added to its colour, drawn at the window's own level and not lit.
@@ -648,7 +723,29 @@ void main() {
   a = vec3(0.0); s = vec3(0.0);
   shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
   float inward = smoothstep(0.0, 0.5, dot(normalize(p - uWinAt), uWinIn));
-  lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom;
+  // The chair's back and arms stand between the window and its lap: by place, the hide under the arms' tops takes
+  // a share only of the window's gleam (uHideLap: the share, up to which height, and from which height all). The
+  // arms' tops and the back's top lie open to the window and take it whole.
+  float lap = uKind == 6 ? mix(uHideLap.x, 1.0, smoothstep(uHideLap.y, uHideLap.z, p.y)) : (uKind == 1 ? uGleamOfWindow : 1.0);
+  // The armchair stands between the window and the boards before it. The baked light has the chair's shade; the
+  // boards' gleam is by rule and knows the window as one point, so it takes that point's gleam only where the
+  // line from the place to the point clears the chair's own box, as the fire's light is held to the mouth. The
+  // box is the chair's own, turned as the chair is (uChairAt: its middle in the room, half its depth, half its
+  // width; uChairTall: its foot's height, its arms' top, and over how many metres of the way through the box
+  // the gleam goes out, so the shade's edge is soft).
+  if (uKind == 1 && uChairAt.z > 0.0) {
+    vec2 perp = vec2(-uHideWay.y, uHideWay.x);
+    vec2 o = p.xz - uChairAt.xy, q = uWinAt.xz - uChairAt.xy;
+    vec3 from = vec3(dot(o, uHideWay), p.y, dot(o, perp));
+    vec3 way = vec3(dot(q, uHideWay), uWinAt.y, dot(q, perp)) - from;
+    way += step(abs(way), vec3(0.0001)) * 0.0001;
+    vec3 lo = vec3(-uChairAt.z, uChairTall.x, -uChairAt.w), hi = vec3(uChairAt.z, uChairTall.y, uChairAt.w);
+    vec3 t0 = (lo - from) / way, t1 = (hi - from) / way;
+    vec3 near = min(t0, t1), far = max(t0, t1);
+    float through = min(min(far.x, far.y), min(far.z, 1.0)) - max(max(near.x, near.y), max(near.z, 0.0));
+    lap *= 1.0 - smoothstep(0.0, uChairTall.z, through * length(way));
+  }
+  lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
@@ -656,10 +753,19 @@ void main() {
   // bake holds on a face turned from the tree, weighed as the tree's sheet is.
   // The boards take a share only of the tree's gleam (uGleamOfTree): the rule knows the tree as one point, and one
   // point in a soft polish is one wide pale pool, where the real tree is many small lights mirrored as thin streaks.
-  vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : 1.0);
+  vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : (uKind == 6 ? uHideLook.z : 1.0));
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom; spec += treeGleam;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
+  // The hide's sheen: seen low, a face of the hide gives back the room above and behind it, the lamps' warm
+  // ceiling, the fire and the tree, each by its own state. A fold that tips from the eye shows the room and one
+  // that tips to the eye shows the floor (uHideTip: from which lift of the mirrored line the room shows, to which
+  // it shows whole), so the sheen breaks along the creases. uHideRoom: the lamps', the fire's and the tree's share.
+  if (uKind == 6) {
+    float low = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    float room = smoothstep(uHideTip.x, uHideTip.y, reflect(-v, n).y);
+    spec += low * room * (uHideRoom.x * uUp * uLamps + uHideRoom.y * uFireCol * uFire * waver + uHideRoom.z * uTreeCol * uTree);
+  }
 
   // STOPGAP, not the lamps' light done: this light is made by rule, not baked. It stands in every state with the
   // lamps on, the tree dark or lit, until a bake holds the light it stands for. Then it is struck.
@@ -859,6 +965,10 @@ void main() {
       + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow
       + fill;
     spec *= uChairShine;
+    // The chair's own shade, by rule and not in the bake (its box is plain there): what stands low on the chair,
+    // under the seat's overhang and by the floor, keeps a share of its light (uChairFoot: the share, up to which height, and from which height all).
+    float low = mix(uChairFoot.x, 1.0, smoothstep(uChairFoot.y, uChairFoot.z, p.y));
+    lit *= low; spec *= low;
   }
   // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
   // and they are out when the lamps are out. A candle burns as it burns whatever the lamps are set to: its light
@@ -1251,6 +1361,186 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   };
 }
 
+
+/**
+ * The light the mantel's greens stand in: the tree's own (the look settings' living room light, read as it stands),
+ * with the fire's colour alone scaled. The beam lies between the fire and the bough.
+ */
+export function greensLight(): NeedleLight {
+  const own = lookSettings.roomLight.living;
+  const share = roomSettings.living.greens.fire;
+  // The fire is the first of the four there; were it moved, the name's type would stop this line.
+  const [fire, lamps, window, right] = own.lights;
+  const named: 'fire' = fire.name;
+  const light: typeof own = { ...own, lights: [{ ...fire, name: named, colour: [fire.colour[0] * share, fire.colour[1] * share, fire.colour[2] * share] as Rgb }, lamps, window, right] };
+  return light;
+}
+
+/**
+ * The lay of the mantel's greens for the fir's own shoots: seven numbers a shoot (its foot, its way at unit
+ * length, its length in metres) in the room group's frame. `lo` and `hi` are the beam's corners in the plan's
+ * measure. In this order: a thin rope along the beam's front edge, a body behind it that stands as high as the
+ * settings' top line, a fringe that hangs over the front between the candle pairs, and a tail at each end.
+ * A shoot lies across the hero's line of sight, turned from it by no more than the settings say, so that its far
+ * card is seen from beside. No shoot ends inside the beam, the stone behind it or a candle's glass.
+ */
+export function layGreens(plan: RoomPlan, lo: readonly number[], hi: readonly number[]): Float32Array {
+  const G = roomSettings.living.greens;
+  const C = roomSettings.living.candles;
+  const out: number[] = [];
+  const rad = Math.PI / 180;
+  const wide = hi[0]! - lo[0]!;
+  // Across the hero's line of sight, and along it toward the lens, level, in the plan's measure.
+  const turn = roomTurn(plan);
+  const across = [turn.cos, 0, turn.sin];
+  const toLens = [-turn.sin, 0, turn.cos];
+  const lengthOf = (h: number): number => G.long[0] + (G.long[1] - G.long[0]) * h;
+  // The top line: metres over the beam's top at a share of its length.
+  const topAt = (f: number): number => {
+    const line = G.top;
+    if (f <= line[0]![0]) return line[0]![1];
+    for (let i = 1; i < line.length; i++) {
+      if (f <= line[i]![0]) {
+        const k = (f - line[i - 1]![0]) / (line[i]![0] - line[i - 1]![0] || 1);
+        return line[i - 1]![1] + (line[i]![1] - line[i - 1]![1]) * k;
+      }
+    }
+    return line[line.length - 1]![1];
+  };
+  // The candles' glasses, as rounds on the beam's top.
+  const glasses = C.along.map((f, i) => ({ x: lo[0]! + f * wide, z: (lo[2]! + hi[2]!) / 2 + C.out, r: C.glasses[i]![0] + 0.006, top: hi[1]! + C.glasses[i]![1] + 0.006 }));
+  // What stands behind and beside the beam: the breast and the two bookcases.
+  const solid = plan.boxes.filter((b) => b.name === 'hearth' || b.name === 'bookshelf left' || b.name === 'bookshelf right');
+  const blocked = (foot: number[], way: number[], len: number): boolean => {
+    for (let k = 1; k <= 6; k++) {
+      const at = [foot[0]! + (way[0]! * len * k) / 6, foot[1]! + (way[1]! * len * k) / 6, foot[2]! + (way[2]! * len * k) / 6];
+      // The beam, and the stone and the shelves behind and beside it.
+      if (at[0]! > lo[0]! - 0.004 && at[0]! < hi[0]! + 0.004 && at[1]! < hi[1]! + 0.001 && at[1]! > lo[1]! - 0.004 && at[2]! < hi[2]! + 0.001) return true;
+      for (const b of solid) {
+        if (Math.abs(at[0]! - b.at[0]) < b.size[0] / 2 + 0.01 && Math.abs(at[1]! - b.at[1]) < b.size[1] / 2 + 0.01 && Math.abs(at[2]! - b.at[2]) < b.size[2] / 2 + 0.01) return true;
+      }
+      for (const g of glasses) {
+        const dx = at[0]! - g.x;
+        const dz = at[2]! - g.z;
+        if (at[1]! < g.top && dx * dx + dz * dz < g.r * g.r) return true;
+      }
+    }
+    return false;
+  };
+  const put = (foot: number[], way: number[], len: number): void => {
+    const size = Math.sqrt(way[0]! * way[0]! + way[1]! * way[1]! + way[2]! * way[2]!) || 1;
+    out.push(...fromTrunk(plan, [foot[0]!, foot[1]!, foot[2]!]), way[0]! / size, way[1]! / size, way[2]! / size, len);
+  };
+  // A shoot lying across the line of sight: `side` 1 runs to the right and out to the room, -1 to the left and back;
+  // `rise` is the share of its way that goes up.
+  const lying = (side: number, rise: number, swing: number): number[] => {
+    const flat = Math.sqrt(Math.max(0, 1 - rise * rise));
+    const c = cos(swing);
+    const s = sin(swing);
+    return [side * flat * (across[0]! * c + toLens[0]! * s), rise, side * flat * (across[2]! * c + toLens[2]! * s)];
+  };
+  // A lying shoot is laid the way it is asked; where that ends in the beam, the stone or a glass it is laid the
+  // other way, and where that fails too it stands up (a body shoot) or hangs before the beam's face (a rope shoot).
+  const lay = (foot: number[], side: number, rise: number, swing: number, len: number, last = 0.95): void => {
+    let way = lying(side, rise, swing);
+    if (blocked(foot, way, len)) way = lying(-side, Math.max(rise, 0.05), swing);
+    if (blocked(foot, way, len)) way = lying(side, last, swing);
+    put(foot, way, len);
+  };
+  // The rope along the front edge: low and flat, its feet at the edge itself so that it sits on the beam, and
+  // thicker toward the left end. Shoots that run out to the room droop over the edge, deeper between the pairs,
+  // where they cross the fringe.
+  for (let i = 0; i < G.edge; i++) {
+    const f = Math.min(1, Math.max(0, pow((i + 0.5) / G.edge, G.edgeLeft) + 0.008 * (hash01(i, 74) - 0.5)));
+    const side = hash01(i, 75) < G.outward ? 1 : -1;
+    const h = hash01(i, 72);
+    const droop = f > G.swag.from && f < G.swag.to ? G.droopSwag : G.droop;
+    const rise = side > 0 ? droop[0] + (droop[1] - droop[0]) * h : G.droop[1] * h;
+    const swing = (hash01(i, 71) - 0.5) * 2 * G.swing * rad;
+    lay([lo[0]! + f * wide, hi[1]! + G.inset.edgeLift[0] + (G.inset.edgeLift[1] - G.inset.edgeLift[0]) * hash01(i, 76), hi[2]! - G.inset.edge + 0.004 * (hash01(i, 77) - 0.5)], side, rise, swing, lengthOf(hash01(i, 73)), -0.9);
+  }
+  // The body behind the rope: more shoots where the top line stands higher, each rising toward it.
+  const steps = 400;
+  const weight: number[] = [];
+  let all = 0;
+  for (let k = 0; k < steps; k++) {
+    // The left end is weighted, so its mass is made of more shoots and not of height before the candles.
+    all += Math.max(0, topAt((k + 0.5) / steps) - G.low) * ((k + 0.5) / steps < G.inset.endTo ? G.inset.endMore : 1);
+    weight.push(all);
+  }
+  let step = 0;
+  for (let i = 0; i < G.body; i++) {
+    const want = ((i + 0.5) / G.body) * all;
+    while (step < steps - 1 && weight[step]! < want) step += 1;
+    const f = (step + hash01(i, 94)) / steps;
+    const top = topAt(f);
+    // A low tuft is made of short shoots that stand, so it stays narrow between the candles.
+    const full = Math.min(1, (top - G.low) / G.tall);
+    const len = G.long[0] * (0.8 + 0.2 * full) + (G.long[1] - G.long[0]) * full * hash01(i, 93);
+    // At the beam's left end the mass lies over its whole depth; right of the second candle the body starts
+    // behind the candle line; elsewhere it lies behind the rope.
+    const depth = f < G.inset.endTo ? G.inset.end : f > G.inset.behindAt[0] && f < G.inset.behindAt[1] ? G.inset.behind : G.inset.body;
+    const foot = [lo[0]! + f * wide, hi[1]! + G.lift + G.thick * (top - G.low) * hash01(i, 96), hi[2]! - depth[0] - (depth[1] - depth[0]) * hash01(i, 97)];
+    // Its tip ends under the top line, more often near it than low.
+    const tip = G.low * 0.6 + (top - G.needle - G.low * 0.6) * Math.sqrt(hash01(i, 92));
+    const rise = Math.min(0.95, Math.max(-0.1, (hi[1]! + tip - foot[1]!) / len));
+    // The mass at the left end leans away from the candles, out past the beam's end; so does the one at the right.
+    lay(foot, f > G.inset.rightEnd ? 1 : hash01(i, 95) < (f < G.inset.endTo ? G.inset.endOut : 0.5) ? 1 : -1, rise, (hash01(i, 91) - 0.5) * 2 * G.swing * rad, len);
+  }
+  // The fringe over the front between the pairs: shoots hung before the beam's face, deepest at the middle. Each
+  // leans along the beam to the left or the right by its own angle and ends at its own share of the depth, so no
+  // run of neighbours hangs alike.
+  for (let i = 0; i < G.front; i++) {
+    const f = G.swag.from + (G.swag.to - G.swag.from) * ((i + 0.5) / G.front + (0.9 / G.front) * (hash01(i, 64) - 0.5));
+    const off = (2 * (f - G.swag.from)) / (G.swag.to - G.swag.from) - 1;
+    const drop = G.swag.drop[0] + (G.swag.drop[1] - G.swag.drop[0]) * (1 - off * off) * (G.swag.least + (1 - G.swag.least) * hash01(i, 62));
+    const lean = G.swag.lean * hash01(i, 61) * rad;
+    // A shoot hangs from inside the rope: it starts no higher over the beam's top than the rope stands.
+    const len = Math.min(lengthOf(hash01(i, 63)), (drop + G.low) / cos(lean));
+    const to = hash01(i, 65) < 0.5 ? 1 : -1;
+    put([lo[0]! + f * wide, hi[1]! + len * cos(lean) - drop, hi[2]! + G.swag.off + 0.006 * hash01(i, 66)], [to * sin(lean), -cos(lean), 0], len);
+  }
+  // A tail: shoots down a line beside the beam's end, running down it and fanned across the line of sight, closer
+  // to the line toward its tip.
+  for (const [e, x] of [[0, lo[0]! - 0.005 - G.tailWide[0] / 2], [1, hi[0]! + 0.005 + G.tailWide[1] / 2]] as const) {
+    const n = G.tails[e];
+    for (let i = 0; i < n; i++) {
+      const t = i / Math.max(1, n - 1);
+      const len = lengthOf(t > 0.9 ? 1 : hash01(i, 81 + e));
+      const about = i * 2.399963;
+      // The last shoots hang straight down, so the tail ends where its drop ends.
+      const open = t > 0.9 ? 0 : G.tailOpen[e] * (1 - (2 / 3) * t) * (0.35 + 0.65 * hash01(i, 83 + e)) * rad;
+      const foot = [x + G.tailWide[e] * (hash01(i, 85 + e) - 0.5), hi[1]! + G.lift * (1 - t) - t * (G.drop[e] - G.long[1]), hi[2]! - 0.05 + 0.02 * (hash01(i, 87 + e) - 0.5)];
+      const fan = (side: number): number[] => [sin(open) * (side * cos(about) * across[0]! + G.tailDeep * sin(about) * toLens[0]!), -cos(open), sin(open) * (side * cos(about) * across[2]! + G.tailDeep * sin(about) * toLens[2]!)];
+      // Beside the beam's end no shoot points into the beam: one that would is fanned to the other side, or hangs straight.
+      let way = fan(1);
+      if (blocked(foot, way, len)) way = fan(-1);
+      if (blocked(foot, way, len)) way = [0, -1, 0];
+      put(foot, way, len);
+    }
+  }
+  return new Float32Array(out);
+}
+
+/**
+ * The triangles the room counts for its greens of `shoots` shoots at a quality level: the larger of the ruled make
+ * for every shoot and the most the fir's own caps let a close lens draw at that level's detail (`detail` where the
+ * scene has handed its own number, else the settings' for the level). At Low every shoot is a far card in every lens.
+ */
+export function greensTriangles(shoots: number, quality: RoomQuality | null, detail: number | null = null): number {
+  const G = roomSettings.living.greens;
+  const F = lookSettings.fraser;
+  const level = quality ?? 'high';
+  const ruled = shoots * G.shoot[G.ruled[level]];
+  if (level === 'low') return ruled;
+  const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail ?? G.detail[level]));
+  const full = Math.min(shoots, Math.round(F.fullMost * keep));
+  const lighter = Math.min(shoots - full, Math.max(0, Math.round(F.midMost * keep) - full));
+  const thin = Math.min(shoots - full - lighter, Math.round(F.thinMost * keep));
+  const far = shoots - full - lighter - thin;
+  return Math.max(ruled, full * G.shoot.full + lighter * G.shoot.lighter + thin * G.shoot.thin + far * G.shoot.far);
+}
+
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
 export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const set = roomSettings.living;
@@ -1341,6 +1631,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const materials: THREE.Material[] = [];
   let triangles = 0;
   let drawCalls = 0;
+  // The mantel's greens as the fir's own shoots, where the fir's real needles are on; else nothing, and the stand-in sprigs are drawn.
+  let greens: FraserTwigs | null = null;
+  // The detail the scene has handed (setDetail), or nothing yet.
+  let handedDetail: number | null = null;
+  let greenShoots = 0;
 
   // The layers: one number each, shared by every surface of the room.
   const lamps = { value: 1 };
@@ -1378,6 +1673,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const bulbColour = { value: v3(set.layers.tree.strand) };
   let glassLights: THREE.Mesh | null = null;
   const rug = plan.boxes.find((b) => b.name === 'rug');
+  // The armchair's own box in the room, for the shade it lays in the boards' gleam: its middle, half its depth
+  // and half its width. No chair in the plan leaves the halves at 0 and the gleam whole.
+  const chairBox = plan.boxes.find((b) => b.name === 'armchair');
+  const chairAt = chairBox
+    ? new THREE.Vector4(chairBox.at[0] + set.armchair.place[0], chairBox.at[2] + set.armchair.place[1],
+      (set.armchair.turn !== 0 ? set.armchair.own[0] : chairBox.size[0]) / 2, (set.armchair.turn !== 0 ? set.armchair.own[1] : chairBox.size[2]) / 2)
+    : new THREE.Vector4(0, 0, 0, 0);
   const win = plan.openings.find((o) => o.name === 'window');
   // A place on a wall of the plan: so far along it, so high, so far into the room (less than nothing is outside).
   const onWall = (wall: 'back' | 'left' | 'right', along: number, y: number, inward: number): [number, number, number] =>
@@ -1638,6 +1940,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
     uGleamOfTree: { value: set.surfaces.floorGleamOfTree },
+    uGleamOfWindow: { value: set.surfaces.floorGleamOfWindow },
     uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
     uBrickSize: { value: new THREE.Vector2(set.surfaces.brickSize[0], set.surfaces.brickSize[1]) },
@@ -1708,6 +2011,20 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uTreeOnThings: { value: set.layers.tree.onThings },
     uTreeBounce: { value: set.layers.tree.bounce * set.baked.bounce.tree },
     uChairShine: { value: set.armchair.shine },
+    uHide: { value: new THREE.Vector4(set.armchair.hide.patch[0], set.armchair.hide.patch[1], set.armchair.hide.grain[0], set.armchair.hide.grain[1]) },
+    uKnit: { value: new THREE.Vector4(set.armchair.knit.cables, set.armchair.knit.hem, set.armchair.knit.twist, set.armchair.knit.stitch) },
+    uKnitStrand: { value: new THREE.Vector4(set.armchair.knit.strand[0], set.armchair.knit.strand[1], set.armchair.knit.strand[2], set.armchair.knit.stitches) },
+    uKnitLook: { value: new THREE.Vector4(set.armchair.knit.ribs, set.armchair.knit.tone[0], set.armchair.knit.tone[1], set.armchair.knit.bump) },
+    uCrease: { value: new THREE.Vector4(set.armchair.hide.crease[0], set.armchair.hide.crease[1], set.armchair.hide.crease[2], set.armchair.hide.crease[3]) },
+    uHideLook: { value: new THREE.Vector3(set.armchair.hide.gleam[0], set.armchair.hide.gleam[1], set.armchair.hide.gleam[2]) },
+    uHideRoom: { value: new THREE.Vector3(set.armchair.hide.room[0], set.armchair.hide.room[1], set.armchair.hide.room[2]) },
+    uHideLap: { value: new THREE.Vector3(set.armchair.hide.lap[0], set.armchair.hide.lap[1], set.armchair.hide.lap[2]) },
+    uHideSide: { value: new THREE.Vector2(set.armchair.hide.upright[0], set.armchair.hide.upright[1]) },
+    uHideTip: { value: new THREE.Vector2(set.armchair.hide.tip[0], set.armchair.hide.tip[1]) },
+    uHideWay: { value: new THREE.Vector2(cos((-set.armchair.turn * Math.PI) / 180), sin((-set.armchair.turn * Math.PI) / 180)) },
+    uChairAt: { value: chairAt },
+    uChairTall: { value: new THREE.Vector3(set.armchair.foot, set.armchair.armTop, set.armchair.shade) },
+    uChairFoot: { value: new THREE.Vector3(set.armchair.low[0], set.armchair.low[1], set.armchair.low[2]) },
     uPaintShine: { value: new THREE.Vector2(set.surfaces.paintShine[0], set.surfaces.paintShine[1]) },
     uPaneEdge: { value: v3(set.sash.edge.colour) },
     ...drapeLight(plan),
@@ -1854,7 +2171,54 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   };
   /** A box with its edges rounded off by r, added to a list of places and normals to be drawn as one mesh. */
-  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number): void => {
+  /** round, where it is given, is the rounding along each of the three ways in place of r (an edge then turns
+   * over as a part of an oval), and more is how many more rows each flat face is cut into each way. */
+  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number, round?: readonly number[], more = 0): void => {
+    if (round) {
+      const rs = [0, 1, 2].map((a) => Math.min(round[a]!, 0.49 * (hi[a]! - lo[a]!)));
+      const knots = (a: number): number[] => {
+        const list = [lo[a]!, lo[a]! + 0.35 * rs[a]!, lo[a]! + 0.7 * rs[a]!, lo[a]! + rs[a]!];
+        for (let k = 1; k <= more; k++) list.push(lo[a]! + rs[a]! + (k / (more + 1)) * (hi[a]! - lo[a]! - 2 * rs[a]!));
+        list.push(hi[a]! - rs[a]!, hi[a]! - 0.7 * rs[a]!, hi[a]! - 0.35 * rs[a]!, hi[a]!);
+        return list;
+      };
+      const point = (p: number[]): { at: number[]; nm: number[] } => {
+        const c = p.map((v, a) => Math.min(hi[a]! - rs[a]!, Math.max(lo[a]! + rs[a]!, v)));
+        // Measured each way by that way's own rounding, the corner is a ball; laid back it is an oval.
+        const d = [(p[0]! - c[0]!) / rs[0]!, (p[1]! - c[1]!) / rs[1]!, (p[2]! - c[2]!) / rs[2]!];
+        const l = Math.sqrt(d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!) || 1;
+        const on = [d[0]! / l, d[1]! / l, d[2]! / l];
+        // The oval's normal at that place: each part over its own rounding.
+        const n = [on[0]! / rs[0]!, on[1]! / rs[1]!, on[2]! / rs[2]!];
+        const nl = Math.sqrt(n[0]! * n[0]! + n[1]! * n[1]! + n[2]! * n[2]!) || 1;
+        return { at: [c[0]! + on[0]! * rs[0]!, c[1]! + on[1]! * rs[1]!, c[2]! + on[2]! * rs[2]!], nm: [n[0]! / nl, n[1]! / nl, n[2]! / nl] };
+      };
+      for (let a = 0; a < 3; a++) {
+        const u = (a + 1) % 3;
+        const v = (a + 2) % 3;
+        const ku = knots(u);
+        const kv = knots(v);
+        for (const side of [0, 1]) {
+          for (let i = 0; i + 1 < ku.length; i++) {
+            for (let j = 0; j + 1 < kv.length; j++) {
+              const corner = (di: number, dj: number): { at: number[]; nm: number[] } => {
+                const p = [0, 0, 0];
+                p[a] = side ? hi[a]! : lo[a]!;
+                p[u] = ku[i + di]!;
+                p[v] = kv[j + dj]!;
+                return point(p);
+              };
+              const quad = side ? [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)] : [corner(0, 0), corner(0, 1), corner(1, 1), corner(1, 0)];
+              for (const k of [0, 1, 2, 0, 2, 3]) {
+                at.push(...fromTrunk(plan, quad[k]!.at as [number, number, number]));
+                normal.push(...quad[k]!.nm);
+              }
+            }
+          }
+        }
+      }
+      return;
+    }
     const rr = Math.min(r, 0.49 * (hi[0]! - lo[0]!), 0.49 * (hi[1]! - lo[1]!), 0.49 * (hi[2]! - lo[2]!));
     const knots = (a: number): number[] => [lo[a]!, lo[a]! + 0.35 * rr, lo[a]! + 0.7 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.7 * rr, hi[a]! - 0.35 * rr, hi[a]!];
     const point = (p: number[]): { at: number[]; nm: number[] } => {
@@ -2786,7 +3150,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     mesh(g, 'books', 'book', at, normal, colour);
   };
 
-  // The things of the plan. The hearth is stone round a brick firebox; the armchair and the rug keep plain shapes for now.
+  // The things of the plan. The hearth is stone round a brick firebox; the armchair has its form by rule and the rug keeps a plain shape for now.
   let flames: THREE.Group | null = null;
   // How bright the flame itself is drawn: the fire's own share, and with the lamps down a share more, since a low
   // fire is small and not dim.
@@ -2975,31 +3339,218 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       });
       flames = g;
     } else if (b.name === 'armchair') {
-      // A club chair inside the plan's box: feet, a base, a seat cushion, two rolled arms, a deep back, and a throw
-      // laid over the back. With no turn it fills the box, its back to the wall on the right and its seat open along
-      // the room. Turned (a setting, degrees toward the hearth) it is built at its own size about the box's middle
-      // and then turned there, so the plan's box has to be wide enough to hold it turned.
+      // A club chair inside the plan's box: four legs, a frame, a seat cushion, two rolled arms, a back that leans,
+      // and a throw laid over the back. With no turn it fills the box, its back to the wall on the right and its
+      // seat open along the room. Turned (a setting, degrees toward the hearth) it is built at its own size about
+      // its middle and then turned there, so the plan's box has to be wide enough to hold it turned. Its top is the
+      // box's top: the back's pad ends 0.03 m under it and the throw lies on that.
       const c = set.armchair;
       const y = lo[1]!;
       const at: number[] = [];
       const normal: number[] = [];
       const feet: number[] = [];
       const feetNormal: number[] = [];
-      const mid = [(lo[0]! + hi[0]!) / 2, (lo[2]! + hi[2]!) / 2];
+      // Its middle is the box's, moved by a setting; the box still has to hold all of it.
+      const mid = [(lo[0]! + hi[0]!) / 2 + c.place[0], (lo[2]! + hi[2]!) / 2 + c.place[1]];
       const half = c.turn !== 0 ? [c.own[0] / 2, c.own[1] / 2] : [(hi[0]! - lo[0]!) / 2, (hi[2]! - lo[2]!) / 2];
       const l = [mid[0]! - half[0]!, y, mid[1]! - half[1]!];
       const h = [mid[0]! + half[0]!, hi[1]!, mid[1]! + half[1]!];
-      for (const fx of [l[0]! + 0.05, h[0]! - 0.11]) for (const fz of [l[2]! + 0.05, h[2]! - 0.11]) pillow(feet, feetNormal, [fx, y, fz], [fx + 0.06, y + c.foot, fz + 0.06], 0.004);
-      pillow(at, normal, [l[0]! + 0.03, y + c.foot, l[2]! + 0.02], [h[0]! - 0.02, y + c.seat[0] + 0.03, h[2]! - 0.02], 0.04);
-      pillow(at, normal, [l[0]!, y + c.seat[0], l[2]! + c.arm - 0.02], [h[0]! - c.back + 0.04, y + c.seat[1], h[2]! - c.arm + 0.02], c.round * 0.7);
-      pillow(at, normal, [l[0]! + 0.03, y + c.foot + 0.04, l[2]!], [h[0]! - 0.02, y + c.armTop, l[2]! + c.arm], c.round);
-      pillow(at, normal, [l[0]! + 0.03, y + c.foot + 0.04, h[2]! - c.arm], [h[0]! - 0.02, y + c.armTop, h[2]!], c.round);
-      pillow(at, normal, [h[0]! - c.back, y + c.seat[0], l[2]! + 0.08], [h[0]!, h[1]! - 0.02, h[2]! - 0.08], c.round);
+      // Built with its seat open toward the low x of the plan and its back at the high x, then turned.
+      const front = l[0]!;
+      const rear = h[0]!;
+      // Four legs that taper to the floor, set in from the corners; the back pair lean back a little.
+      for (const [fx, lean] of [[front + c.leg.inset, 0], [rear - c.leg.inset, c.leg.lean]] as const) {
+        for (const fz of [l[2]! + c.leg.inset, h[2]! - c.leg.inset]) {
+          const top = [fx, y + c.foot, fz];
+          const foot = [fx + lean, y, fz];
+          const ring = (m: readonly number[], w: number): number[][] => [[m[0]! - w, m[1]!, m[2]! - w], [m[0]! + w, m[1]!, m[2]! - w], [m[0]! + w, m[1]!, m[2]! + w], [m[0]! - w, m[1]!, m[2]! + w]];
+          const up = ring(top, c.leg.top / 2);
+          const down = ring(foot, c.leg.foot / 2);
+          for (let i = 0; i < 4; i++) {
+            const j = (i + 1) % 4;
+            // The side's normal looks out from the leg's middle, level.
+            const out = [(up[i]![0]! + up[j]![0]!) / 2 - top[0]!, 0, (up[i]![2]! + up[j]![2]!) / 2 - top[2]!];
+            const ol = Math.sqrt(out[0]! * out[0]! + out[2]! * out[2]!) || 1;
+            for (const q of [up[i]!, up[j]!, down[j]!, up[i]!, down[j]!, down[i]!]) {
+              feet.push(...fromTrunk(plan, q as [number, number, number]));
+              feetNormal.push(out[0]! / ol, 0, out[2]! / ol);
+            }
+          }
+        }
+      }
+      // The frame under the seat, between the arms: its front is the rail seen under the cushion.
+      pillow(at, normal, [front + c.rail, y + c.foot, l[2]! + 0.08], [rear - 0.06, y + c.seat[0] + 0.02, h[2]! - 0.08], 0.012);
+      // One seat cushion with a welt along the top and the foot of its front. Its front and its back turn over
+      // by the cushion's own rounding, its two ends by less, and its top swells toward its middle.
+      const seatBack = rear - c.back - c.rake * (h[1]! - y - c.seat[0]) + 0.03;
+      const seatLo = [front, y + c.seat[0], l[2]! + c.arm - 0.008];
+      const seatHi = [seatBack, y + c.seat[1], h[2]! - c.arm + 0.008];
+      // How far the top stands over the cushion's flat top at a place of the plan: none at its edges.
+      const swell = (px: number, pz: number): number => {
+        const u = Math.min(1, Math.max(0, (px - seatLo[0]!) / (seatHi[0]! - seatLo[0]!)));
+        const w = Math.min(1, Math.max(0, (pz - seatLo[2]!) / (seatHi[2]! - seatLo[2]!)));
+        return c.plump.crown * 16 * u * (1 - u) * w * (1 - w);
+      };
+      const seatAt: number[] = [];
+      const seatNormal: number[] = [];
+      pillow(seatAt, seatNormal, seatLo, seatHi, c.cushion, [c.cushion, c.cushion, c.plump.end], c.plump.rows);
+      const seatFrom = fromTrunk(plan, [seatLo[0]!, 0, seatLo[2]!]);
+      for (let i = 0; i < seatAt.length; i += 3) {
+        // Only what looks up is lifted, by as much as it looks up; its normal leans with the swell's slope.
+        const up = Math.max(0, seatNormal[i + 1]!);
+        if (up === 0) continue;
+        const px = seatLo[0]! + seatAt[i]! - seatFrom[0];
+        const pz = seatLo[2]! + seatAt[i + 2]! - seatFrom[2];
+        const e = 0.004;
+        seatAt[i + 1] = seatAt[i + 1]! + up * swell(px, pz);
+        const nx = seatNormal[i]! - up * (swell(px + e, pz) - swell(px - e, pz)) / (2 * e);
+        const nz = seatNormal[i + 2]! - up * (swell(px, pz + e) - swell(px, pz - e)) / (2 * e);
+        const nl = Math.sqrt(nx * nx + up * up + nz * nz) || 1;
+        seatNormal[i] = nx / nl; seatNormal[i + 1] = up / nl; seatNormal[i + 2] = nz / nl;
+      }
+      for (const v of seatAt) at.push(v);
+      for (const v of seatNormal) normal.push(v);
+      for (const wy of [y + c.seat[1] - 0.3 * c.cushion, y + c.seat[0] + 0.3 * c.cushion]) {
+        rod(at, normal, [front + 0.3 * c.cushion - c.welt, wy, l[2]! + c.arm + 0.01], [front + 0.3 * c.cushion - c.welt, wy, h[2]! - c.arm - 0.01], c.welt, 5);
+      }
+      // Two arms: a flat panel from the legs up, and on it a roll that runs the arm's length and ends in a round
+      // face at the front, a little wider than the panel and a little before it.
+      for (const side of [0, 1]) {
+        const mid2 = side ? h[2]! - c.roll : l[2]! + c.roll;
+        pillow(at, normal, [front + c.panel[0], y + c.foot + c.panel[1], mid2 - c.arm / 2 + c.panel[2]], [rear - 0.03, y + c.armTop - c.roll, mid2 + c.arm / 2 - c.panel[2]], c.panel[3]);
+        // The roll: round its length, its front a flat face whose rim turns over into the roll's side.
+        const x0 = front + c.panel[0] - 0.006;
+        const x1 = rear - 0.05;
+        const yc = y + c.armTop - c.roll;
+        const turns = 4;
+        // Along the roll: how far from its front, how far from its middle line, and the normal's two parts there.
+        const line: number[][] = [[0, 0, -1, 0], [0, c.roll - c.rim, -1, 0]];
+        for (let k = 1; k <= turns; k++) {
+          const a = (k / turns) * (Math.PI / 2);
+          line.push([c.rim * (1 - cos(a)), c.roll - c.rim + c.rim * sin(a), -cos(a), sin(a)]);
+        }
+        line.push([x1 - x0, c.roll, 0, 1], [x1 - x0, 0, 1, 0]);
+        const sides = 16;
+        for (let k = 0; k + 1 < line.length; k++) {
+          const flat = k === 0 ? [-1, 0] : k === line.length - 2 ? [1, 0] : null;
+          for (let i = 0; i < sides; i++) {
+            const corner = (kk: number, ii: number): void => {
+              const a = (ii / sides) * 2 * Math.PI;
+              const p = line[kk]!;
+              const nx = flat ? flat[0]! : p[2]!;
+              const nr = flat ? 0 : p[3]!;
+              at.push(...fromTrunk(plan, [x0 + p[0]!, yc + p[1]! * cos(a), mid2 + p[1]! * sin(a)]));
+              normal.push(nx, nr * cos(a), nr * sin(a));
+            };
+            // Wound so the face looks out from the roll.
+            for (const [kk, ii] of [[k, i], [k + 1, i], [k + 1, i + 1], [k, i], [k + 1, i + 1], [k, i + 1]] as const) corner(kk, ii);
+          }
+        }
+      }
+      // The back, between the arms and over them: a thick pad that leans back, its top inside the plan's box.
+      const backAt: number[] = [];
+      const backNormal: number[] = [];
+      const backTop = h[1]! - 0.03;
+      pillow(backAt, backNormal, [rear - c.back, y + c.seat[0], l[2]! + c.arm - 0.02], [rear - 0.005, backTop, h[2]! - c.arm + 0.02], c.round);
+      for (let i = 0; i < backAt.length; i += 3) {
+        // The lean: the higher, the further back; the top stays where it was built. A normal leans with its face.
+        backAt[i] = backAt[i]! - c.rake * (backTop - backAt[i + 1]!);
+        const nx = backNormal[i]!;
+        const ny = backNormal[i + 1]! - c.rake * nx;
+        const nz = backNormal[i + 2]!;
+        const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        backNormal[i] = nx / nl; backNormal[i + 1] = ny / nl; backNormal[i + 2] = nz / nl;
+      }
+      for (const v of backAt) at.push(v);
+      for (const v of backNormal) normal.push(v);
+      // The throw: one cloth, hung over the back's top on the side nearer the room's front, laid down the back's
+      // face slantwise and out onto the seat beside the far arm. Its two edges are two lines of places; the cloth
+      // is laid between them with a little thickness, so both its faces are drawn.
       const throwAt: number[] = [];
       const throwNormal: number[] = [];
-      pillow(throwAt, throwNormal, [h[0]! - c.back - 0.015, y + c.seat[1] + 0.06, h[2]! - c.throw[1]], [h[0]! - 0.03, h[1]!, h[2]! - c.throw[0]], c.round + 0.012);
-      // The throw's end lies forward on the seat.
-      pillow(throwAt, throwNormal, [h[0]! - c.back - 0.17, y + c.seat[1] - 0.006, h[2]! - c.throw[1] + 0.03], [h[0]! - c.back + 0.01, y + c.seat[1] + 0.034, h[2]! - c.arm + 0.01], 0.016);
+      const face = (hy: number): number => rear - c.back - c.rake * (backTop - hy) - c.cloth.thick;
+      const zFar = l[2]! + c.arm + 0.02;
+      const zNear = h[2]! - c.arm - 0.01;
+      const zMid = (l[2]! + h[2]!) / 2;
+      const top = backTop + 0.002;
+      const seatTop = y + c.seat[1] + c.cloth.thick;
+      // From behind the back, over its top, down its face, onto the seat and forward to the hem.
+      const edgeA: number[][] = [
+        [rear + 0.004, top - 0.22, zMid + c.throw[0]], [rear + 0.002, top - 0.05, zMid + c.throw[0]], [rear - 0.5 * c.back, top + 0.004, zMid + c.throw[0]],
+        [face(backTop) - 0.004, top - 0.03, zMid + c.throw[0] - 0.02], [face(y + 0.62), y + 0.62, zMid - 0.12], [face(seatTop + 0.03), seatTop + 0.03, zFar + 0.01],
+        [face(seatTop) - 0.05, seatTop, zFar], [face(seatTop) - c.cloth.onSeat[0], seatTop, zFar],
+      ];
+      const edgeB: number[][] = [
+        [rear + 0.004, top - 0.3, zNear - 0.02], [rear + 0.002, top - 0.05, zNear], [rear - 0.5 * c.back, top + 0.004, zNear],
+        [face(backTop) - 0.004, top - 0.03, zNear], [face(y + 0.62), y + 0.62, zNear + 0.01], [face(seatTop + 0.03), seatTop + 0.03, zNear - 0.06],
+        [face(seatTop) - 0.05, seatTop, zNear - 0.12], [face(seatTop) - c.cloth.onSeat[1], seatTop, zNear - 0.2],
+      ];
+      const along = (edge: number[][], t: number): number[] => {
+        // A smooth line through the edge's places (each place weighed with its neighbours).
+        const f = t * (edge.length - 1);
+        const i = Math.min(edge.length - 2, Math.floor(f));
+        const u = f - i;
+        const p0 = edge[Math.max(0, i - 1)]!, p1 = edge[i]!, p2 = edge[i + 1]!, p3 = edge[Math.min(edge.length - 1, i + 2)]!;
+        return [0, 1, 2].map((k) => 0.5 * (2 * p1[k]! + (p2[k]! - p0[k]!) * u + (2 * p0[k]! - 5 * p1[k]! + 4 * p2[k]! - p3[k]!) * u * u + (3 * p1[k]! - p0[k]! - 3 * p2[k]! + p3[k]!) * u * u * u));
+      };
+      const N = c.cloth.along;
+      const M = c.cloth.across;
+      const place = (i: number, j: number): number[] => {
+        const t = i / N;
+        const a = along(edgeA, t);
+        const b = along(edgeB, t);
+        const w = j / M;
+        // Soft folds that run down the cloth: it stands off the chair a little more on each, never into it.
+        const fold = c.cloth.fold * (0.5 + 0.5 * sin(2 * Math.PI * (c.cloth.folds * w + 0.8 * t)));
+        const px = a[0]! + (b[0]! - a[0]!) * w - 0.7 * fold;
+        const py = a[1]! + (b[1]! - a[1]!) * w + 0.7 * fold;
+        const pz = a[2]! + (b[2]! - a[2]!) * w;
+        // Where it lies on the seat it rides the cushion's swell; up the back it does not.
+        const onSeat = Math.min(1, Math.max(0, (seatTop + 0.1 - py) / 0.1));
+        return [px, py + onSeat * swell(px, pz), pz];
+      };
+      const sub = (a: number[], b: number[]): number[] => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+      const clothNormal = (i: number, j: number): number[] => {
+        const du = sub(place(Math.min(N, i + 1), j), place(Math.max(0, i - 1), j));
+        const dv = sub(place(i, Math.min(M, j + 1)), place(i, Math.max(0, j - 1)));
+        const n = [du[1]! * dv[2]! - du[2]! * dv[1]!, du[2]! * dv[0]! - du[0]! * dv[2]!, du[0]! * dv[1]! - du[1]! * dv[0]!];
+        const nl = Math.sqrt(n[0]! * n[0]! + n[1]! * n[1]! + n[2]! * n[2]!) || 1;
+        return [n[0]! / nl, n[1]! / nl, n[2]! / nl];
+      };
+      // The cloth's outer face looks away from the chair: up over the back and the seat, toward the seat's open
+      // side on the back's face. Which way that is by the corners' order is found once, at the top of the back.
+      const probe = clothNormal(Math.round(N * 0.3), Math.round(M / 2));
+      const sign = probe[1]! >= 0 ? 1 : -1;
+      // The cloth's own two measures for its knit: how many metres from the hem along its middle line, and how
+      // far across, counted in cables from the border's inner edge. The cloth is taken as wide as it is on the
+      // mean, so the cables run whole from end to end and none begins or ends where the cloth narrows.
+      const throwMap: number[] = [];
+      const gap = (a: number[], b: number[]): number => { const d = sub(a, b); return Math.sqrt(d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!); };
+      const run: number[] = [0];
+      let wide = gap(place(0, 0), place(0, M));
+      for (let i = 1; i <= N; i++) {
+        run.push(run[i - 1]! + gap(place(i, M / 2), place(i - 1, M / 2)));
+        wide += gap(place(i, 0), place(i, M));
+      }
+      wide /= N + 1;
+      const pitch = (wide - 2 * c.knit.border) / c.knit.cables;
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < M; j++) {
+          const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const;
+          for (const outer of [1, -1]) {
+            const order = outer * sign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+            for (const k of order) {
+              const pt = place(q[k]![0], q[k]![1]);
+              const nm = clothNormal(q[k]![0], q[k]![1]);
+              const o = outer * sign;
+              const lift = outer > 0 ? c.cloth.thick : 0;
+              throwAt.push(...fromTrunk(plan, [pt[0]! + nm[0]! * sign * lift, pt[1]! + nm[1]! * sign * lift, pt[2]! + nm[2]! * sign * lift]));
+              throwNormal.push(nm[0]! * o, nm[1]! * o, nm[2]! * o);
+              throwMap.push(((q[k]![1] / M) * wide - c.knit.border) / pitch, run[N]! - run[q[k]![0]]!);
+            }
+          }
+        }
+      }
       if (c.turn !== 0) {
         const a = (-c.turn * Math.PI) / 180;
         const ca = cos(a);
@@ -3016,9 +3567,33 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         for (const list of [at, feet, throwAt]) spin(list, about[0], about[2]);
         for (const list of [normal, feetNormal, throwNormal]) spin(list, 0, 0);
       }
-      mesh(g, 'armchair feet', 'darkPaint', feet, feetNormal);
-      mesh(g, 'armchair leather', 'leather', at, normal);
-      mesh(g, 'armchair throw (stand-in)', 'knit', throwAt, throwNormal);
+      // Each of the chair's meshes carries the smallest ball round it that a short search finds, in place of the
+      // ball round its box, which is wider: a lens that does not look at the chair then leaves the mesh out.
+      const ball = (m: THREE.Mesh, list: number[]): void => {
+        m.geometry.computeBoundingBox();
+        const mid3 = m.geometry.boundingBox!.getCenter(new THREE.Vector3());
+        const far = (): [number, number] => {
+          let most = 0;
+          let at3 = 0;
+          for (let i = 0; i < list.length; i += 3) {
+            const dx = list[i]! - mid3.x, dy = list[i + 1]! - mid3.y, dz = list[i + 2]! - mid3.z;
+            const d = dx * dx + dy * dy + dz * dz;
+            if (d > most) { most = d; at3 = i; }
+          }
+          return [Math.sqrt(most), at3];
+        };
+        // The middle steps toward the farthest corner, each step shorter than the last.
+        for (let k = 1; k <= c.ball; k++) {
+          const [, i] = far();
+          mid3.x += (list[i]! - mid3.x) / (k + 1);
+          mid3.y += (list[i + 1]! - mid3.y) / (k + 1);
+          mid3.z += (list[i + 2]! - mid3.z) / (k + 1);
+        }
+        m.geometry.boundingSphere = new THREE.Sphere(mid3, far()[0] * 1.0001);
+      };
+      ball(mesh(g, 'armchair feet', 'darkPaint', feet, feetNormal), feet);
+      ball(mesh(g, 'armchair leather', 'leather', at, normal), at);
+      ball(mesh(g, 'armchair throw (stand-in)', 'knit', throwAt, throwNormal, undefined, throwMap), throwAt);
     } else if (b.name.startsWith('bookshelf')) {
       bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length);
     } else if (b.name === 'hearth slab') {
@@ -3093,8 +3668,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const y = lo[1]! + up * (hi[1]! - lo[1]!);
           span(g, 'darkPaint', [lo[0]! + from * long, y - 0.002, hi[2]! - 0.004], [lo[0]! + to * long, y + 0.002, hi[2]! + 0.0015]);
         });
-        // The garland, a stand-in: sprigs of fir along the beam's top, sagging toward its middle, with a tail at each end.
+        // The garland. With the fir's real needles on, its greens are the fir's own shoots, laid here as a bough.
         const gl = set.garland;
+        const bough = layGreens(plan, lo, hi);
+        greens = buildFirShoots(bough, greensLight());
+        if (greens) {
+          greenShoots = bough.length / 7;
+          greens.mesh.name = 'garland';
+          g.add(greens.mesh);
+          // The handle's one mesh, and one draw for each of the fir's models of a shoot alone at the make in use.
+          drawCalls += 1 + lookSettings.fraser.plainVariants;
+        }
+        // Else the garland is a stand-in: sprigs of fir along the beam's top, sagging toward its middle, with a tail at each end.
         const fir: number[] = [];
         const firNormal: number[] = [];
         const sprig = (x: number, y: number, z: number, turn: number, lean: number, len: number): void => {
@@ -3103,7 +3688,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const dy = 0.5 * len * lean;
           rod(fir, firNormal, [x - dx, y - dy, z - dz], [x + dx, y + dy, z + dz], gl.thick, 6);
         };
-        for (let i = 0; i < gl.sprigs; i++) {
+        for (let i = 0; i < (greens ? 0 : gl.sprigs); i++) {
           const f = (i + 0.5) / gl.sprigs;
           const sag = gl.sag * 4 * f * (1 - f);
           const j = ((i * 5) % 7) / 6 - 0.5;
@@ -3335,10 +3920,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     lightCandles(lamps.value);
   };
   sizeFlames();
+  // The greens take the share of the room's light that reaches the top of the beam: one with the lamps lit, one
+  // with them out, and between the two with the lamps. The fire adds nothing there.
+  const dimGreens = (): void => {
+    greens?.setLevel(set.greens.reach.out + (set.greens.reach.lit - set.greens.reach.out) * lamps.value);
+  };
+  dimGreens();
   return {
     group,
     get triangles() {
-      return triangles - stoneForms[2].triangles + stoneForms[stoneFaces].triangles;
+      return triangles - stoneForms[2].triangles + stoneForms[stoneFaces].triangles + greensTriangles(greenShoots, quality, handedDetail);
     },
     drawCalls,
     setSwitches(switches) {
@@ -3352,12 +3943,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       treeSeen.value = treeBesideLamps(lamps.value);
       seePlaces(lamps.value);
       setFire();
+      dimGreens();
     },
     setLamps(share) {
       lamps.value = pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
       treeSeen.value = treeBesideLamps(lamps.value);
       seePlaces(lamps.value);
       setFire();
+      dimGreens();
     },
     piece(name) {
       return piecesOf(group, name);
@@ -3373,7 +3966,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     setQuality(level) {
       quality = level;
       setStones();
+      // The fir's own rule picks a shoot's make by its size in the picture, with the level's detail; at Low every shoot is a far card.
+      greens?.setDetail(handedDetail ?? set.greens.detail[level]);
+      greens?.setAllFar(level === 'low');
       if (mapsBegun && !gone) mapsWait = askAll();
+    },
+    setDetail(detail) {
+      handedDetail = Math.min(1, Math.max(0, detail));
+      greens?.setDetail(handedDetail);
     },
     setTime(seconds) {
       time.value = seconds;
@@ -3412,6 +4012,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const t of textures) t.dispose();
+      greens?.dispose();
     },
   };
 }
