@@ -4,7 +4,7 @@
 // Surfaces are made by rule in the shader (no pictures to load, the same on every machine). The light is worked out
 // for each pixel from the layers' lights with no cast shadows yet: the baked layers replace it (kit/03-METHOD.md).
 // Nothing here reads a clock: the time is handed in by setTime.
-// The bookcases carry books made by rule. The armchair and the rug are still plain shapes with a surface.
+// The bookcases carry books made by rule and the armchair has its form by rule. The rug is still a plain shape with a surface.
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { drapeDeep, drapesOf, onWallOf } from './drapes';
@@ -2047,7 +2047,54 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   };
   /** A box with its edges rounded off by r, added to a list of places and normals to be drawn as one mesh. */
-  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number): void => {
+  /** round, where it is given, is the rounding along each of the three ways in place of r (an edge then turns
+   * over as a part of an oval), and more is how many more rows each flat face is cut into each way. */
+  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number, round?: readonly number[], more = 0): void => {
+    if (round) {
+      const rs = [0, 1, 2].map((a) => Math.min(round[a]!, 0.49 * (hi[a]! - lo[a]!)));
+      const knots = (a: number): number[] => {
+        const list = [lo[a]!, lo[a]! + 0.35 * rs[a]!, lo[a]! + 0.7 * rs[a]!, lo[a]! + rs[a]!];
+        for (let k = 1; k <= more; k++) list.push(lo[a]! + rs[a]! + (k / (more + 1)) * (hi[a]! - lo[a]! - 2 * rs[a]!));
+        list.push(hi[a]! - rs[a]!, hi[a]! - 0.7 * rs[a]!, hi[a]! - 0.35 * rs[a]!, hi[a]!);
+        return list;
+      };
+      const point = (p: number[]): { at: number[]; nm: number[] } => {
+        const c = p.map((v, a) => Math.min(hi[a]! - rs[a]!, Math.max(lo[a]! + rs[a]!, v)));
+        // Measured each way by that way's own rounding, the corner is a ball; laid back it is an oval.
+        const d = [(p[0]! - c[0]!) / rs[0]!, (p[1]! - c[1]!) / rs[1]!, (p[2]! - c[2]!) / rs[2]!];
+        const l = Math.sqrt(d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!) || 1;
+        const on = [d[0]! / l, d[1]! / l, d[2]! / l];
+        // The oval's normal at that place: each part over its own rounding.
+        const n = [on[0]! / rs[0]!, on[1]! / rs[1]!, on[2]! / rs[2]!];
+        const nl = Math.sqrt(n[0]! * n[0]! + n[1]! * n[1]! + n[2]! * n[2]!) || 1;
+        return { at: [c[0]! + on[0]! * rs[0]!, c[1]! + on[1]! * rs[1]!, c[2]! + on[2]! * rs[2]!], nm: [n[0]! / nl, n[1]! / nl, n[2]! / nl] };
+      };
+      for (let a = 0; a < 3; a++) {
+        const u = (a + 1) % 3;
+        const v = (a + 2) % 3;
+        const ku = knots(u);
+        const kv = knots(v);
+        for (const side of [0, 1]) {
+          for (let i = 0; i + 1 < ku.length; i++) {
+            for (let j = 0; j + 1 < kv.length; j++) {
+              const corner = (di: number, dj: number): { at: number[]; nm: number[] } => {
+                const p = [0, 0, 0];
+                p[a] = side ? hi[a]! : lo[a]!;
+                p[u] = ku[i + di]!;
+                p[v] = kv[j + dj]!;
+                return point(p);
+              };
+              const quad = side ? [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)] : [corner(0, 0), corner(0, 1), corner(1, 1), corner(1, 0)];
+              for (const k of [0, 1, 2, 0, 2, 3]) {
+                at.push(...fromTrunk(plan, quad[k]!.at as [number, number, number]));
+                normal.push(...quad[k]!.nm);
+              }
+            }
+          }
+        }
+      }
+      return;
+    }
     const rr = Math.min(r, 0.49 * (hi[0]! - lo[0]!), 0.49 * (hi[1]! - lo[1]!), 0.49 * (hi[2]! - lo[2]!));
     const knots = (a: number): number[] => [lo[a]!, lo[a]! + 0.35 * rr, lo[a]! + 0.7 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.7 * rr, hi[a]! - 0.35 * rr, hi[a]!];
     const point = (p: number[]): { at: number[]; nm: number[] } => {
@@ -2979,7 +3026,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     mesh(g, 'books', 'book', at, normal, colour);
   };
 
-  // The things of the plan. The hearth is stone round a brick firebox; the armchair and the rug keep plain shapes for now.
+  // The things of the plan. The hearth is stone round a brick firebox; the armchair has its form by rule and the rug keeps a plain shape for now.
   let flames: THREE.Group | null = null;
   // How bright the flame itself is drawn: the fire's own share, and with the lamps down a share more, since a low
   // fire is small and not dim.
@@ -3168,31 +3215,204 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       });
       flames = g;
     } else if (b.name === 'armchair') {
-      // A club chair inside the plan's box: feet, a base, a seat cushion, two rolled arms, a deep back, and a throw
-      // laid over the back. With no turn it fills the box, its back to the wall on the right and its seat open along
-      // the room. Turned (a setting, degrees toward the hearth) it is built at its own size about the box's middle
-      // and then turned there, so the plan's box has to be wide enough to hold it turned.
+      // A club chair inside the plan's box: four legs, a frame, a seat cushion, two rolled arms, a back that leans,
+      // and a throw laid over the back. With no turn it fills the box, its back to the wall on the right and its
+      // seat open along the room. Turned (a setting, degrees toward the hearth) it is built at its own size about
+      // its middle and then turned there, so the plan's box has to be wide enough to hold it turned. Its top is the
+      // box's top: the back's pad ends 0.03 m under it and the throw lies on that.
       const c = set.armchair;
       const y = lo[1]!;
       const at: number[] = [];
       const normal: number[] = [];
       const feet: number[] = [];
       const feetNormal: number[] = [];
-      const mid = [(lo[0]! + hi[0]!) / 2, (lo[2]! + hi[2]!) / 2];
+      // Its middle is the box's, moved by a setting; the box still has to hold all of it.
+      const mid = [(lo[0]! + hi[0]!) / 2 + c.place[0], (lo[2]! + hi[2]!) / 2 + c.place[1]];
       const half = c.turn !== 0 ? [c.own[0] / 2, c.own[1] / 2] : [(hi[0]! - lo[0]!) / 2, (hi[2]! - lo[2]!) / 2];
       const l = [mid[0]! - half[0]!, y, mid[1]! - half[1]!];
       const h = [mid[0]! + half[0]!, hi[1]!, mid[1]! + half[1]!];
-      for (const fx of [l[0]! + 0.05, h[0]! - 0.11]) for (const fz of [l[2]! + 0.05, h[2]! - 0.11]) pillow(feet, feetNormal, [fx, y, fz], [fx + 0.06, y + c.foot, fz + 0.06], 0.004);
-      pillow(at, normal, [l[0]! + 0.03, y + c.foot, l[2]! + 0.02], [h[0]! - 0.02, y + c.seat[0] + 0.03, h[2]! - 0.02], 0.04);
-      pillow(at, normal, [l[0]!, y + c.seat[0], l[2]! + c.arm - 0.02], [h[0]! - c.back + 0.04, y + c.seat[1], h[2]! - c.arm + 0.02], c.round * 0.7);
-      pillow(at, normal, [l[0]! + 0.03, y + c.foot + 0.04, l[2]!], [h[0]! - 0.02, y + c.armTop, l[2]! + c.arm], c.round);
-      pillow(at, normal, [l[0]! + 0.03, y + c.foot + 0.04, h[2]! - c.arm], [h[0]! - 0.02, y + c.armTop, h[2]!], c.round);
-      pillow(at, normal, [h[0]! - c.back, y + c.seat[0], l[2]! + 0.08], [h[0]!, h[1]! - 0.02, h[2]! - 0.08], c.round);
+      // Built with its seat open toward the low x of the plan and its back at the high x, then turned.
+      const front = l[0]!;
+      const rear = h[0]!;
+      // Four legs that taper to the floor, set in from the corners; the back pair lean back a little.
+      for (const [fx, lean] of [[front + c.leg.inset, 0], [rear - c.leg.inset, c.leg.lean]] as const) {
+        for (const fz of [l[2]! + c.leg.inset, h[2]! - c.leg.inset]) {
+          const top = [fx, y + c.foot, fz];
+          const foot = [fx + lean, y, fz];
+          const ring = (m: readonly number[], w: number): number[][] => [[m[0]! - w, m[1]!, m[2]! - w], [m[0]! + w, m[1]!, m[2]! - w], [m[0]! + w, m[1]!, m[2]! + w], [m[0]! - w, m[1]!, m[2]! + w]];
+          const up = ring(top, c.leg.top / 2);
+          const down = ring(foot, c.leg.foot / 2);
+          for (let i = 0; i < 4; i++) {
+            const j = (i + 1) % 4;
+            // The side's normal looks out from the leg's middle, level.
+            const out = [(up[i]![0]! + up[j]![0]!) / 2 - top[0]!, 0, (up[i]![2]! + up[j]![2]!) / 2 - top[2]!];
+            const ol = Math.sqrt(out[0]! * out[0]! + out[2]! * out[2]!) || 1;
+            for (const q of [up[i]!, up[j]!, down[j]!, up[i]!, down[j]!, down[i]!]) {
+              feet.push(...fromTrunk(plan, q as [number, number, number]));
+              feetNormal.push(out[0]! / ol, 0, out[2]! / ol);
+            }
+          }
+        }
+      }
+      // The frame under the seat, between the arms: its front is the rail seen under the cushion.
+      pillow(at, normal, [front + c.rail, y + c.foot, l[2]! + 0.08], [rear - 0.06, y + c.seat[0] + 0.02, h[2]! - 0.08], 0.012);
+      // One seat cushion with a welt along the top and the foot of its front. Its front and its back turn over
+      // by the cushion's own rounding, its two ends by less, and its top swells toward its middle.
+      const seatBack = rear - c.back - c.rake * (h[1]! - y - c.seat[0]) + 0.03;
+      const seatLo = [front, y + c.seat[0], l[2]! + c.arm - 0.008];
+      const seatHi = [seatBack, y + c.seat[1], h[2]! - c.arm + 0.008];
+      // How far the top stands over the cushion's flat top at a place of the plan: none at its edges.
+      const swell = (px: number, pz: number): number => {
+        const u = Math.min(1, Math.max(0, (px - seatLo[0]!) / (seatHi[0]! - seatLo[0]!)));
+        const w = Math.min(1, Math.max(0, (pz - seatLo[2]!) / (seatHi[2]! - seatLo[2]!)));
+        return c.plump.crown * 16 * u * (1 - u) * w * (1 - w);
+      };
+      const seatAt: number[] = [];
+      const seatNormal: number[] = [];
+      pillow(seatAt, seatNormal, seatLo, seatHi, c.cushion, [c.cushion, c.cushion, c.plump.end], c.plump.rows);
+      const seatFrom = fromTrunk(plan, [seatLo[0]!, 0, seatLo[2]!]);
+      for (let i = 0; i < seatAt.length; i += 3) {
+        // Only what looks up is lifted, by as much as it looks up; its normal leans with the swell's slope.
+        const up = Math.max(0, seatNormal[i + 1]!);
+        if (up === 0) continue;
+        const px = seatLo[0]! + seatAt[i]! - seatFrom[0];
+        const pz = seatLo[2]! + seatAt[i + 2]! - seatFrom[2];
+        const e = 0.004;
+        seatAt[i + 1] = seatAt[i + 1]! + up * swell(px, pz);
+        const nx = seatNormal[i]! - up * (swell(px + e, pz) - swell(px - e, pz)) / (2 * e);
+        const nz = seatNormal[i + 2]! - up * (swell(px, pz + e) - swell(px, pz - e)) / (2 * e);
+        const nl = Math.sqrt(nx * nx + up * up + nz * nz) || 1;
+        seatNormal[i] = nx / nl; seatNormal[i + 1] = up / nl; seatNormal[i + 2] = nz / nl;
+      }
+      for (const v of seatAt) at.push(v);
+      for (const v of seatNormal) normal.push(v);
+      for (const wy of [y + c.seat[1] - 0.3 * c.cushion, y + c.seat[0] + 0.3 * c.cushion]) {
+        rod(at, normal, [front + 0.3 * c.cushion - c.welt, wy, l[2]! + c.arm + 0.01], [front + 0.3 * c.cushion - c.welt, wy, h[2]! - c.arm - 0.01], c.welt, 5);
+      }
+      // Two arms: a flat panel from the legs up, and on it a roll that runs the arm's length and ends in a round
+      // face at the front, a little wider than the panel and a little before it.
+      for (const side of [0, 1]) {
+        const mid2 = side ? h[2]! - c.roll : l[2]! + c.roll;
+        pillow(at, normal, [front + c.panel[0], y + c.foot + c.panel[1], mid2 - c.arm / 2 + c.panel[2]], [rear - 0.03, y + c.armTop - c.roll, mid2 + c.arm / 2 - c.panel[2]], c.panel[3]);
+        // The roll: round its length, its front a flat face whose rim turns over into the roll's side.
+        const x0 = front + c.panel[0] - 0.006;
+        const x1 = rear - 0.05;
+        const yc = y + c.armTop - c.roll;
+        const turns = 4;
+        // Along the roll: how far from its front, how far from its middle line, and the normal's two parts there.
+        const line: number[][] = [[0, 0, -1, 0], [0, c.roll - c.rim, -1, 0]];
+        for (let k = 1; k <= turns; k++) {
+          const a = (k / turns) * (Math.PI / 2);
+          line.push([c.rim * (1 - cos(a)), c.roll - c.rim + c.rim * sin(a), -cos(a), sin(a)]);
+        }
+        line.push([x1 - x0, c.roll, 0, 1], [x1 - x0, 0, 1, 0]);
+        const sides = 16;
+        for (let k = 0; k + 1 < line.length; k++) {
+          const flat = k === 0 ? [-1, 0] : k === line.length - 2 ? [1, 0] : null;
+          for (let i = 0; i < sides; i++) {
+            const corner = (kk: number, ii: number): void => {
+              const a = (ii / sides) * 2 * Math.PI;
+              const p = line[kk]!;
+              const nx = flat ? flat[0]! : p[2]!;
+              const nr = flat ? 0 : p[3]!;
+              at.push(...fromTrunk(plan, [x0 + p[0]!, yc + p[1]! * cos(a), mid2 + p[1]! * sin(a)]));
+              normal.push(nx, nr * cos(a), nr * sin(a));
+            };
+            // Wound so the face looks out from the roll.
+            for (const [kk, ii] of [[k, i], [k + 1, i], [k + 1, i + 1], [k, i], [k + 1, i + 1], [k, i + 1]] as const) corner(kk, ii);
+          }
+        }
+      }
+      // The back, between the arms and over them: a thick pad that leans back, its top inside the plan's box.
+      const backAt: number[] = [];
+      const backNormal: number[] = [];
+      const backTop = h[1]! - 0.03;
+      pillow(backAt, backNormal, [rear - c.back, y + c.seat[0], l[2]! + c.arm - 0.02], [rear - 0.005, backTop, h[2]! - c.arm + 0.02], c.round);
+      for (let i = 0; i < backAt.length; i += 3) {
+        // The lean: the higher, the further back; the top stays where it was built. A normal leans with its face.
+        backAt[i] = backAt[i]! - c.rake * (backTop - backAt[i + 1]!);
+        const nx = backNormal[i]!;
+        const ny = backNormal[i + 1]! - c.rake * nx;
+        const nz = backNormal[i + 2]!;
+        const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        backNormal[i] = nx / nl; backNormal[i + 1] = ny / nl; backNormal[i + 2] = nz / nl;
+      }
+      for (const v of backAt) at.push(v);
+      for (const v of backNormal) normal.push(v);
+      // The throw: one cloth, hung over the back's top on the side nearer the room's front, laid down the back's
+      // face slantwise and out onto the seat beside the far arm. Its two edges are two lines of places; the cloth
+      // is laid between them with a little thickness, so both its faces are drawn.
       const throwAt: number[] = [];
       const throwNormal: number[] = [];
-      pillow(throwAt, throwNormal, [h[0]! - c.back - 0.015, y + c.seat[1] + 0.06, h[2]! - c.throw[1]], [h[0]! - 0.03, h[1]!, h[2]! - c.throw[0]], c.round + 0.012);
-      // The throw's end lies forward on the seat.
-      pillow(throwAt, throwNormal, [h[0]! - c.back - 0.17, y + c.seat[1] - 0.006, h[2]! - c.throw[1] + 0.03], [h[0]! - c.back + 0.01, y + c.seat[1] + 0.034, h[2]! - c.arm + 0.01], 0.016);
+      const face = (hy: number): number => rear - c.back - c.rake * (backTop - hy) - c.cloth.thick;
+      const zFar = l[2]! + c.arm + 0.02;
+      const zNear = h[2]! - c.arm - 0.01;
+      const zMid = (l[2]! + h[2]!) / 2;
+      const top = backTop + 0.002;
+      const seatTop = y + c.seat[1] + c.cloth.thick;
+      // From behind the back, over its top, down its face, onto the seat and forward to the hem.
+      const edgeA: number[][] = [
+        [rear + 0.004, top - 0.22, zMid + c.throw[0]], [rear + 0.002, top - 0.05, zMid + c.throw[0]], [rear - 0.5 * c.back, top + 0.004, zMid + c.throw[0]],
+        [face(backTop) - 0.004, top - 0.03, zMid + c.throw[0] - 0.02], [face(y + 0.62), y + 0.62, zMid - 0.12], [face(seatTop + 0.03), seatTop + 0.03, zFar + 0.01],
+        [face(seatTop) - 0.05, seatTop, zFar], [face(seatTop) - c.cloth.onSeat[0], seatTop, zFar],
+      ];
+      const edgeB: number[][] = [
+        [rear + 0.004, top - 0.3, zNear - 0.02], [rear + 0.002, top - 0.05, zNear], [rear - 0.5 * c.back, top + 0.004, zNear],
+        [face(backTop) - 0.004, top - 0.03, zNear], [face(y + 0.62), y + 0.62, zNear + 0.01], [face(seatTop + 0.03), seatTop + 0.03, zNear - 0.06],
+        [face(seatTop) - 0.05, seatTop, zNear - 0.12], [face(seatTop) - c.cloth.onSeat[1], seatTop, zNear - 0.2],
+      ];
+      const along = (edge: number[][], t: number): number[] => {
+        // A smooth line through the edge's places (each place weighed with its neighbours).
+        const f = t * (edge.length - 1);
+        const i = Math.min(edge.length - 2, Math.floor(f));
+        const u = f - i;
+        const p0 = edge[Math.max(0, i - 1)]!, p1 = edge[i]!, p2 = edge[i + 1]!, p3 = edge[Math.min(edge.length - 1, i + 2)]!;
+        return [0, 1, 2].map((k) => 0.5 * (2 * p1[k]! + (p2[k]! - p0[k]!) * u + (2 * p0[k]! - 5 * p1[k]! + 4 * p2[k]! - p3[k]!) * u * u + (3 * p1[k]! - p0[k]! - 3 * p2[k]! + p3[k]!) * u * u * u));
+      };
+      const N = c.cloth.along;
+      const M = c.cloth.across;
+      const place = (i: number, j: number): number[] => {
+        const t = i / N;
+        const a = along(edgeA, t);
+        const b = along(edgeB, t);
+        const w = j / M;
+        // Soft folds that run down the cloth: it stands off the chair a little more on each, never into it.
+        const fold = c.cloth.fold * (0.5 + 0.5 * sin(2 * Math.PI * (c.cloth.folds * w + 0.8 * t)));
+        const px = a[0]! + (b[0]! - a[0]!) * w - 0.7 * fold;
+        const py = a[1]! + (b[1]! - a[1]!) * w + 0.7 * fold;
+        const pz = a[2]! + (b[2]! - a[2]!) * w;
+        // Where it lies on the seat it rides the cushion's swell; up the back it does not.
+        const onSeat = Math.min(1, Math.max(0, (seatTop + 0.1 - py) / 0.1));
+        return [px, py + onSeat * swell(px, pz), pz];
+      };
+      const sub = (a: number[], b: number[]): number[] => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+      const clothNormal = (i: number, j: number): number[] => {
+        const du = sub(place(Math.min(N, i + 1), j), place(Math.max(0, i - 1), j));
+        const dv = sub(place(i, Math.min(M, j + 1)), place(i, Math.max(0, j - 1)));
+        const n = [du[1]! * dv[2]! - du[2]! * dv[1]!, du[2]! * dv[0]! - du[0]! * dv[2]!, du[0]! * dv[1]! - du[1]! * dv[0]!];
+        const nl = Math.sqrt(n[0]! * n[0]! + n[1]! * n[1]! + n[2]! * n[2]!) || 1;
+        return [n[0]! / nl, n[1]! / nl, n[2]! / nl];
+      };
+      // The cloth's outer face looks away from the chair: up over the back and the seat, toward the seat's open
+      // side on the back's face. Which way that is by the corners' order is found once, at the top of the back.
+      const probe = clothNormal(Math.round(N * 0.3), Math.round(M / 2));
+      const sign = probe[1]! >= 0 ? 1 : -1;
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < M; j++) {
+          const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const;
+          for (const outer of [1, -1]) {
+            const order = outer * sign > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+            for (const k of order) {
+              const pt = place(q[k]![0], q[k]![1]);
+              const nm = clothNormal(q[k]![0], q[k]![1]);
+              const o = outer * sign;
+              const lift = outer > 0 ? c.cloth.thick : 0;
+              throwAt.push(...fromTrunk(plan, [pt[0]! + nm[0]! * sign * lift, pt[1]! + nm[1]! * sign * lift, pt[2]! + nm[2]! * sign * lift]));
+              throwNormal.push(nm[0]! * o, nm[1]! * o, nm[2]! * o);
+            }
+          }
+        }
+      }
       if (c.turn !== 0) {
         const a = (-c.turn * Math.PI) / 180;
         const ca = cos(a);
@@ -3209,9 +3429,33 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         for (const list of [at, feet, throwAt]) spin(list, about[0], about[2]);
         for (const list of [normal, feetNormal, throwNormal]) spin(list, 0, 0);
       }
-      mesh(g, 'armchair feet', 'darkPaint', feet, feetNormal);
-      mesh(g, 'armchair leather', 'leather', at, normal);
-      mesh(g, 'armchair throw (stand-in)', 'knit', throwAt, throwNormal);
+      // Each of the chair's meshes carries the smallest ball round it that a short search finds, in place of the
+      // ball round its box, which is wider: a lens that does not look at the chair then leaves the mesh out.
+      const ball = (m: THREE.Mesh, list: number[]): void => {
+        m.geometry.computeBoundingBox();
+        const mid3 = m.geometry.boundingBox!.getCenter(new THREE.Vector3());
+        const far = (): [number, number] => {
+          let most = 0;
+          let at3 = 0;
+          for (let i = 0; i < list.length; i += 3) {
+            const dx = list[i]! - mid3.x, dy = list[i + 1]! - mid3.y, dz = list[i + 2]! - mid3.z;
+            const d = dx * dx + dy * dy + dz * dz;
+            if (d > most) { most = d; at3 = i; }
+          }
+          return [Math.sqrt(most), at3];
+        };
+        // The middle steps toward the farthest corner, each step shorter than the last.
+        for (let k = 1; k <= c.ball; k++) {
+          const [, i] = far();
+          mid3.x += (list[i]! - mid3.x) / (k + 1);
+          mid3.y += (list[i + 1]! - mid3.y) / (k + 1);
+          mid3.z += (list[i + 2]! - mid3.z) / (k + 1);
+        }
+        m.geometry.boundingSphere = new THREE.Sphere(mid3, far()[0] * 1.0001);
+      };
+      ball(mesh(g, 'armchair feet', 'darkPaint', feet, feetNormal), feet);
+      ball(mesh(g, 'armchair leather', 'leather', at, normal), at);
+      ball(mesh(g, 'armchair throw (stand-in)', 'knit', throwAt, throwNormal), throwAt);
     } else if (b.name.startsWith('bookshelf')) {
       bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length);
     } else if (b.name === 'hearth slab') {

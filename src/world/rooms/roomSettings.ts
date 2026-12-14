@@ -336,7 +336,37 @@ export const roomSettings = {
      * its seat is turned toward the hearth, degrees, 0 not at all; own is its own size along and across when it is
      * turned (the plan's box must hold it: at 45 degrees a 0.84 chair needs 1.19 m). */
     /** shine: how much of the lamps', the fire's and the tree's shine the leather keeps once the bake lights it. */
-    armchair: { shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.03, 0.44] as [number, number] },
+    /** The form: arm is an arm's width, roll the radius of the roll on its top and rim how round the rim of the roll's front is; back is the back pad's thickness,
+     * panel is the flat panel under the roll: how far its front stands behind the chair's front, how far its foot
+     * stands over the legs' top, how far each face stands inside the roll's, and how round its edges are;
+     * rake how far it leans back a metre of height, round its edges; cushion is the seat cushion's edge and welt its
+     * welt's radius; rail is how far the frame's front stands behind the cushion's; leg is a leg's width at its top
+     * and at the floor, how far it is set in from the corner and how far a back leg leans. throw[0] is where the
+     * cloth's far edge crosses the back's top, from the back's middle; cloth is its thickness, how far its two
+     * edges reach out over the seat, the squares it is laid in along and across, how far its folds stand off and how many run across it. ball is how many steps the
+     * search for the smallest ball round each of the chair's meshes takes. plump is the seat cushion: how round its two ends
+     * are (its front and its back turn over by cushion), how far its top swells at its middle, and how many more
+     * rows its flat faces are cut into for that. place is how far the chair's middle stands from the middle of the
+     * plan's box, along the plan's x and z; the box must still hold all of it.
+     * The form against the approved, at the hero lens 1600 wide, about 3 px either way (approved, the five plain
+     * cushions before, now): the near arm's width at its front 40, 60, 44; the seat between the arms 142, 118, 148;
+     * the back's top line 507, 543, 510; the chair's left edge 1292, 1322, 1293; the far foot's bottom 805, 797,
+     * 793; the near foot's 872, 852, 852.
+     * The place is the one that brings the left edge to the approved's and keeps the hero at 229 draws: a place
+     * nearer the tree brings the leather's and the throw's balls into one more face each of the ornaments' picture
+     * of the room (231). Not reached, and not the form's to reach inside this box: the approved's chair stands
+     * nearer the lens (its feet 12 and 20 px lower). Not opened here: the leather's surface (the approved is a dark
+     * hide with a sheen and creases, ours flat, lighter and more orange), the throw's knit (a cable knit there, a
+     * zigzag here), the throw's edge, which reads in steps with the lamps out, and the boards under the chair,
+     * which read blue where the approved has a warm rug. The back stands over the height the light was baked
+     * for: CHAIR_BAKED_HEIGHT in lightSheet.ts, struck at the next bake. */
+    armchair: {
+      shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.085, seat: [0.3, 0.44] as [number, number],
+      arm: 0.136, roll: 0.068, rim: 0.022, panel: [0.02, 0.02, 0.016, 0.04] as [number, number, number, number], armTop: 0.62, back: 0.19, rake: 0.2, round: 0.06, cushion: 0.065, plump: { end: 0.022, crown: 0.02, rows: 2 }, welt: 0.005, rail: 0.02,
+      leg: { top: 0.055, foot: 0.032, inset: 0.05, lean: 0.02 }, place: [0, -0.047] as [number, number],
+      throw: [-0.02, 0.44] as [number, number], cloth: { thick: 0.012, onSeat: [0.3, 0.16] as [number, number], along: 28, across: 10, fold: 0.012, folds: 2.5 },
+      ball: 200,
+    },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */

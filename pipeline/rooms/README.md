@@ -8,6 +8,8 @@ The recipe, from the repo's root:
 
 1. `npm run room:bake` writes `out/work/rooms/bake/room.json`: the plan, the lights, and the sheet's layout, from the
    app's own source (`src/world/rooms/plan.ts`, `lightSheet.ts`, `roomSettings.ts`).
+   Before the next bake, for whatever reason it comes: strike `CHAIR_BAKED_HEIGHT` in `lightSheet.ts` (the shipped
+   sheets have the armchair's box 0.80 m high, the plan draws it 0.91 m), so the box bakes at the plan's height.
 2. Two bakes, one after the other (Blender 4.5.17 LTS, Cycles, CPU, seed 0, 1024 px, 128 samples, no denoiser):
    `blender -b --factory-startup --python pipeline/rooms/bake_room.py -- out/work/rooms/bake/room.json out/work/rooms/bake/real 1024 128 tree,fire,window`
    and the same with `lamp0,lamp1,lampx`. They write float masters (`master-<layer>.npy`), which are not committed:

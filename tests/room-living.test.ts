@@ -1711,3 +1711,50 @@ describe('the room turned about the trunk', () => {
     expect(typeof document).toBe('undefined');
   });
 });
+
+describe('the armchair by rule', () => {
+  const plan = roomPlan('living');
+  const room = buildLivingRoom(plan) as unknown as { group: THREE.Group; dispose(): void };
+  const parts: THREE.Mesh[] = [];
+  room.group.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.startsWith('armchair')) parts.push(o as THREE.Mesh); });
+  const box = plan.boxes.find((b) => b.name === 'armchair')!;
+
+  it('is three meshes of no more than 6,468 triangles together', () => {
+    expect(parts.map((m) => m.name).sort()).toEqual(['armchair feet', 'armchair leather', 'armchair throw (stand-in)']);
+    let triangles = 0;
+    for (const m of parts) triangles += m.geometry.getAttribute('position').count / 3;
+    expect(triangles).toBeLessThanOrEqual(6468);
+    expect(triangles).toBeGreaterThan(3000);
+  });
+
+  it('stands on the floor inside the plan\'s box, every corner of it, with its back\'s top within 0.05 m of the box\'s', () => {
+    let top = 0;
+    let low = Infinity;
+    for (const m of parts) {
+      const p = m.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        // A mesh's places are in the plan's measure from the trunk.
+        const at = [p.getX(i) + plan.tree[0], p.getY(i), p.getZ(i) + plan.tree[1]];
+        for (let a = 0; a < 3; a++) {
+          expect(at[a]!, `${m.name} corner ${i} axis ${a}`).toBeGreaterThanOrEqual(box.at[a]! - box.size[a]! / 2 - 1e-6);
+          expect(at[a]!, `${m.name} corner ${i} axis ${a}`).toBeLessThanOrEqual(box.at[a]! + box.size[a]! / 2 + 1e-6);
+        }
+        top = Math.max(top, at[1]!);
+        low = Math.min(low, at[1]!);
+      }
+    }
+    expect(low).toBeCloseTo(0, 6);
+    expect(box.size[1] - top).toBeLessThan(0.05);
+  });
+
+  it('gives each mesh a ball that holds every corner of it and is no wider than the ball round its box', () => {
+    for (const m of parts) {
+      const ball = m.geometry.boundingSphere!;
+      const p = m.geometry.getAttribute('position');
+      const v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) expect(v.fromBufferAttribute(p, i).distanceTo(ball.center), `${m.name} corner ${i}`).toBeLessThanOrEqual(ball.radius);
+      const wide = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute).getBoundingSphere(new THREE.Sphere());
+      expect(ball.radius, m.name).toBeLessThanOrEqual(wide.radius * 1.0001);
+    }
+  });
+});
