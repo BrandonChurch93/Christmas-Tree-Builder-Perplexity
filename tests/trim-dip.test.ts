@@ -5,7 +5,7 @@ import { setLook } from '../src/core/lookSettings';
 import { drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
 import { dipLine } from '../src/world/trim/beadDip';
-import { beadRest, restedBeads, type Crown } from '../src/world/trim/beadRest';
+import { beadRest, laidAsked, restedBeads, type Crown } from '../src/world/trim/beadRest';
 import { beadKinds, beadRuns } from '../src/world/trim/beadShape';
 import { GARLAND_FLOATS, garlandPiece, layNamedGarland } from '../src/world/trim/standin';
 import { trimSettings } from '../src/world/trim/trimSettings';
@@ -37,7 +37,7 @@ function toShoots(twigs: Float32Array, x: number, y: number, z: number): number 
 
 /** A tree's garland on the pieces laid for a drape, hung in dips (`dipped`) or resting as the pieces lie; `boughs` false keeps the dipped thread to the outline. */
 function hang(tree: GrownTree, drape: string, rows: number, dipped: boolean, boughs = true) {
-  const run = layNamedGarland(tree, 'Crystal Beads', drape, rows);
+  const run = laidAsked(tree, 'Crystal Beads', drape, rows);
   const runs = beadRuns(run, STEP);
   const kinds = beadKinds(runs, run.count);
   const twigs = drawnTwigs(tree);
@@ -53,11 +53,11 @@ describe('which drape hangs in dips', () => {
     for (const [species, ft, rows, real] of [['fraser', 7.5, 5, false], ['noble', 6, 3, false], ['fraser', 7.5, 5, true]] as const) {
       setLook('fraser', real);
       const tree = growTree(species, ft, 20261210);
-      const rings = layNamedGarland(tree, 'Crystal Beads', 'Swag', rows);
+      const rings = laidAsked(tree, 'Crystal Beads', 'Swag', rows);
       expect(rings.drape).toBe('Swag');
       expect(rings.rows).toBe(rows);
       const made = restedBeads(tree, rings, STEP);
-      const aslant = layNamedGarland(tree, 'Crystal Beads', 'Spiral', rows);
+      const aslant = laidAsked(tree, 'Crystal Beads', 'Spiral', rows);
       expect(made.hung, species).toBe(true);
       expect(made.run.count, species).toBe(aslant.count);
       expect(sum(made.run.pieces), species).toBe(sum(aslant.pieces));
@@ -67,7 +67,7 @@ describe('which drape hangs in dips', () => {
       expect(sum(made.rest.places), species).toBe(sum(hang(tree, 'Spiral', rows, true, real).rest.places));
       expect(sum(made.rest.places) === sum(hang(tree, 'Spiral', rows, true, !real).rest.places), species).toBe(false);
       // The rings themselves are not moved: the stand-in, the fingerprint and the count of the laid pieces read them as before.
-      expect(sum(rings.pieces), species).toBe(sum(layNamedGarland(tree, 'Crystal Beads', 'Swag', rows).pieces));
+      expect(sum(rings.pieces), species).toBe(sum(laidAsked(tree, 'Crystal Beads', 'Swag', rows).pieces));
     }
     setLook('fraser', false);
   });
@@ -76,7 +76,7 @@ describe('which drape hangs in dips', () => {
     for (const [species, ft] of [['fraser', 7.5], ['noble', 6]] as const) {
       const tree = growTree(species, ft, 20261210);
       for (const drape of ['Spiral', 'Cascade'] as const) {
-        const run = layNamedGarland(tree, 'Crystal Beads', drape, 5);
+        const run = laidAsked(tree, 'Crystal Beads', drape, 5);
         const made = restedBeads(tree, run, STEP);
         expect(made.hung, `${species} ${drape}`).toBe(false);
         expect(made.run, `${species} ${drape}`).toBe(run);
@@ -87,10 +87,30 @@ describe('which drape hangs in dips', () => {
 
   it('a garland that does not say its drape rests on its own pieces, as a laid garland did before', () => {
     const tree = growTree('fraser', 7.5, 20261210);
-    const rings = layNamedGarland(tree, 'Crystal Beads', 'Swag', 5);
+    const rings = laidAsked(tree, 'Crystal Beads', 'Swag', 5);
     const made = restedBeads(tree, { pieces: rings.pieces, count: rings.count }, STEP);
     expect(made.hung).toBe(false);
     expect(sum(made.rest.places)).toBe(sum(hang(tree, 'Swag', 5, false).rest.places));
+  });
+
+  it('the drape and the rows are the asker\'s own words, beside the stand-in\'s laying: the same pieces, the rows rounded and never under one', () => {
+    const tree = growTree('fraser', 7.5, 20261210);
+    const plain = layNamedGarland(tree, 'Crystal Beads', 'Swag', 5);
+    // The stand-in's run holds neither (its file keeps the bytes on the parts register's record).
+    expect('drape' in plain || 'rows' in plain).toBe(false);
+    const asked = laidAsked(tree, 'Crystal Beads', 'Swag', 5);
+    expect(asked.count).toBe(plain.count);
+    expect(sum(asked.pieces)).toBe(sum(plain.pieces));
+    for (const [rows, counted] of [[5, 5], [4.6, 5], [4.4, 4], [0, 1], [-3, 1], [Number.NaN, 1], [Number.POSITIVE_INFINITY, 1]] as const) {
+      const laid = laidAsked(tree, 'Crystal Beads', 'Swag', rows);
+      expect(laid.drape).toBe('Swag');
+      expect(laid.rows, `${rows}`).toBe(counted);
+      // The rows it says are the rows the stand-in laid: a level ring a row.
+      expect(laid.count, `${rows}`).toBe(layNamedGarland(tree, 'Crystal Beads', 'Swag', counted).count);
+    }
+    // Asked with the plain run, a Swag rests on its own rings; asked with the words beside it, it hangs.
+    expect(restedBeads(tree, plain, STEP).hung).toBe(false);
+    expect(restedBeads(tree, asked, STEP).hung).toBe(true);
   });
 
   it('asked on rings or on a Cascade\'s strands, the dips move no place: such lengths are closed or are not wound round the trunk', () => {
@@ -108,12 +128,12 @@ describe('which drape hangs in dips', () => {
 
   it('keeps Swag\'s places apart from Spiral\'s of the same rows, and makes each once', () => {
     const tree = growTree('fraser', 7.5, 20261210);
-    const spiral = restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Spiral', 5), STEP);
-    const swag = restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Swag', 5), STEP);
+    const spiral = restedBeads(tree, laidAsked(tree, 'Crystal Beads', 'Spiral', 5), STEP);
+    const swag = restedBeads(tree, laidAsked(tree, 'Crystal Beads', 'Swag', 5), STEP);
     expect(swag).not.toBe(spiral);
     expect(sum(swag.rest.places)).not.toBe(sum(spiral.rest.places));
-    expect(restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Swag', 5), STEP)).toBe(swag);
-    expect(restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Spiral', 5), STEP)).toBe(spiral);
+    expect(restedBeads(tree, laidAsked(tree, 'Crystal Beads', 'Swag', 5), STEP)).toBe(swag);
+    expect(restedBeads(tree, laidAsked(tree, 'Crystal Beads', 'Spiral', 5), STEP)).toBe(spiral);
   });
 });
 
@@ -125,7 +145,7 @@ describe('the string wound aslant, each pass one broad dip', () => {
 
   it('moves no laid piece, keeps their count and their one open length, and rests twice a round and at its two ends', () => {
     for (const { name, tree, rows, run, runs, rest } of hung) {
-      const again = layNamedGarland(tree, 'Crystal Beads', 'Spiral', rows);
+      const again = laidAsked(tree, 'Crystal Beads', 'Spiral', rows);
       expect(sum(run.pieces), name).toBe(sum(again.pieces));
       expect(runs.length, name).toBe(1);
       expect(runs[0]!.closed, name).toBe(false);
@@ -244,7 +264,7 @@ describe('the thread laid on the boughs, with two rests a round and with three',
   function thread(tree: GrownTree, rows: number, on: boolean, round: 2 | 3) {
     D.boughs.on = on;
     D.round = round;
-    const run = layNamedGarland(tree, 'Crystal Beads', 'Spiral', rows);
+    const run = laidAsked(tree, 'Crystal Beads', 'Spiral', rows);
     const laid = new Float32Array(run.count * 3);
     for (let i = 0; i < run.count; i += 1) for (let k = 0; k < 3; k += 1) laid[i * 3 + k] = run.pieces[i * GARLAND_FLOATS + k]!;
     const crown: Crown = { reach: (y) => reachAt(tree, y), floor: tree.lowest };
@@ -325,7 +345,7 @@ describe.each(DRAPES)('not asked to hang in dips, %s', (drape) => {
   it('rests as it does when nothing is said of dips', () => {
     const tree = growTree('fraser', 7.5, 20261210);
     const none = hang(tree, drape, 5, false);
-    const run = layNamedGarland(tree, 'Crystal Beads', drape, 5);
+    const run = laidAsked(tree, 'Crystal Beads', drape, 5);
     const runs = beadRuns(run, STEP);
     const rest = beadRest(run, runs, beadKinds(runs, run.count), drawnTwigs(tree), { reach: (y) => reachAt(tree, y), floor: tree.lowest });
     expect(sum(rest.places)).toBe(sum(none.rest.places));

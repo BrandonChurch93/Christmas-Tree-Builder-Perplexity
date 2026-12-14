@@ -14,7 +14,7 @@ import { drawnTwigs } from '../tree/fraser';
 import { reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
 import { dipLineSteps, type DipLine } from './beadDip';
 import { beadKinds, beadRuns, type BeadRun } from './beadShape';
-import { GARLAND_FLOATS, layGarland, type GarlandRun } from './standin';
+import { GARLAND_FLOATS, layGarland, layNamedGarland, type GarlandRun } from './standin';
 import { trimSettings } from './trimSettings';
 
 /** Where each bead of a laid garland stands. */
@@ -765,7 +765,20 @@ export function restedBeadsStep(tree: object, laid: Laid, step: number): boolean
   return true;
 }
 
-type Laid = Pick<GarlandRun, 'pieces' | 'count'> & Partial<Pick<GarlandRun, 'drape' | 'rows'>>;
+/**
+ * Laid pieces as restedBeads is asked with them. The drape and the rows are the asker's own words: the stand-in's
+ * run does not hold them (its file keeps the bytes the parts register has on record). With neither, the beads
+ * stand on the pieces as they are laid.
+ */
+export type Laid = Pick<GarlandRun, 'pieces' | 'count'> & { drape?: string; rows?: number };
+
+/**
+ * The stand-in's laying of a named garland, with the drape and the rows it was asked with beside it: the rows as
+ * the laying counts them, rounded and never under one. What a Swag of beads is known by (restedBeads).
+ */
+export function laidAsked(tree: Parameters<typeof layNamedGarland>[0], garland: string, drape: string, rows: number): GarlandRun & Required<Pick<Laid, 'drape' | 'rows'>> {
+  return { ...layNamedGarland(tree, garland, drape, rows), drape, rows: Number.isFinite(rows) ? Math.max(1, Math.round(rows)) : 1 };
+}
 
 /** What is asked of a tree and its laid pieces: the store's key, and how the beads are to stand. */
 function asked(tree: object, laid: Laid, step: number): { key: string; outline: boolean; hung: boolean; shoots: boolean } {
