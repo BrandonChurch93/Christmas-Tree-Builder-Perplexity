@@ -1073,13 +1073,23 @@ export const roomSettings = {
       core: [1.0, 0.92, 0.72] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
-      /** The flame's outer tongues, thin and seen through: how much wider than the body they are drawn, how strong
-       * (a share of the body's light), how much taller (the share of the sheet's height the body's top is drawn at,
-       * under 1 is taller), and what the body's own rim keeps of its light, so its edge fades and is not cut. */
-      thin: { wider: 1.25, strong: 0.26, taller: 0.64, rim: 0.4 },
-      /** The outer tongues lean, as the approved lit picture's do: how far out from the flame's middle a tongue
-       * stands at its sheet's top (a share of the sheet's half width), and how far it sways to a side as it climbs
-       * (the same share; the sway changes with the height, so a tongue curls). */
+      /** A flame is white only where it is thick; the thin of a tongue, its flanks and its tip, is orange with the
+       * brick seen through it and has no outline of its own. deep: how far inside a tongue its white body begins,
+       * metres across, at the evening's breadth. strong: how strong the flame is just outside that body, a share
+       * of the body's light; from there it falls evenly to nothing at the tongue's edge. white: how much deeper
+       * than its outline the body is white and not yellow, metres. rim: what the body's own rim keeps of its light. */
+      thin: { deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 },
+      /** The licks: slim flames that rise out of the fire between and beside its points and part from it. ground:
+       * the breadth of ground one lick rises over, metres. long: a lick's length, a share of its sheet's height.
+       * slim: its half breadth over its length (a lick shorter than thin.deep over slim, 0.16 m here, is thinner
+       * than thin.deep and so never white: it is orange with a yellow heart). rate: how many
+       * lives a lick has a second on the app's clock; in each it grows from nothing, climbs and thins to nothing.
+       * from, climb: how high over the sheet's foot it is born and how far it climbs in one life, shares of the
+       * sheet's height. A long of 0 draws none. */
+      licks: { ground: 0.03, long: 0.5, slim: 0.075, rate: 1.2, from: 0.05, climb: 0.55 },
+      /** The licks lean: how far out from the flame's middle a lick stands at its sheet's top (a share of the
+       * sheet's half width), and how far it sways to a side as it climbs (the same share; the sway changes with
+       * the height, so a lick curls). */
       lean: { out: 0.35, sway: 0.5 },
       /** A sheet's outline: gathered at its foot and swelling over the wood. The share of its full breadth it has at
        * its foot, the share of its height at which it has all of it, and the share of its half breadth over which it
@@ -1101,18 +1111,17 @@ export const roomSettings = {
       sharp: { edge: 0.05 },
       /** fine: how fine across a sheet the noise is that sets where under the head a tongue ends (reach). */
       rise: { fine: 10 },
-      /** The flame is a gathering of tongues, each a leaf that stands on the wood, and the same leaves drawn wider
-       * and taller are its thin outer tongues. ground: the breadth of ground one large tongue stands on, and one
+      /** The flame is a gathering of tongues, each a leaf that stands on the wood; a tongue's own thin edge is its
+       * orange (thin above). ground: the breadth of ground one large tongue stands on, and one
        * small one, metres. tall: the tallest large tongue and the tallest small one, shares of the sheet's height.
        * broad: how fast a tongue's half breadth grows down from its point, metres a metre. turns: how late a
        * tongue's side turns in to its point (at 2 evenly from foot to point; over 2 it stands upright longer and
-       * turns in near the point). At its foot a tongue is twice broad over turns of its own height broad (0.3
+       * turns in near the point). At its foot a tongue is twice broad over turns of its own height broad (0.24
        * here), so a small tongue has the form of a large one. sinks: the least share of its height a tongue sinks to.
        * rate: how fast a tongue grows and sinks, a second, on the app's clock. MEASURED at the hero lens on five
-       * moments, lit: a point's breadth half way down its free height over that height 0.45 to 1.06, and the
-       * white body's upper outline in 3 to 5 points where the approved's shows 8. NOT reached: the approved's
-       * many small points, and its orange only where a tongue thins. */
-      tongues: { ground: [0.075, 0.05] as [number, number], tall: [0.75, 0.35] as [number, number], broad: 0.6, turns: 4, sinks: 0.35, rate: 3 },
+       * moments, lit: a point's breadth half way down its free height over that height 0.40 to 0.63 (the approved's
+       * 0.63), and the white body's upper outline in 5 to 7 points where the approved's shows 8. */
+      tongues: { ground: [0.042, 0.03] as [number, number], tall: [0.533, 0.249] as [number, number], broad: 0.55, turns: 4.5, sinks: 0.9, rate: 3 },
       /** The flame's sheets as they stand at the evening setting of the lamps, each by shares of the plan's firebox,
        * so a move of the plan carries the fire: how wide of the firebox's width, how high of its height from the
        * slab to its head, where its middle stands across (0 the left side, 1 the right), how high its foot stands
@@ -1140,6 +1149,15 @@ export const roomSettings = {
       evening: 1,
       low: 0.6,
       lowWide: 0.25,
+      /** lowSlim: the share of its sheet's slimming a tongue takes in its own form with the lamps out. At 1 a
+       * tongue slims as its sheet does and the low fire is thin needles side by side; at 0 a tongue keeps the
+       * evening's form and the low fire is a short cone. lowTall: the share of its sheet's height the tallest
+       * tongue of a low fire reaches (tongues.tall's first at the evening). MEASURED with the lamps out at the hero
+       * lens 1600 wide, light over 0.2: the flame 46 dots high and 17 broad where the approved's is 46 and 25; its
+       * white body's breadth half way down its free height over that height 0.21 (the approved's 0.17). Read
+       * before: at 0 and 0.533 it stood 33 high and 0.53; at 1 and 0.533, 26 high in three needles. */
+      lowSlim: 0.5,
+      lowTall: 0.65,
       /** What the flame keeps of its own brightness with the lamps out, on top of the fire's low share: a low fire
        * is small, not dim. The approved lights out picture has a small flame with a white heart. From the evening
        * setting upward nothing is added. */
