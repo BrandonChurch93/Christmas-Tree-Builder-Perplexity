@@ -8,6 +8,8 @@ The recipe, from the repo's root:
 
 1. `npm run room:bake` writes `out/work/rooms/bake/room.json`: the plan, the lights, and the sheet's layout, from the
    app's own source (`src/world/rooms/plan.ts`, `lightSheet.ts`, `roomSettings.ts`).
+   Before the next bake, for whatever reason it comes: strike `CHAIR_BAKED_HEIGHT` in `lightSheet.ts` (the shipped
+   sheets have the armchair's box 0.80 m high, the plan draws it 0.91 m), so the box bakes at the plan's height.
 2. Two bakes, one after the other (Blender 4.5.17 LTS, Cycles, CPU, seed 0, 1024 px, 128 samples, no denoiser):
    `blender -b --factory-startup --python pipeline/rooms/bake_room.py -- out/work/rooms/bake/room.json out/work/rooms/bake/real 1024 128 tree,fire,window`
    and the same with `lamp0,lamp1,lampx`. They write float masters (`master-<layer>.npy`), which are not committed:
@@ -21,6 +23,14 @@ The recipe, from the repo's root:
    The tree's layer is packed from two masters: the whole (`tree`) and the lights low on the tree that look into
    the room (`tree-room` in the bake's list of layers, about 70 s), by `baked.treeSides` of the settings: walls
    times the whole plus (room less walls) times `tree-room` (`drape-light.md`, the last part).
+   The measure layer: the pack also needs the tree's light straight from the tree, baked apart on the same plan
+   (`tree-direct`, and `tree-room-direct` where the tree's sides are weighed; one more bake, about two minutes).
+   It ships as no sheet. The pack takes the tree's layer as the sheet weighs it less that direct light, which is the
+   tree's light come round the room, and writes its mean on each drape's face into `livingLight.ts`
+   (`LIVING_TREE_ROUND`, six places). The page gives the second drape's rest light as the first's times the second
+   face over the first, so a new bake moves it. Where the pack stops: at its start, before it writes any file, if
+   the bake lacks `master-tree-direct.npy` (or `master-tree-room-direct.npy`); no number is carried over from an
+   older bake.
 
 A sheet's texel holds the square root of the light over the layer's range: light = texel squared times range.
 The sheets are read only when the page's plan has the key they were baked from (`tests/room-light.test.ts`).

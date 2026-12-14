@@ -2,7 +2,8 @@
 // its cone sleeve. The group stands at the tree's foot, as the stand-in's does, so the scene moves it the same way.
 import * as THREE from 'three';
 import { topperSeat } from '../tree/build';
-import { pickShape, trimLight } from './light';
+import type { LevelName } from '../../core/config';
+import { nearestShape, pickShape, trimLight } from './light';
 import { starMetal } from './starMetal';
 import { starOf, starShape } from './starShape';
 import type { StandInPart } from './standin';
@@ -14,6 +15,10 @@ export interface RealStar extends StandInPart {
   readonly drawn: 0 | 1 | 2;
   /** The glow's share (row 106's fifth name): 0 off, 1 on the page, 1 x (1 + burst) in the film. */
   setGlow(share: number): void;
+  /** The tree's turn as drawn now, in radians about the up axis (row 106). Once told, the scene is not searched for it. */
+  setTurn(turn: number): void;
+  /** The quality level, as the room is told it (row 106): the finest shape drawn follows it, whole inside the call. */
+  setQuality(level: LevelName): void;
 }
 
 /** The tree a star is seated on: its height, and what the tree's door reads of it when the scene grew it. */
@@ -87,13 +92,14 @@ export function buildRealStar(tree: StarTree, topper: string, size: string): Rea
   mesh.userData = { part: 'topper', real: true };
   mesh.position.y = starLift(tree, m.sleeveFoot);
   let drawn: 0 | 1 | 2 = 0;
+  let nearest: 0 | 1 | 2 = 0;
   const centre = new THREE.Vector3();
   mesh.onBeforeRender = (r, scene, camera) => {
     light.before(scene);
     // The shape by the star's height in this picture.
     centre.setFromMatrixPosition(mesh.matrixWorld);
     centre.y += m.centre;
-    drawn = pickShape(r as THREE.WebGLRenderer, camera, centre, m.tall, S.shapeFrom);
+    drawn = pickShape(r as THREE.WebGLRenderer, camera, centre, m.tall, S.shapeFrom, nearest);
     geometry.setDrawRange(ranges[drawn]![0], ranges[drawn]![1]);
   };
   geometry.setDrawRange(ranges[0]![0], ranges[0]![1]);
@@ -116,9 +122,19 @@ export function buildRealStar(tree: StarTree, topper: string, size: string): Rea
     setGlow(share) {
       metal.setGlow(share);
     },
+    setTurn(turn) {
+      light.setTurn(turn);
+    },
+    setQuality(level) {
+      nearest = nearestShape(level);
+      if (drawn < nearest) {
+        drawn = nearest;
+        geometry.setDrawRange(ranges[drawn]![0], ranges[drawn]![1]);
+      }
+    },
     dispose() {
       geometry.dispose();
-      metal.material.dispose();
+      metal.free();
       light.dispose();
     },
   };

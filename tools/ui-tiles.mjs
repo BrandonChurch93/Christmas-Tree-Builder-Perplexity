@@ -13,6 +13,10 @@
 //                                       for. Then the built page at desktop and phone size: before the Ornaments step
 //                                       and in it, no picture stands and no file of the folder is asked for while
 //                                       the list is empty. Told beside: the hash of the step's markup on the page.
+//                                       And at the five sizes: the box a look's tile gives its picture, the part of
+//                                       a 7 to 8 file that box shows, and whether the tree's reach in the file stays
+//                                       inside it. --reach top,foot,left,right names another reach, in the pixels
+//                                       of a 560 by 640 file.
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --looks [ids] [--sizes 480x640,360x480] [--shape 3x4] [--tier preview]
 //                                       one sitting, after npm run build: takes the pictures of the looks for the
 //                                       tiles of the Themes step. Each is the page's own photo of the look (the
@@ -258,15 +262,63 @@ const { transformWithOxc } = await import('vite');
   }
 }
 
+// The five sizes a look's tile is read at, the form of a look's file as the lead ruled it (7 to 8), and the tree's
+// reach in such a file: rows 55 to 612, columns 145 to 425 of 560 by 640, MEASURED on the classic look taken at that
+// form (look-classic.e91ae1c4.webp, Dec 13, 2026). Another look is read with --reach.
+const FIVE = { desktop: [1920, 1080], laptop: [1440, 900], 'tablet-landscape': [1194, 834], 'tablet-portrait': [834, 1194], phone: [390, 844] };
+const FORM = [560, 640];
+const reachAt = process.argv.indexOf('--reach');
+const REACH = reachAt > 0 ? String(process.argv[reachAt + 1]).split(',').map(Number) : [55, 612, 145, 425];
+
+/**
+ * The part of a file a box shows when the picture covers it from its middle (object-fit: cover, 50% 50%): the first
+ * and the last column and row, in the file's pixels.
+ */
+function shownOf([bw, bh], [w, h]) {
+  const scale = Math.max(bw / w, bh / h);
+  const cols = bw / scale;
+  const rows = bh / scale;
+  return { c0: (w - cols) / 2, c1: (w + cols) / 2, r0: (h - rows) / 2, r1: (h + rows) / 2, scale };
+}
+
 // Part two: the built page with its own list.
 {
   const { listed, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { listed: m.TILES.length, looks: m.LOOK_TILES }; });
-  for (const [size, [width, height]] of Object.entries({ desktop: [1920, 1080], phone: [390, 844] })) {
+  for (const [size, [width, height]] of Object.entries(FIVE)) {
+    // The whole walk is taken at the desktop and the phone; the three sizes between read the look's tile alone.
+    const walk = size === 'desktop' || size === 'phone';
     let cap = null;
     try {
       cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
       const page = cap.page;
       await page.waitForFunction(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading', null, { timeout: 120000 });
+      // The look's tile at this size: its picture box, and what a file of the ruled form shows in it.
+      if (looks.length) await page.waitForFunction((n) => document.querySelectorAll('#content [data-a="theme"] .ph > img.pic.in').length === n, looks.length, { timeout: 20000 }).catch(() => {});
+      const tile = await page.evaluate(() => {
+        const ph = document.querySelector('#content [data-a="theme"] .ph');
+        if (!ph) return null;
+        const r = ph.getBoundingClientRect();
+        const img = ph.querySelector('img.pic.in');
+        return { box: [r.width, r.height], natural: img ? [img.naturalWidth, img.naturalHeight] : null, fit: img ? getComputedStyle(img).objectFit : '', place: img ? getComputedStyle(img).objectPosition : '', layout: document.getElementById('app').dataset.layout };
+      });
+      if (!tile || !(tile.box[0] > 0 && tile.box[1] > 0)) check(`${size}: a look's tile gives its picture a box on the Themes step`, false, 'no box read');
+      else {
+        // The reach is told in the pixels of a 560 by 640 file; a file of another size of the same form is read to scale.
+        const file = tile.natural ?? FORM;
+        const k = file[1] / FORM[1];
+        const [top, foot, left, right] = REACH.map((v) => v * k);
+        const sh = shownOf(tile.box, file);
+        const whole = REACH.every(Number.isFinite) && sh.r0 <= top && sh.r1 >= foot && sh.c0 <= left && sh.c1 >= right && (!tile.natural || (tile.fit === 'cover' && tile.place === '50% 50%'));
+        check(
+          `${size} (${tile.layout}): a look's tile shows the tree whole, by the reach of the tree in a 7 to 8 file`,
+          whole,
+          `the tile's picture box ${tile.box[0].toFixed(1)} by ${tile.box[1].toFixed(1)} px (${(tile.box[0] / tile.box[1]).toFixed(3)} wide to tall); of ${tile.natural ? "the file's" : 'a file of'} ${file[0]} by ${file[1]} it shows columns ${sh.c0.toFixed(0)} to ${sh.c1.toFixed(0)} and rows ${sh.r0.toFixed(0)} to ${sh.r1.toFixed(0)}; the tree reaches columns ${left.toFixed(0)} to ${right.toFixed(0)}, rows ${top.toFixed(0)} to ${foot.toFixed(0)}; one px of the screen is ${(1 / sh.scale).toFixed(2)} px of the file; ${tile.natural ? `${tile.fit}, ${tile.place}` : 'no picture is listed, so the box is read against the form'}`,
+        );
+      }
+      if (!walk) {
+        check(`${size}: the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 2).join(' | '));
+        continue;
+      }
       const asked = () => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('assets/tiles')).length);
       const themes = () => page.evaluate(() => [...document.querySelectorAll('#content [data-a="theme"]')].map((t) => {
         const img = t.querySelector('.ph > img.pic');

@@ -1961,6 +1961,10 @@ const SLOW_PACKED = new Set(['.html', '.js', '.css', '.json', '.svg']);
 // On the address of the real room each light sheet is held this long before it is let on to the line, so the light
 // comes after the faces and the first frames: a page that does not wait for it shows a number past its mark.
 const SLOW_LIGHT_HOLD_MS = 8000;
+// How long one case is watched for its preloader to go. A sitting on a loaded machine reached 100 at 34.09 s where
+// the others took near 22 s (MEASURED by the lead, Dec 13, 2026), so the watch is long and the time taken is printed:
+// a slow sitting shows as a number and not as a red line.
+const SLOW_WATCH_MS = 120000;
 
 async function slowSeen(names, cases, room = false) {
   const { chromium } = await import('playwright');
@@ -2087,10 +2091,11 @@ async function slowSeen(names, cases, room = false) {
         const t0 = Date.now();
         const going = page.goto(`${site.url}${query}`, { waitUntil: 'commit' }).catch(() => null);
         let gone = false;
-        while (!gone && Date.now() - t0 < 30000) {
+        while (!gone && Date.now() - t0 < SLOW_WATCH_MS) {
           await new Promise((ok) => setTimeout(ok, 400));
           try { gone = await page.evaluate(() => { const log = window.__SLOW?.log ?? []; return log.length > 0 && log[log.length - 1].gone; }); } catch { gone = false; }
         }
+        const watched = Date.now() - t0;
         await going;
         const onWay = lights.filter((l) => !l.ended).length;
         let res = null;
@@ -2181,7 +2186,7 @@ async function slowSeen(names, cases, room = false) {
         check(
           `${name}, ${packed ? 'packed' : 'not packed'}: no number is set past a reached mark, the bulbs, the star and the line are the number's own, no bulb is lit before its ${BULB} ms from the script's end, and the preloader goes only from 100 and the ready word`,
           sets.length > 0 && past.length === 0 && whole && Number.isFinite(BULB) && Object.keys(MARK).length === 5,
-          `${at}: ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${lights.length} light sheets asked for${sheets.length ? ` and held ${SLOW_LIGHT_HOLD_MS} ms each, the last ended ${ms(lightIn)}, the first number past ${MARK.faces} set ${ms(sets.find((f) => Number(f.pct) > MARK.faces)?.t)}` : ''}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
+          `${at}: the page took ${ms(full?.t)} to reach 100 and ${ms(end?.t)} until the preloader had gone, watched ${(watched / 1000).toFixed(1)} s of ${SLOW_WATCH_MS / 1000}${gone ? '' : ' (THE WATCH ENDED BEFORE THE PRELOADER HAD GONE)'}; ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${lights.length} light sheets asked for${sheets.length ? ` and held ${SLOW_LIGHT_HOLD_MS} ms each, the last ended ${ms(lightIn)}, the first number past ${MARK.faces} set ${ms(sets.find((f) => Number(f.pct) > MARK.faces)?.t)}` : ''}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
         );
         check(`${name}, ${packed ? 'packed' : 'not packed'}: no page error under the slowed line`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? ` (${errors[0].slice(0, 160)})` : ''}`);
       }

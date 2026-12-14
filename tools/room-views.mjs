@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame] [--level medium]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -71,8 +71,13 @@ export const VIEWS = [
   // left wall left out by this tool whatever the rule says.
   { id: 'loop', key: 'S1e', ...same('hero'), size: [1600, 900], camera: cam([0, 1.326, 7.79], [0, 1.326, 0], 22.9), note: 'the loop\'s still lens, the walls as the scene\'s rule leaves them' },
   { id: 'loop-open', key: 'S1e', ...same('hero'), size: [1600, 900], camera: cam([0, 1.326, 7.79], [0, 1.326, 0], 22.9), hide: 'left wall', note: 'the loop\'s still lens, the left wall left out by this tool' },
+  // No approved picture and no other lens here shows the left wall. This one stands 0.6 m right of the trunk and 3.2 m
+  // before it and looks at the wall's middle, so the wall, its ceiling line and its corner at the shelves are in frame.
+  { id: 'leftwall', key: 'S1e', ...same('hero'), size: [1600, 893], camera: withRoom(cam([0.6, 1.35, 3.2], [-4.5, 1.35, 0.4], 50)), note: 'the left wall, the one wall of bare plaster, and its corner with the back wall, from beside the tree' },
+  { id: 'leftwall-bare', key: 'S1-bare', ...same('bare'), size: [1600, 893], camera: withRoom(cam([0.6, 1.35, 3.2], [-4.5, 1.35, 0.4], 50)), note: 'the left wall, the tree bare and dark' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
+  { id: 'hearth-out', key: 'S1-out', size: [748, 1200], design: BARE, show: { lightsOut: true }, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, lights out' },
   // The window stands in the right wall (plan z 2.2 to 3.3, sill 0.55, head 2.3) since the plan followed S1e. This
   // lens stands 3.3 m in from that wall, square to it, at the window's middle.
   { id: 'window', key: 'S1e', size: [580, 1200], design: BARE, camera: withRoom(cam([-2.3, 1.43, 1.1], [1.0, 1.43, 1.1], 40)), crop: [0.74, 0.05, 0.91, 0.68], note: 'the window close' },
@@ -81,11 +86,23 @@ export const VIEWS = [
   // the boards between the lit tree and the hearth.
   { id: 'floor-hearth', key: 'S1e', size: [1200, 800], design: BARE, camera: withRoom(cam([-1.5, 0.9, 0.9], [-0.99, 0, -0.45], 42)), note: 'the boards before the hearth, from above' },
   { id: 'floor-low', key: 'S1e', size: [1200, 800], design: BARE, camera: withRoom(cam([-1.6, 0.2, 1.6], [-0.99, 0.1, -0.75], 36)), note: 'low along the boards toward the fire' },
-  { id: 'floor-tree', key: 'S1e', ...same('hero'), size: [1200, 800], camera: withRoom(cam([-2.0, 1.0, 1.2], [-0.9, 0, 0.2], 40)), note: 'the boards between the lit tree and the hearth' },
+  { id: 'floor-tree', key: 'S1e', ...same('hero'), size: [1200, 800], camera: withRoom(cam([-2.0, 1.0, 1.2], [-0.9, 0, 0.2], 40)), note: 'the boards between the lit tree and the hearth' },  // The armchair close, from the room's open front on the hearth's side: its front, its near arm and its back.
+  // The boards under the window, between the tree and the armchair, from above beside the tree: where the window's
+  // gleam lies on the boards. No approved picture has this lens, so its numbers serve before and after only.
+  { id: 'floor-window', key: 'S1e', ...same('hero'), size: [1200, 800], camera: withRoom(cam([-0.9, 2.2, 1.1], [0.8, 0, 1.1], 40)), note: 'the boards under the window, from above; no approved picture has this lens, so its numbers serve before and after only' },
+  { id: 'chair', key: 'S1e', ...same('hero'), size: [1200, 900], camera: withRoom(cam([-1.6, 1.1, 3.6], [0.3, 0.42, 1.8], 26)), note: 'the armchair close' },
 ];
 
 if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const only = arg('only', null)?.split(',');
+  // A word this tool does not know, or a view after --only that is not in its list, ends the run with one line and
+  // draws nothing: passed over in silence, a mistyped word left --only empty and the whole list was drawn.
+  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'glow', 'time', 'noflame', 'level', 'nudge'];
+  const unknownWord = process.argv.slice(2).find((a) => a.startsWith('--') && !WORDS.includes(a.slice(2)));
+  if (unknownWord) { console.error(`room:views: no word ${unknownWord}; it knows ${WORDS.map((w) => `--${w}`).join(' ')}. Nothing drawn.`); process.exit(1); }
+  if (process.argv.includes('--only') && (!only || only[0].startsWith('--'))) { console.error('room:views: --only names no view. Nothing drawn.'); process.exit(1); }
+  const unknownView = only?.find((id) => !VIEWS.some((v) => v.id === id));
+  if (unknownView !== undefined) { console.error(`room:views: no view named ${unknownView}; it has ${VIEWS.map((v) => v.id).join(', ')}. Nothing drawn.`); process.exit(1); }
   const tier = arg('tier', 'preview');
   const scale = Number(arg('scale', '1'));
   const look = arg('look', 'fraser,room');
@@ -132,7 +149,12 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
     process.exit(1);
   }
   const record = [];
-  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
+  // --level medium draws the views asked for at that level of the app (high, medium, low): the live page with the
+  // level named in its address, and each view as the visitor's photo, which is drawn at the level. A maker's still
+  // is drawn at high whatever the level (row 92), so it cannot show a level. Only views with no lens of their own.
+  const level = arg('level', null);
+  if (level && !['high', 'medium', 'low'].includes(level)) throw new Error(`room:views: no level named ${level}`);
+  const cap = await openCapture(level ? { mode: 'live', query: `level=${level}&scene=blockout&look=${look}` } : { query: `format=preview&scene=blockout&look=${look}` });
   try {
     for (const view of VIEWS) {
       if (only && !only.includes(view.id)) continue;
@@ -193,9 +215,10 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         if (!hidden) throw new Error('room:views: --noflame found no flame sheet to leave out');
       }
       const started = Date.now();
-      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, windowed, at }) => {
+      if (level && v.camera) throw new Error(`room:views: --level draws the app's own view; ${v.id} has a lens of its own`);
+      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, windowed, at, level }) => {
         const api = window.__CTB;
-        api.setFormat(size);
+        if (!level) api.setFormat(size);
         // With a size asked for (--size, the formats) the scene is told its window too, and that the photo frame is
         // all of it, so that a view with no camera of its own is framed as the app's photo of that size is (as an
         // app window under --frame window). The study views at their own sizes keep the framing of the look unit's
@@ -207,15 +230,31 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         api.setDiagnostic('final');
         api.setTheme('classic');
         if (v.design || strand || lamps !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}) });
-        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}) });
+        // Under --level the view's photo word is set true before the wait: a photo being framed keeps the tree
+        // still (src/app/easing.ts), where the live page left alone turns it, by more the longer a level's files
+        // take to come. So two photos of one level show the tree at one turn.
+        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}), ...(level ? { photo: true } : {}) });
+        if (level) {
+          // The room's swap to the level's files is waited for, then the photo is taken as the visitor takes it.
+          await api.ready;
+          await new Promise((done) => setTimeout(done, 1500));
+          const shot = await api.photo(size, tier, at);
+          const { png, ...rest } = shot;
+          window.__CTB_ROOM_SHOT = png;
+          return { ...rest, treeShare: null, level: api.info().level };
+        }
         const out = await api.still({ tier, time: at, ...(v.camera ? { camera: v.camera } : {}) });
         // How much of the picture's height the whole tree's box takes (the topper's tip to the base and the gifts),
         // where the scene can say (it can with a window).
         const box = windowed ? api.treeBox() : null;
         return { ...out, treeShare: box ? (box.bottom - box.top) / size.height : null };
-      }, { v, size, tier, strand, lamps, windowed: sized ? frame : '', at: Number(arg('time', '0')) });
+      }, { v, size, tier, strand, lamps, windowed: sized ? frame : '', at: Number(arg('time', '0')), level });
       const file = join(dir, `${v.id}.png`);
-      await savePng(cap.page, file);
+      if (level) {
+        if (result.level !== level) throw new Error(`room:views: the page stands at ${result.level}, not at ${level}`);
+        const data = await cap.page.evaluate(() => window.__CTB_ROOM_SHOT);
+        writeFileSync(file, Buffer.from(data.slice(data.indexOf(',') + 1), 'base64'));
+      } else await savePng(cap.page, file);
       const seconds = (Date.now() - started) / 1000;
       // Framed as: the study view's own lens, the visitor's photo of the size asked for, or the app's window of it.
       const framed = !sized || v.camera ? 'own lens' : frame === 'photo' ? 'photo' : 'app window, the sheet\'s place empty';

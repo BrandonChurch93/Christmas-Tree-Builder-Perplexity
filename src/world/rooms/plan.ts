@@ -133,7 +133,7 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
       { name: 'hearth slab', size: [1.47, 0.1, 0.38], at: [3.435, 0.05, 0.71], colour: 0x66625d },
       { name: 'mantel', size: [1.61, 0.15, 0.22], at: [3.375, 1.335, 0.63], colour: 0x5a4c40 },
       { name: 'bookshelf right', size: [1.37, 2.6, 0.38], at: [4.765, 1.3, 0.19], colour: 0x3a3835 },
-      { name: 'armchair', size: [1.2, 0.8, 1.2], at: [4.8, 0.4, 3.45], colour: 0x5d4b3f },
+      { name: 'armchair', size: [1.2, 0.91, 1.2], at: [4.8, 0.455, 3.45], colour: 0x5d4b3f },
       { name: 'rug', size: [2.54, 0.012, 1.6], at: [2.75, 0.006, 3.7], colour: 0x6b5852, flat: true },
       { name: 'wood stack', size: [0.5, 0.3, 0.35], at: [2.5, 0.15, 1.095], colour: 0x6a4a30 },
       { name: 'fire tools', size: [0.16, 0.7, 0.16], at: [4.05, 0.45, 0.62], colour: 0x1c1b1a },

@@ -325,7 +325,7 @@ function start(): void {
     clock = t;
     renderer.render(scene, { time: t, shutter: 0, samples: stillSamples(now, level, scene, config.levels, canvas), frameIndex: frames });
     frames++;
-    budget?.frame();
+    budget?.frame(t, scene.ornaments?.frame);
     if (ui) {
       if (mark < 0) mark = now;
       else if (now - mark >= 500) {

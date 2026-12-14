@@ -338,7 +338,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // One set of weights for all three states, and the tree's share beside lamps at the evening setting.
     expect(baked.gain).toEqual({ fire: 1.1, tree: 1.6, lamps: 0.22, window: 1.2 });
     expect(baked.beside).toEqual({ tree: 0.35, lampsAt: 0.62 });
-    expect(baked.fillDark).toEqual({ down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.4, up: 0, tint: [1, 0.76, 0.66] });
+    expect(baked.fillDark).toEqual({ down: 1.1, front: 0.15, frontAt: 3.2, upright: 0.4, up: 0, tint: [1, 0.76, 0.66], overMantel: { ceiling: 0.5, across: [0.72, 2.07] } });
     expect(Object.keys(baked).filter((k) => /dark$/i.test(k))).toEqual(['fillDark']);
     const room = buildLivingRoom(roomPlan('living'));
     const u = uniformsOf(room);
@@ -430,25 +430,35 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
     expect(u.uFloorPower.value).toBe(16);
     expect(u.uGloss.value).toBe(0.395);
-    // Of the tree's gleam the boards take a share only, and nothing else does: the rule knows the tree as one point,
-    // which a soft polish gives back as one wide pale pool. Fitted once on the boards just before the cloth's rim
+    // Of the tree's gleam the boards take a share only, and the armchair's hide a share of its own (since the
+    // leather by rule: the back's face mirrors the one point to the hero lens as one pale wash); nothing else
+    // does. The rule knows the tree as one point, which a soft polish gives back as one wide pale pool. Fitted once on the boards just before the cloth's rim
     // at the hero lens, lit and with the lamps out together: the approved 0.107 and 0.108; ours 0.260 and 0.270
     // at the whole gleam, 0.093 and 0.103 at 0.32, 0.102 and 0.113 at 0.36.
     const share = roomSettings.living.surfaces.floorGleamOfTree;
     expect(share).toBeGreaterThan(0);
     expect(share).toBeLessThan(1);
     expect(u.uGleamOfTree.value).toBe(share);
-    expect(livingText).toContain('vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : 1.0);');
+    expect(livingText).toContain('vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : (uKind == 6 ? uHideLook.z : 1.0));');
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
-    // inside when it is within a tenth of the approved picture's. The corner lens was read again after the plan
-    // moved the hearth and lowered its slab (0.182, 0.019, 0.176 at the gloss of 0.46, the lit one over), and
-    // stands here at the gloss of 0.395.
-    const box = { lit: [0.146, 0.156, 0.1596], out: [0.018, 0.0278, 0.0163], bare: [0.155, 0.1431, 0.1539] };
+    // inside when it is within a tenth of the approved picture's.
+    // THE CORNER LENS COLUMN WAS READ AGAIN on Dec 13, on the tree of 974b18b with the candles at 19.5 and 0.19
+    // (the commit this record came in with), 1600 wide, Evening lit, the lamps out, and the tree bare and dark:
+    // 0.122, 0.013 and 0.118. The numbers that stood here before (0.1596, 0.0163 and 0.1539, read after the plan
+    // moved the hearth and lowered its slab) were no longer what the views gave: 0.123 and 0.014 were read two
+    // commits earlier, and which commit moved them is not known. The scene cannot leave the tree out, so no
+    // reading was made without it. TODAY THE BOX IS SHORT of the approved in all three states: 0.84, 0.72 and
+    // 0.76 of it. OPEN, with the firebox, where the fire's gleam before the hearth is fitted. The lines below
+    // say what holds, so that the day a reading comes inside this record is read and written again.
+    const box = { lit: [0.146, 0.156, 0.122], out: [0.018, 0.0278, 0.013], bare: [0.155, 0.1431, 0.118] };
     const inside = (approved: number, ours: number): boolean => ours >= approved * 0.9 && ours <= approved * 1.1;
-    expect(inside(box.lit[0], box.lit[2])).toBe(true);
-    expect(inside(box.bare[0], box.bare[2])).toBe(true);
-    expect(inside(box.out[0], box.out[2])).toBe(true);
+    expect(inside(box.lit[0], box.lit[2])).toBe(false);
+    expect(inside(box.bare[0], box.bare[2])).toBe(false);
+    expect(inside(box.out[0], box.out[2])).toBe(false);
+    expect(box.lit[2] / box.lit[0]).toBeCloseTo(0.84, 2);
+    expect(box.out[2] / box.out[0]).toBeCloseTo(0.72, 2);
+    expect(box.bare[2] / box.bare[0]).toBeCloseTo(0.76, 2);
     // THE HERO LENS COLUMN IS OUT OF USE and held to nothing here. Its three numbers are the old plan's: the box
     // they were read in (0.36, 0.86, 0.48, 0.93) lay on the streak before the hearth moved and lies beside it now
     // (0.054 lit, 0.016 with the lights out). No approved picture is made through that lens, and where a box is
@@ -459,22 +469,27 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(box.out[0] * 1.1).toBeCloseTo(0.0198, 6);
     // The same box in thirds from left to right, corner lens: approved, then ours. The approved pictures have the
     // streak too. Ours is steeper, and the gloss does not change that (12.4 to 1 at 0.46, 12.1 to 1 at 0.395).
+    // Ours READ AGAIN on Dec 13 with the box above, cut in three equal widths (the approved's three read 0.278,
+    // 0.121 and 0.035 lit by that cut, within two parts in a hundred of the record): ours is steeper still,
+    // 15.7 to 1, for its middle third stands at half of what was written here (0.066 lit, where 0.134 stood).
     const thirds = {
-      lit: [[0.2825, 0.1208, 0.0347], [0.3204, 0.1341, 0.0266]],
-      out: [[0.0309, 0.0118, 0.0113], [0.0297, 0.0125, 0.0069]],
-      bare: [[0.2889, 0.1379, 0.0388], [0.3164, 0.1281, 0.0194]],
+      lit: [[0.2825, 0.1208, 0.0347], [0.2924, 0.0659, 0.0186]],
+      out: [[0.0309, 0.0118, 0.0113], [0.0274, 0.0071, 0.0053]],
+      bare: [[0.2889, 0.1379, 0.0388], [0.2877, 0.0612, 0.014]],
     };
     const steep = (t: number[]): number => t[0] / t[2];
     expect(steep(thirds.lit[0])).toBeGreaterThan(8);
     expect(steep(thirds.lit[1])).toBeGreaterThan(steep(thirds.lit[0]));
-    // Why the whole box is 9.8 times brighter lit than with the lights out and the approved one 8.1 times: not
-    // the streak. The streak alone (the left third less the right) is 12.9 times stronger lit than out in ours and
+    // Why the whole box is 9.4 times brighter lit than with the lights out and the approved one 8.1 times: not
+    // the streak. The streak alone (the left third less the right) is 12.4 times stronger lit than out in ours and
     // 12.6 times in the approved pictures. The boards beside it (the right third) are darker in ours, and more so
-    // with the lights out (0.007 on 0.011) than lit (0.027 on 0.035).
+    // with the lights out (0.005 on 0.011) than lit (0.019 on 0.035). The middle third is short too (0.066 on
+    // 0.121 lit, 0.007 on 0.012 with the lights out): that is where the box falls short of the approved.
     const streak = (k: number): number => (thirds.lit[k][0] - thirds.lit[k][2]) / (thirds.out[k][0] - thirds.out[k][2]);
     expect(streak(0)).toBeCloseTo(12.6, 1);
-    expect(streak(1)).toBeCloseTo(12.9, 1);
+    expect(streak(1)).toBeCloseTo(12.4, 1);
     expect(thirds.out[1][2] / thirds.out[0][2]).toBeLessThan(thirds.lit[1][2] / thirds.lit[0][2]);
+    expect(thirds.lit[1][1] / thirds.lit[0][1]).toBeLessThan(0.6);
     // The other eight patches at the corner lens, lit at Evening, before and after: none moved. In the order
     // plaster right of the tree, plaster beside the window, ceiling, stone, rug, left drape, right drape, books.
     const before = [0.31, 0.22, 0.283, 0.081, 0.071, 0.168, 0.115, 0.02];
@@ -485,15 +500,48 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('draws the firebrick with joints of its own colour set darker and lets it glow most behind the flame', () => {
     // The joints: thin, of the brick's own colour set darker than the brick, their edge not lit. The dark mortar
     // of the stone is not used in the firebox.
-    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.45, wide: 0.6, relief: 0 });
+    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.3, wide: 0.85, relief: 0 });
     expect(livingText).not.toContain('uMortar * 1.6');
-    expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);');
+    expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * tone * grain, face);');
     // The fire's light on the brick falls off faster than in the room, and the back's nearest brick keeps what it
     // had: the firebox is 0.4 m deep and the fire's light stands 0.08 m behind the stone's face, 0.32 m away.
     expect(roomSettings.living.layers.fire.brickSoft).toBe(0.06);
     expect(livingText).toContain('shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);');
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
-    expect(u.uBrickLook.value.toArray()).toEqual([0.45, 0.6, 0, 0.06]);
+    expect(u.uBrickLook.value.toArray()).toEqual([0.3, 0.85, 0, 0.06]);
+    // A brick's size is a setting: the approved room has 11.65 courses between the slab and the firebox's head.
+    const size = roomSettings.living.surfaces.brickSize;
+    expect(u.uBrickSize.value.toArray()).toEqual([...size]);
+    expect(livingText).toContain('vec2 b = uv / uBrickSize;');
+    expect(livingText).not.toContain('vec2(0.21, 0.07)');
+    // A brick's face is settings too: its own tone, the burnt bricks, the grain, the pits and the joints' wander.
+    // No number of the face is written in the rule.
+    const faceOf = roomSettings.living.surfaces.brickFace;
+    expect(u.uBrickFace.value.toArray()).toEqual([faceOf.tones[0], faceOf.tones[1], faceOf.burnt[0], faceOf.burnt[1]]);
+    expect(u.uBrickGrain.value.toArray()).toEqual([faceOf.grain[0], faceOf.grain[1], faceOf.grain[2], faceOf.pits[0]]);
+    expect(u.uBrickLay.value.toArray()).toEqual([faceOf.wander[0], faceOf.wander[1], faceOf.pits[1]]);
+    expect(livingText).toContain('float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));');
+    expect(livingText).toContain('float grain = (uBrickGrain.x + uBrickGrain.y * fbm(uv * uBrickGrain.z)) * (1.0 - uBrickGrain.w * smoothstep(0.5, 0.8, vnoise(uv * uBrickLay.z)));');
+    expect(livingText).toContain('uv += uBrickLay.x * (vec2(fbm(uv * uBrickLay.y), fbm(uv * uBrickLay.y + 5.2)) - 0.5);');
+    expect(livingText).not.toContain('0.8 + 0.5 * fbm(uv * 14.0)');
+    expect(livingText).not.toContain('0.7 + 0.6 * h21(floor(b))');
+    // A burnt brick is darker than its fellows and never brighter, and the bricks keep a spread of tones.
+    expect(faceOf.burnt[1]).toBeLessThanOrEqual(1);
+    expect(faceOf.burnt[0]).toBeLessThan(0.5);
+    expect(faceOf.tones[1]).toBeGreaterThan(0.3);
+    // The face is pitted and the joints wander, by less than a joint's width, so no brick has a ruled edge.
+    expect(faceOf.pits[0]).toBeGreaterThan(0);
+    expect(faceOf.wander[0]).toBeGreaterThan(0);
+    expect(faceOf.wander[0]).toBeLessThan(0.01);
+    // The brick is buff, not red brown: its green stands within a tenth of its red.
+    const brick = roomSettings.living.surfaces.brick;
+    expect(brick[1] / brick[0]).toBeGreaterThan(0.9);
+    expect(brick[2]).toBeLessThan(brick[1]);
+    const mouth = roomPlan('living').boxes.find((b) => b.name === 'firebox')!.size[1];
+    expect(mouth / size[1]).toBeGreaterThan(11.4);
+    expect(mouth / size[1]).toBeLessThan(11.9);
+    expect(size[0]).toBeGreaterThan(2.5 * size[1]);
+    expect(size[0]).toBeLessThan(3.5 * size[1]);
     expect(u.uBrickHold.value).toBeCloseTo((0.32 * 0.32 + 0.06) / (0.32 * 0.32 + 0.25), 9);
     expect(u.uBrickFire.value).toBe(2);
     // A record of the study view (corner lens, lit), approved then ours before and after: the bright bricks over
@@ -613,7 +661,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The char. A log's top takes the fire warm, whole beside a flame's foot and fallen to a dark brown 0.12 m
     // along the log from it; its faces stay char; it glows from below only, by the coals' own level.
     const char = roomSettings.living.grate.char;
-    expect(char).toEqual({ blocks: 38, top: 34, crack: 0.6, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
+    expect(char).toEqual({ blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
@@ -689,6 +737,18 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // The body's breadth in its sheet is a number of the settings now (flame.broad), on the same line.
     expect(flame).toContain('float width = (1.0 - y) * (0.5 + 0.5 * n) * gather * uBody.x;');
     expect(flame).toContain('float f = body * tongues * smoothstep(0.0, 0.06, y) * side;');
+    expect(flame).toContain('float body = smoothstep(0.0, uSharp.x, width - abs(x + 0.3 * (n2 - 0.5) * y));');
+    expect(flame).toContain('float tongues = smoothstep(uSharp.y, uSharp.z, n + 0.35 * n2 - y * uRise.x + 0.3);');
+    expect(flame).not.toContain('smoothstep(0.3, 0.7,');
+    const sharp = roomSettings.living.flame.sharp;
+    expect(sharp.edge).toBeGreaterThan(0.02);
+    expect(sharp.edge).toBeLessThan(0.2);
+    expect(sharp.points[1]).toBeGreaterThan(sharp.points[0]);
+    expect(sharp.points[1] - sharp.points[0]).toBeLessThan(0.3);
+    // The flame's heart is white, not yellow: the core's blue stands over two thirds of its red.
+    const core = roomSettings.living.flame.core;
+    expect(core[2] / core[0]).toBeGreaterThan(0.66);
+    expect(core[1]).toBeGreaterThan(core[2]);
     expect(flame).toContain('float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;');
   });
 
@@ -721,12 +781,17 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     for (const m of flames) {
       expect((m.uniforms.uRise!.value as THREE.Vector4).toArray()).toEqual([set.rise.thins, set.rise.from, set.rise.steep, set.rise.fine]);
       expect((m.uniforms.uBody!.value as THREE.Vector2).toArray()).toEqual([set.broad, set.cools]);
+      // How hard the outline is, is a setting, one for every sheet: the body's side comes on over less than a
+      // fifth of the half breadth and a tongue between two near levels, so the flame has an outline.
+      expect((m.uniforms.uSharp!.value as THREE.Vector3).toArray()).toEqual([set.sharp.edge, set.sharp.points[0], set.sharp.points[1]]);
+      expect(m.uniforms.uSharp).toBe(flames[0]!.uniforms.uSharp);
+      expect(m.uniforms.uCore).toBe(flames[0]!.uniforms.uCore);
       // One set of numbers for every sheet, and no clock but the app's.
       expect(m.uniforms.uRise).toBe(flames[0]!.uniforms.uRise);
       expect(m.uniforms.uTime).toBe(flames[0]!.uniforms.uTime);
     }
     const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
-    expect(flame).toContain('float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * uRise.x + 0.3);');
+    expect(flame).toContain('float tongues = smoothstep(uSharp.y, uSharp.z, n + 0.35 * n2 - y * uRise.x + 0.3);');
     expect(flame).toContain('tongues *= smoothstep(-0.12, 0.12, comb - (y - uRise.y) * uRise.z);');
     expect(flame).not.toMatch(/random|Date|performance/);
     expect(room.drawCalls).toBe(54);
@@ -854,7 +919,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // With the lamps out the fire is one low flame: each sheet keeps the low share of its height and the low share
     // of its breadth, and stands that same share of its distance from the fire's middle. Back at evening every
     // sheet is where the settings have it.
-    expect(set.flame.low).toBe(0.8);
+    expect(set.flame.low).toBe(0.6);
     expect(set.flame.lowWide).toBe(0.25);
     room.setLamps(0.62);
     const high = flames.map((mesh) => mesh.scale.y);
@@ -1095,6 +1160,23 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(bake).toContain('ON["fire"] * area_before / area_now');
   });
 
+  it('gives the dark paint a faint gleam and a colour that is dark, not black', () => {
+    // The rule held the paint's shine as a written 0.08, and the window's bars a pace from the tree gave the tree
+    // back as a brown gleam (0.094 lit at the hero lens where the approved room's read 0.020). The shine is a
+    // setting now, a few parts in a hundred, and the colour carries what the gleam had stood in for.
+    const surfaces = roomSettings.living.surfaces;
+    expect(surfaces.paintShine).toEqual([0.014, 30]);
+    expect(surfaces.paintShine[0]).toBeGreaterThan(0);
+    expect(surfaces.paintShine[0]).toBeLessThanOrEqual(0.03);
+    expect(surfaces.darkPaint).toEqual([0.055, 0.0575, 0.0675]);
+    for (const c of surfaces.darkPaint) expect(c).toBeLessThan(0.08);
+    expect(livingText).toContain('gloss = uPaintShine.x; power = uPaintShine.y;');
+    expect(livingText).not.toContain('gloss = 0.08; power = 30.0;');
+    const room = buildLivingRoom(roomPlan('living'));
+    expect(uniformsOf(room).uPaintShine!.value.toArray()).toEqual([0.014, 30]);
+    room.dispose();
+  });
+
   it('gives the chimney stone one share of the lamps, inside the span set for it, and none of the tree beside them', () => {
     // Measured at the corner lens on nine boxes over the mantel (strips 4 to 6, over each candle pair and between
     // them) in the two states with the lamps on: the squares are least at 0.83. The span is 0.5 to 1; outside it
@@ -1111,11 +1193,65 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.dispose();
   });
 
+  it('shades the lamps\' fill on the plaster toward the ceiling and the upright corners, and on nothing else', () => {
+    // Set at the hero lens beside S1e and S1-bare on nine places of the right wall. Right of the tree's top the
+    // plaster right under the ceiling over the plaster 110 to 140 px under it read 0.85 lit and 0.94 with the tree
+    // dark where the approved pictures read 0.60 and 0.635; with this pair it reads 0.636 and 0.610, and the low
+    // wall right of the window stays where it was (0.90 and 1.00 of the approved). Outside this pair a word first.
+    const baked = roomSettings.living.baked;
+    expect(baked.fillOnPlaster).toEqual({ upright: 0.65, foot: 0.34, corner: 1 });
+    expect(roomSettings.living.corner).toEqual({ dark: 0.5, reach: 0.55 });
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    expect((u.uFillPlaster!.value as THREE.Vector3).toArray()).toEqual([0.65, 0.34, 1]);
+    expect((u.uCorner!.value as THREE.Vector2).toArray()).toEqual([0.5, 0.55]);
+    // The plaster alone takes it: one block on the plaster's kind, inside the baked pieces, which sets the fill
+    // again and touches no sheet's light. The shade is counted to the ceiling and the upright corners, not the floor.
+    const block = [
+      '    if (uKind == 0) {',
+      '      float toCorner = an.z > 0.6 ? min(min(p.x, uRoom.x - p.x), uRoom.y - p.y) : min(p.z, uRoom.y - p.y);',
+      '      float cornerShade = mix(1.0 - uCorner.x, 1.0, smoothstep(0.0, uCorner.y, max(toCorner, 0.0)));',
+      '      float uprightPlaster = uFillPlaster.x * mix(uFillPlaster.y, 1.0, clamp(p.y / uRoom.y, 0.0, 1.0)) * mix(1.0, cornerShade, uFillPlaster.z);',
+      '      fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(uprightPlaster, fillCeiling, -n.y) : mix(uprightPlaster, uLampFill.z, n.y));',
+      '    }',
+    ].join('\n');
+    expect(livingText).toContain(block);
+    expect(livingText.split('uprightPlaster').length - 1).toBe(3);
+    expect(livingText).toContain('const KIND = { plaster: 0,');
+    // Lamps out: the fill is a product with the lamps' level, and that level is nothing, so that state is as it was.
+    room.setLevel(LEVEL_LAMPS_OUT);
+    expect(u.uLamps!.value).toBe(0);
+    // The rule in numbers, by the room's own height: the fill's upright term as it was on every upright face and
+    // as it is now on the plaster, so far under the ceiling and far from an upright corner.
+    const height = (u.uRoom!.value as THREE.Vector3).y;
+    expect(height).toBe(2.7);
+    const ease = (x: number): number => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+    const was = (under: number): number => baked.fillDark.upright * (0.6 + 0.4 * (1 - under / height));
+    const now = (under: number): number => {
+      const shade = 1 - roomSettings.living.corner.dark * (1 - ease(under / roomSettings.living.corner.reach));
+      const term = baked.fillOnPlaster.foot + (1 - baked.fillOnPlaster.foot) * (1 - under / height);
+      return baked.fillOnPlaster.upright * term * (1 + (shade - 1) * baked.fillOnPlaster.corner);
+    };
+    expect(now(0)).toBeCloseTo(0.325, 12);
+    expect(now(0) / was(0)).toBeCloseTo(0.8125, 12);
+    expect(now(0.55) / was(0.55)).toBeCloseTo(1.531, 3);
+    expect(now(height)).toBeCloseTo(0.221, 12);
+    expect(now(height) / was(height)).toBeCloseTo(0.921, 3);
+    // Darker than it was only in a narrow band under the ceiling and at the foot; brighter between.
+    for (let under = 0; under <= height + 1e-9; under += 0.05) {
+      const darker = now(under) < was(under);
+      expect(darker).toBe(under < 0.19 || under > height - 0.19);
+    }
+    // It deepens without a step toward the ceiling: no fall of more than a tenth of the level in 5 cm.
+    for (let under = 0.05; under <= 0.55; under += 0.05) expect(now(under) - now(under - 0.05)).toBeLessThan(0.065);
+    room.dispose();
+  });
+
   it('lets three places keep less still of the tree beside lamps, and the whole of it with the lamps out', () => {
     // The ceiling, the chimney's stone and the drapes, in that order. A named departure from the
     // bake, set on the lit room at Evening beside S1e: the stone there shows none of the tree's light.
     const at = roomSettings.living.baked.besidePlaces;
-    expect(at).toEqual({ ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2 });
+    expect(at).toEqual({ ceiling: 0.75, stone: 0, cloth: 0.85, slabFace: 1.2, boards: 2.5 });
     const shares = [at.ceiling, at.stone, at.cloth];
     // Lamps out: every place keeps the whole, so a room with the lamps out does not move by these.
     expect(treeBesideLampsAt(0)).toEqual([1, 1, 1]);
@@ -1574,5 +1710,160 @@ describe('the room turned about the trunk', () => {
       delete page.__CTB_ROOM_UNIFORMS;
     }
     expect(typeof document).toBe('undefined');
+  });
+});
+
+describe('the armchair by rule', () => {
+  const plan = roomPlan('living');
+  const room = buildLivingRoom(plan) as unknown as { group: THREE.Group; dispose(): void };
+  const parts: THREE.Mesh[] = [];
+  room.group.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.startsWith('armchair')) parts.push(o as THREE.Mesh); });
+  const box = plan.boxes.find((b) => b.name === 'armchair')!;
+
+  it('is three meshes of no more than 6,468 triangles together', () => {
+    expect(parts.map((m) => m.name).sort()).toEqual(['armchair feet', 'armchair leather', 'armchair throw (stand-in)']);
+    let triangles = 0;
+    for (const m of parts) triangles += m.geometry.getAttribute('position').count / 3;
+    expect(triangles).toBeLessThanOrEqual(6468);
+    expect(triangles).toBeGreaterThan(3000);
+  });
+
+  it('stands on the floor inside the plan\'s box, every corner of it, with its back\'s top within 0.05 m of the box\'s', () => {
+    let top = 0;
+    let low = Infinity;
+    for (const m of parts) {
+      const p = m.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        // A mesh's places are in the plan's measure from the trunk.
+        const at = [p.getX(i) + plan.tree[0], p.getY(i), p.getZ(i) + plan.tree[1]];
+        for (let a = 0; a < 3; a++) {
+          expect(at[a]!, `${m.name} corner ${i} axis ${a}`).toBeGreaterThanOrEqual(box.at[a]! - box.size[a]! / 2 - 1e-6);
+          expect(at[a]!, `${m.name} corner ${i} axis ${a}`).toBeLessThanOrEqual(box.at[a]! + box.size[a]! / 2 + 1e-6);
+        }
+        top = Math.max(top, at[1]!);
+        low = Math.min(low, at[1]!);
+      }
+    }
+    expect(low).toBeCloseTo(0, 6);
+    expect(box.size[1] - top).toBeLessThan(0.05);
+  });
+
+  it('gives each mesh a ball that holds every corner of it and is no wider than the ball round its box', () => {
+    for (const m of parts) {
+      const ball = m.geometry.boundingSphere!;
+      const p = m.geometry.getAttribute('position');
+      const v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) expect(v.fromBufferAttribute(p, i).distanceTo(ball.center), `${m.name} corner ${i}`).toBeLessThanOrEqual(ball.radius);
+      const wide = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute).getBoundingSphere(new THREE.Sphere());
+      expect(ball.radius, m.name).toBeLessThanOrEqual(wide.radius * 1.0001);
+    }
+  });
+
+  it('wears a hide that takes light and gives none: each share of its sheen stands under its own source\'s level', () => {
+    // The sheen a low look takes of the room is one line, each share times its source as that source stands now:
+    // no lamp's sheen with the lamps out, none of the tree's with the tree dark, none of the fire's with the fire out.
+    expect(livingText).toContain('spec += low * room * (uHideRoom.x * uUp * uLamps + uHideRoom.y * uFireCol * uFire * waver + uHideRoom.z * uTreeCol * uTree);');
+    // The window's gleam is the window's own, cut by place under the arms' tops and never raised over what the
+    // window gives; the tree's point gleam is the tree's own, a share of it.
+    expect(livingText).toContain('spec += s * inward * uWindow * inRoom * lap;');
+    const hide = roomSettings.living.armchair.hide;
+    const u = (parts.find((m) => m.name === 'armchair leather')!.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uHideLook!.value.z).toBe(hide.gleam[2]);
+    expect(u.uHideLap!.value.x).toBe(hide.lap[0]);
+    for (const share of [hide.lap[0], hide.gleam[2], hide.upright[0], roomSettings.living.armchair.low[0]]) {
+      expect(share).toBeGreaterThanOrEqual(0);
+      expect(share).toBeLessThanOrEqual(1);
+    }
+    // The lap's cut ends under the top of the arm's roll, so the arms' tops take the window whole, and begins
+    // over the cushion's top, so the seat takes the share.
+    const chair = roomSettings.living.armchair;
+    expect(hide.lap[1]).toBeGreaterThan(chair.seat[1] + chair.plump.crown);
+    expect(hide.lap[2]).toBeGreaterThan(hide.lap[1]);
+    expect(hide.lap[2]).toBeLessThan(chair.armTop);
+    expect(chair.low[2]).toBeGreaterThan(chair.low[1]);
+  });
+
+  it('lays its shade in the window\'s gleam on the boards, and the boards take a share only of that gleam', () => {
+    // The boards' gleam is by rule and knows the window as one point: it takes a share of it, and none where the
+    // line from the place to that point goes through the chair's own box.
+    expect(livingText).toContain('float lap = uKind == 6 ? mix(uHideLap.x, 1.0, smoothstep(uHideLap.y, uHideLap.z, p.y)) : (uKind == 1 ? uGleamOfWindow : 1.0);');
+    expect(livingText).toContain('lap *= 1.0 - smoothstep(0.0, uChairTall.z, through * length(way));');
+    expect(livingText).toContain('spec += s * inward * uWindow * inRoom * lap;');
+    const chair = roomSettings.living.armchair;
+    const share = roomSettings.living.surfaces.floorGleamOfWindow;
+    expect(share).toBe(0.12);
+    expect(chair.shade).toBe(0.6);
+    const u = (parts.find((m) => m.name === 'armchair leather')!.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uGleamOfWindow!.value).toBe(share);
+    const at = u.uChairAt!.value as THREE.Vector4, tall = u.uChairTall!.value as THREE.Vector3;
+    expect([at.x, at.y, at.z, at.w]).toEqual([box.at[0] + chair.place[0], box.at[2] + chair.place[1], chair.own[0] / 2, chair.own[1] / 2]);
+    expect([tall.x, tall.y, tall.z]).toEqual([chair.foot, chair.armTop, chair.shade]);
+    // The rule's own sum, done here on two places of the boards: how much of the gleam is left where the line to
+    // the window's point goes so far through the chair's box.
+    const win = u.uWinAt!.value as THREE.Vector3, way2 = u.uHideWay!.value as THREE.Vector2;
+    const left = (x: number, z: number): number => {
+      const turn = (px: number, pz: number): [number, number] => [px * way2.x + pz * way2.y, -px * way2.y + pz * way2.x];
+      const [fx, fz] = turn(x - at.x, z - at.y), [qx, qz] = turn(win.x - at.x, win.z - at.y);
+      const from = [fx, 0, fz], way = [qx - fx, win.y, qz - fz], lo = [-at.z, tall.x, -at.w], hi = [at.z, tall.y, at.w];
+      let near = 0, far = 1;
+      for (let i = 0; i < 3; i++) {
+        const t0 = (lo[i]! - from[i]!) / way[i]!, t1 = (hi[i]! - from[i]!) / way[i]!;
+        near = Math.max(near, Math.min(t0, t1)); far = Math.min(far, Math.max(t0, t1));
+      }
+      const through = (far - near) * Math.sqrt(way[0]! * way[0]! + way[1]! * way[1]! + way[2]! * way[2]!);
+      const k = Math.min(1, Math.max(0, through / tall.z));
+      return 1 - k * k * (3 - 2 * k);
+    };
+    // Under the chair's middle the line goes up through the chair from its foot to its arms' top: no gleam.
+    expect(left(at.x, at.y)).toBe(0);
+    // Just before the chair on the side away from the window the line goes through a part of it: a part.
+    const beside = left(at.x - 0.75, at.y + 0.1);
+    expect(beside).toBeGreaterThan(0);
+    expect(beside).toBeLessThan(0.5);
+    // In the middle of the room before the hearth the line to the window clears the chair: the gleam whole.
+    expect(left(2.75, 1.6)).toBe(1);
+  });
+
+  it('wears a throw knitted in the cloth\'s own measures, its slant worked out from the knit\'s own rule', () => {
+    const knit = roomSettings.living.armchair.knit;
+    const cloth = parts.find((m) => m.name === 'armchair throw (stand-in)')!;
+    // The mesh carries the cloth's measures: across in cables from the border's inner edge, so the body's cables
+    // run from 0 to their number with a border of the same width at each side; along in metres up from the hem.
+    const uv = cloth.geometry.getAttribute('uv');
+    let lo = Infinity, hi = -Infinity, foot = Infinity, head = -Infinity;
+    for (let i = 0; i < uv.count; i++) {
+      lo = Math.min(lo, uv.getX(i)); hi = Math.max(hi, uv.getX(i));
+      foot = Math.min(foot, uv.getY(i)); head = Math.max(head, uv.getY(i));
+    }
+    expect(lo).toBeLessThan(0);
+    expect(hi - knit.cables).toBeCloseTo(-lo, 5);
+    // One cable's width in metres, from the border's width: a few centimetres, as a cable knit has.
+    const pitch = knit.border / -lo;
+    expect(pitch).toBeGreaterThan(0.03);
+    expect(pitch).toBeLessThan(0.08);
+    expect(foot).toBe(0);
+    expect(head).toBeGreaterThan(1);
+    expect(head).toBeLessThan(2.5);
+    // The rule: one form for a place of the cloth, read for the tone and, a small step to each side, for the slant.
+    // The slant is not made of the card's differences between neighbour picture points of the form (they are one
+    // value for each square of four, and stood in squares with the lamps out).
+    expect(livingText).toContain('vec2 knitForm(vec2 c) {');
+    expect(livingText).toContain('float across = (knitForm(vUv + vec2(step2.x, 0.0)).x - knitForm(vUv - vec2(step2.x, 0.0)).x) / (2.0 * step2.x);');
+    expect(livingText).toContain('float hx = across * ux.x + up * ux.y, hy = across * uy.x + up * uy.y;');
+    expect(livingText).toContain('n = normalize(abs(det) * n - uKnitLook.w * sign(det) * (hx * r1 + hy * r2));');
+    expect(livingText).not.toContain('abs(sin(k.x * 70.0');
+    const u = (cloth.material as THREE.ShaderMaterial).uniforms;
+    const k = u.uKnit!.value as THREE.Vector4, strand = u.uKnitStrand!.value as THREE.Vector4, look = u.uKnitLook!.value as THREE.Vector4;
+    expect([k.x, k.y, k.z, k.w]).toEqual([knit.cables, knit.hem, knit.twist, knit.stitch]);
+    expect([strand.x, strand.y, strand.z, strand.w]).toEqual([knit.strand[0], knit.strand[1], knit.strand[2], knit.stitches]);
+    expect([look.x, look.y, look.z, look.w]).toEqual([knit.ribs, knit.tone[0], knit.tone[1], knit.bump]);
+    expect(knit.cables).toBe(5);
+    expect(knit.bump).toBe(0.003);
+    expect(knit.tone).toEqual([0.42, 0.46]);
+    // A cable keeps to its own place: a strand at its widest swing does not cross into the next cable.
+    expect(knit.strand[0] + knit.strand[1]).toBeLessThan(0.5);
+    // A stitch is smaller than a cable and a twist longer than a cable is wide.
+    expect(knit.stitch).toBeLessThan(pitch / 3);
+    expect(knit.twist).toBeGreaterThan(pitch);
   });
 });
