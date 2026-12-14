@@ -77,6 +77,58 @@ describe('the still: when the picture rests', () => {
   });
 });
 
+describe('the still: when the picture rests, at slow steps', () => {
+  // Decision (173), point 3: a page of half a second a frame (the software drawing of the build machine, 533 to
+  // 542 ms measured) under the review word 4. The half second is counted from the first quiet frame, so the first
+  // frame asked with 4 after a break comes no sooner than 500 ms after it, however the frames stand.
+  const slow = (gapAfterBreak: number): { firstQuiet: number; firstFour: number; ones: number } => {
+    const rule = createStillRule(levels, 4);
+    let now = 0;
+    for (let k = 0; k < 6; k += 1) {
+      rule.ask(now, true, 'high');
+      now += 540;
+    }
+    expect(rule.ask(now, true, 'high')).toBe(4); // it rests
+    now += 540;
+    expect(rule.ask(now, false, 'high')).toBe(1); // the break, in one frame
+    expect(rule.report().resting).toBe(false);
+    now += gapAfterBreak;
+    const firstQuiet = now;
+    let ones = 1;
+    for (let k = 0; k < 20; k += 1) {
+      const asked = rule.ask(now, true, 'high');
+      if (asked === 4) return { firstQuiet, firstFour: now, ones };
+      expect(asked).toBe(1);
+      ones += 1;
+      now += 540;
+    }
+    throw new Error('no frame was asked with 4 again');
+  };
+
+  it('frames 540 ms apart: after a break in one frame the first frame asked with 4 is the second quiet one, 540 ms after the first', () => {
+    const run = slow(540);
+    expect(run.firstFour - run.firstQuiet).toBeGreaterThanOrEqual(REST_AFTER_MS);
+    expect(run.firstFour - run.firstQuiet).toBe(540);
+    expect(run.ones).toBe(2); // the break's frame and the first quiet one
+  });
+
+  it('the first quiet frame close behind the break (212 ms), then 540 ms a frame: still no 4 sooner than 500 ms after it', () => {
+    // As the tool's first run in a browser read it: a frame of 1 at 11 ms and one at 223 ms after the wheel, then 4.
+    const run = slow(212);
+    expect(run.firstFour - run.firstQuiet).toBeGreaterThanOrEqual(REST_AFTER_MS);
+    expect(run.firstFour - run.firstQuiet).toBe(540);
+    expect(run.ones).toBe(2);
+  });
+
+  it('a frame that falls 499 ms after the first quiet one is asked with 1, and the next with 4', () => {
+    const rule = createStillRule(levels, 4);
+    expect(rule.ask(0, false, 'high')).toBe(1);
+    expect(rule.ask(100, true, 'high')).toBe(1); // the first quiet frame
+    expect(rule.ask(599, true, 'high')).toBe(1); // 499 ms after it
+    expect(rule.ask(600, true, 'high')).toBe(4); // 500 ms after it
+  });
+});
+
 describe('the still: the count', () => {
   it('starts at 2 and is tried upward, 12 frames a trial, to the ceiling of 4', () => {
     const rule = createStillRule(levels);
@@ -464,15 +516,21 @@ describe('the still: the two lines of src/main.ts', () => {
   });
 });
 
-// Row 130: the tool's check of the bytes says which of two renderers it found, and fails on anything else.
-describe('the bytes of the page of 1 sample beside the page of 4 (row 130)', () => {
+// Rows 130 and 137: the tool's check of the bytes holds on one finding (less at 1 by exactly the buffer), names the
+// same number when it finds it, and fails on that and on anything else.
+describe('the bytes of the page of 1 sample beside the page of 4 (rows 130 and 137)', () => {
   const size = { width: 1440, height: 900 };
   const buffer = 1440 * 900 * 8;
   const at4 = { bytes: 80_000_000, bufferBytes: 30_000_000 };
-  it('the same number: the renderer that sums every frame in its buffer', () => {
+  it('the same number is named and fails since row 137: the buffer is held on the page of one sample too', () => {
     const r = stillBuffer({ ...at4 }, at4, size, size);
-    expect(r).toMatchObject({ ok: true, found: 'same' });
-    expect(r.told).toContain('THE SAME NUMBER');
+    expect(r).toMatchObject({ ok: false, found: 'same' });
+    expect(r.told).toContain('THE SAME NUMBER, A FAIL SINCE ROW 137');
+  });
+  it('the numbers measured on the 36th batch (9ab75a8) hold, and the same page before 58b802b fails', () => {
+    const at1440 = { bytes: 32_831_196, bufferBytes: 5_184_000 };
+    expect(stillBuffer({ bytes: 22_463_196, bufferBytes: 5_184_000 }, at1440, size, size)).toMatchObject({ ok: true, found: 'less' });
+    expect(stillBuffer({ ...at1440 }, at1440, size, size)).toMatchObject({ ok: false, found: 'same' });
   });
   it('less at 1 by exactly width by height by 8 bytes: the buffer made by the first frame of more than one sample', () => {
     const r = stillBuffer({ bytes: at4.bytes - buffer, bufferBytes: at4.bufferBytes }, at4, size, size);
@@ -494,6 +552,7 @@ describe('the bytes of the page of 1 sample beside the page of 4 (row 130)', () 
   it('the tool asks it of the two pages and holds no other word on those bytes', () => {
     const tool = readFileSync(new URL('../tools/ui-rest.mjs', import.meta.url), 'utf8');
     expect(tool).toContain('const found = stillBuffer(bytes1, bytes4, drawn1, drawn4);');
+    expect(tool).not.toContain('the same number, or less');
     expect(tool).not.toContain('bytes1.bytes === bytes4.bytes');
   });
 });

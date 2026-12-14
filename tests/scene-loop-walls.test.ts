@@ -36,7 +36,7 @@ describe('the walls and a still camera that is not the film\'s', () => {
     // 1.87 m outside the left wall's line, where the film's farthest lens out there stands (S03).
     const lens = turned(plan, [-6.37, 1.4, 1.28]);
     expect(inPlan(plan, lens)[0]).toBeCloseTo(4.5 - 6.37, 9);
-    expect(openedFor(plan, lens)).toEqual(['left wall', 'bookshelf left']);
+    expect(openedFor(plan, lens)).toEqual(['left wall']);
     expect(wallsOpenedFor(plan, lens)).toEqual(['left wall']);
     for (const room of Object.keys(ROOM_PLANS)) {
       const p = roomPlan(room);

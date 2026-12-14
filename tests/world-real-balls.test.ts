@@ -109,7 +109,7 @@ describe('the real glass balls', () => {
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterHue', 'uGlitterIs', 'uGlitterOf', 'uGlitterRim',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y as it comes for a soft cloud; own, the whole number taken back out of it, for
@@ -256,6 +256,16 @@ describe('the real glass balls', () => {
     expect(old).toContain('if (old) seen = mix(seen, dim, uOldMilk.x);');
     expect(old).toContain('vec3 rimIs = old ? uOldRim : uRim;');
     expect(old).toContain('vec3 thin = old ? uOldWorn : uMottle;');
+    // The old silvering's pits are its own, as they were drawn when its looks were approved (the lead's decision
+    // 204): the share of cells that hold one, a pit's size and what it keeps. Its line reads the mirror's cells and
+    // none of the mirror's share or size, so a change to a new mirror's pits moves no ball of the finish Mercury.
+    expect(ornamentSettings.mercury.pits.share).toBe(0.8);
+    expect(ornamentSettings.mercury.pits.size).toBe(0.34);
+    expect(ornamentSettings.mercury.pits.keeps).toEqual([0.42, 0.27, 0.13]);
+    const oldPit = old.split('\n').filter((line) => /pit = pitFine \* speck\(/.test(line));
+    expect(oldPit).toEqual(['      pit = pitFine * speck(bp * uPits.x, uOldPitShare * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uOldPits.w, own);']);
+    expect(oldPit[0]).not.toMatch(/uPits\.[yz]/);
+    expect(old).toContain('mix(vec3(1.0), old ? uOldPits.rgb : uPitKeeps, pit)');
     const aged = old.slice(old.indexOf('if (old) {'));
     for (const name of ['uOldMilk.z', 'uOldCells', 'uOldShare', 'uOldSize', 'uOldGone', 'uOldChips', 'uOldDeep.z', 'uOldWall', 'uOldEdge']) expect(aged, name).toContain(name);
     // A light lacquer lies thin and a deep one thick, by the lacquer's own brightness: one rule for O2's gold and
@@ -270,7 +280,10 @@ describe('the real glass balls', () => {
     // places, whose mean stands for them where they are finer than a pixel): each left out where it is narrower than a
     // pixel; no texture is read for them and no clock: the room's two reads are the mirror's own and one soft copy.
     expect((aged.match(/speck\(/g) ?? []).length).toBe(10);
-    expect(aged).toContain('float grain = mix(0.21, speck(bp * uOldGrain.x + vWhat.y + 113.0, 0.8, 0.7, own + 131.0), grainFine);');
+    expect(aged).toContain('float grain = mix(uOldGrain.w, speck(bp * uOldGrain.x + vWhat.y + 113.0, 0.8, 0.7, own + 131.0), grainFine);');
+    // The mean that stands for the grain is a number of the settings, not of the shader's text.
+    expect(ornamentSettings.mercury.bare.tarnish.mean).toBe(0.21);
+    expect(aged).not.toMatch(/mix\(0\.21,/);
     expect(aged).not.toMatch(/texture|sampler|uTime|uFrame/);
     expect((old.match(/room\(/g) ?? []).length).toBe(3);
     expect(aged).toContain('vec3 fineOf = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldCells);');
