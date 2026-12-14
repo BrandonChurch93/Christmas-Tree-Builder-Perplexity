@@ -174,3 +174,22 @@ Not mended by this drawing, by the lead's eye and mine: the approved's spines ar
 bands and its cupboard has framed doors that read; ours are plain blocks of one brown family, and the doors'
 rails (12 mm proud, already built) do not read, because the case's light is the wall's by height alone and
 carries no shade at an edge.
+
+## The right case (row 149): numbers only, nothing drawn
+
+Read at df1e66a from frames in hand (hero lens, look=all, 1600x893), boxes in dots of that frame: shelves
+700,130 to 790,380 and cupboard 700,510 to 770,550, the same boxes on the approved pictures brought to that size.
+
+| | shelves | cupboard | cupboard red over blue |
+| --- | --- | --- | --- |
+| S1e | 37.9 26.8 15.3 | 35.1 28.8 18.5 | 1.89 |
+| ours lit | 32.5 20.4 15.3 | 31.8 25.4 25.5 | 1.25 |
+| S1-out | 37.9 24.5 15.1 | 38.6 29.4 20.1 | 1.93 |
+| ours lamps out | 18.7 11.6 10.4 | 26.6 21.8 23.2 | 1.14 |
+| ours Dark (lamps 8) | 21.7 12.9 11.0 | 31.0 23.6 23.9 | 1.29 |
+
+Lit, the shelves stand inside a quarter of S1e's in all three (green by a hair, 20.4 where 20.1 is the least);
+the cupboard inside in red and green and over in blue (25.5 where 23.2 is the most). With lamps out the shelves
+stand at a half of S1-out's (0.49 0.47 0.69) and the cupboard under in red and green (0.69 0.74) and inside in
+blue. The approved has no picture at Dark. The approved's right case keeps its level with the lamps out (the
+tree and the fire light it); ours loses half on the shelves.
