@@ -1,13 +1,14 @@
 // The look word `poolgreen` (decision (209), point 4, the hue's first drawing): a bulb near a needle lights the
 // needle's own green, the silver band of its under side left out of that light, as the light of all the bulbs
-// together already leaves it out. A trial, off. Read before it: in the page's nearest view the bright greens under
+// together already leaves it out. Kept (decision (230), point 2: in the kept list, off as the page opens, on by its
+// own name or by the word all). Read before it: in the page's nearest view the bright greens under
 // the bulbs were the banded under sides, and their hue fell from 78.2 in the dim band to 70.1 in the bright one.
 // The second drawing (decision (221), point 3): the band keeps a share of its lightness in that light, in the
 // needle's own green, so the under side's pale lines still show near a bulb and do not stand yellow.
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildFraserTwigs } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 
@@ -53,11 +54,18 @@ const hue = ([r, g, b]: readonly number[]): number => {
 };
 
 describe("the near bulbs' light on the needle's green stands behind the word poolgreen", () => {
-  it('is a trial word that is off, on by its own name alone', () => {
+  it('is a kept trial: off as the page opens, and switched on by its own name and by the word all', () => {
     expect(LOOK_TRIALS).toContain('poolgreen');
     expect(LOOK_KEPT).not.toContain('poolgreen');
-    expect(LOOK_WITH_ALL).not.toContain('poolgreen');
+    expect(LOOK_WITH_ALL).toContain('poolgreen');
     expect(lookOn('poolgreen')).toBe(false);
+    lookFromAddress('?look=all');
+    expect(lookOn('poolgreen')).toBe(true);
+    for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
+    expect(lookOn('poolgreen')).toBe(false);
+    lookFromAddress('?look=all,-poolgreen');
+    expect(lookOn('poolgreen')).toBe(false);
+    for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
   });
 
   it('with the word off no material of the fir is told of it', () => {

@@ -28,8 +28,11 @@ export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
  */
 export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
-/** The kept list (decision (129)): the trials the word `all` switches on with the real parts. Off with no word. */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem'];
+/**
+ * The kept list (decision (129)): the trials the word `all` switches on with the real parts. Off with no word.
+ * Its eighth word is poolgreen (decision (230), point 2): the hue of the needles beside a bulb, closed at two drawings.
+ */
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen'];
 const switchedOn = new Set<LookPart>(LOOK_KEPT);
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -411,8 +414,8 @@ export const lookSettings = {
      * of that light whatever way it faces and the rest by its facing, and lets `needle.through` of its own through
      * light pass from a bulb behind it. Wood takes `wood` whatever way it faces and the rest by its facing; the wire,
      * its leads and a socket's husk take `wire` and `socket` of it on their own green.
-     * `needle.band` stands behind the look word `poolgreen`, a trial, off (decisions (209), point 4, and (221),
-     * point 3). With the word a bulb near a needle lights the needle's green, and the silver band of its under
+     * `needle.band` stands behind the look word `poolgreen`, kept (decisions (209), point 4, and (221), point 3;
+     * by (230), point 2, it is in the kept list: off as the page opens, on by its own name or by `all`). With the word a bulb near a needle lights the needle's green, and the silver band of its under
      * side shows in that light as a paler line of the same green: `needle.band` is the share of the band's
      * lightness over the green between that it keeps (0 no line, the hue's first drawing; 1 as pale as the band
      * is, 5.5 times the green). Its colour is not in that light: the band is nearly grey, and with its colour in
