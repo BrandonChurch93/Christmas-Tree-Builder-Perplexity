@@ -483,16 +483,34 @@ export const ornamentSettings = {
    * hue: the hue a flake lays on the light it gives back, over the lacquer's: a little warm, as O1's glints are.
    * lacquer.hues: a catalogue colour whose flakes have a hue of their own, as the mirror's lacquer has (linear):
    * gold glitter is a copper in O1g, redder than the gold of its mirror. Its strongest part stands over 1: by
-   * `power` the gold flakes give back 1.26 times what a red ball's give of the red light, as O1g's ball is the
+   * `power` the gold flakes give back 1.18 times what a red ball's give of the red light, as O1g's ball is the
    * lighter of the two beside O1's (MEASURED, the discs' means in linear light, the reference cut as the door
    * frames its own: O1g 0.333, 0.167, 0.068 and O1 0.285, 0.050, 0.046).
    * drift: the flakes lie in drifts: slow clouds, `cells` of them to the ball's radius, each tilting its flakes
    * one way by about `tilt` radians, with a lesser drift of 2.7 times the count in it. The dark of the room then
    * stands in the ball in ragged places.
+   * The third drawing (decision (250), point 4, read off O1 again): the flakes lean less (0.19) and the drifts
+   * tilt them more, so the ball has wide bright places and dark ones, several of each, and its brightest ring
+   * stands at twice its middle or more (O1: 3.1 times). faces: toward the rim the flakes one sees are those
+   * turned to the lens; at the very edge the glass's line is bent to the lens by this share of its length, from
+   * edge[0] on, so the rim mirrors the room beside the ball and is no darker than the middle (O1: 0.070 over
+   * 0.046). white 0.14: the glints of a red ball are paler (green over red toward O1's 0.17); the gold's hue is
+   * set so that its ball stands at O1g's mean. bulb 0.04: a lit bulb stands in fewer flakes and four times as
+   * bright in each. glint: the share of a lit bulb's light that a flake gives back uncoloured, off its own clear
+   * face: so in the fir a flake that mirrors a bulb is a pale point and not a red one. copy 5: a flake reads a
+   * softer room, so a dark place of the ball has a soft edge and is not a cut-out. loose: a few flakes lie loose
+   * (`share` of them) and lean `times` as far as the rest: in a dark place one of them finds a lamp and stands
+   * alone as a glint, as O1's dark places are sown with them.
+   * MEASURED through the door (640 px, final, 32 samples, the eleven kept look words on; Dec 14): the red ball's
+   * mean 0.291, 0.051, 0.045 (O1 0.285, 0.050, 0.046), green over red 0.18 (O1 0.17); its brightest ring 2.2
+   * times the mean of its three middle rings (the first drawing 1.8, the second 1.2); its rim 0.069 over a middle
+   * of 0.056; the gold ball's mean 0.333, 0.167, 0.066 (O1g 0.333, 0.167, 0.068). In the fir at 96 px across
+   * (hang 445, preview, 6 samples): 84 points with red over 0.9 and green over 0.5 of full where the second
+   * drawing had 30, the palest 254, 216, 200 of 255; none is white.
    */
   glitter: {
-    lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.47, 0.559, 0.184] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.42, spark: 0.9, grain: 0.75,
-    copy: 6, bulb: 0.08, gives: 0.7, white: 0.1, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 1.8, tilt: 0.6 }, rim: [0.93, 1], edge: [0.3, 0.22], hue: [1, 0.86, 0.74],
+    lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.32, 0.43, 0.105] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.19, spark: 0.9, grain: 0.75,
+    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74],
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has

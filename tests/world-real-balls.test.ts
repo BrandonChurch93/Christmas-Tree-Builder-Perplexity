@@ -118,7 +118,7 @@ describe('the real glass balls', () => {
     const pool = named(BULB_POOL_GLSL);
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
-      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterDrift', 'uGlitterHue', 'uGlitterIs', 'uGlitterOf', 'uGlitterRim',
+      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterDrift', 'uGlitterHue', 'uGlitterIs', 'uGlitterLoose', 'uGlitterOf', 'uGlitterRim',
       'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
@@ -445,7 +445,13 @@ describe('the real glass balls', () => {
     expect(lies).toContain('vec2 cell = floor(p);');
     expect(lies).toContain('vec3 k = vec3(c, face * 37.0 + seed);');
     expect((lies.match(/hash3\(k \+/g) ?? []).length).toBe(2);
-    expect((lies.match(/hash3\(key \+/g) ?? []).length).toBe(3);
+    expect((lies.match(/hash3\(key \+/g) ?? []).length).toBe(4);
+    // A few flakes lie loose and lean farther than the rest, by the cell's own number too: a share of them, and
+    // more than once as far.
+    expect(lies).toContain('if (hash3(key + 11.9) < uGlitterLoose.x) lean *= uGlitterLoose.y;');
+    expect(G.loose.share).toBeGreaterThan(0);
+    expect(G.loose.share).toBeLessThan(0.25);
+    expect(G.loose.times).toBeGreaterThan(1);
     expect(lies).not.toMatch(/eye|vWorld|cameraPosition|uTime|gl_FragCoord/);
     expect(rule).not.toMatch(/uTime|gl_FragCoord/);
     // The pixel is read for two things: which grid is drawn, so that no cell is narrower than the settings' pixels,
@@ -488,21 +494,38 @@ describe('the real glass balls', () => {
     const mirrorGold = lacquerOf(linear('#C9A24B'), 'Mirror');
     expect(gold[1]! / gold[0]!).toBeLessThan(mirrorGold[1]! / mirrorGold[0]!);
     expect((Math.max(...gold) * (1 - G.white) + G.white) * G.gives + Math.max(...gold) * G.soft).toBeLessThanOrEqual(1);
-    // The second drawing (O1 has no round dark patch): the flakes lean wider than the first's 0.3, and they lie in
-    // drifts a third of the ball wide or wider, each tilting its flakes one way, so the dark of the room stands in
-    // the ball in ragged places. The drift is a field of the ball's own place, as the flakes are.
-    expect(G.lean).toBeGreaterThan(0.3);
+    // The second drawing (O1 has no round dark patch): the flakes lie in drifts a third of the ball wide or wider,
+    // each tilting its flakes one way, so the dark of the room stands in the ball in ragged places. The drift is a
+    // field of the ball's own place, as the flakes are. The third drawing (decision (250), point 4): the flakes
+    // lean less than the first's 0.3, so the bright places are wide and the dark ones dark (the brightest ring at
+    // twice the middle or more), and a flake reads a softer copy of the room than the satin's gleam is wide.
+    expect(G.lean).toBeGreaterThan(0);
+    expect(G.lean).toBeLessThan(0.3);
+    expect(G.copy).toBeGreaterThanOrEqual(3);
     expect(G.drift.cells).toBeGreaterThanOrEqual(1);
     expect(G.drift.cells).toBeLessThanOrEqual(3);
     expect(G.drift.tilt).toBeGreaterThan(0);
     expect(G.drift.tilt).toBeLessThan(1);
     expect(glitter).toContain('n = normalize(n + uGlitterDrift.y * drift);');
     expect(glitter.slice(0, glitter.indexOf('n = normalize(n + uGlitterDrift.y * drift);'))).not.toMatch(/vWorld|cameraPosition/);
-    // The rim is the darkest place: at the very edge the flakes keep less than all of their light, and they begin
-    // to stand in one another's way before they have all run into their gleam.
+    // The rim: at the very edge the flakes keep less than all of their light, and they begin to stand in one
+    // another's way before they have all run into their gleam. It is not the darkest place (O1's rim is lighter
+    // than its middle): toward the rim the flakes one sees are those turned to the lens, so the glass's line is
+    // bent to the lens there by a share of its length, from where the flakes begin to stand in one another's way.
     expect(G.edge[1]).toBeLessThan(1);
+    expect(G.edge[1]).toBeGreaterThan(0.5);
     expect(G.edge[0]).toBeGreaterThan(0);
     expect(G.edge[0]).toBeLessThan(G.rim[0]);
+    expect(G.faces).toBeGreaterThan(0);
+    expect(G.faces).toBeLessThanOrEqual(1);
+    expect(glitter).toContain('n = normalize(n + uGlitterDrift.z * smoothstep(uGlitterRim.z, 1.0, turned) * eye);');
+    expect(glitter.indexOf('n = normalize(n + uGlitterDrift.y * drift);')).toBeLessThan(glitter.indexOf('n = normalize(n + uGlitterDrift.z * smoothstep(uGlitterRim.z, 1.0, turned) * eye);'));
+    // A lit bulb in a flake: a share of what the flake's own colour did not take of the bulb's light comes back
+    // uncoloured, off the flake's clear face; never more than all of it, and none where the colour took none.
+    expect(G.glint).toBeGreaterThan(0);
+    expect(G.glint).toBeLessThanOrEqual(1);
+    expect(glitter).toContain('uGlitterDrift.w * max(vec3(0.0), vec3(1.0) - tint) * points');
+    expect(glitter).toContain('vec3 tint = mix(vLacquer, vec3(1.0), uGlitterOf.y) * uGlitterHue.rgb;');
     // It is laid on the shape the ball has: the quilted ball's faces are set before the finish is read.
     expect(text.indexOf('abs(vShape.w) > 0.5')).toBeGreaterThan(0);
     expect(text.indexOf('abs(vShape.w) > 0.5')).toBeLessThan(from);
