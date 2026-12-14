@@ -280,7 +280,13 @@ export class Renderer {
   private height = 0;
   private sceneRT: THREE.WebGLRenderTarget | null = null;
   private sceneMsaa = -1;
-  private accumRT!: THREE.WebGLRenderTarget;
+  /**
+   * The buffer a frame's samples are summed in. The first frame of more than one sample makes it, not before: a
+   * frame of one sample has nothing to sum, and the glow and the finish read the scene's own picture. A change of
+   * the picture's size lets it go, and only the next frame of more than one sample makes it again; it is not made
+   * and dropped as the picture moves and rests (decision (147), point 3 (a)).
+   */
+  private accumRT: THREE.WebGLRenderTarget | null = null;
   private down: THREE.WebGLRenderTarget[] = [];
   private up: THREE.WebGLRenderTarget[] = [];
   /** For the halo: the picture halved until it is near the halo's rows, and then at those rows. */
@@ -369,6 +375,19 @@ export class Renderer {
     return { width: this.width, height: this.height };
   }
 
+  /** Whether the buffer a frame's samples are summed in is held: false until a frame of more than one sample is drawn at this size. */
+  get holdsSummed(): boolean {
+    return this.accumRT !== null;
+  }
+
+  /** A picture with no depth of its own, for the passes over the whole picture. */
+  private plain(w: number, h: number): THREE.WebGLRenderTarget {
+    return new THREE.WebGLRenderTarget(w, h, {
+      type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+    });
+  }
+
   /** Sets the picture size in real pixels. */
   setSize(width: number, height: number): void {
     if (width === this.width && height === this.height) return;
@@ -378,14 +397,11 @@ export class Renderer {
     this.sceneRT?.dispose();
     this.sceneRT = null;
     this.sceneMsaa = -1;
+    // The buffer the samples are summed in is let go here and not made: the next frame of more than one sample makes it.
     this.accumRT?.dispose();
+    this.accumRT = null;
     for (const t of [...this.down, ...this.up, ...this.haloSteps]) t.dispose();
-    const make = (w: number, h: number) =>
-      new THREE.WebGLRenderTarget(w, h, {
-        type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
-        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
-      });
-    this.accumRT = make(width, height);
+    const make = (w: number, h: number) => this.plain(w, h);
     this.down = [];
     this.up = [];
     this.haloSteps = [];
@@ -437,6 +453,10 @@ export class Renderer {
     const n = Math.max(1, Math.floor(req.samples));
     // A single sample has nothing to average over: the finish pass smooths it (below). smoothOne is false (row 90).
     const sceneRT = this.sceneTarget(n === 1 && this.smoothOne ? 4 : 0);
+    // More than one sample is summed in a buffer of its own, made by the first such frame at this size. One sample
+    // has nothing to sum: the glow and the finish read the scene's own picture, and no buffer is made for it.
+    const summed = n > 1 ? (this.accumRT ??= this.plain(width, height)) : null;
+    const picture = summed ?? sceneRT;
     const stats: FrameStats = { width, height, samples: n, drawCalls: 0, trianglesDrawn: 0 };
     const cam = this.cam;
 
@@ -489,10 +509,12 @@ export class Renderer {
         stats.trianglesDrawn = gl.info.render.triangles;
       }
 
-      gl.autoClear = false;
-      this.accumMat.uniforms.tMap!.value = sceneRT.texture;
-      this.accumMat.blendAlpha = 1 / (i + 1);
-      this.blit(this.accumMat, this.accumRT);
+      if (summed) {
+        gl.autoClear = false;
+        this.accumMat.uniforms.tMap!.value = sceneRT.texture;
+        this.accumMat.blendAlpha = 1 / (i + 1);
+        this.blit(this.accumMat, summed);
+      }
     }
 
     // The glow: down six halvings, then back up. With the real strand on it is the halo of the bright things alone
@@ -500,7 +522,7 @@ export class Renderer {
     // adds its own share and no more.
     const halo = lookSettings.lights.real ? lookSettings.halo : null;
     gl.autoClear = false;
-    let from: THREE.WebGLRenderTarget = this.accumRT;
+    let from: THREE.WebGLRenderTarget = picture;
     if (halo) {
       // The picture at the halo's rows: plain averages, a halving at a time and then the last step, whose taps
       // stand as far apart as they would on a picture of twice those rows.
@@ -543,7 +565,7 @@ export class Renderer {
 
     const u = this.finishMat.uniforms;
     const look = this.look;
-    u.tScene!.value = this.accumRT.texture;
+    u.tScene!.value = picture.texture;
     u.tGlow!.value = small.texture;
     (u.uSize!.value as THREE.Vector2).set(width, height);
     u.uExposure!.value = look.exposure;
