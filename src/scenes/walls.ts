@@ -7,7 +7,13 @@
 //   when it is past that wall's inner face, outside the room: left of the left wall, right of the right wall, behind
 //   the back wall, above the ceiling.
 // - Such a wall is not drawn in that frame: every piece of it, the view seen through its openings, and whatever
-//   stands against it (a box of the plan within TOUCH of its inner face), since that would hang in the air.
+//   backs onto it, since that would hang in the air.
+// - A thing goes with the wall it backs onto (the lead's decisions 203 and 205). A thing of the plan that touches
+//   one wall (a box within TOUCH of its inner face) backs onto that wall. One that touches two, in a corner, backs
+//   onto the wall its longer side lies along; at a tie either wall takes it. So the left bookcase of the living
+//   room, which lies 2.69 m along the back wall and 0.4 m along the left one, stays when the lens stands behind
+//   the left wall alone (it stands against the back wall, and without it a bare wall was left there, black with
+//   the lamps out) and goes when the lens stands behind the back wall, to which it would turn its whole back.
 // - Nothing else opens. A thing of the room between the lens and what the shot looks at stays, and the check says so.
 import type { RoomPlan } from '../world/rooms/plan';
 // A point of the world goes into the plan's own measure by the plan's own call, which knows the room's turn (row 37).
@@ -46,20 +52,41 @@ const boxOf = (name: string, size: V3, at: V3): Box => ({
   hi: [at[0] + size[0] / 2, at[1] + size[1] / 2, at[2] + size[2] / 2],
 });
 
+/** The walls a box of the plan stands against: each wall whose inner face it comes within TOUCH of. */
+export function wallsAgainst(box: { size: V3; at: V3 }): Exclude<RoomSide, 'ceiling'>[] {
+  const b = boxOf('', box.size, box.at);
+  const out: Exclude<RoomSide, 'ceiling'>[] = [];
+  if (b.lo[2] <= TOUCH) out.push('back');
+  if (b.lo[0] <= TOUCH) out.push('left');
+  if (b.hi[0] >= ROOM_SIZE.width - TOUCH) out.push('right');
+  return out;
+}
+
+/**
+ * The walls a box of the plan backs onto, and goes with: of the walls it stands against, those its longer side lies
+ * along (the back wall runs across the room, the side walls from back to front). A box against one wall backs onto
+ * that wall; a square one in a corner onto both.
+ */
+export function backsOnto(box: { size: V3; at: V3 }): Exclude<RoomSide, 'ceiling'>[] {
+  const on = wallsAgainst(box);
+  if (on.length < 2 || box.size[0] === box.size[2]) return on;
+  const along = on.filter((side) => (side === 'back') === box.size[0] > box.size[2]);
+  return along.length ? along : on;
+}
+
 /** The names of the room's pieces that are not drawn for a lens at a place: the rule above. Names as the plan gives them. */
 export function openedFor(plan: RoomPlan, eye: V3): string[] {
   const sides = sidesBehind(plan, eye);
   if (!sides.length) return [];
   const names = new Set<string>();
-  const { width } = ROOM_SIZE;
   for (const side of sides) {
     if (side === 'ceiling') { names.add('ceiling'); continue; }
     for (const p of wallPieces(plan)) if (p.name.startsWith(`${side} wall`)) names.add(p.name);
     for (const o of plan.openings) if (o.wall === side) names.add(`${o.name} view`);
     for (const b of plan.boxes) {
-      const box = boxOf(b.name, b.size, b.at);
-      const against = side === 'back' ? box.lo[2] <= TOUCH : side === 'left' ? box.lo[0] <= TOUCH : box.hi[0] >= width - TOUCH;
-      if (against && !b.flat) names.add(b.name);
+      if (b.flat) continue;
+      // A thing goes with the wall it backs onto.
+      if (backsOnto(b).includes(side)) names.add(b.name);
     }
   }
   return [...names];
