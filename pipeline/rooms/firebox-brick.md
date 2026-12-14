@@ -165,3 +165,64 @@ The joints in motion on the head, read as the drapes' thread was (the hero's pla
 between neighbouring frames in picture light: at 1 sample mean 0.0169 (0.061 of the box's mean light 0.280),
 largest 0.204; at 4 samples mean 0.0154 (0.055), largest 0.150. Four frames on and moved back their one whole
 pixel: mean 0.0065 and 0.0063, largest 0.052 and 0.049. MEASURED.
+
+## Drawing 2 (Decision (190) point 3): the gate's reads, not committed
+
+One form on the head, kept as a patch. It holds drawing 1's four parts with two numbers moved (the joint's width
+0.5 for 0.74, a cheek's share of the head's soot 0.38 for 0.49), and:
+
+- The stain on the far cheek in the approved's place and form. Its hard edge runs from 0.87 along at 0.02 up to
+  the corner at 0.5 up (along measured from the back corner); the edge is 0.015 m broad at its foot and 0.19 m
+  where it meets the corner, and its line runs on behind the corner, so the clean brick under it ends softly. From
+  the edge the stain reaches 0.2 m toward the mouth at the corner and over it, a fifth of that at the foot; that
+  side is soft (0.65 to 1.35 of the reach). It keeps 0.3 of the brick's tone at the corner and over it and 0.1 at
+  its foot. In the stain the cheek takes the head's soot whole, as the back does.
+- The joints at the approved's breadth, each drawn as its mean over the dot of the picture it falls in.
+
+Reads used: two renders at 1600 (the corner's height on the cheek 0.55 then 0.5, the soft side 0.6 to 1.4 then
+0.65 to 1.35, the cheek's share 0.49 then 0.38), one at 2752, one corner lens, the moving lens at 1 and 4 samples.
+
+Hero lens 1600, approved / head / drawing 2, MEASURED:
+
+| read | lit | tree dark | lamps out |
+| --- | --- | --- | --- |
+| joint over face (J) | 0.76 / 0.27 / 0.80 | 0.75 / 0.27 / 0.80 | 0.64 / 0.17 / 0.67 |
+| face light | 0.469 / 0.343 / 0.451 | 0.462 / 0.343 / 0.452 | 0.064 / 0.025 / 0.043 |
+| R over G | 2.46 / 3.07 / 2.42 | 2.56 / 3.08 / 2.42 | 4.89 / 5.75 / 4.91 |
+| R over B | 17.5 / 46.7 / 19.2 | 17.7 / 47.5 / 19.3 | 33.4 / 74.9 / 45.8 |
+| far cheek's top | 0.305 / 0.286 / 0.288 | 0.308 / 0.286 / 0.287 | 0.016 / 0.014 / 0.014 |
+| back's top | 0.037 / 0.055 / 0.040 | 0.046 / 0.055 / 0.040 | 0.002 / 0.002 / 0.001 |
+| back's top over cheek's top | 0.12 / 0.19 / 0.14 | 0.15 / 0.19 / 0.14 | 0.13 / 0.12 / 0.08 |
+| breadth over course, strips, 2752 | 0.068 / 0.117 / 0.066 | 0.067 / 0.117 / 0.066 | (1.77 dots) / 0.122 / 0.069 |
+| core over face, strips, 2752 | 0.71 / 0.26 / 0.76 | 0.70 / 0.26 / 0.76 | 0.69 / 0.18 / 0.62 |
+
+Also read: brick to brick spread 0.065 / 0.088 / 0.059; grain 0.086 / 0.117 / 0.055; top fifth over middle 0.70 /
+0.65 / 0.62. Across the cheek's box in five, back side to mouth: approved 0.350 0.300 0.481 0.519 0.530, drawing 2
+0.469 0.532 0.516 0.468 0.433. By height with the lamps out, eight from the head down: approved 0.016 0.033 0.058
+0.072 0.071 0.058 0.073 0.068, drawing 2 0.012 0.024 0.042 0.055 0.057 0.055 0.049 0.045.
+
+Across the corner, steps of 10 dots laid on the corner, back / cheek, drawing 2:
+
+- Under the head, lit: 0.030 0.024 0.020 / 0.068 0.070 0.073 0.072 0.131. At the corner 0.048; the largest rise
+  between neighbours 0.059 (approved 0.148, head 0.326).
+- Mid height, lit: 0.539 0.657 0.447 / 0.498 0.269 0.166 0.204 0.360. At the corner 0.050 (head 0.169); the
+  largest rise on the cheek 0.157, at the stain's soft side (the approved's there 0.241).
+- Lamps out: under the head at the corner 0.001; mid height at the corner 0.014 (head 0.056).
+- By the steps of 6 dots of mail 93, not laid on the corner, mid height: head 0.155 lit and 0.031 lamps out,
+  drawing 2 0.260 and 0.010. The 0.260 is the flame's thin outer tongue, which stands before the corner in those
+  rows, against the cheek that is now dark behind it; on the head the cheek behind it is as bright as it.
+
+The joints in motion, the change of a dot between neighbouring frames in the cheek's box, head / drawing 2: at 1
+sample mean 0.0169 / 0.0144 (0.061 / 0.035 of the box's mean light), largest 0.204 / 0.129; at 4 samples mean
+0.0154 / 0.0124, largest 0.150 / 0.090. Four frames on and moved back one pixel: mean 0.0065 / 0.0071 and 0.0063
+/ 0.0068, largest 0.052 / 0.056 and 0.049 / 0.040.
+
+Against the head outside the mouth, in 255ths: lit 556 dots differ, the largest 34, 140 over 2, all in the tree's
+span (its glass balls mirror the room); tree dark none; lamps out 228 dots, the largest 38, 62 over 2, the tree's
+span. Draws and triangles as the head's (229, 60, 220; 398,337, 137,566, 397,839). No texture read more; the
+stain calls the noise once as before; the joints take four slope reads of the brick's place.
+
+Not committed: by eye a line still stands at the corner from about 0.85 up down to the flame, fainter than the
+head's, and the mid height read fails by one of its two reads. Two tests of mine would move with it
+(tests/room-living.test.ts: the joint's numbers pinned at 0.3 and 0.85, and the pinned line of the back's soot
+under the head).
