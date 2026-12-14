@@ -1342,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "edf10ee4ba454c19b20d455f06e16e3d17a0c8c36481f69b4cc345642386e6a1",
+   "standInHash": "e9baf72f3d5e60d621142e49871ec2bd7efc451e8e6260bc4e4c9622758287fd",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "edf10ee4ba454c19b20d455f06e16e3d17a0c8c36481f69b4cc345642386e6a1",
+   "standInHash": "e9baf72f3d5e60d621142e49871ec2bd7efc451e8e6260bc4e4c9622758287fd",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {

@@ -251,9 +251,10 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          // The one garland of a list is no chooser and is not drawn. A tree that wears none (from a link or the saved
-          // copy; no control of such a list takes it off) is shown its tile, so the garland can be put on.
-          (several(cat.garlands) || d.garland === null ? tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n) })).join('')) : '') +
+          // A chooser left with one entry is not drawn, unless the visitor may have none of that thing. A tree may wear
+          // no garland (src/app/design.ts), so the one garland of a list keeps its tile: a press takes it off and a
+          // second puts it on again, drape and rows kept (row 145 as the lead's decision (310), point 4, amends it).
+          (cat.garlands.length > 0 ? tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n) })).join('')) : '') +
             `<div class="grp">${sub(copy.garland.drape)}${seg('drape', copy.garland.drape, cat.garlandDrapes.map((n) => ({ v: n, name: n })), d.drape)}</div>` +
             `<div class="grp">${sub(copy.garland.rows, copy.garland.rowsCount(d.rows), '', 'rows')}${slider('rows', copy.garland.rows, d.rows, cat.garlandRows.min, cat.garlandRows.max, 1, copy.garland.rowsLow, copy.garland.rowsHigh)}</div>`,
           '',

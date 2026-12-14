@@ -1019,8 +1019,14 @@ async function keysSeen(size = 'laptop') {
     // The keyboard is never held on the tree. First of three states: the marker on a hang point.
     const out1 = await press('Tab');
     const in1 = await press('Shift+Tab');
+    // The marker rides its hang point, and the tree under it sways when the page is left alone (src/app/easing.ts: 2
+    // degrees to each side, once round in 24 s; a key stills it over half a second). A read just after a key may fall
+    // while the sway goes out, so two reads of one hang point can differ by the sway's reach on the screen: MEASURED 6.9
+    // px across at laptop size on the 40th batch's copy, none down. "Comes back to it" is the hang point's; the pixels
+    // are told beside and held within that reach.
+    const SWAY_PX = 8;
     check('keys: when Tab leaves the picture the hint is the pointer\'s again, and when Shift with Tab comes back it is the keys\' before any arrow is pressed', !out1.hintKeys && out1.hint === HINT.pointer && in1.hintKeys && in1.hint === HINT.hang, `away "${out1.hint}"; back "${in1.hint}"`);
-    check('keys: with the marker on, Tab leaves the picture and the marker goes; Shift with Tab comes back to it', !out1.focus.startsWith('canvas') && out1.x === null && in1.focus.startsWith('canvas') && in1.x === a.x && in1.y === a.y, `Tab went to ${out1.focus}; back on ${in1.focus} with the marker at ${in1.x}, ${in1.y}`);
+    check('keys: with the marker on, Tab leaves the picture and the marker goes; Shift with Tab comes back to it', !out1.focus.startsWith('canvas') && out1.x === null && in1.focus.startsWith('canvas') && in1.at !== null && in1.at === a.at && Math.abs(in1.x - a.x) <= SWAY_PX && Math.abs(in1.y - a.y) <= SWAY_PX, `Tab went to ${out1.focus}; back on ${in1.focus} with the marker on hang point ${in1.at} (before: ${a.at}) at ${in1.x}, ${in1.y} (before: ${a.x}, ${a.y}; within ${SWAY_PX} px, the sway's reach)`);
     const b = await press('ArrowRight');
     check('keys: Right steps the marker to the right at about the same height', b.x !== null && a.x !== null && b.x > a.x && Math.abs(b.y - a.y) <= height * 0.06, `${a.x}, ${a.y} to ${b.x}, ${b.y}: ${b.said}`);
     const c = await press('ArrowUp');
@@ -2772,6 +2778,7 @@ async function releaseSeen() {
         'brush-design': designs,
         'brush-colour': rc.colours.map(([n]) => n),
         'brush-size': [...rc.ornamentSizes],
+        garland: [...rc.garlands],
         drape: [...rc.garlandDrapes],
         topperSize: [...rc.topperSizes],
         paper: rc.papers.map(([n]) => n),
@@ -2781,8 +2788,8 @@ async function releaseSeen() {
     };
   });
   // The rows each step's panel holds, and the rows of one entry that are not drawn on the release list.
-  const PANEL = { Tree: ['heightFt'], Lights: ['lightColour', 'motion'], Ornaments: ['family', 'brush-design', 'brush-finish', 'brush-colour', 'brush-size'], Garland: ['drape'], Topper: ['topperSize'], Base: ['paper'], Room: [] };
-  const NOT_DRAWN = ['theme', 'species', 'snow', 'bulb', 'garland', 'topper', 'base', 'room'];
+  const PANEL = { Tree: ['heightFt'], Lights: ['lightColour', 'motion'], Ornaments: ['family', 'brush-design', 'brush-finish', 'brush-colour', 'brush-size'], Garland: ['garland', 'drape'], Topper: ['topperSize'], Base: ['paper'], Room: [] };
+  const NOT_DRAWN = ['theme', 'species', 'snow', 'bulb', 'topper', 'base', 'room'];
   const dir = 'out/work/ui/release';
   mkdirSync(dir, { recursive: true });
   const panel = (page) => page.evaluate(() => {
@@ -2838,6 +2845,27 @@ async function releaseSeen() {
         const others = Object.keys(got.rows).filter((a) => !(PANEL[step] ?? []).includes(a)).map((a) => `${a} ${got.rows[a].length}`).join(', ');
         check(`release, ${size}, ${step}: the panel offers the listed entries alone`, wrong.length === 0, wrong.length ? wrong.join('; ') : `${held || 'no row of the list'}${others ? `; beside them ${others}` : ''}${Object.keys(got.sliders).length ? `; sliders ${Object.entries(got.sliders).map(([a, v]) => `${a} ${v[0]} to ${v[1]}`).join(', ')}` : ''}`);
         overs.push(`${step}: ${got.over.join(' and ') || 'nowhere'}`);
+        if (step === 'Garland') {
+          // The garland may be none, so its one tile works as on and off ((310), point 4): a press takes the beads off,
+          // a second brings them back, the drape and the rows as they were.
+          const worn = () => page.evaluate(() => ({
+            on: [...document.querySelectorAll('#content [data-a="garland"]')].map((b) => `${b.dataset.v} ${b.getAttribute('aria-pressed')}`).join(', '),
+            head: document.querySelector('#content .sec-h .sec-r')?.textContent ?? '',
+            drape: document.querySelector('#content [data-a="drape"][aria-pressed="true"], #content [data-a="drape"][aria-checked="true"]')?.dataset.v ?? null,
+            rows: Number(document.querySelector('#content input[data-a="rows"]')?.value),
+          }));
+          const one = want.rows.garland[0];
+          const before = await worn();
+          await page.click(`#content [data-a="garland"][data-v="${one}"]`);
+          await page.waitForTimeout(700);
+          const bare = await worn();
+          await page.click(`#content [data-a="garland"][data-v="${one}"]`);
+          await page.waitForTimeout(700);
+          const back = await worn();
+          check(`release, ${size}, Garland: the one tile works as on and off, a press takes ${one} off and a second brings it back, drape and rows kept`,
+            before.on === `${one} true` && bare.on === `${one} false` && back.on === `${one} true` && bare.drape === before.drape && back.drape === before.drape && bare.rows === before.rows && back.rows === before.rows && bare.head !== before.head && back.head === before.head,
+            `before: ${before.on}, head "${before.head}", ${before.drape}, ${before.rows} rows; pressed: ${bare.on}, head "${bare.head}", ${bare.drape}, ${bare.rows} rows; pressed again: ${back.on}, head "${back.head}", ${back.drape}, ${back.rows} rows`);
+        }
         await page.screenshot({ path: `${dir}/${size}-${step.toLowerCase()}.jpg`, type: 'jpeg', quality: 86 });
       }
       check(`release, ${size}: Start over is in sight on ${want.steps[0]}`, overs[0] !== `${want.steps[0]}: nowhere`, overs.join('; '));
