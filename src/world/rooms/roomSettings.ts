@@ -758,6 +758,14 @@ export const roomSettings = {
         brickRoom: 0.12,
         /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
         lowWithLampsOut: 0.08,
+        /** The lamps' setting, as a share of the slider, from which upward the fire is whole: the page's Dark
+         * stop. A room at Dark keeps a full fire, as a room at Evening does; under it the fire sinks on a straight
+         * line in the lamps' own light to where the low line below stands (lowUpToLamps), so nothing jumps. */
+        wholeFromLamps: 0.08,
+        /** Under this setting of the lamps (a share of the slider) the fire stays on the line it ran on before
+         * the Dark stop was given a full fire: the lamps' light over evening's. It is the level the film holds
+         * the lamps at for its lights out (0.03 of evening's 0.62), so the film's low fire is as it was. */
+        lowUpToLamps: 0.0186,
         /** The share of the fire's light the firebrick gives back. Set beside the approved lit picture, where the
          * back bricks at the flame's height read 0.21 and ours 0.17 at this value (0.03 at 0.3); the courses still
          * read, so the brick is not burnt out. Set again with the back sooted from the flame's foot (fireboxSoot):

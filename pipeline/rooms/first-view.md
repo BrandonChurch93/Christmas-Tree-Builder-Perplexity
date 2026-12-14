@@ -237,3 +237,24 @@ against 0.529.
 After the merge of main at d9c0d88 (ea6bb82), read at 1:00 PM MT, Dec 14: the hero lens lit hashes
 f62f8390a4cc21d8 and lamps out 742432050e814c03 (look=all). Against e32922a's pictures 79,451 and 78,793 dots
 differ: main's fir, not the room. No proof is restated on these before the 41st batch stands on main.
+
+## The fire at Dark (Decisions (278) point 5 and (296))
+
+A room at Dark (lamps 8) keeps Evening's fire. The law stands in one place, `fireBurns` in living.ts: whole from
+the Dark stop upward (`layers.fire.wholeFromLamps`, 0.08); up to the level the film holds the lamps at for its
+lights out (`layers.fire.lowUpToLamps`, 0.0186: 0.03 of evening's 62) the line the fire ran on before, to the
+digit; straight between the two in the lamps' own light. The tree's share and the candles stay on their own lines.
+
+Read on ea6bb82 (hero lens, look=all; film frames at 4 samples), before against after:
+
+- Evening the same to the byte (f62f8390a4cc21d8), lamps out the same to the byte (742432050e814c03), film
+  frames 1800 and 1830 the same to the byte (ee89093572947597, 1039a815f4b38808).
+- Dark: the flame's white body 5976 dots (505 before; Evening 6052). The picture hashes 84a65be2d2d034f8 (was
+  a7b466d1b0cb40bb). The left case 19.0 13.0 11.4 and 12.4 11.2 11.6 (15.9 11.6 11.0 and 9.3 9.6 11.0 before);
+  the share of the frame under 6: 0.039 (0.054).
+- What moves in the film: S19's going down (frames 1681 to about 1720: the fire holds whole until the lamps pass
+  slider 8 near frame 1711, then sinks to its low line by about 1717) and frame 944 of S10 (lamps at half: the
+  fire whole where it stood 0.379 of the way).
+
+A first form, a straight line from 0 to the Dark stop, was thrown back: the film's lights out holds slider 1.86
+and not 0, and its low fire would have stood 0.130 of the way to Evening's (0.007 before).

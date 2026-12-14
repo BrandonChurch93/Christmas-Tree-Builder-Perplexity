@@ -1754,10 +1754,24 @@ export function wallFallAt(lamps: number): [number, number] {
 }
 
 /** The straight line treeBesideLamps runs on, by itself: 0 with the lamps out, 1 at the evening setting and at
- * every setting above it. The fire and its flame run on the same line from their low state to their evening one,
- * so a fire does not grow when the lamps are turned up past evening. */
+ * every setting above it. */
 export function lampsOn(lamps: number): number {
   return Math.min(1, Math.max(0, lamps / lampsAtEvening()));
+}
+
+/** The fire's own line, the one place of its law: 0 with the lamps out, 1 from the page's Dark stop
+ * (layers.fire.wholeFromLamps) upward. Up to the film's lights out (layers.fire.lowUpToLamps) it is the line the
+ * tree's share runs on (lampsOn), as it was; from there it rises straight, in the lamps' own light, to the whole
+ * at the Dark stop, so nothing jumps. The fire's value, its flame's size, breadth and licks, its glow, the coals
+ * and the logs' tops all run on it from their low state to their evening one, so a room at Dark keeps Evening's
+ * fire and a fire does not grow when the lamps are turned up. */
+export function fireBurns(lamps: number): number {
+  const at = roomSettings.living.layers.fire;
+  const whole = pow(at.wholeFromLamps, lampsRule.curve);
+  const foot = pow(at.lowUpToLamps, lampsRule.curve);
+  if (lamps >= whole) return 1;
+  if (lamps <= foot) return lampsOn(lamps);
+  return lampsOn(foot) + (1 - lampsOn(foot)) * ((lamps - foot) / (whole - foot));
 }
 
 /** The lamps' light as the room draws it at the evening setting. */
@@ -4650,24 +4664,25 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The fire burns low while the lamps are out, as the approved lights out picture has it.
   const fireLow = set.layers.fire.lowWithLampsOut;
   const sizeFlames = (): void => {
-    const k = set.flame.low + (set.flame.evening - set.flame.low) * lampsOn(lamps.value);
+    const burn = fireBurns(lamps.value);
+    const k = set.flame.low + (set.flame.evening - set.flame.low) * burn;
     flameSize.value = k;
-    flameGlow.value = fire.value + (fireOn ? set.flame.lowGlow * (1 - lampsOn(lamps.value)) : 0);
+    flameGlow.value = fire.value + (fireOn ? set.flame.lowGlow * (1 - burn) : 0);
     // The coals run from their own low share of the evening's glow to the whole of it on the same line; at the
     // evening setting and above they stand at the fire's own level exactly.
     const fireEvening = fireLow + (1 - fireLow) * lampsAtEvening();
-    coals.value = fire.value + (fireOn ? (coalLow.value * fireEvening - fireLow) * (1 - lampsOn(lamps.value)) : 0);
-    logTop.value = logTopLow.value + (1 - logTopLow.value) * lampsOn(lamps.value);
+    coals.value = fire.value + (fireOn ? (coalLow.value * fireEvening - fireLow) * (1 - burn) : 0);
+    logTop.value = logTopLow.value + (1 - logTopLow.value) * burn;
     // A low fire is slimmer than it is short: the breadth runs from its own low share to the whole on the same line,
     // and the sheets draw together toward the fire's middle by the same share, so the low fire is one flame.
-    const broad = set.flame.lowWide + (1 - set.flame.lowWide) * lampsOn(lamps.value);
+    const broad = set.flame.lowWide + (1 - set.flame.lowWide) * burn;
     // A low fire throws no licks: their length runs from nothing to the whole on the same line.
-    flameLick.value.y = set.flame.licks.long * lampsOn(lamps.value);
+    flameLick.value.y = set.flame.licks.long * burn;
     // A low fire is slim because its narrow sheet holds few tongues. Of the sheet's slimming a tongue takes the
     // share lowSlim in its own form.
     const slim = 1 + (broad / k - 1) * set.flame.lowSlim;
     // The tallest tongue of a low fire reaches the share lowTall of its sheet's height, on the same line.
-    flameTall.value.x = set.flame.tongues.tall[0] + (set.flame.lowTall - set.flame.tongues.tall[0]) * (1 - lampsOn(lamps.value));
+    flameTall.value.x = set.flame.tongues.tall[0] + (set.flame.lowTall - set.flame.tongues.tall[0]) * (1 - burn);
     for (const f of flameSheets) {
       f.mesh.scale.set(f.wide * broad, f.high * k, 1);
       // The sheet's own measure for its tongues: its half breadth and height now, and how much slimmer than short.
@@ -4682,9 +4697,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     }
   };
   const setFire = (): void => {
-    // From the evening setting upward the fire stands at one value, the one it had at evening; below it sinks to
-    // the low fire on the line the tree's share runs on.
-    fire.value = fireOn ? fireLow + (1 - fireLow) * lampsAtEvening() * lampsOn(lamps.value) : 0;
+    // From the Dark stop upward the fire stands at one value, the one it has at evening; below it sinks to the
+    // low fire on its own line (fireBurns).
+    fire.value = fireOn ? fireLow + (1 - fireLow) * lampsAtEvening() * fireBurns(lamps.value) : 0;
     sizeFlames();
     for (const c of candleFlames) c.visible = lamps.value > 0;
     lightCandles(lamps.value);
