@@ -21,6 +21,14 @@ The recipe, from the repo's root:
    The tree's layer is packed from two masters: the whole (`tree`) and the lights low on the tree that look into
    the room (`tree-room` in the bake's list of layers, about 70 s), by `baked.treeSides` of the settings: walls
    times the whole plus (room less walls) times `tree-room` (`drape-light.md`, the last part).
+   The measure layer: the pack also needs the tree's light straight from the tree, baked apart on the same plan
+   (`tree-direct`, and `tree-room-direct` where the tree's sides are weighed; one more bake, about two minutes).
+   It ships as no sheet. The pack takes the tree's layer as the sheet weighs it less that direct light, which is the
+   tree's light come round the room, and writes its mean on each drape's face into `livingLight.ts`
+   (`LIVING_TREE_ROUND`, six places). The page gives the second drape's rest light as the first's times the second
+   face over the first, so a new bake moves it. Where the pack stops: at its start, before it writes any file, if
+   the bake lacks `master-tree-direct.npy` (or `master-tree-room-direct.npy`); no number is carried over from an
+   older bake.
 
 A sheet's texel holds the square root of the light over the layer's range: light = texel squared times range.
 The sheets are read only when the page's plan has the key they were baked from (`tests/room-light.test.ts`).

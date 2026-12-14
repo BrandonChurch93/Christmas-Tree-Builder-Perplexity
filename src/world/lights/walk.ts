@@ -8,7 +8,7 @@
 // the wood and crosses from limb to limb where they stand close. Wood that already carries wire costs a little
 // more, so the turns do not all take the same limbs. The same tree, count and seed always give the same wire.
 import * as exact from '../../core/exact';
-import { lookSettings } from '../../core/lookSettings';
+import { layTop, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { LIMB_FLOATS, type GrownTree } from '../tree/grow';
 import { WOOD_FLOATS, hasAir, stepClear, tipsAt, woodPieces, type Laid } from './lay';
@@ -97,7 +97,8 @@ function sortPlaces(at: Float32Array, count: number, keep: Uint8Array | null, si
   return { side, x0, y0, z0, nx, ny, nz, first, list };
 }
 
-const webKept = new WeakMap<GrownTree, Web>();
+// Kept with the share of the leader the winding goes on for: a tree asked again under another share is walked again.
+const webKept = new WeakMap<GrownTree, { web: Web; top: number }>();
 
 // The web is made in small pieces of work, each its own function: a tree is walked once, and short functions are
 // the ones a browser runs fast from their first call.
@@ -327,9 +328,9 @@ function nearestOfPart(at: Float32Array, partOf: Int32Array, of: number, i: numb
 /** The web of a tree's limbs. It is the same for every strand on the tree, so it is made once a tree. */
 function webOf(tree: GrownTree): Web {
   const kept = webKept.get(tree);
-  if (kept) return kept;
+  const share = layTop();
+  if (kept && kept.top === share) return kept.web;
   const W = lookSettings.lights.walk;
-  const L = lookSettings.lights.lay;
   const limbs = tree.limbs;
   const m: Making = { at: [], on: [], chainOf: [], from: [], dest: [], price: [], through: [], chain: -1, last: -1, lastEnd: -1, where: new Map() };
   // Near the top the crown is narrow and the wire lies close round the trunk: from here up every limb carries it
@@ -342,7 +343,7 @@ function webOf(tree: GrownTree): Web {
   // The trunk from there to the top of the winding: the wire winds up it, a turn every `leaderTurn` metres.
   m.chain += 1;
   m.last = -1;
-  const topAt = tree.highest + (tree.height - tree.highest) * L.top;
+  const topAt = tree.highest + (tree.height - tree.highest) * share;
   const rungs = Math.max(1, Math.round((topAt - open) / W.node));
   for (let j = 0; j <= rungs; j += 1) {
     const y = open + ((topAt - open) * j) / rungs;
@@ -440,7 +441,7 @@ function webOf(tree: GrownTree): Web {
     deep[i] = W.sink * Math.max(0, depth - W.deepFrom);
   }
   const web: Web = { count, at, on: new Float32Array(m.on), first, to, cost, air, deep, boxes, top };
-  webKept.set(tree, web);
+  webKept.set(tree, { web, top: share });
   return web;
 }
 

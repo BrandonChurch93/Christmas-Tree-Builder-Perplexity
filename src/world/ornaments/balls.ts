@@ -20,7 +20,7 @@
 // One mesh stands in the scene for all the balls, as one stands for the fir's twigs (src/world/tree/fraser.ts):
 // when its turn comes it picks each ball's level, takes the pictures that are due, and draws every batch itself.
 import * as THREE from 'three';
-import { pow } from '../../core/exact';
+import { atan2, cos, log, pow, sin } from '../../core/exact';
 import { sampleShare } from '../../core/samplePattern';
 // The look unit's word for the fir as far shoots in a picture (row 80): a ball's own picture is taken with it.
 import { takeWithFarFir } from '../tree/fraser';
@@ -29,6 +29,7 @@ import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape } from './ballShape';
 import { ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
+import { ornamentWidth } from './standin';
 
 type V3 = readonly [number, number, number];
 
@@ -45,7 +46,140 @@ export interface PlacedBall {
   stem: { at: V3; dir: V3 } | null;
   /** True for a ball shown with no hook at all, as the studio pictures show them. */
   noHook?: boolean;
+  /** The finish of its glass, as the catalogue spells it: one of BALL_FINISHES. Left out: Mirror. */
+  finish?: string;
+  /** True for a ball that wears the ribs of ornamentSettings.ribs. Left out: smooth. */
+  ribbed?: boolean;
+  /** True for a ball that wears the diamonds of ornamentSettings.quilt. Left out: smooth. */
+  quilted?: boolean;
+  /** True for a drop (ornamentSettings.drop): `radius` is then half its height, from its foot to its top under the cap. Left out: a ball. */
+  drop?: boolean;
   seed: number;
+}
+
+/**
+ * A ribbed ball's lobe at a place of the unit ball, in plain numbers: the sums of the drawing's own ribLobe
+ * (RIBS_GLSL below), which tests/world-ribs.test.ts holds against that text. inside: how far the glass lies inside
+ * the round; round, up: that depth's slope round the ball (by the waist's own length) and up it.
+ */
+export function ribLobe(unit: V3, count: number, deep: number, crease: number): { inside: number; round: number; up: number } {
+  const waist = Math.sqrt(Math.max(1 - unit[1] * unit[1], 0));
+  const turn = (atan2(-unit[2], unit[0]) * count) / (2 * Math.PI);
+  const t = waist > 1e-6 ? turn - Math.floor(turn) - 0.5 : 0;
+  const s = 2 * Math.abs(t);
+  const fall = s < crease ? s * s : crease * crease + crease * (1 - crease) - (crease * (1 - s) * (1 - s)) / (1 - crease);
+  const slope = s < crease ? 2 * s : (2 * crease * (1 - s)) / (1 - crease);
+  return { inside: (deep * waist * fall) / crease, round: (deep * slope * Math.sign(t) * count) / (Math.PI * crease), up: (-deep * unit[1] * fall) / crease };
+}
+
+/** True for a design whose ball wears ribs. */
+export function isRibbed(design: string | null | undefined): boolean {
+  return typeof design === 'string' && ornamentSettings.ribs.designs.includes(design);
+}
+
+/**
+ * A quilted ball's face at a place of the unit ball, in plain numbers: the sums of the drawing's own quiltFace
+ * (QUILT_GLSL below), which tests/world-quilt.test.ts holds against that text. inside: how far the glass lies
+ * inside the round; round, up: that depth's slope round the ball (by the waist's own length) and up it.
+ */
+export function quiltFace(unit: V3, count: number, deep: number, ends: readonly [number, number]): { inside: number; round: number; up: number } {
+  const y = Math.min(Math.max(unit[1], -0.9999), 0.9999);
+  const waist = Math.sqrt(1 - y * y);
+  const per = count / (2 * Math.PI);
+  const u = atan2(-unit[2], unit[0]) * per;
+  const v = 0.5 * log((1 + y) / (1 - y)) * per;
+  const x = 2 * (u + v - Math.floor(u + v)) - 1;
+  const z = 2 * (u - v - Math.floor(u - v)) - 1;
+  const first = Math.abs(x) >= Math.abs(z);
+  const m = first ? Math.abs(x) : Math.abs(z);
+  const w = Math.min(Math.max((Math.abs(y) - ends[0]) / (ends[1] - ends[0]), 0), 1);
+  const keeps = 1 - w * w * (3 - 2 * w);
+  const fades = (-6 * w * (1 - w)) / (ends[1] - ends[0]) * Math.sign(y) * waist;
+  const round = 2 * per * (first ? Math.sign(x) : Math.sign(z));
+  const up = 2 * per * (first ? Math.sign(x) : -Math.sign(z));
+  return { inside: deep * waist * keeps * m, round: deep * keeps * round, up: deep * (keeps * up + (waist * fades - y * keeps) * m) };
+}
+
+/** True for a design whose ball wears the quilting. */
+export function isQuilted(design: string | null | undefined): boolean {
+  return typeof design === 'string' && ornamentSettings.quilt.designs.includes(design);
+}
+
+/**
+ * A drop's outline at a height of the ball it is made of (y: 1 the top, 0 the widest place, -1 the foot), in plain
+ * numbers: the sums of the drawing's own dropOutline (DROP_GLSL below), which tests/world-drop.test.ts holds
+ * against that text. wide: half its greatest width; mid: how far over its middle its widest place lies (under it:
+ * negative); turn: the share of the shoulder over which the glass turns in; top: its half width at its top. All
+ * in half heights of the drop. out, high: where the glass is, from the drop's own upright and over its middle;
+ * faceOut, faceUp: the way it faces there.
+ */
+export function dropOutline(y: number, wide: number, mid: number, turn: number, top: number): { out: number; high: number; faceOut: number; faceUp: number } {
+  if (y <= 0) {
+    const deep = 1 + mid;
+    const waist = Math.sqrt(Math.max(1 - y * y, 0));
+    const [a, b] = [waist / wide, y / deep];
+    const len = Math.sqrt(a * a + b * b);
+    return { out: wide * waist, high: mid + deep * y, faceOut: a / len, faceUp: b / len };
+  }
+  const tall = 1 - mid;
+  const x = Math.min(y / turn, 1);
+  const run = -1 / (1 - 0.5 * turn);
+  const fallen = y < turn ? turn * x * x * x * (1 - 0.5 * x) : 0.5 * turn + (y - turn);
+  const slope = run * x * x * (3 - 2 * x);
+  const reach = wide - top;
+  const b = (-reach * slope) / tall;
+  const len = Math.sqrt(1 + b * b);
+  return { out: top + reach * (1 + run * fallen), high: mid + tall * y, faceOut: 1 / len, faceUp: b / len };
+}
+
+/** True for a design whose glass is the drop. */
+export function isDrop(design: string | null | undefined): boolean {
+  return typeof design === 'string' && ornamentSettings.drop.designs.includes(design);
+}
+
+/**
+ * Half the height of an ornament's glass, from its foot to its top under the cap, for a size this wide: a ball's
+ * radius, half a drop's height. What a PlacedBall's `radius` holds.
+ */
+export function glassHalf(design: string | null | undefined, width: number): number {
+  return isDrop(design) ? (width * ornamentSettings.drop.tall) / 2 : width / 2;
+}
+
+/**
+ * How wide an ornament's cap is, in metres. A ball wears its size's cap (ornamentSettings.cap.width). A drop's cap
+ * follows its glass at every size (the lead's ruling of 1:49 PM MT, Dec 13): the glass is as many cap widths
+ * across at each size as a Medium drop is under a Medium ball's cap, 3.09 (O3's drop: 3.1). So a Small drop
+ * wears a cap of 14.6 mm where the Small ball's is 20.5, and a Large one 26.2 mm where the Large ball's is 22.5.
+ */
+export function capWidth(design: string | null | undefined, size: string): number {
+  const C = ornamentSettings.cap;
+  if (!isDrop(design)) return C.width[size] ?? C.width.Medium!;
+  return C.width.Medium! * (ornamentWidth(size) / ornamentWidth('Medium'));
+}
+
+/** What the drawing reads of the drop's outline (dropOutline): half its greatest width and where its widest place
+ * lies over its middle, in half heights; the share of its shoulder over which it turns; its top's half width, in cap radii. */
+export function dropIs(): [number, number, number, number] {
+  const D = ornamentSettings.drop;
+  return [D.wide / D.tall, 1 - 2 * D.waist, D.turn, D.neck];
+}
+
+/** The number the drawing reads for a drop's shape: over every count of ribs. */
+export const SHAPE_DROP = 1000;
+
+/** The number the drawing reads for a ball's shape: its ribs' count, minus its diamonds' count, 0 for a smooth ball, SHAPE_DROP for a drop. */
+export function shapeCode(ball: Pick<PlacedBall, 'ribbed' | 'quilted' | 'drop'>): number {
+  return ball.drop ? SHAPE_DROP : ball.ribbed ? ornamentSettings.ribs.count : ball.quilted ? -ornamentSettings.quilt.count : 0;
+}
+
+/** The finishes the glass is drawn in, in the order of the number the drawing reads for each (0 the mirror). */
+export const BALL_FINISHES = ['Mirror', 'Satin', 'Glitter', 'Mercury'] as const;
+
+/** The number the drawing reads for a finish. A finish that is not built is never drawn as another one: it throws. */
+export function finishCode(finish: string | undefined): number {
+  const code = BALL_FINISHES.indexOf((finish ?? 'Mirror') as (typeof BALL_FINISHES)[number]);
+  if (code < 0) throw new Error(`the glass balls have no ${finish} finish yet`);
+  return code;
 }
 
 /** A hook as it stands: its foot in the loop, the way its shank runs, the way its stem runs (square to the shank),
@@ -115,9 +249,12 @@ const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
 /**
  * What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer): the
  * colour taken as a hue, or the lacquer's own hue where the colour has one, raised to the power and weighed.
+ * The satin lacquer by its own power and weight (ornamentSettings.satin.lacquer), from the same hue: O1g's satin
+ * gold is the amber of its mirror gold, not the catalogue's paler one. The glitter's flakes by theirs
+ * (ornamentSettings.glitter.lacquer), the old silvering by its own (ornamentSettings.mercury.lacquer).
  */
-export function lacquerOf(colour: Rgb): [number, number, number] {
-  const L = ornamentSettings.mirror.lacquer;
+export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, number, number] {
+  const L = finish === 'Satin' ? ornamentSettings.satin.lacquer : finish === 'Glitter' ? ornamentSettings.glitter.lacquer : finish === 'Mercury' ? ornamentSettings.mercury.lacquer : ornamentSettings.mirror.lacquer;
   const own = ownHues.find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
   const most = Math.max(colour[0], colour[1], colour[2], 1e-6);
   const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
@@ -154,6 +291,11 @@ export function bulbsFor(centre: V3, radius: number, all: readonly ToldBulb[]): 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
   return frag(ornamentSettings.lights.most);
+}
+
+/** Where the glass's corners are put, as text: what the tests hold the shapes' sums against. */
+export function ballVertex(): string {
+  return VERT_BALL;
 }
 
 /** The level a ball is drawn at when its width takes this many pixels: 0 the nearest. */
@@ -248,6 +390,13 @@ export interface RealBalls {
   setOwnFaces(faces: number | null): void;
   /** The bulbs that are drawn, as the scene draws them: where each is and the light it is drawn with are read from the meshes. */
   setBulbs(meshes: readonly THREE.InstancedMesh[]): void;
+  /**
+   * The scene's word for the length of a picture: called with true before each face of a picture is taken and with
+   * false when it is taken. A scene that leaves a wall out of a frame for its lens (src/scenes/walls.ts) puts it
+   * back for that length: the wall stands in the room all the same, and a ball turned to it mirrors it, not the
+   * ground colour behind it. Null: nothing is told.
+   */
+  setPictureRoom(around: ((taking: boolean) => void) | null): void;
   setSpace(space: RoomSpace): void;
   /** Says the room has changed: both pictures are made anew at the next frame. */
   stale(): void;
@@ -278,6 +427,79 @@ function halvings(size: number): number {
 const ROW = 64;
 const WIDE = 6;
 
+/**
+ * A ribbed ball's lobe at a place of the unit ball (y up, the turn round it measured as the ball is turned, from x
+ * toward -z): how far the glass lies inside the round there, and the slope of that round the ball and up it, each
+ * a share of the radius. is: how deep a crease lies at the waist, and the share of a lobe's half width that is a
+ * plain round. From crest to crease the glass falls as a square does, then turns over to lie level in the crease.
+ */
+const RIBS_GLSL = /* glsl */ `
+vec3 ribLobe(vec3 unit, float count, vec2 is) {
+  float waist = sqrt(max(1.0 - unit.y * unit.y, 0.0));
+  // At the very top and foot there is no turn to read: any stands for it, since the lobes are nothing there.
+  float t = waist > 1e-6 ? fract(atan(-unit.z, unit.x) * count / 6.2831853) - 0.5 : 0.0;
+  float s = 2.0 * abs(t);
+  float fall = s < is.y ? s * s : is.y * is.y + is.y * (1.0 - is.y) - is.y * (1.0 - s) * (1.0 - s) / (1.0 - is.y);
+  float slope = s < is.y ? 2.0 * s : 2.0 * is.y * (1.0 - s) / (1.0 - is.y);
+  float deep = is.x * waist;
+  // Inside the round by deep * fall / is.y. Round the ball the turn's own length is the waist; up the ball the
+  // creases grow shallow as the waist narrows.
+  return vec3(deep * fall / is.y, is.x * slope * sign(t) * count / (3.14159265 * is.y), -is.x * unit.y * fall / is.y);
+}
+`;
+
+/**
+ * A quilted ball's face at a place of the unit ball: how far the glass lies inside the round there, and the slope
+ * of that round the ball and up it, as ribLobe tells them. is: how deep a furrow lies at the waist, and the two
+ * heights between which the quilting runs out toward cap and foot. The diamonds are the squares of a grid laid
+ * cornerwise on the ball's own map, the one map on which a square is a square at every height.
+ */
+const QUILT_GLSL = /* glsl */ `
+vec3 quiltFace(vec3 unit, float count, vec3 is) {
+  float y = clamp(unit.y, -0.9999, 0.9999);
+  float waist = sqrt(1.0 - y * y);
+  float per = count / 6.2831853;
+  float u = atan(-unit.z, unit.x) * per;
+  float v = 0.5 * log((1.0 + y) / (1.0 - y)) * per;
+  float x = 2.0 * fract(u + v) - 1.0;
+  float z = 2.0 * fract(u - v) - 1.0;
+  bool first = abs(x) >= abs(z);
+  float m = first ? abs(x) : abs(z);
+  float w = clamp((abs(y) - is.y) / (is.z - is.y), 0.0, 1.0);
+  float keeps = 1.0 - w * w * (3.0 - 2.0 * w);
+  float fades = -6.0 * w * (1.0 - w) / (is.z - is.y) * sign(y) * waist;
+  float round = 2.0 * per * (first ? sign(x) : sign(z));
+  float up = 2.0 * per * (first ? sign(x) : -sign(z));
+  return vec3(is.x * waist * keeps * m, is.x * keeps * round, is.x * (keeps * up + (waist * fades - y * keeps) * m));
+}
+`;
+
+/**
+ * A drop's outline at a height of the ball it is made of (y: 1 the top, 0 the widest place, -1 the foot). is: half
+ * its greatest width, how far over its middle its widest place lies (under it: negative), the share of the
+ * shoulder over which the glass turns in, and its half width at its top; all in half heights of the drop. Gives
+ * how far out the glass is and how high over the drop's middle, and the way it faces there, out and up.
+ */
+const DROP_GLSL = /* glsl */ `
+vec4 dropOutline(float y, vec4 is) {
+  if (y <= 0.0) {
+    // The foot: the ball's own lower half, as wide as the drop and as deep as the drop is under its widest place.
+    float deep = 1.0 + is.y;
+    float waist = sqrt(max(1.0 - y * y, 0.0));
+    return vec4(is.x * waist, is.y + deep * y, normalize(vec2(waist / is.x, y / deep)));
+  }
+  // The shoulder and the neck: upright at the widest place, turning in over the first share of the height (the
+  // slope grows as a smooth step does), then straight to the top.
+  float tall = 1.0 - is.y;
+  float x = min(y / is.z, 1.0);
+  float run = -1.0 / (1.0 - 0.5 * is.z);
+  float fallen = y < is.z ? is.z * x * x * x * (1.0 - 0.5 * x) : 0.5 * is.z + (y - is.z);
+  float slope = run * x * x * (3.0 - 2.0 * x);
+  float reach = is.x - is.w;
+  return vec4(is.w + reach * (1.0 + run * fallen), is.y + tall * y, normalize(vec2(1.0, -reach * slope / tall)));
+}
+`;
+
 const VERT_HEAD = /* glsl */ `
 uniform sampler2D tBalls;
 uniform sampler2D tList;
@@ -288,6 +510,7 @@ varying vec3 vLacquer;
 varying vec3 vWhat;
 varying vec3 vLocal;
 varying float vId;
+varying vec4 vShape; // the ball's own upright in the world, and its shape: how many ribs it wears, minus how many diamonds round, 0 for a smooth ball
 int ballId() {
   return int(texelFetch(tList, ivec2(gl_InstanceID % ${ROW}, gl_InstanceID / ${ROW}), 0).r + 0.5);
 }
@@ -299,27 +522,55 @@ attribute vec3 capPos;
 attribute vec3 capPlain;
 attribute vec3 normalPlain;
 attribute float mat;
+uniform vec4 uRibs; // how deep a crease lies, the share of a lobe that is a plain round, and the pixels of a lobe drawn smooth and in full
+uniform float uRibsIn; // 1 where this level's corners are enough to draw the lobes in, else 0
+uniform vec3 uQuilt; // how deep a furrow lies, and the two heights between which the quilting runs out
+uniform float uQuiltIn; // 1 where this level's corners are enough to draw the diamonds in, else 0
+uniform vec4 uDrop; // a drop's outline: half its greatest width and where its widest place lies over its middle, in half heights; the share of its shoulder over which it turns; its top's half width, in cap radii
+${RIBS_GLSL}
+${QUILT_GLSL}
+${DROP_GLSL}
 void main() {
   int id = ballId();
   vec4 a = texelFetch(tBalls, ivec2(0, id), 0);
   vec4 b = texelFetch(tBalls, ivec2(1, id), 0);
   vec4 c = texelFetch(tBalls, ivec2(2, id), 0);
   float plain = texelFetch(tBalls, ivec2(4, id), 0).w;
+  float shape = texelFetch(tBalls, ivec2(5, id), 0).w;
   vec3 cp = mix(capPos, capPlain, plain);
   vec3 n = mix(normal, normalPlain, plain);
-  vec3 p = position * a.w + cp * c.x;
+  // A ribbed ball's glass is drawn in by its lobes, a quilted one's by its diamonds: crests and points stay on the round.
+  bool drop = shape > ${SHAPE_DROP - 0.5};
+  float drawnIn = 1.0;
+  if (mat < 0.5 && shape > 0.5 && !drop) drawnIn = 1.0 - uRibsIn * ribLobe(position, shape, uRibs.xy).x;
+  if (mat < 0.5 && shape < -0.5) drawnIn = 1.0 - uQuiltIn * quiltFace(position, -shape, uQuilt).x;
+  // Where the corner is on the glass, in radii of the ball from its middle: its own place on a ball.
+  vec3 q = position;
+  // A drop is the ball's own corners, each ring moved to the drop's outline; the ball's radius is half the drop's
+  // height. The neck's corners stand in the cap and keep their place.
+  if (mat < 0.5 && drop && dot(capPos, capPos) < 1e-12) {
+    vec4 o = dropOutline(position.y, vec4(uDrop.xyz, uDrop.w * c.x / a.w));
+    float waist = sqrt(max(1.0 - position.y * position.y, 0.0));
+    vec2 round = waist > 1e-6 ? position.xz / waist : vec2(0.0);
+    q = vec3(round.x * o.x, o.y, round.y * o.x);
+    n = normalize(vec3(round.x * o.z, o.w, round.y * o.z));
+  }
+  vec3 p = q * (a.w * drawnIn) + cp * c.x;
   // The ball is turned about its own upright so that its loop stands across its hook.
   vec3 local = a.xyz + vec3(c.y * p.x - c.z * p.z, p.y, c.z * p.x + c.y * p.z);
   vec3 turned = vec3(c.y * n.x - c.z * n.z, n.y, c.z * n.x + c.y * n.z);
   vec4 world = modelMatrix * vec4(local, 1.0);
   vWorld = world.xyz;
   vNormal = mat3(modelMatrix) * turned;
-  vField = mat < 0.5 ? position + cp * (c.x / a.w) : cp;
+  vField = mat < 0.5 ? q + cp * (c.x / a.w) : cp;
   vLacquer = b.rgb;
   // The sheet of a plain cup is told apart from the crown's (1.25 for 1): it alone wears M1's scratches and scuff.
-  vWhat = vec3(mat > 0.5 && mat < 1.5 ? mat + 0.25 * plain : mat, c.w, b.w);
+  // The loop's wire over a plain cup is told the same way (2.25 for 2): it is of the cup's brass.
+  vWhat = vec3(mat > 0.5 && mat < 2.5 ? mat + 0.25 * plain : mat, c.w, b.w);
   vLocal = local;
   vId = float(id);
+  // A drop wears neither ribs nor diamonds: the glass's own drawing reads it as smooth.
+  vShape = vec4(normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0)), drop ? 0.0 : shape);
   gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -352,6 +603,7 @@ void main() {
   vWhat = vec3(3.0, c.w, b.w);
   vLocal = local;
   vId = float(id);
+  vShape = vec4(0.0);
   gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -378,9 +630,31 @@ uniform vec2 uDustAt;
 uniform vec4 uHair;
 uniform vec3 uHairIs;
 uniform vec3 uRim;
+uniform vec3 uOldMilk;   // the finish Mercury: the share of the mirrored room read soft, the halvings of the copy it is read from, the veil of soft light in white
+uniform vec3 uOldWorn;   // its thin places: cells to the radius, what they take of the mirror, what they give of the soft light
+uniform vec3 uOldCells;  // its spots at three widths: cells to the radius
+uniform vec3 uOldShare;  // the share of cells that hold one, each width
+uniform vec3 uOldSize;   // a spot's half width in its cell, each width
+uniform vec2 uOldGone;   // what a spot gives of the lacquer in the soft light, and how many times over the lacquer colours it
+uniform vec3 uOldThin;   // a light lacquer lies thin: the lacquer's brightness from which and to which, and the share of white it then lets through
+uniform vec3 uOldDeep;   // a deep lacquer lies thick: how many times over it colours, what it keeps, the share of the veil it has
+uniform vec3 uOldWall;   // the wall of clear glass round the silvering: the facing it begins at, how soft its edge, what it gives of the lacquer in the soft light
+uniform vec2 uOldEdge;   // the flaking along the silvering's edge: how far inside it reaches (in facing), how thick the spots stand there
+uniform vec4 uOldChips;  // the chips of the lacquer: cells to the radius, share, half width, what they give of the uncoloured mirror
+uniform vec3 uOldRim;    // its rim, as uRim
+uniform vec4 uSatin;
+uniform vec3 uSatinIs;
+uniform vec4 uGlitter;   // the flakes: the cells to the ball's radius at the finest, the fewest pixels across a cell, how far a flake leans (radians), how many times the cells may double in width
+uniform vec4 uGlitterIs; // the halvings of the copy of the room a flake reads, the bell a bulb is in a flake (radians), the cells of the slow cloud to the radius, how much the cloud takes of the flakes at most
+uniform vec4 uGlitterRim; // how far the glass is turned from the lens (1 less the cosine) where the flakes begin to run into their gleam, and where they all have; where they begin to stand in one another's way, and what they keep of their light at the very edge
+uniform vec4 uGlitterHue; // the hue a flake lays on the light it gives back, over the lacquer's; the share of the flakes' light that the drawn flakes carry
+uniform vec4 uGlitterOf; // the share of its light a flake gives back, how much of that uncoloured, the share of the room's soft light the lacquer under the flakes gives, how far one flake's brightness stands from another's
 uniform vec3 uBrass;
 uniform vec4 uBrassIs;
 uniform vec4 uDull;
+uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
+uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
+uniform vec3 uMatte;    // the crown's matte sheet: the sine and the cosine of how far its four side reads lean from the way it faces, and the share of the pool it takes on a ball with its own picture
 uniform vec4 uScratch;
 uniform vec4 uScratchIs;
 uniform vec4 uScuff;
@@ -399,6 +673,12 @@ varying vec3 vLacquer;
 varying vec3 vWhat;
 varying vec3 vLocal;
 varying float vId;
+varying vec4 vShape;
+uniform vec4 uRibs;
+uniform vec3 uQuilt;
+uniform vec2 uQuiltFine; // the pixels of a diamond drawn smooth and in full
+${RIBS_GLSL}
+${QUILT_GLSL}
 
 float hash3(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -492,6 +772,17 @@ vec3 room(vec3 from, vec3 way, float blur) {
   return mix(seen, uCrown.rgb, 1.0 - exp(-uCrown.a * inside));
 }
 
+// The light that falls on a matte face from its own side of the room: five soft reads, one the way the face looks
+// and four leant from it all round, each weighed as a matte face takes it. So a face turned to a dark place still
+// holds the light of the lamps beside that place, as a mirrored line does not.
+vec3 fallsOn(vec3 from, vec3 n, float lod) {
+  vec3 a = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0));
+  vec3 c = cross(n, a);
+  vec3 sum = room(from, n, lod);
+  sum += uMatte.y * (room(from, n * uMatte.y + a * uMatte.x, lod) + room(from, n * uMatte.y - a * uMatte.x, lod) + room(from, n * uMatte.y + c * uMatte.x, lod) + room(from, n * uMatte.y - c * uMatte.x, lod));
+  return sum / (1.0 + 4.0 * uMatte.y);
+}
+
 // The lit bulbs near this ball along a mirrored line: each a round point where the line passes it. A point
 // narrower than uLights.z pixels is drawn that wide and as much dimmer.
 vec3 bulbs(vec3 way) {
@@ -512,6 +803,85 @@ vec3 bulbs(vec3 way) {
     if (spot > 0.0) sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;
   }
   return sum * uLights.y;
+}
+
+// A wide gleam, as the satin lacquer's: the room about a mirrored line, thirteen reads of a small copy of the
+// picture (the one at lod) weighed as a bell wide radians wide. The reads stand round the line on two rings, by
+// a frame that turns evenly with the line everywhere but straight down.
+vec3 wideRoom(vec3 from, vec3 way, float wide, float lod) {
+  float a = 1.0 / (1.0 + max(way.y, -0.9999));
+  float b = -way.x * way.z * a;
+  vec3 side = vec3(1.0 - way.x * way.x * a, -way.x, b);
+  vec3 up = vec3(b, -way.z, 1.0 - way.z * way.z * a);
+  vec3 sum = room(from, way, lod);
+  for (int i = 0; i < 6; i += 1) {
+    float turn = 1.0471976 * float(i);
+    sum += 0.7261 * room(from, normalize(way + 0.8 * wide * (side * cos(turn) + up * sin(turn))), lod);
+    turn += 0.5235988;
+    sum += 0.2780 * room(from, normalize(way + 1.6 * wide * (side * cos(turn) + up * sin(turn))), lod);
+  }
+  return sum / 7.0246;
+}
+
+// The lit bulbs near this ball in a wide gleam: each a bell wide radians wide about the mirrored line, with all
+// of its light in it.
+vec3 wideBulbs(vec3 way, float wide) {
+  if (uLights.x < 0.5 || uOwn > 0.5) return vec3(0.0);
+  vec3 r = normalize(mat3(uToTree) * way);
+  int row = int(vId + 0.5);
+  float twice = 2.0 * wide * wide;
+  vec3 sum = vec3(0.0);
+  for (int j = 0; j < ${most}; j += 1) {
+    vec4 a = texelFetch(tLights, ivec2(2 * j, row), 0);
+    if (a.w <= 0.0) continue;
+    vec3 to = a.xyz - vLocal;
+    float far = length(to);
+    float size = a.w / far;
+    float off = 2.0 - 2.0 * dot(r, to / far);
+    sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * exp(-off / twice) * size * size / twice;
+  }
+  return sum * uLights.y;
+}
+
+// One flake of glitter at a place of the ball's own field. The field is the six sides of a cube round the ball,
+// each cut into cells (so many to the ball's radius, a cell nearly as wide at a side's corner as in its middle),
+// and each cell holds one flake: it lies somewhere in its cell, reaches as far as its neighbours let it, leans
+// from the glass its own way (by a bell uGlitter.z wide) and is of its own brightness. The field is the ball's own
+// and no clock, lens or pixel is in it, so a flake stays where it is on the glass and lies as it lies: what the
+// lens does changes only what the flake mirrors. px: the width of a pixel there, in cells; the seam between two
+// flakes is drawn that soft. Gives the flake's light (the room along its mirrored line, read from a small copy,
+// and the bulbs near the ball), weighed by how much of the pixel the flake fills.
+vec3 flake(vec3 b, float cells, float px, vec3 n, vec3 side, vec3 up, vec3 eye, float seed) {
+  vec3 a = abs(b);
+  float face;
+  vec2 q;
+  if (a.x >= a.y && a.x >= a.z) { face = b.x > 0.0 ? 0.0 : 1.0; q = b.yz / a.x; }
+  else if (a.y >= a.z) { face = b.y > 0.0 ? 2.0 : 3.0; q = b.zx / a.y; }
+  else { face = b.z > 0.0 ? 4.0 : 5.0; q = b.xy / a.z; }
+  vec2 p = (atan(q) * 0.6366198 + 0.5) * cells * 1.5707963;
+  vec2 cell = floor(p);
+  float near = 9.0;
+  float next = 9.0;
+  vec3 key = vec3(0.0);
+  for (int j = -1; j <= 1; j += 1) {
+    for (int i = -1; i <= 1; i += 1) {
+      vec2 c = cell + vec2(float(i), float(j));
+      vec3 k = vec3(c, face * 37.0 + seed);
+      float d = length(p - c - 0.15 - 0.7 * vec2(hash3(k + 1.7), hash3(k + 5.3)));
+      if (d < near) { next = near; near = d; key = k; }
+      else if (d < next) next = d;
+    }
+  }
+  // A seam this soft leaves the flakes 0.99 less 0.93 of its width of the glass, counted over a field of them;
+  // the flake is weighed up by as much, so that the flakes together give the same light at every width.
+  float seam = clamp(px, 0.08, 0.5);
+  float fills = smoothstep(0.0, seam, next - near) / (0.99 - 0.93 * seam);
+  float turn = 6.2831853 * hash3(key + 2.9);
+  float lean = uGlitter.z * sqrt(-2.0 * log(1.0 - 0.98 * hash3(key + 7.3)));
+  float lot = hash3(key + 9.1);
+  vec3 way = reflect(-eye, normalize(n + lean * (side * cos(turn) + up * sin(turn))));
+  lot *= lot;
+  return fills * (1.0 - uGlitterOf.w + 5.0 * uGlitterOf.w * lot * lot) * (room(vWorld, way, uLods - uGlitterIs.x) + wideBulbs(way, uGlitterIs.y));
 }
 
 // The fine scratches on the side of a plain cup, as M1's has them: a few sheaves of straight hairlines, each sheaf
@@ -584,8 +954,77 @@ void main() {
   vec3 n = normalize(vNormal);
   // How far the face turns from one pixel to the next: about 1 on a wire three pixels wide, 0.1 on one thirty wide.
   float turns = length(fwidth(n));
+  if (vWhat.x < 0.5 && abs(vShape.w) > 0.5) {
+    // A ribbed ball, or a quilted one: the face leans by its lobe's or its diamond's own slope, round the ball and
+    // up it. A lobe or a diamond narrower than a few pixels is drawn smooth.
+    vec3 unit = normalize(vField);
+    bool ribbed = vShape.w > 0.0;
+    vec3 lobe = ribbed ? ribLobe(unit, vShape.w, uRibs.xy) : quiltFace(unit, -vShape.w, uQuilt);
+    float waist = sqrt(max(1.0 - unit.y * unit.y, 0.0));
+    float wide = waist / max(length(fwidth(unit)) * abs(vShape.w) / 6.2831853, 1e-6);
+    float fine = ribbed ? smoothstep(uRibs.z, uRibs.w, wide) : smoothstep(uQuiltFine.x, uQuiltFine.y, wide);
+    vec3 up = normalize(vShape.xyz);
+    vec3 rise = up - n * dot(up, n);
+    float tall = length(rise);
+    if (tall > 1e-4 && fine > 0.0) {
+      rise /= tall;
+      vec3 round = cross(rise, n);
+      vec3 leant = normalize(n + fine * (round * lobe.y + rise * lobe.z) / (1.0 - lobe.x));
+      // A face that leans away from the eye is hidden by its own lobe: the nearest that is seen stands for it.
+      float away = dot(leant, eye);
+      if (dot(n, eye) > 0.0 && away < 0.02) leant = normalize(leant + eye * (0.02 - away));
+      n = leant;
+    }
+  }
   vec3 col;
-  if (vWhat.x < 0.5) {
+  if (vWhat.x < 0.5 && vWhat.z > 1.5 && vWhat.z < 2.5) {
+    // Glitter: the ball's lacquer under a coat of fine flakes (flake, above), brighter where the room is bright
+    // about the mirrored line and a point of light where one flake mirrors a lamp or a bulb. A flake is never
+    // drawn narrower than uGlitter.y pixels: where the finest cells would be, cells of twice the width take their
+    // place, and so on, each grid running softly into the next as the ball goes off; past the coarsest the flakes
+    // run into the wide gleam they make together. So nothing smaller than a pixel is drawn, and nothing crawls.
+    if (dot(n, eye) < 0.0) n = -n;
+    vec3 b = normalize(vField);
+    vec3 way = reflect(-eye, n);
+    // A frame on the glass that turns with the ball about its upright, so that a flake's lean is the ball's own.
+    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0));
+    vec3 up = cross(n, side);
+    // The width of a pixel on the glass, in the ball's radius: the mean of its two ways, so that a flake keeps
+    // its own shape where the glass turns from the lens and is not drawn out along the rim.
+    float px = sqrt(length(dFdx(b)) * length(dFdy(b)));
+    float level = max(0.0, log2(max(uGlitter.x * uGlitter.y * px, 1e-6)));
+    float low = min(floor(level), uGlitter.w);
+    float into = level < uGlitter.w ? smoothstep(0.0, 1.0, level - low) : 0.0;
+    float cells = uGlitter.x * exp2(-low);
+    vec3 lit = flake(b, cells, px * cells, n, side, up, eye, vWhat.y + 13.0 * low);
+    if (into > 0.0) lit = mix(lit, flake(b, 0.5 * cells, 0.5 * px * cells, n, side, up, eye, vWhat.y + 13.0 * (low + 1.0)), into);
+    // At the rim a flake is seen edge on and is narrower than a pixel whatever its cell: there too the flakes run
+    // into their gleam.
+    float off = max(smoothstep(uGlitter.w, uGlitter.w + 1.0, level), smoothstep(uGlitterRim.x, uGlitterRim.y, 1.0 - dot(n, eye)));
+    // The flakes together: the room about the mirrored line, as wide as their leaning makes it. Most flakes are
+    // finer than any that is drawn, and give this light with no grain; the drawn ones are the coarse few among
+    // them, and stand over it by their share (uGlitterHue.w).
+    float wide = 2.0 * uGlitter.z;
+    vec3 all = wideRoom(vWorld, way, wide, uLods - 2.0) + wideBulbs(way, wide);
+    lit = mix(all, lit, uGlitterHue.w * (1.0 - off));
+    // The flakes do not lie evenly: a slow cloud says where they are fewer.
+    float thin = 1.0 - uGlitterIs.w * smoothstep(0.35, 0.8, cloud(b * uGlitterIs.z + vWhat.y));
+    // Seen edge on, the flakes stand in one another's way: the rim of a glittered ball is its darkest place.
+    float edge = 1.0 - (1.0 - uGlitterRim.w) * smoothstep(uGlitterRim.z, 1.0, 1.0 - dot(n, eye));
+    vec3 soft = room(vWorld, n, uLods - 1.0);
+    col = vLacquer * uGlitterOf.z * soft + mix(vLacquer, vec3(1.0), uGlitterOf.y) * uGlitterHue.rgb * uGlitterOf.x * thin * edge * lit;
+  } else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {
+    // Satin glass: a lacquer that scatters. It shows the room as a wide gleam about the mirrored line and as the
+    // soft light that falls on it, both in the lacquer's colour; over them a little of the gleam in its own white,
+    // more at a low angle. No line of the room is seen in it, and it wears none of the mirror's age.
+    if (dot(n, eye) < 0.0) n = -n;
+    float facing = max(dot(n, eye), 0.0);
+    vec3 way = reflect(-eye, n);
+    vec3 gleam = wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x);
+    vec3 soft = room(vWorld, n, uLods - 1.0);
+    float face = uSatin.z + (uSatin.w - uSatin.z) * pow(1.0 - facing, 5.0);
+    col = vLacquer * (uSatin.x * gleam + uSatin.y * soft) + face * gleam;
+  } else if (vWhat.x < 0.5) {
     // Mirror glass: the room, tinted by the lacquer; the bare face of the glass adds its own white at a low angle.
     if (dot(n, eye) < 0.0) n = -n;
     vec3 b = normalize(vField);
@@ -595,20 +1034,59 @@ void main() {
     float facing = max(dot(n, eye), 0.0);
     float face = uGlass + (1.0 - uGlass) * pow(1.0 - facing, 5.0);
     vec3 way = reflect(-eye, n);
-    vec3 seen = room(vWorld, way, 0.0) + bulbs(way);
+    // The finish Mercury is the mirror with its age laid over it: old silver is not clear, so a share of the room
+    // is read from a soft copy; its thin places and its rim are the mirror's, by its own numbers.
+    bool old = vWhat.z > 2.5;
+    vec3 seen = room(vWorld, way, 0.0);
+    if (old) seen = mix(seen, room(vWorld, way, uOldMilk.y), uOldMilk.x);
+    seen += bulbs(way);
     vec3 soft = room(vWorld, n, uLods - 2.0);
     // Toward the rim the ball is seen through more of its lacquer.
-    float rim = 1.0 - smoothstep(0.0, uRim.x, facing);
-    vec3 tint = pow(vLacquer, vec3(1.0 + uRim.y * rim)) * mix(1.0, uRim.z, rim);
+    vec3 rimIs = old ? uOldRim : uRim;
+    float rim = 1.0 - smoothstep(0.0, rimIs.x, facing);
+    // An old lacquer of a light colour lies thin and lets the silver through: O2's gold is a pale champagne on
+    // its lamps. A deep one lies thick and covers: O3's red is deeper than a new mirror's and has no milk.
+    float light = smoothstep(uOldThin.x, uOldThin.y, dot(vLacquer, vec3(0.2126, 0.7152, 0.0722)));
+    vec3 lac = old ? mix(pow(vLacquer, vec3(uOldDeep.x)) * uOldDeep.y, mix(vLacquer, vec3(1.0), uOldThin.z), light) : vLacquer;
+    vec3 tint = pow(lac, vec3(1.0 + rimIs.y * rim)) * mix(1.0, rimIs.z, rim);
     // The silvering is not even: slow clouds where it is thin.
-    float m = 0.65 * cloud(b * uMottle.x + vWhat.y) + 0.35 * cloud(b * uMottle.x * 2.7 + vWhat.y * 1.3);
-    vec3 silver = seen * (1.0 - uMottle.y * smoothstep(0.35, 0.8, m)) + soft * uMottle.z * smoothstep(0.3, 0.9, m);
+    vec3 thin = old ? uOldWorn : uMottle;
+    float m = 0.65 * cloud(b * thin.x + vWhat.y) + 0.35 * cloud(b * thin.x * 2.7 + vWhat.y * 1.3);
+    vec3 silver = seen * (1.0 - thin.y * smoothstep(0.35, 0.8, m)) + soft * thin.z * smoothstep(0.3, 0.9, m);
     // A speck smaller than a pixel is left out, so that a far ball does not glitter with them.
     float pitFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b * uPits.x)));
     // The pits stand in clusters, as M2 has them: a slow cloud says where they are many and where none.
     vec3 bp = vec3(0.6 * b.x + 0.8 * b.y, -0.48 * b.x + 0.36 * b.y + 0.8 * b.z, 0.64 * b.x - 0.48 * b.y + 0.6 * b.z);
     float pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uPits.z, vWhat.y);
     col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), uPitKeeps, pit);
+    if (old) {
+      // The old silvering. Over all a veil of the room's soft light in the lacquer's own colour: the milk of O2's
+      // ball, which is why its mirrored dark is a gold and not a black.
+      col += soft * vLacquer * uOldMilk.z * mix(uOldDeep.z, 1.0, light);
+      // Spots where the silver is gone, at three widths, in clusters: each shows the lacquer in the room's soft
+      // light, a little of it uncoloured. So a spot is dark on a mirrored lamp and pale on the mirrored dark. A
+      // spot narrower than a pixel is left out.
+      vec3 bq = vec3(0.8 * b.x - 0.6 * b.z, b.y, 0.6 * b.x + 0.8 * b.z);
+      // They stand thickest along the edge of the silvering, where it flakes first.
+      float flakes = 1.0 - smoothstep(uOldWall.x, uOldWall.x + uOldEdge.x, facing);
+      float many = max(smoothstep(0.3, 0.7, cloud(b * 3.1 + vWhat.y * 1.9)), uOldEdge.y * flakes);
+      float few = smoothstep(0.35, 0.7, cloud(b * 1.7 + vWhat.y * 2.7));
+      vec3 fineOf = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldCells);
+      float gone = fineOf.x * speck(bq * uOldCells.x, uOldShare.x * many, uOldSize.x, vWhat.y + 21.0);
+      // The wider two are ragged: their places are pushed about by a cloud a little finer than they are.
+      vec3 rag = vec3(cloud(b * uOldCells.z * 2.3 + vWhat.y + 3.0), cloud(b * uOldCells.z * 2.3 + vWhat.y + 11.0), cloud(b * uOldCells.z * 2.3 + vWhat.y + 19.0)) - 0.5;
+      vec3 ragMid = vec3(cloud(b * uOldCells.y * 2.3 + vWhat.y + 5.0), cloud(b * uOldCells.y * 2.3 + vWhat.y + 13.0), cloud(b * uOldCells.y * 2.3 + vWhat.y + 23.0)) - 0.5;
+      gone = max(gone, fineOf.y * speck(bp * uOldCells.y + 0.5 * ragMid, uOldShare.y * many, uOldSize.y, vWhat.y + 37.0));
+      gone = max(gone, fineOf.z * speck(bq.zxy * uOldCells.z + 0.7 * rag, uOldShare.z * few, uOldSize.z, vWhat.y + 53.0));
+      col = mix(col, soft * pow(vLacquer, vec3(uOldGone.y)) * uOldGone.x, gone);
+      // Chips where the lacquer is gone and the silver shows uncoloured: the white specks of O3's drop.
+      float chipFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldChips.x);
+      float chip = chipFine * speck(bp.yzx * uOldChips.x, uOldChips.y, uOldChips.z, vWhat.y + 71.0);
+      col = mix(col, (seen + soft) * uOldChips.w, chip);
+      // The silvering stands inside a wall of clear glass: outside its edge the ball is the glass and its lacquer.
+      // It mirrors the room as plain glass does and shows the lacquer in the room's soft light.
+      col = mix(col, seen * face + soft * vLacquer * uOldWall.z, 1.0 - smoothstep(uOldWall.x - uOldWall.y, uOldWall.x, facing));
+    }
     // The dust lies on the ball's upper side, thickest under the cap and thinned out a third of the way down. That
     // side is laid flat about the ball's top with its areas kept, so the specks lie as thick wherever the share says.
     vec2 lay = b.xz * sqrt(2.0 / max(1.0 + b.y, 0.2)) * uDust.x;
@@ -623,7 +1101,12 @@ void main() {
     if (dot(n, eye) < 0.0) n = -n;
     bool sheet = vWhat.x < 1.5;
     bool steel = vWhat.x > 2.5;
-    float rough = sheet ? uBrassIs.x : (steel ? uSteel.a : uBrassIs.y);
+    // The plain cup and the loop over it keep the brass they were taken in beside M1; the crown and its loop wear
+    // the old brass of the tiles, and the crown's sheet is matte.
+    bool cup = sheet && vWhat.x > 1.125;
+    vec3 metal = steel ? uSteel.rgb : (abs(fract(vWhat.x + 0.5) - 0.75) < 0.125 ? uCup : uBrass);
+    vec4 dull = cup ? vec4(uCupIs.y, uCupIs.z, uDull.z, uCupIs.w) : uDull;
+    float rough = sheet ? (cup ? uCupIs.x : uBrassIs.x) : (steel ? uSteel.a : uBrassIs.y);
     float up = n.y;
     if (sheet) {
       float mark = sin(vField.y * uBrassIs.z + 3.0 * sin(atan(vField.z, vField.x) * 5.0 + vWhat.y));
@@ -636,10 +1119,11 @@ void main() {
     vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);
     float keeps = 1.0;
     if (sheet) {
-      float worn = smoothstep(0.35, 0.75, cloud(vField * uDull.z + vWhat.y));
-      keeps = 1.0 - uDull.y * worn;
-      light = mix(light, room(vWorld, n, uLods - 1.0) * uDull.w, uDull.x) * keeps;
-      face *= 1.0 - uDull.x;
+      float worn = smoothstep(0.35, 0.75, cloud(vField * dull.z + vWhat.y));
+      keeps = 1.0 - dull.y * worn;
+      vec3 falls = cup ? room(vWorld, n, uLods - 1.0) : fallsOn(vWorld, n, uLods - 1.0);
+      light = mix(light, falls * dull.w, dull.x) * keeps;
+      face *= 1.0 - dull.x;
     } else {
       // A wire a few pixels wide turns half round within them, so one pixel would mirror the fire and the next the
       // dark fir: the thinner it is in the picture, the more of its light is the room's soft light (uThin), and a
@@ -649,10 +1133,13 @@ void main() {
       light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);
       face *= 1.0 - share;
     }
-    col = light * mix(steel ? uSteel.rgb : uBrass, vec3(1.0), face);
+    col = light * mix(metal, vec3(1.0), face);
     // The strand's bulbs light the brass and the wire near them, read from the pool. The ball with its own picture
-    // reads none of it: its picture holds the bulbs, and a bulb reaches a ball from one place only.
-    if (uOwn < 0.5) {
+    // reads none of it in its wire, its hook and its plain cup: its picture holds the bulbs, and a bulb reaches a
+    // ball from one place only. Its crown's matte sheet alone takes a share of the pool there (uMatte.z): a bulb
+    // in a small soft copy of a picture lights no matte sheet, and the picture holds the fir the bulbs light.
+    float pooled = uOwn < 0.5 ? 1.0 : (sheet && !cup ? uMatte.z : 0.0);
+    if (pooled > 0.0) {
       vec3 at = (uToTree * vec4(vWorld, 1.0)).xyz;
       vec3 lit = bulbFarAt(at) * uPoolMetal.z;
       if (uBulbPool.w > 0.5) {
@@ -663,7 +1150,7 @@ void main() {
         // A wire is thinner than a few pixels: it takes a bulb's light whatever way it faces, as the strand's own wire does.
         for (int i = 0; i < bulbs; i += 1) lit += bulbLight[i] * (sheet ? uPoolMetal.x + (1.0 - uPoolMetal.x) * max(dot(nt, bulbTo[i].xyz), 0.0) : uPoolMetal.y);
       }
-      col += lit * (steel ? uSteel.rgb : uBrass) * keeps;
+      col += lit * metal * keeps * pooled;
     }
     if (sheet && vWhat.x > 1.125 && up < 0.6) {
       // The side of a plain cup: one scuffed patch, a faint haze under a knot of dark hairlines, and fine scratches
@@ -679,7 +1166,7 @@ void main() {
       float wide = max(uScratch.z, px);
       float fine = uScratch.z / wide * (1.0 - smoothstep(2.0, 5.0, px / uScratch.z));
       vec2 mark = scratches(at, wide, vWhat.y) * vec2(fine, 1.0);
-      col = mix(col, mark.y > 0.5 ? room(vWorld, n, uLods - 1.0) * uBrass * uScuff.w : col * uScuff.z, mark.x);
+      col = mix(col, mark.y > 0.5 ? room(vWorld, n, uLods - 1.0) * metal * uScuff.w : col * uScuff.z, mark.x);
       col = mix(col, col * uScuff.z, fine * scuffLines(from, wide, vWhat.y));
     }
     if (sheet) {
@@ -755,6 +1242,31 @@ function pictures(): { shared: Picture; own: Picture } {
   return kept;
 }
 
+/**
+ * What the drawing reads of each ball: six fours of numbers to a ball. Its place and radius; its lacquer and the
+ * number of its finish (finishCode); its cap's radius, the turn of its loop and the number its marks are laid by;
+ * its hook's foot and length; the way its shank runs and whether its cap is the plain cup; the way its stem runs.
+ */
+export function ballRows(balls: readonly PlacedBall[]): Float32Array {
+  const data = new Float32Array(Math.max(1, balls.length) * WIDE * 4);
+  balls.forEach((ball, i) => {
+    const hook = hookOf(ball);
+    const lacquer = lacquerOf(ball.colour, ball.finish);
+    // The loop stands across the hook: the cap's own x runs the way the stem does, as seen from above.
+    const flat = Math.sqrt(hook.across[0] * hook.across[0] + hook.across[2] * hook.across[2]);
+    const turn: [number, number] = flat > 1e-3 ? [hook.across[0] / flat, hook.across[2] / flat] : [1, 0];
+    data.set([
+      ball.centre[0], ball.centre[1], ball.centre[2], ball.radius,
+      lacquer[0], lacquer[1], lacquer[2], finishCode(ball.finish),
+      ball.capRadius, turn[0], turn[1], ageSeedOf(ball),
+      hook.foot[0], hook.foot[1], hook.foot[2], hook.length,
+      hook.along[0], hook.along[1], hook.along[2], ball.plainCap ? 1 : 0,
+      hook.across[0], hook.across[1], hook.across[2], shapeCode(ball),
+    ], i * WIDE * 4);
+  });
+  return data;
+}
+
 /** Lets the two pictures of the room go: a test's or a tool's end. */
 export function disposePictures(): void {
   if (!kept) return;
@@ -773,23 +1285,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   group.userData = { part: 'ornaments' };
 
   // What the drawing reads of each ball: six fours of numbers.
-  const data = new Float32Array(Math.max(1, count) * WIDE * 4);
-  const hooks = balls.map(hookOf);
-  balls.forEach((ball, i) => {
-    const hook = hooks[i]!;
-    const lacquer = lacquerOf(ball.colour);
-    // The loop stands across the hook: the cap's own x runs the way the stem does, as seen from above.
-    const flat = Math.sqrt(hook.across[0] * hook.across[0] + hook.across[2] * hook.across[2]);
-    const turn: [number, number] = flat > 1e-3 ? [hook.across[0] / flat, hook.across[2] / flat] : [1, 0];
-    data.set([
-      ball.centre[0], ball.centre[1], ball.centre[2], ball.radius,
-      lacquer[0], lacquer[1], lacquer[2], 0,
-      ball.capRadius, turn[0], turn[1], ageSeedOf(ball),
-      hook.foot[0], hook.foot[1], hook.foot[2], hook.length,
-      hook.along[0], hook.along[1], hook.along[2], ball.plainCap ? 1 : 0,
-      hook.across[0], hook.across[1], hook.across[2], 0,
-    ], i * WIDE * 4);
-  });
+  const data = ballRows(balls);
   const ballTex = new THREE.DataTexture(data, WIDE, Math.max(1, count), THREE.RGBAFormat, THREE.FloatType);
   ballTex.needsUpdate = true;
 
@@ -849,9 +1345,35 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uHairIs: { value: new THREE.Vector3(M.dust.hairs.reach[0], M.dust.hairs.reach[1], M.dust.hairs.thick) },
     uDustAt: { value: new THREE.Vector2(M.dust.from, M.dust.to) },
     uRim: { value: new THREE.Vector3(M.rim.wide, M.rim.deep, M.rim.keeps) },
+    uOldMilk: { value: new THREE.Vector3(S.mercury.milk.soft, S.mercury.milk.copy, S.mercury.milk.veil) },
+    uOldWorn: { value: new THREE.Vector3(S.mercury.worn.cells / 2, S.mercury.worn.deep, S.mercury.worn.haze) },
+    uOldCells: { value: new THREE.Vector3(...S.mercury.spots.cells).multiplyScalar(0.5) },
+    uOldShare: { value: new THREE.Vector3(...S.mercury.spots.share) },
+    uOldSize: { value: new THREE.Vector3(...S.mercury.spots.size) },
+    uOldGone: { value: new THREE.Vector2(S.mercury.spots.gives, S.mercury.spots.deep) },
+    uOldThin: { value: new THREE.Vector3(S.mercury.thin.from, S.mercury.thin.to, S.mercury.thin.white) },
+    uOldDeep: { value: new THREE.Vector3(S.mercury.thick.over, S.mercury.thick.keeps, S.mercury.thick.veil) },
+    uOldWall: { value: new THREE.Vector3(S.mercury.wall.from, S.mercury.wall.soft, S.mercury.wall.gives) },
+    uOldEdge: { value: new THREE.Vector2(S.mercury.wall.flakes, S.mercury.wall.thick) },
+    uOldChips: { value: new THREE.Vector4(S.mercury.chips.cells / 2, S.mercury.chips.share, S.mercury.chips.size, S.mercury.chips.gives) },
+    uOldRim: { value: new THREE.Vector3(S.mercury.rim.wide, S.mercury.rim.deep, S.mercury.rim.keeps) },
+    uSatin: { value: new THREE.Vector4(S.satin.gleam, S.satin.soft, S.satin.white[0], S.satin.white[1]) },
+    uSatinIs: { value: new THREE.Vector3(S.satin.wide, S.satin.copy, 0) },
+    uRibs: { value: new THREE.Vector4(S.ribs.deep, S.ribs.crease, S.ribs.fine[0], S.ribs.fine[1]) },
+    uQuilt: { value: new THREE.Vector3(S.quilt.deep, S.quilt.ends[0], S.quilt.ends[1]) },
+    uDrop: { value: new THREE.Vector4(...dropIs()) },
+    uQuiltFine: { value: new THREE.Vector2(S.quilt.fine[0], S.quilt.fine[1]) },
+    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
+    uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
+    uGlitterRim: { value: new THREE.Vector4(S.glitter.rim[0], S.glitter.rim[1], S.glitter.edge[0], S.glitter.edge[1]) },
+    uGlitterHue: { value: new THREE.Vector4(S.glitter.hue[0], S.glitter.hue[1], S.glitter.hue[2], S.glitter.grain) },
+    uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
+    uCup: { value: new THREE.Vector3(...brass.cup.colour) },
+    uCupIs: { value: new THREE.Vector4(brass.cup.rough, brass.cup.soft, brass.cup.patina, brass.cup.softKeeps) },
+    uMatte: { value: new THREE.Vector3(sin((brass.lean * Math.PI) / 180), cos((brass.lean * Math.PI) / 180), brass.ownPool) },
     uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
     uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
     uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
@@ -910,10 +1432,14 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     perBall[lv] = shape.triangles + bent.triangles;
     // Two strands wind round the line at the near level; farther off one wire as thick as the pair stands on it.
     const wire = { uWire: { value: lv === 0 ? new THREE.Vector2(H.strand, H.strand) : new THREE.Vector2(0, 1.8 * H.strand) }, uTwist: { value: new THREE.Vector3(2 * Math.PI * H.twist, H.curl, bent.shank) } };
-    bodies.push(batch(`glass balls level ${lv}`, body, shape.triangles, VERT_BALL, false, {}));
+    // The lobes are drawn into the corners where there are enough of them: a whole number to a lobe, three or more.
+    const lobes = S.levels.shapes[lv].round / S.ribs.count;
+    const diamonds = S.levels.shapes[lv].round / S.quilt.count;
+    const ribsIn = { uRibsIn: { value: lobes >= 3 && Number.isInteger(lobes) ? 1 : 0 }, uQuiltIn: { value: diamonds >= 3 && Number.isInteger(diamonds) ? 1 : 0 } };
+    bodies.push(batch(`glass balls level ${lv}`, body, shape.triangles, VERT_BALL, false, ribsIn));
     hookBatches.push(batch(`ornament hooks level ${lv}`, hook, bent.triangles, VERT_HOOK, false, wire));
     if (lv === 0) {
-      bodies.push(batch('glass ball with its own picture', body, shape.triangles, VERT_BALL, true, {}));
+      bodies.push(batch('glass ball with its own picture', body, shape.triangles, VERT_BALL, true, ribsIn));
       hookBatches.push(batch('ornament hook with its own picture', hook, bent.triangles, VERT_HOOK, true, wire));
     }
   }
@@ -962,6 +1488,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   let quality = 'high';
   // The width asked for the own picture of a frame drawn whole (setOwnFaces); null: the settings' own.
   let ownFaces: number | null = null;
+  // The scene's word for the length of a picture (setPictureRoom).
+  let pictureRoom: ((taking: boolean) => void) | null = null;
   let taking = false;
   let frameWidest = -1;
   // Which of the two pictures the live app made whole last: when both are due the other has its turn.
@@ -985,12 +1513,14 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     taking = true;
     pic.back.texture.generateMipmaps = pic.face === 5;
     try {
+      pictureRoom?.(true);
       renderer.setRenderTarget(pic.back, pic.face);
       // The fir in a ball's picture is its far shoots: the least the twigs cost, and the frame's own sort is left standing.
       const take = (): void => renderer.render(scene, cube.children[pic.face] as THREE.Camera);
       if (firFar) takeWithFarFir(take);
       else take();
     } finally {
+      pictureRoom?.(false);
       taking = false;
       pic.back.texture.generateMipmaps = true;
       if (hide) hide.visible = shown;
@@ -1290,6 +1820,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     },
     setBulbs(meshes) {
       bulbMeshes = meshes;
+    },
+    setPictureRoom(around) {
+      pictureRoom = around;
     },
     setSpace(next) {
       if (next.name === space.name) return;

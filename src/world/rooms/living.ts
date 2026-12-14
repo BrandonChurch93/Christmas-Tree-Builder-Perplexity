@@ -14,7 +14,7 @@ import { hash01 } from '../../core/random';
 import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
-import { LIVING_LIGHT, LIVING_LIGHT_KEY } from './livingLight';
+import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_TREE_ROUND } from './livingLight';
 import { lampsRule, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -103,8 +103,21 @@ uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
+// The painted wood's shine: how much of a light it gives back as a gleam, and how tight the gleam is.
+uniform vec2 uPaintShine;
+// uBrickSize: a firebrick's length and the height of a course, joint and all, in metres.
+uniform vec2 uBrickSize;
+// uBrickFace: a brick's own tone (the least, and how much more at the most), the share of the bricks that came
+// from the kiln burnt, and the tone such a brick keeps. uBrickGrain: the face's cloudy grain (the least, how much
+// more, so many to the metre) and how deep its pits are. uBrickLay: how far a joint wanders off the rule
+// (metres), in drifts so many to the metre, and the pits so many to the metre.
+uniform vec4 uBrickFace, uBrickGrain;
+uniform vec3 uBrickLay;
+// The pale line at a pane's edge, in the night's own light.
+uniform vec3 uPaneEdge;
 uniform vec3 uDrapeAlong, uDrapeFree;
 uniform vec2 uCloth, uClothNear, uClothRest, uDrapeGlass;
+uniform float uClothRound;
 uniform vec4 uDrapeFold;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
 uniform mat3 uTurnBack;
@@ -114,7 +127,9 @@ uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
 uniform vec3 uMortar, uRugBlue, uEmber, uGiltCol;
 uniform vec4 uGilt;
-uniform vec2 uBed, uSpill;
+uniform vec2 uSpill;
+uniform vec4 uBed;
+uniform vec4 uLump;
 uniform vec3 uMouthTop;
 // The mantel's beam: the middle and the size of its face up the room, and of its top into the room, metres.
 uniform vec4 uBeam;
@@ -135,7 +150,7 @@ uniform vec3 uCandleCol, uWaxLit, uWaxCol;
 uniform float uCandleReach, uCandleLit, uBedLight;
 // The baked light: four sheets, one a layer, and where each big surface lies on them (./lightSheet.ts).
 uniform sampler2D uSheetFire, uSheetTree, uSheetLamps, uSheetWindow;
-uniform float uBaked, uSheetSide, uRake, uLampRake, uStoneLamps, uStoneBump;
+uniform float uBoardsKeeps, uBaked, uSheetSide, uRake, uLampRake, uStoneLamps, uStoneBump;
 // The measured material of the breast's stones: its colour, and its normal (red, green) and roughness (blue).
 // uStoneOn is 1 once both have come. uStoneLook: how much of its light and dark, of its hue, of its normal, and of
 // its roughness a stone takes. uStoneMean: the colour's mean and, last, the roughness's.
@@ -170,6 +185,8 @@ uniform float uTreeSeen;
 uniform float uSideBounce;
 uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
+uniform vec3 uFillOver;
+uniform vec3 uFillPlaster;
 uniform vec2 uFar;
 uniform vec3 uFarLevel[4];
 uniform vec4 uCeilingTakes;
@@ -305,15 +322,19 @@ void main() {
     // A splayed cheek's courses are measured along the cheek itself, so its bricks are as long as the back's.
     cheek = (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) ? 1.0 : 0.0;
     if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);
-    vec2 b = uv / vec2(0.21, 0.07);
+    // The bricks are laid by hand: a joint wanders a little off the rule.
+    uv += uBrickLay.x * (vec2(fbm(uv * uBrickLay.y), fbm(uv * uBrickLay.y + 5.2)) - 0.5);
+    vec2 b = uv / uBrickSize;
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
     // The joints: old firebrick's mortar has taken the brick's own colour, so a joint is the brick's tone set a
     // little back, thin, and its edge hardly catches the light (uBrickLook: the tone's share, how wide of the
     // joint's first width, the edge's relief).
     float face = 1.0 - max(smoothstep(1.0 - 0.1 * uBrickLook.y, 1.0 - 0.03 * uBrickLook.y, f.x), smoothstep(1.0 - 0.2 * uBrickLook.y, 1.0 - 0.08 * uBrickLook.y, f.y));
-    float grain = 0.8 + 0.5 * fbm(uv * 14.0);
-    albedo = mix(uBase * uBrickLook.x * grain, uBase * (0.7 + 0.6 * h21(floor(b))) * grain, face);
+    // The face is cloudy and pitted, each brick has a tone of its own, and a share of them are burnt darker.
+    float grain = (uBrickGrain.x + uBrickGrain.y * fbm(uv * uBrickGrain.z)) * (1.0 - uBrickGrain.w * smoothstep(0.5, 0.8, vnoise(uv * uBrickLay.z)));
+    float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));
+    albedo = mix(uBase * uBrickLook.x * grain, uBase * tone * grain, face);
     height = face; bump = uBrickLook.z;
     // Soot blackens the firebox toward its head: the back and the head wholly, a cheek by a share (uCheek.x),
     // since a cheek faces the fire and burns clean.
@@ -456,7 +477,10 @@ void main() {
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
   } else if (uKind == 4) {
-    albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = 0.08; power = 30.0;
+    // A box of the paint's mesh whose corners are marked is the pale line at a pane's edge: the night's light on
+    // the glass's rim, drawn at the window's own level and not lit, as the far wall's pane is.
+    if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow, 1.0); return; }
+    albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = uPaintShine.x; power = uPaintShine.y;
   } else if (uKind == 5) {
     float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
     albedo *= 0.6 + 0.9 * g; height = g; bump = 0.004; gloss = 0.05;
@@ -511,11 +535,24 @@ void main() {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
     // own time, by two beats (uPulse: how deep a coal sinks at its lowest, as a share of its glow, and the slow
     // beat's turns in a second).
-    float coal = fbm((p.xz + p.y * vec2(0.37, 0.61)) * uBed.x);
-    // Before the mouth's line the bed thins to single coals on the slab: uSpill holds that line and the bed's end.
+    // The bed is lumps: each cell of the stones' rule is one coal with a dark rim, its own level and its own beat
+    // (uLump: the char's tone as a share of the bed's colour, the rim's breadth as a share of a cell, and the
+    // levels between which a coal begins to glow and glows whole). A coal's level is its own number and, for a
+    // lesser share, a slow noise, so the bright ones gather in drifts.
+    // On the heap's top a lump is laid by the floor's plan alone, and is uBed.z times as long from back to front as
+    // it is wide: the eye looks along the bed, low, and a square lump would read as a dash. On the bed's upright
+    // edges the plan is sheared by the height so a lump does not run down the edge as a stripe.
+    vec2 plan = n.y > 0.3 ? p.xz : p.xz + p.y * vec2(0.37, 0.61);
+    vec3 lump = stones(plan * vec2(uBed.x, uBed.x / uBed.z));
+    float coal = 0.6 * lump.y + 0.4 * fbm(p.xz * uBed.x * 0.15);
+    // Before the mouth's line the bed thins to single coals on the slab: uSpill holds where the thinning begins
+    // (a hand before that line) and the bed's end.
     if (p.z > uSpill.x && coal < 0.3 + 0.45 * smoothstep(uSpill.x, uSpill.y, p.z)) discard;
-    albedo *= 0.6 + 0.8 * coal;
-    glow = uEmber * uBed.y * smoothstep(0.34, 0.62, coal) * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
+    float body = smoothstep(0.0, uLump.y, lump.x);
+    albedo *= uLump.x * (0.6 + 0.8 * coal);
+    // A cooler coal is redder: at the foot of its glow it keeps uBed.w of the ember's green and blue, whole of them when hot.
+    float heat = smoothstep(uLump.z, uLump.w, coal);
+    glow = uEmber * vec3(1.0, mix(uBed.w, 1.0, heat), mix(uBed.w, 1.0, heat)) * uBed.y * body * heat * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
   } else if (uKind == 11) {
     // A book: its own colour, and gilt bands across its spine.
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
@@ -702,9 +739,35 @@ void main() {
     if (piece >= 5 && piece <= 7) { tT *= uPlaceKeeps.y; spec -= treeGleam * (1.0 - uTreeSeen); }
     // Of the lamps' whole light, the sheet's and the fill by rule alike, the same stone and its mortar keep one
     // share at every setting (the settings say why).
+    // On the chimney's stone over the mantel's top the fill's term in height does not rise with the room's: it
+    // falls straight from what it is at the mantel's top to uFillOver.x at the ceiling, and on the breast's front
+    // it leans across, from uFillOver.y of itself at the breast's left edge to uFillOver.z at its right. Under the
+    // mantel's top nothing moves, and with the lamps out the fill is nothing, so that state is as it was.
+    float mantelTop = uBeam.x + 0.5 * uBeam.y;
+    if (piece >= 5 && piece <= 7 && p.y > mantelTop) {
+      float term = mix(0.6 + 0.4 * mantelTop / uRoom.y, uFillOver.x, clamp((p.y - mantelTop) / (uRoom.y - mantelTop), 0.0, 1.0));
+      if (piece == 5) term *= mix(uFillOver.y, uFillOver.z, clamp((p.x - uBreast.x) / (uBreast.y - uBreast.x), 0.0, 1.0));
+      float uprightOver = uLampFill.y * term;
+      fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(uprightOver, fillCeiling, -n.y) : mix(uprightOver, uLampFill.z, n.y));
+    }
     if (piece >= 5 && piece <= 7) { lampsTaken *= uStoneLamps; fill *= uStoneLamps; }
+    // On the plaster the fill takes the shade of the shell's corners. Each baked layer holds that shade by itself,
+    // which is why the rule's own is set aside below on every baked piece; the fill is made by rule and held none,
+    // so it stood level into every corner and under the ceiling. Its term in height on the plaster runs from
+    // uFillPlaster.y at the floor to 1 at the ceiling, at the level uFillPlaster.x, and of the room's corner shade
+    // it takes the share uFillPlaster.z, counted toward the ceiling and the upright corners and not toward the
+    // floor. With the lamps out the fill is nothing, so that state is as it was.
+    if (uKind == 0) {
+      float toCorner = an.z > 0.6 ? min(min(p.x, uRoom.x - p.x), uRoom.y - p.y) : min(p.z, uRoom.y - p.y);
+      float cornerShade = mix(1.0 - uCorner.x, 1.0, smoothstep(0.0, uCorner.y, max(toCorner, 0.0)));
+      float uprightPlaster = uFillPlaster.x * mix(uFillPlaster.y, 1.0, clamp(p.y / uRoom.y, 0.0, 1.0)) * mix(1.0, cornerShade, uFillPlaster.z);
+      fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(uprightPlaster, fillCeiling, -n.y) : mix(uprightPlaster, uLampFill.z, n.y));
+    }
     // The hearth stone's front and ends keep a share of their own of the tree's baked light beside lamps.
     if (slabFace) tT *= uSlabKeeps;
+    // The boards keep a share of their own of the tree's baked light beside lamps (the settings say why); with the
+    // lamps out they keep the whole.
+    if (piece == 0 && uKind == 1) tT *= uBoardsKeeps;
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
@@ -769,7 +832,10 @@ void main() {
       // lamps out, and it is weighed beside the lamps as the tree's sheet is. Of the tree's light straight from
       // the bake the cloth keeps a share (uClothRest.x): the bake lays it steeply across the drape, most on the
       // third far from the window, where the approved room shows no such fall.
-      + uClothRest.y * uTreeCol * uTreeBounce * gain.y * uTree * cloth;
+      // The rest light is the tree's light come round the room, and the bake says how much of that reaches each
+      // drape's face: the second drape takes the first's times its own face's share of it (uClothRound, the
+      // bake's two numbers as the pack wrote them; no number of ours).
+      + uClothRest.y * (first ? 1.0 : uClothRound) * uTreeCol * uTreeBounce * gain.y * uTree * cloth;
     shade = 1.0;
   }
   // The armchair is not a flat piece of the room: it takes the baked light of its own box, the top and the four
@@ -854,7 +920,12 @@ uniform vec3 uFirs[4];
 // as soft as the noise itself, less stands a drift off from the dark beside it).
 // uBoughs: how much of the snow on the trees' boughs shows in their dark.
 uniform vec3 uGroundLay, uHazeGrain;
-uniform float uWindow, uBoughs;
+// uHazeStreaks: the haze's finer unevenness, long along the snow's fall: how many streaks lie across the sheet
+// and up it, and how deep they are (a share of the haze, up and down alike, so the haze's mean does not move).
+uniform vec3 uHazeStreaks;
+// uHazeMiddle: the noise's level a drift's edge lies round (0.5 is the noise's own middle, as much drift as dark;
+// over it the drifts are fewer and the dark between them broader).
+uniform float uWindow, uBoughs, uHazeMiddle;
 ${NOISE}
 void main() {
   float y = vUv.y;
@@ -874,9 +945,11 @@ void main() {
   float ground = 1.0 - smoothstep(top - uGroundLay.z, top + uGroundLay.z, y);
   c = mix(c, uGround * (0.45 + 2.0 * y), ground);
   // The snow in the air between the glass and the far trees is a haze: it lifts the dark toward its own colour,
-  // more toward the ground, in slow uneven drifts.
-  float drift = smoothstep(0.5 - uHazeGrain.z, 0.5 + uHazeGrain.z, fbm(vUv * uHazeGrain.xy + 9.0));
-  float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0));
+  // by the share the settings give high in the view and low in it (uHazeLay: more of it high now), in slow uneven
+  // drifts that are the fewer part of the view (uHazeMiddle).
+  float drift = smoothstep(uHazeMiddle - uHazeGrain.z, uHazeMiddle + uHazeGrain.z, fbm(vUv * uHazeGrain.xy + 9.0));
+  float streaks = fbm(vUv * uHazeStreaks.xy + 4.0);
+  float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0) + uHazeStreaks.z * (2.0 * streaks - 1.0));
   c = mix(c, uHaze, clamp(haze, 0.0, 1.0));
   gl_FragColor = vec4(c * uWindow, 1.0);
 }
@@ -890,6 +963,8 @@ uniform float uTime, uFlake, uFall, uWindow;
 // Flakes of three sizes, the near ones large and few, the far ones small and many. For each size: how many cells
 // lie in a metre, the share of the cells that hold a flake, a flake's radius as a share of its cell, its light.
 uniform vec4 uFlakes[3];
+// uFineSnow: the fine snow far behind the flakes, a fourth kind told the same four ways: many, small and faint.
+uniform vec4 uFineSnow;
 // uFlakeForm: how unlike the flakes of one size are (0: all alike), how long a flake may be against its breadth,
 // the share of the flakes that fall as short streaks, and how long a streak is against its breadth.
 uniform vec4 uFlakeForm;
@@ -917,7 +992,7 @@ float flakes(vec2 at, vec4 kind, float speed, float seed) {
 }
 void main() {
   vec2 at = vUv * uSize;
-  float f = flakes(at, uFlakes[0], uFall, 1.0) + flakes(at, uFlakes[1], uFall * 0.7, 5.0) + flakes(at, uFlakes[2], uFall * 0.5, 9.0);
+  float f = flakes(at, uFlakes[0], uFall, 1.0) + flakes(at, uFlakes[1], uFall * 0.7, 5.0) + flakes(at, uFlakes[2], uFall * 0.5, 9.0) + flakes(at, uFineSnow, uFall * 0.35, 13.0);
   gl_FragColor = vec4(vec3(0.62, 0.76, 1.0) * f * uFlake * uWindow, 1.0);
 }
 `;
@@ -974,6 +1049,9 @@ uniform vec3 uLean, uForm;
 uniform vec2 uReach;
 uniform vec4 uRise;
 uniform vec2 uBody;
+// uSharp: how soft the body's edge is (a share of the sheet's half breadth), and the two levels of the noise
+// between which a tongue comes on: near one another, a tongue has a hard outline.
+uniform vec3 uSharp;
 ${NOISE}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
@@ -991,8 +1069,8 @@ void main() {
   // (a share of the sheet's) from which its top is cut into points, how fast the cut deepens over that, and how
   // fine the points are across the sheet.
   float width = (1.0 - y) * (0.5 + 0.5 * n) * gather * uBody.x;
-  float body = smoothstep(0.0, 0.3, width - abs(x + 0.3 * (n2 - 0.5) * y));
-  float tongues = smoothstep(0.3, 0.7, n + 0.35 * n2 - y * uRise.x + 0.3);
+  float body = smoothstep(0.0, uSharp.x, width - abs(x + 0.3 * (n2 - 0.5) * y));
+  float tongues = smoothstep(uSharp.y, uSharp.z, n + 0.35 * n2 - y * uRise.x + 0.3);
   // Over the height uRise.y the flame is cut into points by a finer noise that rises with it.
   float comb = vnoise(vec2(x * uRise.w + uSeed * 2.3, y * 3.0 - uTime * 2.4));
   tongues *= smoothstep(-0.12, 0.12, comb - (y - uRise.y) * uRise.z);
@@ -1007,8 +1085,8 @@ void main() {
   float nl = fbm(vec2(xl * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2l = vnoise(vec2(xl * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
   float combl = vnoise(vec2(xl * uRise.w + uSeed * 2.3, y * 3.0 - uTime * 2.4));
-  float bodyOut = smoothstep(0.0, 0.3, (1.0 - yo) * (0.5 + 0.5 * nl) * gather * uBody.x * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
-  float tonguesOut = smoothstep(0.3, 0.7, nl + 0.35 * n2l - yo * uRise.x + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - uRise.y + uLean.z) * uRise.z);
+  float bodyOut = smoothstep(0.0, uSharp.x, (1.0 - yo) * (0.5 + 0.5 * nl) * gather * uBody.x * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
+  float tonguesOut = smoothstep(uSharp.y, uSharp.z, nl + 0.35 * n2l - yo * uRise.x + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - uRise.y + uLean.z) * uRise.z);
   float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;
   // No tongue reaches the firebox's head: each ends in a point at or under the sheet's height uReach.x, sooner
   // where its comb is low, fading over uReach.y, so the flame's top is ragged and never cut flat.
@@ -1136,13 +1214,18 @@ export function lampsAtEvening(): number {
   return pow(roomSettings.living.baked.beside.lampsAt, lampsRule.curve);
 }
 
+/** The second drape's share of the first's rest light: the tree's light come round the room on its face over the
+ * same on the first drape's face, both as the pack measured them on the bake (livingLight.ts). A new bake moves it. */
+export function drapeRoundShare(): number {
+  return LIVING_TREE_ROUND['drape 2 face'] / LIVING_TREE_ROUND['drape 1 face'];
+}
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
  * the middle between the two drapes along it (the first drape's three places before it, the second's past it), and
  * its folds. No window, no drapes: the cloth keeps the rule. */
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const c = roomSettings.living.curtain;
   const hung = drapesOf(plan, c);
-  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) } };
+  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uClothRound: { value: 1 }, uDrapeFold: { value: new THREE.Vector4(0, 1, 0, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) } };
   if (hung.length === 0) return none;
   const wall = hung[0]!.wall;
   const from = Math.min(...hung.map((d) => d.from));
@@ -1163,6 +1246,7 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
     uDrapeFree: { value: new THREE.Vector3(from, to, (from + to) / 2) },
     uCloth: { value: new THREE.Vector2(c.cloth.away, c.cloth.valley) },
     uClothRest: { value: new THREE.Vector2(c.cloth.direct, c.cloth.rest) },
+    uClothRound: { value: drapeRoundShare() },
     uDrapeFold: { value: new THREE.Vector4(first.from, foldOf(first), last.from, foldOf(last)) },
   };
 }
@@ -1280,10 +1364,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // And the three places that keep less still of it beside lamps: the ceiling, the chimney's stone, the drapes.
   const placeKeeps = { value: new THREE.Vector3(1, 1, 1) };
   const slabKeeps = { value: 1 };
+  const boardsKeeps = { value: 1 };
   const seePlaces = (level: number): void => {
     const [ceiling, stone, cloth] = treeBesideLampsAt(level);
     placeKeeps.value.set(ceiling, stone, cloth);
     slabKeeps.value = treeBesideLampsOnSlabFace(level);
+    boardsKeeps.value = 1 + (roomSettings.living.baked.besidePlaces.boards - 1) * lampsOn(level);
   };
   seePlaces(1);
   const time = { value: 0 };
@@ -1539,8 +1625,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uGilt: { value: new THREE.Vector4(set.bookcase.gilt.every, set.bookcase.gilt.wide, set.bookcase.gilt.over, set.bookcase.gilt.share) },
     uGiltCol: { value: v3(set.bookcase.gilt.colour) },
     uEmber: { value: v3(set.flame.ember) },
-    uBed: { value: new THREE.Vector2(set.grate.bed.grain, set.grate.bed.glow) },
-    uSpill: { value: new THREE.Vector2(hearthFront, fb.back + set.grate.bed.to * fb.depth) },
+    uBed: { value: new THREE.Vector4(set.grate.bed.grain, set.grate.bed.glow, set.grate.bed.lump.deep, set.grate.bed.lump.red) },
+    uSpill: { value: new THREE.Vector2(hearthFront + set.grate.bed.thinFrom, fb.back + set.grate.bed.to * fb.depth) },
+    uLump: { value: new THREE.Vector4(set.grate.bed.lump.char, set.grate.bed.lump.rim, set.grate.bed.lump.from, set.grate.bed.lump.whole) },
     uMouthTop: { value: new THREE.Vector3(hearthFront, fb.head, set.layers.fire.lip) },
     uBeam: { value: mantelBox ? new THREE.Vector4(mantelBox.at[1], mantelBox.size[1], mantelBox.at[2], mantelBox.size[2]) : new THREE.Vector4(0, 1, 0, 1) },
     uBeamGrain: { value: set.mantel.grain },
@@ -1553,6 +1640,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uGleamOfTree: { value: set.surfaces.floorGleamOfTree },
     uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
+    uBrickSize: { value: new THREE.Vector2(set.surfaces.brickSize[0], set.surfaces.brickSize[1]) },
+    uBrickFace: { value: new THREE.Vector4(set.surfaces.brickFace.tones[0], set.surfaces.brickFace.tones[1], set.surfaces.brickFace.burnt[0], set.surfaces.brickFace.burnt[1]) },
+    uBrickGrain: { value: new THREE.Vector4(set.surfaces.brickFace.grain[0], set.surfaces.brickFace.grain[1], set.surfaces.brickFace.grain[2], set.surfaces.brickFace.pits[0]) },
+    uBrickLay: { value: new THREE.Vector3(set.surfaces.brickFace.wander[0], set.surfaces.brickFace.wander[1], set.surfaces.brickFace.pits[1]) },
     // The back's nearest brick stands the firebox's depth less the fire's own setback from the fire: there the
     // faster falling light is held at what the room's rule gave.
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
@@ -1617,6 +1708,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uTreeOnThings: { value: set.layers.tree.onThings },
     uTreeBounce: { value: set.layers.tree.bounce * set.baked.bounce.tree },
     uChairShine: { value: set.armchair.shine },
+    uPaintShine: { value: new THREE.Vector2(set.surfaces.paintShine[0], set.surfaces.paintShine[1]) },
+    uPaneEdge: { value: v3(set.sash.edge.colour) },
     ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
@@ -1625,6 +1718,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uTreeSeen: treeSeen,
     uPlaceKeeps: placeKeeps,
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
+    uFillOver: { value: new THREE.Vector3(set.baked.fillDark.overMantel.ceiling, set.baked.fillDark.overMantel.across[0], set.baked.fillDark.overMantel.across[1]) },
+    uFillPlaster: { value: new THREE.Vector3(set.baked.fillOnPlaster.upright, set.baked.fillOnPlaster.foot, set.baked.fillOnPlaster.corner) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
     uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },
@@ -1634,6 +1729,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSlab: { value: slabBox ? new THREE.Vector3(slabBox.at[0] - slabBox.size[0] / 2, slabBox.at[0] + slabBox.size[0] / 2, slabBox.at[2] + slabBox.size[2] / 2) : new THREE.Vector3(-1000, 1000, 1000) },
     uSlabFace: { value: set.stone.slabFace.lamps },
     uSlabKeeps: slabKeeps,
+    uBoardsKeeps: boardsKeeps,
     uKerbGrain: { value: new THREE.Vector4(set.stone.slabFace.grain.dark, set.stone.slabFace.grain.blotches, set.stone.slabFace.grain.sand, set.stone.slabFace.grain.grains) },
     uKerbMortar: { value: new THREE.Vector2(0.0005, KERB_MORTAR + KERB_SHADE + 0.0002) },
     // The mouth's two sides, how high the flags stand over the slab's top and how far the breast's stones stand
@@ -1695,13 +1791,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   };
   // The boxes of one piece that wear one surface are gathered and drawn as one mesh (flushed once the room is laid out).
   const gathered = new Map<THREE.Object3D, Map<Kind, number[][]>>();
-  /** A box from one corner to the other. */
-  const span = (to: THREE.Object3D, kind: Kind, lo: readonly number[], hi: readonly number[]): void => {
+  /** A box from one corner to the other. A marked box carries its mark at every corner for its surface to read. */
+  const span = (to: THREE.Object3D, kind: Kind, lo: readonly number[], hi: readonly number[], mark = 0): void => {
     let kinds = gathered.get(to);
     if (!kinds) gathered.set(to, (kinds = new Map()));
     let list = kinds.get(kind);
     if (!list) kinds.set(kind, (list = []));
-    list.push([lo[0]!, lo[1]!, lo[2]!, hi[0]!, hi[1]!, hi[2]!]);
+    list.push([lo[0]!, lo[1]!, lo[2]!, hi[0]!, hi[1]!, hi[2]!, mark]);
   };
   const box = (to: THREE.Object3D, kind: Kind, size: readonly number[], at: readonly number[]): void =>
     span(to, kind, [at[0]! - size[0]! / 2, at[1]! - size[1]! / 2, at[2]! - size[2]! / 2], [at[0]! + size[0]! / 2, at[1]! + size[1]! / 2, at[2]! + size[2]! / 2]);
@@ -1799,16 +1895,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (const [kind, list] of kinds) {
         const at: number[] = [];
         const normal: number[] = [];
+        const marks: number[] = [];
         for (const b of list) {
           for (const [n, corners] of BOX_FACES) {
             for (const i of [0, 1, 2, 0, 2, 3]) {
               const q = corners[i]!;
               at.push(...fromTrunk(plan, [b[0]! + (b[3]! - b[0]!) * q[0]!, b[1]! + (b[4]! - b[1]!) * q[1]!, b[2]! + (b[5]! - b[2]!) * q[2]!]));
               normal.push(...n);
+              marks.push(b[6]!, 0);
             }
           }
         }
-        mesh(to, kind, kind, at, normal);
+        mesh(to, kind, kind, at, normal, undefined, list.some((b) => b[6] !== 0) ? marks : undefined);
       }
     }
     gathered.clear();
@@ -2419,10 +2517,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const long = o.wall === 'back' ? width : depth;
     const turn = o.wall === 'back' ? 0 : o.wall === 'left' ? Math.PI / 2 : -Math.PI / 2;
     /** A box on this wall: from so far along, so high, so far into the room, to the same of its other corner. */
-    const on = (kind: Kind, a: readonly [number, number, number], b: readonly [number, number, number]): void => {
+    const on = (kind: Kind, a: readonly [number, number, number], b: readonly [number, number, number], mark = 0): void => {
       const p = onWall(o.wall, a[0], a[1], a[2]);
       const q = onWall(o.wall, b[0], b[1], b[2]);
-      span(g, kind, [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.min(p[2], q[2])], [Math.max(p[0], q[0]), Math.max(p[1], q[1]), Math.max(p[2], q[2])]);
+      span(g, kind, [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.min(p[2], q[2])], [Math.max(p[0], q[0]), Math.max(p[1], q[1]), Math.max(p[2], q[2])], mark);
     };
     const outside = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
@@ -2432,7 +2530,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         uTrees: { value: v3(set.outside.trees.colour) }, uTreeLine: { value: new THREE.Vector3(set.outside.trees.line, set.outside.trees.soft, set.outside.trees.dark) },
         uHaze: { value: v3(set.outside.haze.colour) }, uHazeLay: { value: new THREE.Vector3(set.outside.haze.high, set.outside.haze.low, set.outside.haze.uneven) },
         uFirs: { value: set.outside.trees.firs.map((k) => new THREE.Vector3(...k)) }, uGroundLay: { value: new THREE.Vector3(set.outside.groundLay.left, set.outside.groundLay.right, set.outside.groundLay.soft) },
-        uHazeGrain: { value: new THREE.Vector3(set.outside.haze.drifts[0], set.outside.haze.drifts[1], set.outside.haze.edge) }, uBoughs: { value: set.outside.trees.snow },
+        uHazeGrain: { value: new THREE.Vector3(set.outside.haze.drifts[0], set.outside.haze.drifts[1], set.outside.haze.edge) }, uBoughs: { value: set.outside.trees.snow }, uHazeMiddle: { value: set.outside.haze.middle },
+        uHazeStreaks: { value: new THREE.Vector3(set.outside.haze.streaks[0], set.outside.haze.streaks[1], set.outside.haze.streaks[2]) },
       },
     });
     materials.push(outside);
@@ -2463,6 +2562,20 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (let i = 1; i < rows / 2; i++) {
         const at = q0 + ((q1 - q0) * i * 2) / rows;
         on('darkPaint', [p0, at - sash.bar / 2, front - sash.deep], [p1, at + sash.bar / 2, front - 0.002]);
+      }
+      // Each pane's pale line: a thin strip at the face of the bars along the pane's left side, its foot and its
+      // head, as the approved room's panes have it. Marked boxes of the same mesh, so no draw is added.
+      const e = sash.edge;
+      for (let i = 0; i < across; i++) {
+        const left = i === 0 ? p0 : p0 + ((p1 - p0) * i) / across + sash.bar / 2;
+        const right = i === across - 1 ? p1 : p0 + ((p1 - p0) * (i + 1)) / across - sash.bar / 2;
+        for (let k = 0; k < rows / 2; k++) {
+          const low0 = k === 0 ? q0 : q0 + ((q1 - q0) * k * 2) / rows + sash.bar / 2;
+          const high0 = k === rows / 2 - 1 ? q1 : q0 + ((q1 - q0) * (k + 1) * 2) / rows - sash.bar / 2;
+          on('darkPaint', [left, low0, front - e.deep], [left + e.wide, high0, front + e.proud], 2);
+          on('darkPaint', [left + e.wide, low0, front - e.deep], [right, low0 + e.wide, front + e.proud], 2);
+          on('darkPaint', [left + e.wide, high0 - e.wide, front - e.deep], [right, high0, front + e.proud], 2);
+        }
       }
     };
     sashOf(meet - sash.meeting / 2, head, sash.upper, sash.meeting, sash.top);
@@ -2534,7 +2647,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SNOW,
-        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFlakes: { value: set.outside.flakes.map((k) => new THREE.Vector4(...k)) }, uFlakeForm: { value: new THREE.Vector4(set.outside.flakeForm.unlike, set.outside.flakeForm.long, set.outside.flakeForm.streaks, set.outside.flakeForm.streak) }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
+        uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFlakes: { value: set.outside.flakes.map((k) => new THREE.Vector4(...k)) }, uFineSnow: { value: new THREE.Vector4(...set.outside.fineSnow) }, uFlakeForm: { value: new THREE.Vector4(set.outside.flakeForm.unlike, set.outside.flakeForm.long, set.outside.flakeForm.streaks, set.outside.flakeForm.streak) }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -2778,7 +2891,55 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       // The ember bed lies on the firebox's floor under the grate and reaches before it.
       const bed = set.grate.bed;
-      span(g, 'ember', [mid - (wide * bed.wide) / 2, y, z + bed.from * fb.depth], [mid + (wide * bed.wide) / 2, y + bed.thick, z + bed.to * fb.depth]);
+      // A low heap of lumps, not a plate: a grid over the bed's own footprint whose height falls from under the
+      // grate's middle to the slab at its rim, each corner lifted by its own share (bed.heap), each face flat so a
+      // lump has sides. The heights come of the corner's place in the grid alone: the same heap every time.
+      const heap = bed.heap;
+      const [nx, nz] = heap.cells;
+      const x0 = mid - (wide * bed.wide) / 2;
+      const x1 = mid + (wide * bed.wide) / 2;
+      const z0 = z + bed.from * fb.depth;
+      const z1 = z + bed.to * fb.depth;
+      const lump = (i: number, j: number): number => {
+        const v = sin(i * 127.1 + j * 311.7 + 4.7) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const step = (e0: number, e1: number, v: number): number => {
+        const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+      };
+      const corner = (i: number, j: number): number[] => {
+        const u = i / nx;
+        const t = j / nz;
+        const across = 1 - (2 * u - 1) * (2 * u - 1);
+        const along = step(0, heap.crest, t) * (1 - step(heap.crest, 1, t));
+        const rim = i === 0 || i === nx || j === 0 || j === nz ? 0 : 1;
+        const high = rim * (bed.thick + heap.high * across * along) * (1 - heap.lumps * lump(i, j));
+        return [x0 + (x1 - x0) * u, y + 0.002 + high, z0 + (z1 - z0) * t];
+      };
+      const coalAt: number[] = [];
+      const coalNormal: number[] = [];
+      const face = (a: number[], b: number[], c: number[]): void => {
+        const e = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
+        const f = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
+        const n = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!];
+        const l = Math.sqrt(n[0]! * n[0]! + n[1]! * n[1]! + n[2]! * n[2]!) || 1;
+        for (const q of [a, b, c]) {
+          coalAt.push(...fromTrunk(plan, [q[0]!, q[1]!, q[2]!]));
+          coalNormal.push(n[0]! / l, n[1]! / l, n[2]! / l);
+        }
+      };
+      for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
+          const a = corner(i, j);
+          const b = corner(i + 1, j);
+          const c = corner(i + 1, j + 1);
+          const d = corner(i, j + 1);
+          // The cut across a square turns from square to square, so no ridge runs one way through the heap.
+          if ((i + j) % 2 === 0) { face(a, d, c); face(a, c, b); } else { face(a, d, b); face(b, d, c); }
+        }
+      }
+      mesh(g, 'ember', 'ember', coalAt, coalNormal);
     } else if (b.name === 'fire') {
       // The sheets stand in the plan's firebox by shares of it, so a move of the plan carries the fire.
       const across = fb.to - fb.from;
@@ -2787,12 +2948,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const rise = set.flame.rise;
       const flameRise = { value: new THREE.Vector4(rise.thins, rise.from, rise.steep, rise.fine) };
       const flameBody = { value: new THREE.Vector2(set.flame.broad, set.flame.cools) };
-      if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_FLAME?: unknown }).__CTB_ROOM_FLAME = { uRise: flameRise, uBody: flameBody };
+      const flameSharp = { value: new THREE.Vector3(set.flame.sharp.edge, set.flame.sharp.points[0], set.flame.sharp.points[1]) };
+      const flameCore = { value: v3(set.flame.core) };
+      const flameEdge = { value: v3(set.flame.edge) };
+      const flameThin = { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) };
+      if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_FLAME?: unknown }).__CTB_ROOM_FLAME = { uRise: flameRise, uBody: flameBody, uSharp: flameSharp, uCore: flameCore, uEdge: flameEdge, uThin: flameThin };
       set.flame.sheets.forEach((s, i) => {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: { value: v3(set.flame.core) }, uEdge: { value: v3(set.flame.edge) }, uThin: { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) }, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) }, uRise: flameRise, uBody: flameBody },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: flameCore, uEdge: flameEdge, uThin: flameThin, uSharp: flameSharp, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) }, uRise: flameRise, uBody: flameBody },
           transparent: true,
           blending: THREE.AdditiveBlending,
           depthWrite: false,

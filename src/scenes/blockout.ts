@@ -732,6 +732,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     // The film's ask for a wider own picture in this shot (OWN_PICTURE_FACES), where the ornaments have the call.
     (ornaments.part as { setOwnFaces?: (faces: number | null) => void } | null)?.setOwnFaces?.(filmFrame ? OWN_PICTURE_FACES[filmFrame.look.shot] ?? null : null);
     ornaments.part?.setBulbs([...strands.values()].map((q) => q.bulbs.mesh));
+    // What the lens has taken out of the room stands in a ball's picture all the same.
+    (ornaments.part as { setPictureRoom?: (around: ((taking: boolean) => void) | null) => void } | null)?.setPictureRoom?.(wholeRoom);
     ornaments.part?.setSpace(roomSpace(r.room ? roomPlan(r.room) : roomPlan('living')));
     // Row 106: what a trimming is told in a drawn moment before its level, each call where the part carries the
     // name (TrimCalls): the quality once after its build and on a change, then the turn and the room's light.
@@ -852,7 +854,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
           ? null
           : buildOrnaments(
               tree,
-              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, colour: colourHex(o.colour, cat), finish: o.finish })),
+              list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), design: o.design, size: o.size, colour: colourHex(o.colour, cat), finish: o.finish })),
               roomSpace(roomPlan(m.room.room)),
             ),
       );
@@ -932,11 +934,24 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let wallsOpen = false;
   // The pieces a room's own call handed over and the scene hid: they need not be the room group's own children.
   let handed: THREE.Object3D[] = [];
+  // Every piece the lens took out of this frame that stood drawn before: put back for the length of a ball's picture
+  // (wholeRoom). A wall opened for the lens stands in the room all the same: a mirror ball turned to it shows the
+  // wall, where it showed the ground colour behind it (hang 345, Dec 13).
+  let opened: THREE.Object3D[] = [];
+  const takeOut = (piece: THREE.Object3D): void => {
+    if (!piece.visible) return;
+    piece.visible = false;
+    opened.push(piece);
+  };
+  const wholeRoom = (taking: boolean): void => {
+    for (const piece of opened) piece.visible = taking;
+  };
   const openWalls = (names: readonly string[]): void => {
     if (!room || (!names.length && !wallsOpen)) return;
     for (const child of room.group.children) child.visible = true;
     for (const piece of handed) piece.visible = true;
     handed = [];
+    opened = [];
     room.setSwitches(moment.room.switches);
     for (const n of names) {
       // Row 31: a room that finds its own pieces is asked; a room that does not is searched by the stand-in's name.
@@ -945,7 +960,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         const got = room.piece(n);
         found = !got ? [] : Array.isArray(got) ? (got as readonly THREE.Object3D[]) : [got as THREE.Object3D];
         for (const piece of found) {
-          piece.visible = false;
+          takeOut(piece);
           handed.push(piece);
         }
       } else {
@@ -953,7 +968,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         found = piece ? [piece] : [];
       }
       // A wall is cut into several pieces of one name round its openings: every one of them goes.
-      for (const piece of found) if (piece.name) for (const child of room.group.children) if (child.name === piece.name) child.visible = false;
+      for (const piece of found) if (piece.name) for (const child of room.group.children) if (child.name === piece.name) takeOut(child);
     }
     wallsOpen = names.length > 0;
   };
