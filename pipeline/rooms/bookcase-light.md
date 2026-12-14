@@ -193,3 +193,30 @@ the cupboard inside in red and green and over in blue (25.5 where 23.2 is the mo
 stand at a half of S1-out's (0.49 0.47 0.69) and the cupboard under in red and green (0.69 0.74) and inside in
 blue. The approved has no picture at Dark. The approved's right case keeps its level with the lamps out (the
 tree and the fire light it); ours loses half on the shelves.
+
+## The knobs against the approved picture ((290) point 5 iii), read only, nothing moved
+
+Read in own pixels at the hero lens, both pictures at 1600 by 893, look=all, Evening. MEASURED by a count of
+the brass dots and by the light along one row and one column through the door.
+
+| what | ours | S1e |
+| --- | --- | --- |
+| the two knobs, across | 176 to 185 and 198 to 206 | 102 to 108 and 125 to 131 |
+| the meeting line | 191.5 | 116.5 |
+| the knobs, down | 617 to 627 | 565 to 571 |
+| the case's right end | about 327 | about 278 |
+| the post between door and end | about 25 | about 43 |
+| the door right of the meeting line | about 110 wide | about 118 wide |
+| the door's top and foot | about 515 and 760 | about 550 and 758 |
+| the knob under the door's top | 107 of 245 (0.44) | 18 of 208 (0.09) |
+
+Lower by 54 dots: it is the doors. Our rule sets a knob just over the door's middle (0.53 to 0.558 m on a
+door that runs from 0.1 to 0.86 m); the approved's stands on the top rail's line. Our door's top stands 35
+dots higher in the frame than the approved's, which works the other way, so the rule alone is 89 dots.
+
+Further right by 75 dots: 49 are where the case's right end stands in the frame, which is the plan and the
+lens, and neither moves. 26 are the doors' own make: the post at the case's end 18 dots narrower and the door
+8 dots narrower than the approved's.
+
+Nothing was moved for it. The mend, if asked: the knob at the top rail's height, about 0.8 m, on the stile it
+stands on now.
