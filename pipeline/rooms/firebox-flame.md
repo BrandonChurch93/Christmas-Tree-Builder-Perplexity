@@ -46,3 +46,18 @@ app's clock, and all waver sideways by a noise that climbs, more the higher. Wit
 narrow, so one or two tongues stand in it, slimmer by as much as the sheet is slimmer than it is short. The
 gathering at the foot, the fade to the sheet's side, the reach under the head, the outer tongues as the same
 form drawn wider and taller, the colours and the brightness stay as they are.
+
+Reads so far, private (hero lens 1600, lit, the body taken over 0.7 of linear green; second reading over 0.5):
+
+- Read 1 (a tongue's breadth at its foot 0.6 of its height, the edge's softness 0.1, tallest 0.62 and 0.3 of the
+  sheet): a point's breadth over its free height 0.83, the upright share 0.10, the body 3,062 dots where the
+  head's is 5,068; with the lamps out no body at all, since the ground was laid from the sheet's side and the
+  narrow sheet held no tongue. Mended in the form: the ground is laid from the sheet's middle and no stretch of
+  it is broader than the sheet's half breadth.
+- Read 2 (0.45, softness 0.05, tallest 0.75 and 0.35), five moments: breadth over free height 0.55 0.50 0.57
+  0.62 0.65 (second reading 0.74 0.62 0.51 0.44 0.54); upright share 0.23 0.40 0.30 0.36 0.21 (0.36 0.34 0.35
+  0.42 0.30); lamps out two points, 0.14 (0.22).
+- In time, one sample, the change of a dot between frames a thirtieth of a second apart: the head 0.0175, read 2
+  0.0078. The tongues grew and sank at 1.5 a second and moved less than half as much as the head's flame. Rule
+  named before the next read: the rate is set so a tongue's tip moves about as fast as the head's noise climbs
+  (0.65 m a second): 3 a second, one read; if a bar fails with it the rate goes back.
