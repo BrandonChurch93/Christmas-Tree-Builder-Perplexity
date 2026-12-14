@@ -439,32 +439,36 @@ describe('the real glass balls', () => {
         if (rise === 0) {
           expect(hook.length, `hang point ${o.at}`).toBeGreaterThanOrEqual(ornamentSettings.hook.short);
           expect(hook.length * 1000, `hang point ${o.at}`).toBeLessThan(8);
-          short.push(`${feet} ft ${o.at} ${(o as { design: string }).design} ${(hook.length * 1000).toFixed(1)}`);
+          short.push(`${feet} ft ${o.at} ${(o as { design: string }).design} ${o.size} ${(hook.length * 1000).toFixed(1)}`);
         } else expect(hook.length * 1000, `hang point ${o.at}`).toBeGreaterThan(7.5);
         expect(hook.length * 1000, `hang point ${o.at}`).toBeLessThan(9);
         if (Math.abs(hook.length - 0.008) < 1e-9) exact += 1;
         expect(hook.length, `hang point ${o.at}`).toBeLessThanOrEqual(before.length + 1e-12);
         seen[o.size] = (seen[o.size] ?? 0) + 1;
       });
-      // How many of the 20 hooks are seated is the fir's own, by where its stems stand: 18 on the tall tree and 17 on
-      // the short one on the fir of look 05aadad, 20 and 18 on the fir of look d43838c. On each it is as before the
-      // raise, which the line above holds hook by hook; this line holds that most of them are seated at all.
+      // How many of the hooks are seated is the fir's own, by where its stems stand: of the first 20 balls, 18 on
+      // the tall tree and 17 on the short one on the fir of look 05aadad, 20 and 18 on the fir of look d43838c; of
+      // the 48 balls and drops of the theme's fill for 600 bulbs, 48 on the tall tree and 43 on the short (44 with
+      // the fill for 400: MEASURED Dec 13, 8:05 PM MT). On each it is as before the raise, which the line above
+      // holds hook by hook; this line holds that most of them are seated at all: 40 of the 48 at least.
       // The first view's real ornaments: 10 Mercury in Mirror, 10 Matte in Satin, 10 Ribbed in Mirror, 9 Quilted
       // in Glitter and the 9 Teardrops in Mirror.
       expect(balls.length).toBe(48);
       expect(drops).toBe(9);
-      expect(seated, `${feet} ft`).toBeGreaterThanOrEqual(17);
+      expect(seated, `${feet} ft`).toBeGreaterThanOrEqual(40);
       console.log(`${feet} ft: ${seated} of ${balls.length} hooks seated; ${exact} of them on wires of 8 mm to the last place`);
     }
     // Each of the three sizes is among them.
     expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
-    // Two keep a shorter wire today: a Matte ball of the tall tree on 7.4 mm and a Ribbed one of the short on
-    // 7.6 (7.6 both before the crown's loop was of thinner wire: the hook rests 0.27 mm higher in a Medium ball's
-    // loop and 0.32 in a Large one's, so a ball that keeps its place has a wire as much shorter, and a raised one
-    // hangs as much lower on its 8 mm; the Ribbed one is Small and its plain cup's loop is as it was). The
+    // Two keep a shorter wire today: a Matte ball of the tall tree on 7.4 mm and the Small ball of the short at
+    // hang point 399 on 7.6 (7.6 both before the crown's loop was of thinner wire: the hook rests 0.27 mm higher in
+    // a Medium ball's loop and 0.32 in a Large one's, so a ball that keeps its place has a wire as much shorter, and
+    // a raised one hangs as much lower on its 8 mm; the one at 399 is Small and its plain cup's loop is as it was.
+    // The theme's fill for 600 bulbs hangs a Mercury ball there where the fill for 400 hung a Ribbed one: the
+    // point, the size and the wire are the same). The
     // Small drop of the short tree at hang point 118, on 6.2 mm under the Small ball's wide cup, hangs on 8 mm
     // since a drop's cap follows its glass (capWidth).
-    expect(short).toEqual(['7.5 ft 420 Matte 7.4', '6 ft 399 Ribbed 7.6']);
+    expect(short).toEqual(['7.5 ft 420 Matte Medium 7.4', '6 ft 399 Mercury Small 7.6']);
   });
 
   it('draws real in the fir only what is built: a design that is not built keeps its stand-in, in a built finish too; the ribbed ball alone wears ribs and the quilted one alone its diamonds', () => {

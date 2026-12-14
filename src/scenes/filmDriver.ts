@@ -6,7 +6,7 @@ import type { Config } from '../core/config';
 import * as exact from '../core/exact';
 import { familyOf, type Catalogue, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
-import { type FilmCamera, type FilmFraming, type FilmSubjects, type V3, S06_AWAY, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
+import { type FilmCamera, type FilmFraming, type FilmSubjects, type V3, S06_AWAY, S10_PUSH, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
 import { type InterfaceState, shotInterface } from '../film/interfaceCues';
 import { type FilmLook, shotLook } from '../film/looks';
 import { type Timeline, shotAtFrame } from '../film/timeline';
@@ -215,6 +215,46 @@ export function ballLensWay(ball: Readonly<V3>, fire: Readonly<V3> | null): V3 {
   return levelWay([0, 0, 0], [out[0] + to[0], 0, out[2] + to[2]]) ?? out;
 }
 
+/** S10's lens keeps this far from every box of the room's plan and from its walls, in metres. */
+export const BALL_LENS_CLEAR = 0.05;
+
+/**
+ * How far off its ball the push of S10 starts, in metres: S10_PUSH.from where the lens stands in the room there,
+ * BALL_LENS_CLEAR or more from every box of the plan and from the back and side walls on its whole way in. Where a
+ * box or a wall stands nearer on the lens's way (a ball that hangs toward the fire may hang nearer the hearth than
+ * the push is long), the push starts BALL_LENS_CLEAR before it: the lens never stands in a wall or in a thing of the
+ * room. Never nearer than the push's end. No place is named: the plan's own boxes and the room's own size answer.
+ */
+export function ballPushFrom(plan: RoomPlan, ball: Readonly<V3>, way: Readonly<V3>): number {
+  const a = inPlan(plan, ball);
+  const b = inPlan(plan, [ball[0] + way[0], ball[1] + way[1], ball[2] + way[2]]);
+  const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const c = BALL_LENS_CLEAR;
+  // Where the lens's line first comes into a box as wide as the thing and the clear way round it: null where it never does.
+  const enters = (lo: Readonly<V3>, hi: Readonly<V3>): number | null => {
+    let t0 = -Infinity;
+    let t1 = Infinity;
+    for (let k = 0; k < 3; k += 1) {
+      if (Math.abs(d[k]!) < 1e-12) { if (a[k]! < lo[k]! || a[k]! > hi[k]!) return null; continue; }
+      const u = (lo[k]! - a[k]!) / d[k]!;
+      const v = (hi[k]! - a[k]!) / d[k]!;
+      t0 = Math.max(t0, Math.min(u, v));
+      t1 = Math.min(t1, Math.max(u, v));
+    }
+    return t1 < Math.max(t0, 0) ? null : Math.max(t0, 0);
+  };
+  let from: number = S10_PUSH.from;
+  for (const box of plan.boxes) {
+    const t = enters([box.at[0] - box.size[0] / 2 - c, box.at[1] - box.size[1] / 2 - c, box.at[2] - box.size[2] / 2 - c], [box.at[0] + box.size[0] / 2 + c, box.at[1] + box.size[1] / 2 + c, box.at[2] + box.size[2] / 2 + c]);
+    if (t !== null) from = Math.min(from, t);
+  }
+  // The back wall and the two side walls: the room's front is open.
+  if (d[0] < 0) from = Math.min(from, (a[0] - c) / -d[0]);
+  if (d[0] > 0) from = Math.min(from, (ROOM_SIZE.width - c - a[0]) / d[0]);
+  if (d[2] < 0) from = Math.min(from, (a[2] - c) / -d[2]);
+  return Math.max(S10_PUSH.to, from);
+}
+
 /** The interface shot that picks an ornament of the tree: the interface puts its tag on it. */
 export const PICKING_SHOT = 'S07';
 /** The shot that hangs the film's first ball. */
@@ -301,8 +341,9 @@ const seats = new WeakMap<Design, FirstSeat>();
 
 /**
  * The film's design with its first ball where S06's lens can see it and where it faces the room. The design's own
- * pick is its Small red mirror ball nearest the lens in the band. It stays where it shows (showsToFirstLens) and
- * faces the room (firstTurn within FIRST_TURN). Else it goes to the nearest hang point that shows and that is free in
+ * pick is its Small red mirror ball nearest the lens in the band: of those that hang as the film asks already (hook
+ * on a stem, shown, facing the room; in the band, else below it), else of them all. It stays where it shows
+ * (showsToFirstLens) and faces the room (firstTurn within FIRST_TURN). Else it goes to the nearest hang point that shows and that is free in
  * the design and fits by the hang rule (fitsAt), or that holds a Small ball of the design, which then takes the pick's
  * old place (the swap). At every point it is asked too whether the ball's hook finds a stem there (`hookSeats`: a
  * real ball's hook is seated by the dressing's own answer; a stand-in hangs at any point): the first ball never
@@ -328,7 +369,13 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
   const low = h * FIRST_BAND[0];
   const high = h * FIRST_BAND[1];
   const smalls = design.ornaments.filter((o) => familyOf(o.design, cat) === BALL_FAMILY && o.colour === FIRST_COLOUR && o.finish === FIRST_FINISH && o.size === FIRST_SIZE);
-  const pick = nearestOrnament(smalls, tree, low, high) ?? nearestOrnament(smalls, tree, 0, h);
+  // A Small red mirror ball that already hangs as the film asks (its hook on a stem, shown to S06's lens, facing the
+  // room; in the band, else below it, never above) is the first ball before the nearest one that does not: nothing
+  // is moved for it, and a design the film has seated answers the same in any order of its ornaments (a ball the
+  // film has moved stands a hair farther from the lens than the nearest of the band, which is turned from the room).
+  const good = smalls.filter((o) => hookSeats(tree, cat, o) && showsToFirstLens(tree, o.at, o.size, o.finish, o.design) && firstTurn(tree, o.at, o.size) <= FIRST_TURN);
+  const pick = nearestOrnament(good, tree, low, high) ?? nearestOrnament(good.filter((o) => hangPoint(tree, o.at).y < low), tree, 0, h)
+    ?? nearestOrnament(smalls, tree, low, high) ?? nearestOrnament(smalls, tree, 0, h);
   if (!pick) return done(null, 'first ball: the design hangs no Small red mirror ball; nothing is moved');
   const turn = (at: number): number => firstTurn(tree, at, pick.size);
   const faces = (at: number): boolean => turn(at) <= FIRST_TURN;
@@ -528,6 +575,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     stem: first ? stemOver(tree, config.catalogue, first, ornament) : ornament,
     ball,
     ballOut: ballLensWay(ball, fire),
+    ballFrom: ballPushFrom(plan, ball, ballLensWay(ball, fire)),
     ballRadius: gold ? ornamentWidth(gold.size) / 2 : 0,
     ballOver: gold ? ornamentWidth(gold.size) / 2 + loopOver(gold.size) : 0,
     treeReach: tree.reach,

@@ -7,8 +7,8 @@ import { buildTimeline } from '../src/film/timeline';
 import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scenes/blockout';
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
-import { BULB_SHARE, S10_FILLS, S10_PULL_BY, S10_WHOLE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, BALL_SET, filmBalls, FIRST_COLOUR, FIRST_FINISH, FIRST_SIZE, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, seatFirst, shownDesign } from '../src/scenes/filmDriver';
+import { BULB_SHARE, S10_FILLS, S10_PULL_BY, S10_PUSH, S10_WHOLE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, BALL_SET, BALL_LENS_CLEAR, ballPushFrom, filmBalls, FIRST_COLOUR, FIRST_FINISH, FIRST_SIZE, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, seatFirst, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ballShape, MAT_WIRE } from '../src/world/ornaments/ballShape';
@@ -337,11 +337,34 @@ describe('the film on the scene', () => {
       const m = inPlan(plan, c.position);
       for (const b of plan.boxes) expect(Math.abs(m[0] - b.at[0]) <= b.size[0] / 2 && Math.abs(m[1] - b.at[1]) <= b.size[1] / 2 && Math.abs(m[2] - b.at[2]) <= b.size[2] / 2, `frame ${f} in ${b.name}`).toBe(false);
       expect(m[0] > 0 && m[0] < ROOM_SIZE.width && m[2] > 0, `frame ${f}`).toBe(true);
-      // The push only goes in: from 1.2 m to 10 cm.
+      // The lens keeps clear of every box and of the back and side walls: BALL_LENS_CLEAR, less a hair for the turn of the plan.
+      for (const b of plan.boxes) expect([0, 1, 2].every((k) => Math.abs(m[k]! - b.at[k]!) < b.size[k]! / 2 + BALL_LENS_CLEAR - 1e-9), `frame ${f} near ${b.name}`).toBe(false);
+      expect(Math.min(m[0], ROOM_SIZE.width - m[0], m[2]), `frame ${f}`).toBeGreaterThan(BALL_LENS_CLEAR - 1e-9);
+      // The push only goes in: from where it starts to 10 cm.
       expect(away, `frame ${f}`).toBeLessThanOrEqual(before + 1e-12);
       before = away;
     }
-    expect(Math.hypot(...driver(s10.startFrame / fps).camera.position.map((v, k) => v - subjects.ball[k]!))).toBeCloseTo(1.2, 9);
+    // Where the push starts (the gate: the film's ball hangs toward the fire, 1.09 m from it on the 7.5 ft fir with
+    // 600 bulbs, so a lens 1.2 m off it would stand in the hearth; MEASURED at 7:41 PM MT, Dec 13, frames 840 to
+    // 849). The push starts at S10_PUSH.from in a room that leaves the lens the place, and where a box or a wall
+    // stands nearer on the lens's way, BALL_LENS_CLEAR before it and no nearer: one step farther out the lens is
+    // within the clear way of a box or a wall.
+    expect(subjects.ballFrom).toBe(ballPushFrom(plan, subjects.ball, subjects.ballOut));
+    expect(Math.hypot(...driver(s10.startFrame / fps).camera.position.map((v, k) => v - subjects.ball[k]!))).toBeCloseTo(subjects.ballFrom, 9);
+    expect(subjects.ballFrom).toBeLessThanOrEqual(S10_PUSH.from);
+    expect(subjects.ballFrom).toBeGreaterThan(0.75);
+    if (subjects.ballFrom < S10_PUSH.from) {
+      const past = inPlan(plan, [0, 1, 2].map((k) => subjects.ball[k]! + subjects.ballOut[k]! * (subjects.ballFrom + 0.001)) as [number, number, number]);
+      const near = plan.boxes.filter((b) => [0, 1, 2].every((k) => Math.abs(past[k]! - b.at[k]!) < b.size[k]! / 2 + BALL_LENS_CLEAR));
+      expect(near.length > 0 || Math.min(past[0], ROOM_SIZE.width - past[0], past[2]) < BALL_LENS_CLEAR).toBe(true);
+    }
+    // A ball in the open room is pushed in on from the whole 1.2 m; one against the back wall, from before the wall.
+    const mid = inWorld(plan, [ROOM_SIZE.width / 2, 1.6, ROOM_SIZE.depth - 0.2]);
+    const front = inWorld(plan, [ROOM_SIZE.width / 2, 1.6, ROOM_SIZE.depth + 0.8]);
+    const n = Math.hypot(front[0] - mid[0], front[2] - mid[2]);
+    const toFront: [number, number, number] = [(front[0] - mid[0]) / n, 0, (front[2] - mid[2]) / n];
+    expect(ballPushFrom(plan, mid, toFront)).toBe(S10_PUSH.from);
+    expect(ballPushFrom({ ...plan, boxes: [] }, inWorld(plan, [ROOM_SIZE.width / 2, 1.6, 0.6]), [-toFront[0], 0, -toFront[2]])).toBeCloseTo(0.6 - BALL_LENS_CLEAR, 9);
     expect(before).toBeCloseTo(0.1, 9);
     // The upper end of what the aim holds is the top of the loop on the cap, as the ornaments shape it: the highest
     // corner of wire in the ball's own shape (in radii of the cap over the ball's top). It stands under the stem,
