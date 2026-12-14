@@ -4,7 +4,7 @@
 // Surfaces are made by rule in the shader (no pictures to load, the same on every machine). The light is worked out
 // for each pixel from the layers' lights with no cast shadows yet: the baked layers replace it (kit/03-METHOD.md).
 // Nothing here reads a clock: the time is handed in by setTime.
-// The bookcases carry books made by rule and the armchair has its form by rule. The rug is still a plain shape with a surface.
+// The bookcases carry books made by rule and the armchair has its form by rule. The rug is a stand-in drawn by rule in its own measures.
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { drapeDeep, drapesOf, onWallOf } from './drapes';
@@ -137,7 +137,7 @@ uniform vec3 uLampAt[2];
 uniform vec3 uLampCol[2];
 uniform vec3 uUp, uDown, uFireAt, uFireCol, uFireBounce, uWinAt, uWinIn, uWinCol, uWinBounce, uTreeAt, uTreeCol;
 uniform vec2 uWaver, uStone, uCorner, uUnder, uSoot;
-uniform vec3 uMortar, uRugBlue, uEmber, uGiltCol;
+uniform vec3 uMortar, uRugBlue, uRugRose, uRugCream, uRugGold, uRugPlum, uEmber, uGiltCol;
 uniform vec4 uGilt;
 uniform vec2 uSpill;
 uniform vec4 uBed;
@@ -148,7 +148,9 @@ uniform vec4 uBeam;
 uniform float uBeamGrain;
 // For the beam's front, its top and its ends: which of the material's planks runs along it, and from where.
 uniform vec2 uBeamPlank[3];
-uniform vec4 uRugAt;
+uniform vec4 uRugSize, uRugBands, uRugFigure, uRugReach;
+uniform vec3 uRugKin;
+uniform vec3 uRugTassel;
 uniform float uBoard, uGloss, uGleamOfTree, uGleamOfWindow, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
 uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
@@ -253,6 +255,8 @@ void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, f
 // lies from the middle of the strand it is on. Cables lie side by side along the cloth, each two strands that
 // cross over and under like a rope; at the two side edges a border of ridges across the cloth, at the hem ribs
 // along it. A strand is round, rising from a level foot to a level top.
+// An angular figure's measure about its middle: a square with its corners cut, 1 at its rim.
+float rugGem(vec2 c) { c = abs(c); return max(max(c.x, c.y), 0.72 * (c.x + c.y)); }
 vec2 knitForm(vec2 c) {
   float cell = fract(c.x) - 0.5;
   float turn = (c.y / uKnit.z + floor(c.x) * 0.37) * 6.2832;
@@ -558,13 +562,124 @@ void main() {
     // uHideLook: how much of a light the hide gives back as a gleam, how tight the gleam is, its share of the tree's.
     gloss = uHideLook.x; power = uHideLook.y;
   } else if (uKind == 7) {
-    vec2 q = (p.xz - uRugAt.xy) / uRugAt.zw;
-    float edge = max(abs(q.x), abs(q.y));
-    float lattice = abs(fract(q.x * 6.0) - 0.5) + abs(fract(q.y * 4.0) - 0.5);
-    vec3 field = mix(uBase, uRugBlue, 1.0 - smoothstep(0.26, 0.3, lattice));
-    field = mix(field, uBase * 2.2 + 0.02, 1.0 - smoothstep(0.06, 0.08, lattice));
-    vec3 band = mix(uRugBlue, uBase * 1.8, step(0.5, fract(edge * 22.0)));
-    albedo = mix(field, band, smoothstep(0.8, 0.82, edge)) * (0.7 + 0.6 * vnoise(p.xz * 180.0));
+    // The rug, a stand-in for a worn Persian, read in its own two measures (vUv: metres from its middle along its
+    // length and across it). uRugSize: half its length, half its width, the fringe's length, a knot's side (all
+    // metres). uRugBands: the widths of the edge line, the narrow guard, the broad band and the inner guard, from
+    // the edge inward. uRugFigure: the broad band's figure from middle to middle (metres), the field's cell in
+    // knots, how much the tone drifts in small patches, how much in slow blotches. uRugReach: how far a gold zone
+    // reaches from the field's corner along and across (metres), the share of dark knots worn away where the pile
+    // is whole, the share of the cells' corners that hold a small figure. uRugKin: a field figure's tone as a
+    // share of the ground under it, by channel. uRugTassel: a tassel's pitch (metres), its slant, how far its
+    // cream is greyed to white. uBase is the field's brick red; uRugBlue the blue black; uRugRose the band's dusty
+    // pink; uRugCream the pale; uRugGold the gold ground; uRugPlum the plum brown.
+    vec2 inward = uRugSize.xy - abs(vUv);
+    float weave = 0.7 + 0.6 * vnoise(p.xz * 180.0);
+    if (inward.x < -0.0005) {
+      // The fringe past a short end: tassels of uneven length, each a little aslant, the floor seen between them.
+      float past = -inward.x;
+      float at = vUv.y / uRugTassel.x;
+      float end = sign(vUv.x) * 9.0;
+      float cover = 0.0, tone = 1.0;
+      for (int j = -1; j <= 1; j++) {
+        float id = floor(at) + float(j);
+        float h1 = h21(vec2(id, 3.5 + end)), h2 = h21(vec2(id, 8.5 + end));
+        float len = uRugSize.z * (0.5 + 0.5 * h1);
+        float off = abs(vUv.y - (id + 0.5) * uRugTassel.x - uRugTassel.y * (0.3 + 1.4 * h2) * past);
+        if (past < len && off < 0.5 * uRugTassel.x * (1.0 - 0.45 * past / len)) { cover = 1.0; tone = 0.8 + 0.4 * h2; }
+      }
+      // Where a tassel is under two picture points the fringe is one band with a ragged end.
+      float seen = step(2.0 * fwidth(vUv.y), uRugTassel.x);
+      float band = step(past, uRugSize.z * (0.45 + 0.45 * vnoise(vec2(at * 0.3, 5.5 + end))));
+      if (mix(band, cover, seen) < 0.5) discard;
+      albedo = mix(uRugCream, vec3(dot(uRugCream, vec3(0.2126, 0.7152, 0.0722))), uRugTassel.z) * 1.7 * tone * weave;
+    } else {
+      // Knots: where a knot is seen the figures stand in its steps.
+      vec2 knots = clamp(0.5 * uRugSize.w / max(fwidth(vUv), vec2(0.00001)) - 1.0, 0.0, 1.0);
+      vec2 k = mix(vUv, (floor(vUv / uRugSize.w) + 0.5) * uRugSize.w, knots);
+      vec2 in2 = uRugSize.xy - abs(k);
+      float d = min(in2.x, in2.y);
+      float t = in2.x < in2.y ? k.y : k.x;
+      float side = in2.x < in2.y ? 2.0 * sign(k.x) : sign(k.y);
+      float aa = max(0.7 * length(fwidth(vUv)), 0.0015);
+      float e1 = uRugBands.x, e2 = e1 + uRugBands.y, e3 = e2 + uRugBands.z, e4 = e3 + uRugBands.w;
+      // The knot's own number and its own shake.
+      float bk = uRugSize.w;
+      vec2 kn = floor(k / bk);
+      float shake = h21(kn + 0.37);
+      // Worn and mottled: the tone drifts in bands along the rug, in slow blotches a hand to a forearm broad, and
+      // in small patches. thin: where the pile is worn thin, the dark is broken and every tone is greyed.
+      float worn = max(0.4, 1.0 + uRugFigure.z * (vnoise(vec2(k.x * 7.0, 1.5)) + vnoise(k * 11.0) + 0.7 * vnoise(k * 37.0) - 1.35)
+        + uRugFigure.w * (vnoise(k * 3.3 + 5.1) + 0.6 * vnoise(k * 7.9 + 2.3) - 0.8));
+      float thin = smoothstep(0.35, 0.7, vnoise(k * 4.3 + 13.0));
+      float whole = step(uRugReach.z + 0.45 * thin, h21(kn + 5.5));
+      vec3 dusty = mix(uRugRose, uRugCream, 0.5);
+      vec3 rust = 0.85 * mix(uBase, uRugRose, 0.3);
+      // The edge is a thin pale line along the long sides and a dark one at the short ends, where the fringe
+      // begins. The narrow guard is rust and dusty pink knots with small dark dashes.
+      float along = fract(t / (4.0 * bk));
+      vec3 edge = in2.x < in2.y ? uRugPlum : uRugCream * 0.6;
+      vec3 guard = mix(mix(rust, dusty, step(0.5, shake)), uRugPlum, step(0.78, along) * whole);
+      // The broad band has no ground: it is filled with dusty pink and rust knots in blocks of two, mirrored
+      // about each figure's middle, a few of them plum or blue black. The dark runs through it as one scroll: two
+      // lines that cross from edge to edge and so close a lozenge as high as the band at every figure, a spine
+      // through the lozenges' middles, a short bar across each, and a small figure in each outer corner. Of
+      // three lozenges about one has its dark in blue black, the others in plum brown.
+      float span = floor(uRugFigure.x / bk + 0.5);
+      float rise = 0.47 * uRugBands.z / bk;
+      float u = t / bk, v = (d - e2 - 0.5 * uRugBands.z) / bk;
+      float idB = floor(u / span + 0.5) + 7.0 * side;
+      float au = abs(fract(u / span + 0.5) - 0.5) * span, av = abs(v);
+      float e = au / (0.5 * span) + av / rise;
+      float hb = h21(floor(vec2(au, av) / 2.0) + 17.0 * idB + 3.7);
+      vec3 darkB = h21(vec2(idB, 3.3)) < 0.5 ? uRugBlue : uRugPlum;
+      vec3 broad;
+      vec3 slate = mix(2.5 * uRugBlue, uRugRose, 0.4);
+      if (e < 0.36) broad = hb < 0.3 ? rust : 1.15 * dusty;
+      else if (e < 0.62) broad = hb < 0.5 ? rust : (hb < 0.8 ? uRugRose : (hb < 0.9 ? slate : (hb < 0.96 ? uRugPlum : uRugBlue)));
+      else if (e < 1.0) broad = hb < 0.42 ? uRugRose : (hb < 0.86 ? rust : (hb < 0.95 ? slate : uRugPlum));
+      else broad = hb < 0.36 ? uRugRose : (hb < 0.84 ? rust : (hb < 0.94 ? slate : uRugPlum));
+      float gm = rugGem(vec2(au - 0.5 * span, av - 0.8 * rise));
+      float scroll = max(max(step(abs(e - 1.0), 0.07), step(av, 0.6)), max(step(au, 0.6) * step(av, 0.55 * rise), step(gm, 2.6)));
+      if (scroll * whole > 0.5) broad = darkB;
+      if (gm < 1.0) broad = dusty;
+      // The inner guard: two thin pale stripes with small dark dashes, a rust line between them.
+      float gy = (d - e3) / uRugBands.w;
+      vec3 inner = gy < 0.36 ? mix(dusty, uRugPlum, step(0.78, along) * whole)
+        : (gy < 0.64 ? mix(rust, uRugPlum, step(0.8, shake)) : mix(dusty, uRugPlum, step(0.78, fract(along + 0.5)) * whole));
+      // The field is tone on tone. Its ground is brick red, with a gold ground in broad zones with stepped edges
+      // in its four corners and rust islands in the gold. Its figures are a darker kin of the ground under them
+      // (uRugKin, by channel), each cell its own depth: slant lines two knots wide, one way or the other in each
+      // cell or none, which join from cell to cell into scrolls, zigzags and lozenges, no two alike. Where four
+      // cells meet some hold a small figure: pale, or the other ground's colour, or (few) blue black.
+      float cellK = uRugFigure.y;
+      vec2 cid = floor(kn / cellK);
+      vec2 q = k / bk - cellK * cid;
+      vec2 kz = (cid + 0.5) * cellK * bk;
+      vec2 fieldHalf = uRugSize.xy - e4;
+      vec2 zone = (fieldHalf - abs(kz)) / uRugReach.xy;
+      float corner = max(max(zone.x, zone.y), 0.62 * (zone.x + zone.y));
+      vec2 isle = kz / (4.0 * cellK * bk);
+      float island = step(h21(floor(isle) + 2.2), 0.4) * step(rugGem(fract(isle) - 0.5), 0.32);
+      float golden = step(corner, 1.0) * (1.0 - island);
+      vec3 ground = mix(uBase, uRugGold, golden);
+      float slant = h21(cid + 1.7) < 0.5 ? q.x - q.y : q.x + q.y - cellK;
+      float drawn = step(0.1, h21(cid + 8.8)) * step(-0.25, slant) * step(slant, 1.25 + step(0.5, h21(cid + 2.9)));
+      vec3 field = ground * (0.72 + 0.3 * shake);
+      if (drawn * whole > 0.5) field = ground * uRugKin * (0.55 + 0.5 * h21(cid + 3.1));
+      vec2 cc = floor(kn / cellK + 0.5);
+      float ga = rugGem(k / bk - cellK * cc), ha = h21(cc + 4.1);
+      if (ha < uRugReach.w && ga < 2.2) field = ha < 0.06 * uRugReach.w ? (ga < 0.8 ? dusty * 0.7 : uRugBlue) : (ha < 0.5 * uRugReach.w ? uRugCream * 0.55 : mix(uRugGold, uBase, golden));
+      else if (h21(kn + 31.7) < 0.03) field = uRugCream * 0.6;
+      vec3 col = mix(edge, guard, smoothstep(e1 - aa, e1 + aa, d));
+      col = mix(col, broad, smoothstep(e2 - aa, e2 + aa, d));
+      col = mix(col, inner, smoothstep(e3 - aa, e3 + aa, d));
+      col = mix(col, field, smoothstep(e4 - aa, e4 + aa, d));
+      // A dark line where two bands meet.
+      float seam = min(min(abs(d - e2), abs(d - e3)), abs(d - e4));
+      col *= 1.0 - 0.4 * (1.0 - smoothstep(0.004, 0.004 + aa, seam));
+      col = mix(col, 0.9 * mix(dusty, vec3(dot(dusty, vec3(0.2126, 0.7152, 0.0722))), 0.3), max(0.15 * thin, 0.8 * step(h21(kn + 9.9), 0.06 + 0.22 * thin)));
+      albedo = col * worn * weave;
+    }
   } else if (uKind == 10) {
     // A log in the fire is charred and checked into small blocks by cracks. Its top, where the faces look up,
     // is bark that takes the fire's light warm, most beside the flames' feet and less along the log with the way
@@ -1924,6 +2039,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uMortar: { value: v3(set.surfaces.mortar) },
     uBedLight: { value: set.stone.bedLight },
     uRugBlue: { value: v3(set.surfaces.rugBlue) },
+    uRugRose: { value: v3(set.rug.rose) },
+    uRugCream: { value: v3(set.rug.cream) },
+    uRugGold: { value: v3(set.rug.gold) },
+    uRugPlum: { value: v3(set.rug.plum) },
+    uRugBands: { value: new THREE.Vector4(...set.rug.bands) },
+    uRugFigure: { value: new THREE.Vector4(set.rug.span, set.rug.cell, set.rug.wear, set.rug.blotch) },
+    uRugReach: { value: new THREE.Vector4(set.rug.corner[0], set.rug.corner[1], set.rug.breaks, set.rug.accents) },
+    uRugKin: { value: v3(set.rug.kin) },
+    uRugTassel: { value: new THREE.Vector3(set.rug.tassel[0], set.rug.tassel[1], set.rug.white) },
     uGilt: { value: new THREE.Vector4(set.bookcase.gilt.every, set.bookcase.gilt.wide, set.bookcase.gilt.over, set.bookcase.gilt.share) },
     uGiltCol: { value: v3(set.bookcase.gilt.colour) },
     uEmber: { value: v3(set.flame.ember) },
@@ -1936,7 +2060,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // A plank of the material ends once in each repeat. The run starts so that this end lies half a repeat from
     // the middle of the beam's face, off the beam: no butt joint shows in a beam of one piece.
     uBeamPlank: { value: set.mantel.planks.map(([plank, end], i) => new THREE.Vector2(plank, end + 0.5 - (mantelBox ? mantelBox.at[i === 2 ? 2 : 0] : 0) / set.surfaces.boardsMap.across)) },
-    uRugAt: { value: rug ? new THREE.Vector4(rug.at[0], rug.at[2], rug.size[0] / 2, rug.size[2] / 2) : new THREE.Vector4(0, 0, 1, 1) },
+    uRugSize: { value: new THREE.Vector4(rug ? rug.size[0] / 2 : 1, rug ? rug.size[2] / 2 : 1, set.rug.fringe, set.rug.knot) },
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
     uGleamOfTree: { value: set.surfaces.floorGleamOfTree },
@@ -3150,7 +3274,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     mesh(g, 'books', 'book', at, normal, colour);
   };
 
-  // The things of the plan. The hearth is stone round a brick firebox; the armchair has its form by rule and the rug keeps a plain shape for now.
+  // The things of the plan. The hearth is stone round a brick firebox; the armchair has its form by rule and the rug is a flat mesh with its figures drawn by rule.
   let flames: THREE.Group | null = null;
   // How bright the flame itself is drawn: the fire's own share, and with the lamps down a share more, since a low
   // fire is small and not dim.
@@ -3704,6 +3828,34 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           }
         }
         if (fir.length > 0) mesh(g, 'garland', 'fir', fir, firNormal);
+      } else if (b.name === 'rug') {
+        // The rug: the plan's box turned about its middle (set.rug.turn, its right end toward the back
+        // wall), its top and its four sides, and a strip of fringe on the floor past each short end. Each corner
+        // carries the rug's own two measures: metres from its middle along its length and across it.
+        const r = set.rug;
+        const turn = (-r.turn * Math.PI) / 180;
+        const ca = cos(turn), sa = sin(turn);
+        const hx = b.size[0] / 2, hz = b.size[2] / 2;
+        const at: number[] = [], normal: number[] = [], map: number[] = [];
+        const face = (n: readonly number[], corners: readonly (readonly number[])[]): void => {
+          for (const i of [0, 1, 2, 0, 2, 3]) {
+            const [x, y, z] = corners[i] as [number, number, number];
+            at.push(...fromTrunk(plan, [b.at[0] + x * ca - z * sa, y, b.at[2] + x * sa + z * ca]));
+            normal.push(n[0]! * ca - n[2]! * sa, n[1]!, n[0]! * sa + n[2]! * ca);
+            map.push(x, z);
+          }
+        };
+        const top = hi[1]!;
+        face([0, 1, 0], [[-hx, top, hz], [hx, top, hz], [hx, top, -hz], [-hx, top, -hz]]);
+        face([1, 0, 0], [[hx, 0, -hz], [hx, top, -hz], [hx, top, hz], [hx, 0, hz]]);
+        face([-1, 0, 0], [[-hx, 0, hz], [-hx, top, hz], [-hx, top, -hz], [-hx, 0, -hz]]);
+        face([0, 0, 1], [[-hx, 0, hz], [hx, 0, hz], [hx, top, hz], [-hx, top, hz]]);
+        face([0, 0, -1], [[hx, 0, -hz], [-hx, 0, -hz], [-hx, top, -hz], [hx, top, -hz]]);
+        for (const side of [-1, 1]) {
+          const a = side * hx, c = side * (hx + r.fringe);
+          face([0, 1, 0], [[Math.min(a, c), r.fringeLies, hz], [Math.max(a, c), r.fringeLies, hz], [Math.max(a, c), r.fringeLies, -hz], [Math.min(a, c), r.fringeLies, -hz]]);
+        }
+        mesh(g, 'rug', 'rug', at, normal, undefined, map);
       } else if (b.name !== 'wood stack' && b.name !== 'fire tools') span(g, kind, lo, hi);
       if (b.name === 'wood stack') {
         // Split logs laid one on another with their ends to the room, stand-ins: the plan's box is their outline.

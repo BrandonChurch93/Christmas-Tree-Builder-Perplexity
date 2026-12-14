@@ -1867,3 +1867,91 @@ describe('the armchair by rule', () => {
     expect(knit.twist).toBeGreaterThan(pitch);
   });
 });
+
+describe('the rug by rule', () => {
+  const plan = roomPlan('living');
+  const room = buildLivingRoom(plan) as unknown as { group: THREE.Group; dispose(): void };
+  const box = plan.boxes.find((b) => b.name === 'rug')!;
+  const rug = roomSettings.living.rug;
+
+  it('lies where the approved picture\'s rug lies, turned, with a fringe past each short end and its figures drawn in its own measures', () => {
+    // The plan's box is flat and square to the room; the mesh is the box turned about its middle.
+    expect(box.flat).toBe(true);
+    expect(box.size).toEqual([2.54, 0.012, 1.6]);
+    expect(box.at).toEqual([3.45, 0.006, 3.55]);
+    expect(rug.turn).toBe(5);
+    const piece = room.group.getObjectByName('rug (stand-in)')!;
+    expect(piece.children.map((c) => c.name)).toEqual(['rug']);
+    const mesh = piece.children[0] as THREE.Mesh;
+    const at = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv');
+    // The top, four sides and a strip of fringe past each short end: 14 triangles, no bottom.
+    expect(at.count / 3).toBe(14);
+    const half = [box.size[0] / 2, box.size[2] / 2] as const;
+    let farRight: number[] | undefined;
+    let reach = 0, across = 0, top = 0;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i) + plan.tree[0], z = at.getZ(i) + plan.tree[1];
+      // Each corner carries the rug's own two measures, metres from its middle; turned back by them it stands
+      // where the mesh has it.
+      const a = (-rug.turn * Math.PI) / 180;
+      const u = uv.getX(i), v = uv.getY(i);
+      expect(box.at[0] + u * Math.cos(a) - v * Math.sin(a)).toBeCloseTo(x, 4);
+      expect(box.at[2] + u * Math.sin(a) + v * Math.cos(a)).toBeCloseTo(z, 4);
+      reach = Math.max(reach, Math.abs(u)); across = Math.max(across, Math.abs(v)); top = Math.max(top, at.getY(i));
+      if (Math.abs(u - half[0]) < 1e-6 && Math.abs(v + half[1]) < 1e-6 && Math.abs(at.getY(i) - box.size[1]) < 1e-6) farRight = [x, z];
+      // The fringe lies low on the floor, past the body's short ends.
+      if (Math.abs(u) > half[0] + 1e-6) expect(at.getY(i)).toBeCloseTo(rug.fringeLies, 6);
+    }
+    expect(reach).toBeCloseTo(half[0] + rug.fringe, 6);
+    expect(across).toBeCloseTo(half[1], 6);
+    expect(top).toBeCloseTo(box.size[1], 6);
+    // The body's far right corner, where S1e's stands when laid back on the floor through the hero lens.
+    expect(farRight![0]).toBeCloseTo(4.65, 1);
+    expect(farRight![1]).toBeCloseTo(2.64, 1);
+    expect(Math.abs(farRight![0] - 4.65)).toBeLessThan(0.02);
+    expect(Math.abs(farRight![1] - 2.643)).toBeLessThan(0.02);
+    expect(rug.fringe).toBe(0.07);
+    // The settings reach the surface as they stand.
+    const u = (mesh.material as THREE.ShaderMaterial).uniforms;
+    const v4 = (name: string): number[] => (u[name]!.value as THREE.Vector4).toArray();
+    expect(v4('uRugSize')).toEqual([half[0], half[1], rug.fringe, rug.knot]);
+    expect(v4('uRugBands')).toEqual([...rug.bands]);
+    expect(v4('uRugFigure')).toEqual([rug.span, rug.cell, rug.wear, rug.blotch]);
+    expect(v4('uRugReach')).toEqual([rug.corner[0], rug.corner[1], rug.breaks, rug.accents]);
+    expect((u.uRugTassel!.value as THREE.Vector3).toArray()).toEqual([rug.tassel[0], rug.tassel[1], rug.white]);
+    const colour = (name: string): number[] => (u[name]!.value as THREE.Vector3).toArray().map((c) => Math.round(c * 1000) / 1000);
+    expect(colour('uRugKin')).toEqual([...rug.kin]);
+    expect(colour('uRugRose')).toEqual([...rug.rose]);
+    expect(colour('uRugGold')).toEqual([...rug.gold]);
+    expect(colour('uRugPlum')).toEqual([...rug.plum]);
+    expect(colour('uRugBlue')).toEqual([...roomSettings.living.surfaces.rugBlue]);
+    // The bands from the edge inward as S1e's read laid flat: 0.05 m to the broad band, 0.17 of it, 0.07 of guard.
+    expect(rug.bands[0] + rug.bands[1]).toBeCloseTo(0.05, 6);
+    expect([rug.bands[2], rug.bands[3]]).toEqual([0.17, 0.07]);
+    // The broad band's figure is a whole number of knots from middle to middle; a field cell is an odd number.
+    expect(rug.span / rug.knot).toBeCloseTo(35, 6);
+    expect(rug.cell % 2).toBe(1);
+    // The rule. Where a knot is seen the figures stand in its steps; the fringe is cut out between its tassels.
+    expect(livingText).toContain('vec2 k = mix(vUv, (floor(vUv / uRugSize.w) + 0.5) * uRugSize.w, knots);');
+    expect(livingText).toContain('if (mix(band, cover, seen) < 0.5) discard;');
+    // The broad band has no ground of its own: every knot of it is a fill or the scroll's dark.
+    expect(livingText).toContain('vec3 broad;');
+    expect(livingText).toContain('if (scroll * whole > 0.5) broad = darkB;');
+    expect(livingText).toContain('vec3 darkB = h21(vec2(idB, 3.3)) < 0.5 ? uRugBlue : uRugPlum;');
+    // The field is tone on tone: a figure is a darker kin of the ground under it, brick or gold.
+    expect(livingText).toContain('vec3 ground = mix(uBase, uRugGold, golden);');
+    expect(livingText).toContain('if (drawn * whole > 0.5) field = ground * uRugKin * (0.55 + 0.5 * h21(cid + 3.1));');
+    for (const c of rug.kin) expect(c).toBeLessThan(0.5);
+    expect(rug.kin[0]).toBeGreaterThan(rug.kin[1]);
+    expect(rug.kin[1]).toBeGreaterThan(rug.kin[2]);
+    // The blue black is darker than every fill and is blue; the band's pink is no blue.
+    const light = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const blue = roomSettings.living.surfaces.rugBlue;
+    expect(blue[2]).toBeGreaterThan(blue[0]);
+    expect(light(blue)).toBeLessThan(light(rug.plum));
+    expect(light(rug.plum)).toBeLessThan(0.5 * light(rug.rose));
+    expect(rug.rose[0]).toBeGreaterThan(rug.rose[2]);
+    expect(rug.gold[1] / rug.gold[0]).toBeGreaterThan(roomSettings.living.surfaces.rug[1] / roomSettings.living.surfaces.rug[0]);
+    room.dispose();
+  });
+});

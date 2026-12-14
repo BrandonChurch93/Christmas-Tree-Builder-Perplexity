@@ -815,8 +815,8 @@ export const roomSettings = {
       paintShine: [0.014, 30] as readonly [number, number],
       timber: [0.2, 0.11, 0.055] as Rgb,
       leather: [0.075, 0.042, 0.026] as Rgb,
-      rug: [0.28, 0.15, 0.15] as Rgb,
-      rugBlue: [0.06, 0.065, 0.1] as Rgb,
+      rug: [0.27, 0.138, 0.091] as Rgb,
+      rugBlue: [0.025, 0.03, 0.07] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
       linen: [0.42, 0.375, 0.325] as Rgb,
       /** The throw over the armchair's back, cream wool (a stand-in). */
@@ -1255,6 +1255,59 @@ export const roomSettings = {
     },
     /** The wood stack (stand-in): a log's radius, metres. */
     woodStack: { log: 0.05 },
+    /**
+     * The rug (a stand-in for a worn Persian), drawn by rule in its own measures. Three drawings were made; the
+     * third is kept and the rug is closed at three. Its size is the plan's (2.54 by 1.6 m, unknown in S1e, whose
+     * rug runs out of the frame).
+     *
+     * WHERE IT LIES: S1e's rug laid back on the floor through the hero lens has its body's far right corner at
+     * the plan's x 4.65, z 2.64 and its far long edge turned 5 degrees from the back wall; its fringe reaches about
+     * 7 cm past the short end. The plan's box stands at (3.45, 3.55) for that. In the hero frame (1600 wide) the
+     * corner stands at (1233, 775) where S1e's stands at about (1230, 773); before it stood at (1217, 824).
+     *
+     * turn: degrees the mesh is turned about the box's middle. fringe: the tassels' length past each short end,
+     * metres. fringeLies: how high the fringe lies over the floor. tassel: a tassel's pitch (metres) and its
+     * slant. white: how far the fringe's cream is greyed to white. knot: a knot's side, metres. bands: from the
+     * edge inward, the widths of the pale edge line, the narrow guard, the broad band and the inner guard (S1e's
+     * read laid flat: 0.05 to the broad band, 0.17 of band, 0.07 of guard). span: the broad band's figure from
+     * middle to middle. cell: the field's cell in knots. wear, blotch: how much the tone drifts in small patches
+     * and in slow blotches a hand to a forearm broad. breaks: the share of dark knots worn away where the pile is
+     * whole. accents: the share of the cells' corners that hold a small figure. corner: how far a gold zone
+     * reaches from the field's corner along and across, metres. kin: a field figure's tone as a share of the
+     * ground under it, by channel (tone on tone: a dark red brown on the brick, a dark olive on the gold). rose:
+     * the band's dusty pink. cream: the pale of the edge, the worn knots and the fringe. gold: the gold zone's
+     * ground. plum: the plum brown of the dark. The field's brick red and the blue black are surfaces.rug and
+     * surfaces.rugBlue.
+     *
+     * THE MEASURES (hero lens, 1600 wide, look=all, each patch laid in the rug's own frame through the lens; L,
+     * red over blue, red over green, p90 over p10). The colours are set by their ratio to the boards beside the
+     * rug, since ours there are redder than S1e's (red over blue 4.39 against 3.25).
+     *   the broad band, lit: S1e 0.062, 2.10, 2.09, 8.31; ours 0.064, 2.22, 2.09, 8.75. Lamps out: S1-out 0.046,
+     *   1.70, 2.12, 8.13; ours 0.065, 2.45, 2.15, 8.23.
+     *   the field, lit: S1e 0.055, 5.92, 3.28, 5.69; ours 0.051, 8.14, 3.47, 5.40. Lamps out: S1-out 0.035, 4.58,
+     *   3.19, 6.77; ours 0.025, 9.14, 3.70, 5.62.
+     * Each sample's own red over blue, lit (lowest tenth, middle, highest tenth): the band S1e 0.89, 2.42, 4.51,
+     * ours 1.03, 2.17, 4.10; the field S1e 3.70, 7.64, 20.69, ours 4.61, 10.29, 18.20. The mean of a patch does
+     * not say how its colour is spread: the second drawing's means stood near S1e's while its band was a violet
+     * ribbon (29 in 100 of it bluer than 1.0 against S1e's 15).
+     * The dark (under half the patch's middle light), lit: the band S1e 24 in 100, a quarter of it blue; ours 23
+     * in 100, 40 in 100 of it blue. The field S1e 18 in 100, redder than its light part and none of it blue; ours
+     * 15 in 100, 2 in 100 of it blue.
+     *
+     * NOT REACHED. Our dark is more joined than S1e reads through the hero lens: the largest joined piece of the
+     * band's dark is 38 in 100 of it in ours against 8 in S1e's. The band is paler and thinner than S1e's dense
+     * dark border and no lozenge reads as a figure at the hero. The blue black lines read as a clear blue. Laid
+     * flat the rug is speckled knot by knot where S1e has figures with soft edges. The gold zone is less red than
+     * S1e's (its light part 5.29, 2.36 against 7.56, 2.73). The field is redder than S1e's. The far long edge is
+     * a row of pale points. The fringe reads as an edge, not as white tassels; it stands in our chair's shade.
+     * Not measured: the tree dark, Medium, Low, any lens but the hero.
+     */
+    rug: {
+      turn: 5, fringe: 0.07, fringeLies: 0.004, tassel: [0.016, 0.25] as [number, number], white: 0.5, knot: 0.008,
+      bands: [0.012, 0.038, 0.17, 0.07] as [number, number, number, number], span: 0.28, cell: 9, wear: 0.3, blotch: 0.55,
+      breaks: 0.1, accents: 0.3, corner: [0.6, 0.45] as [number, number], kin: [0.39, 0.26, 0.15] as Rgb,
+      rose: [0.2, 0.142, 0.146] as Rgb, cream: [0.42, 0.36, 0.29] as Rgb, gold: [0.21, 0.137, 0.07] as Rgb, plum: [0.075, 0.042, 0.055] as Rgb,
+    },
   },
 } as const;
 
