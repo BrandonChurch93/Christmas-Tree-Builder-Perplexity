@@ -623,6 +623,10 @@ label.tile{display:block;position:relative}
 @media (hover:hover){[data-layout="sheet"][data-size="tablet"] .tiles.looks .over-tile:hover{color:var(--ink);background:rgba(244,236,221,.06)}}
 [data-layout="sheet"][data-size="tablet"] .tiles.looks .over-tile svg{width:1.25rem;height:1.25rem}
 [data-layout="sheet"][data-size="phone"] .over-row{height:3.75rem;margin-bottom:-3.75rem;box-sizing:border-box}
+/* Where the Themes step has left the row (src/app/release.ts) Start over is the last row of the first step, on the
+   same layouts: it stands in the step's own flow on the phone and on the upright tablet too. */
+[data-layout="sheet"][data-size="tablet"] .over-row.first{display:flex}
+[data-layout="sheet"][data-size="phone"] .over-row.first{height:auto;margin-bottom:0}
 
 /* A card that waits on a load (src/ui/busy.ts): the page sets --load, the share loaded from 0 to 1. A tile's picture
    dims and a gold line grows along its foot; a chip fills from its left. The card stays a button: the choice is made

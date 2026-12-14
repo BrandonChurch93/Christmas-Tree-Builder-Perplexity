@@ -6,6 +6,8 @@
 // what follows the #. Nothing here reads or writes any saved copy: the address alone says which units are drawn.
 
 import { codeFromHash, hashFromCode } from './design';
+import { LIST_WHOLE, LIST_WORD } from './release';
+import { REVIEW_BUILD } from './review';
 
 /** The address word that switches the real units on, and the value that names every one of them. */
 export const UNITS_WORD = 'look';
@@ -85,13 +87,21 @@ export const BACK_WORDS: Readonly<Record<string, readonly string[] | RegExp>> = 
   smooth: ['off'],
 };
 
+/**
+ * The words the way back may hold in a review build alone (src/app/review.ts): list=whole, the word that hands the
+ * live page the whole catalogue (src/app/release.ts). A build without the build word does not read that word, and
+ * its way back does not carry it. A share link never carries it: a link is the page's path and the tree's code.
+ */
+export const BACK_WORDS_REVIEW: Readonly<Record<string, readonly string[]>> = { [LIST_WORD]: [LIST_WHOLE] };
+
 /** Whether a word of an address is one the way back may hold: a known name, an equals sign, a value of its list. */
-function known(word: string): boolean {
+function known(word: string, review: boolean): boolean {
   const eq = word.indexOf('=');
   if (eq < 1) return false;
   const name = word.slice(0, eq);
-  if (!Object.prototype.hasOwnProperty.call(BACK_WORDS, name)) return false;
-  const values = BACK_WORDS[name]!;
+  const has = (words: object): boolean => Object.prototype.hasOwnProperty.call(words, name);
+  const values = has(BACK_WORDS) ? BACK_WORDS[name]! : review && has(BACK_WORDS_REVIEW) ? BACK_WORDS_REVIEW[name]! : null;
+  if (values === null) return false;
   const value = word.slice(eq + 1);
   return values instanceof RegExp ? values.test(value) : values.includes(value);
 }
@@ -110,15 +120,15 @@ function knownHash(hash: string): string {
  * dropped, so it can name no path, no host and no other word. Null where the address has no back word: the probe
  * page was opened by its own address, and there is no page to go back to.
  */
-export function backAddress(href: string): string | null {
+export function backAddress(href: string, review: boolean = REVIEW_BUILD): string | null {
   const { path, words, hash } = split(href);
   const back = words.find((w) => named(w, BACK_WORD));
   if (back === undefined) return null;
   let were: string[] = [];
   try {
-    were = decodeURIComponent(back.slice(BACK_WORD.length + 1)).split('&').filter((w) => carried(w) && known(w));
+    were = decodeURIComponent(back.slice(BACK_WORD.length + 1)).split('&').filter((w) => carried(w) && known(w, review));
   } catch {
     were = [];
   }
-  return join(path, [...words.filter((w) => !carried(w) && !named(w, BACK_WORD) && known(w)), ...were], knownHash(hash));
+  return join(path, [...words.filter((w) => !carried(w) && !named(w, BACK_WORD) && known(w, review)), ...were], knownHash(hash));
 }

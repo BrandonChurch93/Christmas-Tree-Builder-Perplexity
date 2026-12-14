@@ -13,7 +13,12 @@
 // Writes out/work/ui/framing/<size>.json and one picture a reading. Exit 0: every reading was taken and photo mode
 // opened in Tall (both sizes here are sheet layouts). 1: not.
 import { mkdir, writeFile } from 'node:fs/promises';
-import { openCapture } from './lib/browser.mjs';
+import { openCapture as openPage } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
+
+// The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
+// hold it: a page that holds the release list stops the tool at once with a line that says so (./ui-review-lib.mjs).
+const openCapture = openWhole(openPage);
 
 const OUT = 'out/work/ui/framing';
 const SIZES = { phone: [390, 844], 'tablet-portrait': [834, 1194], desktop: [1920, 1080], laptop: [1440, 900] };

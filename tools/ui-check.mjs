@@ -3,8 +3,14 @@
 // when any fails. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { openCapture } from './lib/browser.mjs';
+import { openCapture as openPage } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
 import { withModules } from './lib/load-ts.mjs';
+
+// The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
+// hold it: a page that holds the release list stops the tool at once with a line that says so (./ui-review-lib.mjs).
+// `--release` alone opens its pages with no word, as a visitor meets them, and they must hold the release list.
+const openCapture = openWhole(openPage, { whole: !process.argv.includes('--release') });
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
@@ -2737,6 +2743,123 @@ if (process.argv.includes('--rests')) {
 }
 if (process.argv.includes('--labels')) {
   await labels();
+  finish();
+}
+
+// node tools/ui-check.mjs --release runs only this: THE VISITOR'S SITTING (the lead's decision (284), point 4 (c)).
+// The live page is opened with NO word, as a visitor meets it, at laptop and at phone size, and must say it holds the
+// release list (data-list on its body). Read at each size: the step row is the list's and has no Themes; the page
+// opens on Tree; on every step the panel offers the listed entries alone, each row read against the release
+// catalogue cut in Node (src/app/release.ts), and no tile of a row with one entry is drawn; with Ribbed chosen the
+// panel offers Mirror and Satin alone. A picture of every step at both sizes goes to out/work/ui/release/.
+async function releaseSeen() {
+  const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+  const want = await withModules(async (load) => {
+    const { releaseCatalogue, finishesFor, THEMES_STEP } = await load('/src/app/release.ts');
+    const { lightStops } = await load('/src/ui/amount.ts');
+    const rc = releaseCatalogue(config.catalogue, config.defaults);
+    const designs = rc.ornamentFamilies.flatMap((f) => f.designs);
+    return {
+      steps: rc.steps,
+      themesStep: THEMES_STEP,
+      finishes: Object.fromEntries(designs.map((n) => [n, [...finishesFor(n, rc)]])),
+      stops: lightStops(rc, rc.bulbs[0].id),
+      rows: {
+        heightFt: rc.heightsFt.map(String),
+        lightColour: rc.lightColours.filter((c) => c.id !== 'custom').map((c) => c.id),
+        motion: rc.lightMotions.map((m) => m.id),
+        family: rc.ornamentFamilies.map((f) => f.id),
+        'brush-design': designs,
+        'brush-colour': rc.colours.map(([n]) => n),
+        'brush-size': [...rc.ornamentSizes],
+        drape: [...rc.garlandDrapes],
+        topperSize: [...rc.topperSizes],
+        paper: rc.papers.map(([n]) => n),
+      },
+      garlandRows: [rc.garlandRows.min, rc.garlandRows.max],
+      gifts: [rc.gifts.min, rc.gifts.max],
+    };
+  });
+  // The rows each step's panel holds, and the rows of one entry that are not drawn on the release list.
+  const PANEL = { Tree: ['heightFt'], Lights: ['lightColour', 'motion'], Ornaments: ['family', 'brush-design', 'brush-finish', 'brush-colour', 'brush-size'], Garland: ['drape'], Topper: ['topperSize'], Base: ['paper'], Room: [] };
+  const NOT_DRAWN = ['theme', 'species', 'snow', 'bulb', 'garland', 'topper', 'base', 'room'];
+  const dir = 'out/work/ui/release';
+  mkdirSync(dir, { recursive: true });
+  const panel = (page) => page.evaluate(() => {
+    const rows = {};
+    for (const el of document.querySelectorAll('#content button[data-a][data-v]')) (rows[el.dataset.a] ??= []).push(el.dataset.v);
+    const sliders = {};
+    for (const el of document.querySelectorAll('#content input[type="range"][data-a]')) sliders[el.dataset.a] = [Number(el.min), Number(el.max), Number(el.value)];
+    const app = document.getElementById('app');
+    return {
+      rows, sliders,
+      design: document.querySelector('#content [data-a="brush-design"][aria-pressed="true"]')?.dataset.v ?? null,
+      finish: document.querySelector('#content [data-a="brush-finish"][aria-pressed="true"]')?.dataset.v ?? null,
+      over: [...document.querySelectorAll('[data-a="startOver"]')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => (e.closest('#rail') ? 'the step row' : e.closest('.over-row') ? 'the panel' : 'elsewhere')),
+      layout: app?.dataset.layout ?? null,
+    };
+  });
+  for (const size of ['laptop', 'phone']) {
+    const [width, height] = SIZES[size];
+    let cap = null;
+    try {
+      cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+      const page = cap.page;
+      await loaderGone(page);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(1500);
+      const first = await page.evaluate(() => ({
+        list: document.body.dataset.list ?? null,
+        steps: [...document.querySelectorAll('#rail [data-a="step"]')].map((b) => b.dataset.v),
+        on: [...document.querySelectorAll('#rail [data-a="step"][aria-current="page"]')].map((b) => b.dataset.v),
+        scene: window.__CTB?.view?.().step ?? null,
+        review: !!document.getElementById('hud-review') || !!document.querySelector('.hud-review'),
+      }));
+      check(`release, ${size}: the page opened with no word says it holds the release list`, first.list === 'release', `data-list=${first.list}`);
+      check(`release, ${size}: the step row is the list's and has no ${want.themesStep}`, first.steps.join(',') === want.steps.join(',') && !first.steps.includes(want.themesStep), first.steps.join(', '));
+      check(`release, ${size}: the page opens on ${want.steps[0]}`, first.on.join(',') === want.steps[0], `the step row marks ${first.on.join(', ') || 'none'}${first.scene ? `; the scene says ${first.scene}` : ''}`);
+      await page.screenshot({ path: `${dir}/${size}-first.jpg`, type: 'jpeg', quality: 86 });
+      const overs = [];
+      for (const step of want.steps) {
+        await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+        await page.mouse.move(width / 2, 2);
+        await page.waitForTimeout(1500);
+        const got = await panel(page);
+        const wrong = [];
+        for (const a of PANEL[step] ?? []) {
+          const listed = a === 'brush-finish' ? want.finishes[got.design] ?? [] : want.rows[a];
+          const drawn = got.rows[a] ?? [];
+          if (drawn.join('|') !== listed.join('|')) wrong.push(`${a}: drawn ${drawn.join(', ') || 'nothing'}; listed ${listed.join(', ')}`);
+        }
+        for (const a of NOT_DRAWN) if (got.rows[a]) wrong.push(`${a}: ${got.rows[a].join(', ')} drawn, a row of one entry`);
+        if (step === 'Lights' && (got.sliders.lights?.[1] !== want.stops.length - 1 || got.sliders.lights?.[0] !== 0)) wrong.push(`the amount's slider runs ${got.sliders.lights?.slice(0, 2).join(' to ')}, the list's stops are ${want.stops.length}`);
+        if (step === 'Garland' && (got.sliders.rows?.[0] !== want.garlandRows[0] || got.sliders.rows?.[1] !== want.garlandRows[1])) wrong.push(`the rows' slider runs ${got.sliders.rows?.slice(0, 2).join(' to ')}, the list says ${want.garlandRows.join(' to ')}`);
+        const held = (PANEL[step] ?? []).map((a) => `${a} ${(got.rows[a] ?? []).length}`).join(', ');
+        const others = Object.keys(got.rows).filter((a) => !(PANEL[step] ?? []).includes(a)).map((a) => `${a} ${got.rows[a].length}`).join(', ');
+        check(`release, ${size}, ${step}: the panel offers the listed entries alone`, wrong.length === 0, wrong.length ? wrong.join('; ') : `${held || 'no row of the list'}${others ? `; beside them ${others}` : ''}${Object.keys(got.sliders).length ? `; sliders ${Object.entries(got.sliders).map(([a, v]) => `${a} ${v[0]} to ${v[1]}`).join(', ')}` : ''}`);
+        overs.push(`${step}: ${got.over.join(' and ') || 'nowhere'}`);
+        await page.screenshot({ path: `${dir}/${size}-${step.toLowerCase()}.jpg`, type: 'jpeg', quality: 86 });
+      }
+      check(`release, ${size}: Start over is in sight on ${want.steps[0]}`, overs[0] !== `${want.steps[0]}: nowhere`, overs.join('; '));
+      // Ribbed stands in Mirror and Satin only: with it chosen the panel offers those two and wears one of them.
+      await page.click('#rail [data-a="step"][data-v="Ornaments"]');
+      await page.click('#content [data-a="brush-design"][data-v="Ribbed"]');
+      await page.waitForTimeout(600);
+      const ribbed = await panel(page);
+      check(`release, ${size}: with Ribbed chosen the panel offers its own finishes alone`, (ribbed.rows['brush-finish'] ?? []).join('|') === want.finishes.Ribbed.join('|') && want.finishes.Ribbed.includes(ribbed.finish), `offered ${(ribbed.rows['brush-finish'] ?? []).join(', ')}; worn ${ribbed.finish}; listed ${want.finishes.Ribbed.join(', ')}`);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${dir}/${size}-ornaments-ribbed.jpg`, type: 'jpeg', quality: 86 });
+      check(`release, ${size}: the review controls are ${first.review ? 'in the page (a review build)' : 'not in the page'}; the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    } catch (err) {
+      check(`release, ${size}: the sitting ran to its end`, false, String(err).split('\n')[0]);
+    } finally {
+      if (cap) await cap.close();
+    }
+  }
+}
+if (process.argv.includes('--release')) {
+  await releaseSeen();
   finish();
 }
 

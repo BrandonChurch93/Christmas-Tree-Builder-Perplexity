@@ -446,7 +446,10 @@ if (!process.argv.includes('--slot')) {
 const t0 = Date.now();
 await mkdir(join(root, 'out/work/ui/tiles'), { recursive: true });
 const { chromium } = await import('playwright');
-const { openCapture } = await import('./lib/browser.mjs');
+// The live page of this part is asked for the whole catalogue and must hold it: every design the pictures stand for
+// is pressed, on the list or off it (./ui-review-lib.mjs). A page that holds the release list stops the tool at once.
+const { openWhole } = await import('./ui-review-lib.mjs');
+const openCapture = openWhole((await import('./lib/browser.mjs')).openCapture);
 const { transformWithOxc } = await import('vite');
 
 // Part one: the slot's own code and style on a bare page. The page is made of the real style sheet and the real

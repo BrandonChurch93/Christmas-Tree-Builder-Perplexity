@@ -3,6 +3,7 @@
 // address, by replacing the entry and not by adding one, so a reload gives the changed design that was saved.
 
 import { codeFromHash, hashFromCode } from './design';
+import { LIST_WORD } from './release';
 
 /** The fragment without its share code. Other parts of it stay; an empty one is the empty string. */
 export function hashWithoutCode(hash: string): string {
@@ -27,9 +28,14 @@ export interface LinkHistory {
   replaceState(state: unknown, unused: string, url: string): void;
 }
 
-/** The address a visitor copies: this page, with the code of the design on the screen. */
+/**
+ * The address a visitor copies: this page, with the code of the design on the screen. The page's own words go with
+ * it as they stand, but the word list (src/app/release.ts): a share link never carries it, so what a linked tree
+ * holds off the release list falls on the list wherever the link is opened (decision (284), point 4 (d)).
+ */
 export function shareAddress(place: LinkPlace, code: string): string {
-  return `${place.origin}${place.pathname}${place.search}${hashFromCode(code)}`;
+  const words = place.search.replace(/^\?/, '').split('&').filter((w) => w !== '' && w !== LIST_WORD && !w.startsWith(`${LIST_WORD}=`));
+  return `${place.origin}${place.pathname}${words.length ? `?${words.join('&')}` : ''}${hashFromCode(code)}`;
 }
 
 /**
