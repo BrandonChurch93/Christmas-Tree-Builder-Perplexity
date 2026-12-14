@@ -131,5 +131,18 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
 - Read 2 (licks 0.5 long, born at the wood and climbing 0.55, shrinking by the square of their age; sinking to
   0.5, turning 5), one moment: 0.71, upright 0.33, 7 points 8 dots free, area 4975.
 - Read 3 (turning 6, the body white from 0.035 m inside its outline, a lick to each 0.045 m), five moments:
-  0.38 0.40 0.33 0.32 0.27, middle 0.38, under the bar; upright 0.46 0.48 0.46 0.57 0.58, middle 0.48, over the
+  0.38 0.40 0.33 0.32 0.27, middle 0.33, under the bar; upright 0.46 0.48 0.46 0.57 0.58, middle 0.48, over the
   bar and two over 0.52; points 6 7 5 4 4. The points stood too slim. Not kept.
+- Read 4 (turning 5 again, the rest as read 3), five moments: 0.50 0.49 0.57 0.31 0.48, middle 0.49, one under
+  0.36 (second reading 0.62 0.34 0.38 0.36 0.30, middle 0.36, under 0.42); upright 0.38 0.37 0.32 0.47 0.54,
+  middle 0.38, one over 0.52; points 7 6 5 4 4. The same with the licks struck by their setting (long 0): the
+  first reading the same to 0.03 (0.50 0.48 0.57 0.31 0.48; upright 0.37 0.40 0.30 0.47 0.54; points 7 6 5 3
+  4); the second reading 0.44 0.51 0.45 0.35 0.38. So the licks do not enter the first reading and do enter the
+  second, where they make the points slimmer. The two late moments fail by the tongues: one stands far over
+  its neighbours.
+- Read 5 (the tongues sinking to 0.7 of their height and not 0.5, the mean height kept: tall 0.595 and 0.278):
+  0.50 0.50 0.50 0.48 0.46, middle 0.50 (second reading 0.56 0.31 0.44 0.40 0.36, middle 0.40, under 0.42);
+  upright 0.31 0.32 0.17 0.35 0.40, middle 0.32 (second 0.29 0.25 0.34 0.35 0.37); points 7 7 5 3 3, the
+  middle 5 and two under 4.
+- Read 6 (the breadth the tongues stand inside 1.6 and not 1.25): points 6 7 6 3 3. The breadth is not what
+  holds the late moments to three points. Thrown back to 1.25.
