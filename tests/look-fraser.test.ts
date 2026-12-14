@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
+import { hypot } from '../src/core/exact';
 import { LOOK_WITH_ALL, lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
 import { drawnTwigs, limbTips, sortTwigs, twigLevel, buildFraserTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, TWIG_FLOATS } from '../src/world/tree/grow';
@@ -146,6 +147,63 @@ describe('the Fraser fir twigs on a tree', () => {
     const far = sortTwigs(twigs, count, [0, 1.2, 9], 1000, new Uint8Array(count));
     // Far away every twig is a card, but for the sprays of no length, which are never drawn.
     expect(far.every((l, i) => (twigs[i * 7 + 6]! === 0 ? l === 4 : l === 2))).toBe(true);
+  });
+
+  it('finds the same tips, to the byte, as every twig held against every other (decision (187))', () => {
+    // The old way, kept here as the measure: each grown twig against every other, stopping at the first hit.
+    const oldWay = (grown: { twigCount: number }, list: Float32Array): Uint8Array => {
+      const n = grown.twigCount;
+      const tips = new Uint8Array(list.length / TWIG_FLOATS);
+      const within = F.tipWithin * F.tipWithin;
+      for (let i = 0; i < n; i += 1) {
+        const o = i * TWIG_FLOATS;
+        const x = list[o]!;
+        const y = list[o + 1]!;
+        const z = list[o + 2]!;
+        const r = hypot(x, z) || 1;
+        let last = 1;
+        for (let j = 0; j < n && last === 1; j += 1) {
+          if (j === i) continue;
+          const q = j * TWIG_FLOATS;
+          const dx = list[q]! - x;
+          const dy = list[q + 1]! - y;
+          const dz = list[q + 2]! - z;
+          if (dx * dx + dy * dy + dz * dz < within && (dx * x + dz * z) / r > F.tipAhead) last = 0;
+        }
+        tips[i] = last;
+      }
+      return tips;
+    };
+    // Both heights; the real fir with even side shoots, and the fir as the word `all` draws it (the forks and the
+    // kept list), which is the list the page builds: some thousands of grown twigs.
+    setLook('fraser', true);
+    try {
+      for (const heightFt of [6, 7.5]) {
+        const even = growTree('fraser', heightFt, config.seed, false);
+        const evenTwigs = drawnTwigs(even, false);
+        expect(Buffer.from(limbTips(even, evenTwigs)).equals(Buffer.from(oldWay(even, evenTwigs)))).toBe(true);
+        for (const word of LOOK_WITH_ALL) setLook(word, true);
+        try {
+          const whole = growTree('fraser', heightFt, config.seed);
+          const wholeTwigs = drawnTwigs(whole);
+          const now = limbTips(whole, wholeTwigs);
+          expect(whole.twigCount).toBeGreaterThan(4000);
+          expect(now.length).toBe(wholeTwigs.length / TWIG_FLOATS);
+          expect(Buffer.from(now).equals(Buffer.from(oldWay(whole, wholeTwigs)))).toBe(true);
+          let tips = 0;
+          for (const t of now) tips += t;
+          expect(tips).toBeGreaterThan(40);
+          expect(tips).toBeLessThan(whole.twigCount / 3);
+        } finally {
+          for (const word of LOOK_WITH_ALL) setLook(word, false);
+        }
+      }
+    } finally {
+      setLook('fraser', false);
+    }
+    // A list with no grown twig, and one twig alone: nothing to hold it against, so it is a tip.
+    expect(limbTips({ twigCount: 0 } as never, new Float32Array(0)).length).toBe(0);
+    expect(Array.from(limbTips({ twigCount: 1 } as never, new Float32Array([0.3, 1, 0.2, 1, 0, 0, 0.05])))).toEqual([1]);
   });
 
   it('draws real needles near the lens, nearest first, and a card only past the caps', () => {
