@@ -180,3 +180,30 @@ By the builder's eye: at Dark the left bookcase falls to near black (row 138's l
 rule's lamp fill falling with the lamps); at Bright nothing fails. At Dark the flame stands small and narrow
 (505 dots of white body against 6052 and 6155): its breadth, height and licks go by the lamps from the
 lamps-out form to Evening's (setFire in living.ts). No approved picture stands at either setting.
+
+## The step's mend and the corner's drawing (Decisions (278) and (281)), in private on Dec 14, not committed here
+
+The step's mend: the walls' fall is taken once as a share (wallFall) and given alike to the baked room, where
+its line stood, and to the far half's one level. The line itself is not moved after the far half's mix, since
+candle light is added between the two. With the pair as it stands (0.79 over 0.6 m), view far-out, read on the
+wall: left 1.48 in display levels (1.44 before the fall) and 1.54 in scene light (1.53); right 1.28 (1.27) and
+1.26 (1.26); mid height 1.40 and 1.14, the same. At the hero lens the tree dark is the same to the byte; lit
+219 dots differ (greatest step 9) and lamps out 107 (greatest 5), in 23 small places on the tree (REASONED: the
+balls mirror the far half's upper walls).
+
+The corner's drawing, hero lens lit, look=all, 1600x893. The bars: the corner's read 0.55 to 0.65, the box by
+the left drape low less top 18 to 32, coarse 7 to 12, its means within 5 of 179.1 146.1 115.4.
+
+| read | corner share | fall | corner's read | low less top | coarse | means |
+| --- | --- | --- | --- | --- | --- | --- |
+| head | 1 | 0.79 over 0.6 m | 0.494 | 19.5 | 8.0 | 179.1 146.1 115.4 |
+| 1 | 0.4 | 0.79 over 0.6 m | 0.643 | 14.3 | 5.6 | 181.1 148.0 117.2 |
+| 2 | 0.4 | 0.70 over 0.75 m | 0.597 | 17.7 | 6.5 | 175.9 142.9 112.5 |
+| 3 | 0.4 | 0.66 over 0.75 m | 0.564 | 19.5 | 7.1 | 174.5 141.6 111.3 |
+
+Read 3 holds all four, each thinly. With it: the tree dark reads 0.578 (approved 0.635), lamps out 0.364
+(approved 0.529; with lamps out there is no fill to ease and the deeper fall works alone); the box with lamps
+out stands at 145.6 114.3 80.6 (head 152.4 120.5 85.6, approved 163.4 126.4 93.7). The upright corner of the
+left wall by the case (view leftwall) stands 151.3 124.7 110.0 against 181.9 154.7 138.4 further off, as at
+head. The step with read 3's pair: left 1.51 in display levels on 1.44 before the fall (0.07 greater, 0.05
+allowed) and 1.55 on 1.53 in scene light; right 1.29 on 1.27 and 1.26 on 1.26. The lead rules which stands.
