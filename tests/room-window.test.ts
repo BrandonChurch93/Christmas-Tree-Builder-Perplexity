@@ -34,6 +34,22 @@ describe('the night outside the window', () => {
     room.dispose();
   });
 
+  it('lets the night fall with height: lighter at the head of the view than at its foot, the last thing done to it', () => {
+    const room = buildLivingRoom(roomPlan('living'));
+    const m = withUniform(room, 'uFirs');
+    expect((m.uniforms.uNightFall!.value as THREE.Vector2).toArray()).toEqual([set.nightFall.head, set.nightFall.sill]);
+    expect(set.nightFall.head).toBeGreaterThan(1);
+    expect(set.nightFall.sill).toBeGreaterThan(0);
+    expect(set.nightFall.sill).toBeLessThan(1);
+    // The fall weighs the whole night, haze and all, by the height on the sheet, and nothing follows it but the
+    // window's own level.
+    const text = m.fragmentShader;
+    const fall = text.indexOf('c *= mix(uNightFall.y, uNightFall.x, y);');
+    expect(fall).toBeGreaterThan(text.indexOf('c = mix(c, uHaze'));
+    expect(text.slice(fall)).toMatch(/^c \*= mix\(uNightFall\.y, uNightFall\.x, y\);\s*gl_FragColor = vec4\(c \* uWindow, 1\.0\);/);
+    room.dispose();
+  });
+
   it('stands four firs in the view, over the trees\' line and under the view\'s top edge, the first one in the hero lens\'s window', () => {
     expect(set.trees.firs.length).toBe(4);
     for (const [at, tall, wide] of set.trees.firs) {

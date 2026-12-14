@@ -1356,6 +1356,8 @@ uniform vec3 uHazeStreaks;
 // uHazeMiddle: the noise's level a drift's edge lies round (0.5 is the noise's own middle, as much drift as dark;
 // over it the drifts are fewer and the dark between them broader).
 uniform float uWindow, uBoughs, uHazeMiddle;
+// uNightFall: the night's light at the head of the view and at its foot, as shares of what the rest gives.
+uniform vec2 uNightFall;
 ${NOISE}
 void main() {
   float y = vUv.y;
@@ -1381,6 +1383,9 @@ void main() {
   float streaks = fbm(vUv * uHazeStreaks.xy + 4.0);
   float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0) + uHazeStreaks.z * (2.0 * streaks - 1.0));
   c = mix(c, uHaze, clamp(haze, 0.0, 1.0));
+  // The night is lighter at the head of the view than at its foot, evenly between, as the approved room's panes
+  // are: the sky's glow stands over the dark of the trees and the ground.
+  c *= mix(uNightFall.y, uNightFall.x, y);
   gl_FragColor = vec4(c * uWindow, 1.0);
 }
 `;
@@ -3327,6 +3332,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         uFirs: { value: set.outside.trees.firs.map((k) => new THREE.Vector3(...k)) }, uGroundLay: { value: new THREE.Vector3(set.outside.groundLay.left, set.outside.groundLay.right, set.outside.groundLay.soft) },
         uHazeGrain: { value: new THREE.Vector3(set.outside.haze.drifts[0], set.outside.haze.drifts[1], set.outside.haze.edge) }, uBoughs: { value: set.outside.trees.snow }, uHazeMiddle: { value: set.outside.haze.middle },
         uHazeStreaks: { value: new THREE.Vector3(set.outside.haze.streaks[0], set.outside.haze.streaks[1], set.outside.haze.streaks[2]) },
+        uNightFall: { value: new THREE.Vector2(set.outside.nightFall.head, set.outside.nightFall.sill) },
       },
     });
     materials.push(outside);

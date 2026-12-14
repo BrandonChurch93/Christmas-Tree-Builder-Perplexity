@@ -61,3 +61,38 @@ fine the spread inside the blocks (relief, grain, flakes).
 
 The box under the window in S1e holds something dark that I could not keep out (its tenth hundredth is 92 where
 ours is 113), so its spread there is not the plaster's alone.
+
+## The panes' fall (Decision (265) point 3, one drawing, kept)
+
+`roomSettings.living.outside.nightFall: { head: 1.68, sill: 0.19 }`: the night's light at the head of the view
+and at its foot, as shares of what the rest gives, even between; the last thing done to the night's sheet. The
+flakes, the mirrored lights and the room's share of the window's light are not touched.
+
+Four reads set the two numbers (head, sill: blue by thirds from the head down, hero lens, lit): 1.5 and 0.5 gave
+127.0 113.8 115.7; 1.65 and 0.18 gave 127.6 110.5 106.7; 1.72 and 0.2 gave 130.5 113.3 109.7; 1.68 and 0.19
+gave 128.9 111.8 108.1 and stand.
+
+MEASURED against the conditions, hero lens, lit, the box on the panes with their bars:
+
+| line | bar | now | before | approved |
+| --- | --- | --- | --- | --- |
+| top third less low third, blue | 14 to 28 | 20.8 | -6.4 | 20.1 |
+| top third | within 8 of 124.6 | 128.9 | 114.9 | 124.6 |
+| middle third | within 8 of 117.5 | 111.8 | 110.1 | 117.5 |
+| low third | within 8 of 104.5 | 108.1 | 121.3 | 104.5 |
+| the box's mean | each within 3 of before | 32.3 74.9 116.2 | 32.0 74.3 115.4 | 29.7 75.6 115.5 |
+| spread, coarse, fine | within 4 of the approved's | 32.6 13.1 30.0 | 32.0 12.3 29.8 | 32.7 12.6 28.7 |
+
+Told, no condition: the tree dark, ours 128.6 110.9 106.8, approved S1-bare 127.6 118.1 104.3; lamps out, ours
+127.8 110.2 107.3, approved S1-out 119.2 117.8 106.7.
+
+The like boxes that are not the panes' (stone over and under the mantel, the wall by the drape, the wall under
+the window): each mean, spread and third stands where it stood, to the tenth.
+
+The five proof pictures of room-cost.md, drawn the same way, now hash: the hero lens lit 1d548ea9ddaf34c6, the
+tree dark 6b36fc6080a3f203, lamps out c80f71e9d9323cd9, film frame 270 bc9adf979e4d5281, film frame 1800
+000d4b661e5f4003. No test pins a picture of the room's real look; none was restated.
+
+The fire off and the snow off, one picture at the hero lens (still, scene blockout, switches both off, look=all,
+960x540, opened): the firebox dark with no flame and no glow on the hearth, the candles lit, no flake at the
+window, the night and the mirrored lights there. Nothing wrong seen.

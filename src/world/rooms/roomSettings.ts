@@ -1103,6 +1103,13 @@ export const roomSettings = {
       flake: 0.9,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,
+      /** The night's fall with height (Decision (265) point 3): its light at the head of the view and at its
+       * foot, as shares of what the rest gives, even between. The approved room's panes are lighter in the upper
+       * sash than in the lower; ours rose toward the sill, where the snow on the ground lies. MEASURED at the hero
+       * lens, lit, in one box on the panes with their bars, the blue of 255 by thirds from the head down: the
+       * approved 125 118 104, ours before 115 110 121, ours now 129 112 108; the box's mean stood at 32.0 74.3
+       * 115.4 and stands at 32.3 74.9 116.2. Four reads set the two numbers. */
+      nightFall: { head: 1.68, sill: 0.19 },
     },
     /** The tree's lights mirrored in the window's glass, by rule (the room is not told where each bulb hangs): so
      * many lights on a cone at the tree's place, from so high (foot) to so high (top), so wide at the foot
