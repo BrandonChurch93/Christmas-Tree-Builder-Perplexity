@@ -78,3 +78,13 @@ Reads so far, private (hero lens 1600, lit, the body taken over 0.7 of linear gr
 - What the approved has, REASONED from these reads: a mass with upright flanks whose top carries short squat
   points. So in the first form: tongues that stand closer than they are broad, so only their tips are free,
   and whose sides stand upright longer before they turn in (ground 0.075 m, turning 4, tip 0.6).
+- Read 6, the first form with those numbers (ground 0.075 m, turning 4, tip 0.6, rate 3), five moments lit:
+  breadth over free height 0.63 0.67 0.53 0.45 1.06, middle 0.63 (second reading 0.59 1.07 0.57 0.57 0.63,
+  middle 0.59); upright share 0.22 0.30 0.39 0.32 0.33, middle 0.32 (second reading 0.33 0.36 0.42 0.29 0.30).
+  Lamps out at 0 s: two points, 0.13 (second reading 0.25); read at two more moments: 1.4 s three points 0.15,
+  2.8 s two points 0.22. The third point at 1.4 s is the third sheet's lick, which stands 9 dots right of the
+  two tall sheets' flame with the lamps out, as it does on the head (three points there).
+- In time, one sample: a thirtieth apart the change of a dot 0.0143 (head 0.0175), largest pair 0.0160 (head
+  0.0211); a quarter second apart 0.0580 (head 0.0888); the body that stays in all eight quarter second frames
+  0.45 of the body in any (head 0.27). Body area at the five moments 5830 5626 5066 6792 7178, the head's
+  5402 6066 5674 6457 6560, the approved's one moment 4695.
