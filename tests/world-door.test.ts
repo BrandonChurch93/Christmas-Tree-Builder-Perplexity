@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
+import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, doorSeed, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
+import { wornShareOf } from '../src/world/ornaments/balls';
 import { isReal } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { createBallStudy, createOneStudy } from '../src/world/ornaments/study';
@@ -200,6 +201,26 @@ describe('the door for one ornament alone', () => {
     expect(showLook('Teardrop')).toEqual({ finish: 'Mercury', colour: 'Burgundy', size: 'Medium' });
     expect(answer('?design=Teardrop')).toMatchObject({ built: true, drew: { design: 'Teardrop', family: 'shaped', finish: 'Mercury', colour: 'Burgundy', size: 'Medium' } });
     expect(answer('?design=Teardrop&finish=Mirror')).toMatchObject({ built: true, drew: { design: 'Teardrop', family: 'shaped', finish: 'Mirror', colour: 'Burgundy', size: 'Medium' } });
+  });
+
+  it('lays the marks of its ball by one number, and in Mercury a show look whose approved picture is not worn by a number of its own', () => {
+    const D = ornamentSettings.door;
+    const most = ornamentSettings.mercury.bare.share[1];
+    // The plain ball, and every design in a finish that is not Mercury: the door's one number, the most worn of
+    // all, so that Mercury Red stands beside O1's fourth tile.
+    expect(doorSeed({ design: null, finish: 'Mercury' })).toBe(D.seed);
+    expect(doorSeed({ design: 'Teardrop', finish: 'Mirror' })).toBe(D.seed);
+    expect(doorSeed({ design: 'Ribbed', finish: 'Mercury' })).toBe(D.seed);
+    expect(wornShareOf({ seed: D.seed })).toBeGreaterThan(0.95 * most);
+    // THE GATE: a show look that is laid by its own number is one of the settings' show list, and its worn
+    // lacquer takes under a twentieth of the most (and is not at the hash's seam, where single and double part).
+    for (const [design, seed] of Object.entries(D.shown)) {
+      expect(ornamentSettings.show.some((row) => row.design === design), design).toBe(true);
+      expect(doorSeed({ design, finish: 'Mercury' }), design).toBe(seed);
+      expect(wornShareOf({ seed }), design).toBeLessThan(0.05 * most);
+      expect(wornShareOf({ seed }), design).toBeGreaterThan(0.005 * most);
+    }
+    expect(new Set(Object.values(D.shown)).size).toBe(Object.keys(D.shown).length);
   });
 
   it('frames every size alike: the box round ball, cap and loop takes 80 per cent of the frame\'s shorter side, in its middle, through a lens of 8 degrees straight on', () => {

@@ -113,5 +113,79 @@ describe('greens of a room from the fir\'s own shoot', () => {
       at(() => undefined, TOLD.far);
       greens.dispose();
     });
+
+    // Row 122: the door takes, by shoot, one number from 0 to 1 that scales the light that shoot is drawn in.
+    describe('a number a shoot for its light (row 122)', () => {
+      /** The card the greens draw with: the one a draw is handed. */
+      const cardOf = (greens: FraserTwigs): THREE.ShaderMaterial => {
+        const { renderer } = recorder();
+        let card: THREE.ShaderMaterial | null = null;
+        const direct = (renderer as unknown as { renderBufferDirect: (...a: unknown[]) => void }).renderBufferDirect;
+        (renderer as unknown as { renderBufferDirect: (...a: unknown[]) => void }).renderBufferDirect = (...a: unknown[]) => {
+          card ??= a[3] as THREE.ShaderMaterial;
+          direct(...a);
+        };
+        greens.setAllFar(true);
+        greens.mesh.updateMatrixWorld(true);
+        greens.mesh.onBeforeRender(renderer, new THREE.Scene(), lens(), greens.mesh.geometry, greens.mesh.material as THREE.Material, null as never);
+        greens.setAllFar(false);
+        return card!;
+      };
+      /** The shoots' own record as the greens hand it to the card: 16 numbers a shoot, the last the share of light taken. */
+      const record = (greens: FraserTwigs): Float32Array => (cardOf(greens).uniforms.tTwigs!.value as THREE.DataTexture).image.data as unknown as Float32Array;
+      const makes = (greens: FraserTwigs): Draw[][] => (['rule', 'full', 'far'] as const).map((make) => {
+        greens.setAllNear(make === 'full');
+        greens.setAllFar(make === 'far');
+        return drawn(greens);
+      });
+
+      it('left out, or 1 for every shoot, the greens hand the same bytes as before at every make', () => {
+        const plain = buildFirShoots(bough())!;
+        const ones = buildFirShoots(bough(), undefined, undefined, new Float32Array(SHOOTS).fill(1))!;
+        const a = makes(plain);
+        const b = makes(ones);
+        expect(a.every((draws) => draws.length > 0)).toBe(true);
+        expect(b).toEqual(a);
+        // The share taken is 0 for every shoot, as it is for every twig of the tree: the card multiplies by 1.
+        for (let i = 0; i < SHOOTS; i += 1) expect(record(plain)[i * 16 + 15]).toBe(0);
+        plain.dispose();
+        ones.dispose();
+      });
+
+      it('a number under 1 rides in the shoot\'s own record and adds no draw and no triangle at any make', () => {
+        const plain = buildFirShoots(bough())!;
+        const light = new Float32Array(SHOOTS).fill(1);
+        for (let i = 0; i < SHOOTS; i += 3) light[i] = 0.5;
+        light[1] = -2;
+        light[2] = 7;
+        const dimmed = buildFirShoots(bough(), undefined, undefined, light)!;
+        const a = makes(plain);
+        const b = makes(dimmed);
+        b.forEach((draws, m) => {
+          expect(draws.length).toBe(a[m]!.length);
+          expect(draws.map((d) => [d.n, d.triangles])).toEqual(a[m]!.map((d) => [d.n, d.triangles]));
+        });
+        const was = record(plain);
+        const now = record(dimmed);
+        expect(now.length).toBe(was.length);
+        for (let i = 0; i < SHOOTS; i += 1) {
+          // Nothing else of a shoot's record moves; a number outside 0 to 1 is held to them.
+          for (let k = 0; k < 15; k += 1) expect(now[i * 16 + k]).toBe(was[i * 16 + k]);
+          expect(now[i * 16 + 15]).toBe(i === 1 ? 1 : i === 2 ? 0 : i % 3 === 0 ? 0.5 : 0);
+        }
+        plain.dispose();
+        dimmed.dispose();
+      });
+
+      it('one card draws needles and far card and takes the share off all of a shoot\'s light in one place', () => {
+        const greens = buildFirShoots(bough())!;
+        const material = cardOf(greens);
+        // The record's last number comes to the card as the fourth of vOpen, and the card's one colour is scaled by it.
+        expect(material.vertexShader).toContain('sky.z, sky.w);');
+        const writes = material.fragmentShader.split('\n').filter((l) => /^\s*gl_FragColor = /.test(l));
+        expect(writes[0]).toContain('(light * shade * uLevel + pool) * (1.0 - vOpen.w)');
+        greens.dispose();
+      });
+    });
   });
 });

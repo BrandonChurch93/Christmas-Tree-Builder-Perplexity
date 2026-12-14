@@ -1,5 +1,5 @@
 // The shapes of a glass ball and its hardware, made by rule: the ball with its neck, the pressed cap with its
-// rolled shoulder and crimped skirt, the wire loop, and the hook of two twisted wires. Nothing here draws: it
+// rolled shoulder and skirt of tabs, the wire loop, and the hook of two twisted wires. Nothing here draws: it
 // hands back plain lists of numbers, the same on every machine, at each of the three levels of detail.
 //
 // One ball is drawn at any size from one shape, so a corner is told in two measures at once: `ball`, in radii of
@@ -155,22 +155,16 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
     }
   }
 
-  // Round the cap: a turn, and the crimp's wave at that turn (1 at a tip of the skirt, -1 in the notch between two).
-  // The tabs are as many as the settings say, or the most under that which let a notch fall on a corner (four
-  // corners or more to a tab): a level with fewer corners round wears fewer tabs, each still whole.
+  // Round the cap: a turn. The crown's skirt is a plain round sheet: its tabs, their slits and their pointed tips
+  // are cut out of it where it is drawn (balls.ts, the crown's rule), which costs no corner.
   const round = L.cap;
-  const tabs = tabsRound(round);
-  const turn = (j: number): [number, number, number] => {
+  const turn = (j: number): [number, number] => {
     const a = (TAU * j) / round;
-    // 1 on a tab, -1 in the notch between two; the tab is broad and the notch narrow as cap.tab says.
-    const cut = (1 - cos(a * tabs)) / 2;
-    let narrow = cut;
-    for (let k = 1; k < C.tab; k += 1) narrow *= cut;
-    return [cos(a), sin(a), 1 - 2 * narrow];
+    return [cos(a), sin(a)];
   };
   const inCap = (p: readonly [number, number, number]): { ball: number[]; cap: number[] } => ({ ball: TOP, cap: [p[0], p[1], p[2]] });
 
-  // The neck of glass inside the cap: seen in the notches of the skirt. Left out of the far level.
+  // The neck of glass inside the cap: seen in the slits of the skirt. Left out of the far level.
   if (level < 2) {
     const n = Math.max(8, Math.round(round / 3));
     const rows = [C.tall * 0.8, -C.neckFoot].map((y) => Array.from({ length: n }, (_, j) => {
@@ -180,61 +174,56 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
     skin(mesh, rows, MAT_GLASS, inCap);
   }
 
-  // The cap, twice over the same corners. The crown: its top, the rolled shoulder, the wall, the skirt that flares
-  // and is crimped. The plain cup of M1: squat, its flat top turned over in one round into a straight side that
-  // stands on the ball's shoulder, its foot's edge turned a little in. Each line is how far out, how high, and how
-  // much of the crimp a row takes.
+  // The cap, twice over the same corners. The crown: its top, the rolled shoulder, the wall, the skirt of tabs that
+  // leans out over the shoulder. The plain cup of M1: squat, its flat top turned over in one round into a straight
+  // side that stands on the ball's shoulder, its foot's edge turned a little in. Each line is how far out and how
+  // high.
   {
     const s = C.roll;
-    const head: [number, number, number][] = [
-      [0, C.tall * 1.03, 0],
-      [0.45, C.tall * 1.022, 0],
-      [1 - s, C.tall, 0],
-      [1 - s + s * sin(Math.PI / 6), C.tall - s + s * cos(Math.PI / 6), 0],
-      [1 - s + s * sin(Math.PI / 3), C.tall - s + s * cos(Math.PI / 3), 0],
-      [1, C.tall - s, 0],
-      [1 + C.rim, C.tall - s - C.rim * 1.2, 0],
-      [1, C.tall - s - C.rim * 2.4, 0],
+    const head: [number, number][] = [
+      [0, C.tall * 1.03],
+      [0.45, C.tall * 1.022],
+      [1 - s, C.tall],
+      [1 - s + s * sin(Math.PI / 6), C.tall - s + s * cos(Math.PI / 6)],
+      [1 - s + s * sin(Math.PI / 3), C.tall - s + s * cos(Math.PI / 3)],
+      [1, C.tall - s],
+      [1 + C.rim, C.tall - s - C.rim * 1.2],
+      [1, C.tall - s - C.rim * 2.4],
     ];
-    // Under the rim the wall runs straight down to where the notches end, and from there the tabs hang to the
-    // foot. The middle row takes the root of a half of the cut, so that a notch closes on it and the sheet does
-    // not fold over itself there.
-    const notch = Math.min(-C.under + C.scallop, C.tall - s - C.rim * 2.4 - 0.02);
-    const crown: [number, number, number][] = [
+    // Under the rim the wall runs straight down to where the slits end, and from there the tabs lean out to the
+    // foot, over the ball's shoulder.
+    const slit = slitTop();
+    const crown: [number, number][] = [
       ...head,
-      [1, notch, 0],
-      [(1 + C.flare) / 2, (notch - C.under) / 2, Math.SQRT1_2],
-      [C.flare, -C.under, 1],
+      [1, slit],
+      [(1 + C.flare) / 2, (slit - C.under) / 2],
+      [C.flare, -C.under],
     ];
     const K = C.cup;
     const t = K.turn;
     // The straight side, from under the round of the top to over the foot's edge.
     const [sideTop, sideFoot] = [K.tall - t, K.foot - K.under];
     const side = (share: number): number => sideTop + (sideFoot - sideTop) * share;
-    const plain: [number, number, number][] = [
-      [0, K.tall * 1.02, 0],
-      [0.45, K.tall * 1.014, 0],
-      [1 - t, K.tall, 0],
-      [1 - t + t * sin(Math.PI / 6), K.tall - t + t * cos(Math.PI / 6), 0],
-      [1 - t + t * sin(Math.PI / 3), K.tall - t + t * cos(Math.PI / 3), 0],
-      [1, sideTop, 0],
-      [1, side(1 / 4), 0],
-      [1, side(2 / 4), 0],
-      [1, side(3 / 4), 0],
-      [1, sideFoot, 0],
-      [1 - K.foot, -K.under, 0],
+    const plain: [number, number][] = [
+      [0, K.tall * 1.02],
+      [0.45, K.tall * 1.014],
+      [1 - t, K.tall],
+      [1 - t + t * sin(Math.PI / 6), K.tall - t + t * cos(Math.PI / 6)],
+      [1 - t + t * sin(Math.PI / 3), K.tall - t + t * cos(Math.PI / 3)],
+      [1, sideTop],
+      [1, side(1 / 4)],
+      [1, side(2 / 4)],
+      [1, side(3 / 4)],
+      [1, sideFoot],
+      [1 - K.foot, -K.under],
     ];
-    const pick = (full: [number, number, number][], tall: number): [number, number, number][] =>
-      level === 0 ? full : level === 1 ? [full[0]!, full[2]!, full[5]!, full[8]!, full[10]!] : [full[0]!, [1, tall, 0], full[10]!];
-    const rowsOf = (profile: [number, number, number][]): (readonly [number, number, number])[][] => profile.map(([out, high, crimp]) => {
+    const pick = (full: [number, number][], tall: number): [number, number][] =>
+      level === 0 ? full : level === 1 ? [full[0]!, full[2]!, full[5]!, full[8]!, full[10]!] : [full[0]!, [1, tall], full[10]!];
+    const rowsOf = (profile: [number, number][]): (readonly [number, number, number])[][] => profile.map(([out, high]) => {
       if (out === 0) return [[0, high, 0] as const];
       return Array.from({ length: round }, (_, j) => {
-        const [c, sn, wave] = turn(j);
-        // The far level has too few corners round to carry a crimp.
-        const w = level === 2 ? 0 : wave * crimp;
-        const r = out + C.crimpDeep * w;
-        const y = high + (notch + C.under) * crimp * crimp * (0.5 - 0.5 * (level === 2 ? 1 : wave));
-        return [r * c, y, -r * sn] as const;
+        const [c, sn] = turn(j);
+        return [out * c, high, -out * sn] as const;
       });
     });
     const base = mesh.count;
@@ -245,21 +234,30 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
   }
 
   // The loop: a ring of wire standing on the cap, in the plane across the cap's own x. Its lower part is in the cap.
+  // Twice over the same corners, as the cap: the crown's wire is thinner than the plain cup's, and its middle
+  // stands as much higher, so that the top of either loop is at one height.
   {
     const [steps, sides] = L.loop;
     const O = S.loop;
-    const rows: (readonly [number, number, number])[][] = [];
-    for (let i = 0; i < steps; i += 1) {
-      const a = (TAU * i) / steps;
-      const [ca, sa] = [cos(a), sin(a)];
-      rows.push(Array.from({ length: sides }, (_, k) => {
-        const b = (TAU * k) / sides;
-        const out = O.ring + O.wire * cos(b);
-        return [out * ca, C.tall + O.over + out * sa, O.wire * sin(b)] as const;
-      }));
-    }
-    rows.push(rows[0]!);
-    skin(mesh, rows, MAT_WIRE, inCap);
+    const rowsOf = (over: number, wire: number): (readonly [number, number, number])[][] => {
+      const rows: (readonly [number, number, number])[][] = [];
+      for (let i = 0; i < steps; i += 1) {
+        const a = (TAU * i) / steps;
+        const [ca, sa] = [cos(a), sin(a)];
+        rows.push(Array.from({ length: sides }, (_, k) => {
+          const b = (TAU * k) / sides;
+          const out = O.ring + wire * cos(b);
+          return [out * ca, C.tall + over + out * sa, wire * sin(b)] as const;
+        }));
+      }
+      rows.push(rows[0]!);
+      return rows;
+    };
+    const base = mesh.count;
+    skin(mesh, rowsOf(O.over, O.wire), MAT_WIRE, inCap);
+    const other = new Mesh();
+    skin(other, rowsOf(C.cup.loop.over, C.cup.loop.wire), MAT_WIRE, inCap);
+    mesh.plainFrom(base, other);
   }
 
   return {
@@ -274,17 +272,19 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
   };
 }
 
-/** How many tabs a cap of so many corners round is cut into: cap.crimps, or the most under it that divide the
- * corners into fours or more. None where no such count is. */
-export function tabsRound(round: number): number {
-  for (let n = ornamentSettings.cap.crimps; n >= 2; n -= 1) if (round % n === 0 && round / n >= 4) return n;
-  return 0;
+/** How high over the ball's top the slits between the crown's tabs end, in cap radii: cap.scallop over the tabs'
+ * tips, and never into the rolled rim. */
+export function slitTop(): number {
+  const C = ornamentSettings.cap;
+  return Math.min(-C.under + C.scallop, C.tall - C.roll - C.rim * 2.4 - 0.02);
 }
 
-/** How high over the ball's top the hook's lower curl rests in the loop, in metres, for a cap of this radius. */
-export function hookFoot(capRadius: number): number {
+/** How high over the ball's top the hook's lower curl rests in the loop, in metres, for a cap of this radius:
+ * the crown's loop, or the plain cup's, whose wire is the thicker. */
+export function hookFoot(capRadius: number, plain = false): number {
   const S = ornamentSettings;
-  return capRadius * (S.cap.tall + S.loop.over + S.loop.ring - S.loop.wire) - 2 * S.hook.strand;
+  const O = plain ? S.cap.cup.loop : S.loop;
+  return capRadius * (S.cap.tall + O.over + S.loop.ring - O.wire) - 2 * S.hook.strand;
 }
 
 /**

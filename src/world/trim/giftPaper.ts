@@ -101,7 +101,7 @@ vec3 paperAt(vec3 sheet, vec4 wrap) {
   }
   if (kind > 0.5) tone *= 1.0 - uPaperFold.z * exp(-(at.y + wrap.y) / uPaperFold.w);
   // A few soft creases of a handled sheet: each a line across the side, lighter on one flank and darker on the other.
-  // S1e's and B1's tops and long sides lie smooth; the sheet is handled where it is folded, on the ends.
+  // S1e's and B1's sides lie smooth and an end shows its folds alone, so each kind of side carries its own share.
   float softHere = uPaperSoft.z * (kind > 1.5 ? uPaperSoftOn.z : kind > 0.5 ? uPaperSoftOn.y : uPaperSoftOn.x);
   for (int i = 0; i < 3; i += 1) {
     float seed = wrap.w * 53.0 + kind * 7.0 + float(i) * 3.1 + wrap.x * 91.0;

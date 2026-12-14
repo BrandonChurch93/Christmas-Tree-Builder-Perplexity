@@ -55,6 +55,8 @@ export interface FilmSubjects {
   ball: V3;
   /** The level way the lens of S10 stands off that ball, of length 1: straight out from the trunk, or turned toward the room's fire. */
   ballOut: V3;
+  /** How far off that ball's middle the push of S10 starts, in metres: S10_PUSH.from, or nearer where the room stands in the lens's way there. */
+  ballFrom: number;
   /** Half the width of that ball in metres; 0 where S10 looks at a thing that mirrors nothing. A ball shows the far room half of it behind its glass. */
   ballRadius: number;
   /** How far over that ball's middle the loop on its cap ends, in metres: the upper end of what S10's aim holds whole; 0 with no ball. */
@@ -71,6 +73,8 @@ export interface FilmSubjects {
 
 const ASPECT = 16 / 9;
 const RAD = Math.PI / 180;
+/** S10: the push, in metres from the ball's middle: where it starts in a room that leaves the lens the place, and where it ends. */
+export const S10_PUSH = { from: 1.2, to: 0.1 } as const;
 /** S10: the ball's height over the frame's height from which the focus leaves the room in the ball for the glass's face, and at which it stands on it. */
 export const S10_FILLS = { from: 0.9, to: 1.5 } as const;
 /** S10: the share of the time from the first cue to the black by which the focus has reached the room in the ball, so the room stands sharp for the rest of it. */
@@ -324,9 +328,10 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
     }
     case 'S10': {
       // Dolly: one long push straight at the ball, from 1.2 m to 10 cm, slowing as it arrives at the beat of black.
-      // The lens stands off the ball on the way the subjects name (`ballOut`), level with its middle.
+      // The lens stands off the ball on the way the subjects name (`ballOut`), level with its middle. It starts
+      // where the subjects say (`ballFrom`): at 1.2 m, or nearer where a wall or a thing of the room stands there.
       const arrive = cueAt(shot, 2, fps);
-      const away = lerp(1.2, 0.1, easeOut(local / Math.max(1e-6, arrive)));
+      const away = lerp(s.ballFrom, S10_PUSH.to, easeOut(local / Math.max(1e-6, arrive)));
       // The aim: on the middle of ball, cap and loop while the three stand whole in the frame, then on the ball.
       const r = s.ballRadius;
       const tallAll = (r + s.ballOver) / (2 * away * exact.tan((fov * RAD) / 2));
