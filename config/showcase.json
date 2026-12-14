@@ -33,8 +33,8 @@
     "note": "hours is Brandon's pick of 12, 24 or 36. Picked: 36, by Brandon on Dec 11, 2026 (his words of 10:38 AM MT in the Partner chat, passed on under house rule 23). Never change it without his word."
   },
   "sound": {
-    "elevenLabsCap": 0,
-    "elevenLabsCapSetOn": "2026-12-10",
+    "elevenLabsCap": 3000,
+    "elevenLabsCapSetOn": "2026-12-14",
     "music": "made at a later stage on Brandon's word",
     "appSound": "none until the music stage; decided there",
     "sampleRate": 48000,

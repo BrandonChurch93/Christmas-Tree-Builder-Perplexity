@@ -1,10 +1,10 @@
 {
  "project": "Christmas Tree Builder",
  "service": "ElevenLabs",
- "budget_credits": null,
- "budget_source": "Not set. Brandon has not given this project a number yet. No call may be made, not even a test.",
+ "budget_credits": 3000,
+ "budget_source": "Brandon, in the build chat, 10:05 AM MST, Monday, December 14, 2026: \"you can use up to 3000 11 labs credits share the audio with me for review\"",
  "credits_used": 0,
  "calls": [],
  "rule": "One row per paid call (call, item, cost, running total), written before the next call. Never judged from the shared account balance.",
- "hold": "On hold. Brandon, 3:57 PM MST, Thursday, December 10, 2026: \"hold off before spending any 11 lab credits please\". Nothing is sent until he gives a number."
+ "hold": "Lifted Monday, December 14, 2026 by the budget above. Before it, on hold. Brandon, 3:57 PM MST, Thursday, December 10, 2026: \"hold off before spending any 11 lab credits please\". One take of every item before any retake. No second take before he has heard the first. Nothing is approved before he says so."
 }
