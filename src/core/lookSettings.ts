@@ -20,9 +20,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -981,6 +981,13 @@ export const lookSettings = {
       section: { top: 0.86, under: 0.8, lean: 0.06, underLean: 0.3 },
       shine: { line: [0.05, 0.2] as readonly [number, number], lineShare: 0.3, lineGloss: 0.72, edge: [0.78, 0.5] as readonly [number, number] },
     },
+    /**
+     * The paint of the needle's under side beside and between its two silver bands, a trial (the look word
+     * `bandpaint`, off and not in `all`; decision (236), point 7). Read on M1 at three needles, the pale line stands
+     * 5.72 to 6.72 times over the green between; ours stood 3.17 to 3.31, and the green between was the paler side
+     * of the gap. between is the share of its lightness that green keeps: a real needle's only, not a far card's.
+     */
+    bandPaint: { between: 0.5 },
     /**
      * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
      * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
