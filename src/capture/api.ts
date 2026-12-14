@@ -6,6 +6,7 @@ import { lookSettings } from '../core/lookSettings';
 import { realRoomOn } from '../world/rooms/roomSettings';
 import { DOOR_WORDS, type DoorAnswer } from '../world/ornaments/door';
 import { realOrnamentsOn } from '../world/ornaments/ornamentSettings';
+import { realTrimOn } from '../world/trim/trimSettings';
 import { LEVEL_ORDER, levelAsk, type LevelAsk } from '../scenes/levels';
 import type { FrameStats, Renderer } from '../core/renderer';
 import type { AppScene } from '../scenes/scene';
@@ -391,9 +392,11 @@ export function installApi(parts: ApiParts): CtbApi {
         // The look switch (?look=fraser, ?look=room, a comma list; src/core/lookSettings.ts): the real parts that
         // are on, each by its name in the address, and the digest of the shade the real tree hands out, which
         // determinism holds against Node's. The room is on while the real room is drawn in place of the stand-in
-        // (src/world/rooms/roomSettings.ts). A PLACE KEPT: the digest is null until the look builder's function
-        // from src/world/tree is on main (row 24 of kit/REQUESTS.md).
-        lookSwitch: { fraser: lookSettings.fraser.real, room: realRoomOn(), ornaments: realOrnamentsOn(), shade: null as string | null },
+        // (src/world/rooms/roomSettings.ts). Row 143: the real lights (?look=lights) and the real trimmings
+        // (?look=trim, src/world/trim/trimSettings.ts) are told beside them, so that a measure can name every real
+        // unit that was on. A PLACE KEPT: the digest is null until the look builder's function from src/world/tree
+        // is on main (row 24 of kit/REQUESTS.md).
+        lookSwitch: { fraser: lookSettings.fraser.real, room: realRoomOn(), ornaments: realOrnamentsOn(), lights: lookSettings.lights.real, trim: realTrimOn(), shade: null as string | null },
         // What the scene shows, from the first frame on: a scene built from a design opens on one before any is set.
         design: scene.design ?? design,
         // The view the scene shows, repaired; a scene that is not built from a design only keeps what it was given.

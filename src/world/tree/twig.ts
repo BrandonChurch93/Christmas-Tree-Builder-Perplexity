@@ -201,9 +201,10 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   const dense = lookOn('shoot') ? (trace || level === 0 ? M.dense[0] : level === 1 ? M.dense[1] : M.dense[2]) : 1;
   const count = Math.max(4, Math.round(s.length * rule.density * dense));
   const turn = rng.next() * Math.PI * 2;
-  // The look word `needle`, a trial: the needle's own make on the near levels. A traced shoot keeps the make as
-  // it stands, so the far shoot's picture does not move.
-  const N = lookOn('needle') && !trace ? F.needleMake : null;
+  // The look word `needle`, a trial: the needle's own make on the near levels. A traced shoot takes the make too
+  // (decision (255), point 4, step B): the far shoot's picture is traced from the needles as the near levels draw
+  // them, with the words blade and bowroll where they are on.
+  const N = lookOn('needle') ? F.needleMake : null;
   // The look word `blade`, a trial on the word `needle`: the blade's end drawn to a point, and the needles' lean.
   const BL = N && lookOn('blade') ? F.bladeMake : null;
   // The look word `bowroll`, a trial on the word `blade`: each needle bows and rolls by its own amount.
@@ -487,14 +488,18 @@ export function shootSideFacings(seed: number): SideFacings {
   return shootPictures(seed).side;
 }
 
-let kept: { seed: number; parted: boolean; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
+let kept: { seed: number; parted: boolean; make: string; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
 
 function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } {
   // The look word `midrib`, a trial: the picture from above is parted along the stem's line.
   const parted = lookOn('midrib');
   const part = parted ? lookSettings.fraser.midrib.part : 0;
   const stemWide = parted ? lookSettings.fraser.midrib.wide : 1;
-  if (kept && kept.seed === seed && kept.parted === parted) return kept;
+  // The picture is traced once for each make of the needle: the make as it stands, or the word needle's, with the
+  // words blade and bowroll where they are on.
+  const made = lookOn('needle');
+  const make = made ? `needle${lookOn('blade') ? ' blade' : ''}${lookOn('blade') && lookOn('bowroll') ? ' bowroll' : ''}` : '';
+  if (kept && kept.seed === seed && kept.parted === parted && kept.make === make) return kept;
   const F = lookSettings.fraser;
   const P = F.card.picture;
   const W = P.along * P.fine;
@@ -529,14 +534,18 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     if (view === 1) for (let c = 0; c < 3; c += 1) breadth[o * 3 + c] = w ? w[c]! : 0;
     else for (let c = 0; c < 3; c += 1) breadthFlat[o * 3 + c] = w ? w[c]! : 0;
   };
-  const RINGS = rings();
+  // How wide the needle is along its length: the rings of the make it is traced from.
+  const pointed = made && lookOn('blade');
+  const RINGS = pointed ? F.bladeMake.rings : made ? F.needleMake.rings : rings();
   const widthAt = (u: number): number => {
     for (let r = 1; r < RINGS.length; r += 1) {
       const [u1, w1] = RINGS[r]!;
       const [u0, w0] = RINGS[r - 1]!;
       if (u <= u1) return lerp(w0, w1, (u - u0) / Math.max(u1 - u0, 1e-6));
     }
-    return RINGS[RINGS.length - 1]![1];
+    const [last, wide] = RINGS[RINGS.length - 1]!;
+    // The blade's end is drawn to a point past its last ring.
+    return pointed && last < 1 ? lerp(wide, 0, (u - last) / (1 - last)) : wide;
   };
   const step = length / W;
   needles(new Mesh(), s, 0, stream(seed, 'fraser far shoot needles'), (frame, halfWide, r) => {
@@ -563,7 +572,7 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     const t = a / (W * 2);
     const c = shootPoint(s, Math.min(1, (t * length) / s.length));
     if (t * length > s.length) break;
-    const radius = lerp(F.stemRadius[0], F.stemRadius[1], t);
+    const radius = lerp(F.stemRadius[0], F.stemRadius[1], t) * (made ? F.needleMake.stem : 1);
     const nq = Math.max(2, Math.ceil((radius * 3.2) / step));
     for (let b = 0; b <= nq; b += 1) {
       const q = (b / nq) * 2 - 1;
@@ -662,6 +671,6 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) flatAcross[r * 3 + c] = flatAcross[r * 3 + c]! + breadthFlat[o * 3 + r]! * breadthFlat[o * 3 + c]!;
   }
   for (let i = 0; i < 9; i += 1) flatAcross[i] = flatAcross[i]! / Math.max(1, flats);
-  kept = { seed, parted, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross, flatAcross } };
+  kept = { seed, parted, make, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross, flatAcross } };
   return kept;
 }

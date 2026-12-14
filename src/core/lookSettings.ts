@@ -20,9 +20,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -31,8 +31,20 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
 /**
  * The kept list (decision (129)): the trials the word `all` switches on with the real parts. Off with no word.
  * Its eighth word is poolgreen (decision (230), point 2): the hue of the needles beside a bulb, closed at two drawings.
+ * Its ninth is bandpaint (decision (261), point 2): the pale line of the needle's under side stands inside its
+ * gate only with it.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint'];
+/**
+ * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
+ * constant of the flip. No until the lead's word; one line turns it.
+ */
+export const LOOK_OPENS_REAL: boolean = false;
+/**
+ * The look word that names the stand-ins whole (?look=plain). It names no part and no trial, so it switches
+ * nothing on, and a page that carries it has a look word: nothing is added to its address.
+ */
+export const LOOK_PLAIN = 'plain';
 const switchedOn = new Set<LookPart>(LOOK_KEPT);
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -126,8 +138,31 @@ export function layStops(): WalkStops {
   return lookOn('face') ? lookSettings.lights.faceTrial.walk : W;
 }
 
+/**
+ * The search a page reads its look from (decision (256), point 2): every reader of the look word asks this call
+ * and not the address itself. It is the page's own search; and, while LOOK_OPENS_REAL says so, a live page whose
+ * address has no look word gets the same search with look=all added. A capture, autopilot or probe page reads its
+ * address as written, and so does every page that carries a look word (?look=plain names the stand-ins whole).
+ * With no search given it takes the page's; where there is no page (Node) it is empty.
+ */
+export function lookSearch(search?: string, opensReal: boolean = LOOK_OPENS_REAL): string {
+  const own = search ?? (typeof location !== 'undefined' && typeof location.search === 'string' ? location.search : null);
+  if (own === null) return '';
+  if (!opensReal) return own;
+  const params = new URLSearchParams(own);
+  const mode = params.get('mode');
+  if (mode === 'capture' || mode === 'autopilot' || mode === 'probe') return own;
+  if (params.get('look')) return own;
+  // A look word that is there and empty is taken as none: it is set, not said twice.
+  if (params.has('look')) {
+    params.set('look', 'all');
+    return `?${params.toString()}`;
+  }
+  return own === '' || own === '?' ? '?look=all' : `${own}&look=all`;
+}
+
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
-if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(location.search);
+if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(lookSearch());
 
 // Row 90, way A: whether a frame of one sample is smoothed in the finish pass. On; a tool or a test switches it off
 // by setSmooth(false), a page by ?smooth=off in its address, for a picture beside the smoothed one.
@@ -948,6 +983,15 @@ export const lookSettings = {
       section: { top: 0.86, under: 0.8, lean: 0.06, underLean: 0.3 },
       shine: { line: [0.05, 0.2] as readonly [number, number], lineShare: 0.3, lineGloss: 0.72, edge: [0.78, 0.5] as readonly [number, number] },
     },
+    /**
+     * The paint of the needle's under side beside and between its two silver bands, a trial (the look word
+     * `bandpaint`: decision (236), point 7; in the kept list by decision (261), point 2). Read on M1 at three
+     * needles, the pale line stands 5.72 to 6.72 times over the green between; ours stood 3.17 to 3.31, and the
+     * green between was the paler side of the gap. between is the share of its lightness that green keeps. A far
+     * card carries the mean of it (step B): with the real needles' paint alone a far shoot stood 1.09 times the
+     * needles it stands for at 0.50 and 0.60 of the page's way nearer, where 1.05 is the most.
+     */
+    bandPaint: { between: 0.5 },
     /**
      * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
      * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the

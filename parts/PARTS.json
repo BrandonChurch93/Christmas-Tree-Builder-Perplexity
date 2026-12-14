@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "9bc46a4972641bdfcfcfc748e6a592b5f5231453720d0f818a272d2dd28997e7",
+   "standInHash": "fd73dc0f5ae0797e27658431503d1d91080acd53b4c18b7edbacd4cedb18eba4",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "9bc46a4972641bdfcfcfc748e6a592b5f5231453720d0f818a272d2dd28997e7",
+   "standInHash": "fd73dc0f5ae0797e27658431503d1d91080acd53b4c18b7edbacd4cedb18eba4",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "227f3ab6825c598785e7e8de43a2ddcd41535dbc0879b65a4d538840b8910daa",
+   "standInHash": "1f71c9a6dcd7bf8d605501de2223532dd174ad62c65fe4681d29883433277eb1",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "288439b676df37e1921759a663c61234d4b69094b2fa24abe71bbaeb03024148",
+   "standInHash": "5cd9aa6ab2c1936c979ba4717c3bea059e3124bb8ad6b5070410dce851a89138",
    "note": "One level that scales the unlit room and tree."
   },
   {
