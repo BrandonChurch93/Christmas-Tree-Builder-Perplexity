@@ -656,3 +656,43 @@ neighbours' marks). At 4 samples (the stills' tier, the film's least): left 0.88
 sample (what the live page draws while a view moves): left 0.804, right 0.863, a boil by the bar. The cloth
 without thread reads 0.995 to 0.999. The thread's strength does not pump (most over least 1.02). By the rule
 named before the run the thread is on only if it slides at both, so it is off: drawn, not kept on.
+
+## The head's light: what lights the cloth by height and what the wall beside it (reads at bd7ebe4, Decision (162) point 7)
+
+Read for the question that took the head's failed bars. Nothing here is a drawing: renders with one part off
+each, one with the fold's shade off, and the baked sheets read by height straight from their files. Parts are in
+scene light (the renderer's finish undone); what is set beside the approved is in picture numbers.
+
+The left drape lit, ten bands from the head to the foot of the box (the box ends about 1 m over the floor, the
+tree hides the rest), scene light: all 0.212 to 0.121; the fill 0.064 to 0.035; the lamps' sheet 0.045 to 0.025;
+the tree 0.044 to 0.038; the fire 0.040 to 0.003; the window 0.018 to 0.019. The wall beside it, the same picture
+rows, from the cloth's top down 0.6 m: all 0.188 to 0.238; the fill 0.078 to 0.104; the lamps' sheet 0.053 to
+0.051; the tree 0.043 to 0.069; the fire 0.008 to 0.009; the window 0.006 to 0.008. Lamps out the wall is the
+tree's alone, 0.124 to 0.198, and the cloth 0.136 to 0.101 over those rows.
+
+By the code's names. The wall (a baked piece of plaster): the tree's sheet whole (tT), which falls toward the
+ceiling; the fill by the plaster's rule (uFillPlaster, with the corner's shade of uCorner under the ceiling); the
+lamps' sheet, level; the fire's sheet times reach (uFireReach: 0.12 of it past 2.4 m from the fire). The cloth
+(the drapes' own places on the sheets): the fire's sheet with no reach; the fill by the rule for things out of
+the bake (fillUpright, 0.6 at the floor to 1 at the ceiling, no corner's shade); the lamps' sheet, level; of the
+tree's sheet 0.15 (uClothRest.x) and a rest light level by rule (uClothRest.y); and over all of it the fold's
+shade (cloth), which gives a corner that says no depth the ridge's light.
+
+The fold's shade apart (one render with it off): it keeps 0.76 of the light in the left's body and 1.07 at the
+head's band, 0.69 and 1.08 on the right. So the flat head stands 1.4 times the body by the form alone, 1.57 on
+the right. Without the shade the cloth's light, head quarter over foot quarter of the box: lit 1.23, lamps out
+0.84, tree dark 1.40.
+
+The sheets by height (texel squared times range times gain; from 0.15 m to 2.4 m by 0.25 m). The tree on the
+left drape's face: 0.71 1.80 1.85 1.64 1.41 1.18 0.97 0.78 0.61 0.50; on the wall beside it: 0.80 1.57 1.63 1.47
+1.27 1.07 0.88 0.71 0.57 0.46. The bake lays the same fall on both, 0.28 and 0.29 from 0.4 m to 2.4 m; the wall
+takes all of it and the cloth 0.15 of it. The fire on that face: 0.13 0.02 0.02 0.04 0.04 0.05 0.08 0.14 0.22
+0.28; on the wall beside: 0.12 0.02 0.02 0.05 0.17 0.37 0.48 0.48 0.45 0.41. The fire does reach the head over
+the tree's top, on the wall more than on the cloth; the wall keeps 0.12 of it by its reach and the cloth all.
+The lamps: level on both from 0.9 m up (0.15 to 0.21).
+
+Set beside the approved, picture numbers, wall and cloth by picture rows from the cloth's top down about 0.6 m.
+The approved, lit: wall 0.212 to 0.414, cloth 0.072 to 0.191, the cloth 0.34 to 0.46 of its wall. Ours: wall
+0.282 to 0.371, cloth 0.327 to 0.205. The approved's wall falls to 0.51 over that span and ours to 0.76; the
+approved's cloth falls with its wall and a little more, ours rises. So the wall's own fall, taken whole by the
+cloth, is half the approved's; and the form's 1.4 stands on top of it.
