@@ -242,10 +242,14 @@ export function hookRise(ball: PlacedBall): number {
 }
 
 /** The catalogue colours whose lacquer has a hue of its own, as the balls carry their colour: linear. */
-const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
-  const c = new THREE.Color(h.of);
-  return { of: [c.r, c.g, c.b] as Rgb, hue: h.hue };
-});
+const huesOf = (hues: readonly { of: string; hue: Rgb }[]): { of: Rgb; hue: Rgb }[] =>
+  hues.map((h) => {
+    const c = new THREE.Color(h.of);
+    return { of: [c.r, c.g, c.b] as Rgb, hue: h.hue };
+  });
+const ownHues = huesOf(ornamentSettings.mirror.lacquer.hues);
+/** The glitter's flakes have hues of their own (ornamentSettings.glitter.lacquer.hues): O1g's gold glitter is a copper. */
+const flakeHues = huesOf(ornamentSettings.glitter.lacquer.hues);
 
 /**
  * What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer): the
@@ -256,7 +260,7 @@ const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
  */
 export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, number, number] {
   const L = finish === 'Satin' ? ornamentSettings.satin.lacquer : finish === 'Glitter' ? ornamentSettings.glitter.lacquer : finish === 'Mercury' ? ornamentSettings.mercury.lacquer : ornamentSettings.mirror.lacquer;
-  const own = ownHues.find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
+  const own = (finish === 'Glitter' ? flakeHues : ownHues).find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
   const most = Math.max(colour[0], colour[1], colour[2], 1e-6);
   const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
   return [L.gain * pow(hue[0], L.power), L.gain * pow(hue[1], L.power), L.gain * pow(hue[2], L.power)];
@@ -360,6 +364,8 @@ export interface BallStats {
   own: number;
   /** The width in pixels of a face of the own picture in the frame drawn last. */
   ownFaces: number;
+  /** The width in pixels of a face of the shared picture the balls read in the frame drawn last. */
+  sharedFaces: number;
   /** Pictures made whole since the build: the shared one and the own one. */
   taken: [number, number];
   /** Draws and triangles of the picture made whole last, each kind, all six faces, and the most draws one face took. */
@@ -433,6 +439,15 @@ export interface RealBalls {
 export function ownFacesFor(whole: boolean, asked: number | null): number {
   const own = ornamentSettings.picture.ownSize;
   return whole && asked !== null && Number.isInteger(asked) && asked > own ? asked : own;
+}
+
+/**
+ * The width of a face of the shared picture: the settings' own for a film frame, a still, and the live app at every
+ * level but those the settings name (picture.onceAt), where it is the smaller one (picture.lowSize).
+ */
+export function sharedFacesFor(whole: boolean, quality: string): number {
+  const P = ornamentSettings.picture;
+  return !whole && P.onceAt.includes(quality) ? P.lowSize : P.size;
 }
 
 /** What one picture of the room takes on the card, in bytes: six faces of four half floats a pixel, with their smaller copies. */
@@ -693,6 +708,7 @@ uniform vec4 uSatin;
 uniform vec3 uSatinIs;
 uniform vec4 uGlitter;   // the flakes: the cells to the ball's radius at the finest, the fewest pixels across a cell, how far a flake leans (radians), how many times the cells may double in width
 uniform vec4 uGlitterIs; // the halvings of the copy of the room a flake reads, the bell a bulb is in a flake (radians), the cells of the slow cloud to the radius, how much the cloud takes of the flakes at most
+uniform vec2 uGlitterDrift; // the drifts the flakes lie in: how many lie across the ball's radius, and how far a drift tilts its flakes (radians, about)
 uniform vec4 uGlitterRim; // how far the glass is turned from the lens (1 less the cosine) where the flakes begin to run into their gleam, and where they all have; where they begin to stand in one another's way, and what they keep of their light at the very edge
 uniform vec4 uGlitterHue; // the hue a flake lays on the light it gives back, over the lacquer's; the share of the flakes' light that the drawn flakes carry
 uniform vec4 uGlitterOf; // the share of its light a flake gives back, how much of that uncoloured, the share of the room's soft light the lacquer under the flakes gives, how far one flake's brightness stands from another's
@@ -1096,6 +1112,15 @@ void main() {
     // run into the wide gleam they make together. So nothing smaller than a pixel is drawn, and nothing crawls.
     if (dot(n, eye) < 0.0) n = -n;
     vec3 b = normalize(vField);
+    // How far the glass is turned from the lens here (1 less the cosine): the glass's own, before the drifts.
+    float turned = 1.0 - dot(n, eye);
+    // The flakes lie in drifts, not flat on the glass: slow clouds of the ball's own tilt them all one way over a
+    // place, a wide drift and a lesser one in it. So the dark of the room stands in the ball in ragged places and
+    // not as one round patch (O1 has none).
+    vec3 dp = b * uGlitterDrift.x;
+    vec3 drift = vec3(cloud(dp + vWhat.y), cloud(dp + vWhat.y + 17.3), cloud(dp + vWhat.y + 41.7)) - 0.5;
+    drift += 0.5 * (vec3(cloud(dp * 2.7 + vWhat.y + 5.1), cloud(dp * 2.7 + vWhat.y + 23.9), cloud(dp * 2.7 + vWhat.y + 57.3)) - 0.5);
+    n = normalize(n + uGlitterDrift.y * drift);
     vec3 way = reflect(-eye, n);
     // A frame on the glass that turns with the ball about its upright, so that a flake's lean is the ball's own.
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0));
@@ -1111,7 +1136,7 @@ void main() {
     if (into > 0.0) lit = mix(lit, flake(b, 0.5 * cells, 0.5 * px * cells, n, side, up, eye, own + 13.0 * (low + 1.0)), into);
     // At the rim a flake is seen edge on and is narrower than a pixel whatever its cell: there too the flakes run
     // into their gleam.
-    float off = max(smoothstep(uGlitter.w, uGlitter.w + 1.0, level), smoothstep(uGlitterRim.x, uGlitterRim.y, 1.0 - dot(n, eye)));
+    float off = max(smoothstep(uGlitter.w, uGlitter.w + 1.0, level), smoothstep(uGlitterRim.x, uGlitterRim.y, turned));
     // The flakes together: the room about the mirrored line, as wide as their leaning makes it. Most flakes are
     // finer than any that is drawn, and give this light with no grain; the drawn ones are the coarse few among
     // them, and stand over it by their share (uGlitterHue.w).
@@ -1121,7 +1146,7 @@ void main() {
     // The flakes do not lie evenly: a slow cloud says where they are fewer.
     float thin = 1.0 - uGlitterIs.w * smoothstep(0.35, 0.8, cloud(b * uGlitterIs.z + vWhat.y));
     // Seen edge on, the flakes stand in one another's way: the rim of a glittered ball is its darkest place.
-    float edge = 1.0 - (1.0 - uGlitterRim.w) * smoothstep(uGlitterRim.z, 1.0, 1.0 - dot(n, eye));
+    float edge = 1.0 - (1.0 - uGlitterRim.w) * smoothstep(uGlitterRim.z, 1.0, turned);
     vec3 soft = room(vWorld, n, uLods - 1.0);
     col = vLacquer * uGlitterOf.z * soft + mix(vLacquer, vec3(1.0), uGlitterOf.y) * uGlitterHue.rgb * uGlitterOf.x * thin * edge * lit;
   } else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {
@@ -1660,6 +1685,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
     uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
     uGlitterRim: { value: new THREE.Vector4(S.glitter.rim[0], S.glitter.rim[1], S.glitter.edge[0], S.glitter.edge[1]) },
+    uGlitterDrift: { value: new THREE.Vector2(S.glitter.drift.cells, S.glitter.drift.tilt) },
     uGlitterHue: { value: new THREE.Vector4(S.glitter.hue[0], S.glitter.hue[1], S.glitter.hue[2], S.glitter.grain) },
     uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },
     uBrass: { value: new THREE.Vector3(...brass.colour) },
@@ -1752,7 +1778,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stats: BallStats = {
     levels: [0, 0, 0], out: 0, own: -1, taken: [0, 0],
     shared: { draws: 0, triangles: 0, mostFace: 0 }, ownPicture: { draws: 0, triangles: 0, mostFace: 0 },
-    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], pool: [0, 0], perBall, draws: 0, ownFaces: kept.own.size, pictured: false,
+    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], pool: [0, 0], perBall, draws: 0, ownFaces: kept.own.size, sharedFaces: kept.shared.front.width, pictured: false,
   };
 
   const drawerGeometry = new THREE.BufferGeometry();
@@ -1794,6 +1820,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   let frameWidest = -1;
   // Which of the two pictures the live app made whole last: when both are due the other has its turn.
   let last: Picture | null = null;
+  // How often the room has been said to have changed (`stale`), and the count the shared picture was last begun
+  // at: 0 until these balls have begun one of their own, so that a level which takes it once takes it at the build.
+  let asks = 1;
+  let sharedTook = 0;
   const place = new THREE.Vector3();
 
   // One face of a picture into its back, as CubeCamera.update takes all six: only the last face makes the smaller
@@ -1835,8 +1865,15 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     stats.frame.triangles += info.triangles - triangles;
     pic.face += 1;
   };
-  // Begins a picture from a place (the scene's measure) at the scene's time.
+  // Begins a picture from a place (the scene's measure) at the scene's time. A back of another width than the
+  // picture now has (the shared one, after a change of level) is let go and made anew: the front is read on at its
+  // own width until the new one is whole.
   const begin = (pic: Picture, at: THREE.Vector3, of: number): void => {
+    if (pic.back !== pic.front && pic.back.width !== pic.size) {
+      pic.back.dispose();
+      pic.back = pictureTarget(pic.size);
+    }
+    if (pic === kept.shared) sharedTook = asks;
     pic.cube.position.copy(at);
     pic.backAt.copy(at).applyMatrix4(space.toBox);
     pic.backOf = of;
@@ -1861,6 +1898,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     return o;
   };
   const due = (pic: Picture): boolean => !pic.whole || pic.at === null || Math.abs(time - pic.at) >= P.every;
+  // The shared picture at a level that takes it once (picture.onceAt): due at the build and after each word that
+  // the room has changed (`stale`), a word that came while it was being taken among them; never by the clock.
+  const dueOnce = (pic: Picture): boolean => !pic.whole || pic.at === null || sharedTook !== asks;
   const sharedPlace = (): THREE.Vector3 => place.set(ask.pictureAt[0], ask.pictureAt[1], ask.pictureAt[2]).applyMatrix4(drawer.matrixWorld);
   const ownPlace = (i: number): THREE.Vector3 => {
     const c = balls[i]!.centre;
@@ -2003,6 +2043,15 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       // The own picture at the width this frame is to have: the film's wider one, or the settings' own again.
       resizeOwn(own, ownFacesFor(whole, ownFaces));
       stats.ownFaces = own.size;
+      // The shared picture at the width this frame is to have: the smaller one for the live app at a level that
+      // takes it once. A take under way at the other width is dropped, and the picture is to be taken anew.
+      const once = !whole && P.onceAt.includes(quality);
+      const sharedSize = sharedFacesFor(whole, quality);
+      if (shared.size !== sharedSize) {
+        shared.size = sharedSize;
+        shared.face = 0;
+        shared.at = null;
+      }
       if (whole) {
         // A film frame or a still: both anew, whole, at this frame's own time.
         begin(shared, sharedPlace(), -1);
@@ -2022,7 +2071,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
         // two that are due the one that was not made whole last.
         const ownDue = widest >= 0 && (own.of !== widest || due(own));
         if (own.face > 0 && own.backOf !== widest) own.face = 0;
-        const next = shared.face > 0 ? shared : own.face > 0 ? own : due(shared) && (!ownDue || last !== shared || !shared.whole) ? shared : ownDue ? own : null;
+        const sharedDue = once ? dueOnce(shared) : due(shared);
+        const next = shared.face > 0 ? shared : own.face > 0 ? own : sharedDue && (!ownDue || last !== shared || !shared.whole) ? shared : ownDue ? own : null;
         if (next === shared) {
           if (shared.face === 0) begin(shared, sharedPlace(), -1);
           takeFace(renderer, scene, shared, withTree(), false);
@@ -2069,6 +2119,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     common.uCrown.value.set(tone[0] * level, tone[1] * level, tone[2] * level, ask.crown ? S.crown.thick : 0);
 
     stats.draws = 0;
+    stats.sharedFaces = shared.front.width;
     // Until the first picture is whole the live app has nothing to show in the glass, and the balls wait.
     stats.drawn = shared.whole;
     if (!shared.whole) return;
@@ -2082,7 +2133,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       b.mesh.matrixWorld.copy(drawer.matrixWorld);
       const pic = b.own ? own : shared;
       b.material.uniforms.tRoom!.value = pic.front.texture;
-      b.material.uniforms.uLods!.value = halvings(pic.size);
+      // The front's own width: the shared one is read on at the width it was taken at while a new one is taken.
+      b.material.uniforms.uLods!.value = halvings(pic.front.width);
       (b.material.uniforms.uTakenAt!.value as THREE.Vector3).copy(pic.frontAt);
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
       stats.draws += 1;
@@ -2093,6 +2145,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stale = (): void => {
     kept.shared.at = null;
     kept.own.at = null;
+    asks += 1;
   };
   return {
     group,
