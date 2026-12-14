@@ -34,3 +34,25 @@ its head 1b93eb2: the same but for one tenth.
 READ in src/world/rooms/living.ts and lightSheet.ts: the bookcases have no piece on the baked sheets. Their
 paint and their books take the room's light by rule alone: the two lamps, the fire through the mouth, the window
 and the tree as one point each, and each one's bounce as one colour.
+
+## What the baked sheets hold beside the bookcase (MEASURED 10:13 by a read of the four sheets in the page)
+
+The light of a layer as the shader reads it (texel squared times the layer's range), before a state's weights:
+
+| place | fire | tree | lamps | window |
+| --- | --- | --- | --- | --- |
+| left wall, 0.6 m from the back wall, 0.45 to 2.6 m up | 0.045 to 0.065 | 0.073 to 0.087 | 0.77 to 0.89 | 0.070 to 0.084 |
+| floor 0.15 m before the case, from the left wall to the breast | 0.045 to 0.26 | 0.038 to 0.068 | 0.44 to 1.07 | 0.021 to 0.041 |
+| the breast's left cheek, the strip the case leaves free | 0.024 to 0.049 | 0.014 to 0.021 | 0.29 to 0.45 | 0.012 to 0.016 |
+| the breast's front at its left edge | 0.057 to 0.42 | 0.147 to 0.217 | 0.92 to 2.1 | 0.020 to 0.092 |
+| the back wall behind the case | 0 | 0 | 0 | 0 |
+
+The room at film frames 1800 and 1830 (MEASURED 10:14): lamps 0.0038, fire 0.083, tree 1.35, window 1. At
+frame 270: lamps 0.512, fire 0.551, tree 0.54, the tree seen 0.35.
+
+REASONED from these: weighed as the room weighs its sheets, the left wall beside the case holds about 0.16 0.15
+0.17 with the lamps out and 0.14 0.14 0.16 lit before the lamps' fill: near neutral, and nearly as much with the
+lamps out as lit, which is how the approved bookcase behaves (its boxes with the lamps out are 0.61 to 0.82 of
+lit; ours 0.16 to 0.25). The rule's four points give the cupboard's middle about 0.07 0.06 0.06 with the lamps
+out, and the fire's light straight from its place, which no line from the fire to the case's front can carry.
+The tree's bounce for the unbaked things (0.01) was read on the breast's left cheek, the darkest face there is.
