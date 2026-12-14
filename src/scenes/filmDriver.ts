@@ -6,7 +6,7 @@ import type { Config } from '../core/config';
 import * as exact from '../core/exact';
 import { familyOf, type Catalogue, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
-import { type FilmCamera, type FilmSubjects, type V3, S06_AWAY, S10_PUSH, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
+import { type FilmCamera, type FilmSubjects, type V3, S06_AWAY, S10_PUSH, frameOfTime, macroSubject, s06Back, shotCamera } from '../film/cameras';
 import { type InterfaceState, shotInterface } from '../film/interfaceCues';
 import { type FilmLook, shotLook } from '../film/looks';
 import { type Timeline, shotAtFrame } from '../film/timeline';
@@ -288,7 +288,11 @@ export function firstSize(design: Pick<Design, 'ornaments'>, cat: Catalogue): st
  */
 export const FIRST_PLACE: Readonly<V3> = [-0.151, 1.362, 0.419];
 export const BALL_PLACE: Readonly<V3> = [-0.64, 0.343, 0.106];
-/** S06's lens at five places of its arc: degrees round the ball and metres from its middle (src/film/cameras.ts, S06). */
+/**
+ * S06's lens at five places of its arc: degrees round the ball and metres from its middle (src/film/cameras.ts, S06),
+ * before a ball of M1's size. Before a wider ball the lens stands back by its width over M1's (s06Back), and the
+ * sight is asked from there (showsToFirstLens).
+ */
 export const FIRST_LENS: readonly (readonly [number, number])[] = [0, 1, 2, 3, 4].map((i) => [-10 + 5 * i, S06_AWAY[0] + ((S06_AWAY[1] - S06_AWAY[0]) * i) / 4] as const);
 /** A shoot whose stem passes this near the hang point is the growth the ball hangs from: it may stand in the frame. */
 export const FIRST_OWN = 0.05;
@@ -321,7 +325,9 @@ export function showsToFirstLens(tree: GrownTree, at: number, size: string, fini
   const mid: V3 = [c[0], c[1] + (top - r) / 2, c[2]];
   const round = (top + r) / 2;
   const own = new Set(firBetween(tree, [p.x, p.y, p.z], [p.x, p.y - 0.001, p.z], FIRST_OWN, { needles: 0, list: true }).shootList);
-  for (const [deg, away] of FIRST_LENS) {
+  const back = s06Back(r);
+  for (const [deg, near] of FIRST_LENS) {
+    const away = near * back;
     const a = (deg * Math.PI) / 180;
     const ca = exact.cos(a) * away;
     const sa = exact.sin(a) * away;

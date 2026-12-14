@@ -121,6 +121,9 @@ describe("S06's first ball", () => {
       const w = await under(parts);
       const { FIRST_LENS } = w.film;
       const b = w.subjects.ornament;
+      // Before a ball wider than M1's the lens stands back by its width over M1's (decision (316)): 1 for M1's size.
+      const back = w.cameras.s06Back(w.subjects.ornamentRadius);
+      expect(back).toBe(w.standin.ornamentWidth(w.size) / w.standin.ornamentWidth(cat.ornamentSizes[0]!));
       const n = Math.hypot(b[0], b[2]);
       const out = [b[0] / n, b[2] / n] as const;
       expect(FIRST_LENS.length).toBe(5);
@@ -134,7 +137,7 @@ describe("S06's first ball", () => {
         const c = w.driver(f / fps).camera;
         const d = [c.position[0] - b[0], c.position[2] - b[2]] as const;
         expect(c.position[1]).toBeCloseTo(b[1], 12);
-        expect(Math.hypot(d[0], d[1])).toBeCloseTo(away, 4);
+        expect(Math.hypot(d[0], d[1])).toBeCloseTo(away * back, 4);
         const turn = (Math.atan2(d[0] * out[1] - d[1] * out[0], d[0] * out[0] + d[1] * out[1]) * 180) / Math.PI;
         expect(turn).toBeCloseTo(deg, 1);
       }
@@ -292,12 +295,14 @@ describe("S06's first ball", () => {
       const { subjects: s, s06, driver, tree } = w;
       const { S06_ACROSS, S06_AWAY, S06_CUT, S06_WIDE, placeInFilmFrame } = w.cameras;
       const { MACRO_EDGE } = w.checks;
-      // M1's ball is the catalogue's smallest: the lens stands where a ball of that size is as wide as M1's. A
-      // first ball of another size (the design's own: decision (301)) stands at the same place before the same
-      // lens, so it is wider in the frame by its own width over that one's, and the measures below are M1's by
-      // that number. It is 1 while the design's smallest red mirror ball is the catalogue's smallest.
+      // M1's ball is the catalogue's smallest: S06_AWAY is where a ball of that size is as wide as M1's. Before a
+      // first ball of another size (the design's own: decision (301)) the lens stands back by the ball's width over
+      // that one's (decision (316)), so the ball is as wide in the frame as M1's whatever its size, and whole from
+      // side to side. k is 1 while the design's smallest red mirror ball is the catalogue's smallest.
       const k = w.standin.ornamentWidth(w.size) / w.standin.ornamentWidth(cat.ornamentSizes[0]!);
       expect(k).toBeGreaterThanOrEqual(1);
+      expect(w.cameras.s06Back(s.ornamentRadius)).toBe(k);
+      expect(w.cameras.S06_BALL).toBe(w.standin.ornamentWidth(cat.ornamentSizes[0]!));
       // The shot's own numbers are M1's.
       expect([S06_WIDE, S06_ACROSS, S06_CUT]).toEqual([M1.wide, M1.across, M1.cut]);
       expect(S06_AWAY).toEqual([0.342, 0.272]);
@@ -340,7 +345,11 @@ describe("S06's first ball", () => {
         expect(mid.x - wide, `frame ${f}`).toBeGreaterThanOrEqual(MACRO_EDGE);
         expect(mid.y - tall, `frame ${f}`).toBeGreaterThanOrEqual(MACRO_EDGE * ASPECT);
         // On the right it comes as near the edge as M1's ball does, and no nearer.
-        expect(1 - mid.x - wide, `frame ${f}`).toBeGreaterThanOrEqual(1 - M1.across - (M1.wide * k) / 2);
+        expect(1 - mid.x - wide, `frame ${f}`).toBeGreaterThanOrEqual(1 - M1.across - M1.wide / 2);
+        expect(mid.x + wide, `frame ${f}`).toBeLessThan(1);
+        // The lens stands k times as far as before a ball of M1's size.
+        expect(mid.away, `frame ${f}`).toBeGreaterThanOrEqual(S06_AWAY[1] * k - 1e-9);
+        expect(mid.away, `frame ${f}`).toBeLessThanOrEqual(S06_AWAY[0] * k + 1e-9);
         // At the bottom the share of the ball's height under the edge only grows, to M1's at the most.
         const cut = Math.max(0, (mid.y + tall - 1) / (2 * tall));
         // (The stand-in's band is the record of a ball of M1's size; a larger one's cut is held by its own sum below.)
@@ -352,9 +361,9 @@ describe("S06's first ball", () => {
       // When the push ends the three measures are M1's: the cut on the shot's last frame within a thousandth (the
       // push ends a frame later, on the cut), the width within half a hundredth (a Small ball at 27.2 cm through the
       // shot's lens is 0.434 of the frame's width).
-      expect(Math.abs(wideLast - M1.wide * k)).toBeLessThan(0.005 * k);
-      // A ball wider than M1's passes the frame's right side when the push ends: told here, by its number.
-      if (k > 1) console.log(`S06 at hang ${s.ornamentAt}${real ? ', the real ball' : ', the stand-in'}: the first ball is ${w.size}, ${k.toFixed(2)} times the width of M1's: ${wideLast.toFixed(3)} of the frame's width when the push ends, its right side at ${(M1.across + wideLast / 2).toFixed(3)} of the width, ${(cutLast * 100).toFixed(1)} percent of its height under the bottom edge, its stem at ${last.y.toFixed(3)} of the frame's height`);
+      expect(Math.abs(wideLast - M1.wide)).toBeLessThan(0.005);
+      // A ball wider than M1's: told here, by its numbers.
+      if (k > 1) console.log(`S06 at hang ${s.ornamentAt}${real ? ', the real ball' : ', the stand-in'}: the first ball is ${w.size}, ${k.toFixed(2)} times the width of M1's, and the lens stands ${k.toFixed(2)} times as far: ${wideLast.toFixed(3)} of the frame's width when the push ends, its right side at ${(M1.across + wideLast / 2).toFixed(3)} of the width, ${(cutLast * 100).toFixed(1)} percent of its height under the bottom edge, the stem at ${last.y.toFixed(3)} of the frame's height`);
       // The stem is inside the frame's own line from the top edge, which is a share of the frame's WIDTH
       // (framingChecks measures it so: 8 percent of the width is 14.2 percent of the height).
       expect(w.cameras.S06_STEM_EDGE).toBe(MACRO_EDGE);
@@ -368,10 +377,12 @@ describe("S06's first ball", () => {
         const ball = w.dressing.placeBall(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.size, finish: w.film.FIRST_FINISH, colour: '#000000' });
         expect(w.balls.hookOf(ball).seated).toBe(true);
         expect(s.stem[1]).toBe(ball.stem!.at[1]);
-        // A ball of M1's size has its stem in M1's band. Under a larger ball, at the same cut before the same
-        // lens, the stem stands higher in the frame than M1's, and still inside the frame's own line (above).
-        if (k === 1) expect(last.y).toBeGreaterThan(M1.stem[0]);
-        expect(last.y).toBeLessThan(M1.stem[1]);
+        // A ball of M1's size has its stem in M1's band. A larger ball hangs on the same wire under the same cap,
+        // and the lens stands farther from it: at the same cut its stem stands nearer the ball in the frame, lower
+        // than M1's, and over the ball's top.
+        expect(last.y).toBeGreaterThan(M1.stem[0]);
+        if (k === 1) expect(last.y).toBeLessThan(M1.stem[1]);
+        else expect(last.y).toBeLessThan(1 - (1 - cutLast) * wideLast * ASPECT);
         const ruled = placeInFilmFrame(driver((s06.endFrame - 1) / fps).camera, ASPECT, [s.ornament[0], hang.y + w.film.STEM_OVER_HANG, s.ornament[2]])!;
         expect(ruled.y).toBeLessThanOrEqual(last.y);
         // It is not drawn. Over a ball of M1's size it stands inside the frame's own line too; over a larger one
@@ -380,17 +391,29 @@ describe("S06's first ball", () => {
         const began = placeInFilmFrame(driver(s06.startFrame / fps).camera, ASPECT, s.ornament)!;
         console.log(`S06 at hang ${s.ornamentAt}: the film's stem is the drawn ball's, at ${last.y.toFixed(4)} of the frame's height the whole shot (M1's ${M1.stem[0]} to ${M1.stem[1]}), ${((hang.y + w.film.STEM_OVER_HANG - s.stem[1]) * 1000).toFixed(1)} mm under the fir's rule for a stand-in, which would stand at ${ruled.y.toFixed(4)}; the ball's middle at ${began.y.toFixed(4)} on the shot's first frame`);
       } else {
-        // The stand-in hangs 20 mm lower under its stem: M1's cut would put the stem 4.6 percent of the width
-        // from the top edge, so the stem is held on the frame's line and more of the ball is under the edge.
-        expect(last.y).toBeCloseTo(MACRO_EDGE * ASPECT, 9);
-        // The test's own sum of that cut: the stem on the line, the ball's bottom its drop and its radius under
-        // the stem, in frame heights as the last frame's lens stands. It is more than M1's cut, and for a ball of
-        // M1's size it is the band recorded above.
+        // The stand-in hangs 20 mm lower under its stem. `free` is where M1's cut would put the stem, in frame
+        // heights from the top edge as the last frame's lens stands: the ball's bottom M1's share of its height
+        // under the bottom edge, the stem its drop and the ball's radius over the ball's middle.
         const high = (2 * s.ornamentRadius) / (wideLast * ASPECT);
-        const under = MACRO_EDGE * ASPECT + (s.stem[1] - s.ornament[1] + s.ornamentRadius) / high;
-        expect(cutLast).toBeCloseTo((under - 1) / ((2 * s.ornamentRadius) / high), 9);
-        expect(cutLast).toBeGreaterThan(M1.cut);
+        const free = 1 - (s.stem[1] - s.ornament[1] + s.ornamentRadius * (1 - 2 * M1.cut)) / high;
+        if (free < MACRO_EDGE * ASPECT) {
+          // Under a ball of M1's size that is 4.6 percent of the width from the top edge: the stem is held on the
+          // frame's line and more of the ball is under the edge. The test's own sum of that cut: the stem on the
+          // line, the ball's bottom its drop and its radius under the stem. It is more than M1's cut.
+          expect(last.y).toBeCloseTo(MACRO_EDGE * ASPECT, 9);
+          const under = MACRO_EDGE * ASPECT + (s.stem[1] - s.ornament[1] + s.ornamentRadius) / high;
+          expect(cutLast).toBeCloseTo((under - 1) / ((2 * s.ornamentRadius) / high), 9);
+          expect(cutLast).toBeGreaterThan(M1.cut);
+        } else {
+          // Before a larger ball the lens stands farther and the same drop is less of the frame: M1's cut leaves
+          // the stem inside the frame's line, so the cut is M1's and the stem stands where that puts it.
+          expect(last.y).toBeGreaterThan(MACRO_EDGE * ASPECT);
+          expect(Math.abs(last.y - free)).toBeLessThan(0.002);
+          expect(Math.abs(cutLast - M1.cut)).toBeLessThan(0.001);
+        }
+        // A ball of M1's size is the one held on the line, and its cut is in the band recorded above.
         if (k === 1) {
+          expect(free).toBeLessThan(MACRO_EDGE * ASPECT);
           expect(cutLast).toBeGreaterThan(STANDIN_CUT[0]);
           expect(cutLast).toBeLessThan(STANDIN_CUT[1]);
         }
@@ -453,7 +476,7 @@ describe("S06's first ball", () => {
       sights.forEach((s, i) => {
         // Every lens place is level with the middle of the ball that is drawn, at the shot's own distance from it.
         expect(s.from[1]).toBe(drawn[1]);
-        expect(Math.hypot(s.from[0] - drawn[0], s.from[2] - drawn[2])).toBeCloseTo(FIRST_LENS[i >> 1]![1], 9);
+        expect(Math.hypot(s.from[0] - drawn[0], s.from[2] - drawn[2])).toBeCloseTo(FIRST_LENS[i >> 1]![1] * w.cameras.s06Back(r), 9);
         // The first cone of a place runs level to that ball's front; the second rises to ball, cap and loop.
         if (i % 2 === 0) {
           expect(s.to[1]).toBe(drawn[1]);
