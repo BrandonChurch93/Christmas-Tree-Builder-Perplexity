@@ -469,3 +469,58 @@ the flame keeps a share of its own brightness (lowGlow 0.22): the mouth reads 0.
 read 0.011. The fire's motion is a function of the app's clock: no random call, no timer. No bake.
 
 Not moved by any of it, because they are the baked sheet's: the floor in front of the hearth and the stone.
+
+## Point 8: the folds (three drawings, the third kept, Decision (146))
+
+The lack: the cloth at the hero lens read as even ribs. The level of each drape was right and the range inside the
+cloth was not: lit, the left drape's darkest tenth stood at 0.097 on the approved's 0.039 and its columns' least
+over most at 0.33 on 0.16. One set of folds for both drapes, no bake, no file, no draw.
+
+Drawing 1 (not kept): folds 0.2 m deep with narrow crests and a weave. Ten of eleven bars met, and it read as a
+plaid on both drapes in all three states and as wire thin crests with the weave off. The weave is left out.
+
+Drawing 2 (not kept, the fallback): folds about 0.09 m deep at the most, a plain wave, each fold its own width,
+depth and lean, others at the head than at the foot. Nine of ten bars. It read as satin: each light a peak that
+climbs and falls at once, six ribs of near one width on the left drape.
+
+Drawing 3 (kept): widths more unlike, most folds deep and a few near flat, the lines leaning less, and the top of
+a fold's shade set toward the tree so the flank that looks at the tree holds its light and the flank turned away
+loses it slowly. That last was read off the approved's own row of column means: in its lower third the lights are
+level bands with a steep rise on the tree's side and a slow fall (0.11, 0.14, then 0.25, 0.33, 0.34, 0.35, 0.33,
+0.31, 0.29, 0.24, 0.19, 0.14); its upper third is narrow even waves over deep darks, which is not drawn.
+
+Hero lens, 1600 wide, linear light, the drapes' boxes. Approved, drawing 2, drawing 3, the bar.
+
+| measure | approved | drawing 2 | drawing 3 | bar | drawing 3 |
+| --- | --- | --- | --- | --- | --- |
+| left lit, mean | 0.182 | 0.169 | 0.186 | 0.165 to 0.200 | met |
+| left lit, darkest tenth | 0.039 | 0.046 | 0.043 | under 0.060 | met |
+| left lit, lightest tenth | 0.359 | 0.327 | 0.312 | over 0.32 | FAILED, carried to the lamps' light on the cloth |
+| left lit, columns least over most | 0.16 | 0.18 | 0.17 | under 0.22 | met |
+| left lit, grain (no weave) | 0.189 | 0.175 | 0.115 | over 0.14 | FAILED, carried to the thread and the pleats |
+| right lit, mean | 0.115 | 0.124 | 0.121 | 0.100 to 0.125 | met |
+| right lit, darkest tenth | 0.016 | 0.033 | 0.027 | under 0.035 | met |
+| right lit, lightest tenth | 0.235 | 0.285 | 0.245 | over 0.21 | met |
+| right lit, columns least over most | 0.08 | 0.10 | 0.11 | under 0.18 | met |
+| left, lamps out, mean | 0.161 | 0.1489 | 0.1624 | 0.1408 to 0.1720 | met |
+| left, tree dark, mean | 0.135 | 0.1159 | 0.1267 | 0.1160 to 0.1418 | met |
+| left lit, top over foot (carried, not a fold's bar) | 0.47 | 1.04 | 1.22 | under 0.80 | FAILED, carried to the lamps' light on the cloth |
+
+Drawing 3 meets 8 of the 10 fold bars and drawing 2 met 9. The count did not rule: the grain in drawing 2 was
+carried by its sharp crests, that is by the fault itself, and the left's lightest tenth is carried in the approved
+by the one broad light at the window's side (0.33 to 0.37) and not by the folds' tops (0.22 to 0.29). No bar was
+moved and none was fitted. Valleys counted on the left drape: 5 where the approved has 4. R over B lit: left
+1.98, 1.99, 2.07; right 1.91, 2.04, 1.97 (it was 2.60 before the folds, with no colour touched: the hero lens
+used to see only the flanks turned from the window, and now sees faces that take the window's blue).
+
+Cost: the cloth 1,600 triangles where it was 160; the hero frame 390,379 where it was 380,299 (the room is drawn
+seven times a frame); draws unchanged, 227 lit and 218 with the lamps out. The frame is the same run to run: three
+states drawn twice, 0 pixels differ.
+
+The bake and the drawn cloth are not one, and it stands named: the bake's slices are 0.2 m deep (curtain.deep)
+and shade the wall as by a cloth that deep, where the drawn cloth stands about 0.09 m off the wall at the most.
+To be made one at the next bake. The bake's key did not move.
+
+Not reached, in either drawing: no thread, no pleats under the rings, the approved's deeper and darker gathers in
+the upper third, the left drape's head too light and warm, the pale stripe at the window's edge, and the left
+drape lightest on the tree's side where the approved's is lightest at the window's side.

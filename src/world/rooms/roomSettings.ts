@@ -418,12 +418,39 @@ export const roomSettings = {
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
-    /** deep: how far the deepest fold stands off the wall; fold: how wide one fold is; keep: the reach round the
-     * trunk the cloth stays out of (the gifts' 0.966 m and a little more), which thins the folds near the tree. */
+    /** deep: how far the hang reaches off the wall, as the bake knows it: the bake shades the wall and the cloth's
+     * own places as by slices this deep. The drawn cloth stands a share of it (folds.stand, about 0.09 m at the
+     * most), so the bake shades the wall as by a cloth 0.2 m deep where the drawn one is about 0.09: named, not
+     * mended, to be made one at the next bake. fold: how wide one fold is, in the mean; keep: the reach round
+     * the trunk the cloth stays out of (the gifts' 0.966 m and a little more), which thins the folds near the
+     * tree. */
+    /** folds: how the cloth is laid, by rule from each fold's own number and no chance. stand: the share of the
+     * hang's depth the deepest fold stands off the wall. unlike: how far a fold's width leaves the mean, either
+     * way. shallow and few: the shallowest fold is so much less deep than the deepest, and most folds stay deep
+     * (few is the power on the fold's own number), so two ridges with a near flat fold between read as one
+     * broad mass. lean: how far a fold's ridge stands off its middle, either way. toLight: how far the top of
+     * the fold's shade stands toward the tree, of a fold's width: the flank that looks at the tree holds its
+     * light over the ridge and the flank turned away loses it slowly. wander: each fold has a width, depth and
+     * lean at the foot and others at the head; at 1 it goes the whole way from the one to the other, at 0 it
+     * runs straight. round, pinch, gather: the fold's own wave is a plain one at the foot (round) and narrower
+     * at the rings (pinch), from this share of the height up (gather). steps, rows: the mesh, so many columns a
+     * fold and so many rows a drape.
+     * Three drawings, the third kept; one set for both drapes, no weave, no bake. At the hero lens, 1600 wide,
+     * linear light, approved then before then now. Left drape lit: mean 0.182, 0.185, 0.186; darkest tenth
+     * 0.039, 0.097, 0.043; columns least over most 0.16, 0.33, 0.17. Right drape lit: mean 0.115, 0.113, 0.121;
+     * darkest tenth 0.016, 0.066, 0.027; lightest tenth 0.235, 0.191, 0.245; columns 0.08, 0.29, 0.11. Left mean
+     * with the lamps out 0.161, 0.156, 0.162; with the tree dark 0.135, 0.129, 0.127.
+     * Not reached, each standing failed at the question it went to (pipeline/rooms/drape-light.md): the left
+     * drape's lightest tenth 0.312 on a bar of over 0.32 (approved 0.359; the lamps' light on the cloth); the
+     * grain 0.115 on a bar of over 0.14 (approved 0.189; the thread and the pleats); top over foot 1.22 on a bar
+     * of under 0.80 (approved 0.47; the lamps' light on the cloth). No thread, no pleats under the rings, and
+     * the approved's deeper gathers in the upper third are not drawn. */
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
     /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
-     * the share a flank turned from the light keeps (one turned to it keeps all); valley, how dark the valley of
-     * a fold is against its ridge under any light; near, the window's light by the window: the share the cloth
+     * the share a flank turned from the light keeps (one turned to it keeps all); valley, ridge, curve: the
+     * fold's shade under any light, by what the mesh says of each place: the deepest fold's valley keeps valley
+     * of its light, the top of the shade takes ridge, and curve bends the way between (over 1 the dark is the
+     * broader part); near, the window's light by the window: the share the cloth
      * takes of what the bake holds on the drape's flank at the window's edge, and the reach along the wall from
      * that edge, metres, past which it takes none. direct: the share the cloth keeps of the tree's light straight
      * from the bake. rest: the cloth's rest light, the tree's light come round the room (layers.tree.bounce) so
@@ -436,7 +463,7 @@ export const roomSettings = {
      * 0.166, 0.112 0.204, 0.232 0.335. Not reached: the far third, over in both states; lit it is the lamps'
      * light there, which these numbers do not touch. The fire's light come round the room was tried in the rest
      * light and left out: it gave the same in both states and turned the cloth by the window red. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.5, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28 }, rings: 7, ring: 0.026 },
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8 }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
