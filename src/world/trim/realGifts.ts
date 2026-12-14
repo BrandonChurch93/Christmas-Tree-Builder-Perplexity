@@ -5,7 +5,7 @@
 // and takes their shade, and lays the shade of any that stands past it on the room's floor; where no real cloth
 // lies they lay it there themselves, on a sheet of their own (./floorShade.ts). They stand behind the gifts' builder (buildGifts in ./build.ts).
 import * as THREE from 'three';
-import { floorShadeGeometry, floorShadeMaterial, floorShadeShape } from './floorShade';
+import { floorShadeGeometry, floorShadeLent, floorShadeShape } from './floorShade';
 import { boxShape } from './giftBox';
 import { bowShape } from './giftBow';
 import { paperLent, paperSheet } from './giftPaper';
@@ -169,9 +169,9 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   // The shade on the room's floor: the cloth lays it when a real cloth lies there, the gifts themselves when none does.
   const floor = floorShadeShape(skirt ? [] : standing, null);
   const shadeGeometry = floor.triangles > 0 ? floorShadeGeometry(floor) : null;
-  const shadeMaterial = shadeGeometry ? floorShadeMaterial() : null;
-  if (shadeGeometry && shadeMaterial) {
-    const sheet = new THREE.Mesh(shadeGeometry, shadeMaterial);
+  const shade = shadeGeometry ? floorShadeLent() : null;
+  if (shadeGeometry && shade) {
+    const sheet = new THREE.Mesh(shadeGeometry, shade.material);
     sheet.name = 'gift shade on the floor';
     sheet.userData = { part: 'gifts', real: true };
     group.add(sheet);
@@ -211,7 +211,7 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
       wrap.free();
       satin.free();
       shadeGeometry?.dispose();
-      shadeMaterial?.dispose();
+      shade?.free();
       light.dispose();
     },
   };

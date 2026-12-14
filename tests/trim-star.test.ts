@@ -1,5 +1,6 @@
 // The gold star's shape (src/world/trim/starShape.ts): row 74's measures at Medium, the same bytes twice, every
 // face looking out, the soft edges' numbers where the metal's rule reads them, and the sleeve where S1e has it.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { starOf, starShape } from '../src/world/trim/starShape';
 import { trimSettings } from '../src/world/trim/trimSettings';
@@ -147,5 +148,37 @@ describe('the gold star\'s shape', () => {
       expect(s.valley[c * 4 + 3]).toBe(1);
       expect(s.rim[c * 4 + 3]).toBe(1);
     }
+  });
+});
+
+describe('the gold star\'s brushed lines', () => {
+  it('are laid in the star\'s own space: across the brushing a corner lies as far as it lies from its ridge', () => {
+    // The metal's rule lays a line by `position . (normal x brush)` (vAt in src/world/trim/starMetal.ts). On every
+    // face that is the distance from the ridge, to a face's own constant: so the lines run along the ridge, and no
+    // turn of the tree is in it (decision (139), point 6).
+    for (const size of SIZES) {
+      const s = starShape(size, 0);
+      for (let f = 0; f < 20; f += 1) {
+        const corners = [f * 3, f * 3 + 1, f * 3 + 2];
+        const across = corners.map((c) => {
+          const [nx, ny, nz] = [s.normals[c * 3]!, s.normals[c * 3 + 1]!, s.normals[c * 3 + 2]!];
+          const [bx, by, bz] = [s.brush[c * 3]!, s.brush[c * 3 + 1]!, s.brush[c * 3 + 2]!];
+          expect(Math.hypot(bx, by, bz)).toBeCloseTo(1, 6);
+          expect(nx * bx + ny * by + nz * bz).toBeCloseTo(0, 6);
+          const way = [ny * bz - nz * by, nz * bx - nx * bz, nx * by - ny * bx];
+          return s.positions[c * 3]! * way[0]! + s.positions[c * 3 + 1]! * way[1]! + s.positions[c * 3 + 2]! * way[2]!;
+        });
+        for (let k = 0; k < 3; k += 1) expect(Math.abs(across[k]! - across[0]!)).toBeCloseTo(s.ridge[corners[k]! * 4 + 3]!, 6);
+      }
+    }
+  });
+
+  it('read no brushing that was turned with the tree', () => {
+    const text = readFileSync(new URL('../src/world/trim/starMetal.ts', import.meta.url), 'utf8');
+    const line = (name: string): string => text.split('\n').find((l) => l.trimStart().startsWith(`float ${name} =`)) ?? '';
+    expect(line('lines')).toContain('vAt.y');
+    expect(line('lean')).toContain('vAt.x');
+    for (const name of ['lines', 'lean']) expect(line(name)).not.toContain('vBrush');
+    expect(text).toContain('vAt = vec2(dot(position, brush), dot(position, cross(normal, brush)));');
   });
 });
