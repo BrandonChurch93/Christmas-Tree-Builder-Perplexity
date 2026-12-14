@@ -3,8 +3,23 @@
  "service": "ElevenLabs",
  "budget_credits": 3000,
  "budget_source": "Brandon, in the build chat, 10:05 AM MST, Monday, December 14, 2026: \"you can use up to 3000 11 labs credits share the audio with me for review\"",
- "credits_used": 0,
- "calls": [],
+ "credits_used": 935,
+ "calls": [
+  {
+   "call": 1,
+   "when": "Monday, December 14, 2026, 10:08 AM MST",
+   "item": "Music take 1: one 68 second instrumental at 120 beats a minute, the eight chunks of the drafted plan as they stood, seed 20261213",
+   "cost_credits": 935,
+   "running_total_credits": 935,
+   "cost_basis": "MEASURED by the account's used count read free of charge just before and just after the call: 73,302 before, 74,237 after. Another project on the same account could add to this difference; none is known to have run in those 46 seconds.",
+   "result": "http 200 at the first try, 13,056,000 bytes of 48 kHz 16 bit stereo sound, 68.000 s",
+   "song_id": "s3so36pVNKrRSFw4tpIz",
+   "sha256_of_the_answer": "fae79889beac3d7216f92a8b93b9b8435fcb38f7903157e862ca76e0a2d41942",
+   "kept_at": "audio/takes/music-take-01.pcm on the build machine, never committed",
+   "heard_by_brandon": "not yet"
+  }
+ ],
  "rule": "One row per paid call (call, item, cost, running total), written before the next call. Never judged from the shared account balance.",
- "hold": "Lifted Monday, December 14, 2026 by the budget above. Before it, on hold. Brandon, 3:57 PM MST, Thursday, December 10, 2026: \"hold off before spending any 11 lab credits please\". One take of every item before any retake. No second take before he has heard the first. Nothing is approved before he says so."
+ "hold": "Lifted Monday, December 14, 2026 by the budget above. Before it, on hold. Brandon, 3:57 PM MST, Thursday, December 10, 2026: \"hold off before spending any 11 lab credits please\". One take of every item before any retake. No second take before he has heard the first. Nothing is approved before he says so.",
+ "credits_left": 2065
 }

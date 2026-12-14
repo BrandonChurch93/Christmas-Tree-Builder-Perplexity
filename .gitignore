@@ -11,3 +11,11 @@ deliver/*.mov
 .env.*
 .vercel
 public/fonts/*.woff2
+
+# Sound files are never committed (the map holds the file's hash; the takes stay on the build machine)
+audio/takes/
+audio/**/*.pcm
+audio/**/*.wav
+audio/**/*.mp3
+audio/**/*.m4a
+audio/**/*.flac

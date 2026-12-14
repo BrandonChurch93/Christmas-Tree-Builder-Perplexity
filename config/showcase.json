@@ -35,7 +35,7 @@
   "sound": {
     "elevenLabsCap": 3000,
     "elevenLabsCapSetOn": "2026-12-14",
-    "music": "made at a later stage on Brandon's word",
+    "music": "take 1 made Dec 14, 2026 on Brandon's word and shared for his review; not approved, not heard yet; record in audio/records/music-take-01.md",
     "appSound": "none until the music stage; decided there",
     "sampleRate": 48000,
     "loudnessLufs": -14,
@@ -214,7 +214,7 @@
       "screenshot": "Christmas Tree Builder - Screenshot NN - <plain description> - <Resolution>"
     },
     "nextPreview": 4,
-    "nextScreenshot": 389
+    "nextScreenshot": 390
   },
   "defaults": {
     "species": "fraser",
