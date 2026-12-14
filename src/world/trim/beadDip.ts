@@ -1,5 +1,5 @@
-// The trial laying of the crystal beads, behind the word dip (./trimSettings.ts, beads.rest.dip). Off, nothing
-// here is read and no place moves.
+// How Swag's crystal beads hang (decision (102); ./trimSettings.ts, beads.rest.dip; asked for by restedBeads of
+// ./beadRest.ts). Spiral and Cascade do not come here.
 //
 // One string wound aslant round the trunk, as the stand-in lays Spiral, with no closed ring. It rests twice a
 // round, at the two edges of the tree as the first view shows it, and at its two ends. The pass in front hangs
@@ -11,7 +11,8 @@
 // the thread would be longer than the beads can cover with no more than a small bead's width bare between two,
 // every dip is made shallower by one share until it is not.
 //
-// The second and third drawn variants (beads.rest.dip.boughs and .round). The crown's outline knows nothing of
+// Three variants were drawn and the second is taken: `boughs` on, two rests a round. The first (`boughs` off) and
+// the third (`round` 3) stay behind their two settings; the page cannot reach them. The crown's outline knows nothing of
 // where a bough ends, so a thread laid on it stands in the air where the boughs fall short of it. With `boughs`
 // on, the thread is drawn in there until it lies on the outermost shoots under it. One tip that points out alone
 // does not carry it, a gap between two boughs it spans, where no shoot is found it runs straight between the

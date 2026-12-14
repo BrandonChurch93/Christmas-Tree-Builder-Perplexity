@@ -40,29 +40,6 @@ export function realTrimOn(): boolean {
   return typeof location !== 'undefined' && typeof location.search === 'string' && trimFromAddress(location.search);
 }
 
-// The trial words. A variant that is drawn to be ruled on stands behind a word of its own in the same list of the
-// address (?look=trim,dip): off unless its own word is there. `all` switches no trial on. With every trial off no
-// place moves. A test or a tool sets them by setTrimTrials; null hands the choice back to the page address.
-//   dip   the crystal beads' string wound aslant, each pass one broad dip between few rests (beads.rest.dip).
-export type TrimTrial = 'dip';
-let tried: readonly string[] | null = null;
-
-/** Switches trial words on by hand, these and no others; null hands the choice back to the page address. */
-export function setTrimTrials(words: readonly TrimTrial[] | null): void {
-  tried = words;
-}
-
-/** Whether an address asks for a trial: its own word in ?look=, never `all`. */
-export function trialFromAddress(search: string, word: TrimTrial): boolean {
-  return (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim()).includes(word);
-}
-
-/** True while a trial is on. */
-export function trimTrialOn(word: TrimTrial): boolean {
-  if (tried !== null) return tried.includes(word);
-  return typeof location !== 'undefined' && typeof location.search === 'string' && trialFromAddress(location.search, word);
-}
-
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -431,7 +408,7 @@ export const trimSettings = {
    * hung thread comes half way to the middle of its two neighbours, so the thread lies round over a rest and turns
    * no corner there; `even` the most times the beads are set at even steps along the thread after some stood off a
    * shoot, so the bare thread between two beads is nowhere wider than a small bead.
-   * `dip`, the trial laying behind the word dip (off: nothing of it is read; ./beadDip.ts): a string that is wound
+   * `dip`, how Swag's beads hang (./beadDip.ts; Spiral and Cascade read nothing of it): a string that is wound
    * on round the trunk, not a ring, rests twice a round, at the two edges of the tree as the first view shows it,
    * and at its two ends. `first` is where one edge stands about the trunk from the front of the first view (a
    * quarter round), the other half a round on. The pass in front hangs from two rests of one height in one dip;
@@ -444,7 +421,7 @@ export const trimSettings = {
    * `round` the rests a round: 2 as above; with 3 the rests stand a third of a round apart, the first at two
    * thirds of `first` (a sixth of a round from the front, so the front's middle is the middle of a pass), every
    * pass climbs its own share of the way up to the next round and dips.
-   * `boughs`, the second drawn variant: with `on` the thread is drawn in to the boughs where they fall short of
+   * `boughs`, the second drawn variant, the one taken (decision (102)): with `on` the thread is drawn in to the boughs where they fall short of
    * the crown's outline, and nowhere stands farther out than it did. A place on the thread has a bough under it
    * where a shoot passes within `across` of it round the tree and `up` of it in height, no deeper in than `in`;
    * the thread lies `stand` outside the outermost such shoot. A shoot carries the thread only where the thread

@@ -53,10 +53,10 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
   group.userData = { part: 'garland', garland, drape, rows, real: true };
 
   const piece = garlandPiece(garland);
-  const run = layNamedGarland(tree, garland, drape, rows);
   const step = piece.size[0] + piece.gap;
-  // The beads rest off the tree's shoots where a laid piece lies on one; an outline alone has no shoots.
-  const { rest } = restedBeads(tree, run, step);
+  // The beads rest off the tree's shoots where a laid piece lies on one; an outline alone has no shoots. Swag's
+  // beads stand on a string of their own (restedBeads), so the pieces are read from the answer, not from the laying.
+  const { rest, run } = restedBeads(tree, layNamedGarland(tree, garland, drape, rows), step);
   const links = beadLinks(run, step, drape, rest.moved > 0 ? rest.places : null);
 
   // The three shapes in one geometry: the same corners' lists end to end, a range of the index each.

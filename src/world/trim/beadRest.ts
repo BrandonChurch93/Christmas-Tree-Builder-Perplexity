@@ -5,13 +5,17 @@
 // along the length, so that the thread stays a fair line and no bead jumps against its neighbours.
 // No laid piece is moved and none is added or left out: the scene's fingerprint and its rule of what stands near a
 // hang place read the laid pieces as before. The same tree and the same garland give the same places.
+// One drape's beads do not stand on its laid pieces at all: Swag's (restedBeads below, decision (102)). The rings
+// the stand-in lays for it are not moved either; the scene's fingerprint reads them still, and its rule of what
+// stands near a hang place reads them until it asks garlandNearOf of ./build.ts.
 import * as exact from '../../core/exact';
+import { lookSettings } from '../../core/lookSettings';
 import { drawnTwigs } from '../tree/fraser';
 import { reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
 import { dipLine, type DipLine } from './beadDip';
 import { beadKinds, beadRuns, type BeadRun } from './beadShape';
-import { GARLAND_FLOATS, type GarlandRun } from './standin';
-import { trimSettings, trimTrialOn } from './trimSettings';
+import { GARLAND_FLOATS, layGarland, type GarlandRun } from './standin';
+import { trimSettings } from './trimSettings';
 
 /** Where each bead of a laid garland stands. */
 export interface BeadRest {
@@ -53,8 +57,13 @@ const cosh = (x: number): number => (exact.exp(x) + exact.exp(-x)) / 2;
  *
  * `plain` asks for the shoots near a bead the first way they were found, by a pass over every shoot for every bead:
  * the same places to the bit, many times slower, kept for the test that says so.
+ *
+ * `dipped` asks for the laying of ./beadDip.ts on every length that is not closed and goes a whole round: the thread
+ * hangs in one broad dip a pass between few rests, on the boughs. It is how Swag's beads lie (restedBeads).
+ * `boughs` false leaves the boughs out of that laying: the thread keeps to the crown's outline between its rests
+ * (the first drawn variant), which is how it lies on a tree whose shoots are stand-ins.
  */
-export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null, crown: Crown | null = null, plain = false): BeadRest {
+export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null, crown: Crown | null = null, plain = false, dipped = false, boughs = true): BeadRest {
   const B = trimSettings.beads;
   const R = B.rest;
   const n = run.count;
@@ -293,20 +302,19 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
   let rests = 0;
   let held = 0;
   let sag = 0;
-  // The most times the beads are set at even steps after some stood off a shoot; the trial laying has its own.
+  // The most times the beads are set at even steps after some stood off a shoot; the hung laying has its own.
   let evens: number = R.even;
   if (crown && R.swag > 0) {
     // The rests of each length, once. The two ends of an open length hold the thread; then the beads a shoot
     // holds out, the farthest out first, none within a swag of one already taken.
     const restsOf: number[][] = [];
-    // The trial laying (the word dip, ./beadDip.ts): the lengths it hangs, each with its thread. Off, none.
-    const dipOn = trimTrialOn('dip');
+    // The hung laying (./beadDip.ts): the lengths it hangs, each with its thread. Not asked for, none.
     const dips: (DipLine | null)[] = [];
     for (const r of runs) {
       const c = r.count;
       const all: number[] = [];
       restsOf.push(all);
-      dips.push(dipOn && !r.closed ? dipLine(laid, r.from, c, crown, twigs) : null);
+      dips.push(dipped && !r.closed ? dipLine(laid, r.from, c, crown, boughs ? twigs : null) : null);
       if (c < 3 || dips[dips.length - 1]) continue;
       const taken: number[] = r.closed ? [] : [0, c - 1];
       const apart = (a: number, b: number): number => (r.closed ? Math.min(Math.abs(a - b), c - Math.abs(a - b)) : Math.abs(a - b));
@@ -642,6 +650,10 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
 
 /** A laid garland's beads as they stand on a tree: its lengths, which piece carries a big bead, and where each rests. */
 export interface RestedBeads {
+  /** The pieces the beads stand on: the laid garland's own, or for Swag the one string wound aslant. */
+  run: GarlandRun;
+  /** True where the thread hangs by ./beadDip.ts. */
+  hung: boolean;
   runs: readonly BeadRun[];
   kinds: Uint8Array;
   rest: BeadRest;
@@ -655,27 +667,40 @@ const marks = new WeakMap<Float32Array, string>();
  * drawn and the scene's rule of what stands near a hang place read the same places, and the search is made once.
  * `tree` is the tree as the scene grew it; an outline alone has no shoots, and the beads stand on their pieces.
  * `step` is the stand-in's step from piece to piece.
+ *
+ * SWAG. The stand-in lays Swag as level rings, one a row. The beads of a Swag do not stand on those: they are one
+ * string wound aslant round the tree, a round a row (the pieces the stand-in lays for Spiral with the same rows),
+ * and the thread hangs from few rests in one broad dip a pass (./beadDip.ts): on the boughs of the fir with its
+ * own shoots, on the crown's outline where the tree's shoots are stand-ins. The rings are read
+ * only to know the rows; `run` of the answer holds the pieces the beads stand on. Spiral and Cascade stand on
+ * their own laid pieces, as they did.
  */
-export function restedBeads(tree: object, run: Pick<GarlandRun, 'pieces' | 'count'>, step: number): RestedBeads {
-  let mark = marks.get(run.pieces);
+export function restedBeads(tree: object, laid: Pick<GarlandRun, 'pieces' | 'count'> & Partial<Pick<GarlandRun, 'drape' | 'rows'>>, step: number): RestedBeads {
+  let mark = marks.get(laid.pieces);
   if (mark === undefined) {
     let h = 2166136261;
-    const bytes = new Uint8Array(run.pieces.buffer, run.pieces.byteOffset, run.count * GARLAND_FLOATS * 4);
+    const bytes = new Uint8Array(laid.pieces.buffer, laid.pieces.byteOffset, laid.count * GARLAND_FLOATS * 4);
     for (let i = 0; i < bytes.length; i += 1) h = Math.imul(h ^ bytes[i]!, 16777619) >>> 0;
-    mark = `${run.count}|${h}`;
-    marks.set(run.pieces, mark);
+    mark = `${laid.count}|${h}`;
+    marks.set(laid.pieces, mark);
   }
-  // The trial laying's places are kept apart from the places with the word off.
-  const key = trimTrialOn('dip') ? `${step}|${mark}|dip` : `${step}|${mark}`;
+  const grown = tree as Partial<GrownTree>;
+  const outline = typeof grown.height === 'number' && typeof grown.lowest === 'number' && typeof grown.highest === 'number';
+  const hung = outline && laid.drape === 'Swag' && typeof laid.rows === 'number';
+  // The thread is drawn in to the boughs only where the shoots are the fir's own (the same question ./packing.ts
+  // asks): a stand-in tree's flat boughs stand far apart, and a thread drawn in to them runs through its open body.
+  const shoots = grown.species === 'fraser' && lookSettings.fraser.real;
+  // The hung beads' places are kept apart from the places of the same pieces laid as they are.
+  const key = hung ? `${step}|${mark}|hung ${laid.rows}${shoots ? '' : ' outline'}` : `${step}|${mark}`;
   let byRun = kept.get(tree);
   if (!byRun) kept.set(tree, (byRun = new Map()));
   let made = byRun.get(key);
   if (!made) {
-    const grown = tree as Partial<GrownTree>;
-    const runs = beadRuns(run as GarlandRun, step);
+    const run = hung ? layGarland(tree as GrownTree, 'Spiral', laid.rows!, step) : (laid as GarlandRun);
+    const runs = beadRuns(run, step);
     const kinds = beadKinds(runs, run.count);
-    const crown = typeof grown.height === 'number' && typeof grown.lowest === 'number' ? { reach: (y: number) => reachAt(tree as GrownTree, y), floor: grown.lowest } : null;
-    made = { runs, kinds, rest: beadRest(run as GarlandRun, runs, kinds, grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null, crown) };
+    const crown = outline ? { reach: (y: number) => reachAt(tree as GrownTree, y), floor: grown.lowest! } : null;
+    made = { run, hung, runs, kinds, rest: beadRest(run, runs, kinds, grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null, crown, false, hung, shoots) };
     byRun.set(key, made);
   }
   return made;

@@ -1,5 +1,5 @@
-// The trial laying of the crystal beads behind the word dip (src/world/trim/beadDip.ts): one string wound aslant,
-// each pass in front one broad dip between two rests. Off, no place moves; `all` does not switch it on.
+// How Swag's crystal beads hang (src/world/trim/beadDip.ts, decision (102)): one string wound aslant, each pass in
+// front one broad dip between two rests, on the boughs. Spiral and Cascade keep their places.
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLook } from '../src/core/lookSettings';
 import { drawnTwigs } from '../src/world/tree/fraser';
@@ -8,9 +8,7 @@ import { dipLine } from '../src/world/trim/beadDip';
 import { beadRest, restedBeads, type Crown } from '../src/world/trim/beadRest';
 import { beadKinds, beadRuns } from '../src/world/trim/beadShape';
 import { GARLAND_FLOATS, garlandPiece, layNamedGarland } from '../src/world/trim/standin';
-import { setTrimTrials, trialFromAddress, trimFromAddress, trimSettings, trimTrialOn } from '../src/world/trim/trimSettings';
-
-afterEach(() => setTrimTrials(null));
+import { trimSettings } from '../src/world/trim/trimSettings';
 
 const B = trimSettings.beads;
 const R = B.rest;
@@ -37,43 +35,70 @@ function toShoots(twigs: Float32Array, x: number, y: number, z: number): number 
   return best;
 }
 
-/** A tree's garland hung with the trial words given. */
-function hang(tree: GrownTree, drape: string, rows: number, words: readonly 'dip'[]) {
-  setTrimTrials(words);
+/** A tree's garland on the pieces laid for a drape, hung in dips (`dipped`) or resting as the pieces lie; `boughs` false keeps the dipped thread to the outline. */
+function hang(tree: GrownTree, drape: string, rows: number, dipped: boolean, boughs = true) {
   const run = layNamedGarland(tree, 'Crystal Beads', drape, rows);
   const runs = beadRuns(run, STEP);
   const kinds = beadKinds(runs, run.count);
   const twigs = drawnTwigs(tree);
   const crown: Crown = { reach: (y) => reachAt(tree, y), floor: tree.lowest };
-  const rest = beadRest(run, runs, kinds, twigs, crown);
-  setTrimTrials(null);
+  const rest = beadRest(run, runs, kinds, twigs, crown, false, dipped, boughs);
   return { run, runs, kinds, twigs, rest };
 }
 
-describe('the word dip', () => {
-  it('is its own word in the address: off without it, and never switched on by all', () => {
-    expect(trialFromAddress('?look=trim,dip', 'dip')).toBe(true);
-    expect(trialFromAddress('?look=fraser, dip ,trim', 'dip')).toBe(true);
-    expect(trialFromAddress('?look=trim', 'dip')).toBe(false);
-    expect(trialFromAddress('?look=all', 'dip')).toBe(false);
-    expect(trialFromAddress('?look=dipped', 'dip')).toBe(false);
-    expect(trialFromAddress('', 'dip')).toBe(false);
-    // The word switches the real trimmings neither on nor off.
-    expect(trimFromAddress('?look=dip')).toBe(false);
-    expect(trimFromAddress('?look=trim,dip')).toBe(true);
-    expect(trimTrialOn('dip')).toBe(false);
-    setTrimTrials(['dip']);
-    expect(trimTrialOn('dip')).toBe(true);
-    setTrimTrials([]);
-    expect(trimTrialOn('dip')).toBe(false);
+describe('which drape hangs in dips', () => {
+  it('Swag\'s beads stand on one string wound aslant, the pieces laid for Spiral with the same rows, and hang in dips', () => {
+    // On the fir with its own shoots the thread is drawn in to the boughs; on a tree whose shoots are stand-ins
+    // (the fir drawn as one, and the other three) it keeps to the outline between its rests.
+    for (const [species, ft, rows, real] of [['fraser', 7.5, 5, false], ['noble', 6, 3, false], ['fraser', 7.5, 5, true]] as const) {
+      setLook('fraser', real);
+      const tree = growTree(species, ft, 20261210);
+      const rings = layNamedGarland(tree, 'Crystal Beads', 'Swag', rows);
+      expect(rings.drape).toBe('Swag');
+      expect(rings.rows).toBe(rows);
+      const made = restedBeads(tree, rings, STEP);
+      const aslant = layNamedGarland(tree, 'Crystal Beads', 'Spiral', rows);
+      expect(made.hung, species).toBe(true);
+      expect(made.run.count, species).toBe(aslant.count);
+      expect(sum(made.run.pieces), species).toBe(sum(aslant.pieces));
+      expect(made.runs.length, species).toBe(1);
+      expect(made.runs[0]!.closed, species).toBe(false);
+      expect(made.rest.rests, species).toBe(rows * 2 + 2);
+      expect(sum(made.rest.places), species).toBe(sum(hang(tree, 'Spiral', rows, true, real).rest.places));
+      expect(sum(made.rest.places) === sum(hang(tree, 'Spiral', rows, true, !real).rest.places), species).toBe(false);
+      // The rings themselves are not moved: the stand-in, the fingerprint and the count of the laid pieces read them as before.
+      expect(sum(rings.pieces), species).toBe(sum(layNamedGarland(tree, 'Crystal Beads', 'Swag', rows).pieces));
+    }
+    setLook('fraser', false);
   });
 
-  it('moves no place of a Swag or a Cascade, whose lengths are rings or are not wound round the trunk', () => {
+  it('Spiral and Cascade stand on their own laid pieces and hang in no dip: their places are the ones the rest alone gives', () => {
+    for (const [species, ft] of [['fraser', 7.5], ['noble', 6]] as const) {
+      const tree = growTree(species, ft, 20261210);
+      for (const drape of ['Spiral', 'Cascade'] as const) {
+        const run = layNamedGarland(tree, 'Crystal Beads', drape, 5);
+        const made = restedBeads(tree, run, STEP);
+        expect(made.hung, `${species} ${drape}`).toBe(false);
+        expect(made.run, `${species} ${drape}`).toBe(run);
+        expect(sum(made.rest.places), `${species} ${drape}`).toBe(sum(hang(tree, drape, 5, false).rest.places));
+      }
+    }
+  });
+
+  it('a garland that does not say its drape rests on its own pieces, as a laid garland did before', () => {
+    const tree = growTree('fraser', 7.5, 20261210);
+    const rings = layNamedGarland(tree, 'Crystal Beads', 'Swag', 5);
+    const made = restedBeads(tree, { pieces: rings.pieces, count: rings.count }, STEP);
+    expect(made.hung).toBe(false);
+    expect(sum(made.rest.places)).toBe(sum(hang(tree, 'Swag', 5, false).rest.places));
+  });
+
+  it('asked on rings or on a Cascade\'s strands, the dips move no place: such lengths are closed or are not wound round the trunk', () => {
     for (const [species, ft] of [['fraser', 7.5], ['noble', 6]] as const) {
       const tree = growTree(species, ft, 20261210);
       for (const drape of ['Swag', 'Cascade'] as const) {
-        const off = hang(tree, drape, 5, []);
-        const on = hang(tree, drape, 5, ['dip']);
+        const off = hang(tree, drape, 5, false);
+        const on = hang(tree, drape, 5, true);
         expect(sum(on.rest.places), `${species} ${drape}`).toBe(sum(off.rest.places));
         expect(on.rest.rests, `${species} ${drape}`).toBe(off.rest.rests);
         expect(on.rest.sag, `${species} ${drape}`).toBe(off.rest.sag);
@@ -81,24 +106,21 @@ describe('the word dip', () => {
     }
   });
 
-  it('keeps the places with the word on apart from the places with it off, for the garland drawn and for the hang places\' rule', () => {
+  it('keeps Swag\'s places apart from Spiral\'s of the same rows, and makes each once', () => {
     const tree = growTree('fraser', 7.5, 20261210);
-    const run = layNamedGarland(tree, 'Crystal Beads', 'Spiral', 5);
-    const off = restedBeads(tree, run, STEP);
-    setTrimTrials(['dip']);
-    const on = restedBeads(tree, run, STEP);
-    expect(on).not.toBe(off);
-    expect(sum(on.rest.places)).not.toBe(sum(off.rest.places));
-    expect(restedBeads(tree, run, STEP)).toBe(on);
-    setTrimTrials(null);
-    expect(restedBeads(tree, run, STEP)).toBe(off);
+    const spiral = restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Spiral', 5), STEP);
+    const swag = restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Swag', 5), STEP);
+    expect(swag).not.toBe(spiral);
+    expect(sum(swag.rest.places)).not.toBe(sum(spiral.rest.places));
+    expect(restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Swag', 5), STEP)).toBe(swag);
+    expect(restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Spiral', 5), STEP)).toBe(spiral);
   });
 });
 
 describe('the string wound aslant, each pass one broad dip', () => {
   const trees: { name: string; tree: GrownTree; rows: number }[] = [];
   for (const [species, ft, rows] of [['fraser', 7.5, 5], ['spruce', 7.5, 7], ['noble', 6, 3]] as const) trees.push({ name: `${species} ${ft} ft, ${rows} rows`, tree: growTree(species, ft, 20261210), rows });
-  const hung = trees.map((t) => ({ ...t, ...hang(t.tree, 'Spiral', t.rows, ['dip']) }));
+  const hung = trees.map((t) => ({ ...t, ...hang(t.tree, 'Spiral', t.rows, true) }));
   const apart = (p: Float32Array, i: number, j: number): number => Math.hypot(p[i * 3]! - p[j * 3]!, p[i * 3 + 1]! - p[j * 3 + 1]!, p[i * 3 + 2]! - p[j * 3 + 2]!);
 
   it('moves no laid piece, keeps their count and their one open length, and rests twice a round and at its two ends', () => {
@@ -191,7 +213,7 @@ describe('the string wound aslant, each pass one broad dip', () => {
     setLook('fraser', true);
     try {
       const tree = growTree('fraser', 7.5, 20261210);
-      const { run, kinds, twigs, rest } = hang(tree, 'Spiral', 5, ['dip']);
+      const { run, kinds, twigs, rest } = hang(tree, 'Spiral', 5, true);
       expect(twigs.length / TWIG_FLOATS).toBeGreaterThan(5000);
       expect(rest.inside).toBe(0);
       expect(rest.rests).toBe(12);
@@ -205,7 +227,7 @@ describe('the string wound aslant, each pass one broad dip', () => {
   });
 
   it('gives the same places for the same tree and the same garland', () => {
-    for (const { name, tree, rows, rest } of hung) expect(sum(hang(tree, 'Spiral', rows, ['dip']).rest.places), name).toBe(sum(rest.places));
+    for (const { name, tree, rows, rest } of hung) expect(sum(hang(tree, 'Spiral', rows, true).rest.places), name).toBe(sum(rest.places));
   });
 });
 
@@ -216,7 +238,6 @@ describe('the thread laid on the boughs, with two rests a round and with three',
   afterEach(() => {
     D.round = kept.round;
     D.boughs.on = kept.on;
-    setTrimTrials(null);
     setLook('fraser', false);
   });
   /** The thread alone, before a bead stands off a shoot: the laid pieces, the crown and the thread hung on it. */
@@ -235,7 +256,7 @@ describe('the thread laid on the boughs, with two rests a round and with three',
   function inAir(tree: GrownTree, rows: number, on: boolean, round: 2 | 3, way: number): number {
     D.boughs.on = on;
     D.round = round;
-    const { run, twigs, rest } = hang(tree, 'Spiral', rows, ['dip']);
+    const { run, twigs, rest } = hang(tree, 'Spiral', rows, true);
     let n = 0;
     for (let i = 0; i < run.count; i += 1) if (toShoots(twigs, rest.places[i * 3]!, rest.places[i * 3 + 1]!, rest.places[i * 3 + 2]!) > way) n += 1;
     return n;
@@ -288,7 +309,7 @@ describe('the thread laid on the boughs, with two rests a round and with three',
     setLook('fraser', true);
     const tree = growTree('fraser', 7.5, 20261210);
     D.round = 3;
-    const { run, kinds, twigs, rest } = hang(tree, 'Spiral', 5, ['dip']);
+    const { run, kinds, twigs, rest } = hang(tree, 'Spiral', 5, true);
     expect(rest.inside).toBe(0);
     for (let i = 0; i < run.count; i += 1) {
       if (kinds[i] === 1) expect(toShoots(twigs, rest.places[i * 3]!, rest.places[i * 3 + 1]!, rest.places[i * 3 + 2]!), `bead ${i}`).toBeGreaterThanOrEqual(B.big / 2 + R.clear - 1e-5);
@@ -300,11 +321,10 @@ describe('the thread laid on the boughs, with two rests a round and with three',
   });
 });
 
-describe.each(DRAPES)('with the word off, %s', (drape) => {
-  it('hangs as it does with no trial word named', () => {
+describe.each(DRAPES)('not asked to hang in dips, %s', (drape) => {
+  it('rests as it does when nothing is said of dips', () => {
     const tree = growTree('fraser', 7.5, 20261210);
-    const none = hang(tree, drape, 5, []);
-    setTrimTrials(null);
+    const none = hang(tree, drape, 5, false);
     const run = layNamedGarland(tree, 'Crystal Beads', drape, 5);
     const runs = beadRuns(run, STEP);
     const rest = beadRest(run, runs, beadKinds(runs, run.count), drawnTwigs(tree), { reach: (y) => reachAt(tree, y), floor: tree.lowest });

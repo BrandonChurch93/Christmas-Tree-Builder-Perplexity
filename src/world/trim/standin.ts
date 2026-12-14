@@ -99,6 +99,9 @@ export interface GarlandRun {
   /** Separate lengths of garland: 1 for a spiral, one a row for a swag, the strands of a cascade. */
   runs: number;
   standIn: boolean;
+  /** The drape and the rows it was laid by, as layGarland took them: a real piece that hangs otherwise than its stand-in reads them here (./beadRest.ts). */
+  drape: string;
+  rows: number;
 }
 
 function lengthOf(sample: (u: number) => [number, number, number], steps: number): number {
@@ -196,7 +199,7 @@ export function layGarland(tree: Outline, drape: string, rows: number, spacing: 
     length += walk((u) => at(u * n * 2 * Math.PI, foot + (head - foot) * u), n * 900, step, false, out);
     runs = 1;
   }
-  return { pieces: Float32Array.from(out), count: out.length / GARLAND_FLOATS, length, runs, standIn: true };
+  return { pieces: Float32Array.from(out), count: out.length / GARLAND_FLOATS, length, runs, standIn: true, drape, rows: n };
 }
 
 export function garlandPiece(garland: string): GarlandPiece {
