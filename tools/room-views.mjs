@@ -87,6 +87,9 @@ export const VIEWS = [
   { id: 'floor-hearth', key: 'S1e', size: [1200, 800], design: BARE, camera: withRoom(cam([-1.5, 0.9, 0.9], [-0.99, 0, -0.45], 42)), note: 'the boards before the hearth, from above' },
   { id: 'floor-low', key: 'S1e', size: [1200, 800], design: BARE, camera: withRoom(cam([-1.6, 0.2, 1.6], [-0.99, 0.1, -0.75], 36)), note: 'low along the boards toward the fire' },
   { id: 'floor-tree', key: 'S1e', ...same('hero'), size: [1200, 800], camera: withRoom(cam([-2.0, 1.0, 1.2], [-0.9, 0, 0.2], 40)), note: 'the boards between the lit tree and the hearth' },  // The armchair close, from the room's open front on the hearth's side: its front, its near arm and its back.
+  // The boards under the window, between the tree and the armchair, from above beside the tree: where the window's
+  // gleam lies on the boards. No approved picture has this lens, so its numbers serve before and after only.
+  { id: 'floor-window', key: 'S1e', ...same('hero'), size: [1200, 800], camera: withRoom(cam([-0.9, 2.2, 1.1], [0.8, 0, 1.1], 40)), note: 'the boards under the window, from above; no approved picture has this lens, so its numbers serve before and after only' },
   { id: 'chair', key: 'S1e', ...same('hero'), size: [1200, 900], camera: withRoom(cam([-1.6, 1.1, 3.6], [0.3, 0.42, 1.8], 26)), note: 'the armchair close' },
 ];
 
