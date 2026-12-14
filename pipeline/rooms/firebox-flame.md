@@ -230,3 +230,16 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
   the same brick: 7268 and 7115): no gain and no loss outside the spread. Against drawing 1 on the same brick
   outside the mouth: lit largest 120 in 224 dots over 2, 31 of them 1 to 4 dots off the tree's cell at its left
   edge; tree dark 0; lamps out largest 21 in 11 dots. Determinism green on this build.
+
+## The flame's rests (Decision (246) point 5)
+
+The last drawing is taken and the flame is closed. Not reached, told once, for the quality check:
+1. The white body under the crown is still one smooth mass: thin licks stand beside and between the points,
+   but the body itself is not parted.
+2. At the left flank the licks stand as slanted strokes side by side in some frames (0.50, 1.25, 1.50 s).
+3. The crown is stiff: the body in all eight quarter seconds is 0.68 of the body in any (drawing 1: 0.45).
+4. No separate flames stand over the right log, as the approved's do.
+5. With the lamps out the flame is whiter than the approved's and has no red bed under it.
+
+A rule for every gate from here ((246) point 4): a line that fails, by number or by eye, goes in a short mail
+first (the line, its picture, the mend); the mend goes on in private and stands only by the lead's word.
