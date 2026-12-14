@@ -8,7 +8,7 @@
 // the wood and crosses from limb to limb where they stand close. Wood that already carries wire costs a little
 // more, so the turns do not all take the same limbs. The same tree, count and seed always give the same wire.
 import * as exact from '../../core/exact';
-import { layTop, lookSettings } from '../../core/lookSettings';
+import { layStops, layTop, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { LIMB_FLOATS, type GrownTree } from '../tree/grow';
 import { WOOD_FLOATS, hasAir, stepClear, tipsAt, woodPieces, type Laid } from './lay';
@@ -582,6 +582,7 @@ function wayOver(web: Web, s: Search, used: Uint16Array, from: number, goal: num
  */
 export function walkWire(tree: GrownTree, guide: Float32Array, along: Float64Array, seed: number, count: number, points: number): { wire: Float32Array; along: Float64Array; laid: Laid } {
   const W = lookSettings.lights.walk;
+  const P = layStops();
   const L = lookSettings.lights.lay;
   const web = webOf(tree);
   const n = guide.length / WIRE_FLOATS;
@@ -598,9 +599,9 @@ export function walkWire(tree: GrownTree, guide: Float32Array, along: Float64Arr
     // Here near the tips, there deep inside, as far as a share of the way to the trunk.
     const pick = hash01(seed, j, 822);
     let depth: number;
-    if (pick < W.shallow) depth = W.inset[0] + (W.inset[1] - W.inset[0]) * hash01(seed, j, 823);
+    if (pick < P.shallow) depth = P.inset[0] + (P.inset[1] - P.inset[0]) * hash01(seed, j, 823);
     else {
-      const v = (pick - W.shallow) / (1 - W.shallow);
+      const v = (pick - P.shallow) / (1 - P.shallow);
       depth = Math.min(W.deepest * reach, W.deepFrom + v * v * Math.max(0, Math.min(W.deepMost, W.deepest * reach) - W.deepFrom));
     }
     const r = Math.sqrt(guide[o]! * guide[o]! + guide[o + 2]! * guide[o + 2]!) || 1;

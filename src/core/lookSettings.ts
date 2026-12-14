@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -62,7 +62,20 @@ export function layTop(): number {
  */
 export interface SeenRule { near: number; from: number; step: number; past: number; sides: number[]; hidden: number; turned: boolean; well: number }
 export function laySeen(): SeenRule {
-  return lookOn('seen') ? { ...lookSettings.lights.lay.seen, ...lookSettings.lights.seenTrial } : lookSettings.lights.lay.seen;
+  const own = lookSettings.lights.lay.seen;
+  if (lookOn('face')) return { ...own, ...lookSettings.lights.seenTrial, ...lookSettings.lights.faceTrial.seen };
+  return lookOn('seen') ? { ...own, ...lookSettings.lights.seenTrial } : own;
+}
+
+/**
+ * Where the hand sets the wire down near the tips (walkWire): the walk's own share of such places and how far
+ * inside the tips they lie, or with the look word `face` the numbers of lookSettings.lights.faceTrial.walk in
+ * place of its own. The web of the limbs is made by the walk's own numbers under either.
+ */
+export interface WalkStops { shallow: number; inset: readonly [number, number] }
+export function layStops(): WalkStops {
+  const W = lookSettings.lights.walk;
+  return lookOn('face') ? lookSettings.lights.faceTrial.walk : W;
 }
 
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
@@ -383,6 +396,18 @@ export const lookSettings = {
      * is such a side with room. With the word off no bulb moves.
      */
     seenTrial: { turned: true, sides: [0.5, 1.0] as number[] },
+    /**
+     * The face (the look word `face`, a trial that is off; H8's second variant, standing on the seat): more of
+     * the bulbs out at the tips where a lens sees them, so that the face of the tree between its middle and its
+     * edge is not thinner in bulbs than the edge. The count of bulbs stays. `walk` takes the place of the walk's
+     * own numbers of where the hand sets the wire down (layStops()): nine places in ten near the tips, and those
+     * no deeper than 12 mm. `seen` stands on top of the seat's (laySeen()): wire that no eye outside the tree
+     * sees carries a twentieth of the bulbs it would. With the word off no bulb and no wire moves.
+     */
+    faceTrial: {
+      walk: { shallow: 0.9, inset: [0, 0.012] as readonly [number, number] },
+      seen: { hidden: 0.05 },
+    },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
