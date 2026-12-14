@@ -840,9 +840,11 @@ export const lookSettings = {
      * colour stands. bloom is the waxy skin's pale veil over the green, by the needle's own lightness.
      * Variant 1, the pale band: a broad soft band, the lit needle pale all over. Variant 2, the deep needle with
      * its line: a narrower band, the body deep green. Variant 3: variant 2 under a thin bloom, darker in the shade.
+     * Closed at three (decision (134)): variant 2 is the one kept, behind the word gleam, still off; variants 1
+     * and 3 stay written as they were drawn.
      */
     needleLight: {
-      variant: 3,
+      variant: 2,
       round: 0.7,
       groove: [0.6, 0.3] as readonly [number, number],
       fromPx: [2, 5] as readonly [number, number],

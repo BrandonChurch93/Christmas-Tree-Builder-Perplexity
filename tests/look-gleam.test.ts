@@ -117,6 +117,8 @@ describe("the needles' light stands behind the word gleam", () => {
   it('three variants stand, and the one named is one of them; the round comes in by the width of a needle in the picture', () => {
     expect(L.variants.length).toBe(3);
     expect([1, 2, 3]).toContain(L.variant);
+    // Closed at three (decision (134)): variant 2, the deep needle with its line, is the one kept behind the word.
+    expect(L.variant).toBe(2);
     expect(L.fromPx[0]).toBeLessThan(L.fromPx[1]);
     for (const v of L.variants) {
       expect(v.wrap).toBeGreaterThanOrEqual(0);
