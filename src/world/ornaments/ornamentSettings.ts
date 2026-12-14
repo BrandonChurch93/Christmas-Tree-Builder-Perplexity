@@ -2,13 +2,17 @@
 // Numbers the kit sets (levels, tiers, the three sizes) stay in config/showcase.json and in ./standin.ts.
 // Lengths are metres unless a line says otherwise; colours are linear light.
 
+import { lookSearch } from '../../core/lookSettings';
+
 export type Rgb = readonly [number, number, number];
 
-// The switch. The page draws the stand-in ornaments unless its address says ?look=ornaments or ?look=all.
-// A test or a tool sets it by setOrnamentLook; null hands the choice back to the page address.
+// The switch. The page draws the stand-in ornaments unless the search it reads its look from says ?look=ornaments
+// or ?look=all. That search is core's lookSearch() and never the address itself (decision (256), point 2, and
+// (336)): so the day the page opens on the real units, a page with no look word hangs the real ornaments too, and
+// ?look=plain hangs the stand-ins. A test or a tool sets it by setOrnamentLook; null hands the choice back.
 let asked: boolean | null = null;
 
-/** Switches the real ornaments on or off by hand; null hands the choice back to the page address. */
+/** Switches the real ornaments on or off by hand; null hands the choice back to the search the page reads its look from. */
 export function setOrnamentLook(on: boolean | null): void {
   asked = on;
 }
@@ -22,7 +26,7 @@ export function ornamentsFromAddress(search: string): boolean {
 /** True while the real ornaments are drawn in place of their stand-ins. */
 export function realOrnamentsOn(): boolean {
   if (asked !== null) return asked;
-  return typeof location !== 'undefined' && typeof location.search === 'string' && ornamentsFromAddress(location.search);
+  return ornamentsFromAddress(lookSearch());
 }
 
 export const ornamentSettings = {
