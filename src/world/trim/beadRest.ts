@@ -12,7 +12,7 @@ import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { drawnTwigs } from '../tree/fraser';
 import { reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
-import { dipLine, type DipLine } from './beadDip';
+import { dipLineSteps, type DipLine } from './beadDip';
 import { beadKinds, beadRuns, type BeadRun } from './beadShape';
 import { GARLAND_FLOATS, layGarland, type GarlandRun } from './standin';
 import { trimSettings } from './trimSettings';
@@ -64,8 +64,23 @@ const cosh = (x: number): number => (exact.exp(x) + exact.exp(-x)) / 2;
  * (the first drawn variant), which is how it lies on a tree whose shoots are stand-ins.
  */
 export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null, crown: Crown | null = null, plain = false, dipped = false, boughs = true): BeadRest {
+  const steps = beadRestSteps(run, runs, kinds, twigs, crown, plain, dipped, boughs);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/**
+ * beadRest in steps: the same work in the same order, stopped between its parts (the grid of the shoots, a seating
+ * of the line, the hung thread, a settling), so that a rest can be made ahead a part at a time (./beadAhead.ts).
+ * Run to its end it hands what beadRest hands, to the bit: beadRest is this run to its end.
+ */
+export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null, crown: Crown | null = null, plain = false, dipped = false, boughs = true): Generator<undefined, BeadRest, undefined> {
   const B = trimSettings.beads;
   const R = B.rest;
+  // How much a settling does between two stops of beadRestSteps: beads asked of beads. It changes no place.
+  const STOP_SETTLE = 300000;
   const n = run.count;
   const laid = new Float32Array(n * 3);
   for (let i = 0; i < n; i += 1) for (let k = 0; k < 3; k += 1) laid[i * 3 + k] = run.pieces[i * GARLAND_FLOATS + k]!;
@@ -111,6 +126,7 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
     for (let k = 0; k < 4; k += 1) sorted[at * 4 + k] = middles[t * 4 + k]!;
     shootAt[at] = t * TWIG_FLOATS;
   }
+  yield;
   // What is added to a shoot's reach so that no rounding of a sum leaves out a shoot that could touch: 10 microns.
   const SURE = 1e-5;
   // A bead's list is made with room to spare and kept while the bead's way out, at both its ends, lies within that
@@ -249,9 +265,10 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
   // `ease` a metre farther on, so the line of the beads is round over the bead that had to move and fair beside it.
   const gives = (d: number): number => R.ease * (Math.sqrt(d * d + R.round * R.round) - R.round);
   // Every big bead of a line comes clear: it stands off the line, and the beads beside it follow, eased.
-  const settle = (s: ReturnType<typeof seat>, need: Float32Array): Float32Array => {
+  const settle = function* (s: ReturnType<typeof seat>, need: Float32Array): Generator<undefined, Float32Array, undefined> {
     const off = new Float32Array(n);
     const fairer = new Float32Array(runs.reduce((most, r) => Math.max(most, r.count), 0));
+    let done = 0;
     for (let pass = 0; pass < R.passes; pass += 1) {
       for (const r of runs) {
         const last = r.from + r.count - 1;
@@ -273,6 +290,12 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
           for (let k = 0; k < r.count; k += 1) fairer[k] = Math.max(at(k), (at(k - 1) + at(k + 1)) / 2);
           for (let k = 0; k < r.count; k += 1) off[r.from + k] = fairer[k]!;
         }
+        // A stop when enough is done since the last (a length's beads each asked of every other), not after every short length.
+        done += r.count * r.count;
+        if (done >= STOP_SETTLE) {
+          done = 0;
+          yield;
+        }
       }
       // A bead carried farther out by its neighbours may have come onto another shoot: it goes on out from there.
       let changed = false;
@@ -291,6 +314,7 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
 
   // On the laid pieces: which big beads a shoot's middle line runs inside, and how far out each comes clear.
   const first = seat(laid);
+  yield;
   const need = new Float32Array(n);
   let were = 0;
   for (let i = 0; i < n; i += 1) {
@@ -314,7 +338,7 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
       const c = r.count;
       const all: number[] = [];
       restsOf.push(all);
-      dips.push(dipped && !r.closed ? dipLine(laid, r.from, c, crown, boughs ? twigs : null) : null);
+      dips.push(dipped && !r.closed ? yield* dipLineSteps(laid, r.from, c, crown, boughs ? twigs : null) : null);
       if (c < 3 || dips[dips.length - 1]) continue;
       const taken: number[] = r.closed ? [] : [0, c - 1];
       const apart = (a: number, b: number): number => (r.closed ? Math.min(Math.abs(a - b), c - Math.abs(a - b)) : Math.abs(a - b));
@@ -346,19 +370,21 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
     }
 
     // The thread hung from its rests.
-    const hang = (): Float32Array => {
+    const hang = function* (): Generator<undefined, Float32Array, undefined> {
       const hung = new Float32Array(laid);
       sag = 0;
-      runs.forEach((r, at) => {
+      let done = 0;
+      for (let at = 0; at < runs.length; at += 1) {
+        const r = runs[at]!;
         const c = r.count;
         const all = restsOf[at]!;
         const dip = dips[at];
         if (dip) {
           hung.set(dip.places, r.from * 3);
           sag = Math.max(sag, dip.sag);
-          return;
+          continue;
         }
-        if (c < 3 || all.length === 0) return;
+        if (c < 3 || all.length === 0) continue;
         // Each bead of the length by its turn about the trunk, counted on round the tree, and its way off the
         // crown's tips as laid.
         const turn = new Float64Array(c + 1);
@@ -549,8 +575,14 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
             hung[i * 3 + 1] = spot[1]!;
             hung[i * 3 + 2] = spot[2]!;
           }
+          // A stop when a swag's worth of beads is hung since the last.
+          done += m;
+          if (done >= R.swag) {
+            done = 0;
+            yield;
+          }
         }
-      });
+      }
       // Over a rest the thread still turns a corner between one bead and the next, sharper the deeper it
       // hangs. Beads on a thread cannot: each comes half way to the middle of its two neighbours, a few times.
       const next = new Float32Array(hung);
@@ -570,7 +602,10 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
       return hung;
     };
     // On the hung line a bead may lie on another shoot: it stands off there as before.
-    line = seat(hang());
+    const hungLine = yield* hang();
+    yield;
+    line = seat(hungLine);
+    yield;
     rests = restsOf.reduce((sum, all) => sum + all.length, 0);
     for (const dip of dips) if (dip) rests += dip.rests;
     if (dips.some((dip) => dip !== null)) evens = R.dip.even;
@@ -578,7 +613,9 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
     for (let i = 0; i < n; i += 1) if (kinds[i] === 1 && !line.clearAt(i, 0)) need[i] = line.least(i, R.stride);
   } else if (were === 0) return none;
 
-  let push = settle(line, need);
+  yield;
+  let push = yield* settle(line, need);
+  yield;
   // A line with every bead as far off it as it was pushed.
   const pushed = (s: ReturnType<typeof seat>, by: Float32Array): Float32Array => {
     const to = new Float32Array(s.p);
@@ -619,6 +656,7 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
     };
     for (let pass = 0; pass < evens; pass += 1) {
       line = seat(spaced(places));
+      yield;
       need.fill(0);
       let asks = false;
       for (let i = 0; i < n; i += 1) {
@@ -626,9 +664,10 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
         need[i] = line.least(i, R.stride);
         asks = true;
       }
-      push = asks ? settle(line, need) : new Float32Array(n);
+      push = asks ? yield* settle(line, need) : new Float32Array(n);
       places = asks ? pushed(line, push) : line.p;
       if (!asks) break;
+      yield;
     }
   }
   const off = new Float32Array(n);
@@ -661,6 +700,8 @@ export interface RestedBeads {
 
 const kept = new WeakMap<object, Map<string, RestedBeads>>();
 const marks = new WeakMap<Float32Array, string>();
+/** The rests half made ahead (restedBeadsStep): the work of each where it stopped. */
+const halves = new WeakMap<object, Map<string, Generator<undefined, RestedBeads, undefined>>>();
 
 /**
  * The beads of a laid garland as they rest on a tree, kept for the tree and the laid pieces: the garland that is
@@ -675,7 +716,51 @@ const marks = new WeakMap<Float32Array, string>();
  * only to know the rows; `run` of the answer holds the pieces the beads stand on. Spiral and Cascade stand on
  * their own laid pieces, as they did.
  */
-export function restedBeads(tree: object, laid: Pick<GarlandRun, 'pieces' | 'count'> & Partial<Pick<GarlandRun, 'drape' | 'rows'>>, step: number): RestedBeads {
+export function restedBeads(tree: object, laid: Laid, step: number): RestedBeads {
+  const ask = asked(tree, laid, step);
+  let byRun = kept.get(tree);
+  if (!byRun) kept.set(tree, (byRun = new Map()));
+  let made = byRun.get(ask.key);
+  if (!made) {
+    // A rest that is half made ahead is finished here, at once: the same work to its end, so the same places.
+    const half = halves.get(tree)?.get(ask.key) ?? makeRested(tree, laid, step, ask);
+    for (;;) {
+      const part = half.next();
+      if (part.done) {
+        made = part.value;
+        break;
+      }
+    }
+    halves.get(tree)?.delete(ask.key);
+    byRun.set(ask.key, made);
+  }
+  return made;
+}
+
+/**
+ * One part of the work of restedBeads for a rest that is not asked for yet (./beadAhead.ts): the store restedBeads
+ * reads is filled when the last part is done. True when the rest is made, by this call or before it.
+ */
+export function restedBeadsStep(tree: object, laid: Laid, step: number): boolean {
+  const ask = asked(tree, laid, step);
+  let byRun = kept.get(tree);
+  if (!byRun) kept.set(tree, (byRun = new Map()));
+  if (byRun.has(ask.key)) return true;
+  let byKey = halves.get(tree);
+  if (!byKey) halves.set(tree, (byKey = new Map()));
+  let half = byKey.get(ask.key);
+  if (!half) byKey.set(ask.key, (half = makeRested(tree, laid, step, ask)));
+  const part = half.next();
+  if (!part.done) return false;
+  byKey.delete(ask.key);
+  byRun.set(ask.key, part.value);
+  return true;
+}
+
+type Laid = Pick<GarlandRun, 'pieces' | 'count'> & Partial<Pick<GarlandRun, 'drape' | 'rows'>>;
+
+/** What is asked of a tree and its laid pieces: the store's key, and how the beads are to stand. */
+function asked(tree: object, laid: Laid, step: number): { key: string; outline: boolean; hung: boolean; shoots: boolean } {
   let mark = marks.get(laid.pieces);
   if (mark === undefined) {
     let h = 2166136261;
@@ -692,18 +777,21 @@ export function restedBeads(tree: object, laid: Pick<GarlandRun, 'pieces' | 'cou
   const shoots = grown.species === 'fraser' && lookSettings.fraser.real;
   // The hung beads' places are kept apart from the places of the same pieces laid as they are.
   const key = hung ? `${step}|${mark}|hung ${laid.rows}${shoots ? '' : ' outline'}` : `${step}|${mark}`;
-  let byRun = kept.get(tree);
-  if (!byRun) kept.set(tree, (byRun = new Map()));
-  let made = byRun.get(key);
-  if (!made) {
-    const run = hung ? layGarland(tree as GrownTree, 'Spiral', laid.rows!, step) : (laid as GarlandRun);
-    const runs = beadRuns(run, step);
-    const kinds = beadKinds(runs, run.count);
-    const crown = outline ? { reach: (y: number) => reachAt(tree as GrownTree, y), floor: grown.lowest! } : null;
-    made = { run, hung, runs, kinds, rest: beadRest(run, runs, kinds, grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null, crown, false, hung, shoots) };
-    byRun.set(key, made);
-  }
-  return made;
+  return { key, outline, hung, shoots };
+}
+
+/** The making of a rest, in parts: the pieces and their beads, the tree's shoots, then beadRestSteps. */
+function* makeRested(tree: object, laid: Laid, step: number, ask: ReturnType<typeof asked>): Generator<undefined, RestedBeads, undefined> {
+  const grown = tree as Partial<GrownTree>;
+  const run = ask.hung ? layGarland(tree as GrownTree, 'Spiral', laid.rows!, step) : (laid as GarlandRun);
+  const runs = beadRuns(run, step);
+  const kinds = beadKinds(runs, run.count);
+  yield;
+  const crown = ask.outline ? { reach: (y: number) => reachAt(tree as GrownTree, y), floor: grown.lowest! } : null;
+  const twigs = grown.twigs && grown.twigCount ? drawnTwigs(tree as GrownTree) : null;
+  yield;
+  const rest = yield* beadRestSteps(run, runs, kinds, twigs, crown, false, ask.hung, ask.shoots);
+  return { run, hung: ask.hung, runs, kinds, rest };
 }
 
 /**

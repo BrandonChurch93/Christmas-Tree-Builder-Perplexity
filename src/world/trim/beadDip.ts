@@ -37,7 +37,7 @@ export interface DipLine {
  * trunk and its height, how far from the trunk the outermost shoot stands that passes it within the settings'
  * `across` and `up`, no farther out than `within` and no deeper in than the settings' `in`. Under 0: none does.
  */
-function boughFace(twigs: Float32Array): ((turn: number, y: number, within: number) => number) | null {
+function* boughFace(twigs: Float32Array): Generator<undefined, ((turn: number, y: number, within: number) => number) | null, undefined> {
   const G = trimSettings.beads.rest.dip.boughs;
   const shoots = Math.floor(twigs.length / TWIG_FLOATS);
   if (shoots === 0) return null;
@@ -55,6 +55,7 @@ function boughFace(twigs: Float32Array): ((turn: number, y: number, within: numb
     low = Math.min(low, twigs[o + 1]!, tip);
     high = Math.max(high, twigs[o + 1]!, tip);
   }
+  yield;
   const levels = Math.floor((high - low) / CELL) + 1;
   const level = (y: number): number => Math.min(levels - 1, Math.max(0, Math.floor((y - low) / CELL)));
   const turnOf = new Float32Array(points);
@@ -81,7 +82,10 @@ function boughFace(twigs: Float32Array): ((turn: number, y: number, within: numb
       starts[c + 1]! += 1;
       p += 1;
     }
+    // A stop every so many shoots (the steps of dipLineSteps): it changes no place.
+    if ((t & 2047) === 2047) yield;
   }
+  yield;
   for (let c = 1; c < starts.length; c += 1) starts[c]! += starts[c - 1]!;
   const turns = new Float32Array(points);
   const talls = new Float32Array(points);
@@ -128,6 +132,15 @@ function boughFace(twigs: Float32Array): ((turn: number, y: number, within: numb
  * them, or with that variant off, the thread lies on the crown's outline.
  */
 export function dipLine(laid: Float32Array, from: number, count: number, crown: { reach(y: number): number; floor: number }, twigs: Float32Array | null = null): DipLine | null {
+  const steps = dipLineSteps(laid, from, count, crown, twigs);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** dipLine in steps: the same work in the same order, stopped after the boughs are sorted and after each measure of the thread. dipLine is this run to its end. */
+export function* dipLineSteps(laid: Float32Array, from: number, count: number, crown: { reach(y: number): number; floor: number }, twigs: Float32Array | null = null): Generator<undefined, DipLine | null, undefined> {
   const B = trimSettings.beads;
   const D = B.rest.dip;
   if (count < 3) return null;
@@ -221,7 +234,8 @@ export function dipLine(laid: Float32Array, from: number, count: number, crown: 
   const line = new Float64Array((cuts + 1) * 3);
   const sums = new Float64Array(cuts + 1);
   const G = D.boughs;
-  const face = G.on && twigs ? boughFace(twigs) : null;
+  const face = G.on && twigs ? yield* boughFace(twigs) : null;
+  if (face) yield;
   const sines = new Float64Array(face ? cuts + 1 : 0);
   const cosines = new Float64Array(face ? cuts + 1 : 0);
   const lie = new Float64Array(face ? cuts + 1 : 0);
@@ -315,17 +329,21 @@ export function dipLine(laid: Float32Array, from: number, count: number, crown: 
   // No more bare thread between two beads than a small bead is wide.
   const widest = (B.big + B.small) / 2 + B.small;
   let share = 1;
-  if (measure(1) > widest * (count - 1)) {
+  const full = measure(1);
+  yield;
+  if (full > widest * (count - 1)) {
     let low = 0;
     let high2 = 1;
     for (let pass = 0; pass < 20; pass += 1) {
       const mid = (low + high2) / 2;
       if (measure(mid) > widest * (count - 1)) high2 = mid;
       else low = mid;
+      yield;
     }
     share = low;
   }
   const total = measure(share);
+  yield;
   const places = new Float64Array(count * 3);
   let q = 0;
   for (let k = 0; k < count; k += 1) {
