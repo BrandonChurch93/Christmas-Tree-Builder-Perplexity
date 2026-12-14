@@ -36,4 +36,38 @@ The real room holds 28 materials; 22 of them run the one room shader (88,708 let
 | snowfall | 41 |
 | logs, ember | 1, 2 |
 
-Materials 15 to 27 are not read yet.
+| joint of the slab | 154 |
+| leather | 137 |
+| candle flames | 112 |
+| the three fire sheets | 69, 109, 24 |
+| wax | 46 |
+| candle glass | 24 |
+| beam, garland, knit, rug, split logs | -16, -48, -10, -23, -186 |
+
+The whole drew 6103, 6057, 6305 and 6363 ms through the read, so a line under about 200 ms is within the
+measure's own play; the last five lines show it.
+
+## Read 2, the kind written as a constant (MEASURED, 09:27 to 09:35, in the page alone, no source touched)
+
+The 20 materials of the room's shader share one program and tell their kind by a number set at the draw. Read 2
+writes each material's own kind into its text as a constant in the page, so each of the 20 has a program of its
+own with the other kinds' lines struck by the compiler.
+
+| what | ms |
+| --- | --- |
+| as shipped | 6209, 6163 |
+| the kind as a constant | 1759, 1802, 1742 |
+| the first draw after the change (20 programs made, then one draw) | 4502, 4210 |
+| the first draw after a change to the one shared program | 8817, 9004 |
+
+The picture's small print (64 by 36, every byte) is the same before and after. So about 4.4 s of the room's
+5.7 s over the stand-ins are every dot of every piece paying for all the kinds' lines in the software browser,
+and not any one material's own shading. What a card does with the same program is UNKNOWN here.
+
+With the kind as a constant, each material left out in turn (ms under 1802; the play is about 60):
+fieldstones 318, floor 283, plaster 247, dark paint 208, linen 186, leather 121, wax 93, books 87, ember 81,
+ceiling 63, rug 61, slab joint 54, beam 53, garland 48, far wall dressing 44, knit 35, mortar 33, split logs 31,
+brick 27, logs 5.
+
+With the shared program, the drape's own block of baked light left out frees 361 ms and its thirty reads of the
+tree's sheet alone 104 ms: every piece's every dot pays them, not the drape's alone.
