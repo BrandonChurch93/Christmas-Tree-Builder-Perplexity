@@ -204,7 +204,9 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   // The look word `needle`, a trial: the needle's own make on the near levels. A traced shoot keeps the make as
   // it stands, so the far shoot's picture does not move.
   const N = lookOn('needle') && !trace ? F.needleMake : null;
-  const RINGS = N ? N.rings : rings();
+  // The look word `blade`, a trial on the word `needle`: the blade's end drawn to a point, and the needles' lean.
+  const BL = N && lookOn('blade') ? F.bladeMake : null;
+  const RINGS = BL ? BL.rings : N ? N.rings : rings();
   const ACROSS = N ? bladeSection() : SECTION;
   let made = 0;
   for (let i = 0; i < count; i += 1) {
@@ -235,7 +237,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const outUp = sn < 0 ? exact.sin(fan) : sn * F.combLift + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
     // A needle on top of the shoot lies more along it.
-    const lean = N ? N.sweep : lookOn('shoot') ? M.sweep : F.sweep;
+    const lean = BL ? BL.sweep : N ? N.sweep : lookOn('shoot') ? M.sweep : F.sweep;
     const leans = lerp(lerp(lean[0], lean[1], t * t), N ? N.cup.lean : 0, cup);
     const sweep = (leans * (1 - (N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0])) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
@@ -282,12 +284,21 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
           m.tri(b, b + around, a + around);
         }
       }
-      // The blunt tip, with its notch: the middle of the end sits a little back.
       const end = frame(1);
-      // The middle of a round end looks the way the needle's top does and a little on, so the end takes no glint of its own.
-      const tip = m.corner(add(end.c, end.a, half * (N ? N.tipOut : -0.3)), N ? unit(add(end.n, end.a, 0.5)) : end.a, end.a, 0, 1, 0, seed, KIND_NEEDLE);
       const last = first + (RINGS.length - 1) * around;
-      for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), tip);
+      if (BL) {
+        // The point: the end's middle at the needle's own end, once for the upper side and once for the under
+        // side, each facing as its side does, so the end takes no light of its own. The first half of the
+        // section's sides are the upper ones.
+        const above = m.corner(end.c, end.n, end.a, 0, 1, 1, seed, KIND_NEEDLE);
+        const below = m.corner(end.c, scale(end.n, -1), end.a, 0, 1, -1, seed, KIND_NEEDLE);
+        for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), q < around / 2 ? above : below);
+      } else {
+        // The blunt tip, with its notch: the middle of the end sits a little back.
+        // The middle of a round end looks the way the needle's top does and a little on, so the end takes no glint of its own.
+        const tip = m.corner(add(end.c, end.a, half * (N ? N.tipOut : -0.3)), N ? unit(add(end.n, end.a, 0.5)) : end.a, end.a, 0, 1, 0, seed, KIND_NEEDLE);
+        for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), tip);
+      }
     } else if (level === 1) {
       const first = m.count;
       const rows: readonly (readonly [number, number])[] = N ? N.flat : [[0, F.needleShape.foot], [0.35, 1], [1, 0.5 + 0.5 * F.needleShape.tip]];

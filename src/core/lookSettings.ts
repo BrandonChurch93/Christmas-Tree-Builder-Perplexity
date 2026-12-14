@@ -20,9 +20,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -937,6 +937,26 @@ export const lookSettings = {
       scar: { along: 90, round: 7, dark: 0.22 },
       section: { top: 0.86, under: 0.8, lean: 0.06, underLean: 0.3 },
       shine: { line: [0.05, 0.2] as readonly [number, number], lineShare: 0.3, lineGloss: 0.72, edge: [0.78, 0.5] as readonly [number, number] },
+    },
+    /**
+     * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
+     * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
+     * word needle on: T1c's needle narrows to 0.84 of its middle breadth over the last 8 in 100 of its length
+     * (0.72 to 0.86) and ends in a point; ours stood at 0.90 with a square end and a white fleck on it. T1c's
+     * needles lean 45 to 56 degrees off their shoot; ours 62 (56 to 69).
+     * rings is where the rings of a full needle sit and how wide it is at each, as needleMake's and as many: the
+     * last stands before the end, and the end's middle at the end itself, so the blade closes to a point over
+     * its last 3.5 in 100. The end's middle is two corners in one place, one facing as the upper side does and
+     * one as the under side, so the end takes no light of its own. One corner more a needle, no triangle more.
+     * sweep is how far a needle leans off its shoot at the shoot's foot and at its tip (degrees), in place of
+     * needleMake's.
+     * bandEnd is between which two shares of the needle's length the under side's silver bands die away: the
+     * under side of the point faces forward, and with the band on it a lamp before the needle made it a fleck.
+     */
+    bladeMake: {
+      rings: [[0, 0.78], [0.1, 1], [0.55, 1], [0.88, 1], [0.965, 0.74]] as readonly (readonly [number, number])[],
+      sweep: [53, 45] as readonly [number, number],
+      bandEnd: [0.9, 0.98] as readonly [number, number],
     },
     /**
      * The needles' light, a trial (the look word `gleam`, off; it works only with the word `needle` on, for the
