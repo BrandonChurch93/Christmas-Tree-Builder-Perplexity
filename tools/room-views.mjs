@@ -95,6 +95,14 @@ export const VIEWS = [
 
 if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const only = arg('only', null)?.split(',');
+  // A word this tool does not know, or a view after --only that is not in its list, ends the run with one line and
+  // draws nothing: passed over in silence, a mistyped word left --only empty and the whole list was drawn.
+  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'glow', 'time', 'noflame', 'level', 'nudge'];
+  const unknownWord = process.argv.slice(2).find((a) => a.startsWith('--') && !WORDS.includes(a.slice(2)));
+  if (unknownWord) { console.error(`room:views: no word ${unknownWord}; it knows ${WORDS.map((w) => `--${w}`).join(' ')}. Nothing drawn.`); process.exit(1); }
+  if (process.argv.includes('--only') && (!only || only[0].startsWith('--'))) { console.error('room:views: --only names no view. Nothing drawn.'); process.exit(1); }
+  const unknownView = only?.find((id) => !VIEWS.some((v) => v.id === id));
+  if (unknownView !== undefined) { console.error(`room:views: no view named ${unknownView}; it has ${VIEWS.map((v) => v.id).join(', ')}. Nothing drawn.`); process.exit(1); }
   const tier = arg('tier', 'preview');
   const scale = Number(arg('scale', '1'));
   const look = arg('look', 'fraser,room');
