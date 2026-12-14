@@ -494,6 +494,17 @@ function meanColour(colours: readonly THREE.Color[]): THREE.Color {
   return colours.length ? mean.multiplyScalar(1 / colours.length) : mean.setRGB(1, 1, 1);
 }
 
+/**
+ * The tree lights as a user set them, in one word: off (no strand), or the count, the type and the colour set, with
+ * the custom colour only while that set is chosen. The motion is no part of it: a running mode changes nothing a
+ * user set.
+ */
+export function lightsSet(design: Pick<Design, 'species' | 'lights' | 'bulb' | 'lightColour' | 'customLight'>): string {
+  const n = strandBulbs(design);
+  if (n <= 0) return 'off';
+  return `${n}:${design.bulb}:${design.lightColour}${design.lightColour === 'custom' ? `:${design.customLight.toUpperCase()}` : ''}`;
+}
+
 /** The lamp setting the room is drawn at: the design's own, or 0 while the view has the lights out. The design keeps its setting. */
 export function lampsShown(design: Pick<Design, 'lamps'>, view: Pick<View, 'lightsOut'>): number {
   return view.lightsOut ? 0 : design.lamps;
@@ -726,10 +737,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The share of the garland the film has drawn on, from its top (S08: the look's `fx.headAt` while `fx.head` is
   // 'garland'); 1, the whole garland, in every other shot and in the app.
   let garlandDrawn = 1;
-  // What of the room the balls' picture shows, as the balls were last told it: the room, its two switches and the
-  // lamps. A change is told to the balls by name (`stale`), which is what takes the picture anew at a level that
-  // takes it once (ornamentSettings.picture.onceAt); a steady frame tells nothing.
+  // What of the room the balls' picture shows, as the balls were last told it: the room, its two switches, the
+  // lamps, and the tree lights as the user set them (the room in the picture stands in their glow). A change is
+  // told to the balls by name (`stale`), which is what takes the picture anew at a level that takes it once
+  // (ornamentSettings.picture.onceAt); a steady frame tells nothing.
   let ballsRoom = '';
+  // The tree lights as the design at rest sets them (lightsSet). While a change plays (the colour race, a theme
+  // coming on) the last design at rest stands, so the word comes once, when the change has ended.
+  let ballsLights = '';
   let filmFrame: FilmFrame | null = null;
   let card: EndCard | null = null;
   let print: PhotoPrint | null = null;
@@ -786,7 +801,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (ballsWaited >= BALLS_WAIT_FRAMES) endBallsWait('end');
       else ballsWaited += 1;
     }
-    const roomNow = `${r.room}|${r.switches[0] ? 1 : 0}${r.switches[1] ? 1 : 0}|${lampsNow()}`;
+    // Decision (269) point 2: the tree lights join the key by what the design says, never by a value a clock
+    // moves: a twinkle, the colour race, the film's lift and the fire are no part of it.
+    const rest = advance(play, time, cat);
+    if (rest.from === null) ballsLights = lightsSet(rest.to);
+    const roomNow = `${r.room}|${r.switches[0] ? 1 : 0}${r.switches[1] ? 1 : 0}|${lampsNow()}|${ballsLights}`;
     if (roomNow !== ballsRoom) {
       // The first word (a scene just opened) is of no change: the balls take their picture at their build.
       if (ballsRoom !== '') ornaments.part?.stale();
