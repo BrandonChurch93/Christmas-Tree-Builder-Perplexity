@@ -134,3 +134,20 @@ The five proof pictures now hash: the hero lens lit 5dd633cbb1727a2b, the tree d
 
 The title of the haze's test in tests/room-window.test.ts says now that the rule's clamp holds the haze at none
 (Decision (272) point 2); no line of the test changed.
+
+## Two reads owed after the wall's fall (Decision (274) points 2 and 3), Dec 14
+
+The corner shade's own read, taken again as its test's note takes it (right of the tree's top, the plaster 5 to
+25 px under the ceiling's line over the plaster 110 to 140 px under it, in display light, hero lens, from the
+pictures held; no new drawing): lit 0.494 (before the fall 0.635, approved 0.599), the tree dark 0.460 (0.605,
+approved 0.635), lamps out 0.425 (0.562, approved 0.529). The fall lies over the shade and the pair now reads
+under the approved's in all three. The number is written into the test's note; the pair was not moved.
+
+The step on the side walls where the baked room ends and the far half's one level begins, lamps out (new view
+far-out of room:views: from beside the tree straight at the far wall; before is the same view with
+uWallFall=1,0.6). Left wall, baked side against far side, in display levels: at mid height 51 37 26 against 72
+61 63, before and now alike; right under the ceiling 49 34 24 against 64 53 54 before, 42 29 20 against 64 53 54
+now (red 1.31 times before, 1.52 now). Right wall right under the ceiling: 52 46 51 against 67 57 59 before, 44
+38 43 now (red 1.29, 1.52); at mid height 58 51 56 against 68 58 61, alike. So the step stands as it stood at mid
+height and grew in the 0.6 m under the ceiling: the fall is laid before the far half's level is mixed in and the
+far half takes none of it. 77334 dots of the view moved by over 2 levels, the greatest by 10.

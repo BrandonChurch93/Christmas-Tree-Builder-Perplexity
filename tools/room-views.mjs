@@ -75,6 +75,9 @@ export const VIEWS = [
   // before it and looks at the wall's middle, so the wall, its ceiling line and its corner at the shelves are in frame.
   { id: 'leftwall', key: 'S1e', ...same('hero'), size: [1600, 893], camera: withRoom(cam([0.6, 1.35, 3.2], [-4.5, 1.35, 0.4], 50)), note: 'the left wall, the one wall of bare plaster, and its corner with the back wall, from beside the tree' },
   { id: 'leftwall-bare', key: 'S1-bare', ...same('bare'), size: [1600, 893], camera: withRoom(cam([0.6, 1.35, 3.2], [-4.5, 1.35, 0.4], 50)), note: 'the left wall, the tree bare and dark' },
+  // The far half past the open front, straight on with the tree behind the lens, lights out: the left wall's step
+  // where the baked room ends and the far half's one level begins shows here (Decision (274) point 3).
+  { id: 'far-out', key: 'S1-out', ...same('out'), camera: withRoom(cam([-0.8, 1.35, 1.2], [-0.8, 1.35, 9], 60)), note: 'the far wall straight on past the open front, lights out' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
   { id: 'hearth-out', key: 'S1-out', size: [748, 1200], design: BARE, show: { lightsOut: true }, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, lights out' },

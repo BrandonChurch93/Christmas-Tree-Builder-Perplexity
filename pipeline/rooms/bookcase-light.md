@@ -112,3 +112,25 @@ ours 18.7 11.6 10.4 and 26.6 21.8 23.2, S1-out 37.9 24.5 15.1 and 38.6 29.4 20.1
 S1-out's with the lamps out.
 
 The lead rules what follows; the row waits behind the panes' and the wall's drawings (Decision (265) point 6).
+
+## Drawing 2 (Decision (268)): the four layers by one share, the rule's lamp fill on the case gone. Laid down.
+
+Read at the hero lens by room:views (views hero and out, look=all, 1600x893), the boxes of row 138. Two reads of
+the share. The patch is kept outside the repo (row138-d2.patch); nothing of it is committed.
+
+| share | lit shelves | lit cupboard | lamps out shelves | lamps out cupboard |
+| --- | --- | --- | --- | --- |
+| 1.5 | 33.2 21.5 18.9 | 15.7 11.9 14.2 | 16.6 10.4 11.2 | 9.0 7.5 10.6 |
+| 1.33 | 30.8 19.9 17.4 | 13.7 10.2 12.2 | 14.8 9.2 10.0 | 7.7 6.4 8.9 |
+| bars | 18.1 to 30.1, 14.6 to 24.3, 11.5 to 19.1 | 12.3 to 20.5, 12.7 to 21.1, 11.7 to 19.5 | 11.1 to 18.5, 8.9 to 14.8, 8.4 to 14.0 | above 3.2 2.5 3.2, blue no less than red |
+
+At 1.33: (a) fails lit in the shelves' red (30.8, 30.1 allowed) and holds with lamps out (green 9.2 on 8.9); (b)
+fails in the cupboard's green (10.2, 12.7 needed), its red over blue 1.12 holds; (c) holds. Film frames at 1.33,
+told only: 1800 shelves 22.1 14.3 14.1 and cupboard 11.8 9.5 11.9; 1830 shelves 22.0 13.6 13.1 and cupboard 11.7
+9.4 11.8; 270 shelves 26.0 15.9 15.4 and cupboard 15.7 10.7 12.6.
+
+REASONED from the two reads: the shelves' room for (a) is a knife's edge near 1.28 to 1.29 (lit red wants at
+most about 1.28, lamps out green at least about 1.29), and (b)'s green wants about 1.6. The miss is colour, not
+level: the shelves' red over green stands 1.55 lit and 1.61 with lamps out where the approved's stand 1.24 and
+1.25 (the head's own, before any drawing, 1.51), and the cupboard comes low in green where the approved's is
+near grey (16.4 16.9 15.6). No share mends a colour.

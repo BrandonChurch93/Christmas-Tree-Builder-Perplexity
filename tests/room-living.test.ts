@@ -1476,6 +1476,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // plaster right under the ceiling over the plaster 110 to 140 px under it read 0.85 lit and 0.94 with the tree
     // dark where the approved pictures read 0.60 and 0.635; with this pair it reads 0.636 and 0.610, and the low
     // wall right of the window stays where it was (0.90 and 1.00 of the approved). Outside this pair a word first.
+    // Since the wall's fall (baked.wallFall, laid over this shade) the same read, taken again on Dec 14 from the
+    // hero lens, stands at 0.494 lit and 0.460 with the tree dark; the pair itself was not moved.
     const baked = roomSettings.living.baked;
     expect(baked.fillOnPlaster).toEqual({ upright: 0.65, foot: 0.34, corner: 1 });
     expect(roomSettings.living.corner).toEqual({ dark: 0.5, reach: 0.55 });
