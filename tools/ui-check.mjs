@@ -2745,12 +2745,16 @@ if (process.argv.includes('--labels')) {
 // the page's own reader (readProbeText). While the first level is timed the tab is told it is hidden for a moment,
 // so the result has to name it. Then Copy is pressed twice: once allowed, once refused. The word `fraser` adds
 // look=fraser to the address, so the real fir is timed; CTB_PROBE_PICTURE=<file.jpg> keeps a picture of the page.
+// A word roomPrograms=<value> is added to the address as written, and the result has to say it (row 146).
 async function probeSeen() {
   const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
   const levels = config.levels;
   const order = ['high', 'medium', 'low'];
   const [width, height] = SIZES.phone;
-  const fraser = process.argv.includes('fraser');
+  // The word `all` asks look=all, every real unit, as the review control Measure this device does; it is drawn smaller.
+  const all = process.argv.includes('all');
+  const fraser = all || process.argv.includes('fraser');
+  const roomWord = process.argv.find((a) => /^roomPrograms=\w+$/.test(a)) ?? null;
   const { readProbeText, PROBE_BOUND_SECONDS, words } = await withModules(async (load) => {
     const probe = await load('/src/app/probe.ts');
     const copy = await load('/src/ui/copy.ts');
@@ -2758,7 +2762,7 @@ async function probeSeen() {
   });
   // Half a real pixel to a CSS pixel, as the level check draws small: the software renderer then counts real frames
   // inside the bound. Each level's own pixel ratio is held in Node (tests/ui-probe.test.ts, tests/scene-levels.test.ts).
-  const cap = await openCapture({ query: fraser ? 'look=fraser' : '', viewport: { width, height }, mode: 'probe', ratio: 0.5 });
+  const cap = await openCapture({ query: [all ? 'look=all' : fraser ? 'look=fraser' : '', roomWord ?? ''].filter(Boolean).join('&'), viewport: { width, height }, mode: 'probe', ratio: all ? 0.25 : 0.5 });
   try {
     const page = cap.page;
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -2835,6 +2839,15 @@ async function probeSeen() {
         else if (Number(counted[1]) < levels.probeFrames && !counted[3]) bad.push(`${l.level}: short of its frames and not said to be stopped`);
         if (counted && Number(counted[1]) > 0 && !/^[\d.]+ middle \([\d.]+ ms\), [\d.]+ slowest twentieth \([\d.]+ ms\)$/.test(l.lines['Frames a second'] ?? '')) bad.push(`${l.level}: ${l.lines['Frames a second']}`);
         if (!/^[\d,]+ drawn, [\d,]+ in the scene$/.test(l.lines.Triangles ?? '') || /^0 drawn/.test(l.lines.Triangles)) bad.push(`${l.level}: triangles ${l.lines.Triangles}`);
+      }
+      // Row 146: the word roomPrograms as the address has it, and for each level its first picture and its longest warm-up frame.
+      const wordSaid = roomWord ? roomWord.split('=')[1] : 'not in the address';
+      if (read.head['Address word roomPrograms'] !== wordSaid) bad.push(`roomPrograms: ${read.head['Address word roomPrograms']}, wanted ${wordSaid}`);
+      for (const l of read.levels) {
+        const first = /^([\d,]+) ms from the level set to its first picture drawn, ([\d,]+) ms of it the draw, ended by one pixel read back after the draw; (\d+) programs? held$/.exec(l.lines['First picture'] ?? '');
+        const num = (t) => Number(t.replace(/,/g, ''));
+        if (!first || num(first[1]) < num(first[2]) || num(first[2]) <= 0 || Number(first[3]) < 1) bad.push(`${l.level}: first picture ${l.lines['First picture']}`);
+        if (!/^[\d.]+ ms, among the warm-up frames$/.test(l.lines['Longest frame not counted'] ?? '')) bad.push(`${l.level}: longest ${l.lines['Longest frame not counted']}`);
       }
       if (!read.live) bad.push('no line on the level the live page would start at');
       if (!read.run || !/^Run: ended /.test(read.run)) bad.push(`run: ${read.run}`);
