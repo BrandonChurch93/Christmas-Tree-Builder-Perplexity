@@ -33,6 +33,16 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * Its eighth word is poolgreen (decision (230), point 2): the hue of the needles beside a bulb, closed at two drawings.
  */
 export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen'];
+/**
+ * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
+ * constant of the flip. No until the lead's word; one line turns it.
+ */
+export const LOOK_OPENS_REAL: boolean = false;
+/**
+ * The look word that names the stand-ins whole (?look=plain). It names no part and no trial, so it switches
+ * nothing on, and a page that carries it has a look word: nothing is added to its address.
+ */
+export const LOOK_PLAIN = 'plain';
 const switchedOn = new Set<LookPart>(LOOK_KEPT);
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -126,8 +136,31 @@ export function layStops(): WalkStops {
   return lookOn('face') ? lookSettings.lights.faceTrial.walk : W;
 }
 
+/**
+ * The search a page reads its look from (decision (256), point 2): every reader of the look word asks this call
+ * and not the address itself. It is the page's own search; and, while LOOK_OPENS_REAL says so, a live page whose
+ * address has no look word gets the same search with look=all added. A capture, autopilot or probe page reads its
+ * address as written, and so does every page that carries a look word (?look=plain names the stand-ins whole).
+ * With no search given it takes the page's; where there is no page (Node) it is empty.
+ */
+export function lookSearch(search?: string, opensReal: boolean = LOOK_OPENS_REAL): string {
+  const own = search ?? (typeof location !== 'undefined' && typeof location.search === 'string' ? location.search : null);
+  if (own === null) return '';
+  if (!opensReal) return own;
+  const params = new URLSearchParams(own);
+  const mode = params.get('mode');
+  if (mode === 'capture' || mode === 'autopilot' || mode === 'probe') return own;
+  if (params.get('look')) return own;
+  // A look word that is there and empty is taken as none: it is set, not said twice.
+  if (params.has('look')) {
+    params.set('look', 'all');
+    return `?${params.toString()}`;
+  }
+  return own === '' || own === '?' ? '?look=all' : `${own}&look=all`;
+}
+
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
-if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(location.search);
+if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(lookSearch());
 
 // Row 90, way A: whether a frame of one sample is smoothed in the finish pass. On; a tool or a test switches it off
 // by setSmooth(false), a page by ?smooth=off in its address, for a picture beside the smoothed one.
