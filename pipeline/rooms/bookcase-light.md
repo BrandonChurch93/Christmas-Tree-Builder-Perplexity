@@ -81,3 +81,34 @@ Laid down as a private patch at 10:21 by Decision (254) point 9; line A of the c
 
 The share is a rule and not the bake's truth. At the next bake the left bookcase's own front goes on the sheet
 as a piece of its own, and this rule goes.
+
+## Drawing 1's sheet (Dec 14, 11:04, mail 116): it fails both bars at its one share
+
+The form: the left case's paint and books take the left wall's baked light beside them at their own height, all
+four layers, times one share, plus the rule's fill as before. Not committed; kept as a patch.
+
+MEASURED at share 1 (boxes as the row gives them; "before" in brackets):
+
+| picture | shelves | cupboard | against the bar |
+| --- | --- | --- | --- |
+| frame 1800, lamps out | 17.7 11.4 11.3 (11.1 7.6 7.6) | 8.2 6.5 8.1 (5.0 3.8 4.5) | shelves hold; cupboard green and blue low, not cool |
+| frame 1830, lamps out | 17.3 10.6 10.3 (9.1 6.2 6.3) | 8.0 6.4 8.0 (3.8 2.9 3.6) | the same |
+| hero lens, lamps out | 11.2 7.0 7.7 (6.3 4.3 4.8) | 5.3 4.4 6.1 (3.2 2.5 3.2) | not in the row's bar |
+| hero lens, lit | 40.5 26.3 22.1 (30.1 19.9 15.0) | 18.4 13.8 15.1 (20.5 14.6 12.6) | shelves high in all three; cupboard holds, 1.22 |
+| frame 270, lit | 37.2 23.1 20.7 (25.1 15.7 12.6) | 20.9 14.8 15.8 (22.1 15.1 12.8) | shelves high in red and blue; cupboard red over by 0.4, 1.32 |
+
+At share 0, hero lens: lit shelves 26.3 17.0 13.4, cupboard 6.8 4.6 4.2; lamps out shelves 2.2 1.9 2.4, cupboard
+0.4 0.3 0.4. Two of the five reads of the share are used.
+
+No one share holds both bars, and none holds the lamps-out bar alone (REASONED): at frame 1800 the shelves' red
+stands 17.7 of 18.5 allowed while the cupboard's green stands 6.5 of 8.0 needed. Read in the form: lit, the
+wall's lamp layer lies over the rule's fill, which alone brings the shelves to S1e; with lamps out the wall
+beside the case holds the tree's warm light and little of the night's, so the cupboard comes warm and at 0.46 of
+the shelves where S1-out's is cool and at 0.69.
+
+The right bookcase, one read at the hero lens (dots of 1600x893: shelves 700,130,790,380; cupboard
+700,510,770,550): lit ours 32.5 20.4 15.3 and 31.8 25.4 25.5, S1e 37.9 26.8 15.3 and 35.1 28.8 18.5; lamps out
+ours 18.7 11.6 10.4 and 26.6 21.8 23.2, S1-out 37.9 24.5 15.1 and 38.6 29.4 20.1. Its shelves stand at half of
+S1-out's with the lamps out.
+
+The lead rules what follows; the row waits behind the panes' and the wall's drawings (Decision (265) point 6).
