@@ -79,3 +79,60 @@ export function smoothOneAt(read: (x: number, y: number) => Rgb3, x: number, y: 
   const lb = seen(b);
   return lb < least || lb > most ? a : b;
 }
+
+// The look word `keen` (decision (270), cure (i)): a light sharpening of the scene's light in the same pass, before
+// the halo is added, on a frame of any number of samples. The common contrast-adaptive rule: the middle and its
+// four neighbours. Each neighbour pulls against the middle by a weight that the least and the most of the five
+// bound: where the five reach black or the bright mark the weight falls to nothing, so nothing is pushed under
+// black, and a bulb and the needles beside it stay as they are: no pale rim grows round a bulb or a bough.
+// Brightness is weighed as the eye has it (each colour's light after the exposure, as a share of the bright mark,
+// its square root), and the result is brought back to light. Four reads of the picture the finish reads already.
+// The numbers are lookSettings.keen.
+
+export interface KeenRule {
+  /** 0 none, 1 the rule's most: each neighbour pulls a fifth of the middle where the five allow it. */
+  readonly strength: number;
+  /** The bright mark: the light, after the exposure, from which a place is bright and its neighbourhood is left alone. */
+  readonly white: number;
+}
+
+/** GLSL of the finish pass: expects tScene, vUv, uSize and uExposure. `rule` is (strength, white). */
+export const KEEN_GLSL = /* glsl */ `
+vec3 keenSeen(vec3 c, float white) {
+  return sqrt(max(c, 0.0) * exp2(uExposure) / white);
+}
+vec3 keen(vec3 m, vec2 rule) {
+  vec2 t = 1.0 / uSize;
+  vec3 s = keenSeen(texture2D(tScene, vUv + vec2(0.0, -t.y)).rgb, rule.y);
+  vec3 w = keenSeen(texture2D(tScene, vUv + vec2(-t.x, 0.0)).rgb, rule.y);
+  vec3 e = keenSeen(texture2D(tScene, vUv + vec2(t.x, 0.0)).rgb, rule.y);
+  vec3 n = keenSeen(texture2D(tScene, vUv + vec2(0.0, t.y)).rgb, rule.y);
+  vec3 mid = keenSeen(m, rule.y);
+  vec3 least = min(mid, min(min(s, w), min(e, n)));
+  vec3 most = max(mid, max(max(s, w), max(e, n)));
+  vec3 pull = -sqrt(clamp(min(least, 1.0 - most) / max(most, 1e-4), 0.0, 1.0)) * rule.x * 0.2;
+  vec3 seen = max((mid + (s + w + e + n) * pull) / (1.0 + 4.0 * pull), 0.0);
+  vec3 lit = seen * seen * rule.y * exp2(-uExposure);
+  // Where nothing pulls, the light is the picture's own to the last bit.
+  return mix(lit, m, step(0.0, pull));
+}`;
+
+/**
+ * The same rule in plain numbers, for the tests: `read(x, y)` gives the picture's light at a pixel, `gain` is 2 to
+ * the exposure. Returns the sharpened light of the pixel (x, y).
+ */
+export function keenAt(read: (x: number, y: number) => Rgb3, x: number, y: number, rule: KeenRule, gain = 1): Rgb3 {
+  const seen = (c: Rgb3): Rgb3 => c.map((v) => Math.sqrt((Math.max(v, 0) * gain) / rule.white)) as Rgb3;
+  const m = read(x, y);
+  const five = [seen(m), seen(read(x, y - 1)), seen(read(x - 1, y)), seen(read(x + 1, y)), seen(read(x, y + 1))];
+  const out: Rgb3 = [0, 0, 0];
+  for (let c = 0; c < 3; c += 1) {
+    const v = five.map((f) => f[c]!);
+    const least = Math.min(...v);
+    const most = Math.max(...v);
+    const pull = -Math.sqrt(Math.min(1, Math.max(0, Math.min(least, 1 - most) / Math.max(most, 1e-4)))) * rule.strength * 0.2;
+    const s = Math.max(0, (v[0]! + (v[1]! + v[2]! + v[3]! + v[4]!) * pull) / (1 + 4 * pull));
+    out[c] = pull >= 0 ? m[c]! : (s * s * rule.white) / gain;
+  }
+  return out;
+}

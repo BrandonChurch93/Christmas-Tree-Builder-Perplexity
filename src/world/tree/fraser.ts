@@ -302,7 +302,16 @@ void main() {
     int stepOf = 4 * (((lo.x ^ lo.y) << 1) | lo.y) + (((hi.x ^ hi.y) << 1) | hi.y);
     float pattern = fract((float(stepOf) + 0.5) / 16.0 + floor(vTwig.y * 16.0) / 16.0 + (upright ? 0.4375 : 0.0));
     if (uCut > 0.25) {
+#ifdef CARD_COMB
+      // The look word comb: the picture's strokes are cut plainly, at one share of the cover, and the samples of a
+      // frame smooth their edges. Where a shoot is so small that a view of its picture is only a few places
+      // across, no stroke is left to cut, and the pattern takes the cover as before.
+      vec2 places = uv * vec2(CARD_COMB_SIZE);
+      float size = log2(max(max(length(dFdx(places)), length(dFdy(places))), 1e-6)) - uCard.z;
+      if (cover <= mix(float(CARD_COMB), fract(pattern + uSample), smoothstep(float(CARD_COMB_FAR) - 0.5, float(CARD_COMB_FAR) + 0.5, size))) discard;
+#else
       if (cover <= fract(pattern + uSample)) discard;
+#endif
     } else {
       // Where the graphics card keeps several samples a pixel it takes the cover itself, in quarter steps; the
       // pattern fills in between the steps.
@@ -867,6 +876,17 @@ export const cardShine = (): readonly [number, number] => {
  * The round of the needle, its sky and its gleam are not given: a needle as narrow as those a far shoot stands
  * for shows none of them (needleLight.fromPx).
  */
+/**
+ * The far card with the look word `comb` (lookSettings.fraser.comb): the share of the cover its strokes are cut at,
+ * the size of its picture in places, and the size of the picture from which the pattern cuts again.
+ */
+export const combDefines = (): Record<string, string> => {
+  if (!lookOn('comb')) return {};
+  const C = lookSettings.fraser.comb;
+  const P = lookSettings.fraser.card.picture;
+  return { CARD_COMB: C.cut.toFixed(3), CARD_COMB_SIZE: `${P.along.toFixed(1)}, ${(C.across * 2).toFixed(1)}`, CARD_COMB_FAR: C.far.toFixed(1) };
+};
+
 export const cardMakeDefines = (): Record<string, string> => {
   const S = lookSettings.fraser.needleMake.shine;
   const out: Record<string, string> = { CARD_EDGE: ((S.edge[1] * (1 - S.edge[0])) / 2).toFixed(4) };
@@ -1596,7 +1616,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

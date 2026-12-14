@@ -20,9 +20,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -993,6 +993,23 @@ export const lookSettings = {
      */
     bandPaint: { between: 0.5 },
     /**
+     * The far shoot's picture as a comb, a trial (the look word `comb`: decision (270), point 2 (ii), and (277)).
+     * MEASURED on the first view at 1440 by 900 at rest: the needles' own sharpness stood at 0.61 of approved
+     * S1e's, and fell with more samples (0.55 at 16), where real needles on every shoot read 0.86. READ in
+     * src/world/tree/fraser.ts: a far shoot was its mean cover cut by a pattern of dots, which the samples of a
+     * frame add up to a veil; and a needle is 0.5 px wide there, so its rows cannot show as rows.
+     * With the word each smaller size of the picture is traced anew and is no mean of the larger: of the shoot's
+     * own needles it keeps a share, the same needles at every size and fewer at each smaller one, and draws each
+     * kept needle as wide as `least` pixels on the screen at the distance that size is read from, so the rows
+     * stand as strokes one can see. The share kept is found so that the cut leaves the cover the true needles
+     * have, at every size. The card is then cut plainly at `cut` of the cover and by no pattern; the samples of
+     * a frame smooth the strokes' edges and add nothing up to a veil.
+     * across: the picture's places across each view with the word (a power of two, so every size halves evenly).
+     * far: the size of the picture (0 the largest) from which a shoot is too small for strokes: there the pattern
+     * of dots cuts the cover as without the word, and the two cuts pass into one another over one size.
+     */
+    comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
+    /**
      * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
      * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
      * word needle on: T1c's needle narrows to 0.84 of its middle breadth over the last 8 in 100 of its length
@@ -1362,6 +1379,17 @@ export const lookSettings = {
    * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
    */
   haloOwn: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
+   * The look word `keen` (decision (270), cure (i)): a light sharpening in the finish pass, on the scene's light
+   * before the halo is added, on a frame of any number of samples (src/core/smoothOne.ts, KEEN_GLSL). The common
+   * contrast-adaptive rule: the middle and its four neighbours; each neighbour pulls against the middle by a
+   * weight that the least and the most of the five bound, so nothing is pushed under black, and where the five
+   * reach the bright mark nothing is changed: no pale rim grows round a bulb or a bough.
+   * strength: 0 none, 1 the rule's most (each neighbour pulls a fifth of the middle where the five allow it).
+   * white: the bright mark, the light after the exposure from which a place is bright (a bulb, a bead's glint).
+   * On a frame of one sample a pixel the smoothing has changed is left to the smoothing.
+   */
+  keen: { strength: 0.4, white: 4 },
   /**
    * Row 90, way A: a frame of one sample (the live page while it moves) is smoothed in the finish pass, with no
    * buffer and no pass of its own (src/core/smoothOne.ts). `one`: whether it is done (setSmooth, ?smooth=off).
