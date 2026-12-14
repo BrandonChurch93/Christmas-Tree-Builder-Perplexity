@@ -492,8 +492,14 @@ export const lookSettings = {
      * way lights with an edge `edge` of its length wide. At the level where a place reads no bulb of its own the
      * picture holds each bulb's near light too, from half a cell out.
      * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
+     * `fade` was 0.15 m and is 0.30 by decision (334), point 1: on the first view with the bead string off the
+     * black places of the fir away from its lights (weighted light under 12 of 255) go from 10.7 in 100 to 6.7
+     * (the approved S1e has 4.2), the fir's middle brightness from 55 to 62 (63), its brightest needles from 116
+     * to 120 (143), with as many lit points and the same core. At 0.40 the green goes towards olive and the
+     * bulbs' burnt cores widen. The light and dark inside a shoot is not in this number: 0.214 to 0.227 of the
+     * approved's 0.355 at the page's own pixels, 0.264 to 0.260 of 0.383 at twice them.
      */
-    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.3, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
     /**
      * The pools (the look word `pools`, a trial that is off): a bulb's near light is thinned by the needles that
      * stand between the bulb and the place it lights, to 1 in e every `fade` metres, as the far light already is
