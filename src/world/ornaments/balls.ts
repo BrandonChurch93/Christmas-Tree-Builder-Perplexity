@@ -183,6 +183,30 @@ export function finishCode(finish: string | undefined): number {
   return code;
 }
 
+/** How far past its whole the number of the finish Mercury runs for a ball whose lacquer lies wholly thick. */
+const THICK_SPAN = 0.4;
+
+/**
+ * How thin an old lacquer of this colour may lie, by how deep the colour itself is (ornamentSettings.mercury.thin
+ * .deep): 0 for a deep colour, which lies thick whatever its hue, 1 for one that lies as its lacquer's brightness
+ * says. The colour's own brightness, linear, by the weights the drawing reads the lacquer's by.
+ */
+export function thinOf(colour: Rgb): number {
+  const [from, to] = ornamentSettings.mercury.thin.deep;
+  const t = Math.min(1, Math.max(0, (0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2] - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * The number the drawing reads for a ball's finish: the finish's own whole number, and for the finish Mercury,
+ * past the whole, how thick its lacquer lies by the colour's own depth (0 where it may lie thin: the gold's
+ * number is the whole 3). No finish's number reaches the next one's half.
+ */
+export function finishNumber(ball: Pick<PlacedBall, 'colour' | 'finish'>): number {
+  const code = finishCode(ball.finish);
+  return ball.finish === 'Mercury' ? code + THICK_SPAN * (1 - thinOf(ball.colour)) : code;
+}
+
 /** A hook as it stands: its foot in the loop, the way its shank runs, the way its stem runs (square to the shank),
  * the length from its foot to its upper curl's middle, and whether it lies on its stem. */
 export interface PlacedHook {
@@ -1204,7 +1228,9 @@ void main() {
     float rim = 1.0 - smoothstep(0.0, rimIs.x, facing);
     // An old lacquer of a light colour lies thin and lets the silver through: O2's gold is a pale champagne on
     // its lamps. A deep one lies thick and covers: O3's red is deeper than a new mirror's and has no milk.
-    float light = smoothstep(uOldThin.x, uOldThin.y, dot(vLacquer, vec3(0.2126, 0.7152, 0.0722)));
+    // The turn reads how deep the asked colour is, not its hue alone: the ball's number carries it past its whole
+    // (finishNumber), so a deep colour of a bright hue (Forest, a deep teal) lies thick.
+    float light = smoothstep(uOldThin.x, uOldThin.y, dot(vLacquer, vec3(0.2126, 0.7152, 0.0722))) * clamp(1.0 - (vWhat.z - 3.0) / ${THICK_SPAN}, 0.0, 1.0);
     vec3 lac = old ? mix(pow(vLacquer, vec3(uOldDeep.x)) * uOldDeep.y, mix(vLacquer, vec3(1.0), uOldThin.z), light) : vLacquer;
     vec3 tint = pow(lac, vec3(1.0 + rimIs.y * rim)) * mix(1.0, rimIs.z, rim);
     // The silvering is not even: slow clouds where it is thin.
@@ -1544,7 +1570,7 @@ function pictures(): { shared: Picture; own: Picture } {
 
 /**
  * What the drawing reads of each ball: six fours of numbers to a ball. Its place and radius; its lacquer and the
- * number of its finish (finishCode); its cap's radius, the turn of its loop and the number its marks are laid by;
+ * number of its finish (finishNumber); its cap's radius, the turn of its loop and the number its marks are laid by;
  * its hook's foot and length; the way its shank runs and whether its cap is the plain cup; the way its stem runs.
  */
 export function ballRows(balls: readonly PlacedBall[]): Float32Array {
@@ -1557,7 +1583,7 @@ export function ballRows(balls: readonly PlacedBall[]): Float32Array {
     const turn: [number, number] = flat > 1e-3 ? [hook.across[0] / flat, hook.across[2] / flat] : [1, 0];
     data.set([
       ball.centre[0], ball.centre[1], ball.centre[2], ball.radius,
-      lacquer[0], lacquer[1], lacquer[2], finishCode(ball.finish),
+      lacquer[0], lacquer[1], lacquer[2], finishNumber(ball),
       ball.capRadius, turn[0], turn[1], ageSeedOf(ball),
       hook.foot[0], hook.foot[1], hook.foot[2], hook.length,
       hook.along[0], hook.along[1], hook.along[2], ball.plainCap ? 1 : 0,
