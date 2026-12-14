@@ -524,3 +524,39 @@ To be made one at the next bake. The bake's key did not move.
 Not reached, in either drawing: no thread, no pleats under the rings, the approved's deeper and darker gathers in
 the upper third, the left drape's head too light and warm, the pale stripe at the window's edge, and the left
 drape lightest on the tree's side where the approved's is lightest at the window's side.
+
+## The light on the cloth by its parts (read at 1679afe, nothing drawn)
+
+Read for the question that took the folds' carried measures. Five renders with one part off each (the lamps'
+sheet, the tree, the fire, the window, and the window's light by the window), in three states. Parts are in scene
+light (the finish of the renderer undone); what is set beside the approved is in picture numbers (the picture's
+linear light after the finish), because the approved's finish is not known.
+
+Left drape lit, scene light, head band to foot band: all 0.150 to 0.121; the fill 0.046 to 0.035; the lamps' sheet
+0.032 to 0.025; the tree 0.030 to 0.038; the fire 0.028 to 0.003 (R over B 8.2); the window 0.014 to 0.019, of
+which the light by the window 0.007 to 0.014. The lamps' light is level on the cloth. Of the head's 0.029 over the
+foot, 0.025 is the fire's.
+
+Lit over lamps out, left drape, ten bands head to foot, picture numbers. Approved 1.47, 1.39, 1.24, 1.16, 1.13,
+1.07, 1.06, 1.08, 1.07, 1.04 (clear of the tree's boughs, which stand in the box's lower left in the approved:
+1.54 to 1.06). Ours 1.56, 1.44, 1.35, 1.26, 1.17, 1.09, 1.03, 0.97, 0.92, 0.87. The approved's foot is lighter
+lit than with the lamps out and ours is not. The share the cloth keeps of the tree beside lamps is not what moves
+it: at 0.50 for 0.34 the foot comes to 1.04, the left's lit mean to 0.213 and the head to 1.74. What differs is
+where the tree's light lies: lit less tree dark, the approved's rises from 0.008 at the head to 0.083 at the
+foot, ours stands level at 0.048 to 0.057. The bake's direct tree light does rise (0.071 to 0.243 with the lamps
+out); the cloth takes 0.15 of it and an even rest light.
+
+In all three states alike the approved's top fifth is dark (first two bands against the middle: 0.36 and 0.56
+lit, 0.27 and 0.44 lamps out, 0.37 and 0.57 tree dark) and its window's third is light and pale (0.283, 0.245,
+0.270 at R over B 1.12, 1.09, 1.00; ours 0.223, 0.193, 0.171). Top quarter over foot quarter: approved 0.47,
+0.36, 0.65; ours 1.22, 0.76, 1.52. No one light does either.
+
+The light by the window on the left drape, ten columns from the tree's side: 0, 0, 0, 0, 0, 0.003, 0.006, 0.035,
+0.048, 0.051, R over B 0.36, the same in every state. Without it the left drape's picture R over B is 2.95 and
+its mean 0.160; with it 2.07 and 0.186. The pale stripe belongs; the approved's is the lighter.
+
+A face that looks into the room cannot see the glass (the glass stands behind the wall's face, the cloth before
+it). By the rule it takes half of what a flank looking straight at the glass takes. The right drape with the
+lamps out, picture numbers, approved 0.039 and R over B 1.42: none of that light 0.021 and 2.44; half 0.027 and
+1.56; as now 0.034 and 1.15. The tree's rest light there scaled: 1.25 of it 0.042 and 1.32; 1.5 of it 0.051 and
+1.47. Neither part alone gives both numbers. Named, not fitted.
