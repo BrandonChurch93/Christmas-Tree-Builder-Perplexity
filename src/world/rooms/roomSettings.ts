@@ -336,7 +336,85 @@ export const roomSettings = {
      * its seat is turned toward the hearth, degrees, 0 not at all; own is its own size along and across when it is
      * turned (the plan's box must hold it: at 45 degrees a 0.84 chair needs 1.19 m). */
     /** shine: how much of the lamps', the fire's and the tree's shine the leather keeps once the bake lights it. */
-    armchair: { shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.08, seat: [0.27, 0.46] as [number, number], arm: 0.23, armTop: 0.63, back: 0.26, round: 0.1, throw: [0.03, 0.44] as [number, number] },
+    /** The form: arm is an arm's width, roll the radius of the roll on its top and rim how round the rim of the roll's front is; back is the back pad's thickness,
+     * panel is the flat panel under the roll: how far its front stands behind the chair's front, how far its foot
+     * stands over the legs' top, how far each face stands inside the roll's, and how round its edges are;
+     * rake how far it leans back a metre of height, round its edges; cushion is the seat cushion's edge and welt its
+     * welt's radius; rail is how far the frame's front stands behind the cushion's; leg is a leg's width at its top
+     * and at the floor, how far it is set in from the corner and how far a back leg leans. throw[0] is where the
+     * cloth's far edge crosses the back's top, from the back's middle; cloth is its thickness, how far its two
+     * edges reach out over the seat, the squares it is laid in along and across, how far its folds stand off and how many run across it. ball is how many steps the
+     * search for the smallest ball round each of the chair's meshes takes. plump is the seat cushion: how round its two ends
+     * are (its front and its back turn over by cushion), how far its top swells at its middle, and how many more
+     * rows its flat faces are cut into for that. place is how far the chair's middle stands from the middle of the
+     * plan's box, along the plan's x and z; the box must still hold all of it.
+     * The form against the approved, at the hero lens 1600 wide, about 3 px either way (approved, the five plain
+     * cushions before, now): the near arm's width at its front 40, 60, 44; the seat between the arms 142, 118, 148;
+     * the back's top line 507, 543, 510; the chair's left edge 1292, 1322, 1293; the far foot's bottom 805, 797,
+     * 793; the near foot's 872, 852, 852.
+     * The place is the one that brings the left edge to the approved's and keeps the hero at 229 draws: a place
+     * nearer the tree brings the leather's and the throw's balls into one more face each of the ornaments' picture
+     * of the room (231). Not reached, and not the form's to reach inside this box: the approved's chair stands
+     * nearer the lens (its feet 12 and 20 px lower). Not opened here: the throw's knit (a cable knit there, a
+     * zigzag here), the throw's edge, which reads in steps with the lamps out, and the boards under the chair,
+     * which read blue where the approved has a warm rug. The back stands over the height the light was baked
+     * for: CHAIR_BAKED_HEIGHT in lightSheet.ts, struck at the next bake. */
+    armchair: {
+      shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.085, seat: [0.3, 0.44] as [number, number],
+      arm: 0.136, roll: 0.068, rim: 0.022, panel: [0.02, 0.02, 0.016, 0.04] as [number, number, number, number], armTop: 0.62, back: 0.19, rake: 0.2, round: 0.06, cushion: 0.065, plump: { end: 0.022, crown: 0.02, rows: 2 }, welt: 0.005, rail: 0.02,
+      leg: { top: 0.055, foot: 0.032, inset: 0.05, lean: 0.02 }, place: [0, -0.047] as [number, number],
+      throw: [-0.02, 0.44] as [number, number], cloth: { thick: 0.012, onSeat: [0.3, 0.16] as [number, number], along: 28, across: 10, fold: 0.012, folds: 2.5 },
+      /** The throw's knit, a stand-in for cable knit, read in the cloth's own measures (metres up from the hem along
+       * its middle line; across in cables, the cloth taken at its mean width). cables: how many lie side by side
+       * between the two borders; border and hem: their widths; twist: the length of one whole twist of a cable's
+       * two strands; stitch: the length of a stitch; strand: how far a strand swings from the cable's middle and
+       * how thick it is, in cables (the two together stay under half, so a cable keeps to its place), and how much
+       * lower the strand behind lies; stitches: how dark the wool is between two stitches; ribs: the hem's ribs
+       * to a cable; tone: the wool's tone at a furrow's bottom and what it gains at a strand's top; bump: the
+       * relief in metres. At the hero lens, 1600 wide, one box on the throw's body: the approved picture L 0.152,
+       * p90 over p10 2.94; the old waves 0.270 and 1.72; this 0.167 and 2.70 (lamps out 0.074 and 5.34; 0.111 and
+       * 8.13; 0.061 and 7.67). With the relief at 0.006 the lamps out read 17.70, at 0.0015 5.83 with the level
+       * at 0.057. Not reached: the approved picture shows every stitch at the hero lens and ours leaves one out
+       * under two picture points; with the lamps out ours is greyer (the light's hue, not the knit's); each cable
+       * is one twist of two strands where the approved has wider plaits. */
+      knit: { cables: 5, border: 0.028, hem: 0.035, twist: 0.1, stitch: 0.008, strand: [0.2, 0.28, 0.45] as [number, number, number], stitches: 0.26, ribs: 6, tone: [0.42, 0.46] as [number, number], bump: 0.003 },
+      ball: 200,
+      /** The hide, by rule. patch is its soft patches to the metre and how deep their tone is, grain the fine grain
+       * to the metre and how deep, crease the folds to the metre across and along the chair's depth, how far
+       * one tips the face (metres) and how much darker a fold lies. gleam: how much of a light the hide gives back,
+       * how tight, and its share of the tree's (the rule knows the tree as one point; on the back's face, which
+       * mirrors that point to the lens, the whole gleam was one pale wash). room: the sheen a low look takes of the
+       * lamps' ceiling, the fire and the tree; tip: from which lift of the mirrored line and to which.
+       * upright: an upright face's share of the creases and its mottle to the metre. lap: the share of the
+       * window's gleam the hide keeps under the arms' tops, where the back and the arms shade it, up to which
+       * height (just over the cushion's top, 0.46 m) and from which it keeps all (the arm's roll tops out at 0.62 m).
+       * low: the share of its light the chair keeps by the floor, up to which height, and from which it keeps all.
+       * The hide takes light and gives none: each share stands under its own source's level.
+       * Read at the hero lens, 1600 wide, linear light, the level in four hand boxes (approved, the plain leather
+       * before, now), lit: seat top 0.061, 0.039, 0.052; cushion front 0.033, 0.028, 0.030; front under the seat
+       * 0.0105, 0.0256, 0.0129; far arm top 0.091, 0.031, 0.042. Lamps out: 0.029, 0.027, 0.024; 0.029, 0.014,
+       * 0.0096; 0.0079, 0.0101, 0.0032; 0.023, 0.044, 0.047. Tree dark: 0.060, 0.028, 0.031; 0.017, 0.0135, 0.019;
+       * 0.0085, 0.0138, 0.0094; 0.091, 0.021, 0.030.
+       * Not reached: the approved's seat is near black with a broad bright shine (its 90th over its 10th 69, ours
+       * 4.0; its brightest hundredth 0.36, ours 0.10); the far arm's top lit is half the approved's; with the
+       * lamps out the front and the cushion's front are low and the far arm's top is warm and twice as bright
+       * where the approved is dark with a blue shine, which is how the chair's box weighs the tree's and the
+       * fire's light against the lamps' in the bake, not the hide. A dark oval shows where the near arm meets the
+       * back's side in the close lens: the form's, not the hide's. */
+      hide: {
+        patch: [5, 0.25] as [number, number], grain: [160, 0.06] as [number, number],
+        crease: [14, 3.5, 0.01, 0.22] as [number, number, number, number],
+        gleam: [0.3, 10, 0.3] as [number, number, number],
+        room: [0.72, 0.14, 0.24] as [number, number, number], tip: [0.1, 0.5] as [number, number],
+        upright: [0.4, 7] as [number, number], lap: [0.15, 0.47, 0.58] as [number, number, number],
+      },
+      low: [0.45, 0.1, 0.42] as [number, number, number],
+      /** The chair's shade in the window's gleam on the boards: over how many metres of the way through the chair's
+       * own box (from the foot to the arms' top) that gleam goes out, so the shade's edge is soft. The gleam is
+       * by rule from the window as one point and had run under the chair with no shade, so the chair seemed to
+       * float. At 0.25 the edge read as one straight cut from the near foot toward the rug. */
+      shade: 0.6,
+    },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
@@ -670,6 +748,14 @@ export const roomSettings = {
        * the approved to 0.71 lit and from 1.29 to 0.41 with the lamps out. The pool's shape is not cured by a
        * share; the streaks need the mirror. */
       floorGleamOfTree: 0.36,
+      /** The share of the window's gleam the boards take. The rule knows the window as one point, and the boards
+       * gave it back as one wide blue pool before the armchair, too strong and too blue for a lamp lit room. At
+       * the hero lens, 1600 wide, the boards before the chair read L 0.046 at blue over red 3.51 with the whole
+       * gleam, 0.011 at 1.84 with 0.35, 0.005 at 0.80 with 0.12 (lamps out 0.038 at 4.93, 0.007 at 3.36, 0.002
+       * at 1.59); with no gleam they read 0.003 at 0.27, the baked light alone. Not reached: the approved
+       * picture's nearest boards read 0.025 at 0.30, warm light the rule does not give at that place; and the
+       * boards right under the window lose the same share, read by no lens yet. */
+      floorGleamOfWindow: 0.12,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
@@ -728,7 +814,7 @@ export const roomSettings = {
       darkPaint: [0.055, 0.0575, 0.0675] as Rgb,
       paintShine: [0.014, 30] as readonly [number, number],
       timber: [0.2, 0.11, 0.055] as Rgb,
-      leather: [0.09, 0.04, 0.021] as Rgb,
+      leather: [0.075, 0.042, 0.026] as Rgb,
       rug: [0.28, 0.15, 0.15] as Rgb,
       rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,
@@ -1021,6 +1107,85 @@ export const roomSettings = {
      * over the beam's front at its middle, how far the tail hangs at the left end and at the right (the right one
      * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
     garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
+    /**
+     * The mantel's greens where the fir's real needles are on: the fir's own shoots (buildFirShoots in
+     * src/world/tree/fraser.ts) laid on the beam in place of the sprigs. A shoot is `long` metres, shortest to
+     * longest, and lies across the hero's line of sight, swung from it by up to `swing` degrees to either side, so
+     * that its far card is seen from beside and never end on.
+     * `edge` shoots make a thin rope along the beam's front edge, more of them toward the left end (`edgeLeft`, the
+     * power the share along the beam is raised to). Their feet stand `-inset.edge` before the beam's face and
+     * `inset.edgeLift` over its top (lowest, highest; under nothing is below the top edge), so the rope sits on the
+     * edge and no stone shows under it. `outward` of them run out to the room and rise by a share of their way from
+     * `droop` (least, most; less than nothing droops over the edge), between the pairs from `droopSwag`, where they
+     * cross the fringe; the others run back and rise by up to the most.
+     * `body` shoots stand behind the rope and make the greens' top line: `top` is that line, metres over the beam's
+     * top at shares of the beam's length; where it stands over `low` (the rope's own height) the body is laid, more
+     * shoots where it is higher. A body shoot's foot lies `inset.body` behind the front (nearest, farthest); from
+     * `inset.behindAt` (from, to, shares of the length; just right of the second candle) it lies `inset.behind`
+     * back, behind the candle line; left of `inset.endTo` it lies `inset.end` back, where the mass sits at the left
+     * end, made of `inset.endMore` times the shoots its height alone would give, and `inset.endOut` of them run
+     * toward the candles, the others out past the beam's end; right of `inset.rightEnd` they all run out past the
+     * right end. A shoot's foot stands up to `thick` of the top line's height over the rope, its tip ends `needle`
+     * under the line, and where the line stands less than `tall` over the rope the shoots are short and stand, so a
+     * low tuft stays narrow between the candles.
+     * The line is low before each candle, so the wax stands clear, and thin to the right.
+     * `front` shoots hang over the beam's front between the pairs, from `swag.from` to `swag.to` of its length,
+     * `swag.off` before its face: they end up to `swag.drop` metres under the beam's top (at the ends, at the
+     * middle), each at its own share of that from `swag.least` up, and lean along the beam to either side by up to
+     * `swag.lean` degrees, so no run of neighbours hangs alike.
+     * `tails` shoots hang at the left and the right end, `drop` metres down from the beam's top (the right no lower
+     * than the stand-in's, over the tree). A tail's feet are spread `tailWide` metres across (left, right); its
+     * shoots run down it and fan across the line of sight by `tailOpen` degrees at the top (left, right), a third
+     * of that at its tip, and `tailDeep` of that along it.
+     * `fire`: the greens stand in the tree's own light (the look settings' living room light, read as it stands)
+     * with the fire's colour alone scaled by this: the beam lies between the fire and the bough, and the fir's rule
+     * has nothing that shades a lamp.
+     * `reach`: the share of the room's light that reaches the top of the beam, with the lamps lit and with the
+     * lamps out; between the two it runs with the lamps. The fire adds nothing: the beam stands between the fire
+     * and the greens. Fitted by measure on the body of the greens over the beam at the hero lens, 1600 wide, green
+     * pixels alone (green no less than red and more than blue), the median of their light: the approved has 0.0083
+     * lit, 0.0080 with the tree dark and 0.0038 with the lamps out.
+     * `detail`: the detail each quality level asks of the fir (levelAsk in src/scenes/levels.ts: the level's most
+     * triangles over High's), kept here until the scene hands the number itself.
+     * `shoot`: the triangles of one shoot alone at each make (full, lighter, thin, far card), the larger of the
+     * fir's two models, as tests/room-greens.test.ts measures them; `ruled` is the make each level is counted at.
+     */
+    greens: {
+      edge: 170,
+      edgeLeft: 1.2,
+      body: 250,
+      front: 30,
+      tails: [130, 50] as [number, number],
+      long: [0.08, 0.13] as [number, number],
+      swing: 30,
+      lift: 0.003,
+      inset: {
+        edge: -0.003, edgeLift: [-0.01, 0] as [number, number], body: [0.06, 0.1] as [number, number], end: [0.08, 0.2] as [number, number], endTo: 0.015, endOut: 0, endMore: 6, rightEnd: 0.93,
+        behind: [0.15, 0.2] as [number, number], behindAt: [0.295, 0.385] as [number, number],
+      },
+      outward: 0.85,
+      droop: [-0.25, 0.02] as [number, number],
+      droopSwag: [-0.6, -0.15] as [number, number],
+      top: [
+        [0, 0.15], [0.012, 0.15], [0.025, 0.04], [0.15, 0.04], [0.17, 0.07], [0.21, 0.07], [0.23, 0.04], [0.305, 0.04],
+        [0.32, 0.09], [0.38, 0.15], [0.43, 0.14], [0.55, 0.125], [0.655, 0.105], [0.685, 0.04], [0.775, 0.04], [0.79, 0.075],
+        [0.85, 0.075], [0.865, 0.04], [0.93, 0.04], [0.945, 0.11], [1, 0.11],
+      ] as [number, number][],
+      low: 0.04,
+      thick: 0.35,
+      tall: 0.08,
+      needle: 0.012,
+      swag: { from: 0.36, to: 0.66, off: 0.012, drop: [0.03, 0.068] as [number, number], lean: 40, least: 0.35 },
+      drop: [0.5, 0.22] as [number, number],
+      tailOpen: [88, 90] as [number, number],
+      tailWide: [0.02, 0.06] as [number, number],
+      tailDeep: 0.4,
+      fire: 0.15,
+      reach: { lit: 0.285, out: 0.13 },
+      detail: { high: 1, medium: 1200000 / 2600000, low: 450000 / 2600000 },
+      shoot: { full: 5016, lighter: 304, thin: 57, far: 4 },
+      ruled: { high: 'lighter', medium: 'thin', low: 'far' } as const,
+    },
     /**
      * The grate, the logs and the ember bed in the firebox, by the plan's firebox. grate: how wide of the firebox's
      * width, how high its bars stand over the slab (metres). logs: for each, its middle across from the fire's own
