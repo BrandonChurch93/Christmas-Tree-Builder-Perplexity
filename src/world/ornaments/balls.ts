@@ -26,7 +26,7 @@ import { sampleShare } from '../../core/samplePattern';
 import { takeWithFarFir } from '../tree/fraser';
 // The look unit's pool of the strand's bulbs (row 95): cap, loop and hook read it by its own names.
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
-import { ballShape, hookFoot, hookShape } from './ballShape';
+import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
@@ -204,7 +204,7 @@ const unit = (v: V3): [number, number, number] => {
  */
 export function hookOf(ball: PlacedBall): PlacedHook {
   const H = ornamentSettings.hook;
-  const foot: V3 = [ball.centre[0], ball.centre[1] + ball.radius + hookFoot(ball.capRadius), ball.centre[2]];
+  const foot: V3 = [ball.centre[0], ball.centre[1] + ball.radius + hookFoot(ball.capRadius, ball.plainCap), ball.centre[2]];
   // A way across for a hook with no stem to follow: turned by the ball's own seed, the same every time.
   const quarter = ball.seed % 4;
   const own: V3 = quarter === 0 ? [1, 0, 0] : quarter === 1 ? [0.7071, 0, 0.7071] : quarter === 2 ? [0, 0, 1] : [-0.7071, 0, 0.7071];
@@ -230,7 +230,7 @@ export function hookRise(ball: PlacedBall): number {
   const H = ornamentSettings.hook;
   if (!ball.stem) return 0;
   const far = H.wire - ornamentSettings.stem - 2 * H.strand + H.curl;
-  const foot = ball.centre[1] + ball.radius + hookFoot(ball.capRadius);
+  const foot = ball.centre[1] + ball.radius + hookFoot(ball.capRadius, ball.plainCap);
   const dx = ball.stem.at[0] - ball.centre[0];
   const dz = ball.stem.at[2] - ball.centre[2];
   // A square root is the same in every browser; the built-in length is not (tests/exact.test.ts).
@@ -651,6 +651,10 @@ uniform vec4 uGlitterHue; // the hue a flake lays on the light it gives back, ov
 uniform vec4 uGlitterOf; // the share of its light a flake gives back, how much of that uncoloured, the share of the room's soft light the lacquer under the flakes gives, how far one flake's brightness stands from another's
 uniform vec3 uBrass;
 uniform vec4 uBrassIs;
+uniform vec4 uTabs;     // the crown's tabs: how many round, the height of their tips, the height their slits end at, the height over which a tab narrows to its point
+uniform vec4 uTabsIs;   // a slit's half width, a point's half width, how flat a tab lies, what a cut narrower than a pixel takes
+uniform vec4 uPress;    // the pressing of a tab: how far its bosses turn the sheet, what the field loses, how far the grain turns it, pebbles to the radius
+uniform float uLoopKeeps; // what the crown's loop keeps of the brass
 uniform vec4 uDull;
 uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
 uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
@@ -770,6 +774,16 @@ vec3 room(vec3 from, vec3 way, float blur) {
     stride *= 1.45;
   }
   return mix(seen, uCrown.rgb, 1.0 - exp(-uCrown.a * inside));
+}
+
+// The pressing of one tab of the crown: how high the sheet stands, 0 the field and 1 a boss's top. at: across the
+// tab from -1 to 1 (slit to slit) and up it from 0 (its tip) to 1 (where the slits end). A leaf, a smaller one on
+// either side of it and a bud under it.
+float bosses(vec2 at) {
+  float h = 1.0 - smoothstep(0.1, 1.0, length((at - vec2(0.0, 0.64)) / vec2(0.24, 0.2)));
+  h = max(h, 0.8 * (1.0 - smoothstep(0.1, 1.0, length((vec2(abs(at.x), at.y) - vec2(0.42, 0.5)) / vec2(0.16, 0.14)))));
+  h = max(h, 0.8 * (1.0 - smoothstep(0.1, 1.0, length((at - vec2(0.0, 0.32)) / vec2(0.13, 0.1)))));
+  return h;
 }
 
 // The light that falls on a matte face from its own side of the room: five soft reads, one the way the face looks
@@ -1108,9 +1122,61 @@ void main() {
     vec4 dull = cup ? vec4(uCupIs.y, uCupIs.z, uDull.z, uCupIs.w) : uDull;
     float rough = sheet ? (cup ? uCupIs.x : uBrassIs.x) : (steel ? uSteel.a : uBrassIs.y);
     float up = n.y;
+    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal *= uLoopKeeps;
     if (sheet) {
       float mark = sin(vField.y * uBrassIs.z + 3.0 * sin(atan(vField.z, vField.x) * 5.0 + vWhat.y));
       n = normalize(n + vec3(0.0, uBrassIs.w * mark, 0.0));
+    }
+    // The crown's skirt is cut into tabs (O1): thin slits from the tips nearly to the rim, each tab narrowed to a
+    // point at its tip, flat, and pressed. All of it is a rule on the round sheet: no corner more. vField is the
+    // cap's own place, in its radii, its height over the ball's top.
+    float pressed = 1.0;
+    if (sheet && !cup && vField.y < uTabs.z + 0.04 && uTabs.x > 0.5) {
+      float out1 = length(vField.xz);
+      float turnOf = atan(vField.z, vField.x) * uTabs.x / 6.2831853;
+      // Across the tab: 0 at its middle, half a tab at the slit, in turns of a tab and then in cap radii.
+      float g = fract(turnOf + 0.5) - 0.5;
+      float half1 = 3.14159265 / uTabs.x * out1;
+      float across = abs(g) * 2.0 * half1;
+      float high = vField.y - uTabs.y;
+      // How wide the tab is at this height: whole less the slit, narrowed to its point over the tip.
+      float wide = mix(uTabsIs.y, half1 - uTabsIs.x, smoothstep(0.0, 1.0, clamp(high / uTabs.w, 0.0, 1.0)));
+      // Over the slits' end the sheet is whole. d: how far inside the sheet this place is (under 0: in a cut).
+      float d = vField.y > uTabs.z ? length(vec2(max(half1 - across - uTabsIs.x, 0.0), vField.y - uTabs.z)) : wide - across;
+      float px = max(length(fwidth(vField)), 1e-5);
+      float gap = 2.0 * (half1 - wide);
+      // Between the points the sheet is cut through and the neck of glass shows; over them the slit is the dark
+      // inside of the cap, where no light comes. A cut narrower than a pixel is a dark line as much fainter.
+      if (d < 0.0 && high < 0.7 * uTabs.w && gap > 1.5 * px) discard;
+      pressed *= 1.0 - uTabsIs.w * clamp(0.5 - d / px, 0.0, 1.0) * min(1.0, gap / px);
+      // The cut's edge is a dark line where it is wide enough to be seen.
+      pressed *= mix(1.0, 0.75 + 0.25 * smoothstep(0.0, 0.03, d), 1.0 - smoothstep(0.3, 1.0, px / 0.03));
+      // A tab lies flat: the way it faces is turned toward its middle's.
+      vec3 upright = vShape.xyz;
+      vec3 along = normalize(cross(n, upright));
+      // Under the rim's band the wall is round again: the tab's own look dies out there and at its edge.
+      float tab = (1.0 - smoothstep(uTabs.z - 0.08, uTabs.z, vField.y)) * smoothstep(0.0, 0.035, d);
+      float lean = g * 6.2831853 / uTabs.x * uTabsIs.z * (1.0 - smoothstep(uTabs.z - 0.08, uTabs.z + 0.04, vField.y));
+      n = normalize(n * cos(lean) - along * sin(lean));
+      // The pressing: a figure of four bosses raised from a field.
+      // A pressing finer than a pixel is left out and its mean kept.
+      vec2 at = vec2(g * 2.0, clamp(high / max(uTabs.z - uTabs.y, 1e-3), 0.0, 1.0));
+      float fine = 1.0 - smoothstep(0.03, 0.09, px);
+      vec2 e = vec2(0.03, 0.0);
+      float h0 = bosses(at);
+      vec2 slope = vec2(bosses(at + e.xy) - h0, bosses(at + e.yx) - h0) / e.x;
+      n = normalize(n - tab * fine * uPress.x * (slope.x * along + slope.y * upright));
+      // The field holds the dark and the bosses' tops are rubbed bright; 0.94 of a tab is field, and the mean is
+      // kept, so that a cap too far for its pressing to be drawn is of the sheet's own colour.
+      pressed *= mix(1.0, (1.0 - uPress.y * (1.0 - h0)) / (1.0 - uPress.y * 0.94), tab * fine);
+    }
+    if (sheet && !cup) {
+      // The die's pebbling, all over the crown.
+      float grainFine = 1.0 - smoothstep(0.2, 0.55, length(fwidth(vField)) * uPress.w);
+      vec3 pebble = smoothstep(0.3, 0.7, vec3(cloud(vField * uPress.w + vWhat.y), cloud(vField * uPress.w + vWhat.y + 17.0), cloud(vField * uPress.w + vWhat.y + 31.0))) - 0.5;
+      n = normalize(n + grainFine * uPress.z * pebble);
+      // A pebble's top is rubbed bright and the pit beside it holds the dark: the mean is kept.
+      pressed *= 1.0 + grainFine * uPress.z * 2.0 * pebble.x;
     }
     float facing = max(dot(n, eye), 0.0);
     // A wire is thinner than a few pixels: its edge, where the glancing light would be a whole bulb, is held back,
@@ -1133,7 +1199,8 @@ void main() {
       light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);
       face *= 1.0 - share;
     }
-    col = light * mix(metal, vec3(1.0), face);
+    keeps *= pressed;
+    col = light * pressed * mix(metal, vec3(1.0), face);
     // The strand's bulbs light the brass and the wire near them, read from the pool. The ball with its own picture
     // reads none of it in its wire, its hook and its plain cup: its picture holds the bulbs, and a bulb reaches a
     // ball from one place only. Its crown's matte sheet alone takes a share of the pool there (uMatte.z): a bulb
@@ -1370,6 +1437,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
+    uTabs: { value: new THREE.Vector4(S.cap.tabs.count, -S.cap.under, slitTop(), S.cap.tabs.tip) },
+    uTabsIs: { value: new THREE.Vector4(S.cap.tabs.slit, S.cap.tabs.point, S.cap.tabs.facet, S.cap.tabs.dark) },
+    uPress: { value: new THREE.Vector4(S.cap.press.turn, S.cap.press.hollow, S.cap.press.grain, S.cap.press.grainCells) },
+    uLoopKeeps: { value: brass.wire },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
     uCup: { value: new THREE.Vector3(...brass.cup.colour) },
     uCupIs: { value: new THREE.Vector4(brass.cup.rough, brass.cup.soft, brass.cup.patina, brass.cup.softKeeps) },
