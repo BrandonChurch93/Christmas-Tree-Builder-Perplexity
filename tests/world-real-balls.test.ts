@@ -109,20 +109,20 @@ describe('the real glass balls', () => {
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterHue', 'uGlitterIs', 'uGlitterOf', 'uGlitterRim',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y as it comes for a soft cloud; own, the whole number taken back out of it, for
     // the seed of a hash): never the place in the room, the lens or a frame's number.
     const laid = text.split('\n').filter((line) => /(speck|cloud|dustSpecks|dustHairs)\(/.test(line) && !/^(float|vec3) \w+\(/.test(line.trim()) && !line.trim().startsWith('//'));
-    // Twenty-six such lines: where the glitter's flakes are fewer, the mottling, the pits, the dust of the shoulder, the
+    // Twenty-nine such lines: where the glitter's flakes are fewer, the mottling, where the fields of a new mirror's pits lie and the two clouds that rag a pit's outline, the pits of the old silvering, the dust of the shoulder, the
     // pebbling of the crown's pressed tabs, the dark patches of the brass, the scuffed patch of the plain cup, the dust of the cap's top; and seventeen of the old
     // silvering (the finish Mercury): where its spots are many and where its large ones stand, the two clouds that
     // make the wider spots ragged, its spots at three widths, its chips; and of its worn lacquer the clouds that
     // tear the edge, the cloud of the lesser patches, where the flecks cluster, the flecks at two widths, the flakes
     // off the edge, the islands of lacquer left in it and the flakes left along its edge, the grain of the tarnish
     // and its slow blotches.
-    expect(laid.length).toBe(26);
+    expect(laid.length).toBe(29);
     for (const line of laid) {
       if (/hash3\(/.test(line)) continue;
       expect(line).toMatch(/vWhat\.y|\bown\b/);
@@ -310,7 +310,7 @@ describe('the real glass balls', () => {
     expect(text.split('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;').length).toBe(2);
     const body = text.slice(text.indexOf('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;'));
     let seeds = 0;
-    for (const name of ['speck', 'dustSpecks', 'dustHairs', 'flake', 'scratches', 'scuffLines']) {
+    for (const name of ['speck', 'pitAt', 'dustSpecks', 'dustHairs', 'flake', 'scratches', 'scuffLines']) {
       for (let at = body.indexOf(`${name}(`); at >= 0; at = body.indexOf(`${name}(`, at + 1)) {
         if (/[A-Za-z0-9_]/.test(body[at - 1] ?? '')) continue;
         let deep = 0;
@@ -328,7 +328,8 @@ describe('the real glass balls', () => {
         seeds += 1;
       }
     }
-    expect(seeds).toBe(18);
+    // Nineteen today: the pit of a new mirror has its own call (pitAt) beside the old silvering's speck.
+    expect(seeds).toBe(19);
     expect(body).toContain('hash3(vec3(own, 3.3, 8.1))');
     expect(body).not.toMatch(/hash3\(vec3\(vWhat/);
     expect(ageSeedOf({ seed: 396 })).toBeCloseTo(396 * 0.37, 9);

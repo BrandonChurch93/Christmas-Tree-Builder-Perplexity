@@ -648,7 +648,13 @@ uniform float uLods;
 uniform float uGlass;
 uniform vec2 uWave;
 uniform vec3 uPits;
+uniform vec4 uPitRag;
+uniform vec4 uPitLaw;
+uniform vec4 uPitForm;
+uniform vec4 uPitFields;
+uniform vec2 uPitFar;
 uniform vec3 uPitKeeps;
+uniform vec4 uOldPits;
 uniform vec3 uMottle;
 uniform vec4 uDust;
 uniform vec2 uDustAt;
@@ -783,6 +789,37 @@ float cloud(vec3 p) {
   float a = mix(mix(hash3(i), hash3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y);
   float b = mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y);
   return mix(a, b, f.z);
+}
+
+// One pit of a new mirror's silvering in a cell of a grid, or none: how deep it is here, 1 in its core, 0 outside
+// it. away is the way out of the ball at this place, fine the cells one pixel spans, own the ball's number.
+// A pit lies on the glass: only how far across the glass a place stands from the pit's middle is asked, and a pit
+// whose middle the glass passes by further than uPitLaw.w is not there at all, so a pit is never a paler cut of
+// itself. Its width is its own (uPits.z at the most, uPitLaw.x of that at the least, most of them small:
+// uPitLaw.y), and one finer than a pixel is left out. From its core (uPitLaw.z of its half width) it pales to
+// nothing at its edge. Its outline is pushed in and out by a cloud of a few lobes round it and a finer one
+// (uPitRag), some are drawn out to a dash (uPitForm.x of them, to uPitForm.y times as long as wide), and some
+// are split by a bare line across (uPitForm.z of them, uPitForm.w of the half width wide).
+float pitAt(vec3 p, vec3 away, float share, float fine, float own) {
+  vec3 cell = floor(p) + own;
+  if (hash3(cell) > share) return 0.0;
+  float wide = uPits.z * mix(uPitLaw.x, 1.0, pow(hash3(cell + 2.9), uPitLaw.y));
+  float shown = smoothstep(0.7, 1.4, 2.0 * wide / fine);
+  if (shown <= 0.0) return 0.0;
+  vec3 at = 0.5 + (0.5 - min(0.44, wide + 0.04)) * (2.0 * vec3(hash3(cell + 1.7), hash3(cell + 5.3), hash3(cell + 9.1)) - 1.0);
+  vec3 d = fract(p) - at;
+  float deep = abs(dot(d, away));
+  if (deep >= uPitLaw.w) return 0.0;
+  d -= away * dot(d, away);
+  vec3 axis = cross(away, vec3(hash3(cell + 11.3), hash3(cell + 13.7), hash3(cell + 17.9)) - 0.5);
+  axis /= max(1e-6, length(axis));
+  float along = dot(d, axis);
+  float across = length(d - axis * along) * (1.0 + (uPitForm.y - 1.0) * smoothstep(1.0 - uPitForm.x, 1.0, hash3(cell + 23.1)));
+  float lobe = 2.0 * cloud(d / wide * uPitRag.y + floor(p) + own + 3.1) - 1.0;
+  float r = length(vec2(along, across)) / wide + uPitRag.x * lobe + uPitRag.z * (2.0 * cloud(d / wide * uPitRag.w + floor(p) + own + 19.7) - 1.0);
+  float depth = 1.0 - smoothstep(uPitLaw.z, 1.0, r);
+  if (hash3(cell + 29.3) < uPitForm.z) depth *= smoothstep(0.0, uPitForm.w, abs(along / wide + 0.5 * lobe + 0.6 * (hash3(cell + 31.7) - 0.5)));
+  return depth * shown * (1.0 - smoothstep(uPitLaw.w * 0.8, uPitLaw.w, deep));
 }
 
 // The room along a line from a place: the picture read toward where the line meets the room's walls.
@@ -1113,12 +1150,24 @@ void main() {
     vec3 thin = old ? uOldWorn : uMottle;
     float m = 0.65 * cloud(b * thin.x + vWhat.y) + 0.35 * cloud(b * thin.x * 2.7 + vWhat.y * 1.3);
     vec3 silver = seen * (1.0 - thin.y * smoothstep(0.35, 0.8, m)) + soft * thin.z * smoothstep(0.3, 0.9, m);
-    // A speck smaller than a pixel is left out, so that a far ball does not glitter with them.
-    float pitFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b * uPits.x)));
+    // A speck smaller than a pixel is left out, so that a far ball does not glitter with them: all pits are gone
+    // where a pixel spans 0.45 of a cell. The old silvering's fade from 0.12 on, as its looks were approved; a new
+    // mirror's from uPitFar.x on, since each of its pits is left out by its own width besides (pitAt).
+    float pitStep = length(fwidth(b * uPits.x));
+    float pitFine = 1.0 - smoothstep(old ? 0.12 : uPitFar.x, old ? 0.45 : uPitFar.y, pitStep);
     // The pits stand in clusters, as M2 has them: a slow cloud says where they are many and where none.
     vec3 bp = vec3(0.6 * b.x + 0.8 * b.y, -0.48 * b.x + 0.36 * b.y + 0.8 * b.z, 0.64 * b.x - 0.48 * b.y + 0.6 * b.z);
-    float pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uPits.z, own);
-    col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), uPitKeeps, pit);
+    float pit = 0.0;
+    if (pitFine > 0.0 && !old) {
+      // A new mirror's pits stand in fields with bare places between (uPitFields: the cloud's bounds, how many of
+      // its cells lie along a radius, and the share of the pits that stand in a bare place all the same).
+      float field = uPitFields.w + (1.0 - uPitFields.w) * smoothstep(uPitFields.x, uPitFields.y, cloud(b * uPitFields.z + vWhat.y * 0.7));
+      pit = pitFine * pitAt(bp * uPits.x, bp, uPits.y * field, pitStep, own);
+    } else if (pitFine > 0.0) {
+      // The old silvering keeps its pits as they were drawn when its looks were approved (uOldPits.w: their size).
+      pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uOldPits.w, own);
+    }
+    col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), old ? uOldPits.rgb : uPitKeeps, pit);
     if (old) {
       // The old silvering. Over all a veil of the room's soft light in the lacquer's own colour: the milk of O2's
       // ball, which is why its mirrored dark is a gold and not a black.
@@ -1544,6 +1593,12 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uGlass: { value: M.glass },
     uWave: { value: new THREE.Vector2(M.wave.turn, M.wave.count) },
     uPits: { value: new THREE.Vector3(M.pits.cells / 2, M.pits.share, M.pits.size) },
+    uPitRag: { value: new THREE.Vector4(M.pits.rag[0], M.pits.rag[1], M.pits.fine[0], M.pits.fine[1]) },
+    uPitLaw: { value: new THREE.Vector4(M.pits.least, M.pits.skew, M.pits.core, M.pits.thick) },
+    uPitForm: { value: new THREE.Vector4(M.pits.dash[0], M.pits.dash[1], M.pits.split[0], M.pits.split[1]) },
+    uPitFields: { value: new THREE.Vector4(M.pits.fields.from, M.pits.fields.to, M.pits.fields.across, M.pits.fields.bare) },
+    uPitFar: { value: new THREE.Vector2(M.pits.far[0], M.pits.far[1]) },
+    uOldPits: { value: new THREE.Vector4(...S.mercury.pits.keeps, S.mercury.pits.size) },
     uPitKeeps: { value: new THREE.Vector3(...M.pits.keeps) },
     uMottle: { value: new THREE.Vector3(M.mottle.cells / 2, M.mottle.deep, M.mottle.haze) },
     uDust: { value: new THREE.Vector4(M.dust.cells, M.dust.share, M.dust.size, M.dust.gives) },
