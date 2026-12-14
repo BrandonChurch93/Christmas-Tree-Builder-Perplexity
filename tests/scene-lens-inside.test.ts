@@ -3,9 +3,12 @@ import raw from '../config/showcase.json';
 import { TILT_MAX, TILT_MIN } from '../src/app/view';
 import type { Config } from '../src/core/config';
 import { placeInFilmFrame } from '../src/film/cameras';
+import { familyOf } from '../src/app/design';
 import { createBlockout, viewCamera } from '../src/scenes/blockout';
 import { HERO_ASPECT, frameTree, type FramedCamera } from '../src/scenes/framing';
+import { pickAt, placeOf, type Sight } from '../src/scenes/pointing';
 import { firstView } from '../src/scenes/themes';
+import { treeOf } from '../src/scenes/trees';
 import { LENS_INSIDE_LEFT_WALL, insideLeftWall, stepInsideLeftWall } from '../src/scenes/walls';
 import { ROOM_SIZE, inPlan, roomPlan, roomTurn } from '../src/world/rooms/plan';
 
@@ -139,6 +142,44 @@ describe('the page\'s lens and the left wall', () => {
     b.setTime(0);
     expect(b.camera.position.toArray()).toEqual(frameTree(390, 844, 2.286).camera.position);
     b.dispose();
+  });
+
+  it('is the one lens the place and the pick of a hang point read: the stepped and shifted lens that draws the picture', () => {
+    const plan = roomPlan('living');
+    const design = firstView(cat, config.defaults, config.seed);
+    const tree = treeOf(design.species, design.heightFt, config.seed);
+    const hung = design.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size }));
+    for (const win of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 }]) {
+      const scene = createBlockout(config, design);
+      scene.setWindow(win);
+      scene.setTime(0);
+      const frame = frameTree(win.width, win.height, tree.height).camera;
+      const stepped = stepInsideLeftWall(plan, frame, win.width / win.height);
+      expect(stepped).not.toBe(frame);
+      // The lens that draws.
+      expect(scene.camera.position.toArray()).toEqual(stepped.position);
+      expect(scene.lens().shift).toEqual(stepped.shift);
+      // The lens that places and picks: every ornament seen stands where the drawn lens puts it, and a touch there picks it.
+      const drawn: Sight = { tree, ornaments: hung, turn: 0, camera: stepped, window: win };
+      const framed: Sight = { ...drawn, camera: frame };
+      let seen = 0;
+      let moved = 0;
+      for (const o of hung) {
+        const p = scene.place!(o.at);
+        expect(p, `${win.width} hang ${o.at}`).toEqual(placeOf(drawn, o.at));
+        if (!p) continue;
+        seen += 1;
+        expect(scene.pick!(p.x, p.y), `${win.width} hang ${o.at}`).toBe(pickAt(drawn, p.x, p.y, 22));
+        const was = placeOf(framed, o.at);
+        if (was) moved = Math.max(moved, Math.abs(was.x - p.x));
+        if (was) expect(was.y).toBeCloseTo(p.y, 9);
+      }
+      expect(seen, `${win.width}`).toBeGreaterThan(3);
+      // Not the frame's own camera: an ornament on the near side stands some pixels left of where that would put it.
+      expect(moved, `${win.width}`).toBeGreaterThan(0.5);
+      expect(moved, `${win.width}`).toBeLessThan(6);
+      scene.dispose();
+    }
   });
 
   it('takes the film\'s rule for a lens that looks along the wall, where a step to its right would gain nothing', () => {
