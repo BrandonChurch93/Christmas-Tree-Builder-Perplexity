@@ -1057,8 +1057,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     return wholeKept;
   };
-  // What the frame beside a panel was last made for, on which tree: a topper or a base changed on the same tree
-  // glides the frame to its new place, as a change of the free area does.
+  // What the frame beside a panel was last made for, on which tree: a topper or a base changed on the same tree by
+  // a played design (the page's own edits) glides the frame to its new place, as a change of the free area does. A
+  // design that is set (setDesign: a still, a frame of the film, a link) switches at once and forgets it.
   let dressedFor: { tree: string; whole: PhotoWhole } | null = null;
   const firstNow = (): FramedCamera => {
     const whole = wholeNow();
@@ -1133,6 +1134,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     setDesign(next: Design) {
       play = settledOn(next, play.reduced);
+      // At once: the frame is the new dressing's own from the next picture on, with no glide.
+      dressedFor = null;
       draw(wholeMoment(next));
     },
     get view() {

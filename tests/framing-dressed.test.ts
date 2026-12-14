@@ -145,7 +145,7 @@ describe('the hero frame and what the tree carries', () => {
     }
   });
 
-  it('glides the scene\'s frame when the topper changes, and jumps for reduced motion', () => {
+  it('glides the scene\'s frame when a played design changes the topper; a design that is set, and reduced motion, switch at once', () => {
     const win = { width: 1920, height: 1080 };
     const tree = treeOf(first.species, first.heightFt, config.seed);
     const wholeOf = (topper: string, topperSize: string): PhotoWhole => photoWholeOf(tree, { topper, topperSize }, { base: first.base, gifts: first.gifts }, config.seed);
@@ -153,53 +153,67 @@ describe('the hero frame and what the tree carries', () => {
     const from = frameTree(win.width, win.height, tree.height, undefined, wholeOf(first.topper, first.topperSize)).camera;
     const to = frameTree(win.width, win.height, tree.height, undefined, wholeOf(tall.topper, tall.topperSize)).camera;
     // The tallest topper asks for the picture to be lowered and the camera to stand a little farther back.
-    expect(to.shift[1]).toBeGreaterThan(from.shift[1] + 0.03);
+    const travel = to.shift[1] - from.shift[1];
+    expect(travel).toBeGreaterThan(0.03);
     expect(to.position[2]).toBeGreaterThan(from.position[2]);
     const shiftOf = (sc: ReturnType<typeof createBlockout>): number => (sc.lens().shift ?? [0, 0])[1];
-    const backOf = (sc: ReturnType<typeof createBlockout>): number => sc.camera.position.z;
     const same = (sc: ReturnType<typeof createBlockout>, c: FramedCamera): void => {
       expect(shiftOf(sc)).toBeCloseTo(c.shift[1], 9);
-      expect(backOf(sc)).toBeCloseTo(c.position[2], 9);
+      expect(sc.camera.position.z).toBeCloseTo(c.position[2], 9);
       expect(sc.camera.position.x).toBeCloseTo(c.position[0], 9);
     };
+    // Played, as the page's own edits are: frame by frame at 60 a second the picture only ever goes down, by small
+    // steps, from the old frame to the new one.
     const scene = createBlockout(config, first);
     scene.setWindow(win);
     scene.setTime(1);
     same(scene, from);
-    scene.setDesign!(tall);
-    // The frame of the change itself is still the old one: nothing jumps.
+    scene.play!(tall, 'edit', 1);
     scene.setTime(1);
     same(scene, from);
     let last = shiftOf(scene);
-    const steps = Math.round(FREE_GLIDE_SECONDS * 60);
-    for (let i = 1; i <= steps; i += 1) {
+    let began = -1;
+    let ended = -1;
+    for (let i = 1; i <= 600 && ended < 0; i += 1) {
       scene.setTime(1 + i / 60);
       const now = shiftOf(scene);
       expect(now, `frame ${i}`).toBeGreaterThanOrEqual(last - 1e-12);
-      expect(now - last, `frame ${i}`).toBeLessThan((to.shift[1] - from.shift[1]) * 0.12);
+      expect(now - last, `frame ${i}`).toBeLessThan(travel * 0.12);
+      if (began < 0 && now > from.shift[1] + 1e-12) began = i;
+      if (Math.abs(now - to.shift[1]) < 1e-9) ended = i;
       last = now;
     }
-    scene.setTime(1 + FREE_GLIDE_SECONDS);
+    expect(began).toBeGreaterThan(0);
+    // From its first step the glide takes its own time and no more.
+    expect(ended - began).toBeLessThanOrEqual(Math.round(FREE_GLIDE_SECONDS * 60));
     same(scene, to);
-    // And back, the same way, from the frame after the change.
-    scene.setDesign!(first);
-    scene.setTime(1 + FREE_GLIDE_SECONDS);
-    same(scene, to);
-    scene.setTime(1 + FREE_GLIDE_SECONDS * 1.5);
-    expect(shiftOf(scene)).toBeGreaterThan(from.shift[1]);
-    expect(shiftOf(scene)).toBeLessThan(to.shift[1]);
-    scene.setTime(1 + FREE_GLIDE_SECONDS * 2);
-    same(scene, from);
     scene.dispose();
-    // Reduced motion: the frame is the new one at once.
+    // Set, as a still, a frame of the film and a link do: the new frame at once, at the same moment of the clock.
     const still = createBlockout(config, first);
     still.setWindow(win);
-    still.setReduced!(true);
-    still.setTime(1);
+    still.setTime(0);
     same(still, from);
     still.setDesign!(tall);
-    still.setTime(1);
+    still.setTime(0);
     same(still, to);
+    still.setDesign!(first);
+    still.setTime(0);
+    same(still, from);
     still.dispose();
+    // Reduced motion: a played design switches at once too.
+    const calm = createBlockout(config, first);
+    calm.setWindow(win);
+    calm.setReduced!(true);
+    calm.setTime(1);
+    same(calm, from);
+    calm.play!(tall, 'edit', 1);
+    for (let i = 0; i <= 600; i += 1) {
+      calm.setTime(1 + i / 60);
+      const now = shiftOf(calm);
+      // Either frame, never one between.
+      expect(Math.min(Math.abs(now - from.shift[1]), Math.abs(now - to.shift[1])), `frame ${i}`).toBeLessThan(1e-9);
+    }
+    same(calm, to);
+    calm.dispose();
   });
 });
