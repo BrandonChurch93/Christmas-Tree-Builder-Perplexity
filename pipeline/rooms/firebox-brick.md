@@ -106,3 +106,56 @@ drawing; under the head 0.026 to 0.337, then 0.020 to 0.384. The approved's ligh
 rise (0.022, 0.061, 0.09, 0.18, 0.24 over 40 dots under the head): its cheek is dark beside the corner, where
 its stain lies. Also by eye: at equal joint over face our joints look weaker than the approved's, which are thin
 lines with a dark core where ours are broad soft bands.
+
+## Reads before drawing 2 (Decision (190) points 2 and 3)
+
+Nothing here is a drawing. All MEASURED at the hero lens, light in picture numbers with the finish on.
+
+The bed joint's breadth by narrow upright strips, on the true frames at 2752 wide (strips 6 dots broad; a strip's
+rows over a 31 row running median; a dip's breadth where it crosses half way between its foot and the face's
+level; the median of all dips; dips broader than a third of a course left out). Breadth in dots, the course,
+breadth over course, the joint's core over the face, approved / head / drawing 1: lit 1.77 on 26.0, 0.068, 0.71 /
+3.38 on 29.0, 0.117, 0.26 / 2.81 on 29.0, 0.097, 0.72. Tree dark the same to 0.001. Lamps out the approved's
+breadth is 1.77 again; its course reads 21 there (weak dips between the joints are counted), so its share is told
+by the lit course. The lead's read off sheet 440: 0.06, 0.11, 0.10. By the shader's rule a joint's breadth at
+half depth is 0.14 of a course times the setting wide: 0.119 and 0.104, so the strips read our joints 0.93 to
+0.98 of the rule.
+
+The approved's far cheek is dark in one connected place. In the cheek's own terms (along: the share of the way
+from the back corner to the mouth's edge at that height; up: the share of the height from the hearth to the
+head), found on a table of cells 6 by 8 dots, each the 70th centile of its dots:
+
+- Beside the corner, from the head down to about 0.6 up, the cheek is dark from the corner out to 0.39 to 0.45
+  along. That side is soft: it comes on over about 0.25 of the cheek's length. Its light over the clear cheek's
+  beside it: 0.14 just under the head (0.055 against 0.39), 0.25 at 0.83 up, 0.30 at 0.69 up.
+- From there a tongue runs down toward the mouth. Its lower edge, on the fire's side, is hard (the light falls
+  in one cell of 6 dots): 0.31 along at 0.40 up, 0.43 at 0.28, 0.63 at 0.18, 0.83 at 0.05, so about 0.90 along at
+  the hearth. As a straight line that edge would meet the corner at 0.61 up; over 0.4 up it bends upright (0.25
+  along at 0.55 up) and goes soft, and the clean brick under it by the corner fades out between 0.4 and 0.65 up.
+- The tongue's upper side, toward the mouth, is soft (0.13, 0.25, 0.37, 0.54 over 18 dots at 0.37 up). Its half
+  way line: 0.45 along at 0.64 up, 0.53 at 0.51, 0.61 at 0.41, 0.72 at 0.35, 0.82 at 0.23, 0.87 at 0.14, 0.94 at
+  0.07. The tongue narrows toward its foot: 34 dots across at 0.32 up, 23 at 0.23, 15 at 0.14, 13 at 0.07.
+- It is darkest low: 0.10 to 0.15 of the clear cheek's light at 0.1 to 0.2 up (0.043 to 0.064 against 0.42),
+  0.24 to 0.31 at 0.37 up.
+- Under the hard edge, by the fire, the brick is clean and bright: 0.5 to 0.6 beside the corner at 0.3 to 0.4 up.
+
+Ours on the head: one straight band from 0.8 along at 0.04 up to the corner at the head, 0.29 of the clear
+cheek's light in its middle, narrowing and fading as it climbs, so there is none of it by the corner over 0.6 up.
+
+The light across the corner, steps of 10 dots laid so that two steps meet at the corner (ours at column 496; the
+approved's corner leans, columns 509, 503 and 497 at the three heights), three steps on the back and five on the
+cheek, each the 70th centile of its dots as in mail 93. Lit, back / cheek:
+
+- Under the head: approved 0.040 0.024 0.024 / 0.065 0.075 0.094 0.242 0.368; head 0.041 0.031 0.026 / 0.353
+  0.330 0.335 0.359 0.344; drawing 1 0.030 0.024 0.020 / 0.399 0.375 0.365 0.409 0.386. The rise at the corner
+  0.040, 0.326, 0.379. The largest rise between neighbours on the cheek: 0.148 on the approved (its soot's soft
+  side, four steps out), 0.326, 0.379.
+- Mid height: approved 0.459 0.151 0.212 / 0.226 0.234 0.190 0.243 0.484; head 0.533 0.657 0.442 / 0.612 0.478
+  0.237 0.128 0.183; drawing 1 0.538 0.657 0.447 / 0.686 0.576 0.366 0.197 0.268. At the corner 0.014, 0.169,
+  0.239. Our three steps on the back are the flame before it.
+- Low: approved 0.980 0.991 0.812 / 0.532 0.572 0.615 0.517 0.245; head 0.987 1.000 1.000 / 0.964 0.573 0.559
+  0.497 0.350.
+- Lamps out, at the corner: under the head 0.001, 0.017, 0.020; mid height 0.001, 0.056, 0.084.
+
+By steps of 6 dots not laid on the corner (mail 93) the same rises read 0.09, 0.31 and 0.36 under the head and
+0.10 on the head at mid height: a step that the corner cuts reads between its two sides.
