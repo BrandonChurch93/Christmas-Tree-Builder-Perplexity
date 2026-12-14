@@ -508,6 +508,14 @@ export const lookSettings = {
       swell: 2.3,
       round: 0.47,
       /**
+       * The bulbs' mark (decision (186), way A; (191), by (ii)). With the word the strand's glass writes its place
+       * into the picture's alpha: 1 is no bulb, what stands under 1 is a bulb's share of that place (the glass of
+       * the first drawing writes 0, the soft glass of the second and third takes its own share off; the light
+       * round a bulb leaves the alpha as it is). The halo reads it (haloKept): a place whose share is one in `mark`
+       * or more counts as the bulb's whole, since a bulb is far brighter than what stands behind its edge.
+       */
+      mark: 8,
+      /**
        * Which drawing of the word stands: 1 as kept by decision (131), 2 the second and 3 the third (below),
        * trials: asked by the word spark:2 or spark:3 in a page's address (setSparkDrawing).
        */
@@ -1293,6 +1301,15 @@ export const lookSettings = {
     if (sparkDrawing === 3) return (haloSparkedThird ??= { ...lookSettings.haloOwn, ...lookSettings.lights.sparkTrial.third.halo });
     haloSparked ??= { ...lookSettings.haloOwn, ...lookSettings.haloSpark };
     return haloSparked;
+  },
+  /**
+   * With the word `spark` on, the halo of every bright thing that is no bulb of the strand: the halo's own numbers.
+   * The renderer splits the bright light by the bulbs' mark (lights.sparkTrial.mark): the bulbs' share takes the
+   * word's numbers (`halo`), all else these, so the fire, the candles and a ball's bright place keep the halo they
+   * have without the word. Null without the word: one halo for all, drawn the renderer's own way.
+   */
+  get haloKept(): HaloNumbers | null {
+    return lookOn('spark') ? lookSettings.haloOwn : null;
   },
   /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
