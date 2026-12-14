@@ -390,6 +390,276 @@ void main() {
   gl_FragColor = vec4(vColour * light, 1.0);
 }`;
 
+/**
+ * The glass's vertex shader with the third drawing of `spark` (sparkTrial.third, decision (157), point 3). The
+ * second's sizes by what a strand gives stand. What is new: the glass is not its shape's own outline but a round
+ * one, found in the picture by the lens's own line (the fragment shader): from far a short capsule along the
+ * bulb's length, uForm.x of the drawn round wide and its straight part uForm.y of that to either side of its
+ * middle, so a bulb seen from its side shows longer than one seen end on; from near the glass itself, a round
+ * wall with a round top. Between the two it goes from the one to the other, with no sides at any size. With HULL
+ * (the shape made for the whole tree) the shape's points are set round that capsule, uForm.z of its round wide,
+ * and only bound it: no triangle more. Without it (the fine shape) the shape draws itself as under the second
+ * drawing, and its far light is a round. vMid and vAxis are the glass's middle and its length's way as the lens
+ * sees them; vCap is the capsule: where its middle line begins and ends along that way, its round, and one pixel,
+ * all in the lens's measure; vSize is half the drawn glass's length, and its round.
+ */
+const GLASS_VERTEX_SPARK3 = /* glsl */ `
+uniform float uPx;
+uniform float uLeast;
+uniform float uWidth;
+uniform float uHalf;
+uniform vec2 uNearFrom;
+uniform vec3 uSwell;
+uniform float uBall;
+uniform vec2 uTurn;
+uniform vec3 uDeep;
+uniform vec3 uForm;
+attribute float aOut;
+varying vec3 vColour;
+varying vec3 vNormal;
+varying vec3 vView;
+varying float vNear;
+varying float vAlong;
+varying float vFar;
+varying vec3 vMid;
+varying vec3 vAxis;
+varying vec4 vCap;
+varying vec2 vSize;
+void main() {
+  vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  float across = uWidth * uPx / max(1e-4, -centre.z);
+  float grow = max(1.0, uLeast / max(across, 1e-4));
+  float back = smoothstep(uSwell.y, uSwell.z, across * grow);
+  vec3 lengthWay = (modelViewMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+  // A bulb the strand does not show has no size, and no way.
+  float shown = step(1e-6, length(lengthWay));
+  vec3 axis = lengthWay / max(length(lengthWay), 1e-6);
+  float along = dot(axis, normalize(-centre.xyz));
+  float side = sqrt(max(0.0, 1.0 - along * along));
+  float form = mix(uTurn.x, uTurn.y, side) * mix(uDeep.x, 1.0, smoothstep(uDeep.y, uDeep.z, aOut));
+  float swell = 1.0 + (uSwell.x * form - 1.0) * (1.0 - back);
+  float scale = grow * swell;
+  float round = 0.5 * uWidth * scale;
+  float half_ = uHalf * scale;
+  vFar = 1.0 - back;
+  vColour = instanceColor / (grow * grow);
+  vNear = smoothstep(uNearFrom.x, uNearFrom.y, across);
+  vMid = centre.xyz;
+  vAxis = axis;
+  vSize = vec2(half_, round);
+#ifdef HULL
+  float r = round * mix(uForm.x, 1.0, back);
+  float from = mix(-uForm.y * r, -half_, back);
+  float to = mix(uForm.y * r, half_ - round, back);
+  vCap = vec4(from, to, r, -centre.z / uPx);
+  // The shape's points bound the capsule: the lower ring at its foot, the upper ring and the point over its top.
+  float out_ = length(position.xz);
+  vec2 way = position.xz / max(out_, 1e-9) * step(1e-9, out_);
+  vec3 wayX = (modelViewMatrix * instanceMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
+  vec3 wayZ = (modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
+  wayX /= max(length(wayX), 1e-6);
+  wayZ /= max(length(wayZ), 1e-6);
+  // The shape is closed at its top and open at its foot: seen from the foot's side it is turned end for end, so
+  // that its closed end is the one toward the lens and the whole capsule lies behind what is drawn.
+  float turned = along < 0.0 ? -1.0 : 1.0;
+  float y = position.y * turned < 0.0 ? from - r * (1.0 - back) : to + r;
+  vec4 mv = vec4(centre.xyz + shown * ((wayX * (way.x * turned) + wayZ * way.y) * (r * uForm.z) + axis * y), 1.0);
+  vNormal = axis;
+  vAlong = 0.0;
+#else
+  // The fine shape draws itself; its far light is a round about its middle.
+  vCap = vec4(0.0, 0.0, round * mix(uForm.x, 1.0, back), -centre.z / uPx);
+  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * vec3(1.0, mix(uBall, 1.0, back), 1.0) * scale, 1.0);
+  vNormal = normalMatrix * mat3(instanceMatrix) * normal;
+  vAlong = position.y / uHalf;
+#endif
+  vView = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+/**
+ * The glass's fragment shader with the third drawing of `spark`. Every place of the glass is found by the lens's
+ * own line: how near that line passes the capsule's middle line (the outline, round at every size, with a fall of
+ * uTop.z pixels at its edge from far and of one pixel from near), and with HULL where it meets the capsule (the
+ * glass's round wall and round top, for the light of the glass as from near). A small far bulb's fall is no more
+ * than uEdge of its round, so its middle is whole.
+ * From far: the second's light, held under uTop.x, but paled from uPale.x at its middle to uPale.y at its edge
+ * (from uPale.z of the round on), cream to gold as S1's bulbs fall; and a peak where the glass's tip is, uPeak.z
+ * of the capsule's half length from its middle, uPeak.x over the top and uPeak.y of the round in size, in the
+ * bulbs whose tip turns to the lens (none at uPeakTurn.x of the way, whole at uPeakTurn.y): those reach the
+ * picture's top, as some of S1's and S1e's do and not all, and the bright place is off the middle.
+ * From near (read on L1's micro bulb, the light along the glass from its rim to its tip 128, 249, 186, 184, 254):
+ * the wall as before by uNear, darker by uFoot.x at the socket's rim and whole from uFoot.y along the glass; the
+ * filament a small place uFilament.x along it, uFilament.y of the round in size, found by the lens's line to that
+ * place and so bright from every side; and the glass's top lit white by uTip.x, from uTip.y along the glass and
+ * whole at uTip.z.
+ */
+const GLASS_FRAGMENT_SPARK3 = /* glsl */ `
+uniform float uBody;
+uniform float uCore;
+uniform float uCoreTight;
+uniform vec3 uNear;
+uniform vec3 uFilament;
+uniform vec2 uNearCore;
+uniform vec3 uTop;
+uniform vec3 uPale;
+uniform vec3 uPeak;
+uniform vec2 uPeakTurn;
+uniform float uEdge;
+uniform vec3 uTip;
+uniform vec2 uFoot;
+varying vec3 vColour;
+varying vec3 vNormal;
+varying vec3 vView;
+varying float vNear;
+varying float vAlong;
+varying float vFar;
+varying vec3 vMid;
+varying vec3 vAxis;
+varying vec4 vCap;
+varying vec2 vSize;
+void main() {
+  // The lens's line through this place, told from the place itself (near the glass, so the sums stay fine).
+  vec3 p = -vView;
+  vec3 d = normalize(p);
+  vec3 w = p - vMid;
+  float b = dot(d, vAxis);
+  float dw = dot(d, w);
+  float aw = dot(vAxis, w);
+  // Where on the capsule's middle line the lens's line passes nearest, and how near (1 at the round's edge).
+  float t = clamp((aw - b * dw) / max(1.0 - b * b, 1e-4), vCap.x, vCap.y);
+  float s = t * b - dw;
+  float rho = length(w + s * d - t * vAxis) / max(vCap.z, 1e-9);
+  float fall = max(1.0, min(uTop.z, uEdge * vCap.z / vCap.w) * vFar) * vCap.w / max(vCap.z, 1e-9);
+  float share = 1.0 - smoothstep(max(0.0, 1.0 - fall), 1.0, rho);
+#ifndef HULL
+  share = mix(1.0, share, vFar);
+#endif
+  if (share <= 0.0) discard;
+  // From far.
+  float facingFar = sqrt(max(0.0, 1.0 - rho * rho));
+  vec3 lit = vColour * (uBody + uCore * pow(facingFar, uCoreTight));
+  float most = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+  vec3 lamp = vMid + vAxis * (uPeak.z * (vCap.y + vCap.z));
+  float off = length(cross(lamp - p, d)) / max(vCap.z, 1e-9);
+  float peak = 1.0 + uPeak.x * smoothstep(uPeakTurn.x, uPeakTurn.y, -b) * exp(-(off * off) / (uPeak.y * uPeak.y));
+  // The peak's light is the bulb's own colour, not paled: it tops out near white in the picture, and what goes
+  // round it (the halo) is gold.
+  float hold = min(1.0, uTop.x / max(most, 1e-5));
+  lit = mix(lit, vec3(most), mix(uPale.x, uPale.y, smoothstep(uPale.z, 1.0, rho))) * hold + lit * (hold * (peak - 1.0));
+  if (vNear > 0.0) {
+#ifdef HULL
+    // Where the lens's line meets the capsule: its round wall or the round over its top.
+    vec3 pa = vMid + vAxis * vCap.x;
+    vec3 ba = vAxis * (vCap.y - vCap.x);
+    vec3 oa = p - pa;
+    float baba = dot(ba, ba);
+    float bard = dot(ba, d);
+    float baoa = dot(ba, oa);
+    float rdoa = dot(d, oa);
+    float oaoa = dot(oa, oa);
+    float qa = baba - bard * bard;
+    float qb = baba * rdoa - baoa * bard;
+    float qc = baba * oaoa - baoa * baoa - vCap.z * vCap.z * baba;
+    float qh = qb * qb - qa * qc;
+    float hit = s;
+    if (qh >= 0.0 && qa > 1e-12) {
+      float t0 = (-qb - sqrt(qh)) / qa;
+      float y0 = baoa + t0 * bard;
+      if (y0 > 0.0 && y0 < baba) hit = t0;
+      else {
+        vec3 oc = y0 <= 0.0 ? oa : oa - ba;
+        float sb = dot(d, oc);
+        float sh = sb * sb - (dot(oc, oc) - vCap.z * vCap.z);
+        if (sh > 0.0) hit = -sb - sqrt(sh);
+      }
+    }
+    vec3 at = p + d * hit - vMid;
+    float up_ = dot(at, vAxis);
+    vec3 n = normalize(at - vAxis * clamp(up_, vCap.x, vCap.y));
+    float along = up_ / max(vSize.x, 1e-9);
+#else
+    vec3 n = normalize(vNormal);
+    float along = vAlong;
+#endif
+    float facing = abs(dot(n, d));
+    float edge = 1.0 - facing;
+    float wall = (uNear.x + uNear.y * facing * facing + uNear.z * edge * edge * edge * edge) * (1.0 - uFoot.x * (1.0 - smoothstep(-1.0, uFoot.y, along)));
+    float tip = uTip.x * smoothstep(uTip.y, uTip.z, along);
+    vec3 wire = vMid + vAxis * (uFilament.x * vSize.x);
+    float by = length(cross(wire - p, d)) / max(vSize.y, 1e-9);
+    float core = uFilament.z * exp(-(by * by) / (uFilament.y * uFilament.y));
+    vec3 pale = mix(vColour, vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))), uNearCore.y);
+    // The round top gives the filament's light back white, whatever the glass's colour.
+    gl_FragColor = vec4(mix(lit, pale * wall + vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))) * tip + vColour * core, vNear) * share, share);
+    return;
+  }
+  gl_FragColor = vec4(lit * share, share);
+}`;
+
+/**
+ * The light round a far bulb under the third drawing of `spark` (sparkTrial.third.skirt): as the second's, but
+ * laid round the capsule and not round a disc (vAxis2 is half the capsule's middle line as the lens sees it, in
+ * times its round), and coloured from uSkirtPale.x of the glass's paling at the core's edge to uSkirtPale.y at its
+ * own: the fall goes from cream to gold.
+ */
+const SKIRT_VERTEX_SPARK3 = /* glsl */ `
+uniform float uPx;
+uniform float uLeast;
+uniform float uWidth;
+uniform float uBody;
+uniform float uCore;
+uniform vec3 uSwell;
+uniform vec2 uTurn;
+uniform vec3 uDeep;
+uniform vec3 uTop;
+uniform vec3 uForm;
+uniform vec3 uSkirt;
+attribute float aOut;
+varying vec3 vColour;
+varying float vMost;
+varying vec2 vAt;
+varying vec2 vAxis2;
+void main() {
+  vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  float across = uWidth * uPx / max(1e-4, -centre.z);
+  float grow = max(1.0, uLeast / max(across, 1e-4));
+  float back = smoothstep(uSwell.y, uSwell.z, across * grow);
+  vec3 axis = (modelViewMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+  float shown = step(1e-6, length(axis));
+  axis /= max(length(axis), 1e-6);
+  float along = dot(axis, normalize(-centre.xyz));
+  float side = sqrt(max(0.0, 1.0 - along * along));
+  float form = mix(uTurn.x, uTurn.y, side) * mix(uDeep.x, 1.0, smoothstep(uDeep.y, uDeep.z, aOut));
+  float swell = 1.0 + (uSwell.x * form - 1.0) * (1.0 - back);
+  float core = uForm.x * 0.5 * uWidth * grow * swell;
+  vec3 lit = instanceColor / (grow * grow) * (uBody + uCore);
+  float most = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+  float held = min(1.0, uTop.x / max(most, 1e-5)) * uSkirt.y * (1.0 - back);
+  vColour = lit * held;
+  vMost = most * held;
+  vAxis2 = axis.xy * uForm.y;
+  float reach = uSkirt.x + uForm.y;
+  vAt = position.xy * reach;
+  gl_Position = projectionMatrix * (centre + vec4(position.xy * (reach * core * shown * step(back, 0.999)), 0.0, 0.0));
+}`;
+
+const SKIRT_FRAGMENT_SPARK3 = /* glsl */ `
+uniform vec3 uSkirt;
+uniform vec2 uSkirtPale;
+varying vec3 vColour;
+varying float vMost;
+varying vec2 vAt;
+varying vec2 vAxis2;
+void main() {
+  float on = clamp(dot(vAt, vAxis2) / max(dot(vAxis2, vAxis2), 1e-9), -1.0, 1.0);
+  float r = length(vAt - vAxis2 * on);
+  float out_ = clamp((r - 1.0) / (uSkirt.x - 1.0), 0.0, 1.0);
+  float light = pow(1.0 - out_, uSkirt.z);
+  if (light <= 0.0) discard;
+  gl_FragColor = vec4(max(mix(vColour, vec3(vMost), mix(uSkirtPale.x, uSkirtPale.y, out_)), 0.0) * light, 1.0);
+}`;
+
 const SOCKET_VERTEX = /* glsl */ `${ROOM_LIGHT}
 ${BULB_POOL_GLSL}
 uniform float uTop;
@@ -867,9 +1137,16 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const K = lookSettings.lights.sparkTrial;
   // The second drawing of the word (sparkTrial.variant 2): the core under the clip, its size by what a strand gives.
   const second = sparked && K.variant === 2;
-  const glassVertex = second ? GLASS_VERTEX_SPARK2 : sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
-  const glassFragment = second ? GLASS_FRAGMENT_SPARK2 : GLASS_FRAGMENT;
-  if (second) {
+  // The third (sparkTrial.third): on the second's base, the glass a round found by the lens's own line.
+  const third = sparked && K.variant === 3;
+  const T = K.third;
+  // The second's base: the glass laid after the solid things with a soft edge, its size by what the strand gives, the light round it.
+  const based = second || third;
+  // The shape for the whole tree only bounds the third's round; the fine shape draws itself.
+  const hullDefines: Record<string, number> = third && !fine ? { HULL: 1 } : {};
+  const glassVertex = third ? GLASS_VERTEX_SPARK3 : second ? GLASS_VERTEX_SPARK2 : sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
+  const glassFragment = third ? GLASS_FRAGMENT_SPARK3 : second ? GLASS_FRAGMENT_SPARK2 : GLASS_FRAGMENT;
+  if (based) {
     // How far out in the crown each bulb stands, as a share of the crown's reach at its height: 1 at the crown's own line, more on a tip that stands out of it.
     const outs = new Float32Array(Math.max(1, count));
     for (let i = 0; i < count; i += 1) {
@@ -881,6 +1158,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     glass.setAttribute('aOut', new THREE.InstancedBufferAttribute(outs, 1));
   }
   const glassMaterial = new THREE.ShaderMaterial({
+    defines: hullDefines,
     uniforms: {
       uPx: px,
       uLeast: { value: M.leastPixels },
@@ -890,17 +1168,17 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uCoreTight: { value: M.coreTight },
       uHalf: { value: M.glass.length / 2 },
       uNearFrom: { value: new THREE.Vector2(M.near.from, M.near.whole) },
-      uNear: { value: second ? new THREE.Vector3(K.second.near.wall, K.second.near.middle, K.second.near.rim) : new THREE.Vector3(M.near.wall, M.near.middle, M.near.rim) },
-      uNearCore: { value: new THREE.Vector2(M.near.filamentTight, M.near.pale) },
-      uFilament: { value: new THREE.Vector3(M.near.filamentAt, M.near.filamentSize, M.near.filament) },
+      uNear: { value: third ? new THREE.Vector3(T.near.wall, T.near.middle, T.near.rim) : second ? new THREE.Vector3(K.second.near.wall, K.second.near.middle, K.second.near.rim) : new THREE.Vector3(M.near.wall, M.near.middle, M.near.rim) },
+      uNearCore: { value: new THREE.Vector2(M.near.filamentTight, third ? T.near.pale : M.near.pale) },
+      uFilament: { value: third ? new THREE.Vector3(T.near.filament[0], T.near.filament[1], T.near.filament[2]) : new THREE.Vector3(M.near.filamentAt, M.near.filamentSize, M.near.filament) },
       ...tPick,
     },
     vertexShader: picking ? unpickedVertex(glassVertex) : glassVertex,
     fragmentShader: glassFragment,
-    // The second drawing of `spark` lays a far glass's soft edge over what stands behind it.
-    ...(second ? { transparent: true, premultipliedAlpha: true } : {}),
+    // The second drawing of `spark`, and the third on its base, lay a far glass's soft edge over what stands behind it.
+    ...(based ? { transparent: true, premultipliedAlpha: true } : {}),
   });
-  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
+  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(third ? T.swell : second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
   if (sparked) glassMaterial.uniforms.uBall = { value: K.round };
   if (second) {
     glassMaterial.uniforms.uTurn = { value: new THREE.Vector2(K.second.turn[0], K.second.turn[1]) };
@@ -908,6 +1186,21 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     glassMaterial.uniforms.uTop = { value: new THREE.Vector3(K.second.top, K.second.rim[0], K.second.rim[1]) };
     glassMaterial.uniforms.uPale = { value: K.second.pale };
     glassMaterial.uniforms.uSkirt = { value: new THREE.Vector3(K.second.skirt[0], K.second.skirt[1], K.second.skirt[2]) };
+  }
+  if (third) {
+    glassMaterial.uniforms.uTurn = { value: new THREE.Vector2(T.turn[0], T.turn[1]) };
+    glassMaterial.uniforms.uDeep = { value: new THREE.Vector3(T.deep[0], T.deep[1], T.deep[2]) };
+    glassMaterial.uniforms.uTop = { value: new THREE.Vector3(T.top, T.rim[0], T.rim[1]) };
+    glassMaterial.uniforms.uPale = { value: new THREE.Vector3(T.pale[0], T.pale[1], T.pale[2]) };
+    // The capsule: its round and its straight part in the far form, and how far out the bounding shape's points stand (its sides' corners clear the round).
+    glassMaterial.uniforms.uForm = { value: new THREE.Vector3(T.rim[0], T.stretch, T.clear / exact.cos(Math.PI / M.glass.sides)) };
+    glassMaterial.uniforms.uPeak = { value: new THREE.Vector3(T.peak[0], T.peak[1], T.peak[2]) };
+    glassMaterial.uniforms.uEdge = { value: T.rim[2] };
+    glassMaterial.uniforms.uPeakTurn = { value: new THREE.Vector2(T.peakTurn[0], T.peakTurn[1]) };
+    glassMaterial.uniforms.uTip = { value: new THREE.Vector3(T.near.tip[0], T.near.tip[1], T.near.tip[2]) };
+    glassMaterial.uniforms.uFoot = { value: new THREE.Vector2(T.near.foot[0], T.near.foot[1]) };
+    glassMaterial.uniforms.uSkirt = { value: new THREE.Vector3(T.skirt[0], T.skirt[1], T.skirt[2]) };
+    glassMaterial.uniforms.uSkirtPale = { value: new THREE.Vector2(T.skirtPale[0], T.skirtPale[1]) };
   }
   const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
   mesh.count = count;
@@ -922,6 +1215,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const ringDefines: Record<string, number> = ringed ? { RING_SHARE: 1 } : {};
   // Under the second drawing of `spark` the ring's strength is that drawing's own.
   const secondRing = lookOn('spark') && lookSettings.lights.sparkTrial.variant === 2;
+  const thirdRing = lookOn('spark') && lookSettings.lights.sparkTrial.variant === 3;
   const socketMaterial = new THREE.ShaderMaterial({
     defines: ringDefines,
     uniforms: {
@@ -929,7 +1223,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uColour: { value: new THREE.Vector3(...M.socket.colour) },
       uLevel: { value: lookSettings.lights.wire.level },
       uTop: { value: socketTop() },
-      uRim: { value: new THREE.Vector3(ringed ? (secondRing ? lookSettings.lights.sparkTrial.second.ringTop : M.pick.ringTop) : M.rim.top, M.rim.through, M.rim.depth) },
+      uRim: { value: new THREE.Vector3(ringed ? (thirdRing ? lookSettings.lights.sparkTrial.third.ringTop : secondRing ? lookSettings.lights.sparkTrial.second.ringTop : M.pick.ringTop) : M.rim.top, M.rim.through, M.rim.depth) },
       ...(ringed ? { uRing: { value: new THREE.Vector3(M.pick.share, M.pick.share * M.pick.ringWhole, M.glass.radius * 2) }, uRingNear: { value: new THREE.Vector2(M.glass.radius, M.pick.ringReach) } } : {}),
       uSheen: { value: M.rim.sheen },
       uPoolShare: { value: lookSettings.lights.pool.socket },
@@ -956,15 +1250,15 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   // The light round a far bulb (the second drawing of `spark`): one draw more, two triangles a bulb. It is laid
   // over the picture before the wire and the glass, adds its light and hides nothing.
   let skirt: THREE.InstancedMesh | null = null;
-  if (second) {
+  if (based) {
     const flat = new THREE.BufferGeometry();
     flat.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     flat.setIndex([0, 1, 2, 0, 2, 3]);
     flat.setAttribute('aOut', glass.getAttribute('aOut'));
     const skirtMaterial = new THREE.ShaderMaterial({
       uniforms: glassMaterial.uniforms,
-      vertexShader: SKIRT_VERTEX,
-      fragmentShader: SKIRT_FRAGMENT,
+      vertexShader: third ? SKIRT_VERTEX_SPARK3 : SKIRT_VERTEX,
+      fragmentShader: third ? SKIRT_FRAGMENT_SPARK3 : SKIRT_FRAGMENT,
       transparent: true,
       premultipliedAlpha: true,
       blending: THREE.AdditiveBlending,
@@ -1037,7 +1331,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
     const outs = glass.getAttribute('aOut');
     if (outs) fineGlass.setAttribute('aOut', outs);
-    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(second ? { transparent: true, premultipliedAlpha: true } : {}) });
+    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? { transparent: true, premultipliedAlpha: true } : {}) });
     const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
     const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
     const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
