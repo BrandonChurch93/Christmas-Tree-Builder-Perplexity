@@ -61,3 +61,20 @@ Reads so far, private (hero lens 1600, lit, the body taken over 0.7 of linear gr
   0.0078. The tongues grew and sank at 1.5 a second and moved less than half as much as the head's flame. Rule
   named before the next read: the rate is set so a tongue's tip moves about as fast as the head's noise climbs
   (0.65 m a second): 3 a second, one read; if a bar fails with it the rate goes back.
+
+- Read 3 (the rate 3 a second, the rest as read 2), five moments: breadth over free height 0.55 0.57 0.60 0.49
+  0.57, middle 0.57; upright share 0.23 0.24 0.15 0.25 0.32, middle 0.24, under the bar's 0.28. Read 2's middle
+  was 0.30: the form stood on the bar's floor and the moments chose. Not kept on such a pass.
+- Read 4 (a tongue's side turning in later, the number 3 where 2 is even; the tip's breadth 0.45): breadth over
+  free height 0.38 0.37 0.45 0.36 0.52, middle 0.38, under 0.45; upright 0.36 0.44 0.32 0.44 0.50, middle 0.44.
+- Read 5 (turning 2.5, tip 0.5): 0.59 0.69 0.61 0.49 0.57, middle 0.59; upright 0.25 0.25 0.14 0.25 0.32,
+  middle 0.25. What moves both is how broad a tongue is at its foot for its height: 0.20 to 0.225 gives squat
+  points and slanted sides, 0.15 upright sides and slim points. The two bars pull against each other while a
+  tongue stands free for much of its height (a point's free height read 20 to 60 dots, the approved's 7.5).
+- A second form, tried for one read and thrown back: the small tongues not standing on the wood but riding the
+  large tongues' tops as a line of small points. Breadth over free height 0.47 0.37 0.46 0.38 0.32, middle
+  0.38; upright 0.36 0.53 0.37 0.42 0.55, one over 0.52. The small points did not show in the white body. By
+  Decision (190) a second form tried in private counts as a drawing.
+- What the approved has, REASONED from these reads: a mass with upright flanks whose top carries short squat
+  points. So in the first form: tongues that stand closer than they are broad, so only their tips are free,
+  and whose sides stand upright longer before they turn in (ground 0.075 m, turning 4, tip 0.6).
