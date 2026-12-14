@@ -13,6 +13,7 @@
 // npm run look:sides -- --needles [--spray] [--lens x,y,z --target x,y,z --fov 26 --aspect 1.79]
 // --spray reads the spray study's spray and its key; without it the 6 ft tree (or --feet) and the tree study's key.
 // --set name=value sets one of the Fraser fir's settings for this run alone (a trial; the page does not change).
+// --word name switches a trial word of the look on for a run of --hangs or --strand: --hangs --word boughs
 // --fork name=value sets one field of the forked growth for this run alone; --hangs tells the hang points at both
 // heights against their floors: npm run look:sides -- --hangs [--fork between=4 --fork liftSway=20]
 // --hangs --free tells as well how deep the points stand and what share has no shoot before a ball of each size.
@@ -71,6 +72,9 @@
 // and the width of one needle in pixels at the nearest, the middle and the farthest shoot. The lens of near-lit
 // is told beside them as a close lens, and the size at which a shoot changes its make.
 // npm run look:sides -- --levels
+// --frame tells where the tree stands in the first view, as shares of the frame: ours by the film's own sum at both
+// heights, and any picture (the approved ones too) by the room's green rule: see the note at its code.
+// npm run look:sides -- --frame [--files references/approved/S1-bare.jpg,out/work/look/views/hero.png]
 // --outline tells a tree's outline by height off any picture (the approved ones too): see the note at its code.
 // npm run look:sides -- --outline --files out/work/look/views/tree-tall.png,references/approved/T1.jpg
 import { readFileSync } from 'node:fs';
@@ -545,6 +549,139 @@ if (process.argv.includes('--flat')) {
   process.exit(0);
 }
 
+// --tone tells how bright a picture is where the tree stands: npm run look:sides -- --tone --files a.png,b.jpg@x:y:w:h%x:y/x:y/...
+// (a cut after an @ and the tree's place as --lay takes them: <name>.tree.json beside the picture, or an outline typed
+// after a %, or with neither every place of the picture or its cut). The picture is read at 900 px high, so pictures
+// of different sizes are read alike. Told of the tree's place: the mean luma of 255, the middle, the shares brighter
+// than 140 and than 80 and darker than 30, and the mean and the share brighter than 140 by thirds of the place's
+// height from the top.
+// With --focus the picture is a close frame of needles behind a ball, and the places are told in two sorts. Left out
+// first: red glass (red 60 or over and at least 1.6 times the green and the blue) and a bulb's glass (luma 235 or
+// over, with 4 thousandths of the height round it). A place is in focus when the luma's mean step to the next place
+// right and down, taken over a square of 12 thousandths, is --sharp or over (5 of 255 unless told); the rest is the
+// ground. Told: the share and the mean luma of each sort, and of the ground the middle and the share darker than 30.
+if (process.argv.includes('--tone')) {
+  const { chromium } = await import('playwright');
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  const focus = process.argv.includes('--focus');
+  const sharpAt = process.argv.indexOf('--sharp');
+  const sharp = sharpAt > 0 ? Number(process.argv[sharpAt + 1]) : 5;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const told of files) {
+      const [named, outlineText] = told.split('%');
+      const [name, cutText] = named.split('@');
+      const file = resolve(root, name);
+      if (!existsSync(file)) { console.log(`tone ${name}: no picture there`); continue; }
+      const cut = cutText ? cutText.split(':').map(Number) : null;
+      const maskFile = file.replace(/\.[a-z]+$/i, '.tree.json');
+      const outline = outlineText ? outlineText.split('/').map((p) => p.split(':').map(Number)) : null;
+      const place = focus ? null : outline ? { outline } : existsSync(maskFile) ? JSON.parse(readFileSync(maskFile, 'utf8')) : null;
+      const placeWord = focus ? 'every place of the frame but the red glass and the bulbs' : outline ? `the tree's place by a typed outline of ${outline.length} corners` : place ? `the tree's place by ${maskFile.slice(maskFile.lastIndexOf('/') + 1)}` : 'no place of the tree told, so every place counts';
+      const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+      const r = await page.evaluate(async ({ src, cut, place, focus, sharp }) => {
+        const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+        const [x, y, cw, ch] = cut ?? [0, 0, img.width, img.height];
+        const h = 900;
+        const w = Math.round((cw * h) / ch);
+        const k = ch / h;
+        const onTree = (px, py) => {
+          if (!place) return true;
+          if (place.outline) {
+            let inside = false;
+            const o = place.outline;
+            for (let a = 0, b = o.length - 1; a < o.length; b = a, a += 1) {
+              if ((o[a][1] > py) !== (o[b][1] > py) && px < ((o[b][0] - o[a][0]) * (py - o[a][1])) / (o[b][1] - o[a][1]) + o[a][0]) inside = !inside;
+            }
+            return inside;
+          }
+          const f = place.size[0] / img.width;
+          const row = place.rows[Math.floor((py * f) / place.cell)];
+          return !!row && row[Math.floor((px * f) / place.cell)] === '1';
+        };
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, x, y, cw, ch, 0, 0, w, h);
+        const d = g.getImageData(0, 0, w, h).data;
+        const luma = new Float32Array(w * h);
+        const counts = new Uint8Array(w * h);
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          const i = yy * w + xx;
+          luma[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+          counts[i] = onTree(x + (xx + 0.5) * k, y + (yy + 0.5) * k) ? 1 : 0;
+        }
+        const tell = (list) => {
+          const sorted = Float32Array.from(list).sort();
+          const n = Math.max(1, sorted.length);
+          let sum = 0, over140 = 0, over80 = 0, under30 = 0;
+          for (const v of sorted) { sum += v; if (v > 140) over140 += 1; if (v > 80) over80 += 1; if (v < 30) under30 += 1; }
+          return { n: sorted.length, mean: sum / n, middle: sorted[Math.floor(sorted.length / 2)] ?? 0, over140: over140 / n, over80: over80 / n, under30: under30 / n };
+        };
+        if (!focus) {
+          let top = h, foot = -1;
+          for (let i = 0; i < w * h; i += 1) if (counts[i]) { const yy = Math.floor(i / w); if (yy < top) top = yy; if (yy > foot) foot = yy; }
+          const all = [];
+          const thirds = [[], [], []];
+          for (let i = 0; i < w * h; i += 1) if (counts[i]) {
+            all.push(luma[i]);
+            thirds[Math.min(2, Math.floor((3 * (Math.floor(i / w) - top)) / Math.max(1, foot - top + 1)))].push(luma[i]);
+          }
+          return { w, h, share: all.length / (w * h), all: tell(all), thirds: thirds.map(tell) };
+        }
+        // Left out: red glass, and a bulb's glass with a little round it.
+        const out = new Uint8Array(w * h);
+        const round = Math.max(1, Math.round(0.004 * h));
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          const i = yy * w + xx;
+          const red = d[i * 4], green = d[i * 4 + 1], blue = d[i * 4 + 2];
+          if (red >= 60 && red >= 1.6 * green && red >= 1.6 * blue) out[i] = 1;
+          if (luma[i] >= 235) for (let b = Math.max(0, yy - round); b <= Math.min(h - 1, yy + round); b += 1) for (let a = Math.max(0, xx - round); a <= Math.min(w - 1, xx + round); a += 1) out[b * w + a] = 1;
+        }
+        // The luma's step to the next place right and down, then its mean over a square, by sums.
+        const step = new Float32Array(w * h);
+        for (let yy = 0; yy < h - 1; yy += 1) for (let xx = 0; xx < w - 1; xx += 1) {
+          const i = yy * w + xx;
+          step[i] = (Math.abs(luma[i] - luma[i + 1]) + Math.abs(luma[i] - luma[i + w])) / 2;
+        }
+        const sums = new Float64Array((w + 1) * (h + 1));
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) sums[(yy + 1) * (w + 1) + xx + 1] = step[yy * w + xx] + sums[yy * (w + 1) + xx + 1] + sums[(yy + 1) * (w + 1) + xx] - sums[yy * (w + 1) + xx];
+        const half = Math.max(1, Math.round(0.006 * h));
+        const near = [], ground = [];
+        let left = 0;
+        for (let yy = 0; yy < h; yy += 1) for (let xx = 0; xx < w; xx += 1) {
+          const i = yy * w + xx;
+          if (out[i]) { left += 1; continue; }
+          const x0 = Math.max(0, xx - half), x1 = Math.min(w, xx + half + 1), y0 = Math.max(0, yy - half), y1 = Math.min(h, yy + half + 1);
+          const mean = (sums[y1 * (w + 1) + x1] - sums[y0 * (w + 1) + x1] - sums[y1 * (w + 1) + x0] + sums[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+          (mean >= sharp ? near : ground).push(luma[i]);
+        }
+        return { w, h, left: left / (w * h), near: tell(near), ground: tell(ground) };
+      }, { src, cut, place, focus, sharp });
+      const f1 = (v) => v.toFixed(1);
+      const f3 = (v) => v.toFixed(3);
+      if (focus) {
+        const n = r.w * r.h;
+        console.log(`tone ${told}, read at ${r.w} by ${r.h} px, ${placeWord} (${f3(r.left)} of the frame left out); in focus at a step of ${sharp} or over`);
+        console.log(`  the ground: ${f3(r.ground.n / n)} of the frame, mean luma ${f1(r.ground.mean)} of 255, middle ${f1(r.ground.middle)}, darker than 30 ${f3(r.ground.under30)}, brighter than 80 ${f3(r.ground.over80)}`);
+        console.log(`  in focus: ${f3(r.near.n / n)} of the frame, mean luma ${f1(r.near.mean)}, middle ${f1(r.near.middle)}, darker than 30 ${f3(r.near.under30)}, brighter than 80 ${f3(r.near.over80)}`);
+      } else {
+        console.log(`tone ${told}, read at ${r.w} by ${r.h} px, ${placeWord} (${f3(r.share)} of it)`);
+        console.log(`  mean luma ${f1(r.all.mean)} of 255, middle ${f1(r.all.middle)}; brighter than 140 ${f3(r.all.over140)}, than 80 ${f3(r.all.over80)}; darker than 30 ${f3(r.all.under30)}`);
+        console.log(`  by thirds from the top: mean ${r.thirds.map((t) => f1(t.mean)).join(' / ')}; brighter than 140 ${r.thirds.map((t) => f3(t.over140)).join(' / ')}; darker than 30 ${r.thirds.map((t) => f3(t.under30)).join(' / ')}`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  process.exit(0);
+}
+
 // --lay tells how the points of light of a picture are shared between bare, half hidden and deep, by their size
 // and strength: npm run look:sides -- --lay --files a.png,b.jpg@1280:170:760:1060
 // (a file may name a cut as x:y:width:height after an @). All lengths are thousandths of the picture's height, so
@@ -712,6 +849,164 @@ if (process.argv.includes('--lay')) {
     }
   } finally {
     await browser.close();
+  }
+  process.exit(0);
+}
+
+// --frame tells where the tree stands in the first view (the hero wide), as shares of the frame: y from the top of
+// the frame's height, x from the left of its width.
+// Ours is told by the film's own sum (heroFrame, placeInFilmFrame) on every drawn shoot of the real fir at 7.5 ft
+// and at 6 ft: a shoot's foot, middle and end, each 0.7 of a needle farther out. With it, in metres: the widest
+// across as that lens sees it, the farthest shoot end from the trunk and its height, and the lowest tips.
+// --fork name=value grows a trial tree for this count alone, as --hangs does.
+// A picture named after --files is read by the green rule --outline uses for a tree in a room (a place is the
+// tree's when its green is no more than 8 under its red and 10 or more over its blue, or 4 or more over its red and
+// no more than 8 under its blue, the three summing to 24 or more), in cells of a four hundredth of its height; a
+// cell is the tree's when a quarter of its places are; the tree is the largest group of cells that touch or stand
+// one cell apart. Only the part of the picture between --left and --right (shares of its width, 0.455 and 0.82)
+// and above --low (0.90) is read, so the greenery on the mantel is left out. Told: the highest and lowest cell, the
+// widest left and right with the height each stands at, and the half widths left and right of --axis (0.598) in
+// bands of a twentieth of the frame's height. A thin leader does not fill a cell and a lit top is too white to
+// count, so the top a picture gives is read by eye beside it.
+if (process.argv.includes('--frame')) {
+  const { existsSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const forks = process.argv.flatMap((a, i) => (a === '--fork' ? [process.argv[i + 1]] : []));
+  await withModules(async (load) => {
+    const { setLook, lookSettings } = await load('/src/core/lookSettings.ts');
+    setLook('fraser', true);
+    for (const told of forks) {
+      const [name, value] = told.split('=');
+      const path = name.split('.');
+      let at = lookSettings.fraser.limbForks;
+      for (const part of path.slice(0, -1)) at = at?.[part];
+      if (!at || !(path[path.length - 1] in at)) { console.error(`look:sides: the forked growth has no field ${name}`); process.exit(1); }
+      at[path[path.length - 1]] = Number(value);
+    }
+    const { growTree, TWIG_FLOATS } = await load('/src/world/tree/grow.ts');
+    const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
+    const { heroFrame } = await load('/src/scenes/blockout.ts');
+    const { placeInFilmFrame } = await load('/src/film/cameras.ts');
+    const { topperBox } = await load('/src/world/trim/standin.ts');
+    const needle = lookSettings.fraser.needleLength[1] * 0.7;
+    const aspect = 1600 / 893;
+    const f = (v) => v.toFixed(3);
+    for (const ft of [7.5, 6]) {
+      const tree = growTree('fraser', ft, config.seed);
+      const twigs = drawnTwigs(tree);
+      const camera = heroFrame(tree.height);
+      const put = (p) => placeInFilmFrame(camera, aspect, p);
+      let [top, low, left, leftY, right, rightY] = [1, 0, 1, 0, 0, 0];
+      let [farthest, farthestY, lowest, minX, maxX] = [0, 0, Infinity, 0, 0];
+      for (let i = 0; i < twigs.length; i += TWIG_FLOATS) for (const along of [0, 0.5, 1]) {
+        const reach = twigs[i + 6] * along;
+        const p = [twigs[i] + twigs[i + 3] * reach, twigs[i + 1] + twigs[i + 4] * reach, twigs[i + 2] + twigs[i + 5] * reach];
+        const at = put(p);
+        if (!at) continue;
+        const r = needle / (2 * at.away * at.half);
+        top = Math.min(top, at.y - r);
+        low = Math.max(low, at.y + r);
+        if (at.x - r / aspect < left) { left = at.x - r / aspect; leftY = at.y; }
+        if (at.x + r / aspect > right) { right = at.x + r / aspect; rightY = at.y; }
+        const out = Math.hypot(p[0], p[2]);
+        if (out > farthest) { farthest = out; farthestY = p[1]; }
+        lowest = Math.min(lowest, p[1]);
+        minX = Math.min(minX, p[0]);
+        maxX = Math.max(maxX, p[0]);
+      }
+      const foot = put([0, 0, 0]);
+      const box = topperBox(tree, 'Gold Star', 'Medium');
+      const star = put([0, box.top, 0]);
+      console.log(`frame ours ${ft} ft${forks.length ? `, a trial tree (${forks.join(', ')})` : ''}: star's top ${f(star.y)} (the stand-in Gold Star, Medium, ${f(box.top)} m); needled tip ${f(top)}; lowest tips ${f(low)}; foot on the floor ${f(foot.y)}; axis x ${f(foot.x)}`);
+      console.log(`  widest left x ${f(left)} at y ${f(leftY)}; widest right x ${f(right)} at y ${f(rightY)}; across ${f(right - left)} of the width, ${f((right - left) * aspect)} of the height; tip to lowest tips ${f(low - top)}; tip to foot ${f(foot.y - top)}; across over tip to foot ${f(((right - left) * aspect) / (foot.y - top))}`);
+      console.log(`  in metres: across ${f(maxX - minX)} by shoot ends (${f(-minX)} left, ${f(maxX)} right of the trunk), ${f(maxX - minX + 2 * needle)} with the needles; farthest shoot end ${f(farthest)} from the trunk at ${f(farthestY)} over the floor (${f(farthestY / tree.height)} of the height); lowest tips ${f(lowest)} over the floor; the tree ${f(tree.height)} tall, reach ${f(tree.reach)}`);
+    }
+    setLook('fraser', false);
+  });
+  const at = process.argv.indexOf('--files');
+  const files = at > 0 ? process.argv[at + 1].split(',') : [];
+  if (files.length) {
+    const { chromium } = await import('playwright');
+    const [x0, x1, y1, axis] = [Number(arg('left', '0.455')), Number(arg('right', '0.82')), Number(arg('low', '0.90')), Number(arg('axis', '0.598'))];
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      for (const name of files) {
+        const file = resolve(root, name);
+        if (!existsSync(file)) { console.log(`frame ${name}: no picture there`); continue; }
+        const src = `data:image/${/\.jpe?g$/i.test(name) ? 'jpeg' : 'png'};base64,${readFileSync(file).toString('base64')}`;
+        const r = await page.evaluate(async ({ src, x0, x1, y1, axis }) => {
+          const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+          const [w, h] = [img.width, img.height];
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const g = c.getContext('2d', { willReadFrequently: true });
+          g.drawImage(img, 0, 0);
+          const d = g.getImageData(0, 0, w, h).data;
+          const tree = (x, y) => {
+            if (x < w * x0 || x >= w * x1 || y >= h * y1) return false;
+            const i = (y * w + x) * 4;
+            const [R, G, B] = [d[i], d[i + 1], d[i + 2]];
+            return R + G + B >= 24 && ((G >= R - 8 && G >= B + 10) || (G >= R + 4 && G >= B - 8));
+          };
+          const cell = Math.max(2, Math.floor(h / 400));
+          const [cw, ch] = [Math.floor(w / cell), Math.floor(h / cell)];
+          const on = new Uint8Array(cw * ch);
+          for (let cy = 0; cy < ch; cy += 1) for (let cx = 0; cx < cw; cx += 1) {
+            let n = 0;
+            for (let j = 0; j < cell; j += 1) for (let i = 0; i < cell; i += 1) if (tree(cx * cell + i, cy * cell + j)) n += 1;
+            if (n * 4 >= cell * cell) on[cy * cw + cx] = 1;
+          }
+          const grown = new Uint8Array(cw * ch);
+          for (let cy = 0; cy < ch; cy += 1) for (let cx = 0; cx < cw; cx += 1) {
+            if (on[cy * cw + cx] !== 1) continue;
+            for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+              const [qx, qy] = [cx + dx, cy + dy];
+              if (qx >= 0 && qy >= 0 && qx < cw && qy < ch) grown[qy * cw + qx] = 1;
+            }
+          }
+          const group = new Int32Array(cw * ch);
+          let [best, bestN, groups] = [0, 0, 0];
+          const stack = [];
+          for (let i = 0; i < cw * ch; i += 1) {
+            if (grown[i] !== 1 || group[i] !== 0) continue;
+            groups += 1;
+            group[i] = groups;
+            stack.push(i);
+            let n = 0;
+            while (stack.length) {
+              const k = stack.pop();
+              const kx = k % cw, ky = (k - kx) / cw;
+              if (on[k] === 1) n += 1;
+              for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const [qx, qy] = [kx + dx, ky + dy];
+                if (qx < 0 || qy < 0 || qx >= cw || qy >= ch) continue;
+                const q = qy * cw + qx;
+                if (grown[q] === 1 && group[q] === 0) { group[q] = groups; stack.push(q); }
+              }
+            }
+            if (n > bestN) { bestN = n; best = groups; }
+          }
+          let [top, low, left, leftY, right, rightY] = [ch, 0, cw, 0, 0, 0];
+          const bands = Array.from({ length: 20 }, () => [0, 0]);
+          for (let cy = 0; cy < ch; cy += 1) for (let cx = 0; cx < cw; cx += 1) {
+            if (on[cy * cw + cx] !== 1 || group[cy * cw + cx] !== best) continue;
+            top = Math.min(top, cy);
+            low = Math.max(low, cy + 1);
+            if (cx < left) { left = cx; leftY = cy; }
+            if (cx + 1 > right) { right = cx + 1; rightY = cy; }
+            const b = bands[Math.min(19, Math.floor(((cy + 0.5) * cell * 20) / h))];
+            b[0] = Math.max(b[0], axis - (cx * cell) / w);
+            b[1] = Math.max(b[1], ((cx + 1) * cell) / w - axis);
+          }
+          return { w, h, cell, top: (top * cell) / h, low: (low * cell) / h, left: (left * cell) / w, leftY: ((leftY + 0.5) * cell) / h, right: (right * cell) / w, rightY: ((rightY + 0.5) * cell) / h, bands };
+        }, { src, x0, x1, y1, axis });
+        console.log(`frame ${name}, ${r.w} by ${r.h} px, cells of ${r.cell} px, read between x ${x0} and ${x1} above y ${y1}: highest cell ${r.top.toFixed(3)}; lowest cell ${r.low.toFixed(3)}; widest left x ${r.left.toFixed(3)} at y ${r.leftY.toFixed(3)}; widest right x ${r.right.toFixed(3)} at y ${r.rightY.toFixed(3)}; across ${(r.right - r.left).toFixed(3)} of the width, ${(((r.right - r.left) * r.w) / r.h).toFixed(3)} of the height`);
+        console.log(`  half widths left + right of x ${axis}, as shares of the width, by bands of 0.05 of the height from the top: ${r.bands.map((b, i) => (b[0] > 0 || b[1] > 0 ? `${(i / 20).toFixed(2)}: ${b[0].toFixed(3)} + ${b[1].toFixed(3)}` : null)).filter(Boolean).join('; ')}`);
+      }
+    } finally {
+      await browser.close();
+    }
   }
   process.exit(0);
 }
@@ -1141,11 +1436,14 @@ if (process.argv.includes('--drawn') || process.argv.includes('--m1') || process
 }
 
 await withModules(async (load) => {
-  const { lookSettings, setLook } = await load('/src/core/lookSettings.ts');
+  const { lookSettings, setLook, layTop } = await load('/src/core/lookSettings.ts');
   const { growTree, TWIG_FLOATS } = await load('/src/world/tree/grow.ts');
   const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
   const { CAMERAS } = await load('/src/world/study/scene.ts');
   setLook('fraser', true);
+  // --word name (more than once) switches a trial word of the look on for this run alone: --word boughs
+  const words = process.argv.flatMap((w, i) => (w === '--word' ? [process.argv[i + 1] ?? ''] : [])).filter(Boolean);
+  for (const word of words) setLook(word, true);
   const lift = arg('lift', '');
   const curve = arg('curve', '');
   if (lift) lookSettings.fraser.limbForks.over.lift = lift.split(',').map(Number);
@@ -1191,7 +1489,9 @@ await withModules(async (load) => {
     const m = (v) => v.toFixed(3);
     for (const ft of [6, 7.5]) {
       const t = growTree('fraser', ft, config.seed);
-      const last = t.highest + (t.height - t.highest) * lay.top;
+      // The share in force: the lay's, or the lower one when a word asks for it.
+      const share = typeof layTop === 'function' ? layTop() : lay.top;
+      const last = t.highest + (t.height - t.highest) * share;
       const seat = typeof topperSeat === 'function' ? topperSeat(t) : null;
       const whorl = [];
       let onLine = 0;
@@ -1217,7 +1517,7 @@ await withModules(async (load) => {
       }
       whorl.sort((a, b) => a - b);
       console.log(`top ${ft} ft: the tree's height ${m(t.height)} m; the top whorl leaves the trunk at ${m(t.highest)}, its ${whorl.length} shoots end at ${m(whorl[0])} to ${m(whorl[whorl.length - 1])}; the leader over the whorl's root ${m(t.height - t.highest)}, over its shoots' ends ${m(t.height - whorl[whorl.length - 1])} to ${m(t.height - whorl[0])}`);
-      console.log(`  the strand's last turn (the lay's share ${lay.top} of the leader) at ${m(last)}`);
+      console.log(`  the strand's last turn (the lay's share ${share} of the leader) at ${m(last)}`);
       for (const count of [400, 750]) {
         const s = windStrand(t, count, config.seed);
         let bulb = -Infinity;
@@ -1323,6 +1623,7 @@ await withModules(async (load) => {
       const L = await fresh('/src/core/lookSettings.ts');
       L.setLook('fraser', true);
       L.setLook('lights', lights);
+      for (const word of words) L.setLook(word, true);
       const { themeDesign, themeKinds } = await fresh('/src/scenes/themes.ts');
       const { aroundFor, treeOf } = await fresh('/src/scenes/trees.ts');
       const { fillTree, wireCrossings } = await fresh('/src/scenes/placing.ts');

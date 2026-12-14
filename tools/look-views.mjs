@@ -20,6 +20,8 @@ const BARE = { lights: 0, ornaments: [], garland: null, gifts: 0 };
 // where the crane has settled on the hero framing; and a frame of S05, light colours, in its first beat (warm white).
 const BARE_FRAME = 239;
 const LIGHTS_FRAME = 425;
+/** A frame of S06 (the close ornament): the lens stands near a ball, with lit needles out of focus behind it. */
+const CLOSE_FRAME = 599;
 const LIGHTS_ONLY = { ornaments: [], garland: null, gifts: 0 };
 const cam = (position, target, fov, aperture = 0) => ({
   position, target, fov, aperture,
@@ -38,6 +40,9 @@ const LEVELS = JSON.parse(readFileSync(new URL('../config/showcase.json', import
 const LEVEL_DETAIL = Object.fromEntries(['high', 'medium', 'low'].map((l) => [l, Math.round(Math.min(1, LEVELS[l].maxTriangles / LEVELS.high.maxTriangles) * 1000)]));
 // The most triangles the hero wide may draw: the number is the look's own setting, and this line fails over it.
 const HERO_LIMIT = Number(/heroTriangles:\s*([0-9]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? NaN);
+// The trial word size draws every shoot of a wider crown: the hero has a second limit for it, held under the words
+// fraser,lights,boughs,size and no other. Where the settings name none, those words are told beside the level's limits.
+const HERO_LIMIT_SIZE = Number(/heroTrianglesSize:\s*([0-9]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? NaN);
 const STUDY_GAIN = /studyTreeGain:\s*([0-9.]+)/.exec(readFileSync(new URL('../src/core/lookSettings.ts', import.meta.url), 'utf8'))?.[1] ?? 'unknown';
 /** The tree study's lamps, read from the look settings so a label names them as they stand. */
 const STUDY_LAMPS = (() => {
@@ -180,7 +185,7 @@ async function hangDesigns(look, views) {
   }
   const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
   await withModules(async (load) => {
-    const { setLook, lookSettings } = await load('/src/core/lookSettings.ts');
+    const { setLook, lookSettings, LOOK_TRIALS } = await load('/src/core/lookSettings.ts');
     const { growTree, hangBeforeAt, hangPoint, reachAt, TWIG_FLOATS, HANG_DROP } = await load('/src/world/tree/grow.ts');
     const { ballsOf, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
@@ -199,6 +204,8 @@ async function hangDesigns(look, views) {
     const most = pick.rungs[1];
     setLook('fraser', true);
     setLook('lights', look.split(',').includes('lights'));
+    // A trial word of the look is set here as the page reads it, so the tree grown here is the page's.
+    for (const word of LOOK_TRIALS) setLook(word, look.split(',').map((w) => w.trim()).includes(word));
     for (const v of views) {
       pick.on = true;
       const tree = growTree('fraser', v.heightFt, config.seed);
@@ -354,6 +361,7 @@ async function hangDesigns(look, views) {
     }
     setLook('fraser', false);
     setLook('lights', false);
+    for (const word of LOOK_TRIALS) setLook(word, false);
   });
 }
 
@@ -434,6 +442,7 @@ export const VIEWS = [
   // The lights only and the bare states as the cut shows them: film frames, through the shot's own camera. A still's
   // design always names a topper and a base; the film before they come carries none. They stand first for their keys.
   { id: 'lights-film', key: 'S1-lights', size: [1600, 893], frame: LIGHTS_FRAME, note: `lights only: film frame ${LIGHTS_FRAME}, in S05 (light colours) at its first colour, warm white` },
+  { id: 's06-film', key: 'M1', size: [1600, 893], frame: CLOSE_FRAME, asked: true, note: `the close ornament: film frame ${CLOSE_FRAME}, in S06, through the film's own lens and the room's lamps as the film has them there (the study's gain is not in it)` },
   { id: 'bare-film', key: 'S1-bare', size: [1600, 893], frame: BARE_FRAME, note: `the bare tree in the room: film frame ${BARE_FRAME}, the last of S02 (the bare tree), settled on the hero framing` },
   // The same two states as stills of the design, which carry its topper and base. room:views takes the bare design from here.
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only, a still of the design (with its topper and base)' },
@@ -533,6 +542,23 @@ export const VIEWS = [
     { id: `limb-${kind}-1`, key: 'T1', size: [400, 300], study: `limb.${kind}`, note: `one middle limb, ${kind}, drawn as far shoots at the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
     { id: `limb-${kind}-3`, key: 'T1', size: [1200, 900], study: `limb.${kind}`, note: `the same limb at three times the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
   ]),
+  // The same limb for the study of the pale line down a far shoot, drawn only when asked for by name (four times
+  // the size with --scale 4): its side shoots held in the fan's plane, and the lens one and two steps to the side.
+  ...[['flat', 'its side shoots held in the plane of its fan and shorter toward its tip'], ['step1', 'the lens one step to the side'], ['step2', 'the lens two steps to the side']].map(([word, what]) => (
+    { id: `limb-forked-${word}`, key: 'T1', size: [400, 300], study: `limb.forked.${word}`, asked: true, note: `one middle limb, forked, ${what}, drawn as far shoots at the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` }
+  )),
+  // The same limb and the whole tree with one part of the needles' light by itself (the study's word only), to
+  // tell which part makes one far shoot pale and the next green. Drawn only when asked for by name.
+  ...['body', 'shine', 'through', 'silver', 'sky', 'faces'].flatMap((term) => [
+    { id: `limb-forked-only-${term}`, key: 'T1', size: [400, 300], study: `limb.forked.only.${term}`, asked: true, note: `one middle limb, forked, as far shoots at the tree view's size, the ${term} alone; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+    { id: `tree-only-${term}`, key: 'T1', size: [896, 1200], study: `tree.only.${term}`, asked: true, note: `the 6 ft fir, the ${term} alone; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+    { id: `limb-forked-near-only-${term}`, key: 'T1', size: [400, 300], study: `limb.forked.near.only.${term}`, asked: true, note: `one middle limb, forked, in its real needles at the tree view's size, the ${term} alone; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
+  ]),
+  // And one of the far shoot's two cards by itself, whole and by parts of its light.
+  ...[['flatcard', 'the flat cards alone'], ['sidecard', 'the upright cards alone']].flatMap(([word, what]) => ['all', 'body', 'through', 'faces'].map((term) => (
+    { id: `limb-forked-${word}${term === 'all' ? '' : `-only-${term}`}`, key: 'T1', size: [400, 300], study: `limb.forked.${word}${term === 'all' ? '' : `.only.${term}`}`, asked: true, note: `one middle limb, forked, ${what}${term === 'all' ? '' : `, the ${term} alone`}, as far shoots at the tree view's size; gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` }
+  ))),
+  { id: 'limb-forked-near', key: 'T1', size: [400, 300], study: 'limb.forked.near', asked: true, note: `one middle limb, forked, in its real needles at the tree view's size, gain ${STUDY_GAIN}, lamps ${STUDY_LAMPS}` },
 ];
 
 /**
@@ -771,6 +797,9 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
           if (words === 'fraser,lights') {
             if (!(result.trianglesDrawn <= HERO_LIMIT)) over.push(`the hero draws ${result.trianglesDrawn} triangles, over the fir's limit of ${HERO_LIMIT} (heroTriangles in src/core/lookSettings.ts)`);
             else console.log(`hero    ${result.trianglesDrawn} triangles, ${HERO_LIMIT - result.trianglesDrawn} under the fir's limit of ${HERO_LIMIT} (the words fraser,lights)`);
+          } else if (words === 'boughs,fraser,lights,size' && Number.isFinite(HERO_LIMIT_SIZE)) {
+            if (!(result.trianglesDrawn <= HERO_LIMIT_SIZE)) over.push(`the hero draws ${result.trianglesDrawn} triangles, over the fir's limit of ${HERO_LIMIT_SIZE} with the word size on (heroTrianglesSize in src/core/lookSettings.ts)`);
+            else console.log(`hero    ${result.trianglesDrawn} triangles, ${HERO_LIMIT_SIZE - result.trianglesDrawn} under the fir's limit of ${HERO_LIMIT_SIZE} with the word size on (the words fraser,lights,boughs,size)`);
           } else {
             const most = LEVELS[result.level];
             if (!most) over.push(`the hero is drawn at a level the config does not name: ${result.level}`);

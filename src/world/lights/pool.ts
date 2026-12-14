@@ -14,6 +14,11 @@
 // already holds of a bulb is taken off that bulb's own near light. At the level where a place reads no bulb of its
 // own the far light holds each bulb's near light as well, as far as a cell can, and is made again for that level.
 //
+// The pools (the look word `pools`, a trial that is off; lookSettings.lights.pools). With it a bulb's near light
+// is thinned by the needles between the bulb and the place, as the far light is, and where a place reads a bulb of
+// its own the far light is held back to a share of itself. The far light's picture is not made otherwise: one
+// number scales it. Every shader that reads the pool reads the same, by the same names.
+//
 // For any shader on the tree (the glass ornaments too): put BULB_POOL_GLSL before main, spread
 // poolOf(tree).uniforms into the material's uniforms, and call poolOf(tree).sync() in the mesh's onBeforeRender.
 // Places and directions are in the tree's own frame (metres, y up, the trunk on the y axis).
@@ -22,7 +27,7 @@
 //   vec3 glow = bulbGlowAt(place, -1);   // the sum of both, whatever way a surface faces
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
-import { lookSettings } from '../../core/lookSettings';
+import { farRule, lookOn, lookSettings } from '../../core/lookSettings';
 import type { GrownTree } from '../tree/grow';
 import type { Strand } from './strand';
 
@@ -34,6 +39,7 @@ uniform sampler2D tBulbs;
 uniform vec3 uBulbMin; // the corner of the cells
 uniform vec4 uBulbCells; // how many cells each way, and one over a cell's size
 uniform vec4 uBulbPool; // the strength, the soft radius squared, one over the reach squared, how many bulbs a place reads
+uniform float uBulbThin; // one over the length the needles between thin a bulb's near light by; 0 when they do not
 uniform sampler3D tBulbFar;
 uniform vec3 uFarMin; // the corner of the far light's room
 uniform vec3 uFarInv; // one over that room's size
@@ -69,7 +75,10 @@ int bulbsAt(vec3 at, out vec4 to[4], out vec3 light[4]) {
     float dd = dot(d, d);
     // Whole at the glass, falling with the square of the distance, and gone at the reach.
     float left = max(1.0 - dd * uBulbPool.z, 0.0);
-    float share = bulb.w * max(uBulbPool.x * left * left * uBulbPool.y / (dd + uBulbPool.y) - bulbFarOf(dd), 0.0);
+    float near = uBulbPool.x * left * left * uBulbPool.y / (dd + uBulbPool.y);
+    // The needles between the bulb and this place thin it (the look word pools).
+    if (uBulbThin > 0.0) near *= exp(-sqrt(dd) * uBulbThin);
+    float share = bulb.w * max(near - bulbFarOf(dd), 0.0);
     if (share <= 0.0) continue;
     to[n] = vec4(d * inversesqrt(max(dd, 1e-10)), sqrt(dd));
     light[n] = texelFetch(tBulbs, ivec2(1, id), 0).rgb * share;
@@ -93,7 +102,9 @@ vec3 bulbGlowAt(vec3 at, int skip) {
     vec3 d = bulb.xyz - at;
     float dd = dot(d, d);
     float left = max(1.0 - dd * uBulbPool.z, 0.0);
-    glow += texelFetch(tBulbs, ivec2(1, id), 0).rgb * (bulb.w * max(uBulbPool.x * left * left * uBulbPool.y / (dd + uBulbPool.y) - bulbFarOf(dd), 0.0));
+    float near = uBulbPool.x * left * left * uBulbPool.y / (dd + uBulbPool.y);
+    if (uBulbThin > 0.0) near *= exp(-sqrt(dd) * uBulbThin);
+    glow += texelFetch(tBulbs, ivec2(1, id), 0).rgb * (bulb.w * max(near - bulbFarOf(dd), 0.0));
   }
   return glow;
 }`;
@@ -105,6 +116,7 @@ export interface PoolUniforms extends Record<string, THREE.IUniform> {
   uBulbMin: { value: THREE.Vector3 };
   uBulbCells: { value: THREE.Vector4 };
   uBulbPool: { value: THREE.Vector4 };
+  uBulbThin: { value: number };
   tBulbFar: { value: THREE.Data3DTexture };
   uFarMin: { value: THREE.Vector3 };
   uFarInv: { value: THREE.Vector3 };
@@ -178,7 +190,7 @@ function farTexture(data: Uint16Array, nx: number, ny: number, nz: number): THRE
 
 /** What the far light holds of one bulb `dd` metres squared away, for a bulb of strength 1 and soft radius 1. */
 export function farOfOne(dd: number): number {
-  const F = lookSettings.lights.far;
+  const F = farRule();
   const left = Math.max(1 - dd / (F.reach * F.reach), 0);
   return (left * left * exact.exp(-Math.sqrt(dd) / F.fade)) / (dd + F.core * F.core);
 }
@@ -189,7 +201,7 @@ export function farOfOne(dd: number): number {
  * No cell holds a place nearer its bulb than half its own width. For a bulb of strength 1 and soft radius 1.
  */
 export function wholeOfOne(dd: number): number {
-  const F = lookSettings.lights.far;
+  const F = farRule();
   const P = lookSettings.lights.pool;
   const least = Math.max(dd, F.cell * F.cell * 0.25);
   const left = Math.max(1 - least / (P.reach * P.reach), 0);
@@ -201,7 +213,7 @@ export function wholeOfOne(dd: number): number {
 const FAR_STEPS = 2048;
 const farTables = new Map<string, Float32Array>();
 function farSteps(whole: boolean): Float32Array {
-  const F = lookSettings.lights.far;
+  const F = farRule();
   const P = lookSettings.lights.pool;
   const key = `${F.reach} ${F.fade} ${F.core} ${whole ? `${F.cell} ${P.reach} ${P.soft}` : ''}`;
   let values = farTables.get(key);
@@ -223,7 +235,7 @@ function farSteps(whole: boolean): Float32Array {
  * `light` three numbers a bulb. Half floats.
  */
 export function farLight(places: Float32Array, light: Float32Array, count: number, gain: number, whole = false): { data: Uint16Array; sums: Float32Array; min: [number, number, number]; n: [number, number, number] } {
-  const F = lookSettings.lights.far;
+  const F = farRule();
   if (count === 0) return { data: new Uint16Array(4), sums: new Float32Array(4), min: [0, 0, 0], n: [1, 1, 1] };
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
@@ -356,13 +368,14 @@ const lumaOf = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 
 
 function makePool(): TreePool {
   const P = lookSettings.lights.pool;
-  const FAR = lookSettings.lights.far;
+  const FAR = farRule();
   const uniforms: PoolUniforms = {
     tBulbCells: { value: cellsTexture(new Float32Array(4), 1, 1, 1) },
     tBulbs: { value: bulbsTexture(new Float32Array(8), 1) },
     uBulbMin: { value: new THREE.Vector3() },
     uBulbCells: { value: new THREE.Vector4(1, 1, 1, 1 / P.cell) },
     uBulbPool: { value: new THREE.Vector4(P.strength, P.soft * P.soft, 1 / (P.reach * P.reach), 0) },
+    uBulbThin: { value: 0 },
     tBulbFar: { value: farTexture(new Uint16Array(4), 1, 1, 1) },
     uFarMin: { value: new THREE.Vector3() },
     uFarInv: { value: new THREE.Vector3(1, 1, 1) },
@@ -393,7 +406,14 @@ function makePool(): TreePool {
       if (h.to > to) to = h.to;
     }
     const shown = total > 0 && to > from;
-    uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
+    // The pools (a trial word): where a place reads a bulb of its own, that bulb's near light is thinned by the
+    // needles between and the far light is held back, with what it holds of one bulb held back alike.
+    const pools = lookOn('pools') && total > 0 && reads > 0 ? lookSettings.lights.pools : null;
+    const back = pools ? pools.far : 1;
+    uniforms.uBulbPool.value.x = P.strength * (pools ? pools.strength : 1);
+    uniforms.uBulbThin.value = pools ? 1 / pools.fade : 0;
+    uniforms.uFarShape.value.w = P.strength * P.soft * P.soft * back;
+    uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale * back : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
   };
   // The far light follows the bulbs' colours: made again when it is stale or a lit bulb's hue has moved from the
   // one it was made with, and only scaled when the bulbs are brighter or dimmer than they were.
