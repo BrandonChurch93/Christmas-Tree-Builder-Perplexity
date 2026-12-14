@@ -441,6 +441,20 @@ export const trimSettings = {
    * under which a rest by an end of the string is left out; `cuts` the cuts a pass is measured by; `even` stands
    * in place of the `even` above (6 left nine steps of the first view's fir wider than a small bead's rule, 12
    * none, MEASURED).
+   * `round` the rests a round: 2 as above; with 3 the rests stand a third of a round apart, the first at two
+   * thirds of `first` (a sixth of a round from the front, so the front's middle is the middle of a pass), every
+   * pass climbs its own share of the way up to the next round and dips.
+   * `boughs`, the second drawn variant: with `on` the thread is drawn in to the boughs where they fall short of
+   * the crown's outline, and nowhere stands farther out than it did. A place on the thread has a bough under it
+   * where a shoot passes within `across` of it round the tree and `up` of it in height, no deeper in than `in`;
+   * the thread lies `stand` outside the outermost such shoot. A shoot carries the thread only where the thread
+   * lies on shoots for `hold` of its way: one tip that points out alone is passed by. A gap between two boughs
+   * narrower than `span` the thread spans; where no shoot is found for longer, it runs straight between the
+   * places beside it; into a wider hollow it goes by no more than `slope` of the way along it. `fair` is the
+   * length of thread over which that line is evened. With these numbers 50 of the hero's 852 beads stand farther
+   * than 50 mm from every shoot, 138 on the outline (MEASURED); slope 1 left 42 and drew the thread in at the
+   * edges in an S one can see.
+   * `cut` is how finely a shoot is read along its length. Off, the thread lies on the outline as the first variant.
    */
   beads: {
     seed: 20261213,
@@ -450,7 +464,7 @@ export const trimSettings = {
     cut: { big: [[16, 7], [8, 3], [6, 2]], small: [[8, 3], [5, 1], [4, 1]] } as Readonly<Record<'big' | 'small', readonly (readonly [number, number])[]>>,
     thread: { half: 0.0006, sides: [3, 3, 0] as readonly [number, number, number] },
     shapeFrom: [10, 4.5] as readonly [number, number],
-    rest: { clear: 0.001, stride: 0.001, most: 0.2, ease: 0.5, round: 0.04, fair: 12, passes: 24, swag: 46, slack: 1.1, deep: 2.5, soft: 0.01, least: 12, even: 6, lie: 2, dip: { first: Math.PI / 2, deep: 0.8, most: 0.3, end: 0.25, cuts: 128, even: 12 } },
+    rest: { clear: 0.001, stride: 0.001, most: 0.2, ease: 0.5, round: 0.04, fair: 12, passes: 24, swag: 46, slack: 1.1, deep: 2.5, soft: 0.01, least: 12, even: 6, lie: 2, dip: { first: Math.PI / 2, deep: 0.8, most: 0.3, end: 0.25, cuts: 128, even: 12, round: 2 as 2 | 3, boughs: { on: true, across: 0.015, up: 0.015, stand: 0.013, in: 0.3, hold: 0.1, span: 0.25, slope: 0.5, fair: 0.08, cut: 0.008 } } },
     /**
      * The glass, made by rule: nothing of the picture is read, so a bead costs one plain draw. `colour` the glass's
      * own, as linear light. `body` the share of the room's light, taken from both sides of a facet, that a facet

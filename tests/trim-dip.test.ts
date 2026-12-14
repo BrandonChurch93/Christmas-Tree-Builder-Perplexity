@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setLook } from '../src/core/lookSettings';
 import { drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
+import { dipLine } from '../src/world/trim/beadDip';
 import { beadRest, restedBeads, type Crown } from '../src/world/trim/beadRest';
 import { beadKinds, beadRuns } from '../src/world/trim/beadShape';
 import { GARLAND_FLOATS, garlandPiece, layNamedGarland } from '../src/world/trim/standin';
@@ -205,6 +206,97 @@ describe('the string wound aslant, each pass one broad dip', () => {
 
   it('gives the same places for the same tree and the same garland', () => {
     for (const { name, tree, rows, rest } of hung) expect(sum(hang(tree, 'Spiral', rows, ['dip']).rest.places), name).toBe(sum(rest.places));
+  });
+});
+
+describe('the thread laid on the boughs, with two rests a round and with three', () => {
+  // The two settings the drawn variants differ by, set for a test and put back after it.
+  const D = R.dip as { round: 2 | 3; boughs: { on: boolean } };
+  const kept = { round: D.round, on: D.boughs.on };
+  afterEach(() => {
+    D.round = kept.round;
+    D.boughs.on = kept.on;
+    setTrimTrials(null);
+    setLook('fraser', false);
+  });
+  /** The thread alone, before a bead stands off a shoot: the laid pieces, the crown and the thread hung on it. */
+  function thread(tree: GrownTree, rows: number, on: boolean, round: 2 | 3) {
+    D.boughs.on = on;
+    D.round = round;
+    const run = layNamedGarland(tree, 'Crystal Beads', 'Spiral', rows);
+    const laid = new Float32Array(run.count * 3);
+    for (let i = 0; i < run.count; i += 1) for (let k = 0; k < 3; k += 1) laid[i * 3 + k] = run.pieces[i * GARLAND_FLOATS + k]!;
+    const crown: Crown = { reach: (y) => reachAt(tree, y), floor: tree.lowest };
+    let off = 0;
+    for (let i = 0; i < run.count; i += 1) off += Math.hypot(laid[i * 3]!, laid[i * 3 + 2]!) - crown.reach(laid[i * 3 + 1]!);
+    return { run, crown, off: off / run.count, line: dipLine(laid, 0, run.count, crown, drawnTwigs(tree))! };
+  }
+  /** How many beads of a hung garland stand farther than `way` from every shoot's middle line. */
+  function inAir(tree: GrownTree, rows: number, on: boolean, round: 2 | 3, way: number): number {
+    D.boughs.on = on;
+    D.round = round;
+    const { run, twigs, rest } = hang(tree, 'Spiral', rows, ['dip']);
+    let n = 0;
+    for (let i = 0; i < run.count; i += 1) if (toShoots(twigs, rest.places[i * 3]!, rest.places[i * 3 + 1]!, rest.places[i * 3 + 2]!) > way) n += 1;
+    return n;
+  }
+
+  it('is drawn in to the boughs and nowhere stands farther out than the thread on the outline', () => {
+    setLook('fraser', true);
+    const tree = growTree('fraser', 7.5, 20261210);
+    for (const round of [2, 3] as const) {
+      const out = thread(tree, 5, false, round);
+      const on = thread(tree, 5, true, round);
+      expect(on.line.rests, `${round} rests a round`).toBe(out.line.rests);
+      let drawnIn = 0;
+      for (let k = 0; k < on.run.count; k += 1) {
+        const far = Math.hypot(on.line.places[k * 3]!, on.line.places[k * 3 + 2]!);
+        const most = on.crown.reach(on.line.places[k * 3 + 1]!) + on.off;
+        expect(far, `${round} rests a round, bead ${k}`).toBeLessThanOrEqual(most + 1e-6);
+        expect(on.line.places[k * 3 + 1]!, `${round} rests a round, bead ${k}`).toBeGreaterThanOrEqual(tree.lowest - 1e-9);
+        if (far < most - B.big) drawnIn += 1;
+      }
+      // The fir's boughs fall short of its outline at many places: there the thread is drawn in.
+      expect(drawnIn, `${round} rests a round`).toBeGreaterThan(on.run.count / 10);
+    }
+  });
+
+  it('leaves fewer beads far from every shoot than the thread on the outline does, on the fir with its real shoots', () => {
+    setLook('fraser', true);
+    const tree = growTree('fraser', 7.5, 20261210);
+    for (const round of [2, 3] as const) expect(inAir(tree, 5, true, round, 0.05), `${round} rests a round`).toBeLessThan(inAir(tree, 5, false, round, 0.05));
+  });
+
+  it('with three rests a round rests more often, dips less deep, and every pass between two rests dips', () => {
+    for (const [species, ft, rows] of [['fraser', 7.5, 5], ['spruce', 7.5, 7], ['noble', 6, 3]] as const) {
+      const tree = growTree(species, ft, 20261210);
+      const name = `${species} ${ft} ft, ${rows} rows`;
+      const two = thread(tree, rows, true, 2).line;
+      const { line, run } = thread(tree, rows, true, 3);
+      expect(line.rests, name).toBeGreaterThan(two.rests + rows - 2);
+      expect(line.sag, name).toBeLessThan(two.sag);
+      // The beads that lie lower than both their neighbours a few beads off: one in every pass between two rests.
+      let lows = 0;
+      const y = (k: number): number => line.places[k * 3 + 1]!;
+      for (let k = 1; k + 1 < run.count; k += 1) if (y(k) < y(k - 1) && y(k) <= y(k + 1)) lows += 1;
+      expect(lows, name).toBeGreaterThanOrEqual(line.rests - 3);
+      expect(lows, name).toBeLessThanOrEqual(line.rests - 1);
+    }
+  });
+
+  it('keeps the beads a step apart and leaves no shoot inside a big bead, with three rests a round too', () => {
+    setLook('fraser', true);
+    const tree = growTree('fraser', 7.5, 20261210);
+    D.round = 3;
+    const { run, kinds, twigs, rest } = hang(tree, 'Spiral', 5, ['dip']);
+    expect(rest.inside).toBe(0);
+    for (let i = 0; i < run.count; i += 1) {
+      if (kinds[i] === 1) expect(toShoots(twigs, rest.places[i * 3]!, rest.places[i * 3 + 1]!, rest.places[i * 3 + 2]!), `bead ${i}`).toBeGreaterThanOrEqual(B.big / 2 + R.clear - 1e-5);
+      if (i + 1 >= run.count) continue;
+      const step = Math.hypot(rest.places[i * 3]! - rest.places[i * 3 + 3]!, rest.places[i * 3 + 1]! - rest.places[i * 3 + 4]!, rest.places[i * 3 + 2]! - rest.places[i * 3 + 5]!);
+      expect(step, `bead ${i}`).toBeGreaterThan((B.big + B.small) / 2);
+      expect(step - (B.big + B.small) / 2, `bead ${i}`).toBeLessThan(B.small);
+    }
   });
 });
 

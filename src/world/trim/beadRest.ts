@@ -306,7 +306,7 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
       const c = r.count;
       const all: number[] = [];
       restsOf.push(all);
-      dips.push(dipOn && !r.closed ? dipLine(laid, r.from, c, crown) : null);
+      dips.push(dipOn && !r.closed ? dipLine(laid, r.from, c, crown, twigs) : null);
       if (c < 3 || dips[dips.length - 1]) continue;
       const taken: number[] = r.closed ? [] : [0, c - 1];
       const apart = (a: number, b: number): number => (r.closed ? Math.min(Math.abs(a - b), c - Math.abs(a - b)) : Math.abs(a - b));
