@@ -128,7 +128,7 @@ uniform vec3 uBrickLay;
 // The pale line at a pane's edge, in the night's own light.
 uniform vec3 uPaneEdge;
 uniform vec3 uDrapeAlong, uDrapeFree;
-uniform vec2 uCloth, uClothNear, uClothRest, uDrapeGlass, uClothFold;
+uniform vec2 uCloth, uClothNear, uClothRest, uDrapeGlass, uClothFold, uClothTone;
 uniform float uClothRound;
 uniform vec4 uThread;
 uniform float uLamps, uFire, uWindow, uTree, uTime;
@@ -1066,6 +1066,8 @@ void main() {
     bool first = along < uDrapeFree.z;
     vec3 eF = vec3(0.0), eT = vec3(0.0), eL = vec3(0.0), eW = vec3(0.0), eG = vec3(0.0);
     float sum = 0.0;
+    vec2 faceSheet = vec2(0.0), faceSize = vec2(1.0);
+    float faceUp = 0.0;
     for (int i = 14; i < 20; i++) {
       if ((i < 17) != first) continue;
       float w = max(dot(n, uRegFacing[i]), 0.0);
@@ -1078,6 +1080,8 @@ void main() {
       // The window's light is read off the face alone. Only the one flank at the window's edge sees the glass; the
       // flank the bake holds there would paint that light on every fold of the drape.
       if (i == 14 || i == 17) eW = q * q;
+      // The face's own place on the sheet, kept for the rest light by height below.
+      if (i == 14 || i == 17) { faceSheet = uRegSheet[i]; faceSize = uRegSize[i]; faceUp = on.y; }
       // The flank at the window's edge, each drape's own: the first drape's after, the second's before.
       if (i == 16 || i == 18) eG = q * q;
     }
@@ -1101,10 +1105,35 @@ void main() {
     // deepest (vTint.b). The deepest fold's valley keeps uCloth.y of its light, a ridge takes uClothFold.x, and
     // uClothFold.y bends the way between, so the dark is broader than the valley's bottom alone.
     float cloth = uClothFold.x - (uClothFold.x - uCloth.y) * vTint.b * (1.0 - pow(clamp(vTint.r, 0.0, 1.0), uClothFold.y));
+    // The head by height. Where the folds close toward the band the cloth says less depth, so by the line above
+    // a row there stands lighter than a row of the body, and the flat band took the ridge's light whole. The
+    // approved's head is gathered cloth and ours a flat band that stands in for it, so each row above the body
+    // keeps the share (vUv.x, from the cloth's own form) that brings its mean of this shade to the body's mean.
+    // In the body the share is 1.
+    cloth *= vUv.x;
     // The fire's light fades with the way from the fire on the wall the cloth hangs before (uFireReach, the
     // room's one rule for its baked pieces), and the cloth takes the same fall: without it the head, which the
     // fire sees over the tree's top, stood lighter than the wall beside it.
     float fireFar = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
+    // The first drape's rest light by height. The bake holds how the tree's light falls up that drape's own
+    // face: read here as ten rows up the face, each the mean of three places across it, and the row at this
+    // height (between two rows, by the way between them) over the mean of all ten. So the rest light keeps its
+    // mean on the face and takes the bake's fall by height; across the cloth it stays level. The second drape's
+    // stays level by height too: the chair hides the tree from its face's foot, so its fall is the chair's.
+    float fall = 1.0;
+    if (first) {
+      float rowAt = clamp(faceUp / faceSize.y * 10.0 - 0.5, 0.0, 9.0), rows = 0.0, here = 0.0;
+      for (int j = 0; j < 10; j++) {
+        float row = 0.0;
+        for (int k = 0; k < 3; k++) {
+          vec3 t = texture2D(uSheetTree, (faceSheet + faceSize * vec2((float(k) + 0.5) / 3.0, (float(j) + 0.5) / 10.0)) / uSheetSide).rgb;
+          row += dot(t * t, vec3(0.2126, 0.7152, 0.0722));
+        }
+        rows += row;
+        here += row * max(0.0, 1.0 - abs(rowAt - float(j)));
+      }
+      fall = here * 10.0 / max(rows, 0.000001);
+    }
     lit = (eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * fireFar
       + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z * uClothRest.x
       + eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
@@ -1118,7 +1147,9 @@ void main() {
       // The rest light is the tree's light come round the room, and the bake says how much of that reaches each
       // drape's face: the second drape takes the first's times its own face's share of it (uClothRound, the
       // bake's two numbers as the pack wrote them; no number of ours).
-      + uClothRest.y * (first ? 1.0 : uClothRound) * uTreeCol * uTreeBounce * gain.y * uTree * cloth;
+      + uClothRest.y * (first ? 1.0 : uClothRound) * fall * uTreeCol * uTreeBounce * gain.y * uTree * cloth;
+    // Each drape's own tone on all its light, the same under every light (uClothTone: the first's, the second's).
+    lit *= first ? uClothTone.x : uClothTone.y;
     // The thread: the cloth's own tone, under every light alike and by no light's direction. A linen yarn is
     // thick in one place and thin in the next, so the weave takes a little more light here and a little less
     // there: marks that lie across the cloth (uThread.x high, uThread.y long, metres) and marks that run down it
@@ -1543,7 +1574,7 @@ export function drapeRoundShare(): number {
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const c = roomSettings.living.curtain;
   const hung = drapesOf(plan, c);
-  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uClothRound: { value: 1 }, uClothFold: { value: new THREE.Vector2(1, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) }, uThread: { value: new THREE.Vector4(1, 1, 1, 0) } };
+  const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uClothRound: { value: 1 }, uClothTone: { value: new THREE.Vector2(1, 1) }, uClothFold: { value: new THREE.Vector2(1, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) }, uThread: { value: new THREE.Vector4(1, 1, 1, 0) } };
   if (hung.length === 0) return none;
   const wall = hung[0]!.wall;
   const from = Math.min(...hung.map((d) => d.from));
@@ -1561,6 +1592,7 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
     uCloth: { value: new THREE.Vector2(c.cloth.away, c.cloth.valley) },
     uClothRest: { value: new THREE.Vector2(c.cloth.direct, c.cloth.rest) },
     uClothRound: { value: drapeRoundShare() },
+    uClothTone: { value: new THREE.Vector2(c.cloth.tone[0], c.cloth.tone[1]) },
     uClothFold: { value: new THREE.Vector2(c.cloth.ridge, c.cloth.curve) },
     uThread: { value: new THREE.Vector4(c.thread.mark[0], c.thread.mark[1], c.thread.mark[2], c.thread.on ? c.thread.strength : 0) },
   };
@@ -3183,6 +3215,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const cloth: number[] = [];
       const clothNormal: number[] = [];
       const clothSays: number[] = [];
+      const clothKeeps: number[] = [];
       const iron: number[] = [];
       const ironNormal: number[] = [];
       const into = onWallOf(o.wall, 0, 0, 1).map((v, i) => v - onWallOf(o.wall, 0, 0, 0)[i]!);
@@ -3280,12 +3313,38 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const l = Math.sqrt(da * da + di * di) || 1;
           return [0, 1, 2].map((k) => (into[k]! * da - along[k]! * di) / l);
         };
+        // The head's share of the fold's shade, by row (the shader's own rule for that shade, read here on the
+        // cloth's corners): each row's mean of the shade over the cloth's own length, the body's mean over the rows where the
+        // folds stand whole (up to head.from), and for each row above the body the body's mean over its own.
+        const S = c.cloth;
+        const rowShade = heights.map((_, row) => {
+          let sum = 0;
+          let wide = 0;
+          for (let i = 0; i < steps; i++) {
+            const p0 = place(i, row);
+            const p1 = place(i + 1, row);
+            const w = Math.sqrt((p1[0] - p0[0]) * (p1[0] - p0[0]) + (p1[1] - p0[1]) * (p1[1] - p0[1]));
+            for (let k = 0; k < 4; k++) {
+              const t = (k + 0.5) / 4;
+              const said = Math.min(1, Math.max(0, p0[2] + (p1[2] - p0[2]) * t));
+              sum += (w / 4) * (S.ridge - (S.ridge - S.valley) * (p0[3] + (p1[3] - p0[3]) * t) * (1 - pow(said, S.curve)));
+            }
+            wide += w;
+          }
+          return sum / wide;
+        });
+        const body = heights.map((h, row) => ({ h, row })).filter((r) => !H.on || r.h <= H.from);
+        let area = 0;
+        for (let k = 0; k + 1 < body.length; k++) area += ((body[k + 1]!.h - body[k]!.h) * (rowShade[body[k]!.row]! + rowShade[body[k + 1]!.row]!)) / 2;
+        const bodyShade = body.length > 1 ? area / (body[body.length - 1]!.h - body[0]!.h) : rowShade[0]!;
+        const headKeeps = heights.map((h, row) => (H.on && h > H.from ? bodyShade / rowShade[row]! : 1));
         const put = (i: number, row: number): void => {
           const q = place(i, row);
           const y = d.bottom + (d.top - d.bottom) * heights[row]!;
           cloth.push(...fromTrunk(plan, onWallOf(d.wall, q[0], y, q[1])));
           clothNormal.push(...lean(i, row));
           clothSays.push(q[2], heights[row]!, q[3]);
+          clothKeeps.push(headKeeps[row]!, 0);
         };
         for (let row = 0; row < rows; row++) {
           for (let i = 0; i < steps; i++) {
@@ -3315,7 +3374,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           pillow(iron, ironNormal, l, [l[0]! + 0.05, l[1]! + 0.05, l[2]! + 0.05], 0.024);
           on('darkPaint', [a - 0.008, rodY - 0.008, 0], [a + 0.008, rodY + 0.008, rodOff]);
         }
-        mesh(g, 'drapes (stand-in)', 'linen', cloth, clothNormal, clothSays);
+        mesh(g, 'drapes (stand-in)', 'linen', cloth, clothNormal, clothSays, clothKeeps);
         mesh(g, 'drape rod and rings', 'darkPaint', iron, ironNormal);
       }
       const flakes = new THREE.ShaderMaterial({

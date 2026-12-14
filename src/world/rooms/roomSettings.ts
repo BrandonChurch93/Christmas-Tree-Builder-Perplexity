@@ -498,8 +498,14 @@ export const roomSettings = {
      * 0.185 0.165, 0.063 0.199, 0.115 0.360. Now: lit 0.176 0.172, 0.144 0.212, 0.272 0.325; lamps out 0.138
      * 0.166, 0.112 0.204, 0.232 0.335. Not reached: the far third, over in both states; lit it is the lamps'
      * light there, which these numbers do not touch. The fire's light come round the room was tried in the rest
-     * light and left out: it gave the same in both states and turned the cloth by the window red. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28 }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
+     * light and left out: it gave the same in both states and turned the cloth by the window red. tone: one
+     * factor on each drape's light, the first drape's and the second's, the same in the three states. It stands
+     * beside the head's share and the first drape's rest light by height (living.ts; neither has a number here:
+     * the head's share is each row's mean of the fold's shade set to the body's, read off the cloth's own form,
+     * and the rest light by height is the bake's tree sheet read down the drape's face). Those two take light
+     * from the cloth, and the tone sets each drape's lit mean at the hero lens back on the approved's: first
+     * 0.1667 to 0.1819 against 0.1817, second 0.1256 to 0.1153 against 0.1153. */
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.94] as [number, number] }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {

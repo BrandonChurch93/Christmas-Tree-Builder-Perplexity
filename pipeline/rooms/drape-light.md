@@ -802,3 +802,66 @@ reads 1.19 and 1.18). Approved / drawing 1 / A / B.
 
 Sum B lands on the render of the rings' head with drawing 1 within 0.004 in every mean and 0.04 in every top over
 foot: it is the light the rings' head had, on the kept form.
+
+### The head's light, drawing 3, the last (decision 180, kept by its rule, built in)
+
+One build on drawing 1, three parts. (i) The head: each row above the body (over folds.head.from) keeps the share
+that brings its mean of the fold's shade to the body's mean. The share is read off the cloth's own form when the
+room is built (each row's mean of the shade over the cloth's length; the body's mean over the rows up to
+head.from) and rides with the mesh; no setting. (ii) The first drape's rest light takes the bake's fall by height:
+ten rows up that drape's face on the tree's sheet, three places a row, the row at the dot's height over the mean
+of the ten. The second drape's stays level. The sheet is a picture loaded after the room is built, so the ten
+numbers are not in hand there and the 30 reads stay, on the first drape's dots alone. (iii) One tone a drape on
+all its light, the same in the three states (curtain.cloth.tone): first 1.07, second 0.94. With tone 1 the first
+drape's lit mean read 0.1667 and the second's 0.1256 (0.0006 over its bar, so it took one by the rule).
+
+Hero lens, 1600 wide. Approved / drawing 1 / drawing 3.
+
+| read | approved | drawing 1 | drawing 3 |
+| --- | --- | --- | --- |
+| left lit, top over foot | 0.46 | 1.41 | 0.87 |
+| left lit, first band | 0.079 | 0.244 | 0.159 |
+| left lit, mean (0.165 to 0.200; within 0.003 of 0.1817) | 0.1817 | 0.1861 | 0.1819 |
+| left lamps out, top over foot | 0.36 | 1.02 | 0.35 |
+| left lamps out, first band | 0.054 | 0.194 | 0.068 |
+| left lamps out, mean (0.150 to 0.172) | 0.1614 | 0.1761 | 0.1634 |
+| left tree dark, top over foot | 0.65 | 1.68 | 1.28 |
+| left tree dark, first band | 0.070 | 0.170 | 0.128 |
+| left tree dark, mean (0.1160 to 0.1418) | 0.1352 | 0.1221 | 0.1224 |
+| right lit, top over foot | 0.88 | 1.84 | 1.46 |
+| right lit, first band | 0.085 | 0.231 | 0.137 |
+| right lit, mean (0.100 to 0.125) | 0.1153 | 0.1362 | 0.1153 |
+| right lamps out, top over foot | 0.68 | 1.28 | 0.98 |
+| right lamps out, first band | 0.022 | 0.049 | 0.026 |
+| right lamps out, mean (within 0.008 of 0.0387) | 0.0387 | 0.0386 | 0.0325 |
+| right tree dark, top over foot | 0.94 | 1.92 | 1.50 |
+| right tree dark, first band | 0.088 | 0.208 | 0.122 |
+| right tree dark, mean (within 0.012 of 0.1121) | 0.1121 | 0.1204 | 0.1012 |
+
+Told beside, no bar. The lightest tenth and its share in the top fifth of the cloth: left lit 0.359 0.00 / 0.306
+0.44 / 0.301 0.11; left lamps out 0.338 0.00 / 0.293 0.25 / 0.321 0.00; left tree dark 0.275 0.01 / 0.226 0.42 /
+0.227 0.27; right lit 0.235 0.09 / 0.268 0.54 / 0.228 0.21; right lamps out 0.095 0.05 / 0.099 0.09 / 0.087 0.07;
+right tree dark 0.242 0.10 / 0.240 0.56 / 0.202 0.23. R over B: left 1.98 / 1.86 / 1.83 lit, 2.06 / 2.01 / 1.91
+lamps out, 1.45 / 1.60 / 1.58 tree dark; right 1.91 / 1.84 / 1.85, 1.42 / 1.15 / 1.12, 1.74 / 1.77 / 1.77. The
+pale stripe (the left's third by the window, upper part): 0.283 / 0.240 / 0.235 lit, 0.245 / 0.216 / 0.184 lamps
+out, 0.270 / 0.181 / 0.188 tree dark.
+
+Faults that stand, for the quality hours:
+
+- Top over foot is still over the approved's in five of six places (left 0.87 and 1.28 against 0.46 and 0.65;
+  right 1.46, 0.98, 1.50 against 0.88, 0.68, 0.94). The right's foot is dark by the chair and its light by height
+  was left as drawing 1 has it.
+- The head's share is weaker than the sum's (sum B): tree dark the head keeps about 0.68 left and 0.65 right of
+  drawing 1's, the sum took 0.64 and 0.58. The share is the cloth's form by its own length; the sum was read
+  through the lens. The right's head still reads about a fifth over the band under it (rows 40 to 140 over rows
+  140 to 240: 1.19 lit, 1.21 tree dark), as a slow rise, no stripe.
+- Left, lamps out: the foot now stands lighter than the approved's (last band 0.263 against 0.222) and the third
+  by the window darker (0.184 against 0.245). The rest light by height took light from the top and the tone gave
+  it back everywhere.
+- The right's means fell under the approved's with lamps out (0.0325 against 0.0387) and tree dark (0.1012
+  against 0.1121), both inside their bars; its tone is fitted on the lit state alone.
+- The 30 reads a dot of the first drape: the views' own seconds do not show them (hero 32.1, 32.4, 32.6 s over
+  three runs, the last two the same build; software drawing). On a real card: not measured.
+- The tree's glass balls mirror the room, so the cloth's change shows in them: outside the drapes, against
+  drawing 1, 91 dots differ by more than 2 of 255 lit (worst 15) and 132 with lamps out (worst 28), all inside
+  the tree; tree dark, none.
