@@ -18,6 +18,9 @@
 // at 1 sample stays at 1. At rest the count starts at 2 and is tried upward, TRIAL_FRAMES frames a trial. A trial
 // whose middle time is over the limit, or OVER_IN_A_ROW frames in a row over it, goes one down, and that count is
 // closed for this level for the visit. A change of level opens the trials again.
+//
+// LOW (row 129): at Low the picture rests as at the other levels, and is asked with 1 sample all the same. The
+// buffer a frame of more samples is summed in is made at the first such frame, so Low never makes it.
 import type { Config, LevelName } from '../core/config';
 import { LONGEST_FRAME_MS } from '../scenes/levels';
 
@@ -29,8 +32,10 @@ export const REST_AFTER_MS = 500;
 export const TURN_LIMIT = 1;
 /** The room over a frame time that a still may take. */
 export const LIMIT_ROOM = 1.1;
-/** The most samples a still is asked with, at every level. */
+/** The most samples a still is asked with, at High and at Medium. */
 export const CEILING = 4;
+/** The level that never takes a still: its resting picture is asked with 1 sample, as its moving one (row 129). */
+export const STILL_NEVER_AT: LevelName = 'low';
 /** Frames a count is tried for. Three failed trials are under half of the level meter's 90 frames. */
 export const TRIAL_FRAMES = 12;
 /** This many frames in a row over the limit end a trial at once. */
@@ -71,7 +76,8 @@ export interface StillRule {
 
 /**
  * The rule. `forced` is the review word of the address (still=1 to 4): 1 holds the rule off, 2 to 4 ask a resting
- * picture with that count whatever its time, so a count can be looked at on any machine.
+ * picture with that count whatever its time, so a count can be looked at on any machine. Not at Low: there a resting
+ * picture is asked with 1 whatever the word says (STILL_NEVER_AT).
  */
 export function createStillRule(levels: Levels, forced: number | null = null): StillRule {
   const base = (1000 / levels.targetFps) * LIMIT_ROOM;
@@ -162,7 +168,10 @@ export function createStillRule(levels: Levels, forced: number | null = null): S
         if (quietSince === null) quietSince = now;
         if (now - quietSince >= REST_AFTER_MS) {
           resting = true;
-          if (forced !== null) asked = forced;
+          // Row 129: at Low a resting picture is asked with 1 always, the review word too. A frame of more samples
+          // needs a buffer to sum them in, and Low's memory has no room for it: so Low never makes that buffer.
+          if (level === STILL_NEVER_AT) asked = 1;
+          else if (forced !== null) asked = forced;
           else {
             // At 1 sample at rest the count is looked at again every TRIAL_FRAMES frames: a page that was slow, or had too few frames, may rest later.
             if (count === 0 || (count === 1 && closed > 2 && (waited += 1) >= TRIAL_FRAMES)) begin();

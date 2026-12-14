@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import { createLevelMeter } from '../src/scenes/levels';
-import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, TRIAL_FRAMES, TURN_LIMIT, createStillRule, middle, quiet, sameMoment, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
+import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, STILL_NEVER_AT, TRIAL_FRAMES, TURN_LIMIT, createStillRule, middle, quiet, sameMoment, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
 
 const levels = loadConfig().levels;
 const BASE = (1000 / levels.targetFps) * LIMIT_ROOM;
@@ -211,11 +211,37 @@ describe('the still: the count', () => {
     for (const forced of [1, 2, 3, 4]) {
       const rule = createStillRule(levels, forced);
       const at = { now: 0, i: 0 };
-      drive(rule, 10, () => 40, () => false, () => 'low', at);
-      const run = drive(rule, 60, () => 40, () => true, () => 'low', at); // 40 ms: the rule itself would stay at 1
+      drive(rule, 10, () => 40, () => false, () => 'medium', at);
+      const run = drive(rule, 60, () => 40, () => true, () => 'medium', at); // 40 ms: the rule itself would stay at 1
       expect(run.asked[run.asked.length - 1]).toBe(forced);
-      expect(drive(rule, 1, () => 40, () => false, () => 'low', at).asked).toEqual([1]);
+      expect(drive(rule, 1, () => 40, () => false, () => 'medium', at).asked).toEqual([1]);
     }
+  });
+
+  it('at Low a resting picture is asked with 1 always: on a fast machine, and under the review word (row 129)', () => {
+    expect(STILL_NEVER_AT).toBe('low');
+    // A machine fast enough for 4 samples at the other levels (4 ms a sample): at Low it rests and stays at 1.
+    const rule = createStillRule(levels);
+    const fast = drive(rule, 400, (n) => 4 * n, () => true, () => 'low');
+    expect(new Set(fast.asked)).toEqual(new Set([1]));
+    expect(rule.report().resting).toBe(true);
+    expect(rule.report().asked).toBe(1);
+    // The same machine at Medium and at High takes the still: the rule is not held off for them.
+    for (const level of ['medium', 'high'] as const) {
+      const other = createStillRule(levels);
+      expect(Math.max(...drive(other, 400, (n) => 4 * n, () => true, () => level).asked)).toBe(CEILING);
+    }
+    // The review word asks no more than 1 at Low either, so no address makes Low's page hold the buffer.
+    for (const forced of [2, 3, 4]) {
+      const held = createStillRule(levels, forced);
+      expect(new Set(drive(held, 120, () => 4, () => true, () => 'low').asked)).toEqual(new Set([1]));
+    }
+    // A page that comes down to Low from a still goes back to 1 in that frame, and takes the still again above Low.
+    const moved = createStillRule(levels);
+    const at = { now: 0, i: 0 };
+    expect(Math.max(...drive(moved, 400, (n) => 4 * n, () => true, () => 'medium', at).asked)).toBe(CEILING);
+    expect(new Set(drive(moved, 200, (n) => 4 * n, () => true, () => 'low', at).asked)).toEqual(new Set([1]));
+    expect(Math.max(...drive(moved, 400, (n) => 4 * n, () => true, () => 'medium', at).asked)).toBeGreaterThan(1);
   });
 
   it('the middle of a list is its median', () => {
@@ -350,7 +376,7 @@ describe('the still: the page', () => {
   it('a level set through the page entry is read from the scene, and opens the trials again', async () => {
     const { stillSamples } = await import('../src/app/rest');
     const p = pageOf('live');
-    const held: { level: 'high' | 'low' } = { level: 'high' };
+    const held: { level: 'high' | 'medium' } = { level: 'high' }; // not to Low: Low takes no still (row 129)
     const leveled = { ...scene, get level() { return held.level; } };
     let now = 0;
     let asked = 1;
@@ -361,7 +387,7 @@ describe('the still: the page', () => {
     };
     for (let i = 0; i < 400; i += 1) frame();
     expect(asked).toBe(1); // 2 was tried and closed
-    held.level = 'low';
+    held.level = 'medium';
     expect(frame()).toBe(1);
     let most = 0;
     for (let i = 0; i < 300; i += 1) most = Math.max(most, frame());
