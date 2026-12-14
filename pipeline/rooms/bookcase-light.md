@@ -325,3 +325,22 @@ as at High (REASONED from the source; not measured at Low).
 The film's frames 1705 to 1722 hold a close view of the tree with the right case behind it while the lamps go
 down; the fire is not in those frames. Stills at 4 samples, preview size, look=all, each its own turn at the
 lock, taken on the state of fcc0ad4. Frames 944 and 1705 to 1710 were in hand at 14:51 MT; the reads follow.
+
+The case behind the tree, a fixed box of the frame (dots 0 to 130 across, 0 to 450 down of 960 by 540), mean R G B
+of 255, frames 1705 to 1717 (MEASURED; the box is the frame's, so a moving lens moves what it holds):
+
+```
+f1705 case 45.0 26.6 14.9  whole 77.0 69.7 42.7
+f1706 case 46.4 27.3 15.4  whole 77.9 70.3 43.2 step +1.40 +0.66 +0.53
+f1707 case 48.2 28.9 16.6  whole 79.1 71.1 43.9 step +1.80 +1.64 +1.20
+f1708 case 50.1 30.6 17.7  whole 80.3 71.9 44.6 step +1.93 +1.71 +1.06
+f1709 case 50.6 30.9 18.4  whole 81.4 72.6 45.3 step +0.48 +0.25 +0.73
+f1710 case 51.6 32.0 19.1  whole 82.4 73.2 45.8 step +0.97 +1.14 +0.70
+f1711 case 51.3 32.1 19.2  whole 82.9 73.5 46.2 step -0.26 +0.06 +0.08
+f1712 case 50.2 31.8 19.0  whole 83.1 73.5 46.5 step -1.16 -0.32 -0.14
+f1713 case 49.3 31.2 18.5  whole 83.1 73.4 46.7 step -0.81 -0.53 -0.53
+f1714 case 52.0 32.4 19.2  whole 83.3 73.4 47.0 step +2.69 +1.17 +0.68
+f1715 case 53.5 33.1 19.9  whole 83.3 73.1 47.1 step +1.49 +0.65 +0.73
+f1716 case 54.7 33.4 20.5  whole 83.3 72.7 47.1 step +1.19 +0.36 +0.59
+f1717 case 56.7 34.8 21.6  whole 83.1 72.2 47.0 step +1.98 +1.34 +1.11
+```
