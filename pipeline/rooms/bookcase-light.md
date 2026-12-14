@@ -134,3 +134,23 @@ most about 1.28, lamps out green at least about 1.29), and (b)'s green wants abo
 level: the shelves' red over green stands 1.55 lit and 1.61 with lamps out where the approved's stand 1.24 and
 1.25 (the head's own, before any drawing, 1.51), and the cupboard comes low in green where the approved's is
 near grey (16.4 16.9 15.6). No share mends a colour.
+
+## Drawing 3 (Decision (278) point 4): drawing 2's form with the colour mend, material and not light
+
+The form is drawing 2's (the left wall's four layers on the case and its books by one share, 1.33, the rule's
+lamp fill gone there). The mend is two colours and no light: the left case's own paint (`bookcase.paint`,
+0.061 0.076 0.077 where the room's dark paint is 0.055 0.0575 0.0675; the window frames and the right case keep
+the room's) and the brown its bindings fade toward (`bookcase.wornLeft`, 0.112 0.085 0.046 where the other is
+0.152 0.086 0.057; the right case keeps the other until its own row). No bake.
+
+Read at the hero lens by room:views (views hero and out, look=all, 1600x893), the boxes of row 138. One share,
+one read of it (a second sitting gave the right case its own brown back and read the same on the left).
+
+| | lit shelves | lit cupboard | lamps out shelves | lamps out cupboard |
+| --- | --- | --- | --- | --- |
+| drawing 3 | 29.1 21.4 17.6 | 15.5 14.3 14.5 | 13.5 10.3 10.2 | 8.9 9.3 10.8 |
+| approved | 24.1 19.4 15.3 | 16.4 16.9 15.6 | 14.8 11.8 11.2 | 10.2 10.7 12.8 |
+| bars | 18.1 to 30.1, 14.6 to 24.3, 11.5 to 19.1 | 12.3 to 20.5, 12.7 to 21.1, 11.7 to 19.5 | 11.1 to 18.5, 8.9 to 14.8, 8.4 to 14.0 | above 3.2 2.5 3.2, blue no less than red |
+
+(a), (b) and (c) of Decision (268) hold: the cupboard's red over blue lit is 1.07 (1.3 allowed). The right
+case reads as at the head (lit shelves 32.5 20.4 15.3, lamps out 18.7 11.6 10.4).
