@@ -220,3 +220,35 @@ lens, and neither moves. 26 are the doors' own make: the post at the case's end 
 
 Nothing was moved for it. The mend, if asked: the knob at the top rail's height, about 0.8 m, on the stile it
 stands on now.
+
+## The spines, the doors and the right case: one private drawing ((290) point 5, (309)), not committed
+
+Laid by as a patch outside the tree; nothing of it stands here until the lead's word. Reads at the hero
+lens, 1600 by 893, look=all, shares of 255. MEASURED.
+
+| box | before | after | bar |
+| --- | --- | --- | --- |
+| left shelves, lit | 29.1 21.4 17.6 | 29.0 21.2 17.3 | holds |
+| left cupboard, lit | 15.5 14.3 14.5 | 15.0 13.8 14.0 | holds |
+| left shelves, lamps out | 13.5 10.3 10.2 | 13.7 10.4 10.2 | holds |
+| left cupboard, lamps out | 8.9 9.3 10.8 | 8.6 8.9 10.4 | holds |
+| right shelves, lit | 32.5 20.4 15.3 | 41.1 24.9 15.7 | holds |
+| right cupboard, lit | 31.8 25.4 25.5 | 36.4 27.1 21.9 | holds, blue under 23.2 |
+| right shelves, lamps out | 18.7 11.6 10.4 | 23.2 13.8 10.4 | FAILS (least 28.4 18.4 11.3) |
+| right cupboard, lamps out | 26.6 21.8 23.2 | 30.6 23.3 19.9 | holds |
+
+What it holds: spines by rule (leather with raised bands and a rounded back, or cloth; a title panel on six in
+ten; three hues added; spines 18 to 40 mm; the fade to the brown 0.25; the left brown 0.089 0.085 0.046), the
+doors' panel a tone under the frame with a contact shade at the frame's inner edge, and the right case's own
+brown (0.41 0.235 0.12) and paint (0.069 0.066 0.061).
+
+Why the one bar fails (REASONED): the right shelves fall to 0.56 of their lit level with the lamps out and the
+approved's do not fall. A material lifts both states by one factor, so the lit bar's top is met before the
+lamps-out bar's foot. What is left is light, and that is the lead's to rule.
+
+By eye the right case fails too: the tan brown, mixed a quarter into every binding, turns blues and darks to
+mauve. The mend named, not built: the right case's level carried by a level of its own, hue kept.
+
+Frame time of the first view (1920 by 1080, one sample, least of four draws): 4431 ms before in one take; 4471,
+4466 and 4528 ms after in three. The door panels' level streaks are the paint's grain and not the lift's: row
+by row on one panel, the slow fall taken out, ours 0.32 of 255 and S1e's 0.13.
