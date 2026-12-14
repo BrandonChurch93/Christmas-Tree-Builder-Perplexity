@@ -865,3 +865,36 @@ Faults that stand, for the quality hours:
 - The tree's glass balls mirror the room, so the cloth's change shows in them: outside the drapes, against
   drawing 1, 91 dots differ by more than 2 of 255 lit (worst 15) and 132 with lamps out (worst 28), all inside
   the tree; tree dark, none.
+
+### The light by height is closed at three (decision 181)
+
+Drawing 3 stands at bbea514. No fourth. Faults by name for the quality hours, beside those above: the pale stripe
+moved away with lamps out (0.184 against 0.245); the right drape blue grey with lamps out (R over B 1.12 against
+1.42); the head is still a blank flat band where the approved's is gathered cloth.
+
+Carried:
+
+- The right's tree dark mean stands 0.0011 inside its bar (0.1012; the bar is within 0.012 of 0.1121). Whatever
+  later moves the right cloth's light reads that mean again.
+- The new test holds the tone's two numbers (tests/room-light.test.ts). A later tune moves that line by the
+  order that tunes it, and the gate's own line names the pin moved.
+- A step of the speed pass, not now: read the ten numbers of the fall once when the tree's sheet arrives and hand
+  the cloth ten numbers, in place of the 30 reads a dot.
+- The thirds' own test is the one that opens at line 59 of tests/room-light.test.ts (its pins of near, direct
+  and rest stand at lines 103 to 133). Drawing 3 moved its rest light line (line 129): one factor more, fall.
+
+The left's thirds on drawing 3, light then blue share, from the far edge to the window, hero lens, the head's
+measuring boxes (not the box the fit was first read on, which is not written down). Approved / drawing 1 /
+drawing 3.
+
+| state | far | middle | by the window |
+| --- | --- | --- | --- |
+| lit | 0.136 0.153 / 0.171 0.188 / 0.166 0.188 | 0.159 0.178 / 0.150 0.201 / 0.144 0.201 | 0.252 0.307 / 0.239 0.308 / 0.237 0.312 |
+| lamps out | 0.123 0.139 / 0.167 0.170 / 0.155 0.173 | 0.141 0.169 / 0.142 0.183 / 0.127 0.185 | 0.221 0.317 / 0.221 0.303 / 0.210 0.313 |
+| tree dark | 0.075 0.195 / 0.101 0.194 / 0.100 0.194 | 0.106 0.228 / 0.092 0.212 / 0.091 0.212 | 0.227 0.344 / 0.176 0.344 / 0.179 0.346 |
+
+The owed lenses and levels, read once at bbea514, lit. Corner lens and loop lens: both drapes whole in frame, no
+stripe under the head, no step (largest step from one picture row to the next 0.021 and 0.018 left, 0.013 right).
+The app's own view at high, medium and low: the left drape alone is in frame, and a box of 43,200 dots on it is
+the same to the last bit at the three levels (mean 0.1722, top over foot 0.83). The right drape at the levels:
+not in that frame, not read.
