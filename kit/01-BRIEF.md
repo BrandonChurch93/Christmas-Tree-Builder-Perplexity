@@ -91,7 +91,7 @@ The full list with camera, light and cue words is `cut/shots.json`; the cue list
 - See `kit/shared/HOUSE-RULES.md`, Voiceover. No voiceover is planned.
 - Music source: one generated track fitted to the cut, made at a later stage. Brandon, Dec 10, 2026, 12:50 PM MT: "Once we have that picked out we can use 11 labs to generate an audio track matching all the different camera switches and things that happened so everything lands on beat, impactful, and cinematically." Then, 5:23 PM MT: "we will create the music at a later stage."
 - Sound effects and ambience: decided at the music stage with him. The cue list already marks where each accent falls.
-- ElevenLabs credit budget: 0. Brandon, Dec 10, 2026, 3:57 PM MT: "Also hold off before spending any 11 lab credits please."
+- ElevenLabs credit budget: 3,000. Brandon, Dec 14, 2026, 10:05 AM MT: "you can use up to 3000 11 labs credits share the audio with me for review" Before it the budget was 0. Brandon, Dec 10, 2026, 3:57 PM MT: "Also hold off before spending any 11 lab credits please."
 - Mix: deterministic offline mix from `cut/CUTLIST.json` at `sound.sampleRate`, `sound.loudnessLufs`, true peak under `sound.truePeakDb`. Every frame reads with the sound off.
 
 ## Deliverables
