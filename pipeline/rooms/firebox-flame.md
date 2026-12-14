@@ -185,3 +185,16 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
   dots; area 4704 4534 4400 4573 4931. Every lit bar holds. By the rule named before it, its numbers are the
   drawing: ground 0.042 and 0.03 m, tall 0.533 and 0.249, broad 0.55, turns 4.5, sinks 0.9, rate 3. Not run yet:
   the lamps out bar, the strips, the reads with the licks struck, the six checks.
+- The gate set of read 15's numbers (lit strip, lamps out strip, three states): lit as read 15. A thirtieth
+  apart a dot changes 0.0109 in the mean (drawing 1: 0.0143), a quarter second apart 0.0472 (0.0582); the body
+  in all eight quarter seconds is 0.68 of the body in any (0.45): the crown is stiffer, since a tongue sinks
+  only to 0.9 of its height.
+- Lamps out, 0 s, MEASURED: breadth over free height 0.13, two points, but the white body is 28 dots where
+  drawing 1's is 181 and the approved's 220; light over 0.2: 73 dots, 26 high and 5 broad (drawing 1: 645, 48
+  high, 18 broad; the approved: 586, 46 high, 25 broad). By eye on the strip: three thin streaks side by side,
+  half as high as drawing 1's flame. It fails the eye's bar (one slim flame, no streaks side by side). Why: in
+  drawing 1 the low fire's orange was its outer tongues, wider and taller than the body; the last drawing has
+  none, and a low fire's tongue is slimmed twice, once with its sheet and once in its own form.
+- First mend tried (the thin edge as deep as the tongue is broad now, and no licks with a low fire): 0.09, the
+  body 73 dots, 28 high and 6 broad. Under the bar of 0.12. Not kept as it stands.
+
