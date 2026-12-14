@@ -14,17 +14,22 @@ export interface TwigLevelRule {
 
 /**
  * The real parts that can be switched on while the page draws stand-ins by default, and after them the trials: a
- * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
- * its own name does (?look=fraser,lights,boughs). A trial that is kept (LOOK_KEPT) is on without being named.
+ * trial is a variant of a real part that is shown, and answers to its own name (?look=fraser,lights,boughs).
+ * Two lists say which trials are kept. LOOK_KEPT is on from the start, without being named (decision (95): the
+ * seat, the face and the spot). LOOK_WITH_ALL is the kept list of decision (129): the word `all` switches it on
+ * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
+ * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
  */
 export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
+/** The kept list (decision (129)): the trials the word `all` switches on with the real parts. Off with no word. */
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem'];
 const switchedOn = new Set<LookPart>(LOOK_KEPT);
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -38,6 +43,29 @@ export function lookOn(part: LookPart): boolean {
   return switchedOn.has(part);
 }
 
+/** The halo's numbers: how the renderer reads them (lookSettings.halo). */
+export interface HaloNumbers { readonly rows: number; readonly from: number; readonly cap: number; readonly gain: readonly number[]; readonly most: readonly number[] }
+let haloSparked: HaloNumbers | null = null;
+/** Which drawing of the word `spark` stands: 1 as kept by decision (131); 2 is asked by setSparkDrawing. */
+let sparkDrawing: 1 | 2 = 1;
+
+/**
+ * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
+ * kept list (LOOK_WITH_ALL) by its name or by `all`, every other trial by its own name alone. `names` is the look
+ * word of an address, split. The trials on from the start (LOOK_KEPT) are not told here: they are on already.
+ */
+export function lookAsked(asked: readonly string[]): LookPart[] {
+  // A word may name which drawing of it is asked (spark:2): it is the word all the same.
+  const names = asked.map((name) => name.replace(/:\d+$/, ''));
+  const all = names.includes('all');
+  return [...LOOK_PARTS.filter((part) => all || names.includes(part)), ...LOOK_TRIALS.filter((part) => names.includes(part) || (all && LOOK_WITH_ALL.includes(part)))];
+}
+
+/** Which words a list of asked names switches off: each named with a minus before it (-glow). */
+export function lookLeftOut(names: readonly string[]): LookPart[] {
+  return [...LOOK_PARTS, ...LOOK_TRIALS].filter((part) => names.includes(`-${part}`));
+}
+
 /**
  * Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. A word with a
  * minus before it is switched off (?look=fraser,lights,-glow): so a kept trial can be left out for a comparison.
@@ -46,9 +74,16 @@ export function lookFromAddress(search: string): void {
   const asked = new URLSearchParams(search).get('look');
   if (!asked) return;
   const names = asked.split(',').map((n) => n.trim());
-  for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
-  for (const part of LOOK_TRIALS) if (names.includes(part)) switchedOn.add(part);
-  for (const part of [...LOOK_PARTS, ...LOOK_TRIALS]) if (names.includes(`-${part}`)) switchedOn.delete(part);
+  for (const part of lookAsked(names)) switchedOn.add(part);
+  for (const part of lookLeftOut(names)) switchedOn.delete(part);
+  // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant); spark:1 the first.
+  const drawing = names.find((name) => /^spark:[12]$/.test(name));
+  if (drawing) setSparkDrawing(drawing === 'spark:2' ? 2 : 1);
+}
+
+/** Which drawing of the word `spark` stands from now on (lights.sparkTrial.variant): for a trial page and the tests. */
+export function setSparkDrawing(drawing: 1 | 2): void {
+  sparkDrawing = drawing;
 }
 
 /**
@@ -89,6 +124,14 @@ export function layStops(): WalkStops {
 
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
 if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(location.search);
+
+// Row 90, way A: whether a frame of one sample is smoothed in the finish pass. On; a tool or a test switches it off
+// by setSmooth(false), a page by ?smooth=off in its address, for a picture beside the smoothed one.
+let smoothOne = !(typeof location !== 'undefined' && typeof location.search === 'string' && new URLSearchParams(location.search).get('smooth') === 'off');
+/** Switches the smoothing of a one-sample frame on or off (lookSettings.smooth.one). */
+export function setSmooth(on: boolean): void {
+  smoothOne = on;
+}
 
 /** A spray added beside a grown twig: its turn to the side and its lift (degrees), its share of the twig's length. */
 export interface FillSpray {
@@ -165,8 +208,8 @@ export const lookSettings = {
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
       /**
-       * The same share with the look word `lowseat` on (a trial that is off): the winding ends lower on the
-       * leader, so that a topper's seat stands about 0.095 of its own height over the top whorl, as the star's
+       * The same share with the look word `lowseat` on (a kept trial: off by itself, on under the word all): the
+       * winding ends lower on the leader, so that a topper's seat stands about 0.095 of its own height over the top whorl, as the star's
        * foot does in the approved picture of the dressed tree (0.097 at 6 ft, 0.093 at 7.5 ft). Nothing of the
        * growth moves with it. layTop() hands the share in force.
        */
@@ -319,6 +362,25 @@ export const lookSettings = {
        * it sends stays what it was and a bulb smaller than a pixel does not flicker as the picture moves.
        */
       leastPixels: 1.6,
+      /**
+       * Which bulbs take the fine shapes (the look word `finebulb`, a trial that is off): a bulb whose glass is at
+       * least `share` of the picture's height wide, and that stands in the picture or no farther outside it than
+       * `frame` times its half. The share is of the height and not a count of pixels, so that a lens of the film
+       * and the lens of the page pick alike and a picture 1080 high and one 2160 high pick the same bulbs. Every
+       * other bulb keeps the shapes made for the whole tree. The leads keep those shapes on every bulb.
+       *
+       * The fine socket alone has a flat top that looks up at the glass, lit by `rim.top`; the socket for the whole
+       * tree has none, so a bulb that is picked would gain a lit ring all at once. Under the word the top's light
+       * comes in by the glass's share of the picture's height instead: nothing at the pick's own share, whole at
+       * `ringWhole` times it (by share and not by pixels, as the pick goes, so a picture 2160 high swaps as one
+       * 1080 high does). `ringTop` is the top's whole strength under the word, in the measure of `rim.top`: by it
+       * the ring stands no brighter than the glass's wall beside it. The ring is the socket's own green: its light
+       * goes by the bulb's brightness and not by its colour, and it is lit only where the glass stands against it,
+       * whole at the glass's wall and nothing `ringReach` metres out from it (the flat top is 1.4 mm wide), so its
+       * outer part stays the husk's green (decision (131), the one mend). The level whose places read no bulb of
+       * their own (Low) picks none.
+       */
+      pick: { share: 0.0092, frame: 1.1, ringWhole: 2, ringTop: 1.2, ringReach: 0.0008 },
     },
     /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give the share `night` of the study's own. */
     study: {
@@ -424,8 +486,72 @@ export const lookSettings = {
      * light to the lens and to the halo round it, as a small hot source does in a lens, and a near one is the glass
      * it was. No needle, wood or wire takes any light more: the carry, which this is not, lit the crown between
      * the bulbs. With the word off the glass is drawn by the shader it always had.
+     * Kept at 1.4 by decision (95), with the seat and the face (on in agent/look-on). What still stands off
+     * S1-lights, noted and not opened: the form. Ours is a soft round ball with a wide warm rim where S1's bulb is
+     * a small sharp spark (35 px of 235 and over a bulb against S1's 46, yet 183 px of 140 and over against 159);
+     * and S1's needles sparkle with lit tips all over where ours are dark fronds. Neither aim of H1 is met with
+     * the three on at 400 bulbs: 151 bulbs with body against 257, the low third under 30 at 0.316 (aim 0.25 at
+     * most), the share over 140 at 0.078 (aim 0.14 at least).
      */
     glowTrial: { swell: 1.4, from: 3, whole: 12 },
+    /**
+     * The bulb's form, a trial (the look word `spark`, off). Read on the lone bulbs of S1-lights at its own size
+     * (2752 wide), the light by pixels from the peak is 249 249 248 242 216 173 146 128: a pale core three pixels
+     * out, sharp at its edge, and a long low tail. Ours with seat, face and spot at 600 is 254 254 250 240 226 211
+     * 186 151: the halo's ball, its shoulder bright and orange (230/182/101 at 6 px beside 166/146/96).
+     * With the word a far glass is drawn `swell` times its size in place of glowTrial's (between the same widths),
+     * and `round` times its length, so that the core is the glass itself and round, not a short bar; and the halo
+     * takes the numbers of `haloSpark`, whose finest level gives less. So read: 255 254 254 242 203 174 154 132.
+     */
+    sparkTrial: {
+      swell: 2.3,
+      round: 0.47,
+      /**
+       * Which drawing of the word stands: 1 as kept by decision (131), 2 the second (below), a trial: it is asked
+       * by the word spark:2 in a page's address (setSparkDrawing).
+       */
+      get variant(): 1 | 2 {
+        return sparkDrawing;
+      },
+      /**
+       * The second drawing (decision (131), a, b and c). `top` is the most light a glass gives that is not seen
+       * as from near (linear), and `pale` how far it is paled toward white: its core then tops under the picture's
+       * clip, as S1's does at 249 (252/249/239), where the first stood flat at 255. A far glass is a round of
+       * light with a soft edge, whatever the sides of its shape: `rim` is where in the glass's round the light is
+       * gone, and over how many pixels it falls there. The sizes are spread by what a strand gives. `turn` is the
+       * size of a bulb seen end on and of one seen from the side, in times `swell`: the glass shows 25 square mm
+       * end on and 54 from its side (its radius and its length), so a bulb end on is the smaller. `deep` is the
+       * size of a bulb deep in the needles, and between which two shares of the crown's reach it comes to its
+       * whole (a bulb's place over the crown's reach at its height: the tenth of 600 stands at 0.87, the middle
+       * one at 1.00, the ninetieth at 1.16): the needles before a small one cover it, half or more. A far bulb is
+       * small by its distance, as it was. `swell` is this drawing's own.
+       * A glass held so feeds the halo next to nothing (the halo reads the picture at 540 rows, and only what is
+       * over 1 there). So the light round a far bulb is drawn with it, one flat piece a bulb laid over the picture
+       * before the glass, adding light and hiding nothing: `skirt` is how far it reaches (in times the core's
+       * radius), its light at the core's edge (a share of `top`, in the bulb's colour paled half as far), and the
+       * power it falls by from there to its own edge, where it is gone with no step. Read on S1's lone bulbs, linear: 0.14 at twice the core's radius,
+       * 0.06 at 2.7 times, 0.015 at 3.7 times, of a core near 2.8. The halo's numbers are the first drawing's.
+       */
+      second: {
+        swell: 4.4, top: 1.45, pale: 0.8,
+        rim: [0.8, 1.5] as readonly [number, number],
+        turn: [0.6, 1.15] as readonly [number, number],
+        deep: [0.45, 0.85, 1.1] as readonly [number, number, number],
+        skirt: [4.5, 0.2, 6] as readonly [number, number, number],
+        /**
+         * The glass as from near under this drawing (in place of `micro.near`'s wall, middle and rim): its wall is
+         * dimmer, so that it stands under the curve's flat top and the round of the glass shows as a fall of
+         * light from its middle to its sides, with the bright line at its rim; the first stood whole between 208
+         * and 247 and read as a flat cream face. The filament is as it was.
+         */
+        near: { wall: 0.02, middle: 0.09, rim: 0.25 },
+        /**
+         * With `finebulb`: how strongly the socket's flat top takes the glass's light at the glass's foot (in
+         * place of `micro.pick.ringTop`): a faint light there, not a mint line (decision (143), point 3).
+         */
+        ringTop: 0.25,
+      },
+    },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
@@ -660,8 +786,8 @@ export const lookSettings = {
      */
     farLight: { round: 0.3, through: 0 },
     /**
-     * The tuft under a topper (the look word `tuft`, a trial that is off; the seat's third variant). On S1e the
-     * star's sleeve stands in a fine dense tuft: no bare stick shows under it, and the top whorl is full. The tuft
+     * The tuft under a topper (the look word `tuft`, a kept trial, off by itself and on under the word all; the
+     * seat's third variant). On S1e the star's sleeve stands in a fine dense tuft: no bare stick shows under it, and the top whorl is full. The tuft
      * is drawn only, and only while a topper stands on the tree: the growth, the strand and the hang points do not
      * know it, it casts no shade, and with no topper the tree is drawn as with the word off. Every shoot of it is
      * a twig of the drawing's own (src/world/tree/fraser.ts, tuftTwigs), no longer than the top whorl's.
@@ -750,6 +876,47 @@ export const lookSettings = {
       shine: { line: [0.05, 0.2] as readonly [number, number], lineShare: 0.3, lineGloss: 0.72, edge: [0.78, 0.5] as readonly [number, number] },
     },
     /**
+     * The needles' light, a trial (the look word `gleam`, off; it works only with the word `needle` on, for the
+     * blade and its light go on together or not at all). Read on T1c at its own size beside our spray with the
+     * word needle on (needle pixels; tone at the 5th, 25th, 50th, 75th and 95th): T1c 34 65 91 127 180, ours
+     * 48 58 70 84 113; the lit fifth 139/163/121 beside 83/105/64; pixels 2.2 times the middle tone and over,
+     * the gleam, 2.1 in 100 beside 0.6; needle to needle (10th, 50th, 90th) 45 91 153 beside 53 70 96; speckle
+     * within a needle 8.9 in 100 of the middle tone beside 2.3. Across one lit needle of T1c: a bright line at
+     * the lit edge, a dimmer groove, a broad pale band, and a fall to the far side.
+     * round is how far the upper side's facing leans out at its edge (the tangent of the angle) and groove how far
+     * it leans in again at the middle and over what share of the half width: so a lamp lights one side of a needle
+     * and its mirror is a line off the middle. fromPx is between which two widths of a needle in the picture
+     * (pixels) the round comes in: a narrower needle keeps its flat facing. warm is the lamp's light on the body,
+     * a colour to times it with. speckle is the share by which the skin's grain differs, and how many grains
+     * stand across a needle and along it: round dots, every other row half a grain on.
+     * variant is which of the three drawings stands (1, 2 or 3); variants holds what differs between them:
+     * wrap is how much of a lamp a needle takes past its edge (the make has 0.2); sky is the sky's light on a
+     * needle, a colour to times it with: deep and cool in the shade.
+     * gleam is the strength and the power of the narrow line and gleamTint its colour; band is the broad pale band
+     * beside it: its strength as plain light, its power, and its strength as the needle's own green.
+     * tone and hue are how much one needle differs from the next (the share of its own tone, and of its red
+     * against its blue: the lighter is the yellower); dark is how many times more the darker half differs, for no
+     * needle shades another in this drawing; deep is how much further from its own grey the darkest needle's
+     * colour stands. bloom is the waxy skin's pale veil over the green, by the needle's own lightness.
+     * Variant 1, the pale band: a broad soft band, the lit needle pale all over. Variant 2, the deep needle with
+     * its line: a narrower band, the body deep green. Variant 3: variant 2 under a thin bloom, darker in the shade.
+     * Closed at three (decision (134)): variant 2 is the one kept, behind the word gleam, still off; variants 1
+     * and 3 stay written as they were drawn.
+     */
+    needleLight: {
+      variant: 2,
+      round: 0.7,
+      groove: [0.6, 0.3] as readonly [number, number],
+      fromPx: [2, 5] as readonly [number, number],
+      warm: [1.03, 1, 0.95] as Rgb,
+      speckle: [0.9, 6, 140] as readonly [number, number, number],
+      variants: [
+        { wrap: 0.05, sky: [0.5, 0.62, 0.76] as Rgb, gleam: [0.7, 400] as readonly [number, number], gleamTint: [0.88, 1, 1] as Rgb, band: [0.07, 14, 2.1] as readonly [number, number, number], tone: 0.4, hue: 0.1, dark: 1.6, deep: 0, bloom: [0, 0, 0] as Rgb },
+        { wrap: 0.2, sky: [0.7, 0.8, 0.92] as Rgb, gleam: [0.9, 400] as readonly [number, number], gleamTint: [0.88, 1, 1] as Rgb, band: [0.1, 36, 1.6] as readonly [number, number, number], tone: 0.4, hue: 0.14, dark: 1.4, deep: 0.3, bloom: [0, 0, 0] as Rgb },
+        { wrap: 0.12, sky: [0.7, 0.8, 0.92] as Rgb, gleam: [0.9, 400] as readonly [number, number], gleamTint: [0.88, 1, 1] as Rgb, band: [0.1, 36, 1.6] as readonly [number, number, number], tone: 0.4, hue: 0.14, dark: 1.6, deep: 0.3, bloom: [0.12, 0.17, 0.2] as Rgb },
+      ],
+    },
+    /**
      * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, the matt brown of
      * T1c's tips: a bud is seen as a body only close, so the close picture sets it. What reads pale at the tips of
      * T1's top whorl is the tuft about the bud, scale ends and needle ends, and that is for the make of the
@@ -767,8 +934,8 @@ export const lookSettings = {
      */
     fireLeast: 0.613,
     /**
-     * The young limb wood at the top (the look word `topwood`, a trial that is off): the make draws the limbs of
-     * the top whorls pale and tan (the bark's youngWood) and gives them a bulb's whole light, so under the bulbs
+     * The young limb wood at the top (the look word `topwood`, a kept trial: off by itself, on under the word
+     * all): the make draws the limbs of the top whorls pale and tan (the bark's youngWood) and gives them a bulb's whole light, so under the bulbs
      * they stand as pale sticks, where S1e's top shows no wood. Under the word that wood has the twig stem's
      * brown (colour.stem), times tone, and takes the share pool of a bulb's light. The limbs alone: no needle and
      * no twig is touched.
@@ -1040,7 +1207,36 @@ export const lookSettings = {
    * and what is bright is found and blurred there, so one bulb's halo covers the same share of a frame 540, 1080
    * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
    */
-  halo: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  haloOwn: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
+   * Row 90, way A: a frame of one sample (the live page while it moves) is smoothed in the finish pass, with no
+   * buffer and no pass of its own (src/core/smoothOne.ts). `one`: whether it is done (setSmooth, ?smooth=off).
+   * `from`: the least step of brightness that counts as an edge, 0 to 1 as the eye has it; `share`: and the least
+   * as a share of the brightest place beside it; `span`: the most the blur reaches along an edge, in pixels.
+   */
+  smooth: {
+    get one(): boolean {
+      return smoothOne;
+    },
+    from: 0.04,
+    share: 0.125,
+    span: 8,
+  },
+  /**
+   * The halo's gains and mosts with the look word `spark` on (lights.sparkTrial, the bulb's form): the finest
+   * level, which makes the ball's bright orange shoulder, gives less; the others stand.
+   */
+  haloSpark: { gain: [0.18, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
+   * The halo as the renderer reads it: its own numbers (haloOwn, the very same thing each time), or with the word
+   * `spark` on those with haloSpark's gains and mosts in them. It is read here so that the trial touches no line
+   * of the renderer; when the trial is ruled on, the numbers kept stand as `halo` again and this goes.
+   */
+  get halo(): HaloNumbers {
+    if (!lookOn('spark')) return lookSettings.haloOwn;
+    haloSparked ??= { ...lookSettings.haloOwn, ...lookSettings.haloSpark };
+    return haloSparked;
+  },
   /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
    * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup and
