@@ -3,7 +3,7 @@
 // Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
 
 import { pow } from '../../core/exact';
-import { lookOn } from '../../core/lookSettings';
+import { lookOn, lookSearch } from '../../core/lookSettings';
 import type { StoneRule } from './fieldstone';
 import type { KerbRule } from './kerb';
 
@@ -31,7 +31,11 @@ export function realRoomOn(): boolean {
   // The shared switch says yes by itself: while it is on the room is on, whatever this file's own switch holds.
   if (lookOn('room')) return true;
   if (asked !== null) return asked;
-  return typeof location !== 'undefined' && typeof location.search === 'string' && roomFromAddress(location.search);
+  // The page's look is read through the one call of src/core/lookSettings.ts and not from the address itself
+  // (decision (256), point 2): so a live page with no look word opens on the real room once the shared constant
+  // says the page opens real, and a capture, autopilot or probe page reads its address as written. Where there
+  // is no page (Node) the call hands back nothing and the room is off.
+  return roomFromAddress(lookSearch());
 }
 
 /**
