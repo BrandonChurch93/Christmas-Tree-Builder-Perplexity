@@ -371,3 +371,21 @@ f1721 patch at 166 201 (match 0.987)  books 48.2 31.3 21.8  step +0.48 +0.37 +0.
 f1722 patch at 174 201 (match 0.986)  books 48.8 31.8 22.0  step +0.65 +0.46 +0.16
 largest step of one channel from a frame to the next: 0.93
 ```
+
+## The right case's shelf dressing (decision 338 point 7; the bar taken in decision 340 point 5)
+
+The bar: in each of the three openings of the right case seen clear of the tree in the first view, the share of
+the breadth at mid height where no book stands (a column of the band under luma 14 of 255), ours at 1600 by 893
+of the hero lens against S1e at its own 2752: S1e 0.61, 0.40, 0.42 from the top. Each of ours within 0.10; a
+leaning book and a flat pile on the two upper shelves and a frame on the third, by eye at own size; line 1503 of
+tests/room-living.test.ts holding. Before any drawing ours read 0.14, 0.06, 0.19.
+
+Drawing 1 (not committed): the shelves dressed from a table in the settings, laid from the case's left end. Read
+0.32, 0.29, 0.02: fails. Two causes, measured. The stone breast hides the left 0.30 of the case's breadth from the
+first view (0.40 at the mantel's height; a book's front at share s stands at picture column 618 + 217 s), so the
+open part fell partly out of sight and the frame wholly. And the case's back stands at 16.2 11.6 5.9 and 18.3
+13.1 6.7 in the two upper openings where S1e's has 6.6 7.3 3.3 and 10.1 11.4 6.4 (S1-out 7.2 6.6 5.6, ours out
+8.2 5.2 2.9): the rule knows no shade inside a shelf, so a gap reads as lit paint.
+
+Seen with it and left: the case's front at the shelves' height stands under the approved (our right stile 19.2
+13.8 7.1, a board's front 16.1 11.2 6.3; S1e's stile 44.0 36.3 22.3, boards 39.0 27.4 16.3 and 47.0 34.0 20.3).
