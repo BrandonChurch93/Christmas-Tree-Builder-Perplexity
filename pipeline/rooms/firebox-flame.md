@@ -220,3 +220,13 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
   the third sheet's small flame stands at its right as in drawing 1. The lit hero and tree dark pictures are
   the same files to the byte as before the low fire's rule. These numbers are the drawing. Read counts:
   lowSlim 1, 0, 0.5 (three); lowTall 0.533, 0.65 (two).
+- The reads with the licks struck (long 0, built so; a set by uniform is written over when the lamps are set):
+  breadth over free height 0.80 0.62 0.50 0.62 0.57, middle 0.62 (second 0.92 0.91 0.54 0.50 0.60, middle
+  0.60); upright 0.32 0.31 0.19 0.30 0.30, middle 0.30 (second 0.14 0.17 0.16 0.28 0.18); points 5 5 5 4 5,
+  middle 5. So the points' bar holds through the licks: a lick longer than 0.16 m has a white heart and stands
+  as a point where it joins the body.
+- Told: a dot of a sheet reads 16 value noises, 96 hashes and 10 powers (drawing 1 at most 31, 164 and 20).
+  The time of one draw with the lens close on the fire, 13 stills each: middle 7435 ms, least 7080 (drawing 1 on
+  the same brick: 7268 and 7115): no gain and no loss outside the spread. Against drawing 1 on the same brick
+  outside the mouth: lit largest 120 in 224 dots over 2, 31 of them 1 to 4 dots off the tree's cell at its left
+  edge; tree dark 0; lamps out largest 21 in 11 dots. Determinism green on this build.
