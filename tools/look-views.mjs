@@ -450,6 +450,8 @@ export const VIEWS = [
   { id: 'bare-film', key: 'S1-bare', size: [1600, 893], frame: BARE_FRAME, note: `the bare tree in the room: film frame ${BARE_FRAME}, the last of S02 (the bare tree), settled on the hero framing` },
   // The same two states as stills of the design, which carry its topper and base. room:views takes the bare design from here.
   { id: 'lights', key: 'S1-lights', size: [1600, 893], design: LIGHTS_ONLY, note: 'lights only, a still of the design (with its topper and base)' },
+  // The same with 600 bulbs, the classic theme's amount by decision (100). Drawn only when asked.
+  { id: 'lights-600', key: 'S1-lights', size: [1600, 893], asked: true, design: { ...LIGHTS_ONLY, lights: 600 }, note: 'lights only with 600 bulbs, a still of the design (with its topper and base)' },
   { id: 'bare', key: 'S1-bare', size: [1600, 893], design: BARE, note: 'the bare tree in the room, a still of the design (with its topper and base)' },
   // The hero once more, beside the approved picture with the garland added: lights, balls and garland.
   { id: 's1g', key: 'S1-G', size: [1600, 893], note: 'the hero wide with its lights, balls and garland' },
@@ -542,10 +544,15 @@ export const VIEWS = [
   ))),
   // The page's first view (the classic theme as it opens, the hero's own lens) and its nearest view at each quality
   // level: what a trial costs a visitor who has touched nothing, and one who has come as near as the page lets him.
-  ...['high', 'medium', 'low'].flatMap((level) => [
-    { id: `first-${level}`, key: 'S1e', size: [1920, 1080], asked: true, level, note: `the page's first view, the ${level} level` },
-    { id: `first-near-${level}`, key: 'S1e', size: [1920, 1080], asked: true, level, show: { closer: 1 }, note: `the page's nearest view of the tree it opens with, the ${level} level` },
-  ]),
+  // The same with 600 bulbs, the classic theme's amount by decision (100).
+  ...['', '600'].flatMap((amount) => ['high', 'medium', 'low'].flatMap((level) => {
+    const more = amount ? { design: { lights: Number(amount) } } : {};
+    const with_ = amount ? ` with ${amount} bulbs` : '';
+    return [
+      { id: `first${amount && '-'}${amount}-${level}`, key: 'S1e', size: [1920, 1080], asked: true, level, ...more, note: `the page's first view${with_}, the ${level} level` },
+      { id: `first-near${amount && '-'}${amount}-${level}`, key: 'S1e', size: [1920, 1080], asked: true, level, ...more, show: { closer: 1 }, note: `the page's nearest view of the tree it opens with${with_}, the ${level} level` },
+    ];
+  })),
   // Frames of the film in which a micro bulb stands near the lens: S04 (its first set-up), S10 and S19.
   ...[367, 900, 950, 1682, 1700].map((frame) => (
     { id: `film-${frame}`, key: 'M2', size: [1920, 1080], frame, asked: true, note: `film frame ${frame}, the shot's own camera, the film room's lamps (the study's gain is not in it)` }

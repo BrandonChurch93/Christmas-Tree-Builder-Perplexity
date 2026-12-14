@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -32,6 +32,10 @@ export function setLook(part: LookPart, on: boolean): void {
 export function lookOn(part: LookPart): boolean {
   return switchedOn.has(part);
 }
+
+/** The halo's numbers: how the renderer reads them (lookSettings.halo). */
+export interface HaloNumbers { readonly rows: number; readonly from: number; readonly cap: number; readonly gain: readonly number[]; readonly most: readonly number[] }
+let haloSparked: HaloNumbers | null = null;
 
 /** Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. */
 export function lookFromAddress(search: string): void {
@@ -439,6 +443,16 @@ export const lookSettings = {
      * most), the share over 140 at 0.078 (aim 0.14 at least).
      */
     glowTrial: { swell: 1.4, from: 3, whole: 12 },
+    /**
+     * The bulb's form, a trial (the look word `spark`, off). Read on the lone bulbs of S1-lights at its own size
+     * (2752 wide), the light by pixels from the peak is 249 249 248 242 216 173 146 128: a pale core three pixels
+     * out, sharp at its edge, and a long low tail. Ours with seat, face and spot at 600 is 254 254 250 240 226 211
+     * 186 151: the halo's ball, its shoulder bright and orange (230/182/101 at 6 px beside 166/146/96).
+     * With the word a far glass is drawn `swell` times its size in place of glowTrial's (between the same widths),
+     * and `round` times its length, so that the core is the glass itself and round, not a short bar; and the halo
+     * takes the numbers of `haloSpark`, whose finest level gives less. So read: 255 254 254 242 203 174 154 132.
+     */
+    sparkTrial: { swell: 2.3, round: 0.47 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
@@ -1053,7 +1067,22 @@ export const lookSettings = {
    * and what is bright is found and blurred there, so one bulb's halo covers the same share of a frame 540, 1080
    * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
    */
-  halo: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  haloOwn: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
+   * The halo's gains and mosts with the look word `spark` on (lights.sparkTrial, the bulb's form): the finest
+   * level, which makes the ball's bright orange shoulder, gives less; the others stand.
+   */
+  haloSpark: { gain: [0.18, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
+   * The halo as the renderer reads it: its own numbers (haloOwn, the very same thing each time), or with the word
+   * `spark` on those with haloSpark's gains and mosts in them. It is read here so that the trial touches no line
+   * of the renderer; when the trial is ruled on, the numbers kept stand as `halo` again and this goes.
+   */
+  get halo(): HaloNumbers {
+    if (!lookOn('spark')) return lookSettings.haloOwn;
+    haloSparked ??= { ...lookSettings.haloOwn, ...lookSettings.haloSpark };
+    return haloSparked;
+  },
   /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs
    * (metres). The cup's wall stands this far outside the trunk; legFrom is where a leg leaves the cup and

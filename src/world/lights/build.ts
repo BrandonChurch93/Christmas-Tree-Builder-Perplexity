@@ -243,6 +243,18 @@ const GLASS_VERTEX_GLOW = GLASS_VERTEX
     'float swell = 1.0 + (uSwell.x - 1.0) * (1.0 - smoothstep(uSwell.y, uSwell.z, across * grow));\n  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * (grow * swell), 1.0);',
   );
 
+/**
+ * The glass's vertex shader with the look word `spark` on (lookSettings.lights.sparkTrial): as under
+ * `glow`, and a far glass is drawn uBall times its length, so that from far a bulb is a round point of light and
+ * not a short bar; it comes back to its own length as it comes back to its own size.
+ */
+const GLASS_VERTEX_SPARK = GLASS_VERTEX
+  .replace('uniform float uLeast;', 'uniform float uLeast;\nuniform vec3 uSwell;\nuniform float uBall;')
+  .replace(
+    'vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * grow, 1.0);',
+    'float back = smoothstep(uSwell.y, uSwell.z, across * grow);\n  float swell = 1.0 + (uSwell.x - 1.0) * (1.0 - back);\n  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * vec3(1.0, mix(uBall, 1.0, back), 1.0) * (grow * swell), 1.0);',
+  );
+
 const GLASS_FRAGMENT = /* glsl */ `
 uniform float uBody;
 uniform float uCore;
@@ -735,7 +747,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const tPick: Record<string, THREE.IUniform> = picking ? { tPick: { value: pickTexture } } : {};
   const glass = glassGeometry(fine);
   // The glass's own drawing: with the word `glow` a far glass is drawn larger. The pick's fine glass draws the same.
-  const glassVertex = lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
+  // With the word `spark` a far glass is a round point, larger than under `glow`; it stands with or without `glow`.
+  const sparked = lookOn('spark');
+  const glassVertex = sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
   const glassMaterial = new THREE.ShaderMaterial({
     uniforms: {
       uPx: px,
@@ -754,7 +768,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     vertexShader: picking ? unpickedVertex(glassVertex) : glassVertex,
     fragmentShader: GLASS_FRAGMENT,
   });
-  if (lookOn('glow')) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
+  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(sparked ? lookSettings.lights.sparkTrial.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
+  if (sparked) glassMaterial.uniforms.uBall = { value: lookSettings.lights.sparkTrial.round };
   const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
   mesh.count = count;
   mesh.name = 'bulbs';
