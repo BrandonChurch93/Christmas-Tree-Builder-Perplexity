@@ -453,9 +453,11 @@ export interface ShootPictureLevel {
  * share that shows a needle's upper side (blue), all three times the cover. The smaller sizes are the means of the
  * larger, worked out here and not by the graphics card, so a far shoot softens with distance the same everywhere.
  * Pure numbers: the same seed always gives the same bytes.
+ * `combed` (decision (293)): false asks for the kept picture where the look word `comb` is on, for shoots the word
+ * was not judged for (a room's greens); left out, the picture follows the word. With the word off it changes nothing.
  */
-export function shootPicture(seed: number): ShootPictureLevel[] {
-  return shootPictures(seed).tone;
+export function shootPicture(seed: number, combed = true): ShootPictureLevel[] {
+  return shootPictures(seed, combed).tone;
 }
 
 /**
@@ -463,8 +465,8 @@ export function shootPicture(seed: number): ShootPictureLevel[] {
  * face on the whole (red to the shoot's side, green along it, blue up, each from -1 to 1 held as 0 to 1, times the
  * cover). Where needles face many ways the mean is short, and the light on the far shoot is evened out by as much.
  */
-export function shootLean(seed: number): ShootPictureLevel[] {
-  return shootPictures(seed).lean;
+export function shootLean(seed: number, combed = true): ShootPictureLevel[] {
+  return shootPictures(seed, combed).lean;
 }
 
 /** The two kinds of faces a far shoot shows from its side: see shootSideFacings. */
@@ -484,13 +486,24 @@ export interface SideFacings {
  * A needle is round across, so its edges take a lamp its flat face does not: for the under sides seen, which way
  * the needles' breadth lies on the whole is kept too, as the mean of across times across.
  */
-export function shootSideFacings(seed: number): SideFacings {
-  return shootPictures(seed).side;
+export function shootSideFacings(seed: number, combed = true): SideFacings {
+  return shootPictures(seed, combed).side;
 }
 
-let kept: { seed: number; parted: boolean; make: string; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
+interface KeptPictures {
+  seed: number;
+  parted: boolean;
+  make: string;
+  tone: ShootPictureLevel[];
+  lean: ShootPictureLevel[];
+  side: SideFacings;
+}
 
-function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } {
+// The last pictures traced: the kept picture first, the look word comb's second. With comb on a page may hold both
+// (the fir's and a room's greens'), and one tracing of the needles fills both.
+const keptOf: [KeptPictures | null, KeptPictures | null] = [null, null];
+
+function shootPictures(seed: number, asked = true): KeptPictures {
   // The look word `midrib`, a trial: the picture from above is parted along the stem's line.
   const parted = lookOn('midrib');
   const part = parted ? lookSettings.fraser.midrib.part : 0;
@@ -498,7 +511,9 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
   // The picture is traced once for each make of the needle: the make as it stands, or the word needle's, with the
   // words blade and bowroll where they are on.
   const made = lookOn('needle');
-  const make = made ? `needle${lookOn('blade') ? ' blade' : ''}${lookOn('blade') && lookOn('bowroll') ? ' bowroll' : ''}` : '';
+  const combed = asked && lookOn('comb');
+  const make = `${made ? `needle${lookOn('blade') ? ' blade' : ''}${lookOn('blade') && lookOn('bowroll') ? ' bowroll' : ''}` : ''}`;
+  const kept = keptOf[combed ? 1 : 0];
   if (kept && kept.seed === seed && kept.parted === parted && kept.make === make) return kept;
   const F = lookSettings.fraser;
   const P = F.card.picture;
@@ -671,6 +686,161 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) flatAcross[r * 3 + c] = flatAcross[r * 3 + c]! + breadthFlat[o * 3 + r]! * breadthFlat[o * 3 + c]!;
   }
   for (let i = 0; i < 9; i += 1) flatAcross[i] = flatAcross[i]! / Math.max(1, flats);
-  kept = { seed, parted, make, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross, flatAcross } };
-  return kept;
+  // The look word `comb`, a trial (lookSettings.fraser.comb): every size of the picture traced by itself.
+  const combSizes = (): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[] } => {
+    const C = F.comb;
+    const tones: ShootPictureLevel[] = [];
+    const leans: ShootPictureLevel[] = [];
+    const bytes = (sums: Float32Array, width: number, height: number): ShootPictureLevel => {
+      const data = new Uint8Array(width * height * 4);
+      for (let i = 0; i < data.length; i += 1) data[i] = Math.max(0, Math.min(255, Math.round(sums[i]! * 255)));
+      return { data, width, height };
+    };
+    // One size: `along` by `across` places a view, of the needles whose rank is under `share`, each as wide as `wide` at least (metres).
+    const size = (along: number, across: number, share: number, wide: number): { tone: Float32Array; lean: Float32Array; cover: number; cut: number } => {
+      const Wk = along * P.fine;
+      const Hk = across * P.fine;
+      const nearK = [new Float32Array(Wk * Hk).fill(-1e9), new Float32Array(Wk * Hk).fill(-1e9)];
+      const whatK = [new Uint8Array(Wk * Hk), new Uint8Array(Wk * Hk)];
+      const toneK = [new Float32Array(Wk * Hk), new Float32Array(Wk * Hk)];
+      const faceK = [new Float32Array(Wk * Hk * 3), new Float32Array(Wk * Hk * 3)];
+      const putK = (view: 0 | 1, p: V3, k: number, t: number, n: V3): void => {
+        const i = Math.floor((p[1] / length) * Wk);
+        const j = Math.floor(((view === 0 ? p[0] : p[2]) / half) * 0.5 * Hk + 0.5 * Hk);
+        if (i < 0 || i >= Wk || j < 0 || j >= Hk) return;
+        const o = j * Wk + i;
+        const d = view === 0 ? p[2] : p[0];
+        if (d <= nearK[view]![o]!) return;
+        nearK[view]![o] = d;
+        whatK[view]![o] = k;
+        toneK[view]![o] = t;
+        const flip = (view === 0 ? n[2] : n[0]) >= 0 ? 1 : -1;
+        faceK[view]![o * 3] = n[0] * flip;
+        faceK[view]![o * 3 + 1] = n[1] * flip;
+        faceK[view]![o * 3 + 2] = n[2] * flip;
+      };
+      const stepK = length / Wk;
+      let index = 0;
+      needles(new Mesh(), s, 0, stream(seed, 'fraser far shoot needles'), (frame, halfWide, r) => {
+        // The same needles at every size: a needle's rank is its own, and a smaller size keeps the lower ranks.
+        const rank = (index + 0.5) * 0.7548776662466927;
+        index += 1;
+        if (rank - Math.floor(rank) >= share) return;
+        const halfK = Math.max(halfWide, wide / 2);
+        const end = frame(1).c;
+        const foot = frame(0).c;
+        const long = exact.hypot(end[0] - foot[0], end[1] - foot[1], end[2] - foot[2]);
+        const nu = Math.max(8, Math.ceil((long * 1.6) / stepK));
+        const nw = Math.max(2, Math.ceil((halfK * 3.2) / stepK));
+        for (let a = 0; a <= nu; a += 1) {
+          const u = a / nu;
+          const f = frame(u);
+          const w = widthAt(u);
+          const k = Math.min(1, u / 0.5);
+          const t = (0.55 + 0.45 * k * k * (3 - 2 * k)) * (0.75 + 0.5 * r);
+          for (let b = 0; b <= nw; b += 1) {
+            const p = add(f.c, f.w, ((b / nw) * 2 - 1) * halfK * w);
+            if (!(Math.abs(p[0]) < part)) putK(0, p, f.n[2] >= 0 ? 1 : 2, t, f.n);
+            putK(1, p, f.n[0] >= 0 ? 1 : 2, t, f.n);
+          }
+        }
+      });
+      for (let a = 0; a <= Wk * 2; a += 1) {
+        const t = a / (Wk * 2);
+        const c = shootPoint(s, Math.min(1, (t * length) / s.length));
+        if (t * length > s.length) break;
+        const radius = lerp(F.stemRadius[0], F.stemRadius[1], t) * (made ? F.needleMake.stem : 1);
+        // From above the stem may be drawn wider (the word midrib); from its side it stays as it is.
+        const nq = Math.max(2, Math.ceil((radius * stemWide * 3.2) / stepK));
+        for (let b = 0; b <= nq; b += 1) {
+          const q = (b / nq) * 2 - 1;
+          const rise = radius * Math.sqrt(Math.max(0, 1 - q * q));
+          putK(0, [c[0] + q * radius * stemWide, c[1], c[2] + rise], 3, 0.9, [q, 0, rise / radius]);
+          putK(1, [c[0] + rise, c[1], c[2] + q * radius], 3, 0.9, [rise / radius, 0, q]);
+        }
+      }
+      const tone = new Float32Array(along * across * 2 * 4);
+      const lean = new Float32Array(along * across * 2 * 4);
+      const each = 1 / (P.fine * P.fine);
+      for (let view = 0; view < 2; view += 1) {
+        for (let j = 0; j < Hk; j += 1) {
+          for (let i = 0; i < Wk; i += 1) {
+            const k = whatK[view]![j * Wk + i]!;
+            if (k === 0) continue;
+            const o = ((view * across + Math.floor(j / P.fine)) * along + Math.floor(i / P.fine)) * 4;
+            tone[o] = tone[o]! + Math.min(1, toneK[view]![j * Wk + i]! / 1.25) * each;
+            if (k === 3) tone[o + 1] = tone[o + 1]! + each;
+            if (k === 1) tone[o + 2] = tone[o + 2]! + each;
+            tone[o + 3] = tone[o + 3]! + each;
+            for (let c = 0; c < 3; c += 1) lean[o + c] = lean[o + c]! + (0.5 + 0.5 * faceK[view]![(j * Wk + i) * 3 + c]!) * each;
+            lean[o + 3] = lean[o + 3]! + each;
+          }
+        }
+      }
+      // The cover as it is, and as the plain cut leaves it.
+      let cover = 0;
+      let cut = 0;
+      for (let o = 3; o < tone.length; o += 4) {
+        cover += tone[o]!;
+        if (tone[o]! >= C.cut) cut += 1;
+      }
+      return { tone, lean, cover: cover / (along * across * 2), cut: cut / (along * across * 2) };
+    };
+    const real = F.needleWidth * F.levels[0]!.widen * (made ? F.needleMake.wide : 1);
+    let aim = 0;
+    for (let k = 0; C.across >> k >= 1; k += 1) {
+      const along = Math.max(1, P.along >> k);
+      const across = C.across >> k;
+      // As wide as `least` pixels where this size is read: a place of it is then 1 over 2 to the `sharper` of a pixel.
+      const wide = C.least * exact.pow(2, P.sharper) * (length / along);
+      let got = size(along, across, 1, 0);
+      // A size whose needles are wide enough as they are keeps their width, and still gives up the few that the
+      // coarser places would add to the cover.
+      if (k === 0) aim = got.cover;
+      else {
+        // The share of the needles that holds the cover under the cut: sought between none and all, eight halvings.
+        let low = 0;
+        let high = 1;
+        for (let step = 0; step < 8; step += 1) {
+          const mid = (low + high) / 2;
+          got = size(along, across, mid, wide > real ? wide : 0);
+          if (got.cut > aim) high = mid;
+          else low = mid;
+        }
+      }
+      tones.push(bytes(got.tone, along, across * 2));
+      leans.push(bytes(got.lean, along, across * 2));
+    }
+    // Under the size whose two views are one row each, a size is the mean of the one above, down to one place.
+    for (const list of [tones, leans]) {
+      for (;;) {
+        const up = list[list.length - 1]!;
+        if (up.width === 1 && up.height === 1) break;
+        const width = Math.max(1, up.width >> 1);
+        const height = Math.max(1, up.height >> 1);
+        const data = new Uint8Array(width * height * 4);
+        for (let j = 0; j < height; j += 1) {
+          for (let i = 0; i < width; i += 1) {
+            for (let c = 0; c < 4; c += 1) {
+              const i1 = Math.min(up.width - 1, i * 2 + 1);
+              const j1 = Math.min(up.height - 1, j * 2 + 1);
+              data[(j * width + i) * 4 + c] = Math.round((up.data[(j * 2 * up.width + i * 2) * 4 + c]! + up.data[(j * 2 * up.width + i1) * 4 + c]! + up.data[(j1 * up.width + i * 2) * 4 + c]! + up.data[(j1 * up.width + i1) * 4 + c]!) / 4);
+            }
+          }
+        }
+        list.push({ data, width, height });
+      }
+    }
+    return { tone: tones, lean: leans };
+  };
+  const side: SideFacings = { upper: kind(1), under: kind(2), underAcross, flatAcross };
+  // The kept picture is the means of this tracing, to the byte what it is with the word off: it is kept beside the
+  // combed one, so that a room's greens on the fir's page cost no second tracing.
+  const plain: KeptPictures = { seed, parted, make, tone: sizes(sums), lean: sizes(leanSums), side };
+  keptOf[0] = plain;
+  if (!combed) return plain;
+  const combedSizes = combSizes();
+  const both: KeptPictures = { seed, parted, make, tone: combedSizes.tone, lean: combedSizes.lean, side };
+  keptOf[1] = both;
+  return both;
 }

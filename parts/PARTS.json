@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "fd73dc0f5ae0797e27658431503d1d91080acd53b4c18b7edbacd4cedb18eba4",
+   "standInHash": "5888236b129e14b3e330485571e8d910af6d3d644c1deb9f1c87fea7104f1412",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "fd73dc0f5ae0797e27658431503d1d91080acd53b4c18b7edbacd4cedb18eba4",
+   "standInHash": "5888236b129e14b3e330485571e8d910af6d3d644c1deb9f1c87fea7104f1412",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -225,7 +225,7 @@
     "src/world/lights/strand.ts",
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "8a96f5103ab3af7d70fa6014e16208f97f5f992c61b2a3d6efe2e48ca35d13fa",
+   "standInHash": "882698209c35123e2dc5c549de0dde213c8b5087581a6a6cdef398016ac2d739",
    "note": "One small unlit shape a bulb on a path wound round the outline."
   },
   {
@@ -249,7 +249,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e",
+   "standInHash": "409a9f7b21547c1fafd318f7bcb22cb8e2774676d8f05a93c8eadfda689efe62",
    "note": "Not drawn: a bulb lights nothing near it."
   },
   {
@@ -516,7 +516,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
+   "standInHash": "409a9f7b21547c1fafd318f7bcb22cb8e2774676d8f05a93c8eadfda689efe62"
   },
   {
    "id": "bulb-globe",
@@ -527,7 +527,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
+   "standInHash": "409a9f7b21547c1fafd318f7bcb22cb8e2774676d8f05a93c8eadfda689efe62"
   },
   {
    "id": "bulb-bubble",
@@ -538,7 +538,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
+   "standInHash": "409a9f7b21547c1fafd318f7bcb22cb8e2774676d8f05a93c8eadfda689efe62"
   },
   {
    "id": "bulb-icicle",
@@ -549,7 +549,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
+   "standInHash": "409a9f7b21547c1fafd318f7bcb22cb8e2774676d8f05a93c8eadfda689efe62"
   },
   {
    "id": "bulb-candle",
@@ -560,7 +560,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
+   "standInHash": "409a9f7b21547c1fafd318f7bcb22cb8e2774676d8f05a93c8eadfda689efe62"
   },
   {
    "id": "light-colour-sets",
@@ -571,7 +571,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
+   "standInHash": "409a9f7b21547c1fafd318f7bcb22cb8e2774676d8f05a93c8eadfda689efe62"
   },
   {
    "id": "light-motions",
@@ -582,7 +582,7 @@
    "files": [
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "f92bbbf21f8524963cda705ced0a7649533812c915b4863b017c20f3d10a867e"
+   "standInHash": "409a9f7b21547c1fafd318f7bcb22cb8e2774676d8f05a93c8eadfda689efe62"
   },
   {
    "id": "light-amount",

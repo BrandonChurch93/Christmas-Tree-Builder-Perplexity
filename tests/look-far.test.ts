@@ -204,6 +204,22 @@ describe('the far light: what arrives at a place from all the bulbs together', (
     expect(told.x).toBe(0);
   });
 
+  it('is thinned by the needles to 1 in e every 0.30 m, and is gone at its reach (decision (334), point 1)', () => {
+    expect(F.fade).toBe(0.3);
+    expect(F.fade).toBeLessThan(F.reach);
+    // One bulb's far light a fade's length away, against the same with no needles on the way: 1 in e.
+    const d = F.fade;
+    const left = Math.max(1 - (d * d) / (F.reach * F.reach), 0);
+    const bare = (left * left) / (d * d + F.core * F.core);
+    expect(farOfOne(d * d) / bare).toBeCloseTo(1 / Math.E, 6);
+    expect(farOfOne(F.reach * F.reach)).toBe(0);
+    // Farther than at 0.15 m, the fade before it: twice the light and more 0.2 m from the bulb.
+    const before = (dd: number): number => (Math.max(1 - dd / (F.reach * F.reach), 0) ** 2 * Math.exp(-Math.sqrt(dd) / 0.15)) / (dd + F.core * F.core);
+    expect(farOfOne(0.04) / before(0.04)).toBeGreaterThan(1.9);
+    // The word carry's trial stays the longer of the two.
+    expect(lookSettings.lights.carry.fade).toBeGreaterThan(F.fade);
+  });
+
   it('leaves the middle of the crown dark: at the trunk the far light is a small part of what it is among the bulbs', () => {
     setLook('fraser', true);
     setLook('lights', true);
