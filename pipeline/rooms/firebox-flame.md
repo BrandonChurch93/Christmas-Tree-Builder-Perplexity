@@ -88,3 +88,28 @@ Reads so far, private (hero lens 1600, lit, the body taken over 0.7 of linear gr
   0.0211); a quarter second apart 0.0580 (head 0.0888); the body that stays in all eight quarter second frames
   0.45 of the body in any (head 0.27). Body area at the five moments 5830 5626 5066 6792 7178, the head's
   5402 6066 5674 6457 6560, the approved's one moment 4695.
+
+## The last drawing (Decision (212) point 5, its gate by Decision (229))
+
+Drawn on the brick of its third drawing (Decision (222) point 5). The form, named before it was built (mail
+105): the outer tongues are struck; a flame's colour and thinness are read from how deep a place lies inside a
+tongue, in metres, so a tongue is white only where it is thick and turns yellow, then orange and seen through
+toward its flanks and its tip; slim licks rise from the wood between and beside the points, part from the body
+and thin to nothing, each by its own time on the app's clock; the tongues stand on narrower ground.
+
+The bars, the lead's own words (Decision (229) point 1, from the ruling of (190) point 4), read at the five
+moments lit:
+
+- a point's breadth at half its free height over that height: the middle of the five inside 0.45 to 0.70, none
+  under 0.36; at the second reading the middle over 0.42.
+- the upright share: the middle of the five inside 0.28 to 0.46, none over 0.52; at the second reading the
+  middle under 0.55.
+- lamps out: the breadth over free height 0.12 or more at 0 s. The count of points with the lamps out is told
+  and is no bar for this drawing (Decision (229) point 3).
+- the points on the upper outline, lit: the middle of the five 6 or more, none under 4.
+- by eye on eight quarter seconds lit and eight with the lamps out: no frame where the orange stands as a
+  sheet or ends in a straight edge; no pop in the thirtieths; with the lamps out one slim flame, no streaks
+  side by side. A lick is born and ends by fading, never inside one thirtieth.
+- if the free licks enter the reads, the reads are given once more with the licks struck by their setting.
+
+Five reads at most for one number; no second form.
