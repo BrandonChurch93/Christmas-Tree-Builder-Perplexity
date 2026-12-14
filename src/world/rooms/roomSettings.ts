@@ -395,6 +395,11 @@ export const roomSettings = {
         upright: [0.4, 7] as [number, number], lap: [0.15, 0.47, 0.58] as [number, number, number],
       },
       low: [0.45, 0.1, 0.42] as [number, number, number],
+      /** The chair's shade in the window's gleam on the boards: over how many metres of the way through the chair's
+       * own box (from the foot to the arms' top) that gleam goes out, so the shade's edge is soft. The gleam is
+       * by rule from the window as one point and had run under the chair with no shade, so the chair seemed to
+       * float. At 0.25 the edge read as one straight cut from the near foot toward the rug. */
+      shade: 0.6,
     },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
@@ -729,6 +734,14 @@ export const roomSettings = {
        * the approved to 0.71 lit and from 1.29 to 0.41 with the lamps out. The pool's shape is not cured by a
        * share; the streaks need the mirror. */
       floorGleamOfTree: 0.36,
+      /** The share of the window's gleam the boards take. The rule knows the window as one point, and the boards
+       * gave it back as one wide blue pool before the armchair, too strong and too blue for a lamp lit room. At
+       * the hero lens, 1600 wide, the boards before the chair read L 0.046 at blue over red 3.51 with the whole
+       * gleam, 0.011 at 1.84 with 0.35, 0.005 at 0.80 with 0.12 (lamps out 0.038 at 4.93, 0.007 at 3.36, 0.002
+       * at 1.59); with no gleam they read 0.003 at 0.27, the baked light alone. Not reached: the approved
+       * picture's nearest boards read 0.025 at 0.30, warm light the rule does not give at that place; and the
+       * boards right under the window lose the same share, read by no lens yet. */
+      floorGleamOfWindow: 0.12,
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

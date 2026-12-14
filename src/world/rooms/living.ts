@@ -112,7 +112,8 @@ uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
 uniform vec4 uHide, uCrease;
-uniform vec3 uHideLook, uHideRoom, uHideLap, uChairFoot;
+uniform vec3 uHideLook, uHideRoom, uHideLap, uChairFoot, uChairTall;
+uniform vec4 uChairAt;
 uniform vec2 uHideWay, uHideTip, uHideSide;
 // The painted wood's shine: how much of a light it gives back as a gleam, and how tight the gleam is.
 uniform vec2 uPaintShine;
@@ -148,7 +149,7 @@ uniform float uBeamGrain;
 // For the beam's front, its top and its ends: which of the material's planks runs along it, and from where.
 uniform vec2 uBeamPlank[3];
 uniform vec4 uRugAt;
-uniform float uBoard, uGloss, uGleamOfTree, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
+uniform float uBoard, uGloss, uGleamOfTree, uGleamOfWindow, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
 uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
 uniform vec3 uFlameFeet[3];
@@ -685,7 +686,25 @@ void main() {
   // The chair's back and arms stand between the window and its lap: by place, the hide under the arms' tops takes
   // a share only of the window's gleam (uHideLap: the share, up to which height, and from which height all). The
   // arms' tops and the back's top lie open to the window and take it whole.
-  float lap = uKind == 6 ? mix(uHideLap.x, 1.0, smoothstep(uHideLap.y, uHideLap.z, p.y)) : 1.0;
+  float lap = uKind == 6 ? mix(uHideLap.x, 1.0, smoothstep(uHideLap.y, uHideLap.z, p.y)) : (uKind == 1 ? uGleamOfWindow : 1.0);
+  // The armchair stands between the window and the boards before it. The baked light has the chair's shade; the
+  // boards' gleam is by rule and knows the window as one point, so it takes that point's gleam only where the
+  // line from the place to the point clears the chair's own box, as the fire's light is held to the mouth. The
+  // box is the chair's own, turned as the chair is (uChairAt: its middle in the room, half its depth, half its
+  // width; uChairTall: its foot's height, its arms' top, and over how many metres of the way through the box
+  // the gleam goes out, so the shade's edge is soft).
+  if (uKind == 1 && uChairAt.z > 0.0) {
+    vec2 perp = vec2(-uHideWay.y, uHideWay.x);
+    vec2 o = p.xz - uChairAt.xy, q = uWinAt.xz - uChairAt.xy;
+    vec3 from = vec3(dot(o, uHideWay), p.y, dot(o, perp));
+    vec3 way = vec3(dot(q, uHideWay), uWinAt.y, dot(q, perp)) - from;
+    way += step(abs(way), vec3(0.0001)) * 0.0001;
+    vec3 lo = vec3(-uChairAt.z, uChairTall.x, -uChairAt.w), hi = vec3(uChairAt.z, uChairTall.y, uChairAt.w);
+    vec3 t0 = (lo - from) / way, t1 = (hi - from) / way;
+    vec3 near = min(t0, t1), far = max(t0, t1);
+    float through = min(min(far.x, far.y), min(far.z, 1.0)) - max(max(near.x, near.y), max(near.z, 0.0));
+    lap *= 1.0 - smoothstep(0.0, uChairTall.z, through * length(way));
+  }
   lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
@@ -1614,6 +1633,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const bulbColour = { value: v3(set.layers.tree.strand) };
   let glassLights: THREE.Mesh | null = null;
   const rug = plan.boxes.find((b) => b.name === 'rug');
+  // The armchair's own box in the room, for the shade it lays in the boards' gleam: its middle, half its depth
+  // and half its width. No chair in the plan leaves the halves at 0 and the gleam whole.
+  const chairBox = plan.boxes.find((b) => b.name === 'armchair');
+  const chairAt = chairBox
+    ? new THREE.Vector4(chairBox.at[0] + set.armchair.place[0], chairBox.at[2] + set.armchair.place[1],
+      (set.armchair.turn !== 0 ? set.armchair.own[0] : chairBox.size[0]) / 2, (set.armchair.turn !== 0 ? set.armchair.own[1] : chairBox.size[2]) / 2)
+    : new THREE.Vector4(0, 0, 0, 0);
   const win = plan.openings.find((o) => o.name === 'window');
   // A place on a wall of the plan: so far along it, so high, so far into the room (less than nothing is outside).
   const onWall = (wall: 'back' | 'left' | 'right', along: number, y: number, inward: number): [number, number, number] =>
@@ -1874,6 +1900,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBoard: { value: set.surfaces.board },
     uGloss: { value: set.surfaces.floorGloss },
     uGleamOfTree: { value: set.surfaces.floorGleamOfTree },
+    uGleamOfWindow: { value: set.surfaces.floorGleamOfWindow },
     uFloorPower: { value: set.surfaces.floorGleamNarrow },
     uBrickFire: { value: set.layers.fire.onBrick },
     uBrickSize: { value: new THREE.Vector2(set.surfaces.brickSize[0], set.surfaces.brickSize[1]) },
@@ -1952,6 +1979,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uHideSide: { value: new THREE.Vector2(set.armchair.hide.upright[0], set.armchair.hide.upright[1]) },
     uHideTip: { value: new THREE.Vector2(set.armchair.hide.tip[0], set.armchair.hide.tip[1]) },
     uHideWay: { value: new THREE.Vector2(cos((-set.armchair.turn * Math.PI) / 180), sin((-set.armchair.turn * Math.PI) / 180)) },
+    uChairAt: { value: chairAt },
+    uChairTall: { value: new THREE.Vector3(set.armchair.foot, set.armchair.armTop, set.armchair.shade) },
     uChairFoot: { value: new THREE.Vector3(set.armchair.low[0], set.armchair.low[1], set.armchair.low[2]) },
     uPaintShine: { value: new THREE.Vector2(set.surfaces.paintShine[0], set.surfaces.paintShine[1]) },
     uPaneEdge: { value: v3(set.sash.edge.colour) },

@@ -1782,4 +1782,45 @@ describe('the armchair by rule', () => {
     expect(hide.lap[2]).toBeLessThan(chair.armTop);
     expect(chair.low[2]).toBeGreaterThan(chair.low[1]);
   });
+
+  it('lays its shade in the window\'s gleam on the boards, and the boards take a share only of that gleam', () => {
+    // The boards' gleam is by rule and knows the window as one point: it takes a share of it, and none where the
+    // line from the place to that point goes through the chair's own box.
+    expect(livingText).toContain('float lap = uKind == 6 ? mix(uHideLap.x, 1.0, smoothstep(uHideLap.y, uHideLap.z, p.y)) : (uKind == 1 ? uGleamOfWindow : 1.0);');
+    expect(livingText).toContain('lap *= 1.0 - smoothstep(0.0, uChairTall.z, through * length(way));');
+    expect(livingText).toContain('spec += s * inward * uWindow * inRoom * lap;');
+    const chair = roomSettings.living.armchair;
+    const share = roomSettings.living.surfaces.floorGleamOfWindow;
+    expect(share).toBe(0.12);
+    expect(chair.shade).toBe(0.6);
+    const u = (parts.find((m) => m.name === 'armchair leather')!.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uGleamOfWindow!.value).toBe(share);
+    const at = u.uChairAt!.value as THREE.Vector4, tall = u.uChairTall!.value as THREE.Vector3;
+    expect([at.x, at.y, at.z, at.w]).toEqual([box.at[0] + chair.place[0], box.at[2] + chair.place[1], chair.own[0] / 2, chair.own[1] / 2]);
+    expect([tall.x, tall.y, tall.z]).toEqual([chair.foot, chair.armTop, chair.shade]);
+    // The rule's own sum, done here on two places of the boards: how much of the gleam is left where the line to
+    // the window's point goes so far through the chair's box.
+    const win = u.uWinAt!.value as THREE.Vector3, way2 = u.uHideWay!.value as THREE.Vector2;
+    const left = (x: number, z: number): number => {
+      const turn = (px: number, pz: number): [number, number] => [px * way2.x + pz * way2.y, -px * way2.y + pz * way2.x];
+      const [fx, fz] = turn(x - at.x, z - at.y), [qx, qz] = turn(win.x - at.x, win.z - at.y);
+      const from = [fx, 0, fz], way = [qx - fx, win.y, qz - fz], lo = [-at.z, tall.x, -at.w], hi = [at.z, tall.y, at.w];
+      let near = 0, far = 1;
+      for (let i = 0; i < 3; i++) {
+        const t0 = (lo[i]! - from[i]!) / way[i]!, t1 = (hi[i]! - from[i]!) / way[i]!;
+        near = Math.max(near, Math.min(t0, t1)); far = Math.min(far, Math.max(t0, t1));
+      }
+      const through = (far - near) * Math.sqrt(way[0]! * way[0]! + way[1]! * way[1]! + way[2]! * way[2]!);
+      const k = Math.min(1, Math.max(0, through / tall.z));
+      return 1 - k * k * (3 - 2 * k);
+    };
+    // Under the chair's middle the line goes up through the chair from its foot to its arms' top: no gleam.
+    expect(left(at.x, at.y)).toBe(0);
+    // Just before the chair on the side away from the window the line goes through a part of it: a part.
+    const beside = left(at.x - 0.75, at.y + 0.1);
+    expect(beside).toBeGreaterThan(0);
+    expect(beside).toBeLessThan(0.5);
+    // In the middle of the room before the hearth the line to the window clears the chair: the gleam whole.
+    expect(left(2.75, 1.6)).toBe(1);
+  });
 });
