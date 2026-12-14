@@ -159,3 +159,9 @@ cheek, each the 70th centile of its dots as in mail 93. Lit, back / cheek:
 
 By steps of 6 dots not laid on the corner (mail 93) the same rises read 0.09, 0.31 and 0.36 under the head and
 0.10 on the head at mid height: a step that the corner cuts reads between its two sides.
+
+The joints in motion on the head, read as the drapes' thread was (the hero's place as a fixed lens at 1600 by
+893, turned a quarter pixel a frame, nine frames, the clock held). In the far cheek's box, the change of a dot
+between neighbouring frames in picture light: at 1 sample mean 0.0169 (0.061 of the box's mean light 0.280),
+largest 0.204; at 4 samples mean 0.0154 (0.055), largest 0.150. Four frames on and moved back their one whole
+pixel: mean 0.0065 and 0.0063, largest 0.052 and 0.049. MEASURED.
