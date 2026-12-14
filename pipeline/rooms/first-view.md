@@ -151,3 +151,23 @@ now (red 1.31 times before, 1.52 now). Right wall right under the ceiling: 52 46
 38 43 now (red 1.29, 1.52); at mid height 58 51 56 against 68 58 61, alike. So the step stands as it stood at mid
 height and grew in the 0.6 m under the ceiling: the fall is laid before the far half's level is mixed in and the
 far half takes none of it. 77334 dots of the view moved by over 2 levels, the greatest by 10.
+
+## The hero lens at Dark and at Bright (Decision (274) point 4), Dec 14
+
+room:views, view hero, look=all, 1600x893, --lamps 8 and --lamps 100, at head 7258818; Evening is the hero
+picture of the wall's fall. Display levels.
+
+| place | Dark (8) | Evening (62) | Bright (100) |
+| --- | --- | --- | --- |
+| whole picture's mean | 61.2 48.3 38.5 | 81.9 63.5 49.5 | 102.5 80.7 62.9 |
+| share at 250 or over in any colour | 0.010 | 0.019 | 0.021 |
+| share under 6 in all three | 0.146 | 0.017 | 0.011 |
+| wall by the left drape | 154.6 122.4 87.7 | 179.1 146.1 115.4 | 214.4 182.7 151.9 |
+| left case's shelves (row 138's box) | 9.2 5.6 5.6 | 30.1 19.9 15.0 | 49.8 34.3 25.0 |
+| left case's cupboard | 4.0 3.0 3.7 | 20.5 14.6 12.6 | 34.0 26.7 23.1 |
+| right case's shelves | 21.2 12.7 10.9 | 32.5 20.4 15.3 | 50.3 32.8 23.2 |
+
+By the builder's eye: at Dark the left bookcase falls to near black (row 138's lamps-out fault met at Dark, the
+rule's lamp fill falling with the lamps); at Bright nothing fails. At Dark the flame stands small and narrow
+(505 dots of white body against 6052 and 6155): its breadth, height and licks go by the lamps from the
+lamps-out form to Evening's (setFire in living.ts). No approved picture stands at either setting.
