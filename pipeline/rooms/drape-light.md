@@ -469,3 +469,190 @@ the flame keeps a share of its own brightness (lowGlow 0.22): the mouth reads 0.
 read 0.011. The fire's motion is a function of the app's clock: no random call, no timer. No bake.
 
 Not moved by any of it, because they are the baked sheet's: the floor in front of the hearth and the stone.
+
+## Point 8: the folds (three drawings, the third kept, Decision (146))
+
+The lack: the cloth at the hero lens read as even ribs. The level of each drape was right and the range inside the
+cloth was not: lit, the left drape's darkest tenth stood at 0.097 on the approved's 0.039 and its columns' least
+over most at 0.33 on 0.16. One set of folds for both drapes, no bake, no file, no draw.
+
+Drawing 1 (not kept): folds 0.2 m deep with narrow crests and a weave. Ten of eleven bars met, and it read as a
+plaid on both drapes in all three states and as wire thin crests with the weave off. The weave is left out.
+
+Drawing 2 (not kept, the fallback): folds about 0.09 m deep at the most, a plain wave, each fold its own width,
+depth and lean, others at the head than at the foot. Nine of ten bars. It read as satin: each light a peak that
+climbs and falls at once, six ribs of near one width on the left drape.
+
+Drawing 3 (kept): widths more unlike, most folds deep and a few near flat, the lines leaning less, and the top of
+a fold's shade set toward the tree so the flank that looks at the tree holds its light and the flank turned away
+loses it slowly. That last was read off the approved's own row of column means: in its lower third the lights are
+level bands with a steep rise on the tree's side and a slow fall (0.11, 0.14, then 0.25, 0.33, 0.34, 0.35, 0.33,
+0.31, 0.29, 0.24, 0.19, 0.14); its upper third is narrow even waves over deep darks, which is not drawn.
+
+Hero lens, 1600 wide, linear light, the drapes' boxes. Approved, drawing 2, drawing 3, the bar.
+
+| measure | approved | drawing 2 | drawing 3 | bar | drawing 3 |
+| --- | --- | --- | --- | --- | --- |
+| left lit, mean | 0.182 | 0.169 | 0.186 | 0.165 to 0.200 | met |
+| left lit, darkest tenth | 0.039 | 0.046 | 0.043 | under 0.060 | met |
+| left lit, lightest tenth | 0.359 | 0.327 | 0.312 | over 0.32 | FAILED, carried to the lamps' light on the cloth |
+| left lit, columns least over most | 0.16 | 0.18 | 0.17 | under 0.22 | met |
+| left lit, grain (no weave) | 0.189 | 0.175 | 0.115 | over 0.14 | FAILED, carried to the thread and the pleats |
+| right lit, mean | 0.115 | 0.124 | 0.121 | 0.100 to 0.125 | met |
+| right lit, darkest tenth | 0.016 | 0.033 | 0.027 | under 0.035 | met |
+| right lit, lightest tenth | 0.235 | 0.285 | 0.245 | over 0.21 | met |
+| right lit, columns least over most | 0.08 | 0.10 | 0.11 | under 0.18 | met |
+| left, lamps out, mean | 0.161 | 0.1489 | 0.1624 | 0.1408 to 0.1720 | met |
+| left, tree dark, mean | 0.135 | 0.1159 | 0.1267 | 0.1160 to 0.1418 | met |
+| left lit, top over foot (carried, not a fold's bar) | 0.47 | 1.04 | 1.22 | under 0.80 | FAILED, carried to the lamps' light on the cloth |
+
+Drawing 3 meets 8 of the 10 fold bars and drawing 2 met 9. The count did not rule: the grain in drawing 2 was
+carried by its sharp crests, that is by the fault itself, and the left's lightest tenth is carried in the approved
+by the one broad light at the window's side (0.33 to 0.37) and not by the folds' tops (0.22 to 0.29). No bar was
+moved and none was fitted. Valleys counted on the left drape: 5 where the approved has 4. R over B lit: left
+1.98, 1.99, 2.07; right 1.91, 2.04, 1.97 (it was 2.60 before the folds, with no colour touched: the hero lens
+used to see only the flanks turned from the window, and now sees faces that take the window's blue).
+
+Cost: the cloth 1,600 triangles where it was 160; the hero frame 390,379 where it was 380,299 (the room is drawn
+seven times a frame); draws unchanged, 227 lit and 218 with the lamps out. The frame is the same run to run: three
+states drawn twice, 0 pixels differ.
+
+The bake and the drawn cloth are not one, and it stands named: the bake's slices are 0.2 m deep (curtain.deep)
+and shade the wall as by a cloth that deep, where the drawn cloth stands about 0.09 m off the wall at the most.
+To be made one at the next bake. The bake's key did not move.
+
+Since the head (below) the rod lies on the wall, its middle 0.015 m off it where it was 0.1 m: the cloth must hide
+the rod inside the depth the bake knows, which at the tree's end is 0.0335 m off the wall. The rod's ball ends
+sink 0.010 m into the wall. To be made one at the next bake too.
+
+Not reached, in either drawing: no thread, no pleats under the rings, the approved's deeper and darker gathers in
+the upper third, the left drape's head too light and warm, the pale stripe at the window's edge, and the left
+drape lightest on the tree's side where the approved's is lightest at the window's side.
+
+## The light on the cloth by its parts (read at 1679afe, nothing drawn)
+
+Read for the question that took the folds' carried measures. Five renders with one part off each (the lamps'
+sheet, the tree, the fire, the window, and the window's light by the window), in three states. Parts are in scene
+light (the finish of the renderer undone); what is set beside the approved is in picture numbers (the picture's
+linear light after the finish), because the approved's finish is not known.
+
+Left drape lit, scene light, head band to foot band: all 0.150 to 0.121; the fill 0.046 to 0.035; the lamps' sheet
+0.032 to 0.025; the tree 0.030 to 0.038; the fire 0.028 to 0.003 (R over B 8.2); the window 0.014 to 0.019, of
+which the light by the window 0.007 to 0.014. The lamps' light is level on the cloth. Of the head's 0.029 over the
+foot, 0.025 is the fire's.
+
+Lit over lamps out, left drape, ten bands head to foot, picture numbers. Approved 1.47, 1.39, 1.24, 1.16, 1.13,
+1.07, 1.06, 1.08, 1.07, 1.04 (clear of the tree's boughs, which stand in the box's lower left in the approved:
+1.54 to 1.06). Ours 1.56, 1.44, 1.35, 1.26, 1.17, 1.09, 1.03, 0.97, 0.92, 0.87. The approved's foot is lighter
+lit than with the lamps out and ours is not. The share the cloth keeps of the tree beside lamps is not what moves
+it: at 0.50 for 0.34 the foot comes to 1.04, the left's lit mean to 0.213 and the head to 1.74. What differs is
+where the tree's light lies: lit less tree dark, the approved's rises from 0.008 at the head to 0.083 at the
+foot, ours stands level at 0.048 to 0.057. The bake's direct tree light does rise (0.071 to 0.243 with the lamps
+out); the cloth takes 0.15 of it and an even rest light.
+
+In all three states alike the approved's top fifth is dark (first two bands against the middle: 0.36 and 0.56
+lit, 0.27 and 0.44 lamps out, 0.37 and 0.57 tree dark) and its window's third is light and pale (0.283, 0.245,
+0.270 at R over B 1.12, 1.09, 1.00; ours 0.223, 0.193, 0.171). Top quarter over foot quarter: approved 0.47,
+0.36, 0.65; ours 1.22, 0.76, 1.52. No one light does either.
+
+The light by the window on the left drape, ten columns from the tree's side: 0, 0, 0, 0, 0, 0.003, 0.006, 0.035,
+0.048, 0.051, R over B 0.36, the same in every state. Without it the left drape's picture R over B is 2.95 and
+its mean 0.160; with it 2.07 and 0.186. The pale stripe belongs; the approved's is the lighter.
+
+A face that looks into the room cannot see the glass (the glass stands behind the wall's face, the cloth before
+it). By the rule it takes half of what a flank looking straight at the glass takes. The right drape with the
+lamps out, picture numbers, approved 0.039 and R over B 1.42: none of that light 0.021 and 2.44; half 0.027 and
+1.56; as now 0.034 and 1.15. The tree's rest light there scaled: 1.25 of it 0.042 and 1.32; 1.5 of it 0.051 and
+1.47. Neither part alone gives both numbers. Named, not fitted.
+
+## The head and the thread (three drawings, the third kept, Decisions (152), (156), (162))
+
+The question: the thread and the pleats. Drawing 1 drew deeper gathers under the rings and was thrown back.
+Drawing 2 read the approved again: its cloth hangs from no ring. It sits on the rod and hides it, its top edge
+level, a flat band along the head, soft narrow pleats under the band, and at the window's end of the left drape a
+flat panel. Drawing 2 drew that head and a first thread. Drawing 3 added the panel and drew the thread finer and
+fainter. Kept: the head and the panel. The thread is in the code behind its switch, off.
+
+What the head is, each number read off the approved or named as by hand (roomSettings.ts, curtain.folds.head):
+no rings; the cloth's top edge 0.042 m over the rod's middle and level; the cloth's own top and foot where they
+were (the rod came down 0.072 m); a band 0.09 m high that keeps 0.2 of its fold's standing and depth (0.2 is by
+hand: the band reads flat with small pinches and no picture gives the depth); pleats from 0.7 of the height up,
+one a fold, the folds' own depth, the crease narrower by a power of 2 (read: under the approved's band the dark
+takes 0.41 of the width; the standing shade gives 0.41 at 2 and 0.56 at 1); on the left drape two folds die
+upward into a flat panel, 0.26 of the width, bounded inside by the last pleat's crease, five creases left. No
+number of the shade moved and no light was touched. The cloth is 2,000 triangles (1,600), the room's draws 54.
+With the head's switch off the cloth and the iron are those of 1679afe to the last corner; the test holds their
+hashes.
+
+At the hero lens, 1600 wide, picture numbers (after the finish). D1 is drawing 1 at the window's share 0.32, D2
+the head alone, D2t the head with the first thread (4 mm, 0.19), D3 what is kept (head and panel, no thread).
+
+| measure | approved | 1679afe | D1 | D2 | D2t | D3 kept | bar | stands |
+|---|---|---|---|---|---|---|---|---|
+| left lit, mean | 0.1817 | 0.1856 | 0.1593 | 0.2000 | 0.1989 | 0.2066 | 0.165 to 0.200 | FAILED, over: the head's light, to the tree's light by height |
+| left lit, darkest tenth | 0.039 | 0.043 | 0.024 | 0.048 | 0.047 | 0.048 | under 0.060 | met |
+| left lit, lightest tenth | 0.359 | 0.312 | 0.285 | 0.336 | 0.336 | 0.351 | over 0.32 | over the bar by the too light head: not met in sense, to the tree's light by height |
+| left lit, columns least over most | 0.16 | 0.166 | 0.135 | 0.217 | 0.218 | 0.216 | under 0.22 | met by 0.004 |
+| left lit, first band (the head) | 0.079 | 0.200 | 0.085 | 0.282 | 0.280 | 0.301 | carried | FAILED, to the tree's light by height |
+| left lit, top over foot | 0.46 | 1.22 | 0.67 | 1.53 | 1.52 | 1.65 | under 0.80 | FAILED, to the tree's light by height |
+| left lit, the window's third, level | 0.283 | 0.223 | 0.203 | 0.230 | 0.230 | 0.251 | carried | nearer by the panel, carried |
+| left lit, R over B | 1.98 | 2.07 | 2.05 | 2.09 | 2.09 | 2.08 | none | |
+| left, lamps out, mean | 0.1614 | 0.1624 | 0.1435 | 0.1733 | 0.1725 | 0.1792 | 0.1408 to 0.1720 | FAILED, over: the head's light |
+| left, lamps out, top over foot | 0.36 | 0.76 | 0.40 | 0.96 | 0.95 | 1.06 | carried | FAILED, to the tree's light by height |
+| left, tree dark, mean | 0.1352 | 0.1267 | 0.1063 | 0.1382 | 0.1375 | 0.1436 | 0.1160 to 0.1418 | FAILED, over: the head's light |
+| left, tree dark, top over foot | 0.65 | 1.52 | 0.81 | 1.92 | 1.90 | 2.09 | carried | FAILED, to the tree's light by height |
+| right lit, mean | 0.1153 | 0.1214 | 0.1042 | 0.1446 | 0.1449 | 0.1446 | 0.100 to 0.125 | FAILED, over: the head's light |
+| right lit, darkest tenth | 0.016 | 0.027 | 0.014 | 0.027 | 0.026 | 0.027 | under 0.035 | met |
+| right lit, lightest tenth | 0.235 | 0.245 | 0.235 | 0.288 | 0.295 | 0.288 | over 0.21 | met, past the approved by the head |
+| right lit, columns | 0.08 | 0.111 | 0.078 | 0.157 | 0.152 | 0.157 | under 0.18 | met |
+| right lit, first band (the head) | 0.085 | 0.123 | 0.040 | 0.257 | 0.257 | 0.257 | carried | FAILED, to the tree's light by height |
+| right lit, top over foot | 0.88 | 1.20 | 0.58 | 1.93 | 1.93 | 1.93 | carried | FAILED, to the tree's light by height |
+| right, lamps out, mean and R over B | 0.0387, 1.42 | 0.0341, 1.15 | 0.0303, 1.10 | 0.0397, 1.19 | 0.0401, 1.19 | 0.0397, 1.19 | carried | carried |
+| right, tree dark, mean | 0.1121 | 0.1072 | 0.0919 | 0.1289 | 0.1292 | 0.1289 | none | |
+| left, lit over lamps out at the foot | 1.04 | 0.87 | | 0.87 | 0.87 | 0.87 | carried | carried, to the tree's light by height |
+| grain, left's clear cloth, lit | 0.046 | 0.022 | | 0.021 | 0.077 | 0.020 | 0.034 to 0.058 | FAILED: no thread is on |
+
+Faults of the kept drawing by the lead's eye (Decision (171) point 5), named for the quality hours and not drawn
+now. On the heads close: the approved's head is a stitched tape with tall narrow pinch pleats gathered under it;
+ours is a blank pale sheet about twice as tall as that tape, with no stitch line and no pleat reaching into it,
+and the shadows under it are soft smudges where the approved's are narrow and sharp. On the body at one pixel: our
+folds are broader than the approved's and smooth as paint without the thread. So three faults of form stand: the
+stitch line, the band's height, the sharpness of the pleats. The grain's band (0.034 to 0.058, ours 0.020) stands
+failed and goes to the quality hours with the thread; when the film's final size is named, the frames whose lens
+sees a drape are read once with the thread on at that size (a reading, not a fourth drawing). The head's light is
+the next question's.
+
+The form is the approved's and its light is not. The approved's head is its darkest part and ours is the
+lightest. Read on the approved, nothing drawn: the faces between its creases read 0.128 under the band, 0.270 a
+fifth down, 0.328 in the body, and the creases take the same share of the width at all three, so its dark head is
+not in its form. The wall beside its cloth falls with it (wall 0.439 to 0.203 toward the ceiling, the cloth 0.31
+to 0.44 of the wall); our wall falls from 0.378 to 0.287 and our cloth stands level (0.192, 0.198). A true form
+under a level light can only come out lighter at the head. Every bar marked so above went to the next question,
+the tree's light by height. No number of the shade was moved to darken the head.
+
+The grain's read. The cloth's light blurred 5 pixels along its height, and what is left, root mean square, as a
+share of the mean: a crest cannot carry it. Read on the whole left box the approved gave 0.080; that was the
+tree's boughs in the box's lower left (pieces there 0.094 and 0.239, clear pieces 0.039 to 0.057). On clear cloth
+(the right 63 in 100 of the box) the approved reads 0.046 lit, 0.044 lamps out, 0.051 tree dark; the right
+drape's box holds no boughs, 0.061 lit. A bar is taken from a box only after the box is read by pieces.
+
+The thread. The cloth's own tone, under every light alike: marks across the cloth 3 mm high and 14 mm long,
+marks down it 3 mm wide and 50 mm long, each by the cloth's place along the wall and up it, fading out where a
+mark is under half a pixel. Strength by rule, the lower of two: 0.14, at which the thread's own measure (0.4287
+of the strength, a sum) is level with the approved's at its own size, 0.060; and 0.225, at which the left's clear
+cloth, lit, at 1600 wide would read the approved's 0.046. At 0.14 that cloth reads 0.033 (lamps out 0.035, tree
+dark 0.037; right 0.048, 0.068, 0.050): under the band by 0.001, and the strength did not rise. At 3840 wide a
+3 mm mark is 2 pixels, the fade is gone, and the thread's own measure is 0.060 (a sum, not drawn). Drawing 2's
+thread (4 mm, 0.19, set from the wrong 0.080) read 0.077 and looked like sacking.
+
+The moving lens read, why the thread is off. The hero's place and angle as a fixed lens at 1600 by 893 (its
+picture is the hero's, 17 pixels higher in the frame), turned so that the cloth slides a quarter pixel a frame to
+the right and down, 9 frames, drawn with the thread and without; the slide was measured, one whole pixel each way
+in 4 frames. The thread alone is the one picture over the other, less 1. The number, named before the run:
+frames k and k+4 lie a whole pixel apart and frame k+2 half way; a mark that slides with the cloth makes the
+thread of frame k+2 the mean of its two neighbours, a mark that comes and goes in place does not. q is that
+correlation, the least of five; the bar q at least 0.866 (three quarters of the half way frame is its
+neighbours' marks). At 4 samples (the stills' tier, the film's least): left 0.884, right 0.909, a slide. At 1
+sample (what the live page draws while a view moves): left 0.804, right 0.863, a boil by the bar. The cloth
+without thread reads 0.995 to 0.999. The thread's strength does not pump (most over least 1.02). By the rule
+named before the run the thread is on only if it slides at both, so it is off: drawn, not kept on.

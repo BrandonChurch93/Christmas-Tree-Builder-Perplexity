@@ -2,8 +2,10 @@
 // from the plan the page draws and stay inside the size the lead gave them.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { ROOM_PLANS, ROOM_SIZE } from '../src/world/rooms/plan';
+import { drapeDeep, drapesOf } from '../src/world/rooms/drapes';
 import { CHAIR_BAKED_HEIGHT, DRAPE_REGION, LIGHT_REGIONS, SHEET_GAP, lightKey, lightSheet } from '../src/world/rooms/lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_LIGHT_SIZE, LIVING_TREE_ROUND } from '../src/world/rooms/livingLight';
 import { buildLivingRoom, drapeRoundShare } from '../src/world/rooms/living';
@@ -129,6 +131,271 @@ describe('the living room light sheet', () => {
     expect(text2).toContain('uClothRest: { value: new THREE.Vector2(c.cloth.direct, c.cloth.rest) }');
   });
 
+  it('hangs the drapes in folds laid unlike by rule and no chance, inside the depth the bake knows, and shades them by what the cloth itself says', () => {
+    // Folds, three drawings, the third kept (pipeline/rooms/drape-light.md). The cloth at the hero lens read as
+    // even ribs with a sheen: every fold one width, one depth and one dark from head to foot. Now each fold has
+    // its own width, depth and lean by its number, others at the head than at the foot, and the shade is told by
+    // the mesh where a place stands in its fold. The bake is not touched: it knows a drape as slices of the
+    // greatest depth, and the cloth must lie inside them.
+    const plan = ROOM_PLANS.living!;
+    const c = roomSettings.living.curtain;
+    const F = c.folds;
+    const H = F.head;
+    const cloth = (): { at: number[]; says: number[]; leans: number[]; iron: number[]; thread: number[] } => {
+      const room = buildLivingRoom(plan);
+      let found: THREE.Mesh | undefined;
+      let rod: THREE.Mesh | undefined;
+      room.group.traverse((o) => { if (o.name === 'drapes (stand-in)') found = o as THREE.Mesh; if (o.name === 'drape rod and rings') rod = o as THREE.Mesh; });
+      expect(found).toBeDefined();
+      expect(rod).toBeDefined();
+      const g = found!.geometry;
+      const u = (found!.material as THREE.ShaderMaterial).uniforms.uThread!.value as THREE.Vector4;
+      const out = {
+        at: Array.from(g.getAttribute('position').array as Float32Array),
+        says: Array.from(g.getAttribute('color').array as Float32Array),
+        leans: Array.from(g.getAttribute('normal').array as Float32Array),
+        iron: Array.from(rod!.geometry.getAttribute('position').array as Float32Array),
+        thread: u.toArray(),
+      };
+      room.dispose();
+      return out;
+    };
+    const first = cloth();
+    // By rule and no chance: built twice, the same cloth to the last number; and the builder calls for none.
+    const again = cloth();
+    expect(again.at).toEqual(first.at);
+    expect(again.says).toEqual(first.says);
+    const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'living.ts'), 'utf8');
+    const block = text.slice(text.indexOf('// Drapes on a rod with rings'), text.indexOf('// The rings the drape hangs by'));
+    expect(block.length).toBeGreaterThan(1000);
+    expect(block).not.toMatch(/Math\.random|Date\.now|performance\.now/);
+    expect(block).toContain('hash01(f, which, salt) * (1 - s) + hash01(f, which, salt + 10) * s');
+    // Each drape has as many folds as its span holds at the settings' width, each fold so many steps and rows.
+    const hung = drapesOf(plan, c);
+    expect(hung.length).toBe(2);
+    const folds = hung.map((d) => Math.max(2, Math.round((d.to - d.from) / c.fold)));
+    // The head by the approved's form (Decision (162)) lays two more rows in each drape, one where the band
+    // begins and one a band's height under it: the count follows the form (it was F.rows alone before the head).
+    const rows = F.rows + (H.on ? 2 : 0);
+    expect(first.at.length / 9).toBe(folds.reduce((sum, n) => sum + n, 0) * F.steps * rows * 2);
+    // Inside the hang: no corner of the cloth nearer the wall than the cloth hangs flat, none farther off it than
+    // the share (stand) of the depth the bake's slices have at that place, and none outside its drape's span.
+    const wall = hung[0]!.wall;
+    expect(hung[1]!.wall).toBe(wall);
+    let deepest = 0;
+    for (let i = 0; i < first.at.length; i += 3) {
+      const x = first.at[i]! + plan.tree[0];
+      const z = first.at[i + 2]! + plan.tree[1];
+      const along = wall === 'back' ? x : z;
+      const into = wall === 'back' ? z : wall === 'left' ? x : ROOM_SIZE.width - x;
+      const d = hung.find((h) => along >= h.from - 1e-6 && along <= h.to + 1e-6);
+      expect(d, `along ${along}`).toBeDefined();
+      const most = c.proud[0] + 0.012 + (drapeDeep(plan, c, wall, along) - c.proud[0] - 0.012) * F.stand;
+      expect(into).toBeGreaterThanOrEqual(c.proud[0] + 0.012 - 1e-5);
+      expect(into).toBeLessThanOrEqual(most + 1e-5);
+      expect(first.at[i + 1]!).toBeGreaterThanOrEqual(d!.bottom - 1e-6);
+      expect(first.at[i + 1]!).toBeLessThanOrEqual(d!.top + 1e-6);
+      deepest = Math.max(deepest, into);
+    }
+    expect(F.stand).toBeGreaterThan(0);
+    expect(F.stand).toBeLessThanOrEqual(1);
+    expect(deepest).toBeLessThan(c.deep);
+    // The folds are unlike: of the widths at the foot of the broader drape no two are the same, and the widest
+    // is over half as wide again as the narrowest.
+    const widths = (row: number): number[] => {
+      const d = hung[0]!;
+      const at: number[] = [];
+      // The first drape's first row of triangles: the first corner of every step's first triangle, and the last.
+      for (let f = 0; f <= folds[0]!; f++) {
+        const step = Math.min(folds[0]! * F.steps - 1, f * F.steps);
+        const corner = (row * folds[0]! * F.steps + step) * 18 + (f === folds[0]! ? 3 : 0);
+        const a = [first.at[corner]! + plan.tree[0], first.at[corner + 2]! + plan.tree[1]];
+        at.push(wall === 'back' ? a[0]! : a[1]!);
+      }
+      at.sort((p, q) => p - q);
+      expect(at[0]!).toBeCloseTo(d.from, 5);
+      expect(at[at.length - 1]!).toBeCloseTo(d.to, 5);
+      return at.slice(1).map((v, i) => v - at[i]!);
+    };
+    const foot = widths(0);
+    expect(foot.length).toBe(folds[0]!);
+    for (const w of foot) expect(w).toBeGreaterThan(0);
+    expect(new Set(foot.map((w) => w.toFixed(4))).size).toBe(foot.length);
+    expect(Math.max(...foot) / Math.min(...foot)).toBeGreaterThan(1.5);
+    // And no fold runs at one width from foot to head: the top row's widths are others.
+    const head = widths(F.rows - 1);
+    expect(head.some((w, i) => Math.abs(w - foot[i]!) > 0.002)).toBe(true);
+    // What the cloth says at each corner: where it stands in its fold's shade (0 to 1), how high it hangs (0 to
+    // 1) and how deep its fold is against the deepest (never over 1, never flat). With the head on, never flat
+    // holds up to where the pleats begin (head.from): above it the band and the panel are flat by their form,
+    // and their own lines stand further down. With the head off it holds on the whole cloth, as it did.
+    const never = (says: number[], upTo: number): void => {
+      for (let i = 0; i < says.length; i += 3) {
+        expect(says[i]!).toBeGreaterThanOrEqual(-1e-6);
+        expect(says[i]!).toBeLessThanOrEqual(1 + 1e-6);
+        expect(says[i + 1]!).toBeGreaterThanOrEqual(0);
+        expect(says[i + 1]!).toBeLessThanOrEqual(1);
+        if (says[i + 1]! <= upTo + 1e-6) expect(says[i + 2]!).toBeGreaterThanOrEqual(1 - F.shallow - 1e-6);
+        else expect(says[i + 2]!).toBeGreaterThanOrEqual(0);
+        expect(says[i + 2]!).toBeLessThanOrEqual(1 + 1e-6);
+      }
+    };
+    never(first.says, H.on ? H.from : 1);
+    expect(F.shallow).toBeLessThan(1);
+    expect(F.few).toBeGreaterThanOrEqual(1);
+    expect(F.wander).toBeGreaterThanOrEqual(0);
+    expect(F.wander).toBeLessThanOrEqual(1);
+    // The shade's top stands toward the tree, on the side the plan puts the tree, by less than half a fold.
+    expect(F.toLight).toBeGreaterThanOrEqual(0);
+    expect(F.toLight).toBeLessThan(0.5);
+    expect(block).toContain("const toTree = (d.from + d.to) / 2 > (o.wall === 'back' ? plan.tree[0] : plan.tree[1]) ? -1 : 1;");
+    expect(block).toContain('const top = 0.5 + toTree * F.toLight;');
+    // The shader shades by those words and by nothing of the place along the wall: a ridge takes the settings'
+    // ridge, the deepest fold's valley keeps the settings' valley, and one curve leads between. One set for both
+    // drapes: the room hands the two numbers as they stand, with no drape's name on them.
+    const shader = text.slice(text.indexOf('if (uBaked > 0.5 && uKind == 12 && uDrapePiece >= 0.0) {'));
+    expect(shader).toContain('float cloth = uClothFold.x - (uClothFold.x - uCloth.y) * vTint.b * (1.0 - pow(clamp(vTint.r, 0.0, 1.0), uClothFold.y));');
+    expect(text).not.toContain('uDrapeFold');
+    expect(text).toContain('uClothFold: { value: new THREE.Vector2(c.cloth.ridge, c.cloth.curve) }');
+    expect(c.cloth.valley).toBeGreaterThanOrEqual(0);
+    expect(c.cloth.valley).toBeLessThan(c.cloth.ridge);
+    expect(c.cloth.curve).toBeGreaterThan(0);
+    // No weave: it was drawn once (drawing 1), read as a plaid at the hero lens, and is left out.
+    expect(text).not.toContain('uLinen');
+
+    // THE HEAD, by the approved room's form (Decision (162), three drawings, the third kept). Each line below
+    // holds with the head on, as the settings stand.
+    expect(H.on).toBe(true);
+    const span = (d: { top: number; bottom: number }): number => d.top - d.bottom;
+    const corner = (at: number[], i: number): { along: number; into: number; y: number; d: (typeof hung)[number] } => {
+      const x = at[i]! + plan.tree[0];
+      const z = at[i + 2]! + plan.tree[1];
+      const along = wall === 'back' ? x : z;
+      return { along, into: wall === 'back' ? z : wall === 'left' ? x : ROOM_SIZE.width - x, y: at[i + 1]!, d: hung.find((h) => along >= h.from - 1e-6 && along <= h.to + 1e-6)! };
+    };
+    // The cloth does not rise and its foot does not move: its highest corner stands at the drape's top and its
+    // lowest at the drape's bottom, where they stood with the rings.
+    for (const d of hung) {
+      const ys: number[] = [];
+      for (let i = 0; i < first.at.length; i += 3) if (corner(first.at, i).d === d) ys.push(first.at[i + 1]!);
+      expect(Math.max(...ys)).toBeCloseTo(d.top, 5);
+      expect(Math.min(...ys)).toBeCloseTo(d.bottom, 5);
+    }
+    // The rod is hidden by the cloth: it comes down under the cloth's level top edge (by more than its own
+    // thickness, so its top is covered), it lies against the wall, and every corner of the band stands before
+    // the rod's front. The rod's place is inside the depth the bake knows at the tree's end, the least there is.
+    expect(H.over).toBeGreaterThan(c.rod[0]);
+    expect(H.over).toBeLessThan(H.band);
+    const rodFront = H.rod + c.rod[0];
+    const least = Math.min(...hung.map((d) => Math.min(drapeDeep(plan, c, wall, d.from), drapeDeep(plan, c, wall, d.to))));
+    expect(rodFront + H.clear).toBeLessThanOrEqual(c.proud[0] + 0.012 + (least - c.proud[0] - 0.012) * F.stand);
+    let ironTop = -Infinity;
+    for (let i = 0; i < first.iron.length; i += 3) ironTop = Math.max(ironTop, first.iron[i + 1]!);
+    expect(ironTop).toBeLessThan(hung[0]!.top);
+    let inBand = 0;
+    for (let i = 0; i < first.at.length; i += 3) {
+      const k = corner(first.at, i);
+      const band = H.band / span(k.d);
+      if (first.says[i + 1]! < 1 - band - 1e-6) continue;
+      inBand++;
+      expect(k.into).toBeGreaterThanOrEqual(rodFront + H.clear - 1e-5);
+      // The band is flat with small pinches: it keeps no more than the share (flat) of a fold's depth, in what
+      // it says and in how far it stands before the rod.
+      expect(first.says[i + 2]!).toBeLessThanOrEqual(H.flat + 1e-6);
+      const most = c.proud[0] + 0.012 + (drapeDeep(plan, c, wall, k.along) - c.proud[0] - 0.012) * F.stand;
+      expect(k.into - (rodFront + H.clear)).toBeLessThanOrEqual(H.flat * Math.max(0, most - rodFront - H.clear) + 1e-5);
+    }
+    expect(inBand).toBeGreaterThan(0);
+    expect(H.flat).toBeGreaterThan(0);
+    expect(H.flat).toBeLessThan(0.5);
+    // The pleats: from head.from up the crease grows narrower by one power, the same on the form and on what
+    // the shade is told, and the fold keeps its own depth (no number of the shade is the head's own).
+    expect(H.from).toBeGreaterThan(0);
+    expect(H.from).toBeLessThan(1 - (2 * H.band) / span(hung[0]!));
+    expect(H.crease).toBeGreaterThanOrEqual(1);
+    expect(block).toContain('const crease = 1 + (H.crease - 1) * n0 * n0 * (3 - 2 * n0);');
+    expect(block).toContain('(1 - pow(1 - wave, crease))');
+    expect(block).toContain('const lit = H.on ? 1 - pow(1 - told, crease) : told;');
+    // No ring is drawn with the head on.
+    expect(text).toContain('for (let r = 0; r < (H.on ? 0 : c.rings); r++) {');
+
+    // THE PANEL at the window's end of the left drape: at the row where the pleats end and above it, a run of
+    // corners that say no fold at all and hang flat, ending at the drape's window edge, about the share of the
+    // width the settings name (within one fold's mean width); the other drape has none.
+    expect(H.panel.on).toBe(true);
+    expect(H.panel.wide[1]).toBe(0);
+    const flatRun = (d: (typeof hung)[number]): number[] => {
+      const run: number[] = [];
+      for (let i = 0; i < first.at.length; i += 3) {
+        const k = corner(first.at, i);
+        if (k.d !== d || Math.abs(first.says[i + 1]! - (1 - (2 * H.band) / span(d))) > 1e-5) continue;
+        if (first.says[i + 2]! < 1e-6) {
+          run.push(k.along);
+          expect(k.into).toBeCloseTo(c.proud[0] + 0.012, 5);
+        }
+      }
+      return run;
+    };
+    const run = flatRun(hung[0]!);
+    expect(run.length).toBeGreaterThan(0);
+    expect(Math.max(...run)).toBeCloseTo(hung[0]!.to, 5);
+    const wide = Math.max(...run) - Math.min(...run);
+    expect(Math.abs(wide - H.panel.wide[0] * (hung[0]!.to - hung[0]!.from))).toBeLessThan((hung[0]!.to - hung[0]!.from) / folds[0]!);
+    expect(flatRun(hung[1]!).length).toBe(0);
+
+    // The switches. Each is set, the room built, and set back; the settings are as they stood after.
+    const sha = (a: number[]): string => createHash('sha256').update(Buffer.from(new Float32Array(a).buffer)).digest('hex').slice(0, 16);
+    const below = (o: { at: number[]; says: number[] }, share: number): number[] => {
+      const out: number[] = [];
+      for (let i = 0; i < o.at.length; i += 3) if (o.says[i + 1]! <= share + 1e-6) out.push(o.at[i]!, o.at[i + 1]!, o.at[i + 2]!, o.says[i]!, o.says[i + 1]!, o.says[i + 2]!);
+      return out;
+    };
+    let noPanel: ReturnType<typeof cloth>;
+    let rings: ReturnType<typeof cloth>;
+    const set = H as unknown as { on: boolean; panel: { on: boolean } };
+    try {
+      set.panel.on = false;
+      noPanel = cloth();
+      set.panel.on = true;
+      set.on = false;
+      rings = cloth();
+    } finally {
+      set.panel.on = true;
+      set.on = true;
+    }
+    // The panel touches nothing under where the pleats begin: the folds of the body are as they were.
+    expect(noPanel.at.length).toBe(first.at.length);
+    expect(below(noPanel, H.from)).toEqual(below(first, H.from));
+    expect(noPanel.at).not.toEqual(first.at);
+    // The head off is the way back: the cloth and the iron of 1679afe to the last corner (the hashes are of that
+    // commit's own corners, what they say, their normals, and the rod with its rings), the old count, and never
+    // flat on the whole cloth.
+    expect(rings.at.length / 9).toBe(folds.reduce((sum, n) => sum + n, 0) * F.steps * F.rows * 2);
+    expect(sha(rings.at)).toBe('e14142a088fc14f7');
+    expect(sha(rings.says)).toBe('675897084280f206');
+    expect(sha(rings.leans)).toBe('6987ad05d39f7ed7');
+    expect(sha(rings.iron)).toBe('45be8fd7b7a148ff');
+    never(rings.says, 1);
+    // With the rings each drape has so many, each a round of eight short rods of five sides; the head has none.
+    expect((rings.iron.length - first.iron.length) / 9).toBe(hung.length * c.rings * 8 * 20);
+    // The head moves nothing from the middle of the cloth down (the old gathers began at folds.gather): the
+    // foot is where it was.
+    expect(below(first, F.gather)).toEqual(below(rings, F.gather));
+
+    // THE THREAD: drawn, not kept on (Decision (162) point 5). It stays in the code behind its switch: the
+    // cloth's own tone by its place along the wall and up it, never by the picture's pixels, and at the switch
+    // off the room hands the shader no strength.
+    expect(c.thread.on).toBe(false);
+    expect(first.thread).toEqual([c.thread.mark[0], c.thread.mark[1], c.thread.mark[2], 0]);
+    expect(text).toContain('uThread: { value: new THREE.Vector4(c.thread.mark[0], c.thread.mark[1], c.thread.mark[2], c.thread.on ? c.thread.strength : 0) }');
+    const yarn = shader.slice(shader.indexOf('if (uThread.w > 0.0) {'), shader.indexOf('shade = 1.0;', shader.indexOf('if (uThread.w > 0.0) {')));
+    expect(yarn.length).toBeGreaterThan(200);
+    expect(yarn).toContain('vnoise(vec2(along / uThread.y, p.y / uThread.x))');
+    expect(yarn).not.toMatch(/gl_FragCoord|uTime|uLampAt|uFireAt|uTreeAt/);
+    expect(c.thread.strength).toBeGreaterThan(0);
+    expect(c.thread.strength).toBeLessThanOrEqual(0.14);
+  });
+
   it('gives the second drape the bake\'s own share of the rest light, and the pack stops on a bake without the measure layer', () => {
     // The rest light is the tree's light come round the room. The bake says how much of that reaches each drape's
     // face; the pack measures it on the bake's direct layer and writes the two means, and the drawing takes the
@@ -148,7 +415,8 @@ describe('the living room light sheet', () => {
     });
     expect(shares.length).toBeGreaterThan(0);
     for (const share of shares) expect(share).toBe(second / first);
-    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'near', 'direct', 'rest']);
+    // The fold's shade has three numbers of its own (valley, ridge, curve); none of them is the second drape's.
+    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'ridge', 'curve', 'near', 'direct', 'rest']);
     // The module is the pack's and holds the two numbers as it wrote them, six places each.
     const module = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'livingLight.ts'), 'utf8');
     expect(module).toContain(`  'drape 1 face': ${first.toFixed(6)},\n  'drape 2 face': ${second.toFixed(6)},\n`);

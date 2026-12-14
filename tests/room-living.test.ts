@@ -2022,6 +2022,12 @@ describe('the split logs by rule', () => {
     expect((u.uCordLook!.value as THREE.Vector4).toArray()).toEqual([w.ringDepth, w.heart, w.tones, w.unseen]);
     expect((u.uCordTorn!.value as THREE.Vector2).toArray()).toEqual([...w.torn]);
     expect((u.uCordPale!.value as THREE.Vector2).toArray()).toEqual([...w.pale]);
+    // With the lamps out the heap takes at the least a share of what the baked boards before its foot hold; it is
+    // a least, so where the rule's own light is more nothing moves.
+    expect((u.uHeapFoot!.value as THREE.Vector3).toArray()).toEqual([box.at[0], box.at[2] + box.size[2] / 2 + w.foot.out, w.foot.share]);
+    expect(w.foot).toEqual({ out: 0.15, share: 0.75 });
+    expect(w.foot.share).toBeLessThanOrEqual(1);
+    expect(livingText).toContain('lit = max(lit, uHeapFoot.z * foot);');
     // The rule. An end's rings stand about its pith, and its bark's rim is told by the way to the bark's edge.
     expect(livingText).toContain('float ring = 0.5 + 0.5 * cos(6.2832 * (r / uCord.x + uCord.y * fbm(vUv * 18.0 + own * 31.0)));');
     expect(livingText).toContain('float rind = 1.0 - smoothstep(uCord.w, uCord.w + 0.002, vTint.g);');
