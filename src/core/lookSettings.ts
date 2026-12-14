@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -775,6 +775,45 @@ export const lookSettings = {
       scar: { along: 90, round: 7, dark: 0.22 },
       section: { top: 0.86, under: 0.8, lean: 0.06, underLean: 0.3 },
       shine: { line: [0.05, 0.2] as readonly [number, number], lineShare: 0.3, lineGloss: 0.72, edge: [0.78, 0.5] as readonly [number, number] },
+    },
+    /**
+     * The needles' light, a trial (the look word `gleam`, off; it works only with the word `needle` on, for the
+     * blade and its light go on together or not at all). Read on T1c at its own size beside our spray with the
+     * word needle on (needle pixels; tone at the 5th, 25th, 50th, 75th and 95th): T1c 34 65 91 127 180, ours
+     * 48 58 70 84 113; the lit fifth 139/163/121 beside 83/105/64; pixels 2.2 times the middle tone and over,
+     * the gleam, 2.1 in 100 beside 0.6; needle to needle (10th, 50th, 90th) 45 91 153 beside 53 70 96; speckle
+     * within a needle 8.9 in 100 of the middle tone beside 2.3. Across one lit needle of T1c: a bright line at
+     * the lit edge, a dimmer groove, a broad pale band, and a fall to the far side.
+     * round is how far the upper side's facing leans out at its edge (the tangent of the angle) and groove how far
+     * it leans in again at the middle and over what share of the half width: so a lamp lights one side of a needle
+     * and its mirror is a line off the middle. fromPx is between which two widths of a needle in the picture
+     * (pixels) the round comes in: a narrower needle keeps its flat facing. warm is the lamp's light on the body,
+     * a colour to times it with. speckle is the share by which the skin's grain differs, and how many grains
+     * stand across a needle and along it: round dots, every other row half a grain on.
+     * variant is which of the three drawings stands (1, 2 or 3); variants holds what differs between them:
+     * wrap is how much of a lamp a needle takes past its edge (the make has 0.2); sky is the sky's light on a
+     * needle, a colour to times it with: deep and cool in the shade.
+     * gleam is the strength and the power of the narrow line and gleamTint its colour; band is the broad pale band
+     * beside it: its strength as plain light, its power, and its strength as the needle's own green.
+     * tone and hue are how much one needle differs from the next (the share of its own tone, and of its red
+     * against its blue: the lighter is the yellower); dark is how many times more the darker half differs, for no
+     * needle shades another in this drawing; deep is how much further from its own grey the darkest needle's
+     * colour stands. bloom is the waxy skin's pale veil over the green, by the needle's own lightness.
+     * Variant 1, the pale band: a broad soft band, the lit needle pale all over. Variant 2, the deep needle with
+     * its line: a narrower band, the body deep green. Variant 3: variant 2 under a thin bloom, darker in the shade.
+     */
+    needleLight: {
+      variant: 3,
+      round: 0.7,
+      groove: [0.6, 0.3] as readonly [number, number],
+      fromPx: [2, 5] as readonly [number, number],
+      warm: [1.03, 1, 0.95] as Rgb,
+      speckle: [0.9, 6, 140] as readonly [number, number, number],
+      variants: [
+        { wrap: 0.05, sky: [0.5, 0.62, 0.76] as Rgb, gleam: [0.7, 400] as readonly [number, number], gleamTint: [0.88, 1, 1] as Rgb, band: [0.07, 14, 2.1] as readonly [number, number, number], tone: 0.4, hue: 0.1, dark: 1.6, deep: 0, bloom: [0, 0, 0] as Rgb },
+        { wrap: 0.2, sky: [0.7, 0.8, 0.92] as Rgb, gleam: [0.9, 400] as readonly [number, number], gleamTint: [0.88, 1, 1] as Rgb, band: [0.1, 36, 1.6] as readonly [number, number, number], tone: 0.4, hue: 0.14, dark: 1.4, deep: 0.3, bloom: [0, 0, 0] as Rgb },
+        { wrap: 0.12, sky: [0.7, 0.8, 0.92] as Rgb, gleam: [0.9, 400] as readonly [number, number], gleamTint: [0.88, 1, 1] as Rgb, band: [0.1, 36, 1.6] as readonly [number, number, number], tone: 0.4, hue: 0.14, dark: 1.6, deep: 0.3, bloom: [0.12, 0.17, 0.2] as Rgb },
+      ],
     },
     /**
      * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, the matt brown of
